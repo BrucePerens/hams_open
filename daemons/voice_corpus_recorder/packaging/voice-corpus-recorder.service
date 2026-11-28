@@ -1,0 +1,38 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# voice_corpus_recorder as a system service: records SSB voice segments and FT8 decodes from the local radiod
+# (hams-radiod@<name>) into /srv/corpus. Receive only; it talks to radiod on loopback multicast only.
+# Install: copy the binary to /usr/local/bin, this file to /etc/systemd/system, the configuration to
+# /etc/voice-corpus-recorder.json, create the user and directory (see README.md), then
+# `systemctl enable --now voice-corpus-recorder`.
+[Unit]
+Description=On-air voice segment and FT8 recorder for the callsign speech corpus
+After=network.target hams-radiod@rx888.service
+Wants=hams-radiod@rx888.service
+
+[Service]
+Type=simple
+User=hams-corpus
+Group=hams-corpus
+ExecStart=/usr/local/bin/voice_corpus_recorder /etc/voice-corpus-recorder.json
+Restart=on-failure
+RestartSec=10
+Nice=5
+UMask=0022
+ReadWritePaths=/srv/corpus
+# radiod's status replies carry the host's LAN address as their source (TTL 0 keeps them on the host), so no
+# IPAddressAllow filter here: it would drop them. The address families keep it to UDP on the host's interfaces.
+RestrictAddressFamilies=AF_INET AF_UNIX AF_NETLINK
+CapabilityBoundingSet=
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictNamespaces=true
+LockPersonality=true
+
+[Install]
+WantedBy=multi-user.target
