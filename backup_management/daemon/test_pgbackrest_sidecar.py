@@ -166,6 +166,25 @@ class TestProcessOne(unittest.TestCase):
         self.assertNotIn("AKIAFAKE", joined)
         self.assertNotIn("sekrit", joined)
 
+    def test_non_utf8_output_does_not_lose_the_result(self):
+        # Real subprocess: a fake runuser drops "-u USER --" and runs the fake pgbackrest, which prints a byte that is not UTF-8.
+        bindir = tempfile.mkdtemp(prefix="pgbackrest_sidecar_bin_")
+        runuser = os.path.join(bindir, "runuser")
+        fake = os.path.join(bindir, "pgbackrest")
+        with open(runuser, "w") as f:
+            f.write('#!/bin/sh\nshift 3\nexec "$@"\n')
+        with open(fake, "w") as f:
+            f.write("#!/bin/sh\nprintf 'P00 INFO: file \\377 done\\n'\nexit 0\n")
+        os.chmod(runuser, 0o755)
+        os.chmod(fake, 0o755)
+        request_path = self._write_request("9", ["pgbackrest", "backup", "--stanza=hams_prod"])
+        with patch.dict(os.environ, {"PATH": bindir + os.pathsep + os.environ["PATH"]}), patch.object(sidecar, "PGBACKREST_BIN", fake):
+            sidecar._process_one(request_path)
+        with open(os.path.join(self._tmpdir, "result-9.json")) as f:
+            result = json.load(f)
+        self.assertEqual(result["return_code"], 0)
+        self.assertIn("file \ufffd done", result["output"])
+
     @patch("pgbackrest_sidecar.subprocess.run")
     def test_a_failing_backup_still_writes_a_readable_result(self, mock_run):
         mock_run.return_value = MagicMock(returncode=1, stdout="ERROR: [056] unable to find primary cluster")

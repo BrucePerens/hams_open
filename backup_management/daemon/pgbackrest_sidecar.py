@@ -158,6 +158,7 @@ def _process_one(request_path):
             stdout=subprocess.PIPE,
             stderr=subprocess.STDOUT,
             text=True,
+            errors="replace",  # non-UTF-8 output must not turn a finished backup into a 'Sidecar error'
             env=full_env,
             check=False,
             timeout=PGBACKREST_RUN_TIMEOUT,
