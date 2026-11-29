@@ -9,6 +9,7 @@ const NO_TDO: &str = include_str!("../../tests/usb_blaster_fixtures/detect_error
 
 /// The fake cable: `cables` answers `--scan-usb`, `chain` answers `--detect`, anything else (a load or a write) succeeds with
 /// `done` and exit code `load_code`. Every argument list is recorded.
+// [@ANCHOR: usb_blaster_fake_cable_struct]
 struct Fake {
     cables: &'static str,
     chain: &'static str,
@@ -72,6 +73,11 @@ fn loads(f: &Fake) -> usize {
 
 // Tests [@ANCHOR: usb_blaster_config]
 // Tests [@ANCHOR: bench_mcp_usb_blaster_types]
+// Tests [@ANCHOR: usb_blaster_fake_cable_struct]
+// Tests [@ANCHOR: usb_blaster_device_struct]
+// Tests [@ANCHOR: usb_blaster_spec_struct]
+// Tests [@ANCHOR: usb_blaster_real_runner_struct]
+// Tests [@ANCHOR: usb_blaster_out_struct]
 #[test]
 fn config_has_safe_defaults_and_refuses_bad_values() {
     let v = bench("");

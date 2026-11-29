@@ -52,6 +52,8 @@ fn one_shot(
 // Tests [@ANCHOR: relay_broker_serve_connection]
 // Tests [@ANCHOR: relay_broker_broker_new]
 // Tests [@ANCHOR: relay_broker_broker_os]
+// Tests [@ANCHOR: relay_broker_native_os_macos_type]
+// Tests [@ANCHOR: relay_broker_native_os_linux_type]
 #[test]
 fn an_unlisted_peer_is_closed_before_any_byte_is_read() {
     let mut os = FakeOs::typical();

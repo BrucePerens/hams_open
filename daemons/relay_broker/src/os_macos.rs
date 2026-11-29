@@ -66,6 +66,7 @@ fn unquote(value: &str) -> String {
 /// precede its children, and only nodes of class `IOUSBHostDevice` supply ids. A callout path seen twice (a device printed under its hub and again
 /// as a root of its own) is returned once, with the innermost device.
 pub fn parse_ioreg(text: &str) -> Vec<SerialNode> {
+    // [@ANCHOR: os_macos_ioreg_frame_struct]
     struct Frame {
         column: usize,
         is_device: bool,
@@ -439,6 +440,7 @@ mod tests {
   +-o AppleUSBXHCI@2  <class AppleUSBXHCI, id 0x5, registered>
 "#;
 
+    // Tests [@ANCHOR: os_macos_ioreg_frame_struct]
     // Tests [@ANCHOR: os_macos_parse_ioreg]
     // Tests [@ANCHOR: os_macos_serial_node]
     #[test]
