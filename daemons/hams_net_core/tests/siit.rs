@@ -9,6 +9,7 @@ fn vectors() -> Value {
 
 // Tests [@ANCHOR: hams_net_core_siit_embed]
 // Tests [@ANCHOR: hams_net_core_siit_extract]
+// Tests [@ANCHOR: hams_net_core_siit_block_struct]
 #[test]
 fn embed_and_extract_match_the_python_vectors() {
     for case in vectors()["roundtrip"].as_array().unwrap() {

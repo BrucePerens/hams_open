@@ -10,6 +10,8 @@ fn v(key: &str) -> Value {
 
 // Tests [@ANCHOR: hams_net_core_directory_parse_lookup]
 // Tests [@ANCHOR: hams_net_core_prefix60_parse]
+// Tests [@ANCHOR: hams_net_core_directory_record_struct]
+// Tests [@ANCHOR: hams_net_core_directory_prefix60_struct]
 #[test]
 fn lookup_answers_parse() {
     for key in ["lookup_ok", "lookup_ok_unwrapped"] {

@@ -13,6 +13,7 @@ pub const REFUSED_SECONDS: f64 = 60.0;
 
 /// Kind of link the table works on.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+// [@ANCHOR: hams_net_core_peers_link_type_enum]
 pub enum LinkType {
     /// An internet link: peers allowed.
     Internet,
@@ -35,6 +36,7 @@ pub trait Wg {
 }
 
 /// Peers made on demand on one interface.
+// [@ANCHOR: hams_net_core_peers_table_struct]
 pub struct PeerTable<W: Wg, L: FnMut(Ipv6Addr) -> Option<Record>> {
     lookup: L,
     wg: W,

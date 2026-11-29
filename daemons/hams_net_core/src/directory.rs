@@ -7,6 +7,7 @@ use std::net::Ipv6Addr;
 
 /// A member /60 (host bits must be zero).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+// [@ANCHOR: hams_net_core_directory_prefix60_struct]
 pub struct Prefix60(u128);
 
 impl Prefix60 {
@@ -32,6 +33,7 @@ impl Prefix60 {
 
 /// One directory record: how to reach a member.
 #[derive(Debug, Clone, PartialEq, Eq)]
+// [@ANCHOR: hams_net_core_directory_record_struct]
 pub struct Record {
     /// The member's callsign.
     pub callsign: String,
