@@ -3,6 +3,7 @@
 
 /// Ports and encrypted-service lists; same defaults as `ham_boundary.DEFAULTS`.
 #[derive(Debug, Clone, PartialEq, Eq)]
+// [@ANCHOR: hams_net_core_boundary_config_struct]
 pub struct Config {
     /// WireGuard overlay listen port (always counted as encrypted UDP).
     pub wg_port: u16,
@@ -32,6 +33,7 @@ const ENCRYPTED_TCP: [u16; 8] = [22, 443, 853, 993, 995, 465, 8883, 1194];
 
 /// A flow as seen at the forwarding point.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+// [@ANCHOR: hams_net_core_boundary_proto_enum]
 pub enum Proto {
     /// TCP to a destination port.
     Tcp(u16),
@@ -49,6 +51,7 @@ pub enum Proto {
 
 /// Outcome for one packet.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+// [@ANCHOR: hams_net_core_boundary_verdict_enum]
 pub enum Verdict {
     /// May go on the interface.
     Forward,

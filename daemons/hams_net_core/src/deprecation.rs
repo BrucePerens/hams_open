@@ -16,6 +16,7 @@ const MAX_BYTES: usize = 262_144;
 
 /// One listed key. A router peer has `prefixes`; a revoked member certificate is `cert:ISSUER:SERIAL` with none.
 #[derive(Debug, Clone, PartialEq, Eq)]
+// [@ANCHOR: hams_net_core_deprecation_entry_struct]
 pub struct Entry {
     /// WireGuard public key, or `cert:ISSUER_SHA256:SERIAL`.
     pub key: String,
@@ -25,6 +26,7 @@ pub struct Entry {
 
 /// What a document changed, for the platform to enforce: evict and block `added`, lift `removed`.
 #[derive(Debug, Default, PartialEq, Eq)]
+// [@ANCHOR: hams_net_core_deprecation_change_struct]
 pub struct Change {
     /// Entries newly listed.
     pub added: Vec<Entry>,
@@ -32,6 +34,7 @@ pub struct Change {
     pub removed: Vec<Entry>,
 }
 
+// [@ANCHOR: hams_net_core_deprecation_line_struct]
 struct Line {
     full: bool,
     from: u64,
@@ -40,6 +43,7 @@ struct Line {
 }
 
 /// The held list, its sequence number and the signed chain to hand to neighbours.
+// [@ANCHOR: hams_net_core_deprecation_list_struct]
 pub struct DeprecationList {
     key: Vec<u8>,
     keynum: Vec<u8>,

@@ -23,6 +23,7 @@ pub fn wg_public_key(private_key: Vec<u8>) -> Result<Vec<u8>, NetError> {
 
 /// What one received datagram produced.
 #[derive(uniffi::Record)]
+// [@ANCHOR: hams_net_ffi_wg_received_struct]
 pub struct WgReceived {
     /// Datagrams to send back to the peer (handshake replies, keepalives, queued packets).
     pub replies: Vec<Vec<u8>>,
@@ -32,6 +33,7 @@ pub struct WgReceived {
 
 /// A userspace WireGuard session with a single peer.
 #[derive(uniffi::Object)]
+// [@ANCHOR: hams_net_ffi_wg_session_struct]
 pub struct WgSession(Mutex<Tunn>);
 
 #[uniffi::export]

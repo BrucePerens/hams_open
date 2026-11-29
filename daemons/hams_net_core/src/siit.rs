@@ -5,6 +5,7 @@ use std::net::{Ipv4Addr, Ipv6Addr};
 
 /// A translation block: an IPv6 /48 (only the top 48 bits are kept).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+// [@ANCHOR: hams_net_core_siit_block_struct]
 pub struct Block(u128);
 
 const WELL_KNOWN_NAT64: u128 = 0x0064_ff9b << 96;

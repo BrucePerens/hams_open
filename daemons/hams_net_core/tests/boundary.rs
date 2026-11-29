@@ -30,6 +30,9 @@ fn config(v: &Value) -> Config {
 }
 
 // Tests [@ANCHOR: hams_net_core_boundary_decide]
+// Tests [@ANCHOR: hams_net_core_boundary_verdict_enum]
+// Tests [@ANCHOR: hams_net_core_boundary_proto_enum]
+// Tests [@ANCHOR: hams_net_core_boundary_config_struct]
 #[test]
 fn decisions_match_the_rendered_chain() {
     for case in vectors()["configs"].as_array().unwrap() {

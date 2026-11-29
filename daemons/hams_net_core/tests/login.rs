@@ -38,6 +38,8 @@ fn text(b: Vec<u8>) -> String {
 // Tests [@ANCHOR: hams_net_core_login_issue]
 // Tests [@ANCHOR: hams_net_core_login_audience]
 // Tests [@ANCHOR: hams_net_core_login_respond]
+// Tests [@ANCHOR: hams_net_core_login_session_refused_struct]
+// Tests [@ANCHOR: hams_net_core_login_issue_error_enum]
 #[test]
 fn challenge_then_answer_signs_in_once() {
     let (c, ch) = (Fake::default(), Challenges::default());

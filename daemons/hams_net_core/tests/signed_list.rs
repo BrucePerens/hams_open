@@ -21,6 +21,7 @@ fn list(payload: &str, sig: &str) -> String {
 
 // Tests [@ANCHOR: hams_net_core_signed_list_verify_list]
 // Tests [@ANCHOR: hams_net_core_signed_list_list_error]
+// Tests [@ANCHOR: hams_net_core_crypto_bad_key_struct]
 #[test]
 fn good_list_yields_the_whitelist_and_bad_ones_are_refused() {
     let c = Fake::default();

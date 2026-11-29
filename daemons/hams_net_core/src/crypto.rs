@@ -4,6 +4,7 @@
 
 /// The key given to [`Crypto::ed25519_verify`] cannot be used (wrong length or not a point).
 #[derive(Debug, PartialEq, Eq)]
+// [@ANCHOR: hams_net_core_crypto_bad_key_struct]
 pub struct BadKey;
 
 /// Primitives the DANE, signed-list and login code call.

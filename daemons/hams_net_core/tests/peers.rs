@@ -54,6 +54,8 @@ fn records(v: &Value) -> Vec<(Record, Option<Ipv6Addr>)> {
 // Tests [@ANCHOR: hams_net_core_peers_new]
 // Tests [@ANCHOR: hams_net_core_peers_on_packet]
 // Tests [@ANCHOR: hams_net_core_peers_expire]
+// Tests [@ANCHOR: hams_net_core_peers_table_struct]
+// Tests [@ANCHOR: hams_net_core_peers_link_type_enum]
 #[test]
 fn scenario_matches_the_python_peer_table() {
     let v: Value = serde_json::from_str(include_str!("vectors/peers.json")).unwrap();

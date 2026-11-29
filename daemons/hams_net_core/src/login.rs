@@ -29,6 +29,7 @@ const MAX_PENDING: usize = 1024;
 
 /// Why [`Challenges::issue`] could not hand out a nonce.
 #[derive(Debug, PartialEq, Eq)]
+// [@ANCHOR: hams_net_core_login_issue_error_enum]
 pub enum IssueError {
     /// The system random generator failed.
     Random,
@@ -89,6 +90,7 @@ pub trait SessionOpener {
 
 /// The session could not be opened.
 #[derive(Debug, PartialEq, Eq)]
+// [@ANCHOR: hams_net_core_login_session_refused_struct]
 pub struct SessionRefused;
 
 // [@ANCHOR: hams_net_core_login_audience]

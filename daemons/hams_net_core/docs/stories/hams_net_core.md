@@ -55,3 +55,209 @@ Run `tools/cross_build.sh` (optional target list) to build a small probe binary 
 - [@ANCHOR: hams_net_core_deprecation_accept_gossip] `accept_gossip(crypto, reply)`: applies a neighbour's reply line by line with the same checks as a document from hams.com; bad or non-fitting lines are skipped.
 - [@ANCHOR: hams_net_core_deprecation_verified] The payload of a signed document only when its key number matches the enrolled key and the Ed25519 signature verifies.
 - [@ANCHOR: hams_net_core_deprecation_entries_of] Reads the listed entries of a document; a revoked member certificate is kept as `cert:ISSUER:SERIAL`, an entry with an odd serial or issuer is dropped.
+
+### `Config` [@ANCHOR: hams_net_core_boundary_config_struct]
+
+**Purpose.** The ports a member node allows toward an RF interface, where encryption is forbidden (47 CFR 97.113(a)(4)). `check` refuses a config that would allow an encrypted service, and `decide` judges one flow against it. Same defaults as the router's `ham_boundary.DEFAULTS`.
+
+**Definition.** `struct Config` in `daemons/hams_net_core/src/boundary.rs`.
+
+| Field | Type | Meaning |
+|---|---|---|
+| `wg_port` | `u16` | WireGuard overlay listen port (always counted as encrypted UDP). |
+| `ham_tls_port` | `u16` | Integrity-only TLS port (ham_tls). |
+| `plain_tcp_ports` | `Vec<u16>` | Readable TCP services allowed toward RF. |
+| `plain_udp_ports` | `Vec<u16>` | Readable UDP services allowed toward RF. |
+
+**Notes.** `Default` gives WireGuard 51820, ham_tls 8443, plain TCP 80 and plain UDP 53. Plain data, owned by the caller, no locking.
+
+### `Proto` [@ANCHOR: hams_net_core_boundary_proto_enum]
+
+**Purpose.** The kind of one flow as seen at the forwarding point, the input to `decide` beside the `Config`.
+
+**Definition.** `enum Proto` in `daemons/hams_net_core/src/boundary.rs`.
+
+| Variant | Type | Meaning |
+|---|---|---|
+| `Tcp` | `(u16)` | TCP to a destination port. |
+| `Udp` | `(u16)` | UDP to a destination port. |
+| `IcmpEcho` | `` | ICMP echo request. |
+| `Icmpv6Echo` | `` | ICMPv6 echo request. |
+| `Esp` | `` | IPsec ESP (payload encryption). |
+| `Other` | `` | Any other protocol or ICMP type. |
+
+**Notes.** `Copy`; `Other` stands for any protocol or ICMP type not named, which is never forwarded.
+
+### `Verdict` [@ANCHOR: hams_net_core_boundary_verdict_enum]
+
+**Purpose.** The outcome `decide` returns for one packet: whether it may go on the RF interface and, if not, why.
+
+**Definition.** `enum Verdict` in `daemons/hams_net_core/src/boundary.rs`.
+
+| Variant | Type | Meaning |
+|---|---|---|
+| `Forward` | `` | May go on the interface. |
+| `RefusedEncrypted` | `` | Refused because it is (or looks like) encrypted. |
+| `RefusedOther` | `` | Refused because it is not on the allow list. |
+
+**Notes.** `Copy`. Only `Forward` lets the packet through; the two refusals differ so the platform can count encrypted attempts separately from ordinary denials.
+
+### `BadKey` [@ANCHOR: hams_net_core_crypto_bad_key_struct]
+
+**Purpose.** The error `Crypto::ed25519_verify` returns when the key it was given cannot be used (not 32 bytes, or not a point on the curve), as opposed to a signature that merely does not verify.
+
+**Definition.** `struct BadKey` in `daemons/hams_net_core/src/crypto.rs`.
+
+It has no fields.
+
+**Notes.** A unit struct with no fields; `Debug`, `PartialEq`, `Eq`. The callers (signed-list and deprecation checks) treat it as a refusal and never as success.
+
+### `Entry` [@ANCHOR: hams_net_core_deprecation_entry_struct]
+
+**Purpose.** One listed key of the signed deprecation list: a router peer that has been withdrawn, or a revoked member certificate.
+
+**Definition.** `struct Entry` in `daemons/hams_net_core/src/deprecation.rs`.
+
+| Field | Type | Meaning |
+|---|---|---|
+| `key` | `String` | WireGuard public key, or `cert:ISSUER_SHA256:SERIAL`. |
+| `prefixes` | `Vec<String>` | Prefixes of the router, empty for a certificate. |
+
+**Notes.** `Debug`, `Clone`, `PartialEq`, `Eq`. A certificate entry is `cert:ISSUER_SHA256:SERIAL` and has no prefixes; `entries_of` builds it only when both parts are plain alphanumerics, so a malformed one is dropped, not stored.
+
+### `Change` [@ANCHOR: hams_net_core_deprecation_change_struct]
+
+**Purpose.** What one signed document changed in the list, for the platform to enforce: it evicts and blocks `added` and lifts `removed`.
+
+**Definition.** `struct Change` in `daemons/hams_net_core/src/deprecation.rs`.
+
+| Field | Type | Meaning |
+|---|---|---|
+| `added` | `Vec<Entry>` | Entries newly listed. |
+| `removed` | `Vec<Entry>` | Entries no longer listed. |
+
+**Notes.** `Debug`, `Default`, `PartialEq`, `Eq`. `Default` is an empty change, which is what a document that changes nothing yields.
+
+### `Line` [@ANCHOR: hams_net_core_deprecation_line_struct]
+
+**Purpose.** One signed document kept in the chain a node hands to its neighbours, so a neighbour that is behind can replay the same signed lines.
+
+**Definition.** `struct Line` in `daemons/hams_net_core/src/deprecation.rs`.
+
+| Field | Type | Meaning |
+|---|---|---|
+| `full` | `bool` | True for a full list, false for a delta. |
+| `from` | `u64` | For a delta, the sequence number it applies on top of; 0 for a full list. |
+| `body` | `String` | The base64 document body exactly as received. |
+| `sig` | `String` | The base64 usign signature exactly as received. |
+
+**Notes.** Private to the module; never changed after it is stored. A full list clears the earlier chain.
+
+### `DeprecationList` [@ANCHOR: hams_net_core_deprecation_list_struct]
+
+**Purpose.** The held deprecation list of one node: the trusted signing key, the sequence number reached, the entries now listed and the chain of signed documents that produced them (for gossip on tcp 5710).
+
+**Definition.** `struct DeprecationList` in `daemons/hams_net_core/src/deprecation.rs`.
+
+| Field | Type | Meaning |
+|---|---|---|
+| `key` | `Vec<u8>` | The 32 raw bytes of the trusted Ed25519 public key, from the enrolment usign key line. |
+| `keynum` | `Vec<u8>` | The 8-byte key number of that usign key, which every signature must carry. |
+| `seq` | `u64` | The sequence number of the last document applied; 0 before any. |
+| `entries` | `BTreeMap<String, Entry>` | The listed entries by key. |
+| `chain` | `Vec<Line>` | The signed documents applied since the last full list, in order, replayed to a neighbour that is behind. |
+
+**Notes.** Not shared: `apply` and `accept_gossip` take `&mut self`, so the caller serialises them. A document is accepted only if its signature verifies under the trusted key and its sequence rules hold, so a neighbour cannot make the node list or unlist anything.
+
+### `Prefix60` [@ANCHOR: hams_net_core_directory_prefix60_struct]
+
+**Purpose.** A member's IPv6 /60 with the host bits zero, held as the 128-bit number of its address.
+
+**Definition.** `struct Prefix60` in `daemons/hams_net_core/src/directory.rs`.
+
+| Field | Type | Meaning |
+|---|---|---|
+| `0` | `u128` | The address as a 128-bit integer; the low 68 bits are always zero. |
+
+**Notes.** `Copy`. Made only by `Prefix60::parse`, which refuses any other length or set host bits, so every value in existence is a valid /60.
+
+### `Record` [@ANCHOR: hams_net_core_directory_record_struct]
+
+**Purpose.** One directory record: how to reach a member, as the members-only directory returns it.
+
+**Definition.** `struct Record` in `daemons/hams_net_core/src/directory.rs`.
+
+| Field | Type | Meaning |
+|---|---|---|
+| `callsign` | `String` | The member's callsign. |
+| `prefix60` | `Prefix60` | The member's /60. |
+| `public_key` | `String` | WireGuard public key. |
+| `endpoint` | `String` | `host:port` of the WireGuard endpoint. |
+| `interest` | `Vec<String>` | Interest set (callsigns and call-area digits). |
+
+**Notes.** `Debug`, `Clone`, `PartialEq`, `Eq`; owned by the caller. The interest set is advisory and plays no part in routing.
+
+### `IssueError` [@ANCHOR: hams_net_core_login_issue_error_enum]
+
+**Purpose.** Why `Challenges::issue` could not hand out a nonce for the login challenge.
+
+**Definition.** `enum IssueError` in `daemons/hams_net_core/src/login.rs`.
+
+| Variant | Type | Meaning |
+|---|---|---|
+| `Random` | `` | The system random generator failed. |
+| `Full` | `` | Too many unanswered challenges (or the table is unusable). |
+
+**Notes.** `Debug`, `PartialEq`, `Eq`. Both are a refusal to log in now; `Full` bounds memory (at most 1024 unanswered challenges, each valid 120 s).
+
+### `SessionRefused` [@ANCHOR: hams_net_core_login_session_refused_struct]
+
+**Purpose.** The error a `SessionOpener` returns when it cannot open the session for a verified login, so the proxy answers the member with a refusal.
+
+**Definition.** `struct SessionRefused` in `daemons/hams_net_core/src/login.rs`.
+
+It has no fields.
+
+**Notes.** A unit struct with no fields; `Debug`, `PartialEq`, `Eq`.
+
+### `LinkType` [@ANCHOR: hams_net_core_peers_link_type_enum]
+
+**Purpose.** The kind of link a `PeerTable` is made for: on an RF link no WireGuard peers are ever made.
+
+**Definition.** `enum LinkType` in `daemons/hams_net_core/src/peers.rs`.
+
+| Variant | Type | Meaning |
+|---|---|---|
+| `Internet` | `` | An internet link: peers allowed. |
+| `Rf` | `` | An RF link: never. |
+
+**Notes.** `Copy`. `PeerTable::new` refuses `Rf` (47 CFR 97.113(a)(4)), so an RF interface can never hold an encrypted overlay peer.
+
+### `PeerTable` [@ANCHOR: hams_net_core_peers_table_struct]
+
+**Purpose.** WireGuard peers made on demand on one internet interface: a packet to an unknown member /60 triggers a directory lookup and adds the peer, idle peers are removed, and a destination the directory did not know is not asked about again for a minute.
+
+**Definition.** `struct PeerTable` in `daemons/hams_net_core/src/peers.rs`.
+
+| Field | Type | Meaning |
+|---|---|---|
+| `lookup` | `L` | The directory lookup the platform supplies: the record whose /60 holds an address, or none. |
+| `wg` | `W` | The platform's WireGuard backend that adds and removes peers. |
+| `interface` | `String` | The interface name the peers are made on. |
+| `idle` | `f64` | Seconds without traffic after which a peer is removed (600 by default). |
+| `peers` | `Vec<(String, Prefix60, f64)>` | The live peers: public key, /60 and time of last use. |
+| `refused` | `Vec<(Ipv6Addr, f64)>` | Destinations the directory did not know, with the time they were refused. |
+
+**Notes.** Generic over the backend and the lookup so tests use fakes. Not thread safe: the platform calls it from one task, or wraps it in a lock as `hams_net_ffi` does.
+
+### `Block` [@ANCHOR: hams_net_core_siit_block_struct]
+
+**Purpose.** A translation block: the IPv6 /48 in which IPv4 hosts are embedded for the stateless SIIT mapping.
+
+**Definition.** `struct Block` in `daemons/hams_net_core/src/siit.rs`.
+
+| Field | Type | Meaning |
+|---|---|---|
+| `0` | `u128` | The block as a 128-bit integer; only the top 48 bits are kept. |
+
+**Notes.** `Copy`. Made only by `Block::parse`, which refuses another length and any block overlapping 64:ff9b::/96.

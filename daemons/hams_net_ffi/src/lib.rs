@@ -18,6 +18,7 @@ pub use wg::*;
 
 /// Every failure the core reports, with its message.
 #[derive(Debug, uniffi::Error)]
+// [@ANCHOR: hams_net_ffi_net_error_enum]
 pub enum NetError {
     /// The core refused (bad address, RF link, backend error ...).
     Refused {
@@ -50,6 +51,7 @@ pub fn siit_embed(block: String, domain: u16, ipv4: String) -> Result<String, Ne
 
 /// Result of `siit_extract`.
 #[derive(uniffi::Record)]
+// [@ANCHOR: hams_net_ffi_siit_host_struct]
 pub struct SiitHost {
     /// The domain number.
     pub domain: u16,
@@ -74,6 +76,7 @@ pub fn siit_extract(block: String, address: String) -> Result<SiitHost, NetError
 
 /// A directory record as the platform sees it.
 #[derive(uniffi::Record)]
+// [@ANCHOR: hams_net_ffi_directory_record_struct]
 pub struct DirectoryRecord {
     /// The member's callsign.
     pub callsign: String,
@@ -101,6 +104,7 @@ pub trait WireGuard: Send + Sync {
     fn remove_peer(&self, interface: String, public_key: String);
 }
 
+// [@ANCHOR: hams_net_ffi_foreign_wg_struct]
 struct ForeignWg(Arc<dyn WireGuard>);
 
 impl Wg for ForeignWg {
@@ -115,10 +119,12 @@ impl Wg for ForeignWg {
     }
 }
 
+// [@ANCHOR: hams_net_ffi_lookup_type]
 type Lookup = Box<dyn FnMut(Ipv6Addr) -> Option<Record> + Send>;
 
 /// On-demand WireGuard peers (see `hams_net_core::peers`).
 #[derive(uniffi::Object)]
+// [@ANCHOR: hams_net_ffi_peer_table_struct]
 pub struct PeerTable(Mutex<CoreTable<ForeignWg, Lookup>>);
 
 #[uniffi::export]
@@ -185,6 +191,7 @@ pub trait PlatformCrypto: Send + Sync {
     fn base64_decode(&self, text: String) -> Vec<u8>;
 }
 
+// [@ANCHOR: hams_net_ffi_foreign_crypto_struct]
 struct ForeignCrypto(Arc<dyn PlatformCrypto>);
 
 impl Crypto for ForeignCrypto {
@@ -216,6 +223,7 @@ impl Crypto for ForeignCrypto {
 
 /// One listed key as the platform sees it.
 #[derive(uniffi::Record)]
+// [@ANCHOR: hams_net_ffi_listed_key_struct]
 pub struct ListedKey {
     /// WireGuard public key, or `cert:ISSUER:SERIAL` for a revoked member certificate.
     pub key: String,
@@ -225,6 +233,7 @@ pub struct ListedKey {
 
 /// What a signed document changed: the platform evicts and blocks `added` and lifts `removed`.
 #[derive(uniffi::Record)]
+// [@ANCHOR: hams_net_ffi_list_change_struct]
 pub struct ListChange {
     /// Newly listed.
     pub added: Vec<ListedKey>,
@@ -251,6 +260,7 @@ fn list_change(c: DepChange) -> ListChange {
 /// The signed deprecation list and its gossip (see `hams_net_core::deprecation`). The platform fetches documents from hams.com
 /// or a neighbour (tcp 5710), passes them in, and enforces the returned changes.
 #[derive(uniffi::Object)]
+// [@ANCHOR: hams_net_ffi_deprecation_list_struct]
 pub struct DeprecationList {
     crypto: ForeignCrypto,
     list: Mutex<CoreList>,

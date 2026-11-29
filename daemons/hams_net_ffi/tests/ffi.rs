@@ -28,6 +28,18 @@ impl WireGuard for Wg {
 
 // Tests [@ANCHOR: hams_net_ffi_siit_embed]
 // Tests [@ANCHOR: hams_net_ffi_siit_extract]
+// Tests [@ANCHOR: hams_net_ffi_wg_session_struct]
+// Tests [@ANCHOR: hams_net_ffi_wg_received_struct]
+// Tests [@ANCHOR: hams_net_ffi_deprecation_list_struct]
+// Tests [@ANCHOR: hams_net_ffi_list_change_struct]
+// Tests [@ANCHOR: hams_net_ffi_listed_key_struct]
+// Tests [@ANCHOR: hams_net_ffi_foreign_crypto_struct]
+// Tests [@ANCHOR: hams_net_ffi_peer_table_struct]
+// Tests [@ANCHOR: hams_net_ffi_lookup_type]
+// Tests [@ANCHOR: hams_net_ffi_foreign_wg_struct]
+// Tests [@ANCHOR: hams_net_ffi_directory_record_struct]
+// Tests [@ANCHOR: hams_net_ffi_siit_host_struct]
+// Tests [@ANCHOR: hams_net_ffi_net_error_enum]
 #[test]
 fn siit_round_trips_and_refuses_a_bad_block() {
     let v6 = siit_embed("2001:db8:1::/48".into(), 7, "10.1.2.3".into()).unwrap();
