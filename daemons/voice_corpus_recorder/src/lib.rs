@@ -18,3 +18,6 @@ pub mod ft8log;
 pub mod run;
 pub mod segment;
 pub mod utc;
+
+#[cfg(test)]
+mod testdir;

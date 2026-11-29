@@ -206,7 +206,7 @@ mod tests {
 
     #[test]
     fn a_segment_is_a_valid_wav_with_a_sidecar_and_a_short_one_is_deleted() {
-        let dir = std::env::temp_dir().join(format!("vcr_seg_{}", std::process::id()));
+        let dir = crate::testdir::TestDir::new("seg");
         let origin = Origin {
             site: "test".into(),
             receiver: "fake".into(),
@@ -236,6 +236,5 @@ mod tests {
         assert_eq!(short.finish(&origin, None, 2.0, false).unwrap(), None);
         assert!(!p.exists());
         assert_eq!(file_name(Path::new("/a/b.wav")), "b.wav");
-        std::fs::remove_dir_all(&dir).unwrap();
     }
 }
