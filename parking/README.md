@@ -42,3 +42,7 @@ loopback) are never classified, so the backend works for them as usual. Bulk cha
 ## Tests
 
 `parking/tests` (run with the project's Hams test base classes).
+
+## Secret from the secret store (group `parking`)
+
+When the host option `hams_module_secrets_from_store` (odoo.conf) lists `parking`, `parking.form_secret` is served from the secret store under that name and the database row holds only a marker; with the option off nothing changes. Page: `zero_sudo/docs/stories/secret_store_tier_a.md`, "Module secrets".
