@@ -8,6 +8,7 @@ use openssl::rand::rand_bytes;
 use openssl::sign::Verifier;
 
 /// The core's primitives from the system OpenSSL.
+// [@ANCHOR: ham_proxy_openssl_crypto_struct]
 pub struct OpensslCrypto;
 
 impl Crypto for OpensslCrypto {

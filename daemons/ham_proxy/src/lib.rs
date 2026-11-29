@@ -53,6 +53,7 @@ pub(crate) fn limit_idle(tcp: &TcpStream) -> io::Result<()> {
 }
 
 /// One of the [`MAX_CONNECTIONS`] connection slots; given back on drop.
+// [@ANCHOR: ham_proxy_slot_struct]
 pub struct Slot(());
 
 impl Drop for Slot {

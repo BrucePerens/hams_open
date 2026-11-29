@@ -29,6 +29,7 @@ const MAX_SESSIONS: usize = 4096;
 
 /// Why a request's session proof was refused.
 #[derive(Debug, PartialEq, Eq)]
+// [@ANCHOR: ham_proxy_session_refusal_enum]
 pub enum Refusal {
     /// A session header is missing or malformed.
     Malformed,
@@ -42,6 +43,7 @@ pub enum Refusal {
     Replay,
 }
 
+// [@ANCHOR: ham_proxy_session_struct]
 struct Session {
     key: Vec<u8>,
     callsign: String,
@@ -51,6 +53,7 @@ struct Session {
 
 /// The logged-in sessions.
 #[derive(Default)]
+// [@ANCHOR: ham_proxy_sessions_struct]
 pub struct Sessions(Mutex<HashMap<String, Session>>);
 
 fn hex(b: &[u8]) -> String {

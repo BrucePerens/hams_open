@@ -10,6 +10,7 @@ use std::process::Command;
 use std::sync::{Arc, Mutex};
 use std::thread;
 
+// Tests [@ANCHOR: ham_proxy_policy_struct]
 #[test]
 fn whitelist_permits_ham_listed_and_subdomains_only() {
     let w = Whitelist::parse("# sites\nExample.org\n\n*.news.example # all\n");

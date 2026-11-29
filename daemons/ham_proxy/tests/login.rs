@@ -85,6 +85,8 @@ fn login_url(serial: &str, nonce: &str, sig: &str) -> String {
     format!("/.ham/login?serial={serial}&nonce={nonce}&sig={sig}")
 }
 
+// Tests [@ANCHOR: ham_proxy_login_http_answer_enum]
+// Tests [@ANCHOR: ham_proxy_login_challenges_struct]
 #[test]
 fn a_signed_challenge_logs_in() {
     let (key, ch) = (keypair(), Challenges::default());

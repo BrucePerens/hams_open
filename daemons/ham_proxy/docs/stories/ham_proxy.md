@@ -129,3 +129,137 @@ With `--verify HOST:PORT` the proxy checks `/.ham/login` with hams.com first; wi
 - [@ANCHOR: ham_proxy_local_forget] A certificate hams.com refuses is deleted from the cache so it cannot log in later while offline.
 - [@ANCHOR: ham_proxy_login_answer_from_reply] `answer_from_reply` turns hams.com's HTTP reply into an answer: only no reply or a 502/503/504 is `Unreachable` (the offline check may run); every other reply that is not a clean success, including errors and garbage, is `Refused`, so a client cannot reach the offline check by making hams.com answer badly.
 - [@ANCHOR: ham_proxy_local_crl_revoked] With `--crl PEM` (the identity CRL the node's mTLS gate keeps), a cached certificate listed on the CRL is refused offline; checked with `openssl verify -crl_check_all`, and only while the CRL's nextUpdate is in the future (a stale or missing CRL is ignored so nobody is locked out by an old file).
+
+### `OpensslCrypto` [@ANCHOR: ham_proxy_openssl_crypto_struct]
+
+**Purpose.** The proxy's implementation of the core `Crypto` trait on the system OpenSSL: SHA-256 and SHA-512, Ed25519 verification, base64 and the random bytes the DANE, signed-list and login code call. Nothing here encrypts.
+
+**Definition.** `struct OpensslCrypto` in `daemons/ham_proxy/src/crypto.rs`.
+
+It has no fields.
+
+**Notes.** A unit struct with no fields and no state, so it is free to copy around and shared by every thread. A failure of OpenSSL is returned as none or a refusal, never a panic.
+
+### `Slot` [@ANCHOR: ham_proxy_slot_struct]
+
+**Purpose.** One of the `MAX_CONNECTIONS` connection slots of the proxy: holding it means a connection is being served, and dropping it gives the slot back.
+
+**Definition.** `struct Slot` in `daemons/ham_proxy/src/lib.rs`.
+
+| Field | Type | Meaning |
+|---|---|---|
+| `0` | `(` | A private unit, so a slot can be made only by `try_slot`. |
+
+**Notes.** Dropping the value decrements the global count of open connections, even on a panic, so a crashed connection thread cannot leak its slot. It is not `Clone`.
+
+### `Challenges` [@ANCHOR: ham_proxy_login_challenges_struct]
+
+**Purpose.** The proxy's table of logins in progress: the core's outstanding nonces (each valid 120 s) and the sessions that logins which sent an ephemeral key have opened.
+
+**Definition.** `struct Challenges` in `daemons/ham_proxy/src/login.rs`.
+
+| Field | Type | Meaning |
+|---|---|---|
+| `core` | `hams_net_core::login::Challenges` | The core challenge table: nonce to issue time, bounded to 1024. |
+| `sessions` | `Sessions` | The sessions opened by a login that sent an `epk`, used to check each later request's signature. |
+
+**Notes.** `Default` gives an empty table. Methods take `&self` and lock inside, so one table is shared by all connection threads.
+
+### `HttpAnswer` [@ANCHOR: ham_proxy_login_http_answer_enum]
+
+**Purpose.** What hams.com answered when asked to vouch for a login, keeping "no answer" apart from "answered no" so the offline fallback is used only when hams.com could not be reached.
+
+**Definition.** `enum HttpAnswer` in `daemons/ham_proxy/src/login.rs`.
+
+| Variant | Type | Meaning |
+|---|---|---|
+| `Unreachable` | `` | hams.com could not be reached or did not answer sensibly. |
+| `Refused` | `` | hams.com answered and refused. |
+| `Member` | `{` | hams.com vouched for the member; `certificate_pem` is the member's public certificate when it sent one. |
+
+**Notes.** `Unreachable` lets `FallbackVerifier` try the offline check; `Refused` never does. A `Member` answer carries the certificate so the proxy can cache it for the next outage.
+
+### `LocalVerifier` [@ANCHOR: ham_proxy_local_verifier_struct]
+
+**Purpose.** The offline check of a login: verifies the signature against a member certificate cached on this node, with the CA chain, the validity dates (30 days of grace), the deprecation list and the CRL.
+
+**Definition.** `struct LocalVerifier` in `daemons/ham_proxy/src/member_local.rs`.
+
+| Field | Type | Meaning |
+|---|---|---|
+| `dir` | `PathBuf` | Directory of `SERIAL.pem` member certificates (lower-case hex serial). |
+| `ca_pem` | `PathBuf` | The pinned member CA certificates (PEM, one or more). |
+| `deprecation` | `Option<PathBuf>` | The signed deprecation list (`cert:ISSUER_SHA256:SERIAL` lines), if the node has one. |
+| `crl` | `Option<PathBuf>` | The identity CA's CRL (PEM) as the node's mTLS gate keeps it; used only while its nextUpdate is in the future. |
+
+**Notes.** Plain configuration with paths only; nothing is cached in memory, so each check re-reads the files. A serial that is not hex of 40 digits or less is refused before any file is opened.
+
+### `FallbackVerifier` [@ANCHOR: ham_proxy_fallback_verifier_struct]
+
+**Purpose.** The proxy's login verifier: asks hams.com first and falls back to the offline check only when hams.com cannot be reached.
+
+**Definition.** `struct FallbackVerifier` in `daemons/ham_proxy/src/member_local.rs`.
+
+| Field | Type | Meaning |
+|---|---|---|
+| `http` | `HttpVerifier` | The authoritative check. |
+| `local` | `Option<LocalVerifier>` | The offline check and certificate cache; `None` keeps the old behaviour (a refusal when hams.com is down). |
+
+**Notes.** Implements the core `Verifier`. A refusal from hams.com is final and is never overridden by the offline check; a vouched certificate is remembered by `local` for later outages.
+
+### `Policy` [@ANCHOR: ham_proxy_policy_struct]
+
+**Purpose.** The ham-side policy of one proxy: the whitelist of allowed sites and the log that records the station-identification line for each request.
+
+**Definition.** `struct Policy` in `daemons/ham_proxy/src/policy.rs`.
+
+| Field | Type | Meaning |
+|---|---|---|
+| `whitelist` | `RwLock<Whitelist>` | The allowed sites, replaceable while running behind a read-write lock. |
+| `callsign` | `String` | The station callsign written into every log line (never empty). |
+| `log` | `Mutex<Box<dyn Write + Send>>` | The sink the log lines are written to, one writer at a time. |
+
+**Notes.** Made only by `Policy::new`, which refuses an empty callsign. Shared by the connection threads.
+
+### `Refusal` [@ANCHOR: ham_proxy_session_refusal_enum]
+
+**Purpose.** Why a request's session proof was refused: the reason the proxy gives in its refusal.
+
+**Definition.** `enum Refusal` in `daemons/ham_proxy/src/session.rs`.
+
+| Variant | Type | Meaning |
+|---|---|---|
+| `Malformed` | `` | A session header is missing or malformed. |
+| `UnknownSession` | `` | No such session, or it expired. |
+| `Stale` | `` | Timestamp too far from now. |
+| `BadMac` | `` | The MAC does not match. |
+| `Replay` | `` | This nonce was already used in this session. |
+
+**Notes.** `Debug`, `PartialEq`, `Eq`. Each variant is one failed check, tried in this order: header, session, clock, MAC, replay.
+
+### `Session` [@ANCHOR: ham_proxy_session_struct]
+
+**Purpose.** One logged-in session: the key shared with the member's app, whose callsign it is, when it ends and the nonces already used.
+
+**Definition.** `struct Session` in `daemons/ham_proxy/src/session.rs`.
+
+| Field | Type | Meaning |
+|---|---|---|
+| `key` | `Vec<u8>` | The session key derived at login, used to compute and check each request's MAC. |
+| `callsign` | `String` | The member the session belongs to. |
+| `expires` | `u64` | Unix time at which the session ends (8 hours after login). |
+| `seen` | `HashMap<String, u64>` | Nonces already used in this session with the time of use, so a replayed request is refused; old ones are dropped. |
+
+**Notes.** Private; lives inside `Sessions` and is never copied out. The key is never logged.
+
+### `Sessions` [@ANCHOR: ham_proxy_sessions_struct]
+
+**Purpose.** The table of logged-in sessions of the proxy, by session id.
+
+**Definition.** `struct Sessions` in `daemons/ham_proxy/src/session.rs`.
+
+| Field | Type | Meaning |
+|---|---|---|
+| `0` | `Mutex<HashMap<String, Session>>` | The sessions by id behind one mutex; at most 4096 are held and expired ones are dropped first. |
+
+**Notes.** `Default` is empty. Shared by all connection threads, the lock held only for a lookup or an insert.
