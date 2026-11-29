@@ -4,7 +4,7 @@ summary: The order to use the tools in and what each returns.
 see_also: [instruments/usb_blaster/limits, tools/bench_jtag_scan]
 tools: [bench_jtag_scan, bench_jtag_sram_load, bench_jtag_flash_write]
 instrument: usb_blaster
-verified: measured on the dev box 2026-11-29 (cable detected and a read-only chain scan answered with one Altera device, IDCODE 0x028230dd, not in openFPGALoader 0.13.1's list; 2026-11-23 the same scan had TDO stuck at 0 with the board unpowered); everything else fixtures only
+verified: measured on the dev box 2026-11-29 (cable detected and a read-only chain scan answered with one Altera device, IDCODE 0x028230dd, identified as Cyclone IV GX EP4CGX30 from the OpenOCD cyclone-iv.cfg table (not in openFPGALoader's list); 2026-11-23 the same scan had TDO stuck at 0 with the board unpowered); everything else fixtures only
 ---
 
 # USB-Blaster operation
