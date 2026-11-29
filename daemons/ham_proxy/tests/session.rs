@@ -101,6 +101,9 @@ fn keypair() -> EcKey<Private> {
     EcKey::generate(&group()).unwrap()
 }
 
+// Tests [@ANCHOR: ham_proxy_sessions_struct]
+// Tests [@ANCHOR: ham_proxy_session_struct]
+// Tests [@ANCHOR: ham_proxy_session_refusal_enum]
 #[test]
 fn a_request_with_the_session_mac_is_accepted_and_names_the_member() {
     // Tests [@ANCHOR: ham_proxy_session_open]

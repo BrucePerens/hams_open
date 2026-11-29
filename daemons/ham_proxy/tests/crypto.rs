@@ -7,6 +7,7 @@ use openssl::pkey::PKey;
 use openssl::sign::Signer;
 
 // Tests [@ANCHOR: ham_proxy_openssl_ed25519_verify]
+// Tests [@ANCHOR: ham_proxy_openssl_crypto_struct]
 #[test]
 fn ed25519_accepts_a_good_signature_only() {
     let k = PKey::generate_ed25519().unwrap();

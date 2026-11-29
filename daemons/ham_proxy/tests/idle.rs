@@ -5,6 +5,7 @@ use ham_proxy::policy::{Policy, Whitelist};
 use ham_proxy::{set_idle_timeout, try_slot, MAX_CONNECTIONS};
 use std::net::{TcpListener, TcpStream};
 
+// Tests [@ANCHOR: ham_proxy_slot_struct]
 #[test]
 // Tests [@ANCHOR: ham_proxy_set_idle_timeout]
 // Tests [@ANCHOR: ham_proxy_limit_idle]

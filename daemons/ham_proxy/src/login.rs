@@ -13,6 +13,7 @@ pub use hams_net_core::login::{audience, Verifier, PATH, TTL_SECS};
 
 /// Outstanding challenges (the core's) plus the sessions opened by a login that sent an `epk`.
 #[derive(Default)]
+// [@ANCHOR: ham_proxy_login_challenges_struct]
 pub struct Challenges {
     core: hams_net_core::login::Challenges,
     /// Sessions opened by a login that sent an `epk` (see [`crate::session`]).
@@ -71,6 +72,7 @@ pub struct HttpVerifier {
 }
 
 /// What hams.com answered to a login check.
+// [@ANCHOR: ham_proxy_login_http_answer_enum]
 pub enum HttpAnswer {
     /// hams.com could not be reached or did not answer sensibly.
     Unreachable,

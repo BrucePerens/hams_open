@@ -25,6 +25,7 @@ pub const GRACE_SECONDS: i64 = 30 * 24 * 3600;
 const CALLSIGN_OIDS: [&str; 2] = ["1.3.6.1.4.1.66926.1.1", "1.3.6.1.4.1.12348.1.1"];
 
 /// Checks a login signature against a cached member certificate, offline.
+// [@ANCHOR: ham_proxy_local_verifier_struct]
 pub struct LocalVerifier {
     /// Directory of `SERIAL.pem` member certificates (lower-case hex serial).
     pub dir: PathBuf,
@@ -252,6 +253,7 @@ impl Verifier for LocalVerifier {
 }
 
 /// hams.com first, the local check when hams.com cannot be reached.
+// [@ANCHOR: ham_proxy_fallback_verifier_struct]
 pub struct FallbackVerifier {
     /// The authoritative check.
     pub http: HttpVerifier,

@@ -132,6 +132,8 @@ impl Fixture {
 // Tests [@ANCHOR: ham_proxy_local_verify]
 // Tests [@ANCHOR: ham_proxy_local_chain_ok]
 // Tests [@ANCHOR: ham_proxy_local_dates_ok]
+// Tests [@ANCHOR: ham_proxy_fallback_verifier_struct]
+// Tests [@ANCHOR: ham_proxy_local_verifier_struct]
 #[test]
 fn a_valid_cached_certificate_logs_in_with_no_hams_com() {
     let f = fixture();

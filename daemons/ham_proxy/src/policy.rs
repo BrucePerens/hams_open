@@ -7,6 +7,7 @@ use std::sync::{Mutex, RwLock};
 pub use hams_net_core::policy::{format_utc, log_line, Whitelist};
 
 /// Whitelist plus the station-ID log sink for one proxy.
+// [@ANCHOR: ham_proxy_policy_struct]
 pub struct Policy {
     whitelist: RwLock<Whitelist>,
     callsign: String,
