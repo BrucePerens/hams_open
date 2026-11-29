@@ -2062,7 +2062,7 @@ impl VirtualRig {
             ("AN", data) => match data.parse::<u16>() {
                 Ok(p)
                     if data.len() == 1
-                        && (1..=u16::from(self.desc.levels.antenna_ports.min(2))).contains(&p) =>
+                        && (1..=u16::from(self.desc.levels.antenna_ports.min(3))).contains(&p) =>
                 {
                     self.state.levels.insert(Level::Antenna, p);
                     None

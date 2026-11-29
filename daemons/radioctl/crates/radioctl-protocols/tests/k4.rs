@@ -179,3 +179,26 @@ fn a_k41_id_text_is_not_a_model_number() {
         );
     }
 }
+
+// Tests [@ANCHOR: radioctl_elecraft_engine_encode]
+// Tests [@ANCHOR: radioctl_virtual_elecraft_command]
+#[test]
+fn the_k4_selects_and_reads_antenna_one_to_three_with_an() {
+    use radioctl_core::units::Level;
+    let desc = description();
+    let mut engine = ElecraftEngine::new(desc.clone()).expect("engine");
+    let mut rig = VirtualRig::from_description(&desc).expect("rig");
+    assert_eq!(
+        engine
+            .encode(&Op::SetLevel(Level::Antenna, 3))
+            .expect("encode")
+            .bytes,
+        b"AN3;"
+    );
+    exchange(&mut engine, &mut rig, Op::SetLevel(Level::Antenna, 3));
+    seen(
+        exchange(&mut engine, &mut rig, Op::GetLevel(Level::Antenna)),
+        Observation::Level(Level::Antenna, 3),
+    );
+    assert!(engine.encode(&Op::SetLevel(Level::Antenna, 4)).is_err());
+}
