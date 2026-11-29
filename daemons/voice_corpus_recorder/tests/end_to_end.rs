@@ -15,6 +15,9 @@
 
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
+#[path = "../src/testdir.rs"]
+mod testdir;
+
 use radiod_client::tlv::{parse, ty, Kind};
 use socket2::{Domain, Protocol, Socket, Type};
 use std::collections::HashMap;
@@ -170,7 +173,7 @@ fn records_a_voice_segment_from_the_spectrum_and_cleans_up() {
         Ipv4Addr::new(239, 255, 92, 7),
     );
     let (chans, fake_stop) = fake((sg, port), (dg, port + 1));
-    let out = std::env::temp_dir().join(format!("vcr_e2e_{}", std::process::id()));
+    let out = testdir::TestDir::new("e2e");
     let cfg = config::parse(&serde_json::json!({
         "status_group": sg.to_string(), "status_port": port, "data_group": dg.to_string(), "data_port": port + 1,
         "out_dir": out.to_str().unwrap(), "flac": false, "min_segment_s": 1, "min_free_gb": 0,
@@ -214,10 +217,10 @@ fn records_a_voice_segment_from_the_spectrum_and_cleans_up() {
     assert!(v["duration_s"].as_f64().unwrap() > 2.0, "{v}");
     let wav = std::fs::read(sides[0].with_extension("wav")).unwrap();
     assert_eq!(&wav[..4], b"RIFF");
-    std::fs::remove_dir_all(&out).unwrap();
     // The binary: --check prints the parsed configuration; no file is a usage error.
     let exe = env!("CARGO_BIN_EXE_voice_corpus_recorder");
-    let cfgfile = std::env::temp_dir().join(format!("vcr_e2e_{}.json", std::process::id()));
+    let cfgdir = testdir::TestDir::new("e2e_cfg");
+    let cfgfile = cfgdir.join("cfg.json");
     std::fs::write(&cfgfile, r#"{"site": "x"}"#).unwrap();
     let o = std::process::Command::new(exe)
         .arg("--check")
@@ -233,7 +236,6 @@ fn records_a_voice_segment_from_the_spectrum_and_cleans_up() {
             .code(),
         Some(2)
     );
-    std::fs::remove_file(&cfgfile).unwrap();
 }
 
 fn walk(d: &std::path::Path) -> Vec<std::path::PathBuf> {

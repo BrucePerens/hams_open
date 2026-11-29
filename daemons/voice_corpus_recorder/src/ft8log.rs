@@ -133,11 +133,10 @@ mod tests {
         assert!(decode_slot(&full, 12_000, "20m", 14_074_000.0).is_empty());
         // A slot with too little audio is dropped: only one packet in the slot starting at t0 + 15.
         assert!(b.push(t0 + 30.01, &pkt, 12_000).is_none());
-        let dir = std::env::temp_dir().join(format!("vcr_ft8_{}", std::process::id()));
+        let dir = crate::testdir::TestDir::new("ft8");
         append(&dir, t0, &[json!({"text": "CQ K6BP CM87"})]).unwrap();
         append(&dir, t0, &[]).unwrap();
         let text = std::fs::read_to_string(dir.join("ft8/2026-11-28.jsonl")).unwrap();
         assert_eq!(text, "{\"text\":\"CQ K6BP CM87\"}\n");
-        std::fs::remove_dir_all(&dir).unwrap();
     }
 }
