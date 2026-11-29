@@ -540,6 +540,16 @@ pub fn serve_one(
     clock: &mut dyn Clock,
 ) -> io::Result<String> {
     let instance = Instance::create(name, sddl, first)?;
+    serve_instance(&instance, state, clock)
+}
+
+// [@ANCHOR: relay_broker_windows_serve_instance]
+/// Serves one client on an instance that already exists.
+fn serve_instance(
+    instance: &Instance,
+    state: &mut State,
+    clock: &mut dyn Clock,
+) -> io::Result<String> {
     instance.connect()?;
     let mut file = instance.file();
     let mut header = [0u8; 4];
@@ -614,15 +624,24 @@ fn serve_forever(path: &Path) -> io::Result<()> {
     let mut clock = SystemClock;
     let mut first = true;
     loop {
-        match serve_one(PIPE_NAME, &sddl, first, &mut state, &mut clock) {
-            Ok(sid) => eprintln!("served {sid}"),
+        // Only a failure to create the pipe ends the service (a second broker on the name); a bad client is just dropped.
+        let instance = match Instance::create(PIPE_NAME, &sddl, first) {
+            Ok(i) => i,
             Err(e) if first => return Err(e),
+            Err(e) => {
+                eprintln!("pipe create failed: {e}");
+                std::thread::sleep(Duration::from_millis(100));
+                continue;
+            }
+        };
+        first = false;
+        match serve_instance(&instance, &mut state, &mut clock) {
+            Ok(sid) => eprintln!("served {sid}"),
             Err(e) => {
                 eprintln!("connection failed: {e}");
                 std::thread::sleep(Duration::from_millis(100));
             }
         }
-        first = false;
     }
 }
 
@@ -1008,6 +1027,7 @@ mod tests {
 
     // Tests [@ANCHOR: windows_instance_struct]
     // Tests [@ANCHOR: relay_broker_windows_serve_one]
+    // Tests [@ANCHOR: relay_broker_windows_serve_instance]
     // Tests [@ANCHOR: relay_broker_windows_instance_create]
     // Tests [@ANCHOR: relay_broker_windows_instance_connect]
     // Tests [@ANCHOR: relay_broker_windows_call]
