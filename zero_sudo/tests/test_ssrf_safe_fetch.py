@@ -428,6 +428,15 @@ class TestSsrfSafeFetch(HamsTransactionCase):
         self.assertEqual({type(h).__name__ for h in follows.handle_error["http"][301]}, {"HTTPRedirectHandler"})
         self.assertEqual({type(h).__name__ for h in refuses.handle_error["http"][301]}, {"_NoRedirectHandler"})
 
+    def test_the_default_context_also_trusts_the_listed_intermediate_cas(self):
+        # Tests [@ANCHOR: zero_sudo:ssrf_safe_fetch_default_context]
+        context = sf._default_context()
+        names = {dict(item[0] for item in cert["subject"])["commonName"] for cert in context.get_ca_certs()}
+        self.assertIn("Sectigo Public Server Authentication CA DV R36", names)
+        self.assertTrue(context.check_hostname)
+        self.assertEqual(context.verify_mode, ssl.CERT_REQUIRED)
+        self.assertIs(sf._SSRFSafeHTTPSHandler("label")._context.check_hostname, True)
+
     def test_urlopen_ssrf_safe_rejects_an_unsafe_hostname_before_connecting(self):
         # Tests [@ANCHOR: zero_sudo:ssrf_safe_fetch_urlopen_ssrf_safe]
         req = urllib.request.Request("https://internal-target.invalid/")
