@@ -4,7 +4,7 @@ summary: What the driver does with the USB-Blaster cable (USB 09fb:6001), its th
 see_also: [instruments/usb_blaster/setup, instruments/usb_blaster/limits, concepts/safety-tiers]
 tools: [bench_jtag_scan, bench_jtag_sram_load, bench_jtag_flash_write]
 instrument: usb_blaster
-verified: cable detected on the dev box 2026-11-23 (chain scan failed: TDO stuck at 0, board not powered or not wired); everything else fixtures only
+verified: measured on the dev box 2026-11-29 (cable detected and a read-only chain scan answered with one Altera device, IDCODE 0x028230dd, not in openFPGALoader 0.13.1's list; 2026-11-23 the same scan had TDO stuck at 0 with the board unpowered); everything else fixtures only
 ---
 
 # USB-Blaster overview
