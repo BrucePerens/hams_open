@@ -373,7 +373,7 @@ impl ElecraftEngine {
                 return Err(Self::unsupported("no such level on this rig"));
             }
             Op::SetLevel(Level::Antenna, port) => {
-                if *port < 1 || *port > u16::from(self.desc.levels.antenna_ports.min(2)) {
+                if *port < 1 || *port > u16::from(self.desc.levels.antenna_ports.min(3)) {
                     return Err(Self::unsupported("no such antenna port on this model"));
                 }
                 Self::set(format!("AN{port};"))
@@ -481,7 +481,7 @@ impl ElecraftEngine {
         }
         if name == "AN" {
             return number(1)
-                .filter(|p| (1..=u16::from(self.desc.levels.antenna_ports.min(2))).contains(p))
+                .filter(|p| (1..=u16::from(self.desc.levels.antenna_ports.min(3))).contains(p))
                 .map(|p| Observation::Level(Level::Antenna, p));
         }
         if let Some(level) = [

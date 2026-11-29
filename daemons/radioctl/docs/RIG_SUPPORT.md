@@ -24,8 +24,8 @@ Columns: **Tier** and **Family** are this tool's planning hints (not a statement
 
 | Verification level | Models |
 |---|---:|
-| unverified | 247 |
-| manual-checked | 65 |
+| unverified | 246 |
+| manual-checked | 66 |
 | transcript-checked | 0 |
 | hardware-verified | 1 |
 
@@ -215,7 +215,7 @@ Columns: **Tier** and **Family** are this tool's planning hints (not a statement
 | 3029 | Icom | IC-765 | A | icom_civ | civ | `icom-ic-765` | - | unverified | - | described |
 | 3062 | Icom | IC-7700 | A | icom_civ | civ | `icom-ic-7700` | shift, offset, tones | manual-checked | - | described |
 | 3030 | Icom | IC-775 | A | icom_civ | civ | `icom-ic-775` | - | unverified | - | described |
-| 3092 | Icom | IC-7760 | A | icom_civ | civ | `icom-ic-7760` | shift, offset, tones | unverified | - | described |
+| 3092 | Icom | IC-7760 | A | icom_civ | civ | `icom-ic-7760` | shift, offset, tones | manual-checked | - | described |
 | 3045 | Icom | IC-78 | A | icom_civ | civ | `icom-ic-78` | - | unverified | - | described |
 | 3056 | Icom | IC-7800 | A | icom_civ | civ | `icom-ic-7800` | shift, offset, tones | manual-checked | - | described |
 | 3031 | Icom | IC-781 | A | icom_civ | civ | `icom-ic-781` | - | unverified | - | described |

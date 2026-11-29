@@ -21,6 +21,7 @@ levels = { af-gain = [0, 60], mic-gain = [0, 80], keyer-speed = [8, 100] }
 [levels]
 attenuator_db = [3, 6, 9, 12, 15, 18, 21]
 preamp_steps = 3
+antenna_ports = 3
 absent = ["rf-gain", "monitor-level", "rf-power"]
 
 [timing]
@@ -126,6 +127,11 @@ verified = { state = "unverified" }
 [[facts]]
 key = "levels.*"
 provenance = { kind = "manual", reference = "Elecraft 'K4 Programmer's Reference' Rev. D11 (May 1, 2026; the file is named 'K4 Programmer's Reference, rev. D12.pdf' on the server), sha256 d21f56e329a749060f40e0a5ac4d968b3b04c264bf4804ca96763f71cef0c2cf: RG$ PDF p. 28 (negative dB), PC PDF p. 25 (PCnnnr with a range letter; the K41 meta mode changes its response), ML PDF p. 22 (MLmnnn per mode in K41, K3 form MLnnn 0-60 in K40)", note = "Not claimed: the engine sends the K3 forms of RG and PC, and the K4's ML ranges differ by mode; the K40 form of PC is not documented in the guide." }
+verified = { state = "unverified" }
+
+[[facts]]
+key = "levels.antenna_ports"
+provenance = { kind = "manual", reference = "Elecraft K4 Programmer's Reference rev. D12, file K4_Programmer_s_Reference_rev._D12.pdf: AN (TX Antenna), ANn; n 1 to 3 for KAT4 ANT1/2/3 (ANT2 and ANT3 need the ATU installed)", note = "Three is the count with the ATU; without it only 1 works." }
 verified = { state = "unverified" }
 
 [[facts]]
