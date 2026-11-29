@@ -239,9 +239,11 @@ pub fn socket_peer(socket: BorrowedFd<'_>) -> io::Result<Peer> {
 
 /// The OS layer of the build target.
 #[cfg(target_os = "linux")]
+// [@ANCHOR: relay_broker_native_os_linux_type]
 pub type NativeOs = LinuxOs;
 /// The OS layer of the build target.
 #[cfg(target_os = "macos")]
+// [@ANCHOR: relay_broker_native_os_macos_type]
 pub type NativeOs = crate::os_macos::MacOs;
 
 // [@ANCHOR: relay_broker_read_hex_u16]

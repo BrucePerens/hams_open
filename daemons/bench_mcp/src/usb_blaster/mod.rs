@@ -78,6 +78,7 @@ pub fn parse_config(c: &Value) -> Result<Config, String> {
 
 /// What a command line run gave back.
 #[derive(Clone, Debug, Default, PartialEq)]
+// [@ANCHOR: usb_blaster_out_struct]
 pub struct Out {
     pub code: Option<i32>,
     pub text: String,
@@ -90,6 +91,7 @@ pub trait Runner {
 }
 
 /// Starts the program as a child of this server and ends it (that one child only) when the time limit passes.
+// [@ANCHOR: usb_blaster_real_runner_struct]
 pub struct RealRunner {
     pub program: String,
 }
@@ -141,6 +143,7 @@ impl Runner for RealRunner {
     }
 }
 
+// [@ANCHOR: usb_blaster_spec_struct]
 pub struct Spec {
     pub name: &'static str,
     pub tier: Tier,
@@ -267,6 +270,7 @@ fn bitstream(args: &Value, exts: &[&str]) -> Result<String, String> {
 
 /// One device of a chain listing.
 #[derive(Clone, Debug, Default, PartialEq)]
+// [@ANCHOR: usb_blaster_device_struct]
 pub struct Device {
     pub idcode: String,
     pub manufacturer: String,

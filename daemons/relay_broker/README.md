@@ -2423,3 +2423,45 @@ Every data structure of the broker, explained in full (ADR 0113): purpose, field
 
 **Notes.** Every read checks bounds and returns `WireError::Truncated` instead of panicking; used by the request and response parsers in this file.
 
+
+## Data structures (ADR 0113)
+
+### `NativeOs` [@ANCHOR: relay_broker_native_os_linux_type]
+
+**Purpose.** The OS layer of a Linux build: the broker's `Os` implementation (`LinuxOs`) that reads USB ids from sysfs and manages the serial-port group.
+
+**Definition.** `type NativeOs` in `daemons/relay_broker/src/os.rs`.
+
+It has no fields.
+
+**Notes.** A type alias chosen at compile time by `cfg(target_os = "linux")`; it has no fields of its own. `cli.rs` and the policy tests construct it with `NativeOs::default()`, so no other code names the platform.
+
+### `NativeOs` [@ANCHOR: relay_broker_native_os_macos_type]
+
+**Purpose.** The OS layer of a macOS build: the broker's `Os` implementation (`MacOs`) that reads the I/O Registry through `ioreg` and manages the serial-port group through `dseditgroup`.
+
+**Definition.** `type NativeOs` in `daemons/relay_broker/src/os.rs`.
+
+It has no fields.
+
+**Notes.** A type alias chosen at compile time by `cfg(target_os = "macos")`; it has no fields of its own. Exactly one of the two `NativeOs` aliases exists in any build.
+
+### `Frame` [@ANCHOR: os_macos_ioreg_frame_struct]
+
+**Purpose.** One open node on the stack while `parse_ioreg` reads the indented `ioreg` tree: the properties collected for it so far, kept until its children have been read.
+
+**Definition.** `struct Frame` in `daemons/relay_broker/src/os_macos.rs`.
+
+| Field | Type | Meaning |
+|---|---|---|
+| `column` | `usize` | The column of the node's `+-o` marker, which is its depth. |
+| `is_device` | `bool` | True when the node's class is `IOUSBHostDevice`, the only class that supplies ids. |
+| `vendor` | `Option<u16>` | The USB vendor id (`idVendor`), when seen. |
+| `product` | `Option<u16>` | The USB product id (`idProduct`), when seen. |
+| `product_name` | `String` | The USB product string. |
+| `vendor_name` | `String` | The USB vendor string. |
+| `serial` | `bool` | True when the node is a serial port node. |
+| `callout` | `String` | The `IOCalloutDevice` path (`/dev/cu.*`) of a serial node. |
+| `dialin` | `String` | The `IODialinDevice` path (`/dev/tty.*`) of a serial node. |
+
+**Notes.** Local to `parse_ioreg`; it lives on that function's stack only and is gone when the parse returns.
