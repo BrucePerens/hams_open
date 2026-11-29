@@ -490,7 +490,19 @@ pub fn level_range(description: &RigDescription, level: Level) -> Option<(u16, u
         Family::KenwoodAscii => Some(match level {
             Level::AfGain | Level::RfGain => (0, 255),
             Level::MicGain => (0, 100),
-            Level::MonitorLevel => (0, 9),
+            // ML runs to 20 on the TS-590SG (ID 23), 9 on the other models (as the engine's monitor_max).
+            Level::MonitorLevel => (
+                0,
+                if description
+                    .kenwood
+                    .as_ref()
+                    .is_some_and(|k| k.model_id == 23)
+                {
+                    20
+                } else {
+                    9
+                },
+            ),
             Level::KeyerSpeed => (10, 60),
             Level::RfPower => (5, 100),
             Level::Attenuator
