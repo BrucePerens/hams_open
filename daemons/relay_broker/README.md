@@ -1538,9 +1538,21 @@ The Windows broker serves the clock requests over the named pipe `\\.\pipe\hams-
 
 **Returns.** The `Args`. **Errors.** A `String` for an unknown option or a missing value. **Side effects.** None. **Tests.** `the_command_line_takes_only_a_config_path` (windows.rs, tests/windows_service.rs).
 
+### `serve_instance` (windows.rs) [@ANCHOR: relay_broker:relay_broker_windows_serve_instance]
+
+**Purpose.** Serves one client on an existing pipe instance: waits for the connection, reads the header, checks the caller's SID, reads one request and writes the answer. Split out of `serve_one` so `serve_forever` can tell a pipe-create failure from a client failure.
+
+**Signature.** `fn serve_instance(instance: &Instance, state: &mut State, clock: &mut dyn Clock) -> io::Result<String>`
+
+| Argument | Type and range | Meaning |
+|---|---|---|
+| (see signature) | | `instance`: the pipe instance; `state`: the broker state; `clock`: the time source. |
+
+**Returns.** The caller's SID. **Errors.** `io::Error` when the client disconnects or sends a short frame. **Side effects.** May step the clock. **Tests.** `a_listed_user_is_identified_over_the_real_pipe_and_served` (windows.rs), `a_client_that_connects_and_hangs_up_does_not_end_the_broker` (tests/windows_service.rs).
+
 ### `serve_forever` (windows.rs) [@ANCHOR: relay_broker:relay_broker_windows_serve_forever]
 
-**Purpose.** Loads the config, builds the pipe's DACL, then serves one connection after another with `serve_one` until the process is stopped. A failure on the very first instance (the name is taken, the config is bad) ends it; a later failed connection is logged and the loop continues.
+**Purpose.** Loads the config, builds the pipe's DACL, then creates a pipe instance and serves one connection after another with `serve_instance` until the process is stopped. Only a failure to create the first instance (the name is taken, the config is bad) ends it; a failed client (for example one that hangs up without sending) is logged and dropped, and the loop continues.
 
 **Signature.** `fn serve_forever(path: &Path) -> io::Result<()>`
 

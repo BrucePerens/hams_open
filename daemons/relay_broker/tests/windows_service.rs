@@ -66,6 +66,7 @@ fn powershell(script: &str) -> String {
 
 // Tests [@ANCHOR: relay_broker_windows_run_main]
 // Tests [@ANCHOR: relay_broker_windows_serve_forever]
+// Tests [@ANCHOR: relay_broker_windows_serve_instance]
 // Tests [@ANCHOR: relay_broker_windows_run_as_service]
 #[test]
 fn started_by_hand_the_broker_serves_the_pipe_and_a_second_copy_cannot_take_it() {
@@ -99,6 +100,44 @@ fn started_by_hand_the_broker_serves_the_pipe_and_a_second_copy_cannot_take_it()
     assert!(
         !second.status.success(),
         "a second broker took the same pipe"
+    );
+}
+
+#[test]
+fn a_client_that_connects_and_hangs_up_does_not_end_the_broker() {
+    let _one = ONE_AT_A_TIME.lock().unwrap_or_else(|e| e.into_inner());
+    let (_scratch, config) = write_config("hangup");
+    let mut child = Command::new(exe())
+        .arg("--config")
+        .arg(&config)
+        .spawn()
+        .expect("start the broker");
+    // The very first client sends nothing and hangs up, so the broker's read fails with UnexpectedEof.
+    let deadline = Instant::now() + Duration::from_secs(10);
+    loop {
+        match std::fs::OpenOptions::new()
+            .read(true)
+            .write(true)
+            .open(PIPE_NAME)
+        {
+            Ok(f) => break drop(f),
+            Err(_) if Instant::now() < deadline => std::thread::sleep(Duration::from_millis(50)),
+            Err(e) => panic!("never connected: {e}"),
+        }
+    }
+    std::thread::sleep(Duration::from_millis(500));
+    let still_running = child.try_wait().expect("poll").is_none();
+    let again = if still_running {
+        Some(status_when_up())
+    } else {
+        None
+    };
+    child.kill().expect("stop the broker this test started");
+    child.wait().expect("reap it");
+    assert!(still_running, "the broker exited after one bad client");
+    assert!(
+        matches!(again, Some(Response::TimeStatus { .. })),
+        "{again:?}"
     );
 }
 
