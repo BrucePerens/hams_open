@@ -272,6 +272,9 @@ impl KenwoodEngine {
     /// The largest `ML` value: 9 in the TS-590S, TS-480 and TS-2000 guides, 20 on the TS-590SG
     /// (ID 23; TS-590S/SG guide, `ML`: 001 ~ 009 (TS-590S), 001 ~ 020 (TS-590SG)).
     fn monitor_max(&self) -> u16 {
+        if self.dialect == KenwoodDialect::Ts870 {
+            return 255; // the TS-870S guide: ML 000-255
+        }
         match self.desc.kenwood.as_ref().map(|k| k.model_id) {
             Some(23) => 20,
             _ => 9,
