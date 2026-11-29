@@ -58,6 +58,20 @@ fn is_running(pid: i32, comm: &str) -> bool {
         .unwrap_or(false)
 }
 
+// [@ANCHOR: relay_broker_hub_runner_terminate_and_wait]
+/// Sends SIGTERM to each live `(pid, comm)` and waits up to five seconds for all of them to exit, so a restart does not race the old process for port 53 or the interface.
+fn terminate_and_wait(targets: &[(i32, &str)]) {
+    for (pid, _) in targets {
+        let _ = kill(Pid::from_raw(*pid), Signal::SIGTERM);
+    }
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(5);
+    while targets.iter().any(|(pid, comm)| is_running(*pid, comm))
+        && std::time::Instant::now() < deadline
+    {
+        std::thread::sleep(std::time::Duration::from_millis(20));
+    }
+}
+
 // [@ANCHOR: relay_broker_hub_runner_write_private]
 /// Writes a file readable by root only.
 fn write_private(path: &Path, text: &str) -> io::Result<()> {
@@ -137,7 +151,7 @@ impl HubRunner {
         if let Some(pid) =
             read_pid(&self.pid_file("takeover")).filter(|p| is_running(*p, "dnsmasq"))
         {
-            let _ = kill(Pid::from_raw(pid), Signal::SIGTERM);
+            terminate_and_wait(&[(pid, "dnsmasq")]);
         }
         for file in ["takeover.conf", "takeover.pid"] {
             match fs::remove_file(self.dir.join(file)) {
@@ -243,11 +257,15 @@ impl HubRunner {
     // [@ANCHOR: relay_broker_hub_runner_stop]
     /// Stops both programs and removes the files and the interface address. Stopping a hub that is not running succeeds.
     pub fn stop(&self) -> io::Result<()> {
-        for name in ["hostapd", "dnsmasq"] {
-            if let Some(pid) = read_pid(&self.pid_file(name)).filter(|p| is_running(*p, name)) {
-                let _ = kill(Pid::from_raw(pid), Signal::SIGTERM);
-            }
-        }
+        let live: Vec<(i32, &str)> = ["hostapd", "dnsmasq"]
+            .into_iter()
+            .filter_map(|name| {
+                read_pid(&self.pid_file(name))
+                    .filter(|p| is_running(*p, name))
+                    .map(|p| (p, name))
+            })
+            .collect();
+        terminate_and_wait(&live);
         if let Ok(interface) = fs::read_to_string(self.dir.join("interface")) {
             let interface = interface.trim();
             if crate::hub::plain_interface_name(interface) {
@@ -371,6 +389,47 @@ mod tests {
         assert!(!hub.dir.join("hostapd.conf").exists());
         let ip = fs::read_to_string(root.join("ip.log")).unwrap();
         assert!(ip.contains("addr flush dev wlan0"), "{ip}");
+    }
+
+    // Tests [@ANCHOR: relay_broker_hub_runner_stop]
+    // Tests [@ANCHOR: relay_broker_hub_runner_takeover_stop]
+    // Tests [@ANCHOR: relay_broker_hub_runner_terminate_and_wait]
+    #[test]
+    fn stop_returns_only_after_a_slow_program_has_exited() {
+        let (hub, root) = fake("slow_exit");
+        // A "dnsmasq" (a copy of the shell) that takes a second to leave after SIGTERM, as a real one releasing port 53 may.
+        let sh = root.join("d_dnsmasq/dnsmasq");
+        fs::copy("/bin/sh", &sh).unwrap();
+        fs::set_permissions(&sh, fs::Permissions::from_mode(0o755)).unwrap();
+        script(
+            &root.join("fake_dnsmasq"),
+            &format!(
+                "{} -c 'trap \"sleep 1; exit 0\" TERM; while :; do sleep 0.05; done' >/dev/null 2>&1 &\necho $! > \"${{2#--pid-file=}}\"",
+                sh.display()
+            ),
+        );
+        for stop in [0, 1] {
+            hub.takeover_start("interface=wlan0\n").unwrap();
+            for _ in 0..100 {
+                if hub.status().1 {
+                    break;
+                }
+                std::thread::sleep(std::time::Duration::from_millis(20));
+            }
+            // Let the shell install its trap.
+            std::thread::sleep(std::time::Duration::from_millis(300));
+            let pid = read_pid(&hub.pid_file("takeover")).unwrap();
+            if stop == 0 {
+                hub.takeover_stop().unwrap();
+            } else {
+                fs::write(hub.pid_file("dnsmasq"), pid.to_string()).unwrap();
+                hub.stop().unwrap();
+            }
+            assert!(
+                !is_running(pid, "dnsmasq"),
+                "stop returned while the old program was still running"
+            );
+        }
     }
 
     // Tests [@ANCHOR: relay_broker_hub_runner_start]
