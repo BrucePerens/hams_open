@@ -1125,8 +1125,12 @@ impl CivEngine {
         }
         let data = frame.data.as_slice();
         let ptt_echo = frame.cmd == 0x1C && matches!(data, [0x00, _]);
-        if std::mem::take(&mut self.awaiting_ptt_ack) && ptt_echo {
+        if self.awaiting_ptt_ack && ptt_echo {
+            self.awaiting_ptt_ack = false;
             return Some(Inbound::Ack);
+        }
+        if matches!(frame.cmd, OK | NG) {
+            self.awaiting_ptt_ack = false;
         }
         let observation = match (frame.cmd, data) {
             (OK, []) if self.tone_ack_first => {
@@ -1992,6 +1996,21 @@ mod tests {
         assert_eq!(
             e.feed(&reply(0xA4, 0x1C, &[0x00, 0x01]), T0),
             vec![Inbound::Observation(Observation::Ptt(true))]
+        );
+    }
+
+    // Tests [@ANCHOR: radioctl_civ_engine_decode]
+    #[test]
+    fn an_unsolicited_frame_before_the_ptt_echo_does_not_cancel_the_ack() {
+        let mut e = CivEngine::new(shipped("xiegu-g90")).expect("engine");
+        e.encode(&Op::SetPtt(true)).expect("set");
+        let freq = encode_bcd_freq(Hz(14_074_000)).expect("bcd");
+        let unsolicited = e.feed(&reply(0xA4, 0x00, &freq), T0);
+        assert!(!unsolicited.contains(&Inbound::Ack));
+        assert_eq!(
+            e.feed(&reply(0xA4, 0x1C, &[0x00, 0x01]), T0),
+            vec![Inbound::Ack],
+            "the echo still acknowledges the set"
         );
     }
 }
