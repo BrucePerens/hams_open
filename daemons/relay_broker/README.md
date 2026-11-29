@@ -1210,6 +1210,18 @@ and decoders with the latency measurement gate; (6) per-worker systemd restricti
 
 **Returns.** `Ok(())`. **Errors.** Any `io::Error` from the directory, files or the helper programs; the earlier `stop` error also propagates. **Side effects.** Network interface configuration, two background daemons that outlive the broker's idle exit (their pid files are the only state). Needs root or equivalent capabilities. **Tests.** `start_runs_both_programs_and_stop_ends_them_and_removes_the_files` (hub_runner.rs).
 
+### `terminate_and_wait` (hub_runner.rs) [@ANCHOR: relay_broker:relay_broker_hub_runner_terminate_and_wait]
+
+**Purpose.** Sends SIGTERM to each live `(pid, comm)` and waits up to five seconds for all of them to exit, so a restart does not race the old process for port 53 or the wifi interface. Used by `HubRunner::stop` and `HubRunner::takeover_stop`.
+
+**Signature.** `fn terminate_and_wait(targets: &[(i32, &str)])`
+
+| Argument | Type and range | Meaning |
+|---|---|---|
+| (see signature) | | `targets`: process ids with the program name each must still have. |
+
+**Returns.** Nothing. **Errors.** None; after five seconds it gives up. **Side effects.** Signals the listed processes. **Tests.** `stop_returns_only_after_a_slow_program_has_exited`.
+
 ### `HubRunner::stop` (hub_runner.rs) [@ANCHOR: relay_broker:relay_broker_hub_runner_stop]
 
 **Purpose.** Stops both programs and removes the files and the interface address. Stopping a hub that is not running succeeds. A pid is trusted only while `/proc/<pid>/comm` still names the program, so a reused pid is never signalled.
