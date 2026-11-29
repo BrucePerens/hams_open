@@ -10,6 +10,7 @@ class's own `setUpClass` left behind: a per-class daemon list, a valid test cryp
 `web.base.url`, the TLS proxy in front of the test server, and a committed (not savepointed) row."""
 import os
 import socket
+import time
 
 import odoo
 from cryptography.fernet import Fernet
@@ -42,9 +43,16 @@ class TestHamsHttpCaseSetUpClass(HamsHttpCase):
     def test_set_up_class_starts_the_tls_proxy_and_gives_the_class_a_valid_key(self):
         cls = type(self)
         self.assertIsNone(cls._socat_proc.poll(), "the TLS proxy started and is still running")
-        with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as probe:
-            probe.settimeout(5.0)
-            self.assertEqual(probe.connect_ex((HOST, 8443)), 0, "something accepts connections on the proxy port")
+        # socat is running but may not be listening yet on a loaded box (round 211: connection refused): retry a refusal, bounded.
+        refused = True
+        deadline = time.monotonic() + 30.0
+        while refused and time.monotonic() < deadline:
+            with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as probe:
+                probe.settimeout(5.0)
+                refused = probe.connect_ex((HOST, 8443)) != 0
+            if refused:
+                time.sleep(0.25)
+        self.assertFalse(refused, "something accepts connections on the proxy port")
         Fernet(cls._hams_test_crypto_key.encode("utf-8"))
         params = self.env["ir.config_parameter"]
         self.assertEqual(params.get_param("web.base.url.freeze"), "1")
