@@ -13,7 +13,11 @@ from odoo.addons.distributed_redis_cache.redis_pool import expiring_counter, red
 class TestExpiringCounter(HamsTransactionCase):
     def setUp(self):
         super().setUp()
-        self.client = redis.Redis(connection_pool=redis_pool)
+        # The production pool times out after 1 s; on a box running the whole suite the shared Redis can answer later than that, which
+        # failed this test in round 210. Same server and credentials, a patient socket.
+        pool = redis.ConnectionPool(**dict(redis_pool.connection_kwargs, socket_timeout=30.0, socket_connect_timeout=30.0))
+        self.addCleanup(pool.disconnect)
+        self.client = redis.Redis(connection_pool=pool)
         self.key = f"test:expiring_counter:{uuid.uuid4().hex}"
         self.addCleanup(self.client.delete, self.key)
 
