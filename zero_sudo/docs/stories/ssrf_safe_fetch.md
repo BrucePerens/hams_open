@@ -56,6 +56,13 @@ These are internal, but each is a real decision point in the fetch, so each is d
 - **Special concerns:** only the raw address the socket dials changes. The `Host` header, TLS SNI and certificate host-name check use the original host name, so a certificate for a different name still fails.
 - **See also:** `[@ANCHOR: zero_sudo:ssrf_safe_fetch_make_pinned_http_class]`. **Tests:** `test_urlopen_ssrf_safe_pins_the_connection_and_sets_the_real_host_header_and_sni`, `test_urlopen_ssrf_safe_still_performs_real_tls_hostname_verification`, `test_the_handlers_keep_their_context_label_and_the_https_handler_its_ssl_context`.
 
+### The Default TLS Context `[@ANCHOR: zero_sudo:ssrf_safe_fetch_default_context]`
+
+- **Purpose:** `_default_context()` is the verifying context the HTTPS handler uses when the caller passes none: `ssl.create_default_context()` plus the intermediate CAs in `extra_intermediate_cas.pem`. Some sites send only their own certificate and leave out the intermediate (snars.org and Sectigo DV R36); a browser fetches the missing one, urllib does not, so those sites failed with "unable to get local issuer certificate".
+- **Call interface:** no arguments; returns an `ssl.SSLContext` with certificate and host-name verification on.
+- **Special concerns:** each listed intermediate is signed by a root already in the system store, so nothing is trusted that the store did not already trust. Add a PEM to the file when another site shows the same fault.
+- **See also:** `[@ANCHOR: zero_sudo:ssrf_safe_fetch_https_handler_init]`. **Tests:** `test_the_default_context_also_trusts_the_listed_intermediate_cas`.
+
 ### The Pinned Connection Class `[@ANCHOR: zero_sudo:ssrf_safe_fetch_make_pinned_http_class]`
 
 - **Purpose:** `_make_pinned_http_class(base_cls, validated_addrinfo)` returns the factory the handlers give to `do_open` in place of a connection class.

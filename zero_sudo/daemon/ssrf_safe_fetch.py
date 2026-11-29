@@ -62,7 +62,9 @@ monkeypatching the process-global `socket.getaddrinfo`.
 
 import http.client
 import ipaddress
+import os
 import socket
+import ssl
 import urllib.error
 import urllib.request
 from urllib.parse import urlsplit
@@ -266,6 +268,20 @@ class _SSRFSafeHTTPHandler(urllib.request.HTTPHandler):
         )
 
 
+# Intermediate CAs some sites forget to send (browsers fetch them; urllib does not), so their certificate would fail
+# verification here: snars.org sends only its own certificate, not Sectigo DV R36. Each is signed by a root already in
+# the system store, so nothing is trusted that was not already.
+EXTRA_INTERMEDIATE_CAS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "extra_intermediate_cas.pem")
+
+
+# [@ANCHOR: zero_sudo:ssrf_safe_fetch_default_context]
+def _default_context():
+    """The default verifying SSLContext plus the intermediate CAs in EXTRA_INTERMEDIATE_CAS."""
+    context = ssl.create_default_context()
+    context.load_verify_locations(cafile=EXTRA_INTERMEDIATE_CAS)
+    return context
+
+
 # [@ANCHOR: zero_sudo_ssrf_safe_fetch_ssrfsafe_httpshandler]
 class _SSRFSafeHTTPSHandler(urllib.request.HTTPSHandler):
     """HTTPS counterpart of `_SSRFSafeHTTPHandler`. `context=self._context`
@@ -277,6 +293,8 @@ class _SSRFSafeHTTPSHandler(urllib.request.HTTPSHandler):
 
     # [@ANCHOR: zero_sudo:ssrf_safe_fetch_https_handler_init]
     def __init__(self, context_label, context=None, check_hostname=None):
+        if context is None:
+            context = _default_context()
         super().__init__(context=context, check_hostname=check_hostname)
         self._context_label = context_label
 
