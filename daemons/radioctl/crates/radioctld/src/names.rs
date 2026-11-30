@@ -542,14 +542,15 @@ pub fn level_range(description: &RigDescription, level: Level) -> Option<(u16, u
 // [@ANCHOR: radioctld_names_strength_db]
 /// The signal strength in decibels relative to S9 for the rig's raw signal reading, when the
 /// rig's family has a table for it (the Elecraft `SM` scale, Hamlib's `K3_SM_CAL`; the CI-V
-/// S-meter points of `strength_icom`; the Yaesu newcat tables of `strength_yaesu`); `None` for a
-/// family or model without one, which then does
-/// not serve `STRENGTH`.
+/// S-meter points of `strength_icom`; the Yaesu newcat tables of `strength_yaesu`; the Kenwood HF
+/// tables of `strength_kenwood`); `None` for a family or model without one, which then does not
+/// serve `STRENGTH`.
 pub fn strength_db(description: &RigDescription, raw: u16) -> Option<i32> {
     match description.family {
         Family::ElecraftAscii => radioctl_protocols::elecraft::strength_db(raw),
         Family::IcomCiv => crate::strength_icom::strength_db(&description.id, raw),
         Family::YaesuNewcat => crate::strength_yaesu::strength_db(&description.id, raw),
+        Family::KenwoodAscii => crate::strength_kenwood::strength_db(&description.id, raw),
         _ => None,
     }
 }
@@ -803,6 +804,12 @@ mod tests {
         assert_eq!(strength_db(&yaesu, 130), Some(0), "S9 on the FT-991A");
         yaesu.id = "yaesu-ft-450d".into();
         assert_eq!(strength_db(&yaesu, 130), None, "no table for the FT-450D");
+        let mut kenwood = ic.clone();
+        kenwood.family = Family::KenwoodAscii;
+        kenwood.id = "kenwood-ts-590s".into();
+        assert_eq!(strength_db(&kenwood, 15), Some(0), "S9 on the TS-590S");
+        kenwood.id = "kenwood-ts-890s".into();
+        assert_eq!(strength_db(&kenwood, 15), None, "no table for the TS-890S");
         assert_eq!(
             served.len(),
             LEVELS.len() - 8,
