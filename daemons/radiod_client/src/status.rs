@@ -118,14 +118,25 @@ pub struct ChannelStatus {
     pub envelope: Option<bool>,
 }
 
+/// Carrier SNR, dB, below which a PLL that says it is locked is not believed: `radiod`'s own default
+/// squelch-close threshold (6 dB), the level its documented SNR squelch treats as no carrier.
+pub const MIN_LOCK_SNR_DB: f32 = 6.0;
+
 impl ChannelStatus {
     // [@ANCHOR: radiod_client_status_carrier_lock]
     /// The carrier lock of a synchronous channel: `Some(locked)` when the status says the PLL is on
     /// and carries `PLL_LOCK`, `None` when the PLL is off or the status did not say (a front-end
-    /// status, a spectrum channel, or an older `radiod`).
+    /// status, a spectrum channel, or an older `radiod`). `radiod` judges the lock against the
+    /// channel's squelch thresholds, which the SAM modes hold at -1000 dB so audio keeps flowing, so
+    /// on plain noise it reports `PLL_LOCK` true with the carrier SNR at -inf (seen on the RX-888,
+    /// 2026-11-30). A status that carries `PLL_SNR` therefore counts as locked only at
+    /// [`MIN_LOCK_SNR_DB`] or more; one without `PLL_SNR` is taken at its word.
     pub fn carrier_lock(&self) -> Option<bool> {
         if self.pll_enable == Some(true) || self.pll_square == Some(true) {
-            self.pll_lock
+            match (self.pll_lock, self.pll_snr_db) {
+                (Some(true), Some(snr)) => Some(snr >= MIN_LOCK_SNR_DB),
+                (lock, _) => lock,
+            }
         } else {
             None
         }
@@ -514,5 +525,19 @@ mod tests {
             ..s
         };
         assert_eq!(squared.carrier_lock(), Some(true));
+        // Noise: radiod says locked (its squelch is held open) but the carrier SNR is -inf or low.
+        for snr in [f32::NEG_INFINITY, -15.0, 5.9] {
+            let noise = ChannelStatus {
+                pll_snr_db: Some(snr),
+                ..squared.clone()
+            };
+            assert_eq!(noise.carrier_lock(), Some(false), "snr {snr}");
+        }
+        // No SNR in the status: radiod's PLL_LOCK is taken at its word.
+        let no_snr = ChannelStatus {
+            pll_snr_db: None,
+            ..squared
+        };
+        assert_eq!(no_snr.carrier_lock(), Some(true));
     }
 }
