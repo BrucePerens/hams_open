@@ -358,7 +358,8 @@ class PagerIncident(models.Model):
         or more ago; True when it did. Called by report_incident() each time the same source reports the same open
         incident, so an incident that keeps being reported and that nobody acknowledged keeps paging until someone does.
         The note goes on the incident and, when a helpdesk ticket carries the incident, on the ticket with the on-duty
-        administrator as a recipient (the ticket is the page when helpdesk integration is on). Documented in
+        administrator as a recipient (the ticket is the page when helpdesk integration is on); a closed or resolved ticket is
+        reopened (stage new) first, a spam one is left alone. Documented in
         pager_duty/README.md ("Re-paging an unacknowledged incident")."""
         self.ensure_one()
         if self.status != "open" or self.severity in TREND_TRACKED_SEVERITIES:
@@ -380,7 +381,12 @@ class PagerIncident(models.Model):
         if self.helpdesk_ticket_id and self.helpdesk_ticket_model == "hams_helpdesk.ticket":
             hd_svc = self.env["zero_sudo.security.utils"]._get_service_uid("hams_helpdesk.user_helpdesk_service")
             ticket = self.env["hams_helpdesk.ticket"].with_user(hd_svc).browse(self.helpdesk_ticket_id).exists()
-            if ticket:
+            # An incident still being reported is not done: a closed or resolved ticket comes back to "new" (as the unit
+            # tickets do) instead of collecting "STILL OPEN" notes nobody reads (ticket 116, 203 notes on a closed ticket).
+            # A ticket in the spam quarantine is left alone.
+            if ticket and ticket.stage != "spam":
+                if ticket.stage in ("closed", "resolved"):
+                    ticket.write({"stage": "new"})
                 ticket.message_post(body=body, partner_ids=partner_ids)  # audit-ignore-mail: Tested by [@ANCHOR: pager_duty:test_repage_if_due]  # fmt: skip
         self.write({"last_paged": now})
         return True
