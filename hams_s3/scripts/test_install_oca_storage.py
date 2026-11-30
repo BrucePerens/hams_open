@@ -135,12 +135,40 @@ class ReplaceRegexTests(unittest.TestCase):
                 "from odoo.addons.component.core import Component\n"
                 'params = {"aws_secret_access_key": self.collection.aws_secret_access_key,}\n'
             )
-        script.replace_in_file(path, script.S3_ADAPTER_SECRET_PATCH)
+        script.replace_required(path, script.S3_ADAPTER_SECRET_PATCH)
         with open(path) as f:
             content = f.read()
         self.assertIn("from odoo.addons.hams_s3.store_read import aws_secret_access_key\n", content)
         self.assertIn('"aws_secret_access_key": aws_secret_access_key(self.collection),', content)
         self.assertNotIn("self.collection.aws_secret_access_key", content)
+
+    ADAPTER = (
+        "from odoo.addons.component.core import Component\n"
+        'params = {"aws_secret_access_key": self.collection.aws_secret_access_key,}\n'
+    )
+
+    def _adapter(self, text):
+        path = os.path.join(self.tmp_dir, "s3_adapter.py")
+        with open(path, "w") as f:
+            f.write(text)
+        return path
+
+    def test_the_required_patch_applies_and_a_second_run_is_a_success_that_changes_nothing(self):
+        path = self._adapter(self.ADAPTER)
+        script.replace_required(path, script.S3_ADAPTER_SECRET_PATCH)
+        with open(path) as f:
+            once = f.read()
+        script.replace_required(path, script.S3_ADAPTER_SECRET_PATCH)  # already patched: success
+        with open(path) as f:
+            self.assertEqual(f.read(), once)
+        self.assertEqual(once.count("import aws_secret_access_key"), 1)
+
+    def test_the_required_patch_fails_loudly_when_the_text_is_not_found(self):
+        path = self._adapter('params = {"aws_secret_access_key": self.collection.secret_key,}\n')  # another OCA version
+        with self.assertRaises(SystemExit):
+            script.replace_required(path, script.S3_ADAPTER_SECRET_PATCH)
+        with self.assertRaises(SystemExit):
+            script.replace_required(os.path.join(self.tmp_dir, "missing.py"), script.S3_ADAPTER_SECRET_PATCH)
 
 
 if __name__ == "__main__":

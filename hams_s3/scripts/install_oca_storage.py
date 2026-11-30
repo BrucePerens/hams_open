@@ -27,6 +27,24 @@ def replace_in_file(filepath, replacements):
     with open(filepath, 'w') as f:
         f.write(content)
 
+def replace_required(filepath, replacements):
+    """Applies each (old -> new) replacement, which must take effect: a pair whose `new` text is already in the file is
+    already patched (success, nothing changed); a pair whose `old` text is found is replaced; a pair with neither means the
+    OCA text is not what this script expects (another OCA version), so it stops with a message instead of leaving a
+    secret-reading adapter unpatched."""
+    if not os.path.exists(filepath):
+        sys.exit(f"Error: {filepath} not found; cannot apply the required patch.")
+    with open(filepath, 'r') as f:
+        content = f.read()
+    for old, new in replacements.items():
+        if new in content:
+            continue
+        if old not in content:
+            sys.exit(f"Error: neither the expected OCA text nor the patched text found in {filepath}: {old.strip()!r}")
+        content = content.replace(old, new, 1)
+    with open(filepath, 'w') as f:
+        f.write(content)
+
 def replace_regex(filepath, pattern, replacement):
     with open(filepath, 'r') as f:
         content = f.read()
@@ -111,7 +129,7 @@ def main():
     replace_in_file(os.path.join(dest_dir, 'storage_backend_s3', 'components', 's3_adapter.py'), {
         'try:\n    import boto3\n    from botocore.exceptions import ClientError\nexcept ImportError:\n    boto3 = None': 'import boto3\nfrom botocore.exceptions import ClientError',  # burn-ignore-vendor-patch-text
     })
-    replace_in_file(os.path.join(dest_dir, 'storage_backend_s3', 'components', 's3_adapter.py'), S3_ADAPTER_SECRET_PATCH)
+    replace_required(os.path.join(dest_dir, 'storage_backend_s3', 'components', 's3_adapter.py'), S3_ADAPTER_SECRET_PATCH)
     path_s3 = os.path.join(dest_dir, 'storage_backend_s3', 'views', 'backend_storage_view.xml')
     replace_regex(path_s3, r'<record\s+id="([^"]+)"\s+model="ir\.ui\.view">', r'<record id="\1" model="ir.ui.view">\n        <field name="name">\1</field>\n        <!-- audit-ignore-view -->')
     replace_in_file(path_s3, {
