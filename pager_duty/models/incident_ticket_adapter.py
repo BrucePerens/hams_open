@@ -18,10 +18,8 @@ _logger = logging.getLogger(__name__)
 # "new" (the stage field is a clickable statusbar) to recover a false
 # positive.
 _SPAM_QUARANTINE_STAGE = "spam"
-# Only incidents created from a real inbound email carry an `email` or `<alias>-email` prefix (see _is_inbound_email_source):
-# incident.py's own message_new() sets data["source"] = f"{source_prefix}:
-# {sender}", source_prefix defaulting to "email" -- that assignment is
-# tagged in incident.py, see [@ANCHOR: pager_incident_message_new].
+# Incidents that were created from inbound email (until 2026-11-30, when info@/postmaster@ moved to tickets) carry an `email` or
+# `<alias>-email` prefix (see _is_inbound_email_source); no code makes one now, the prefix is kept for the old rows.
 # Monitoring/synthetic incidents use other sources entirely
 # (e.g. "test_source", a pager_check's own check name) -- gating on this
 # prefix keeps the spam heuristic scoped to genuine inbound mail only, so
@@ -32,9 +30,9 @@ _SPAM_QUARANTINE_STAGE = "spam"
 def _is_inbound_email_source(source):
     """True for an incident that came from inbound mail.
 
-    The mail aliases set `incident_source_prefix` in their `alias_defaults` (`info-email` for info@,
-    `postmaster-email` for postmaster@; `pager_duty/hooks.py` and `data/mail_alias_data.xml`), so the
-    real sources read `info-email:<sender>`, not `email:<sender>`. Matching only `email:` left the filter
+    Only incidents made before info@/postmaster@ mail moved to tickets (1.4) have such a source: the aliases set
+    `incident_source_prefix` (`info-email`, `postmaster-email`), so the real sources read `info-email:<sender>`, not
+    `email:<sender>`. Matching only `email:` left the filter
     inert in production (tickets 6, 9, 10, 16, 48 and 49 of hams_prod, spam subjects included, stayed in
     `new`). The prefix before the first colon must be `email` or end in `-email`.
     """

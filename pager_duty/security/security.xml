@@ -42,12 +42,10 @@
             <!-- Verified by [@ANCHOR: test_incident_creator_group_grant_is_exactly_pager_incident] -->
             <!-- Verified by [@ANCHOR: test_incident_creator_cannot_reach_pager_check] -->
             <!-- Service-account privilege scope:
-                 user_pager_incident_creator is the identity report_incident(),
-                 _raise_trend_incident() and message_new() (the inbound-email
-                 gateway path) elevate to, i.e. the account reachable from
+                 user_pager_incident_creator is the identity report_incident()
+                 and _raise_trend_incident() elevate to, i.e. the account reachable from
                  externally-triggered, lower-trust input (any daemon's report,
-                 any inbound email to info@/postmaster@, ham_relay_bridge's
-                 theft-case intake). It used to hold group_pager_service, the
+                 ham_relay_bridge's theft-case intake). It used to hold group_pager_service, the
                  exact same group as user_pager_service_internal, so being
                  "separately named" bought no privilege reduction at all: the
                  creator could also read/write/create pager.check (heartbeat

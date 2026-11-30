@@ -104,7 +104,7 @@
 
 **Invariants, ownership and concurrency.** Odoo runs each request in one database transaction; rows are created, read and changed through the ORM with the caller's access rights, and nothing here is shared between threads except through the database. Constraints and defaults are those in the field list above; no other invariant is stated in the class docstring.
 
-**Methods.** `_compute_mtta`, `_compute_mttr`, `write`, `action_escalate_unacknowledged`, `_notify_on_duty`, `_repage_if_due`, `_raise_trend_incident`, `_joins_unit_tickets`, `_note_unit_tickets`, `report_incident`, `message_new`, `auto_resolve_incidents`, `create`, `action_acknowledge`, `get_board_data`, `mcp_list_incidents`, `mcp_get_incident_detail`, `mcp_add_note`.
+**Methods.** `_compute_mtta`, `_compute_mttr`, `write`, `action_escalate_unacknowledged`, `_notify_on_duty`, `_repage_if_due`, `_raise_trend_incident`, `_joins_unit_tickets`, `_note_unit_tickets`, `report_incident`, `auto_resolve_incidents`, `create`, `action_acknowledge`, `get_board_data`, `mcp_list_incidents`, `mcp_get_incident_detail`, `mcp_add_note`.
 
 **See also:** test `test_pages_under_fourteen_days (tests/test_check_auth_cert_expiry.py)`.
 

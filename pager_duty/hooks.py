@@ -175,15 +175,16 @@ def _install_postgres_procedures(env):
 
 
 def _claim_info_alias(env):
-    """Claim the "info" mail alias for pager.incident. Same collision this
+    """Claim the "info" mail alias for hams_helpdesk.ticket, so mail to info@ becomes a ticket under the ticket
+    spam filter and never a pager incident (2026-11-26: marketing spam to info@ became "[PAGER] ..." ticket 188; pager
+    tickets come only from our own monitors). Same collision this
     codebase already worked around for hams_helpdesk: stock Odoo's own crm
     module ships a built-in (non-demo) "info" alias on its default Sales
     Team (crm/data/crm_team_data.xml), and mail.alias.alias_name is
     globally unique, so a plain data/mail_alias_data.xml <record> for
     "info" would hard-crash this module's own install the instant crm is
-    present. info@hams.com routes to pager_duty (not hams_helpdesk.ticket
-    or crm's default Sales Team) per Bruce's own direction -- hams_helpdesk
-    no longer claims it.
+    present. This module claims it (not hams_helpdesk's data file) because
+    this hook already exists here and pager_duty depends on hams_helpdesk.
 
     Real failure mode on a production host: crm was installed before
     this hook ever ran (post_init_hook only fires on a fresh module
@@ -191,7 +192,7 @@ def _claim_info_alias(env):
     chance), so crm's own team_sales_department claimed "info" first and
     this function's original "skip if anything already has it" logic
     silently left info@hams.com routing to crm.lead instead of
-    pager.incident -- exactly the documented risk, now real, and it broke
+    the ticket model -- exactly the documented risk, now real, and it broke
     the SES inbound-mail daemon outright: crm.lead's own message_new()
     path reads crm.pls_fields (a core system parameter), which the
     daemon's narrowly-scoped mail_ingest_service_internal account is
@@ -214,8 +215,7 @@ def _claim_info_alias(env):
         ):
             _logger.info(
                 "pager_duty: reclaiming the 'info' mail alias from crm's "
-                "default Sales Team (id %s) for pager.incident, per Bruce's "
-                "own direction that info@hams.com routes here.",
+                "default Sales Team (id %s) for hams_helpdesk.ticket.",
                 sales_team.id,
             )
             # Release it through crm.team's own field first -- this is the
@@ -227,7 +227,7 @@ def _claim_info_alias(env):
             _logger.warning(
                 "pager_duty: the 'info' mail alias already belongs to another "
                 "record (parent model id %s, thread id %s); info@hams.com "
-                "will NOT route to pager.incident.",
+                "will NOT route to hams_helpdesk.ticket.",
                 existing.alias_parent_model_id.id if existing.alias_parent_model_id else None,
                 existing.alias_parent_thread_id,
             )
@@ -235,9 +235,9 @@ def _claim_info_alias(env):
     env["mail.alias"].create(
         {
             "alias_name": "info",
-            "alias_model_id": env.ref("pager_duty.model_pager_incident").id,
+            "alias_model_id": env.ref("hams_helpdesk.model_hams_helpdesk_ticket").id,
             "alias_contact": "everyone",
-            "alias_defaults": "{'severity': 'low', 'incident_source_prefix': 'info-email'}",
+            "alias_defaults": "{'priority': '1'}",
         }
     )
 

@@ -8,30 +8,14 @@ This journey tracks the technical state transitions of an incident from initial 
 - **Throttling:** The method checks Redis for a `pager_rate_limit:<source>` key [@ANCHOR: report_incident_rate_limit]. If found, the incident is suppressed to prevent alert storms.
 - **De-duplication:** If no rate limit exists, it searches for existing open or acknowledged incidents with the same `source`.
 
-## 1a. Detection via Inbound Email (info@/postmaster@hams.com)
-- **Trigger:** A real inbound email arrives at info@hams.com or postmaster@hams.com (SES -> S3 ->
-  the mail-ingest daemon -> `hams_helpdesk.ticket.ingest_inbound_email()` -> Odoo's own
-  `mail.thread.message_process()`; see `docs/proposals/EMAIL_SEND_RECEIVE.md`).
-- **Alias Resolution:** Odoo's own mailgateway resolves the recipient against the `info`/
-  `postmaster` `mail.alias` records (`data/mail_alias_data.xml`, `hooks.py`'s `_claim_info_alias()`
-  [@ANCHOR: pager_duty_info_alias_claim] for info@'s crm-collision-safe claim), both pointed at
-  `pager.incident`.
-- **Record Creation:** Since the message doesn't match an existing thread, `message_new()`
-  [@ANCHOR: pager_incident_message_new] creates the incident directly -- deliberately bypassing
-  `report_incident()`'s rate-limit/dedup (designed for repeated automated signals, not distinct
-  human inquiries). `source` is built per-sender (`{prefix}:{sender email}`), so each correspondent
-  gets their own incident thread; real replies thread onto it natively via Odoo's own
-  `message_update()`. Before creating the incident, `message_new()` judges the message once with
-  `inbound_spam_reasons()` (hams_helpdesk; the parked header facts and HTML shape of the raw mail, the SES verdicts, and whether the
-  sender is a member). A quarantined message is created already `resolved` (`time_resolved` set) with the context key
-  `pager_quarantined_spam`, so it is never on the board's open list and `create()`/`write()` send no `update_board` message; the
-  reasons travel to the helpdesk adapter in the context key `hams_inbound_spam_reasons` (a list, empty meaning "judged, clean"),
-  which routes the mirrored ticket to the `spam` stage with no calendar block. A person who moves that ticket back to New does not
-  reopen the incident.
-- **Bounce Filtering:** Before any of the above runs, `hams_base`'s `mail.thread.message_route()`
-  override drops genuine DSN bounces, vacation auto-replies, and unsubscribe-intent messages sent to
-  postmaster@ (the same filtering the dedicated bounce alias already had) -- only a genuine inquiry
-  reaches the alias resolution step above.
+## 1a. Inbound Email (info@/postmaster@hams.com) is not an incident
+- **Trigger:** A real inbound email arrives at info@hams.com or postmaster@hams.com (SES -> S3 -> the mail-ingest daemon ->
+  `hams_helpdesk.ticket.ingest_inbound_email()` -> Odoo's own `mail.thread.message_process()`).
+- **Alias Resolution:** the `info`/`postmaster` `mail.alias` records (`data/mail_alias_data.xml`, `hooks.py`'s `_claim_info_alias()`
+  [@ANCHOR: pager_duty_info_alias_claim] for info@'s crm-collision-safe claim) point at `hams_helpdesk.ticket`, like admin@ and
+  support@. The mail becomes a plain ticket under the helpdesk spam filter; it never becomes a pager incident. A pager incident,
+  and its "[PAGER]" ticket, is only raised by our own monitors (2026-11-26: marketing spam to info@ became "[PAGER] Executive
+  Advisory Brief ..." ticket 188 when these aliases pointed at `pager.incident`; migration 1.4 moved them, [@ANCHOR: pager_duty:post_migration_info_postmaster_to_tickets]).
 
 ## 1b. Trend Detection for Sub-Critical Occurrences
 - **Severity Gate:** `report_incident()` (the gate, `pager_trend_severity_gate`, is described in the function reference at the end) only pages on-duty

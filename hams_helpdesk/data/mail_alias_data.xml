@@ -17,10 +17,8 @@
              resolves the recipient against these aliases exactly as it does for
              the mail.hams.com SMTP path. See docs/proposals/EMAIL_SEND_RECEIVE.md.
 
-             info@ and postmaster@ are NOT created here: both
-             route to pager_duty (pager.incident), not hams_helpdesk.ticket.
-             See pager_duty/hooks.py's info@ claim and
-             pager_duty/data/mail_alias_data.xml's postmaster@ record. -->
+             info@ and postmaster@ also route to hams_helpdesk.ticket but are not created here: pager_duty/hooks.py claims
+             info@ (the crm Sales Team collision) and pager_duty/data/mail_alias_data.xml has the postmaster@ record. -->
         <record id="mail_alias_support_helpdesk" model="mail.alias">
             <field name="alias_name">support</field>
             <field name="alias_model_id" ref="hams_helpdesk.model_hams_helpdesk_ticket"/>
