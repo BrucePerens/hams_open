@@ -355,6 +355,44 @@ class TestPagerIncidentStandard(HamsTransactionCase):
         self.assertGreater(incident.last_paged, old)
         self.assertEqual(incident.occurrence_count, 2)
 
+    def _repage_ticket_of(self, source, stage):
+        """The ticket of a fresh critical incident put into `stage`, with the incident due for a re-page."""
+        incident = self.incident_model.browse(
+            self.incident_model.report_incident({"source": source, "severity": "critical", "description": "d"})
+        )
+        ticket = self.env["hams_helpdesk.ticket"].browse(incident.helpdesk_ticket_id)
+        self.assertTrue(ticket)
+        self.env.cr.execute("UPDATE hams_helpdesk_ticket SET stage = %s WHERE id = %s", (stage, ticket.id))
+        ticket.invalidate_recordset(["stage"])
+        old = fields.Datetime.now() - datetime.timedelta(hours=REPAGE_HOURS + 1)
+        self.env.cr.execute("UPDATE pager_incident SET last_paged = %s WHERE id = %s", (old, incident.id))
+        incident.invalidate_recordset(["last_paged"])
+        return incident, ticket
+
+    def test_06f_a_repage_reopens_a_closed_ticket_instead_of_nagging_on_it(self):
+        # Tests [@ANCHOR: pager_duty:repage_if_due]
+        # 2026-11-29 (ticket 116): the incident stayed open and kept being reported while its ticket was closed, and every
+        # re-page posted "STILL OPEN ... reported 203 times" on the closed ticket, where nobody looks. The incident is
+        # still failing, so the ticket comes back to the new stage with the note.
+        self.env.user.group_ids = [(4, self.env.ref("pager_duty.group_pager_admin").id)]
+        for stage in ("closed", "resolved"):
+            incident, ticket = self._repage_ticket_of(f"repage_closed_{stage}", stage)
+            self.assertTrue(incident._repage_if_due())
+            ticket.invalidate_recordset(["stage"])
+            self.assertEqual(ticket.stage, "new", stage)
+            self.assertIn("STILL OPEN", ticket.message_ids[0].body)
+
+    def test_06g_a_repage_does_not_touch_a_spam_ticket(self):
+        # Tests [@ANCHOR: pager_duty:repage_if_due]
+        # A ticket in the spam quarantine is not announced to anybody and is not pulled out of it.
+        self.env.user.group_ids = [(4, self.env.ref("pager_duty.group_pager_admin").id)]
+        incident, ticket = self._repage_ticket_of("repage_spam_ticket", "spam")
+        before = len(ticket.message_ids)
+        self.assertTrue(incident._repage_if_due())
+        ticket.invalidate_recordset(["stage", "message_ids"])
+        self.assertEqual(ticket.stage, "spam")
+        self.assertEqual(len(ticket.message_ids), before)
+
     def test_06e_a_higher_severity_report_for_an_open_incident_raises_it_and_pages(self):
         # Tests [@ANCHOR: pager_duty:report_incident_severity_raise]
         # A credential-expiry check reports the same source at low (30 days left), then high, then critical (2 days left).
