@@ -542,12 +542,14 @@ pub fn level_range(description: &RigDescription, level: Level) -> Option<(u16, u
 // [@ANCHOR: radioctld_names_strength_db]
 /// The signal strength in decibels relative to S9 for the rig's raw signal reading, when the
 /// rig's family has a table for it (the Elecraft `SM` scale, Hamlib's `K3_SM_CAL`; the CI-V
-/// S-meter points of `strength_icom`); `None` for a family or model without one, which then does
+/// S-meter points of `strength_icom`; the Yaesu newcat tables of `strength_yaesu`); `None` for a
+/// family or model without one, which then does
 /// not serve `STRENGTH`.
 pub fn strength_db(description: &RigDescription, raw: u16) -> Option<i32> {
     match description.family {
         Family::ElecraftAscii => radioctl_protocols::elecraft::strength_db(raw),
         Family::IcomCiv => crate::strength_icom::strength_db(&description.id, raw),
+        Family::YaesuNewcat => crate::strength_yaesu::strength_db(&description.id, raw),
         _ => None,
     }
 }
@@ -795,6 +797,12 @@ mod tests {
         let mut other = ic.clone();
         other.id = "icom-ic-7000".into();
         assert_eq!(strength_db(&other, 120), None, "no printed table");
+        let mut yaesu = ic.clone();
+        yaesu.family = Family::YaesuNewcat;
+        yaesu.id = "yaesu-ft-991a".into();
+        assert_eq!(strength_db(&yaesu, 130), Some(0), "S9 on the FT-991A");
+        yaesu.id = "yaesu-ft-450d".into();
+        assert_eq!(strength_db(&yaesu, 130), None, "no table for the FT-450D");
         assert_eq!(
             served.len(),
             LEVELS.len() - 8,
