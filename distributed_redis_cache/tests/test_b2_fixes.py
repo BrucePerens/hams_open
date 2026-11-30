@@ -22,6 +22,11 @@ class TestB2Fixes(HamsTransactionCase):
         super().setUp()
         redis_pool._db_configs = {}
         redis_pool._custom_pools = {}
+        # The settings tests below leave this worker's cached Redis configuration pointing at the fresh host and password they saved
+        # (the transaction rolls back, the process-level cache does not): every later test in the process that opens a Redis
+        # connection (user_websites' TestAdvancedEdgeCases in round 218: AUTH without a password configured) then used it. Drop it again.
+        self.addCleanup(redis_pool._db_configs.clear)
+        self.addCleanup(redis_pool._custom_pools.clear)
             
     def test_b2_1_redis_pool_caching(self):
 
