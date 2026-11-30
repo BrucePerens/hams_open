@@ -94,6 +94,7 @@ class TestBackupJob(HamsTransactionCase):
         self.assertEqual(none.state, "failed")
         self.assertEqual(partial.state, "failed", "a partial snapshot is not a successful backup")
         self.assertEqual(sync.state, "failed", "only a backup job is judged by a snapshot")
+
     def test_a_backup_running_longer_than_two_hours_is_not_failed(self):
         # Tests [@ANCHOR: backup_management:COMM_auto_refresh_status]
         # A pgbackrest backup writes nothing to its job while the sidecar runs (92 minutes and growing; the worker waits up
