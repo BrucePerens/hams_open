@@ -1346,7 +1346,7 @@ and decoders with the latency measurement gate; (6) per-worker systemd restricti
 
 ### `bind_udp_dual_or_v4` (os.rs) [@ANCHOR: relay_broker:relay_broker_bind_udp_dual_or_v4]
 
-**Purpose.** The UDP 123 bind must work on a host whose kernel or namespace has IPv6 off. **Behavior.** Tries the dual-stack IPv6 bind; on `EAFNOSUPPORT` from the socket or the bind (found on a Jetson, 2026-11-29: the socket was created, the bind failed) it binds plain IPv4 on every address; any other error is returned unchanged. **Tests.** `a_failed_ipv6_bind_falls_back_to_ipv4_and_other_errors_do_not` (os.rs). **Related.** `LinuxOs::bind_udp`.
+**Purpose.** The UDP 123 bind must work on a host whose kernel or namespace has IPv6 off. **Behavior.** Tries the dual-stack IPv6 bind; on `EAFNOSUPPORT` from the socket or the bind (found on a Jetson, 2026-11-29: the socket was created, the bind failed) it binds plain IPv4 on every address; any other error is returned unchanged. **Tests.** `a_failed_ipv6_bind_falls_back_to_ipv4_and_other_errors_do_not` (os.rs). **Related.** `LinuxOs::bind_udp`, and its IPv6 half `bind_udp_v6` [@ANCHOR: relay_broker:relay_broker_bind_udp_v6] (the dual-stack socket, `IPV6_V6ONLY` off).
 
 ### `LinuxOs::bind_udp` (os.rs) [@ANCHOR: relay_broker:relay_broker_linux_bind_udp]
 

@@ -263,6 +263,7 @@ fn bind_udp_dual_or_v4(port: u16, v6: impl Fn(u16) -> io::Result<OwnedFd>) -> io
     }
 }
 
+// [@ANCHOR: relay_broker_bind_udp_v6]
 /// The dual-stack IPv6 socket on `port`.
 #[cfg(target_os = "linux")]
 fn bind_udp_v6(port: u16) -> io::Result<OwnedFd> {
@@ -617,12 +618,21 @@ mod tests {
     }
 
     // Tests [@ANCHOR: relay_broker_bind_udp_dual_or_v4]
+    // Tests [@ANCHOR: relay_broker_bind_udp_v6]
     #[test]
     fn a_failed_ipv6_bind_falls_back_to_ipv4_and_other_errors_do_not() {
         let no_v6 = |_p: u16| Err(io::Error::from(nix::errno::Errno::EAFNOSUPPORT));
         let fd = super::bind_udp_dual_or_v4(0, no_v6).expect("IPv4 fallback");
         let socket = std::net::UdpSocket::from(fd);
         assert!(socket.local_addr().unwrap().is_ipv4());
+        // Where the host has IPv6 the real dual-stack bind works; where it has none it fails with EAFNOSUPPORT.
+        match super::bind_udp_v6(0) {
+            Ok(_) => {}
+            Err(e) => assert_eq!(
+                e.raw_os_error(),
+                Some(nix::errno::Errno::EAFNOSUPPORT as i32)
+            ),
+        }
         let denied = |_p: u16| Err(io::Error::from(nix::errno::Errno::EACCES));
         let err = super::bind_udp_dual_or_v4(0, denied).unwrap_err();
         assert_eq!(err.raw_os_error(), Some(nix::errno::Errno::EACCES as i32));
