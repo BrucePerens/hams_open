@@ -741,8 +741,8 @@ The carrier lock of a synchronous channel, for a console's lock indicator.
 
 | Returns | When |
 |---|---|
-| `Some(true)` | the status says the PLL is on (`pll_enable` or `pll_square` true) and `PLL_LOCK` is set |
-| `Some(false)` | the PLL is on and `PLL_LOCK` is clear (or sent as an empty value) |
+| `Some(true)` | the status says the PLL is on (`pll_enable` or `pll_square` true), `PLL_LOCK` is set, and `PLL_SNR` is absent or at least `MIN_LOCK_SNR_DB` (6 dB) |
+| `Some(false)` | the PLL is on and `PLL_LOCK` is clear (or sent as an empty value), or `PLL_LOCK` is set but `PLL_SNR` is below 6 dB (`radiod` reports lock on plain noise because the SAM modes hold its squelch open; measured on an RX-888 on 2026-11-30) |
 | `None` | the PLL is off, or the status says nothing about it (a front-end or spectrum status, an older `radiod`), or the PLL is on but `PLL_LOCK` is absent |
 
 Borrows `self`; pure, no errors. A status is a snapshot: the lock is as fresh as the last status `radiod` sent
