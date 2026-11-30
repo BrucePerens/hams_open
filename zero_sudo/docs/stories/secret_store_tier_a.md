@@ -587,6 +587,10 @@ Argument `name` as for `store_secret`. Returns the value, or `None` when the sto
 
 Group `crypto` (the host-wide `HAMS_CRYPTO_KEY`, which encrypts every `*_crypt` column, signs the Redis cache payloads and derives the member route-server passwords). Argument `config` as above. Returns `None` when `crypto` is not listed (the callers then read the environment, the key file and `admin_passwd` exactly as before). When listed it returns the store's `hams.crypto_key` and never looks at the environment or the file; it raises `SecretNotFound` when the store lacks the name or holds an empty value, so a half-configured host fails loudly. The callers are `zero_sudo.security.utils._get_crypto_secret()` and `distributed_redis_cache` `_raw_crypto_secret()`. The key itself is not changed by listing the group: put the value the environment holds today under `hams.crypto_key`, list `crypto`, restart, verify one `*_crypt` column still decrypts, then remove `HAMS_CRYPTO_KEY` from the web unit's environment. Tests: `zero_sudo/tests/test_module_secrets_crypto.py`.
 
+### `backup_key_from_store(config=None)` `[@ANCHOR: zero_sudo:module_secrets_backup_key_from_store]`
+
+Group `backup` (the Fernet key that encrypts `backup.config` `secret_key_crypt` and `kopia_password_crypt`; the old sources are `ODOO_BACKUP_CRYPTO_KEY`, else `HAMS_CRYPTO_KEY`). Argument `config` as above. Returns `None` when `backup` is not listed (`backup.config._get_fernet()` then reads the environment exactly as before). When listed it returns the store's `backup.crypto_key` and never looks at the environment; it raises `SecretNotFound` when the store lacks the name or holds an empty value. Listing the group never changes the key: put under `backup.crypto_key` the value the host uses today (the value of `ODOO_BACKUP_CRYPTO_KEY`, or of `HAMS_CRYPTO_KEY` when the first is unset), list `backup`, restart, verify a stored backup credential still decrypts. A backup key or passphrase is never changed, rotated or replaced by this; only Bruce changes one. Tests: `backup_management/tests/test_backup_key_from_store.py`.
+
 ### `param_keys(config=None)` `[@ANCHOR: zero_sudo:module_secrets_param_keys]`
 
 Argument `config` as above. Returns the tuple of `ir.config_parameter` keys that belong to the enabled groups, in group order; empty when no group is listed. This is the single place the model code asks which keys are store-served.
@@ -677,7 +681,7 @@ in the order that gives the largest reduction per step.
 | settings fields | `cloudflare_api_token`, `cloudflare_turnstile_secret`, `website.cloudflare_api_token_crypt` | `cloudflare` | |
 | settings fields | `distributed_redis_cache.redis_password` | `distributed_redis_cache` | migrated: group `redis` |
 | settings fields | `ham_map_*_key`, `ham_map_opensky_password`, `ham_map.*_credential` (migrated: group `web_map`), `ham_map_settings.*_override` (per-user, outstanding) | `web_map` | |
-| model columns | `backup_config.secret_key_crypt` | `backup_management` | a backup credential: only Bruce changes it |
+| model columns | `backup_config.secret_key_crypt` | `backup_management` | key read from the store: group `backup` (store name `backup.crypto_key`, the same value); a backup credential, so only Bruce changes it |
 | model columns | `ham_dns_zone.acme_token`, `ham_dns_record.ddns_token`, `ham_simulated_bot_host.api_token` | DNS, simulated bots | migrated: stored only as a SHA-256 hash (inbound tokens, see "Per-record tokens") |
 | model columns | `res_users.allstar_password_crypt` | AllStar | remaining tier (the server must send it) |
 | key directory | daemon `*_service_internal.key` and daemon `.env` files owned by the web account | daemon provisioning | ownership move to root, a separate item |

@@ -42,10 +42,13 @@ PARAM_GROUPS = {
     ),
 }
 # Groups whose secrets are not ir.config_parameter keys; the owning module reads the store itself.
-FIELD_GROUPS = ("cloudflare", "hams_s3", "mail", "crypto")
+FIELD_GROUPS = ("cloudflare", "hams_s3", "mail", "crypto", "backup")
 # Store name of the host-wide encryption key (group `crypto`): the value of the process variable HAMS_CRYPTO_KEY.
 # Moving where the key is read never changes the key.
 CRYPTO_KEY_NAME = "hams.crypto_key"
+# Store name of the backup encryption key (group `backup`): the value of the process variable ODOO_BACKUP_CRYPTO_KEY
+# (or of HAMS_CRYPTO_KEY on a host that never set the first). Moving where the key is read never changes the key.
+BACKUP_KEY_NAME = "backup.crypto_key"
 GROUPS = tuple(PARAM_GROUPS) + tuple(FIELD_GROUPS)
 
 
@@ -102,6 +105,19 @@ def crypto_key_from_store(config=None):
     value = store_secret(CRYPTO_KEY_NAME)
     if not value:
         raise secret_store.SecretNotFound(CRYPTO_KEY_NAME)
+    return value
+
+
+# [@ANCHOR: zero_sudo:module_secrets_backup_key_from_store]
+def backup_key_from_store(config=None):
+    """The backup encryption key from the store when group `backup` is listed, else None (the caller then reads
+    the environment as before). A listed group is store only: SecretNotFound when the store lacks
+    `backup.crypto_key` or holds an empty value, never a fall back to the environment."""
+    if not group_enabled("backup", config):
+        return None
+    value = store_secret(BACKUP_KEY_NAME)
+    if not value:
+        raise secret_store.SecretNotFound(BACKUP_KEY_NAME)
     return value
 
 
