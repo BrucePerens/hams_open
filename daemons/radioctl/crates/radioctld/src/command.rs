@@ -50,6 +50,8 @@ pub enum Command {
     GetPtt,
     /// `T 0|1|2|3`
     SetPtt(u8),
+    /// `\get_dcd`: whether the squelch is open.
+    GetDcd,
     /// `s`
     GetSplitVfo,
     /// `S split txvfo`
@@ -245,7 +247,7 @@ const SHORTS: [(char, &str); 24] = [
 ];
 
 /// Long names served (the one-letter forms are in [`SHORTS`]; `1`, `q` and `Q` are special).
-const SERVED: [&str; 40] = [
+const SERVED: [&str; 41] = [
     "get_freq",
     "set_freq",
     "get_mode",
@@ -254,6 +256,7 @@ const SERVED: [&str; 40] = [
     "set_vfo",
     "get_ptt",
     "set_ptt",
+    "get_dcd",
     "get_split_vfo",
     "set_split_vfo",
     "get_split_freq",
@@ -289,8 +292,7 @@ const SERVED: [&str; 40] = [
 ];
 
 /// Hamlib commands radioctld knows by name and does not implement: `RPRT -4`.
-const UNIMPLEMENTED: [&str; 30] = [
-    "get_dcd",
+const UNIMPLEMENTED: [&str; 29] = [
     "get_rptr_shift",
     "set_rptr_shift",
     "get_rptr_offs",
@@ -472,6 +474,7 @@ fn build(name: &str, args: &[&str], rest: &str) -> Result<Command, i32> {
         ("get_vfo", _) => no_args(Command::GetVfo),
         ("set_vfo", [v]) => parse_vfo(v).map(Command::SetVfo).ok_or(EINVAL),
         ("get_ptt", _) => no_args(Command::GetPtt),
+        ("get_dcd", _) => no_args(Command::GetDcd),
         ("set_ptt", [p]) => match parse_int(p) {
             Some(v @ 0..=3) => Ok(Command::SetPtt(v as u8)),
             _ => Err(EINVAL),
@@ -710,6 +713,7 @@ mod tests {
         );
         assert_eq!(cmd("T 1"), Ok(Command::SetPtt(1)));
         assert_eq!(cmd("t"), Ok(Command::GetPtt));
+        assert_eq!(cmd("\\get_dcd"), Ok(Command::GetDcd));
         assert_eq!(
             cmd("S 1 VFOB"),
             Ok(Command::SetSplitVfo {
@@ -806,14 +810,7 @@ mod tests {
     // Tests [@ANCHOR: radioctld_command_parse_line]
     #[test]
     fn known_but_unimplemented_commands_are_enimpl() {
-        for line in [
-            "\\get_dcd",
-            "\\get_ant 0",
-            "c",
-            "\\vfo_op CPY",
-            "r",
-            "+\\reset",
-        ] {
+        for line in ["\\get_ant 0", "c", "\\vfo_op CPY", "r", "+\\reset"] {
             let p = parse_line(line).expect("a command");
             assert_eq!(p.command, Err(ENIMPL), "{line}");
         }

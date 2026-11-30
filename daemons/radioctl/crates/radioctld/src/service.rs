@@ -734,6 +734,12 @@ impl RigService {
                 Observation::Ptt(on) => Ok(Body::Fields(vec![("PTT", u8::from(on).to_string())])),
                 _ => Err(EIO),
             },
+            Command::GetDcd => match self.read(Field::Squelch, Op::GetSquelch).await? {
+                Observation::Squelch(open) => {
+                    Ok(Body::Fields(vec![("DCD", u8::from(open).to_string())]))
+                }
+                _ => Err(EIO),
+            },
             Command::SetPtt(0) => self.unkey().await,
             Command::SetPtt(_) => self.key(client).await,
             Command::GetSplitVfo => self.split_vfo().await,

@@ -1050,6 +1050,9 @@ impl ProtocolEngine for CivEngine {
             Op::SetPtt(on) => self.command(0x1C, &[0x00, u8::from(*on)], ack),
             Op::GetSignal => self.command(0x15, &[0x02], ReplyKind::Observation(Field::Signal)),
             Op::GetPower => self.command(0x15, &[0x11], ReplyKind::Observation(Field::Power)),
+            // `15 01`: the noise or S-meter squelch status, `00` closed and `01` open (IC-7610 CI-V
+            // guide, command table, page 3).
+            Op::GetSquelch => self.command(0x15, &[0x01], ReplyKind::Observation(Field::Squelch)),
             Op::SendCw(text) => {
                 let ok = !text.is_empty()
                     && text.len() <= MAX_CW_CHARS
@@ -1234,6 +1237,7 @@ impl CivEngine {
             (0x1A, [0x34, 0x00, code]) => self.decode_mode(*code, false, None),
             (0x19, [0x00, id]) => Some(Observation::ModelId(u16::from(*id))),
             (0x1C, [0x00, state]) => Some(Observation::Ptt(*state != 0)),
+            (0x15, [0x01, state]) => Some(Observation::Squelch(*state != 0)),
             (0x15, [0x02, rest @ ..]) => decode_bcd_meter(rest)
                 .filter(|value| *value <= MAX_METER)
                 .map(Observation::Signal),

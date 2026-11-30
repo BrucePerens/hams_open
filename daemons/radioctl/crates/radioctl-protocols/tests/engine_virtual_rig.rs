@@ -91,6 +91,18 @@ fn civ_engine_and_virtual_ic7300_agree_on_every_operation() {
         Observation::Signal(30)
     );
 
+    // The squelch is open while a signal is heard (the virtual rig's default) and not keyed.
+    assert_eq!(
+        value(exchange(&mut engine, &mut rig, Op::GetSquelch)),
+        Observation::Squelch(true)
+    );
+    rig.front_panel(PanelChange::Signal(0));
+    assert_eq!(
+        value(exchange(&mut engine, &mut rig, Op::GetSquelch)),
+        Observation::Squelch(false)
+    );
+    rig.front_panel(PanelChange::Signal(30));
+
     let cw = exchange(&mut engine, &mut rig, Op::SendCw("CQ TEST".into()));
     assert_eq!(cw, vec![Inbound::Ack]);
     assert_eq!(rig.state().cw_sent, vec!["CQ TEST".to_string()]);
