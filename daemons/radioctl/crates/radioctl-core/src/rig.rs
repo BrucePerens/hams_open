@@ -2034,6 +2034,7 @@ impl<E: ProtocolEngine, T: Transport> Actor<E, T> {
             Op::SetRitOffset(hz) => self.observe(Observation::RitOffset(*hz), source),
             Op::SetFilterWidth(hz) => self.observe(Observation::FilterWidth(*hz), source),
             Op::SetLevel(level, value) => self.observe(Observation::Level(*level, *value), source),
+            Op::SetMemoryChannel(n) => self.observe(Observation::MemoryChannel(*n), source),
             Op::SetScopeOutput(on) => self.observe(Observation::ScopeOutput(*on), source),
             Op::SetScopeAxis(rx, axis) => self.observe(Observation::ScopeAxis(*rx, *axis), source),
             Op::SetScopeSpan(rx, span) => self.observe(Observation::ScopeSpan(*rx, *span), source),

@@ -86,6 +86,8 @@ pub struct RigState {
     pub xit: bool,
     /// RIT/XIT offset in hertz (Elecraft).
     pub rit_offset: i16,
+    /// Memory channel last recalled (Elecraft `MC`, Icom `08`).
+    pub memory_channel: u16,
     /// Repeater shift direction.
     pub shift: RepeaterShift,
     /// Repeater offset in hertz.
@@ -272,6 +274,7 @@ impl VirtualRig {
             rit: false,
             xit: false,
             rit_offset: 0,
+            memory_channel: 0,
             shift: RepeaterShift::Simplex,
             repeater_offset: Hz(600_000),
             tone_mode: ToneMode::Off,
@@ -691,6 +694,10 @@ impl VirtualRig {
                 None => CivReply::Ng,
             },
             (0x04, []) => self.civ_mode_reply(0x04, &[]),
+            (0x08, [high, low]) => {
+                self.state.memory_channel = civ::decode_bcd_meter(&[*high, *low]).unwrap_or(0);
+                CivReply::Ok
+            }
             // `26 01` is the unselected VFO's mode; the virtual rig keeps one mode for both.
             (0x26, [sel @ (0x00 | 0x01)]) => self.civ_mode_reply(0x26, &[*sel]),
             (0x06, [code, ..]) => self.civ_mode_set(*code, false),
@@ -1918,6 +1925,11 @@ impl VirtualRig {
             ("MD", "") => self.kenwood_mode_reply(),
             ("MD", code) => self.set_kenwood_mode(code),
             ("TQ", "") => Some(format!("TQ{};", u8::from(self.state.ptt))),
+            ("MC", "") => Some(format!("MC{:03};", self.state.memory_channel)),
+            ("MC", digits) if digits.len() == 3 && digits.bytes().all(|b| b.is_ascii_digit()) => {
+                self.state.memory_channel = digits.parse().unwrap_or(0);
+                None
+            }
             ("TX", "") => {
                 self.state.ptt = true;
                 None

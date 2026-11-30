@@ -50,6 +50,10 @@ pub enum Command {
     GetPtt,
     /// `T 0|1|2|3`
     SetPtt(u8),
+    /// `\get_mem`: the memory channel.
+    GetMem,
+    /// `\set_mem channel`: recall a memory channel.
+    SetMem(u16),
     /// `s`
     GetSplitVfo,
     /// `S split txvfo`
@@ -217,7 +221,7 @@ fn into_line(bytes: Vec<u8>) -> Line {
 }
 
 /// One-letter commands and the long name each stands for.
-const SHORTS: [(char, &str); 24] = [
+const SHORTS: [(char, &str); 26] = [
     ('f', "get_freq"),
     ('F', "set_freq"),
     ('m', "get_mode"),
@@ -226,6 +230,8 @@ const SHORTS: [(char, &str); 24] = [
     ('V', "set_vfo"),
     ('t', "get_ptt"),
     ('T', "set_ptt"),
+    ('e', "get_mem"),
+    ('E', "set_mem"),
     ('s', "get_split_vfo"),
     ('S', "set_split_vfo"),
     ('i', "get_split_freq"),
@@ -245,7 +251,7 @@ const SHORTS: [(char, &str); 24] = [
 ];
 
 /// Long names served (the one-letter forms are in [`SHORTS`]; `1`, `q` and `Q` are special).
-const SERVED: [&str; 40] = [
+const SERVED: [&str; 42] = [
     "get_freq",
     "set_freq",
     "get_mode",
@@ -254,6 +260,8 @@ const SERVED: [&str; 40] = [
     "set_vfo",
     "get_ptt",
     "set_ptt",
+    "get_mem",
+    "set_mem",
     "get_split_vfo",
     "set_split_vfo",
     "get_split_freq",
@@ -289,7 +297,7 @@ const SERVED: [&str; 40] = [
 ];
 
 /// Hamlib commands radioctld knows by name and does not implement: `RPRT -4`.
-const UNIMPLEMENTED: [&str; 30] = [
+const UNIMPLEMENTED: [&str; 28] = [
     "get_dcd",
     "get_rptr_shift",
     "set_rptr_shift",
@@ -303,8 +311,6 @@ const UNIMPLEMENTED: [&str; 30] = [
     "set_ctcss_sql",
     "get_dcs_sql",
     "set_dcs_sql",
-    "get_mem",
-    "set_mem",
     "get_channel",
     "set_channel",
     "get_ant",
@@ -472,6 +478,11 @@ fn build(name: &str, args: &[&str], rest: &str) -> Result<Command, i32> {
         ("get_vfo", _) => no_args(Command::GetVfo),
         ("set_vfo", [v]) => parse_vfo(v).map(Command::SetVfo).ok_or(EINVAL),
         ("get_ptt", _) => no_args(Command::GetPtt),
+        ("get_mem", _) => no_args(Command::GetMem),
+        ("set_mem", [n]) => match parse_int(n) {
+            Some(v @ 0..=65535) => Ok(Command::SetMem(v as u16)),
+            _ => Err(EINVAL),
+        },
         ("set_ptt", [p]) => match parse_int(p) {
             Some(v @ 0..=3) => Ok(Command::SetPtt(v as u8)),
             _ => Err(EINVAL),
@@ -710,6 +721,9 @@ mod tests {
         );
         assert_eq!(cmd("T 1"), Ok(Command::SetPtt(1)));
         assert_eq!(cmd("t"), Ok(Command::GetPtt));
+        assert_eq!(cmd("\\get_mem"), Ok(Command::GetMem));
+        assert_eq!(cmd("\\set_mem 12"), Ok(Command::SetMem(12)));
+        assert_eq!(cmd("\\set_mem -1"), Err(EINVAL));
         assert_eq!(
             cmd("S 1 VFOB"),
             Ok(Command::SetSplitVfo {

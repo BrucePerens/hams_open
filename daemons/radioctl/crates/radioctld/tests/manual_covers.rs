@@ -63,6 +63,8 @@ fn samples() -> Vec<(String, Vec<Op>)> {
     add("SetPtt", vec![Op::SetPtt(true), Op::SetPtt(false)]);
     add("GetSignal", vec![Op::GetSignal]);
     add("GetPower", vec![Op::GetPower]);
+    add("GetMemoryChannel", vec![Op::GetMemoryChannel]);
+    add("SetMemoryChannel", vec![Op::SetMemoryChannel(5)]);
     add("SendCw", vec![Op::SendCw("CQ".into())]);
     add("StopCw", vec![Op::StopCw]);
     add("SetTransceive", vec![Op::SetTransceive(true)]);

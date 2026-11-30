@@ -15,7 +15,7 @@ schema = 1
 capabilities = [
   "read-frequency", "set-frequency", "second-vfo", "read-mode", "set-mode", "read-ptt", "set-ptt",
   "read-signal", "read-power", "send-cw", "transceive", "split", "rit-xit", "filter", "levels",
-  "read-swr", "identify",
+  "read-swr", "identify", "memory-channels",
 ]
 
 [rig]
@@ -164,6 +164,11 @@ verified = { state = "hardware-verified", radio = "Elecraft KX3", firmware = "MC
 key = "capability.rit-xit"
 provenance = { kind = "manual", reference = "Programmer's Reference Rev. G5: RT p. 23, XT p. 28, RO (RIT/XIT Offset, Absolute) p. 23, range -9999 to +9999 Hz under computer control" }
 verified = { state = "hardware-verified", radio = "Elecraft KX3", firmware = "MCU 3.02 / DSP 1.52", date = "2026-11-05", tested = "RO+0120 set reads back, RT1/RT0 and XT1/XT0 set and read back; the radio reports a zero offset as RO-0000" }
+
+[[facts]]
+key = "capability.memory-channels"
+provenance = { kind = "manual", reference = "Programmer's Reference Rev. G5: MC (Memory Channel; GET/SET) p. 15, MCnnn; regular memories 000-099, per-band quick memories 100 and up; a set to an invalid memory is ignored", note = "Recall by number and read back; the channel contents are not read or written." }
+verified = { state = "unverified" }
 
 [[facts]]
 key = "capability.filter"

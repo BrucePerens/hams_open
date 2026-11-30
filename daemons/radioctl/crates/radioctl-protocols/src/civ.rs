@@ -452,6 +452,11 @@ pub fn sub_meter(sub: u8) -> Option<Meter> {
         .find(|meter| meter_sub(*meter) == sub)
 }
 
+/// A memory channel number as the two BCD bytes of command `08`.
+fn civ_bcd_channel(n: u16) -> [u8; 2] {
+    encode_bcd_meter(n)
+}
+
 // [@ANCHOR: radioctl_civ_base_mode]
 /// The sideband a data mode sits on and the DATA flag: `Data` is USB with DATA, `DataR` LSB
 /// with DATA, every other mode itself with DATA off.
@@ -1019,6 +1024,19 @@ impl ProtocolEngine for CivEngine {
                 ReplyKind::Observation(Field::Mode),
             ),
             Op::GetMode => self.command(0x04, &[], ReplyKind::Observation(Field::Mode)),
+            // `08` with two BCD bytes selects the memory channel (IC-7610 CI-V guide, command
+            // table: `00 01` to `00 99`). The guide has no command that reads the channel back.
+            Op::SetMemoryChannel(n @ 1..=99) => {
+                self.command(0x08, &civ_bcd_channel(*n), ReplyKind::Ack)
+            }
+            Op::SetMemoryChannel(_) => {
+                return Err(Self::unsupported("memory channels are 1 to 99"));
+            }
+            Op::GetMemoryChannel => {
+                return Err(Self::unsupported(
+                    "the rig cannot report its memory channel",
+                ));
+            }
             Op::SetMode(mode) => {
                 let code = self
                     .desc

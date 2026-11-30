@@ -335,6 +335,12 @@ impl ElecraftEngine {
                     .ok_or_else(|| Self::unsupported("mode not in the description"))?;
                 Self::set(format!("MD{};", char::from(code)))
             }
+            // "MC" (p. 15): MCnnn; the channel number, regular memories 000-099 and the per-band
+            // quick memories above; a set to an invalid channel is ignored by the rig.
+            Op::SetMemoryChannel(n) if *n <= 999 => Self::set(format!("MC{n:03};")),
+            Op::SetMemoryChannel(_) => {
+                return Err(Self::unsupported("memory channel above 999"));
+            }
             Op::SetPtt(true) => Self::set("TX;".into()),
             Op::SetPtt(false) => Self::set("RX;".into()),
             Op::SetTransceive(on) => {
@@ -510,6 +516,7 @@ impl ElecraftEngine {
                 self.desc.code_mode(code).map(Observation::Mode)
             }
             "TQ" => flag().map(Observation::Ptt),
+            "MC" => number(3).map(Observation::MemoryChannel),
             "FT" => flag().map(Observation::Split),
             "RT" => flag().map(Observation::Rit),
             "XT" => flag().map(Observation::Xit),
@@ -566,6 +573,7 @@ impl ProtocolEngine for ElecraftEngine {
             Op::GetFrequency(Vfo::A) => Self::get("FA;", Field::Frequency(Vfo::A)),
             Op::GetFrequency(Vfo::B) => Self::get("FB;", Field::Frequency(Vfo::B)),
             Op::GetMode => Self::get("MD;", Field::Mode),
+            Op::GetMemoryChannel => Self::get("MC;", Field::MemoryChannel),
             Op::GetPtt => Self::get("TQ;", Field::Ptt),
             Op::GetSignal => Self::get("SM;", Field::Signal),
             Op::GetPower => Self::get("PO;", Field::Power),
@@ -830,6 +838,9 @@ mod tests {
         assert_eq!(bytes(&mut e, Op::GetSplit), b"FT;");
         assert_eq!(bytes(&mut e, Op::SetRit(true)), b"RT1;");
         assert_eq!(bytes(&mut e, Op::SetXit(false)), b"XT0;");
+        assert_eq!(bytes(&mut e, Op::SetMemoryChannel(7)), b"MC007;");
+        assert_eq!(bytes(&mut e, Op::GetMemoryChannel), b"MC;");
+        assert!(e.encode(&Op::SetMemoryChannel(1000)).is_err());
         assert_eq!(bytes(&mut e, Op::SetRitOffset(-50)), b"RO-0050;");
         assert_eq!(bytes(&mut e, Op::GetRitOffset), b"RO;");
         assert_eq!(bytes(&mut e, Op::SetFilterWidth(Hz(500))), b"BW0050;");
@@ -917,6 +928,7 @@ mod tests {
         expect("FT0;", O::Split(false));
         expect("RT1;", O::Rit(true));
         expect("XT0;", O::Xit(false));
+        expect("MC042;", O::MemoryChannel(42));
         expect("RO-0050;", O::RitOffset(-50));
         expect("SM0006;", O::Signal(6));
         expect("PO050;", O::Power(50));
