@@ -103,6 +103,8 @@ fn overflow_uid() -> u32 {
         .unwrap_or(65534)
 }
 
+// [@ANCHOR: relay_broker_client_unmapped_root_at]
+/// Gathers the namespace map and the socket's ownership for [`unmapped_root_serves`].
 #[cfg(target_os = "linux")]
 fn unmapped_root_at(path: &Path, stream: &UnixStream, expected_uids: &[u32]) -> bool {
     use std::os::unix::fs::MetadataExt;

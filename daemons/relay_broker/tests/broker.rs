@@ -987,6 +987,7 @@ fn a_process_not_started_by_a_service_manager_has_no_activated_listener() {
 }
 
 // Tests [@ANCHOR: relay_broker_client_unmapped_root_serves]
+// Tests [@ANCHOR: relay_broker_client_unmapped_root_at]
 // The jet-1 / pi5-1 finding (2026-11-29): a user unit's own user namespace maps only its uid, so the
 // root-served socket reads as uid 65534 and the broker was refused.
 #[test]
