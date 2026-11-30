@@ -92,3 +92,13 @@ class TestRedisSecretStoreGroup(HamsTransactionCase):
         self.store_values.clear()
         with self.assertRaises(ss.SecretNotFound):
             self.icp._check_module_secrets_in_store()
+
+    # Tests [@ANCHOR: distributed_redis_cache:res_config_settings_set_values]
+    def test_saving_the_mask_never_copies_the_store_value_into_the_settings_table(self):
+        # The settings row is a (transient) database row: the store value must not be written into it either.
+        self._group(True)
+        settings = self.env["res.config.settings"].create({"redis_password": "********"})
+        settings.set_values()
+        self.env.flush_all()
+        self.env.cr.execute("SELECT redis_password FROM res_config_settings WHERE id = %s", [settings.id])
+        self.assertNotIn("test-redis-", str(self.env.cr.fetchone()))
