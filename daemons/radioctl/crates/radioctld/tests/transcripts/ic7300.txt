@@ -1,6 +1,12 @@
 # Virtual Icom IC-7300 from rigs/icom-ic-7300.toml (second VFO, split, filter, RIT, levels), gate closed.
 > \chk_vfo
 < 0
+> \get_dcd
+< 1
+> +\get_dcd
+< get_dcd:
+< DCD: 1
+< RPRT 0
 > f
 < 14074000
 > F 7074000
@@ -53,6 +59,8 @@
 < 100
 > L AF 0.5
 < RPRT 0
+> l ?
+< PREAMP ATT AF RF RFPOWER MICGAIN KEYSPD RAWSTR ALC SWR COMP_METER VD_METER ID_METER RFPOWER_METER RFPOWER_METER_WATTS MONITOR_GAIN
 > l AF
 < 0.501961
 > L RFPOWER 1

@@ -69,7 +69,7 @@ frame is skipped.
 - **Covers:** frequency (selected VFO `03`/`05`/`25 00`, the unselected VFO `25 01`), mode (`04`, `06`;
   on a description that lists `data` and `data-r`, `26 00` read and `26 00 <mode> <data> <filter>` set,
   which carry the DATA flag: `Mode::Data` is USB-D, `Mode::DataR` LSB-D, and the filter byte is the filter
-  number last reported, 1 before any read), PTT (`1C 00`), S-meter (`15 02`), power meter (`15 11`), the
+  number last reported, 1 before any read), PTT (`1C 00`), S-meter (`15 02`), squelch state (`15 01`), power meter (`15 11`), the
   raw meters SWR, ALC, COMP, Vd and Id (`15 12` to `15 16`, `Op::GetMeter`, a 0 to 255 deflection;
   read-only, gate closed or open), CW text (`17`, 1 to 30 characters) and its stop (`17 FF`), the unselected
   VFO's frequency read and set (`25 01`), split (`0F`), RIT/XIT on and offset (`21`), filter width by index
@@ -85,7 +85,7 @@ frame is skipped.
   absorbs the other two, a mode read asks the three flags and reports the mode when the third answers;
   facts from Hamlib 4.6.2, unverified on a radio, and Hamlib notes the shift read does not work on an
   IC-706MkIIG), and unsolicited transceive frames (`00`, `01`).
-<!--ops rig=icom-ic-7610: ?GetFilterWidth ?SetFilterWidth GetCtcssTone GetDcsCode GetDualWatch GetFrequency GetFrequency.B GetLevel.AfGain GetLevel.Attenuator GetLevel.KeyerSpeed GetLevel.MicGain GetLevel.MonitorLevel GetLevel.Preamp GetLevel.RfGain GetLevel.RfPower GetMeter GetMode GetModelId GetPower GetPtt GetReceiver GetRepeaterOffset GetRepeaterShift GetRit GetRitOffset GetScopeAxis GetScopeOutput GetScopeReference GetScopeSpan GetSignal GetSplit GetToneMode GetXit SelectReceiver SendCw SetCtcssTone SetDcsCode SetDualWatch SetFrequency SetMemoryChannel SetFrequency.B SetLevel.AfGain SetLevel.Attenuator SetLevel.KeyerSpeed SetLevel.MicGain SetLevel.MonitorLevel SetLevel.Preamp SetLevel.RfGain SetLevel.RfPower SetMode SetPtt SetRepeaterOffset SetRepeaterShift SetRit SetRitOffset SetScopeAxis SetScopeEdges SetScopeOutput SetScopeReference SetScopeSpan SetSplit SetToneMode SetXit StopCw-->
+<!--ops rig=icom-ic-7610: ?GetFilterWidth ?SetFilterWidth GetCtcssTone GetDcsCode GetDualWatch GetFrequency GetFrequency.B GetLevel.AfGain GetLevel.Attenuator GetLevel.KeyerSpeed GetLevel.MicGain GetLevel.MonitorLevel GetLevel.Preamp GetLevel.RfGain GetLevel.RfPower GetMeter GetMode GetModelId GetPower GetPtt GetReceiver GetRepeaterOffset GetRepeaterShift GetRit GetRitOffset GetScopeAxis GetScopeOutput GetScopeReference GetScopeSpan GetSignal GetSplit GetSquelch GetToneMode GetXit SelectReceiver SendCw SetCtcssTone SetDcsCode SetDualWatch SetFrequency SetMemoryChannel SetFrequency.B SetLevel.AfGain SetLevel.Attenuator SetLevel.KeyerSpeed SetLevel.MicGain SetLevel.MonitorLevel SetLevel.Preamp SetLevel.RfGain SetLevel.RfPower SetMode SetPtt SetRepeaterOffset SetRepeaterShift SetRit SetRitOffset SetScopeAxis SetScopeEdges SetScopeOutput SetScopeReference SetScopeSpan SetSplit SetToneMode SetXit StopCw-->
 - **Does not cover (deliberately not guessed):** the calibrated SWR ratio
   (`Op::GetSwr`), power and S-meter (Hamlib's tables are per-model measurements; radioctl reports the raw
   deflection instead), switching transceive on or off (`SetTransceive` is
@@ -212,7 +212,7 @@ response formats are used and the extension modes (`K2n;`, `K3n;`) are never sen
   port (`AN`) where the description lists them, CW text `KY` and its stop, `ID`, firmware `RVM`, whether a
   power amplifier is installed (`OM`), the composite `IF` decoder, and `AI` (`AI2;` to turn on specific
   reports, `AI0;` to turn off; `AI1;` replies are decoded too).
-<!--ops rig=elecraft-kx3: GetFilterWidth GetFirmware GetFrequency GetMemoryChannel GetFrequency.B GetLevel.AfGain GetLevel.Attenuator GetLevel.KeyerSpeed GetLevel.MicGain GetLevel.MonitorLevel GetLevel.Preamp GetLevel.RfGain GetLevel.RfPower GetMode GetModelId GetPower GetPowerAmplifier GetPtt GetRit GetRitOffset GetSignal GetSplit GetSwr GetTxVfo GetXit SendCw SetFilterWidth SetFrequency SetMemoryChannel SetFrequency.B SetLevel.AfGain SetLevel.Attenuator SetLevel.KeyerSpeed SetLevel.MicGain SetLevel.MonitorLevel SetLevel.Preamp SetLevel.RfGain SetLevel.RfPower SetMode SetPtt SetRit SetRitOffset SetSplit SetTransceive SetXit StopCw-->
+<!--ops rig=elecraft-kx3: GetFilterWidth GetFirmware GetFrequency GetMemoryChannel GetMemoryChannel GetFrequency.B GetLevel.AfGain GetLevel.Attenuator GetLevel.KeyerSpeed GetLevel.MicGain GetLevel.MonitorLevel GetLevel.Preamp GetLevel.RfGain GetLevel.RfPower GetMode GetModelId GetPower GetPowerAmplifier GetPtt GetRit GetRitOffset GetSignal GetSplit GetSwr GetTxVfo GetXit SendCw SetFilterWidth SetFrequency SetMemoryChannel SetMemoryChannel SetFrequency.B SetLevel.AfGain SetLevel.Attenuator SetLevel.KeyerSpeed SetLevel.MicGain SetLevel.MonitorLevel SetLevel.Preamp SetLevel.RfGain SetLevel.RfPower SetMode SetPtt SetRit SetRitOffset SetSplit SetTransceive SetXit StopCw-->
 - **Safety details:** `KY` text containing `;`, `<`, `>` or control characters is refused, so a text
   cannot smuggle a second command and cannot switch TX TEST on or off. The `FR` reply is not decoded
   (the manual says its value is ignored).

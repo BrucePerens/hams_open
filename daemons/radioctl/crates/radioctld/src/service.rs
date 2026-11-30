@@ -499,6 +499,14 @@ impl RigService {
     // [@ANCHOR: radioctld_service_get_level]
     /// `l`: a level as the client sees it (a 0 to 1 fraction, or the rig's own integer).
     async fn get_level(&self, name: &str) -> Result<Body, i32> {
+        // `l ?` lists the level names this rig serves, as Hamlib does.
+        if name == "?" {
+            let names: Vec<&str> = served_levels(&self.description)
+                .iter()
+                .map(|info| info.name)
+                .collect();
+            return Ok(Body::Fields(vec![("", names.join(" "))]));
+        }
         let info = self.served_level(name)?;
         let text = match info.source {
             LevelSource::Radio(level) => {
@@ -742,6 +750,12 @@ impl RigService {
                 _ => Err(EIO),
             },
             Command::SetMem(n) => self.set(Op::SetMemoryChannel(*n)).await,
+            Command::GetDcd => match self.read(Field::Squelch, Op::GetSquelch).await? {
+                Observation::Squelch(open) => {
+                    Ok(Body::Fields(vec![("DCD", u8::from(open).to_string())]))
+                }
+                _ => Err(EIO),
+            },
             Command::SetPtt(0) => self.unkey().await,
             Command::SetPtt(_) => self.key(client).await,
             Command::GetSplitVfo => self.split_vfo().await,
