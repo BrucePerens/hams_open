@@ -454,14 +454,6 @@ pub fn sub_meter(sub: u8) -> Option<Meter> {
         .find(|meter| meter_sub(*meter) == sub)
 }
 
-/// The `16` sub command of a function: `22` noise blanker, `40` noise reduction.
-fn function_sub(function: Function) -> u8 {
-    match function {
-        Function::NoiseBlanker => 0x22,
-        Function::NoiseReduction => 0x40,
-    }
-}
-
 // [@ANCHOR: radioctl_civ_base_mode]
 /// The sideband a data mode sits on and the DATA flag: `Data` is USB with DATA, `DataR` LSB
 /// with DATA, every other mode itself with DATA off.
@@ -1053,11 +1045,15 @@ impl ProtocolEngine for CivEngine {
             }
             // `16 22` the noise blanker and `16 40` the noise reduction, `00` off and `01` on, read
             // by sending the command without the data byte (IC-7610 CI-V guide, command table).
-            Op::GetFunction(function) => {
-                self.get(0x16, &[function_sub(*function)], Field::Function(*function))
-            }
-            Op::SetFunction(function, on) => {
-                self.set(0x16, &[function_sub(*function), u8::from(*on)])
+            Op::GetFunction(function) | Op::SetFunction(function, _) => {
+                let sub = match function {
+                    Function::NoiseBlanker => 0x22,
+                    Function::NoiseReduction => 0x40,
+                };
+                match op {
+                    Op::SetFunction(_, on) => self.set(0x16, &[sub, u8::from(*on)]),
+                    _ => self.get(0x16, &[sub], Field::Function(*function)),
+                }
             }
             Op::GetMeter(meter) => self.command(
                 0x15,
