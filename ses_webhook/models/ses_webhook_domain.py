@@ -18,7 +18,6 @@ class SesWebhookDomain(models.Model):
     name = fields.Char(string='Domain Name', required=True, help="E.g., example.com")
     # Only the SHA-256 of the token is stored (it is 192 random bits, so a plain hash leaves nothing to brute force): a database
     # read cannot yield a working webhook URL. The URL is shown once, by action_new_webhook_url().
-    # [@ANCHOR: ses_webhook:secret_token_hash]
     secret_token_hash = fields.Char(
         string='Secret Token Hash', required=True, copy=False, index=True, groups=_TOKEN_GROUPS,
         default=lambda self: self._token_hash(secrets.token_urlsafe(24)),
@@ -27,6 +26,7 @@ class SesWebhookDomain(models.Model):
     company_id = fields.Many2one('res.company', string='Tenant (Company)', required=True, default=lambda self: self.env.company)
     log_ids = fields.One2many('ses.webhook.log', 'domain_id', string='Logs')
 
+    # [@ANCHOR: ses_webhook:secret_token_hash]
     @staticmethod
     def _token_hash(token):
         """The SHA-256 hex of a webhook token, the only form of it that is stored."""
