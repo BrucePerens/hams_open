@@ -9,6 +9,11 @@ ignore = [
     # in through uniffi -> uniffi_bindgen -> askama_derive, a build-time binding generator; every uniffi release up to 0.32.2 still
     # uses it. REVIEW BY 2027-02-15: remove this entry if uniffi's askama no longer depends on basic-toml.
     "RUSTSEC-2026-0374",
+    # curve25519-dalek v4.1.3 (RUSTSEC-2026-0620, published 2026-11): the fix is >=5.1.0, but the 4.x line is held by x25519-dalek 2.0.1
+    # (boringtun) and its siblings, so no non-breaking upgrade exists. The bug is in the AVX-512 backend, which for 4.0.0-4.1.3 exists only
+    # on a NIGHTLY compile; this crate builds on stable, where that backend is not compiled in. REVIEW BY 2027-02-15: remove this entry
+    # if boringtun has moved to curve25519-dalek 5.
+    "RUSTSEC-2026-0620",
 ]
 
 [licenses]
