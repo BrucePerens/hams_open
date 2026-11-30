@@ -32,6 +32,7 @@ spans_hz = [5000, 10000, 20000, 50000, 100000, 200000, 500000, 1000000]
 attenuator_db = [3, 6, 9, 12, 15, 18, 21]
 attenuator_any_up_to_db = 0
 preamp_steps = 2
+antenna_ports = 4
 
 [power_meter]
 raw_to_milliwatts = [[0, 0], [143, 100000], [213, 200000]]
@@ -194,3 +195,8 @@ verified = { state = "unverified" }
 key = "frequency.*"
 provenance = { kind = "manual", reference = "Icom IC-7850/IC-7851 Instruction Manual (IC-7850_7851_ENG_IM_3.pdf), PDF page 267, Specifications, frequency coverage, receiver 0.030000 ~ 60.000000 MHz", note = "The range is the receiver coverage (some ranges are not guaranteed by Icom). Not measured on a radio." }
 verified = { state = "manual-checked", reference = "PDF page 267, Specifications, frequency coverage, receiver 0.030000 ~ 60.000000 MHz" }
+
+[[facts]]
+key = "levels.antenna_ports"
+provenance = { kind = "manual", reference = "Icom IC-7850/IC-7851 Instruction Manual, document A-7199H-1EX-0a, CI-V command table, command 12: sub-command 00 to 03 = select/read ANT1 to ANT4, data 00 = RX ANT off, 01 = RX ANT on (ANT4: 00 fixed)", note = "The manual does not show the read reply. The engine reads with a bare 12 and takes the answer as 12 aa [rr] with aa zero-based, as Hamlib 4.6.2 rigs/icom/icom.c icom_get_ant does (facts only). Selecting sends RX ANT off. The IC-7850 shares the manual but has no rig file here." }
+verified = { state = "unverified" }
