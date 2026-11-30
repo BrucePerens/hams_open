@@ -123,7 +123,7 @@ The whole interactive check. Returns `None` (no line in the report) when the des
 
 ### `fn clamped(points: &[(f64, f64)], raw: u16) -> f64` [@ANCHOR: radioctl:radioctld_meter_cal_clamped]
 
-Piecewise-linear lookup used for the compression, supply-voltage, drain-current and power scales. `points` are ascending `(raw deflection, value)` pairs; `raw` is the 0 to 255 meter reading, capped at 255. A reading at or below the first point returns the first value; between two points it interpolates linearly; above the last point it returns the last value (nothing beyond the printed points is documented). An empty table returns 0.0. Private, pure, no panic. The tables are unverified estimates (`CALIBRATION_VERIFIED` is false).
+Piecewise-linear lookup used for the compression, supply-voltage, drain-current and power scales. `points` are ascending `(raw deflection, value)` pairs; `raw` is the 0 to 255 meter reading, capped at 255. A reading at or below the first point returns the first value; between two points it interpolates linearly; above the last point it returns the last value (nothing beyond the printed points is documented). An empty table returns 0.0. Crate-private (the strength tables use it too), pure, no panic. The tables are unverified estimates (`CALIBRATION_VERIFIED` is false).
 
 ### `pub fn comp_db(cal: &MeterCal, raw: u16) -> f64` [@ANCHOR: radioctl:radioctld_meter_cal_comp_db]
 

@@ -34,6 +34,7 @@ pub mod selftest;
 pub mod selftest_cli;
 pub mod server;
 pub mod service;
+pub mod strength_kenwood;
 pub mod update;
 pub mod upload;
 
