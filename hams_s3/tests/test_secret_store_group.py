@@ -6,6 +6,7 @@ zero_sudo/docs/stories/secret_store_tier_a.md ("Module secrets")."""
 from odoo.exceptions import UserError
 from odoo.tests import tagged
 
+from odoo.addons.hams_s3 import store_read
 from odoo.addons.hams_s3.models import res_config_settings as rcs
 from odoo.addons.zero_sudo.daemon import secret_store as ss
 from odoo.addons.zero_sudo.models import module_secrets as ms
@@ -67,3 +68,16 @@ class TestHamsS3SecretStoreGroup(HamsTransactionCase):
         self.assertNotEqual(self.env["res.config.settings"].get_values().get("hams_s3_aws_secret_access_key"), rcs.SECRET_MASK)
         self.env["res.config.settings"].create({"hams_s3_aws_secret_access_key": TYPED})
         self.assertEqual(self._stored_typed_rows(), 1)
+
+    # Tests [@ANCHOR: hams_s3_store_read_aws_secret]
+    def test_adapter_secret_comes_from_the_store_only_when_the_group_is_on(self):
+        class Backend:
+            aws_secret_access_key = "test-s3-row-secret-2222"
+
+        self._group(False)
+        self.assertEqual(store_read.aws_secret_access_key(Backend()), Backend.aws_secret_access_key)
+        self._group(True)
+        self.assertEqual(store_read.aws_secret_access_key(Backend()), STORE_SECRET)
+        self.store_values.clear()
+        with self.assertRaises(ss.SecretNotFound):
+            store_read.aws_secret_access_key(Backend())
