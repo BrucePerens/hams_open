@@ -109,6 +109,16 @@ pub enum Receiver {
     Sub,
 }
 
+// [@ANCHOR: radioctl_core_units_function]
+/// A receiver function that is switched on or off.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub enum Function {
+    /// The noise blanker.
+    NoiseBlanker,
+    /// The noise reduction.
+    NoiseReduction,
+}
+
 // [@ANCHOR: radioctl_core_units_repeater_shift]
 /// The direction of a repeater shift: the transmit frequency is the receive frequency, lower by
 /// the offset, or higher by it.

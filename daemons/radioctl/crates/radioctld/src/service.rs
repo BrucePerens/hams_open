@@ -22,7 +22,7 @@ use radioctl_core::event::Source;
 use radioctl_core::op::{Field, Observation, Op};
 use radioctl_core::rig::{Freshness, RigHandle};
 use radioctl_core::txstate::TxState;
-use radioctl_core::units::{Hz, Meter, Mode, Vfo};
+use radioctl_core::units::{Function, Hz, Meter, Mode, Vfo};
 use radioctl_splitter::arbiter::{ClientId, PttOwner};
 
 use crate::caps::{dump_caps, dump_state, CapsView};
@@ -671,8 +671,20 @@ impl RigService {
             FuncLookup::Unserved => return Err(ENAVAIL),
             FuncLookup::Known(FuncKind::Rit) => self.read(Field::Rit, Op::GetRit).await?,
             FuncLookup::Known(FuncKind::Xit) => self.read(Field::Xit, Op::GetXit).await?,
+            FuncLookup::Known(kind @ (FuncKind::NoiseBlanker | FuncKind::NoiseReduction)) => {
+                let function = if kind == FuncKind::NoiseReduction {
+                    Function::NoiseReduction
+                } else {
+                    Function::NoiseBlanker
+                };
+                self.read(Field::Function(function), Op::GetFunction(function))
+                    .await?
+            }
         };
-        let on = matches!(value, Observation::Rit(true) | Observation::Xit(true));
+        let on = matches!(
+            value,
+            Observation::Rit(true) | Observation::Xit(true) | Observation::Function(_, true)
+        );
         Ok(Body::Fields(vec![("", u8::from(on).to_string())]))
     }
 
@@ -684,6 +696,14 @@ impl RigService {
             FuncLookup::Unserved => Err(ENAVAIL),
             FuncLookup::Known(FuncKind::Rit) => self.set(Op::SetRit(on)).await,
             FuncLookup::Known(FuncKind::Xit) => self.set(Op::SetXit(on)).await,
+            FuncLookup::Known(kind @ (FuncKind::NoiseBlanker | FuncKind::NoiseReduction)) => {
+                let function = if kind == FuncKind::NoiseReduction {
+                    Function::NoiseReduction
+                } else {
+                    Function::NoiseBlanker
+                };
+                self.set(Op::SetFunction(function, on)).await
+            }
         }
     }
 

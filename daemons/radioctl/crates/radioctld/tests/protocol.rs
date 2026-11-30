@@ -78,6 +78,19 @@ async fn the_virtual_kx3_transcript() {
     replay(&text, None, include_str!("transcripts/kx3.txt")).await;
 }
 
+// Tests [@ANCHOR: radioctld_service_get_func]
+// Tests [@ANCHOR: radioctld_service_set_func]
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn the_virtual_ic7610_noise_functions() {
+    let text = config_text("", "ic7610", "icom-ic-7610.toml", false, false);
+    replay(
+        &text,
+        None,
+        include_str!("transcripts/ic7610_functions.txt"),
+    )
+    .await;
+}
+
 // Tests [@ANCHOR: radioctld_service_execute]
 // Tests [@ANCHOR: radioctld_service_split_vfo]
 // Tests [@ANCHOR: radioctld_service_meter]

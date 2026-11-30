@@ -217,6 +217,7 @@ Everything else is an `Op`:
 | Transmit | `GetPtt`, `SetPtt(bool)`, `SendCw(String)` (both can transmit), `StopCw` (stops Morse in progress; an emergency command like `SetPtt(false)`, chapter [10](10-safety.md)), `GetPower`, `GetSwr` (a ratio in tenths), `GetMeter(Meter)` (a raw 0 to 255 deflection of the SWR, ALC, COMP, Vd or Id meter, uncalibrated; read-only, works with the transmit gate closed and means most while the rig is keyed by other means) |
 | Receive | `GetSignal`, `GetSquelch` (whether the squelch is open: Icom `15 01`), `GetFilterWidth`, `SetFilterWidth(Hz)` |
 | Split, RIT, XIT | `GetSplit`, `SetSplit(bool)`, `GetTxVfo`, `GetRit`, `SetRit(bool)`, `GetXit`, `SetXit(bool)`, `GetRitOffset`, `SetRitOffset(i16)` |
+| Functions | `GetFunction(Function)`, `SetFunction(Function, bool)` for the noise blanker and noise reduction (capability `functions`; Icom `16 22`/`16 40`, Elecraft `NB` only) |
 | Levels | `GetLevel(Level)`, `SetLevel(Level, u16)` for AF gain, RF gain, mic gain, monitor level, keyer speed, RF power setting, and the receive attenuator (`Level::Attenuator`, decibels, 0 is off) and preamplifier (`Level::Preamp`, a step number, 0 is off). Which attenuator values and preamplifier steps a model has is its description's `[levels]` block (chapter [6](06-rig-descriptions.md)); an engine refuses any other value with `Unsupported`. |
 | Repeater, tones | `GetRepeaterShift`, `SetRepeaterShift(RepeaterShift)`, `GetRepeaterOffset`, `SetRepeaterOffset(Hz)`, `GetToneMode`, `SetToneMode(ToneMode)`, `GetCtcssTone`, `SetCtcssTone(u16)`, `GetDcsCode`, `SetDcsCode(u16)` (capability `repeater`; see "Repeater shift and tones" below) |
 | Reporting | `SetTransceive(bool)` |
@@ -573,6 +574,8 @@ caches), with the meaning taken from the doc comments in `radioctl-core/src/op.r
 | `SetPtt(bool)` | Key (`true`) or unkey (`false`) the transmitter. |
 | `GetSignal` | Read the S-meter (raw units). |
 | `GetPower` | Read the power meter (raw units). |
+| `GetFunction(Function)` | Read whether a function (noise blanker, noise reduction) is on. |
+| `SetFunction(Function, bool)` | Turn a function on or off. |
 | `GetSquelch` | Read whether the squelch is open (a signal is being received: Hamlib's DCD). |
 | `SendCw(String)` | Send Morse text. |
 | `StopCw` | Stop Morse in progress: clear the rig's CW text buffer and end the element being sent. It is a stop path, so it jumps the queue like an unkey and needs no transmit gate. It does not unkey a rig held keyed by PTT; polling reconciles the transmit state after it. |
@@ -644,6 +647,7 @@ caches), with the meaning taken from the doc comments in `radioctl-core/src/op.r
 | `Xit` | XIT on or off. |
 | `RitOffset` | The RIT/XIT offset. |
 | `FilterWidth` | The receive filter bandwidth. |
+| `Function(Function)` | A function on or off. |
 | `Level(Level)` | A numeric level. |
 | `Swr` | The SWR meter. |
 | `Meter(Meter)` | A raw meter. |

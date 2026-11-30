@@ -15,7 +15,7 @@ schema = 1
 capabilities = [
   "read-frequency", "set-frequency", "second-vfo", "read-mode", "set-mode", "read-ptt", "set-ptt",
   "read-signal", "read-power", "send-cw", "transceive", "split", "rit-xit", "filter", "levels",
-  "read-swr", "identify",
+  "read-swr", "identify", "functions",
 ]
 
 [rig]
@@ -164,6 +164,11 @@ verified = { state = "hardware-verified", radio = "Elecraft KX3", firmware = "MC
 key = "capability.rit-xit"
 provenance = { kind = "manual", reference = "Programmer's Reference Rev. G5: RT p. 23, XT p. 28, RO (RIT/XIT Offset, Absolute) p. 23, range -9999 to +9999 Hz under computer control" }
 verified = { state = "hardware-verified", radio = "Elecraft KX3", firmware = "MCU 3.02 / DSP 1.52", date = "2026-11-05", tested = "RO+0120 set reads back, RT1/RT0 and XT1/XT0 set and read back; the radio reports a zero offset as RO-0000" }
+
+[[facts]]
+key = "capability.functions"
+provenance = { kind = "manual", reference = "Programmer's Reference Rev. G5: NB (Noise Blanker On/Off) p. 17, NBn; with n 0 off or 1 on", note = "Only the noise blanker: the KX3's noise reduction is a menu entry, not a command, so a noise reduction op is refused." }
+verified = { state = "unverified" }
 
 [[facts]]
 key = "capability.filter"
