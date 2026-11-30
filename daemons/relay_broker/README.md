@@ -390,6 +390,10 @@ and decoders with the latency measurement gate; (6) per-worker systemd restricti
 
 **Why root.** A socket-activated broker has its listener made by systemd, so a client reads root's credentials from `SO_PEERCRED` even though the service runs as `hams-relay-broker`. A broker started directly by a service account must be named to `connect_and_call_as`. **Security.** The list is the client's trust anchor: a process that took over the socket path under another uid is refused by `verify_server`. **Tests.** `the_client_refuses_a_server_that_is_not_an_expected_account_and_sends_it_nothing` (tests/broker.rs). **Related.** `verify_server`, `connect_and_call`.
 
+### `unmapped_root_serves` (client.rs) [@ANCHOR: relay_broker:relay_broker_client_unmapped_root_serves]
+
+**Purpose.** Lets the relay reach a root-served broker from a `systemd --user` unit whose sandbox directives put it in a user namespace mapping only its own uid, where root reads as uid 65534 and `verify_server` would refuse it (found on jet-1 and pi5-1, 2026-11-29). **Behavior.** Accepts only if root is expected and not mapped in this namespace (`/proc/self/uid_map`), the peer reads as the overflow uid, and the socket and its directory are owned by an unmapped account with the directory not writable by group or others. **Security.** In the initial namespace the check never applies (root is mapped, so 65534 is just `nobody`); another local account cannot own that directory. **Tests.** `root_unmapped_in_a_user_namespace_is_accepted_only_by_where_the_socket_lives` (tests/broker.rs). **Related.** `verify_server`, `connect_and_call_as`. Its caller `unmapped_root_at` [@ANCHOR: relay_broker:relay_broker_client_unmapped_root_at] reads `uid_map`, `overflowuid` and the socket's ownership and passes them in.
+
 ### `verify_server` (client.rs) [@ANCHOR: relay_broker:relay_broker_client_verify_server]
 
 **Purpose.** The client authenticating the broker (the broker authenticating the client is `auth.rs`). Run after `connect` and before anything is sent.
