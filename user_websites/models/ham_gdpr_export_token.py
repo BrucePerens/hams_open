@@ -2,6 +2,7 @@
 # -*- coding: utf-8 -*-
 # Copyright © Bruce Perens K6BP. Licensed under the GNU Affero General Public License v3.0 or later (AGPL-3.0-or-later).
 
+import hashlib
 import json
 import secrets
 from datetime import timedelta
@@ -47,7 +48,10 @@ class HamGdprExportToken(models.Model):
     user_id = fields.Many2one(
         "res.users", string="Requesting User", required=True, ondelete="cascade", index=True
     )
-    token = fields.Char(string="Token", required=True, index=True, copy=False)
+    # Only the SHA-256 of the token is stored (the token is 256 random bits, so a plain hash leaves nothing to
+    # brute force): a database read cannot yield a usable link. The token itself exists only in the member's
+    # redirect cookie. [@ANCHOR: user_websites:gdpr_token_hash]
+    token_hash = fields.Char(string="Token hash", required=True, index=True, copy=False)
     consumed = fields.Boolean(string="Consumed", default=False)
     # A real textual name, not just something to satisfy CRITICAL SCHEMA --
     # this is also what makes a stray token findable/identifiable in the
@@ -56,7 +60,7 @@ class HamGdprExportToken(models.Model):
     name = fields.Char(string="Name", compute="_compute_name", store=True)
 
     _token_unique = models.Constraint(
-        "UNIQUE(token)", "Export tokens must be unique."
+        "UNIQUE(token_hash)", "Export tokens must be unique."
     )
 
     @api.depends("user_id", "user_id.login", "user_id.name")
@@ -66,6 +70,11 @@ class HamGdprExportToken(models.Model):
             record.name = _("GDPR Export Token for %s") % (
                 record.user_id.name or record.user_id.login or record.user_id.id
             )
+
+    @staticmethod
+    def _token_hash(token):
+        """The SHA-256 hex of an export token, the only form of it that is stored."""
+        return hashlib.sha256((token or "").encode("utf-8")).hexdigest()
 
     @api.private
     @api.model
@@ -92,7 +101,7 @@ class HamGdprExportToken(models.Model):
         )
         if recent >= MAX_TOKENS_PER_HOUR:
             raise UserError(_("You have requested several exports in the last hour. Please try again later."))
-        self.with_user(svc_uid).create({"user_id": requesting_uid, "token": token})
+        self.with_user(svc_uid).create({"user_id": requesting_uid, "token_hash": self._token_hash(token)})
         return token
 
     @api.model
@@ -131,9 +140,9 @@ class HamGdprExportToken(models.Model):
         # in between.
         self.env.cr.execute(
             "UPDATE ham_gdpr_export_token SET consumed = true "
-            "WHERE token = %s AND consumed = false "
+            "WHERE token_hash = %s AND consumed = false "
             "RETURNING id, user_id, create_date",
-            (token,),
+            (self._token_hash(token),),
         )
         row = self.env.cr.fetchone()
         if not row:
@@ -242,7 +251,7 @@ class HamGdprExportToken(models.Model):
         limit = max(1, min(int(limit), EXPORT_PAGE_ROWS))
         offset = max(0, int(offset))
         cutoff = fields.Datetime.now() - timedelta(minutes=EXPORT_WINDOW_MINUTES)
-        row = self.search([("token", "=", token), ("consumed", "=", True), ("create_date", ">=", cutoff)], limit=1)
+        row = self.search([("token_hash", "=", self._token_hash(token)), ("consumed", "=", True), ("create_date", ">=", cutoff)], limit=1)
         if not row:
             raise GdprExportTokenRejected(_("Invalid or expired export token."))
         streamed = self._export_user(row.user_id)._get_gdpr_streamed_keys()
