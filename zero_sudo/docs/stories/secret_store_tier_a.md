@@ -554,6 +554,10 @@ is a host setting and a restart; the code change itself does nothing until the o
 |---|---|---|
 | `stripe` | `stripe.secret_key`, `stripe.webhook_secret` (parameters) | migrated (code and tests) |
 | `ai` | `gemini.api_key`, `greyline.api_key`, `greyline.password` (parameters; read by the AI-verification, code-review, club-discovery, repeater-import and event-sync accounts and daemons through `get_param`) | migrated (code and tests) |
+| `form_shield` | `form_shield.signing_key` (parameter; the install hook does not seed a database copy when the group is listed) | migrated (code and tests) |
+| `parking` | `parking.form_secret` (parameter; same hook rule) | migrated (code and tests) |
+| `redis` | `distributed_redis_cache.redis_password` (parameter; read through `_get_system_param`) | migrated (code and tests) |
+| `web_map` | `ham_map.aprs_credential`, `ham_map.openweathermap_credential`, `ham_map.opensky_passcode`, `ham_map.aishub_credential` (site-wide parameters; the per-user override fields are not covered) | migrated (code and tests) |
 
 ### Functions of `module_secrets.py`
 
@@ -663,12 +667,12 @@ in the order that gives the largest reduction per step.
 | process environment | `GEMINI_API_KEY`, `SMTP_PASS`, `REDIS_PASSWORD`, `RMQ_PASS`, `DB_PASS`, `PDNS_API_KEY`, `ODOO_ADMIN_PASSWORD`, `ODOO_SERVICE_PASSWORD` | deployment (env files) | stop loading the env files into the web unit; move each to a unit credential or the broker |
 | `ir.config_parameter` | `stripe.secret_key`, `stripe.webhook_secret` | Stripe dues module | migrated: group `stripe` (see Module secrets above), off until the host lists it |
 | `ir.config_parameter` | `database.secret`, `mail.web_push_vapid_private_key` | Odoo core (`base`, `mail`) | served from the store by `core_secrets.py` behind `hams_core_secrets_from_store` (above); off until the hams1 rollout flips it |
-| `ir.config_parameter` | `gemini.api_key` (migrated: group `ai`), `form_shield.signing_key`, `parking.form_secret` | AI provider glue, `form_shield`, `parking` | the two signing keys become `hmac_sign` / `hmac_verify` |
+| `ir.config_parameter` | `gemini.api_key` (group `ai`), `form_shield.signing_key` (group `form_shield`), `parking.form_secret` (group `parking`) | AI provider glue, `form_shield`, `parking` | migrated as parameters; a move to `hmac_sign` / `hmac_verify` is optional later |
 | `ir.config_parameter` | `ham_relay_bridge.api_key`, `ham_relay_bridge.source_publish_key`, `ham_relay_bridge.turn_secret`, `ham_simulated_band.ident_token_secret` | relay bridge, simulated band | |
 | settings fields | `hams_s3_aws_access_key_id`, `hams_s3_aws_secret_access_key` | `hams_s3` | |
 | settings fields | `cloudflare_api_token`, `cloudflare_turnstile_secret`, `website.cloudflare_api_token_crypt` | `cloudflare` | |
-| settings fields | `distributed_redis_cache.redis_password` | `distributed_redis_cache` | |
-| settings fields | `ham_map_*_key`, `ham_map_opensky_password`, `ham_map_settings.*_override`, `ham_map.*_credential` | `web_map` | |
+| settings fields | `distributed_redis_cache.redis_password` | `distributed_redis_cache` | migrated: group `redis` |
+| settings fields | `ham_map_*_key`, `ham_map_opensky_password`, `ham_map.*_credential` (migrated: group `web_map`), `ham_map_settings.*_override` (per-user, outstanding) | `web_map` | |
 | model columns | `backup_config.secret_key_crypt` | `backup_management` | a backup credential: only Bruce changes it |
 | model columns | `ham_dns_zone.acme_token`, `ham_simulated_bot_host.api_token`, `res_users.allstar_password_crypt` | DNS, simulated bots, AllStar | |
 | key directory | daemon `*_service_internal.key` and daemon `.env` files owned by the web account | daemon provisioning | ownership move to root, a separate item |
