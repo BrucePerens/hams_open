@@ -61,6 +61,16 @@ Incidents are deduplicated by source, so repeated calls keep one open incident t
 message may contain engine output, so callers must not put secrets in it.
 Tests: `tests/test_backup.py::test_04_cron_trigger` (cites this tag).
 
+### Backup health incident [@ANCHOR: backup_management:incident_source] [@ANCHOR: backup_management:resolve_backup_health]
+
+`report_backup_failure(message, health=False)`: the worker's one-off failure reports use the incident source
+`Backup Manager: <name>`; the hourly `cron_sync_all_backups` reports the conditions it finds (stale newest snapshot, failing
+or missing successful jobs) with `health=True`, which uses the source `Backup Health: <name>` (`_incident_source`). When a
+run finds none of those conditions for a configuration, `_resolve_backup_health` resolves that configuration's open or
+acknowledged health incident through `pager.incident.auto_resolve_incidents` (a pager fault is logged and does not stop the
+cron). Without it an acknowledged incident stayed open for ever and a later stale backup was counted into it without a page.
+Test: `tests/test_backup_health_incident.py` (test_backup_health_incident_clears_and_fires_again).
+
 ### Backup cron and failure tests [@ANCHOR: backup_management:COMM_test_backup_cron]
 
 This tag is a test and verification marker, not a function. It is placed on `cron_sync_all_backups`,

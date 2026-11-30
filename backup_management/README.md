@@ -149,7 +149,7 @@ This module does not itself detect or report cross-tenant data leakage. Tenant i
 
 ## Backup health
 
-`cron_sync_all_backups` (hourly) reports a configuration through `report_backup_failure()` (a critical `pager.incident` with source `Backup Manager: <name>`) when its newest snapshot is more than 26 hours old,
+`cron_sync_all_backups` (hourly) reports a configuration through `report_backup_failure(health=True)` (a critical `pager.incident` with source `Backup Health: <name>`, resolved by the first hourly run that finds nothing wrong) when its newest snapshot is more than 26 hours old,
 and, new, when its jobs show the worker is not working. The reports repeat each hour, so they stay one open incident whose occurrence count grows, and `pager.incident` re-pages it every six hours until someone acknowledges it
 (`pager_duty:repage_if_due`).
 
