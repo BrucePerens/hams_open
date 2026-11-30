@@ -237,6 +237,56 @@ pub fn socket_peer(socket: BorrowedFd<'_>) -> io::Result<Peer> {
     }
 }
 
+// [@ANCHOR: relay_broker_bind_udp_dual_or_v4]
+/// Tries `v6` (dual stack); when IPv6 is not usable here (`EAFNOSUPPORT` from the socket or from the bind: a kernel or
+/// namespace with IPv6 disabled, found on a Jetson 2026-11-29) binds plain IPv4 on every address instead. Any other error is returned.
+#[cfg(target_os = "linux")]
+fn bind_udp_dual_or_v4(port: u16, v6: impl Fn(u16) -> io::Result<OwnedFd>) -> io::Result<OwnedFd> {
+    use nix::sys::socket::{bind, socket, AddressFamily, SockFlag, SockType, SockaddrIn};
+    match v6(port) {
+        Err(e) if e.raw_os_error() == Some(nix::errno::Errno::EAFNOSUPPORT as i32) => {
+            let fd = socket(
+                AddressFamily::Inet,
+                SockType::Datagram,
+                SockFlag::SOCK_CLOEXEC,
+                None,
+            )
+            .map_err(io::Error::from)?;
+            let addr = SockaddrIn::from(std::net::SocketAddrV4::new(
+                std::net::Ipv4Addr::UNSPECIFIED,
+                port,
+            ));
+            bind(std::os::fd::AsRawFd::as_raw_fd(&fd), &addr).map_err(io::Error::from)?;
+            Ok(fd)
+        }
+        other => other,
+    }
+}
+
+/// The dual-stack IPv6 socket on `port`.
+#[cfg(target_os = "linux")]
+fn bind_udp_v6(port: u16) -> io::Result<OwnedFd> {
+    use nix::sys::socket::{
+        bind, setsockopt, socket, AddressFamily, SockFlag, SockType, SockaddrIn6,
+    };
+    let fd = socket(
+        AddressFamily::Inet6,
+        SockType::Datagram,
+        SockFlag::SOCK_CLOEXEC,
+        None,
+    )
+    .map_err(io::Error::from)?;
+    setsockopt(&fd, sockopt::Ipv6V6Only, &false).map_err(io::Error::from)?;
+    let addr = SockaddrIn6::from(std::net::SocketAddrV6::new(
+        std::net::Ipv6Addr::UNSPECIFIED,
+        port,
+        0,
+        0,
+    ));
+    bind(std::os::fd::AsRawFd::as_raw_fd(&fd), &addr).map_err(io::Error::from)?;
+    Ok(fd)
+}
+
 /// The OS layer of the build target.
 #[cfg(target_os = "linux")]
 // [@ANCHOR: relay_broker_native_os_linux_type]
@@ -449,44 +499,7 @@ impl Os for LinuxOs {
     // [@ANCHOR: relay_broker_linux_bind_udp]
     /// Binds a UDP socket on every address (dual stack when the kernel has IPv6) and returns the descriptor.
     fn bind_udp(&self, port: u16) -> io::Result<OwnedFd> {
-        use nix::sys::socket::{
-            bind, setsockopt, socket, AddressFamily, SockFlag, SockType, SockaddrIn, SockaddrIn6,
-        };
-        // Dual stack when the kernel has IPv6, plain IPv4 otherwise.
-        match socket(
-            AddressFamily::Inet6,
-            SockType::Datagram,
-            SockFlag::SOCK_CLOEXEC,
-            None,
-        ) {
-            Ok(fd) => {
-                setsockopt(&fd, sockopt::Ipv6V6Only, &false).map_err(io::Error::from)?;
-                let addr = SockaddrIn6::from(std::net::SocketAddrV6::new(
-                    std::net::Ipv6Addr::UNSPECIFIED,
-                    port,
-                    0,
-                    0,
-                ));
-                bind(std::os::fd::AsRawFd::as_raw_fd(&fd), &addr).map_err(io::Error::from)?;
-                Ok(fd)
-            }
-            Err(nix::errno::Errno::EAFNOSUPPORT) => {
-                let fd = socket(
-                    AddressFamily::Inet,
-                    SockType::Datagram,
-                    SockFlag::SOCK_CLOEXEC,
-                    None,
-                )
-                .map_err(io::Error::from)?;
-                let addr = SockaddrIn::from(std::net::SocketAddrV4::new(
-                    std::net::Ipv4Addr::UNSPECIFIED,
-                    port,
-                ));
-                bind(std::os::fd::AsRawFd::as_raw_fd(&fd), &addr).map_err(io::Error::from)?;
-                Ok(fd)
-            }
-            Err(e) => Err(io::Error::from(e)),
-        }
+        bind_udp_dual_or_v4(port, bind_udp_v6)
     }
 
     // [@ANCHOR: relay_broker_linux_bind_dhcp_client]
@@ -601,6 +614,18 @@ mod tests {
     fn the_dhcp_client_socket_fails_cleanly_for_a_missing_interface() {
         // Port 68 is privileged and the interface is absent: either way the call returns an error, never a wildcard socket.
         assert!(LinuxOs::default().bind_dhcp_client("nonexistent0").is_err());
+    }
+
+    // Tests [@ANCHOR: relay_broker_bind_udp_dual_or_v4]
+    #[test]
+    fn a_failed_ipv6_bind_falls_back_to_ipv4_and_other_errors_do_not() {
+        let no_v6 = |_p: u16| Err(io::Error::from(nix::errno::Errno::EAFNOSUPPORT));
+        let fd = super::bind_udp_dual_or_v4(0, no_v6).expect("IPv4 fallback");
+        let socket = std::net::UdpSocket::from(fd);
+        assert!(socket.local_addr().unwrap().is_ipv4());
+        let denied = |_p: u16| Err(io::Error::from(nix::errno::Errno::EACCES));
+        let err = super::bind_udp_dual_or_v4(0, denied).unwrap_err();
+        assert_eq!(err.raw_os_error(), Some(nix::errno::Errno::EACCES as i32));
     }
 
     // Tests [@ANCHOR: relay_broker_linux_bind_udp]

@@ -1344,6 +1344,10 @@ and decoders with the latency measurement gate; (6) per-worker systemd restricti
 
 **Purpose.** The socket for the above: IPv4 UDP, `SO_BINDTODEVICE` to the interface, `SO_BROADCAST`, bound to 0.0.0.0:68, so no other interface's traffic reaches it (never a wildcard listener). **Signature.** `fn bind_dhcp_client(&self, interface: &str) -> io::Result<OwnedFd>`. **Returns.** The bound close-on-exec descriptor. **Errors.** `io::Error` (no such interface, port in use, no privilege). **Tests.** `the_dhcp_client_socket_fails_cleanly_for_a_missing_interface` (os.rs).
 
+### `bind_udp_dual_or_v4` (os.rs) [@ANCHOR: relay_broker:relay_broker_bind_udp_dual_or_v4]
+
+**Purpose.** The UDP 123 bind must work on a host whose kernel or namespace has IPv6 off. **Behavior.** Tries the dual-stack IPv6 bind; on `EAFNOSUPPORT` from the socket or the bind (found on a Jetson, 2026-11-29: the socket was created, the bind failed) it binds plain IPv4 on every address; any other error is returned unchanged. **Tests.** `a_failed_ipv6_bind_falls_back_to_ipv4_and_other_errors_do_not` (os.rs). **Related.** `LinuxOs::bind_udp`.
+
 ### `LinuxOs::bind_udp` (os.rs) [@ANCHOR: relay_broker:relay_broker_linux_bind_udp]
 
 **Purpose.** Binds a UDP socket on the wildcard address and returns the descriptor, so the relay can serve a privileged port (123, its time service) without any privilege of its own. Dual stack: an IPv6 socket with `IPV6_V6ONLY` off when the kernel has IPv6, plain IPv4 otherwise.
