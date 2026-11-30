@@ -113,6 +113,10 @@ def should_poll_for_invalidation(registry):
 _warned_missing_crypto_secret = False
 
 
+# Set by zero_sudo.models.module_secrets: a function returning the store's key when group `crypto` is listed, else None.
+crypto_key_provider = None
+
+
 # [@ANCHOR: distributed_redis_cache:COMM_raw_crypto_secret]
 def _raw_crypto_secret():
     # Deliberately NOT env["zero_sudo.security.utils"]._get_crypto_secret():
@@ -123,7 +127,9 @@ def _raw_crypto_secret():
     # fallback chain independently, without going through the cache layer
     # (zero_sudo already depends on this module, so importing the other
     # direction would also be circular).
-    secret = os.environ.get("HAMS_CRYPTO_KEY")  # burn-ignore-env
+    # Group `crypto` listed: the store only (SecretNotFound when it lacks the key), never the environment or the file.
+    # The provider is set by zero_sudo (which depends on this module, so this module cannot import it).
+    secret = (crypto_key_provider() if crypto_key_provider else None) or os.environ.get("HAMS_CRYPTO_KEY")  # burn-ignore-env
     if not secret:
         try:
             secret_path = "/var/lib/odoo/hams_crypto.secret"
