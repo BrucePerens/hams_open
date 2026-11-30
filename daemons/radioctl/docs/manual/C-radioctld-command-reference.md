@@ -54,6 +54,8 @@ An `ErrorKind` maps as: `Rejected`, `TransmitGateClosed` and `TransmitFrequencyU
 | `v` | `get_vfo` | | `VFO` | radioctld's own selection, not the radio's. |
 | `V` | `set_vfo` | vfo | | `VFOB` needs `second-vfo`. |
 | `t` | `get_ptt` | [vfo] | `PTT` | 0 or 1. |
+| `e` | `get_mem` | | `Memory#` | The memory channel. An Icom cannot report it: `RPRT -11` until a recall in this session. |
+| `E` | `set_mem` | channel | | Recalls a memory channel by number (Icom 1 to 99, Elecraft 0 to 999). Needs the `memory-channels` capability. |
 | | `get_dcd` | [vfo] | `DCD` | 1 when the squelch is open. An Icom answers from CI-V `15 01`; a rig whose protocol has no squelch status answers `RPRT -11`. |
 | `T` | `set_ptt` | [vfo] 0\|1\|2\|3 | | 0 unkeys, always allowed. Any other value keys: needs the gate open and the link up, and the transmitter not owned by another client. |
 | `s` | `get_split_vfo` | [vfo] | `Split`, `TX VFO` | The transmit VFO is `VFOB` when split is on, else `VFOA`. |
@@ -92,7 +94,7 @@ An `ErrorKind` maps as: `Rejected`, `TransmitGateClosed` and `TransmitFrequencyU
 |---|---|---|
 | `w`, `send_cmd` | `RPRT -11` | A raw escape hatch to the radio must be an explicit, separately named capability. |
 | `set_powerstat` | `RPRT -11` | Power control is not implemented. |
-| memories (`get_mem`, `set_mem`, `get_channel`, `set_channel`), `scan`, `vfo_op`, CTCSS, DCS, repeater shift and offset, antenna, tuning step, parameters, DTMF, transceive, `reset` and the other one-letter Hamlib forms | `RPRT -4` | Known to Hamlib, not implemented. |
+| memory channel contents (`get_channel`, `set_channel`), `scan`, `vfo_op`, CTCSS, DCS, repeater shift and offset, antenna, tuning step, parameters, DTMF, transceive, `reset` and the other one-letter Hamlib forms | `RPRT -4` | Known to Hamlib, not implemented. |
 | any other word | `RPRT -1` | |
 
 ## Session examples

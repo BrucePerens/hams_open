@@ -762,6 +762,14 @@ impl RigService {
                 Observation::Ptt(on) => Ok(Body::Fields(vec![("PTT", u8::from(on).to_string())])),
                 _ => Err(EIO),
             },
+            Command::GetMem => match self
+                .read(Field::MemoryChannel, Op::GetMemoryChannel)
+                .await?
+            {
+                Observation::MemoryChannel(n) => Ok(Body::Fields(vec![("Memory#", n.to_string())])),
+                _ => Err(EIO),
+            },
+            Command::SetMem(n) => self.set(Op::SetMemoryChannel(*n)).await,
             Command::GetDcd => match self.read(Field::Squelch, Op::GetSquelch).await? {
                 Observation::Squelch(open) => {
                     Ok(Body::Fields(vec![("DCD", u8::from(open).to_string())]))

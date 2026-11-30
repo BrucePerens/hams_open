@@ -150,6 +150,18 @@
 < RPRT -1
 > bogus
 < RPRT -9
+> e
+< 0
+> E 5
+< RPRT 0
+> +e
+< get_mem:
+< Memory#: 5
+< RPRT 0
+> \set_mem 1000
+< RPRT -11
+> E x
+< RPRT -1
 > +\get_vfo_list
 < get_vfo_list:
 < VFOs: VFOA VFOB

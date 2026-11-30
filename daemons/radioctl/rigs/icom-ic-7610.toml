@@ -3,7 +3,7 @@
 # download terms forbid reuse of its data); the facts come from Hamlib 4.6.2 source, read for facts only,
 # with the file and function named in each fact below. Gaps are listed in crates/radioctl-protocols/src/civ.rs.
 schema = 1
-capabilities = ["read-frequency", "set-frequency", "read-mode", "set-mode", "read-ptt", "set-ptt", "read-signal", "read-power", "send-cw", "transceive", "split", "rit-xit", "filter", "levels", "identify", "scope", "read-meters", "receivers", "repeater", "functions"]
+capabilities = ["read-frequency", "set-frequency", "read-mode", "set-mode", "read-ptt", "set-ptt", "read-signal", "read-power", "send-cw", "transceive", "split", "rit-xit", "filter", "levels", "identify", "scope", "read-meters", "receivers", "repeater", "functions", "memory-channels"]
 
 [rig]
 id = "icom-ic-7610"
@@ -179,6 +179,11 @@ verified = { state = "unverified" }
 key = "frequency.*"
 provenance = { kind = "manual", reference = "Icom IC-7610 CI-V Reference Guide (IC-7610_ENG_CI-V_4.pdf): PDF page 16, command 27 1A scope selectable frequency ranges, 0.03 ~ 1.60 MHz up to 45.00 ~ 60.00 MHz", note = "The guide gives no coverage line; the scope range table spans the receiver. The range is the manual's, not measured on a radio." }
 verified = { state = "manual-checked", reference = "PDF page 16, Command 27 1A scope selectable frequency ranges, 0.03 ~ 1.60 MHz up to 45.00 ~ 60.00 MHz" }
+
+[[facts]]
+key = "capability.memory-channels"
+provenance = { kind = "manual", reference = "Icom IC-7610 CI-V Reference Guide, file IC-7610_ENG_CI-V_4.pdf (from /storage/manuals/icom/IC-7610), sha256 708675dd8adae67e53e4acd919e293c0fe6c710b90db69b52aadeead8128d9ff: command table, command 08 with data 00 01 to 00 99 selects the memory channel", note = "`SetMemoryChannel` sends 08 and two BCD bytes; the guide has no command that reads the channel, so `GetMemoryChannel` is refused." }
+verified = { state = "unverified" }
 
 [[facts]]
 key = "capability.functions"

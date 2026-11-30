@@ -65,6 +65,8 @@ fn samples() -> Vec<(String, Vec<Op>)> {
     add("SetPtt", vec![Op::SetPtt(true), Op::SetPtt(false)]);
     add("GetSignal", vec![Op::GetSignal]);
     add("GetPower", vec![Op::GetPower]);
+    add("GetMemoryChannel", vec![Op::GetMemoryChannel]);
+    add("SetMemoryChannel", vec![Op::SetMemoryChannel(5)]);
     add("GetFunction", vec![Op::GetFunction(Function::NoiseBlanker)]);
     add(
         "SetFunction",

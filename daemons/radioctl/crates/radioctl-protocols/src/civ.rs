@@ -1021,6 +1021,19 @@ impl ProtocolEngine for CivEngine {
                 ReplyKind::Observation(Field::Mode),
             ),
             Op::GetMode => self.command(0x04, &[], ReplyKind::Observation(Field::Mode)),
+            // `08` with two BCD bytes selects the memory channel (IC-7610 CI-V guide, command
+            // table: `00 01` to `00 99`). The guide has no command that reads the channel back.
+            Op::SetMemoryChannel(n @ 1..=99) => {
+                self.command(0x08, &encode_bcd_meter(*n), ReplyKind::Ack)
+            }
+            Op::SetMemoryChannel(_) => {
+                return Err(Self::unsupported("memory channels are 1 to 99"));
+            }
+            Op::GetMemoryChannel => {
+                return Err(Self::unsupported(
+                    "the rig cannot report its memory channel",
+                ));
+            }
             Op::SetMode(mode) => {
                 let code = self
                     .desc

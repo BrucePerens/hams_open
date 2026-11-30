@@ -92,6 +92,13 @@ async fn the_virtual_ic7610_noise_functions() {
 }
 
 // Tests [@ANCHOR: radioctld_service_execute]
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn the_virtual_ic7610_memory_channel_recall() {
+    let text = config_text("", "ic7610", "icom-ic-7610.toml", false, false);
+    replay(&text, None, include_str!("transcripts/ic7610_memory.txt")).await;
+}
+
+// Tests [@ANCHOR: radioctld_service_execute]
 // Tests [@ANCHOR: radioctld_service_split_vfo]
 // Tests [@ANCHOR: radioctld_service_meter]
 // Tests [@ANCHOR: radioctld_meter_cal_swr_ratio]

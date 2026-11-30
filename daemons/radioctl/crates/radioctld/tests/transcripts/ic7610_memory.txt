@@ -1,0 +1,35 @@
+# Virtual Icom IC-7610: memory channel recall (CI-V 08); the rig cannot report the channel,
+# so a read answers only from what a recall set.
+> e
+< RPRT -11
+> +e
+< get_mem:
+< RPRT -11
+> E 0
+< RPRT -11
+> E 100
+< RPRT -11
+> E x
+< RPRT -1
+> E
+< RPRT -1
+> E -3
+< RPRT -1
+> E 1
+< RPRT 0
+> E 99
+< RPRT 0
+> \set_mem 7
+< RPRT 0
+> e
+< 7
+> E 12
+< RPRT 0
+> +e
+< get_mem:
+< Memory#: 12
+< RPRT 0
+> E 3
+< RPRT 0
+> e
+< 3

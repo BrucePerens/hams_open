@@ -70,6 +70,7 @@ The descriptions are the files `rigs/*.toml` (<!--count:description_files-->293<
 | `identify` | the model identifier can be read back | <!--count:cap_identify-->134<!--/count--> |
 | `scope` | bandscope or panadapter output (the `[scope]` block of the description) | <!--count:cap_scope-->5<!--/count--> |
 | `receivers` | a dual-receiver rig whose Main and Sub bands can be selected, given the transmitter and watched together (chapter [4](04-api.md#main-and-sub-receivers)) | <!--count:cap_receivers-->11<!--/count--> |
+| `memory-channels` | a memory channel can be recalled by number | <!--count:cap_memory_channels-->2<!--/count--> |
 | `repeater` | repeater shift and offset, tone mode, CTCSS tone and DCS code can be read and set (chapter [4](04-api.md#repeater-shift-and-tones)) | <!--count:cap_repeater-->35<!--/count--> |
 | `functions` | the noise blanker and noise reduction can be read and set (chapter [4](04-api.md)) | <!--count:cap_functions-->2<!--/count--> |
 

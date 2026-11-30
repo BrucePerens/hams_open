@@ -62,6 +62,10 @@ pub enum Op {
     GetLevel(Level),
     /// Set a level, in the rig's units.
     SetLevel(Level, u16),
+    /// Read the memory channel the rig is on.
+    GetMemoryChannel,
+    /// Recall a memory channel (the rig tunes to what the channel holds).
+    SetMemoryChannel(u16),
     /// Read whether a function (noise blanker, noise reduction) is on.
     GetFunction(Function),
     /// Turn a function on or off.
@@ -175,6 +179,8 @@ pub enum Field {
     RitOffset,
     /// The receive filter bandwidth.
     FilterWidth,
+    /// The memory channel.
+    MemoryChannel,
     /// A function on or off.
     Function(Function),
     /// A numeric level.
@@ -275,6 +281,8 @@ pub enum Observation {
     RitOffset(i16),
     /// The receive filter bandwidth.
     FilterWidth(Hz),
+    /// The memory channel number.
+    MemoryChannel(u16),
     /// A function on or off.
     Function(Function, bool),
     /// A numeric level in the rig's units.
@@ -342,6 +350,7 @@ impl Observation {
             Observation::Xit(_) => Field::Xit,
             Observation::RitOffset(_) => Field::RitOffset,
             Observation::FilterWidth(_) => Field::FilterWidth,
+            Observation::MemoryChannel(_) => Field::MemoryChannel,
             Observation::Function(function, _) => Field::Function(*function),
             Observation::Level(level, _) => Field::Level(*level),
             Observation::Swr(_) => Field::Swr,
@@ -395,6 +404,7 @@ impl Op {
             | Op::SetRitOffset(_) => Capability::RitXit,
             Op::GetFilterWidth | Op::SetFilterWidth(_) => Capability::Filter,
             Op::GetLevel(_) | Op::SetLevel(..) => Capability::Levels,
+            Op::GetMemoryChannel | Op::SetMemoryChannel(_) => Capability::MemoryChannels,
             Op::GetFunction(_) | Op::SetFunction(..) => Capability::Functions,
             Op::GetSwr => Capability::ReadSwr,
             Op::GetMeter(_) => Capability::ReadMeters,
@@ -576,6 +586,11 @@ mod tests {
             Capability::SecondVfo
         );
         assert_eq!(Op::SetPtt(false).required_capability(), Capability::SetPtt);
+        assert_eq!(
+            Op::SetMemoryChannel(3).required_capability(),
+            Capability::MemoryChannels
+        );
+        assert_eq!(Observation::MemoryChannel(3).field(), Field::MemoryChannel);
         assert_eq!(
             Op::SetFunction(Function::NoiseBlanker, true).required_capability(),
             Capability::Functions
