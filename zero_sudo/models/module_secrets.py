@@ -30,6 +30,7 @@ _logger = logging.getLogger(__name__)
 FLAG_OPTION = "hams_module_secrets_from_store"
 # group -> the ir.config_parameter keys (also the store names) it moves.
 PARAM_GROUPS = {
+    "relay_bridge": ("ham_relay_bridge.api_key", "ham_relay_bridge.source_publish_key", "ham_relay_bridge.turn_secret"),
     "parking": ("parking.form_secret",),
     "stripe": ("stripe.secret_key", "stripe.webhook_secret"),
     "redis": ("distributed_redis_cache.redis_password",),
