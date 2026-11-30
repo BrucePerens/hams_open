@@ -22,7 +22,7 @@ use radioctl_core::event::Source;
 use radioctl_core::op::{Field, Observation, Op};
 use radioctl_core::rig::{Freshness, RigHandle};
 use radioctl_core::txstate::TxState;
-use radioctl_core::units::{Hz, Meter, Mode, Vfo};
+use radioctl_core::units::{Function, Hz, Meter, Mode, Vfo};
 use radioctl_splitter::arbiter::{ClientId, PttOwner};
 
 use crate::caps::{dump_caps, dump_state, CapsView};
@@ -74,6 +74,15 @@ struct Counters {
     cache_hits: AtomicU64,
     transmit_refused: AtomicU64,
     ptt_conflicts: AtomicU64,
+}
+
+/// The radioctl function a noise `FuncKind` stands for.
+fn noise_function(kind: FuncKind) -> Function {
+    if kind == FuncKind::NoiseReduction {
+        Function::NoiseReduction
+    } else {
+        Function::NoiseBlanker
+    }
 }
 
 fn locked<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
@@ -663,8 +672,16 @@ impl RigService {
             FuncLookup::Unserved => return Err(ENAVAIL),
             FuncLookup::Known(FuncKind::Rit) => self.read(Field::Rit, Op::GetRit).await?,
             FuncLookup::Known(FuncKind::Xit) => self.read(Field::Xit, Op::GetXit).await?,
+            FuncLookup::Known(kind @ (FuncKind::NoiseBlanker | FuncKind::NoiseReduction)) => {
+                let function = noise_function(kind);
+                self.read(Field::Function(function), Op::GetFunction(function))
+                    .await?
+            }
         };
-        let on = matches!(value, Observation::Rit(true) | Observation::Xit(true));
+        let on = matches!(
+            value,
+            Observation::Rit(true) | Observation::Xit(true) | Observation::Function(_, true)
+        );
         Ok(Body::Fields(vec![("", u8::from(on).to_string())]))
     }
 
@@ -676,6 +693,9 @@ impl RigService {
             FuncLookup::Unserved => Err(ENAVAIL),
             FuncLookup::Known(FuncKind::Rit) => self.set(Op::SetRit(on)).await,
             FuncLookup::Known(FuncKind::Xit) => self.set(Op::SetXit(on)).await,
+            FuncLookup::Known(kind @ (FuncKind::NoiseBlanker | FuncKind::NoiseReduction)) => {
+                self.set(Op::SetFunction(noise_function(kind), on)).await
+            }
         }
     }
 

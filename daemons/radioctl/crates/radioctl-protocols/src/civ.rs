@@ -48,7 +48,9 @@ use radioctl_core::engine::{Inbound, ProtocolEngine, ReplyKind, Request, PARTIAL
 use radioctl_core::error::{ErrorKind, RigError};
 use radioctl_core::op::{Field, Observation, Op};
 use radioctl_core::scope::ScopeFrame;
-use radioctl_core::units::{Hz, Level, Meter, Mode, Receiver, RepeaterShift, ToneMode, Vfo};
+use radioctl_core::units::{
+    Function, Hz, Level, Meter, Mode, Receiver, RepeaterShift, ToneMode, Vfo,
+};
 
 use crate::attenuation;
 
@@ -450,6 +452,14 @@ pub fn sub_meter(sub: u8) -> Option<Meter> {
     Meter::ALL
         .into_iter()
         .find(|meter| meter_sub(*meter) == sub)
+}
+
+/// The `16` sub command of a function: `22` noise blanker, `40` noise reduction.
+fn function_sub(function: Function) -> u8 {
+    match function {
+        Function::NoiseBlanker => 0x22,
+        Function::NoiseReduction => 0x40,
+    }
 }
 
 // [@ANCHOR: radioctl_civ_base_mode]
@@ -1041,6 +1051,14 @@ impl ProtocolEngine for CivEngine {
                     self.command(0x06, &[code], ack)
                 }
             }
+            // `16 22` the noise blanker and `16 40` the noise reduction, `00` off and `01` on, read
+            // by sending the command without the data byte (IC-7610 CI-V guide, command table).
+            Op::GetFunction(function) => {
+                self.get(0x16, &[function_sub(*function)], Field::Function(*function))
+            }
+            Op::SetFunction(function, on) => {
+                self.set(0x16, &[function_sub(*function), u8::from(*on)])
+            }
             Op::GetMeter(meter) => self.command(
                 0x15,
                 &[meter_sub(*meter)],
@@ -1228,6 +1246,12 @@ impl CivEngine {
                         .map(|_| db)
                 })
                 .map(|db| Observation::Level(Level::Attenuator, db)),
+            (0x16, [0x22, state]) => {
+                Some(Observation::Function(Function::NoiseBlanker, *state != 0))
+            }
+            (0x16, [0x40, state]) => {
+                Some(Observation::Function(Function::NoiseReduction, *state != 0))
+            }
             (0x16, [0x02, step]) => attenuation::value_of(&self.desc, Level::Preamp, *step)
                 .map(|v| Observation::Level(Level::Preamp, v)),
             (0x1A, [0x03, index]) => self.decode_filter(*index),

@@ -51,10 +51,12 @@ pub enum Capability {
     Receivers,
     /// Read and set the repeater shift and offset and the CTCSS/DCS tone.
     Repeater,
+    /// Read and set receiver functions (noise blanker, noise reduction).
+    Functions,
 }
 
 /// Every capability with its file-format name.
-const NAMES: [(Capability, &str); 21] = [
+const NAMES: [(Capability, &str); 22] = [
     (Capability::ReadFrequency, "read-frequency"),
     (Capability::SetFrequency, "set-frequency"),
     (Capability::ReadMode, "read-mode"),
@@ -76,6 +78,7 @@ const NAMES: [(Capability, &str); 21] = [
     (Capability::Scope, "scope"),
     (Capability::Receivers, "receivers"),
     (Capability::Repeater, "repeater"),
+    (Capability::Functions, "functions"),
 ];
 
 impl Capability {

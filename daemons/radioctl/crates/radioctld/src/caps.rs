@@ -188,6 +188,7 @@ pub fn dump_state(view: &CapsView<'_>) -> String {
     };
     let levels = served_levels(desc);
     let rit_xit = caps.has(Capability::RitXit);
+    let noise = caps.has(Capability::Functions);
     let max_rit = if rit_xit { MAX_RIT_HZ } else { 0 };
     let mut out = String::new();
     out.push_str(&format!("1\n{}\n0\n", view.hamlib_model));
@@ -229,8 +230,8 @@ pub fn dump_state(view: &CapsView<'_>) -> String {
     ));
     out.push_str(&format!(
         "{:#x}\n{:#x}\n",
-        func_mask(rit_xit),
-        func_mask(rit_xit)
+        func_mask(rit_xit, noise),
+        func_mask(rit_xit, noise)
     ));
     out.push_str(&format!(
         "{:#x}\n{:#x}\n0x0\n0x0\n",

@@ -1,0 +1,31 @@
+# Virtual Icom IC-7610: noise blanker and noise reduction (CI-V 16 22 and 16 40), gate closed.
+> u NB
+< 0
+> U NB 1
+< RPRT 0
+> u NB
+< 1
+> u NR
+< 0
+> U NR 1
+< RPRT 0
+> u NR
+< 1
+> U NB 0
+< RPRT 0
+> u NB
+< 0
+> u VOX
+< RPRT -11
+> U NR 0
+< RPRT 0
+> u NR
+< 0
+> U nb 1
+< RPRT 0
+> u nb
+< 1
+> u NB
+< 1
+> u NOSUCH
+< RPRT -1
