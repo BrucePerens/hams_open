@@ -97,6 +97,11 @@ class BackupJob(models.Model):
     # takes about 40 minutes, so a healthy job leaves "pending" within the hour.
     PENDING_TIMEOUT_HOURS = 6
 
+    # How long a job may sit in "processing" without a write before it is written off as abandoned. The worker waits up to
+    # 4 h 10 min for a pgbackrest backup and writes nothing to the job meanwhile (the full backup of production already takes
+    # 92 minutes and grows), so this must exceed that wait: a limit below it marked a healthy running backup failed.
+    PROCESSING_TIMEOUT_HOURS = 5
+
     def _auto_refresh_status(self):
         """
         Cleanup abandoned jobs: those stuck in 'processing' for too long, and those that never
@@ -105,7 +110,7 @@ class BackupJob(models.Model):
         """
         # [@ANCHOR: backup_management:COMM_auto_refresh_status]
         self._fail_stale_pending_jobs()
-        timeout_limit = fields.Datetime.now() - datetime.timedelta(hours=2)
+        timeout_limit = fields.Datetime.now() - datetime.timedelta(hours=self.PROCESSING_TIMEOUT_HOURS)
         abandoned_jobs = self.env["backup.job"].search(
             [
                 ("state", "=", "processing"),
@@ -124,7 +129,7 @@ class BackupJob(models.Model):
                     }
                 )
                 continue
-            timeout_msg = """\n[SYSTEM] Job timed out after 2 hours of inactivity."""
+            timeout_msg = f"\n[SYSTEM] Job timed out after {self.PROCESSING_TIMEOUT_HOURS} hours of inactivity."
             job.write(
                 {
                     "state": "failed",

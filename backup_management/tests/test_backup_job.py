@@ -94,3 +94,20 @@ class TestBackupJob(HamsTransactionCase):
         self.assertEqual(none.state, "failed")
         self.assertEqual(partial.state, "failed", "a partial snapshot is not a successful backup")
         self.assertEqual(sync.state, "failed", "only a backup job is judged by a snapshot")
+    def test_a_backup_running_longer_than_two_hours_is_not_failed(self):
+        # Tests [@ANCHOR: backup_management:COMM_auto_refresh_status]
+        # A pgbackrest backup writes nothing to its job while the sidecar runs (92 minutes and growing; the worker waits up
+        # to 4 h 10 min): three silent hours is a healthy backup, six is an abandoned job.
+        Job = self.env["backup.job"]
+        running = Job.create({"config_id": self.config.id, "job_type": "pgbackrest", "state": "processing"})
+        lost = Job.create({"config_id": self.config.id, "job_type": "pgbackrest", "state": "processing"})
+        self.env.flush_all()  # a pending computed-field flush would otherwise rewrite write_date
+        for job, hours in ((running, 3), (lost, 6)):
+            self.env.cr.execute(
+                "UPDATE backup_job SET write_date = now() at time zone 'utc' - make_interval(hours => %s) WHERE id = %s",
+                (hours, job.id),
+            )
+        self.env.invalidate_all()
+        Job._auto_refresh_status()
+        self.assertEqual(running.state, "processing")
+        self.assertEqual(lost.state, "failed")
