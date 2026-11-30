@@ -193,8 +193,7 @@ class TestHelpdeskAdapter(HamsTransactionCase):
         # "low" severity is in TREND_TRACKED_SEVERITIES, so incident.py's
         # own create() override does not auto-generate a ticket (see
         # [@ANCHOR: pager_trend_severity_gate]) -- call the adapter
-        # directly, same as test_03_batch_helpdesk_creation above and as
-        # message_new() does for every real inbound email.
+        # directly, same as test_03_batch_helpdesk_creation above.
         incident.action_generate_helpdesk_ticket()
 
         self.assertTrue(

@@ -3,15 +3,16 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
 <odoo>
     <data noupdate="1">
-        <!-- Route postmaster@hams.com to pager.incident. hams_base's own
+        <!-- Route postmaster@hams.com to hams_helpdesk.ticket (a pager incident is only ever raised by our own monitors; mail
+             from outside never becomes one, 2026-11-26 ticket 188). hams_base's own
              mail.thread override (models/mail_thread.py) already recognizes
              "postmaster" as a bounce/vacation/unsubscribe-noise-filtering
              route the same way it does for the dedicated bounce alias and
              not-read@: genuine DSN bounces and auto-replies never reach
              this alias at all. Anything else sent to postmaster@ (the
              RFC 5321-mandated admin contact address for this domain) does
-             reach it, and becomes a real incident via message_new()
-             (models/incident.py). See docs/proposals/EMAIL_SEND_RECEIVE.md.
+             reach it, and becomes a ticket via hams_helpdesk.ticket.message_new() with its spam filter.
+             See docs/proposals/EMAIL_SEND_RECEIVE.md.
 
              info@ is NOT created here: same globally-unique alias_name
              collision with stock crm's own default Sales Team alias that
@@ -20,9 +21,9 @@
              nothing else already has. -->
         <record id="mail_alias_postmaster_pager" model="mail.alias">
             <field name="alias_name">postmaster</field>
-            <field name="alias_model_id" ref="pager_duty.model_pager_incident"/>
+            <field name="alias_model_id" ref="hams_helpdesk.model_hams_helpdesk_ticket"/>
             <field name="alias_contact">everyone</field>
-            <field name="alias_defaults">{'severity': 'medium', 'incident_source_prefix': 'postmaster-email'}</field>
+            <field name="alias_defaults">{'priority': '1'}</field>
         </record>
     </data>
 </odoo>

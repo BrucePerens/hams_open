@@ -87,8 +87,8 @@ class TestPagerDutyHooks(HamsTransactionCase):
 
     def test_claims_info_alias_when_free(self):
         # Tests [@ANCHOR: pager_duty_info_alias_claim]
-        # info@hams.com now routes to pager_duty per Bruce's own direction
-        # (moved off hams_helpdesk.ticket). The real module install already
+        # info@hams.com routes to hams_helpdesk.ticket, never to a pager
+        # incident (pager tickets come only from our monitors). The real module install already
         # ran this hook once; simulate a fresh claim by removing whatever it
         # created first.
         self.env["mail.alias"].search([("alias_name", "=", "info")]).unlink()
@@ -97,7 +97,7 @@ class TestPagerDutyHooks(HamsTransactionCase):
         self.assertEqual(len(alias), 1)
         self.assertEqual(
             alias.alias_model_id,
-            self.env.ref("pager_duty.model_pager_incident"),
+            self.env.ref("hams_helpdesk.model_hams_helpdesk_ticket"),
         )
 
     def test_skips_without_crashing_when_info_already_taken(self):
@@ -158,8 +158,8 @@ class TestPagerDutyHooks(HamsTransactionCase):
         self.assertEqual(len(alias), 1)
         self.assertEqual(
             alias.alias_model_id,
-            self.env.ref("pager_duty.model_pager_incident"),
-            "info@hams.com must route to pager.incident, not stay with crm's "
+            self.env.ref("hams_helpdesk.model_hams_helpdesk_ticket"),
+            "info@hams.com must route to hams_helpdesk.ticket, not stay with crm's "
             "default Sales Team",
         )
         self.assertFalse(

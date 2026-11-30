@@ -7,12 +7,6 @@ from odoo import models, fields, api, _
 from odoo.exceptions import AccessError
 from odoo.addons.distributed_redis_cache.redis_pool import redis, redis_pool
 from odoo.addons.hams_helpdesk.models import untrusted_text as ut
-from odoo.addons.hams_helpdesk.models.inbound_spam_filter import (
-    HAMS_INBOUND_SPAM_REASONS_CONTEXT_KEY,
-    failed_sender_authentication,
-    inbound_spam_reasons,
-)
-from odoo.addons.hams_helpdesk.models.mail_thread_untrusted import stash_for
 from odoo.addons.zero_sudo import public_rpc
 
 _logger = logging.getLogger(__name__)
@@ -608,79 +602,6 @@ class PagerIncident(models.Model):
         if vals.get("severity") not in TREND_TRACKED_SEVERITIES:
             self._notify_on_duty(incident, website_id, _("New Incident Created"))
         return incident.id
-
-    @public_rpc
-    def message_new(self, msg_dict, custom_values=None):
-        """Called by Odoo's own mailgateway (message_process -> message_route
-        -> here, via a mail.alias pointing at this model -- see
-        data/mail_alias_data.xml and hooks.py's info@ claim) when an inbound
-        email doesn't match an existing thread. Used for info@hams.com and
-        postmaster@hams.com routing (docs/proposals/EMAIL_SEND_RECEIVE.md).
-
-        Deliberately does NOT call report_incident(): that method's Redis
-        rate-limit and same-source dedup (see [@ANCHOR: pd_redis_rate_limit])
-        exist to collapse repeated automated signals reporting the same
-        underlying problem (a monitor re-detecting the same outage every
-        poll), not to gate genuinely distinct human email inquiries -- a
-        constant "source" there would silently drop or merge unrelated
-        emails from different people. Odoo's own mailgateway already
-        threads replies to an existing incident natively (message_update(),
-        matched by Message-ID/References), so no separate dedup is needed
-        for this path.
-        """
-        # [@ANCHOR: pager_incident_message_new]
-        data = dict(custom_values or {})
-        sender = msg_dict.get("email_from") or "unknown sender"
-        source_prefix = data.pop("incident_source_prefix", "email")
-        data.setdefault("name", msg_dict.get("subject") or f"Email from {sender}")
-        # Per-sender, not a constant -- see docstring above.
-        data["source"] = f"{source_prefix}:{sender}"
-        data.setdefault("severity", "low")
-        data["description"] = (
-            msg_dict.get("body") or msg_dict.get("subject") or "(no content)"
-        )
-
-        # The mail-ingestion spam filter judges the message here, once, before the incident exists, so a quarantined message
-        # can be recorded as an already-resolved incident: it never appears in the board's open list and sends no board
-        # refresh. The reasons travel to the helpdesk adapter in the context key HAMS_INBOUND_SPAM_REASONS_CONTEXT_KEY (an empty
-        # list means "judged, clean"). The parked findings are read here and popped further down.
-        parked_mail = stash_for(self.env).get(msg_dict.get("message_id") or "") or {}
-        # A From line that failed SES authentication may name a member who never wrote: judge it as a stranger's.
-        author_id = msg_dict.get("author_id")
-        if author_id and failed_sender_authentication(parked_mail.get("mail_signals")):
-            author_id = False
-        spam_reasons = inbound_spam_reasons(
-            subject=data["name"],
-            body_html=data["description"],
-            signals=parked_mail.get("mail_signals"),
-            verdicts=parked_mail.get("ses_verdicts"),
-            trusted_sender=self.env["hams_helpdesk.ticket"]._inbound_sender_is_member(author_id),
-        )
-        if spam_reasons:
-            data["status"] = "resolved"
-            data["time_resolved"] = fields.Datetime.now()
-        svc_uid = self.env["zero_sudo.security.utils"]._get_service_uid(
-            "pager_duty.user_pager_incident_creator"
-        )
-        incident = self.with_user(svc_uid).with_context(
-            **{HAMS_INBOUND_SPAM_REASONS_CONTEXT_KEY: spam_reasons, "pager_quarantined_spam": bool(spam_reasons)}
-        ).create(data)
-        # A human email always gets a helpdesk ticket. create()'s severity
-        # gate (incident_ticket_adapter.py) skips "low"/"medium" incidents
-        # so monitoring signals go through trend detection instead of
-        # paging, and email incidents default to "low" -- so without this
-        # explicit call, info@/postmaster@ mail silently stopped producing
-        # tickets once that gate landed (5b9606ac). The adapter method is
-        # deliberately left ungated for direct calls like this one.
-        incident.action_generate_helpdesk_ticket()
-        # What the inbound-mail inspection found about this mail (header allow-list, text/plain against
-        # text/html, attachment names) belongs on the ticket the adapter just made; this route never
-        # reaches the ticket's own message_post().
-        parked = stash_for(self.env).pop(msg_dict.get("message_id") or "", None)
-        if parked and incident.helpdesk_ticket_id and incident.helpdesk_ticket_model == "hams_helpdesk.ticket":
-            ticket = self.env["hams_helpdesk.ticket"].browse(incident.helpdesk_ticket_id)
-            ticket._untrusted_record(parked["findings"], parked["removed"], parked["score"], {}, "mail")
-        return incident
 
     @public_rpc
     @api.model
