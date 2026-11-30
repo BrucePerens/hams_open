@@ -674,7 +674,15 @@ in the order that gives the largest reduction per step.
 | settings fields | `distributed_redis_cache.redis_password` | `distributed_redis_cache` | migrated: group `redis` |
 | settings fields | `ham_map_*_key`, `ham_map_opensky_password`, `ham_map.*_credential` (migrated: group `web_map`), `ham_map_settings.*_override` (per-user, outstanding) | `web_map` | |
 | model columns | `backup_config.secret_key_crypt` | `backup_management` | a backup credential: only Bruce changes it |
-| model columns | `ham_dns_zone.acme_token`, `ham_simulated_bot_host.api_token`, `res_users.allstar_password_crypt` | DNS, simulated bots, AllStar | |
+| model columns | `ham_dns_zone.acme_token`, `ham_dns_record.ddns_token`, `ham_simulated_bot_host.api_token` | DNS, simulated bots | migrated: stored only as a SHA-256 hash (inbound tokens, see "Per-record tokens") |
+| model columns | `res_users.allstar_password_crypt` | AllStar | remaining tier (the server must send it) |
 | key directory | daemon `*_service_internal.key` and daemon `.env` files owned by the web account | daemon provisioning | ownership move to root, a separate item |
 
 Tests: `zero_sudo/tests/test_secret_store.py`, `zero_sudo/tests/test_core_secrets_from_store.py` (both flag modes).
+
+## Per-record tokens
+
+A secret kept in a model column does not fit the store, which is keyed by name. Two kinds, decided by what the server does with the value:
+
+- **Tokens the server only verifies** (a caller presents them): stored only as a SHA-256 hash. The value is random and long, so a plain hash leaves nothing to brute force, and a lookup by the hash keeps its index. The token is shown once, when it is made (kept for that database transaction and in the member's session for the next page), and an existing row was migrated by hashing it, so every holder keeps the token they have. Done: `ham.dns.zone.acme_token_hash`, `ham.dns.record.ddns_token_hash`, `ham.simulated.bot.host.api_token_hash`.
+- **Secrets the server must use in plain form** (it signs with them, sends them or re-shows them): they cannot be hashed. This is the remaining tier, left as it is for now: `res.users.adif_api_secret` (an HMAC key the server computes with and the member can reveal), `res.users.allstar_password_crypt` (sent to AllStar), the SES, captcha and GDPR export tokens, the per-user map credential overrides (`ham.map.settings.*_override`, sent to the map data providers), and the backup credentials and `HAMS_CRYPTO_KEY`, which only Bruce changes. Each needs its own design (for example a per-record broker operation) rather than a group.
