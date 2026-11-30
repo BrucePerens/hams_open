@@ -189,3 +189,20 @@ class TestModuleSecrets(TransactionCase, SafePatchMixin):
         self.assertEqual(self.env.cr.fetchall(), [])
         # Stripe keys are not served when only the ai group is listed.
         self.assertEqual(self.icp._get_param("stripe.secret_key"), DB_KEY)
+
+    def test_web_map_group_serves_site_credentials_and_keeps_them_out_of_the_database(self):
+        # Tests [@ANCHOR: zero_sudo:module_secrets_get_param]
+        # Tests [@ANCHOR: zero_sudo:module_secrets_db_value]
+        keys = ("ham_map.aprs_credential", "ham_map.openweathermap_credential", "ham_map.opensky_passcode", "ham_map.aishub_credential")
+        self.store_values.update({k: "test-map-store-" + k for k in keys})
+        self._set_row("ham_map.aishub_credential", "test-map-database-copy")
+        self._groups("web_map")
+        self.assertEqual(ms.param_keys(), keys)
+        for key in keys:
+            self.assertEqual(self.icp._get_param(key), "test-map-store-" + key)
+            self.icp.set_param(key, "test-map-store-" + key)
+            self.assertEqual(self._row(key), MOVED_MARKER)
+        with self.assertRaises(UserError):
+            self.icp.set_param("ham_map.aprs_credential", "test-map-typed")
+        self.env.cr.execute("SELECT key FROM ir_config_parameter WHERE value LIKE 'test-map-%'")
+        self.assertEqual(self.env.cr.fetchall(), [])
