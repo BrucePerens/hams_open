@@ -141,6 +141,14 @@ those of `_publish_to_worker` (`AccessError` for other users, `UserError` for a 
 configuration.")` when there are none. Read-only; the job record rules apply to the caller. The job form shows the live
 output log that the daemon appends with `append_log`. Test: `tests/test_backup.py::test_09_board_data_rpc`.
 
+### `_backup_snapshot_exists(self)` [@ANCHOR: backup_management:abandoned_job_snapshot]
+
+On `backup.job`; used by `_auto_refresh_status` below. True for a `kopia` or `pgbackrest` backup job whose configuration has a
+snapshot that is not `partial` and started after the job was created. A full backup acknowledges its queue message before the
+long pgbackrest wait, so a worker restart (or Odoo being unreachable when the backup ends) loses the result of a backup that
+succeeded; the hourly sync records the snapshot anyway. `_auto_refresh_status` marks such an abandoned job `done` with a note,
+not `failed`. The service account has no access to `backup.snapshot`, so the check reads it with SQL, as `cron_sync_all_backups` does.
+
 ### `_auto_refresh_status(self)` [@ANCHOR: backup_management:COMM_auto_refresh_status]
 
 Cleanup of abandoned jobs, on `backup.job`. Run every minute by cron `ir_cron_auto_refresh_backup_jobs`

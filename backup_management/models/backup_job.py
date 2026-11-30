@@ -114,6 +114,16 @@ class BackupJob(models.Model):
             limit=1000
         )
         for job in abandoned_jobs:
+            if job._backup_snapshot_exists():
+                job.write(
+                    {
+                        "state": "done",
+                        "output_log": (job.output_log or "")
+                        + "\n[SYSTEM] The worker never reported this job's result (it restarted, or Odoo was "
+                        "unreachable when the backup finished), but its snapshot is recorded: the backup succeeded.",
+                    }
+                )
+                continue
             timeout_msg = """\n[SYSTEM] Job timed out after 2 hours of inactivity."""
             job.write(
                 {
@@ -121,6 +131,25 @@ class BackupJob(models.Model):
                     "output_log": (job.output_log or "") + timeout_msg,
                 }
             )
+
+    # [@ANCHOR: backup_management:abandoned_job_snapshot]
+    def _backup_snapshot_exists(self):
+        """True when this backup job made a snapshot: a complete one of its configuration that started after the job was
+        queued. A full backup acknowledges its queue message before the long wait, so a worker restart (or Odoo being
+        unreachable at the end) loses the result of a backup that succeeded; the hourly sync records the snapshot anyway."""
+        self.ensure_one()
+        if self.action not in ("kopia", "pgbackrest") or not self.config_id:
+            return False
+        # The service account has no access to backup.snapshot (cron_sync_all_backups reads it the same way).
+        self.env.cr.execute(
+            """
+            SELECT 1 FROM backup_snapshot
+            WHERE config_id = %s AND start_time >= %s AND status IS DISTINCT FROM 'partial'
+            LIMIT 1
+            """,
+            (self.config_id.id, self.create_date),
+        )  # audit-ignore-sql: Tested by [@ANCHOR: backup_management:test_abandoned_backup_job_with_a_snapshot_is_done]
+        return bool(self.env.cr.fetchone())
 
     # [@ANCHOR: backup_management:COMM_fail_stale_pending_jobs]
     def _fail_stale_pending_jobs(self):
