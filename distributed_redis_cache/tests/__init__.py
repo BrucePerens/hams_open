@@ -12,6 +12,7 @@ from . import test_poll_gate
 from . import test_upgrade_auth_check
 from . import test_expiring_counter
 from . import test_crypto_secret_refusals
+from . import test_secret_store_group
 
 __all__ = [
     "test_distributed_cache",
@@ -25,5 +26,6 @@ __all__ = [
     "test_upgrade_auth_check",
     "test_expiring_counter",
     "test_crypto_secret_refusals",
+    "test_secret_store_group",
 ]
 from . import test_invalidate_counter_order

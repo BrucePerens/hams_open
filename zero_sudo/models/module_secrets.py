@@ -32,6 +32,7 @@ FLAG_OPTION = "hams_module_secrets_from_store"
 PARAM_GROUPS = {
     "parking": ("parking.form_secret",),
     "stripe": ("stripe.secret_key", "stripe.webhook_secret"),
+    "redis": ("distributed_redis_cache.redis_password",),
     "form_shield": ("form_shield.signing_key",),
     "ai": ("gemini.api_key", "greyline.api_key", "greyline.password"),
 }

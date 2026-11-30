@@ -301,3 +301,7 @@ The anchor scan skips `scripts/` directories, so the two anchors of this tool ar
 | message (the one constructor argument) | str | What failed. Safe to print: it never contains a value read from an environment file (only key names, paths and the service name). |
 
 **Invariants and lifetime.** Nothing on the system is changed before it is raised. `main()` catches it, prints `refusing: <message>` to standard error and returns status 2; any other exception is a bug and propagates. It is created, raised and caught inside one single-threaded process, never stored or sent. Raised by `require_redis_credentials`, `build_command` and the argument checks in `run`; reported by `main`.
+
+## Secret from the secret store (group `redis`)
+
+When the host option `hams_module_secrets_from_store` (odoo.conf) lists `redis`, `distributed_redis_cache.redis_password` is served from the secret store under that name and the database row holds only a marker; with the option off nothing changes. Page: `zero_sudo/docs/stories/secret_store_tier_a.md`, "Module secrets".
