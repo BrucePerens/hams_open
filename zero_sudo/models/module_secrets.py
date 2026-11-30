@@ -33,6 +33,9 @@ PARAM_GROUPS = {
     "stripe": ("stripe.secret_key", "stripe.webhook_secret"),
     "form_shield": ("form_shield.signing_key",),
     "ai": ("gemini.api_key", "greyline.api_key", "greyline.password"),
+    "web_map": (
+        "ham_map.aprs_credential", "ham_map.openweathermap_credential", "ham_map.opensky_passcode", "ham_map.aishub_credential",
+    ),
 }
 # Groups whose secrets are not ir.config_parameter keys; the owning module reads the store itself.
 FIELD_GROUPS = ("cloudflare", "hams_s3", "mail")
