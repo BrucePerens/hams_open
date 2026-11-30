@@ -1,6 +1,7 @@
 # -*- coding: utf-8 -*-
 # Copyright © Bruce Perens K6BP. All Rights Reserved.
 # This software is released under the AGPL-3.0-or-later License.
+from odoo import fields
 from odoo.tests.common import tagged
 from odoo.addons.zero_sudo.tests.common import HamsTransactionCase
 
@@ -57,6 +58,42 @@ class TestBackupJob(HamsTransactionCase):
         self.assertEqual(self.job.state, "pending", "a job created just now must stay pending")
         # A job a worker already picked up is the processing timeout's business, not this one's.
         self.assertEqual(processing.state, "processing")
+
+    def test_abandoned_backup_job_with_a_snapshot_is_done(self):
+        # Tests [@ANCHOR: backup_management:abandoned_job_snapshot]
+        # Tests [@ANCHOR: backup_management:COMM_auto_refresh_status]
+        # [@ANCHOR: backup_management:test_abandoned_backup_job_with_a_snapshot_is_done]
+        # The worker acknowledges a pgbackrest backup before the wait, so a restart during it loses the result of a backup
+        # that succeeded. When the snapshot is recorded the job is done; without one (or only a partial one) it is failed.
+        Job = self.env["backup.job"]
+        config = self.env["backup.config"].create(
+            {"name": "Abandoned Job Config", "engine": "pgbackrest", "target_path": "abandoned_job"}
+        )
+        made = Job.create({"config_id": config.id, "job_type": "pgbackrest", "action": "pgbackrest", "state": "processing"})
+        none = Job.create({"config_id": self.config.id, "job_type": "kopia", "action": "kopia", "state": "processing"})
+        partial = Job.create({"config_id": self.config.id, "job_type": "kopia", "action": "kopia", "state": "processing"})
+        sync = Job.create({"config_id": config.id, "job_type": "pgbackrest", "action": "sync_snapshots", "state": "processing"})
+        self.env["backup.snapshot"].create(
+            {"config_id": config.id, "snapshot_id": "20261129-131339F", "status": "completed",
+             "start_time": fields.Datetime.now()}
+        )
+        self.env["backup.snapshot"].create(
+            {"config_id": self.config.id, "snapshot_id": "partial_one", "status": "partial",
+             "start_time": fields.Datetime.now()}
+        )
+        self.env.flush_all()  # a pending computed-field flush would otherwise rewrite write_date
+        self.env.cr.execute(
+            "UPDATE backup_job SET write_date = now() at time zone 'utc' - interval '7 hours', "
+            "create_date = now() at time zone 'utc' - interval '8 hours' WHERE id IN %s",
+            (tuple((made | none | partial | sync).ids),),
+        )
+        self.env.invalidate_all()
+        Job._auto_refresh_status()
+        self.assertEqual(made.state, "done")
+        self.assertIn("snapshot is recorded", made.output_log)
+        self.assertEqual(none.state, "failed")
+        self.assertEqual(partial.state, "failed", "a partial snapshot is not a successful backup")
+        self.assertEqual(sync.state, "failed", "only a backup job is judged by a snapshot")
 
     def test_a_backup_running_longer_than_two_hours_is_not_failed(self):
         # Tests [@ANCHOR: backup_management:COMM_auto_refresh_status]
