@@ -147,8 +147,8 @@ Cleanup of abandoned jobs, on `backup.job`. Run every minute by cron `ir_cron_au
 (`views/backup_job_views.xml`, as the service account, code `model._auto_refresh_status()`); takes no arguments and
 returns nothing. First it calls `_fail_stale_pending_jobs()` (jobs still `pending` after `PENDING_TIMEOUT_HOURS` = 6
 are marked failed with an explanation that they were never picked up); then it finds up to 1000 jobs in `processing`
-whose `write_date` is older than 2 hours and marks them `failed`, appending "[SYSTEM] Job timed out after 2 hours of
+whose `write_date` is older than `PROCESSING_TIMEOUT_HOURS` = 5 hours (longer than the worker's 4 h 10 min wait for a pgbackrest backup, which writes nothing meanwhile) and marks them `failed`, appending "[SYSTEM] Job timed out after 5 hours of
 inactivity." to the log. A job that keeps receiving log chunks keeps refreshing `write_date`, so a long, chatty backup is
-not cut off, but a silent engine that runs more than two hours is. A separate `action_refresh_status` button method
+not cut off, but a silent engine that runs more than five hours is. A separate `action_refresh_status` button method
 is a no-op that only lets the UI reload. Tests: `tests/test_backup_job.py`
 (`test_stale_pending_job_is_failed_with_a_reason_and_fresh_ones_are_not`) and `tests/test_backup.py::test_09_board_data_rpc`.
