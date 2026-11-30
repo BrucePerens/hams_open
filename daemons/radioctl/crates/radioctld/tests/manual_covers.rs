@@ -70,6 +70,7 @@ fn samples() -> Vec<(String, Vec<Op>)> {
         "SetFunction",
         vec![Op::SetFunction(Function::NoiseBlanker, true)],
     );
+    add("GetSquelch", vec![Op::GetSquelch]);
     add("SendCw", vec![Op::SendCw("CQ".into())]);
     add("StopCw", vec![Op::StopCw]);
     add("SetTransceive", vec![Op::SetTransceive(true)]);

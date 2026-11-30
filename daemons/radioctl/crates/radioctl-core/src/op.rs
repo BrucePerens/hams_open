@@ -26,6 +26,8 @@ pub enum Op {
     GetSignal,
     /// Read the power meter (raw units).
     GetPower,
+    /// Read whether the squelch is open (a signal is being received: Hamlib's DCD).
+    GetSquelch,
     /// Send Morse text.
     SendCw(String),
     /// Stop Morse in progress: clear the rig's CW text buffer and end the element being sent.
@@ -154,6 +156,8 @@ pub enum Field {
     Signal,
     /// The power meter.
     Power,
+    /// The squelch state.
+    Squelch,
     /// Split operation.
     Split,
     /// The VFO the rig receives on, when it can say (Kenwood `IF`/`FR`); otherwise VFO A.
@@ -253,6 +257,8 @@ pub enum Observation {
     Signal(u16),
     /// The power meter, raw units.
     Power(u16),
+    /// The squelch is open (`true`) or closed.
+    Squelch(bool),
     /// Split operation on or off.
     Split(bool),
     /// The VFO the rig receives on.
@@ -327,6 +333,7 @@ impl Observation {
             Observation::Ptt(_) => Field::Ptt,
             Observation::Signal(_) => Field::Signal,
             Observation::Power(_) => Field::Power,
+            Observation::Squelch(_) => Field::Squelch,
             Observation::Split(_) => Field::Split,
             Observation::RxVfo(_) => Field::RxVfo,
             Observation::TxVfo(_) => Field::TxVfo,
@@ -375,7 +382,7 @@ impl Op {
             Op::SetMode(_) => Capability::SetMode,
             Op::GetPtt => Capability::ReadPtt,
             Op::SetPtt(_) => Capability::SetPtt,
-            Op::GetSignal => Capability::ReadSignal,
+            Op::GetSignal | Op::GetSquelch => Capability::ReadSignal,
             Op::GetPower => Capability::ReadPower,
             Op::SendCw(_) | Op::StopCw => Capability::SendCw,
             Op::SetTransceive(_) => Capability::Transceive,
@@ -476,6 +483,7 @@ mod tests {
         assert_eq!(Observation::Mode(Mode::Usb).field(), Field::Mode);
         assert_eq!(Observation::Signal(1).field(), Field::Signal);
         assert_eq!(Observation::Power(1).field(), Field::Power);
+        assert_eq!(Observation::Squelch(true).field(), Field::Squelch);
         assert_eq!(Observation::Split(true).field(), Field::Split);
         assert_eq!(Observation::RxVfo(Vfo::B).field(), Field::RxVfo);
         assert_eq!(Observation::TxVfo(Vfo::B).field(), Field::TxVfo);
@@ -576,6 +584,7 @@ mod tests {
             Observation::Function(Function::NoiseReduction, true).field(),
             Field::Function(Function::NoiseReduction)
         );
+        assert_eq!(Op::GetSquelch.required_capability(), Capability::ReadSignal);
         assert_eq!(Op::SetSplit(true).required_capability(), Capability::Split);
         assert_eq!(Op::GetTxVfo.required_capability(), Capability::Split);
         for op in [

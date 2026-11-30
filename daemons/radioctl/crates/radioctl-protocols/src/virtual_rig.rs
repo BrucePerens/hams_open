@@ -749,6 +749,11 @@ impl VirtualRig {
                 CivReply::Ok
             }
             (0x19, [0x00]) => CivReply::Data(0x19, vec![0x00, params.model_id]),
+            // The squelch is open while a signal is heard and the rig is not keyed.
+            (0x15, [0x01]) => CivReply::Data(
+                0x15,
+                vec![0x01, u8::from(self.state.signal > 0 && !self.state.ptt)],
+            ),
             (0x15, [0x02]) => meter_reply(0x02, self.state.signal),
             (0x15, [0x11]) => meter_reply(0x11, self.state.power()),
             (0x15, [sub]) => match civ::sub_meter(*sub) {
