@@ -8,6 +8,7 @@ database row never holds the secret. Test values only. Story: zero_sudo/docs/sto
 from odoo.exceptions import UserError
 from odoo.tests import tagged
 
+from odoo.addons.distributed_redis_cache import redis_pool
 from odoo.addons.zero_sudo.daemon import secret_store as ss
 from odoo.addons.zero_sudo.models import module_secrets as ms
 from odoo.addons.zero_sudo.models.core_secrets import MOVED_MARKER
@@ -42,6 +43,8 @@ class TestRedisSecretStoreGroup(HamsTransactionCase):
             return ss.SecretStore([_DictBackend(self.store_values)])
 
         self.safe_patch_object(ms, "module_secret_store", side_effect=fake_store)
+        # set_values() publishes to Redis, which caches this test's store password process-wide; drop it afterwards.
+        self.addCleanup(redis_pool.clear_db_config_cache, self.env.cr.dbname)
 
     def _group(self, on):
         self.safe_patch_object(ms, "enabled_groups", return_value=frozenset({"redis"}) if on else frozenset())
