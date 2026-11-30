@@ -19,7 +19,7 @@
                             <h1 class="mb-4 fw-bold">Our Certification Authority</h1>
 
                             <div class="alert alert-success" role="alert">
-                                <p class="mb-2"><strong>The short version.</strong> The hams.com certification authority (CA) is hard-limited, inside
+                                <p class="mb-2"><strong>The short version:</strong> The hams.com certification authority (CA) is hard-limited, inside
                                 the certificates themselves, to <strong>hams.com</strong> and to names that exist only on a local network
                                 (<code>.local</code>, <code>.lan</code>, <code>.home.arpa</code>, <code>.internal</code> and private IP addresses).
                                 It cannot vouch for any other site on the internet, so it is safe to accept our root certificate: accepting it gives us no
@@ -68,7 +68,7 @@
                             be read, and the ordinary software path refuses requests outside its own policy. Each credential can sign with exactly one
                             key, so what an attacker gets depends on which one:</p>
                             <ul>
-                                <li><strong>Relay issuing key credential.</strong> The attacker could obtain a valid server certificate for any name in the
+                                <li><strong>Relay issuing key credential:</strong> The attacker could obtain a valid server certificate for any name in the
                                 permitted lists. That is wider than what our own software would issue: the signer daemon only issues relay names, but a stolen credential
                                 bypasses the daemon, so the permitted names include every name under <code>hams.com</code> and any local-network name or private
                                 address. The realistic harm is impersonation, and it needs control of the victim's network path and a victim who installed our
@@ -76,12 +76,12 @@
                                 session, and anyone who installed our root could be sent to a fake <code>hams.com</code> by someone controlling their network.
                                 Everyone else is unaffected, because browsers still verify <code>hams.com</code> against the ordinary public authorities.
                                 This credential cannot create transmit authority (see below).</li>
-                                <li><strong>Identity issuing key credential.</strong> The attacker could forge a member identity certificate naming any
+                                <li><strong>Identity issuing key credential:</strong> The attacker could forge a member identity certificate naming any
                                 callsign. It cannot be used as a server certificate for any name. It could be used to sign in as that member to the hams.com services that accept
                                 certificate login, until the certificate is revoked, and whatever hams.com lets that member do (including asking for remote access to that
                                 member's own relays) would be exposed. The sign-in service checks our published revocation list, so a forged certificate we learn about can be
                                 cut off.</li>
-                                <li><strong>Relay issuer key credential.</strong> This key is not a certificate authority and has no certificate. It signs the
+                                <li><strong>Relay issuer key credential:</strong> This key is not a certificate authority and has no certificate. It signs the
                                 operator list that hams.com keeps for each relay and the answer to a relay's theft check-in (including the instruction to wipe), and
                                 relays carry its public key and check those signatures directly. An attacker holding the credential could ask the HSM to sign lists and
                                 check-in answers of their own choosing, and every relay that carries this key would accept them as coming from hams.com. That could add
