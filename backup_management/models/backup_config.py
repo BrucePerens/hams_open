@@ -13,6 +13,7 @@ from .utils import validate_backup_path, publish_to_rabbitmq
 
 from cryptography.fernet import Fernet, InvalidToken
 from odoo.addons.zero_sudo import public_rpc
+from odoo.addons.zero_sudo.models.module_secrets import backup_key_from_store
 
 
 # [@ANCHOR: backup_management_backup_config_backup_config]
@@ -133,7 +134,8 @@ class BackupConfig(models.Model):
 
     # [@ANCHOR: backup_management:get_fernet]
     def _get_fernet(self):
-        key = os.environ.get("ODOO_BACKUP_CRYPTO_KEY") or os.environ.get("HAMS_CRYPTO_KEY")  # burn-ignore-env: # Tested by [@ANCHOR: backup_management:COMM_test_env_key]  # fmt: skip
+        # Group `backup` listed: the store only (SecretNotFound when it lacks the key), never the environment.
+        key = backup_key_from_store() or os.environ.get("ODOO_BACKUP_CRYPTO_KEY") or os.environ.get("HAMS_CRYPTO_KEY")  # burn-ignore-env: # Tested by [@ANCHOR: backup_management:COMM_test_env_key]  # fmt: skip
         if not key:
             return None
         return Fernet(key.encode("utf-8"))
