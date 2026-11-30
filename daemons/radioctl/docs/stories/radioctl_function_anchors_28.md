@@ -239,3 +239,8 @@ The value of two or three packed-BCD bytes, most-significant pair first, taken f
 ### `fn tone_flag_index(sub: u8) -> usize` [@ANCHOR: radioctl:radioctl_virtual_tone_flag_index]
 
 Maps the `16` sub-command byte of a CI-V tone flag to its slot in the virtual Icom's three-flag array: `42` (tone) is 0, `43` (tone squelch) is 1 and `4B` (DCS) is 2. `sub` is the byte by value; any other value falls into slot 2, but the virtual rig only calls it for the three sub-commands it matched first. Returns the index, never fails, no I/O. It keeps the simulated flags in the same order as the engine's `TONE_FLAGS`, so the engine and its virtual twin cannot disagree about which flag is which.
+
+### `fn civ_antenna(&mut self, data: &[u8]) -> CivReply` [@ANCHOR: radioctl:radioctl_virtual_civ_antenna]
+
+Answers the antenna command `12` on the virtual Icom radio. `&mut self`; `data` is the frame's data after the command byte.
+With no data it replies `CivReply::Data(0x12, [port - 1, 0x00])` for the stored port (1 when none was set). With two bytes `aa rr` and `aa` below the description's `antenna_ports` it stores port `aa + 1` and replies `CivReply::Ok`. Anything else, or a model with no ports, gives `CivReply::Ng`. Simulated state only; no hardware.
