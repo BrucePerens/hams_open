@@ -6,6 +6,12 @@ import subprocess
 import shutil
 import sys
 
+# The secret key is read from the secret store when group hams_s3 is listed (hams_s3/store_read.py).
+S3_ADAPTER_SECRET_PATCH = {
+    'from odoo.addons.component.core import Component\n': 'from odoo.addons.component.core import Component\nfrom odoo.addons.hams_s3.store_read import aws_secret_access_key\n',
+    '"aws_secret_access_key": self.collection.aws_secret_access_key,': '"aws_secret_access_key": aws_secret_access_key(self.collection),',
+}
+
 def run(cmd_list):
     print(f"Running: {' '.join(cmd_list)}")
     subprocess.run(cmd_list, check=True)
@@ -103,8 +109,9 @@ def main():
         'print(_load_aws_regions())  # pylint: disable=print-used': 'import logging; logging.getLogger(__name__).info(_load_aws_regions())'
     })
     replace_in_file(os.path.join(dest_dir, 'storage_backend_s3', 'components', 's3_adapter.py'), {
-        'try:\n    import boto3\n    from botocore.exceptions import ClientError\nexcept ImportError:\n    boto3 = None': 'import boto3\nfrom botocore.exceptions import ClientError'  # burn-ignore-vendor-patch-text
+        'try:\n    import boto3\n    from botocore.exceptions import ClientError\nexcept ImportError:\n    boto3 = None': 'import boto3\nfrom botocore.exceptions import ClientError',  # burn-ignore-vendor-patch-text
     })
+    replace_in_file(os.path.join(dest_dir, 'storage_backend_s3', 'components', 's3_adapter.py'), S3_ADAPTER_SECRET_PATCH)
     path_s3 = os.path.join(dest_dir, 'storage_backend_s3', 'views', 'backend_storage_view.xml')
     replace_regex(path_s3, r'<record\s+id="([^"]+)"\s+model="ir\.ui\.view">', r'<record id="\1" model="ir.ui.view">\n        <field name="name">\1</field>\n        <!-- audit-ignore-view -->')
     replace_in_file(path_s3, {

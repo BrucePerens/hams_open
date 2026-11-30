@@ -123,6 +123,25 @@ class ReplaceRegexTests(unittest.TestCase):
         self.assertIn('<field name="name">view_one</field>', content)
         self.assertIn('<field name="name">view_two</field>', content)
 
+    def test_the_s3_adapter_secret_read_is_redirected_to_the_store_reader(self):
+        # Tests [@ANCHOR: hams_s3_store_read_aws_secret]
+        # The two OCA lines install_oca_storage.py rewrites (the read site and the import line before which the
+        # new import goes), as they are in OCA storage_backend_s3 18.0 components/s3_adapter.py.
+        adapter = os.path.join(self.tmp_dir, "components")
+        os.makedirs(adapter)
+        path = os.path.join(adapter, "s3_adapter.py")
+        with open(path, "w") as f:
+            f.write(
+                "from odoo.addons.component.core import Component\n"
+                'params = {"aws_secret_access_key": self.collection.aws_secret_access_key,}\n'
+            )
+        script.replace_in_file(path, script.S3_ADAPTER_SECRET_PATCH)
+        with open(path) as f:
+            content = f.read()
+        self.assertIn("from odoo.addons.hams_s3.store_read import aws_secret_access_key\n", content)
+        self.assertIn('"aws_secret_access_key": aws_secret_access_key(self.collection),', content)
+        self.assertNotIn("self.collection.aws_secret_access_key", content)
+
 
 if __name__ == "__main__":
     unittest.main()
