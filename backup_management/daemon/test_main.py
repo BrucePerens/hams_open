@@ -955,6 +955,56 @@ class TestAckBeforeLongSidecarWait(unittest.TestCase):
         self.assertEqual(ch.basic_ack.call_count, 1)
 
 
+class TestNoNextDeliveryDuringALongSidecarWait(unittest.TestCase):
+    # 2026-11-29 (ticket 116): after the early ack, prefetch 1 let the broker hand the worker the next hourly
+    # sync_snapshots message while the backup callback was still waiting. pika holds it unacknowledged until the callback
+    # returns, so 30 minutes later RabbitMQ closed the channel (406), the backup's result was never reported and the job
+    # was marked failed 2 hours on, although the backup had finished. The consumer is cancelled before the ack, so
+    # nothing is delivered during the wait.
+
+    def test_the_consumer_is_cancelled_before_the_ack_and_the_wait(self):
+        events = []
+        ch = MagicMock()
+        ch.basic_cancel.side_effect = lambda *a, **kw: events.append("cancel")
+        ch.basic_ack.side_effect = lambda **kw: events.append("ack")
+        method = MagicMock()
+        method.delivery_tag = "t"
+        method.consumer_tag = "ctag"
+
+        def fake_sidecar(cmd, config, job_id, channel=None):
+            events.append("sidecar")
+            return 0, "ok"
+
+        payload = {"job_id": 9, "engine": "pgbackrest", "target_path": "hams_prod", "config_id": 2,
+                   "storage_type": "b2", "keep_daily": 30, "pgbackrest_repo": 2}
+        with patch("main._json2_call"), patch("main._run_pgbackrest_via_sidecar", side_effect=fake_sidecar):
+            backup_worker.execute_job(ch, method, MagicMock(), backup_worker.json.dumps(payload))
+        self.assertEqual(events, ["cancel", "ack", "sidecar"])
+        ch.basic_cancel.assert_called_once_with("ctag")
+
+    def test_main_reconnects_and_consumes_again_after_the_consumer_was_cancelled(self):
+        # start_consuming() returns once the callback cancelled the only consumer; the worker connects and consumes again.
+        channel = MagicMock()
+        calls = []
+        channel.basic_consume.side_effect = lambda **kw: calls.append("consume")
+
+        def start():
+            calls.append("start")
+            if calls.count("start") == 2:
+                raise backup_worker.pika.exceptions.AMQPError("stop the loop")
+
+        channel.start_consuming.side_effect = start
+        connection = MagicMock()
+        connection.channel.return_value = channel
+        with patch("main.pika.BlockingConnection", return_value=connection), patch(
+            "main._require_rabbitmq_credentials"
+        ), patch("main.time.sleep", side_effect=SystemExit):
+            with self.assertRaises(SystemExit):
+                backup_worker.main()
+        self.assertEqual(calls, ["consume", "start", "consume", "start"])
+        connection.close.assert_called_once()  # the connection whose consumer was cancelled is not left open
+
+
 class TestRunReportsFailures(unittest.TestCase):
     """run() reports an uncaught exception from main() and raises it again (never swallows it)."""
 

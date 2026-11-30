@@ -917,6 +917,12 @@ def execute_job(ch, method, properties, body):
             # (a second and third full backup would start the moment the first one finished).
             # The job row in Odoo, not the broker, tracks this job from here, and the request file
             # in the spool directory is the durable hand-off to the sidecar.
+            # Cancel the consumer first: with prefetch 1 the ack lets the broker deliver the next message (the
+            # hourly sync_snapshots) into this connection, where pika holds it unacknowledged until this callback
+            # returns, and 30 minutes later the broker closes the channel (406). 2026-11-29: that lost the result of
+            # a backup that had finished, and the job was marked failed (ticket 116). main() consumes again after
+            # this callback returns.
+            ch.basic_cancel(method.consumer_tag)
             ack()
             return_code, sidecar_output = _run_pgbackrest_via_sidecar(cmd, config, job_id, channel=ch)
             # Don't send sidecar_output here: the
@@ -1138,6 +1144,9 @@ def main():
             info_msg = """Connected to RABBITMQ. Waiting for backup tasks..."""
             logger.info(info_msg)
             channel.start_consuming()
+            # Only a callback that cancelled its consumer (a long backup, see execute_job) ends start_consuming():
+            # close this connection and consume again on a new one.
+            connection.close()
         except pika.exceptions.AMQPConnectionError:
             logger.warning("RabbitMQ offline. Retrying in 5s...")
             time.sleep(5)  # audit-ignore-sleep: [@ANCHOR: backup_management:COMM_audit_ignore_sleep_1]
