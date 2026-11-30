@@ -985,3 +985,27 @@ fn a_process_not_started_by_a_service_manager_has_no_activated_listener() {
     // Under cargo test neither systemd's LISTEN_* variables nor a launchd job are present (on macOS this calls launch_activate_socket).
     assert!(relay_broker::server::activated_listener().is_none());
 }
+
+// Tests [@ANCHOR: relay_broker_client_unmapped_root_serves]
+// The jet-1 / pi5-1 finding (2026-11-29): a user unit's own user namespace maps only its uid, so the
+// root-served socket reads as uid 65534 and the broker was refused.
+#[test]
+fn root_unmapped_in_a_user_namespace_is_accepted_only_by_where_the_socket_lives() {
+    let single = "      1001       1001          1\n";
+    let identity = "         0          0 4294967295\n";
+    let ok = [(65534, 0o40755), (65534, 0)];
+    let go = |peer, expected: &[u32], map, nodes: &[(u32, u32)]| {
+        client::unmapped_root_serves(peer, expected, 65534, map, nodes)
+    };
+    assert!(go(65534, &[0], single, &ok));
+    // Real root is mapped (initial namespace): an uid 65534 peer is just "nobody", refused.
+    assert!(!go(65534, &[0], identity, &ok));
+    // A peer that is not the overflow uid, root not expected, a directory others can write, or a
+    // socket or directory owned by a mapped account.
+    assert!(!go(1001, &[0], single, &ok));
+    assert!(!go(65534, &[1001], single, &ok));
+    assert!(!go(65534, &[0], single, &[(65534, 0o40777), (65534, 0)]));
+    assert!(!go(65534, &[0], single, &[(1001, 0o40755), (65534, 0)]));
+    assert!(!go(65534, &[0], single, &[(65534, 0o40755), (1001, 0)]));
+    assert!(!go(65534, &[0], single, &[]));
+}

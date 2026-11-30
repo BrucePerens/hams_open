@@ -65,9 +65,76 @@ pub fn connect_and_call(path: &Path, req: &Request) -> io::Result<(Response, Opt
     connect_and_call_as(path, req, DEFAULT_SERVER_UIDS)
 }
 
+// [@ANCHOR: relay_broker_client_unmapped_root_serves]
+/// The user-namespace case. A `systemd --user` service with sandbox directives (`ProtectSystem=`, ...) runs in a user namespace
+/// that maps only its own uid, so root, and every other uid not mapped, reads as the overflow uid (65534) in `SO_PEERCRED` and
+/// in `stat`. The uid alone cannot name root there, so the location decides: root is expected, root is not mapped in this
+/// namespace (`uid_map`), the peer reads as the overflow uid, and the socket and its directory read as overflow-owned too and
+/// (the directory is not writable by group or others), so only an unmapped account (root, since the installer made them) can have put the
+/// socket there. `uid_map` is the text of `/proc/self/uid_map`; `node_modes` are `(uid, mode)` of the socket's directory and of the socket (the socket's mode is passed as 0: its group access is how clients get in).
+pub fn unmapped_root_serves(
+    peer_uid: u32,
+    expected_uids: &[u32],
+    overflow_uid: u32,
+    uid_map: &str,
+    node_modes: &[(u32, u32)],
+) -> bool {
+    if !expected_uids.contains(&0) || peer_uid != overflow_uid {
+        return false;
+    }
+    let root_mapped = uid_map.lines().any(|line| {
+        let f: Vec<u64> = line
+            .split_whitespace()
+            .filter_map(|x| x.parse().ok())
+            .collect();
+        f.len() == 3 && f[1] == 0 && f[2] > 0
+    });
+    !root_mapped
+        && !node_modes.is_empty()
+        && node_modes
+            .iter()
+            .all(|&(uid, mode)| uid == overflow_uid && mode & 0o022 == 0)
+}
+
+fn overflow_uid() -> u32 {
+    std::fs::read_to_string("/proc/sys/kernel/overflowuid")
+        .ok()
+        .and_then(|t| t.trim().parse().ok())
+        .unwrap_or(65534)
+}
+
+#[cfg(target_os = "linux")]
+fn unmapped_root_at(path: &Path, stream: &UnixStream, expected_uids: &[u32]) -> bool {
+    use std::os::unix::fs::MetadataExt;
+    let Ok(cred) = crate::os::socket_peer(stream.as_fd()) else {
+        return false;
+    };
+    let Ok(map) = std::fs::read_to_string("/proc/self/uid_map") else {
+        return false;
+    };
+    let Some(dir) = path.parent() else {
+        return false;
+    };
+    let (Ok(d), Ok(s)) = (
+        std::fs::symlink_metadata(dir),
+        std::fs::symlink_metadata(path),
+    ) else {
+        return false;
+    };
+    // The socket's mode is passed as 0: its group access is how clients connect.
+    let modes = [(d.uid(), d.mode()), (s.uid(), 0)];
+    unmapped_root_serves(cred.uid, expected_uids, overflow_uid(), &map, &modes)
+}
+
+#[cfg(not(target_os = "linux"))]
+fn unmapped_root_at(_: &Path, _: &UnixStream, _: &[u32]) -> bool {
+    false
+}
+
 // [@ANCHOR: relay_broker_client_connect_and_call_as]
 /// Connects to the broker socket at `path`, verifies with [`verify_server`] that one of
-/// `expected_uids` stands behind it, and only then sends `req` and returns the answer. A wrong
+/// `expected_uids` stands behind it (or, in a user namespace that does not map root, that
+/// [`unmapped_root_serves`] holds), and only then sends `req` and returns the answer. A wrong
 /// server is `PermissionDenied` and receives no byte.
 pub fn connect_and_call_as(
     path: &Path,
@@ -75,6 +142,12 @@ pub fn connect_and_call_as(
     expected_uids: &[u32],
 ) -> io::Result<(Response, Option<OwnedFd>)> {
     let stream = UnixStream::connect(path)?;
-    verify_server(&stream, expected_uids)?;
+    if let Err(e) = verify_server(&stream, expected_uids) {
+        if e.kind() != io::ErrorKind::PermissionDenied
+            || !unmapped_root_at(path, &stream, expected_uids)
+        {
+            return Err(e);
+        }
+    }
     call(&stream, req)
 }
