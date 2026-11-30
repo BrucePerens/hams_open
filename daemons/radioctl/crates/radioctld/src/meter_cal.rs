@@ -131,7 +131,7 @@ pub fn alc_fraction(cal: &MeterCal, raw: u16) -> f64 {
 // [@ANCHOR: radioctld_meter_cal_clamped]
 /// The value at `raw` on the line through `points` (ascending deflections), the first or the last
 /// value outside them. Unverified, like every table here.
-fn clamped(points: &[(f64, f64)], raw: u16) -> f64 {
+pub(crate) fn clamped(points: &[(f64, f64)], raw: u16) -> f64 {
     let x = f64::from(raw.min(255));
     let (Some(first), Some(last)) = (points.first(), points.last()) else {
         return 0.0;
