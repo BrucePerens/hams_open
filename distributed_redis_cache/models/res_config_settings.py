@@ -6,6 +6,8 @@ from odoo import api, fields, models
 
 from odoo.addons.distributed_redis_cache import redis_pool as _redis_pool_module
 from odoo.addons.zero_sudo import public_rpc
+from odoo.addons.zero_sudo.models.core_secrets import MOVED_MARKER
+from odoo.addons.zero_sudo.models.module_secrets import param_keys
 
 
 SECRET_MASK = "********"
@@ -70,7 +72,11 @@ class ResConfigSettings(models.TransientModel):
         # A password still showing the mask was not edited: keep the stored value; a blank field clears it.
         for rec in self:
             if rec.redis_password == SECRET_MASK:
-                rec.redis_password = self.env["ir.config_parameter"].get_param(REDIS_PASSWORD_PARAM) or False
+                # A store-served password: the settings row is a database row too, so it gets the marker, never the value.
+                rec.redis_password = (
+                    MOVED_MARKER if REDIS_PASSWORD_PARAM in param_keys()
+                    else self.env["ir.config_parameter"].get_param(REDIS_PASSWORD_PARAM) or False
+                )
         res = super().set_values()
         dbname = self.env.cr.dbname
         _redis_pool_module.clear_db_config_cache(dbname)
