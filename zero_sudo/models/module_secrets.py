@@ -22,7 +22,7 @@ import logging
 from odoo import api, models, tools
 from odoo.exceptions import UserError
 
-from odoo.addons.zero_sudo.daemon import secret_store
+from odoo.addons.zero_sudo.daemon import member_keys, secret_store
 from odoo.addons.zero_sudo.models.core_secrets import MOVED_MARKER
 
 _logger = logging.getLogger(__name__)
@@ -42,13 +42,15 @@ PARAM_GROUPS = {
     ),
 }
 # Groups whose secrets are not ir.config_parameter keys; the owning module reads the store itself.
-FIELD_GROUPS = ("cloudflare", "hams_s3", "mail", "crypto", "backup")
+FIELD_GROUPS = ("cloudflare", "hams_s3", "mail", "crypto", "backup", "adif")
 # Store name of the host-wide encryption key (group `crypto`): the value of the process variable HAMS_CRYPTO_KEY.
 # Moving where the key is read never changes the key.
 CRYPTO_KEY_NAME = "hams.crypto_key"
 # Store name of the backup encryption key (group `backup`): the value of the process variable ODOO_BACKUP_CRYPTO_KEY
 # (or of HAMS_CRYPTO_KEY on a host that never set the first). Moving where the key is read never changes the key.
 BACKUP_KEY_NAME = "backup.crypto_key"
+# Store name the members' ADIF signing keys derive from (group `adif`); see daemon/member_keys.py.
+ADIF_KEY_NAME = member_keys.ADIF_KEY_NAME
 GROUPS = tuple(PARAM_GROUPS) + tuple(FIELD_GROUPS)
 
 
@@ -119,6 +121,16 @@ def backup_key_from_store(config=None):
     if not value:
         raise secret_store.SecretNotFound(BACKUP_KEY_NAME)
     return value
+
+
+# [@ANCHOR: zero_sudo:module_secrets_adif_member_key]
+def adif_member_key(user_id, salt, config=None):
+    """The member's ADIF signing key derived from the store when group `adif` is listed, else None (the caller then
+    uses the stored `adif_api_secret` as before). A listed group is store only: SecretNotFound when the store lacks
+    `adif.signing_key`."""
+    if not group_enabled("adif", config):
+        return None
+    return member_keys.derive_member_key(module_secret_store(), user_id, salt)
 
 
 # [@ANCHOR: zero_sudo:module_secrets_param_keys]
