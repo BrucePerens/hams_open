@@ -312,6 +312,9 @@ class TestB2Fixes(HamsTransactionCase):
         # the freshly-saved parameters instead of the stale tuple.
         dbname = self.env.cr.dbname
         redis_pool._db_configs[dbname] = ("stale-host", 1234, "stale-pass")
+        # The cache is process-wide and outlives the rolled-back transaction: leave no fake password behind for
+        # every later test of this process (form_shield's reset_shield_state read "fresh-pass" and failed AUTH).
+        self.addCleanup(redis_pool.clear_db_config_cache, dbname)
 
         settings = self.env["res.config.settings"].create({
             "redis_host": "fresh-host",
@@ -339,6 +342,7 @@ class TestB2Fixes(HamsTransactionCase):
         # re-proven here) with a payload shape that daemon actually accepts (a truthy "model" and
         # "dbname", the only two things it validates -- see cache_manager.py's own
         # broadcast_to_redis()).
+        self.addCleanup(redis_pool.clear_db_config_cache, self.env.cr.dbname)
         settings = self.env["res.config.settings"].create({
             "redis_host": "fresh-host-2",
             "redis_port": 6381,
@@ -376,6 +380,9 @@ class TestB2Fixes(HamsTransactionCase):
         # test_cron_cache_interceptor.py.
         dbname = self.env.cr.dbname
         redis_pool._db_configs[dbname] = ("stale-host", 1234, "stale-pass")
+        # The cache is process-wide and outlives the rolled-back transaction: leave no fake password behind for
+        # every later test of this process (form_shield's reset_shield_state read "fresh-pass" and failed AUTH).
+        self.addCleanup(redis_pool.clear_db_config_cache, dbname)
         redis_cache._last_cache_counter = "old-counter-value"
 
         class FakeRedis:
@@ -446,6 +453,7 @@ class TestB2Fixes(HamsTransactionCase):
 class TestRedisPasswordMask(HamsTransactionCase):
     def test_settings_mask_the_stored_redis_password(self):
         # Tests [@ANCHOR: distributed_redis_cache:res_config_settings_get_values_masks_password]
+        self.addCleanup(redis_pool.clear_db_config_cache, self.env.cr.dbname)
         params = self.env["ir.config_parameter"]
         param = "distributed_redis_cache.redis_password"
         params.set_param(param, "STORED_REDIS_SECRET")
