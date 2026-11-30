@@ -541,12 +541,15 @@ pub fn level_range(description: &RigDescription, level: Level) -> Option<(u16, u
 
 // [@ANCHOR: radioctld_names_strength_db]
 /// The signal strength in decibels relative to S9 for the rig's raw signal reading, when the
-/// rig's family has a table for it (the Elecraft `SM` scale, Hamlib's `K3_SM_CAL`; the Kenwood HF
+/// rig's family has a table for it (the Elecraft `SM` scale, Hamlib's `K3_SM_CAL`; the CI-V
+/// S-meter points of `strength_icom`; the Yaesu newcat tables of `strength_yaesu`; the Kenwood HF
 /// tables of `strength_kenwood`); `None` for a family or model without one, which then does not
 /// serve `STRENGTH`.
 pub fn strength_db(description: &RigDescription, raw: u16) -> Option<i32> {
     match description.family {
         Family::ElecraftAscii => radioctl_protocols::elecraft::strength_db(raw),
+        Family::IcomCiv => crate::strength_icom::strength_db(&description.id, raw),
+        Family::YaesuNewcat => crate::strength_yaesu::strength_db(&description.id, raw),
         Family::KenwoodAscii => crate::strength_kenwood::strength_db(&description.id, raw),
         _ => None,
     }
@@ -746,14 +749,23 @@ mod tests {
         let served = served_levels(&ic);
         let names: Vec<_> = served.iter().map(|l| l.name).collect();
         // The IC-7300 reads its power (RFPOWER_METER, a fraction); no calibration, so no watts level.
-        assert_eq!(names, ["RAWSTR", "RFPOWER_METER"]);
+        // STRENGTH comes from the IC-7300's printed S-meter points (`strength_icom`).
+        assert_eq!(names, ["RAWSTR", "STRENGTH", "RFPOWER_METER"]);
         // Raw meters add ALC, SWR, COMP_METER, VD_METER and ID_METER (converted by the unverified `meter_cal` points).
         let mut metered = ic.clone();
         metered.capabilities = CapabilitySet::of(&[Capability::ReadSignal, Capability::ReadMeters]);
         let names: Vec<_> = served_levels(&metered).iter().map(|l| l.name).collect();
         assert_eq!(
             names,
-            ["RAWSTR", "ALC", "SWR", "COMP_METER", "VD_METER", "ID_METER"]
+            [
+                "RAWSTR",
+                "STRENGTH",
+                "ALC",
+                "SWR",
+                "COMP_METER",
+                "VD_METER",
+                "ID_METER"
+            ]
         );
         assert_eq!(level_range(&ic, Level::AfGain), Some((0, 255)));
         assert_eq!(level_range(&ic, Level::KeyerSpeed), Some((6, 48)));
@@ -779,10 +791,19 @@ mod tests {
             served.iter().any(|l| l.name == "STRENGTH"),
             "Elecraft has a table"
         );
-        assert!(!served_levels(&ic).iter().any(|l| l.name == "STRENGTH"));
+        assert!(served_levels(&ic).iter().any(|l| l.name == "STRENGTH"));
         assert_eq!(strength_db(&kx, 6), Some(0));
         assert_eq!(strength_db(&kx, 16), None);
-        assert_eq!(strength_db(&ic, 6), None, "no CI-V table");
+        assert_eq!(strength_db(&ic, 120), Some(0), "S9 on the IC-7300");
+        let mut other = ic.clone();
+        other.id = "icom-ic-7000".into();
+        assert_eq!(strength_db(&other, 120), None, "no printed table");
+        let mut yaesu = ic.clone();
+        yaesu.family = Family::YaesuNewcat;
+        yaesu.id = "yaesu-ft-991a".into();
+        assert_eq!(strength_db(&yaesu, 130), Some(0), "S9 on the FT-991A");
+        yaesu.id = "yaesu-ft-450d".into();
+        assert_eq!(strength_db(&yaesu, 130), None, "no table for the FT-450D");
         let mut kenwood = ic.clone();
         kenwood.family = Family::KenwoodAscii;
         kenwood.id = "kenwood-ts-590s".into();

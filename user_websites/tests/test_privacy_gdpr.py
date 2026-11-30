@@ -16,6 +16,8 @@ from odoo.exceptions import AccessError, UserError
 from datetime import timedelta
 import json
 
+Token_hash = token_model.HamGdprExportToken._token_hash
+
 
 @tagged("post_install", "-at_install")
 class TestPrivacyGDPR(HamsHttpCase):
@@ -154,7 +156,7 @@ class TestPrivacyGDPR(HamsHttpCase):
             "user_websites.user_gdpr_export_service"
         )
         record = self.env["ham.gdpr.export.token"].with_user(svc_uid).search(
-            [("token", "=", token)], limit=1
+            [("token_hash", "=", Token_hash(token))], limit=1
         )
         self.assertTrue(record, "The minted token must exist as a real ham.gdpr.export.token row.")
         self.assertEqual(record.user_id, self.user_privacy)
@@ -169,6 +171,20 @@ class TestPrivacyGDPR(HamsHttpCase):
             env_as_user["ham.gdpr.export.token"].create_for_current_user()
         with self.assertRaises(UserError):
             env_as_user["ham.gdpr.export.token"].create_for_current_user()
+
+    def test_01a3_only_the_hash_of_a_token_is_stored(self):
+        # Tests [@ANCHOR: user_websites:gdpr_token_hash]
+        """The row holds the SHA-256 of the token, no column holds the token, and the token still works once."""
+        env_as_user = self.env(user=self.user_privacy.id)
+        token = env_as_user["ham.gdpr.export.token"].create_for_current_user()
+        self.env.cr.execute("SELECT column_name FROM information_schema.columns WHERE table_name = 'ham_gdpr_export_token'")
+        self.assertNotIn("token", [row[0] for row in self.env.cr.fetchall()])
+        self.env.cr.execute("SELECT token_hash FROM ham_gdpr_export_token WHERE user_id = %s", (self.user_privacy.id,))
+        stored = [row[0] for row in self.env.cr.fetchall()]
+        self.assertIn(Token_hash(token), stored)
+        self.assertNotIn(token, stored)
+        svc_uid = self.env["zero_sudo.security.utils"]._get_service_uid("user_websites.user_gdpr_export_service")
+        self.assertEqual(self.env["ham.gdpr.export.token"].with_user(svc_uid)._consume(token), self.user_privacy)
 
     def test_01b_export_token_is_single_use(self):
         # Tests [@ANCHOR: user_websites:COMM_gdpr_token_consume]
@@ -214,7 +230,7 @@ class TestPrivacyGDPR(HamsHttpCase):
             "user_websites.user_gdpr_export_service"
         )
         Token = self.env["ham.gdpr.export.token"].with_user(svc_uid)
-        record = Token.create({"user_id": self.user_privacy.id, "token": "an-old-token"})
+        record = Token.create({"user_id": self.user_privacy.id, "token_hash": Token_hash("an-old-token")})
         # create_date is an Odoo-managed magic column that a plain write()
         # silently ignores -- backdating it for real needs a direct SQL
         # UPDATE, matching how this codebase's other tests manipulate
@@ -241,9 +257,9 @@ class TestPrivacyGDPR(HamsHttpCase):
         Token = self.env["ham.gdpr.export.token"].with_user(svc_uid)
         self.safe_patch_object(token_model, "TOKEN_VACUUM_PAGE", 2)
         old = Token.create(
-            [{"user_id": self.user_privacy.id, "token": f"vacuum-old-{n}"} for n in range(5)]
+            [{"user_id": self.user_privacy.id, "token_hash": Token_hash(f"vacuum-old-{n}")} for n in range(5)]
         )
-        recent = Token.create({"user_id": self.user_privacy.id, "token": "vacuum-recent"})
+        recent = Token.create({"user_id": self.user_privacy.id, "token_hash": Token_hash("vacuum-recent")})
         stale = fields.Datetime.now() - timedelta(days=2)
         self.env.cr.execute(
             "UPDATE ham_gdpr_export_token SET create_date = %s WHERE id IN %s",
@@ -273,7 +289,7 @@ class TestPrivacyGDPR(HamsHttpCase):
         with self.assertRaises(GdprExportTokenRejected):
             Token._consume("not-a-real-token")
 
-        record = Token.create({"user_id": self.user_privacy.id, "token": "an-old-token-2"})
+        record = Token.create({"user_id": self.user_privacy.id, "token_hash": Token_hash("an-old-token-2")})
         stale = fields.Datetime.now() - timedelta(minutes=TOKEN_EXPIRY_MINUTES + 1)
         self.env.cr.execute(
             "UPDATE ham_gdpr_export_token SET create_date = %s WHERE id = %s", (stale, record.id)
@@ -327,7 +343,7 @@ class TestPrivacyGDPR(HamsHttpCase):
         self.assertEqual(len(rows), 1)
         self.assertEqual(rows[0]["name"], "My Private Home")
 
-        record = self.env["ham.gdpr.export.token"].with_user(svc_uid).search([("token", "=", token)], limit=1)
+        record = self.env["ham.gdpr.export.token"].with_user(svc_uid).search([("token_hash", "=", Token_hash(token))], limit=1)
         self.assertTrue(record.consumed, "consume_and_export must consume the token as a side effect.")
 
     def test_01g_export_page_is_bounded_and_complete(self):
@@ -428,7 +444,7 @@ class TestPrivacyGDPR(HamsHttpCase):
         svc_uid = self.env["zero_sudo.security.utils"]._get_service_uid(
             "user_websites.user_gdpr_export_service"
         )
-        record = self.env["ham.gdpr.export.token"].with_user(svc_uid).search([("token", "=", token)], limit=1)
+        record = self.env["ham.gdpr.export.token"].with_user(svc_uid).search([("token_hash", "=", Token_hash(token))], limit=1)
         self.assertFalse(record.consumed, "A rejected caller must not consume the token.")
 
     def test_02b_privacy_erased_public_page(self):

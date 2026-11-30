@@ -367,7 +367,7 @@ class SesWebhookController(http.Controller):
         # determines it), so it must see every tenant's ses.webhook.domain
         # record regardless of company -- exactly what the service
         # account's unconditional rule provides.
-        domain = request.env['ses.webhook.domain'].with_user(svc_uid).search([('secret_token', '=', token)], limit=1)
+        domain = request.env['ses.webhook.domain'].with_user(svc_uid).search([('secret_token_hash', '=', request.env['ses.webhook.domain']._token_hash(token))], limit=1)
         if not domain:
             _logger.warning("SES Webhook denied: Invalid token.")
             return request.make_response("Forbidden", status=403)

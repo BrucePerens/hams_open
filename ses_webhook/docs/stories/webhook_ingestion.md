@@ -9,7 +9,7 @@ call, authenticates it, and hands the raw email off to Odoo's standard
 ## The Solution
 1. **Receiving the notification**: `POST /mail/webhook/sns`
    ([@ANCHOR: COMM_receive_sns_webhook]) authenticates the request via TWO
-   independent layers -- a per-domain `secret_token` query parameter, AND a
+   independent layers -- a per-domain `token` query parameter (matched by its SHA-256 against `secret_token_hash`), AND a
    real AWS SNS message-signature check (`Signature`/`SigningCertURL`/
    `SignatureVersion`, verified against AWS's documented signing scheme, see
    [@ANCHOR: ses_webhook:COMM_verify_sns_signature] in the module's own
