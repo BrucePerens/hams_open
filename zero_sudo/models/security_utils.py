@@ -23,8 +23,13 @@ from odoo.http import request
 from odoo.modules.module import get_manifest as odoo_get_manifest
 
 from ..peer_address import is_loopback_peer
+from .module_secrets import crypto_key_from_store
+from odoo.addons.distributed_redis_cache import redis_cache as redis_cache_module
 
 _logger = logging.getLogger(__name__)
+
+# The Redis cache module cannot import this addon (this one depends on it), so it is handed the group `crypto` reader.
+redis_cache_module.crypto_key_provider = crypto_key_from_store
 
 # Module-level, process-lifetime cache of {(dbname, xml_id): uid} for every KNOWN service
 # account, as of this worker's own startup -- see _preload_service_uid_cache()'s own docstring
@@ -1089,7 +1094,8 @@ class ZeroSudoSecurityUtils(models.AbstractModel):
         Checks environment variables first, then a local file, and falls back to config.
         Deliberately not @distributed_cache(): that decorator stores the result in Redis, and this is the master key.
         """
-        secret = os.environ.get("HAMS_CRYPTO_KEY")  # burn-ignore-env
+        # Group `crypto` listed: the store only (SecretNotFound when it lacks the key), never the environment or the file.
+        secret = crypto_key_from_store() or os.environ.get("HAMS_CRYPTO_KEY")  # burn-ignore-env
         if not secret:
             try:
                 # We check the file strictly if it exists to avoid repeated failed opens

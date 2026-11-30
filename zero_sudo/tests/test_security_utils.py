@@ -527,7 +527,8 @@ class TestSecurityUtils(HamsTransactionCase):
             utils.env.registry.clear_cache()
             self.safe_patch("os.path.exists", return_value=False)
             self.safe_patch_object(
-                odoo.tools.config, "get", return_value="test_config_key"
+                odoo.tools.config, "get",
+                side_effect=lambda key, default=None: "test_config_key" if key == "admin_passwd" else default,
             )
             self.assertEqual(utils._get_crypto_secret(), "test_config_key")
         finally:

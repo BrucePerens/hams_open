@@ -583,6 +583,10 @@ Argument `name`: the store name, which equals the old parameter key. Returns the
 
 Argument `name` as for `store_secret`. Returns the value, or `None` when the store does not hold it (the caller reads that as "feature not configured", exactly as an empty database row). Every other error from the store (a file the web account may not trust, a broken backend) still propagates.
 
+### `crypto_key_from_store(config=None)` `[@ANCHOR: zero_sudo:module_secrets_crypto_key_from_store]`
+
+Group `crypto` (the host-wide `HAMS_CRYPTO_KEY`, which encrypts every `*_crypt` column, signs the Redis cache payloads and derives the member route-server passwords). Argument `config` as above. Returns `None` when `crypto` is not listed (the callers then read the environment, the key file and `admin_passwd` exactly as before). When listed it returns the store's `hams.crypto_key` and never looks at the environment or the file; it raises `SecretNotFound` when the store lacks the name or holds an empty value, so a half-configured host fails loudly. The callers are `zero_sudo.security.utils._get_crypto_secret()` and `distributed_redis_cache` `_raw_crypto_secret()`. The key itself is not changed by listing the group: put the value the environment holds today under `hams.crypto_key`, list `crypto`, restart, verify one `*_crypt` column still decrypts, then remove `HAMS_CRYPTO_KEY` from the web unit's environment. Tests: `zero_sudo/tests/test_module_secrets_crypto.py`.
+
 ### `param_keys(config=None)` `[@ANCHOR: zero_sudo:module_secrets_param_keys]`
 
 Argument `config` as above. Returns the tuple of `ir.config_parameter` keys that belong to the enabled groups, in group order; empty when no group is listed. This is the single place the model code asks which keys are store-served.
@@ -663,7 +667,7 @@ in the order that gives the largest reduction per step.
 | Where it is held | Secret (name only) | Owner module | Note |
 |---|---|---|---|
 | process environment | `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_TUNNEL_TOKEN` | `cloudflare`, deployment | first: the account token |
-| process environment | `HAMS_CRYPTO_KEY` (decrypts every `*_crypt` column) | `zero_sudo` (`_get_crypto_secret`) | it also protects backup credentials, so any change needs Bruce's decision |
+| process environment | `HAMS_CRYPTO_KEY` (decrypts every `*_crypt` column) | `zero_sudo` (`_get_crypto_secret`) | migrated: group `crypto` (store name `hams.crypto_key`, the same value; the key is never changed here) |
 | process environment | `GEMINI_API_KEY`, `SMTP_PASS`, `REDIS_PASSWORD`, `RMQ_PASS`, `DB_PASS`, `PDNS_API_KEY`, `ODOO_ADMIN_PASSWORD`, `ODOO_SERVICE_PASSWORD` | deployment (env files) | stop loading the env files into the web unit; move each to a unit credential or the broker |
 | `ir.config_parameter` | `stripe.secret_key`, `stripe.webhook_secret` | Stripe dues module | migrated: group `stripe` (see Module secrets above), off until the host lists it |
 | `ir.config_parameter` | `database.secret`, `mail.web_push_vapid_private_key` | Odoo core (`base`, `mail`) | served from the store by `core_secrets.py` behind `hams_core_secrets_from_store` (above); off until the hams1 rollout flips it |

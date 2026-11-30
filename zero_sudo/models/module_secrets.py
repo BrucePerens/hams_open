@@ -42,7 +42,10 @@ PARAM_GROUPS = {
     ),
 }
 # Groups whose secrets are not ir.config_parameter keys; the owning module reads the store itself.
-FIELD_GROUPS = ("cloudflare", "hams_s3", "mail")
+FIELD_GROUPS = ("cloudflare", "hams_s3", "mail", "crypto")
+# Store name of the host-wide encryption key (group `crypto`): the value of the process variable HAMS_CRYPTO_KEY.
+# Moving where the key is read never changes the key.
+CRYPTO_KEY_NAME = "hams.crypto_key"
 GROUPS = tuple(PARAM_GROUPS) + tuple(FIELD_GROUPS)
 
 
@@ -87,6 +90,19 @@ def optional_store_secret(name):
         return store_secret(name)
     except secret_store.SecretNotFound:
         return None
+
+
+# [@ANCHOR: zero_sudo:module_secrets_crypto_key_from_store]
+def crypto_key_from_store(config=None):
+    """The host's HAMS_CRYPTO_KEY from the store when group `crypto` is listed, else None (the caller then reads
+    the environment as before). A listed group is store only: SecretNotFound when the store lacks `hams.crypto_key`,
+    never a fall back to the environment or the key file."""
+    if not group_enabled("crypto", config):
+        return None
+    value = store_secret(CRYPTO_KEY_NAME)
+    if not value:
+        raise secret_store.SecretNotFound(CRYPTO_KEY_NAME)
+    return value
 
 
 # [@ANCHOR: zero_sudo:module_secrets_param_keys]
