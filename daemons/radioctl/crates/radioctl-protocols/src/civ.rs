@@ -901,6 +901,19 @@ impl CivEngine {
                 .map(|_| self.get(0x11, &[], Field::Level(*level))),
             Op::GetLevel(level @ Level::Preamp) => attenuation::step_of(&self.desc, *level, 0)
                 .map(|_| self.get(0x16, &[0x02], Field::Level(*level))),
+            // `12` (antenna): the read has no data; the select is sub-command ANT1..4 = 00..03
+            // and RX ANT off. Models without a port list refuse.
+            Op::GetLevel(Level::Antenna) if self.desc.levels.antenna_ports > 0 => {
+                Ok(self.get(0x12, &[], Field::Level(Level::Antenna)))
+            }
+            Op::SetLevel(Level::Antenna, port)
+                if (1..=u16::from(self.desc.levels.antenna_ports)).contains(port) =>
+            {
+                Ok(self.set(0x12, &[u8::try_from(port - 1).unwrap_or(0), 0x00]))
+            }
+            Op::GetLevel(Level::Antenna) | Op::SetLevel(Level::Antenna, _) => {
+                Err(Self::unsupported("no such antenna port on this model"))
+            }
             Op::SetLevel(level @ (Level::Attenuator | Level::Preamp), value) => {
                 self.encode_front_end(*level, *value)
             }
@@ -1144,6 +1157,9 @@ impl CivEngine {
             (OK, []) => return Some(Inbound::Ack),
             (NG, []) => return Some(Inbound::Nak),
             (0x00 | 0x03, bcd) => decode_bcd_freq(bcd).map(|hz| Observation::Frequency(Vfo::A, hz)),
+            (0x12, [port, ..]) if *port < self.desc.levels.antenna_ports => {
+                Some(Observation::Level(Level::Antenna, u16::from(*port) + 1))
+            }
             (0x25, [selector, bcd @ ..]) => decode_bcd_freq(bcd).and_then(|hz| match selector {
                 0x00 => Some(Observation::Frequency(Vfo::A, hz)),
                 0x01 => Some(Observation::Frequency(Vfo::B, hz)),

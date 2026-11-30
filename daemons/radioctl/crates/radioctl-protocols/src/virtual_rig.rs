@@ -675,6 +675,7 @@ impl VirtualRig {
             }
             (0x11, []) => self.civ_front_end_get(Level::Attenuator),
             (0x11, [byte]) => self.civ_front_end_set(Level::Attenuator, *byte),
+            (0x12, _) => self.civ_antenna(&frame.data),
             (0x16, [0x02]) => self.civ_front_end_get(Level::Preamp),
             (0x16, [0x02, step]) => self.civ_front_end_set(Level::Preamp, *step),
             (0x14, [sub]) => self.civ_level_get(*sub),
@@ -768,6 +769,23 @@ impl VirtualRig {
         match civ::decode_bcd_freq(bcd) {
             Some(hz) if bcd.len() == params.field_len(hz) && self.frequency_ok(hz) => {
                 *self.civ_slot(other) = hz;
+                CivReply::Ok
+            }
+            _ => CivReply::Ng,
+        }
+    }
+
+    // [@ANCHOR: radioctl_virtual_civ_antenna]
+    /// `12` antenna: no data reads the active port as `12 aa 00`; `12 aa rr` selects port `aa`.
+    fn civ_antenna(&mut self, data: &[u8]) -> CivReply {
+        let ports = self.desc.levels.antenna_ports;
+        match data {
+            [] if ports > 0 => {
+                let port = self.state.levels.get(&Level::Antenna).copied().unwrap_or(1);
+                CivReply::Data(0x12, vec![u8::try_from(port - 1).unwrap_or(0), 0x00])
+            }
+            [aa, _] if *aa < ports => {
+                self.state.levels.insert(Level::Antenna, u16::from(*aa) + 1);
                 CivReply::Ok
             }
             _ => CivReply::Ng,

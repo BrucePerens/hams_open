@@ -28,6 +28,7 @@ spans_hz = [5000, 10000, 20000, 50000, 100000, 200000, 500000, 1000000]
 attenuator_db = [3, 6, 9, 12, 15, 18, 21, 24, 27, 30, 33, 36, 39, 42, 45]
 attenuator_any_up_to_db = 0
 preamp_steps = 2
+antenna_ports = 2
 
 [power_meter]
 raw_to_milliwatts = [[0, 0], [143, 50000], [212, 100000]]
@@ -188,3 +189,8 @@ verified = { state = "unverified" }
 key = "power_meter.raw_to_milliwatts"
 provenance = { kind = "manual", reference = "IC-7610 CI-V Reference Guide (IC-7610_ENG_CI-V_4.pdf), PDF page 5, command 15 11 (read the RF power meter, 0000 to 0255), page numbers as the PDF viewer counts them", note = "The command table prints the scale as percent of full output: 0 is 0 W, 143 is 50% and 212 is 100% of the 100 W rated output. The percent is turned into watts with the rated output, and radioctl interpolates linearly and holds the last value beyond. Not measured at the load." }
 verified = { state = "manual-checked", reference = "IC-7610 CI-V Reference Guide (IC-7610_ENG_CI-V_4.pdf), PDF page 5, command 15 11" }
+
+[[facts]]
+key = "levels.antenna_ports"
+provenance = { kind = "manual", reference = "Icom IC-7610 CI-V Reference Guide (IC-7610_ENG_CI-V_4.pdf), command 12: sub-command 00 to 01 = select/read ANT1 and ANT2, data 00 = RX ANT off, 01 = RX ANT on", note = "The guide does not show the read reply. The engine reads with a bare 12 and takes the answer as 12 aa [rr] with aa zero-based, as Hamlib 4.6.2 rigs/icom/icom.c icom_get_ant does (facts only). Selecting sends RX ANT off." }
+verified = { state = "unverified" }
