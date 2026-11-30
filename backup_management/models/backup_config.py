@@ -498,8 +498,11 @@ class BackupConfig(models.Model):
         )
 
     @public_rpc
-    def report_backup_failure(self, message):
+    def report_backup_failure(self, message, health=False):
         # [@ANCHOR: backup_management:COMM_backup_pager_synergy]
+        # `health` is the hourly cron's own condition report (stale snapshot, failing jobs). It has its own incident
+        # source so cron_sync_all_backups can resolve it when the condition ends; the worker's one-off failure reports
+        # keep "Backup Manager: <name>".
 
         # Verified by [@ANCHOR: backup_management:COMM_test_backup_cron]
 
@@ -511,7 +514,7 @@ class BackupConfig(models.Model):
             )
             Incident.with_user(pager_uid).report_incident(
                 {
-                    "source": f"Backup Manager: {self.name}",
+                    "source": self._incident_source(health),
                     "severity": "critical",
                     "description": message,
                 }
@@ -525,6 +528,20 @@ class BackupConfig(models.Model):
         self.with_user(svc_uid).message_post(
             body=message
         )  # audit-ignore-mail: Tested by [@ANCHOR: backup_management:COMM_backup_pager_synergy]  # fmt: skip
+
+    def _incident_source(self, health=False):
+        # [@ANCHOR: backup_management:incident_source]
+        return f"{'Backup Health' if health else 'Backup Manager'}: {self.name}"
+
+    def _resolve_backup_health(self):
+        """Resolves the open (or acknowledged) health incident of this configuration once its conditions are gone, so the
+        next stale or failing run raises a new incident that pages, instead of being counted into an old acknowledged one."""
+        # [@ANCHOR: backup_management:resolve_backup_health]
+        try:
+            pager_uid = self.env["zero_sudo.security.utils"]._get_service_uid("pager_duty.user_pager_service_internal")
+            self.env["pager.incident"].with_user(pager_uid).auto_resolve_incidents(self._incident_source(True))
+        except Exception as e:  # audit-ignore-catch-all: a pager fault must not stop the sync, stale checks and drills of the other configurations  # fmt: skip
+            logging.getLogger(__name__).warning("Could not resolve the backup health incident of %s: %s", self.name, e)
 
     @public_rpc
     @api.model
@@ -774,7 +791,9 @@ class BackupConfig(models.Model):
             problems.extend(conf._backup_job_problems(now))
             # One report per configuration per run: pager.incident drops a second report for the same source within 60 s.
             if problems:
-                conf.report_backup_failure("\n".join(problems))
+                conf.report_backup_failure("\n".join(problems), health=True)
+            else:
+                conf._resolve_backup_health()
 
             if conf.restore_drill_script:
                 delta_drill = (
