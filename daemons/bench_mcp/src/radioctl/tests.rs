@@ -612,11 +612,22 @@ fn set_changes_the_virtual_rig_and_reads_every_change_back() {
     assert!(ch
         .iter()
         .any(|c| c["set"] == "split" && c["read_back"] == true));
-    // radioctld serves no noise blanker function: the refusal is the rig's, with its code and a next step.
-    let e = call(
+    // radioctld serves the noise blanker on the KX3 (read back) but not noise reduction (a menu entry on the rig): that refusal is the rig's, with its code and a next step.
+    let v = call(
         &b,
         "bench_radioctl_set",
         &json!({"functions": {"NB": true}}),
+    )
+    .unwrap();
+    assert!(v["changes"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .any(|c| c["set"] == "function NB" && c["read_back"] == true));
+    let e = call(
+        &b,
+        "bench_radioctl_set",
+        &json!({"functions": {"NR": true}}),
     )
     .unwrap_err();
     assert!(
@@ -707,9 +718,9 @@ fn a_scan_that_fails_midway_still_puts_the_rig_back() {
 fn a_memory_channel_is_recalled_and_a_keyed_rig_is_left_alone() {
     let dir = Dir::new("mem");
     let b = virtual_bench("t_mem", &dir, "read_config", "");
-    // radioctld serves no memory channels (RPRT -4): the tool says so and changes nothing.
-    let e = call(&b, "bench_radioctl_memory", &json!({"channel": 3})).unwrap_err();
-    assert!(e.contains("RPRT -4") && e.contains("does not offer"), "{e}");
+    // radioctld recalls the channel on a rig with memory channels (the virtual KX3).
+    let v = call(&b, "bench_radioctl_memory", &json!({"channel": 3})).unwrap();
+    assert_eq!(v["channel"], json!(3.0), "{v}");
     assert!(call(&b, "bench_radioctl_memory", &json!({})).is_err());
     assert!(call(&b, "bench_radioctl_memory", &json!({"channel": 2.5})).is_err());
     // A daemon that does serve memory channels (the scripted one): the channel is selected and what the rig then shows is returned.

@@ -314,7 +314,7 @@ pub const SPECS: &[Spec] = &[
     Spec {
         name: "bench_radioctl_memory",
         tier: Tier::ReadConfig,
-        desc: "RADIOCTL: recall memory channel `channel` (selects the memory VFO and the channel) and return the frequency and mode the rig then shows. radioctld serves no memory channels today (RPRT -4), so with it this reports that and changes nothing. Warns when the channel holds a frequency outside the receive limits. Refuses while the rig reports PTT on.",
+        desc: "RADIOCTL: recall memory channel `channel` (selects the memory VFO and the channel) and return the frequency and mode the rig then shows. radioctld recalls a channel by number on a rig with the memory-channels capability (Elecraft MC, Icom 08) and answers RPRT -11 on one without it, which this reports without changing anything. Warns when the channel holds a frequency outside the receive limits. Refuses while the rig reports PTT on.",
         props: props!(r#""instrument":{"type":"string"},"channel":{"type":"integer","description":"memory channel number, 0 to 99999"}"#),
         required: &["channel"],
     },
