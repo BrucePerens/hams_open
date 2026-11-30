@@ -50,7 +50,7 @@ class HamGdprExportToken(models.Model):
     )
     # Only the SHA-256 of the token is stored (the token is 256 random bits, so a plain hash leaves nothing to
     # brute force): a database read cannot yield a usable link. The token itself exists only in the member's
-    # redirect cookie. [@ANCHOR: user_websites:gdpr_token_hash]
+    # redirect cookie.
     token_hash = fields.Char(string="Token hash", required=True, index=True, copy=False)
     consumed = fields.Boolean(string="Consumed", default=False)
     # A real textual name, not just something to satisfy CRITICAL SCHEMA --
@@ -71,6 +71,7 @@ class HamGdprExportToken(models.Model):
                 record.user_id.name or record.user_id.login or record.user_id.id
             )
 
+    # [@ANCHOR: user_websites:gdpr_token_hash]
     @staticmethod
     def _token_hash(token):
         """The SHA-256 hex of an export token, the only form of it that is stored."""
