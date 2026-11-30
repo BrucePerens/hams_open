@@ -11,7 +11,6 @@
             <list string="SES Webhook Domains">
                 <field name="name"/>
                 <field name="company_id" groups="base.group_multi_company"/>
-                <field name="webhook_url" widget="url"/>
             </list>
         </field>
     </record>
@@ -32,12 +31,11 @@
                     </div>
                     <group>
                         <group>
-                            <field name="secret_token"/>
                             <field name="topic_arn"/>
                             <field name="company_id" groups="base.group_multi_company"/>
                         </group>
                         <group>
-                            <field name="webhook_url" widget="CopyClipboardChar" readonly="1"/>
+                            <button name="action_new_webhook_url" type="object" string="Create webhook URL" class="btn-primary" groups="base.group_system" invisible="not id"/>
                         </group>
                     </group>
                     <notebook>
@@ -45,7 +43,7 @@
                             <div class="alert alert-info mt-3" role="alert">
                                 <strong>Step 1: Amazon SNS</strong><br/>
                                 1. In your AWS Console, navigate to Amazon SNS and create a new Standard Topic.<br/>
-                                2. Create a Subscription for that topic, select 'HTTPS' as the protocol, and paste the <b>Webhook URL</b> shown above.<br/>
+                                2. Create a Subscription for that topic, select 'HTTPS' as the protocol, and click <b>Create webhook URL</b> above, copy the URL it shows (once; a new click replaces it), and paste it.<br/>
                                 3. AWS will immediately send a confirmation request. This module will automatically intercept it and confirm the subscription (Check the Webhook Logs to verify).<br/>
                                 <br/>
                                 <strong>Step 2: Amazon SES</strong><br/>
