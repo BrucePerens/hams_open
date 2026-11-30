@@ -65,3 +65,7 @@ office: Settings, Form shield counters.
 
 `login` is not enforced: a bug there locks every member out and a password guess is already limited
 by Odoo. Say the word and add `"login"` to `ENFORCED_ACTIONS` in `models/ir_http.py`.
+
+## Secret from the secret store (group `form_shield`)
+
+When the host option `hams_module_secrets_from_store` (odoo.conf) lists `form_shield`, `form_shield.signing_key` is served from the secret store under that name and the database row holds only a marker; with the option off nothing changes. Page: `zero_sudo/docs/stories/secret_store_tier_a.md`, "Module secrets".
