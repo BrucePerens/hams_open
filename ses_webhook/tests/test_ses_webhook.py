@@ -220,10 +220,10 @@ class TestSesWebhook(HamsHttpCase):
     # Tests [@ANCHOR: ses_webhook_ses_webhook_domain_ses_webhook_domain]
     def test_02_webhook_empty_or_invalid_payload(self):
         """Verify handling of empty or invalid JSON payloads."""
-        response = self.url_open(f'/mail/webhook/sns?token={self.domain_a.secret_token}', data=b' ', headers={'Content-Type': 'application/json'})
+        response = self.url_open(f'/mail/webhook/sns?token=mock_secret_a', data=b' ', headers={'Content-Type': 'application/json'})
         self.assertEqual(response.status_code, 400, "Should reject empty payload")
         
-        response = self.url_open(f'/mail/webhook/sns?token={self.domain_a.secret_token}', data=b'not json', headers={'Content-Type': 'text/plain'})
+        response = self.url_open(f'/mail/webhook/sns?token=mock_secret_a', data=b'not json', headers={'Content-Type': 'text/plain'})
         self.assertEqual(response.status_code, 400, "Should reject invalid JSON")
 
     def test_02b_webhook_rejects_oversized_body(self):
@@ -231,7 +231,7 @@ class TestSesWebhook(HamsHttpCase):
         and logs nothing."""
         big = b'{"Type": "Notification", "pad": "' + b'a' * (1024 * 1024) + b'"}'
         logs_before = self.env['ses.webhook.log'].search_count([])
-        response = self.url_open(f'/mail/webhook/sns?token={self.domain_a.secret_token}', data=big, headers={'Content-Type': 'application/json'})
+        response = self.url_open(f'/mail/webhook/sns?token=mock_secret_a', data=big, headers={'Content-Type': 'application/json'})
         self.assertEqual(response.status_code, 413)
         response = self.url_open('/mail/webhook/sns?token=wrong', data=big, headers={'Content-Type': 'application/json'})
         self.assertEqual(response.status_code, 413)
@@ -253,7 +253,7 @@ class TestSesWebhook(HamsHttpCase):
         }
         payload = self._sign(payload)
         mock_urlopen = self.safe_patch('odoo.addons.ses_webhook.controllers.webhook_api.urlopen_ssrf_safe')
-        response = self.url_open(f'/mail/webhook/sns?token={self.domain_a.secret_token}', data=json.dumps(payload).encode('utf-8'))
+        response = self.url_open(f'/mail/webhook/sns?token=mock_secret_a', data=json.dumps(payload).encode('utf-8'))
         self.assertEqual(response.status_code, 200)
         mock_urlopen.assert_called_once_with(
             "https://sns.us-east-1.amazonaws.com/confirm", "ses_webhook_sns_subscribe", https_only=True, timeout=10
@@ -285,7 +285,7 @@ class TestSesWebhook(HamsHttpCase):
         payload = self._sign(payload)
         mock_urlopen = self.safe_patch('odoo.addons.ses_webhook.controllers.webhook_api.urlopen_ssrf_safe')
         response = self.url_open(
-            f'/mail/webhook/sns?token={self.domain_a.secret_token}',
+            f'/mail/webhook/sns?token=mock_secret_a',
             data=json.dumps(payload).encode('utf-8'),
         )
         self.assertEqual(response.status_code, 200)
@@ -300,7 +300,7 @@ class TestSesWebhook(HamsHttpCase):
         payload = self._sign({"Type": "SubscriptionConfirmation", "MessageId": "msg-sub-no-url", "SubscribeURL": ""})
         mock_urlopen = self.safe_patch('odoo.addons.ses_webhook.controllers.webhook_api.urlopen_ssrf_safe')
         response = self.url_open(
-            f'/mail/webhook/sns?token={self.domain_a.secret_token}',
+            f'/mail/webhook/sns?token=mock_secret_a',
             data=json.dumps(payload).encode('utf-8'),
         )
         self.assertEqual(response.status_code, 200)
@@ -319,7 +319,7 @@ class TestSesWebhook(HamsHttpCase):
 
         mock_process = self.safe_patch('odoo.addons.mail.models.mail_thread.MailThread.message_process')
         mock_process.return_value = True
-        response = self.url_open(f'/mail/webhook/sns?token={self.domain_a.secret_token}', data=json.dumps(payload).encode('utf-8'))
+        response = self.url_open(f'/mail/webhook/sns?token=mock_secret_a', data=json.dumps(payload).encode('utf-8'))
         self.assertEqual(response.status_code, 200)
 
         mock_process.assert_called_once()
@@ -341,7 +341,7 @@ class TestSesWebhook(HamsHttpCase):
         payload = self._sign({"Type": "Notification", "MessageId": "msg-notif-twice", "Message": json.dumps(ses_message)})
         mock_process = self.safe_patch('odoo.addons.mail.models.mail_thread.MailThread.message_process')
         mock_process.return_value = True
-        url = f'/mail/webhook/sns?token={self.domain_a.secret_token}'
+        url = f'/mail/webhook/sns?token=mock_secret_a'
         for _ in range(2):
             response = self.url_open(url, data=json.dumps(payload).encode('utf-8'))
             self.assertEqual(response.status_code, 200)
@@ -357,7 +357,7 @@ class TestSesWebhook(HamsHttpCase):
 
         mock_process = self.safe_patch('odoo.addons.mail.models.mail_thread.MailThread.message_process')
         mock_process.return_value = True
-        response = self.url_open(f'/mail/webhook/sns?token={self.domain_b.secret_token}', data=json.dumps(payload).encode('utf-8'))
+        response = self.url_open(f'/mail/webhook/sns?token=mock_secret_b', data=json.dumps(payload).encode('utf-8'))
         self.assertEqual(response.status_code, 200)
 
         mock_process.assert_called_once()
@@ -376,7 +376,7 @@ class TestSesWebhook(HamsHttpCase):
         payload = {"Type": "Notification", "MessageId": "msg-no-content", "Message": json.dumps(ses_message)}
         payload = self._sign(payload)
 
-        response = self.url_open(f'/mail/webhook/sns?token={self.domain_a.secret_token}', data=json.dumps(payload).encode('utf-8'))
+        response = self.url_open(f'/mail/webhook/sns?token=mock_secret_a', data=json.dumps(payload).encode('utf-8'))
         self.assertEqual(response.status_code, 200) # Returns 200 to AWS to stop retries
         
         log = self.env['ses.webhook.log'].search([('name', '=', 'msg-no-content')])
@@ -396,7 +396,7 @@ class TestSesWebhook(HamsHttpCase):
         }
         payload = self._sign(payload)
 
-        response = self.url_open(f'/mail/webhook/sns?token={self.domain_a.secret_token}', data=json.dumps(payload).encode('utf-8'))
+        response = self.url_open(f'/mail/webhook/sns?token=mock_secret_a', data=json.dumps(payload).encode('utf-8'))
         self.assertEqual(response.status_code, 200)
         
         log = self.env['ses.webhook.log'].search([('name', '=', 'msg-unsub')])
@@ -419,7 +419,7 @@ class TestSesWebhook(HamsHttpCase):
         payload = {"Type": "Notification", "MessageId": "msg-complaint-1", "Message": json.dumps(ses_message)}
         payload = self._sign(payload)
 
-        response = self.url_open(f'/mail/webhook/sns?token={self.domain_a.secret_token}', data=json.dumps(payload).encode('utf-8'))
+        response = self.url_open(f'/mail/webhook/sns?token=mock_secret_a', data=json.dumps(payload).encode('utf-8'))
         self.assertEqual(response.status_code, 200)
 
         blacklisted = self.env['mail.blacklist'].search([('email', '=', 'complainer@example.com')])
@@ -442,7 +442,7 @@ class TestSesWebhook(HamsHttpCase):
         }
         payload = {"Type": "Notification", "MessageId": "msg-bounce-permanent", "Message": json.dumps(permanent_message)}
         payload = self._sign(payload)
-        response = self.url_open(f'/mail/webhook/sns?token={self.domain_a.secret_token}', data=json.dumps(payload).encode('utf-8'))
+        response = self.url_open(f'/mail/webhook/sns?token=mock_secret_a', data=json.dumps(payload).encode('utf-8'))
         self.assertEqual(response.status_code, 200)
         self.assertEqual(len(self.env['mail.blacklist'].search([('email', '=', 'harddown@example.com')])), 1)
 
@@ -456,7 +456,7 @@ class TestSesWebhook(HamsHttpCase):
         }
         payload = {"Type": "Notification", "MessageId": "msg-bounce-transient", "Message": json.dumps(transient_message)}
         payload = self._sign(payload)
-        response = self.url_open(f'/mail/webhook/sns?token={self.domain_a.secret_token}', data=json.dumps(payload).encode('utf-8'))
+        response = self.url_open(f'/mail/webhook/sns?token=mock_secret_a', data=json.dumps(payload).encode('utf-8'))
         self.assertEqual(response.status_code, 200)
         self.assertEqual(len(self.env['mail.blacklist'].search([('email', '=', 'mailboxfull@example.com')])), 0)
 
@@ -480,7 +480,7 @@ class TestSesWebhook(HamsHttpCase):
 
         mock_process = self.safe_patch('odoo.addons.mail.models.mail_thread.MailThread.message_process')
         mock_process.return_value = True
-        response = self.url_open(f'/mail/webhook/sns?token={self.domain_a.secret_token}', data=json.dumps(payload).encode('utf-8'))
+        response = self.url_open(f'/mail/webhook/sns?token=mock_secret_a', data=json.dumps(payload).encode('utf-8'))
         self.assertEqual(response.status_code, 200)
         mock_process.assert_called_once()
 
@@ -505,7 +505,7 @@ class TestSesWebhook(HamsHttpCase):
 
         mock_process = self.safe_patch('odoo.addons.mail.models.mail_thread.MailThread.message_process')
         mock_process.return_value = True
-        response = self.url_open(f'/mail/webhook/sns?token={self.domain_a.secret_token}', data=json.dumps(payload).encode('utf-8'))
+        response = self.url_open(f'/mail/webhook/sns?token=mock_secret_a', data=json.dumps(payload).encode('utf-8'))
         self.assertEqual(response.status_code, 200)
         mock_process.assert_called_once()
 
@@ -523,7 +523,7 @@ class TestSesWebhook(HamsHttpCase):
 
         mock_process = self.safe_patch('odoo.addons.mail.models.mail_thread.MailThread.message_process')
         mock_process.return_value = True
-        response = self.url_open(f'/mail/webhook/sns?token={self.domain_a.secret_token}', data=json.dumps(payload).encode('utf-8'))
+        response = self.url_open(f'/mail/webhook/sns?token=mock_secret_a', data=json.dumps(payload).encode('utf-8'))
         self.assertEqual(response.status_code, 200)
         mock_process.assert_called_once()
 
@@ -542,7 +542,7 @@ class TestSesWebhook(HamsHttpCase):
         # No Signature/SigningCertURL/SignatureVersion at all -- not signed.
 
         mock_process = self.safe_patch('odoo.addons.mail.models.mail_thread.MailThread.message_process')
-        response = self.url_open(f'/mail/webhook/sns?token={self.domain_a.secret_token}', data=json.dumps(payload).encode('utf-8'))
+        response = self.url_open(f'/mail/webhook/sns?token=mock_secret_a', data=json.dumps(payload).encode('utf-8'))
         self.assertEqual(response.status_code, 403)
         mock_process.assert_not_called()
 
@@ -559,7 +559,7 @@ class TestSesWebhook(HamsHttpCase):
         ses_message = {"notificationType": "Received", "content": raw_email.decode('utf-8')}
         mock_process = self.safe_patch('odoo.addons.mail.models.mail_thread.MailThread.message_process')
         mock_process.return_value = True
-        url = f'/mail/webhook/sns?token={self.domain_a.secret_token}'
+        url = f'/mail/webhook/sns?token=mock_secret_a'
 
         self.domain_a.topic_arn = "arn:aws:sns:us-east-1:123456789012:expected-topic"
         payload = self._sign({"Type": "Notification", "MessageId": "msg-topic-bad", "Message": json.dumps(ses_message)})
@@ -601,7 +601,7 @@ class TestSesWebhook(HamsHttpCase):
         raw_email = b"From: a@test-a.com\nTo: c@d.com\nSubject: Verdict\n\nTest"
         mock_process = self.safe_patch('odoo.addons.mail.models.mail_thread.MailThread.message_process')
         mock_process.return_value = True
-        url = f'/mail/webhook/sns?token={self.domain_a.secret_token}'
+        url = f'/mail/webhook/sns?token=mock_secret_a'
 
         def deliver(message_id, receipt, policy=None):
             ses_message = {"notificationType": "Received", "content": raw_email.decode('utf-8')}
@@ -656,7 +656,7 @@ class TestSesWebhook(HamsHttpCase):
         payload["Message"] = json.dumps(tampered_message)
 
         mock_process = self.safe_patch('odoo.addons.mail.models.mail_thread.MailThread.message_process')
-        response = self.url_open(f'/mail/webhook/sns?token={self.domain_a.secret_token}', data=json.dumps(payload).encode('utf-8'))
+        response = self.url_open(f'/mail/webhook/sns?token=mock_secret_a', data=json.dumps(payload).encode('utf-8'))
         self.assertEqual(response.status_code, 403)
         mock_process.assert_not_called()
 
@@ -677,7 +677,7 @@ class TestSesWebhook(HamsHttpCase):
         # self._sns_private_key -- so this signature won't verify against it.
 
         mock_process = self.safe_patch('odoo.addons.mail.models.mail_thread.MailThread.message_process')
-        response = self.url_open(f'/mail/webhook/sns?token={self.domain_a.secret_token}', data=json.dumps(payload).encode('utf-8'))
+        response = self.url_open(f'/mail/webhook/sns?token=mock_secret_a', data=json.dumps(payload).encode('utf-8'))
         self.assertEqual(response.status_code, 403)
         mock_process.assert_not_called()
 
@@ -696,7 +696,7 @@ class TestSesWebhook(HamsHttpCase):
         payload = self._sign(payload, signing_cert_url="https://evil.example.com/SimpleNotificationService-abc.pem")
 
         mock_process = self.safe_patch('odoo.addons.mail.models.mail_thread.MailThread.message_process')
-        response = self.url_open(f'/mail/webhook/sns?token={self.domain_a.secret_token}', data=json.dumps(payload).encode('utf-8'))
+        response = self.url_open(f'/mail/webhook/sns?token=mock_secret_a', data=json.dumps(payload).encode('utf-8'))
         self.assertEqual(response.status_code, 403)
         mock_process.assert_not_called()
         self.cert_fetch_mock.assert_not_called()
@@ -716,7 +716,7 @@ class TestSesWebhook(HamsHttpCase):
             payload, signing_cert_url="https://sns.us-east-1.amazonaws.com/not-a-real-cert-path.pem"
         )
 
-        response = self.url_open(f'/mail/webhook/sns?token={self.domain_a.secret_token}', data=json.dumps(payload).encode('utf-8'))
+        response = self.url_open(f'/mail/webhook/sns?token=mock_secret_a', data=json.dumps(payload).encode('utf-8'))
         self.assertEqual(response.status_code, 403)
         self.cert_fetch_mock.assert_not_called()
 
@@ -742,7 +742,7 @@ class TestSesWebhook(HamsHttpCase):
         payload = {"Type": "Notification", "MessageId": "msg-sig-expired", "Message": json.dumps(ses_message)}
         payload = self._sign(payload)
 
-        response = self.url_open(f'/mail/webhook/sns?token={self.domain_a.secret_token}', data=json.dumps(payload).encode('utf-8'))
+        response = self.url_open(f'/mail/webhook/sns?token=mock_secret_a', data=json.dumps(payload).encode('utf-8'))
         self.assertEqual(response.status_code, 403)
 
         log = self.env['ses.webhook.log'].search([('name', '=', 'msg-sig-expired')])
@@ -757,7 +757,7 @@ class TestSesWebhook(HamsHttpCase):
         payload = self._sign(payload, signature_version="1")
         payload["SignatureVersion"] = "3"  # Not a real AWS SignatureVersion.
 
-        response = self.url_open(f'/mail/webhook/sns?token={self.domain_a.secret_token}', data=json.dumps(payload).encode('utf-8'))
+        response = self.url_open(f'/mail/webhook/sns?token=mock_secret_a', data=json.dumps(payload).encode('utf-8'))
         self.assertEqual(response.status_code, 403)
         self.cert_fetch_mock.assert_not_called()
 
@@ -775,7 +775,7 @@ class TestSesWebhook(HamsHttpCase):
         )
         mock_process = self.safe_patch('odoo.addons.mail.models.mail_thread.MailThread.message_process')
         mock_process.return_value = True
-        url = f'/mail/webhook/sns?token={self.domain_a.secret_token}'
+        url = f'/mail/webhook/sns?token=mock_secret_a'
         for _ in range(2):
             self.assertEqual(self.url_open(url, data=json.dumps(payload).encode('utf-8')).status_code, 200)
         self.assertEqual(mock_process.call_count, 1)
@@ -795,7 +795,7 @@ class TestSesWebhook(HamsHttpCase):
         }
         payload = self._sign(payload)
 
-        response = self.url_open(f'/mail/webhook/sns?token={self.domain_a.secret_token}', data=json.dumps(payload).encode('utf-8'))
+        response = self.url_open(f'/mail/webhook/sns?token=mock_secret_a', data=json.dumps(payload).encode('utf-8'))
         self.assertEqual(response.status_code, 403)
         self.cert_fetch_mock.assert_not_called()
 
@@ -815,7 +815,7 @@ class TestSesWebhook(HamsHttpCase):
         }
         payload = self._sign(payload)
 
-        response = self.url_open(f'/mail/webhook/sns?token={self.domain_a.secret_token}', data=json.dumps(payload).encode('utf-8'))
+        response = self.url_open(f'/mail/webhook/sns?token=mock_secret_a', data=json.dumps(payload).encode('utf-8'))
         self.assertEqual(response.status_code, 403)
         self.cert_fetch_mock.assert_not_called()
 
@@ -833,7 +833,7 @@ class TestSesWebhook(HamsHttpCase):
         }
         payload = self._sign(payload)
 
-        response = self.url_open(f'/mail/webhook/sns?token={self.domain_a.secret_token}', data=json.dumps(payload).encode('utf-8'))
+        response = self.url_open(f'/mail/webhook/sns?token=mock_secret_a', data=json.dumps(payload).encode('utf-8'))
         self.assertEqual(response.status_code, 403)
         self.cert_fetch_mock.assert_not_called()
 
@@ -931,7 +931,7 @@ class TestSesWebhook(HamsHttpCase):
         payload = {"Type": "Notification", "MessageId": "msg-forged-complaint", "Message": json.dumps(ses_message)}
         # Deliberately unsigned -- exactly what a leaked-token-only attacker can produce.
 
-        response = self.url_open(f'/mail/webhook/sns?token={self.domain_a.secret_token}', data=json.dumps(payload).encode('utf-8'))
+        response = self.url_open(f'/mail/webhook/sns?token=mock_secret_a', data=json.dumps(payload).encode('utf-8'))
         self.assertEqual(response.status_code, 403)
 
         self.assertFalse(
@@ -958,7 +958,7 @@ class TestSesWebhook(HamsHttpCase):
         # Deliberately unsigned.
 
         mock_process = self.safe_patch('odoo.addons.mail.models.mail_thread.MailThread.message_process')
-        response = self.url_open(f'/mail/webhook/sns?token={self.domain_a.secret_token}', data=json.dumps(payload).encode('utf-8'))
+        response = self.url_open(f'/mail/webhook/sns?token=mock_secret_a', data=json.dumps(payload).encode('utf-8'))
         self.assertEqual(response.status_code, 403)
         mock_process.assert_not_called()
 
@@ -979,8 +979,7 @@ class TestSesWebhook(HamsHttpCase):
         log = self.env['ses.webhook.log'].search([('name', '=', 'msg-forged-nudge')])
         self.assertEqual(log.status, 'rejected_signature')
 
-    def test_09_webhook_url_computes_for_the_service_account_only(self):
-        # Tests [@ANCHOR: ses_webhook:COMM_compute_webhook_url]
+    def test_09_token_hash_is_readable_by_the_service_account_only(self):
         """
         _compute_webhook_url() used to read web.base.url via .sudo(),
         forbidden on this platform. ir.config_parameter's only ACL grants
@@ -1008,13 +1007,13 @@ class TestSesWebhook(HamsHttpCase):
         # user may no longer read it (see test_10b); the webhook service account still computes it
         # without sudo().
         with self.assertRaises(AccessError):
-            self.domain_a.with_user(plain_user).read(["webhook_url"])
+            self.domain_a.with_user(plain_user).read(["secret_token_hash"])
         svc_uid = self.env["zero_sudo.security.utils"]._get_service_uid(
             "ses_webhook.user_ses_webhook_service_internal"
         )
         self.assertTrue(
-            self.domain_a.with_user(svc_uid).webhook_url,
-            "The webhook service account MUST be able to compute webhook_url.",
+            self.domain_a.with_user(svc_uid).secret_token_hash,
+            "The webhook service account MUST be able to read secret_token_hash.",
         )
 
     # ------------------------------------------------------------------
@@ -1059,7 +1058,7 @@ class TestSesWebhook(HamsHttpCase):
 
     def test_10b_secret_token_is_hidden_from_plain_internal_users(self):
         """The token is a credential in the webhook URL: an internal user sees the domain's name
-        but can read neither secret_token nor webhook_url; an administrator still can."""
+        but cannot read secret_token_hash; an administrator still can, and the plain token is never stored."""
         user_a = self.env["res.users"].create({
             "name": "SES Webhook User Token",
             "login": "ses_webhook_user_token",
@@ -1070,11 +1069,29 @@ class TestSesWebhook(HamsHttpCase):
         domain = self.domain_a.with_user(user_a)
         self.assertEqual(domain.read(["name"])[0]["name"], "test-a.com")
         with self.assertRaises(AccessError):
-            domain.read(["secret_token"])
+            domain.read(["secret_token_hash"])
+        self.assertEqual(self.domain_a.secret_token_hash, self.domain_a._token_hash("mock_secret_a"))
+        self.assertNotIn("secret_token", self.env["ses.webhook.domain"]._fields)
+
+    def test_10c_only_the_hash_is_stored_and_the_url_is_shown_once(self):
+        # Tests [@ANCHOR: ses_webhook:secret_token_hash]
+        # Tests [@ANCHOR: ses_webhook:COMM_action_new_webhook_url]
+        """The token is not a column; a new URL works, shows once, and replaces the old one."""
+        self.env.cr.execute("SELECT column_name FROM information_schema.columns WHERE table_name = 'ses_webhook_domain'")
+        self.assertNotIn("secret_token", [row[0] for row in self.env.cr.fetchall()])
+        old_hash = self.domain_a.secret_token_hash
+        action = self.domain_a.action_new_webhook_url()
+        message = action["params"]["message"]
+        token = message.split("token=", 1)[1]
+        self.assertNotEqual(self.domain_a.secret_token_hash, old_hash)
+        self.assertEqual(self.domain_a.secret_token_hash, self.domain_a._token_hash(token))
+        self.assertNotIn(token, str(self.domain_a.read(["secret_token_hash"])))
+        plain_user = self.env["res.users"].create({
+            "name": "SES Webhook Plain", "login": "ses_webhook_plain_user", "company_id": self.company_a.id,
+            "company_ids": [(6, 0, [self.company_a.id])], "group_ids": [(6, 0, [self.env.ref("base.group_user").id])],
+        })
         with self.assertRaises(AccessError):
-            domain.read(["webhook_url"])
-        self.assertEqual(self.domain_a.secret_token, "mock_secret_a")
-        self.assertIn("token=mock_secret_a", self.domain_a.webhook_url)
+            self.domain_a.with_user(plain_user).action_new_webhook_url()
 
     def test_13_domain_multi_company_isolation_symmetric(self):
         """
@@ -1319,7 +1336,7 @@ class TestSesWebhook(HamsHttpCase):
         mock_process = self.safe_patch("odoo.addons.mail.models.mail_thread.MailThread.message_process")
         mock_process.return_value = True
         response = self.url_open(
-            f"/mail/webhook/sns?token={domain_d.secret_token}",
+            "/mail/webhook/sns?token=mock_secret_d_e2e",
             data=json.dumps(payload).encode("utf-8"),
         )
         self.assertEqual(response.status_code, 200)
@@ -1391,10 +1408,10 @@ class TestSesWebhook(HamsHttpCase):
         (plain admin config list/forms, no client-side logic to
         exercise beyond standard field rendering)."""
         v1 = self.env["ses.webhook.domain"].get_view(view_type="list")
-        self.assertIn('name="webhook_url"', v1["arch"])
+        self.assertNotIn('name="webhook_url"', v1["arch"])
 
         v2 = self.env["ses.webhook.domain"].get_view(view_type="form")
-        self.assertIn('name="secret_token"', v2["arch"])
+        self.assertIn('name="action_new_webhook_url"', v2["arch"])
 
         v3 = self.env["ses.webhook.log"].get_view(view_type="list")
         self.assertIn('name="payload_type"', v3["arch"])
@@ -1412,7 +1429,7 @@ class TestSesWebhook(HamsHttpCase):
         ses_message = {"notificationType": "Complaint",
                        "complaint": {"complainedRecipients": [{"emailAddress": "retry-me@example.com"}], "feedbackId": "f-r"}}
         payload = self._sign({"Type": "Notification", "MessageId": "msg-suppress-fail", "Message": json.dumps(ses_message)})
-        url = f'/mail/webhook/sns?token={self.domain_a.secret_token}'
+        url = f'/mail/webhook/sns?token=mock_secret_a'
 
         self.safe_patch_object(type(self.env['mail.blacklist']), '_add', side_effect=RuntimeError("simulated blacklist failure"))
         response = self.url_open(url, data=json.dumps(payload).encode('utf-8'))
@@ -1439,7 +1456,7 @@ class TestSesWebhook(HamsHttpCase):
         mock_process.side_effect = RuntimeError("simulated processing failure")
 
         response = self.url_open(
-            f'/mail/webhook/sns?token={self.domain_a.secret_token}',
+            f'/mail/webhook/sns?token=mock_secret_a',
             data=json.dumps(payload).encode('utf-8'),
         )
         self.assertEqual(
@@ -1467,7 +1484,7 @@ class TestSesWebhook(HamsHttpCase):
             lambda ctrl, domain_name, message_id, error: reports.append((domain_name, message_id, str(error))),
         )
         response = self.url_open(
-            f'/mail/webhook/sns?token={self.domain_a.secret_token}', data=json.dumps(payload).encode('utf-8'),
+            f'/mail/webhook/sns?token=mock_secret_a', data=json.dumps(payload).encode('utf-8'),
         )
         self.assertEqual(response.status_code, 200)
         self.assertEqual(reports, [(self.domain_a.name, 'msg-alert-failure', 'simulated processing failure')])
@@ -1504,7 +1521,7 @@ class TestSesWebhook(HamsHttpCase):
         mock_process = self.safe_patch('odoo.addons.mail.models.mail_thread.MailThread.message_process')
 
         response = self.url_open(
-            f'/mail/webhook/sns?token={self.domain_a.secret_token}',
+            f'/mail/webhook/sns?token=mock_secret_a',
             data=json.dumps(payload).encode('utf-8'),
         )
         self.assertEqual(response.status_code, 200)
@@ -1595,7 +1612,7 @@ class TestSesWebhook(HamsHttpCase):
         mock_process.return_value = True
 
         response = self.url_open(
-            f'/mail/webhook/sns?token={self.domain_a.secret_token}',
+            f'/mail/webhook/sns?token=mock_secret_a',
             data=json.dumps(payload).encode('utf-8'),
         )
         self.assertEqual(response.status_code, 200)

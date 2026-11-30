@@ -8,6 +8,8 @@
 
 **Invariants, ownership and concurrency.** Odoo runs each request in one database transaction; rows are created, read and changed through the ORM with the caller's access rights, and nothing here is shared between threads except through the database. Constraints and defaults are those in the field list above; no other invariant is stated in the class docstring.
 
+**Migration.** `migrations/1.2/pre-migration.py` [@ANCHOR: ses_webhook:migrate_secret_token_hash] hashes every existing `secret_token` into `secret_token_hash` (so URLs already given to AWS keep working) and drops the plain column; test `test_migration_secret_token_hash.py`.
+
 **Methods.** `receive_sns_webhook`, `_handle_ses_event_notification`.
 
 **See also:** test `test_34_forged_complaint_without_signature_does_not_blacklist (tests/test_ses_webhook.py)`.
@@ -19,17 +21,16 @@
 | Field | Type | Meaning |
 |---|---|---|
 | `name` | `Char` | Domain Name: E.g., example.com (required=`True`) |
-| `secret_token` | `Char` | Secret Token (required=`True`; default=`lambda self: secrets.token_urlsafe(24)`; copy=`False`) |
+| `secret_token_hash` | `Char` | SHA-256 hex of the webhook token (required=`True`; default hash of `secrets.token_urlsafe(24)`; copy=`False`; indexed; administrators and the service account only) |
 | `topic_arn` | `Char` | Expected SNS Topic ARN (when set, only messages signed for this topic are accepted) |
 | `company_id` | `Many2one` | Tenant (Company) (comodel `res.company`; required=`True`; default=`lambda self: self.env.company`) |
-| `webhook_url` | `Char` | Webhook URL (compute=`'_compute_webhook_url'`) |
 | `log_ids` | `One2many` | Logs (comodel `ses.webhook.log`) |
 
-**Class attributes.** `_name = 'ses.webhook.domain'`; `_description = 'SES Webhook Domain Configuration'`; `_name_uniq = models.Constraint("UNIQUE(name)", "The domain name must be unique!")`; `_token_uniq = models.Constraint("UNIQUE(secret_token)", "The secret token must be unique!")`.
+**Class attributes.** `_name = 'ses.webhook.domain'`; `_description = 'SES Webhook Domain Configuration'`; `_name_uniq = models.Constraint("UNIQUE(name)", "The domain name must be unique!")`; `_token_uniq = models.Constraint("UNIQUE(secret_token_hash)", "The secret token must be unique!")`.
 
 **Invariants, ownership and concurrency.** Odoo runs each request in one database transaction; rows are created, read and changed through the ORM with the caller's access rights, and nothing here is shared between threads except through the database. Constraints and defaults are those in the field list above; no other invariant is stated in the class docstring.
 
-**Methods.** `_compute_webhook_url`, `create`, `write`, `_sync_service_account_companies`.
+**Methods.** `_token_hash`, `action_new_webhook_url`, `create`, `write`, `_sync_service_account_companies`.
 
 **See also:** test `test_02_webhook_empty_or_invalid_payload (tests/test_ses_webhook.py)`.
 

@@ -1,6 +1,9 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
+import hashlib
 import secrets
-from odoo import api, fields, models
+from odoo import _, api, fields, models
+from odoo.exceptions import AccessError
+from odoo.addons.zero_sudo import public_rpc
 
 # The token is a credential (it travels in the URL): only administrators and the webhook service
 # account may read it, not every internal user.
@@ -13,34 +16,56 @@ class SesWebhookDomain(models.Model):
     _description = 'SES Webhook Domain Configuration'
     
     name = fields.Char(string='Domain Name', required=True, help="E.g., example.com")
-    secret_token = fields.Char(string='Secret Token', required=True, copy=False, default=lambda self: secrets.token_urlsafe(24), groups=_TOKEN_GROUPS)
+    # Only the SHA-256 of the token is stored (it is 192 random bits, so a plain hash leaves nothing to brute force): a database
+    # read cannot yield a working webhook URL. The URL is shown once, by action_new_webhook_url().
+    # [@ANCHOR: ses_webhook:secret_token_hash]
+    secret_token_hash = fields.Char(
+        string='Secret Token Hash', required=True, copy=False, index=True, groups=_TOKEN_GROUPS,
+        default=lambda self: self._token_hash(secrets.token_urlsafe(24)),
+    )
     topic_arn = fields.Char(string='Expected SNS Topic ARN', help="When set, only messages signed for this SNS topic are accepted. Leave empty to accept any topic.")
     company_id = fields.Many2one('res.company', string='Tenant (Company)', required=True, default=lambda self: self.env.company)
-    webhook_url = fields.Char(string='Webhook URL', compute='_compute_webhook_url', groups=_TOKEN_GROUPS)
     log_ids = fields.One2many('ses.webhook.log', 'domain_id', string='Logs')
-    
-    # [@ANCHOR: ses_webhook:COMM_compute_webhook_url]
-    @api.depends('secret_token')
-    def _compute_webhook_url(self):
-        # .sudo() is forbidden on this platform. base.group_user has no
-        # direct ir.config_parameter access, but any base.group_user can
-        # view this record (see ir.model.access.csv), so this compute must
-        # read web.base.url without depending on the viewer's own
-        # privilege -- _get_system_param() is the Zero-Sudo-vetted path
-        # for exactly that, and web.base.url is already on its whitelist.
+
+    @staticmethod
+    def _token_hash(token):
+        """The SHA-256 hex of a webhook token, the only form of it that is stored."""
+        return hashlib.sha256((token or '').encode('utf-8')).hexdigest()
+
+    # [@ANCHOR: ses_webhook:COMM_action_new_webhook_url]
+    @public_rpc
+    def action_new_webhook_url(self):
+        """Replaces the domain's token with a new one and shows the webhook URL containing it once (a sticky notice);
+        the old URL stops working at once. The URL cannot be shown again, because only the hash is kept."""
+        self.ensure_one()
+        if not self.env.user.has_group('base.group_system'):
+            raise AccessError(_("Only administrators can create a webhook URL."))
+        token = secrets.token_urlsafe(24)
+        self.write({'secret_token_hash': self._token_hash(token)})
         base_url = self.env['zero_sudo.security.utils']._get_system_param('web.base.url')
-        for record in self:
-            if record.secret_token:
-                record.webhook_url = f"{base_url}/mail/webhook/sns?token={record.secret_token}"
-            else:
-                record.webhook_url = ""
+        return {
+            'type': 'ir.actions.client',
+            'tag': 'display_notification',
+            'params': {
+                'title': _("Webhook URL (shown once)"),
+                'message': f"{base_url}/mail/webhook/sns?token={token}",
+                'type': 'warning',
+                'sticky': True,
+            },
+        }
 
     _name_uniq = models.Constraint("UNIQUE(name)", "The domain name must be unique!")
-    _token_uniq = models.Constraint("UNIQUE(secret_token)", "The secret token must be unique!")
+    _token_uniq = models.Constraint("UNIQUE(secret_token_hash)", "The secret token must be unique!")
 
     # [@ANCHOR: ses_webhook:COMM_domain_create]
     @api.model_create_multi
     def create(self, vals_list):
+        # A caller (a test, an import) may still hand over a plain `secret_token`; only its hash is stored.
+        vals_list = [
+            {**{k: v for k, v in vals.items() if k != 'secret_token'}, 'secret_token_hash': self._token_hash(vals['secret_token'])}
+            if 'secret_token' in vals else vals
+            for vals in vals_list
+        ]
         records = super().create(vals_list)
         records._sync_service_account_companies()
         return records
