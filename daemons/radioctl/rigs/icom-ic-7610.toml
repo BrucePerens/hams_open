@@ -3,7 +3,7 @@
 # download terms forbid reuse of its data); the facts come from Hamlib 4.6.2 source, read for facts only,
 # with the file and function named in each fact below. Gaps are listed in crates/radioctl-protocols/src/civ.rs.
 schema = 1
-capabilities = ["read-frequency", "set-frequency", "read-mode", "set-mode", "read-ptt", "set-ptt", "read-signal", "read-power", "send-cw", "transceive", "split", "rit-xit", "filter", "levels", "identify", "scope", "read-meters", "receivers", "repeater", "memory-channels"]
+capabilities = ["read-frequency", "set-frequency", "read-mode", "set-mode", "read-ptt", "set-ptt", "read-signal", "read-power", "send-cw", "transceive", "split", "rit-xit", "filter", "levels", "identify", "scope", "read-meters", "receivers", "repeater", "functions", "memory-channels"]
 
 [rig]
 id = "icom-ic-7610"
@@ -183,6 +183,11 @@ verified = { state = "manual-checked", reference = "PDF page 16, Command 27 1A s
 [[facts]]
 key = "capability.memory-channels"
 provenance = { kind = "manual", reference = "Icom IC-7610 CI-V Reference Guide, file IC-7610_ENG_CI-V_4.pdf (from /storage/manuals/icom/IC-7610), sha256 708675dd8adae67e53e4acd919e293c0fe6c710b90db69b52aadeead8128d9ff: command table, command 08 with data 00 01 to 00 99 selects the memory channel", note = "`SetMemoryChannel` sends 08 and two BCD bytes; the guide has no command that reads the channel, so `GetMemoryChannel` is refused." }
+verified = { state = "unverified" }
+
+[[facts]]
+key = "capability.functions"
+provenance = { kind = "manual", reference = "Icom IC-7610 CI-V Reference Guide, file IC-7610_ENG_CI-V_4.pdf (from /storage/manuals/icom/IC-7610), sha256 708675dd8adae67e53e4acd919e293c0fe6c710b90db69b52aadeead8128d9ff: command table, command 16 sub commands 22 (noise blanker) and 40 (noise reduction), 00 off and 01 on", note = "`SetFunction` sends 16 22 or 16 40 with the state, `GetFunction` the same without it." }
 verified = { state = "unverified" }
 
 [[facts]]

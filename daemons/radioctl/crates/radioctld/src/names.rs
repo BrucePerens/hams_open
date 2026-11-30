@@ -593,16 +593,25 @@ pub enum FuncKind {
     Rit,
     /// XIT on or off.
     Xit,
+    /// Noise blanker on or off.
+    NoiseBlanker,
+    /// Noise reduction on or off.
+    NoiseReduction,
 }
 
 /// Bit positions and names of the functions radioctld serves.
-const FUNCS: [(&str, u32, FuncKind); 2] = [("RIT", 24, FuncKind::Rit), ("XIT", 31, FuncKind::Xit)];
+const FUNCS: [(&str, u32, FuncKind); 4] = [
+    ("NB", 1, FuncKind::NoiseBlanker),
+    ("NR", 9, FuncKind::NoiseReduction),
+    ("RIT", 24, FuncKind::Rit),
+    ("XIT", 31, FuncKind::Xit),
+];
 
 /// Function names Hamlib has that radioctld does not serve.
-const OTHER_FUNCS: [&str; 30] = [
-    "FAGC", "NB", "COMP", "VOX", "TONE", "TSQL", "SBKIN", "FBKIN", "ANF", "NR", "AIP", "APF",
-    "MON", "MN", "RF", "ARO", "LOCK", "MUTE", "VSC", "REV", "SQL", "ABM", "BC", "MBC", "AFC",
-    "SATMODE", "SCOPE", "RESUME", "TBURST", "TUNER",
+const OTHER_FUNCS: [&str; 28] = [
+    "FAGC", "COMP", "VOX", "TONE", "TSQL", "SBKIN", "FBKIN", "ANF", "AIP", "APF", "MON", "MN",
+    "RF", "ARO", "LOCK", "MUTE", "VSC", "REV", "SQL", "ABM", "BC", "MBC", "AFC", "SATMODE",
+    "SCOPE", "RESUME", "TBURST", "TUNER",
 ];
 
 // [@ANCHOR: radioctl_d_names_func_lookup]
@@ -630,13 +639,16 @@ pub fn func_lookup(name: &str) -> FuncLookup {
 }
 
 // [@ANCHOR: radioctld_names_func_mask]
-/// The `has_get_func` / `has_set_func` mask for a rig that has RIT and XIT or neither.
-pub fn func_mask(rit_xit: bool) -> u64 {
-    if rit_xit {
-        FUNCS.iter().fold(0u64, |m, (_, bit, _)| m | (1u64 << bit))
-    } else {
-        0
-    }
+/// The `has_get_func` / `has_set_func` mask for a rig that has RIT and XIT (or not) and the
+/// noise functions (or not).
+pub fn func_mask(rit_xit: bool, noise: bool) -> u64 {
+    FUNCS
+        .iter()
+        .filter(|(_, _, kind)| match kind {
+            FuncKind::Rit | FuncKind::Xit => rit_xit,
+            FuncKind::NoiseBlanker | FuncKind::NoiseReduction => noise,
+        })
+        .fold(0u64, |m, (_, bit, _)| m | (1u64 << bit))
 }
 
 // [@ANCHOR: radioctld_names_level_mask]
@@ -801,9 +813,15 @@ mod tests {
     fn functions_are_known_unserved_or_unknown() {
         assert_eq!(func_lookup("rit"), FuncLookup::Known(FuncKind::Rit));
         assert_eq!(func_lookup("XIT"), FuncLookup::Known(FuncKind::Xit));
-        assert_eq!(func_lookup("NB"), FuncLookup::Unserved);
+        assert_eq!(func_lookup("nb"), FuncLookup::Known(FuncKind::NoiseBlanker));
+        assert_eq!(
+            func_lookup("NR"),
+            FuncLookup::Known(FuncKind::NoiseReduction)
+        );
+        assert_eq!(func_lookup("VOX"), FuncLookup::Unserved);
         assert_eq!(func_lookup("NOSUCH"), FuncLookup::Unknown);
-        assert_eq!(func_mask(false), 0);
-        assert_eq!(func_mask(true), (1 << 24) | (1 << 31));
+        assert_eq!(func_mask(false, false), 0);
+        assert_eq!(func_mask(true, false), (1 << 24) | (1 << 31));
+        assert_eq!(func_mask(false, true), (1 << 1) | (1 << 9));
     }
 }

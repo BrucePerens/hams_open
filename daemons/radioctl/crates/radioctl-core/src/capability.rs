@@ -53,10 +53,12 @@ pub enum Capability {
     Repeater,
     /// Recall a memory channel and, where the rig can say, read which one it is on.
     MemoryChannels,
+    /// Read and set receiver functions (noise blanker, noise reduction).
+    Functions,
 }
 
 /// Every capability with its file-format name.
-const NAMES: [(Capability, &str); 22] = [
+const NAMES: [(Capability, &str); 23] = [
     (Capability::ReadFrequency, "read-frequency"),
     (Capability::SetFrequency, "set-frequency"),
     (Capability::ReadMode, "read-mode"),
@@ -79,6 +81,7 @@ const NAMES: [(Capability, &str); 22] = [
     (Capability::Receivers, "receivers"),
     (Capability::Repeater, "repeater"),
     (Capability::MemoryChannels, "memory-channels"),
+    (Capability::Functions, "functions"),
 ];
 
 impl Capability {

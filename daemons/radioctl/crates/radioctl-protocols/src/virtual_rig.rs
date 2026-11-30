@@ -84,6 +84,10 @@ pub struct RigState {
     pub rit: bool,
     /// XIT on (Elecraft).
     pub xit: bool,
+    /// Noise blanker on.
+    pub noise_blanker: bool,
+    /// Noise reduction on (Icom).
+    pub noise_reduction: bool,
     /// RIT/XIT offset in hertz (Elecraft).
     pub rit_offset: i16,
     /// Memory channel last recalled (Elecraft `MC`, Icom `08`).
@@ -273,6 +277,8 @@ impl VirtualRig {
             split: false,
             rit: false,
             xit: false,
+            noise_blanker: false,
+            noise_reduction: false,
             rit_offset: 0,
             memory_channel: 0,
             shift: RepeaterShift::Simplex,
@@ -679,6 +685,18 @@ impl VirtualRig {
             (0x11, []) => self.civ_front_end_get(Level::Attenuator),
             (0x11, [byte]) => self.civ_front_end_set(Level::Attenuator, *byte),
             (0x12, _) => self.civ_antenna(&frame.data),
+            (0x16, [0x22]) => CivReply::Data(0x16, vec![0x22, u8::from(self.state.noise_blanker)]),
+            (0x16, [0x22, state @ (0x00 | 0x01)]) => {
+                self.state.noise_blanker = *state == 1;
+                CivReply::Ok
+            }
+            (0x16, [0x40]) => {
+                CivReply::Data(0x16, vec![0x40, u8::from(self.state.noise_reduction)])
+            }
+            (0x16, [0x40, state @ (0x00 | 0x01)]) => {
+                self.state.noise_reduction = *state == 1;
+                CivReply::Ok
+            }
             (0x16, [0x02]) => self.civ_front_end_get(Level::Preamp),
             (0x16, [0x02, step]) => self.civ_front_end_set(Level::Preamp, *step),
             (0x14, [sub]) => self.civ_level_get(*sub),
@@ -1952,6 +1970,11 @@ impl VirtualRig {
                 Some(format!("SM{level:04};"))
             }
             ("PO", "") => Some(format!("PO{:03};", self.elecraft_power())),
+            ("NB", "") => Some(format!("NB{};", u8::from(self.state.noise_blanker))),
+            ("NB", on) => flag(on).map_or_else(refuse, |on| {
+                self.state.noise_blanker = on;
+                None
+            }),
             ("FT", "") => Some(format!("FT{};", u8::from(self.state.split))),
             ("FT", on) => flag(on).map_or_else(refuse, |on| {
                 self.state.split = on;

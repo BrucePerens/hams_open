@@ -4,7 +4,7 @@
 
 use crate::capability::Capability;
 use crate::scope::{ScopeAction, ScopeAxis, ScopeSetting};
-use crate::units::{Hz, Level, Meter, Mode, Receiver, RepeaterShift, ToneMode, Vfo};
+use crate::units::{Function, Hz, Level, Meter, Mode, Receiver, RepeaterShift, ToneMode, Vfo};
 
 // [@ANCHOR: radioctl_core_op_op]
 /// A command to a rig.
@@ -66,6 +66,10 @@ pub enum Op {
     GetMemoryChannel,
     /// Recall a memory channel (the rig tunes to what the channel holds).
     SetMemoryChannel(u16),
+    /// Read whether a function (noise blanker, noise reduction) is on.
+    GetFunction(Function),
+    /// Turn a function on or off.
+    SetFunction(Function, bool),
     /// Read the SWR meter (tenths of a unit).
     GetSwr,
     /// Read a transmitter or supply meter in the rig's raw scale (see [`Meter`]). Read-only:
@@ -177,6 +181,8 @@ pub enum Field {
     FilterWidth,
     /// The memory channel.
     MemoryChannel,
+    /// A function on or off.
+    Function(Function),
     /// A numeric level.
     Level(Level),
     /// The SWR meter.
@@ -277,6 +283,8 @@ pub enum Observation {
     FilterWidth(Hz),
     /// The memory channel number.
     MemoryChannel(u16),
+    /// A function on or off.
+    Function(Function, bool),
     /// A numeric level in the rig's units.
     Level(Level, u16),
     /// The SWR in tenths of a unit (10 is 1.0:1).
@@ -343,6 +351,7 @@ impl Observation {
             Observation::RitOffset(_) => Field::RitOffset,
             Observation::FilterWidth(_) => Field::FilterWidth,
             Observation::MemoryChannel(_) => Field::MemoryChannel,
+            Observation::Function(function, _) => Field::Function(*function),
             Observation::Level(level, _) => Field::Level(*level),
             Observation::Swr(_) => Field::Swr,
             Observation::Meter(meter, _) => Field::Meter(*meter),
@@ -396,6 +405,7 @@ impl Op {
             Op::GetFilterWidth | Op::SetFilterWidth(_) => Capability::Filter,
             Op::GetLevel(_) | Op::SetLevel(..) => Capability::Levels,
             Op::GetMemoryChannel | Op::SetMemoryChannel(_) => Capability::MemoryChannels,
+            Op::GetFunction(_) | Op::SetFunction(..) => Capability::Functions,
             Op::GetSwr => Capability::ReadSwr,
             Op::GetMeter(_) => Capability::ReadMeters,
             Op::GetModelId | Op::GetFirmware | Op::GetPowerAmplifier => Capability::Identify,
@@ -464,6 +474,7 @@ mod tests {
 
     // Tests [@ANCHOR: radioctl_core_observation_field]
     // Tests [@ANCHOR: radioctl_core_units_receiver]
+    // Tests [@ANCHOR: radioctl_core_units_function]
     // Tests [@ANCHOR: radioctl_core_units_repeater_shift]
     // Tests [@ANCHOR: radioctl_core_units_tone_mode]
     // Tests [@ANCHOR: radioctl_core_scope_scope_action]
@@ -580,6 +591,14 @@ mod tests {
             Capability::MemoryChannels
         );
         assert_eq!(Observation::MemoryChannel(3).field(), Field::MemoryChannel);
+        assert_eq!(
+            Op::SetFunction(Function::NoiseBlanker, true).required_capability(),
+            Capability::Functions
+        );
+        assert_eq!(
+            Observation::Function(Function::NoiseReduction, true).field(),
+            Field::Function(Function::NoiseReduction)
+        );
         assert_eq!(Op::GetSquelch.required_capability(), Capability::ReadSignal);
         assert_eq!(Op::SetSplit(true).required_capability(), Capability::Split);
         assert_eq!(Op::GetTxVfo.required_capability(), Capability::Split);

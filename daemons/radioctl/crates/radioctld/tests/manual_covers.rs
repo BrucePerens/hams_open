@@ -22,7 +22,9 @@ use radioctl_core::capability::{Capability, CapabilitySet};
 use radioctl_core::op::Op;
 use radioctl_core::rigfile;
 use radioctl_core::scope::{ScopeAction, ScopeAxis, ScopeSetting};
-use radioctl_core::units::{Hz, Level, Meter, Mode, Receiver, RepeaterShift, ToneMode, Vfo};
+use radioctl_core::units::{
+    Function, Hz, Level, Meter, Mode, Receiver, RepeaterShift, ToneMode, Vfo,
+};
 use radioctl_protocols::conformance::engine_for;
 
 fn workspace() -> PathBuf {
@@ -65,6 +67,11 @@ fn samples() -> Vec<(String, Vec<Op>)> {
     add("GetPower", vec![Op::GetPower]);
     add("GetMemoryChannel", vec![Op::GetMemoryChannel]);
     add("SetMemoryChannel", vec![Op::SetMemoryChannel(5)]);
+    add("GetFunction", vec![Op::GetFunction(Function::NoiseBlanker)]);
+    add(
+        "SetFunction",
+        vec![Op::SetFunction(Function::NoiseBlanker, true)],
+    );
     add("GetSquelch", vec![Op::GetSquelch]);
     add("SendCw", vec![Op::SendCw("CQ".into())]);
     add("StopCw", vec![Op::StopCw]);

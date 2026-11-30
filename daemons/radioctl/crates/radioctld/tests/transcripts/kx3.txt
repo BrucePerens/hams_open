@@ -109,6 +109,18 @@
 > l STRENGTH
 < 60
 > u NB
+< 0
+> U NB 1
+< RPRT 0
+> u NB
+< 1
+> U NB 0
+< RPRT 0
+> U NR 1
+< RPRT -11
+> u NR
+< RPRT -11
+> u VOX
 < RPRT -11
 > u NOSUCH
 < RPRT -1

@@ -40,7 +40,7 @@ use radioctl_core::description::{Family, RigDescription};
 use radioctl_core::engine::{Inbound, ProtocolEngine, ReplyKind, Request};
 use radioctl_core::error::{ErrorKind, RigError};
 use radioctl_core::op::{Field, Observation, Op};
-use radioctl_core::units::{Hz, Level, Mode, Vfo};
+use radioctl_core::units::{Function, Hz, Level, Mode, Vfo};
 
 use crate::kenwood::{parse_digits, Token, Tokenizer};
 
@@ -349,6 +349,9 @@ impl ElecraftEngine {
             }
             Op::SetSplit(true) => Self::set("FT1;".into()),
             Op::SetSplit(false) => Self::set("FR0;".into()),
+            Op::SetFunction(Function::NoiseBlanker, on) => {
+                Self::set(format!("NB{};", u8::from(*on)))
+            }
             Op::SetRit(on) => Self::set(format!("RT{};", u8::from(*on))),
             Op::SetXit(on) => Self::set(format!("XT{};", u8::from(*on))),
             Op::SetRitOffset(hz) => {
@@ -518,6 +521,7 @@ impl ElecraftEngine {
             "TQ" => flag().map(Observation::Ptt),
             "MC" => number(3).map(Observation::MemoryChannel),
             "FT" => flag().map(Observation::Split),
+            "NB" => flag().map(|on| Observation::Function(Function::NoiseBlanker, on)),
             "RT" => flag().map(Observation::Rit),
             "XT" => flag().map(Observation::Xit),
             "RO" => parse_offset(data).map(Observation::RitOffset),
@@ -579,6 +583,17 @@ impl ProtocolEngine for ElecraftEngine {
             Op::GetPower => Self::get("PO;", Field::Power),
             Op::GetSplit => Self::get("FT;", Field::Split),
             Op::GetTxVfo => Self::get("FT;", Field::TxVfo),
+            Op::GetFunction(Function::NoiseBlanker) => {
+                Self::get("NB;", Field::Function(Function::NoiseBlanker))
+            }
+            Op::GetFunction(Function::NoiseReduction)
+            | Op::SetFunction(Function::NoiseReduction, _) => {
+                // "NB" (p. 17) is the only noise command; the KX3's noise reduction is a menu
+                // entry, not a command.
+                return Err(Self::unsupported(
+                    "noise reduction is not a command on this rig",
+                ));
+            }
             Op::GetRit => Self::get("RT;", Field::Rit),
             Op::GetXit => Self::get("XT;", Field::Xit),
             // The K4 has no `RO`: the offset is in the K3-compatible `IF` answer.
@@ -841,6 +856,20 @@ mod tests {
         assert_eq!(bytes(&mut e, Op::SetMemoryChannel(7)), b"MC007;");
         assert_eq!(bytes(&mut e, Op::GetMemoryChannel), b"MC;");
         assert!(e.encode(&Op::SetMemoryChannel(1000)).is_err());
+        assert_eq!(
+            bytes(&mut e, Op::SetFunction(Function::NoiseBlanker, true)),
+            b"NB1;"
+        );
+        assert_eq!(
+            bytes(&mut e, Op::GetFunction(Function::NoiseBlanker)),
+            b"NB;"
+        );
+        assert!(e
+            .encode(&Op::GetFunction(Function::NoiseReduction))
+            .is_err());
+        assert!(e
+            .encode(&Op::SetFunction(Function::NoiseReduction, true))
+            .is_err());
         assert_eq!(bytes(&mut e, Op::SetRitOffset(-50)), b"RO-0050;");
         assert_eq!(bytes(&mut e, Op::GetRitOffset), b"RO;");
         assert_eq!(bytes(&mut e, Op::SetFilterWidth(Hz(500))), b"BW0050;");
@@ -929,6 +958,7 @@ mod tests {
         expect("RT1;", O::Rit(true));
         expect("XT0;", O::Xit(false));
         expect("MC042;", O::MemoryChannel(42));
+        expect("NB1;", O::Function(Function::NoiseBlanker, true));
         expect("RO-0050;", O::RitOffset(-50));
         expect("SM0006;", O::Signal(6));
         expect("PO050;", O::Power(50));

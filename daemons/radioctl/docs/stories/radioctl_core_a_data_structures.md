@@ -1133,6 +1133,21 @@ The power meter points of one band of a rig rated differently per band: `max_hz`
 
 **See also:** test `observation_maps_to_its_field (src/op.rs)`.
 
+### `Function` [@ANCHOR: radioctl:radioctl_core_units_function]
+
+**Purpose and location.** A receiver function that is switched on or off. Defined in `daemons/radioctl/crates/radioctl-core/src/units.rs` as a pub `enum`. It derives Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash.
+
+| Variant | Definition | Meaning |
+|---|---|---|
+| `NoiseBlanker` | `NoiseBlanker` | The noise blanker. |
+| `NoiseReduction` | `NoiseReduction` | The noise reduction. |
+
+**Invariants, ownership and concurrency.** Plain data: no locks, atomics or handles inside, so it is copied or moved by value as its derives allow. No invariant beyond the field types is stated in the source.
+
+**Serialized form.** No serde derive; it is an in-memory type, and any byte layout is written by hand in the functions that use it.
+
+**Functions that touch it.** None yet beyond the `Op` and `Observation` variants that carry it (see `Op`).
+
 ### `RepeaterShift` [@ANCHOR: radioctl:radioctl_core_units_repeater_shift]
 
 **Purpose and location.** The direction of a repeater shift: the transmit frequency is the receive frequency, lower by the offset, or higher by it. Defined in `daemons/radioctl/crates/radioctl-core/src/units.rs` as a pub `enum`. It derives Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash.
