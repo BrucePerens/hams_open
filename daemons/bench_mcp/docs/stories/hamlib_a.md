@@ -298,8 +298,8 @@ no command here can set PTT or the power. Tests: `tests.rs`. Related: `radioctl_
 `channel` is required, a whole number from 0 to 99999 (a missing, non-numeric or out-of-range value gives `channel is required: a whole number from 0 to 99999`; a fraction gives `channel must be a whole number`).
 PTT on refuses the call (`no channel was selected`). Then `set_vfo MEM` is tried and a rig-side refusal is only noted (some backends recall by channel number alone), then `set_mem <n>` (a refusal is an
 error `select channel N: ...`), then the frequency (`get_freq`) and, tolerated, the mode and passband are read. If the frequency lies outside the receive limits the result gets a `warning`
-quoting `check_freq`'s text. Returns `{"channel", "frequency_hz", "mode": {"mode","passband_hz"} or null, "note": text or null, "warning"?}`. As the tool description says, the current radioctld serves no memory channels
-(RPRT -4), so with it the call ends in the `select channel` error; if `set_vfo MEM` had been accepted just before, the code does not switch the VFO back (unknown whether radioctld accepts it). Never keys; same
+quoting `check_freq`'s text. Returns `{"channel", "frequency_hz", "mode": {"mode","passband_hz"} or null, "note": text or null, "warning"?}`. As the tool description says, radioctld recalls channels only on rigs with the memory-channels capability, and on others
+(RPRT -11) the call ends in the `select channel` error; if `set_vfo MEM` had been accepted just before, the code does not switch the VFO back (unknown whether radioctld accepts it). Never keys; same
 safety as `radioctl_set`. Tests: `tests.rs`. Related: `radioctl_ptt_is_on`, `radioctl_rx_ranges`, `radioctl_freq_guard`.
 
 ### `radioctl_scan` [@ANCHOR: radioctl_scan]

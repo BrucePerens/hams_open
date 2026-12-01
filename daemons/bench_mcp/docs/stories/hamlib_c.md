@@ -464,7 +464,7 @@ the rig's error text. A refusal is data; a link failure aborts with the error. `
 | `args.count`, `args.interval_ms` | numbers | For `signal` (see `radioctl_signal_readings`). |
 
 Results are small objects (`{"frequency_hz": ...}`, `{"mode", "passband_hz"}`, `{"ptt": "receive"|"TRANSMIT"|"unknown"}`, `{"level", "value"}`, `{"function", "on"}`, `{"channel", "as_reported": [lines]}` and so on). Unlike `status`, any failure, including a refusal by the rig, is an error text for that item (`unknown item "x"` for a bad item). A
-`memory` or `channel` read of a radioctld rig is refused by the daemon (`RPRT -4`; the README says it does not serve memory channels). Nothing is written; no key command exists in the list. Tests: `tests.rs` (cited as `radioctl_get`). Related: `radioctl_level_json`, `radioctl_bounded`.
+`memory` or `channel` read of a radioctld rig is answered by the daemon (`RPRT -11` on a rig without the memory-channels capability). Nothing is written; no key command exists in the list. Tests: `tests.rs` (cited as `radioctl_get`). Related: `radioctl_level_json`, `radioctl_bounded`.
 
 ### `radioctl_signal_readings` [@ANCHOR: radioctl_signal_readings]
 

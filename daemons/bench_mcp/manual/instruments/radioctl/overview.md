@@ -23,7 +23,7 @@ radioctl is this project's own library of radio drivers, described by one descri
 | [bench_radioctl_watch](tools/bench_radioctl_watch) | read_only | the dial for a few seconds, by polling: changes of frequency, mode, VFO and PTT with times |
 | [bench_radioctl_diagnose](tools/bench_radioctl_diagnose) | read_only | connection test: program, rig description, device, who holds it, DTR/RTS note; opens no port |
 | [bench_radioctl_set](tools/bench_radioctl_set) | read_config | frequency, mode and passband, VFO, split, RIT/XIT, levels and functions, each read back; never transmit-side |
-| [bench_radioctl_memory](tools/bench_radioctl_memory) | read_config | recall a memory channel (radioctld serves no memory channels today: it reports that) |
+| [bench_radioctl_memory](tools/bench_radioctl_memory) | read_config | recall a memory channel (radioctld recalls channels on rigs with the memory-channels capability, else reports that) |
 | [bench_radioctl_scan](tools/bench_radioctl_scan) | read_config | bounded scan or seek with signal strength per frequency; restores the rig |
 | [bench_radioctl_daemon](tools/bench_radioctl_daemon) | read_config | status, start, stop, restart of the managed radioctld |
 | [bench_radioctl_stations](tools/bench_radioctl_stations) | read_only | the reference station table (WWV, WWVH, AM band, weather radio, the owner's): notes, last heard, retired |
