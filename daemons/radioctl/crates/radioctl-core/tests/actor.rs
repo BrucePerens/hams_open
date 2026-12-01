@@ -1777,3 +1777,33 @@ async fn the_antenna_changes_not_while_a_cw_message_may_be_on_the_air() {
         .expect("antenna 1 after the unkey");
     assert_eq!(control.state().levels.get(&Level::Antenna), Some(&1));
 }
+
+// Tests [@ANCHOR: radioctl_core_actor_run_command]
+/// A memory recall tunes the rig to what the channel holds: while keyed that would move the
+/// transmit frequency, so it is refused like an antenna change.
+#[tokio::test(start_paused = true)]
+async fn a_memory_recall_is_refused_while_the_rig_is_known_keyed() {
+    let mut desc = RigDescription::ic7300();
+    let mut caps: Vec<Capability> = desc.capabilities.iter().collect();
+    caps.push(Capability::MemoryChannels);
+    desc.capabilities = CapabilitySet::of(&caps);
+    let rig = VirtualRig::from_description(&desc).expect("rig");
+    let (stream, control) = spawn_virtual_rig(&Handle::current(), rig, Duration::ZERO);
+    let handle =
+        spawn_current(CivEngine::new(desc).expect("engine"), stream, quiet()).expect("spawn");
+    handle
+        .execute(Op::SetMemoryChannel(3))
+        .await
+        .expect("unkeyed: recalled");
+    assert_eq!(control.state().memory_channel, 3);
+
+    handle.open_transmit_gate(permit());
+    handle.set_ptt(true).await.expect("keyed");
+    let keyed = handle
+        .execute(Op::SetMemoryChannel(5))
+        .await
+        .expect_err("keyed");
+    assert_eq!(keyed.kind, ErrorKind::Unsupported);
+    assert_eq!(control.state().memory_channel, 3);
+    handle.set_ptt(false).await.expect("unkey");
+}

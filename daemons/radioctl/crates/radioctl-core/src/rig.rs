@@ -1643,16 +1643,21 @@ impl<E: ProtocolEngine, T: Transport> Actor<E, T> {
         // An antenna change moves the RF path: refused while the rig is known keyed. Some rigs
         // (the TS-890S) cannot be asked for PTT, so an unknown state is left to the caller, which
         // owns the station interlock (DESIGN decision 19; the relay refuses an unknown state too).
-        if matches!(op, Op::SetLevel(Level::Antenna, _))
-            && matches!(
-                guard(&self.shared.cache).get(&Field::Ptt).map(|e| e.value),
-                Some(Observation::Ptt(true))
-            )
-        {
-            return Err(self.error(
-                ErrorKind::Unsupported,
-                "the antenna is not changed while the rig is keyed",
-            ));
+        // A memory recall tunes the rig to the channel: while keyed it would move the transmit
+        // frequency past every band check, so it is refused the same way.
+        if matches!(
+            op,
+            Op::SetLevel(Level::Antenna, _) | Op::SetMemoryChannel(_)
+        ) && matches!(
+            guard(&self.shared.cache).get(&Field::Ptt).map(|e| e.value),
+            Some(Observation::Ptt(true))
+        ) {
+            let what = if matches!(op, Op::SetMemoryChannel(_)) {
+                "a memory channel is not recalled while the rig is keyed"
+            } else {
+                "the antenna is not changed while the rig is keyed"
+            };
+            return Err(self.error(ErrorKind::Unsupported, what));
         }
         if let Some(steps) = self.engine.encode_lines(op)? {
             return self.run_line_steps(op, &steps, deadline, source).await;
