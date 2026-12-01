@@ -66,46 +66,55 @@ class DatabaseManagerLockdown(Database):
             raise NotFound()
 
     # [@ANCHOR: hams_base:database_lockdown_selector]
+    @http.route()
     def selector(self, **kw):
         self._refuse()
         return super().selector(**kw)
 
     # [@ANCHOR: hams_base:database_lockdown_manager]
+    @http.route()
     def manager(self, **kw):
         self._refuse()
         return super().manager(**kw)
 
     # [@ANCHOR: hams_base:database_lockdown_create]
+    @http.route()
     def create(self, *args, **kw):
         self._refuse()
         return super().create(*args, **kw)
 
     # [@ANCHOR: hams_base:database_lockdown_duplicate]
+    @http.route()
     def duplicate(self, *args, **kw):
         self._refuse()
         return super().duplicate(*args, **kw)
 
     # [@ANCHOR: hams_base:database_lockdown_drop]
+    @http.route()
     def drop(self, *args, **kw):
         self._refuse()
         return super().drop(*args, **kw)
 
     # [@ANCHOR: hams_base:database_lockdown_backup]
+    @http.route()
     def backup(self, *args, **kw):
         self._refuse()
         return super().backup(*args, **kw)
 
     # [@ANCHOR: hams_base:database_lockdown_restore]
+    @http.route()
     def restore(self, *args, **kw):
         self._refuse()
         return super().restore(*args, **kw)
 
     # [@ANCHOR: hams_base:database_lockdown_change_password]
+    @http.route()
     def change_password(self, *args, **kw):
         self._refuse()
         return super().change_password(*args, **kw)
 
     # [@ANCHOR: hams_base:database_lockdown_list]
+    @http.route()
     def list(self, *args, **kw):
         self._refuse()
         return super().list(*args, **kw)
