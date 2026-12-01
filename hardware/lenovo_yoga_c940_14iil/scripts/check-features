@@ -31,7 +31,7 @@ if [ "$(id -u)" = 0 ]; then
     elif timeout 5 v4l2-ctl -d /dev/video0 --stream-mmap --stream-count=3 --stream-to=/dev/null >/dev/null 2>&1; then
         ok "camera OK (frames received)"
     else
-        fail "camera present but no frames: the camera shutter switch is closed; slide it to the LEFT"
+        fail "camera present but no frames: the camera shutter switch is closed; slide it to the other position"
     fi
 else
     warn "run as root for the microphone check"

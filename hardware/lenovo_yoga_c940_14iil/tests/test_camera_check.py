@@ -21,7 +21,7 @@ class TestCameraCheck(unittest.TestCase):
     def test_messages(self):
         self.assertIn('ok "camera OK (frames received)"', self.script)
         self.assertIn(
-            'fail "camera present but no frames: the camera shutter switch is closed; slide it to the LEFT"',
+            'fail "camera present but no frames: the camera shutter switch is closed; slide it to the other position"',
             self.script)
 
     def test_stays_read_only(self):
@@ -30,7 +30,7 @@ class TestCameraCheck(unittest.TestCase):
 
     def test_readme_and_changelog(self):
         with open(os.path.join(PKG, "README.md")) as f:
-            self.assertIn("slide it to the LEFT", f.read())
+            self.assertIn("slide it to the other position", f.read())
         with open(os.path.join(PKG, "debian/changelog")) as f:
             self.assertTrue(f.read().startswith("lenovo-yoga-c940-14iil (1.2.1)"))
 
