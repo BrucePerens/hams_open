@@ -14,7 +14,7 @@ use radioctl_core::capability::{Capability, CapabilitySet};
 use radioctl_core::description::RigDescription;
 use radioctl_core::engine::{Inbound, ProtocolEngine, ReplyKind, Request, Stage};
 use radioctl_core::error::{ErrorKind, RigError};
-use radioctl_core::op::Op;
+use radioctl_core::op::{Alarm, Observation, Op};
 use radioctl_core::poll::PollConfig;
 use radioctl_core::rig::{spawn_current, RigOptions, TransmitPermit};
 use radioctl_core::units::{Hz, Vfo};
@@ -98,6 +98,13 @@ impl ProtocolEngine for Seq {
 }
 
 fn start(fail_at: Option<usize>) -> (radioctl_core::rig::RigHandle, Wire) {
+    start_with(fail_at, RigOptions::default())
+}
+
+fn start_with(
+    fail_at: Option<usize>,
+    options: RigOptions,
+) -> (radioctl_core::rig::RigHandle, Wire) {
     let mut desc = RigDescription::ic7300();
     desc.capabilities = CapabilitySet::of(&[Capability::SetPtt, Capability::SetFrequency]);
     let wire = Wire {
@@ -110,7 +117,7 @@ fn start(fail_at: Option<usize>) -> (radioctl_core::rig::RigHandle, Wire) {
             enabled: false,
             ..PollConfig::default()
         },
-        ..RigOptions::default()
+        ..options
     };
     let handle = spawn_current(
         Box::new(Seq { desc }) as Box<dyn ProtocolEngine>,
@@ -199,4 +206,95 @@ async fn an_unkey_runs_every_stage_even_when_one_fails() {
     let sent: Vec<_> = w.iter().map(|x| x.1.clone()).collect();
     assert_eq!(sent, vec![b"X".to_vec(), b"Y".to_vec(), b"Z".to_vec()]);
     assert_eq!(w[1].0 - w[0].0, 20);
+}
+
+/// Every alarm the rig reported so far, in order.
+async fn alarms(events: &mut radioctl_core::rig::EventStream) -> Vec<Alarm> {
+    let mut seen = Vec::new();
+    while let Ok(Some(event)) = tokio::time::timeout(Duration::from_millis(10), events.next()).await
+    {
+        for change in event.changes {
+            if let Observation::Alarm(alarm) = change.new {
+                seen.push(alarm);
+            }
+        }
+    }
+    seen
+}
+
+// Tests [@ANCHOR: radioctl_core_actor_watchdog_fire]
+// Tests [@ANCHOR: radioctl_core_actor_unkey_fail_closed]
+// Tests [@ANCHOR: radioctl_core_actor_arm_watchdog]
+#[tokio::test(start_paused = true)]
+async fn the_transmit_watchdog_runs_a_timed_unkey_sequence_to_the_end() {
+    let options = RigOptions {
+        max_transmit: Duration::from_secs(5),
+        ..RigOptions::default()
+    };
+    let (rig, wire) = start_with(None, options);
+    let mut events = rig.events();
+    rig.set_frequency(Vfo::A, Hz(145_000_000))
+        .await
+        .expect("freq");
+    rig.open_transmit_gate(TransmitPermit::new("stages test"));
+    rig.set_ptt(true).await.expect("key on");
+    tokio::time::sleep(Duration::from_secs(4)).await;
+    assert_eq!(
+        writes(&wire).len(),
+        4,
+        "within the limit nothing more is sent"
+    );
+    tokio::time::sleep(Duration::from_millis(1500)).await;
+    let w = writes(&wire);
+    assert_eq!(
+        w[4..].iter().map(|x| x.1.clone()).collect::<Vec<_>>(),
+        [b"X", b"Y", b"Z"],
+        "the watchdog unkeys through the rig's own timed sequence"
+    );
+    assert_eq!(w[5].0 - w[4].0, 20);
+    assert_eq!(w[6].0 - w[5].0, 20);
+    let stats = rig.stats();
+    assert_eq!(stats.watchdog_unkeys, 1);
+    assert_eq!(stats.unkey_failures, 0);
+    let seen = alarms(&mut events).await;
+    assert!(seen.contains(&Alarm::TransmitTimeout));
+    assert!(!seen.contains(&Alarm::UnkeyFailed));
+    // Nothing keys again by itself.
+    tokio::time::sleep(Duration::from_secs(30)).await;
+    assert_eq!(writes(&wire).len(), 7);
+}
+
+// Tests [@ANCHOR: radioctl_core_actor_watchdog_fire]
+// Tests [@ANCHOR: radioctl_core_actor_unkey_fail_closed]
+// Tests [@ANCHOR: radioctl_core_actor_alarm]
+#[tokio::test(start_paused = true)]
+async fn a_watchdog_unkey_sequence_that_fails_is_counted_and_alarmed_after_every_stage() {
+    // Writes: 0 frequency, 1 A, 2 B, 3 C (key on), 4 X fails; Y and Z must still go out.
+    let options = RigOptions {
+        max_transmit: Duration::from_secs(5),
+        ..RigOptions::default()
+    };
+    let (rig, wire) = start_with(Some(4), options);
+    let mut events = rig.events();
+    rig.set_frequency(Vfo::A, Hz(145_000_000))
+        .await
+        .expect("freq");
+    rig.open_transmit_gate(TransmitPermit::new("stages test"));
+    rig.set_ptt(true).await.expect("key on");
+    tokio::time::sleep(Duration::from_millis(5500)).await;
+    let sent: Vec<_> = writes(&wire).into_iter().map(|x| x.1).collect();
+    assert_eq!(
+        sent[4..],
+        [b"X".to_vec(), b"Y".to_vec(), b"Z".to_vec()],
+        "a failed stage does not stop the rest of the unkey"
+    );
+    let stats = rig.stats();
+    assert_eq!(stats.watchdog_unkeys, 1);
+    assert_eq!(
+        stats.unkey_failures, 1,
+        "the failure is counted, not swallowed"
+    );
+    let seen = alarms(&mut events).await;
+    assert!(seen.contains(&Alarm::TransmitTimeout));
+    assert!(seen.contains(&Alarm::UnkeyFailed));
 }
