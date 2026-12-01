@@ -212,6 +212,10 @@
                                     <input type="hidden" name="csrf_token" t-att-value="request.csrf_token()"/>
                                     <button type="submit" class="btn btn-outline-primary"><i class="fa fa-download" aria-hidden="true"/> Export Data to JSON</button>
                                 </form>
+                                <form action="/my/privacy/export.zip" method="post" class="mt-2">
+                                    <input type="hidden" name="csrf_token" t-att-value="request.csrf_token()"/>
+                                    <button type="submit" class="btn btn-outline-primary"><i class="fa fa-file-archive-o" aria-hidden="true"/> Export Data as CSV Zip</button>
+                                </form>
                             </div>
                         </div>
 

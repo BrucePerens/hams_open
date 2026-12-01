@@ -132,12 +132,21 @@ class TestPrivacyGDPR(HamsHttpCase):
         # Tests [@ANCHOR: COMM_privacy_export_zip]
         self.authenticate(self.user_privacy.login, self.user_privacy.login)
         response = self.url_open(
-            "/my/privacy/export.zip", allow_redirects=False
+            "/my/privacy/export.zip",
+            data={"csrf_token": odoo.http.Request.csrf_token(self)},
+            allow_redirects=False,
         )
         self.assertEqual(
             response.status_code, 303,
             "The export.zip route must redirect (Odoo's http redirect()), not serve the zip itself.",
         )
+        # A GET (what another site can make the browser send) mints nothing; so does a POST without the CSRF token.
+        self.assertEqual(self.url_open("/my/privacy/export.zip", allow_redirects=False).status_code, 405)
+        self.assertEqual(
+            self.url_open("/my/privacy/export.zip", data={}, allow_redirects=False).status_code, 400,
+            "A POST without the CSRF token must be refused.",
+        )
+        self.assertIn('action="/my/privacy/export.zip"', self.url_open("/my/privacy").text)
         location = response.headers.get("Location", "")
         self.assertEqual(
             location, "/api/v1/gdpr_export/download",

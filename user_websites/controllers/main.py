@@ -1263,7 +1263,7 @@ class UserWebsitesController(http.Controller):
         ]
         return Response(generate(), headers=headers)
 
-    @http.route("/my/privacy/export.zip", type="http", auth="user", website=True)
+    @http.route("/my/privacy/export.zip", type="http", auth="user", methods=["POST"], website=True, csrf=True)
     # [@ANCHOR: user_websites:COMM_privacy_export_zip]
     def privacy_export_zip(self, **kwargs):
         # # Tested by [@ANCHOR: user_websites:test_gdpr_export_zip_redirect]
@@ -1274,6 +1274,8 @@ class UserWebsitesController(http.Controller):
         # Odoo worker, so a slow client's download never ties up the shared
         # worker pool. This controller call itself is the only Odoo-worker
         # time this export costs on the redirect path.
+        # POST with Odoo's CSRF token: minting a token counts against the member's hourly limit, so another site
+        # must not be able to make the member's browser do it with a plain GET.
         token = request.env["ham.gdpr.export.token"].create_for_current_user()
         response = request.redirect("/api/v1/gdpr_export/download")
         # Hardening: the token must not travel in the redirect URL's own query string, where it would land in
