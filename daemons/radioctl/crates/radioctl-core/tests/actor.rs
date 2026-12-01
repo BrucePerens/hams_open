@@ -1845,3 +1845,46 @@ async fn a_memory_recall_is_refused_while_a_cw_message_may_be_on_the_air() {
         .expect("recalled after the unkey");
     assert_eq!(control.state().memory_channel, 5);
 }
+
+// Tests [@ANCHOR: radioctl_core_handle_submit]
+// Tests [@ANCHOR: radioctl_core_op_is_unkey]
+#[tokio::test(start_paused = true)]
+async fn a_stop_morse_that_finds_the_emergency_queue_full_is_refused_and_a_later_unkey_still_works()
+{
+    let (rig, control) = civ(quiet(), Duration::ZERO);
+    rig.open_transmit_gate(permit());
+    rig.set_ptt(true).await.expect("keyed");
+    rig.execute(Op::SendCw("CQ".into()))
+        .await
+        .expect("morse sent");
+    // A slow rig keeps the emergency queue from draining while stops pile up.
+    control.set_reply_delay(Duration::from_secs(2));
+    let mut stops = Vec::new();
+    for _ in 0..40 {
+        let rig = rig.clone();
+        stops.push(tokio::spawn(async move {
+            rig.execute_within(Op::StopCw, Duration::from_secs(60))
+                .await
+        }));
+    }
+    let mut refused = 0;
+    for stop in stops {
+        match stop.await.expect("join") {
+            Ok(_) => {}
+            Err(error) => {
+                // Only the queue says no: a stop is never coalesced like an unkey.
+                assert_eq!(error.kind, ErrorKind::QueueFull);
+                refused += 1;
+            }
+        }
+    }
+    assert!(
+        refused > 0,
+        "a stop beyond the queue is refused, not queued without bound"
+    );
+    // The refusals left no stale count behind: an unkey is taken at once and ends the transmission.
+    control.set_reply_delay(Duration::ZERO);
+    rig.set_ptt(false).await.expect("unkeyed after the pile-up");
+    assert!(!control.state().ptt, "the virtual rig ends unkeyed");
+    assert_eq!(rig.stats().unkey_failures, 0);
+}
