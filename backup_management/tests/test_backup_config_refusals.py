@@ -111,9 +111,9 @@ class TestBackupConfigRefusals(HamsTransactionCase):
         config.invalidate_recordset()
         self.assertEqual(config.kopia_password, "***ERROR***")
         jobs_before = self.env["backup.job"].search_count([("config_id", "=", config.id)])
-        postcommit_before = len(self.env.cr.postcommit._funcs)
         with self.assertRaisesRegex(UserError, "cannot be decrypted") as ctx:
             config._publish_to_worker("kopia")
         self.assertNotIn("***ERROR***", str(ctx.exception))
         self.assertEqual(self.env["backup.job"].search_count([("config_id", "=", config.id)]), jobs_before)
-        self.assertEqual(len(self.env.cr.postcommit._funcs), postcommit_before)
+        # Only a publish_task counts: unrelated postcommit hooks (zero_sudo's per-transaction service-check memo reset) may be registered.
+        self.assertEqual([f for f in self.env.cr.postcommit._funcs if f.__name__ == "publish_task"], [])
