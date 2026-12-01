@@ -1,6 +1,6 @@
 # Story: Every ticket carries a triage verdict, and a person's correction is recorded [@ANCHOR: hams_helpdesk:COMM_story_triage_verdict]
 
-As **the on-duty operator**, I want each ticket to say whether it was judged spam, phishing, a real request or unsure, by
+As **the on-duty operator**, I want each ticket to say whether it was judged spam, phishing, a real request, an automated report (a server exception or other report no person wrote; the agent's "real" on a server-exception ticket is stored as this) or unsure, by
 whom and why, so that I can trust the Spam stage, correct it, and have my correction teach the filter.
 
 ## The Process

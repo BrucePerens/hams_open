@@ -269,7 +269,7 @@ class HelpdeskTicket(models.Model):
     # portal caller); written only by _triage_record_verdict() under the helpdesk service account. The reasons are
     # the agent's or the rules' own words, already filtered; no ticket text is copied here.
     triage_verdict = fields.Selection(
-        [("spam", "Spam"), ("phishing", "Phishing"), ("real", "A real request"), ("unsure", "Unsure")],
+        [("spam", "Spam"), ("phishing", "Phishing"), ("real", "A real request"), ("automated", "Automated report"), ("unsure", "Unsure")],
         string="Triage verdict", copy=False, index=True, readonly=True,
     )
     triage_verdict_source = fields.Selection(
@@ -1328,7 +1328,8 @@ class HelpdeskTicket(models.Model):
     # [@ANCHOR: hams_helpdesk:mcp_record_verdict]
     @public_rpc
     def mcp_record_verdict(self, verdict, reason):
-        """The external-AI triage agent's verdict on a ticket still in "new": spam, phishing, real or unsure, with the reasons
+        """The external-AI triage agent's verdict on a ticket still in "new": spam, phishing, real, automated (a report no
+        person wrote; "real" on a server-exception ticket is stored as this) or unsure, with the reasons
         recorded on the ticket and as an internal note (filtered like every note the agent writes). A verdict in
         ``_triage_quarantine_verdicts()`` also moves the ticket to the Spam stage (never deletes it, never mails the sender);
         any other verdict leaves it where it is. A ticket a person has moved out of the Spam stage is never judged again
@@ -1344,6 +1345,9 @@ class HelpdeskTicket(models.Model):
             raise UserError(_("A person moved this ticket out of the Spam stage; the triage agent does not judge it again."))
         if verdict not in dict(self._fields["triage_verdict"].selection):
             raise UserError(_("Unknown triage verdict."))
+        # A server-exception ticket is a machine's report, never a person's request (tickets 199-201 read "A real request").
+        if verdict == "real" and current["ticket_type"] == "server_exception":
+            verdict = "automated"
         visible = ut.sanitize_any(reason or "", 2000, "ai_note").plain
         text = ut.filter_ai_output(visible).text
         hd_env = self.env["zero_sudo.security.utils"]._get_service_env("hams_helpdesk.user_helpdesk_service")
