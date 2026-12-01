@@ -2,6 +2,7 @@
 # Copyright © HAMS project. AGPL-3.0-or-later.
 import json
 import logging
+import re
 from odoo import models, api, fields, _
 from odoo.exceptions import AccessError
 from ..utils import cache_plan, zone_settings_plan
@@ -40,13 +41,6 @@ DEFAULT_WAF_RULES = [
         "the live /web/database/manager screen unauthenticated (USABILITY_AUDIT_SIMULATED_HAM.md's "
         "2026-08-27 triage). Keeping the /odoo/database/* entries too in case a future Odoo "
         "upgrade reintroduces routes there.",
-    },
-    {
-        "sequence": 30,
-        "name": "API Scraper Protection",
-        "action": "managed_challenge",
-        "expression": '(http.request.uri.path contains "/api/v1/") and not cf.client.bot',
-        "description": "PERFORMANCE: Protects headless API routes from aggressive, unverified scrapers.",
     },
 ]
 
@@ -333,15 +327,20 @@ class CloudflareConfigManager(models.AbstractModel):
         token, zone_id = website._get_cloudflare_credentials()
         if not token or not zone_id:
             return False, f"Missing API credentials for {website.name}."
-        refusal = website._cloudflare_shared_zone_refusal()
-        if refusal:
-            return False, refusal
+        # A website in a shared zone (cloudflare_purge_hosts) may push only host-scoped rules, and only into a zone
+        # whose custom firewall ruleset is absent or is this website's own: it never replaces another domain's rules.
+        hosts = website._cloudflare_purge_hosts()
+        ruleset_name = f"Odoo WAF Rules - {website.name}"
+        if hosts and not all(re.fullmatch(r"[a-z0-9.-]+", h) for h in hosts):
+            return False, "REFUSED: cloudflare_purge_hosts holds a name that is not a plain host name; nothing was pushed."
 
         state, existing_ruleset = get_zone_ruleset_checked(
             "http_request_firewall_custom", token, zone_id
         )
         if state == "error":
             return False, f"REFUSED: the Cloudflare ruleset for {website.name} could not be read ({existing_ruleset}); nothing was pushed."
+        if hosts and state == "ok" and (existing_ruleset or {}).get("name") != ruleset_name:
+            return False, website._cloudflare_shared_zone_refusal()
 
         odoo_rules = self.env["cloudflare.waf.rule"].search(
             [("website_id", "=", website.id)], limit=1000
@@ -353,19 +352,20 @@ class CloudflareConfigManager(models.AbstractModel):
                 [dict(vals, website_id=website.id) for vals in DEFAULT_WAF_RULES]
             )
 
+        host_scope = "http.host in {%s}" % " ".join(f'"{h}"' for h in hosts)
         cf_rules_payload = []
         for r in odoo_rules:
             cf_rules_payload.append(
                 {
                     "action": r.action,
-                    "expression": r.expression,
+                    "expression": f"({host_scope}) and ({r.expression})" if hosts else r.expression,
                     "description": r.description or r.name,
                     "enabled": r.active,
                 }
             )
 
         ruleset_payload = {
-            "name": f"Odoo WAF Rules - {website.name}",
+            "name": ruleset_name,
             "kind": "zone",
             "phase": "http_request_firewall_custom",
             "rules": cf_rules_payload,
