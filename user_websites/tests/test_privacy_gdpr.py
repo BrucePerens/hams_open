@@ -143,7 +143,7 @@ class TestPrivacyGDPR(HamsHttpCase):
         # A GET (what another site can make the browser send) mints nothing; so does a POST without the CSRF token.
         self.assertEqual(self.url_open("/my/privacy/export.zip", allow_redirects=False).status_code, 405)
         self.assertEqual(
-            self.url_open("/my/privacy/export.zip", data={}, allow_redirects=False).status_code, 400,
+            self.url_open("/my/privacy/export.zip", data={"x": "1"}, allow_redirects=False).status_code, 400,
             "A POST without the CSRF token must be refused.",
         )
         self.assertIn('action="/my/privacy/export.zip"', self.url_open("/my/privacy").text)
