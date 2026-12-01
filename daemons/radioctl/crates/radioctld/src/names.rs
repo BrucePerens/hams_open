@@ -549,7 +549,9 @@ pub fn strength_db(description: &RigDescription, raw: u16) -> Option<i32> {
     match description.family {
         Family::ElecraftAscii => radioctl_protocols::elecraft::strength_db(raw),
         Family::IcomCiv => crate::strength_icom::strength_db(&description.id, raw),
-        Family::YaesuNewcat => crate::strength_yaesu::strength_db(&description.id, raw),
+        Family::YaesuNewcat | Family::YaesuLegacy => {
+            crate::strength_yaesu::strength_db(&description.id, raw)
+        }
         Family::KenwoodAscii => crate::strength_kenwood::strength_db(&description.id, raw),
         _ => None,
     }
@@ -802,8 +804,11 @@ mod tests {
         yaesu.family = Family::YaesuNewcat;
         yaesu.id = "yaesu-ft-991a".into();
         assert_eq!(strength_db(&yaesu, 130), Some(0), "S9 on the FT-991A");
-        yaesu.id = "yaesu-ft-450d".into();
-        assert_eq!(strength_db(&yaesu, 130), None, "no table for the FT-450D");
+        yaesu.id = "yaesu-ft-857d".into();
+        yaesu.family = Family::YaesuLegacy;
+        assert_eq!(strength_db(&yaesu, 9), None, "no table for the FT-857D");
+        yaesu.id = "yaesu-ft-817".into();
+        assert_eq!(strength_db(&yaesu, 9), Some(0), "S9 on the FT-817");
         let mut kenwood = ic.clone();
         kenwood.family = Family::KenwoodAscii;
         kenwood.id = "kenwood-ts-590s".into();

@@ -1,4 +1,5 @@
 # Rig description: Yaesu FT-857D (legacy five-byte CAT, schema 1). See crates/radioctl-core/src/rigfile.rs.
+# STRENGTH: not served. The 4-bit S-meter field of RX status has no printed scale in the manual and Hamlib 4.6.2 has none for this model.
 # Written from Yaesu's published operating manual (document, page and sha256 in each fact). No radio has been
 # connected, so every `verified` is unverified. Gaps: crates/radioctl-protocols/src/yaesu_legacy.rs.
 schema = 1
