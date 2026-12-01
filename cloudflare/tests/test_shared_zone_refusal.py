@@ -40,9 +40,6 @@ class TestSharedZoneRefusal(HamsTransactionCase):
                                                           "create_zone_ruleset")]
         reads.append(self.safe_patch(RL + "get_zone_ruleset_checked"))
         reads.append(self.safe_patch(CM + "update_zone_setting"))
-        ok, message = self.manager.action_push_waf_rules(website_id=self.website.id)
-        self.assertFalse(ok)
-        self.assertIn("shares its Cloudflare zone", message)
         for plan in (self.manager.plan_cache_rules(website_id=self.website.id),
                      self.manager.plan_zone_settings(website_id=self.website.id),
                      self.manager.plan_rate_limits(website_id=self.website.id)):
@@ -53,6 +50,34 @@ class TestSharedZoneRefusal(HamsTransactionCase):
         self.assertFalse(self.manager.action_push_rate_limits(website_id=self.website.id)[0])
         for mock in reads:
             mock.assert_not_called()
+
+    def test_waf_push_in_a_shared_zone_is_host_scoped_and_never_replaces_foreign_rules(self):
+        # Tests [@ANCHOR: cf_action_push_waf_rules]
+        self._share()
+        self.env["cloudflare.waf.rule"].search([("website_id", "=", self.website.id)]).unlink()
+        read = self.safe_patch(CM + "get_zone_ruleset_checked")
+        create = self.safe_patch(CM + "create_zone_ruleset", return_value=(True, "Created"))
+        update = self.safe_patch(CM + "update_zone_ruleset", return_value=(True, "Updated"))
+        push = lambda: self.manager.with_user(self.env["zero_sudo.security.utils"]._get_service_uid("cloudflare.user_cloudflare_waf")).action_push_waf_rules(
+            website_id=self.website.id)
+        # another domain's ruleset is there: refused, nothing written
+        read.return_value = ("ok", {"id": "r1", "name": "Somebody Else", "rules": []})
+        ok, message = push()
+        self.assertFalse(ok)
+        self.assertIn("shares its Cloudflare zone", message)
+        create.assert_not_called()
+        update.assert_not_called()
+        # none there: created, every rule limited to this website's hosts
+        read.return_value = ("absent", None)
+        self.assertTrue(push()[0])
+        rules = create.call_args[0][0]["rules"]
+        self.assertTrue(rules)
+        for rule in rules:
+            self.assertTrue(rule["expression"].startswith('(http.host in {"shared.example" "www.shared.example"}) and ('))
+        # our own ruleset is there: updated
+        read.return_value = ("ok", {"id": "r2", "name": "Odoo WAF Rules - Shared Zone Site", "rules": []})
+        self.assertTrue(push()[0])
+        update.assert_called_once()
 
     def test_the_zone_settings_wizard_refuses_to_apply(self):
         # Tests [@ANCHOR: cloudflare:COMM_website_shared_zone_refusal]
