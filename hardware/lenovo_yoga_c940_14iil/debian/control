@@ -19,7 +19,8 @@ Description: Lenovo Yoga C940-14IIL (81Q9) hardware support for Debian
  firmware (AX201), Smart Sound (SOF) audio firmware and UCM profiles, Intel
  graphics firmware, auto-rotate (iio-sensor-proxy), tablet mode
  (convertible-helper), power management (convertible-power plus this laptop's
- TLP settings) and readable GRUB text (grub-large-console).
+ TLP settings), GNOME touchpad defaults (tapping off, so a brushing thumb
+ does not click while typing) and readable GRUB text (grub-large-console).
  .
  The fingerprint reader (06cb:00be) has no free driver and cannot be made to
  work from the Debian archive; fprintd is only recommended.  See README.md.

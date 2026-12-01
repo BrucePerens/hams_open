@@ -7,6 +7,17 @@ case "$1" in
         if grep -q '^Lenovo Yoga C940-14IIL' /sys/class/dmi/id/product_version 2>/dev/null; then
             install -D -m 0644 /usr/share/lenovo-yoga-c940-14iil-support/20-lenovo-yoga-c940-14iil.conf \
                 /etc/tlp.d/20-lenovo-yoga-c940-14iil.conf
+            install -D -m 0644 /usr/share/lenovo-yoga-c940-14iil-support/dconf-50-lenovo-yoga-c940-14iil \
+                /etc/dconf/db/local.d/50-lenovo-yoga-c940-14iil
+            if [ ! -e /etc/dconf/profile/user ]; then
+                install -D -m 0644 /dev/null /etc/dconf/profile/user
+                printf 'user-db:user\nsystem-db:local\n' > /etc/dconf/profile/user
+            elif ! grep -q '^system-db:local' /etc/dconf/profile/user; then
+                printf 'system-db:local\n' >> /etc/dconf/profile/user
+            fi
+            if command -v dconf >/dev/null 2>&1; then
+                dconf update >/dev/null 2>&1 || true
+            fi
             if [ -d /run/systemd/system ] && command -v tlp >/dev/null 2>&1; then
                 tlp start >/dev/null 2>&1 || true
             fi

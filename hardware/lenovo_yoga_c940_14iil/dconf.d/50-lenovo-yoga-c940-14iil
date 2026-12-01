@@ -1,0 +1,9 @@
+# Installed by lenovo-yoga-c940-14iil-support on the Lenovo Yoga C940-14IIL: default GNOME touchpad settings for all
+# users (a user's own choices in Settings override them).  libinput's disable-while-typing on this machine ignores the
+# touchpad for only 0.2 s after a key, 0.5 s during continuous typing, and not at all for Ctrl/Alt shortcuts; GNOME 48
+# turns tap-to-click on by default, so a thumb brushing the pad a moment later is a click, and three brushes a triple
+# click that selects the whole field.  With tapping off, only a press of the clickpad clicks.
+# To undo: remove /etc/dconf/db/local.d/50-lenovo-yoga-c940-14iil and run dconf update.
+[org/gnome/desktop/peripherals/touchpad]
+tap-to-click=false
+disable-while-typing=true

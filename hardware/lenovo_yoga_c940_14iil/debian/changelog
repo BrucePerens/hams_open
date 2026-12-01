@@ -1,3 +1,14 @@
+lenovo-yoga-c940-14iil (1.2.0) unstable; urgency=medium
+
+  * support: GNOME touchpad defaults for this model in the local dconf
+    database (tap-to-click off, disable-while-typing on). libinput already
+    pairs the keyboard and touchpad for disable-while-typing, but ignores the
+    pad for only 0.2 s after a key (0.5 s while typing) and not after
+    Ctrl/Alt shortcuts; GNOME 48 turns tapping on, so a thumb brushing the
+    pad was a click and a triple brush selected the whole field.
+
+ -- Bruce Perens <bruce@perens.com>  Tue, 01 Dec 2026 00:30:00 +0000
+
 lenovo-yoga-c940-14iil (1.1.2) unstable; urgency=medium
 
   * support: battery conservation mode on by default (TLP
