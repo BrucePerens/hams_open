@@ -10,7 +10,7 @@ verified: virtual radioctl rig only, 2026-11-11
 
 # bench_radioctl_memory
 
-**radioctld serves no memory channels today (`RPRT -4`), so with it this tool reports that and changes nothing;** the rest of this page is what it does with a daemon that does. Selects the memory VFO (where the daemon accepts that) and channel `channel`, then reads the frequency and mode. A channel may hold a frequency outside the receive limits; the answer then carries a `warning`. Refused while the rig reports PTT on.
+radioctld recalls a channel by number on a rig whose description has the memory-channels capability (Elecraft MC, Icom 08) and answers `RPRT -11` on one without it; this reports that and changes nothing. Selects the memory VFO (where the daemon accepts that) and channel `channel`, then reads the frequency and mode. A channel may hold a frequency outside the receive limits; the answer then carries a `warning`. Refused while the rig reports PTT on.
 
 ## Arguments
 
