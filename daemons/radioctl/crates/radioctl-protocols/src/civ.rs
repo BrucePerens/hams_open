@@ -288,9 +288,11 @@ pub struct CivEngine {
     /// every mode read asks for.
     band: Receiver,
     scope: Option<ScopeAssembler>,
-    /// True between a PTT set and the next reply: some Xiegu radios answer it with `1C 00 <state>`
-    /// instead of `FB` (Hamlib's `x108g_set_ptt` comment), which counts as the acknowledgement.
-    awaiting_ptt_ack: bool,
+    /// The state a PTT set asked for, between the set and the next reply: some Xiegu radios answer
+    /// it with `1C 00 <state>` instead of `FB` (Hamlib's `x108g_set_ptt` comment), which counts as
+    /// the acknowledgement only when it echoes that state. A `1C 00` of the other state (the set's
+    /// reply lost, then a late read answer or a report) is the rig's state, never the ack.
+    awaiting_ptt_ack: Option<bool>,
     /// The tone flags (`16 42` tone, `16 43` tone squelch, `16 4B` DCS) as the last read of the
     /// tone mode has collected them; the mode is reported when the third arrives.
     tone_flags: [Option<bool>; 3],
@@ -325,7 +327,7 @@ impl CivEngine {
             filter_number: DEFAULT_FILTER_NUMBER,
             band: Receiver::Main,
             scope,
-            awaiting_ptt_ack: false,
+            awaiting_ptt_ack: None,
             tone_flags: [None; 3],
             tone_ack_first: false,
             tone_ack_extra: 0,
@@ -970,7 +972,10 @@ impl ProtocolEngine for CivEngine {
         if !self.desc.capabilities.has(op.required_capability()) {
             return Err(Self::unsupported("capability not in the rig description"));
         }
-        self.awaiting_ptt_ack = matches!(op, Op::SetPtt(_));
+        self.awaiting_ptt_ack = match op {
+            Op::SetPtt(on) => Some(*on),
+            _ => None,
+        };
         let ack = ReplyKind::Ack;
         if let Some(done) = self.encode_repeater(op) {
             return done;
@@ -1167,13 +1172,16 @@ impl CivEngine {
             return self.decode_scope(&frame.data);
         }
         let data = frame.data.as_slice();
-        let ptt_echo = frame.cmd == 0x1C && matches!(data, [0x00, _]);
-        if self.awaiting_ptt_ack && ptt_echo {
-            self.awaiting_ptt_ack = false;
+        let ptt_echo = match (frame.cmd, data) {
+            (0x1C, [0x00, state]) => Some(*state != 0),
+            _ => None,
+        };
+        if ptt_echo.is_some() && ptt_echo == self.awaiting_ptt_ack {
+            self.awaiting_ptt_ack = None;
             return Some(Inbound::Ack);
         }
         if matches!(frame.cmd, OK | NG) {
-            self.awaiting_ptt_ack = false;
+            self.awaiting_ptt_ack = None;
         }
         let observation = match (frame.cmd, data) {
             (OK, []) if self.tone_ack_first => {
@@ -2049,6 +2057,29 @@ mod tests {
         assert_eq!(
             e.feed(&reply(0xA4, 0x1C, &[0x00, 0x01]), T0),
             vec![Inbound::Observation(Observation::Ptt(true))]
+        );
+    }
+
+    // Tests [@ANCHOR: radioctl_civ_engine_decode]
+    // Tests [@ANCHOR: radioctl_civ_engine_encode]
+    /// A PTT set whose reply is lost leaves the echo awaited; a `1C 00` frame that then arrives
+    /// saying the OTHER state (a late answer to an abandoned read, a report of the rig) is not the
+    /// echo of the set: it is the rig's state, and it never acknowledges an unkey the rig did not take.
+    #[test]
+    fn a_ptt_frame_of_the_other_state_after_a_lost_reply_is_a_report_not_the_ack() {
+        let mut e = CivEngine::new(shipped("xiegu-g90")).expect("engine");
+        e.encode(&Op::SetPtt(false)).expect("unkey");
+        // The unkey's reply is lost; the rig then says it is keyed.
+        assert_eq!(
+            e.feed(&reply(0xA4, 0x1C, &[0x00, 0x01]), T0),
+            vec![Inbound::Observation(Observation::Ptt(true))],
+            "a frame saying keyed acknowledged the unkey and its state was dropped"
+        );
+        e.encode(&Op::SetPtt(true)).expect("key");
+        assert_eq!(
+            e.feed(&reply(0xA4, 0x1C, &[0x00, 0x00]), T0),
+            vec![Inbound::Observation(Observation::Ptt(false))],
+            "a frame saying unkeyed acknowledged the key-on and its state was dropped"
         );
     }
 
