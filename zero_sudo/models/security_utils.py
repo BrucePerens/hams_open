@@ -66,6 +66,7 @@ _DIRTY_KEY = "zero_sudo.service_check_dirty"
 
 
 def mark_service_check_dirty(cr):
+    # Verified by [@ANCHOR: zero_sudo:COMM_test_service_uid_verify_memo]
     """This transaction wrote a res.users / res.groups row: stop trusting the memo until the transaction ends."""
     cr.cache.pop(_VERIFIED_KEY, None)
     cr.cache[_DIRTY_KEY] = True
@@ -73,11 +74,13 @@ def mark_service_check_dirty(cr):
 
 
 def _reset_memo(cr):
+    # Verified by [@ANCHOR: zero_sudo:COMM_test_service_uid_verify_memo]
     cr.cache.pop(_VERIFIED_KEY, None)
     cr.cache.pop(_DIRTY_KEY, None)
 
 
 def _register_memo_reset(cr):
+    # Verified by [@ANCHOR: zero_sudo:COMM_test_service_uid_verify_memo]
     if not cr.cache.get("zero_sudo.memo_reset_registered"):
         cr.cache["zero_sudo.memo_reset_registered"] = True
 
