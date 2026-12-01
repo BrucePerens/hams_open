@@ -13,7 +13,8 @@ work: `firmware-iwlwifi` (AX201 Wi-Fi), `firmware-intel-misc` (AX201 Bluetooth `
 (Smart Sound DSP), `firmware-intel-graphics` (DMC), `alsa-ucm-conf`, `alsa-topology-conf`, `iio-sensor-proxy`, `bluez`. It
 recommends `thermald`, `bolt`, `v4l-utils`, `fprintd`, `libpam-fprintd`, `intel-media-va-driver`. Nothing is downloaded.
 It installs `/etc/tlp.d/20-lenovo-yoga-c940-14iil.conf` (governors, platform profile `low-power` on battery and
-`performance` on AC, both NVMe drives) and `/usr/lib/lenovo-yoga-c940-14iil-support/check-features` (read-only feature check).
+`performance` on AC, both NVMe drives), `/etc/dconf/db/local.d/50-lenovo-yoga-c940-14iil` (GNOME touchpad defaults: tapping off,
+disable-while-typing on; see Touchpad) and `/usr/lib/lenovo-yoga-c940-14iil-support/check-features` (read-only feature check).
 
 A Windows virtual machine for this laptop is a separate binary package from this source directory,
 `lenovo-yoga-c940-14iil-windows-vm` (see `windows-vm/README.md`); it is not part of this package.
@@ -37,7 +38,7 @@ Status: **verified** = evidence captured; **detected** = device and driver prese
 | Accelerometer / auto-rotate | detected | ISH sensor hub, `accel_3d`; `iio-sensor-proxy` reports `AccelerometerOrientation normal`. Whether the screen rotates correctly in tablet mode needs a human. No hwdb mount-matrix entry exists for this model; if the rotation is wrong, add one. |
 | Tablet-mode switch | detected | `Lenovo Yoga Tablet Mode Control switch` input device; events not triggered. |
 | Touchscreen, pen | detected | `Wacom HID 51E3 Finger` and `Pen` devices (`wacom`, `hid_multitouch`, libwacom 2.14). |
-| Touchpad | detected | `SYNA2B31:00 06CB:CD3E Touchpad`. |
+| Touchpad | verified | `SYNA2B31:00 06CB:CD3E Touchpad` (I2C HID, clickpad, no pressure or touch-size axes). Disable-while-typing works: libinput tags the i8042 keyboard internal and the I2C touchpad internal and logs `dwt activated with ... Touchpad<->AT Translated Set 2 keyboard`; GNOME's `disable-while-typing` is true. But libinput ignores the pad for only 0.2 s after a single key, 0.5 s during continuous typing, and not at all after Ctrl/Alt shortcuts, and GNOME 48 defaults `tap-to-click` to true, so a thumb brushing the pad a moment after typing clicked (moving the caret), and three brushes made a triple click that selected the whole field. This package therefore sets GNOME defaults tap-to-click off, disable-while-typing on (`/etc/dconf/db/local.d/50-lenovo-yoga-c940-14iil`); a user who turns tapping back on in Settings gets the stray clicks back. Evidence (2026-12-01, yoga1) in section Touchpad below. The `... Mouse` node (event4) is the HID mouse collection; it sent no events while idle and in touchpad mode it is normally silent. |
 | Thunderbolt 3 / USB-C | detected | `thunderbolt` bound, `bolt` recommended. One harmless `uid crc8 mismatch` at boot. Nothing plugged in. |
 | HDMI | detected | 3 DP connectors, 0 HDMI cable tested. |
 | Hot keys, Fn lock | detected | `Ideapad extra buttons`, `fn_lock` attribute. |
@@ -52,6 +53,28 @@ Batteries (2026-11-25, yoga1 and yoga2): both machines have aftermarket packs wh
 stop level may differ from 55-60% until the gauge has learned the cells. One calibration cycle (`sudo tlp setcharge 0 0 BAT1`, charge
 full, run down to the system's low-battery shutdown, recharge to full at once, then reboot to turn conservation back on) lets it learn. The earlier
 machine (bruce-yoga) reported 6.9 Wh against 60 Wh, the same kind of untrained gauge.
+
+## Touchpad
+
+Tested 2026-12-01 on yoga1 (libinput 1.28.1, GNOME 48.7, kernel 6.12.117), without touching Bruce's session: the touchpad and
+keyboard were cloned with `evemu-device` (same names, bus and axes) and a udev rule in `/run/udev/rules.d` put the clones on a
+separate seat (`ID_SEAT=seat_dwttest`), which GNOME (seat0) does not read; `libinput debug-events --udev seat_dwttest`
+watched them while a script wrote keys and taps. With tapping on (GNOME's default):
+
+| Case | Result |
+| --- | --- |
+| Tap, no typing | click |
+| Typing (6 keys, 0.12 s apart), tap 0.12 s or 0.4 s after the last key | suppressed (`palm detected (typing)`) |
+| Touch begins between keys | suppressed |
+| Typing, tap 0.7 s or 1.0 s after the last key | click |
+| Typing, triple tap 0.7 s after | three clicks (triple click: selects the field) |
+| One key, tap 0.3 s after | click |
+| Ctrl+key six times, tap 0.12 s after | click (shortcuts do not trigger disable-while-typing) |
+
+The same script with tapping off: no button event in any case. libinput has no quirk for the typing timeout, and the pairing
+needs none (`libinput quirks list` shows only `AttrKeyboardIntegration=internal` on the keyboard and nothing for the touchpad), so
+the fix is the GNOME default, not a quirk or a service. The dconf default reaches a running GNOME session only after a log out and
+in, because GNOME reads `/etc/dconf/profile/user` (created by this package when missing) when the session starts.
 
 ## Fingerprint
 
