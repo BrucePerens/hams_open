@@ -3,6 +3,7 @@
 
 from odoo import _, api, fields, models
 from odoo.exceptions import AccessError, UserError
+from odoo.fields import Domain
 from odoo.tools import html2plaintext
 from odoo.addons.zero_sudo.daemon.ssrf_safe_fetch import (
     SSRFValidationError,
@@ -1432,6 +1433,36 @@ class HelpdeskTicket(models.Model):
         if current["stage"] != "new" or current["ticket_type"] == "server_exception":
             raise UserError(_("Only a ticket in the New stage can be marked as spam by the triage agent."))
         return self.mcp_record_verdict("spam", reason)
+
+    # [@ANCHOR: hams_helpdesk:mcp_related_exceptions]
+    @public_rpc
+    def mcp_related_exceptions(self):
+        """For the external-AI triage server: the server-exception fingerprints with the same exception, innermost frame and
+        module as this ticket's own (the fingerprint minus the route), oldest first, at most 20. Each row is ids, counts,
+        times, the source and the ticket stage only; no route, frame or trace text. A ticket with no fingerprint gives []."""
+        self.ensure_one()
+        self._require_triage_caller()
+        self.read(["ticket_type"])  # the caller's own ir.rule allow-list decides whether this ticket exists for it
+        hd_env = self.env["zero_sudo.security.utils"]._get_service_env("hams_helpdesk.user_helpdesk_service")
+        fingerprints = hd_env["hams_helpdesk.exception.fingerprint"]
+        own = fingerprints.search([("ticket_id", "=", self.id)])
+        if not own:
+            return []
+        domain = Domain.OR(
+            Domain("exc_type", "=", f.exc_type) & Domain("frame", "=", f.frame) & Domain("module", "=", f.module) for f in own
+        )
+        return [
+            {
+                "ticket_id": row.ticket_id.id or False,
+                "this_ticket": row.ticket_id.id == self.id,
+                "ticket_stage": row.ticket_stage or False,
+                "source": row.source or False,
+                "occurrences": row.occurrence_count,
+                "first_seen": fields.Datetime.to_string(row.first_seen),
+                "last_seen": fields.Datetime.to_string(row.last_seen),
+            }
+            for row in fingerprints.search(domain, order="first_seen asc, id asc", limit=20)
+        ]
 
     @public_rpc
     def mcp_safe_read(self, max_chars=0):
