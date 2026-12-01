@@ -1,0 +1,10 @@
+[Unit]
+Description=Warn when the camera is used with the camera shutter closed
+Documentation=file:///usr/share/doc/lenovo-yoga-c940-14iil-support/README.md
+
+[Service]
+ExecStart=/usr/lib/lenovo-yoga-c940-14iil-support/camera-shutter-watch
+Restart=on-failure
+
+[Install]
+WantedBy=multi-user.target
