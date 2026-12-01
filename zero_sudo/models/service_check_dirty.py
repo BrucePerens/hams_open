@@ -3,7 +3,6 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """Any ORM write to res.users or res.groups ends the per-transaction memo of the service-account check.
 
-[@ANCHOR: zero_sudo:service_check_dirty_hooks]
 `zero_sudo.models.security_utils` memoises a passed `zero_sudo_verify_service_uid` per transaction. The verdict reads
 res_users, res_groups_users_rel and res_groups_implied_rel, which only these two models write, so any write, flush
 or delete on them marks the transaction dirty and `_get_service_uid` runs the live check from then on."""
@@ -17,14 +16,17 @@ class _MarksServiceCheckDirty(models.AbstractModel):
     _description = "Marks the service-account check memo dirty on writes"
 
     def write(self, vals):
+        # [@ANCHOR: zero_sudo:svc_check_dirty_write]
         mark_service_check_dirty(self.env.cr)
         return super().write(vals)
 
     def _write_multi(self, vals_list):
+        # [@ANCHOR: zero_sudo:svc_check_dirty_write_multi]
         mark_service_check_dirty(self.env.cr)
         return super()._write_multi(vals_list)
 
     def unlink(self):
+        # [@ANCHOR: zero_sudo:svc_check_dirty_unlink]
         mark_service_check_dirty(self.env.cr)
         return super().unlink()
 

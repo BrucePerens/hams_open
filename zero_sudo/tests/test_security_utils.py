@@ -269,7 +269,12 @@ class TestSecurityUtils(HamsTransactionCase):
     def test_service_uid_verify_runs_once_per_transaction(self):
         # [@ANCHOR: zero_sudo:COMM_test_service_uid_verify_memo]
         # Tests [@ANCHOR: zero_sudo:COMM_get_service_uid_sql_verify]
-        # Tests [@ANCHOR: zero_sudo:service_check_dirty_hooks]
+        # Tests [@ANCHOR: zero_sudo:svc_check_mark_dirty]
+        # Tests [@ANCHOR: zero_sudo:svc_check_reset_memo]
+        # Tests [@ANCHOR: zero_sudo:svc_check_register_reset]
+        # Tests [@ANCHOR: zero_sudo:svc_check_dirty_write]
+        # Tests [@ANCHOR: zero_sudo:svc_check_dirty_write_multi]
+        # Tests [@ANCHOR: zero_sudo:svc_check_dirty_unlink]
         utils = self.env["zero_sudo.security.utils"]
         xml_id = "zero_sudo.mail_service_internal"
         utils._get_service_uid(xml_id)
@@ -277,7 +282,6 @@ class TestSecurityUtils(HamsTransactionCase):
         self.assertEqual(self._verify_calls(lambda: [utils._get_service_uid(xml_id) for _ in range(20)]), 1)
 
     def test_service_uid_memo_never_serves_a_stale_grant(self):
-        # Tests [@ANCHOR: zero_sudo:service_check_dirty_hooks]
         utils = self.env["zero_sudo.security.utils"]
         xml_id = "zero_sudo.mail_service_internal"
         user = self.env.ref(xml_id)
