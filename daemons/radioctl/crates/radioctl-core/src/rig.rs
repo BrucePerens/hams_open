@@ -1645,12 +1645,13 @@ impl<E: ProtocolEngine, T: Transport> Actor<E, T> {
         // owns the station interlock (DESIGN decision 19; the relay refuses an unknown state too).
         // A memory recall tunes the rig to the channel: while keyed it would move the transmit
         // frequency past every band check, so it is refused the same way.
-        if matches!(op, Op::SetLevel(Level::Antenna, _) | Op::SetMemoryChannel(_))
-            && matches!(
-                guard(&self.shared.cache).get(&Field::Ptt).map(|e| e.value),
-                Some(Observation::Ptt(true))
-            )
-        {
+        if matches!(
+            op,
+            Op::SetLevel(Level::Antenna, _) | Op::SetMemoryChannel(_)
+        ) && matches!(
+            guard(&self.shared.cache).get(&Field::Ptt).map(|e| e.value),
+            Some(Observation::Ptt(true))
+        ) {
             let what = if matches!(op, Op::SetMemoryChannel(_)) {
                 "a memory channel is not recalled while the rig is keyed"
             } else {
