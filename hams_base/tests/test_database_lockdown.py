@@ -1,5 +1,6 @@
 # -*- coding: utf-8 -*-
 import json
+import logging
 from types import SimpleNamespace
 
 from werkzeug.exceptions import BadRequest
@@ -106,6 +107,20 @@ class TestScrubErrorBody(HamsTransactionCase):
             dispatcher.handle_error(self._raised(UserError, "fine to show"))
         self.assertEqual(seen["body"]["message"], "fine to show")
         self.assertEqual(seen["body"]["debug"], "")
+
+
+@tagged("post_install", "-at_install")
+class TestDatabaseManagerRouteRegistration(HamsTransactionCase):
+    """Odoo logs a warning per worker for every overriding endpoint that is not itself decorated by @route()."""
+
+    def test_overrides_are_decorated(self):
+        # Tests [@ANCHOR: hams_base_database_lockdown_database_manager_lockdown]
+        with self.assertLogs("odoo.http", "WARNING") as captured:
+            # assertLogs needs one record; this is the canary and is filtered out below.
+            logging.getLogger("odoo.http").warning("canary")
+            list(http._generate_routing_rules(["web", "hams_base"], nodb_only=False))
+        ours = [m for m in captured.output if "database_lockdown" in m]
+        self.assertEqual(ours, [])
 
 
 @tagged("post_install", "-at_install")
