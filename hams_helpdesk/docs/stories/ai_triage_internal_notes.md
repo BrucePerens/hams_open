@@ -51,3 +51,17 @@ records the verdict but leaves the ticket in New).
 **Status:** Verified by `test_10_the_triage_agent_reads_and_notes_a_server_exception_ticket_but_cannot_quarantine_it`
 (tests/test_helpdesk_ai_triage_external.py) and `test_01b_a_server_exception_ticket_wakes_the_triage_agent_too`
 (tests/test_triage_wakeup.py).
+
+## The triage agent sees whether a server exception has happened before
+
+Tickets 170 and 201 (2026-12-01) were the same `SerializationFailure` in `website_visitor._upsert_visitor` on two routes, so
+two fingerprints and two tickets; the agent saw only 201's single occurrence and called it a one-off. `mcp_related_exceptions()`
+on a server-exception ticket returns every fingerprint with the same exception, innermost frame and module as the ticket's own
+(the fingerprint without the route), oldest first, at most 20: the ticket id, its stage, the source, the occurrence count and the
+first and last time seen, and which row is this ticket. Nothing else: no route, frame or trace text, so no browser- or
+relay-supplied string reaches the model unfiltered by this path. The ticket is read under the caller's own allow-list first and
+only the triage account, helpdesk staff and the superuser may call it; the fingerprints are then read as the helpdesk service
+account, since the triage account has no access to that model [@ANCHOR: hams_helpdesk:mcp_related_exceptions].
+
+**Status:** Verified by `test_same_exception_and_frame_on_another_route_is_listed_with_counts`
+(tests/test_triage_related_exceptions.py).
