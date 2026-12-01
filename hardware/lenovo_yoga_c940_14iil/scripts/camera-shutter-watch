@@ -1,0 +1,111 @@
+#!/usr/bin/python3
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""Warn when a program opens the camera while the camera shutter switch is closed.
+
+A closed shutter cuts the sensor: the stream starts but no frame ever arrives.  uvcvideo keeps per-stream
+statistics in debugfs (usb/uvcvideo/<bus>-<dev>-<interface>/stats, "frames:" line) and the streaming interface
+leaves alternate setting 0 while a stream runs.  This watches both, never opening the camera itself.  One
+notification per stream, only when a stream is active and its frame count has not moved for WAIT seconds.
+"""
+import os
+import pwd
+import re
+import subprocess
+import sys
+import time
+
+SYS = "/sys"
+DEBUGFS = "/sys/kernel/debug"
+WAIT = 3.0
+MESSAGE = "The camera shutter is closed — slide the switch to use the camera"
+
+
+def _read(path):
+    try:
+        with open(path) as f:
+            return f.read().strip()
+    except OSError:
+        return None
+
+
+def active_streams(sys_root=SYS, debugfs=DEBUGFS):
+    """Return {stream key: frame count} for each uvcvideo stream that is running now."""
+    out = {}
+    drv = os.path.join(sys_root, "bus/usb/drivers/uvcvideo")
+    try:
+        names = os.listdir(drv)
+    except OSError:
+        return out
+    for name in names:
+        intf = os.path.realpath(os.path.join(drv, name))
+        alt = _read(os.path.join(intf, "bAlternateSetting"))
+        if alt is None or not alt.isdigit() or int(alt) == 0:
+            continue
+        dev = os.path.dirname(intf)
+        bus, num, ifn = (_read(os.path.join(dev, "busnum")), _read(os.path.join(dev, "devnum")),
+                         _read(os.path.join(intf, "bInterfaceNumber")))
+        if None in (bus, num, ifn):
+            continue
+        key = "%d-%d-%d" % (int(bus), int(num), int(ifn, 16))
+        m = re.search(r"^frames:\s+(\d+)", _read(os.path.join(debugfs, "usb/uvcvideo", key, "stats")) or "", re.M)
+        if m:
+            out[key] = int(m.group(1))
+    return out
+
+
+class Shutter:
+    """Decide when to warn.  step() takes the active streams and the time; returns the keys to warn about."""
+
+    def __init__(self, wait=WAIT):
+        self.wait = wait
+        self.seen = {}  # key -> [frames at first sight, time first seen, done]
+
+    def step(self, streams, now):
+        for key in list(self.seen):
+            if key not in streams:
+                del self.seen[key]
+        warn = []
+        for key, frames in streams.items():
+            st = self.seen.setdefault(key, [frames, now, False])
+            if st[2]:
+                continue
+            if frames != st[0]:
+                st[2] = True  # frames arrived: the shutter is open
+            elif now - st[1] >= self.wait:
+                st[2] = True
+                warn.append(key)
+        return warn
+
+
+def graphical_users():
+    """(user name, uid) of each active graphical login session."""
+    out = []
+    ls = subprocess.run(["loginctl", "list-sessions", "--no-legend"], capture_output=True, text=True).stdout
+    for line in ls.splitlines():
+        sid = line.split()[0]
+        p = subprocess.run(["loginctl", "show-session", sid, "-p", "Type", "-p", "Active", "-p", "Name", "-p", "User"],
+                           capture_output=True, text=True).stdout
+        f = dict(x.split("=", 1) for x in p.splitlines() if "=" in x)
+        if f.get("Active") == "yes" and f.get("Type") in ("x11", "wayland"):
+            out.append((f["Name"], int(f["User"])))
+    return out
+
+
+def notify():
+    for name, uid in graphical_users():
+        bus = "unix:path=/run/user/%d/bus" % uid
+        subprocess.run(["runuser", "-u", name, "--", "env", "DBUS_SESSION_BUS_ADDRESS=" + bus, "notify-send",
+                        "--app-name=Camera", "--icon=camera-off-symbolic", "Camera shutter closed", MESSAGE],
+                       check=False)
+
+
+def main():
+    shutter = Shutter()
+    while True:
+        if shutter.step(active_streams(), time.monotonic()):
+            notify()
+        time.sleep(1)
+
+
+if __name__ == "__main__":
+    sys.exit(main())
