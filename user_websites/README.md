@@ -278,7 +278,7 @@ This section ensures all module functions and their developer usage are thorough
     *   `create_blog_post()`, `blog_post_edit()`, `blog_post_edit_submit()`: New-post creation and the owner-only post edit form (`/blog_post/edit/<post_id>`).
     *   `documentation()`: Redirects to the module's published knowledge article.
     *   `community_directory()`: Renders `/community`.
-    *   `privacy_dashboard()`, `privacy_export()`, `privacy_export_zip()`, `privacy_delete_content()`, `privacy_erased()`: GDPR endpoints (`privacy_export_zip()` mints a short-lived, single-use token and redirects to the separate GDPR export download service at `/api/v1/gdpr_export/download`).
+    *   `privacy_dashboard()`, `privacy_export()`, `privacy_export_zip()`, `privacy_delete_content()`, `privacy_erased()`: GDPR endpoints (`privacy_export_zip()` (POST with the CSRF token, from a button on the privacy page) mints a short-lived, single-use token and redirects to the separate GDPR export download service at `/api/v1/gdpr_export/download`).
     *   `submit_appeal()`: Handler for moderation appeals.
     *   `pending_reports()`: Plain HTTP GET endpoint returning JSON, used by the admin toast notifications.
     *   `subscribe()`, `unsubscribe()`: Handlers for weekly digest opt-in/opt-out.
