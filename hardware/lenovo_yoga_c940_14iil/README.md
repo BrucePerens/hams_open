@@ -25,7 +25,7 @@ Status: **verified** = evidence captured; **detected** = device and driver prese
 
 | Feature | Status | Evidence / notes |
 | --- | --- | --- |
-| Camera (Bison 5986:2115, UVC) | verified | `ffmpeg -f v4l2 ... /dev/video0` gave a 1280x720 frame of a real scene (mean luma 126, viewed). `uvcvideo`, PipeWire lists it. Needs no extra package. The `camera_power` switch of ideapad-laptop reads 0. |
+| Camera (Bison 5986:2115, UVC) | verified | `ffmpeg -f v4l2 ... /dev/video0` gave a 1280x720 frame of a real scene (mean luma 126, viewed). `uvcvideo`, PipeWire lists it. Needs no extra package. The `camera_power` switch of ideapad-laptop reads 0 either way and does not reflect the shutter. The camera shutter switch electronically cuts the sensor: with it to the right the camera enumerates and starts streaming but delivers zero frames; slide it to the LEFT. `check-features` captures frames to tell the two apart. |
 | Fingerprint (Synaptics 06cb:00be) | **not working** | Not supported by libfprint 1.94.9 (Debian 13) nor by upstream master (1.94.100, 2026-09-02); adding the id to the synaptics driver was tried and fails. Details in section Fingerprint below. |
 | Wi-Fi AX201 | verified | `iwlwifi` loaded firmware 77 (`Qu-c0-hr-b0-77.ucode`), associated to the home AP. `iwl-debug-yoyo.bin` "failed to load" lines are optional-file noise. |
 | Bluetooth AX201 | verified | `ibt-19-32-4.sfi` loaded, `bluetoothctl list` shows the controller. Pairing a device not tried. |

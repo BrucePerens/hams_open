@@ -24,7 +24,15 @@ if [ "$(id -u)" = 0 ]; then
     else
         fail "microphone array"
     fi
-    [ -c /dev/video0 ] && ok "camera /dev/video0 ($(cat /sys/class/video4linux/video0/name))" || fail "camera"
+    if [ ! -c /dev/video0 ]; then
+        fail "camera"
+    elif ! command -v v4l2-ctl >/dev/null; then
+        warn "camera /dev/video0 present; install v4l-utils to test frames"
+    elif timeout 5 v4l2-ctl -d /dev/video0 --stream-mmap --stream-count=3 --stream-to=/dev/null >/dev/null 2>&1; then
+        ok "camera OK (frames received)"
+    else
+        fail "camera present but no frames: the camera shutter switch is closed; slide it to the LEFT"
+    fi
 else
     warn "run as root for the microphone check"
 fi
