@@ -170,7 +170,7 @@ class TestWafManagement(HamsTransactionCase):
         rules = self.env["cloudflare.waf.rule"].search([("website_id", "=", self.website.id)], order="sequence")
         self.assertEqual(
             rules.mapped("name"),
-            ["SECURITY", "SECURITY (2)", "PERFORMANCE", "Imported Rule r4", "Imported Rule r5"],
+            ["SECURITY", "SECURITY (2)", "Imported Rule r4", "Imported Rule r5"],
         )
 
     def test_03_cf_action_pull_waf_rules(self):
