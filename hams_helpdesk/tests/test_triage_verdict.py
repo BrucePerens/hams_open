@@ -73,6 +73,21 @@ class TestTriageVerdict(HamsTransactionCase):
             self.assertIn("AI triage verdict", note.body)
             self.assertTrue(note.subtype_id.internal)
 
+    def test_02b_an_automated_report_is_labelled_as_one_not_as_a_persons_request(self):
+        # Tests [@ANCHOR: hams_helpdesk:mcp_record_verdict]
+        # Tickets 199-201 (2026-12-01): every server exception read "AI triage verdict (A real request)".
+        ticket = self.Ticket.with_user(self.env.ref("base.user_admin")).create(
+            {"name": "Server exception: SerializationFailure", "description": "<p>trace</p>", "ticket_type": "server_exception"}
+        )
+        self._agent(ticket).mcp_record_verdict("real", "Automated server exception, not a person")
+        self.assertEqual((ticket.stage, ticket.triage_verdict), ("new", "automated"), "real on a server exception is stored as automated")
+        note = ticket.message_ids.sorted(key=lambda m: m.id)[-1]
+        self.assertIn("AI triage verdict (Automated report)", note.body)
+        self.assertEqual(ticket.notify_state, "sent", "an automated report releases the notification like a real request")
+        general = self._ticket("A mailed-in automated report")
+        self._agent(general).mcp_record_verdict("automated", "A monitoring service's alert mail")
+        self.assertEqual((general.stage, general.triage_verdict), ("new", "automated"))
+
     def test_03_which_verdicts_quarantine_is_a_setting(self):
         # Tests [@ANCHOR: hams_helpdesk:triage_quarantine_verdicts]
         # Tests [@ANCHOR: hams_helpdesk:mcp_record_verdict]
