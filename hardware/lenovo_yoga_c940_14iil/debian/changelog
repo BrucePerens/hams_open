@@ -1,3 +1,12 @@
+lenovo-yoga-c940-14iil (1.2.1) unstable; urgency=medium
+
+  * support: check-features now captures frames from the camera (v4l2-ctl,
+    5 s timeout) instead of only testing for /dev/video0. With the camera
+    shutter switch closed the sensor is cut and the camera streams zero
+    frames; it reports that and says to slide the switch to the other position.
+
+ -- Bruce Perens <bruce@perens.com>  Tue, 01 Dec 2026 12:00:00 +0000
+
 lenovo-yoga-c940-14iil (1.2.0) unstable; urgency=medium
 
   * support: GNOME touchpad defaults for this model in the local dconf
