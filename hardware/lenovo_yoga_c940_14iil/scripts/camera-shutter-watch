@@ -17,6 +17,7 @@ import time
 SYS = "/sys"
 DEBUGFS = "/sys/kernel/debug"
 WAIT = 3.0
+NOTIFY_TIMEOUT = 5
 MESSAGE = "The camera shutter is closed — slide the switch to use the camera"
 
 
@@ -94,9 +95,12 @@ def graphical_users():
 def notify():
     for name, uid in graphical_users():
         bus = "unix:path=/run/user/%d/bus" % uid
-        subprocess.run(["runuser", "-u", name, "--", "env", "DBUS_SESSION_BUS_ADDRESS=" + bus, "notify-send",
-                        "--app-name=Camera", "--icon=camera-off-symbolic", "Camera shutter closed", MESSAGE],
-                       check=False)
+        try:  # a session bus that accepts but never answers must not stop the watcher loop
+            subprocess.run(["runuser", "-u", name, "--", "env", "DBUS_SESSION_BUS_ADDRESS=" + bus, "notify-send",
+                            "--app-name=Camera", "--icon=camera-off-symbolic", "Camera shutter closed", MESSAGE],
+                           check=False, timeout=NOTIFY_TIMEOUT)
+        except subprocess.TimeoutExpired:
+            pass
 
 
 def main():
