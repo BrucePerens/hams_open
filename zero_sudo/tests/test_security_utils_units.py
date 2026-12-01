@@ -19,6 +19,7 @@ from odoo import models
 from odoo.exceptions import AccessError, UserError
 from odoo.tests import tagged
 from odoo.tests.common import BaseCase
+from odoo.tools.misc import Callbacks
 from odoo.addons.zero_sudo.tests.common import SafePatchMixin
 
 from odoo.addons.zero_sudo.models import security_utils as su
@@ -121,6 +122,9 @@ class FakeCursor:
         self._fetchone, self._fetchall = fetchone, list(fetchall)
         self.savepoints = []
         self.order = []
+        self.cache = {}
+        self.postcommit = Callbacks()
+        self.postrollback = Callbacks()
 
     def execute(self, sql, params=None):
         self.order.append("execute")
@@ -255,6 +259,31 @@ class TestSecurityUtilsUnits(SafePatchMixin, BaseCase):
         self.assertEqual(_utils(cursor)._get_service_uid("m.x"), 11)
         self.assertEqual(cursor.executed, [("SELECT zero_sudo_verify_service_uid(%s, %s)", (11, "m.x"))])
         self.assertEqual(cursor.savepoints, [False])
+
+    def test_service_uid_hit_is_verified_once_per_transaction_until_a_write_or_the_transaction_ends(self):
+        self._cache({("db1", "m.x"): 11})
+        cursor = FakeCursor(dbname="db1")
+        util = _utils(cursor)
+        for _ in range(3):
+            self.assertEqual(util._get_service_uid("m.x"), 11)
+        self.assertEqual(len(cursor.executed), 1)
+        su.mark_service_check_dirty(cursor)  # a res.users / res.groups write
+        for _ in range(3):
+            util._get_service_uid("m.x")
+        self.assertEqual(len(cursor.executed), 4)  # live every time, nothing memoised after the write
+        cursor.postrollback.run()  # the transaction ended
+        util._get_service_uid("m.x")
+        util._get_service_uid("m.x")
+        self.assertEqual(len(cursor.executed), 5)
+
+    def test_service_uid_failed_check_is_never_memoised(self):
+        self._cache({("db1", "m.x"): 11})
+        cursor = FakeCursor(dbname="db1", fetchone=psycopg2.errors.RaiseException("disabled"))
+        util = _utils(cursor)
+        for _ in range(2):
+            with self.assertRaises(AccessError):
+                util._get_service_uid("m.x")
+        self.assertEqual(len(cursor.executed), 2)
 
     def test_service_uid_hit_with_a_falsy_uid_is_still_a_hit(self):
         self._cache({("db1", "m.x"): 0})

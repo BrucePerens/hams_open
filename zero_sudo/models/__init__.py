@@ -13,5 +13,6 @@ from . import ir_module_module
 from . import kv
 from . import noisy_table
 from . import res_users
+from . import service_check_dirty
 from . import security_log
 from . import security_utils
