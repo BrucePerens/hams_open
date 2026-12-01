@@ -664,3 +664,28 @@ async fn a_plain_frequency_read_reports_the_transmit_frequency_while_keyed_in_sp
     b.write_all(b"FA;").await.expect("write");
     assert_eq!(read_n(&mut b, 14).await, b"FA00014060000;");
 }
+
+// Tests [@ANCHOR: radioctl_splitter_send_cw]
+// Tests [@ANCHOR: radioctl_splitter_key]
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_morse_the_rig_refuses_gives_back_the_claim_it_just_made() {
+    let (rig, control) = virtual_kx3().await;
+    let splitter = splitter(&rig, civ(false));
+    let mut a = client(&splitter);
+    let mut b = client(&splitter);
+    // The gate is closed: the message is refused, and A must not be left owning the transmitter.
+    a.write_all(&[0xFE, 0xFE, 0x94, 0xE0, 0x17, b'C', b'Q', 0xFD])
+        .await
+        .expect("write");
+    assert_eq!(read_n(&mut a, 6).await, NG);
+    assert_eq!(splitter.ptt_owner(), None, "a refused Morse claims nothing");
+    assert!(control.state().cw_sent.is_empty());
+    // Once the gate opens, B keys at once and unkeys; the virtual rig ends unkeyed.
+    rig.open_transmit_gate(TransmitPermit::new("test: virtual rig only"));
+    b.write_all(&PTT_ON).await.expect("write");
+    assert_eq!(read_n(&mut b, 6).await, OK);
+    wait_for(|| control.state().ptt).await;
+    b.write_all(&PTT_OFF).await.expect("write");
+    assert_eq!(read_n(&mut b, 6).await, OK);
+    wait_for(|| !control.state().ptt && splitter.ptt_owner().is_none()).await;
+}
