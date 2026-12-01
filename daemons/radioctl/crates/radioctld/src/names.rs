@@ -796,8 +796,8 @@ mod tests {
         assert_eq!(strength_db(&kx, 16), None);
         assert_eq!(strength_db(&ic, 120), Some(0), "S9 on the IC-7300");
         let mut other = ic.clone();
-        other.id = "icom-ic-7000".into();
-        assert_eq!(strength_db(&other, 120), None, "no printed table");
+        other.id = "icom-ic-905".into();
+        assert_eq!(strength_db(&other, 120), None, "no table");
         let mut yaesu = ic.clone();
         yaesu.family = Family::YaesuNewcat;
         yaesu.id = "yaesu-ft-991a".into();

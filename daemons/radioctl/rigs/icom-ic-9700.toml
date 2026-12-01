@@ -1,4 +1,5 @@
 # Rig description: Icom IC-9700 over CI-V (schema 1). See crates/radioctl-core/src/rigfile.rs for the format.
+# STRENGTH (S-meter, dB relative to S9): the three points (0000 S0, 0120 S9, 0241 S9+60) printed in the Icom CI-V reference guide for this model, command 15 02; straight line between them; crates/radioctld/src/strength_icom.rs. Unverified on a radio.
 # Everything here is UNVERIFIED: no radio has been connected. Icom's published CI-V guide was NOT used (its
 # download terms forbid reuse of its data); the facts come from Hamlib 4.6.2 source, read for facts only,
 # with the file and function named in each fact below. Gaps are listed in crates/radioctl-protocols/src/civ.rs.

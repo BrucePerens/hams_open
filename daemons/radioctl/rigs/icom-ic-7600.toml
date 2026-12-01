@@ -1,4 +1,5 @@
 # Rig description: Icom IC-7600 over CI-V (schema 1). See crates/radioctl-core/src/rigfile.rs for the format.
+# STRENGTH (S-meter, dB relative to S9): the three points (0000 S0, 0120 S9, 0241 S9+60) printed in the Icom CI-V reference guide for this model, command 15 02; straight line between them; crates/radioctld/src/strength_icom.rs. Unverified on a radio.
 # Everything here is UNVERIFIED until a volunteer confirms it (docs/VOLUNTEER_TESTING.md): no radio has been connected.
 # Icom's manual (where a copy could be read, see the facts marked manual-checked) was read for facts only, under Bruce Perens' decision of 2026-10-31; other facts come from Hamlib 4.6.2
 # (rigs/icom/ic7600.c, read for facts only, and `rigctl -m 3063 --dump-caps` output), named in each fact below.
