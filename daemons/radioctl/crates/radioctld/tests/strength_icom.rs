@@ -19,7 +19,7 @@ use radioctl_protocols::virtual_rig::PanelChange;
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn icom_rigs_serve_strength_from_the_printed_s_meter_points() {
     // (description file, raw reading, decibels relative to S9)
-    let cases: [(&str, u16, i32); 16] = [
+    let cases: [(&str, u16, i32); 27] = [
         ("icom-ic-7300.toml", 0, -54),
         ("icom-ic-7300.toml", 120, 0),
         ("icom-ic-7300.toml", 241, 60),
@@ -36,6 +36,18 @@ async fn icom_rigs_serve_strength_from_the_printed_s_meter_points() {
         ("icom-ic-9700.toml", 241, 60),
         ("icom-ic-7600.toml", 120, 0),
         ("icom-ic-7851.toml", 241, 60),
+        // No guide here: Hamlib 4.6.2's per-model points.
+        ("icom-ic-7100.toml", 120, 0),
+        ("icom-ic-7200.toml", 241, 60),
+        ("icom-ic-7700.toml", 0, -54),
+        ("icom-ic-7410.toml", 124, 0),
+        ("icom-ic-7410.toml", 246, 60),
+        ("icom-ic-7000.toml", 120, -6),
+        ("icom-ic-7000.toml", 255, 63),
+        ("icom-ic-756pro.toml", 124, 4),
+        ("icom-ic-756proiii.toml", 0, -60),
+        ("icom-ic-751.toml", 129, 0),
+        ("icom-ic-751.toml", 255, 60),
     ];
     for (file, raw, want) in cases {
         let daemon = start(&config_text("", "rig", file, false, false)).await;
@@ -62,9 +74,9 @@ async fn icom_rigs_serve_strength_from_the_printed_s_meter_points() {
 // Tests [@ANCHOR: radioctld_strength_icom_db]
 // Tests [@ANCHOR: radioctld_names_served_levels]
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn an_icom_rig_without_a_printed_scale_does_not_serve_strength() {
-    // The IC-7000's table is not in the manuals here: STRENGTH stays unserved.
-    let daemon = start(&config_text("", "rig", "icom-ic-7000.toml", false, false)).await;
+async fn an_icom_rig_without_a_table_does_not_serve_strength() {
+    // The IC-905 has no table in the manuals here or in Hamlib: STRENGTH stays unserved.
+    let daemon = start(&config_text("", "rig", "icom-ic-905.toml", false, false)).await;
     let mut client = Client::connect(&daemon).await;
     assert_eq!(client.ask("l STRENGTH").await, "RPRT -11\n");
     daemon.stop().await;
