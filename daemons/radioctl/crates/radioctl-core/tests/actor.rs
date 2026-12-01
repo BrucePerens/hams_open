@@ -1741,3 +1741,39 @@ async fn the_antenna_changes_not_while_the_rig_is_known_keyed() {
     assert_eq!(control.state().levels.get(&Level::Antenna), Some(&2));
     handle.set_ptt(false).await.expect("unkey");
 }
+
+// Tests [@ANCHOR: radioctl_core_actor_run_command]
+/// A CW message the rig sends by break-in keys it without a PTT command, and the cached PTT does not
+/// say keyed: the antenna is not changed while the message may be on the air either.
+#[tokio::test(start_paused = true)]
+async fn the_antenna_changes_not_while_a_cw_message_may_be_on_the_air() {
+    let desc = radioctl_core::rigfile::parse(include_str!("../../../rigs/kenwood-ts-890s.toml"))
+        .expect("loads")
+        .description;
+    let rig = VirtualRig::from_description(&desc).expect("rig");
+    let (stream, control) = spawn_virtual_rig(&Handle::current(), rig, Duration::ZERO);
+    let handle =
+        spawn_current(Ts890Engine::new(desc).expect("engine"), stream, quiet()).expect("spawn");
+    handle
+        .execute(Op::SetLevel(Level::Antenna, 2))
+        .await
+        .expect("antenna 2");
+    handle.open_transmit_gate(permit());
+    handle
+        .execute(Op::SendCw("CQ TEST".into()))
+        .await
+        .expect("sent");
+    let during = handle
+        .execute(Op::SetLevel(Level::Antenna, 1))
+        .await
+        .expect_err("a CW message may be on the air");
+    assert_eq!(during.kind, ErrorKind::Unsupported);
+    assert_eq!(control.state().levels.get(&Level::Antenna), Some(&2));
+    // Once the rig is unkeyed, the change goes through.
+    handle.set_ptt(false).await.expect("unkey");
+    handle
+        .execute(Op::SetLevel(Level::Antenna, 1))
+        .await
+        .expect("antenna 1 after the unkey");
+    assert_eq!(control.state().levels.get(&Level::Antenna), Some(&1));
+}
