@@ -2034,7 +2034,27 @@ impl<E: ProtocolEngine, T: Transport> Actor<E, T> {
             Op::SetRitOffset(hz) => self.observe(Observation::RitOffset(*hz), source),
             Op::SetFilterWidth(hz) => self.observe(Observation::FilterWidth(*hz), source),
             Op::SetLevel(level, value) => self.observe(Observation::Level(*level, *value), source),
-            Op::SetMemoryChannel(n) => self.observe(Observation::MemoryChannel(*n), source),
+            Op::SetMemoryChannel(n) => {
+                // The recall retunes the rig to what the channel holds, unreported: what the
+                // cache says about frequency, mode and split is stale, and the transmit
+                // frequency derived from it would name the old band. Drop it so the next read
+                // (and the key-on check's priming read) asks the rig.
+                {
+                    let mut cache = guard(&self.shared.cache);
+                    for field in [
+                        Field::Frequency(Vfo::A),
+                        Field::Frequency(Vfo::B),
+                        Field::Mode,
+                        Field::FilterWidth,
+                        Field::Split,
+                        Field::TxVfo,
+                        Field::ActiveTxFrequency,
+                    ] {
+                        cache.remove(&field);
+                    }
+                }
+                self.observe(Observation::MemoryChannel(*n), source)
+            }
             Op::SetFunction(function, on) => {
                 self.observe(Observation::Function(*function, *on), source)
             }

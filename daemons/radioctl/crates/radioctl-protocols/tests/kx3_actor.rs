@@ -158,6 +158,34 @@ async fn the_transmit_frequency_moves_with_the_split_set_not_with_the_next_poll(
 
 // Tests [@ANCHOR: radioctl_core_actor_apply_set]
 #[tokio::test(start_paused = true)]
+async fn a_memory_recall_drops_the_cached_frequency_it_has_moved() {
+    // `MC` loads the memory into VFO A without a report (auto-information off). The frequency
+    // cached before the recall is stale: the transmit-frequency derivation that amplifiers, band
+    // decoders and the key-on check read must ask the rig again, not keep the old band.
+    let (rig, control) = kx3(quiet());
+    rig.execute(Op::GetFrequency(Vfo::A)).await.expect("a");
+    rig.execute(Op::GetSplit).await.expect("split");
+    assert_eq!(
+        rig.active_tx_frequency(Freshness::Cached)
+            .await
+            .expect("before"),
+        Hz(14_060_000)
+    );
+    // The rig's own recall: memory 5 holds 7.040 MHz.
+    control.front_panel(PanelChange::Frequency(Hz(7_040_000)));
+    rig.execute(Op::SetMemoryChannel(5)).await.expect("recall");
+    assert_eq!(rig.cached(Field::Frequency(Vfo::A)), None);
+    assert_eq!(rig.cached(Field::ActiveTxFrequency), None);
+    assert_eq!(
+        rig.active_tx_frequency(Freshness::Cached)
+            .await
+            .expect("after"),
+        Hz(7_040_000)
+    );
+}
+
+// Tests [@ANCHOR: radioctl_core_actor_apply_set]
+#[tokio::test(start_paused = true)]
 async fn the_unkey_updates_the_cached_ptt_at_once() {
     // KX3 bench check 2026-11-05: `t` read 1 about 0.85 s after `T 0`. The actor runs polls and
     // sets one at a time, so a poll cannot overwrite the unkey with an older answer; this pins
