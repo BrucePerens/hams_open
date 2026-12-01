@@ -1807,3 +1807,41 @@ async fn a_memory_recall_is_refused_while_the_rig_is_known_keyed() {
     assert_eq!(control.state().memory_channel, 3);
     handle.set_ptt(false).await.expect("unkey");
 }
+
+// Tests [@ANCHOR: radioctl_core_actor_run_command]
+/// A CW message keys a break-in rig without a PTT command and the cached PTT need not say keyed:
+/// a memory recall, which would move the transmit frequency, is refused while the message may be
+/// on the air, as an antenna change is.
+#[tokio::test(start_paused = true)]
+async fn a_memory_recall_is_refused_while_a_cw_message_may_be_on_the_air() {
+    let mut desc = RigDescription::ic7300();
+    let mut caps: Vec<Capability> = desc.capabilities.iter().collect();
+    caps.push(Capability::MemoryChannels);
+    desc.capabilities = CapabilitySet::of(&caps);
+    let rig = VirtualRig::from_description(&desc).expect("rig");
+    let (stream, control) = spawn_virtual_rig(&Handle::current(), rig, Duration::ZERO);
+    let handle =
+        spawn_current(CivEngine::new(desc).expect("engine"), stream, quiet()).expect("spawn");
+    handle
+        .execute(Op::SetMemoryChannel(3))
+        .await
+        .expect("recalled");
+    handle.open_transmit_gate(permit());
+    handle
+        .execute(Op::SendCw("CQ TEST".into()))
+        .await
+        .expect("sent");
+    let during = handle
+        .execute(Op::SetMemoryChannel(5))
+        .await
+        .expect_err("a CW message may be on the air");
+    assert_eq!(during.kind, ErrorKind::Unsupported);
+    assert_eq!(control.state().memory_channel, 3);
+    // Once the rig is unkeyed, the recall goes through.
+    handle.set_ptt(false).await.expect("unkey");
+    handle
+        .execute(Op::SetMemoryChannel(5))
+        .await
+        .expect("recalled after the unkey");
+    assert_eq!(control.state().memory_channel, 5);
+}
