@@ -81,6 +81,17 @@ true it raises `<xmlid> is a human user, not a Service Account.` The row is read
 used even if its uid is cached, and a human user cannot be impersonated by naming their xmlid. On a cache hit Python calls
 `SELECT zero_sudo_verify_service_uid(%s, %s)` with the cached uid. Test: `COMM_test_get_service_uid_sql_verify`.
 
+### One verification per transaction `[@ANCHOR: zero_sudo:service_check_dirty_hooks]`
+
+The verify procedure ran on every `_get_service_uid` call (about 16 a second on hams1, mostly from the public-request
+path). A passed verification for a `(uid, xml_id)` pair is now remembered in `cr.cache` for the rest of the transaction
+only. Odoo cursors run REPEATABLE READ, so the procedure would see the same snapshot again anyway; the one thing that can
+change its answer is this transaction's own writes. Any ORM `write`, flush (`_write_multi`) or `unlink` on `res.users` or
+`res.groups` (`zero_sudo/models/service_check_dirty.py`) marks the transaction dirty, the memo is dropped, and every later
+call in that transaction runs the live check. Only passes are remembered, the memo is cleared on commit and on rollback,
+and a changed account in another transaction is picked up by the next transaction's first call. Test:
+`COMM_test_service_uid_verify_memo`.
+
 ### The service account flag `[@ANCHOR: zero_sudo:COMM_is_service_account_field]`
 
 `res.users.is_service_account` is a `Boolean` field (default `False`, label "Is Service Account", restricted with

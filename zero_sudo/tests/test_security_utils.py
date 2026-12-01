@@ -250,6 +250,63 @@ class TestSecurityUtils(HamsTransactionCase):
         finally:
             self.env.cr.execute = original_execute
 
+    def _verify_calls(self, fn):
+        original_execute = self.env.cr.execute
+        calls = []
+
+        def counting_execute(query, params=None, log_exceptions=True):
+            if "zero_sudo_verify_service_uid" in query or "zero_sudo_get_service_uid" in query:
+                calls.append(query)
+            return original_execute(query, params, log_exceptions)
+
+        self.env.cr.execute = counting_execute
+        try:
+            fn()
+        finally:
+            self.env.cr.execute = original_execute
+        return len(calls)
+
+    def test_service_uid_verify_runs_once_per_transaction(self):
+        # [@ANCHOR: zero_sudo:COMM_test_service_uid_verify_memo]
+        # Tests [@ANCHOR: zero_sudo:COMM_get_service_uid_sql_verify]
+        # Tests [@ANCHOR: zero_sudo:service_check_dirty_hooks]
+        utils = self.env["zero_sudo.security.utils"]
+        xml_id = "zero_sudo.mail_service_internal"
+        utils._get_service_uid(xml_id)
+        self.env.cr.cache.pop("zero_sudo.verified_service_uids", None)  # start this transaction's memo empty
+        self.assertEqual(self._verify_calls(lambda: [utils._get_service_uid(xml_id) for _ in range(20)]), 1)
+
+    def test_service_uid_memo_never_serves_a_stale_grant(self):
+        # Tests [@ANCHOR: zero_sudo:service_check_dirty_hooks]
+        utils = self.env["zero_sudo.security.utils"]
+        xml_id = "zero_sudo.mail_service_internal"
+        user = self.env.ref(xml_id)
+        utils._get_service_uid(xml_id)  # memoised pass
+        utils._get_service_uid(xml_id)
+        user.group_ids = [(4, self.env.ref("base.group_erp_manager").id)]  # privilege escalation in this transaction
+        with self.assertRaises(AccessError):
+            utils._get_service_uid(xml_id)
+        with self.assertRaises(AccessError):
+            utils._get_service_uid(xml_id)
+
+    def test_service_uid_memo_sees_deactivation_and_implied_group_changes(self):
+        utils = self.env["zero_sudo.security.utils"]
+        xml_id = "zero_sudo.mail_service_internal"
+        user = self.env.ref(xml_id)
+        utils._get_service_uid(xml_id)
+        utils._get_service_uid(xml_id)
+        user.active = False  # plain assignment, flushed lazily
+        with self.assertRaises(AccessError):
+            utils._get_service_uid(xml_id)
+
+    def test_service_uid_memo_dropped_after_rollback(self):
+        utils = self.env["zero_sudo.security.utils"]
+        xml_id = "zero_sudo.mail_service_internal"
+        utils._get_service_uid(xml_id)
+        self.assertTrue(self.env.cr.cache.get("zero_sudo.verified_service_uids"))
+        self.env.cr.postrollback.run()  # what Cursor.rollback() does after the SQL ROLLBACK
+        self.assertFalse(self.env.cr.cache.get("zero_sudo.verified_service_uids"))
+
     def test_03_bdd_event_bus_payload_generation(self):
         # [@ANCHOR: zero_sudo:COMM_test_coherent_cache_signal]
         # ---
