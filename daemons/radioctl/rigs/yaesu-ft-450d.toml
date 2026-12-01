@@ -1,4 +1,5 @@
 # Rig description: Yaesu FT-450D (newcat ASCII, schema 1). See crates/radioctl-core/src/rigfile.rs for the format.
+# STRENGTH (S-meter, dB relative to S9): Hamlib 4.6.2 rigs/yaesu/ft450.c FT450_STR_CAL (Hamlib registers the FT-450D as a copy of the FT-450), read for facts only (no code copied; the manual prints no scale); crates/radioctld/src/strength_yaesu.rs. Unverified on a radio.
 # Everything here is UNVERIFIED until a volunteer confirms it (docs/VOLUNTEER_TESTING.md): no radio has been connected.
 # Written from Yaesu's published Yaesu 'FT-450D CAT Operation Reference Book' (document, PDF page and sha256 in each fact), with Hamlib 4.6.2 as a cross-check.
 # Hamlib lists: serial 4800..38400 baud, 8N2, ctrl=CTS; receive 0.03 to 60 MHz in 2 ranges; transmit 1.8 to 54 MHz in 40 ranges; RIT range -9.999kHz/+9.999kHz.
