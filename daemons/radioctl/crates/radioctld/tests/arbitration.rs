@@ -359,3 +359,27 @@ async fn a_refused_command_does_not_drop_the_claim_the_client_already_held() {
     );
     daemon.stop().await;
 }
+
+// Tests [@ANCHOR: radioctld_service_send_morse]
+// Tests [@ANCHOR: radioctld_service_key]
+// Tests [@ANCHOR: radioctld_service_unkey]
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_morse_the_rig_refuses_gives_back_the_claim_it_just_made() {
+    // This rig can key but has no Morse. A holds nothing, so the refused `b` must not leave A
+    // owning a transmitter nobody keyed: B may key at once, and B's unkey ends it.
+    let daemon = start(&config_text("", "g71", "kenwood-th-g71.toml", true, false)).await;
+    let mut a = Client::connect(&daemon).await;
+    let mut b = Client::connect(&daemon).await;
+    assert_ne!(a.ask("b CQ").await, "RPRT 0\n", "the rig has no Morse");
+    assert_eq!(
+        daemon.rigs[0].service.ptt_owner(),
+        None,
+        "a refused Morse claims nothing"
+    );
+    assert_eq!(b.ask("T 1").await, "RPRT 0\n", "B may key: nobody holds it");
+    eventually("B's key to reach the rig", || ptt(&daemon)).await;
+    assert_eq!(b.ask("T 0").await, "RPRT 0\n");
+    eventually("the rig to be unkeyed", || !ptt(&daemon)).await;
+    assert_eq!(daemon.rigs[0].service.ptt_owner(), None);
+    daemon.stop().await;
+}
