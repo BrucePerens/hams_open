@@ -245,7 +245,11 @@ registry.category("web_tour.tours").add("caching_sw_lru_eviction_check", {
                 // docs/proposals/SERVICE_WORKER_TESTING.md's "Done"
                 // section) lived in, still with zero behavioral coverage
                 // before this test.
-                const swSource = await (await fetch("/sw.js")).text();
+                const swSource = await TourUtils.assertSettles(
+                    fetch("/sw.js").then((r) => r.text()),
+                    4000,
+                    "fetch(/sw.js)"
+                );
                 const cacheNameMatch = swSource.match(/const CACHE_NAME = '([^']+)';/);
                 if (!cacheNameMatch) {
                     throw new Error("Could not extract the real (server-substituted) CACHE_NAME from /sw.js.");
@@ -302,22 +306,31 @@ registry.category("web_tour.tours").add("caching_sw_lru_eviction_check", {
                 for (let i = 0; i < 4; i++) {
                     const url = `${document.location.origin}/caching/static/lru_eviction_test_${i}.js`;
                     entryUrls.push(url);
-                    await cache.put(
-                        url,
-                        new Response(bigBody, { status: 200, headers: { "Content-Type": "application/javascript" } })
+                    await TourUtils.assertSettles(
+                        cache.put(
+                            url,
+                            new Response(bigBody, { status: 200, headers: { "Content-Type": "application/javascript" } })
+                        ),
+                        4000,
+                        `cache.put(${url})`
                     );
-                    await new Promise((resolve, reject) => {
-                        const tx = db.transaction("LRUMetadata", "readwrite");
-                        tx.objectStore("LRUMetadata").put({ url, timestamp: 1000 + i });
-                        tx.oncomplete = resolve;
-                        tx.onerror = () => reject(tx.error);
-                    });
+                    await TourUtils.assertSettles(
+                        new Promise((resolve, reject) => {
+                            const tx = db.transaction("LRUMetadata", "readwrite");
+                            tx.objectStore("LRUMetadata").put({ url, timestamp: 1000 + i });
+                            tx.oncomplete = resolve;
+                            tx.onerror = () => reject(tx.error);
+                            tx.onabort = () => reject(tx.error || new Error("LRUMetadata transaction aborted"));
+                        }),
+                        4000,
+                        `LRUMetadata put ${i}`
+                    );
                 }
 
                 // Confirm we're actually over quota now, or the rest of
                 // this test wouldn't mean anything -- checked the same way
                 // enforceLRUQuota() itself checks.
-                const estimate = await navigator.storage.estimate();
+                const estimate = await TourUtils.assertSettles(navigator.storage.estimate(), 4000, "navigator.storage.estimate()");
                 if (estimate.usage <= maxStorageBytes) {
                     throw new Error(
                         `Test setup did not actually exceed MAX_STORAGE_BYTES (usage=${estimate.usage}, ` +
@@ -342,7 +355,7 @@ registry.category("web_tour.tours").add("caching_sw_lru_eviction_check", {
                 const assetScript = "/caching/static/src/sw/sw.js";
                 // Force a cache miss so the fetch actually goes to network
                 // and re-caches (a cache hit wouldn't retrigger eviction).
-                await cache.delete(assetScript);
+                await TourUtils.assertSettles(cache.delete(assetScript), 4000, "cache.delete(sw.js)");
                 await TourUtils.assertSettles(fetch(assetScript), 5000, `fetch(${assetScript})`);
 
                 // enforceLRUQuota() deletes the oldest 10 IndexedDB-tracked
@@ -354,7 +367,11 @@ registry.category("web_tour.tours").add("caching_sw_lru_eviction_check", {
                 let allGone = false;
                 const deadline = Date.now() + 5000;
                 while (!allGone && Date.now() < deadline) {
-                    const remaining = await Promise.all(entryUrls.map((u) => cache.match(u)));
+                    const remaining = await TourUtils.assertSettles(
+                        Promise.all(entryUrls.map((u) => cache.match(u))),
+                        4000,
+                        "cache.match(seeded entries)"
+                    );
                     allGone = remaining.every((r) => !r);
                     if (!allGone) {
                         await new Promise((resolve) => setTimeout(resolve, 150));
