@@ -1,8 +1,17 @@
 # -*- coding: utf-8 -*-
 # Copyright © Bruce Perens K6BP. License: AGPL-3.0.
+import logging
+
+from psycopg2 import errors
+
 from odoo import api, models
 from odoo.http import request
 from odoo.tools import SQL
+
+_logger = logging.getLogger(__name__)
+
+# The errors odoo.service.model retries the whole request on (PG_CONCURRENCY_EXCEPTIONS_TO_RETRY).
+_CONCURRENCY_ERRORS = (errors.SerializationFailure, errors.DeadlockDetected, errors.LockNotAvailable)
 
 
 # [@ANCHOR: hams_base_website_visitor_website_visitor]
@@ -13,6 +22,7 @@ class WebsiteVisitor(models.Model):
     TRACK_DEDUP_MINUTES = 30
 
     # [@ANCHOR: hams_base:visitor_track_dedup]
+    # [@ANCHOR: hams_base:visitor_upsert_conflict_skips_tracking]
     @api.model
     def _handle_webpage_dispatch(self, website_page):
         """Do not UPSERT the visitor and INSERT a website.track row again for a page this visitor already viewed.
@@ -25,10 +35,20 @@ class WebsiteVisitor(models.Model):
         request is a 500. The same path also adds one `website_track` row per page view without bound.
 
         A read does not conflict, so check first whether this session already has a track for this exact URL
-        within `TRACK_DEDUP_MINUTES` and, if so, write nothing."""
+        within `TRACK_DEDUP_MINUTES` and, if so, write nothing.
+
+        The dedup does not help a client that keeps the session cookie and fetches different tracked URLs in parallel
+        (single-IP scrapers with a browser user agent on /event, tickets 170 and 201): their upserts still hit the one
+        visitor row at once. Tracking is best effort, so a concurrency error in the upsert rolls back to a savepoint
+        and drops only this page view's track instead of retrying and failing the page."""
         if self._track_exists_for_this_request():
             return None
-        return super()._handle_webpage_dispatch(website_page)
+        try:
+            with self.env.cr.savepoint():
+                return super()._handle_webpage_dispatch(website_page)
+        except _CONCURRENCY_ERRORS as error:
+            _logger.info("Visitor track skipped on a concurrent upsert of the same visitor: %s", type(error).__name__)
+            return None
 
     # [@ANCHOR: hams_base:visitor_track_exists]
     @api.model
