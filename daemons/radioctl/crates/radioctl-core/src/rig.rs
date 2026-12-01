@@ -1634,11 +1634,18 @@ impl<E: ProtocolEngine, T: Transport> Actor<E, T> {
         // Nor while a CW message may be on the air: a break-in rig keys itself for the message
         // without a PTT command and need not report PTT, so the cached PTT can say receiving while
         // it transmits. The transmit watchdog is armed from the send until the rig is seen unkeyed.
-        if matches!(op, Op::SetLevel(Level::Antenna, _)) && self.keyed_since.is_some() {
-            return Err(self.error(
-                ErrorKind::Unsupported,
-                "the antenna is not changed while the rig may be transmitting",
-            ));
+        // A memory recall would move the transmit frequency: refused the same way.
+        if matches!(
+            op,
+            Op::SetLevel(Level::Antenna, _) | Op::SetMemoryChannel(_)
+        ) && self.keyed_since.is_some()
+        {
+            let what = if matches!(op, Op::SetMemoryChannel(_)) {
+                "a memory channel is not recalled while the rig may be transmitting"
+            } else {
+                "the antenna is not changed while the rig may be transmitting"
+            };
+            return Err(self.error(ErrorKind::Unsupported, what));
         }
         // An antenna change moves the RF path: refused while the rig is known keyed. Some rigs
         // (the TS-890S) cannot be asked for PTT, so an unknown state is left to the caller, which
