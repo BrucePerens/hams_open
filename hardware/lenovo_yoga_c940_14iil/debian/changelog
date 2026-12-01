@@ -1,3 +1,11 @@
+lenovo-yoga-c940-14iil (1.2.2) unstable; urgency=medium
+
+  * support: check-features blames the camera shutter only when the frame
+    capture times out (zero frames); a capture that fails at once (the camera
+    busy in another program) is reported as a streaming failure instead.
+
+ -- Bruce Perens <bruce@perens.com>  Tue, 01 Dec 2026 18:00:00 +0000
+
 lenovo-yoga-c940-14iil (1.2.1) unstable; urgency=medium
 
   * support: check-features now captures frames from the camera (v4l2-ctl,

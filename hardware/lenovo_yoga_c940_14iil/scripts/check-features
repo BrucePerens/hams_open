@@ -28,10 +28,15 @@ if [ "$(id -u)" = 0 ]; then
         fail "camera"
     elif ! command -v v4l2-ctl >/dev/null; then
         warn "camera /dev/video0 present; install v4l-utils to test frames"
-    elif timeout 5 v4l2-ctl -d /dev/video0 --stream-mmap --stream-count=3 --stream-to=/dev/null >/dev/null 2>&1; then
-        ok "camera OK (frames received)"
     else
-        fail "camera present but no frames: the camera shutter switch is closed; slide it to the other position"
+        # A closed shutter streams zero frames, so v4l2-ctl waits until timeout kills it (124); any other failure (busy in a
+        # video call, for one) is not the shutter.
+        timeout 5 v4l2-ctl -d /dev/video0 --stream-mmap --stream-count=3 --stream-to=/dev/null >/dev/null 2>&1
+        case $? in
+            0) ok "camera OK (frames received)" ;;
+            124) fail "camera present but no frames: the camera shutter switch is closed; slide it to the other position" ;;
+            *) fail "camera present but streaming failed (in use by another program?)" ;;
+        esac
     fi
 else
     warn "run as root for the microphone check"
