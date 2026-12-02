@@ -254,3 +254,53 @@ async fn stop_cw_gives_the_lock_back_at_once() {
         .expect("select");
     assert!(started.elapsed() < Duration::from_secs(2));
 }
+
+const DEF_RELAYS: &str = r#"
+[[channels]]
+id = "btn"
+type = "momentary"
+pulse_ms = 10
+driver = "bank"
+line = 1
+[[channels]]
+id = "amp_pwr"
+type = "power"
+driver = "bank"
+line = 2
+safe = "off"
+[[devices]]
+id = "amp"
+kind = "amplifier"
+power = { source = "channel", channel = "amp_pwr" }
+"#;
+
+fn relay_station() -> Arc<Station> {
+    let def = StationDef::from_toml(DEF_RELAYS).expect("def");
+    let driver: Arc<dyn ChannelDriver> = Arc::new(VirtualBank::new());
+    let mut board = Switchboard::new();
+    for c in def.channels.clone() {
+        board.add_channel(c, Arc::clone(&driver)).expect("channel");
+    }
+    Arc::new(Station::new(def, Arc::new(board), Vec::new(), None).expect("station"))
+}
+
+// Tests [@ANCHOR: radioctl_station_station_pulse]
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn an_rf_path_pulse_waits_for_a_command_that_is_keying() {
+    let station = relay_station();
+    let keying = radioctl_core::tx_switch::keying().await;
+    let waited = tokio::time::timeout(
+        Duration::from_millis(300),
+        station.pulse(&ChannelId("btn".into())),
+    )
+    .await;
+    assert!(
+        waited.is_err(),
+        "pulsed a relay while keying through radioctl"
+    );
+    drop(keying);
+    station
+        .pulse(&ChannelId("btn".into()))
+        .await
+        .expect("pulse once keying is over");
+}
