@@ -50,10 +50,10 @@ class KnowledgeGlossary(models.AbstractModel):
         return linker.link(html_text, prefix) if linker else html_text
 
 
-# [@ANCHOR: knowledge:glossary_qweb_helper]
 class IrQweb(models.AbstractModel):
     _inherit = "ir.qweb"
 
+    # [@ANCHOR: knowledge:glossary_qweb_helper]
     # Verified by [@ANCHOR: test_glossary_qweb_helper_links_a_template_body]
     def _prepare_environment(self, values):
         """Every template can call `hams_glossary_link(html)`, which links the glossary words of that HTML (each call gets its own

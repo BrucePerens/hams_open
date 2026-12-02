@@ -5,7 +5,7 @@
 // of the word's hidden definition, closed by Escape, kept inside the viewport, a first tap on a link shows the definition instead of
 // following it. Events are dispatched by hand (pointer type included) so the test does not depend on hoot's own pointer model.
 import { describe, expect, test, getFixture } from "@odoo/hoot";
-import { definitionOf, installGlossaryTooltips, placeBubble } from "@knowledge/js/glossary_tooltip";
+import { definitionOf, installGlossaryTooltips, placeBubble, startOnPage } from "@knowledge/js/glossary_tooltip";
 
 const LESSON = `
     <p><a class="glossary-term glossary-link" href="/training/glossary#term-ohm" aria-describedby="glossary-def-1">ohms</a>
@@ -155,5 +155,24 @@ describe("glossary tooltip", () => {
         expect(box.right <= window.innerWidth).toBe(true);
         expect(box.top >= 0).toBe(true);
         tips.destroy();
+    });
+
+    // Tests [@ANCHOR: knowledge:glossary_tooltip_start_on_page]
+    // Tests [@ANCHOR: knowledge:glossary_page_start]
+    // Tests [@ANCHOR: knowledge:glossary_page_destroy]
+    test("a page with glossary words gets the bubble, a page without gets none", async () => {
+        const withWords = document.createElement("main");
+        withWords.innerHTML = LESSON;
+        getFixture().appendChild(withWords);
+        const tips = startOnPage(withWords);
+        expect(Boolean(tips)).toBe(true);
+        tips.show(withWords.querySelector("a.glossary-term"));
+        expect(tips.bubble.hidden).toBe(false);
+        tips.destroy();
+        const without = document.createElement("main");
+        without.innerHTML = "<p>No glossary words.</p>";
+        getFixture().appendChild(without);
+        expect(startOnPage(without)).toBe(null);
+        expect(startOnPage(null)).toBe(null);
     });
 });

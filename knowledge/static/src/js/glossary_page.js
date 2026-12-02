@@ -5,25 +5,20 @@
  **/
 import { Interaction } from "@web/public/interaction";
 import { registry } from "@web/core/registry";
-import { installGlossaryTooltips } from "@knowledge/js/glossary_tooltip";
+import { startOnPage } from "@knowledge/js/glossary_tooltip";
 
-/** Starts the hover / focus / tap definitions once on a page's <main> when the page has glossary words
- * (knowledge/glossary_linker.py marks them up). The lesson player, which has its own root, installs its own. */
+/** Starts the hover / focus / tap definitions once on a page's <main> (glossary_tooltip.js `startOnPage`). */
 // [@ANCHOR: knowledge:glossary_page_interaction]
 // Verified by [@ANCHOR: test_glossary_page_interaction_is_in_the_frontend_bundle]
 export class GlossaryPage extends Interaction {
     static selector = "main";
 
-    setup() {
-        this.tooltips = null;
-    }
-
+    // [@ANCHOR: knowledge:glossary_page_start]
     start() {
-        if (this.el.querySelector(".glossary-term[aria-describedby]")) {
-            this.tooltips = installGlossaryTooltips(this.el);
-        }
+        this.tooltips = startOnPage(this.el);
     }
 
+    // [@ANCHOR: knowledge:glossary_page_destroy]
     destroy() {
         if (this.tooltips) {
             this.tooltips.destroy();

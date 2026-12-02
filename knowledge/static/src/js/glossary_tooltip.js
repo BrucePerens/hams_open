@@ -259,3 +259,12 @@ export function installGlossaryTooltips(root, options = {}) {
         },
     };
 }
+
+/**
+ * Starts the definitions on a page's <main> when the page has glossary words (knowledge/glossary_linker.py marks them up); null when it has none.
+ * Words added to the page later are not seen: the lesson player installs its own on its own root.
+ */
+// [@ANCHOR: knowledge:glossary_tooltip_start_on_page]
+export function startOnPage(main) {
+    return main && main.querySelector(".glossary-term[aria-describedby]") ? installGlossaryTooltips(main) : null;
+}
