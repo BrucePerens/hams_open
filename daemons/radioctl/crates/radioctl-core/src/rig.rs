@@ -101,7 +101,8 @@ pub struct RigOptions {
     /// The keyer speed assumed when estimating how long a `SendCw` lasts
     /// ([`DEFAULT_CW_WPM`], the slowest a keyer is usually set, when the owner sets none). Set it
     /// to the speed the rig's keyer is really at; a higher figure than the real one shortens the
-    /// time the keying lock is held and so is unsafe.
+    /// time the keying lock is held and so is unsafe. A slower keyer speed the rig has reported or
+    /// accepted (`Level::KeyerSpeed`) lengthens the estimate; a faster one never shortens it.
     pub cw_wpm: u32,
     /// Time added to the estimate for the rig's break-in hang time ([`DEFAULT_CW_HANG`]).
     pub cw_hang: Duration,
@@ -639,7 +640,7 @@ impl RigHandle {
             None
         };
         let cw_hold = match &op {
-            Op::SendCw(text) => Some(cw_duration(text, self.shared.cw_wpm, self.shared.cw_hang)),
+            Op::SendCw(text) => Some(cw_duration(text, self.cw_wpm(), self.shared.cw_hang)),
             _ => None,
         };
         let is_stop = matches!(op, Op::StopCw);
@@ -680,6 +681,19 @@ impl RigHandle {
             }
         });
         rx.await.unwrap_or_else(|_| linkdown())
+    }
+
+    // [@ANCHOR: radioctl_core_handle_cw_wpm]
+    /// The speed the hold estimate assumes: the configured one, or the keyer speed the rig last
+    /// reported or accepted when that is slower (a slower keyer lasts longer, so the lock must).
+    fn cw_wpm(&self) -> u32 {
+        let keyer = self
+            .cached(Field::Level(Level::KeyerSpeed))
+            .and_then(|c| match c.value {
+                Observation::Level(_, wpm) if wpm > 0 => Some(u32::from(wpm)),
+                _ => None,
+            });
+        keyer.map_or(self.shared.cw_wpm, |k| k.min(self.shared.cw_wpm))
     }
 
     // [@ANCHOR: radioctl_core_handle_prime_tx_state]

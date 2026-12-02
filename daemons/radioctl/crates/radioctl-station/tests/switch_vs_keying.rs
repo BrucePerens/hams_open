@@ -9,6 +9,7 @@ use std::sync::atomic::{AtomicU8, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
+use radioctl_core::capability::{Capability, CapabilitySet};
 use radioctl_core::description::RigDescription;
 use radioctl_core::op::Op;
 use radioctl_core::rig::{spawn_current, RigHandle, RigOptions, TransmitPermit};
@@ -59,7 +60,11 @@ fn virtual_ic7300() -> RigHandle {
 }
 
 fn virtual_ic7300_with(options: RigOptions) -> RigHandle {
-    let desc = RigDescription::ic7300();
+    let mut desc = RigDescription::ic7300();
+    // The keyer speed is a level.
+    let mut caps: Vec<Capability> = desc.capabilities.iter().collect();
+    caps.push(Capability::Levels);
+    desc.capabilities = CapabilitySet::of(&caps);
     let rig = VirtualRig::from_description(&desc).expect("rig");
     let (stream, _control) = spawn_virtual_rig(&Handle::current(), rig, Duration::ZERO);
     let handle =
@@ -242,6 +247,27 @@ async fn a_switch_right_after_send_cw_waits_for_the_whole_text() {
     let again = tokio::time::Instant::now();
     station.select(&ant(), 1).await.expect("select after cw");
     assert!(again.elapsed() < CW_ESTIMATE);
+}
+
+// Tests [@ANCHOR: radioctl_core_handle_cw_wpm]
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_keyer_set_slower_than_the_configured_speed_lengthens_the_hold() {
+    use radioctl_core::units::Level;
+    let _serial = test_serial::hold();
+    let rig = fast_cw_rig();
+    let station = station(Arc::new(VirtualBank::new()), vec![Arc::new(rig.clone())]);
+    // 12 WPM is a dit of 100 ms: one character is estimated at 2200 ms plus 300 ms.
+    rig.execute(Op::SetLevel(Level::KeyerSpeed, 12))
+        .await
+        .expect("keyer speed");
+    rig.execute(Op::SendCw("E".into())).await.expect("send cw");
+    let sent = tokio::time::Instant::now();
+    station.select(&ant(), 2).await.expect("select");
+    assert!(
+        sent.elapsed() >= Duration::from_millis(2400),
+        "switched {:?} after the CW was accepted",
+        sent.elapsed()
+    );
 }
 
 // Tests [@ANCHOR: radioctl_core_handle_run]
