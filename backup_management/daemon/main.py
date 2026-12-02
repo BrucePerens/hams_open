@@ -155,6 +155,8 @@ LOG_BUFFER_MAX_CHARS = 50_000_000  # above any real kopia snapshot list the sync
 LOG_BUFFER_LIMIT_NOTE = "\n[output limit reached; the rest is dropped]"
 
 
+# [@ANCHOR: backup_management:append_capped]
+# Verified by [@ANCHOR: backup_management:test_append_capped_keeps_the_head_and_adds_one_note]
 def _append_capped(buffer, chunk):
     room = LOG_BUFFER_MAX_CHARS - len(buffer)
     if room <= 0:

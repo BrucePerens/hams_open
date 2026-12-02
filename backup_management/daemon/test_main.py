@@ -803,7 +803,8 @@ class TestErrorAfterTheResultIsReported(unittest.TestCase):
 
 class TestOutputBuffersAreCapped(unittest.TestCase):
     def test_append_capped_keeps_the_head_and_adds_one_note(self):
-        # Tests [@ANCHOR: backup_management:COMM_test_backup_worker_real]
+        # Tests [@ANCHOR: backup_management:append_capped]
+        # [@ANCHOR: backup_management:test_append_capped_keeps_the_head_and_adds_one_note]
         with patch.object(backup_worker, "LOG_BUFFER_MAX_CHARS", 10):
             buf = backup_worker._append_capped("", "abcdef")
             buf = backup_worker._append_capped(buf, "ghijklmn")
