@@ -305,7 +305,8 @@ class TestMonitorHardening(HamsTransactionCase):
         client = MagicMock()
         with self.assertRaises(_Stop):
             gm.polling_thread(client, {"id": 7002, "name": "Daily", "type": "system", "interval": 86400})
-        self.assertEqual(client.execute.call_args.kwargs["vals"]["status"], "passing")
+        self.assertEqual(client.execute.call_args.args[:2], ("pager.check", "report_status"))
+        self.assertIs(client.execute.call_args.kwargs["passing"], True)
         self.assertLessEqual(slept[0], gm.STARTUP_JITTER_CAP_SECONDS, "startup jitter is capped, not up to a day")
 
     def test_16_check_once_prints_every_result_and_reports_nothing(self):

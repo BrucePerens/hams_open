@@ -65,6 +65,32 @@ class TestFeedStampRead(HamsTransactionCase):
         self.assertEqual(self._daemon_verdict("ir.config_parameter", "get_param"), policy.DENY)
         self.assertEqual(self._daemon_verdict("pager.check", "feed_stamp"), policy.ALLOW)
 
+    def test_the_monitor_key_cannot_call_the_generic_write_but_can_call_report_status(self):
+        self.assertEqual(self._daemon_verdict("pager.check", "write"), policy.DENY)
+        self.assertEqual(self._daemon_verdict("pager.check", "report_status"), policy.ALLOW)
+
+    def test_report_status_sets_only_status_and_last_run(self):
+        # Tests [@ANCHOR: pager_duty:pager_check_report_status]
+        # [@ANCHOR: pager_duty:test_report_status_sets_only_status_and_last_run]
+        uid = self.env["zero_sudo.security.utils"]._get_service_uid("pager_duty.user_pager_service_internal")
+        check = self.env["pager.check"].create({"name": "report_status_check", "check_type": "system", "target": "cpu"})
+        before = {name: check[name] for name in ("name", "target", "interval", "check_type")}
+        check.with_user(uid).report_status(False)
+        self.assertEqual(check.status, "failing")
+        self.assertTrue(check.last_run)
+        check.with_user(uid).report_status(True)
+        self.assertEqual(check.status, "passing")
+        self.assertEqual({name: check[name] for name in before}, before)
+
+    def test_an_ordinary_member_cannot_report_a_status(self):
+        member = self.env["res.users"].create({
+            "name": "Ordinary Member", "login": "pager_status_member@example.com",
+            "group_ids": [(6, 0, [self.env.ref("base.group_user").id])],
+        })
+        check = self.env["pager.check"].create({"name": "report_status_denied", "check_type": "system", "target": "cpu"})
+        with self.assertRaises(AccessError):
+            check.with_user(member).report_status(False)
+
     def test_feed_stamp_reads_only_ham_feed_parameters(self):
         # Tests [@ANCHOR: pager_duty:pager_check_feed_stamp]
         # [@ANCHOR: pager_duty:test_feed_stamp_reads_only_ham_feed_parameters]

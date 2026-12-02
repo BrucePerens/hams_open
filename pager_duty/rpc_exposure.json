@@ -10,8 +10,8 @@
         "pager.check": [
           "check_heartbeat_rpc",
           "feed_stamp",
-          "rpc_ensure_executable",
-          "write"
+          "report_status",
+          "rpc_ensure_executable"
         ],
         "pager.incident": [
           "auto_resolve_incidents",

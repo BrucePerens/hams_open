@@ -327,6 +327,21 @@ class PagerCheck(models.Model):
             raise ValidationError(_("%s is not a feed name (a-z, 0-9, '_', '.', '-').", name))
         return self.env["zero_sudo.security.utils"]._read_system_param("ham_feed." + name) or False
 
+    # [@ANCHOR: pager_duty:pager_check_report_status]
+    # Verified by [@ANCHOR: pager_duty:test_report_status_sets_only_status_and_last_run]
+    @public_rpc
+    def report_status(self, passing):
+        """The monitor's report of a check's latest run: sets `status` (passing or failing) and `last_run` (now) and nothing
+        else, so the monitor's key needs no generic `write` on a check (target, command, password, remediation script)."""
+        user = self.env.user
+        if not (
+            user.has_group("base.group_system")
+            or user.has_group("pager_duty.group_pager_admin")
+            or user.has_group("pager_duty.group_pager_service")
+        ):
+            raise AccessError(_("Only Pager Duty admins or service accounts can report a check's status."))
+        return self.write({"status": "passing" if passing else "failing", "last_run": fields.Datetime.now()})
+
     @public_rpc
     @api.model
     def rpc_ensure_executable(self, cmd_name):
