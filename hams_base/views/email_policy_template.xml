@@ -6,6 +6,7 @@
             <t t-set="additional_title">How we use email</t>
             <t t-set="website_meta_description">A complete list of every type of email hams.com sends, why we send it, and which ones you can turn off. Account security emails cannot be disabled. Plain words.</t>
             <div id="wrap" class="oe_structure oe_empty">
+                <t t-call="knowledge.glossary_linked">
                 <section class="s_text_image pt32 pb32">
                     <div class="container">
                         <div class="row align-items-center">
@@ -65,6 +66,7 @@
                         </div>
                     </div>
                 </section>
+                </t>
             </div>
         </t>
     </template>

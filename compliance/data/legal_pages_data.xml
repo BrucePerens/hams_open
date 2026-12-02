@@ -57,6 +57,7 @@
                 <t t-set="additional_title">Privacy policy</t>
                 <t t-set="website_meta_description">How hams.com collects, uses and protects your personal information when you use our community services and member websites, and the choices you have over it.</t>
                 <div id="wrap" class="oe_structure oe_empty">
+                    <t t-call="knowledge.glossary_linked">
                     <section class="s_text_block pt40 pb40">
                         <div class="container s_allow_columns shadow-sm p-5 bg-white rounded mt-4 mb-4">
                             <h1 class="mb-4 fw-bold">Privacy Policy</h1>
@@ -94,6 +95,7 @@
                             <t t-call="compliance.compliance_legal_links"/>
                         </div>
                     </section>
+                    </t>
                 </div>
             </t>
         </template>
@@ -112,6 +114,7 @@
                 <t t-set="additional_title">Cookie policy</t>
                 <t t-set="website_meta_description">What cookies are, which ones hams.com sets on your device, why we use them, and how you can control or turn them off in your browser. Written in plain language.</t>
                 <div id="wrap" class="oe_structure oe_empty">
+                    <t t-call="knowledge.glossary_linked">
                     <section class="s_text_block pt40 pb40">
                         <div class="container s_allow_columns shadow-sm p-5 bg-white rounded mt-4 mb-4">
                             <h1 class="mb-4 fw-bold">Cookie Policy</h1>
@@ -143,6 +146,7 @@
                             <t t-call="compliance.compliance_legal_links"/>
                         </div>
                     </section>
+                    </t>
                 </div>
             </t>
         </template>
@@ -161,6 +165,7 @@
                 <t t-set="additional_title">Terms of service</t>
                 <t t-set="website_meta_description">The rules for using hams.com, including member websites and the knowledge base. By registering an account you agree to these terms and the community guidelines.</t>
                 <div id="wrap" class="oe_structure oe_empty">
+                    <t t-call="knowledge.glossary_linked">
                     <section class="s_text_block pt40 pb40">
                         <div class="container s_allow_columns shadow-sm p-5 bg-white rounded mt-4 mb-4">
                             <h1 class="mb-4 fw-bold">Terms of Service</h1>
@@ -192,6 +197,7 @@
                             <t t-call="compliance.compliance_legal_links"/>
                         </div>
                     </section>
+                    </t>
                 </div>
             </t>
         </template>

@@ -4,6 +4,7 @@
 from odoo.tests.common import tagged
 from odoo.addons.zero_sudo.tests.common import HamsTransactionCase, HamsHttpCase
 from lxml import etree
+from .glossary_text_check import check_glossary_leaves_text_alone
 import re
 
 
@@ -447,3 +448,17 @@ class TestAccessibilityStatementPanelSlot(HamsTransactionCase):
         self.assertNotIn("Display and Reading", arch)
         self.assertIn('id="accessibility_display_choices"', arch)
         self.assertIn("3. Feedback", arch)
+
+
+@tagged("post_install", "-at_install")
+class TestLegalPagesLinkGlossaryWords(HamsHttpCase):
+    """Glossary words in the legal pages get hover definitions; the legal text itself never changes."""
+
+    # [@ANCHOR: COMM_test_legal_pages_link_glossary_words]
+    def test_privacy_cookie_and_terms_pages_link_words_and_keep_their_text(self):
+        # Tests [@ANCHOR: COMM_compliance_privacy_policy_template]
+        # Tests [@ANCHOR: COMM_compliance_cookie_policy_template]
+        # Tests [@ANCHOR: COMM_compliance_terms_of_service_template]
+        for url, word in (("/privacy", "personal information"), ("/cookie-policy", "cookies"), ("/terms", "content")):
+            with self.subTest(url=url):
+                check_glossary_leaves_text_alone(self, url, word)
