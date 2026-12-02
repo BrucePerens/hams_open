@@ -7,6 +7,7 @@ import importlib.machinery
 import importlib.util
 import os
 import tempfile
+import time
 import unittest
 
 PKG = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -99,18 +100,22 @@ class TestShutter(unittest.TestCase):
 
 class TestNotify(unittest.TestCase):
     def test_a_hung_notify_send_does_not_block_the_watcher(self):
-        import time
-        from unittest import mock
-        with tempfile.TemporaryDirectory() as d:
-            stub = os.path.join(d, "runuser")
-            put(stub, "#!/bin/sh\nsleep 30\n")
-            os.chmod(stub, 0o755)
-            with mock.patch.object(watch, "graphical_users", return_value=[("u", 1000)]), \
-                    mock.patch.object(watch, "NOTIFY_TIMEOUT", 0.3), \
-                    mock.patch.dict(os.environ, {"PATH": d + ":" + os.environ["PATH"]}):
-                t = time.monotonic()
-                watch.notify()
-                self.assertLess(time.monotonic() - t, 5)
+        d = tempfile.TemporaryDirectory()
+        self.addCleanup(d.cleanup)
+        stub = os.path.join(d.name, "runuser")
+        put(stub, "#!/bin/sh\nsleep 30\n")
+        os.chmod(stub, 0o755)
+        for obj, name, value in ((watch, "graphical_users", lambda: [("u", 1000)]), (watch, "NOTIFY_TIMEOUT", 0.3),
+                                 (os.environ, "PATH", d.name + ":" + os.environ["PATH"])):
+            if obj is os.environ:
+                self.addCleanup(os.environ.__setitem__, "PATH", os.environ["PATH"])
+                os.environ["PATH"] = value
+            else:
+                self.addCleanup(setattr, obj, name, getattr(obj, name))
+                setattr(obj, name, value)
+        t = time.monotonic()
+        watch.notify()
+        self.assertLess(time.monotonic() - t, 5)
 
 
 if __name__ == "__main__":
