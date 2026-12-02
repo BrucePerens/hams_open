@@ -55,6 +55,10 @@ The common read used by the typed getters (`frequency`, `mode`, `ptt`, `signal`,
 
 Queues a command for the actor without waiting; the caller then awaits the returned receiver. It first refuses an op whose required capability is not in the rig description (`Unsupported`) and a transmitting op while the gate is closed (`TransmitGateClosed`). It then builds the command with a deadline of `timeout` from now. Emergency ops (unkey, stop-Morse) go to the emergency queue (16 entries) and wake the actor; if that queue is full, an unkey rides on the pending one (its caller is answered with that result and `unkeys_coalesced` is counted), so an unkey is never refused for want of a slot, while a stop-Morse that finds it full is refused with `QueueFull`. Ordinary ops use `try_send` on the normal queue (capacity from the options, default 64) and fail with `QueueFull` when full. A stopped actor gives `LinkDown`. Never blocks.
 
+### `fn cw_wpm(&self) -> u32` [@ANCHOR: radioctl:radioctl_core_handle_cw_wpm]
+
+The keyer speed the `SendCw` hold estimate assumes: the configured `cw_wpm`, or, when the rig has reported or accepted a slower `Level::KeyerSpeed` (a read or a set that went through the actor, so the cache holds it), that slower speed. A faster reported speed never shortens the estimate. A cached value of zero is ignored. Reads only the cache; never touches the rig and never transmits.
+
 ### `async fn prime_tx_state(&self, op: &Op)` [@ANCHOR: radioctl:radioctl_core_handle_prime_tx_state]
 
 Run before submitting a transmit-capable op with the gate open: it brings the transmit-frequency derivation up to date by reading what the cache lacks (split state, VFO B if the rig has one, VFO A), never re-reading a value already cached (`Freshness::Cached`). Errors are ignored here, because the actor's own fail-closed check is the one that refuses (`TransmitFrequencyUnknown`), so the command is refused only when the rig could not be read. For any non-transmitting op, or with the gate closed, it does nothing. The recursion through `execute` is broken by boxing the future. Does not key.
