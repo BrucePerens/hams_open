@@ -475,6 +475,29 @@ class _NoRedirectHandler(urllib.request.HTTPRedirectHandler):
         return None
 
 
+# Headers that authenticate the caller to ONE origin. urllib copies every request header onto the redirected request,
+# so a redirect to another host would hand that host the credentials (the NCMEC Basic-auth submission is one such caller).
+_CREDENTIAL_HEADERS = ("authorization", "proxy-authorization", "cookie")
+
+
+# [@ANCHOR: zero_sudo_ssrf_safe_fetch_same_origin_redirect_handler]
+class _SameOriginRedirectHandler(urllib.request.HTTPRedirectHandler):
+    """The stock redirect handler, except that a redirect to a different scheme, host or port drops the credential
+    headers (`Authorization`, `Proxy-Authorization`, `Cookie`) from the new request, as browsers and `requests` do."""
+
+    # [@ANCHOR: zero_sudo:ssrf_safe_fetch_same_origin_redirect]
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        new = super().redirect_request(req, fp, code, msg, headers, newurl)
+        if new is None:
+            return None
+        old_parts, new_parts = urlsplit(req.full_url), urlsplit(new.full_url)
+        if (old_parts.scheme, old_parts.hostname, old_parts.port or 0) != (new_parts.scheme, new_parts.hostname, new_parts.port or 0):
+            for table in (new.headers, new.unredirected_hdrs):
+                for name in [key for key in table if key.lower() in _CREDENTIAL_HEADERS]:
+                    del table[name]
+        return new
+
+
 # [@ANCHOR: zero_sudo:ssrf_safe_fetch_build_opener]
 def _build_ssrf_safe_opener(context_label, https_only, ssl_context=None, follow_redirects=True, fetch_intermediates=True):
     """Builds a fresh `OpenerDirector` with ONLY the handlers this fetch
@@ -490,7 +513,7 @@ def _build_ssrf_safe_opener(context_label, https_only, ssl_context=None, follow_
     opener = urllib.request.OpenerDirector()
     opener.add_handler(urllib.request.UnknownHandler())
     opener.add_handler(urllib.request.HTTPDefaultErrorHandler())
-    opener.add_handler(urllib.request.HTTPRedirectHandler() if follow_redirects else _NoRedirectHandler())
+    opener.add_handler(_SameOriginRedirectHandler() if follow_redirects else _NoRedirectHandler())
     opener.add_handler(urllib.request.HTTPErrorProcessor())
     if not https_only:
         opener.add_handler(_SSRFSafeHTTPHandler(context_label))
