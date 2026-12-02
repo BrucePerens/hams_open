@@ -305,6 +305,7 @@ _aia_cache = {}  # AIA URL -> DER bytes of the certificate it served
 _aia_cache_lock = threading.Lock()
 
 
+# [@ANCHOR: zero_sudo:ssrf_safe_fetch_parse_certificate]
 def _parse_certificate(raw):
 
     if b"-----BEGIN CERTIFICATE-----" in raw:
@@ -342,6 +343,7 @@ def _fetch_aia_certificate(url, context_label):
     return der
 
 
+# [@ANCHOR: zero_sudo:ssrf_safe_fetch_ca_issuer_urls]
 def _ca_issuer_urls(certificate):
 
     try:
@@ -356,6 +358,7 @@ def _ca_issuer_urls(certificate):
     ]
 
 
+# [@ANCHOR: zero_sudo:ssrf_safe_fetch_is_ip_literal]
 def _is_ip_literal(hostname):
     try:
         ipaddress.ip_address(hostname)
@@ -364,6 +367,7 @@ def _is_ip_literal(hostname):
     return True
 
 
+# [@ANCHOR: zero_sudo:ssrf_safe_fetch_peer_certificate_der]
 def _peer_certificate_der(validated, hostname, port, timeout):
     """The certificate the server presents, fetched WITHOUT verification (it is only used to read its AIA URL and is
     verified before anything trusts it). Dials only the already-validated addresses."""

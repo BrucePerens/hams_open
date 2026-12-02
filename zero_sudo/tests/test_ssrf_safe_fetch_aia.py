@@ -192,6 +192,10 @@ class TestSsrfSafeFetchAia(HamsTransactionCase):
 
     # Tests [@ANCHOR: zero_sudo:ssrf_safe_fetch_https_open]
     # Tests [@ANCHOR: zero_sudo:ssrf_safe_fetch_verified_intermediate]
+    # Tests [@ANCHOR: zero_sudo:ssrf_safe_fetch_parse_certificate]
+    # Tests [@ANCHOR: zero_sudo:ssrf_safe_fetch_ca_issuer_urls]
+    # Tests [@ANCHOR: zero_sudo:ssrf_safe_fetch_is_ip_literal]
+    # Tests [@ANCHOR: zero_sudo:ssrf_safe_fetch_peer_certificate_der]
     def test_a_leaf_sent_without_its_intermediate_verifies_through_the_aia_url(self):
         port = self._serve_leaf_only(self._leaf(aia_url=self.aia_url))
         self.assertEqual(self._fetch(port), b"ok")
