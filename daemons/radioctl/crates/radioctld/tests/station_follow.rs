@@ -114,7 +114,9 @@ async fn a_switch_refused_while_another_rig_is_keyed_goes_through_when_it_unkeys
     wait_for_way(&daemon, 1).await;
     other.open_transmit_gate(TransmitPermit::new("station follow test"));
     other.set_ptt(true).await.expect("key the other rig");
-    rig.set_frequency(Vfo::A, Hz(7_100_000)).await.expect("40 m");
+    rig.set_frequency(Vfo::A, Hz(7_100_000))
+        .await
+        .expect("40 m");
     tokio::time::sleep(Duration::from_millis(300)).await;
     assert_eq!(way(&daemon).await, Some(Value::Port(1)));
     other.set_ptt(false).await.expect("unkey the other rig");
