@@ -632,24 +632,32 @@ impl RigHandle {
         let mut stops = self.shared.cw_stops.subscribe();
         self.prime_tx_state(&op).await;
         let receiver = self.submit(op, timeout, source)?;
-        let reply = receiver
-            .await
-            .unwrap_or_else(|_| Err(RigError::new(ErrorKind::LinkDown, "rig actor stopped")));
-        if reply.is_ok() {
-            if is_stop {
+        let linkdown = || Err(RigError::new(ErrorKind::LinkDown, "rig actor stopped"));
+        let Some(keying) = keying else {
+            let reply = receiver.await.unwrap_or_else(|_| linkdown());
+            if is_stop && reply.is_ok() {
                 self.shared.cw_stops.send_modify(|n| *n = n.wrapping_add(1));
-            } else if let (Some(keying), Some(hold)) = (keying, cw_hold) {
-                tokio::spawn(async move {
-                    // The guard lives until the estimate is over or a stop is accepted.
-                    let _keying = keying;
-                    tokio::select! {
-                        () = tokio::time::sleep(hold) => {}
-                        _ = stops.changed() => {}
-                    }
-                });
             }
-        }
-        reply
+            return reply;
+        };
+        // Once queued the command runs whether or not the caller still waits (a client that hung
+        // up, a timeout around this call), so the lock is held by a task of its own and not by this
+        // future, which the caller may drop.
+        let (tx, rx) = oneshot::channel();
+        tokio::spawn(async move {
+            let reply = receiver.await.unwrap_or_else(|_| linkdown());
+            let ok = reply.is_ok();
+            let _ = tx.send(reply);
+            if let (true, Some(hold)) = (ok, cw_hold) {
+                // The guard lives until the estimate is over or a stop is accepted.
+                let _keying = keying;
+                tokio::select! {
+                    () = tokio::time::sleep(hold) => {}
+                    _ = stops.changed() => {}
+                }
+            }
+        });
+        rx.await.unwrap_or_else(|_| linkdown())
     }
 
     // [@ANCHOR: radioctl_core_handle_prime_tx_state]
