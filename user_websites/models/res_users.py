@@ -1152,6 +1152,19 @@ class ResUsers(models.Model):
             if not os.environ.get("ODOO_DISABLE_SLEEPS"):
                 time.sleep(0.1)  # audit-ignore-sleep
 
+        # [@ANCHOR: user_websites:gdpr_erasure_group_post_author]
+        # Bruce, 2026-12-02: what a member wrote on a group's blog stays (the group owns it), but the author shown is
+        # "Former member": only author_id (and so its stored author_name) changes, nothing else on the post.
+        # Verified by [@ANCHOR: user_websites:test_erasure_keeps_group_posts_shown_as_former_member]
+        former = self.env.ref("user_websites.partner_former_member")
+        group_posts = env_svc["blog.post"].with_context(active_test=False).search(
+            [("author_id", "=", self.partner_id.id), ("user_websites_group_id", "!=", False)]
+        )
+        if group_posts:
+            # The GDPR service account may unlink posts but not write them; the provisioning account may.
+            provisioner = self.env["zero_sudo.security.utils"]._get_service_uid("user_websites.user_websites_service_account")
+            group_posts.with_user(provisioner).write({"author_id": former.id})
+
         # Images the member uploaded with the site editor (controllers/owner_site.py): at most
         # MAX_IMAGES_PER_SITE per account, so one batch.
         images = env_svc["ir.attachment"].search(
