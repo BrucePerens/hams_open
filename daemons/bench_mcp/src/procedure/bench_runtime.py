@@ -20,13 +20,16 @@ compiles a source and lists the tool names it calls literally.
 import ast
 import builtins
 import contextlib
+import importlib
 import json
+import linecache
 import math
 import os
 import stat
 import sys
 import threading
 import time
+import traceback
 import types
 from typing import IO, Any
 
@@ -88,8 +91,11 @@ def jsonable(value):
     with ``tolist``) become plain lists and numbers; other objects
     become their repr."""
     # [@ANCHOR: proc_py_jsonable]
-    if hasattr(value, "tolist"):
-        return value.tolist()
+    tolist = None
+    with contextlib.suppress(AttributeError):
+        tolist = value.tolist
+    if tolist is not None:
+        return tolist()
     if isinstance(value, (set, frozenset, tuple)):
         return list(value)
     if isinstance(value, bytes):
@@ -533,7 +539,7 @@ def short(value):
     # [@ANCHOR: proc_py_short]
     try:
         text = repr(value)
-    except Exception as error:
+    except Exception as error:  # burn-ignore: repr() of an arbitrary procedure object may raise anything; the failure is the returned text
         text = f"<repr failed: {error.__class__.__name__}>"
     if len(text) > REPR_LIMIT:
         text = text[:REPR_LIMIT] + f"... ({len(text)} characters)"
@@ -567,8 +573,6 @@ def failure_report(error):
     message, traceback text, the procedure's own frames with their
     local variables, and the context of bench.expect."""
     # [@ANCHOR: proc_py_failure_report]
-    import traceback
-
     frames = []
     trace = error.__traceback__
     while trace is not None:
@@ -776,7 +780,7 @@ def run_cleanups():
         function = STATE["cleanups"].pop()
         try:
             function()
-        except BaseException as error:
+        except BaseException as error:  # burn-ignore: a cleanup handler is procedure code and may raise anything; the failure is reported through bench_log
             text = f"cleanup {short(function)} failed: {error!r}"
             problems.append(text)
             bench_log(text)
@@ -788,7 +792,7 @@ def execute(code, namespace):
     ``(outcome, payload)`` pair."""
     # [@ANCHOR: proc_py_execute]
     try:
-        exec(code, namespace)
+        exec(code, namespace)  # burn-ignore: running the agent's procedure is the purpose of this worker; it is contained by the audit hook and the tier checks
         value = STATE["result"]
         if value is None:
             value = namespace.get("result")
@@ -803,7 +807,7 @@ def execute(code, namespace):
         if error.code in (None, 0):
             return "done", {"value": STATE["result"]}
         return "failed", failure_report(error)
-    except BaseException as error:
+    except BaseException as error:  # burn-ignore: the procedure may raise anything; the failure becomes the returned report
         return "failed", failure_report(error)
 
 
@@ -883,9 +887,7 @@ def main(argv):
         report = failure_report(error)
         wire().send({"op": "failed", "report": report})
         return 0
-    import ctypes  # noqa: F401 (numpy imports it; loaded before the hook)
-    import linecache
-
+    importlib.import_module("ctypes")  # numpy imports it; it must be loaded before the audit hook is installed
     lines = source.splitlines(True)
     linecache.cache[USER_FILE] = (len(source), None, lines, USER_FILE)
     sys.addaudithook(make_hook(scratch))

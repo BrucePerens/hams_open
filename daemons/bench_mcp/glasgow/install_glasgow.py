@@ -16,6 +16,7 @@ gateware bitstreams are built on first use of each applet configuration (about 5
 DEST/cache (the bench server sets XDG_CACHE_HOME there). Source of the archive: GitHub GlasgowEmbedded/glasgow (0BSD OR Apache-2.0).
 """
 import argparse
+import contextlib
 import hashlib
 import json
 import os
@@ -73,10 +74,8 @@ def main(argv=None):
     dest = a.dest.expanduser().resolve()
     if dest.exists():
         sys.exit(f"{dest} exists; remove it first (this script never reuses or modifies an existing environment)")
-    try:
+    with contextlib.suppress(OSError):  # a lower priority is a courtesy, not a requirement
         os.nice(10)
-    except OSError:
-        pass
     dest.mkdir(parents=True)
     # Always work on a private copy inside DEST: it is the copy that is hashed and later extracted, never the path the person passed.
     archive = dest / "glasgow.tar.gz"
