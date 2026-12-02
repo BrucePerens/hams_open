@@ -1129,6 +1129,7 @@ def execute_job(ch, method, properties, body):
 def main():
     _require_rabbitmq_credentials()
     while True:
+        connection = None
         try:
             credentials = pika.PlainCredentials(RMQ_USER, RMQ_PASS)
             parameters = pika.ConnectionParameters(
@@ -1146,7 +1147,6 @@ def main():
             channel.start_consuming()
             # Only a callback that cancelled its consumer (a long backup, see execute_job) ends start_consuming():
             # close this connection and consume again on a new one.
-            connection.close()
         except pika.exceptions.AMQPConnectionError:
             logger.warning("RabbitMQ offline. Retrying in 5s...")
             time.sleep(5)  # audit-ignore-sleep: [@ANCHOR: backup_management:COMM_audit_ignore_sleep_1]
@@ -1166,6 +1166,14 @@ def main():
             err_msg = """Unexpected error in main loop: %s. Restarting..."""
             logger.exception(err_msg, e)
             time.sleep(5)  # audit-ignore-sleep: [@ANCHOR: backup_management:COMM_audit_ignore_sleep_4]
+        finally:
+            # Every way out of the try (a cancelled consumer, an error before the retry) closes the socket; a retry used to leave
+            # the old connection open each time.
+            if connection is not None and connection.is_open:
+                try:
+                    connection.close()
+                except pika.exceptions.AMQPError as close_error:
+                    logger.warning("Closing the RabbitMQ connection failed (already broken): %s", close_error)
 
 
 # [@ANCHOR: backup_management:worker_run]
