@@ -26,3 +26,16 @@ class TestKnowledgeHoot(HamsHttpCase):
             success_signal="[HOOT] Test suite succeeded",
             error_checker=_hoot_unit_test_error_checker,
         )
+
+    # Runs glossary_tooltip.test.js (Hoot tag knowledge_glossary_tooltip): hover, focus, Escape and tap on a glossary word.
+    # Tests [@ANCHOR: knowledge:glossary_tooltip_hover_focus_tap]
+    def test_glossary_tooltip_hoot_suite_passes(self):
+        self.browser_js(
+            "/web/tests?headless&loglevel=2&preset=desktop&timeout=15000&tag=knowledge_glossary_tooltip",
+            "",
+            "",
+            login="admin",
+            timeout=120,
+            success_signal="[HOOT] Test suite succeeded",
+            error_checker=_hoot_unit_test_error_checker,
+        )

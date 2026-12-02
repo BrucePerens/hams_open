@@ -93,6 +93,12 @@ knowledge.article model. Includes frontend search, feedback, and dynamic TOC.
             "category": "workspace",
         },
         {
+            "path": "docs/stories/glossary_links.md",
+            "name": "Story: Glossary Words Link to the Glossary",
+            "icon": "📖",
+            "category": "workspace",
+        },
+        {
             "path": "docs/stories/hierarchy.md",
             "name": "Story: Article Hierarchy Integrity",
             "icon": "🌲",
@@ -120,6 +126,9 @@ knowledge.article model. Includes frontend search, feedback, and dynamic TOC.
     "assets": {
         "web.assets_frontend": [
             "knowledge/static/src/js/manual_toc.js",
+            "knowledge/static/src/js/glossary_tooltip.js",
+            "knowledge/static/src/js/glossary_page.js",
+            "knowledge/static/src/scss/glossary.scss",
         ],
         "web.assets_tests": [
             "knowledge/static/tests/tours/manual_feedback_tour.js",
@@ -137,6 +146,8 @@ knowledge.article model. Includes frontend search, feedback, and dynamic TOC.
             # comment documents for the identical reason.
             "knowledge/static/src/js/manual_toc.js",
             "knowledge/static/tests/manual_toc.test.js",
+            "knowledge/static/src/js/glossary_tooltip.js",
+            "knowledge/static/tests/glossary_tooltip.test.js",
         ],
     },
     "installable": True,
