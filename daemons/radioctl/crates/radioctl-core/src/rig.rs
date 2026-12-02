@@ -629,7 +629,7 @@ impl RigHandle {
             _ => None,
         };
         let is_stop = matches!(op, Op::StopCw);
-        let mut stops = self.shared.cw_stops.subscribe();
+        let shared = Arc::clone(&self.shared);
         self.prime_tx_state(&op).await;
         let receiver = self.submit(op, timeout, source)?;
         let linkdown = || Err(RigError::new(ErrorKind::LinkDown, "rig actor stopped"));
@@ -647,6 +647,10 @@ impl RigHandle {
         tokio::spawn(async move {
             let reply = receiver.await.unwrap_or_else(|_| linkdown());
             let ok = reply.is_ok();
+            // Subscribed after the answer: a stop accepted before it came before this text went
+            // out (a stop jumps the queue) and must not end its hold. One accepted between the
+            // answer and here is missed, which only holds the lock longer.
+            let mut stops = shared.cw_stops.subscribe();
             let _ = tx.send(reply);
             if let (true, Some(hold)) = (ok, cw_hold) {
                 // The guard lives until the estimate is over or a stop is accepted.
