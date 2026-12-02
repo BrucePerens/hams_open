@@ -34,7 +34,7 @@ class TestCameraCheck(unittest.TestCase):
         with open(os.path.join(PKG, "README.md")) as f:
             self.assertIn("slide it to the other position", f.read())
         with open(os.path.join(PKG, "debian/changelog")) as f:
-            self.assertTrue(f.read().startswith("lenovo-yoga-c940-14iil (1.2.4)"))
+            self.assertTrue(f.read().startswith("lenovo-yoga-c940-14iil (1.2.5)"))
 
     def _camera_verdict(self, rc):
         """Runs the script's camera branch with /dev/video0 present and a stubbed `timeout` that exits `rc`."""

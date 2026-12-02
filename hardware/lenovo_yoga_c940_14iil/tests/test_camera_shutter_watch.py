@@ -117,6 +117,31 @@ class TestNotify(unittest.TestCase):
         watch.notify()
         self.assertLess(time.monotonic() - t, 5)
 
+    def test_the_child_of_a_hung_runuser_does_not_outlive_the_timeout(self):
+        d = tempfile.TemporaryDirectory()
+        self.addCleanup(d.cleanup)
+        pidfile = os.path.join(d.name, "notify-send.pid")
+        stub = os.path.join(d.name, "runuser")
+        # like runuser: starts the command as a child and waits for it
+        put(stub, "#!/bin/sh\nsleep 30 &\necho $! > %s\nwait\n" % pidfile)
+        os.chmod(stub, 0o755)
+        saved = os.environ["PATH"]
+        self.addCleanup(os.environ.__setitem__, "PATH", saved)
+        os.environ["PATH"] = d.name + ":" + saved
+        for name, value in (("graphical_users", lambda: [("u", 1000)]), ("NOTIFY_TIMEOUT", 0.5)):
+            self.addCleanup(setattr, watch, name, getattr(watch, name))
+            setattr(watch, name, value)
+        watch.notify()
+        with open(pidfile) as f:
+            child = int(f.read())
+        for _ in range(50):
+            try:
+                os.kill(child, 0)
+            except ProcessLookupError:
+                return
+            time.sleep(0.1)
+        self.fail("the notify-send stand-in (child of runuser) is still running")
+
 
 if __name__ == "__main__":
     unittest.main()
