@@ -1212,7 +1212,6 @@ class NarrowCallTests(unittest.TestCase):
 
     def test_a_server_error_that_quotes_a_404_does_not_fall_back(self):
         # Tests [@ANCHOR: backup_management:narrow_write_calls]
-        # [@ANCHOR: backup_management:test_a_server_error_that_quotes_a_404_does_not_fall_back]
         for exc in (
             backup_worker.OdooUnavailableError("JSON-2 API HTTP Error 502: upstream said HTTP Error 404"),
             backup_worker.OdooAPIError("JSON-2 API HTTP Error 400: bad value 'HTTP Error 404'"),
