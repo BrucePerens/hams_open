@@ -203,10 +203,10 @@ class TestAFailedRunIsNeverReportedAsSuccess(unittest.TestCase):
         self.assertTrue([c for c in j2.call_args_list if c.args[1] == "action_sync_snapshots"])
         self.assertFalse(_failure_reports(j2))
 
-    def test_a_step_after_done_that_fails_is_still_logged_and_paged(self):
+    def test_a_step_after_done_that_fails_is_a_warning_not_a_backup_failure(self):
         # Tests [@ANCHOR: backup_management:narrow_write_calls]
-        # Odoo refuses to flip a done job to failed (report_state, #3645). The failure of the step after the job was reported done
-        # (the snapshot sync) must still reach the job log and the configuration's failure report, and the message be acked.
+        # The job was reported done: a failure of the step after it (the snapshot sync) says nothing about the backup. It is
+        # logged as a warning, no failure is filed against the configuration, the job stays done, and the message is acked.
         state = {}
 
         def odoo(model, method, **kwargs):
@@ -226,8 +226,8 @@ class TestAFailedRunIsNeverReportedAsSuccess(unittest.TestCase):
             "main.subprocess.Popen", return_value=proc
         ), patch("main._prune_old_restores"):
             backup_worker.execute_job(ch, MagicMock(), MagicMock(), json.dumps({"job_id": 1, "config_id": 2, "engine": "kopia", "target_path": "/d"}))
-        self.assertEqual(len(_failure_reports(j2)), 1)
-        self.assertTrue([c for c in j2.call_args_list if c.args[1] == "append_log" and "Worker Error" in c.kwargs["text_chunk"]])
+        self.assertEqual(_failure_reports(j2), [])
+        self.assertEqual([c.kwargs["state"] for c in j2.call_args_list if c.args[1] == "report_state"], ["processing", "done"])
         ch.basic_ack.assert_called_once()
 
     def test_a_missing_binary_fails_the_job(self):
