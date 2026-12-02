@@ -27,6 +27,8 @@ A reader sees "the SFI is 120" in a report and wants to know what SFI is.
 
 `tests/test_glossary_linker.py` checks the linking rules on strings (first mention per section, whole words, longest first, short terms, skip zones, attributes, escaping, ids) and the provider and template helper against the database. `static/tests/glossary_tooltip.test.js` (run by `tests/test_knowledge_hoot.py`) checks the bubble on hover, focus, Escape and tap.
 
-A manual article page (`/manual/<slug>`) passes its compiled body through the helper, so its glossary words link too. ### Manual verification [@ANCHOR: test_manual_article_links_glossary_words]
+A manual article page (`/manual/<slug>`) passes its compiled body through the helper, so its glossary words link too.
+
+### Manual verification [@ANCHOR: test_manual_article_links_glossary_words]
 
 `tests/test_glossary_manual.py` renders an article as a public visitor and checks the first mention in each section is linked, a word inside a page link is not, and the definition is in the page.
