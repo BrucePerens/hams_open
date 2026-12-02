@@ -120,6 +120,16 @@ class TestPrivacyGDPR(HamsHttpCase):
         self.assertIn("submitted_reports", exported_data)
         self.assertIn("appeals", exported_data)
 
+    def test_01a0_export_includes_what_the_member_deleted_from_their_site(self):
+        """owner_delete only archives a page or post (active False). The export used to search with the default
+        active filter, so the member's own archived content was missing from their data export."""
+        self.page.with_context(no_cow=True).write({"active": False, "deleted_by_owner": fields.Datetime.now()})
+        self.post.write({"active": False, "deleted_by_owner": fields.Datetime.now()})
+        self.env.flush_all()
+        streamed = self.user_privacy._get_gdpr_streamed_keys()
+        self.assertEqual([p["name"] for p in streamed["pages"]()], ["My Private Home"])
+        self.assertEqual([p["name"] for p in streamed["blog_posts"]()], ["My Journal"])
+
     def test_01a_export_zip_route_redirects_with_a_token(self):
         # [@ANCHOR: test_gdpr_export_zip_redirect]
         """/my/privacy/export.zip mints a token and redirects to the daemon's
