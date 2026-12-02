@@ -1172,8 +1172,8 @@ def main():
             if connection is not None and connection.is_open:
                 try:
                     connection.close()
-                except pika.exceptions.AMQPError:
-                    pass  # already broken: nothing more to close
+                except pika.exceptions.AMQPError as close_error:
+                    logger.warning("Closing the RabbitMQ connection failed (already broken): %s", close_error)
 
 
 # [@ANCHOR: backup_management:worker_run]

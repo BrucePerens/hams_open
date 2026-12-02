@@ -1108,7 +1108,6 @@ class TestSilentCommandKeepsTheConnectionAlive(unittest.TestCase):
         ch.basic_ack.assert_called_once()
 
 
-# [@ANCHOR: backup_management:COMM_test_main_closes_connection_on_error]
 class TestMainClosesConnection(unittest.TestCase):
     # Tests [@ANCHOR: backup_management:worker_run]
     @patch("main._require_rabbitmq_credentials")
