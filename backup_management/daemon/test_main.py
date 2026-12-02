@@ -474,6 +474,8 @@ class TestEnsureKopiaS3Repository(unittest.TestCase):
     @patch("main.os.makedirs")
     @patch("main.subprocess.run")
     def test_05_credentials_in_kopia_stderr_do_not_reach_the_error(self, mock_run, mock_makedirs):
+        # Tests [@ANCHOR: backup_management:redact_secrets]
+        # [@ANCHOR: backup_management:test_05_credentials_in_kopia_stderr_do_not_reach_the_error]
         env = {"AWS_ACCESS_KEY_ID": "K0012345abcde", "AWS_SECRET_ACCESS_KEY": "s3cr3tvalueXYZ", "KOPIA_PASSWORD": "hunter2pw"}
         mock_run.side_effect = [
             MagicMock(returncode=1, stdout="", stderr="dial https://K0012345abcde:s3cr3tvalueXYZ@host/b: refused; password=hunter2pw"),

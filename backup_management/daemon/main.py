@@ -246,6 +246,8 @@ _SECRET_PATTERNS = (
 )
 
 
+# [@ANCHOR: backup_management:redact_secrets]
+# Verified by [@ANCHOR: backup_management:test_05_credentials_in_kopia_stderr_do_not_reach_the_error]
 def _redact_secrets(text, env_vars):
     """Text from a tool's stderr with the credentials in it replaced: the values the worker gave it in its environment,
     URL userinfo, AWS key ids and `password=...` style assignments. This text goes to the job log and the daemon log."""
