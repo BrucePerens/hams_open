@@ -255,7 +255,7 @@ class UnitTests(unittest.TestCase):
 
 
 class FakeOdoo:
-    """Answers ir.config_parameter.get_param from `params`; `error` is raised instead, as the JSON-2 client does."""
+    """Answers pager.check.feed_stamp from `params`; `error` is raised instead, as the JSON-2 client does."""
 
     def __init__(self, params=None, error=None):
         self.params = params or {}
@@ -266,8 +266,8 @@ class FakeOdoo:
         self.calls.append((model, method, kwargs))
         if self.error:
             raise self.error
-        assert (model, method) == ("ir.config_parameter", "get_param")
-        return self.params.get(kwargs["key"], False)
+        assert (model, method) == ("pager.check", "feed_stamp")
+        return self.params.get("ham_feed." + kwargs["name"], False)
 
 
 def stamp(**fields):
@@ -316,7 +316,7 @@ class FeedSchemeTests(unittest.TestCase):
         ok, msg = run_feed("noaa", 3600, odoo=odoo)
         self.assertTrue(ok, msg)
         self.assertIn("90s", msg)
-        self.assertEqual(odoo.calls, [("ir.config_parameter", "get_param", {"key": "ham_feed.noaa"})])
+        self.assertEqual(odoo.calls, [("pager.check", "feed_stamp", {"name": "noaa"})])
 
     def test_a_last_good_older_than_the_limit_fails_with_age_and_limit(self):
         ok, msg = run_feed("noaa", 3600, {"noaa": stamp(last_good=NOW - 3601)})
