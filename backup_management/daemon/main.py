@@ -1094,7 +1094,14 @@ def execute_job(ch, method, properties, body):
             config_id = payload.get("config_id")
             svc_uid = payload.get("svc_uid")
             if job_id:
-                _narrow_call("backup.job", "report_state", {"state": "failed"}, svc_uid, [job_id], state="failed")
+                try:
+                    _narrow_call("backup.job", "report_state", {"state": "failed"}, svc_uid, [job_id], state="failed")
+                except OdooUnavailableError:
+                    raise
+                except OdooAPIError as refused:
+                    # Odoo keeps a job it was told is done as done (report_state): the step after that failed. The log line and
+                    # the configuration's failure report below still go out.
+                    logger.warning("Job %s keeps its state: %s", job_id, refused)
                 _json2_call(
                     "backup.job",
                     "append_log",
