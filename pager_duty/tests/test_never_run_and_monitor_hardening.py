@@ -255,10 +255,9 @@ class TestMonitorHardening(HamsTransactionCase):
         self.assertIn("Threshold Check", reported.call_args.args)
         # A failure is retried within seconds, not after the 300 second interval.
         self.assertIn(gm.RETRY_INTERVAL_SECONDS, sleeps)
-        # Every run, including the first, is recorded in Odoo (status and last_run).
-        writes = [c.kwargs["vals"]["status"] for c in client.execute.call_args_list if c.args[1] == "write"]
-        self.assertEqual(writes[:3], ["failing", "failing", "passing"])
-        self.assertTrue(all("last_run" in c.kwargs["vals"] for c in client.execute.call_args_list if c.args[1] == "write"))
+        # Every run, including the first, is recorded in Odoo (status and last_run) through report_status.
+        reports = [c.kwargs["passing"] for c in client.execute.call_args_list if c.args[1] == "report_status"]
+        self.assertEqual(reports[:3], [False, False, True])
 
     def test_14b_failures_during_pagerduty_maintenance_are_not_counted_or_reported(self):
         # Tests [@ANCHOR: pager_duty:polling_thread]
