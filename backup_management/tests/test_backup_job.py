@@ -2,6 +2,7 @@
 # Copyright © Bruce Perens K6BP. All Rights Reserved.
 # This software is released under the AGPL-3.0-or-later License.
 from odoo import fields
+from odoo.exceptions import ValidationError
 from odoo.tests.common import tagged
 from odoo.addons.zero_sudo.tests.common import HamsTransactionCase
 
@@ -32,6 +33,21 @@ class TestBackupJob(HamsTransactionCase):
         self.assertEqual(self.job.output_log, "first chunk\n")
         self.job.append_log("second chunk\n")
         self.assertEqual(self.job.output_log, "first chunk\nsecond chunk\n")
+
+    def test_a_finished_job_cannot_be_reported_into_another_state(self):
+        # Tests [@ANCHOR: backup_management:job_report_state]
+        # A redelivered message (or a second daemon) must not turn a done or failed job back into "processing", nor a done
+        # one into "failed".
+        self.job.report_state("done")
+        for state in ("processing", "failed"):
+            with self.subTest(state=state), self.assertRaises(ValidationError):
+                self.job.report_state(state)
+            self.assertEqual(self.job.state, "done")
+        self.job.report_state("done")
+        self.job.state = "failed"
+        with self.assertRaises(ValidationError):
+            self.job.report_state("processing")
+        self.assertEqual(self.job.state, "failed")
 
     def test_action_refresh_status_is_a_ui_no_op_that_returns_true(self):
         # Tests [@ANCHOR: backup_management:COMM_action_refresh_status]

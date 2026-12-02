@@ -66,9 +66,13 @@ class BackupJob(models.Model):
     @public_rpc
     def report_state(self, state, output_log=None):
         """What the worker daemon reports about a job: its state (processing, done or failed) and, with the first report, the
-        opening line of the log. The daemon's key may call this and nothing wider than it, so it cannot write any other field."""
+        opening line of the log. The daemon's key may call this and nothing wider than it, so it cannot write any other field. A done or failed job
+        stays as it is: a redelivered message or a second daemon cannot reopen or flip it."""
         if state not in ("processing", "done", "failed"):
             raise ValidationError(_("A worker may report a job as processing, done or failed, not %s.", state))
+        for job in self:
+            if job.state in ("done", "failed") and job.state != state:
+                raise ValidationError(_("Job %(id)s is already %(state)s; a report cannot change that.", id=job.id, state=job.state))
         values = {"state": state}
         if output_log is not None:
             values["output_log"] = str(output_log)
