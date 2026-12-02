@@ -4,4 +4,5 @@
 
 from . import controllers
 from . import models
+from . import glossary_linker
 from . import rate_limit
