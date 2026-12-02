@@ -65,9 +65,15 @@ import ipaddress
 import os
 import socket
 import ssl
+import threading
 import urllib.error
 import urllib.request
 from urllib.parse import urlsplit
+
+from cryptography import x509
+from cryptography.hazmat.primitives.serialization import Encoding
+from cryptography.x509.oid import AuthorityInformationAccessOID, ExtensionOID
+from cryptography.x509.verification import PolicyBuilder, Store, VerificationError
 
 
 # [@ANCHOR: zero_sudo_ssrf_safe_fetch_ssrfvalidation_error]
@@ -282,6 +288,134 @@ def _default_context():
     return context
 
 
+# Missing-intermediate repair (what a browser does with the leaf's AIA "CA Issuers" URL). Some sites send only their
+# leaf certificate; OpenSSL then reports "unable to get local issuer certificate" (verify codes 20/21). The stdlib
+# cannot take an untrusted intermediate, so on exactly that failure we (1) read the leaf over an unverified handshake
+# to the already-validated address, (2) download the intermediate from the leaf's http(s) AIA URL through this same
+# SSRF-safe fetcher, (3) verify leaf + intermediate to the roots of the caller's own context and for the requested
+# hostname with `cryptography`'s verifier, and only then (4) retry the real handshake trusting just that verified
+# intermediate (partial chain), with hostname checking on. Expired, self-signed and wrong-host certificates never
+# reach step 4. The downloaded bytes are only ever candidate intermediates: nothing is trusted until step 3 passes.
+AIA_MAX_BYTES = 65536
+AIA_TIMEOUT = 5
+AIA_MAX_DEPTH = 3
+AIA_CACHE_MAX = 128
+_ISSUER_MISSING_CODES = (20, 21)
+_aia_cache = {}  # AIA URL -> DER bytes of the certificate it served
+_aia_cache_lock = threading.Lock()
+
+
+# [@ANCHOR: zero_sudo:ssrf_safe_fetch_parse_certificate]
+def _parse_certificate(raw):
+
+    if b"-----BEGIN CERTIFICATE-----" in raw:
+        return x509.load_pem_x509_certificate(raw)
+    return x509.load_der_x509_certificate(raw)
+
+
+# [@ANCHOR: zero_sudo:ssrf_safe_fetch_fetch_aia_certificate]
+def _fetch_aia_certificate(url, context_label):
+    """Returns the certificate (DER bytes) served at an AIA CA-Issuers `url`, or None.
+    Only http/https URLs; fetched through this module's SSRF-safe opener (no redirects, no further AIA repair),
+    `AIA_TIMEOUT` seconds, at most `AIA_MAX_BYTES`; PEM or DER accepted. Results are cached by URL (bounded)."""
+
+    if urlsplit(url).scheme not in ("http", "https"):
+        return None
+    with _aia_cache_lock:
+        if url in _aia_cache:
+            return _aia_cache[url]
+    opener = _build_ssrf_safe_opener(context_label, False, follow_redirects=False, fetch_intermediates=False)
+    try:
+        with opener.open(url, timeout=AIA_TIMEOUT) as response:
+            raw = response.read(AIA_MAX_BYTES + 1)
+    except (OSError, ValueError, http.client.HTTPException, SSRFValidationError):
+        return None
+    if len(raw) > AIA_MAX_BYTES:
+        return None
+    try:
+        der = _parse_certificate(raw).public_bytes(Encoding.DER)
+    except ValueError:
+        return None
+    with _aia_cache_lock:
+        if len(_aia_cache) >= AIA_CACHE_MAX:
+            _aia_cache.pop(next(iter(_aia_cache)))
+        _aia_cache[url] = der
+    return der
+
+
+# [@ANCHOR: zero_sudo:ssrf_safe_fetch_ca_issuer_urls]
+def _ca_issuer_urls(certificate):
+
+    try:
+        aia = certificate.extensions.get_extension_for_oid(ExtensionOID.AUTHORITY_INFORMATION_ACCESS).value
+    except x509.ExtensionNotFound:
+        return []
+    return [
+        d.access_location.value
+        for d in aia
+        if d.access_method == AuthorityInformationAccessOID.CA_ISSUERS
+        and isinstance(d.access_location, x509.UniformResourceIdentifier)
+    ]
+
+
+# [@ANCHOR: zero_sudo:ssrf_safe_fetch_is_ip_literal]
+def _is_ip_literal(hostname):
+    try:
+        ipaddress.ip_address(hostname)
+    except ValueError:
+        return False
+    return True
+
+
+# [@ANCHOR: zero_sudo:ssrf_safe_fetch_peer_certificate_der]
+def _peer_certificate_der(validated, hostname, port, timeout):
+    """The certificate the server presents, fetched WITHOUT verification (it is only used to read its AIA URL and is
+    verified before anything trusts it). Dials only the already-validated addresses."""
+    unverified = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
+    unverified.check_hostname = False
+    unverified.verify_mode = ssl.CERT_NONE
+    sock = _pinned_create_connection(validated)((hostname, port), timeout=timeout)
+    try:
+        with unverified.wrap_socket(sock, server_hostname=hostname) as tls:
+            return tls.getpeercert(binary_form=True)
+    finally:
+        sock.close()
+
+
+# [@ANCHOR: zero_sudo:ssrf_safe_fetch_verified_intermediate]
+def _verified_intermediate(validated, hostname, port, context, context_label, timeout):
+    """Returns the DER of the intermediate that issued the server's leaf certificate, fetched from AIA CA-Issuers
+    URLs (up to `AIA_MAX_DEPTH` levels) and VERIFIED, together with any further fetched intermediates, to the roots
+    in `context` for `hostname`; None when the leaf names no usable AIA URL or the chain does not verify (expired,
+    self-signed, wrong host, unknown root). Never returns an unverified certificate. IP-address hosts are not repaired."""
+
+    if _is_ip_literal(hostname):
+        return None
+    leaf = _parse_certificate(_peer_certificate_der(validated, hostname, port, timeout))
+    roots = [x509.load_der_x509_certificate(d) for d in context.get_ca_certs(binary_form=True)]
+    if not roots:
+        return None
+    verifier = PolicyBuilder().store(Store(roots)).build_server_verifier(x509.DNSName(hostname))
+    intermediates = []
+    current = leaf
+    for _depth in range(AIA_MAX_DEPTH):
+        fetched = None
+        for url in _ca_issuer_urls(current):
+            fetched = _fetch_aia_certificate(url, context_label)
+            if fetched is not None:
+                break
+        if fetched is None:
+            return None
+        current = x509.load_der_x509_certificate(fetched)
+        intermediates.append(current)
+        try:
+            verifier.verify(leaf, intermediates)
+        except VerificationError:
+            continue
+        return intermediates[0].public_bytes(Encoding.DER)
+    return None
+
+
 # [@ANCHOR: zero_sudo_ssrf_safe_fetch_ssrfsafe_httpshandler]
 class _SSRFSafeHTTPSHandler(urllib.request.HTTPSHandler):
     """HTTPS counterpart of `_SSRFSafeHTTPHandler`. `context=self._context`
@@ -289,24 +423,47 @@ class _SSRFSafeHTTPSHandler(urllib.request.HTTPSHandler):
     itself defaults it -- `ssl.create_default_context()`-equivalent, real
     certificate + hostname verification) is forwarded exactly the way stock
     `HTTPSHandler.https_open()` forwards it, so nothing about TLS
-    verification changes -- only which raw address the socket dials."""
+    verification changes -- only which raw address the socket dials.
+    With `fetch_intermediates` (default) a verification failure caused by a
+    missing intermediate is retried once with a verified AIA intermediate."""
 
     # [@ANCHOR: zero_sudo:ssrf_safe_fetch_https_handler_init]
-    def __init__(self, context_label, context=None, check_hostname=None):
+    def __init__(self, context_label, context=None, check_hostname=None, fetch_intermediates=True):
         if context is None:
             context = _default_context()
         super().__init__(context=context, check_hostname=check_hostname)
         self._context_label = context_label
+        self._fetch_intermediates = fetch_intermediates
 
     # [@ANCHOR: zero_sudo:ssrf_safe_fetch_https_open]
     def https_open(self, req):
-        hostname = urlsplit(req.full_url).hostname
+        parts = urlsplit(req.full_url)
+        hostname = parts.hostname
         validated = resolve_ssrf_safe_addresses(hostname, self._context_label)
-        return self.do_open(
-            _make_pinned_http_class(http.client.HTTPSConnection, validated),
-            req,
-            context=self._context,
-        )
+        pinned = _make_pinned_http_class(http.client.HTTPSConnection, validated)
+        try:
+            return self.do_open(pinned, req, context=self._context)
+        except urllib.error.URLError as err:
+            missing = (
+                self._fetch_intermediates
+                and isinstance(err.reason, ssl.SSLCertVerificationError)
+                and err.reason.verify_code in _ISSUER_MISSING_CODES
+            )
+            if not missing:
+                raise
+            timeout = req.timeout if isinstance(req.timeout, (int, float)) else AIA_TIMEOUT
+            try:
+                issuer = _verified_intermediate(
+                    validated, hostname, parts.port or 443, self._context, self._context_label, min(timeout, AIA_TIMEOUT)
+                )
+            except (OSError, ValueError):  # cannot reach or parse the server's certificate: report the original failure
+                issuer = None
+            if issuer is None:
+                raise err
+            retry = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
+            retry.verify_flags |= ssl.VERIFY_X509_PARTIAL_CHAIN
+            retry.load_verify_locations(cadata=ssl.DER_cert_to_PEM_cert(issuer))
+            return self.do_open(pinned, req, context=retry)
 
 
 # [@ANCHOR: zero_sudo_ssrf_safe_fetch_no_redirect_handler]
@@ -319,7 +476,7 @@ class _NoRedirectHandler(urllib.request.HTTPRedirectHandler):
 
 
 # [@ANCHOR: zero_sudo:ssrf_safe_fetch_build_opener]
-def _build_ssrf_safe_opener(context_label, https_only, ssl_context=None, follow_redirects=True):
+def _build_ssrf_safe_opener(context_label, https_only, ssl_context=None, follow_redirects=True, fetch_intermediates=True):
     """Builds a fresh `OpenerDirector` with ONLY the handlers this fetch
     needs -- deliberately NOT `urllib.request.build_opener()`, and deliberately
     no `ProxyHandler`: an opener built by `build_opener()` would end up with
@@ -337,7 +494,7 @@ def _build_ssrf_safe_opener(context_label, https_only, ssl_context=None, follow_
     opener.add_handler(urllib.request.HTTPErrorProcessor())
     if not https_only:
         opener.add_handler(_SSRFSafeHTTPHandler(context_label))
-    opener.add_handler(_SSRFSafeHTTPSHandler(context_label, context=ssl_context))
+    opener.add_handler(_SSRFSafeHTTPSHandler(context_label, context=ssl_context, fetch_intermediates=fetch_intermediates))
     return opener
 
 
