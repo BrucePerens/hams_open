@@ -65,19 +65,27 @@ impl KeyedSource for RigHandle {
 
     // [@ANCHOR: radioctl_station_rig_key_state]
     /// Keyed state from the rig handle: unknown when the link is down; the rig's own PTT read
-    /// (always asked of the rig, never an older answer) when it has `read-ptt`; otherwise the cached PTT observation, and
-    /// unknown when there is none. Nothing here opens the transmit gate or transmits.
+    /// (always asked of the rig, never an older answer) when it has `read-ptt`; otherwise the
+    /// cached PTT observation, and unknown when there is none. A read that fails (timeout, I/O
+    /// error, a reply that is not a PTT answer) is unknown, never unkeyed. A rig whose PTT reply
+    /// is one unframed byte ([`RigHandle::ptt_unframed`]) is believed unkeyed only when two
+    /// consecutive reads both say so; a read that says keyed wins. Nothing here opens the
+    /// transmit gate or transmits.
     fn key_state(&self) -> BoxFuture<'_, KeyState> {
         Box::pin(async move {
             if !self.link_up() {
                 return KeyState::Unknown;
             }
             if self.capabilities().has(Capability::ReadPtt) {
-                return match self.ptt(Freshness::Fresh).await {
-                    Ok(c) if c.value => KeyState::Keyed,
-                    Ok(_) => KeyState::Unkeyed,
-                    Err(_) => KeyState::Unknown,
-                };
+                let reads = if self.ptt_unframed() { 2 } else { 1 };
+                for _ in 0..reads {
+                    match self.ptt(Freshness::Fresh).await {
+                        Ok(c) if c.value => return KeyState::Keyed,
+                        Ok(_) => {}
+                        Err(_) => return KeyState::Unknown,
+                    }
+                }
+                return KeyState::Unkeyed;
             }
             match self.cached(Field::Ptt).map(|c| c.value) {
                 Some(Observation::Ptt(true)) => KeyState::Keyed,

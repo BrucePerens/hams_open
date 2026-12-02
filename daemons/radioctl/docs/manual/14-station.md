@@ -103,7 +103,7 @@ Every switching command passes one guard, which classifies the command by what i
 path (`station::Action`). The rule was decided by Bruce on 2026-10-31: emergency operations are
 never blocked.
 
-| Command | Rig known keyed | Keyed state unknown (link down, never read) | Unkeyed |
+| Command | Rig known keyed | Keyed state unknown (link down, never read, PTT read failed) | Unkeyed |
 |---|---|---|---|
 | Power-off of any device (amplifier, rig; the amplifier's standby step) | allowed | allowed | allowed |
 | Power-on of a radio (default: its power channel is not a shared supply) | allowed | allowed | allowed |

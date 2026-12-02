@@ -25,6 +25,10 @@ Returns the rig's identifier string, taken from the engine's description when th
 
 Returns what the rig can do (read frequency, set PTT: push-to-talk, second VFO: variable frequency oscillator, the tuning control, split, scope and so on) as a borrowed `CapabilitySet` copied from the description at spawn. Commands whose required capability is missing are refused with `Unsupported` at submission, so callers can check here first. The set never changes during the life of the rig. Read-only, cannot fail.
 
+### `pub fn ptt_unframed(&self) -> bool` [@ANCHOR: radioctl:radioctl_core_handle_ptt_unframed]
+
+Reports whether this rig's PTT (push-to-talk) read answers with one unframed byte, so that a byte corrupted on the line can read as "unkeyed" and nothing in the reply can reject it. True for the legacy Yaesu family (FT-817, FT-818, FT-857, FT-897), whose TX-status read (`F7`) returns a single byte with no header, length or checksum; false for every other engine. Set from the description's family when the rig is spawned and never changes. A consumer that permits something on "unkeyed" (the station interlock does) must read twice and believe unkeyed only if both reads agree. Read-only, never blocks, cannot fail.
+
 ### `pub fn open_transmit_gate(&self, permit: TransmitPermit)` [@ANCHOR: radioctl:radioctl_core_handle_open_gate]
 
 Opens the transmit gate for this rig only; it starts closed. `permit` (owned) records who decided transmitting is allowed and is stored so `transmit_permit` can report it. The gate flag is set with release ordering after the permit is stored. While open, keying (`SetPtt(true)`) and Morse (`SendCw`) can be queued; they still go through the actor's other checks (a known transmit frequency, link up, lock). It does not key anything. Idempotent: calling again replaces the permit. The decision to call it belongs to the owner of the station; this function does no validation.

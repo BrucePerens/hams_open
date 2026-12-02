@@ -290,6 +290,13 @@ keying already in progress; and before every relay write of the switch the keyed
 read again from the rig, so a switch that takes seconds (a network relay, a settle time) does not go on
 under RF that began meanwhile; it stops, leaving the ways it opened open, and is retried.
 
+A keyed state that cannot be read is treated as keyed: a PTT read that times out, fails with an I/O error
+or answers with line noise reports "unknown", and an unknown state refuses the switch (`KeyedUnknown`)
+exactly as a keyed one does; it never reads as unkeyed. The legacy Yaesu rigs (FT-817, FT-818, FT-857,
+FT-897) answer a PTT read with one unframed byte that nothing can check, so a corrupted byte could read
+as "receiving". For them the station believes "unkeyed" only after two consecutive reads agree; a read that
+says keyed is believed at once.
+
 Radioctl cannot stop keying that does not go through it: a hardware PTT line (a footswitch, a keyer, a
 logger's serial line, a front-panel key) can start a transmission at any moment, including in the
 instant between its last check and a relay moving. Where a selector or an amplifier could be damaged by

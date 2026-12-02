@@ -39,6 +39,7 @@ use tokio::sync::{broadcast, mpsc, oneshot, watch, Notify};
 use tokio::time::{sleep_until, timeout_at, Instant};
 
 use crate::capability::{Capability, CapabilitySet};
+use crate::description::Family;
 use crate::engine::{Inbound, LineStep, ProtocolEngine, ReplyKind, Request, Stage};
 use crate::error::{ErrorKind, RigError};
 use crate::event::{Change, RigEvent, Source};
@@ -243,6 +244,7 @@ struct Shared {
     id: String,
     frequency_limits: (Hz, Hz),
     capabilities: CapabilitySet,
+    ptt_unframed: bool,
     cache: Mutex<HashMap<Field, CacheEntry>>,
     gate: AtomicBool,
     permit: Mutex<Option<TransmitPermit>>,
@@ -307,6 +309,7 @@ pub fn spawn<E: ProtocolEngine, T: Transport>(
     let description = engine.description();
     let id = description.id.clone();
     let capabilities = description.capabilities.clone();
+    let ptt_unframed = description.family == Family::YaesuLegacy;
     let frequency_limits = description.frequency_limits();
     let (events, _) = broadcast::channel(options.stream_capacity.max(1));
     let (scope, _) = broadcast::channel(options.scope_capacity.max(1));
@@ -315,6 +318,7 @@ pub fn spawn<E: ProtocolEngine, T: Transport>(
         id,
         frequency_limits,
         capabilities,
+        ptt_unframed,
         cache: Mutex::new(HashMap::new()),
         gate: AtomicBool::new(false),
         permit: Mutex::new(None),
@@ -430,6 +434,14 @@ impl RigHandle {
     /// What the rig can do.
     pub fn capabilities(&self) -> &CapabilitySet {
         &self.shared.capabilities
+    }
+
+    // [@ANCHOR: radioctl_core_handle_ptt_unframed]
+    /// Whether the rig's PTT read is a single unframed byte, so a corrupted byte can read as
+    /// "unkeyed" with nothing to reject it (the legacy Yaesu FT-817 family). A consumer that
+    /// permits something on "unkeyed" must read twice before it believes it.
+    pub fn ptt_unframed(&self) -> bool {
+        self.shared.ptt_unframed
     }
 
     // [@ANCHOR: radioctl_core_handle_open_gate]
