@@ -449,9 +449,18 @@ impl Station {
     }
 
     // [@ANCHOR: radioctl_station_station_pulse]
-    /// Pulses a momentary channel, behind the interlock.
+    /// Pulses a momentary channel, behind the interlock (and, for an RF-path line, the switch lock
+    /// [`radioctl_core::tx_switch::switching`]).
     pub async fn pulse(&self, id: &ChannelId) -> Result<(), StationError> {
-        self.guard_action(self.classify_pulse(id), &format!("pulse {}", id.0))
+        let action = self.classify_pulse(id);
+        // An RF-path pulse (an amplifier's tune button) is a relay write like a switch: it
+        // excludes keying through radioctl for as long as it takes.
+        let _switching = if action == Action::RfPath {
+            Some(radioctl_core::tx_switch::switching().await)
+        } else {
+            None
+        };
+        self.guard_action(action, &format!("pulse {}", id.0))
             .await?;
         if let Some(ChannelKind::Amplifier {
             device,
