@@ -41,6 +41,12 @@ These are internal, but each is a real decision point in the fetch, so each is d
 - **Special concerns:** it never calls `urllib.request.build_opener()` and adds no proxy handler. A stock opener would register an unpinned HTTP(S) handler beside ours, and `OpenerDirector` does not promise to try ours first; a proxy handler would make an environment `http_proxy` the host that is resolved and checked. It is never installed with `install_opener()`, so there is no process-global state; the caller uses the instance and lets it go.
 - **See also:** `[@ANCHOR: zero_sudo:ssrf_safe_fetch_urlopen_ssrf_safe]`, `[@ANCHOR: zero_sudo:ssrf_safe_fetch_no_redirect]`. **Tests:** `test_urlopen_ssrf_safe_pins_the_connection_and_sets_the_real_host_header_and_sni`, `test_a_refused_redirect_reaches_the_caller_as_an_http_error`, `test_http_open_pins_a_plain_http_request_and_checks_the_address_first`.
 
+### Redirects Do Not Carry Credentials `[@ANCHOR: zero_sudo:ssrf_safe_fetch_same_origin_redirect]`
+
+- **Purpose:** when a fetch follows redirects, `_SameOriginRedirectHandler.redirect_request()` returns the stock redirected request, minus the `Authorization`, `Proxy-Authorization` and `Cookie` headers when the target has a different scheme, host or port. Without it urllib copied every header, so a caller that sends Basic credentials (the NCMEC report submission) handed them to wherever a 301/302/303 pointed.
+- **Special concerns:** the address of every hop is still checked and pinned by the HTTP(S) handlers; this only concerns what is sent. A redirect within the same origin keeps all headers.
+- **Tests:** `test_a_redirect_to_another_host_does_not_carry_the_credentials`.
+
 ### The Plain-HTTP Handler `[@ANCHOR: zero_sudo:ssrf_safe_fetch_http_handler_init]` `[@ANCHOR: zero_sudo:ssrf_safe_fetch_http_open]`
 
 - **Purpose:** `_SSRFSafeHTTPHandler` is the opener's `http://` handler. Its `__init__(context_label)` keeps the label for error messages. Its `http_open(req)` resolves the request's host name once, refuses any non-public address, then sends the request over a connection pinned to the addresses it just validated.

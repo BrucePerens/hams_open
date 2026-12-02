@@ -276,6 +276,18 @@
 
 **See also:** test `test_the_handlers_keep_their_context_label_and_the_https_handler_its_ssl_context (tests/test_ssrf_safe_fetch.py)`.
 
+### `_SameOriginRedirectHandler` [@ANCHOR: zero_sudo:zero_sudo_ssrf_safe_fetch_same_origin_redirect_handler]
+
+**Purpose and location.** The redirect handler of a fetch that follows redirects. It is the stock `HTTPRedirectHandler`, except that a redirect to a different scheme, host or port removes the `Authorization`, `Proxy-Authorization` and `Cookie` headers from the new request (urllib copies every header, so the NCMEC submission's Basic credentials followed a redirect to any host). Defined in `zero_sudo/daemon/ssrf_safe_fetch.py` as a class; bases: `urllib.request.HTTPRedirectHandler`.
+
+**Fields.** none declared by this class.
+
+**Invariants, ownership and concurrency.** Nothing is shared between threads; the handler holds no state. A redirect to the same scheme, host and port keeps every header.
+
+**Methods.** `redirect_request`.
+
+**See also:** test `test_a_redirect_to_another_host_does_not_carry_the_credentials (tests/test_ssrf_safe_fetch.py)`.
+
 ### `_NoRedirectHandler` [@ANCHOR: zero_sudo:zero_sudo_ssrf_safe_fetch_no_redirect_handler]
 
 **Purpose and location.** Refuses every redirect, so the 3xx answer reaches the caller as an HTTPError (with its Location header). Defined in `zero_sudo/daemon/ssrf_safe_fetch.py:276` as a class; bases: `urllib.request.HTTPRedirectHandler`.

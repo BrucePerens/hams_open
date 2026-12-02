@@ -425,8 +425,27 @@ class TestSsrfSafeFetch(HamsTransactionCase):
         self.assertIsNone(handler.redirect_request(None, None, 301, "Moved", {}, "http://elsewhere.example.net/"))
         follows = sf._build_ssrf_safe_opener("test", https_only=False)
         refuses = sf._build_ssrf_safe_opener("test", https_only=False, follow_redirects=False)
-        self.assertEqual({type(h).__name__ for h in follows.handle_error["http"][301]}, {"HTTPRedirectHandler"})
+        self.assertEqual({type(h).__name__ for h in follows.handle_error["http"][301]}, {"_SameOriginRedirectHandler"})
         self.assertEqual({type(h).__name__ for h in refuses.handle_error["http"][301]}, {"_NoRedirectHandler"})
+
+    # Tests [@ANCHOR: zero_sudo_ssrf_safe_fetch_same_origin_redirect_handler]
+    def test_a_redirect_to_another_host_does_not_carry_the_credentials(self):
+        # Tests [@ANCHOR: zero_sudo:ssrf_safe_fetch_same_origin_redirect]
+        # urllib copies every header onto the redirected request: the NCMEC Basic-auth submission followed a 302 to
+        # any host with its Authorization header. Same origin keeps them; another host, port or scheme drops them.
+        handler = sf._SameOriginRedirectHandler()
+        def redirected(newurl):
+            req = urllib.request.Request("https://api.example.net/submit", headers={
+                "Authorization": "Basic c2VjcmV0", "Cookie": "a=b", "Proxy-Authorization": "x", "Accept": "text/xml"})
+            req.add_unredirected_header("Authorization", "Basic c2VjcmV0")
+            return handler.redirect_request(req, None, 302, "Found", {}, newurl)
+
+        for newurl in ("https://evil.example.org/x", "https://api.example.net:8443/x", "http://api.example.net/x"):
+            new = redirected(newurl)
+            self.assertEqual({k.lower() for k in new.headers} | {k.lower() for k in new.unredirected_hdrs}, {"accept"}, newurl)
+        same = redirected("https://api.example.net/other")
+        self.assertEqual(same.get_header("Authorization"), "Basic c2VjcmV0")
+        self.assertEqual(same.get_header("Cookie"), "a=b")
 
     def test_the_default_context_also_trusts_the_listed_intermediate_cas(self):
         # Tests [@ANCHOR: zero_sudo:ssrf_safe_fetch_default_context]
