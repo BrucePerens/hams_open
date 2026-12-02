@@ -203,6 +203,33 @@ class TestAFailedRunIsNeverReportedAsSuccess(unittest.TestCase):
         self.assertTrue([c for c in j2.call_args_list if c.args[1] == "action_sync_snapshots"])
         self.assertFalse(_failure_reports(j2))
 
+    def test_a_step_after_done_that_fails_is_still_logged_and_paged(self):
+        # Tests [@ANCHOR: backup_management:narrow_write_calls]
+        # Odoo refuses to flip a done job to failed (report_state, #3645). The failure of the step after the job was reported done
+        # (the snapshot sync) must still reach the job log and the configuration's failure report, and the message be acked.
+        state = {}
+
+        def odoo(model, method, **kwargs):
+            if method == "report_state":
+                if state.get("job") == "done" and kwargs["state"] != "done":
+                    raise backup_worker.OdooAPIError("JSON-2 API HTTP Error 400: Job 1 is already done")
+                state["job"] = kwargs["state"]
+            if method == "action_sync_snapshots":
+                raise backup_worker.OdooAPIError("JSON-2 API HTTP Error 500: sync failed")
+            return True
+
+        proc = MagicMock()
+        proc.stdout.read.side_effect = [""]
+        proc.wait.return_value = 0
+        ch = MagicMock()
+        with patch("main._json2_call", side_effect=odoo) as j2, patch("main.shutil.which", return_value="/usr/bin/x"), patch(
+            "main.subprocess.Popen", return_value=proc
+        ), patch("main._prune_old_restores"):
+            backup_worker.execute_job(ch, MagicMock(), MagicMock(), json.dumps({"job_id": 1, "config_id": 2, "engine": "kopia", "target_path": "/d"}))
+        self.assertEqual(len(_failure_reports(j2)), 1)
+        self.assertTrue([c for c in j2.call_args_list if c.args[1] == "append_log" and "Worker Error" in c.kwargs["text_chunk"]])
+        ch.basic_ack.assert_called_once()
+
     def test_a_missing_binary_fails_the_job(self):
         with patch("main._json2_call") as j2, patch("main.shutil.which", return_value=None), patch("main.subprocess.Popen") as popen:
             backup_worker.execute_job(MagicMock(), MagicMock(), MagicMock(), json.dumps({"job_id": 1, "config_id": 2, "engine": "kopia", "target_path": "/d"}))
