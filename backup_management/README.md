@@ -253,6 +253,12 @@ key changed. The retry is safe for the calls this daemon makes because a 401 mea
 
 **See also.** `test_append_capped_keeps_the_head_and_adds_one_note` in `daemon/test_main.py`.
 
+### `[@ANCHOR: backup_management:redact_secrets]` `_redact_secrets(text, env_vars)`
+
+**Purpose.** Replaces credentials in a tool's stderr before it goes to the daemon log or the job log: the values of `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY` and `KOPIA_PASSWORD` in the environment given to the tool, URL userinfo, AWS key ids, and `password=`, `token:` and key assignments. Used on the kopia repository connect and create error tails (redacted first, then cut to 300 characters).
+
+**See also.** `test_05_credentials_in_kopia_stderr_do_not_reach_the_error` in `daemon/test_main.py`.
+
 
 ### `[@ANCHOR: backup_management:describe_command]` `_describe_command(cmd)`
 
