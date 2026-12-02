@@ -112,7 +112,7 @@ A `[station]` section makes the daemon host a station (chapter [14](14-station.m
 station definition file, builds the switchboard and the station over the drivers named below, uses every served rig as
 a keyed-state source for the station's interlock, and starts a band follower for each rig that has `[[band_routes]]`.
 The selectors named there then follow that rig's `active_tx_frequency` (the transmit VFO in split, also while keyed),
-and a switch that arrives while a rig is keyed is refused and retried on the next event. The daemon opens no transmit
+and a switch that arrives while a rig is keyed is refused and retried on the rig's next event and every second until it goes through. The daemon opens no transmit
 gate for this and keys nothing; a refused or failed switch is printed on stderr.
 
 ```toml fragment
