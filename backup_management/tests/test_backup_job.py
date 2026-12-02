@@ -48,6 +48,16 @@ class TestBackupJob(HamsTransactionCase):
         with self.assertRaises(ValidationError):
             self.job.report_state("processing")
         self.assertEqual(self.job.state, "failed")
+    def test_append_log_stops_growing_at_the_cap(self):
+        # Tests [@ANCHOR: backup_management:COMM_append_log]
+        cap = self.env["backup.job"].OUTPUT_LOG_MAX_CHARS
+        self.job.append_log("x" * (cap - 10))
+        self.job.append_log("y" * 100)
+        self.job.append_log("z" * 100)
+        self.assertLessEqual(len(self.job.output_log), cap + 200)
+        self.assertTrue(self.job.output_log.startswith("x" * 100))
+        self.assertEqual(self.job.output_log.count("[SYSTEM] Log limit reached"), 1)
+        self.assertNotIn("z", self.job.output_log)
 
     def test_action_refresh_status_is_a_ui_no_op_that_returns_true(self):
         # Tests [@ANCHOR: backup_management:COMM_action_refresh_status]
