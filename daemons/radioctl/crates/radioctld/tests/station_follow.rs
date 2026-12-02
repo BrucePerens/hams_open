@@ -94,6 +94,32 @@ async fn a_hosted_selector_follows_the_active_transmit_frequency_of_a_served_rig
     daemon.stop().await;
 }
 
+// Tests [@ANCHOR: radioctld_station_stop]
+// A stopped station no longer follows: the selector stays where it was when the followers ended.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_stopped_station_leaves_its_selector_where_it_was() {
+    let dir = testdir::TestDir::new("station_follow_stop");
+    let mut daemon = start(&station_text(&dir, DEFINITION, VIRTUAL_BANK)).await;
+    let rig = daemon.rigs[0].service.rig().clone();
+    rig.set_frequency(Vfo::A, Hz(14_100_000)).await.expect("A");
+    wait_for_way(&daemon, 1).await;
+    let hosted = daemon.station.take().expect("hosted station");
+    let station = std::sync::Arc::clone(&hosted.station);
+    hosted.stop();
+    rig.set_frequency(Vfo::A, Hz(7_100_000))
+        .await
+        .expect("40 m");
+    tokio::time::sleep(Duration::from_millis(500)).await;
+    assert_eq!(
+        station
+            .board()
+            .known(&ChannelId("ant".into()))
+            .expect("known"),
+        Some(Value::Port(1))
+    );
+    daemon.stop().await;
+}
+
 // Tests [@ANCHOR: radioctl_station_band_follow_tx_frequency]
 // A switch refused because ANOTHER rig is keyed is no event of the rig that follows: it must still
 // go through once the other rig unkeys.
