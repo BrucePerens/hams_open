@@ -145,7 +145,8 @@
 
                                 <section class="article-body lh-lg o_manual_body" style="font-size: 1.1rem;">
                                     <t t-if="compiled_body">
-                                        <div t-out="compiled_body"/>
+                                        <!-- Glossary words link (docs/stories/glossary_links.md). Verified by [@ANCHOR: test_manual_article_links_glossary_words] -->
+                                        <div t-out="hams_glossary_link(compiled_body)"/>
                                     </t>
                                     <t t-else="">
                                         <div t-field="article.body"/>
