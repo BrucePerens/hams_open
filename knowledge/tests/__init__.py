@@ -21,3 +21,4 @@ from . import test_doc_audience_installer
 from . import test_manual_redesign_t21
 from . import test_layout_seo
 from . import test_glossary_linker
+from . import test_glossary_manual

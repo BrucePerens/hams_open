@@ -145,7 +145,7 @@
 
                                 <section class="article-body lh-lg o_manual_body" style="font-size: 1.1rem;">
                                     <t t-if="compiled_body">
-                                        <div t-out="compiled_body"/>
+                                        <div t-out="hams_glossary_link(compiled_body)"/>
                                     </t>
                                     <t t-else="">
                                         <div t-field="article.body"/>
