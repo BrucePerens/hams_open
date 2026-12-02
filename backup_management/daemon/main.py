@@ -638,7 +638,7 @@ def _narrow_call(model, method_name, old_vals, svc_uid, ids, **kwargs):
     try:
         return _json2_call(model, method_name, svc_uid=svc_uid, ids=ids, **kwargs)
     except OdooAPIError as exc:
-        if "HTTP Error 404" not in str(exc):
+        if isinstance(exc, OdooUnavailableError) or not str(exc).startswith("JSON-2 API HTTP Error 404:"):
             raise
         return _json2_call(model, "write", svc_uid=svc_uid, ids=ids, vals=old_vals)
 
