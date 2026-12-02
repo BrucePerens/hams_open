@@ -335,4 +335,11 @@
         <field name="parent_id" ref="website.main_menu"/>
         <field name="sequence" type="int">90</field>
     </record>
+
+    <!-- <t t-call="knowledge.glossary_linked">page body</t> links the glossary words of the body (docs/stories/glossary_links.md). -->
+    <template id="glossary_linked" name="Glossary links around a page body">
+        <!-- audit-ignore-view: a helper called by other templates, not a page. Verified by [@ANCHOR: test_glossary_qweb_helper_links_a_template_body] -->
+        <t t-set="glossary_body"><t t-out="0"/></t>
+        <t t-out="hams_glossary_link(glossary_body)"/>
+    </template>
 </odoo>
