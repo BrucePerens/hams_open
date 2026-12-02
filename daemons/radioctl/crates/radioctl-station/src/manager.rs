@@ -1070,6 +1070,7 @@ power = { source = "always_on" }
     // Tests [@ANCHOR: radioctl_station_manager_virtual_radio_link]
     #[tokio::test(start_paused = true)]
     async fn the_power_button_walks_a_radio_up_and_reports_without_restoring() {
+        let _serial = crate::test_serial::hold();
         let r = rig("happy", Some(secs(5)));
         assert_eq!(r.mgr.ids(), vec![dev("ic7300"), dev("k3")]);
         r.link.set_report(
@@ -1149,6 +1150,7 @@ power = { source = "always_on" }
     #[tokio::test(start_paused = true)]
     async fn a_switch_that_confirms_but_a_radio_that_never_boots_is_unreachable_and_can_be_power_cycled(
     ) {
+        let _serial = crate::test_serial::hold();
         let r = rig("noboot", None);
         r.mgr.reconcile().await;
         sleep(secs(1)).await; // past the channel's minimum off time
@@ -1222,6 +1224,7 @@ power = { source = "always_on" }
     // Tests [@ANCHOR: radioctl_station_manager_radio_event]
     #[tokio::test(start_paused = true)]
     async fn a_radio_that_drops_while_powered_degrades_then_comes_back_without_any_write() {
+        let _serial = crate::test_serial::hold();
         let r = rig("drop", Some(secs(2)));
         r.mgr.reconcile().await;
         sleep(secs(1)).await; // past the channel's minimum off time
@@ -1271,6 +1274,7 @@ power = { source = "always_on" }
     // Tests [@ANCHOR: radioctl_station_manager_reconcile_item]
     #[tokio::test(start_paused = true)]
     async fn reconcile_reads_without_writing_and_reports_disagreement_with_the_record() {
+        let _serial = crate::test_serial::hold();
         // a record that says Ready, with a cached state, while the switch is really off
         let first = rig("recon", Some(secs(2)));
         first.mgr.reconcile().await;

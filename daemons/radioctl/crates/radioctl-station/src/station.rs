@@ -817,6 +817,7 @@ mod tests {
     #[tokio::test(start_paused = true)]
     async fn a_recorded_relay_board_is_allowed_for_every_channel_but_never_lets_a_blocked_action_through(
     ) {
+        let _serial = crate::test_serial::hold();
         let (st, module, key) = rig_modbus();
         assert_eq!(
             st.power_assurance(&dev("ic7300")),
@@ -897,6 +898,7 @@ mod tests {
     // Tests [@ANCHOR: radioctl_station_station_wait_ready]
     #[tokio::test(start_paused = true)]
     async fn an_amplifier_needs_the_radio_an_antenna_and_a_quiet_band() {
+        let _serial = crate::test_serial::hold();
         let (st, bank, key) = rig(None);
         assert_eq!(st.def().devices.len(), 2);
         assert!(st.board().ids().len() >= 4);
@@ -935,6 +937,7 @@ mod tests {
     // Tests [@ANCHOR: radioctl_station_station_pulse]
     #[tokio::test(start_paused = true)]
     async fn nothing_switches_while_keyed() {
+        let _serial = crate::test_serial::hold();
         let (st, bank, key) = rig(None);
         let mut rx = st.board().subscribe();
         key.0.store(1, Ordering::SeqCst);
@@ -962,6 +965,7 @@ mod tests {
     // Tests [@ANCHOR: radioctl_station_station_classify_pulse]
     #[tokio::test(start_paused = true)]
     async fn an_unknown_keyed_state_lets_power_off_and_radio_power_on_through_only() {
+        let _serial = crate::test_serial::hold();
         let (st, bank, key) = rig(None);
         // bring the station up while the keyed state is known
         st.power_on(&dev("ic7300")).await.unwrap();
@@ -1017,6 +1021,7 @@ mod tests {
     // Tests [@ANCHOR: radioctl_station_station_classify_on]
     #[tokio::test(start_paused = true)]
     async fn a_known_keyed_state_lets_power_off_and_radio_power_on_through_only() {
+        let _serial = crate::test_serial::hold();
         // Bruce, 2026-10-31: power-off of any device and power-on of a radio pass while a rig
         // is KNOWN keyed; nothing else does, and nothing asks for a confirmation.
         let (st, bank, key) = rig(None);
@@ -1091,6 +1096,7 @@ mod tests {
     // Tests [@ANCHOR: radioctl_station_station_action]
     #[tokio::test(start_paused = true)]
     async fn the_shared_supply_protection_is_opt_in_and_makes_radio_power_on_an_rf_path_change() {
+        let _serial = crate::test_serial::hold();
         // default: the radio's power-on is not an RF-path change
         let (st, _bank, _key) = rig(None);
         assert_eq!(
@@ -1142,6 +1148,7 @@ mod tests {
     // Tests [@ANCHOR: radioctl_station_station_power_off]
     #[tokio::test(start_paused = true)]
     async fn power_off_takes_dependents_first_after_their_delay() {
+        let _serial = crate::test_serial::hold();
         let (st, bank, _key) = rig(None);
         st.power_on(&dev("ic7300")).await.unwrap();
         st.select(&ch("ant"), 1).await.unwrap();
@@ -1164,6 +1171,7 @@ mod tests {
     // Tests [@ANCHOR: radioctl_station_channel_box_future]
     #[tokio::test(start_paused = true)]
     async fn a_profile_runs_in_order_waits_for_the_radio_and_stops_in_reverse() {
+        let _serial = crate::test_serial::hold();
         let (st, bank, _key) = rig(Some(Arc::new(Answers(AtomicU8::new(0)))));
         let mut rx = st.board().subscribe();
         let start = Instant::now();
@@ -1209,6 +1217,7 @@ mod tests {
     // Tests [@ANCHOR: radioctl_station_station_all_off_report]
     #[tokio::test(start_paused = true)]
     async fn all_off_is_never_blocked() {
+        let _serial = crate::test_serial::hold();
         let (st, bank, key) = rig(None);
         st.power_on(&dev("ic7300")).await.unwrap();
         st.select(&ch("ant"), 2).await.unwrap();
@@ -1228,6 +1237,7 @@ mod tests {
     // Tests [@ANCHOR: radioctl_station_station_pulse]
     #[tokio::test(start_paused = true)]
     async fn pulsing_a_power_button_keeps_the_power_on_preconditions() {
+        let _serial = crate::test_serial::hold();
         // The amplifier is switched on by a momentary button, and needs the radio on first.
         let text = crate::model::tests::SAMPLE
             .replace(
