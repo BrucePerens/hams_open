@@ -500,7 +500,15 @@ impl Station {
     /// answer.
     pub async fn power_on(&self, id: &DeviceId) -> Result<(), StationError> {
         let d = self.device(id)?.clone();
-        self.guard_action(self.classify_on(&d), &format!("power on {}", id.0))
+        let action = self.classify_on(&d);
+        // Powering on an RF-path device (an amplifier) is a relay write like a switch: it excludes
+        // keying through radioctl from the keyed-state check to the write, not the settle wait.
+        let switching = if action == Action::RfPath {
+            Some(radioctl_core::tx_switch::switching().await)
+        } else {
+            None
+        };
+        self.guard_action(action, &format!("power on {}", id.0))
             .await?;
         self.check_power_on(&d)?;
         match &d.power {
@@ -510,6 +518,7 @@ impl Station {
             }
             PowerSource::Momentary { on, .. } => self.board.pulse(on).await?,
         }
+        drop(switching);
         if let ChannelKind::Power {
             inrush_stagger_ms, ..
         } = self.power_kind(&d)
