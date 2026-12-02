@@ -1,3 +1,11 @@
+lenovo-yoga-c940-14iil (1.2.5) unstable; urgency=medium
+
+  * support: camera-shutter-watch ends the whole notification process group
+    (runuser and the notify-send under it) when the 5 second limit passes, so a
+    hung notify-send no longer stays behind.
+
+ -- Bruce Perens <bruce@perens.com>  Tue, 01 Dec 2026 22:00:00 +0000
+
 lenovo-yoga-c940-14iil (1.2.4) unstable; urgency=medium
 
   * support: camera-shutter-watch gives each notification 5 seconds; a session
