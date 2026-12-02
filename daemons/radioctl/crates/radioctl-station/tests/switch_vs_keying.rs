@@ -255,6 +255,49 @@ async fn stop_cw_gives_the_lock_back_at_once() {
     assert!(started.elapsed() < Duration::from_secs(2));
 }
 
+// Tests [@ANCHOR: radioctl_core_handle_run]
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_send_cw_whose_caller_gave_up_still_holds_the_lock_until_the_rig_answers() {
+    let desc = RigDescription::ic7300();
+    let rig_model = VirtualRig::from_description(&desc).expect("rig");
+    // The rig answers 400 ms after it is asked.
+    let (stream, control) = spawn_virtual_rig(&Handle::current(), rig_model, Duration::ZERO);
+    let rig = spawn_current(
+        CivEngine::new(desc).expect("engine"),
+        stream,
+        RigOptions {
+            cw_wpm: 100,
+            cw_hang: Duration::from_millis(300),
+            ..RigOptions::default()
+        },
+    )
+    .expect("spawn");
+    rig.open_transmit_gate(TransmitPermit::new("cancelled send cw test"));
+    let station = station(Arc::new(VirtualBank::new()), Vec::new());
+    // No keyed source: only the lock can hold the switch.
+    // Let the rig's transmit state be read (a first SendCw reads it before it is queued).
+    rig.active_tx_frequency(radioctl_core::rig::Freshness::Fresh)
+        .await
+        .expect("tx frequency");
+    control.set_reply_delay(Duration::from_millis(400));
+    // The caller (a client that hung up) stops waiting after 200 ms: the text is queued and the
+    // rig's answer is not yet in.
+    let given_up = tokio::time::timeout(
+        Duration::from_millis(200),
+        rig.execute(Op::SendCw("E".into())),
+    )
+    .await;
+    assert!(given_up.is_err(), "the caller should have given up");
+    let gave_up = tokio::time::Instant::now();
+    station.select(&ant(), 2).await.expect("select");
+    // The rig answers about 200 ms from now, and the text lasts CW_ESTIMATE after that.
+    assert!(
+        gave_up.elapsed() >= Duration::from_millis(150),
+        "switched {:?} after the caller gave up, with the text still queued",
+        gave_up.elapsed()
+    );
+}
+
 const DEF_RELAYS: &str = r#"
 [[channels]]
 id = "btn"

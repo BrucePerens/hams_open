@@ -499,6 +499,14 @@ class BackupConfig(models.Model):
             "restore_drill", {"script": self.restore_drill_script}
         )
 
+    # [@ANCHOR: backup_management:config_record_drill_time]
+    # Verified by [@ANCHOR: backup_management:test_record_drill_time_sets_only_the_drill_time]
+    @public_rpc
+    def record_drill_time(self):
+        """The worker daemon's report that a restore drill succeeded: sets last_drill_time to now and nothing else, so the
+        daemon's key needs no general write on a configuration (target, storage endpoint, drill script)."""
+        return self.write({"last_drill_time": fields.Datetime.now()})
+
     @public_rpc
     def report_backup_failure(self, message, health=False):
         # [@ANCHOR: backup_management:COMM_backup_pager_synergy]

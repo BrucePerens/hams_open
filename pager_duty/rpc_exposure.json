@@ -7,11 +7,9 @@
         "pager_duty/daemon/generalized_monitor.py"
       ],
       "allow": {
-        "ir.config_parameter": [
-          "get_param"
-        ],
         "pager.check": [
           "check_heartbeat_rpc",
+          "feed_stamp",
           "rpc_ensure_executable",
           "write"
         ],

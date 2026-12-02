@@ -1036,7 +1036,7 @@ def _freshness_one_feed(name, max_age, now, client):
     if not FEED_NAME_REGEX.match(name):
         return False, f"{name!r} is not a feed name (a-z, 0-9, '_', '.', '-')"
     key = FEED_PARAM_PREFIX + name
-    raw = client.execute("ir.config_parameter", "get_param", key=key)
+    raw = client.execute("pager.check", "feed_stamp", name=name)
     if not raw:
         return False, f"{name}: never reported ({key} is not set)"
     try:
