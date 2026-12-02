@@ -6,7 +6,7 @@ from odoo import http
 # [@ANCHOR: compliance_main_compliance_controller]
 class ComplianceController(http.Controller):
     # [@ANCHOR: COMM_compliance_index_route]
-    @http.route('/compliance', type='http', auth='public', website=True)
+    @http.route('/compliance', type='http', auth='public', website=True, sitemap=True)
     def compliance_index(self):
         env = http.request.env
 
@@ -25,7 +25,7 @@ class ComplianceController(http.Controller):
         return http.request.render('compliance.compliance_index_template', {'docs': docs})
 
     # [@ANCHOR: compliance:dmca_page_route]
-    @http.route('/compliance/dmca', type='http', auth='public', website=True)
+    @http.route('/compliance/dmca', type='http', auth='public', website=True, sitemap=True)
     def compliance_dmca(self):
         """DMCA notice and designated-agent page.
 

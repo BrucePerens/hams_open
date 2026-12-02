@@ -1197,7 +1197,7 @@ class UserWebsitesController(http.Controller):
 
         return request.render("user_websites.documentation_page", {})
 
-    @http.route(["/community", "/community/page/<int:page>"], type="http", auth="public", website=True)
+    @http.route(["/community", "/community/page/<int:page>"], type="http", auth="public", website=True, sitemap=True)
     # [@ANCHOR: user_websites:COMM_community_directory]
     def community_directory(self, page=1, **kwargs):
         # # Tested by [@ANCHOR: user_websites:test_tour_community_directory]
