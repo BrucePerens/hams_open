@@ -1,0 +1,179 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+//! An RF-path switch and keying through radioctl never overlap: a slow relay driver (every write
+//! takes 150 ms) is switched while a virtual IC-7300 is keyed through the open transmit gate (nothing
+//! real transmits). Keying waits for the switch in flight; a rig keyed by something that bypasses
+//! radioctl stops the switch before its next write.
+#![allow(clippy::expect_used, clippy::panic)]
+
+use std::sync::atomic::{AtomicU8, Ordering};
+use std::sync::{Arc, Mutex};
+use std::time::Duration;
+
+use radioctl_core::description::RigDescription;
+use radioctl_core::rig::{spawn_current, RigHandle, RigOptions, TransmitPermit};
+use radioctl_protocols::civ::CivEngine;
+use radioctl_protocols::io::spawn_virtual_rig;
+use radioctl_protocols::virtual_rig::VirtualRig;
+use radioctl_station::channel::{BoxFuture, ChannelDriver, Switchboard, VirtualBank};
+use radioctl_station::error::{StationError, StationErrorKind};
+use radioctl_station::model::{ChannelId, StationDef, Value};
+use radioctl_station::station::{KeyState, KeyedSource, Station};
+use tokio::runtime::Handle;
+
+const DEF: &str =
+    "[[channels]]\nid = \"ant\"\ntype = \"selector\"\nways = 2\ndriver = \"bank\"\nline = 0\n";
+
+/// A relay bank whose writes are slow; `at_write` runs when each write starts.
+struct SlowBank {
+    inner: VirtualBank,
+    at_write: Box<dyn Fn() -> BoxFuture<'static, ()> + Send + Sync>,
+    keyed_at_write: Mutex<Vec<bool>>,
+    rig: RigHandle,
+}
+
+impl ChannelDriver for SlowBank {
+    fn write_line(&self, line: u32, on: bool) -> BoxFuture<'_, Result<(), StationError>> {
+        Box::pin(async move {
+            let keyed = self.rig.key_state().await == KeyState::Keyed;
+            self.keyed_at_write.lock().expect("lock").push(keyed);
+            (self.at_write)().await;
+            tokio::time::sleep(Duration::from_millis(150)).await;
+            self.inner.write_line(line, on).await
+        })
+    }
+    fn read_line(&self, line: u32) -> BoxFuture<'_, Result<bool, StationError>> {
+        self.inner.read_line(line)
+    }
+    fn can_read_back(&self) -> bool {
+        self.inner.can_read_back()
+    }
+}
+
+fn virtual_ic7300() -> RigHandle {
+    let desc = RigDescription::ic7300();
+    let rig = VirtualRig::from_description(&desc).expect("rig");
+    let (stream, _control) = spawn_virtual_rig(&Handle::current(), rig, Duration::ZERO);
+    let handle = spawn_current(
+        CivEngine::new(desc).expect("engine"),
+        stream,
+        RigOptions::default(),
+    )
+    .expect("spawn");
+    handle.open_transmit_gate(TransmitPermit::new("switch vs keying test"));
+    handle
+}
+
+fn station(driver: Arc<dyn ChannelDriver>, keyed: Vec<Arc<dyn KeyedSource>>) -> Arc<Station> {
+    let def = StationDef::from_toml(DEF).expect("def");
+    let mut board = Switchboard::new();
+    for c in def.channels.clone() {
+        board.add_channel(c, Arc::clone(&driver)).expect("channel");
+    }
+    Arc::new(Station::new(def, Arc::new(board), keyed, None).expect("station"))
+}
+
+fn ant() -> ChannelId {
+    ChannelId("ant".into())
+}
+
+// Tests [@ANCHOR: radioctl_core_tx_switch_keying]
+// Tests [@ANCHOR: radioctl_core_tx_switch_switching]
+// Tests [@ANCHOR: radioctl_station_station_select]
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn keying_through_radioctl_waits_for_a_switch_in_flight() {
+    let rig = virtual_ic7300();
+    let started = Arc::new(tokio::sync::Notify::new());
+    let bank = Arc::new(SlowBank {
+        inner: VirtualBank::new(),
+        at_write: {
+            let started = Arc::clone(&started);
+            Box::new(move || {
+                started.notify_one();
+                Box::pin(async {})
+            })
+        },
+        keyed_at_write: Mutex::new(Vec::new()),
+        rig: rig.clone(),
+    });
+    let src: Arc<dyn KeyedSource> = Arc::new(rig.clone());
+    let station = station(bank.clone(), vec![src]);
+
+    let switching = {
+        let station = Arc::clone(&station);
+        tokio::spawn(async move {
+            station.select(&ant(), 2).await.expect("select");
+            tokio::time::Instant::now()
+        })
+    };
+    started.notified().await;
+    // The switch has its first write in flight: software keying must wait for all of it.
+    let keyed_at = {
+        let rig = rig.clone();
+        tokio::spawn(async move {
+            rig.set_ptt(true).await.expect("key");
+            tokio::time::Instant::now()
+        })
+    };
+    let switched_at = switching.await.expect("switch");
+    let keyed_at = keyed_at.await.expect("key task");
+    assert!(
+        keyed_at >= switched_at,
+        "keyed while the switch was in flight"
+    );
+    let seen = bank.keyed_at_write.lock().expect("lock").clone();
+    assert!(
+        seen.len() >= 2 && seen.iter().all(|k| !k),
+        "a relay was written while keyed: {seen:?}"
+    );
+    rig.set_ptt(false).await.expect("unkey");
+}
+
+/// A keyed source something else flips: a hardware PTT line the software cannot hold off.
+struct Hardware(AtomicU8);
+impl KeyedSource for Hardware {
+    fn name(&self) -> String {
+        "hardware ptt".into()
+    }
+    fn key_state(&self) -> BoxFuture<'_, KeyState> {
+        Box::pin(async move {
+            if self.0.load(Ordering::SeqCst) == 0 {
+                KeyState::Unkeyed
+            } else {
+                KeyState::Keyed
+            }
+        })
+    }
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_rig_keyed_by_hardware_mid_switch_stops_it_before_the_next_write() {
+    let rig = virtual_ic7300();
+    let hardware = Arc::new(Hardware(AtomicU8::new(0)));
+    let flag = Arc::clone(&hardware);
+    let bank = Arc::new(SlowBank {
+        inner: VirtualBank::new(),
+        // keys during the first (slow) write
+        at_write: Box::new(move || {
+            let flag = Arc::clone(&flag);
+            Box::pin(async move {
+                flag.0.store(1, Ordering::SeqCst);
+            })
+        }),
+        keyed_at_write: Mutex::new(Vec::new()),
+        rig,
+    });
+    let keyed: Vec<Arc<dyn KeyedSource>> = vec![hardware.clone()];
+    let station = station(bank.clone(), keyed);
+    // Way 1 is closed first so that selecting way 2 has a way to open and a way to close.
+    let err = station
+        .select(&ant(), 2)
+        .await
+        .expect_err("keyed mid switch");
+    assert_eq!(err.kind, StationErrorKind::Refused);
+    // The first write was already under way when the keying began; no further write was made.
+    assert_eq!(bank.inner.log().len(), 1, "{:?}", bank.inner.log());
+    assert_ne!(
+        station.board().known(&ant()).expect("known"),
+        Some(Value::Port(2))
+    );
+}

@@ -557,6 +557,11 @@ impl RigHandle {
     /// Runs a command that must finish within `timeout`. Unkeying the transmitter takes the
     /// emergency path. The call waits only on a channel; the actor enforces the deadline.
     pub async fn execute_within(&self, op: Op, timeout: Duration) -> Reply {
+        let _keying = if op.transmits() {
+            Some(crate::tx_switch::keying().await)
+        } else {
+            None
+        };
         self.prime_tx_state(&op).await;
         let receiver = self.submit(op, timeout, Source::Api)?;
         receiver
@@ -568,6 +573,11 @@ impl RigHandle {
     /// Like [`RigHandle::execute_within`], recording `source` on the events the command causes
     /// (the protocol splitter passes [`Source::Splitter`]). Same queue, same gates, same priority.
     pub async fn execute_from(&self, op: Op, timeout: Duration, source: Source) -> Reply {
+        let _keying = if op.transmits() {
+            Some(crate::tx_switch::keying().await)
+        } else {
+            None
+        };
         self.prime_tx_state(&op).await;
         let receiver = self.submit(op, timeout, source)?;
         receiver

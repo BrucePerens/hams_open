@@ -65,7 +65,7 @@ impl KeyedSource for RigHandle {
 
     // [@ANCHOR: radioctl_station_rig_key_state]
     /// Keyed state from the rig handle: unknown when the link is down; the rig's own PTT read
-    /// (at most one second old) when it has `read-ptt`; otherwise the cached PTT observation, and
+    /// (always asked of the rig, never an older answer) when it has `read-ptt`; otherwise the cached PTT observation, and
     /// unknown when there is none. Nothing here opens the transmit gate or transmits.
     fn key_state(&self) -> BoxFuture<'_, KeyState> {
         Box::pin(async move {
@@ -73,7 +73,7 @@ impl KeyedSource for RigHandle {
                 return KeyState::Unknown;
             }
             if self.capabilities().has(Capability::ReadPtt) {
-                return match self.ptt(Freshness::MaxAge(Duration::from_secs(1))).await {
+                return match self.ptt(Freshness::Fresh).await {
                     Ok(c) if c.value => KeyState::Keyed,
                     Ok(_) => KeyState::Unkeyed,
                     Err(_) => KeyState::Unknown,
@@ -324,8 +324,14 @@ impl Station {
     /// Sets a power, output or selector channel by hand, behind the interlock. A power channel
     /// that powers an amplifier-like device still gets the same refusals as `power_on`.
     pub async fn set_channel(&self, id: &ChannelId, value: Value) -> Result<(), StationError> {
-        self.guard_action(self.classify_channel(id, value), &format!("set {}", id.0))
-            .await?;
+        let action = self.classify_channel(id, value);
+        let what = format!("set {}", id.0);
+        let _switching = if action == Action::RfPath {
+            Some(radioctl_core::tx_switch::switching().await)
+        } else {
+            None
+        };
+        self.guard_action(action, &what).await?;
         if value == Value::On {
             if let Some(d) = self
                 .def
@@ -340,6 +346,15 @@ impl Station {
             if let Some(c) = self.def.channel(id) {
                 self.check_operate(c)?;
             }
+        }
+        if action == Action::RfPath {
+            let check =
+                || -> BoxFuture<'_, Result<(), StationError>> { Box::pin(self.guard(&what)) };
+            return self
+                .board
+                .set_checked(id, value, Some(&check))
+                .await
+                .map(|_| ());
         }
         self.board.set(id, value).await.map(|_| ())
     }
@@ -408,10 +423,21 @@ impl Station {
     }
 
     // [@ANCHOR: radioctl_station_station_select]
-    /// Selects a way on a selector, behind the interlock.
+    /// Selects a way on a selector, behind the interlock. Holds the process-wide switch lock
+    /// ([`radioctl_core::tx_switch::switching`]) for the whole switch, so a command that keys
+    /// through radioctl waits for it and it waits for one in progress, and re-reads the keyed
+    /// state of every rig before each relay write. Keying that bypasses radioctl (a hardware PTT
+    /// line, a front-panel key) cannot be held off; it is caught at the next check, and that
+    /// case needs a PTT inhibit in hardware.
     pub async fn select(&self, id: &ChannelId, port: u32) -> Result<(), StationError> {
-        self.guard(&format!("select {} {port}", id.0)).await?;
-        self.board.set(id, Value::Port(port)).await.map(|_| ())
+        let what = format!("select {} {port}", id.0);
+        let _switching = radioctl_core::tx_switch::switching().await;
+        self.guard(&what).await?;
+        let check = || -> BoxFuture<'_, Result<(), StationError>> { Box::pin(self.guard(&what)) };
+        self.board
+            .set_checked(id, Value::Port(port), Some(&check))
+            .await
+            .map(|_| ())
     }
 
     // [@ANCHOR: radioctl_station_station_pulse]

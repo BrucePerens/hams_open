@@ -155,3 +155,11 @@ Encodes a frequency as the five-byte BCD field of CI-V, least-significant digit 
 ### `pub fn decode_bcd_freq(bytes: &[u8]) -> Option<Hz>` [@ANCHOR: radioctl:radioctl_civ_decode_bcd_freq]
 
 Decodes a CI-V BCD frequency, least-significant pair first, from 1 to 6 bytes (4 on eight-digit models, 5 on ten-digit models, 6 on twelve-digit ones). `bytes` is borrowed. Returns `None` for an empty slice, more than 6 bytes, or any nibble above 9 (non-BCD, a sign that the bytes are not a frequency). Otherwise the exact value in hertz, up to twelve digits. Pure, no panics, no overflow because the maximum is 10^12 - 1.
+
+### `pub async fn keying() -> RwLockReadGuard<'static, ()>` [@ANCHOR: radioctl:radioctl_core_tx_switch_keying]
+
+The shared side of the process-wide lock between keying through radioctl and RF-path switches (module `tx_switch`). `RigHandle::execute_within` and `execute_from` take it for every command whose `Op::transmits()` is true, from before the command is queued until the rig has answered, so it is held for the command's execution, not for the length of a transmission. It waits while a switch holds the exclusive side. Unkeying (`SetPtt(false)`, `StopCw`) never takes it and is never delayed. Many keying commands, on any rigs, hold it at once. No arguments, no errors; async, may wait.
+
+### `pub async fn switching() -> RwLockWriteGuard<'static, ()>` [@ANCHOR: radioctl:radioctl_core_tx_switch_switching]
+
+The exclusive side of the same lock. `Station::select` and an RF-path `Station::set_channel` hold it for the whole switch, from the keyed-state check to the last relay write; it waits for commands that are keying and, while it waits or is held, new keying commands wait (the lock queues fairly). Only radioctl's own keying is covered; hardware PTT is not. No arguments, no errors; async, may wait; one process, one lock, shared by all rigs and stations in it.
