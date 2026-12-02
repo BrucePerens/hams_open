@@ -1002,7 +1002,8 @@ class TestNoNextDeliveryDuringALongSidecarWait(unittest.TestCase):
             with self.assertRaises(SystemExit):
                 backup_worker.main()
         self.assertEqual(calls, ["consume", "start", "consume", "start"])
-        connection.close.assert_called_once()  # the connection whose consumer was cancelled is not left open
+        # One close for the connection whose consumer was cancelled, one for the second connection that then errored.
+        self.assertEqual(connection.close.call_count, 2)
 
 
 class TestRunReportsFailures(unittest.TestCase):
@@ -1105,6 +1106,21 @@ class TestSilentCommandKeepsTheConnectionAlive(unittest.TestCase):
 
         self.assertTrue(serviced.is_set(), "the connection was never serviced while the command ran")
         ch.basic_ack.assert_called_once()
+
+
+# [@ANCHOR: backup_management:COMM_test_main_closes_connection_on_error]
+class TestMainClosesConnection(unittest.TestCase):
+    # Tests [@ANCHOR: backup_management:worker_run]
+    @patch("main._require_rabbitmq_credentials")
+    @patch("main.time.sleep", side_effect=KeyboardInterrupt)
+    @patch("main.pika.BlockingConnection")
+    def test_a_connection_that_errors_is_closed_before_the_retry(self, mock_conn, _sleep, _req):
+        connection = mock_conn.return_value
+        connection.is_open = True
+        connection.channel.return_value.start_consuming.side_effect = backup_worker.pika.exceptions.AMQPError("boom")
+        with self.assertRaises(KeyboardInterrupt):  # stands in for the loop's next turn
+            backup_worker.main()
+        connection.close.assert_called_once()
 
 
 if __name__ == "__main__":
