@@ -404,6 +404,10 @@ struct State {
     last_off: Option<Instant>,
 }
 
+/// What runs before each relay write of a checked switch ([`Switchboard::set_checked`]).
+pub(crate) type WriteCheck<'a> =
+    dyn Fn() -> BoxFuture<'a, Result<(), StationError>> + Send + Sync + 'a;
+
 // [@ANCHOR: radioctl_station_channel_switchboard]
 /// All channels of a station, their drivers and their state.
 pub struct Switchboard {
@@ -678,7 +682,17 @@ impl Switchboard {
         }
     }
 
-    async fn write(&self, c: &Chan, line: u32, on: bool) -> Result<(), StationError> {
+    // [@ANCHOR: radioctl_station_board_write]
+    async fn write(
+        &self,
+        c: &Chan,
+        line: u32,
+        on: bool,
+        check: Option<&WriteCheck<'_>>,
+    ) -> Result<(), StationError> {
+        if let Some(check) = check {
+            check().await?;
+        }
         c.driver
             .write_line(line, on)
             .await
@@ -695,6 +709,19 @@ impl Switchboard {
         &self,
         id: &ChannelId,
         value: Value,
+    ) -> Result<SetOutcome, StationError> {
+        self.set_checked(id, value, None).await
+    }
+
+    // [@ANCHOR: radioctl_station_board_set_checked]
+    /// [`Switchboard::set`] that first runs `check` before EVERY relay write (each way opened, the
+    /// way closed), so a switch that takes a while does not go on under RF that began meanwhile; a
+    /// check that errs stops the operation there and its error is returned.
+    pub(crate) async fn set_checked(
+        &self,
+        id: &ChannelId,
+        value: Value,
+        check: Option<&WriteCheck<'_>>,
     ) -> Result<SetOutcome, StationError> {
         let c = self.chan(id)?;
         let _op = c.op.lock().await;
@@ -751,7 +778,7 @@ impl Switchboard {
             };
             for (i, line) in lines.iter().enumerate() {
                 if Some(i) != target {
-                    self.write(c, *line, false).await?;
+                    self.write(c, *line, false, check).await?;
                 }
             }
             if let Some(t) = target {
@@ -783,10 +810,10 @@ impl Switchboard {
                     }
                 }
                 sleep(Duration::from_millis(settle_ms)).await;
-                self.write(c, lines[t], true).await?;
+                self.write(c, lines[t], true, check).await?;
             }
         } else {
-            self.write(c, c.def.line, value == Value::On).await?;
+            self.write(c, c.def.line, value == Value::On, check).await?;
         }
         self.verify(c, value).await
     }
@@ -810,11 +837,11 @@ impl Switchboard {
             channel: id.clone(),
             value: Value::On,
         });
-        self.write(c, c.def.line, true).await?;
+        self.write(c, c.def.line, true, None).await?;
         sleep(Duration::from_millis(pulse_ms)).await;
-        let off = self.write(c, c.def.line, false).await;
+        let off = self.write(c, c.def.line, false, None).await;
         if off.is_err() {
-            let retry = self.write(c, c.def.line, false).await;
+            let retry = self.write(c, c.def.line, false, None).await;
             retry?;
         }
         self.store(c, Some(Some(Value::Off)), None);

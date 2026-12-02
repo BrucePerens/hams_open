@@ -280,3 +280,18 @@ It does **not**:
 
 Treat a radio under radioctl as you would treat one under any CAT program: a dummy load and the owner's
 decision first, and independent hardware stops (a time-out, switched power) for anything unattended.
+
+## Switching under RF
+
+A station that hosts selectors or amplifier lines (`[station]` in `radioctld`) never switches one on
+purpose while a rig is keyed. A switch holds a process-wide lock for its whole duration, so keying that
+goes through radioctl (PTT, CW from any client) waits until the switch is done, and the switch waits for
+keying already in progress; and before every relay write of the switch the keyed state of every rig is
+read again from the rig, so a switch that takes seconds (a network relay, a settle time) does not go on
+under RF that began meanwhile; it stops, leaving the ways it opened open, and is retried.
+
+Radioctl cannot stop keying that does not go through it: a hardware PTT line (a footswitch, a keyer, a
+logger's serial line, a front-panel key) can start a transmission at any moment, including in the
+instant between its last check and a relay moving. Where a selector or an amplifier could be damaged by
+that, wire a hardware PTT inhibit or a sequencer (a PTT line that is held off while the switch moves, or a
+sequencer that delays RF until the contacts have settled) and do not rely on software alone.
