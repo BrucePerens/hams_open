@@ -105,6 +105,14 @@ Runs one command with the rig's default deadline (`RigOptions::default_timeout`,
 
 Runs a command that must finish within `timeout` (counted from submission). If the op can transmit and the gate is open it first reads whatever the transmit-frequency derivation lacks (errors ignored). It then checks the capability and, for a transmitting op, the gate, and queues the command: ordinary ops on the normal queue (capacity 64, `QueueFull` if full), unkeying and stop-Morse on the emergency queue, which is taken first and preempts a command waiting for a reply. The caller waits only on a channel; the actor enforces the deadline. If the actor has stopped the result is `LinkDown`. Source is the API.
 
+### `async fn run(&self, op: Op, timeout: Duration, source: Source) -> Reply` [@ANCHOR: radioctl:radioctl_core_handle_run]
+
+The one path `execute_within` and `execute_from` take. A transmitting op holds the shared keying lock from before it is queued. After a `SendCw` the rig's answer only means the text is buffered, so the lock is kept for `cw_duration` of the text or until a `StopCw` is accepted, whichever is first; an RF-path switch waits for it.
+
+### `pub fn cw_duration(text: &str, wpm: u32, hang: Duration) -> Duration` [@ANCHOR: radioctl:radioctl_core_rig_cw_duration]
+
+A conservative estimate of how long the keyer sends `text`: every character is charged 22 dits (the longest, a zero with its gaps) at 1.2 s / `wpm`, plus `hang`. A speed of zero counts as one.
+
 ### `pub async fn frequency(&self, vfo: Vfo, freshness: Freshness) -> Result<Cached<Hz>, RigError>` [@ANCHOR: radioctl:radioctl_core_handle_frequency]
 
 Reads the frequency of `vfo` in hertz. `freshness` says how old a cached value may be: `Cached` (any cached value, asking the rig only if nothing is cached), `MaxAge(d)` (not older than `d`) or `Fresh` (always ask). Returns the value with its age (zero when freshly read). Errors are those of `execute` (unsupported, link down, timeout, queue full), and `Malformed` if the rig returned a different kind of observation or no value. Never transmits.

@@ -290,6 +290,20 @@ keying already in progress; and before every relay write of the switch the keyed
 read again from the rig, so a switch that takes seconds (a network relay, a settle time) does not go on
 under RF that began meanwhile; it stops, leaving the ways it opened open, and is retried.
 
+CW sent from the rig's keyer (`SendCw`) is covered for its whole length, not just until the rig
+acknowledges it. The rig's answer only means the text is buffered, and the PTT read does not show internal
+keyer CW on every rig: some report receive between elements, some never report transmit for it, and with
+full break-in (QSK) the carrier is gone between characters. No CAT protocol radioctl speaks can ask the
+keyer whether it is idle: Icom CI-V (`17`), Kenwood `KY` and Elecraft `KY` only accept text (Elecraft's
+`TB` and Kenwood's `KY;` buffer reads are not used), Flex `cwx` is not polled, and the Yaesu CAT guides
+have no Morse text at all. So a `SendCw` keeps the keying lock held after the answer for an estimate: every
+character counted as the longest one (22 dits) at the configured keyer speed, plus the break-in hang time.
+A switch started meanwhile waits for it (it is held off, not refused) and then goes ahead; `StopCw`
+releases the lock at once. The speed is `cw_wpm` in the rig options (default 5 WPM, the slowest usual
+setting, so the estimate errs long) and the hang is `cw_hang` (default 1 s). Set `cw_wpm` to the speed the
+rig's keyer is really at, never higher: a faster figure than the real one shortens the hold. Text sent
+outside radioctl (the front-panel keyer, a keyer box) is not covered by this; see the hardware inhibit below.
+
 A keyed state that cannot be read is treated as keyed: a PTT read that times out, fails with an I/O error
 or answers with line noise reports "unknown", and an unknown state refuses the switch (`KeyedUnknown`)
 exactly as a keyed one does; it never reads as unkeyed. The legacy Yaesu rigs (FT-817, FT-818, FT-857,

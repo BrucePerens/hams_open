@@ -98,6 +98,30 @@ pub struct RigOptions {
     /// ([`ProtocolEngine::encode_lines`]). `None` (the default) refuses such a command with
     /// `Unsupported`.
     pub control_lines: Option<Arc<dyn ControlLines>>,
+    /// The keyer speed assumed when estimating how long a `SendCw` lasts
+    /// ([`DEFAULT_CW_WPM`], the slowest a keyer is usually set, when the owner sets none). Set it
+    /// to the speed the rig's keyer is really at; a higher figure than the real one shortens the
+    /// time the keying lock is held and so is unsafe.
+    pub cw_wpm: u32,
+    /// Time added to the estimate for the rig's break-in hang time ([`DEFAULT_CW_HANG`]).
+    pub cw_hang: Duration,
+}
+
+/// The keyer speed assumed for a `SendCw` when none is configured.
+pub const DEFAULT_CW_WPM: u32 = 5;
+/// The break-in hang time added to a `SendCw` estimate when none is configured.
+pub const DEFAULT_CW_HANG: Duration = Duration::from_secs(1);
+/// Dit lengths charged for one character: the longest (a zero, five dashes) with its gaps.
+const CW_DITS_PER_CHAR: u32 = 22;
+
+// [@ANCHOR: radioctl_core_rig_cw_duration]
+/// A conservative estimate of how long the rig keys for `text` sent at `wpm` (one dit is 1.2 s
+/// divided by the speed): every character is charged as the longest one, plus `hang`.
+pub fn cw_duration(text: &str, wpm: u32, hang: Duration) -> Duration {
+    let dit = Duration::from_millis(1200) / wpm.max(1);
+    let chars = u32::try_from(text.chars().count()).unwrap_or(u32::MAX);
+    dit.saturating_mul(CW_DITS_PER_CHAR.saturating_mul(chars))
+        .saturating_add(hang)
 }
 
 impl Default for RigOptions {
@@ -112,6 +136,8 @@ impl Default for RigOptions {
             max_transmit: DEFAULT_MAX_TRANSMIT,
             heartbeat: None,
             control_lines: None,
+            cw_wpm: DEFAULT_CW_WPM,
+            cw_hang: DEFAULT_CW_HANG,
         }
     }
 }
@@ -263,6 +289,10 @@ struct Shared {
     filter_scope: broadcast::Sender<FilterScopeFrame>,
     counters: Counters,
     default_timeout: Duration,
+    cw_wpm: u32,
+    cw_hang: Duration,
+    /// Counts the `StopCw` commands the rig has accepted; a held keying lock ends when it moves.
+    cw_stops: watch::Sender<u64>,
 }
 
 fn guard<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
@@ -334,6 +364,9 @@ pub fn spawn<E: ProtocolEngine, T: Transport>(
         filter_scope,
         counters: Counters::default(),
         default_timeout: options.default_timeout,
+        cw_wpm: options.cw_wpm,
+        cw_hang: options.cw_hang,
+        cw_stops: watch::channel(0).0,
     });
     let (normal_tx, normal_rx) = mpsc::channel(options.queue_capacity.max(1));
     let (emergency_tx, emergency_rx) = mpsc::channel(EMERGENCY_QUEUE);
@@ -569,32 +602,54 @@ impl RigHandle {
     /// Runs a command that must finish within `timeout`. Unkeying the transmitter takes the
     /// emergency path. The call waits only on a channel; the actor enforces the deadline.
     pub async fn execute_within(&self, op: Op, timeout: Duration) -> Reply {
-        let _keying = if op.transmits() {
-            Some(crate::tx_switch::keying().await)
-        } else {
-            None
-        };
-        self.prime_tx_state(&op).await;
-        let receiver = self.submit(op, timeout, Source::Api)?;
-        receiver
-            .await
-            .unwrap_or_else(|_| Err(RigError::new(ErrorKind::LinkDown, "rig actor stopped")))
+        self.run(op, timeout, Source::Api).await
     }
 
     // [@ANCHOR: radioctl_core_handle_execute_from]
     /// Like [`RigHandle::execute_within`], recording `source` on the events the command causes
     /// (the protocol splitter passes [`Source::Splitter`]). Same queue, same gates, same priority.
     pub async fn execute_from(&self, op: Op, timeout: Duration, source: Source) -> Reply {
-        let _keying = if op.transmits() {
+        self.run(op, timeout, source).await
+    }
+
+    // [@ANCHOR: radioctl_core_handle_run]
+    /// The one path a command takes. A command that transmits holds the shared keying lock
+    /// ([`crate::tx_switch::keying`]) from before it is queued. For `SendCw` the rig's answer
+    /// only means the text is buffered, and no CAT protocol this crate speaks reports the keyer
+    /// idle (the PTT read does not show internal-keyer CW on every rig), so the lock stays held
+    /// after the answer for [`cw_duration`] of the text, or until a `StopCw` is accepted.
+    async fn run(&self, op: Op, timeout: Duration, source: Source) -> Reply {
+        let keying = if op.transmits() {
             Some(crate::tx_switch::keying().await)
         } else {
             None
         };
+        let cw_hold = match &op {
+            Op::SendCw(text) => Some(cw_duration(text, self.shared.cw_wpm, self.shared.cw_hang)),
+            _ => None,
+        };
+        let is_stop = matches!(op, Op::StopCw);
+        let mut stops = self.shared.cw_stops.subscribe();
         self.prime_tx_state(&op).await;
         let receiver = self.submit(op, timeout, source)?;
-        receiver
+        let reply = receiver
             .await
-            .unwrap_or_else(|_| Err(RigError::new(ErrorKind::LinkDown, "rig actor stopped")))
+            .unwrap_or_else(|_| Err(RigError::new(ErrorKind::LinkDown, "rig actor stopped")));
+        if reply.is_ok() {
+            if is_stop {
+                self.shared.cw_stops.send_modify(|n| *n = n.wrapping_add(1));
+            } else if let (Some(keying), Some(hold)) = (keying, cw_hold) {
+                tokio::spawn(async move {
+                    // The guard lives until the estimate is over or a stop is accepted.
+                    let _keying = keying;
+                    tokio::select! {
+                        () = tokio::time::sleep(hold) => {}
+                        _ = stops.changed() => {}
+                    }
+                });
+            }
+        }
+        reply
     }
 
     // [@ANCHOR: radioctl_core_handle_prime_tx_state]
