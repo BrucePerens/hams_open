@@ -1888,3 +1888,131 @@ async fn a_stop_morse_that_finds_the_emergency_queue_full_is_refused_and_a_later
     assert!(!control.state().ptt, "the virtual rig ends unkeyed");
     assert_eq!(rig.stats().unkey_failures, 0);
 }
+
+/// A stream whose writes can be made to hang (after the bytes reached the radio) or fail, to
+/// reach the actor's write-failure paths around keying and unkeying.
+struct Faulty {
+    inner: tokio::io::DuplexStream,
+    /// 0 normal, 1 hang a key-on after delivering it, 2 fail with an I/O error.
+    mode: Arc<std::sync::atomic::AtomicU8>,
+}
+
+impl tokio::io::AsyncRead for Faulty {
+    fn poll_read(
+        mut self: Pin<&mut Self>,
+        cx: &mut std::task::Context<'_>,
+        buf: &mut tokio::io::ReadBuf<'_>,
+    ) -> std::task::Poll<std::io::Result<()>> {
+        Pin::new(&mut self.inner).poll_read(cx, buf)
+    }
+}
+
+impl tokio::io::AsyncWrite for Faulty {
+    fn poll_write(
+        mut self: Pin<&mut Self>,
+        cx: &mut std::task::Context<'_>,
+        data: &[u8],
+    ) -> std::task::Poll<std::io::Result<usize>> {
+        match self.mode.load(Ordering::SeqCst) {
+            1 | 3 if data.windows(3).any(|w| w == [0x1c, 0x00, 0x01]) => {
+                // A key-on: the bytes go out (once), the write never reports completion. Other
+                // writes (the unkey) pass.
+                if self.mode.swap(3, Ordering::SeqCst) == 1 {
+                    // First poll only; later polls (at the deadline) just hang again.
+                    let mut quiet = std::task::Context::from_waker(std::task::Waker::noop());
+                    let _ = Pin::new(&mut self.inner).poll_write(&mut quiet, data);
+                }
+                std::task::Poll::Pending
+            }
+            2 => std::task::Poll::Ready(Err(std::io::Error::other("write failed"))),
+            _ => Pin::new(&mut self.inner).poll_write(cx, data),
+        }
+    }
+    fn poll_flush(
+        mut self: Pin<&mut Self>,
+        cx: &mut std::task::Context<'_>,
+    ) -> std::task::Poll<std::io::Result<()>> {
+        Pin::new(&mut self.inner).poll_flush(cx)
+    }
+    fn poll_shutdown(
+        mut self: Pin<&mut Self>,
+        cx: &mut std::task::Context<'_>,
+    ) -> std::task::Poll<std::io::Result<()>> {
+        Pin::new(&mut self.inner).poll_shutdown(cx)
+    }
+}
+
+fn faulty_civ() -> (
+    RigHandle,
+    VirtualRigControl,
+    Arc<std::sync::atomic::AtomicU8>,
+) {
+    let desc = RigDescription::ic7300();
+    let rig = VirtualRig::from_description(&desc).expect("rig");
+    let (stream, control) = spawn_virtual_rig(&Handle::current(), rig, Duration::ZERO);
+    let mode = Arc::new(std::sync::atomic::AtomicU8::new(0));
+    let faulty = Faulty {
+        inner: stream,
+        mode: mode.clone(),
+    };
+    let options = RigOptions {
+        max_transmit: Duration::from_secs(5),
+        ..quiet()
+    };
+    let handle =
+        spawn_current(CivEngine::new(desc).expect("engine"), faulty, options).expect("spawn");
+    (handle, control, mode)
+}
+
+// Tests [@ANCHOR: radioctl_core_actor_run_command]
+// Tests [@ANCHOR: radioctl_core_actor_unkey_fail_closed]
+#[tokio::test(start_paused = true)]
+async fn a_key_write_that_hangs_after_reaching_the_radio_is_followed_by_an_unkey() {
+    let (rig, control, mode) = faulty_civ();
+    rig.open_transmit_gate(permit());
+    rig.active_tx_frequency(Freshness::Fresh)
+        .await
+        .expect("frequency known");
+    mode.store(1, Ordering::SeqCst);
+    let failed = rig
+        .execute_within(Op::SetPtt(true), Duration::from_secs(2))
+        .await
+        .expect_err("the write never completes");
+    assert_eq!(failed.kind, ErrorKind::Timeout);
+    sleep(Duration::from_millis(100)).await;
+    assert!(
+        !control.state().ptt,
+        "part of a key-on may be on the wire: the actor must unkey, not leave the radio keyed"
+    );
+    assert!(failed
+        .transcript_tail
+        .iter()
+        .any(|line| line.contains("transmit command write timed out")));
+}
+
+// Tests [@ANCHOR: radioctl_core_actor_unkey_fail_closed]
+// Tests [@ANCHOR: radioctl_core_actor_link_down]
+#[tokio::test(start_paused = true)]
+async fn an_unkey_whose_write_fails_is_an_alarm_and_takes_the_link_down() {
+    let (rig, control, mode) = faulty_civ();
+    let mut events = rig.events();
+    rig.open_transmit_gate(permit());
+    rig.set_ptt(true).await.expect("keyed");
+    assert!(control.state().ptt);
+    // The port dies while the rig is keyed; the transmit limit then tries to unkey.
+    mode.store(2, Ordering::SeqCst);
+    sleep(Duration::from_secs(7)).await;
+    assert!(!rig.link_up());
+    assert_eq!(rig.stats().unkey_failures, 1);
+    let mut alarms = Vec::new();
+    while let Ok(Some(event)) = timeout(Duration::from_millis(10), events.next()).await {
+        for change in event.changes {
+            if let Observation::Alarm(alarm) = change.new {
+                alarms.push(alarm);
+            }
+        }
+    }
+    assert!(alarms.contains(&Alarm::TransmitTimeout));
+    assert!(alarms.contains(&Alarm::LinkDown));
+    assert!(alarms.contains(&Alarm::UnkeyFailed));
+}
