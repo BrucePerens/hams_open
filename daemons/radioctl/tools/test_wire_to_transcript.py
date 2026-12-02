@@ -2,8 +2,12 @@
 # Copyright © Bruce Perens K6BP. All Rights Reserved.
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """Tests for wire_to_transcript.py on a capture-looking sample (formats of `bench_console`)."""
+import contextlib
+import io
+import tempfile
 import tomllib
 import unittest
+from pathlib import Path
 
 import wire_to_transcript as w
 
@@ -142,9 +146,6 @@ class WireToTranscriptTests(unittest.TestCase):
 
     # Tests [@ANCHOR: radioctl_wire_main]
     def test_main_writes_the_file_and_reports_a_missing_input(self):
-        import tempfile
-        from pathlib import Path
-
         with tempfile.TemporaryDirectory() as tmp:
             wire, log, out = Path(tmp, "w.txt"), Path(tmp, "c.log"), Path(tmp, "t.toml")
             wire.write_text(WIRE)
@@ -156,11 +157,6 @@ class WireToTranscriptTests(unittest.TestCase):
 
     # Tests [@ANCHOR: radioctl_wire_main]
     def test_main_reports_an_output_file_it_cannot_write(self):
-        import contextlib
-        import io
-        import tempfile
-        from pathlib import Path
-
         with tempfile.TemporaryDirectory() as tmp:
             wire, log = Path(tmp, "w.txt"), Path(tmp, "c.log")
             wire.write_text(WIRE)
