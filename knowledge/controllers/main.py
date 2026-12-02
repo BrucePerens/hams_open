@@ -279,7 +279,7 @@ class ManualLibraryController(http.Controller):
         ["/manual", "/manual/<string:article_slug>"],
         type="http",
         auth="public",
-        website=True,
+        website=True, sitemap=True,
     )
     def manual_article_view(self, article_slug=None, **kwargs):
         # [@ANCHOR: controller_manual_article_view]
@@ -396,7 +396,7 @@ class ManualLibraryController(http.Controller):
             },
         )
 
-    @http.route(["/manual/search"], type="http", auth="public", website=True)
+    @http.route(["/manual/search"], type="http", auth="public", website=True, sitemap=False)
     def manual_search(self, search="", **kwargs):
         # [@ANCHOR: controller_manual_search]
 
@@ -431,7 +431,7 @@ class ManualLibraryController(http.Controller):
         )
 
     # [@ANCHOR: knowledge:COMM_knowledge_home_alias]
-    @http.route(["/knowledge/home"], type="http", auth="public", website=True)
+    @http.route(["/knowledge/home"], type="http", auth="public", website=True, sitemap=False)
     def knowledge_home_alias(self, search="", **kwargs):
         """
         Alias for Odoo-Knowledge-module URL familiarity (/knowledge/home?search=...),
