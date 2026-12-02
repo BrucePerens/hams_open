@@ -761,6 +761,46 @@ class TestLogUpdateFailureDuringARunningCommand(unittest.TestCase):
         self.assertIn("second output", sent)
 
 
+class TestErrorAfterTheResultIsReported(unittest.TestCase):
+    """Once the job is reported done, a later failure (final log send, snapshot sync) must not turn it into a failure report
+    or a requeue that runs the finished backup again."""
+
+    def _run(self, failing_method, error):
+        calls = []
+
+        def json2(model, method, **kwargs):
+            calls.append((model, method, kwargs))
+            if method == failing_method:
+                raise error
+            return True
+
+        proc = MagicMock()
+        proc.stdout.read.side_effect = ["output\n", ""]
+        proc.wait.return_value = 0
+        ch, method = MagicMock(), MagicMock()
+        method.delivery_tag = "tag-d"
+        body = backup_worker.json.dumps(
+            {"job_id": 9, "engine": "kopia", "target_path": "/var/lib/odoo/backups/site1", "config_id": 4, "storage_type": "local"}
+        )
+        with patch("main._json2_call", side_effect=json2), patch("main.subprocess.Popen", return_value=proc), patch(
+            "main.shutil.which", return_value="/usr/bin/kopia"
+        ), patch("main.time.sleep"):
+            backup_worker.execute_job(ch, method, MagicMock(), body)
+        return ch, calls
+
+    def test_an_error_after_done_is_logged_not_reported_or_requeued(self):
+        # Tests [@ANCHOR: backup_management:COMM_test_backup_worker_real]
+        for failing in ("append_log", "action_sync_snapshots"):
+            for error in (backup_worker.OdooUnavailableError("JSON-2 API HTTP Error 502"), backup_worker.OdooAPIError("boom")):
+                with self.subTest(failing=failing, error=type(error).__name__):
+                    ch, calls = self._run(failing, error)
+                    ch.basic_nack.assert_not_called()
+                    ch.basic_ack.assert_called_once()
+                    self.assertFalse([c for c in calls if c[1] == "report_backup_failure"])
+                    states = [c[2]["state"] for c in calls if c[1] == "report_state"]
+                    self.assertEqual(states, ["processing", "done"])
+
+
 class TestUnexpectedExceptionIsolation(unittest.TestCase):
     """An exception outside execute_job's expected types fails that one job."""
 

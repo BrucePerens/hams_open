@@ -678,6 +678,7 @@ def _read_stdout_chunks(proc, channel):
 # Verified by [@ANCHOR: backup_management:COMM_test_execute_job_s3_b2]
 def execute_job(ch, method, properties, body):
     acked = False
+    result_reported = False  # the job's final state is in Odoo: nothing after that may fail it or run it again
 
     def ack():
         # Acknowledge the RabbitMQ message exactly once, however many paths below want to.
@@ -1001,6 +1002,7 @@ def execute_job(ch, method, properties, body):
 
         # Write final state and send any remaining buffer
         _narrow_call("backup.job", "report_state", {"state": final_state}, svc_uid, [job_id], state=final_state)
+        result_reported = True
         if unsent_buffer:
             _json2_call(
                 "backup.job",
@@ -1076,6 +1078,12 @@ def execute_job(ch, method, properties, body):
         # Fail fast and let the supervisor restart it.
         raise
     except Exception as e:  # audit-ignore-catch-all: one job's unanticipated failure must fail that job only, not the consuming daemon; MemoryError is re-raised above  # fmt: skip
+        if result_reported:
+            # The job's result is recorded. A failure of the log send or the snapshot sync afterwards says nothing about
+            # the backup, so it is not filed as a backup failure and the message is not run again.
+            logger.warning("Job %s: error after its result was reported (ignored): %s: %s", job_id, type(e).__name__, e)
+            ack()
+            return
         # Any other exception, expected (OdooAPIError, OSError, ...) or not
         # (KeyError, AttributeError from a future edit), fails only THIS job.
         # It is logged with its traceback and job context, reported to Odoo
