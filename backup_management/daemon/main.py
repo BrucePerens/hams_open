@@ -149,6 +149,22 @@ class OdooUnavailableError(OdooAPIError):
 # every 20 seconds and not in a tight loop (one message at a time, prefetch 1). Below RabbitMQ's heartbeat timeout.
 REQUEUE_DELAY_SECONDS = 20
 
+# A runaway command must not grow the worker's memory without bound: the output it keeps is capped (the job row in Odoo
+# has the same cap, backup.job.OUTPUT_LOG_MAX_CHARS). The last 500 characters are kept apart for the failure message.
+LOG_BUFFER_MAX_CHARS = 50_000_000  # above any real kopia snapshot list the sync parses
+LOG_BUFFER_LIMIT_NOTE = "\n[output limit reached; the rest is dropped]"
+
+
+# [@ANCHOR: backup_management:append_capped]
+# Verified by [@ANCHOR: backup_management:test_append_capped_keeps_the_head_and_adds_one_note]
+def _append_capped(buffer, chunk):
+    room = LOG_BUFFER_MAX_CHARS - len(buffer)
+    if room <= 0:
+        return buffer
+    if len(chunk) <= room:
+        return buffer + chunk
+    return buffer + chunk[:room] + LOG_BUFFER_LIMIT_NOTE
+
 
 RESTORE_BASE = "/var/lib/odoo/backups"
 RESTORE_KEEP_DAYS = 7
@@ -947,8 +963,9 @@ def execute_job(ch, method, properties, body):
             # clears unsent_buffer = "" after each throttled send specifically to
             # avoid this; this branch has nothing to clear because it never sends
             # early in the first place.
-            log_buffer = sidecar_output
-            unsent_buffer = sidecar_output
+            log_buffer = _append_capped("", sidecar_output)
+            output_tail = sidecar_output[-500:]
+            unsent_buffer = log_buffer
         else:
             if not shutil.which(cmd[0]):
                 warn_msg = f"""Required binary {cmd[0]} not found. JIT Binary Self-Healing should fetch it here."""
@@ -969,12 +986,14 @@ def execute_job(ch, method, properties, body):
             )
 
             log_buffer = ""
+            output_tail = ""
             unsent_buffer = ""
             last_update = time.time()
 
             for chunk in _read_stdout_chunks(proc, ch):
-                log_buffer += chunk
-                unsent_buffer += chunk
+                log_buffer = _append_capped(log_buffer, chunk)
+                unsent_buffer = _append_capped(unsent_buffer, chunk)
+                output_tail = (output_tail + chunk)[-500:]
                 # Throttle updates to Odoo to avoid overwhelming it
                 if time.time() - last_update > 2.0 and unsent_buffer:
                     try:
@@ -997,6 +1016,7 @@ def execute_job(ch, method, properties, body):
             return_code = proc.wait()
 
         final_state = "done" if return_code == 0 else "failed"
+        output_tail += f"\nProcess exited with code {return_code}"
         log_buffer += f"\nProcess exited with code {return_code}"
         unsent_buffer += f"\nProcess exited with code {return_code}"
 
@@ -1060,7 +1080,7 @@ def execute_job(ch, method, properties, body):
 
         else:
             error_msg = (
-                f"{engine.capitalize()} failed for job {job_id}: {log_buffer[-500:]}"
+                f"{engine.capitalize()} failed for job {job_id}: {output_tail[-500:]}"
             )
             _json2_call(
                 "backup.config",

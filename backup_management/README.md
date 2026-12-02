@@ -247,6 +247,12 @@ key changed. The retry is safe for the calls this daemon makes because a 401 mea
 
 **See also.** `test_narrow_write_calls_fall_back_only_on_a_missing_method` in `daemon/test_main.py`; `TestWorkerDaemonRights` in `tests/test_rpc_exposure.py` (`test_job_report_state_sets_only_state_and_log`, `test_record_drill_time_sets_only_the_drill_time`).
 
+### `[@ANCHOR: backup_management:append_capped]` `_append_capped(buffer, chunk)`
+
+**Purpose.** Appends a command's output to an in-memory buffer but stops at `LOG_BUFFER_MAX_CHARS` (50 million characters), adding one note, so a runaway command cannot use the worker's memory without bound. The failure message uses a separate 500-character tail, so the real error is kept.
+
+**See also.** `test_append_capped_keeps_the_head_and_adds_one_note` in `daemon/test_main.py`.
+
 
 ### `[@ANCHOR: backup_management:describe_command]` `_describe_command(cmd)`
 
