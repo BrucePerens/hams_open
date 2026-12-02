@@ -8,8 +8,9 @@
 //! keyed-state interlock still applies: a band change that arrives while the rig is keyed is
 //! refused, and the follower tries again on the next event (the unkey is one).
 
+use crate::channel::StationEvent;
 use crate::error::StationError;
-use crate::model::ChannelId;
+use crate::model::{ChannelId, Value};
 use crate::station::Station;
 use futures_core::Stream;
 use radioctl_core::op::Field;
@@ -18,6 +19,7 @@ use radioctl_core::units::Hz;
 use std::future::poll_fn;
 use std::pin::Pin;
 use std::time::Duration;
+use tokio::sync::broadcast;
 
 /// How often a refused or failed switch is tried again when no event of the rig prompts it.
 const RETRY: Duration = Duration::from_secs(1);
@@ -45,7 +47,7 @@ pub fn route_for(routes: &[BandRoute], hz: Hz) -> Option<&BandRoute> {
 // [@ANCHOR: radioctl_station_band_follow_tx_frequency]
 /// Follows the rig's transmit frequency until its event stream ends: switches the selector of the
 /// matching route, behind the station's interlock, once at start and after every event, and only
-/// when the wanted way is not the one last applied. A refused or failed switch is passed to
+/// when the selector is not at the wanted way (so a way another client set is put back). A refused or failed switch is passed to
 /// `on_result` and retried on the next event of the rig and every second until it goes through
 /// (another rig's unkey is no event of this one).
 pub async fn follow_tx_frequency(
@@ -55,19 +57,19 @@ pub async fn follow_tx_frequency(
     mut on_result: impl FnMut(&BandRoute, &Result<(), StationError>),
 ) {
     let mut events = rig.events();
-    let mut applied: Option<(ChannelId, u32)> = None;
+    let mut selector_events = station.board().subscribe();
     let mut waiting = false;
     loop {
         let reported = waiting;
         waiting = false;
         if let Ok(hz) = rig.active_tx_frequency(Freshness::Cached).await {
             if let Some(route) = route_for(routes, hz) {
-                let want = (route.channel.clone(), route.port);
-                if applied.as_ref() != Some(&want) {
+                // What the selector is at now, not what this follower last set: another client may
+                // have moved it since.
+                let at = station.board().known(&route.channel).ok().flatten();
+                if at != Some(Value::Port(route.port)) {
                     let result = station.select(&route.channel, route.port).await;
-                    if result.is_ok() {
-                        applied = Some(want);
-                    } else {
+                    if result.is_err() {
                         waiting = true;
                     }
                     // A refusal that goes on for a whole transmission is reported once.
@@ -78,6 +80,31 @@ pub async fn follow_tx_frequency(
             }
         }
         let next = poll_fn(|cx| Pin::new(&mut events).poll_next(cx));
+        // A change of a selector that a route names is another reason to look again (not while a
+        // switch is being retried: its own attempts raise such events and would spin the loop).
+        let moved = async {
+            if waiting {
+                std::future::pending::<()>().await;
+            }
+            loop {
+                match selector_events.recv().await {
+                    Ok(
+                        StationEvent::Commanded { channel, .. }
+                        | StationEvent::Confirmed { channel, .. },
+                    ) if routes.iter().any(|r| r.channel == channel) => {
+                        return;
+                    }
+                    Ok(_) | Err(broadcast::error::RecvError::Lagged(_)) => {}
+                    Err(broadcast::error::RecvError::Closed) => std::future::pending::<()>().await,
+                }
+            }
+        };
+        let next = async {
+            tokio::select! {
+                next = next => Some(next),
+                () = moved => None,
+            }
+        };
         // A refused switch may wait for another rig to unkey, which is no event of this rig, or for
         // an unknown keyed state to become known: look again every RETRY while one is waiting.
         let next = if waiting {
@@ -88,6 +115,7 @@ pub async fn follow_tx_frequency(
         } else {
             next.await
         };
+        let Some(next) = next else { continue };
         match next {
             Some(event) => {
                 // Only a change that can move the transmit frequency (or the keyed state a refused

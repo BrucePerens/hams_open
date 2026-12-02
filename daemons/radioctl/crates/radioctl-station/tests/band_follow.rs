@@ -20,6 +20,10 @@ use radioctl_station::model::{ChannelId, StationDef, Value};
 use radioctl_station::station::{KeyedSource, Station};
 use tokio::runtime::Handle;
 
+// One test at a time holds the process-wide switch lock (see the module).
+#[path = "../src/test_serial.rs"]
+mod test_serial;
+
 fn routes() -> Vec<BandRoute> {
     let ant = ChannelId("ant".into());
     vec![
@@ -131,6 +135,28 @@ async fn the_selector_follows_the_transmit_vfo_in_split_and_waits_while_keyed() 
     rig.set_ptt(false).await.expect("unkey");
     wait_for_way(&station, 2).await;
     assert!(results.lock().expect("lock").contains(&(2, true)));
+    task.abort();
+}
+
+// Tests [@ANCHOR: radioctl_station_band_follow_tx_frequency]
+#[tokio::test]
+async fn another_client_moving_the_selector_is_put_back() {
+    let _serial = test_serial::hold();
+    let (rig, station) = rig_and_station();
+    rig.set_frequency(Vfo::A, Hz(14_100_000)).await.expect("A");
+    let task = {
+        let (rig, station) = (rig.clone(), station.clone());
+        tokio::spawn(async move {
+            follow_tx_frequency(&station, &rig, &routes(), |_, _| {}).await;
+        })
+    };
+    wait_for_way(&station, 1).await;
+    // A client sets the other way by hand; the rig's frequency has not moved.
+    station
+        .select(&ChannelId("ant".into()), 2)
+        .await
+        .expect("by hand");
+    wait_for_way(&station, 1).await;
     task.abort();
 }
 
