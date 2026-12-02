@@ -23,7 +23,7 @@ class CloudflarePurgeQueue(models.Model):
 
     target_item = fields.Char(string="Target Payload", required=False)
     purge_type = fields.Selection(
-        [("url", "URL"), ("tag", "Cache-Tag"), ("everything", "Everything")],
+        [("url", "URL"), ("tag", "Cache-Tag"), ("host", "Host name"), ("everything", "Everything")],
         default="url",
         required=True,
     )
@@ -318,6 +318,7 @@ class CloudflarePurgeQueue(models.Model):
 
                 url_records = batch_records.filtered(lambda r: r.purge_type == "url")
                 tag_records = batch_records.filtered(lambda r: r.purge_type == "tag")
+                host_records = batch_records.filtered(lambda r: r.purge_type == "host")
 
                 if url_records:
                     if not purge_urls(
@@ -327,6 +328,15 @@ class CloudflarePurgeQueue(models.Model):
                         url_records.write({"state": "failed"})
                     else:
                         url_records.unlink()
+
+                if host_records:
+                    # Verified by [@ANCHOR: cloudflare:test_static_host_purge_rows]
+                    # Everything cached for one host name (the static host's files change without changing their URL).
+                    if not purge_hosts(sorted(set(host_records.mapped("target_item"))), token, zone_id):
+                        success = False
+                        host_records.write({"state": "failed"})
+                    else:
+                        host_records.unlink()
 
                 if tag_records:
                     if not purge_tags(
