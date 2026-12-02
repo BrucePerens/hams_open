@@ -361,6 +361,7 @@ async fn an_rf_path_pulse_waits_for_a_command_that_is_keying() {
 // Tests [@ANCHOR: radioctl_station_station_power_on]
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn powering_on_an_amplifier_waits_for_a_command_that_is_keying() {
+    let _serial = test_serial::hold();
     let station = relay_station();
     let keying = radioctl_core::tx_switch::keying().await;
     let waited = tokio::time::timeout(
@@ -377,4 +378,52 @@ async fn powering_on_an_amplifier_waits_for_a_command_that_is_keying() {
         .power_on(&radioctl_station::model::DeviceId("amp".into()))
         .await
         .expect("power on once keying is over");
+}
+
+// Tests [@ANCHOR: radioctl_core_handle_run]
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_stop_cw_accepted_before_a_send_cw_does_not_end_that_texts_hold() {
+    let _serial = test_serial::hold();
+    let desc = RigDescription::ic7300();
+    let rig_model = VirtualRig::from_description(&desc).expect("rig");
+    let (stream, control) = spawn_virtual_rig(&Handle::current(), rig_model, Duration::ZERO);
+    let rig = spawn_current(
+        CivEngine::new(desc).expect("engine"),
+        stream,
+        RigOptions {
+            cw_wpm: 100,
+            cw_hang: Duration::from_millis(300),
+            ..RigOptions::default()
+        },
+    )
+    .expect("spawn");
+    rig.open_transmit_gate(TransmitPermit::new("stop before send cw test"));
+    let station = station(Arc::new(VirtualBank::new()), Vec::new());
+    rig.active_tx_frequency(radioctl_core::rig::Freshness::Fresh)
+        .await
+        .expect("tx frequency");
+    control.set_reply_delay(Duration::from_millis(300));
+    // A command is in flight; the text queues behind it; a stop (which jumps the queue and
+    // preempts the one in flight) is accepted before the text is even sent.
+    let busy = {
+        let rig = rig.clone();
+        tokio::spawn(async move { rig.execute(Op::GetMode).await })
+    };
+    tokio::time::sleep(Duration::from_millis(50)).await;
+    let text = {
+        let rig = rig.clone();
+        tokio::spawn(async move { rig.execute(Op::SendCw("E".into())).await })
+    };
+    tokio::time::sleep(Duration::from_millis(50)).await;
+    rig.execute(Op::StopCw).await.expect("stop cw");
+    let _ = busy.await;
+    text.await.expect("join").expect("send cw");
+    let answered = tokio::time::Instant::now();
+    // The stop came before the text: the text is on the air and the lock must be held for it.
+    station.select(&ant(), 2).await.expect("select");
+    assert!(
+        answered.elapsed() >= CW_ESTIMATE - Duration::from_millis(50),
+        "switched {:?} after the text was accepted; an earlier stop ended its hold",
+        answered.elapsed()
+    );
 }
