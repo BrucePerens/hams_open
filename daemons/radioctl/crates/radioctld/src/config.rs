@@ -1643,4 +1643,21 @@ kind = "virtual"
             assert!(with(&bad).is_err(), "{why}: {bad}");
         }
     }
+
+    // Tests [@ANCHOR: radioctld_config_rig]
+    #[test]
+    fn a_receive_range_that_is_inverted_empty_or_past_the_largest_frequency_is_refused() {
+        let rig = |range: &str| {
+            parse(&MINIMAL.replace("[rig.transport]", &format!("{range}\n[rig.transport]")))
+        };
+        assert!(rig("rx_low_hz = 1000\nrx_high_hz = 30000000").is_ok());
+        assert!(rig("rx_low_hz = 30000000\nrx_high_hz = 1000").is_err());
+        assert!(rig("rx_low_hz = 1000\nrx_high_hz = 1000").is_err());
+        assert!(rig("rx_high_hz = 100000000000").is_err());
+        let usb = |keys: &str| {
+            parse(&MINIMAL.replace("kind = \"virtual\"", &format!("kind = \"usb\"\n{keys}")))
+        };
+        assert!(usb("firmware_dir = \"/opt/fw\"").is_ok());
+        assert!(usb("firmware_dir = \"\"").is_err());
+    }
 }
