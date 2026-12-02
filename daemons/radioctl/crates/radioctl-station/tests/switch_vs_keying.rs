@@ -10,6 +10,7 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use radioctl_core::description::RigDescription;
+use radioctl_core::op::Op;
 use radioctl_core::rig::{spawn_current, RigHandle, RigOptions, TransmitPermit};
 use radioctl_protocols::civ::CivEngine;
 use radioctl_protocols::io::spawn_virtual_rig;
@@ -50,15 +51,15 @@ impl ChannelDriver for SlowBank {
 }
 
 fn virtual_ic7300() -> RigHandle {
+    virtual_ic7300_with(RigOptions::default())
+}
+
+fn virtual_ic7300_with(options: RigOptions) -> RigHandle {
     let desc = RigDescription::ic7300();
     let rig = VirtualRig::from_description(&desc).expect("rig");
     let (stream, _control) = spawn_virtual_rig(&Handle::current(), rig, Duration::ZERO);
-    let handle = spawn_current(
-        CivEngine::new(desc).expect("engine"),
-        stream,
-        RigOptions::default(),
-    )
-    .expect("spawn");
+    let handle =
+        spawn_current(CivEngine::new(desc).expect("engine"), stream, options).expect("spawn");
     handle.open_transmit_gate(TransmitPermit::new("switch vs keying test"));
     handle
 }
@@ -178,4 +179,78 @@ async fn a_rig_keyed_by_hardware_mid_switch_stops_it_before_the_next_write() {
         station.board().known(&ant()).expect("known"),
         Some(Value::Port(2))
     );
+}
+
+/// A 100 WPM keyer and a short hang: one character is estimated at 22 dits of 12 ms plus 300 ms.
+fn fast_cw_rig() -> RigHandle {
+    virtual_ic7300_with(RigOptions {
+        cw_wpm: 100,
+        cw_hang: Duration::from_millis(300),
+        ..RigOptions::default()
+    })
+}
+
+const CW_ESTIMATE: Duration = Duration::from_millis(22 * 12 + 300);
+
+// Tests [@ANCHOR: radioctl_core_rig_cw_duration]
+#[test]
+fn the_cw_estimate_charges_the_longest_character_at_the_configured_speed() {
+    use radioctl_core::rig::cw_duration;
+    assert_eq!(
+        cw_duration("E", 100, Duration::from_millis(300)),
+        CW_ESTIMATE
+    );
+    assert_eq!(
+        cw_duration("CQ", 5, Duration::from_secs(1)),
+        Duration::from_millis(2 * 22 * 240 + 1000)
+    );
+    assert_eq!(cw_duration("", 5, Duration::ZERO), Duration::ZERO);
+    // A speed of zero cannot divide.
+    assert!(cw_duration("E", 0, Duration::ZERO) > Duration::ZERO);
+}
+
+// Tests [@ANCHOR: radioctl_core_handle_run]
+// Tests [@ANCHOR: radioctl_core_tx_switch_keying]
+// Tests [@ANCHOR: radioctl_station_station_select]
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_switch_right_after_send_cw_waits_for_the_whole_text() {
+    let rig = fast_cw_rig();
+    let bank = Arc::new(SlowBank {
+        inner: VirtualBank::new(),
+        at_write: Box::new(|| Box::pin(async {})),
+        keyed_at_write: Mutex::new(Vec::new()),
+        rig: rig.clone(),
+    });
+    let station = station(bank.clone(), vec![Arc::new(rig.clone())]);
+    rig.execute(Op::SendCw("E".into())).await.expect("send cw");
+    let sent = tokio::time::Instant::now();
+    // The rig has answered, but the text is still going out: the switch must not start yet.
+    station.select(&ant(), 2).await.expect("select");
+    assert!(
+        sent.elapsed() >= CW_ESTIMATE - Duration::from_millis(20),
+        "switched {:?} after the CW was accepted",
+        sent.elapsed()
+    );
+    // Once the text is over the lock is free again.
+    let again = tokio::time::Instant::now();
+    station.select(&ant(), 1).await.expect("select after cw");
+    assert!(again.elapsed() < CW_ESTIMATE);
+}
+
+// Tests [@ANCHOR: radioctl_core_handle_run]
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn stop_cw_gives_the_lock_back_at_once() {
+    let rig = virtual_ic7300_with(RigOptions {
+        cw_wpm: 5,
+        ..RigOptions::default()
+    });
+    let station = station(Arc::new(VirtualBank::new()), vec![Arc::new(rig.clone())]);
+    rig.execute(Op::SendCw("CQ".into())).await.expect("send cw");
+    rig.execute(Op::StopCw).await.expect("stop cw");
+    let started = tokio::time::Instant::now();
+    tokio::time::timeout(Duration::from_secs(5), station.select(&ant(), 2))
+        .await
+        .expect("held after stop")
+        .expect("select");
+    assert!(started.elapsed() < Duration::from_secs(2));
 }

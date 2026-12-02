@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //! One lock for the whole process that keeps keying through radioctl and an RF-path switch (an
 //! antenna selector, a band decoder, an amplifier's operate line) from overlapping: a command that
-//! can put RF on the air holds the shared side from before it is queued until the rig has answered,
+//! can put RF on the air holds the shared side from before it is queued until the rig has answered
+//! (for `SendCw` until the estimated end of the text, see `RigHandle::run`),
 //! and a switch holds the exclusive side from its keyed-state check to its last relay write.
 //! Keying that does not go through radioctl (a hardware PTT line, a front-panel key) cannot be
 //! stopped here; the switch re-reads the keyed state of every rig before each write instead.
