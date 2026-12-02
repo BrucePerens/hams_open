@@ -155,10 +155,12 @@ def inner(work):
 
     sh(["ip", "link", "add", "vn", "type", "veth", "peer", "name", "vr"])
     sh(["ip", "link", "set", "vr", "netns", P])
-    sh(["ip", "link", "set", "lo", "up"]); sh(["ip", "link", "set", "vn", "up"])
+    sh(["ip", "link", "set", "lo", "up"])
+    sh(["ip", "link", "set", "vn", "up"])
     sh(["ip", "-6", "addr", "add", NODE + "/128", "dev", "vn", "nodad"])
     sh(["ip", "-6", "route", "add", "2001:db8:ab00::/40", "dev", "vn"])
-    rsns("ip", "link", "set", "lo", "up"); rsns("ip", "link", "set", "vr", "up")
+    rsns("ip", "link", "set", "lo", "up")
+    rsns("ip", "link", "set", "vr", "up")
     for a in ("%s/40" % RS, RS_DNS + "/128"):
         rsns("ip", "-6", "addr", "add", a, "dev", "vr", "nodad")
     rsns("ip", "-6", "route", "add", NODE + "/128", "dev", "vr")
@@ -191,7 +193,9 @@ def inner(work):
     res["rs_all"] = rs("show", "route", "all", "2001:db8:ab00:10::/60")
     res["kernel_routes"] = sh(["ip", "-6", "route", "show"]).stdout
     # a node that exports everything it has (not the shipped file): the server's import filter alone must hold
-    hostile = (work / "node.conf").read_text().replace("export filter hams_out;", "export all;").replace("route 2001:db8:ab00:10::/60 unreachable;", "route 2001:db8:ab00:10::/60 unreachable;\n    route 2001:db8:ab00:20::/60 unreachable;\n    route 2001:db8:ffff::/48 unreachable;")
+    own = "route 2001:db8:ab00:10::/60 unreachable;"
+    extra = own + "\n    route 2001:db8:ab00:20::/60 unreachable;\n    route 2001:db8:ffff::/48 unreachable;"
+    hostile = (work / "node.conf").read_text().replace("export filter hams_out;", "export all;").replace(own, extra)
     assert "export all;" in hostile
     procs[1].terminate()
     procs[1].wait()
@@ -215,8 +219,11 @@ def inner(work):
 
     listeners = []
     for port in (5710, 8080, 9999):
-        ls = socket.socket(socket.AF_INET6); ls.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
-        ls.bind(("::", port)); ls.listen(8); listeners.append(ls)
+        ls = socket.socket(socket.AF_INET6)
+        ls.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        ls.bind(("::", port))
+        ls.listen(8)
+        listeners.append(ls)
         threading.Thread(target=lambda s=ls: [s.accept() for _ in iter(int, 1)], daemon=True).start()
     fw = {"hams_node.main.prefix60": "2001:db8:ab00:10::/60", "hams_node_fw.main.iface": "vn", "hams_node_fw.main.open": "tcp:5710"}
     r = render("hams-node-fw", work, "fw1", fw)
@@ -227,7 +234,9 @@ def inner(work):
     res["fw_closed_port"] = attempt(8080)
     res["fw_closed_port2"] = attempt(9999)
     r = render("hams-node-fw", work, "fw2", dict(fw, **{"hams_node_fw.main.open": "tcp:5710 tcp:8080"}))
-    sh([NFT, "delete", "table", "inet", "hamstest"]); (work / "fw2.nft").write_text(nft_ruleset(r.stdout)); sh([NFT, "-f", str(work / "fw2.nft")])
+    sh([NFT, "delete", "table", "inet", "hamstest"])
+    (work / "fw2.nft").write_text(nft_ruleset(r.stdout))
+    sh([NFT, "-f", str(work / "fw2.nft")])
     res["fw_opened_in_uci"] = attempt(8080)
     res["fw_still_closed"] = attempt(9999)
     r = render("hams-node-fw", work, "fw3", dict(fw, **{"hams_node_fw.main.open": "tcp:5710 tcp:22", "hams_node_fw.main.rf_iface": "vr0"}))
@@ -284,7 +293,7 @@ class NetnsHarness(unittest.TestCase):
         done = sh(["sh", str(SBIN / "hams-node-bird"), "render", str(work / "node.conf")], env=env)
         assert done.returncode == 0, done.stderr
         done = sh(["unshare", "-Urnm", sys.executable, "-I", str(pathlib.Path(__file__).resolve()), "--inner", str(work)], timeout=300)
-        lines = [l for l in done.stdout.splitlines() if l.startswith("RESULT ")]
+        lines = [line for line in done.stdout.splitlines() if line.startswith("RESULT ")]
         cls.out = done.stdout + done.stderr
         assert lines, cls.out
         cls.r = json.loads(lines[-1][7:])
