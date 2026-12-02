@@ -608,6 +608,30 @@ class TestPrivacyGDPR(HamsHttpCase):
             "User must be removed from the public directory.",
         )
 
+    def test_erasure_keeps_group_posts_shown_as_former_member(self):
+        # [@ANCHOR: user_websites:test_erasure_keeps_group_posts_shown_as_former_member]
+        # Tests [@ANCHOR: user_websites:gdpr_erasure_group_post_author]
+        other = self.env["res.users"].create({"name": "Other Writer", "login": "other_writer_erase", "email": "owe@example.com"})
+        group = self.env["user.websites.group"].create({"name": "Erase Group", "website_slug": "erasegrp"})
+        blog = self.post.blog_id
+        mine = self.env["blog.post"].create(
+            {"name": "Group post by me", "blog_id": blog.id, "user_websites_group_id": group.id,
+             "author_id": self.user_privacy.partner_id.id}
+        )
+        theirs = self.env["blog.post"].create(
+            {"name": "Group post by other", "blog_id": blog.id, "user_websites_group_id": group.id,
+             "author_id": other.partner_id.id}
+        )
+        self.env.flush_all()
+        self.user_privacy._execute_gdpr_erasure()
+        mine.invalidate_recordset()
+        theirs.invalidate_recordset()
+        self.assertTrue(mine.exists(), "the group owns the post, so it stays")
+        self.assertEqual(mine.author_id, self.env.ref("user_websites.partner_former_member"))
+        self.assertEqual(mine.author_name, "Former member")
+        self.assertEqual((mine.name, mine.user_websites_group_id), ("Group post by me", group))
+        self.assertEqual(theirs.author_id, other.partner_id)
+
     def test_02f_erasure_removes_what_the_member_deleted_from_their_site_too(self):
         """owner_delete only archives a page or post (active False). Erasure used to search with the default
         active filter, so everything the member had deleted from view survived their erasure."""

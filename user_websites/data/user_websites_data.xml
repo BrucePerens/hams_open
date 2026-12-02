@@ -1,5 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <odoo>
+    <data noupdate="1">
+        <!-- Shown as the author of a group's blog post whose writer has erased their account. -->
+        <record id="partner_former_member" model="res.partner">
+            <field name="name">Former member</field>
+            <field name="active" eval="True"/>
+        </record>
+    </data>
     <data>
         <record id="user_websites_service_account" model="res.users">
             <field name="name">System Provisioner</field>
