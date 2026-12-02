@@ -113,9 +113,11 @@ class TestNotify(unittest.TestCase):
             else:
                 self.addCleanup(setattr, obj, name, getattr(obj, name))
                 setattr(obj, name, value)
-        t = time.process_time()
+        # Wall clock: CPU time stays near zero while notify() blocks on the hung stub. The stub sleeps 30 s, so any
+        # bound under that proves the timeout fired; 20 s leaves room for a loaded machine.
+        t = time.monotonic()
         watch.notify()
-        self.assertLess(time.process_time() - t, 5)
+        self.assertLess(time.monotonic() - t, 20)
 
     def test_the_child_of_a_hung_runuser_does_not_outlive_the_timeout(self):
         d = tempfile.TemporaryDirectory()
