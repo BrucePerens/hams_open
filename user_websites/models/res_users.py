@@ -682,14 +682,14 @@ class ResUsers(models.Model):
             env_svc = self.env["zero_sudo.security.utils"]._get_service_env(
                 "user_websites.user_websites_service_account"
             )
-            pages_batch = env_svc["website.page"].search(
+            pages_batch = env_svc["website.page"].with_context(active_test=False).search(
                 [("owner_user_id", "=", user_id)], limit=10000
             )
             pages_data = [
                 {"name": p.name, "url": p.url, "content": p.arch} for p in pages_batch
             ]
 
-            blogs_batch = env_svc["blog.post"].search(
+            blogs_batch = env_svc["blog.post"].with_context(active_test=False).search(
                 [("owner_user_id", "=", user_id)], limit=10000
             )
             blogs_data = [
@@ -759,7 +759,7 @@ class ResUsers(models.Model):
                         env_svc = env["zero_sudo.security.utils"]._get_service_env(
                             "user_websites.user_websites_service_account"
                         )
-                        batch = env_svc["website.page"].search(
+                        batch = env_svc["website.page"].with_context(active_test=False).search(
                             [("owner_user_id", "=", user_id), ("id", ">", last_id)], limit=1000, order="id asc"
                         )
                         items = [
@@ -790,7 +790,7 @@ class ResUsers(models.Model):
                         env_svc = env["zero_sudo.security.utils"]._get_service_env(
                             "user_websites.user_websites_service_account"
                         )
-                        batch = env_svc["blog.post"].search(
+                        batch = env_svc["blog.post"].with_context(active_test=False).search(
                             [("owner_user_id", "=", user_id), ("id", ">", last_id)], limit=1000, order="id asc"
                         )
                         items = [
