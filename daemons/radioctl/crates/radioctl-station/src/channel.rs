@@ -682,6 +682,7 @@ impl Switchboard {
         }
     }
 
+    // [@ANCHOR: radioctl_station_board_write]
     async fn write(
         &self,
         c: &Chan,

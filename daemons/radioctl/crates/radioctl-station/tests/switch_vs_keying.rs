@@ -80,6 +80,7 @@ fn ant() -> ChannelId {
 // Tests [@ANCHOR: radioctl_core_tx_switch_switching]
 // Tests [@ANCHOR: radioctl_station_station_select]
 // Tests [@ANCHOR: radioctl_station_board_set_checked]
+// Tests [@ANCHOR: radioctl_station_board_write]
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn keying_through_radioctl_waits_for_a_switch_in_flight() {
     let rig = virtual_ic7300();
