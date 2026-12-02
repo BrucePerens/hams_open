@@ -4,6 +4,7 @@
 """Tests for bench_verify.py. Only virtual rigs are used: an in-process rigctld-style server that
 behaves like radioctld (gate, watchdog, unkey on disconnect), a fake Env that spawns it, and a pty to
 check that a pty is an acceptable port name. No hardware, no real radioctld, nothing transmits."""
+import datetime
 import os
 import socket
 import tempfile
@@ -69,7 +70,7 @@ class VirtualRig:
                 f.write((out + "\n").encode())
                 f.flush()
         except OSError:
-            pass
+            return  # the client closed; the finally below still releases the key
         finally:
             self.unkey()
             f.close()
@@ -141,7 +142,6 @@ class FakeEnv(b.Env):
         return "/usr/bin/" + name
 
     def now(self):
-        import datetime
         return datetime.datetime(2026, 11, 7, 12, 0, tzinfo=datetime.timezone.utc)
 
 
@@ -253,7 +253,8 @@ class BenchVerifyTests(unittest.TestCase):
             self.assertTrue(tomllib.loads(proposal)["report"][0]["rig"] == "icom-ic-7300")
             self.assertTrue(all(p.terminated for p in env.procs))
             selftests = [a for a in env.runs if a[0] == "radioctl-selftest" and "--description" in a]
-            self.assertTrue(selftests and all("--no-upload" not in a for a in selftests))
+            self.assertTrue(selftests)
+            self.assertTrue(all("--no-upload" not in a for a in selftests))
 
     # Tests [@ANCHOR: radioctl_bench_check_b1]
     def test_no_upload_is_passed_to_the_selftest_only_as_a_testing_convenience(self):

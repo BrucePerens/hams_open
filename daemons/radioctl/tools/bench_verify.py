@@ -532,7 +532,9 @@ AUTOMATED = {"A2": auto_a2, "A5": auto_a5, "A6": auto_a6, "B1": auto_b1, "B2": a
 # [@ANCHOR: radioctl_bench_render_report]
 def render_report(opts: Options, name: str, results: list[Result], started: str, wire: list[str]) -> str:
     """The report in the layout of radioctl-selftest's: header, one line per check, summary, wire log."""
-    n = lambda v: sum(1 for r in results if r.verdict == v)  # noqa: E731
+    def n(v):
+        return sum(1 for r in results if r.verdict == v)
+
     lines = ["radioctl bench verification report (bench_verify.py; local file, never uploaded by this tool)",
              f"system: {sys.platform}", f"started: {started}", f"description: {opts.rig} ({name})",
              f"target: {opts.port} at {opts.baud} baud",
