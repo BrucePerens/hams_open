@@ -95,6 +95,6 @@ class FakeSWD:
 code = compile(open(helper).read(), helper, "exec", flags=ast.PyCF_ALLOW_TOP_LEVEL_AWAIT)
 ns = {"__name__": "<eval>", "asyncio": asyncio, "args": types.SimpleNamespace(script_args=[op, payload]), "device": None,
       "i2c_iface": FakeI2C(), "uart_iface": FakeUART(), "gpio_iface": FakeGPIO(), "swd_iface": FakeSWD()}
-result = eval(code, ns)
+result = eval(code, ns)  # burn-ignore: runs this repo's own helper script (ops.py, compiled above) against fake interfaces
 if asyncio.iscoroutine(result):
     asyncio.run(result)

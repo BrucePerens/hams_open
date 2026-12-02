@@ -8,6 +8,7 @@
 # Nothing here reads a file, opens a socket or calls another program. Every wait is bounded by the payload's own limits.
 import asyncio
 import json
+import logging
 import time
 
 
@@ -29,7 +30,8 @@ async def _i2c_read(ns, p):
             if p["register"]:
                 await i2c_iface.write(p["address"], bytes(p["register"]))
             data = await i2c_iface.read(p["address"], p["count"])
-    except Exception as e:  # I2CNotAcknowledged and bus errors are results of the call, not crashes
+    except Exception as e:  # audit-ignore-catch-all: I2CNotAcknowledged and bus errors are results of the call, not crashes
+        logging.warning("glasgow i2c read: %s", e)
         return {"acknowledged": False, "error": type(e).__name__ + ": " + str(e)}
     return {"acknowledged": True, "hex": bytes(data).hex(), "count": len(data)}
 
@@ -39,7 +41,8 @@ async def _i2c_write(ns, p):
     i2c_iface = ns["i2c_iface"]
     try:
         await i2c_iface.write(p["address"], bytes(p["data"]))
-    except Exception as e:
+    except Exception as e:  # audit-ignore-catch-all: a NACK or bus error is the result of the call, not a crash
+        logging.warning("glasgow i2c write: %s", e)
         return {"acknowledged": False, "error": type(e).__name__ + ": " + str(e)}
     return {"acknowledged": True, "written": len(p["data"])}
 
