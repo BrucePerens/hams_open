@@ -50,5 +50,7 @@ pub mod virtual_rotator;
 pub mod ws;
 
 #[cfg(test)]
+mod test_serial;
+#[cfg(test)]
 #[path = "../../../testdir.rs"]
 mod testdir;
