@@ -427,3 +427,41 @@ async fn a_stop_cw_accepted_before_a_send_cw_does_not_end_that_texts_hold() {
         answered.elapsed()
     );
 }
+
+// Tests [@ANCHOR: radioctl_core_handle_run]
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_send_cw_that_timed_out_still_holds_the_lock_for_the_estimate() {
+    let _serial = test_serial::hold();
+    let desc = RigDescription::ic7300();
+    let rig_model = VirtualRig::from_description(&desc).expect("rig");
+    let (stream, control) = spawn_virtual_rig(&Handle::current(), rig_model, Duration::ZERO);
+    let rig = spawn_current(
+        CivEngine::new(desc).expect("engine"),
+        stream,
+        RigOptions {
+            cw_wpm: 100,
+            cw_hang: Duration::from_millis(300),
+            ..RigOptions::default()
+        },
+    )
+    .expect("spawn");
+    rig.open_transmit_gate(TransmitPermit::new("timed out send cw test"));
+    // No keyed source: only the lock can hold the switch.
+    let station = station(Arc::new(VirtualBank::new()), Vec::new());
+    rig.active_tx_frequency(radioctl_core::rig::Freshness::Fresh)
+        .await
+        .expect("tx frequency");
+    // The rig takes far longer than the command's deadline to answer: the text may be buffered.
+    control.set_reply_delay(Duration::from_secs(5));
+    let reply = rig
+        .execute_within(Op::SendCw("E".into()), Duration::from_millis(200))
+        .await;
+    assert!(reply.is_err(), "the send should have timed out: {reply:?}");
+    let failed = tokio::time::Instant::now();
+    station.select(&ant(), 2).await.expect("select");
+    assert!(
+        failed.elapsed() >= CW_ESTIMATE - Duration::from_millis(50),
+        "switched {:?} after a SendCw timed out, the text maybe on the air",
+        failed.elapsed()
+    );
+}

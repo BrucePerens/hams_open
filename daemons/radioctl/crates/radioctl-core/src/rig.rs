@@ -114,6 +114,19 @@ pub const DEFAULT_CW_HANG: Duration = Duration::from_secs(1);
 /// Dit lengths charged for one character: the longest (a zero, five dashes) with its gaps.
 const CW_DITS_PER_CHAR: u32 = 22;
 
+/// True for the errors that mean the rig was never given the command: refused before it was
+/// queued or by the rig itself.
+fn refused_unsent(kind: ErrorKind) -> bool {
+    matches!(
+        kind,
+        ErrorKind::Rejected
+            | ErrorKind::Unsupported
+            | ErrorKind::TransmitGateClosed
+            | ErrorKind::TransmitFrequencyUnknown
+            | ErrorKind::QueueFull
+    )
+}
+
 // [@ANCHOR: radioctl_core_rig_cw_duration]
 /// A conservative estimate of how long the rig keys for `text` sent at `wpm` (one dit is 1.2 s
 /// divided by the speed): every character is charged as the longest one, plus `hang`.
@@ -617,7 +630,8 @@ impl RigHandle {
     /// ([`crate::tx_switch::keying`]) from before it is queued. For `SendCw` the rig's answer
     /// only means the text is buffered, and no CAT protocol this crate speaks reports the keyer
     /// idle (the PTT read does not show internal-keyer CW on every rig), so the lock stays held
-    /// after the answer for [`cw_duration`] of the text, or until a `StopCw` is accepted.
+    /// after the answer for [`cw_duration`] of the text, or until a `StopCw` is accepted. An error
+    /// that is not a definite refusal (a timeout) holds it the same way: the text may be buffered.
     async fn run(&self, op: Op, timeout: Duration, source: Source) -> Reply {
         let keying = if op.transmits() {
             Some(crate::tx_switch::keying().await)
@@ -646,13 +660,17 @@ impl RigHandle {
         let (tx, rx) = oneshot::channel();
         tokio::spawn(async move {
             let reply = receiver.await.unwrap_or_else(|_| linkdown());
-            let ok = reply.is_ok();
+            // An error that is not a definite refusal (a timeout, a lost link, garbled bytes) may
+            // still have left the text buffered in the rig, so it holds the lock like an answer.
+            let sent = reply
+                .as_ref()
+                .map_or_else(|e| !refused_unsent(e.kind), |_| true);
             // Subscribed after the answer: a stop accepted before it came before this text went
             // out (a stop jumps the queue) and must not end its hold. One accepted between the
             // answer and here is missed, which only holds the lock longer.
             let mut stops = shared.cw_stops.subscribe();
             let _ = tx.send(reply);
-            if let (true, Some(hold)) = (ok, cw_hold) {
+            if let (true, Some(hold)) = (sent, cw_hold) {
                 // The guard lives until the estimate is over or a stop is accepted.
                 let _keying = keying;
                 tokio::select! {
