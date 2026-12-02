@@ -73,3 +73,13 @@ kind = "virtual"                              # an in-memory rig generated from 
 # kind = "virtual"                            # the model's virtual rotator, served inside the daemon
 # # kind = "tcp"                              # a rotctld, or a serial server in front of a GS-232 controller
 # # address = "192.168.1.60:4533"             # reconnects after a loss; one attempt at start
+
+# A station hosted by the daemon: its selectors (antenna switch, band decoder, amplifier band input) follow each rig's
+# active transmit frequency through the definition's [[band_routes]], also in split and while keyed.
+# [station]
+# definition = "station.toml"                 # relative to this file; [[channels]] and [[band_routes]]
+# [[station.driver]]                          # one per `driver = "..."` the channels name
+# name = "bank"
+# kind = "shelly"                             # or "tasmota" (address, relays) or "virtual" (name only)
+# address = "192.168.1.50"                    # private network only
+# relays = 4                                  # 1 to 32

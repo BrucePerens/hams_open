@@ -71,6 +71,9 @@ fn load(path: &Path) -> Result<(Config, Vec<radioctl_core::description::RigDescr
         .iter()
         .map(|rig| load_description(&rig.description))
         .collect::<Result<Vec<_>, _>>()?;
+    if let Some(station) = &config.station {
+        radioctld::station::load_definition(&config, station)?;
+    }
     Ok((config, descriptions))
 }
 

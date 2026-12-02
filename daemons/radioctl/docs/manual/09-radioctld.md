@@ -106,6 +106,35 @@ reply_delay_ms = 0
 bits, parity, flow control and the idle level of DTR and RTS; the number of open attempts; polling
 intervals (the daemon uses the library defaults); the list of capabilities (that is the description's).
 
+### Hosting a station
+
+A `[station]` section makes the daemon host a station (chapter [14](14-station.md#band-following)): it reads the
+station definition file, builds the switchboard and the station over the drivers named below, uses every served rig as
+a keyed-state source for the station's interlock, and starts a band follower for each rig that has `[[band_routes]]`.
+The selectors named there then follow that rig's `active_tx_frequency` (the transmit VFO in split, also while keyed),
+and a switch that arrives while a rig is keyed is refused and retried on the next event. The daemon opens no transmit
+gate for this and keys nothing; a refused or failed switch is printed on stderr.
+
+```toml fragment
+[station]
+definition = "station.toml"     # relative to this file: [[channels]], [[band_routes]], ...
+
+[[station.driver]]              # one per `driver = "..."` the channels name
+name = "bank"
+kind = "shelly"                 # or "tasmota" (address, relays) or "virtual" (name only: records, switches nothing)
+address = "192.168.1.50"        # a private network address, never the public internet
+relays = 4                      # 1 to 32; line n of a channel is relay n, from 0
+```
+
+| Key | Default | Range | Meaning |
+|---|---|---|---|
+| `station.definition` | required | a file | The station definition. Checked by `--check`: it parses, every channel's `driver` has a `[[station.driver]]`, every channel's `rig` is a `[[rig]]`. |
+| `station.driver.name` | required | text | The name a channel gives in `driver`; unique. |
+| `station.driver.kind` | required | `virtual`, `shelly`, `tasmota` | `shelly` is a Shelly Gen2 relay bank, `tasmota` a Tasmota one, both over HTTP on a private address. Serial relay boards and Home Assistant are not hosted yet. |
+| `station.driver.address`, `relays` | required for `shelly`, `tasmota` | address; 1 to 32 | The device and how many relays it has. |
+
+Not verified against a real selector or amplifier: tested on a virtual TS-590SG and a virtual bank.
+
 ### Rotators
 
 A `[[rotator]]` section serves one rotator in Hamlib's `rotctld` text protocol, on a listener of its

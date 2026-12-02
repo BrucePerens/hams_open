@@ -68,6 +68,8 @@ pub struct Daemon {
     pub rigs: Vec<Served>,
     /// Every rotator being served, in configuration order.
     pub rotators: Vec<ServedRotator>,
+    /// The hosted station and its band followers, when the configuration has a `[station]`.
+    pub station: Option<crate::station::HostedStation>,
 }
 
 // [@ANCHOR: radioctld_daemon_start]
@@ -83,6 +85,7 @@ pub async fn start(
     let mut daemon = Daemon {
         rigs: Vec::new(),
         rotators: Vec::new(),
+        station: None,
     };
     let access = Arc::new(config.server.allow.clone());
     let limits = Limits::from_config(&config.server);
@@ -99,6 +102,20 @@ pub async fn start(
     for rotator in &config.rotators {
         match start_rotator(handle, rotator, &access, limits).await {
             Ok(served) => daemon.rotators.push(served),
+            Err(error) => {
+                daemon.stop().await;
+                return Err(error);
+            }
+        }
+    }
+    if let Some(station) = &config.station {
+        let rigs: Vec<_> = daemon
+            .rigs
+            .iter()
+            .map(|r| (r.name.clone(), r.service.rig().clone()))
+            .collect();
+        match crate::station::HostedStation::start(handle, config, station, &rigs) {
+            Ok(hosted) => daemon.station = Some(hosted),
             Err(error) => {
                 daemon.stop().await;
                 return Err(error);
@@ -182,6 +199,9 @@ impl Daemon {
     /// rotator is left where it is: it keeps its own target, as it would if a `rotctld` stopped. A
     /// virtual rotator's listener task is stopped too, so its loopback port closes.
     pub async fn stop(self) {
+        if let Some(station) = self.station {
+            station.stop();
+        }
         for served in self.rigs {
             served.server.shutdown().await;
             served.service.shutdown().await;
