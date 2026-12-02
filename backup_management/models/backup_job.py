@@ -78,15 +78,23 @@ class BackupJob(models.Model):
             values["output_log"] = str(output_log)
         return self.write(values)
 
+    # A runaway command (a kopia run listing millions of files) must not grow the row without bound; the opening of the log
+    # is kept and the rest is dropped after the note. 5 MB is far above a normal backup log.
+    OUTPUT_LOG_MAX_CHARS = 5_000_000
+    OUTPUT_LOG_LIMIT_NOTE = "\n[SYSTEM] Log limit reached; the rest of the output was dropped."
+
     # [@ANCHOR: backup_management:COMM_append_log]
     @public_rpc
     def append_log(self, text_chunk):
         """Append text delta to the output_log to prevent resending large buffers."""
         for record in self:
-            if record.output_log:
-                record.output_log += text_chunk
-            else:
-                record.output_log = text_chunk
+            current = record.output_log or ""
+            if len(current) >= self.OUTPUT_LOG_MAX_CHARS:
+                continue  # the limit note is already there
+            current += text_chunk
+            if len(current) >= self.OUTPUT_LOG_MAX_CHARS:
+                current = current[: self.OUTPUT_LOG_MAX_CHARS] + self.OUTPUT_LOG_LIMIT_NOTE
+            record.output_log = current
 
 
     # [@ANCHOR: backup_management:COMM_job_dispatch_failed]
