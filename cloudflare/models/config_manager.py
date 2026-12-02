@@ -3,6 +3,7 @@
 import json
 import logging
 import re
+from urllib.parse import urlparse
 from odoo import models, api, fields, _
 from odoo.exceptions import AccessError
 from ..utils import cache_plan, zone_settings_plan
@@ -112,6 +113,12 @@ class CloudflareConfigManager(models.AbstractModel):
                                 "purge_type": "tag",
                                 "website_id": website.id
                             })
+                            # Verified by [@ANCHOR: cloudflare:test_static_host_purge_rows]
+                            # A module's /static/ files keep their URL when they change, and the website's CDN host
+                            # (static.hams.com) is cached by Cloudflare: purge that host whole.
+                            cdn_host = website.cdn_activated and urlparse(website.cdn_url or "").hostname
+                            if cdn_host:
+                                create_vals.append({"target_item": cdn_host, "purge_type": "host", "website_id": website.id})
                 if create_vals:
                     env_purger["cloudflare.purge.queue"].create(create_vals)
 
