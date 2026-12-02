@@ -383,3 +383,43 @@ async fn a_morse_the_rig_refuses_gives_back_the_claim_it_just_made() {
     assert_eq!(daemon.rigs[0].service.ptt_owner(), None);
     daemon.stop().await;
 }
+
+// Tests [@ANCHOR: radioctld_service_key]
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_key_the_rig_never_answers_gives_back_the_claim_and_leaves_the_rig_unkeyed() {
+    // The IC-7300 answers a key-on with an ack. Every answer for the next while is lost, so A's
+    // `T 1` fails; A must not own a transmitter nobody confirmed, and the rig must end unkeyed.
+    let daemon = start(&config_text("", "ic7300", "icom-ic-7300.toml", true, false)).await;
+    let mut a = Client::connect(&daemon).await;
+    let mut b = Client::connect(&daemon).await;
+    assert_eq!(
+        a.ask("f").await.lines().count(),
+        1,
+        "the frequency is known"
+    );
+    daemon.rigs[0]
+        .virtual_control
+        .as_ref()
+        .expect("virtual rig")
+        .drop_replies(100);
+    // Four unanswered attempts of a second each.
+    a.send_raw(b"T 1\n").await;
+    sleep(Duration::from_secs(5)).await;
+    let reply = a.read_reply().await;
+    assert!(reply.starts_with("RPRT -"), "{reply:?}");
+    assert_eq!(
+        daemon.rigs[0].service.ptt_owner(),
+        None,
+        "a key that failed claims nothing"
+    );
+    daemon.rigs[0]
+        .virtual_control
+        .as_ref()
+        .expect("virtual rig")
+        .drop_replies(0);
+    eventually("the rig to end unkeyed", || !ptt(&daemon)).await;
+    assert_eq!(b.ask("T 1").await, "RPRT 0\n", "B may key: nobody holds it");
+    eventually("B's key to reach the rig", || ptt(&daemon)).await;
+    assert_eq!(b.ask("T 0").await, "RPRT 0\n");
+    daemon.stop().await;
+}
