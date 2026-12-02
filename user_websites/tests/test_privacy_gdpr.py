@@ -578,6 +578,24 @@ class TestPrivacyGDPR(HamsHttpCase):
             "User must be removed from the public directory.",
         )
 
+    def test_02f_erasure_removes_what_the_member_deleted_from_their_site_too(self):
+        """owner_delete only archives a page or post (active False). Erasure used to search with the default
+        active filter, so everything the member had deleted from view survived their erasure."""
+        self.page.with_context(no_cow=True).write({"active": False, "deleted_by_owner": fields.Datetime.now()})
+        self.post.write({"active": False, "deleted_by_owner": fields.Datetime.now()})
+        page_id, post_id = self.page.id, self.post.id
+        self.env.flush_all()
+        self.user_privacy._execute_gdpr_erasure()
+        self.env.invalidate_all()
+        self.assertFalse(
+            self.env["website.page"].with_context(active_test=False).search([("id", "=", page_id)]),
+            "An archived page of the member must be erased too.",
+        )
+        self.assertFalse(
+            self.env["blog.post"].with_context(active_test=False).search([("id", "=", post_id)]),
+            "An archived post of the member must be erased too.",
+        )
+
     def test_02b_account_is_deactivated_before_content_is_erased_in_batches(self):
         """Erasure commits its batches as it goes, so a failure part way used to leave a half-erased
         account that was still active. The account is now deactivated before the first batch."""

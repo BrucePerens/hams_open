@@ -1023,15 +1023,17 @@ class ResUsers(models.Model):
         # has full rights to delete it once found. Searching via env_svc
         # closes that gap: enumeration and deletion now share the same,
         # already-scoped-to-owner_user_id, elevated identity.
+        # active_test=False: a page, post or blog the member deleted from their site is only archived
+        # (owner_delete keeps it), and the erasure must remove those too.
         while True:
-            pages = env_svc["website.page"].search(
+            pages = env_svc["website.page"].with_context(active_test=False).search(
                 [("owner_user_id", "=", self.id)], limit=5000
             )
             if not pages:
                 break
             try:
                 with self.env.cr.savepoint():
-                    env_svc["website.page"].browse(pages.ids).unlink()  # audit-ignore-gdpr-hand-rolled-unlink: batched/savepoint-protected for datasets that can run into the thousands, see check_gdpr_erasure_uses_service_utility.py
+                    env_svc["website.page"].with_context(active_test=False).browse(pages.ids).unlink()  # audit-ignore-gdpr-hand-rolled-unlink: batched/savepoint-protected for datasets that can run into the thousands, see check_gdpr_erasure_uses_service_utility.py
             except (psycopg2.errors.SerializationFailure, psycopg2.errors.DeadlockDetected):
                 # A commit (the background unpublish) landed after this transaction's snapshot, so retrying inside
                 # it fails again: end it and retry on a fresh snapshot. In test mode there is nothing to end; the
@@ -1064,14 +1066,14 @@ class ResUsers(models.Model):
                 time.sleep(0.1)  # audit-ignore-sleep
 
         while True:
-            posts = env_svc["blog.post"].search(
+            posts = env_svc["blog.post"].with_context(active_test=False).search(
                 [("owner_user_id", "=", self.id)], limit=5000
             )
             if not posts:
                 break
             try:
                 with self.env.cr.savepoint():
-                    env_svc["blog.post"].browse(posts.ids).unlink()  # audit-ignore-gdpr-hand-rolled-unlink: batched/savepoint-protected for datasets that can run into the thousands, see check_gdpr_erasure_uses_service_utility.py
+                    env_svc["blog.post"].with_context(active_test=False).browse(posts.ids).unlink()  # audit-ignore-gdpr-hand-rolled-unlink: batched/savepoint-protected for datasets that can run into the thousands, see check_gdpr_erasure_uses_service_utility.py
             except (psycopg2.errors.SerializationFailure, psycopg2.errors.DeadlockDetected):
                 # A commit (the background unpublish) landed after this transaction's snapshot, so retrying inside
                 # it fails again: end it and retry on a fresh snapshot. In test mode there is nothing to end; the
@@ -1104,14 +1106,14 @@ class ResUsers(models.Model):
                 time.sleep(0.1)  # audit-ignore-sleep
 
         while True:
-            blogs = env_svc["blog.blog"].search(
+            blogs = env_svc["blog.blog"].with_context(active_test=False).search(
                 [("owner_user_id", "=", self.id)], limit=5000
             )
             if not blogs:
                 break
             try:
                 with self.env.cr.savepoint():
-                    env_svc["blog.blog"].browse(blogs.ids).unlink()  # audit-ignore-gdpr-hand-rolled-unlink: batched/savepoint-protected for datasets that can run into the thousands, see check_gdpr_erasure_uses_service_utility.py
+                    env_svc["blog.blog"].with_context(active_test=False).browse(blogs.ids).unlink()  # audit-ignore-gdpr-hand-rolled-unlink: batched/savepoint-protected for datasets that can run into the thousands, see check_gdpr_erasure_uses_service_utility.py
             except (psycopg2.errors.SerializationFailure, psycopg2.errors.DeadlockDetected):
                 # A commit (the background unpublish) landed after this transaction's snapshot, so retrying inside
                 # it fails again: end it and retry on a fresh snapshot. In test mode there is nothing to end; the
