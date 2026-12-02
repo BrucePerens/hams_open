@@ -244,9 +244,10 @@ async fn a_switch_right_after_send_cw_waits_for_the_whole_text() {
         sent.elapsed()
     );
     // Once the text is over the lock is free again.
-    let again = tokio::time::Instant::now();
-    station.select(&ant(), 1).await.expect("select after cw");
-    assert!(again.elapsed() < CW_ESTIMATE);
+    tokio::time::timeout(CW_ESTIMATE, station.select(&ant(), 1))
+        .await
+        .expect("the lock is free again once the text is over")
+        .expect("select after cw");
 }
 
 // Tests [@ANCHOR: radioctl_core_handle_cw_wpm]
@@ -281,12 +282,10 @@ async fn stop_cw_gives_the_lock_back_at_once() {
     let station = station(Arc::new(VirtualBank::new()), vec![Arc::new(rig.clone())]);
     rig.execute(Op::SendCw("CQ".into())).await.expect("send cw");
     rig.execute(Op::StopCw).await.expect("stop cw");
-    let started = tokio::time::Instant::now();
-    tokio::time::timeout(Duration::from_secs(5), station.select(&ant(), 2))
+    tokio::time::timeout(Duration::from_secs(2), station.select(&ant(), 2))
         .await
         .expect("held after stop")
         .expect("select");
-    assert!(started.elapsed() < Duration::from_secs(2));
 }
 
 // Tests [@ANCHOR: radioctl_core_handle_run]
