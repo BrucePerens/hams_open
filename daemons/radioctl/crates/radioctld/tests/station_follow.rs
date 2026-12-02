@@ -94,6 +94,36 @@ async fn a_hosted_selector_follows_the_active_transmit_frequency_of_a_served_rig
     daemon.stop().await;
 }
 
+// Tests [@ANCHOR: radioctl_station_band_follow_tx_frequency]
+// A switch refused because ANOTHER rig is keyed is no event of the rig that follows: it must still
+// go through once the other rig unkeys.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_switch_refused_while_another_rig_is_keyed_goes_through_when_it_unkeys() {
+    let dir = testdir::TestDir::new("station_follow_other");
+    let definition = DEFINITION.replace("ways = 2\n", "ways = 2\nrig = \"ts590\"\n");
+    let other = config_text("", "other", "kenwood-ts-590sg.toml", false, false);
+    let daemon = start(&format!(
+        "{}\n{other}",
+        station_text(&dir, &definition, VIRTUAL_BANK)
+    ))
+    .await;
+    let rig = daemon.rigs[0].service.rig().clone();
+    let other = daemon.rigs[1].service.rig().clone();
+
+    rig.set_frequency(Vfo::A, Hz(14_100_000)).await.expect("A");
+    wait_for_way(&daemon, 1).await;
+    other.open_transmit_gate(TransmitPermit::new("station follow test"));
+    other.set_ptt(true).await.expect("key the other rig");
+    rig.set_frequency(Vfo::A, Hz(7_100_000))
+        .await
+        .expect("40 m");
+    tokio::time::sleep(Duration::from_millis(300)).await;
+    assert_eq!(way(&daemon).await, Some(Value::Port(1)));
+    other.set_ptt(false).await.expect("unkey the other rig");
+    wait_for_way(&daemon, 2).await;
+    daemon.stop().await;
+}
+
 // Tests [@ANCHOR: radioctld_config_station_config]
 // Tests [@ANCHOR: radioctl_d_config_station_section]
 // Tests [@ANCHOR: radioctl_d_config_station_driver_section]

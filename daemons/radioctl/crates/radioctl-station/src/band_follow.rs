@@ -17,6 +17,10 @@ use radioctl_core::rig::{Freshness, RigHandle};
 use radioctl_core::units::Hz;
 use std::future::poll_fn;
 use std::pin::Pin;
+use std::time::Duration;
+
+/// How often a refused or failed switch is tried again when no event of the rig prompts it.
+const RETRY: Duration = Duration::from_secs(1);
 
 // [@ANCHOR: radioctl_station_band_follow_band_route]
 /// One band: transmit frequencies from `low` to `high` inclusive select `port` of `channel`.
@@ -42,7 +46,8 @@ pub fn route_for(routes: &[BandRoute], hz: Hz) -> Option<&BandRoute> {
 /// Follows the rig's transmit frequency until its event stream ends: switches the selector of the
 /// matching route, behind the station's interlock, once at start and after every event, and only
 /// when the wanted way is not the one last applied. A refused or failed switch is passed to
-/// `on_result` and retried on the next event.
+/// `on_result` and retried on the next event of the rig and every second until it goes through
+/// (another rig's unkey is no event of this one).
 pub async fn follow_tx_frequency(
     station: &Station,
     rig: &RigHandle,
@@ -51,7 +56,10 @@ pub async fn follow_tx_frequency(
 ) {
     let mut events = rig.events();
     let mut applied: Option<(ChannelId, u32)> = None;
+    let mut waiting = false;
     loop {
+        let reported = waiting;
+        waiting = false;
         if let Ok(hz) = rig.active_tx_frequency(Freshness::Cached).await {
             if let Some(route) = route_for(routes, hz) {
                 let want = (route.channel.clone(), route.port);
@@ -59,12 +67,27 @@ pub async fn follow_tx_frequency(
                     let result = station.select(&route.channel, route.port).await;
                     if result.is_ok() {
                         applied = Some(want);
+                    } else {
+                        waiting = true;
                     }
-                    on_result(route, &result);
+                    // A refusal that goes on for a whole transmission is reported once.
+                    if result.is_ok() || !reported {
+                        on_result(route, &result);
+                    }
                 }
             }
         }
-        let next = poll_fn(|cx| Pin::new(&mut events).poll_next(cx)).await;
+        let next = poll_fn(|cx| Pin::new(&mut events).poll_next(cx));
+        // A refused switch may wait for another rig to unkey, which is no event of this rig, or for
+        // an unknown keyed state to become known: look again every RETRY while one is waiting.
+        let next = if waiting {
+            match tokio::time::timeout(RETRY, next).await {
+                Ok(next) => next,
+                Err(_) => continue,
+            }
+        } else {
+            next.await
+        };
         match next {
             Some(event) => {
                 // Only a change that can move the transmit frequency (or the keyed state a refused
