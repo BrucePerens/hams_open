@@ -674,7 +674,16 @@ class ResUsers(models.Model):
         """
         self.ensure_one()
         user_id = self.id
+        partner_id = self.partner_id.id
         db_name = self.env.cr.dbname
+        # The member's own posts, and the posts they wrote on a group's blog (the group owns those; author_id is the writer).
+        post_domain = [
+            "|",
+            ("owner_user_id", "=", user_id),
+            "&",
+            ("user_websites_group_id", "!=", False),
+            ("author_id", "=", partner_id),
+        ]
 
         is_test = self.env["zero_sudo.security.utils"]._is_test_mode()
 
@@ -689,9 +698,7 @@ class ResUsers(models.Model):
                 {"name": p.name, "url": p.url, "content": p.arch} for p in pages_batch
             ]
 
-            blogs_batch = env_svc["blog.post"].with_context(active_test=False).search(
-                [("owner_user_id", "=", user_id)], limit=10000
-            )
+            blogs_batch = env_svc["blog.post"].with_context(active_test=False).search(post_domain, limit=10000)
             blogs_data = [
                 {
                     "name": b.name,
@@ -791,7 +798,7 @@ class ResUsers(models.Model):
                             "user_websites.user_websites_service_account"
                         )
                         batch = env_svc["blog.post"].with_context(active_test=False).search(
-                            [("owner_user_id", "=", user_id), ("id", ">", last_id)], limit=1000, order="id asc"
+                            post_domain + [("id", ">", last_id)], limit=1000, order="id asc"
                         )
                         items = [
                             {
