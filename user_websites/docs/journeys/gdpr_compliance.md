@@ -49,3 +49,7 @@ The red "Erase My Account & Content" button (help text `UX_GDPR_ERASURE` in `dat
 ### Erasure of content, steps 3 to 5 [@ANCHOR: gdpr_sudo_erasure]
 
 `ResUsers._execute_gdpr_erasure(self)` in `models/res_users.py`. No arguments, `ensure_one()`, returns nothing. Runs as `zero_sudo.gdpr_service_internal` for search and delete alike, so any caller works. It first deactivates the account (before any batch commits, so a failure cannot leave a half-erased active account), then deletes the member's `website.page`, `blog.post` and `blog.blog` records in loops of 5000 per savepoint, commits after each batch (not in tests), sleeps 0.1 s between full batches (skipped when `ODOO_DISABLE_SLEEPS` is set), retries after 0.5 s on a concurrent-update, serialization or deadlock error and re-raises other errors, then removes up to 500 site-editor images, turns `privacy_show_in_directory` off and calls `super()` for the compliance and hams.com steps. Tests: `test_gdpr_erasure_pages` (shared with the route entry above) and `test_gdpr_erasure_posts`, both in `tests/test_privacy_gdpr.py`.
+
+### Content-violation reports and appeals stay after erasure
+
+Bruce decided on 2026-12-02 that content-violation reports and appeals a member filed are kept exactly as they are when that member erases their account: erasure does not delete, anonymise or edit them. They are part of the moderation record. This is the current behaviour (the erasure hook above touches pages, posts, blogs, images and the directory flag only), so no code changed.
