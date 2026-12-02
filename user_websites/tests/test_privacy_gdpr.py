@@ -489,6 +489,26 @@ class TestPrivacyGDPR(HamsHttpCase):
             self.url_open("/privacy/erased", allow_redirects=False).status_code, 200
         )
 
+    def test_02c_privacy_erasing_public_page_says_it_continues_and_reflects_nothing(self):
+        """The in-progress erasure page is public like /privacy/erased, differs from it, and reflects nothing."""
+        # Tests [@ANCHOR: user_websites:COMM_privacy_erasing]
+        self.authenticate(None, None)
+        plain = self.url_open("/privacy/erasing", allow_redirects=False)
+        self.assertEqual(plain.status_code, 200)
+        self.assertIn('id="user_websites_erasure_continues"', plain.text)
+        self.assertNotIn('id="user_websites_erasure_confirmed"', plain.text)
+        probe = self.url_open(
+            "/privacy/erasing?login=%s&email=x@example.com&redirect=https://evil.example/" % self.user_privacy.login,
+            allow_redirects=False,
+        )
+        self.assertEqual(probe.status_code, 200)
+        for needle in (self.user_privacy.login, self.user_privacy.name, "evil.example"):
+            self.assertNotIn(needle, probe.text.split('id="user_websites_erasure_continues"', 1)[1].split("</div>", 1)[0])
+        # A member signed in sees the same page; a POST without the CSRF token is refused, not served.
+        self.authenticate(self.user_privacy.login, self.user_privacy.login)
+        self.assertIn('id="user_websites_erasure_continues"', self.url_open("/privacy/erasing").text)
+        self.assertEqual(self.url_open("/privacy/erasing", data={"x": "1"}).status_code, 400)
+
     def test_02a_erasure_panel_warns_of_the_permanent_ban(self):
         """The Right to Erasure panel says erasing means a permanent, irreversible ban, and no longer says ownership is anonymized."""
         # [@ANCHOR: user_websites:test_erasure_panel_ban_warning]
