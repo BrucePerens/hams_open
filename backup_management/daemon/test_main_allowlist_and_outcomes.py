@@ -31,7 +31,7 @@ def _run(payload, return_code=0, stdout="", body=None):
 
 
 def _states(j2):
-    return [c.kwargs["vals"]["state"] for c in j2.call_args_list if c.args[:2] == ("backup.job", "write") and "state" in c.kwargs["vals"]]
+    return [c.kwargs["state"] for c in j2.call_args_list if c.args[:2] == ("backup.job", "report_state")]
 
 
 def _failure_reports(j2):
@@ -148,14 +148,13 @@ class TestRestoreDrillAllowlist(unittest.TestCase):
         script = self._script("drill.py")
         j2, popen, _ch = self._drill(script)
         self.assertEqual(popen.call_args.args[0], [script])
-        writes = [c for c in j2.call_args_list if c.args[:2] == ("backup.config", "write")]
-        self.assertIn("last_drill_time", writes[0].kwargs["vals"])
+        self.assertEqual(len([c for c in j2.call_args_list if c.args[:2] == ("backup.config", "record_drill_time")]), 1)
 
     def test_a_failed_drill_does_not_record_the_drill_time(self):
         script = self._script("drill.py")
         j2, _popen, _ch = _run({"job_id": 1, "config_id": 2, "engine": "restore_drill", "script": script}, return_code=3)
         self.assertEqual(_states(j2), ["processing", "failed"])
-        self.assertFalse([c for c in j2.call_args_list if c.args[:2] == ("backup.config", "write")])
+        self.assertFalse([c for c in j2.call_args_list if c.args[:2] == ("backup.config", "record_drill_time")])
         self.assertEqual(len(_failure_reports(j2)), 1)
 
 

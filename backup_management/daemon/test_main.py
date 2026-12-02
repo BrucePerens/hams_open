@@ -754,8 +754,9 @@ class TestLogUpdateFailureDuringARunningCommand(unittest.TestCase):
         proc.wait.assert_called_once()
         ch.basic_nack.assert_not_called()
         ch.basic_ack.assert_called_once()
-        writes = [c.kwargs["vals"] for c in mock_json2.call_args_list if c.args[:2] == ("backup.job", "write")]
-        self.assertEqual(writes[-1], {"state": "done"})
+        states = [c.kwargs["state"] for c in mock_json2.call_args_list if c.args[:2] == ("backup.job", "report_state")]
+        self.assertEqual(states[-1], "done")
+        self.assertFalse([c for c in mock_json2.call_args_list if c.args[1] == "write"])
         sent = "".join(c.kwargs["text_chunk"] for c in mock_json2.call_args_list if c.args[:2] == ("backup.job", "append_log"))
         self.assertIn("second output", sent)
 
@@ -797,8 +798,8 @@ class TestUnexpectedExceptionIsolation(unittest.TestCase):
         calls = mock_json2.call_args_list
         self.assertTrue(
             any(
-                c.args[:2] == ("backup.job", "write")
-                and c.kwargs.get("vals") == {"state": "failed"}
+                c.args[:2] == ("backup.job", "report_state")
+                and c.kwargs.get("state") == "failed"
                 for c in calls
             )
         )
@@ -1188,6 +1189,26 @@ class TestJson2CallReloadsARotatedKey(unittest.TestCase):
                     backup_worker._json2_call("backup.job", "get_jobs")
                 self.assertIn("401", str(caught.exception))
                 self.assertEqual(self.seen, [self.OLD])
+
+
+class NarrowCallTests(unittest.TestCase):
+    """The daemon sets job state and the drill time through narrow methods, not the generic write."""
+
+    def test_narrow_write_calls_fall_back_only_on_a_missing_method(self):
+        # Tests [@ANCHOR: backup_management:narrow_write_calls]
+        # [@ANCHOR: backup_management:test_narrow_write_calls_fall_back_only_on_a_missing_method]
+        missing = backup_worker.OdooAPIError("JSON-2 API HTTP Error 404: no such method")
+        with patch("main._json2_call", side_effect=[[1], [2]]) as call:
+            self.assertEqual(backup_worker._narrow_call("backup.job", "report_state", {"state": "done"}, 5, [9], state="done"), [1])
+        call.assert_called_once_with("backup.job", "report_state", svc_uid=5, ids=[9], state="done")
+        with patch("main._json2_call", side_effect=[missing, [2]]) as call:  # a server older than this daemon
+            self.assertEqual(backup_worker._narrow_call("backup.job", "report_state", {"state": "done"}, 5, [9], state="done"), [2])
+        self.assertEqual(call.call_args_list[1].args[:2], ("backup.job", "write"))
+        self.assertEqual(call.call_args_list[1].kwargs["vals"], {"state": "done"})
+        refused = backup_worker.OdooUnavailableError("JSON-2 API HTTP Error 403: refused")
+        with patch("main._json2_call", side_effect=refused) as call, self.assertRaises(backup_worker.OdooUnavailableError):
+            backup_worker._narrow_call("backup.job", "report_state", {"state": "done"}, 5, [9], state="done")
+        self.assertEqual(call.call_count, 1)  # a refusal never falls back to the broad write
 
 
 class Guard(BaseHTTPRequestHandler):

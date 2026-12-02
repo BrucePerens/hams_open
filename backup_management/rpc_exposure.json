@@ -10,12 +10,12 @@
         "backup.config": [
           "action_process_snapshot_data",
           "action_sync_snapshots",
-          "report_backup_failure",
-          "write"
+          "record_drill_time",
+          "report_backup_failure"
         ],
         "backup.job": [
           "append_log",
-          "write"
+          "report_state"
         ]
       }
     }
