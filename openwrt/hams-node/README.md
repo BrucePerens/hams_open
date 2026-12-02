@@ -204,6 +204,20 @@ Each other target/release needs its own kmod build: `openwrt/aredn-jool/build_ar
 `dhcp.<if>.ra` and `dhcpv6` to `server`, so netifd cuts one /64 per LAN out of the /60 and odhcpd sends router advertisements
 and answers DHCPv6. `hams-node-lan remove` undoes it. Anything that is not a /60 changes nothing. Not exercised on a real router.
 
+## Namespace harness against a test route server (`tests/test_hams_node_netns_harness.py`)
+
+`python3 -m unittest discover -s openwrt/hams-node/tests -p "test_hams_node_netns*"` (or all, as above) builds two network namespaces
+joined by a veth inside `unshare -Urnm` (no root, no outside network; 2001:db8::/32 stands in for the real /40) and runs the shipped
+scripts in them: `hams-node-bird render` against a route-server BIRD (session Established; the node's /60 reaches the server; a hostile
+node exporting another member's /60 and a /48 outside the /40 is filtered by the server's import filter; the node imports other
+members' /60../64 inside the /40 and refuses its own prefix, a /56 and a /48), `hams-node-fw render` translated rule for rule into nft
+and enforced (a connection from the ham side to a closed port is dropped, an open port answers, a port added in uci opens, an encrypted
+port is not opened toward RF), and a real dnsmasq with `hams-node-dns render` (.ham and the /40 reverse zone go to the ham resolver,
+public names only to the node's upstream). Needs bird, dnsmasq, nft and dig; a missing tool skips the test. Router advertisements and
+DHCPv6 are odhcpd's, which the dev box does not have, so they are not run here (`hams-node-lan` has stand-in-uci tests). The route-server
+file is a copy of what `ham_ipv6net/client/route_server.py` `member_session` writes, the firewall translation covers zone input policy
+and ACCEPT rules only (the OpenWrt firewall4 itself is exercised in the QEMU image), and a live session still needs the real /40.
+
 ## Management only with a member client certificate (`hams-node-mtls`, separate package)
 
 Bruce 2026-11-23: once a node is enrolled, its web management (LuCI, ubus over HTTP so rpcd and the hams-node APIs) is reachable only
