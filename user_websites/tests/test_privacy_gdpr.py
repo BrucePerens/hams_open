@@ -130,6 +130,26 @@ class TestPrivacyGDPR(HamsHttpCase):
         self.assertEqual([p["name"] for p in streamed["pages"]()], ["My Private Home"])
         self.assertEqual([p["name"] for p in streamed["blog_posts"]()], ["My Journal"])
 
+    def test_01a1_export_includes_posts_the_member_wrote_on_a_group_blog(self):
+        """A group's post is owned by the group (owner_user_id empty) and its author_id is the member who wrote it.
+        The export used to list only owner_user_id posts, so what a member wrote for a group was missing."""
+        other = self.env["res.users"].create({"name": "Other Writer", "login": "other_writer_gdpr", "email": "ow@example.com"})
+        group = self.env["user.websites.group"].create({"name": "Export Group", "website_slug": "exportgrp"})
+        blog = self.post.blog_id
+        mine = self.env["blog.post"].create(
+            {"name": "Group post by me", "blog_id": blog.id, "user_websites_group_id": group.id,
+             "author_id": self.user_privacy.partner_id.id}
+        )
+        self.env["blog.post"].create(
+            {"name": "Group post by other", "blog_id": blog.id, "user_websites_group_id": group.id,
+             "author_id": other.partner_id.id}
+        )
+        self.env.flush_all()
+        self.assertEqual((mine.author_id.id, mine.user_websites_group_id.id), (self.user_privacy.partner_id.id, group.id))
+        names = [p["name"] for p in self.user_privacy._get_gdpr_streamed_keys()["blog_posts"]()]
+        self.assertEqual(sorted(names), ["Group post by me", "My Journal"])
+        self.assertTrue(mine.exists())
+
     def test_01a_export_zip_route_redirects_with_a_token(self):
         # [@ANCHOR: test_gdpr_export_zip_redirect]
         """/my/privacy/export.zip mints a token and redirects to the daemon's
