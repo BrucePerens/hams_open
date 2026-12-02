@@ -21,6 +21,10 @@ use radioctl_station::model::{ChannelId, StationDef, Value};
 use radioctl_station::station::{KeyState, KeyedSource, Station};
 use tokio::runtime::Handle;
 
+// One test at a time holds the process-wide switch lock (see the module).
+#[path = "../src/test_serial.rs"]
+mod test_serial;
+
 const DEF: &str =
     "[[channels]]\nid = \"ant\"\ntype = \"selector\"\nways = 2\ndriver = \"bank\"\nline = 0\n";
 
@@ -84,6 +88,7 @@ fn ant() -> ChannelId {
 // Tests [@ANCHOR: radioctl_station_board_write]
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn keying_through_radioctl_waits_for_a_switch_in_flight() {
+    let _serial = test_serial::hold();
     let rig = virtual_ic7300();
     let started = Arc::new(tokio::sync::Notify::new());
     let bank = Arc::new(SlowBank {
@@ -150,6 +155,7 @@ impl KeyedSource for Hardware {
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_rig_keyed_by_hardware_mid_switch_stops_it_before_the_next_write() {
+    let _serial = test_serial::hold();
     let rig = virtual_ic7300();
     let hardware = Arc::new(Hardware(AtomicU8::new(0)));
     let flag = Arc::clone(&hardware);
@@ -214,6 +220,7 @@ fn the_cw_estimate_charges_the_longest_character_at_the_configured_speed() {
 // Tests [@ANCHOR: radioctl_station_station_select]
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_switch_right_after_send_cw_waits_for_the_whole_text() {
+    let _serial = test_serial::hold();
     let rig = fast_cw_rig();
     let bank = Arc::new(SlowBank {
         inner: VirtualBank::new(),
@@ -240,6 +247,7 @@ async fn a_switch_right_after_send_cw_waits_for_the_whole_text() {
 // Tests [@ANCHOR: radioctl_core_handle_run]
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn stop_cw_gives_the_lock_back_at_once() {
+    let _serial = test_serial::hold();
     let rig = virtual_ic7300_with(RigOptions {
         cw_wpm: 5,
         ..RigOptions::default()
@@ -258,6 +266,7 @@ async fn stop_cw_gives_the_lock_back_at_once() {
 // Tests [@ANCHOR: radioctl_core_handle_run]
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_send_cw_whose_caller_gave_up_still_holds_the_lock_until_the_rig_answers() {
+    let _serial = test_serial::hold();
     let desc = RigDescription::ic7300();
     let rig_model = VirtualRig::from_description(&desc).expect("rig");
     // The rig answers 400 ms after it is asked.
@@ -330,6 +339,7 @@ fn relay_station() -> Arc<Station> {
 // Tests [@ANCHOR: radioctl_station_station_pulse]
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn an_rf_path_pulse_waits_for_a_command_that_is_keying() {
+    let _serial = test_serial::hold();
     let station = relay_station();
     let keying = radioctl_core::tx_switch::keying().await;
     let waited = tokio::time::timeout(
@@ -348,9 +358,32 @@ async fn an_rf_path_pulse_waits_for_a_command_that_is_keying() {
         .expect("pulse once keying is over");
 }
 
+// Tests [@ANCHOR: radioctl_station_station_power_on]
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn powering_on_an_amplifier_waits_for_a_command_that_is_keying() {
+    let _serial = test_serial::hold();
+    let station = relay_station();
+    let keying = radioctl_core::tx_switch::keying().await;
+    let waited = tokio::time::timeout(
+        Duration::from_millis(300),
+        station.power_on(&radioctl_station::model::DeviceId("amp".into())),
+    )
+    .await;
+    assert!(
+        waited.is_err(),
+        "powered an amplifier while keying through radioctl"
+    );
+    drop(keying);
+    station
+        .power_on(&radioctl_station::model::DeviceId("amp".into()))
+        .await
+        .expect("power on once keying is over");
+}
+
 // Tests [@ANCHOR: radioctl_core_handle_run]
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_stop_cw_accepted_before_a_send_cw_does_not_end_that_texts_hold() {
+    let _serial = test_serial::hold();
     let desc = RigDescription::ic7300();
     let rig_model = VirtualRig::from_description(&desc).expect("rig");
     let (stream, control) = spawn_virtual_rig(&Handle::current(), rig_model, Duration::ZERO);

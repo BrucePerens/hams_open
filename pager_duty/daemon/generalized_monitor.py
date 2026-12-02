@@ -2282,15 +2282,22 @@ def record_check_status(client, check, success):
     if not (client and check_id):
         return
     try:
-        client.execute(
-            "pager.check",
-            "write",
-            ids=[check_id],
-            vals={
-                "status": "passing" if success else "failing",
-                "last_run": _utcnow().strftime("%Y-%m-%d %H:%M:%S"),
-            },
-        )
+        try:
+            client.execute("pager.check", "report_status", ids=[check_id], passing=bool(success))
+        except RuntimeError as e:
+            # Only a server that has not been upgraded yet (HTTP 404: no such method) gets the old generic write; deploy this
+            # daemon first, then Odoo. A refusal (403) or any other error goes to the handler below.
+            if "JSON-2 API Error 404" not in str(e):
+                raise
+            client.execute(
+                "pager.check",
+                "write",
+                ids=[check_id],
+                vals={
+                    "status": "passing" if success else "failing",
+                    "last_run": _utcnow().strftime("%Y-%m-%d %H:%M:%S"),
+                },
+            )
     # `client` is the JSON-2 OdooClient, whose execute() raises a bare Exception on an HTTPError (a real 401 from a bad
     # key, say). Nothing narrower is safe: an exception here would end this check's whole polling thread, and only the
     # watchdog (up to max(300, interval*3) seconds later) would notice and restart the whole daemon.
