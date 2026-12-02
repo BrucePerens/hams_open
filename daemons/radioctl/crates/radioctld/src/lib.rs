@@ -14,6 +14,8 @@
 //! - Rotators (`[[rotator]]`) are served the same way in Hamlib's `rotctld` text protocol
 //!   ([`rotctl`], [`rotators`]), through `radioctl-station`'s rotator engines; a position outside
 //!   the description's travel is refused before anything is written.
+//! - A station (`[station]`) is hosted in the daemon: its selectors follow each rig's active
+//!   transmit frequency through the `[[band_routes]]` of its definition ([`station`]).
 
 pub mod access;
 pub mod builtin;
@@ -34,6 +36,7 @@ pub mod selftest;
 pub mod selftest_cli;
 pub mod server;
 pub mod service;
+pub mod station;
 pub mod strength_icom;
 pub mod strength_kenwood;
 pub mod strength_yaesu;

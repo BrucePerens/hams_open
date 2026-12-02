@@ -43,6 +43,14 @@
 //! kind = "virtual"                         # or "tcp" (address)
 //!                                          # or "serial" (path or usb = { vid, pid, serial? }, baud = 9600;
 //!                                          # 8N1, no flow control; optional lines = "unmanaged")
+//!
+//! [station]                                # optional: host a station whose selectors follow the rigs
+//! definition = "station.toml"              # a station definition: [[channels]], [[band_routes]]
+//! [[station.driver]]                       # one per `driver = "..."` a channel names
+//! kind = "shelly"                          # or "tasmota" (address, relays) or "virtual" (name only)
+//! name = "bank"
+//! address = "192.168.1.50"                 # private network only
+//! relays = 4
 //! ```
 
 use std::net::{IpAddr, SocketAddr};
@@ -71,6 +79,35 @@ struct FileDoc {
     rig: Vec<RigSection>,
     #[serde(default)]
     rotator: Vec<RotatorSection>,
+    station: Option<StationSection>,
+}
+
+// [@ANCHOR: radioctl_d_config_station_section]
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct StationSection {
+    definition: String,
+    #[serde(default)]
+    driver: Vec<StationDriverSection>,
+}
+
+// [@ANCHOR: radioctl_d_config_station_driver_section]
+#[derive(Deserialize)]
+#[serde(tag = "kind", rename_all = "lowercase", deny_unknown_fields)]
+enum StationDriverSection {
+    Virtual {
+        name: String,
+    },
+    Shelly {
+        name: String,
+        address: String,
+        relays: u32,
+    },
+    Tasmota {
+        name: String,
+        address: String,
+        relays: u32,
+    },
 }
 
 // [@ANCHOR: radioctl_d_config_rotator_section]
@@ -398,6 +435,48 @@ pub struct RotatorConfig {
     pub transport: RotatorTransportConfig,
 }
 
+// [@ANCHOR: radioctl_d_config_station_driver_config]
+/// One driver bank of the station: the name the station definition's channels give in `driver`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct StationDriverConfig {
+    /// The bank's name.
+    pub name: String,
+    /// What carries it.
+    pub kind: StationDriverKind,
+}
+
+// [@ANCHOR: radioctl_d_config_station_driver_kind]
+/// What a driver bank is.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum StationDriverKind {
+    /// An in-memory bank that only records what was selected (tests, dry runs).
+    Virtual,
+    /// A bank of Shelly Gen2 relays at a private address.
+    Shelly {
+        /// `ip` or `ip:port`, private network only.
+        address: String,
+        /// Number of relays, 1 to 32.
+        relays: u32,
+    },
+    /// A bank of Tasmota relays at a private address.
+    Tasmota {
+        /// `ip` or `ip:port`, private network only.
+        address: String,
+        /// Number of relays, 1 to 32.
+        relays: u32,
+    },
+}
+
+// [@ANCHOR: radioctl_d_config_station_config]
+/// The station the daemon hosts: its definition file and the drivers that carry its channels.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct StationConfig {
+    /// The station definition file (`[[channels]]`, `[[band_routes]]`, ...).
+    pub definition: PathBuf,
+    /// The driver banks the definition's channels name.
+    pub drivers: Vec<StationDriverConfig>,
+}
+
 // [@ANCHOR: radioctl_d_config_config]
 /// A validated configuration.
 #[derive(Debug, Clone, PartialEq)]
@@ -408,6 +487,8 @@ pub struct Config {
     pub rigs: Vec<RigConfig>,
     /// The rotators, in file order.
     pub rotators: Vec<RotatorConfig>,
+    /// The hosted station, if any.
+    pub station: Option<StationConfig>,
 }
 
 // [@ANCHOR: radioctld_config_in_range]
@@ -959,6 +1040,49 @@ fn rig_config(
     })
 }
 
+// [@ANCHOR: radioctld_config_station_config]
+/// Validates the `[station]` section: unique driver names, relay counts in range.
+fn station_config(section: StationSection, base_dir: &Path) -> Result<StationConfig, String> {
+    let mut drivers: Vec<StationDriverConfig> = Vec::new();
+    for driver in section.driver {
+        let (name, kind) = match driver {
+            StationDriverSection::Virtual { name } => (name, StationDriverKind::Virtual),
+            StationDriverSection::Shelly {
+                name,
+                address,
+                relays,
+            } => (name, StationDriverKind::Shelly { address, relays }),
+            StationDriverSection::Tasmota {
+                name,
+                address,
+                relays,
+            } => (name, StationDriverKind::Tasmota { address, relays }),
+        };
+        if let StationDriverKind::Shelly { relays, .. }
+        | StationDriverKind::Tasmota { relays, .. } = &kind
+        {
+            if !(1..=32).contains(relays) {
+                return Err(format!(
+                    "config: station driver {name:?}: relays = {relays} is outside 1..=32"
+                ));
+            }
+        }
+        if drivers.iter().any(|d| d.name == name) {
+            return Err(format!("config: station driver {name:?} is used twice"));
+        }
+        drivers.push(StationDriverConfig { name, kind });
+    }
+    let definition = Path::new(&section.definition);
+    Ok(StationConfig {
+        definition: if definition.is_absolute() {
+            definition.to_path_buf()
+        } else {
+            base_dir.join(definition)
+        },
+        drivers,
+    })
+}
+
 impl Config {
     // [@ANCHOR: radioctld_config_parse]
     /// Parses and validates a configuration file's text. Relative description paths are taken
@@ -1015,10 +1139,15 @@ impl Config {
                 ));
             }
         }
+        let station = doc
+            .station
+            .map(|section| station_config(section, base_dir))
+            .transpose()?;
         Ok(Config {
             server,
             rigs,
             rotators,
+            station,
         })
     }
 }

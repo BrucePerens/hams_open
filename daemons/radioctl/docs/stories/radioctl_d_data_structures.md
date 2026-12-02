@@ -521,6 +521,7 @@
 | `server` | `ServerConfig` | Server-wide settings. |
 | `rigs` | `Vec<RigConfig>` | The rigs, in file order. |
 | `rotators` | `Vec<RotatorConfig>` | The rotators, in file order. |
+| `station` | `Option<StationConfig>` | The hosted station (`[station]`), if any. |
 
 **Invariants, ownership and concurrency.** Plain data: no locks, atomics or handles inside, so it is copied or moved by value as its derives allow. No invariant beyond the field types is stated in the source (unknown whether callers must keep any relation between fields).
 
