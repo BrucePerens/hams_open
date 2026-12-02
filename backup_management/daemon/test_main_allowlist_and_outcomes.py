@@ -14,6 +14,7 @@ from unittest.mock import MagicMock, patch
 sys.path.append(os.path.dirname(os.path.abspath(__file__)))
 sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "hams_helpdesk", "daemon"))
 import main as backup_worker  # noqa: E402
+import pgbackrest_sidecar  # noqa: E402
 
 
 def _run(payload, return_code=0, stdout="", body=None):
@@ -241,8 +242,6 @@ class TestSidecarAllowlistBypasses(unittest.TestCase):
     # Tests [@ANCHOR: backup_management:COMM_pgbackrest_sidecar_validate_request]
     # The sidecar runs as root and then as postgres: nothing outside its fixed argv shapes may reach pgbackrest.
     def setUp(self):
-        import pgbackrest_sidecar
-
         self.sidecar = pgbackrest_sidecar
 
     def test_unlisted_options_binaries_operations_and_shell_metacharacters_are_refused(self):
@@ -254,7 +253,7 @@ class TestSidecarAllowlistBypasses(unittest.TestCase):
             ["pgbackrest", "expire", "--stanza=a"],
             ["pgbackrest", "stanza-delete", "--stanza=a"],
             base + ["--repo1-cmd=evil"],
-            base + ["--config=/tmp/evil"],
+            base + ["--config=/opt/evil"],
             base + ["--output=json"],
             base + ["--repo1-path="],
             base + ["--repo1-s3-endpoint=h;id"],
@@ -275,7 +274,7 @@ class TestSidecarAllowlistBypasses(unittest.TestCase):
                     self.sidecar._validate_request_cmd(cmd)
 
     def test_the_only_environment_a_request_may_carry_is_the_two_repo_keys(self):
-        for env in ({"PATH": "/tmp"}, {"LD_PRELOAD": "/tmp/x.so"}, {"PGBACKREST_REPO1_S3_KEY": 5}, [], None):
+        for env in ({"PATH": "/opt/x"}, {"LD_PRELOAD": "/opt/x.so"}, {"PGBACKREST_REPO1_S3_KEY": 5}, [], None):
             with self.subTest(env=env):
                 with self.assertRaises(ValueError):
                     self.sidecar._validate_request_env(env)
