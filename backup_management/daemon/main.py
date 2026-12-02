@@ -629,6 +629,20 @@ def _json2_call(model, method_name, svc_uid=None, **kwargs):
             raise OdooAPIError(f"JSON-2 API Connection/Parse Error: {e}") from e
 
 
+# [@ANCHOR: backup_management:narrow_write_calls]
+# Verified by [@ANCHOR: backup_management:test_narrow_write_calls_fall_back_only_on_a_missing_method]
+def _narrow_call(model, method_name, old_vals, svc_uid, ids, **kwargs):
+    """Calls the narrow method `method_name` (it sets only what the daemon sets). Only when the server does not have it yet
+    (HTTP 404: this daemon was deployed before the server) it sends the old generic `write` with `old_vals`; a refusal
+    (403) or any other error is raised as it is."""
+    try:
+        return _json2_call(model, method_name, svc_uid=svc_uid, ids=ids, **kwargs)
+    except OdooAPIError as exc:
+        if "HTTP Error 404" not in str(exc):
+            raise
+        return _json2_call(model, "write", svc_uid=svc_uid, ids=ids, vals=old_vals)
+
+
 # [@ANCHOR: backup_management:read_stdout_chunks]
 # Verified by [@ANCHOR: backup_management:test_a_silent_command_does_not_starve_the_rabbitmq_heartbeat]
 def _read_stdout_chunks(proc, channel):
@@ -705,15 +719,14 @@ def execute_job(ch, method, properties, body):
 
         logger.info("Processing job %s (%s)", job_id, engine)
 
-        _json2_call(
+        _narrow_call(
             "backup.job",
-            "write",
-            svc_uid=svc_uid,
-            ids=[job_id],
-            vals={
-                "state": "processing",
-                "output_log": f"Starting {engine} backup...\n",
-            },
+            "report_state",
+            {"state": "processing", "output_log": f"Starting {engine} backup...\n"},
+            svc_uid,
+            [job_id],
+            state="processing",
+            output_log=f"Starting {engine} backup...\n",
         )
 
         # The producer (_publish_to_worker in backup_config.py) sends every
@@ -987,13 +1000,7 @@ def execute_job(ch, method, properties, body):
         unsent_buffer += f"\nProcess exited with code {return_code}"
 
         # Write final state and send any remaining buffer
-        _json2_call(
-            "backup.job",
-            "write",
-            svc_uid=svc_uid,
-            ids=[job_id],
-            vals={"state": final_state},
-        )
+        _narrow_call("backup.job", "report_state", {"state": final_state}, svc_uid, [job_id], state=final_state)
         if unsent_buffer:
             _json2_call(
                 "backup.job",
@@ -1041,12 +1048,12 @@ def execute_job(ch, method, properties, body):
                         message=f"Sync Parse Error: {e}",
                     )
             elif engine == "restore_drill":
-                _json2_call(
+                _narrow_call(
                     "backup.config",
-                    "write",
-                    svc_uid=svc_uid,
-                    ids=[config_id],
-                    vals={"last_drill_time": time.strftime("%Y-%m-%d %H:%M:%S", time.gmtime())},
+                    "record_drill_time",
+                    {"last_drill_time": time.strftime("%Y-%m-%d %H:%M:%S", time.gmtime())},
+                    svc_uid,
+                    [config_id],
                 )
 
         else:
@@ -1087,13 +1094,7 @@ def execute_job(ch, method, properties, body):
             config_id = payload.get("config_id")
             svc_uid = payload.get("svc_uid")
             if job_id:
-                _json2_call(
-                    "backup.job",
-                    "write",
-                    svc_uid=svc_uid,
-                    ids=[job_id],
-                    vals={"state": "failed"},
-                )
+                _narrow_call("backup.job", "report_state", {"state": "failed"}, svc_uid, [job_id], state="failed")
                 _json2_call(
                     "backup.job",
                     "append_log",

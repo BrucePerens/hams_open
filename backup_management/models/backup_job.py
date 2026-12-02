@@ -3,7 +3,8 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 import datetime
 import logging
-from odoo import api, models, fields
+from odoo import _, api, models, fields
+from odoo.exceptions import ValidationError
 from odoo.addons.zero_sudo import public_rpc
 
 _logger = logging.getLogger(__name__)
@@ -59,6 +60,19 @@ class BackupJob(models.Model):
         "restore. Empty on jobs made before this field existed.",
     )
     output_log = fields.Text(string="Live Output Log")
+
+    # [@ANCHOR: backup_management:job_report_state]
+    # Verified by [@ANCHOR: backup_management:test_job_report_state_sets_only_state_and_log]
+    @public_rpc
+    def report_state(self, state, output_log=None):
+        """What the worker daemon reports about a job: its state (processing, done or failed) and, with the first report, the
+        opening line of the log. The daemon's key may call this and nothing wider than it, so it cannot write any other field."""
+        if state not in ("processing", "done", "failed"):
+            raise ValidationError(_("A worker may report a job as processing, done or failed, not %s.", state))
+        values = {"state": state}
+        if output_log is not None:
+            values["output_log"] = str(output_log)
+        return self.write(values)
 
     # [@ANCHOR: backup_management:COMM_append_log]
     @public_rpc
