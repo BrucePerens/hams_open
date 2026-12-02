@@ -9,6 +9,7 @@ import psutil
 import subprocess
 import logging
 
+import re
 from odoo import models, fields, api, _
 from odoo.exceptions import AccessError, UserError, ValidationError
 from odoo.addons.distributed_redis_cache.redis_cache import (
@@ -30,6 +31,8 @@ def heartbeat_is_current(last_heartbeat, now, interval_sec):
 
 
 _logger = logging.getLogger(__name__)
+
+FEED_NAME_RE = re.compile(r"^[a-z0-9][a-z0-9_.-]{0,63}\Z")  # the same shape the monitor daemon accepts
 
 
 # [@ANCHOR: pager_duty_pager_check_pager_check]
@@ -304,6 +307,25 @@ class PagerCheck(models.Model):
     # [@ANCHOR: pager_duty:pager_check_valid_field_parameter]
     def _valid_field_parameter(self, field, name):
         return name == "password" or super()._valid_field_parameter(field, name)
+
+    @public_rpc
+    @api.model
+    def feed_stamp(self, name):
+        """The stamp a hams.com daemon keeps for one feed, i.e. the value of the system parameter `ham_feed.<name>` (False
+        when it is not set). The pager monitor reads feed freshness through this and nothing wider: it cannot name any other
+        parameter. Callers: Pager Duty admins and service accounts, as for rpc_ensure_executable."""
+        # [@ANCHOR: pager_duty:pager_check_feed_stamp]
+        # Verified by [@ANCHOR: pager_duty:test_feed_stamp_reads_only_ham_feed_parameters]
+        user = self.env.user
+        if not (
+            user.has_group("base.group_system")
+            or user.has_group("pager_duty.group_pager_admin")
+            or user.has_group("pager_duty.group_pager_service")
+        ):
+            raise AccessError(_("Only Pager Duty admins or service accounts can read a feed stamp."))
+        if not isinstance(name, str) or not FEED_NAME_RE.match(name):
+            raise ValidationError(_("%s is not a feed name (a-z, 0-9, '_', '.', '-').", name))
+        return self.env["zero_sudo.security.utils"]._read_system_param("ham_feed." + name) or False
 
     @public_rpc
     @api.model
