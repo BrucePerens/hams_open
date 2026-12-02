@@ -801,6 +801,43 @@ class TestErrorAfterTheResultIsReported(unittest.TestCase):
                     self.assertEqual(states, ["processing", "done"])
 
 
+class TestOutputBuffersAreCapped(unittest.TestCase):
+    def test_append_capped_keeps_the_head_and_adds_one_note(self):
+        # Tests [@ANCHOR: backup_management:COMM_test_backup_worker_real]
+        with patch.object(backup_worker, "LOG_BUFFER_MAX_CHARS", 10):
+            buf = backup_worker._append_capped("", "abcdef")
+            buf = backup_worker._append_capped(buf, "ghijklmn")
+            again = backup_worker._append_capped(buf, "more")
+        self.assertEqual(buf, "abcdefghij" + backup_worker.LOG_BUFFER_LIMIT_NOTE)
+        self.assertEqual(again, buf)
+
+    def test_a_runaway_command_does_not_fill_the_buffers_and_the_failure_keeps_its_tail(self):
+        # Tests [@ANCHOR: backup_management:COMM_test_backup_worker_real]
+        sent, calls = [], []
+
+        def json2(model, method, **kwargs):
+            calls.append((model, method, kwargs))
+            if method == "append_log":
+                sent.append(kwargs["text_chunk"])
+            return True
+
+        proc = MagicMock()
+        proc.stdout.read.side_effect = ["x" * 1000] * 50 + ["THE REAL ERROR\n", ""]
+        proc.wait.return_value = 1
+        ch, method = MagicMock(), MagicMock()
+        method.delivery_tag = "tag-c"
+        body = backup_worker.json.dumps(
+            {"job_id": 9, "engine": "kopia", "target_path": "/var/lib/odoo/backups/site1", "config_id": 4, "storage_type": "local"}
+        )
+        with patch.object(backup_worker, "LOG_BUFFER_MAX_CHARS", 2000), patch("main._json2_call", side_effect=json2), patch(
+            "main.subprocess.Popen", return_value=proc
+        ), patch("main.shutil.which", return_value="/usr/bin/kopia"), patch("main.time.time", return_value=0):
+            backup_worker.execute_job(ch, method, MagicMock(), body)
+        self.assertLess(len("".join(sent)), 2500)
+        failure = [c[2]["message"] for c in calls if c[1] == "report_backup_failure"]
+        self.assertIn("THE REAL ERROR", failure[0])
+
+
 class TestUnexpectedExceptionIsolation(unittest.TestCase):
     """An exception outside execute_job's expected types fails that one job."""
 
