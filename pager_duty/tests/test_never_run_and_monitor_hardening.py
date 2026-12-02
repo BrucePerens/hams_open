@@ -255,10 +255,9 @@ class TestMonitorHardening(HamsTransactionCase):
         self.assertIn("Threshold Check", reported.call_args.args)
         # A failure is retried within seconds, not after the 300 second interval.
         self.assertIn(gm.RETRY_INTERVAL_SECONDS, sleeps)
-        # Every run, including the first, is recorded in Odoo (status and last_run).
-        writes = [c.kwargs["vals"]["status"] for c in client.execute.call_args_list if c.args[1] == "write"]
-        self.assertEqual(writes[:3], ["failing", "failing", "passing"])
-        self.assertTrue(all("last_run" in c.kwargs["vals"] for c in client.execute.call_args_list if c.args[1] == "write"))
+        # Every run, including the first, is recorded in Odoo (status and last_run) through report_status.
+        reports = [c.kwargs["passing"] for c in client.execute.call_args_list if c.args[1] == "report_status"]
+        self.assertEqual(reports[:3], [False, False, True])
 
     def test_14b_failures_during_pagerduty_maintenance_are_not_counted_or_reported(self):
         # Tests [@ANCHOR: pager_duty:polling_thread]
@@ -305,7 +304,8 @@ class TestMonitorHardening(HamsTransactionCase):
         client = MagicMock()
         with self.assertRaises(_Stop):
             gm.polling_thread(client, {"id": 7002, "name": "Daily", "type": "system", "interval": 86400})
-        self.assertEqual(client.execute.call_args.kwargs["vals"]["status"], "passing")
+        self.assertEqual(client.execute.call_args.args[:2], ("pager.check", "report_status"))
+        self.assertIs(client.execute.call_args.kwargs["passing"], True)
         self.assertLessEqual(slept[0], gm.STARTUP_JITTER_CAP_SECONDS, "startup jitter is capped, not up to a day")
 
     def test_16_check_once_prints_every_result_and_reports_nothing(self):
