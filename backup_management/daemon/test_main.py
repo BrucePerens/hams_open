@@ -1210,6 +1210,17 @@ class NarrowCallTests(unittest.TestCase):
             backup_worker._narrow_call("backup.job", "report_state", {"state": "done"}, 5, [9], state="done")
         self.assertEqual(call.call_count, 1)  # a refusal never falls back to the broad write
 
+    def test_a_server_error_that_quotes_a_404_does_not_fall_back(self):
+        # Tests [@ANCHOR: backup_management:narrow_write_calls]
+        # [@ANCHOR: backup_management:test_a_server_error_that_quotes_a_404_does_not_fall_back]
+        for exc in (
+            backup_worker.OdooUnavailableError("JSON-2 API HTTP Error 502: upstream said HTTP Error 404"),
+            backup_worker.OdooAPIError("JSON-2 API HTTP Error 400: bad value 'HTTP Error 404'"),
+        ):
+            with patch("main._json2_call", side_effect=exc) as call, self.assertRaises(backup_worker.OdooAPIError):
+                backup_worker._narrow_call("backup.job", "report_state", {"state": "done"}, 5, [9], state="done")
+            self.assertEqual(call.call_count, 1)
+
 
 class Guard(BaseHTTPRequestHandler):
     """The RPC guard's Unix socket stand-in: records (path, Host, Authorization, body) and answers `[1, 2]`."""
