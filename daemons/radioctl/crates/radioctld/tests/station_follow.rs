@@ -95,6 +95,9 @@ async fn a_hosted_selector_follows_the_active_transmit_frequency_of_a_served_rig
 }
 
 // Tests [@ANCHOR: radioctld_config_station_config]
+// Tests [@ANCHOR: radioctl_d_config_station_section]
+// Tests [@ANCHOR: radioctl_d_config_station_driver_section]
+// Tests [@ANCHOR: radioctl_d_config_station_driver_kind]
 // Tests [@ANCHOR: radioctl_d_config_station_driver_config]
 #[test]
 fn the_station_section_is_validated() {
