@@ -238,6 +238,26 @@ def _kopia_config_file(config_id):
     return os.path.join(_KOPIA_CONFIG_DIR, f"config_{config_id}.config")
 
 
+_SECRET_ENV_NAMES = ("AWS_ACCESS_KEY_ID", "AWS_SECRET_ACCESS_KEY", "KOPIA_PASSWORD")
+_SECRET_PATTERNS = (
+    (re.compile(r"(?<=://)[^/\s@]*:[^/\s@]*@"), "***@"),  # userinfo of a URL
+    (re.compile(r"\b(?:AKIA|ASIA)[0-9A-Z]{16}\b"), "***"),  # AWS access key id
+    (re.compile(r"(?i)((?:access|secret|api)[_-]?(?:access[_-]?)?key|password|passphrase|secret|token)(\s*[=:]\s*)[^\s,;]+"), r"\1\2***"),
+)
+
+
+def _redact_secrets(text, env_vars):
+    """Text from a tool's stderr with the credentials in it replaced: the values the worker gave it in its environment,
+    URL userinfo, AWS key ids and `password=...` style assignments. This text goes to the job log and the daemon log."""
+    for name in _SECRET_ENV_NAMES:
+        value = env_vars.get(name)
+        if value:
+            text = text.replace(value, "***")
+    for pattern, replacement in _SECRET_PATTERNS:
+        text = pattern.sub(replacement, text)
+    return text
+
+
 # [@ANCHOR: backup_management:COMM_ensure_kopia_s3_repository]
 # Verified by [@ANCHOR: backup_management:COMM_test_ensure_kopia_s3_repository]
 def _ensure_kopia_s3_repository(config, env_vars, config_file):
@@ -287,7 +307,7 @@ def _ensure_kopia_s3_repository(config, env_vars, config_file):
         "Kopia repository connect failed (expected on first run against "
         "bucket=%s): %s",
         bucket,
-        connect_result.stderr.strip()[-300:],
+        _redact_secrets(connect_result.stderr.strip(), env_vars)[-300:],
     )
 
     create_cmd = ["kopia", "repository", "create", "s3"] + base_args
@@ -304,8 +324,8 @@ def _ensure_kopia_s3_repository(config, env_vars, config_file):
         raise ValueError(
             f"Failed to connect to or create kopia S3/B2 repository "
             f"(bucket={bucket}): connect error: "
-            f"{connect_result.stderr.strip()[-300:]!r}; create error: "
-            f"{create_result.stderr.strip()[-300:]!r}"
+            f"{_redact_secrets(connect_result.stderr.strip(), env_vars)[-300:]!r}; create error: "
+            f"{_redact_secrets(create_result.stderr.strip(), env_vars)[-300:]!r}"
         )
     logger.info("Kopia S3/B2 repository created (bucket=%s)", bucket)
 
