@@ -149,7 +149,10 @@ def inner(work):
     ns = subprocess.Popen(["unshare", "-n", "sleep", "120"])
     time.sleep(1)
     P = str(ns.pid)
-    rsns = lambda *a, **k: sh(["nsenter", "-t", P, "-n"] + list(a), **k)  # noqa: E731
+
+    def rsns(*a, **k):
+        return sh(["nsenter", "-t", P, "-n"] + list(a), **k)
+
     sh(["ip", "link", "add", "vn", "type", "veth", "peer", "name", "vr"])
     sh(["ip", "link", "set", "vr", "netns", P])
     sh(["ip", "link", "set", "lo", "up"]); sh(["ip", "link", "set", "vn", "up"])
@@ -166,7 +169,9 @@ def inner(work):
 
     def bird_state(conf, ctl, ns, name):
         """Starts a BIRD on conf; returns its `birdc` runner."""
-        cmd = lambda a: [BIRDC, "-s", str(work / ctl)] + list(a)  # noqa: E731
+        def cmd(a):
+            return [BIRDC, "-s", str(work / ctl)] + list(a)
+
         bg(["timeout", "60", BIRD, "-f", "-c", str(work / conf), "-s", str(work / ctl)], ns=ns, stderr=open(work / (ctl + ".log"), "w"))
         return lambda *a: (rsns(*cmd(a)) if ns else sh(cmd(a))).stdout
 
@@ -247,11 +252,11 @@ def inner(work):
                                               "hams_node_dns.main.resolver": RS_DNS}, out=work / "dns" / "ham.conf")
     res["dns_render_rc"] = r.returncode
     bg(["timeout", "30", DNSMASQ, "-k", "--no-resolv", "--no-hosts", "--conf-file=%s" % (work / "dns" / "ham.conf"), "--server=2001:db8:5::1",
-        "--port=5354", "--listen-address=127.0.0.1", "--bind-interfaces", "--user=root", "--log-facility=-", "--pid-file=" + str(work / "dnsmasq.pid")], stderr=open(work / "dnsmasq.log", "w"))
+        "--port=5354", "--listen-address=::1", "--bind-interfaces", "--user=root", "--log-facility=-", "--pid-file=" + str(work / "dnsmasq.pid")], stderr=open(work / "dnsmasq.log", "w"))
     time.sleep(2)
 
     def dig(name):
-        return sh(["dig", "+short", "+time=3", "+tries=1", "-p", "5354", "@127.0.0.1", "AAAA", name]).stdout.strip()
+        return sh(["dig", "+short", "+time=3", "+tries=1", "-p", "5354", "@::1", "AAAA", name]).stdout.strip()
 
     res["dns_ham"] = dig("host.ham")
     res["dns_reverse"] = dig(ipaddress.ip_address("2001:db8:ab00:99::7").reverse_pointer)
