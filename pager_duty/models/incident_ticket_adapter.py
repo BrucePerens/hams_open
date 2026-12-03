@@ -74,6 +74,7 @@ class PagerDutyIncidentTicketAdapter(models.Model):
         ).action_generate_helpdesk_ticket()
         return records
 
+    # [@ANCHOR: pager_duty:reopen_recent_ticket]
     @api.private
     def _reopen_recent_ticket(self):
         """Reopens the ticket of the previous incident of this source when that incident was resolved less than
@@ -126,7 +127,6 @@ class PagerDutyIncidentTicketAdapter(models.Model):
         incidents_to_process = self.filtered(lambda r: not r.helpdesk_ticket_id)
         if not incidents_to_process:
             return
-        # [@ANCHOR: pager_duty:reopen_recent_ticket]
         # An incident of a check whose previous incident was resolved less than 24 hours ago takes that incident's ticket
         # back (stage new, an internal note) instead of opening another ticket: no "Ticket Assigned" email and no
         # calendar invitation for a problem that came back. The first incident of a check always opens a ticket.
