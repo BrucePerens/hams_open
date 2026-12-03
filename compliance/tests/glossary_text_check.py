@@ -10,9 +10,13 @@ from lxml import html
 # [@ANCHOR: compliance:glossary_page_text]
 # Verified by [@ANCHOR: test_legal_pages_link_glossary_words_and_keep_their_text]
 def page_text(body):
-    """The words of the page's #wrap without glossary definitions (hidden spans), as one normalised string."""
+    """The words of the page's content without glossary definitions (hidden spans), as one normalised string.
+
+    The content is #wrap where the page has one; /terms is served by Odoo's account controller, whose page has no #wrap,
+    so its <main> is used.
+    """
     root = html.fromstring(body)
-    wrap = root.get_element_by_id("wrap")
+    wrap = (root.xpath("//*[@id='wrap']") or root.xpath("//main"))[0]
     for definition in wrap.xpath("//*[contains(concat(' ', normalize-space(@class), ' '), ' glossary-def ')]"):
         definition.drop_tree()
     return re.sub(r"\s+", " ", "".join(wrap.itertext())).strip()
