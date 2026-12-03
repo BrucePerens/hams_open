@@ -232,6 +232,9 @@ logger = logging.getLogger("generalized_monitor")
 
 # An http/json-rpc check looks at the start of the body only; a target that never stops sending is cut off here.
 MAX_CHECK_BODY_BYTES = 1 << 20
+# A log-tail check reads one line at a time; a log that writes megabytes with no newline is read in pieces of this size
+# instead of being held in memory (and scrubbed, and sent to Odoo) whole.
+MAX_LOG_LINE_CHARS = 64 * 1024
 
 
 # [@ANCHOR: pager_duty:proxy_retry_delay]
@@ -2471,7 +2474,7 @@ def log_tail_thread(client, check):
                 if stat_obj.st_size < f.tell():
                     # Truncated in place (copytruncate rotation): same inode, so read again from the start.
                     f.seek(0, 0)
-                line = f.readline()
+                line = f.readline(MAX_LOG_LINE_CHARS)
                 if not line:
                     time.sleep(0.5)  # audit-ignore-sleep
                     continue
