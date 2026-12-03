@@ -19,7 +19,7 @@ const SOURCE = fs
 function load(globals = {}) {
     const listeners = {};
     const logged = [];
-    const self = { addEventListener: (name, handler) => { listeners[name] = handler; }, clients: {} };
+    const self = { addEventListener: (name, handler) => { listeners[name] = handler; }, clients: {}, location: { origin: "https://hams.com" } };
     const context = vm.createContext({
         self,
         console: { log() {}, warn() {}, error: (...args) => logged.push(args) },
@@ -184,6 +184,40 @@ const tests = {
         };
         assert.deepStrictEqual(plain(await activate(["odoo-assets-cache-old"])), [{ type: "NEW_VERSION_INSTALLED" }]);
         assert.deepStrictEqual(await activate([]), []);
+    },
+
+    // [@ANCHOR: caching:js_sw_harness_cache_static_cdn]
+    async cache_static_cdn() {
+        const run = async (url, type, status = 200) => {
+            const puts = [];
+            const cache = { put: async (request) => { puts.push(request.url); }, keys: async () => [] };
+            const response = { status, type, headers: { get: () => "10" }, clone() { return this; } };
+            let fetched = 0;
+            const { listeners } = load({
+                caches: { match: async () => undefined, open: async () => cache },
+                fetch: async () => { fetched += 1; return response; },
+                navigator: {},
+            });
+            let answer;
+            listeners.fetch({ request: { url, method: "GET", mode: "cors", cache: "default" }, respondWith: (promise) => { answer = promise; } });
+            if (answer) {
+                assert.strictEqual(await answer, response);
+            }
+            await new Promise((resolve) => setTimeout(resolve, 10));
+            return { intercepted: Boolean(answer), fetched, puts };
+        };
+        const cdn = "https://static.hams.com/web_x/static/src/a.js";
+        assert.deepStrictEqual((await run(cdn, "cors")).puts, [cdn]);
+        assert.deepStrictEqual((await run("https://static.hams.com/web/assets/1234567/web.assets_frontend.css", "cors")).puts.length, 1);
+        assert.deepStrictEqual((await run("https://hams.com/web_x/static/src/a.js", "basic")).puts, ["https://hams.com/web_x/static/src/a.js"]);
+        // Not cached: opaque, a failed status, a cors response from a same-origin request, any other origin.
+        assert.deepStrictEqual((await run(cdn, "opaque")).puts, []);
+        assert.deepStrictEqual((await run(cdn, "cors", 404)).puts, []);
+        assert.deepStrictEqual((await run("https://hams.com/web_x/static/src/a.js", "cors")).puts, []);
+        const other = await run("https://example.com/web_x/static/src/a.js", "cors");
+        assert.deepStrictEqual([other.intercepted, other.fetched, other.puts], [false, 0, []]);
+        const lookalike = await run("https://static.hams.com.evil.example/web_x/static/src/a.js", "cors");
+        assert.strictEqual(lookalike.intercepted, false);
     },
 };
 
