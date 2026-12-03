@@ -5,8 +5,10 @@
 import hashlib
 import time
 
+from psycopg2 import IntegrityError
+
 from odoo import api, models, fields, _
-from odoo.exceptions import UserError
+from odoo.exceptions import ConcurrencyError, UserError
 from odoo.http import request
 from odoo.addons.form_shield import tokens
 from odoo.addons.zero_sudo import public_rpc
@@ -121,7 +123,17 @@ class ContentViolationReport(models.Model):
             if key:
                 vals = dict(vals, guest_dedupe_key=key)
             fresh.append(vals)
-        return records | super().create(fresh) if fresh else records
+        if not fresh:
+            return records
+        try:
+            with self.env.cr.savepoint():
+                return records | super().create(fresh)
+        except IntegrityError as exc:
+            if "guest_dedupe" not in (exc.diag.constraint_name or ""):
+                raise  # a member's own duplicate (UNIQUE(target_url, reported_by_user_id)) stays the database error the caller expects
+            # UNIQUE(guest_dedupe_key): two guests filed the same report at once.
+            # A simultaneous request filed the same report first. Its commit is invisible to this snapshot (REPEATABLE READ), so do not search again: Odoo runs the request again.
+            raise ConcurrencyError("the report was filed by a simultaneous request") from exc
 
     # --- Moderation Action Methods ---
     #
