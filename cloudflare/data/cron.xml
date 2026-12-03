@@ -21,9 +21,11 @@
             <!-- A deploy or module upgrade that changes any module's static/ file queues a purge of the odoo-static-assets tag and of each
                  website's CDN host (static.hams.com). Nothing called this before; the check is one directory scan and a parameter compare. -->
             <field name="name">Cloudflare: Purge Static Files When They Change</field>
-            <field name="model_id" ref="model_cloudflare_config_manager"/>
+            <!-- The cron's model is the purge queue, which the purge account may use: Odoo refuses a cron whose account cannot write the cron's model,
+                 and the config manager (which holds the method) is not one it may write. The method reads and writes through service accounts itself. -->
+            <field name="model_id" ref="model_cloudflare_purge_queue"/>
             <field name="state">code</field>
-            <field name="code">model._trigger_edge_purge_static_assets()</field>
+            <field name="code">env["cloudflare.config.manager"]._trigger_edge_purge_static_assets()</field>
             <field name="interval_number">10</field>
             <field name="interval_type">minutes</field>
             <field name="active" eval="True"/>
