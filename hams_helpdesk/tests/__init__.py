@@ -3,6 +3,7 @@
 
 from . import bulk_mail_fixtures
 from . import test_github_webhook
+from . import test_github_delivery_claim_race
 from . import test_helpdesk_ai_triage_external
 from . import test_helpdesk_core
 from . import test_helpdesk_multi_website
