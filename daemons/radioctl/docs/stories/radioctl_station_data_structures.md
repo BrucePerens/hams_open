@@ -350,6 +350,22 @@
 
 **See also:** test `the_default_safe_level_is_off_and_there_is_no_record (src/channel.rs)`.
 
+### `WriteCheck` [@ANCHOR: radioctl:radioctl_station_write_check]
+
+**Purpose and location.** What runs before each relay write of a checked switch (`Switchboard::set_checked`). Defined in `daemons/radioctl/crates/radioctl-station/src/channel.rs` as a `pub(crate) type` alias, not a struct.
+
+**Definition.** `dyn Fn() -> BoxFuture<'a, Result<(), StationError>> + Send + Sync + 'a`: a shared function with no arguments that returns a future which finishes with `Ok(())` to allow the write or with a `StationError` to stop it. It has no fields; the lifetime `'a` ties the check to the caller that made it (the station builds it from its own state for the duration of one call).
+
+**Invariants, ownership and concurrency.** It is passed by reference as `Option<&WriteCheck>`; `None` means no check. It is run before EVERY relay write of the operation (each way of a multi-way switch that is opened), so a check that errs on the second write has already allowed the first and the operation stops there with that error. It must be `Send + Sync` because the board is shared between tasks. It must not itself write to the board it checks (that would wait on itself).
+
+**Errors.** Whatever the check returns is returned unchanged by `set_checked`, for example a refusal because the station is keying a transmitter on that antenna path.
+
+**Serialized form.** None; it is code, not data.
+
+**Functions that touch it.** `Switchboard::set_checked`, `Switchboard::write`, and the station's `switch` and `route` calls in `station.rs`, which build the check.
+
+**See also:** test `switch_vs_keying.rs`.
+
 ### `Switchboard` [@ANCHOR: radioctl:radioctl_station_channel_switchboard]
 
 **Purpose and location.** All channels of a station, their drivers and their state. Defined in `daemons/radioctl/crates/radioctl-station/src/channel.rs:396` as a pub `struct`. It derives no traits.

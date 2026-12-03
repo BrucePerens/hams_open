@@ -405,6 +405,7 @@ struct State {
 }
 
 /// What runs before each relay write of a checked switch ([`Switchboard::set_checked`]).
+// [@ANCHOR: radioctl_station_write_check]
 pub(crate) type WriteCheck<'a> =
     dyn Fn() -> BoxFuture<'a, Result<(), StationError>> + Send + Sync + 'a;
 

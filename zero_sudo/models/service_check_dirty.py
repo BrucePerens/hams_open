@@ -11,6 +11,7 @@ from odoo import models
 from .security_utils import mark_service_check_dirty
 
 
+# [@ANCHOR: zero_sudo:svc_check_dirty_mixin_class]
 class _MarksServiceCheckDirty(models.AbstractModel):
     _name = "zero_sudo.service.check.dirty"
     _description = "Marks the service-account check memo dirty on writes"
@@ -31,11 +32,13 @@ class _MarksServiceCheckDirty(models.AbstractModel):
         return super().unlink()
 
 
+# [@ANCHOR: zero_sudo:svc_check_dirty_res_users_class]
 class ResUsersServiceCheckDirty(models.Model):
     _name = "res.users"
     _inherit = ["res.users", "zero_sudo.service.check.dirty"]
 
 
+# [@ANCHOR: zero_sudo:svc_check_dirty_res_groups_class]
 class ResGroupsServiceCheckDirty(models.Model):
     _name = "res.groups"
     _inherit = ["res.groups", "zero_sudo.service.check.dirty"]

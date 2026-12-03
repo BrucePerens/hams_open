@@ -16,6 +16,7 @@ This journey tracks the technical state transitions of an incident from initial 
   support@. The mail becomes a plain ticket under the helpdesk spam filter; it never becomes a pager incident. A pager incident,
   and its "[PAGER]" ticket, is only raised by our own monitors (2026-11-26: marketing spam to info@ became "[PAGER] Executive
   Advisory Brief ..." ticket 188 when these aliases pointed at `pager.incident`; migration 1.4 moved them, [@ANCHOR: pager_duty:post_migration_info_postmaster_to_tickets]).
+  `_claim_info_alias(env)` takes the arguments of a hook (the environment) and returns nothing. When an `info` alias exists it is reclaimed only if it belongs to crm's default Sales Team (`sales_team.team_sales_department`), released through the team's own `alias_name` field so the parent model and thread are cleared too; an alias that belongs to anything else is left alone with a logged warning and info@ then does not route to tickets. Otherwise it creates the alias for `hams_helpdesk.ticket` (contact `everyone`, priority 1). The migration is a version-guarded SQL UPDATE of the `info` and `postmaster` aliases that still point at `pager.incident`; it does nothing on a new install, is idempotent, and changes no alias that points elsewhere.
 
 ## 1b. Trend Detection for Sub-Critical Occurrences
 - **Severity Gate:** `report_incident()` (the gate, `pager_trend_severity_gate`, is described in the function reference at the end) only pages on-duty

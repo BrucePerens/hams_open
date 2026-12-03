@@ -56,6 +56,10 @@ time. Code: `daemons/voice_corpus_recorder/src/`. Install and labelling plan: th
 - `run` [@ANCHOR: vcr_run_run]: both loops on one runtime until stopped or SIGTERM/SIGINT.
 - `main` [@ANCHOR: vcr_main]: `voice_corpus_recorder [--check] CONFIG.json`.
 
+## Test support (`testdir.rs`)
+
+- `TestDir` [@ANCHOR: vcr_testdir_test_dir]: the one way a test of this crate makes a scratch directory. **Fields:** one, the `PathBuf` of the directory, `vcr_<tag>_<process id>` under the system temp directory, which `TestDir::new(tag)` first removes if it is left over and then creates empty. It dereferences and converts (`AsRef<Path>`) to that path, so it is passed where a `&Path` is wanted. **Errors:** `new` panics when the directory cannot be created, which fails the test at once. **Special concerns:** `Drop` removes the whole tree, also while a failing test unwinds, so no scratch data is left behind; the process id in the name keeps parallel test processes apart, but two `TestDir`s with the same tag in one process share a path, so a test gives each its own tag. It is test-only and never used by the recorder itself.
+
 Tests: the unit tests in each module and `tests/end_to_end.rs` (a fake `radiod` with one SSB hump on 20 m: a voice
 channel opens on it at 14.250 MHz USB, a segment and sidecar are written, the FT8 channel is kept, and every channel
 is removed at stop).

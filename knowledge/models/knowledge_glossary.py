@@ -50,6 +50,7 @@ class KnowledgeGlossary(models.AbstractModel):
         return linker.link(html_text, prefix) if linker else html_text
 
 
+# [@ANCHOR: knowledge:glossary_qweb_class]
 class IrQweb(models.AbstractModel):
     _inherit = "ir.qweb"
 
