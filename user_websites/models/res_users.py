@@ -1158,7 +1158,7 @@ class ResUsers(models.Model):
         # Verified by [@ANCHOR: user_websites:test_erasure_keeps_group_posts_shown_as_former_member]
         former = self.env.ref("user_websites.partner_former_member")
         group_posts = env_svc["blog.post"].with_context(active_test=False).search(
-            [("author_id", "=", self.partner_id.id), ("user_websites_group_id", "!=", False)]
+            [("author_id", "=", self.with_env(env_svc).partner_id.id), ("user_websites_group_id", "!=", False)]
         )
         if group_posts:
             # The GDPR service account may unlink posts but not write them; the provisioning account may.
