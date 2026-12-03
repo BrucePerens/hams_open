@@ -37,7 +37,23 @@ def check_glossary_leaves_text_alone(test, url, word, definition="A test definit
         test.assertEqual(response.status_code, 200, url)
         return response.text
 
+    def word_on_page(body, word):
+        """`word` when the page's own text has it as a whole word; else the first long lower-case word of a paragraph or list item.
+        A site (hams.com) may replace a page's wording, so a test cannot count on one word being there."""
+        root = html.fromstring(body)
+        wrap = root.get_element_by_id("wrap")
+        for hidden in wrap.xpath("//*[contains(concat(' ', normalize-space(@class), ' '), ' glossary-def ')]"):
+            hidden.drop_tree()
+        if re.search(r"\b%s\b" % re.escape(word), "".join(wrap.itertext()), re.I):
+            return word
+        for text in wrap.xpath("//p[not(ancestor::a)]/text() | //li[not(ancestor::a)]/text()"):
+            found = re.search(r"\b[a-z]{7,}\b", text)
+            if found:
+                return found.group(0)
+        return word
+
     plain = fetch([], ("legal-none",))
+    word = word_on_page(plain, word)
     linked = fetch([(word, definition, "")], ("legal-one", url, word))
     test.assertNotIn("glossary-link", plain)
     test.assertIn("glossary-link", linked)
