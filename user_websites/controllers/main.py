@@ -342,14 +342,8 @@ class UserWebsitesController(http.Controller):
         response.headers["Cache-Control"] = "no-store"
         return response
 
-    @http.route(
-        "/website/report_violation",
-        type="http",
-        auth="public",
-        methods=["POST"],
-        website=True,
-        csrf=True,
-    )
+    # The POST route itself is UserWebsitesApi.report_violation_post (user_websites_api.py), which
+    # calls this method: it takes no CSRF token, see there.
     def report_violation(self, url="", reason="", description="", email="", website_honeypot="", **post):
         # [@ANCHOR: user_websites:UX_REPORT_VIOLATION]
 

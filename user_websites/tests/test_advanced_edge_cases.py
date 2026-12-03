@@ -106,6 +106,27 @@ class TestAdvancedEdgeCases(HamsHttpCase):
         # It should render successfully (HTTP 200) without throwing a 500 error
         self.assertEqual(response.status_code, 200)
 
+    def test_03b_report_violation_stale_csrf_token_not_refused(self):
+        """A report modal served from the page cache carries another session's csrf_token (or
+        none). The route is gated by form.shield, not by CSRF, so such a post must never get
+        a bare HTTP 400. [@ANCHOR: user_websites:test_report_violation_ignores_stale_csrf]"""
+        self.authenticate(None, None)
+        for token in ({"csrf_token": "stale.token"}, {}):
+            response = self.url_open(
+                "/website/report_violation",
+                data={
+                    **token,
+                    **shield_fields(self.env, "report_violation"),
+                    "url": f"/{self.user_empty.website_slug}/blog",
+                    "reason": "Harassment or bullying",
+                    "description": "Cached page post",
+                    "email": "ghost@example.com",
+                },
+                method="POST",
+            )
+            self.assertEqual(response.status_code, 200)
+            self.assertIn("report_submitted=1", response.url)
+
     def test_03_report_violation_missing_referrer(self):
         # Tests [@ANCHOR: report_violation_redirect_target]
         """
