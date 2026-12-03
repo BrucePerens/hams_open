@@ -226,6 +226,11 @@ class TestCompliancePagesHttp(HamsHttpCase):
         self.assertIn("Filed provisional patent applications (serial numbers)", visible)
         self.assertIn("Awareness of third-party patent activity", visible)
         self.assertIn("Open source publication", visible)
+        # Provisionals filed after September are listed too (the 12-03 filings), and the count text matches the rows.
+        self.assertIn("64/211,353", visible)
+        self.assertIn("64/210,921", visible)
+        self.assertIn("All 65 applications above", visible)
+        self.assertEqual(response.text.count("<td>64/"), 65)
         public_uid = self.env.ref("base.public_user").id
         registered_urls = self.env["compliance.document"].with_user(public_uid).search([]).mapped("url")
         self.assertIn("/intellectual-property", registered_urls)

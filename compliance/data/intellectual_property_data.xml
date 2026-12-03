@@ -24,7 +24,7 @@
                             inventor). Full filing detail (attorney docket numbers, confirmation numbers,
                             Patent Center submission numbers, receipt timestamps, payment records) is
                             maintained in the project's internal filing record
-                            (<code>docs/proposals/patent_disclosures/filed_applications/USPTO_FILING_RECORD.md</code>);
+                            (<code>docs/patent_disclosures/filed_applications/USPTO_FILING_RECORD.md</code>);
                             this page lists only the USPTO-assigned application serial numbers, for quick
                             reference.</p>
 
@@ -36,10 +36,12 @@
                                     </thead>
                                     <tbody>
                                         <tr><td>01</td><td>64/151,656</td><td>Local Frequency Interlock / PTT Watchdog</td></tr>
+                                        <tr><td>01a</td><td>64/210,921</td><td>Exclusive Hold Key With Cross-Process Unkey Ordering</td></tr>
                                         <tr><td>02</td><td>64/151,659</td><td>mTLS Split-DNS Identity Bridge</td></tr>
                                         <tr><td>03</td><td>64/151,663</td><td>Web Session to Noise-Handshake Attestation Bridge</td></tr>
                                         <tr><td>04</td><td>64/151,666</td><td>Squelch-Derived Horizon Mask Learning</td></tr>
                                         <tr><td>05a</td><td>64/151,670</td><td>Content-Distance-Scheduled Reinforcement</td></tr>
+                                        <tr><td>05a-ext</td><td>64/210,947</td><td>Knowledge Sunsetting for Spaced Repetition</td></tr>
                                         <tr><td>05b</td><td>64/151,678</td><td>Deterministic Operation-Log State Continuity</td></tr>
                                         <tr><td>05c</td><td>64/151,679</td><td>Narrative-Grounded Assessment Derivation</td></tr>
                                         <tr><td>06a</td><td>64/151,672</td><td>Identification Obligation Authentication and Utterance Routing</td></tr>
@@ -47,13 +49,16 @@
                                         <tr><td>06c</td><td>64/151,684</td><td>Passive Multi-Channel Monitoring With Audio Provenance</td></tr>
                                         <tr><td>06d</td><td>64/151,687</td><td>Accountability-Derived Downstream Artifacts</td></tr>
                                         <tr><td>07</td><td>64/151,690</td><td>PSK31 Attestation Subcarrier</td></tr>
+                                        <tr><td>07a</td><td>64/210,931</td><td>Attestation-Gated Transmit Arbiter With Mode-Dependent Watermark</td></tr>
                                         <tr><td>08</td><td>64/151,692</td><td>SWL-to-Licensed Confidence-Tiered Correlation</td></tr>
+                                        <tr><td>08a</td><td>64/210,962</td><td>Scored Authority Record Match With Possession-Gated Key</td></tr>
                                         <tr><td>09</td><td>64/151,694</td><td>Wireless Attestation Across Channel Types</td></tr>
                                         <tr><td>10a</td><td>64/151,696</td><td>Federated Hardware-Rooted Transmitter Identity Core</td></tr>
                                         <tr><td>10b</td><td>64/151,699</td><td>Zero-Knowledge Repeater Admission Gating</td></tr>
                                         <tr><td>10c</td><td>64/151,704</td><td>Correlated and Self-Reported Transmitter Location</td></tr>
                                         <tr><td>10d</td><td>64/151,705</td><td>Transmitter Ownership Transfer Chain of Custody</td></tr>
                                         <tr><td>11</td><td>64/151,706</td><td>Self-Remediating Capability-Scoped Revocation</td></tr>
+                                        <tr><td>11a</td><td>64/210,941</td><td>Replay-Protected Revocation List With Volatile Capability Restriction</td></tr>
                                         <tr><td>12</td><td>64/151,707</td><td>Verified-Scope Delegated Privilege</td></tr>
                                         <tr><td>13</td><td>64/151,709</td><td>Proof-Bound Policy-Exception Suppression</td></tr>
                                         <tr><td>14</td><td>64/151,710</td><td>Channel Broadcast Inference Offload to Co-Present Participants</td></tr>
@@ -66,23 +71,40 @@
                                         <tr><td>21</td><td>64/151,721</td><td>Unified Heterogeneous Backend Control Interface</td></tr>
                                         <tr><td>22</td><td>64/151,722</td><td>Third-Party Attested Teleoperation Channel for Arbitrary Devices</td></tr>
                                         <tr><td>23</td><td>64/151,723</td><td>AI QSO Logging Assistant With Bidirectional Busted-Call Correction</td></tr>
+                                        <tr><td>23a</td><td>64/211,299</td><td>Identity-Anchored Bidirectional Busted-Call Correction</td></tr>
                                         <tr><td>24</td><td>64/151,725</td><td>Ground-Truth Verified Multi-Agent Liveness Supervisor</td></tr>
+                                        <tr><td>24a</td><td>64/211,312</td><td>State-Differentiated Liveness Responses With Quota-Gated Wait Extension</td></tr>
                                         <tr><td>25</td><td>64/151,726</td><td>Single-Verification Multi-Purpose Third-Party Attestation Service</td></tr>
                                         <tr><td>26</td><td>64/151,728</td><td>Dual-Render Propagation Forecast With Gated Live Region</td></tr>
                                         <tr><td>27</td><td>64/151,730</td><td>Shared-Weight Ledger Dual-Policy Question Selection</td></tr>
+                                        <tr><td>27a</td><td>64/211,343</td><td>Query-Time Selector Policy From Stored Pool Attribute</td></tr>
                                         <tr><td>28</td><td>64/151,732</td><td>Blind SSB Sideband/Offset Correction via Naturalness Search</td></tr>
                                         <tr><td>29</td><td>64/151,735</td><td>Unified Multi-Mode Signal Identification and Closed-Loop Receiver Correction</td></tr>
+                                        <tr><td>29a</td><td>64/210,953</td><td>Independent Timing Corroboration of Identification Source</td></tr>
                                         <tr><td>30</td><td>64/151,737</td><td>Automatic Receiver Filter Bandwidth Selection</td></tr>
+                                        <tr><td>30a</td><td>64/211,353</td><td>Next-Candidate Mode Matched-Filter Retry</td></tr>
                                         <tr><td>31</td><td>64/151,739</td><td>Co-Channel Interference Suppression via Calibrated Dominant-Signal Attribution</td></tr>
                                         <tr><td>32</td><td>64/151,740</td><td>Speaker-Identity-Driven Spatial Beam Control for Multi-Participant Arrays</td></tr>
                                         <tr><td>33</td><td>64/151,741</td><td>Content-Calibrated Selective Attenuation for Hearing Protection</td></tr>
                                         <tr><td>34</td><td>64/151,744</td><td>Ego-Motion-Corrected Identity-Calibrated Speech Attention for Mobile Robots</td></tr>
                                         <tr><td>36</td><td>64/151,745</td><td>Directed-Command Discrimination for UAVs With Ego-Noise-Suppressed Attention</td></tr>
+                                        <tr><td>37</td><td>64/211,283</td><td>Network-Locality Graduated Device Claiming With Peer-Vouched Identity</td></tr>
+                                        <tr><td>39</td><td>64/211,020</td><td>Browser Datagram Gateway Tunnel Through Authenticated Intermediary</td></tr>
+                                        <tr><td>40a</td><td>64/211,022</td><td>Multi-Signal Morse Decoding From Spectrum Scope Rows</td></tr>
+                                        <tr><td>40b</td><td>64/211,016</td><td>Award-Priority Frequency Annotation Display</td></tr>
+                                        <tr><td>40c</td><td>64/211,035</td><td>Role-Based Palette Generation for Colour Vision Deficiency</td></tr>
+                                        <tr><td>40d</td><td>64/211,274</td><td>Operating Console Layout Selection, Transmit Safety and Demo Lock</td></tr>
+                                        <tr><td>40e</td><td>64/211,277</td><td>Transmit Meter Slot and RST Estimator</td></tr>
+                                        <tr><td>42</td><td>64/211,293</td><td>Receive-Only Stimulus Identification of Receiver Audio Inputs</td></tr>
+                                        <tr><td>43</td><td>64/211,000</td><td>Interior-Start Power-of-Two State Delta Blocks With Cost-Optimal Chains</td></tr>
+                                        <tr><td>45</td><td>64/210,974</td><td>Callsign-Tuned Speech Recognition With Per-Character Confidence</td></tr>
+                                        <tr><td>46</td><td>64/210,979</td><td>On-Air Read-Back Confirmation of Recognized Counterpart Identifier</td></tr>
+                                        <tr><td>47</td><td>64/210,986</td><td>Labelling Received Speech by Corroborating Station Identifiers</td></tr>
                                     </tbody>
                                 </table>
                             </div>
 
-                            <p>All 43 applications above are Utility - Provisional Applications under 35
+                            <p>All 65 applications above are Utility - Provisional Applications under 35
                             U.S.C. § 111(b), filed under USPTO Customer Number 244826, Micro Entity status.
                             A provisional application is not examined and does not itself issue as a patent;
                             each establishes a priority date for a future non-provisional filing within the
