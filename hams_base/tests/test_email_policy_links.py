@@ -3,6 +3,7 @@ import os
 import re
 
 from odoo.addons.zero_sudo.tests.common import HamsHttpCase
+from odoo.addons.compliance.tests.glossary_text_check import check_glossary_leaves_text_alone
 from odoo.tests import tagged
 
 # The placeholder that used to be the footer's fallback organisation name. Assembled from parts so this file does not contain it.
@@ -68,3 +69,10 @@ class TestEmailFooterBrandAndLinks(HamsHttpCase):
             response = self.url_open(tail)
             self.assertEqual(response.status_code, 200, f"[!] DIAGNOSTIC FOR AI: the footer link {tail} must resolve (it used to point at /compliance/email-policy, a 404).")
         self.assertNotIn("/compliance/email-policy", body)
+
+
+@tagged("post_install", "-at_install")
+class TestEmailPolicyLinksGlossaryWords(HamsHttpCase):
+    def test_email_policy_links_a_word_and_keeps_its_text(self):
+        # Tests [@ANCHOR: hams_base:COMM_email_policy_route]
+        check_glossary_leaves_text_alone(self, "/email-policy", "passcodes")
