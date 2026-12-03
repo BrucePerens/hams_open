@@ -5,6 +5,8 @@
 # License: AGPL-3.0
 # SPDX-License-Identifier: AGPL-3.0-or-later
 
+from werkzeug.exceptions import BadRequest
+
 from odoo import http
 from odoo.http import request
 from odoo.addons.web.controllers.home import Home
@@ -144,6 +146,13 @@ class ZeroSudoSession(Session):
     # post-super() check already did. The post-super() check below stays as
     # defense in depth (e.g. a login string that doesn't exact-match here).
     def authenticate(self, db, login, password, base_location=None):
+        # JSON params can be any type. A list as login reached the SQL below as an ARRAY and failed inside
+        # PostgreSQL; a NUL byte is refused by the driver. Both are a malformed request, not a server error.
+        for value in (db, login, password, base_location):
+            if value is not None and not isinstance(value, str):
+                raise BadRequest("db, login, password and base_location must be text")
+        if "\x00" in (login or "") or "\x00" in (db or ""):
+            raise BadRequest("NUL bytes are not allowed")
         if login:
             request.env.cr.execute(  # audit-ignore-sql: Tested by [@ANCHOR: zero_sudo:COMM_json_session_authenticate_interceptor]  # fmt: skip
                 "SELECT id, is_service_account FROM res_users WHERE login = %s",
