@@ -86,11 +86,6 @@ class CloudflareConfigManager(models.AbstractModel):
             )
 
             if latest_mtime > last_mtime:
-                # Update the system parameter using the centralized utility
-                utils._set_system_param(
-                    "cloudflare.last_static_mtime", str(latest_mtime)
-                )
-
                 # Trigger the purge using the specific purger environment
                 env_purger = utils._get_service_env("cloudflare.user_cloudflare_purge")
 
@@ -121,6 +116,11 @@ class CloudflareConfigManager(models.AbstractModel):
                                 create_vals.append({"target_item": cdn_host, "purge_type": "host", "website_id": website.id})
                 if create_vals:
                     env_purger["cloudflare.purge.queue"].create(create_vals)
+                # Recorded only after the purge rows exist: if queuing them fails, the next run sees the change again and tries again,
+                # instead of the change being marked as handled with no purge ever queued.
+                utils._set_system_param(
+                    "cloudflare.last_static_mtime", str(latest_mtime)
+                )
 
                 _logger.info(
                     "[*] Static assets modified (%s > %s). Triggered Cloudflare purge for 'odoo-static-assets' across all websites.",
