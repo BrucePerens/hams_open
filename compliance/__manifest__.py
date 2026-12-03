@@ -28,6 +28,7 @@ Upon installation, it:
               "data/compliance_data.xml",
               "data/protects_hams_data.xml",
               "data/intellectual_property_data.xml",
+              "data/child_protection_data.xml",
               "data/backup_policy_data.xml",
               "data/dmca_data.xml",
               "data/certification_authority_data.xml",

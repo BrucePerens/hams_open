@@ -1,0 +1,160 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
+<odoo>
+    <!-- Source notes for every statement on this page (check them against origin/main before editing the page):
+         ham_onboarding: signup_shield.py (age question, age bands), controllers/main.py (sign-up and course form age answers).
+         ham_communications_consent: models/res_users.py (_comm_consent_participation_refusal_code, _operator_chat_refusal,
+         the adulthood cron), models/comm_consent_profile.py (_reduce_birth_dates_to_year), models/comm_consent_guardian_support.py
+         (invitations, mailed code, daily limits), models/comm_consent_guardian_link.py (last-guardian rule and ticket, staff removal),
+         controllers/comm_consent_flow.py (/comm_consent/guardian/..., /my/guardian), controllers/portal_dashboard.py (/my/child-safety),
+         models/res_users_listing_contribution.py, models/comm_consent_posting_event.py, controllers/qso_recording_portal.py (report).
+         ham_club_management: models/ham_elmer.py and controllers/main.py (Elmer profile and finder).
+         ham_forum_extension: controllers/report_portal.py (forum report).  content_moderation: content.violation.report.
+         The template sits outside the noupdate block so -u rewrites it; the page and document records stay noupdate. -->
+    <data>
+        <template id="child_protection_template" name="How We Protect Children">
+            <!-- [@ANCHOR: compliance:child_protection_page] -->
+            <t t-call="website.layout">
+                <t t-set="additional_title">How we protect children</t>
+                <t t-set="website_meta_description">What hams.com does for members under 18: a parent or guardian must agree before a young member can post or transmit, what stays closed, and how to report.</t>
+                <div id="wrap" class="oe_structure oe_empty">
+                    <section class="s_text_block pt40 pb40">
+                        <div class="container s_allow_columns shadow-sm p-5 bg-white rounded mt-4 mb-4">
+                            <h1 class="mb-4 fw-bold">How We Protect Children</h1>
+
+                            <p>Young people are welcome in amateur radio, and welcome here. This page says, in plain
+                            words, what hams.com's software actually does for members under 18. It describes only
+                            what the running system does; where something is not done, it says so. It is not legal
+                            advice, and it does not claim that hams.com has been certified or approved by anyone.</p>
+
+                            <h2 class="h3 mt-4">Signing up</h2>
+                            <p>Anyone can create an account. Sign-up asks one neutral question, "Are you 19 years old
+                            or older?" A person who answers yes gives only a year of birth. A person who answers no
+                            gives a full date of birth. A member under 18 is then taken to a step where they name a
+                            parent or legal guardian. Members under 13 can sign up too and go through the same guardian
+                            step, which tells them that nothing involving other members is switched on without a
+                            parent or legal guardian's verified permission.</p>
+
+                            <h2 class="h3 mt-4">What a young member can do before a guardian agrees</h2>
+                            <ul>
+                                <li>Read the site, the forums and the classifieds.</li>
+                                <li>Use the training course, the study material and the practice tests. The course
+                                does not need a guardian's agreement.</li>
+                                <li>Use the callbook, their own station log and the maps.</li>
+                                <li>Listen to the simulated bands.</li>
+                            </ul>
+
+                            <h2 class="h3 mt-4">What stays off until a guardian agrees</h2>
+                            <ul>
+                                <li>Posting and commenting in the forums.</li>
+                                <li>Transmitting on the simulated bands.</li>
+                            </ul>
+                            <p>These all go through one rule in the code, so there is no side door: a member under 18
+                            with no signed agreement is refused, and so is a young member whose guardian link has
+                            ended or whose guardian has paused their communications.</p>
+
+                            <h2 class="h3 mt-4">What stays closed to members under 18 even with a guardian</h2>
+                            <ul>
+                                <li>Operator chat, and messaging the person responsible for an event or a repeater.
+                                The checks refuse a supervised young member, and chat also refuses a member whose
+                                date of birth is under 18. The sign-up pages tell young members that direct
+                                messages are not available to them.</li>
+                                <li>Adding listings to the public directories, such as the classifieds. That is
+                                for verified adult hams who have done the $1 verification.</li>
+                                <li>An Elmer (mentoring) profile. The profile cannot be created or saved for a member
+                                under 18, and the Elmer finder leaves young members out of its results.</li>
+                            </ul>
+                            <p>A callbook entry is public for every licensed ham, young members included. It shows only
+                            what the ham entered, and the sign-up pages for young members say so and ask them and
+                            their guardian to think before entering a home address, phone number or email address.</p>
+
+                            <h2 class="h3 mt-4">How a guardian agrees</h2>
+                            <ol>
+                                <li>The young member enters the guardian's name and email address. We email that
+                                address a link that works once and expires after 7 days. Nothing is granted by
+                                the invitation itself.</li>
+                                <li>The link works only for an account whose email address is the one it was sent to.
+                                Anyone can type an address into an account, so the guardian must also enter a short
+                                code that we mail to that address (valid 15 minutes, five tries).</li>
+                                <li>The guardian answers the same age question and must be 18 or older.</li>
+                                <li>The guardian reads and accepts both agreements before any payment is asked.</li>
+                                <li>The guardian confirms who they are with a one-time $1 card verification on their
+                                own card. The young member is never charged.</li>
+                            </ol>
+                            <p>Invitations are limited: three a day for each young member and three a day to any one
+                            email address. Only a link's one-way fingerprint is stored, not the link itself.</p>
+
+                            <h2 class="h3 mt-4">More than one guardian</h2>
+                            <p>A guardian who is already linked can invite another guardian from the Family and
+                            guardian page (<code>/my/guardian</code>). The new guardian goes through the same steps
+                            and pays their own $1 check. A young member is covered as long as any guardian link
+                            is active, and each guardian can end only their own link.</p>
+
+                            <h2 class="h3 mt-4">What a guardian can do</h2>
+                            <ul>
+                                <li>Pause the young member's communications, and turn them back on. Each pause is
+                                recorded.</li>
+                                <li>See a history of changes to the guardian arrangement for that young member, and a
+                                recent list of their forum and comment activity.</li>
+                                <li>On the supervision page (<code>/my/child-safety</code>), see the young member's
+                                forum posts and classifieds, including posts that are not yet public, and report one.</li>
+                                <li>Withdraw their own link at any time.</li>
+                            </ul>
+
+                            <h2 class="h3 mt-4">If a guardian goes away</h2>
+                            <p>If the last active guardian withdraws, or that guardian's account is closed, the young
+                            member's access to the forums, classifieds, chat, messages and the simulated band is
+                            suspended at once, including a simulated-band session already open. One internal
+                            ticket then opens for our staff, naming the young member's and guardian's account numbers,
+                            so a person looks into what is going on. Nobody is emailed. A new guardian link lifts the
+                            suspension. If one of several guardians leaves, nothing is suspended.</p>
+                            <p>A guardian cannot remove a different guardian on their own. To do that they open a
+                            support ticket with a court order or other justification; staff review it and, if it
+                            holds up, end that one link. The evidence stays on the ticket.</p>
+
+                            <h2 class="h3 mt-4">At 18</h2>
+                            <p>A daily job finds young members who have reached 18. It ends every guardian link, records
+                            that the account aged out, and suspends the supervised access. The member then continues
+                            as an adult: they read and accept the adult agreement and complete the same $1
+                            verification as any adult before posting or transmitting again.</p>
+
+                            <h2 class="h3 mt-4">Dates of birth</h2>
+                            <p>While a member is under 19 the full date of birth is kept, because the checks at 13 and
+                            at 18 need it. A daily job removes the month and day on the 19th birthday and keeps only
+                            the year. A member of 19 or older who signs up gives only a year of birth, and the
+                            month and day are never asked.</p>
+
+                            <h2 class="h3 mt-4">Reporting a concern</h2>
+                            <p>Forum posts, classifieds listings and simulated-band recordings each have a Report link.
+                            A report is added to a queue that our moderators work through; each report is marked
+                            under review, dismissed or acted on.
+                            Reports about a young member's content can also be made by their guardian from the
+                            supervision page.</p>
+
+                            <t t-call="compliance.compliance_legal_links"/>
+                        </div>
+                    </section>
+                </div>
+            </t>
+        </template>
+    </data>
+
+    <data noupdate="1">
+
+        <record id="child_protection_page" model="website.page">
+            <field name="name">How We Protect Children</field>
+            <field name="url">/child-protection</field>
+            <field name="is_published">True</field>
+            <field name="view_id" ref="child_protection_template"/>
+            <field name="track">True</field>
+        </record>
+
+        <record id="doc_child_protection" model="compliance.document">
+            <field name="name">How We Protect Children</field>
+            <field name="description">What the software does for members under 18: guardian agreement before posting or transmitting, what stays closed to them, what guardians can do, and how to report a concern.</field>
+            <field name="url">/child-protection</field>
+            <field name="sequence">6</field>
+        </record>
+
+    </data>
+</odoo>
