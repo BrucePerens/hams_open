@@ -74,6 +74,16 @@ class TestStaticHostPurge(RealTransactionCase):
         create.assert_called()
         utils = self.env["zero_sudo.security.utils"]
         self.assertEqual(utils._get_system_param("cloudflare.last_static_mtime"), "0")
+
+    def test_a_rolled_back_or_deleted_static_file_purges_too(self):
+        # Tests [@ANCHOR: cloudflare:COMM_trigger_edge_purge_static_assets]
+        """The newest mtime going DOWN (older files restored by a rollback, the newest file deleted) changes what the edge must serve."""
+        self.website.write({"cdn_activated": True, "cdn_url": "https://static.example.test"})
+        self.env["zero_sudo.security.utils"]._set_system_param("cloudflare.last_static_mtime", "199999999")
+        self.env["cloudflare.config.manager"]._trigger_edge_purge_static_assets()
+        self.assertEqual(self._hosts().mapped("target_item"), ["static.example.test"])
+        self.assertEqual(self.env["zero_sudo.security.utils"]._get_system_param("cloudflare.last_static_mtime"), "99999999")
+
     def test_a_cron_runs_the_check_as_the_purge_account(self):
         cron = self.env.ref("cloudflare.ir_cron_purge_static_on_change")
         # The cron's model is the purge queue (the purge account may write it; Odoo refuses a cron whose account cannot write its model).
