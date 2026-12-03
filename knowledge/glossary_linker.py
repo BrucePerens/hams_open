@@ -186,22 +186,29 @@ class GlossaryLinker:
         if not html_text or not self._pattern:
             return html_text
         out, stack, seen, count = [], [], set(), 0
+        open_names, skipping = {}, 0  # how many of each name are open, and how many open elements are skipped (no scan of the stack per token)
         for token in _TOKEN.findall(str(html_text)):
             if token.startswith("<") and len(token) > 1 and token[1] not in "!?":
                 name = (_TAG_NAME.match(token).group(1) if _TAG_NAME.match(token) else "").lower()
                 closing = token.startswith("</")
                 if closing:
-                    for position in range(len(stack) - 1, -1, -1):
-                        if stack[position][0] == name:
-                            del stack[position:]
-                            break
+                    if open_names.get(name):
+                        while stack:  # each element is pushed and popped once: linear in the document
+                            popped, skipped = stack.pop()
+                            open_names[popped] -= 1
+                            skipping -= skipped
+                            if popped == name:
+                                break
                 elif name:
                     if name in SECTION_TAGS:
                         seen.clear()
                     if name not in VOID_TAGS and not token.endswith("/>"):
-                        stack.append((name, name in SKIP_TAGS or bool(_NO_GLOSSARY.match(token))))
+                        skipped = name in SKIP_TAGS or bool(_NO_GLOSSARY.match(token))
+                        stack.append((name, skipped))
+                        open_names[name] = open_names.get(name, 0) + 1
+                        skipping += skipped
                 out.append(token)
-            elif token.startswith("<") or any(skip for _name, skip in stack):
+            elif token.startswith("<") or skipping:
                 out.append(token)
             else:
                 pieces, position = [], 0

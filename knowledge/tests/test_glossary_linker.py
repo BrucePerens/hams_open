@@ -3,6 +3,8 @@
 
 # -*- coding: utf-8 -*-
 """The glossary linker's rules (glossary_linker.py) on strings, and the provider and QWeb helper (models/knowledge_glossary.py)."""
+import time
+
 from odoo.addons.zero_sudo.tests.common import HamsTransactionCase
 from odoo.tests.common import BaseCase, tagged
 
@@ -99,6 +101,23 @@ class TestGlossaryLinker(BaseCase):
         self.assertIn("id='p7-1'", out)
         self.assertIn("id='p7-2'", out)
         self.assertIn("He said &quot;hi&quot; &amp; &lt;b&gt;left&lt;/b&gt;.", out)
+
+    def test_attribute_values_and_pre_code_script_style_a_are_left_exactly_alone(self):
+        # Tests [@ANCHOR: knowledge:glossary_linker_link]
+        for html in ('<img alt="the ionosphere" title=\'ionosphere\'>', '<p title="a > ionosphere">x</p>', '<img alt="x<y ionosphere">',
+                     "<pre>ionosphere</pre><code>ionosphere</code>", "<style>.a::after{content:'ionosphere'}</style>",
+                     "<script>var a = '<b>ionosphere</b>';</script>", '<a href="/x">the <b>ionosphere</b></a>'):
+            self.assertEqual(linked(html), html)
+
+    def test_a_large_document_links_in_linear_time(self):
+        # Tests [@ANCHOR: knowledge:glossary_linker_link]
+        # 3000 spans took 3 s when each text token scanned the open-element stack. 12000 of each shape must take well under that.
+        for label, one in (("closed", "<span>word %d ionosphere</span> "), ("unclosed", "<span>word %d "), ("stray closers", "</b>word %d ")):
+            html = "<p>ionosphere " + "".join(one % i for i in range(12000)) + "</p>"
+            start = time.perf_counter()
+            out = LINKER.link(html)
+            self.assertLess(time.perf_counter() - start, 2.0, label)
+            self.assertEqual(out.count("glossary-link"), 1, label)
 
     def test_no_rows_or_no_text_is_returned_unchanged(self):
         self.assertEqual(GlossaryLinker([]).link("<p>ionosphere</p>"), "<p>ionosphere</p>")
