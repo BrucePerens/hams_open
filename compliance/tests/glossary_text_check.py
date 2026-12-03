@@ -7,6 +7,8 @@ import re
 from lxml import html
 
 
+# [@ANCHOR: compliance:glossary_page_text]
+# Verified by [@ANCHOR: test_legal_pages_link_glossary_words_and_keep_their_text]
 def page_text(body):
     """The words of the page's #wrap without glossary definitions (hidden spans), as one normalised string."""
     root = html.fromstring(body)
@@ -16,6 +18,8 @@ def page_text(body):
     return re.sub(r"\s+", " ", "".join(wrap.itertext())).strip()
 
 
+# [@ANCHOR: compliance:glossary_text_check]
+# Verified by [@ANCHOR: test_legal_pages_link_glossary_words_and_keep_their_text]
 def check_glossary_leaves_text_alone(test, url, word, definition="A test definition."):
     """Fetch `url` with no glossary and with one entry for `word`: the entry links, and the visible text is identical."""
     glossary_model = type(test.env["knowledge.glossary"])
