@@ -176,6 +176,17 @@ class TestPurgeEverything(RealTransactionCase):
         self.PurgeQueue.process_queue()
         self.assertEqual(self.PurgeQueue.search([("website_id", "=", self.website_a.id)]).mapped("state"), ["failed"])
 
+    def test_a_shared_zone_purge_everything_includes_the_cdn_host(self):
+        # Tests [@ANCHOR: cloudflare:COMM_website_purge_hosts]
+        """static.hams.com is cached by Cloudflare: a host-scoped Purge Everything must name it, or it keeps serving the old files."""
+        self.website_a.write({"cloudflare_purge_hosts": "hams.com", "cdn_activated": True, "cdn_url": "https://static.hams.com"})
+        self.assertEqual(self.website_a._cloudflare_purge_hosts(), ["hams.com", "static.hams.com"])
+        # No listed hosts: the website has its zone to itself, the list stays empty and the whole zone is purged.
+        self.website_a.write({"cloudflare_purge_hosts": False})
+        self.assertEqual(self.website_a._cloudflare_purge_hosts(), [])
+        self.website_a.write({"cloudflare_purge_hosts": "hams.com", "cdn_activated": False})
+        self.assertEqual(self.website_a._cloudflare_purge_hosts(), ["hams.com"])
+
     def test_the_manual_purge_of_a_shared_zone_purges_its_hosts(self):
         # Tests [@ANCHOR: cloudflare:COMM_purge_wizard_action_purge]
         self.website_a.write({"cloudflare_purge_hosts": "hams.com"})
