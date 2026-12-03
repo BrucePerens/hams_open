@@ -46,3 +46,8 @@ class TestServiceWorkerUnit(BaseCase):
         # Tests [@ANCHOR: caching:js_sw_previous_version_cache_exists]
         # Tests [@ANCHOR: caching:js_sw_harness_previous_version_cache_exists]
         self._run("previous_version_cache_exists")
+
+    def test_static_cdn_cors_responses_are_cached_and_nothing_else_foreign(self):
+        # Tests [@ANCHOR: caching:js_sw_cacheable_response_type]
+        # Tests [@ANCHOR: caching:js_sw_harness_cache_static_cdn]
+        self._run("cache_static_cdn")

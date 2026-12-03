@@ -17,6 +17,11 @@ const CACHE_NAME_PREFIX = 'odoo-assets-cache-';
 // Anchored to the start of the path for precision.
 const CACHE_URL_REGEX = /^(\/web\/assets\/|\/[a-zA-Z0-9_-]+\/static\/)/;
 
+// The Cloudflare-cached host that serves hams.com's static files (ham_init's cdn_url). Its responses reach the worker as type 'cors'
+// when the page asks with the crossorigin attribute, and are cached under the same rules as same-origin ones. No other foreign
+// origin is touched.
+const STATIC_CDN_ORIGIN = 'https://static.hams.com';
+
 // Dynamically calculated by the Python backend to prevent quota exhaustion
 const MAX_FILE_SIZE_BYTES = __MAX_FILE_SIZE_BYTES__;
 const MAX_STORAGE_BYTES = __MAX_STORAGE_BYTES__;
@@ -211,8 +216,9 @@ self.addEventListener('fetch', (event) => {
         return;
     }
 
-    // We only intercept requests that match our static asset patterns.
-    if (CACHE_URL_REGEX.test(url.pathname)) {
+    // We only intercept requests that match our static asset patterns, from this origin or the static CDN host.
+    const fromStaticCdn = url.origin === STATIC_CDN_ORIGIN;
+    if ((url.origin === self.location.origin || fromStaticCdn) && CACHE_URL_REGEX.test(url.pathname)) {
         event.respondWith((async () => {
             const cachedResponse = await caches.match(request);
             if (cachedResponse) {
@@ -222,7 +228,10 @@ self.addEventListener('fetch', (event) => {
             }
 
             const networkResponse = await fetch(request);
-            if (!networkResponse || networkResponse.status !== 200 || networkResponse.type !== 'basic') {
+            // [@ANCHOR: caching:js_sw_cacheable_response_type]
+            // Cached: same-origin 'basic' responses, and 'cors' responses from the static CDN host. Never 'opaque' ones.
+            const cacheableType = networkResponse && (networkResponse.type === 'basic' || (fromStaticCdn && networkResponse.type === 'cors'));
+            if (!cacheableType || networkResponse.status !== 200) {
                 return networkResponse;
             }
 
