@@ -72,6 +72,8 @@ CLOSED_STAGES = ("resolved", "closed")
 # A closed ticket whose failure was last seen at least this long ago is reopened by the next occurrence
 # even with no release in between: a failure that comes back after a quiet day is not the one that was closed.
 QUIET_REOPEN = timedelta(hours=24)
+# A ticket reopened less than this after it was resolved or closed does not page the assignee again.
+REOPEN_QUIET = timedelta(hours=24)
 # A New server-exception ticket whose failure was last seen longer ago than this is resolved automatically
 # (helpdesk_ticket._triage_retire_stale) instead of being announced: the failure has cleared.
 STALE_AFTER = timedelta(hours=6)
@@ -536,13 +538,21 @@ class ExceptionFingerprint(models.Model):
         body = record._ticket_body()
         if record.ticket_id:
             vals = {"description": body}
+            # Resolved or closed less than REOPEN_QUIET ago: the reopen is logged, it does not page again (a unit that
+            # fails once a day was mailing the administrator every day).
+            ticket = record.ticket_id
+            soon = (
+                ticket.stage in ("resolved", "closed")
+                and bool(ticket.write_date)
+                and now - ticket.write_date < REOPEN_QUIET
+            )
             if reopen:
                 vals["stage"] = "new"
                 if record.ticket_id.notify_state == "suppressed":
                     vals["notify_state"] = "sent"  # no longer an automatic retirement, whatever happens to the ticket next
             record.ticket_id.write(vals)
             if reopen:
-                self._announce_reopen(record, reopen, now)
+                self._announce_reopen(record, reopen, now, quiet=soon)
             return
         since = now - timedelta(hours=1)
         recent = Ticket.search_count([("ticket_type", "=", TICKET_TYPE), ("create_date", ">=", since)])
@@ -586,11 +596,13 @@ class ExceptionFingerprint(models.Model):
 
     # [@ANCHOR: hams_helpdesk:exc_announce_reopen]
     @api.model
-    def _announce_reopen(self, record, reason, now):
+    def _announce_reopen(self, record, reason, now, quiet=False):
         """The note on a reopened ticket. It pages the assignee as a new ticket would, under the same
-        NOTIFY_WINDOW: inside the window of an earlier page it is a plain note."""
+        NOTIFY_WINDOW: inside the window of an earlier page, or when the ticket was resolved less than REOPEN_QUIET
+        earlier (``quiet``), it is a plain note."""
         ticket = record.ticket_id
-        quiet, _silent = self._notification_state(now)
+        window_quiet, _silent = self._notification_state(now)
+        quiet = quiet or window_quiet
         assignee = ticket.user_id.partner_id
         page = bool(assignee) and not quiet
         ticket.message_post(

@@ -722,6 +722,31 @@ class TestExceptionQuietPeriodReopen(ExceptionTicketCase):
         self.assertEqual(ticket.stage, "new")
         self.assertIn("unit failed again", ticket.message_ids[0].body)
 
+    def age_ticket(self, ticket, hours=25):
+        """Makes the ticket's last change `hours` old: the reopen pages only a ticket resolved a day or more ago."""
+        self.env.flush_all()
+        self.env.cr.execute(
+            "UPDATE hams_helpdesk_ticket SET write_date = write_date - %s * interval '1 hour' WHERE id = %s",
+            (hours, ticket.id),
+        )
+        ticket.invalidate_recordset(["write_date"])
+
+    # Tests [@ANCHOR: hams_helpdesk:exc_announce_reopen]
+    def test_a_reopen_of_a_ticket_resolved_less_than_a_day_ago_is_a_plain_note(self):
+        exc = self.caught(raise_attribute_error)
+        self.assertTrue(self.report(exc))
+        row = self.fingerprints()
+        ticket = row.ticket_id
+        ticket.user_id = self.env.user
+        row.notified_at = False
+        ticket.write({"stage": "closed"})
+        self.marker["value"] = "B"
+        self.assertTrue(self.occur_again(exc))
+        self.assertEqual(ticket.stage, "new")
+        self.assertIn("reopened", ticket.message_ids[0].body)
+        self.assertFalse(ticket.message_ids[0].partner_ids)
+        self.assertFalse(self.fingerprints().notified_at)
+
     def test_a_reopen_pages_the_assignee_once_inside_the_window(self):
         exc = self.caught(raise_attribute_error)
         self.assertTrue(self.report(exc))
@@ -730,6 +755,7 @@ class TestExceptionQuietPeriodReopen(ExceptionTicketCase):
         ticket.user_id = self.env.user
         row.notified_at = False
         ticket.write({"stage": "closed"})
+        self.age_ticket(ticket)
         self.marker["value"] = "B"
         self.assertTrue(self.occur_again(exc))
         self.assertTrue(self.fingerprints().notified_at)

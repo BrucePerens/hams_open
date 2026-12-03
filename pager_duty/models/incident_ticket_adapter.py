@@ -18,6 +18,8 @@ _logger = logging.getLogger(__name__)
 # "new" (the stage field is a clickable statusbar) to recover a false
 # positive.
 _SPAM_QUARANTINE_STAGE = "spam"
+# A check that fails again within this many hours of its incident being resolved reuses that incident's ticket.
+REOPEN_QUIET_HOURS = 24
 # Incidents that were created from inbound email (until 2026-11-30, when info@/postmaster@ moved to tickets) carry an `email` or
 # `<alias>-email` prefix (see _is_inbound_email_source); no code makes one now, the prefix is kept for the old rows.
 # Monitoring/synthetic incidents use other sources entirely
@@ -73,6 +75,48 @@ class PagerDutyIncidentTicketAdapter(models.Model):
         return records
 
     @api.private
+    def _reopen_recent_ticket(self):
+        """Reopens the ticket of the previous incident of this source when that incident was resolved less than
+        REOPEN_QUIET_HOURS ago, links it here, and returns True; False when there is none (a new ticket is opened)."""
+        self.ensure_one()
+        if self.source.startswith("Trend: ") or _is_inbound_email_source(self.source):
+            return False
+        pd_uid = self.env["zero_sudo.security.utils"]._get_service_uid("pager_duty.user_pager_service_internal")
+        since = fields.Datetime.now() - datetime.timedelta(hours=REOPEN_QUIET_HOURS)
+        previous = (
+            self.env["pager.incident"]
+            .with_user(pd_uid)
+            .search(
+                [
+                    ("id", "!=", self.id),
+                    ("source", "=", self.source),
+                    ("website_id", "=", self.website_id.id),
+                    ("status", "=", "resolved"),
+                    ("time_resolved", ">=", since),
+                    ("helpdesk_ticket_id", "!=", False),
+                    ("helpdesk_ticket_model", "=", "hams_helpdesk.ticket"),
+                ],
+                order="time_resolved desc",
+                limit=1,
+            )
+        )
+        if not previous:
+            return False
+        hd_svc = self.env["zero_sudo.security.utils"]._get_service_uid("hams_helpdesk.user_helpdesk_service")
+        ticket = self.env["hams_helpdesk.ticket"].with_user(hd_svc).browse(previous.helpdesk_ticket_id).exists()
+        if not ticket or ticket.stage == "spam":
+            return False
+        if ticket.stage in ("resolved", "closed"):
+            ticket.with_context(hams_no_stage_mailback=True).write({"stage": "new"})
+        ticket.message_post(
+            body=_("The check failed again less than %s hours after it was resolved; reopened without a new notification.")
+            % REOPEN_QUIET_HOURS,
+            subtype_xmlid="mail.mt_note",
+        )
+        self.with_user(pd_uid).write({"helpdesk_ticket_id": ticket.id, "helpdesk_ticket_model": "hams_helpdesk.ticket"})
+        return True
+
+    @api.private
     def action_generate_helpdesk_ticket(self):
         """
         Adapter API: Dynamically resolves the helpdesk model from system parameters
@@ -80,6 +124,13 @@ class PagerDutyIncidentTicketAdapter(models.Model):
         """
         # [@ANCHOR: pd_helpdesk_adapter]
         incidents_to_process = self.filtered(lambda r: not r.helpdesk_ticket_id)
+        if not incidents_to_process:
+            return
+        # [@ANCHOR: pager_duty:reopen_recent_ticket]
+        # An incident of a check whose previous incident was resolved less than 24 hours ago takes that incident's ticket
+        # back (stage new, an internal note) instead of opening another ticket: no "Ticket Assigned" email and no
+        # calendar invitation for a problem that came back. The first incident of a check always opens a ticket.
+        incidents_to_process = incidents_to_process.filtered(lambda r: not r._reopen_recent_ticket())
         if not incidents_to_process:
             return
 
