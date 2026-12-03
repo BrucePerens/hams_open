@@ -454,7 +454,6 @@ class TestAccessibilityStatementPanelSlot(HamsTransactionCase):
 class TestLegalPagesLinkGlossaryWords(HamsHttpCase):
     """Glossary words in the legal pages get hover definitions; the legal text itself never changes."""
 
-    # [@ANCHOR: COMM_test_legal_pages_link_glossary_words]
     def test_privacy_cookie_and_terms_pages_link_words_and_keep_their_text(self):
         # Tests [@ANCHOR: COMM_compliance_privacy_policy_template]
         # Tests [@ANCHOR: COMM_compliance_cookie_policy_template]

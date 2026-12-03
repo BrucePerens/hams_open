@@ -73,7 +73,6 @@ class TestEmailFooterBrandAndLinks(HamsHttpCase):
 
 @tagged("post_install", "-at_install")
 class TestEmailPolicyLinksGlossaryWords(HamsHttpCase):
-    # [@ANCHOR: hams_base:test_email_policy_links_glossary_words]
     def test_email_policy_links_a_word_and_keeps_its_text(self):
         # Tests [@ANCHOR: hams_base:COMM_email_policy_route]
         check_glossary_leaves_text_alone(self, "/email-policy", "passcodes")
