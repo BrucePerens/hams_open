@@ -163,6 +163,7 @@ class TestKnowledgeGlossaryProvider(HamsTransactionCase):
     # [@ANCHOR: test_glossary_qweb_helper_links_a_template_body]
     def test_the_qweb_helper_links_a_template_body(self):
         # Tests [@ANCHOR: knowledge:glossary_qweb_helper]
+        # Tests [@ANCHOR: knowledge:glossary_qweb_class]
         self._with_rows(ROWS, ("qweb",))
         view = self.env["ir.ui.view"].create({
             "name": "glossary test page", "type": "qweb", "key": "knowledge.test_glossary_page",

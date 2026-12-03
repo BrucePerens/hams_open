@@ -111,6 +111,7 @@ mod tests {
     // Tests [@ANCHOR: vcr_ft8log_slot_buffer]
     // Tests [@ANCHOR: vcr_ft8log_full_slot]
     // Tests [@ANCHOR: vcr_ft8log_slot_buffer_push]
+    // Tests [@ANCHOR: vcr_testdir_test_dir]
     // Tests [@ANCHOR: vcr_ft8log_decode_slot]
     // Tests [@ANCHOR: vcr_ft8log_append]
     use super::*;

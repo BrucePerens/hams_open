@@ -275,6 +275,9 @@ class TestSecurityUtils(HamsTransactionCase):
         # Tests [@ANCHOR: zero_sudo:svc_check_dirty_write]
         # Tests [@ANCHOR: zero_sudo:svc_check_dirty_write_multi]
         # Tests [@ANCHOR: zero_sudo:svc_check_dirty_unlink]
+        # Tests [@ANCHOR: zero_sudo:svc_check_dirty_mixin_class]
+        # Tests [@ANCHOR: zero_sudo:svc_check_dirty_res_users_class]
+        # Tests [@ANCHOR: zero_sudo:svc_check_dirty_res_groups_class]
         utils = self.env["zero_sudo.security.utils"]
         xml_id = "zero_sudo.mail_service_internal"
         utils._get_service_uid(xml_id)
