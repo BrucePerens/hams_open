@@ -28,11 +28,12 @@ def check_glossary_leaves_text_alone(test, url, word, definition="A test definit
     def fetch(rows, fingerprint):
         glossary_model._rows = lambda self: rows
         glossary_model._fingerprint = lambda self: fingerprint
-        response = test.url_open(url)
+        test.env.registry.clear_cache()
+        response = test.url_open("%s?glossary=%d" % (url, len(fingerprint)))
         test.assertEqual(response.status_code, 200, url)
         return response.text
 
-    plain = fetch([], ("legal-none", url))
+    plain = fetch([], ("legal-none",))
     linked = fetch([(word, definition, "")], ("legal-one", url, word))
     test.assertNotIn("glossary-link", plain)
     test.assertIn("glossary-link", linked)
