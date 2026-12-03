@@ -37,6 +37,11 @@ export class FormShieldForm extends Interaction {
         const modal = this.el.closest(".modal");
         if (modal) {
             this.addListener(modal, "show.bs.modal", () => this.begin());
+            // A visitor (or a tour) can open the modal before this interaction has started, which is
+            // late on a loaded page; that opening has already fired its event, so begin now.
+            if (modal.classList.contains("show")) {
+                this.begin();
+            }
         } else {
             this.begin();
         }
