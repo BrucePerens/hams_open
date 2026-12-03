@@ -661,7 +661,9 @@ def _json2_call(model, method_name, svc_uid=None, **kwargs):
             if e.code in (401, 403) or e.code >= 500:
                 raise OdooUnavailableError(message) from e
             raise OdooAPIError(message) from e
-        except urllib.error.URLError as e:
+        except (urllib.error.URLError, OSError, http.client.HTTPException) as e:
+            # Not only URLError: a timeout or reset while reading the body (Odoo restarting) is a TimeoutError or
+            # ConnectionResetError, and a cut-off body an IncompleteRead; none is a URLError.
             raise OdooUnavailableError(f"JSON-2 API Connection Error: {e}") from e
         except json.JSONDecodeError as e:
             raise OdooAPIError(f"JSON-2 API Connection/Parse Error: {e}") from e
