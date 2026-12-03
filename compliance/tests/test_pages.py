@@ -250,6 +250,19 @@ class TestCompliancePagesHttp(HamsHttpCase):
         registered_urls = self.env["compliance.document"].with_user(public_uid).search([]).mapped("url")
         self.assertIn("/child-protection", registered_urls)
 
+    def test_blind_low_vision_page_reachable_and_registered(self):
+        """The blind and low-vision page resolves publicly with its console and "what has not been done" sections and is listed in /compliance."""
+        # Tests [@ANCHOR: compliance:blind_low_vision_page]
+        response = self.url_open("/blind-low-vision")
+        self.assertEqual(response.status_code, 200)
+        visible = " ".join(response.text.split())
+        self.assertIn("How We Serve Blind and Low-Vision Members", visible)
+        self.assertIn("The operating console for blind operators", visible)
+        self.assertIn("What has not been done", visible)
+        public_uid = self.env.ref("base.public_user").id
+        registered_urls = self.env["compliance.document"].with_user(public_uid).search([]).mapped("url")
+        self.assertIn("/blind-low-vision", registered_urls)
+
     def _dmca_visible(self):
         response = self.url_open("/compliance/dmca")
         self.assertEqual(response.status_code, 200)
