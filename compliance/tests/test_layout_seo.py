@@ -8,6 +8,7 @@ from odoo.tests.common import tagged
 LAYOUT_TEMPLATES = [
     "compliance.backup_policy_template",
     "compliance.certification_authority_template",
+    "compliance.child_protection_template",
     "compliance.compliance_accessibility_statement_template",
     "compliance.compliance_cookie_policy_template",
     "compliance.compliance_index_template",

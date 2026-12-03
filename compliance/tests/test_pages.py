@@ -236,6 +236,20 @@ class TestCompliancePagesHttp(HamsHttpCase):
         registered_urls = self.env["compliance.document"].with_user(public_uid).search([]).mapped("url")
         self.assertIn("/intellectual-property", registered_urls)
 
+    def test_child_protection_page_reachable_and_registered(self):
+        """The children's protection page resolves publicly with its guardian, suspension and 18-year sections and is listed in /compliance."""
+        # Tests [@ANCHOR: compliance:child_protection_page]
+        response = self.url_open("/child-protection")
+        self.assertEqual(response.status_code, 200)
+        visible = " ".join(response.text.split())
+        self.assertIn("How We Protect Children", visible)
+        self.assertIn("How a guardian agrees", visible)
+        self.assertIn("If a guardian goes away", visible)
+        self.assertIn("Dates of birth", visible)
+        public_uid = self.env.ref("base.public_user").id
+        registered_urls = self.env["compliance.document"].with_user(public_uid).search([]).mapped("url")
+        self.assertIn("/child-protection", registered_urls)
+
     def _dmca_visible(self):
         response = self.url_open("/compliance/dmca")
         self.assertEqual(response.status_code, 200)
