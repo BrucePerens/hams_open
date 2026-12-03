@@ -1,8 +1,10 @@
 # Copyright © Bruce Perens K6BP.
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Keeps a RealTransactionCase from leaving Cloudflare credentials on the shared website."""
+"""Keeps a RealTransactionCase from leaving Cloudflare credentials or CDN settings on the shared website."""
 
-CREDENTIAL_FIELDS = ("cloudflare_api_token_crypt", "cloudflare_zone_id")
+# The CDN fields ride along: test_static_host_purge commits cdn_activated=True with static.example.test, and every
+# later page of the same run (theme_hams browser tests, manifest and boot-script asserts) then points its assets at that host.
+CREDENTIAL_FIELDS = ("cloudflare_api_token_crypt", "cloudflare_zone_id", "cdn_activated", "cdn_url", "cdn_filters")
 
 
 # [@ANCHOR: cloudflare:restore_credentials_after_test]
