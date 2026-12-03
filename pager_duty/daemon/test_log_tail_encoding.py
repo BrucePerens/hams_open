@@ -61,6 +61,25 @@ class LogTailEncoding(unittest.TestCase):
                 time.sleep(0.05)
             self.assertTrue(report.called, "alerts stopped after the log was truncated in place")
 
+    def test_a_huge_line_is_read_in_bounded_pieces(self):
+        # Tests [@ANCHOR: pager_duty:log_tail_thread]
+        handle, path = tempfile.mkstemp(suffix=".log")
+        os.close(handle)
+        self.addCleanup(os.remove, path)
+        check = {"name": "Long line test log", "target": path, "regex": "boom", "grace": 0}
+        with mock.patch.object(gm, "report") as report, \
+                mock.patch.object(gm.pagerduty_maintenance, "read_flag", return_value={"state": "off"}):
+            thread = threading.Thread(target=gm.log_tail_thread, args=("client", check), daemon=True)
+            thread.start()
+            deadline = time.time() + 120
+            while not report.called and time.time() < deadline:
+                with open(path, "a") as log:
+                    log.write("boom " + "x" * (4 * 64 * 1024) + "\n")
+                time.sleep(0.05)
+            self.assertTrue(report.called)
+            for call in report.call_args_list:
+                self.assertLessEqual(len(call.args[2]), 64 * 1024)
+
 
 if __name__ == "__main__":
     unittest.main()
