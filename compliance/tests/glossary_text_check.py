@@ -35,6 +35,7 @@ def check_glossary_leaves_text_alone(test, url, word, definition="A test definit
     plain = fetch([], ("legal-none", url))
     linked = fetch([(word, definition, "")], ("legal-one", url, word))
     test.assertNotIn("glossary-link", plain)
-    test.assertIn('class="glossary-link glossary-term"', linked.replace("glossary-term glossary-link", "glossary-link glossary-term"))
+    test.assertIn("glossary-link", linked)
+    test.assertIn("/glossary#term-", linked)
     test.assertIn(definition, linked)
     test.assertEqual(page_text(linked), page_text(plain), url)
