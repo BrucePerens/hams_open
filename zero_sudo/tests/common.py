@@ -979,6 +979,10 @@ ChromeBrowser.stop = _patched_chrome_stop
 # It also truncates the logged ready code to 150 chars (the former wrapper's
 # job) directly, without mutating the shared logger.
 _WAIT_READY_POLL_INTERVAL = 0.1
+# A page whose scripts never ran (Round 230: TestRepeaterTour.test_02 and TestUserWebsitesUITours.test_11 loaded the HTML
+# and then asked for no script at all for two minutes; both passed alone and on retry) has no `odoo` global. After this long
+# the ready wait reloads such a page once; a page whose scripts really fail to load fails again and still fails the test.
+_WAIT_READY_RELOAD_AFTER = 20
 
 
 # [@ANCHOR: zero_sudo:patched_wait_ready]
@@ -991,10 +995,25 @@ def _patched_wait_ready(self, ready_code=None, timeout=60, *args, **kwargs):
     self._logger.info('Evaluate ready code "%s"', logged_code)
     start_time = time.time()
     result = None
+    reloaded = False
     while True:
         taken = time.time() - start_time
         if taken > timeout:
             break
+
+        if not reloaded and taken > _WAIT_READY_RELOAD_AFTER:
+            reloaded = True
+            try:
+                booted = self._websocket_request(
+                    "Runtime.evaluate",
+                    params={"expression": "typeof odoo !== 'undefined'", "returnByValue": True},
+                    timeout=5,
+                )["result"].get("value")
+                if booted is False:
+                    self._logger.warning("No script of the page ran in %s s; reloading it once.", _WAIT_READY_RELOAD_AFTER)
+                    self._websocket_request("Page.reload", params={"ignoreCache": True}, timeout=10)
+            except (TimeoutError, concurrent.futures.CancelledError) as e:
+                self._logger.info("Could not check or reload the page: %r", e)
 
         try:
             result = self._websocket_request(

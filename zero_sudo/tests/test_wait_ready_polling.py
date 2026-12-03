@@ -124,3 +124,14 @@ class TestWaitReadyPolling(HamsTransactionCase):
             common._patched_wait_ready(browser, code, timeout=5)
         self.assertIn(" ...", logs.output[0])
         self.assertNotIn("x" * 200, logs.output[0])
+
+    def test_a_page_whose_scripts_never_ran_is_reloaded_once(self):
+        # Tests [@ANCHOR: zero_sudo:patched_wait_ready]
+        browser = _FakeBrowser([_FALSE])  # `typeof odoo !== 'undefined'` is false too: nothing ran
+        browser.calls = []
+        methods = []
+        original = browser._websocket_request
+        browser._websocket_request = lambda method, **kw: (methods.append(method), original(method, **kw))[1]
+        self._fake_clock()
+        self.assertFalse(common._patched_wait_ready(browser, "false", timeout=45))
+        self.assertEqual(methods.count("Page.reload"), 1)
