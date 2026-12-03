@@ -7,6 +7,8 @@ import re
 from lxml import html
 
 
+# [@ANCHOR: compliance:glossary_page_content]
+# Verified by [@ANCHOR: test_legal_pages_link_glossary_words_and_keep_their_text]
 def page_content(root):
     """The element holding the page's own content: #wrap, else <main> (Odoo's account controller serves /terms with no #wrap)."""
     return (root.xpath("//*[@id='wrap']") or root.xpath("//main"))[0]
