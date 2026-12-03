@@ -19,7 +19,7 @@ never runs pgbackrest as root itself. Processes every pending request file
 found (not just whichever one happened to trigger this run, in case several
 queued up while a previous run was busy), then exits: this is a
 Type=oneshot unit, not a long-running daemon, matching
-hams.db.local.backup.service's own established shape for exactly this kind
+hams-pgbackrest-backup.service's own established shape for exactly this kind
 of "privileged, infrequent, filesystem-only" operation.
 
 Tested by [@ANCHOR: backup_management:COMM_test_pgbackrest_sidecar]
