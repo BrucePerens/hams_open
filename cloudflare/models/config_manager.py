@@ -85,7 +85,9 @@ class CloudflareConfigManager(models.AbstractModel):
                 utils._get_system_param("cloudflare.last_static_mtime", "0")
             )
 
-            if latest_mtime > last_mtime:
+            # Any change counts, not only a newer one: a rollback puts older files back (their old mtimes) and a deleted file lowers the
+            # newest mtime, and the edge copy of either is stale.
+            if latest_mtime != last_mtime:
                 # Trigger the purge using the specific purger environment
                 env_purger = utils._get_service_env("cloudflare.user_cloudflare_purge")
 
@@ -123,7 +125,7 @@ class CloudflareConfigManager(models.AbstractModel):
                 )
 
                 _logger.info(
-                    "[*] Static assets modified (%s > %s). Triggered Cloudflare purge for 'odoo-static-assets' across all websites.",
+                    "[*] Static assets changed (%s != %s). Triggered Cloudflare purge for 'odoo-static-assets' across all websites.",
                     latest_mtime,
                     last_mtime,
                 )
