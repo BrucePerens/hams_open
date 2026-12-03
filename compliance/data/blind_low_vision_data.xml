@@ -9,9 +9,6 @@
          tests/test_a11y_audit_browser.py (the audit rules), tests/test_display_text_200_browser.py (TestPublicPagesContrastBrowser, text at 200
          percent) and tests/test_portal_pages_contrast_browser.py (TestPortalPagesContrastBrowser).
          ham_propagation: static/src/xml/propagation_dashboard.xml (forecast table, live region, Pause Announcements).
-         daemons/shack_console: docs (docs/design/NON_VISUAL_LAYOUT.md, docs/compliance/NON_VISUAL_LAYOUT_CONFORMANCE.md in hams_com),
-         console/src/nonvisual/*.js, console/src/ui/nonvisual_screen.js, console/src/colour_vision.js, console/src/ui/cues.js,
-         tools/nonvisual_axe_check.py, tools/colour_vision_check.py.
          docs/reviews/ACCESSIBILITY_AUDIT_2026-11-12.md in hams_com records what was and was not tested.
          The template sits outside the noupdate block so -u rewrites it; the page and document records stay noupdate. -->
     <data>
@@ -19,7 +16,7 @@
             <!-- [@ANCHOR: compliance:blind_low_vision_page] -->
             <t t-call="website.layout">
                 <t t-set="additional_title">How we serve blind and low-vision members</t>
-                <t t-set="website_meta_description">What hams.com does for blind and low-vision members: display choices, a screen-reader layout and keyboard commands for the console, and what is not yet tested.</t>
+                <t t-set="website_meta_description">What hams.com does for blind and low-vision members: display choices, skip links, accessibility audits, colour-vision palettes, and what is not yet tested.</t>
                 <div id="wrap" class="oe_structure oe_empty">
                     <section class="s_text_block pt40 pb40">
                         <div class="container s_allow_columns shadow-sm p-5 bg-white rounded mt-4 mb-4">
@@ -27,7 +24,7 @@
 
                             <p>Amateur radio has always had blind and low-vision operators. This page says what
                             hams.com's software does for them today. It describes only what the running code and its
-                            automated tests do. It does not claim that the site or the console conforms to any
+                            automated tests do. It does not claim that the site conforms to any
                             accessibility standard, and it says plainly what has not been tested.</p>
 
                             <h2 class="h3 mt-4">Display choices on the website</h2>
@@ -71,47 +68,13 @@
                             of dichromacy (red-blind, green-blind and blue-blind). A test checks every pair of the
                             palette's colours against simulated versions of each of those kinds of colour vision,
                             and checks the contrast of text and graphics.</p>
-                            <p>The operating console has one palette for each of eight kinds of colour vision: typical,
-                            and mild and complete forms of red, green and blue colour blindness, and no colour
-                            (monochrome). The console also marks states with shapes and words, not only colour.</p>
 
-                            <h2 class="h3 mt-4">The operating console for blind operators</h2>
-                            <p>The console has a separate screen-reader layout. You choose it: the first thing a
-                            keyboard user reaches on every console screen is a "Switch to screen-reader layout" link,
-                            Settings has the same choice, and Alt+Shift+N switches from anywhere. The console never
-                            guesses that you use a screen reader. The layout is one column with the sections in a
-                            fixed reading order: status, frequency and mode, signals, spots, decodes, log and transmit.
-                            The list of signals in the passband replaces the waterfall.</p>
-                            <ul>
-                                <li>Every command is Alt+Shift plus a key, chosen to stay clear of the keys screen
-                                readers and browsers take. Examples: Alt+Shift+F goes to the frequency entry,
-                                Alt+Shift+Left and Right tune down and up, Alt+Shift+Down and Up step to the next
-                                and previous signal and tune to it, Alt+Shift+R repeats the status, Alt+Shift+D reads
-                                the last decode, and Alt+Shift+I sends the station ID.</li>
-                                <li>Escape is always Stop: it releases transmit and says "stopped".
-                                Transmit is Alt+Shift+Space held, released when the key goes up, when focus is lost or
-                                on Escape; a latch with a timeout you choose is also available.</li>
-                                <li>The console says what it did in short spoken confirmations (frequency, band, mode,
-                                filter, transmit and receive, refusals and a lost connection), in the voice, rate and
-                                detail you choose, using the browser's speech. Without speech the same text goes to
-                                a live region. Urgent messages cut in; nothing is spoken while you are transmitting.</li>
-                                <li>Optional short beeps and vibration mark transmit, receive and a lost or restored
-                                link. They are off by default, and a tone cue for signal strength and position
-                                has its own volume and mute.</li>
-                            </ul>
-                            <p>The software's test run draws this layout in a real browser with an automated
-                            accessibility checker (axe-core, against the WCAG 2.0, 2.1 and 2.2 A and AA rules) and
-                            fails on any violation. Its last recorded result is no violations, empty and with
-                            signals and a decode on screen.</p>
 
                             <h2 class="h3 mt-4">What has not been done</h2>
                             <ul>
-                                <li>No blind or low-vision person has yet tested the console's screen-reader layout
-                                or the website with a screen reader, and we have no record of NVDA, JAWS, VoiceOver,
-                                TalkBack or Orca testing. Automated checks cannot show whether a screen reader reads a
+                                <li>No blind or low-vision person has yet tested the website with a screen reader,
+                                and we have no record of NVDA, JAWS, VoiceOver, TalkBack or Orca testing. Automated checks cannot show whether a screen reader reads a
                                 page in a sensible order or speaks the announcements at the right moment.</li>
-                                <li>The screen-reader layout does not draw the connection dialogs and alerts of the
-                                visual console; a refusal is spoken instead.</li>
                                 <li>This page is not an accessibility conformance report. See also our
                                 <a href="/accessibility">Accessibility Statement</a>. If you meet a
                                 barrier, tell us at the address given there.</li>
@@ -137,7 +100,7 @@
 
         <record id="doc_blind_low_vision" model="compliance.document">
             <field name="name">How We Serve Blind and Low-Vision Members</field>
-            <field name="description">Display choices, keyboard and screen-reader support, colour-vision palettes and the operating console's screen-reader layout, and what has not been tested yet.</field>
+            <field name="description">Display choices, skip links and audits, the propagation forecast table, colour-vision palettes, and what has not been tested yet.</field>
             <field name="url">/blind-low-vision</field>
             <field name="sequence">7</field>
         </record>
