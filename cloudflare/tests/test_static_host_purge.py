@@ -65,6 +65,15 @@ class TestStaticHostPurge(RealTransactionCase):
         self.env["cloudflare.config.manager"]._trigger_edge_purge_static_assets()
         self.assertFalse(self.PurgeQueue.search([]))
 
+    def test_a_failure_while_queuing_leaves_the_change_unrecorded_so_the_next_run_retries(self):
+        # Tests [@ANCHOR: cloudflare:COMM_trigger_edge_purge_static_assets]
+        """The change used to be recorded before the rows were created: a failed create lost the purge for good."""
+        self.website.write({"cdn_activated": True, "cdn_url": "https://static.example.test"})
+        create = self.safe_patch("odoo.addons.cloudflare.models.purge_queue.CloudflarePurgeQueue.create", side_effect=RuntimeError("db"))
+        self.env["cloudflare.config.manager"]._trigger_edge_purge_static_assets()
+        create.assert_called()
+        utils = self.env["zero_sudo.security.utils"]
+        self.assertEqual(utils._get_system_param("cloudflare.last_static_mtime"), "0")
     def test_a_cron_runs_the_check_as_the_purge_account(self):
         cron = self.env.ref("cloudflare.ir_cron_purge_static_on_change")
         # The cron's model is the purge queue (the purge account may write it; Odoo refuses a cron whose account cannot write its model).
