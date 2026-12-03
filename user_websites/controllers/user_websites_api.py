@@ -16,6 +16,7 @@ _logger = logging.getLogger(__name__)
 # [@ANCHOR: user_websites_user_websites_api_user_websites_api]
 class UserWebsitesApi(http.Controller):
 
+    # [@ANCHOR: user_websites:report_violation_post]
     # Verified by [@ANCHOR: user_websites:test_report_violation_ignores_stale_csrf]
     # csrf=False: the report modal is on every page, including pages served from the edge cache,
     # whose baked-in csrf_token belongs to another session (or a program that scraped it), so
