@@ -6,6 +6,7 @@ from odoo.exceptions import UserError
 import logging
 from cryptography.fernet import InvalidToken
 import hmac
+from urllib.parse import urlparse
 
 from odoo.addons.zero_sudo.models.module_secrets import group_enabled, optional_store_secret, store_secret
 
@@ -115,7 +116,11 @@ class WebsiteCloudflare(models.Model):
         website has its zone to itself and Purge Everything may purge the zone."""
         self.ensure_one()
         names = (self.cloudflare_purge_hosts or "").replace(",", "\n").split()
-        return list(dict.fromkeys(name.lower() for name in names))
+        # The CDN host (static.hams.com) is cached by Cloudflare too: a host-scoped Purge Everything must reach it.
+        # Only when the list is not empty: an empty list still means "this website has the zone to itself".
+        if names and self.cdn_activated and self.cdn_url:
+            names.append(urlparse(self.cdn_url).hostname or "")
+        return list(dict.fromkeys(name.lower() for name in names if name))
 
     # [@ANCHOR: cloudflare:COMM_website_shared_zone_refusal]
     # Verified by [@ANCHOR: cloudflare:COMM_test_shared_zone_refusal]
