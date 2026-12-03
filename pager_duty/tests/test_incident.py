@@ -325,6 +325,9 @@ class TestPagerIncidentStandard(HamsTransactionCase):
         self.assertTrue(incident._repage_if_due())
         posted.assert_called()
         self.assertIn("STILL OPEN", posted.call_args.kwargs["body"])
+        # An internal note with no recipient: a check that keeps failing sends no repeat email.
+        self.assertFalse(posted.call_args.kwargs.get("partner_ids"))
+        self.assertEqual(posted.call_args.kwargs["subtype_xmlid"], "mail.mt_note")
         incident.invalidate_recordset(["last_paged"])
         self.assertGreater(incident.last_paged, old)
         self.assertFalse(incident._repage_if_due())

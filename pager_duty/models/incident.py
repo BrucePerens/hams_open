@@ -348,12 +348,12 @@ class PagerIncident(models.Model):
     # [@ANCHOR: pager_duty:repage_if_due]
     # Verified by [@ANCHOR: pager_duty:test_repage_if_due]
     def _repage_if_due(self):
-        """Tells the on-duty administrator again about this incident when it is still open and was last paged REPAGE_HOURS
-        or more ago; True when it did. Called by report_incident() each time the same source reports the same open
-        incident, so an incident that keeps being reported and that nobody acknowledged keeps paging until someone does.
-        The note goes on the incident and, when a helpdesk ticket carries the incident, on the ticket with the on-duty
-        administrator as a recipient (the ticket is the page when helpdesk integration is on); a closed or resolved ticket is
-        reopened (stage new) first, a spam one is left alone. Documented in
+        """Logs that this incident is still open, when it is still open and was last noted REPAGE_HOURS or more ago; True
+        when it did. Called by report_incident() each time the same source reports the same open incident. The note goes on
+        the incident and, when a helpdesk ticket carries the incident, on the ticket. It is an internal note with no
+        recipient and sends no email: the first page was the email, a check that keeps failing must not mail the
+        administrator every few hours (Bruce, 2026-12-03). A closed or resolved ticket is reopened (stage new) first, a
+        spam one is left alone. Documented in
         pager_duty/README.md ("Re-paging an unacknowledged incident")."""
         self.ensure_one()
         if self.status != "open" or self.severity in TREND_TRACKED_SEVERITIES:
@@ -362,8 +362,6 @@ class PagerIncident(models.Model):
         if self.last_paged and (now - self.last_paged).total_seconds() < REPAGE_HOURS * 3600:
             return False
         hours_open = int((now - (self.create_date or now)).total_seconds() // 3600)
-        on_duty_user = self.env["calendar.event"].with_context(website_id=self.website_id.id).get_current_on_duty_admin()
-        partner_ids = [on_duty_user.partner_id.id] if on_duty_user else []
         body = _(
             "STILL OPEN: this incident has been open for %(hours)s hours without being acknowledged and has been reported "
             "%(count)s times. Nobody has taken it yet.",
@@ -371,7 +369,7 @@ class PagerIncident(models.Model):
             count=self.occurrence_count,
         )
         mail_svc = self.env["zero_sudo.security.utils"]._get_service_uid("zero_sudo.mail_service_internal")
-        self.with_user(mail_svc).message_post(body=body, partner_ids=partner_ids)  # audit-ignore-mail: Tested by [@ANCHOR: pager_duty:test_repage_if_due]  # fmt: skip
+        self.with_user(mail_svc).message_post(body=body, subtype_xmlid="mail.mt_note")  # audit-ignore-mail: Tested by [@ANCHOR: pager_duty:test_repage_if_due]  # fmt: skip
         if self.helpdesk_ticket_id and self.helpdesk_ticket_model == "hams_helpdesk.ticket":
             hd_svc = self.env["zero_sudo.security.utils"]._get_service_uid("hams_helpdesk.user_helpdesk_service")
             ticket = self.env["hams_helpdesk.ticket"].with_user(hd_svc).browse(self.helpdesk_ticket_id).exists()
@@ -381,7 +379,7 @@ class PagerIncident(models.Model):
             if ticket and ticket.stage != "spam":
                 if ticket.stage in ("closed", "resolved"):
                     ticket.write({"stage": "new"})
-                ticket.message_post(body=body, partner_ids=partner_ids)  # audit-ignore-mail: Tested by [@ANCHOR: pager_duty:test_repage_if_due]  # fmt: skip
+                ticket.message_post(body=body, subtype_xmlid="mail.mt_note")  # audit-ignore-mail: Tested by [@ANCHOR: pager_duty:test_repage_if_due]  # fmt: skip
         self.write({"last_paged": now})
         return True
 

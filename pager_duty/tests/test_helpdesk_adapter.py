@@ -83,6 +83,31 @@ class TestHelpdeskAdapter(HamsTransactionCase):
             events, "A calendar event MUST be created for the incident response."
         )
 
+    def test_01b_a_check_failing_again_within_a_day_reuses_its_ticket_without_a_notice(self):
+        # Tests [@ANCHOR: pager_duty:reopen_recent_ticket]
+        self.env["ir.config_parameter"].set_param("pager_duty.helpdesk_model", "hams_helpdesk.ticket")
+        Incident = self.env["pager.incident"]
+        first = Incident.create({"name": "Flapping Check", "source": "flapping_check", "severity": "high", "description": "d"})
+        ticket = self.env["hams_helpdesk.ticket"].browse(first.helpdesk_ticket_id)
+        self.assertTrue(ticket.exists())
+        first.write({"status": "resolved"})
+        ticket.write({"stage": "resolved"})
+        tickets_before = self.env["hams_helpdesk.ticket"].search_count([("name", "=", "[PAGER] Flapping Check")])
+        second = Incident.create({"name": "Flapping Check", "source": "flapping_check", "severity": "high", "description": "d"})
+        self.assertEqual(second.helpdesk_ticket_id, ticket.id)
+        self.assertEqual(ticket.stage, "new")
+        self.assertEqual(
+            self.env["hams_helpdesk.ticket"].search_count([("name", "=", "[PAGER] Flapping Check")]), tickets_before
+        )
+        self.assertFalse(ticket.message_ids[0].partner_ids)
+        # A day or more after the resolution it is a new problem: a new ticket with its own notice.
+        second.write({"status": "resolved"})
+        self.env.flush_all()
+        self.env.cr.execute("UPDATE pager_incident SET time_resolved = now() - interval '25 hours' WHERE id IN %s", ((first.id, second.id),))
+        Incident.invalidate_model(["time_resolved"])
+        third = Incident.create({"name": "Flapping Check", "source": "flapping_check", "severity": "high", "description": "d"})
+        self.assertNotEqual(third.helpdesk_ticket_id, ticket.id)
+
     def test_02_smtp_fallback_on_missing_model(self):
         # Tests [@ANCHOR: pager_duty:execute_smtp_fallback]
         """Verify that a missing target model triggers the emergency SMTP fallback page."""
