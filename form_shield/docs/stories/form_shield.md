@@ -360,7 +360,7 @@ An Odoo public interaction on `form[data-form-shield]` registered as `form_shiel
 
 Reads the form id from `data-form-shield`, and initialises `session = null` and `released = false` (`released` means the submit may go through unheld). Called once by the interaction framework. Test: `test_report_form_happy_path_tour`.
 
-### `start()` [@ANCHOR: form_shield:form_start] It returns nothing. In a modal, `begin()` can run again each time the modal is shown (it clears and restarts the check, so a visitor who closes and reopens gets a fresh challenge); listeners are registered with `addListener` so the framework removes them when the interaction is destroyed.
+### `start()` [@ANCHOR: form_shield:form_start] It returns nothing. In a modal, `begin()` can run again each time the modal is shown (it clears and restarts the check, so a visitor who closes and reopens gets a fresh challenge); listeners are registered with `addListener` so the framework removes them when the interaction is destroyed. If the modal is already open when the interaction starts (a slow page), `begin()` runs at once, because the opening's event has already gone by.
 
 If the form is inside a `.modal`, waits for its `show.bs.modal` event and then calls `begin()` (so a challenge is fetched only when the visitor opens the modal); otherwise calls `begin()` at once. Test: `test_report_form_happy_path_tour`.
 

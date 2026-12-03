@@ -137,7 +137,8 @@ const reportViolationSteps = (beforeSubmit = [], description = "Unsolicited adve
             // either that it is verifying or that it has verified. The tour then presses Send
             // right away, so the form must hold the post until the browser's Web Worker has
             // solved the challenge and the minimum time-to-submit has passed.
-            trigger: '#reportViolationModal [role="status"][aria-live="polite"][data-form-shield-status]',
+            // :not(:empty): an empty live region has no height and counts as invisible, so the step waits for the shield's first words.
+            trigger: '#reportViolationModal [role="status"][aria-live="polite"][data-form-shield-status]:not(:empty)',
             content: "The shield announces its progress in a polite live region",
             run: function () {
                 return new Promise((resolve, reject) => {

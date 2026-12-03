@@ -68,4 +68,18 @@ describe("form_shield_form_unavailable", () => {
         expect(failing.fake.released).toBe(false);
         expect(failing.form.querySelector("[data-form-shield-question]").hidden).toBe(true);
     });
+
+    test("a modal form opened before the interaction started begins at once, a closed one waits for the modal", () => {
+        // Tests [@ANCHOR: form_shield:form_start]
+        for (const [cls, begun] of [["modal fade show", 1], ["modal fade", 0]]) {
+            const modal = document.createElement("div");
+            modal.className = cls;
+            const form = document.createElement("form");
+            modal.appendChild(form);
+            let begins = 0;
+            const fake = { el: form, begin: () => begins++, addListener: () => {} };
+            FormShieldForm.prototype.start.call(fake);
+            expect(begins).toBe(begun);
+        }
+    });
 });
