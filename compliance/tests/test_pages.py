@@ -464,7 +464,6 @@ class TestLegalPagesLinkGlossaryWords(HamsHttpCase):
     def test_privacy_cookie_and_terms_pages_link_words_and_keep_their_text(self):
         # Tests [@ANCHOR: compliance:glossary_text_check]
         # Tests [@ANCHOR: compliance:glossary_page_text]
-        # Tests [@ANCHOR: compliance:glossary_page_content]
         # Tests [@ANCHOR: COMM_compliance_privacy_policy_template]
         # Tests [@ANCHOR: COMM_compliance_cookie_policy_template]
         # Tests [@ANCHOR: COMM_compliance_terms_of_service_template]
