@@ -8,6 +8,7 @@ from . import test_helpdesk_ai_triage_external
 from . import test_helpdesk_core
 from . import test_helpdesk_multi_website
 from . import test_helpdesk_personas
+from . import test_public_post_fuzz
 from . import test_inbound_spam_filter
 from . import test_mail_ingest
 from . import test_inbound_mail_inspection
