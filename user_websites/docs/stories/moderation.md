@@ -113,3 +113,5 @@ In `tests/test_appeal_survives_delete.py`. It creates a user and an appeal for t
 ## The mail templates reach installed databases
 
 The Content Violation Report, Pending Violations Summary and Weekly Digest templates are loaded outside the noupdate block, so `-u user_websites` rewrites them. The 0.10 pre-migration (`[@ANCHOR: user_websites:migrate_clear_mail_template_noupdate_flags]`) clears the stale `noupdate` flag their existing rows carry, so the sender and recipient fallbacks reach a database installed before they changed. Idempotent, plain SQL, nothing on a fresh install. Its test is `test_migration_clear_mail_template_noupdate_flags`.
+
+* The report form POST (`[@ANCHOR: user_websites:report_violation_post]`) takes no CSRF token: the modal is on pages served from the edge cache, whose baked-in token is stale, so `form_shield` is the gate and a visitor is never answered with a bare 400.
