@@ -67,6 +67,7 @@ class TestStaticHostPurge(RealTransactionCase):
 
     def test_a_cron_runs_the_check_as_the_purge_account(self):
         cron = self.env.ref("cloudflare.ir_cron_purge_static_on_change")
-        self.assertEqual(cron.code, "model._trigger_edge_purge_static_assets()")
-        self.assertEqual(cron.model_id.model, "cloudflare.config.manager")
+        # The cron's model is the purge queue (the purge account may write it; Odoo refuses a cron whose account cannot write its model).
+        self.assertEqual(cron.code, 'env["cloudflare.config.manager"]._trigger_edge_purge_static_assets()')
+        self.assertEqual(cron.model_id.model, "cloudflare.purge.queue")
         self.assertEqual(cron.user_id, self.env.ref("cloudflare.user_cloudflare_purge"))
