@@ -114,9 +114,9 @@ class TestGlossaryLinker(BaseCase):
         # 3000 spans took 3 s when each text token scanned the open-element stack. 12000 of each shape must take well under that.
         for label, one in (("closed", "<span>word %d ionosphere</span> "), ("unclosed", "<span>word %d "), ("stray closers", "</b>word %d ")):
             html = "<p>ionosphere " + "".join(one % i for i in range(12000)) + "</p>"
-            start = time.perf_counter()
+            start = time.process_time()
             out = LINKER.link(html)
-            self.assertLess(time.perf_counter() - start, 2.0, label)
+            self.assertLess(time.process_time() - start, 2.0, label)
             self.assertEqual(out.count("glossary-link"), 1, label)
 
     def test_no_rows_or_no_text_is_returned_unchanged(self):
