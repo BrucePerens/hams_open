@@ -8,6 +8,7 @@ import io
 import json
 import os
 import shutil
+import http.client
 import socketserver
 import sys
 import tempfile
@@ -1253,6 +1254,19 @@ class TestJson2CallReloadsARotatedKey(unittest.TestCase):
         response.__enter__.return_value = response
         response.read.return_value = b"[1, 2]"
         return response
+
+    def test_a_timeout_or_cut_off_while_reading_the_answer_is_odoo_unavailable(self):
+        # Tests [@ANCHOR: backup_management:COMM_json2_call]
+        # The throttled log update and the job's failure report catch only OdooAPIError: a raw TimeoutError out of
+        # response.read() ended the output loop and left the running backup command orphaned.
+        for error in (TimeoutError("read timed out"), ConnectionResetError("reset"), http.client.IncompleteRead(b"[1")):
+            with self.subTest(error=type(error).__name__):
+                response = MagicMock()
+                response.__enter__.return_value = response
+                response.read.side_effect = error
+                with patch.object(backup_worker._OPENER, "open", return_value=response):
+                    with self.assertRaises(backup_worker.OdooUnavailableError):
+                        backup_worker._json2_call("backup.job", "get_jobs")
 
     def _write_key_file(self, text):
         with open(self.env_file, "w", encoding="utf-8") as handle:
