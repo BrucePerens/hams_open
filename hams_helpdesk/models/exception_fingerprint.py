@@ -546,6 +546,8 @@ class ExceptionFingerprint(models.Model):
                 and bool(ticket.write_date)
                 and now - ticket.write_date < REOPEN_QUIET
             )
+            if ticket.stage in CLOSED_STAGES and not reopen:
+                return  # counted only: a write here would refresh write_date, which is how long ago the ticket was resolved is read
             if reopen:
                 vals["stage"] = "new"
                 if record.ticket_id.notify_state == "suppressed":

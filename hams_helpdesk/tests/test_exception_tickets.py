@@ -766,6 +766,25 @@ class TestExceptionQuietPeriodReopen(ExceptionTicketCase):
         self.assertTrue(self.occur_again(exc))
         self.assertFalse(ticket.message_ids[0].partner_ids)
 
+    # Tests [@ANCHOR: hams_helpdesk:exc_announce_reopen]
+    def test_a_counted_recurrence_on_a_long_resolved_ticket_does_not_make_the_next_reopen_quiet(self):
+        # The ticket was resolved 3 days ago; the failure kept recurring on the same release (counted, the ticket's description is
+        # refreshed, so its write_date is new). A new release then reopens it: that is a page, not a "resolved a moment ago" note.
+        exc = self.caught(raise_attribute_error)
+        self.assertTrue(self.report(exc))
+        row = self.fingerprints()
+        ticket = row.ticket_id
+        ticket.user_id = self.env.user
+        row.notified_at = False
+        ticket.write({"stage": "closed"})
+        self.age_ticket(ticket, hours=72)
+        self.assertTrue(self.occur_again(exc))
+        self.assertEqual(ticket.stage, "closed")
+        self.marker["value"] = "B"
+        self.assertTrue(self.occur_again(exc))
+        self.assertEqual(ticket.stage, "new")
+        self.assertIn(self.env.user.partner_id, ticket.message_ids[0].partner_ids)
+
     def test_the_silent_count_after_a_reopen_page_counts_only_tickets_opened_after_it(self):
         # Tests [@ANCHOR: hams_helpdesk:exc_notification_state]
         model = self.Fingerprint
