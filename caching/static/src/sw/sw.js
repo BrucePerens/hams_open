@@ -17,6 +17,11 @@ const CACHE_NAME_PREFIX = 'odoo-assets-cache-';
 // Anchored to the start of the path for precision.
 const CACHE_URL_REGEX = /^(\/web\/assets\/|\/[a-zA-Z0-9_-]+\/static\/)/;
 
+// The website's CDN origin (Settings > Website > CDN, e.g. https://static.hams.com), substituted by caching/controllers/main.py's /sw.js
+// route; "" when the CDN is off. Static assets from it are cached like same-origin ones, as CORS responses only (see the fetch handler).
+// [@ANCHOR: caching:js_sw_cdn_origin]
+const CDN_ORIGIN = __CDN_ORIGIN__;
+
 // Dynamically calculated by the Python backend to prevent quota exhaustion
 const MAX_FILE_SIZE_BYTES = __MAX_FILE_SIZE_BYTES__;
 const MAX_STORAGE_BYTES = __MAX_STORAGE_BYTES__;
@@ -211,8 +216,9 @@ self.addEventListener('fetch', (event) => {
         return;
     }
 
-    // We only intercept requests that match our static asset patterns.
-    if (CACHE_URL_REGEX.test(url.pathname)) {
+    // We only intercept requests that match our static asset patterns, and only on this origin or the CDN origin.
+    const isCdn = !!CDN_ORIGIN && url.origin === CDN_ORIGIN && url.origin !== self.location.origin;
+    if (CACHE_URL_REGEX.test(url.pathname) && (isCdn || url.origin === self.location.origin)) {
         event.respondWith((async () => {
             const cachedResponse = await caches.match(request);
             if (cachedResponse) {
@@ -221,8 +227,12 @@ self.addEventListener('fetch', (event) => {
                 return cachedResponse;
             }
 
-            const networkResponse = await fetch(request);
-            if (!networkResponse || networkResponse.status !== 200 || networkResponse.type !== 'basic') {
+            // A page links CDN assets without the crossorigin attribute, which would give an opaque (unreadable, uncacheable)
+            // response. The CDN host answers with Access-Control-Allow-Origin: *, so ask for it as CORS, without credentials.
+            const networkResponse = isCdn ? await fetch(request.url, { mode: 'cors', credentials: 'omit' }) : await fetch(request);
+            // Same origin: basic. CDN origin: cors. Never opaque, never another origin.
+            const cacheableType = isCdn ? 'cors' : 'basic';
+            if (!networkResponse || networkResponse.status !== 200 || networkResponse.type !== cacheableType) {
                 return networkResponse;
             }
 

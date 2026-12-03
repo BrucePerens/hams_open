@@ -12,6 +12,7 @@ const SOURCE = fs
     .replace("__CACHE_NAME__", "odoo-assets-cache-new")
     .replace("__MAX_FILE_SIZE_BYTES__", "1000")
     .replace("__MAX_STORAGE_BYTES__", "5000")
+    .replace("__CDN_ORIGIN__", JSON.stringify("https://static.hams.com"))
     .replace("__TEST_HOOKS_ENABLED__", "false");
 
 /** Loads the worker into a fresh context; returns its context (functions are properties of it) and the listeners it registered. */
@@ -184,6 +185,42 @@ const tests = {
         };
         assert.deepStrictEqual(plain(await activate(["odoo-assets-cache-old"])), [{ type: "NEW_VERSION_INSTALLED" }]);
         assert.deepStrictEqual(await activate([]), []);
+    },
+
+    // [@ANCHOR: caching:js_sw_harness_cdn_assets]
+    async cdn_assets() {
+        const ASSET = "/web/assets/1/aff64b0/web.assets_frontend.min.js";
+        const reply = (type, status = 200) => ({
+            type, status, headers: { get: () => null }, clone() { return this; }, arrayBuffer: async () => new ArrayBuffer(10),
+        });
+        const run = async (pageOrigin, url, response) => {
+            const put = [];
+            const fetched = [];
+            const caches = { match: async () => undefined, open: async () => ({ put: async (req) => put.push(req.url), keys: async () => [] }) };
+            const { listeners, self } = load({ caches, fetch: async (...args) => { fetched.push(args); return response; } });
+            self.location = { origin: pageOrigin };
+            let responded;
+            listeners.fetch({ request: { method: "GET", url, mode: "no-cors", cache: "default" }, respondWith: (promise) => { responded = promise; } });
+            if (responded) await responded;
+            await new Promise((resolve) => setTimeout(resolve, 20));
+            return { intercepted: !!responded, put, fetched };
+        };
+        const cdn = "https://static.hams.com" + ASSET;
+        // A CDN asset is fetched as CORS without credentials and cached.
+        const ok = await run("https://hams.com", cdn, reply("cors"));
+        assert.ok(ok.intercepted);
+        assert.deepStrictEqual(plain(ok.fetched), [[cdn, { mode: "cors", credentials: "omit" }]]);
+        assert.deepStrictEqual(ok.put, [cdn]);
+        // Opaque or non-200 CDN responses are returned but never cached.
+        assert.deepStrictEqual((await run("https://hams.com", cdn, reply("opaque"))).put, []);
+        assert.deepStrictEqual((await run("https://hams.com", cdn, reply("cors", 404))).put, []);
+        // Any other origin is not intercepted at all.
+        const other = await run("https://hams.com", "https://evil.example" + ASSET, reply("cors"));
+        assert.strictEqual(other.intercepted, false);
+        // Same-origin assets keep working: basic responses are cached, cors ones are not.
+        const same = "https://hams.com" + ASSET;
+        assert.deepStrictEqual((await run("https://hams.com", same, reply("basic"))).put, [same]);
+        assert.deepStrictEqual((await run("https://hams.com", same, reply("cors"))).put, []);
     },
 };
 

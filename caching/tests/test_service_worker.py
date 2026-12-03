@@ -102,6 +102,18 @@ class TestServiceWorker(HamsHttpCase):
         self.assertEqual(broken.get.call_count, 1)
         self.assertTrue(broken.get.call_args[0][0].startswith("caching_sw_js_content:"))
 
+    def test_01d_the_worker_is_told_the_cdn_origin(self):
+        # Tests [@ANCHOR: caching:js_sw_cdn_origin]
+        # Tests [@ANCHOR: COMM_caching_sw_serve_route]
+        """The worker caches only the website's own CDN origin besides its own; "" while the CDN is off."""
+        website = self.env["website"].get_current_website()
+        website.write({"cdn_activated": False, "cdn_url": "https://static.example.test"})
+        self.assertIn('const CDN_ORIGIN = "";', self.url_open("/sw.js").content.decode())
+        website.write({"cdn_activated": True})
+        body = self.url_open("/sw.js").content.decode()
+        self.assertIn('const CDN_ORIGIN = "https://static.example.test";', body)
+        self.assertNotIn("__CDN_ORIGIN__", body)
+
     def test_01c_a_template_cached_before_the_deploy_is_not_served(self):
         # Tests [@ANCHOR: COMM_caching_sw_serve_route]
         # The Redis copy of the template is keyed by the template file's modification time, so what an earlier version

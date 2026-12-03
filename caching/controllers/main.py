@@ -1,7 +1,9 @@
 # -*- coding: utf-8 -*-
 # Copyright © HAMS project. AGPL-3.0-or-later.
+import json
 import logging
 import os
+from urllib.parse import urlparse
 from odoo import http, tools
 from odoo.http import request
 import werkzeug.exceptions
@@ -86,6 +88,14 @@ class ServiceWorkerController(http.Controller):
         content = content.replace("__CACHE_NAME__", cache_name)
         content = content.replace("__MAX_FILE_SIZE_BYTES__", str(max_file_size))
         content = content.replace("__MAX_STORAGE_BYTES__", str(quota_mb * 1024 * 1024))
+
+        # The CDN origin whose static assets the worker also caches ("" when the website's CDN is off).
+        cdn_origin = ""
+        if website and website.cdn_activated and website.cdn_url:
+            parsed = urlparse(website.cdn_url)
+            if parsed.scheme == "https" and parsed.netloc:
+                cdn_origin = f"{parsed.scheme}://{parsed.netloc}"
+        content = content.replace("__CDN_ORIGIN__", json.dumps(cdn_origin))
 
         # A real, deliberate per-deployment switch (see security_utils.py's
         # own comment on caching.enable_sw_test_hooks) -- not derived from
