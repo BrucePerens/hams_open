@@ -18,6 +18,22 @@ def page_text(body):
     return re.sub(r"\s+", " ", "".join(wrap.itertext())).strip()
 
 
+def word_on_page(body, word):
+    """`word` when the page's own text has it as a whole word; else the first long lower-case word of a paragraph or list item.
+    A site (hams.com) may replace a page's wording, so a test cannot count on one word being there."""
+    root = html.fromstring(body)
+    wrap = root.get_element_by_id("wrap")
+    for definition in wrap.xpath("//*[contains(concat(' ', normalize-space(@class), ' '), ' glossary-def ')]"):
+        definition.drop_tree()
+    if re.search(r"\b%s\b" % re.escape(word), "".join(wrap.itertext()), re.I):
+        return word
+    for text in wrap.xpath("//p[not(ancestor::a)]/text() | //li[not(ancestor::a)]/text()"):
+        found = re.search(r"\b[a-z]{7,}\b", text)
+        if found:
+            return found.group(0)
+    return word
+
+
 # [@ANCHOR: compliance:glossary_text_check]
 # Verified by [@ANCHOR: test_legal_pages_link_glossary_words_and_keep_their_text]
 def check_glossary_leaves_text_alone(test, url, word, definition="A test definition."):
@@ -38,6 +54,7 @@ def check_glossary_leaves_text_alone(test, url, word, definition="A test definit
         return response.text
 
     plain = fetch([], ("legal-none",))
+    word = word_on_page(plain, word)
     linked = fetch([(word, definition, "")], ("legal-one", url, word))
     test.assertNotIn("glossary-link", plain)
     test.assertIn("glossary-link", linked)
