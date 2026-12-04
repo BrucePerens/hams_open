@@ -81,8 +81,10 @@ class CloudflareConfigManager(models.AbstractModel):
 
         try:
             # Use centralized config utilities instead of manual service environments
+            # Read uncached: _get_system_param is cached for the life of the worker and the write below never clears it, so a cron
+            # worker kept reading its first "0" and purged every ten minutes. The key is whitelisted (checked by the cached reader too).
             last_mtime = int(
-                utils._get_system_param("cloudflare.last_static_mtime", "0")
+                utils._read_system_param("cloudflare.last_static_mtime", "0")
             )
 
             # Any change counts, not only a newer one: a rollback puts older files back (their old mtimes) and a deleted file lowers the
