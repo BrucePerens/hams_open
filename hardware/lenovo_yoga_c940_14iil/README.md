@@ -132,3 +132,28 @@ yoga1 suspended (s2idle) with the lid closed while on AC, cutting off a remote s
 not involved: `sleep-inactive-ac-type` is already `nothing` and no logind idle action is set. The package installs
 `/etc/systemd/logind.conf.d/50-lenovo-yoga-c940-14iil.conf` with `HandleLidSwitchExternalPower=ignore` (and `HandleLidSwitchDocked=ignore`,
 already logind's default) and signals logind to reread it; on battery the lid still suspends. No log out needed.
+
+## Caps Lock inverted after resume: cause and workaround (2026-12-04, yoga1)
+
+After a lid-close s2idle resume on yoga1 (Debian 13, GNOME 48.7 on Wayland) every app typed capitals without Shift and lowercase
+with it. The Caps Lock LED was on; pressing Caps Lock turned it off and the inversion stayed. Kernel evdev was clean (no key held,
+plain KEY_A events); changing `xkb-options` (a keymap reload), Shift taps and `ibus restart` did nothing; logging out and in fixed
+it. So the state is inside the compositor, not the keyboard or the kernel.
+
+What the mutter 48.7 and gnome-shell 48.7 source shows (read, not yet reproduced):
+
+- mutter keeps two xkb states. The backend one (`meta-seat-impl.c`) drives the LED; the Wayland one (`meta-wayland-keyboard.c`)
+  produces the modifiers sent to every Wayland client, and to Xwayland, hence to X clients. Both are rebuilt on a keymap change with
+  their locked/latched modifiers carried over, which is why the keymap reload and Shift taps changed nothing.
+- In a focused text field `meta_display_handle_event` first offers each key event to the input method; if it is "filtered" the
+  event is not shown to the Wayland keyboard state until the shell puts a copy back. gnome-shell sends every key to IBus
+  (`inputMethod.js` `vfunc_filter_key_event`) and puts the copy back only when IBus answers; an error or a cancelled request
+  (`catch` only logs) drops the event for good. The LED toggled (backend), the Wayland state did not: "LED off, clients inverted".
+- Not shown: what made the first reply go missing around the resume. No kernel i8042/atkbd message, no mutter or IBus error and no
+  logind pause appear in the journal around 12:52 (s2idle does not pause the session's devices, so mutter's release/reclaim path is
+  not involved); the Ideapad extra-buttons device and an i8042 scancode replay are not supported by any evidence.
+
+`gnome-shell/yoga-lock-key-bypass@hams.com` (installed to `/usr/share/gnome-shell/extensions/`, enabled by the dconf default
+`enabled-extensions`, active from the next login) makes IBus's `process_key_event_async` answer Caps, Num, Scroll and Shift Lock
+at once with "not handled", so those events never wait on IBus. Plain IBus engines do not use those keys. It is a workaround for the
+suspected cause and has not been tested on a resume: if the bug returns, run `yoga-keyboard-state` while it is present.
