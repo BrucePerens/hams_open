@@ -9,6 +9,12 @@ table inet hams_boundary {
 		elements = { "br-dtdlink" }
 	}
 
+	# source prefixes of our network; the node's own mesh traffic (AREDN routing and services, from the mesh addresses) is not ours and is not held to the allow-list
+	set ham_src {
+		type ipv6_addr;
+		flags interval;
+	}
+
 	chain input {
 		type filter hook input priority 0; policy accept;
 		# the WireGuard overlay terminates here, from the internet side only
@@ -35,19 +41,25 @@ table inet hams_boundary {
 	}
 
 	chain output {
-		# the node's own traffic toward RF is default-deny too: whatever routing decided, only the readable allow-list leaves on an RF interface
+		# whatever routing decided, encrypted traffic never leaves on an RF interface, from anyone
 		type filter hook output priority 0; policy accept;
 		oifname != @rf_ifaces accept
 		oifname @rf_ifaces meta l4proto { esp } counter name refused_encrypted drop
 		oifname @rf_ifaces udp dport { 443, 500, 853, 1194, 4500, 5525, 51820 } counter name refused_encrypted drop
 		oifname @rf_ifaces tcp dport { 22, 443, 465, 853, 993, 995, 1194, 8883 } counter name refused_encrypted drop
-		oifname @rf_ifaces tcp dport { 80, 8443 } accept
-		oifname @rf_ifaces udp dport { 53 } accept
-		oifname @rf_ifaces ct state established,related accept
+		# the node's own mesh traffic (OLSR, Babel, DHCP, NTP, AREDN services) comes from mesh addresses and is plaintext by design: it passes;
+		# traffic from our network's addresses is default-deny beyond the readable allow-list
+		oifname @rf_ifaces ip6 saddr @ham_src goto ham_output
+	}
+
+	chain ham_output {
+		tcp dport { 80, 8443 } accept
+		udp dport { 53 } accept
+		ct state established,related accept
 		# integrity-only IPsec AH, neighbour discovery and ping, and BGP (authenticated by AH)
-		oifname @rf_ifaces meta l4proto { ah, icmp, icmpv6 } accept
-		oifname @rf_ifaces tcp dport 179 accept
-		oifname @rf_ifaces counter name refused_other drop
+		meta l4proto { ah, icmp, icmpv6 } accept
+		tcp dport 179 accept
+		counter name refused_other drop
 	}
 
 	chain forward {
