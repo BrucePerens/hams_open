@@ -64,8 +64,13 @@ class RfRouteTests(unittest.TestCase):
         result, calls = self.run_script("internet", P1 + "\n", iface="wg-hams")
         self.assertFalse([c for c in calls if "default" in c], calls)
         self.assertIn("-6 route replace unreachable %s table 197 metric 4096" % P1, calls)
+
+    def test_tunnel_down_fails_closed_marked_traffic_stays_refused(self):
+        # with the tunnel down the tunnel route goes, but the refusal and the mark rule stay: encrypted traffic never falls back to the RF route
         result, calls = self.run_script("internet", P1 + "\n", iface="wg-hams", action="down")
-        self.assertIn("-6 route del unreachable %s table 197 metric 4096" % P1, calls)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("-6 route del %s dev wg-hams table 197" % P1, calls)
+        self.assertFalse([c for c in calls if "unreachable" in c or c.startswith("-6 rule")], calls)
 
     def test_the_boundary_mark_is_the_one_the_rule_matches(self):
         mark = ham_boundary.DEFAULTS["tunnel_mark"]
