@@ -498,3 +498,15 @@ class TestLegalPagesLinkGlossaryWords(HamsHttpCase):
         for url, word in (("/privacy", "personal information"), ("/cookie-policy", "cookies"), ("/terms", "content")):
             with self.subTest(url=url):
                 check_glossary_leaves_text_alone(self, url, word)
+
+    def test_statement_names_wcag_22_and_says_no_screen_reader_user_has_tested_the_site(self):
+        # Tests [@ANCHOR: COMM_compliance_accessibility_statement_template]
+        # The statement follows docs/compliance/ACCESSIBILITY_CONFORMANCE_REPORT.md: WCAG 2.2, its known failures, and no claim of
+        # testing by people who use assistive technology, which has not happened.
+        view = self.env.ref("compliance.compliance_accessibility_statement_template")
+        text = re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", view.arch_db))
+        self.assertIn("partially conformant with WCAG 2.2 level AA", text)
+        self.assertNotIn("WCAG 2.1", text)
+        self.assertIn("ACCESSIBILITY_CONFORMANCE_REPORT", text)
+        self.assertIn("No person who uses a screen reader", text)
+        self.assertIn("Where the site does not yet meet Level A or AA", text)
