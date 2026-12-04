@@ -34,6 +34,11 @@ class RecordCheckStatusTests(unittest.TestCase):
         gm.record_check_status(client, {"id": 5}, True)  # logged, never raised
         self.assertEqual(client.execute.call_count, 1)
 
+    def test_an_error_that_only_quotes_a_404_is_not_retried_as_write(self):
+        client = mock.MagicMock()
+        client.execute.side_effect = RuntimeError("JSON-2 API Error 500: upstream said JSON-2 API Error 404")
+        gm.record_check_status(client, {"id": 5}, True)
+        self.assertEqual(client.execute.call_count, 1)
 
 if __name__ == "__main__":
     unittest.main()
