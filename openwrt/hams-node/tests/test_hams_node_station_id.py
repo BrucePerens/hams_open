@@ -76,5 +76,25 @@ class StationIdTests(unittest.TestCase):
         self.assertIn("hams-station-id ", SCRIPT.read_text())
 
 
+class InitTests(unittest.TestCase):
+    def start(self, owner):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        root = pathlib.Path(tmp.name)
+        if owner is not None:
+            (root / "owner").write_text(owner)
+        init = pathlib.Path(__file__).resolve().parent.parent / "files" / "etc" / "init.d" / "hams-node-station-id"
+        script = 'procd_open_instance() { echo open >> "$R/log"; }\nprocd_close_instance() { :; }\nprocd_set_param() { echo "$*" >> "$R/log"; }\nlogger() { :; }\n. "%s"\nstart_service' % init
+        subprocess.run(["sh", "-c", script], env=dict(os.environ, R=str(root), HAMS_NODE_OWNER=str(root / "owner")), check=True)
+        return (root / "log").read_text() if (root / "log").exists() else ""
+
+    def test_a_valid_owner_starts_the_service_with_respawn(self):
+        self.assertIn("respawn", self.start("w1aw\n"))
+
+    def test_a_bad_or_missing_owner_starts_nothing_so_respawn_cannot_loop(self):
+        for owner in ("not a call!\n", "\n", None):
+            self.assertEqual(self.start(owner), "", owner)
+
+
 if __name__ == "__main__":
     unittest.main()
