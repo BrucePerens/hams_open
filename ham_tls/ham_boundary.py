@@ -63,8 +63,11 @@ def render_ruleset(config=None):
 
 	chain input {
 		type filter hook input priority 0; policy accept;
-		# the WireGuard overlay terminates here, from the internet side only
+		# the WireGuard overlay terminates here, from the internet side only; and no encrypted service answers an RF client (administer the node over the
+		# hams.com network or its own address off it, never over RF; no exemption)
 		iifname %(mesh)s udp dport %(wg_port)d drop
+		iifname %(mesh)s udp dport %(udp_bad)s counter name refused_encrypted drop
+		iifname %(mesh)s tcp dport %(tcp_bad)s counter name refused_encrypted drop
 	}
 
 	chain steer {
@@ -93,6 +96,9 @@ def render_ruleset(config=None):
 		oifname %(mesh)s meta l4proto %(protos)s counter name refused_encrypted drop
 		oifname %(mesh)s udp dport %(udp_bad)s counter name refused_encrypted drop
 		oifname %(mesh)s tcp dport %(tcp_bad)s counter name refused_encrypted drop
+		# replies from the node's own listeners on those ports carry them as the source port
+		oifname %(mesh)s udp sport %(udp_bad)s counter name refused_encrypted drop
+		oifname %(mesh)s tcp sport %(tcp_bad)s counter name refused_encrypted drop
 		# the node's own mesh traffic (OLSR, Babel, DHCP, NTP, AREDN services) comes from mesh addresses and is plaintext by design: it passes;
 		# traffic from our network's addresses is default-deny beyond the readable allow-list
 		oifname %(mesh)s ip6 saddr @ham_src goto ham_output
@@ -118,6 +124,9 @@ def render_ruleset(config=None):
 		oifname %(mesh)s meta l4proto %(protos)s counter name refused_encrypted drop
 		oifname %(mesh)s udp dport %(udp_bad)s counter name refused_encrypted drop
 		oifname %(mesh)s tcp dport %(tcp_bad)s counter name refused_encrypted drop
+		# replies from the node's own listeners on those ports carry them as the source port
+		oifname %(mesh)s udp sport %(udp_bad)s counter name refused_encrypted drop
+		oifname %(mesh)s tcp sport %(tcp_bad)s counter name refused_encrypted drop
 		# only listed readable or integrity-only services are forwarded; each new flow is logged for station ID
 		oifname %(mesh)s tcp dport %(tcp_ok)s ct state new %(log)s counter name forwarded_to_mesh accept
 		oifname %(mesh)s udp dport %(udp_ok)s ct state new %(log)s counter name forwarded_to_mesh accept

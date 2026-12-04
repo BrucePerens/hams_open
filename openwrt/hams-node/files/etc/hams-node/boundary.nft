@@ -17,8 +17,11 @@ table inet hams_boundary {
 
 	chain input {
 		type filter hook input priority 0; policy accept;
-		# the WireGuard overlay terminates here, from the internet side only
+		# the WireGuard overlay terminates here, from the internet side only; and no encrypted service answers an RF client (administer the node over the
+		# hams.com network or its own address off it, never over RF; no exemption)
 		iifname @rf_ifaces udp dport 51820 drop
+		iifname @rf_ifaces udp dport { 443, 500, 853, 1194, 4500, 5525, 51820 } counter name refused_encrypted drop
+		iifname @rf_ifaces tcp dport { 22, 443, 465, 853, 993, 995, 1194, 8883 } counter name refused_encrypted drop
 	}
 
 	chain steer {
@@ -47,6 +50,9 @@ table inet hams_boundary {
 		oifname @rf_ifaces meta l4proto { esp } counter name refused_encrypted drop
 		oifname @rf_ifaces udp dport { 443, 500, 853, 1194, 4500, 5525, 51820 } counter name refused_encrypted drop
 		oifname @rf_ifaces tcp dport { 22, 443, 465, 853, 993, 995, 1194, 8883 } counter name refused_encrypted drop
+		# replies from the node's own listeners on those ports carry them as the source port
+		oifname @rf_ifaces udp sport { 443, 500, 853, 1194, 4500, 5525, 51820 } counter name refused_encrypted drop
+		oifname @rf_ifaces tcp sport { 22, 443, 465, 853, 993, 995, 1194, 8883 } counter name refused_encrypted drop
 		# the node's own mesh traffic (OLSR, Babel, DHCP, NTP, AREDN services) comes from mesh addresses and is plaintext by design: it passes;
 		# traffic from our network's addresses is default-deny beyond the readable allow-list
 		oifname @rf_ifaces ip6 saddr @ham_src goto ham_output
@@ -72,6 +78,9 @@ table inet hams_boundary {
 		oifname @rf_ifaces meta l4proto { esp } counter name refused_encrypted drop
 		oifname @rf_ifaces udp dport { 443, 500, 853, 1194, 4500, 5525, 51820 } counter name refused_encrypted drop
 		oifname @rf_ifaces tcp dport { 22, 443, 465, 853, 993, 995, 1194, 8883 } counter name refused_encrypted drop
+		# replies from the node's own listeners on those ports carry them as the source port
+		oifname @rf_ifaces udp sport { 443, 500, 853, 1194, 4500, 5525, 51820 } counter name refused_encrypted drop
+		oifname @rf_ifaces tcp sport { 22, 443, 465, 853, 993, 995, 1194, 8883 } counter name refused_encrypted drop
 		# only listed readable or integrity-only services are forwarded; each new flow is logged for station ID
 		oifname @rf_ifaces tcp dport { 80, 8443 } ct state new log prefix "hams-station-id " counter name forwarded_to_mesh accept
 		oifname @rf_ifaces udp dport { 53 } ct state new log prefix "hams-station-id " counter name forwarded_to_mesh accept
