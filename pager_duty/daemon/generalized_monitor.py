@@ -235,6 +235,31 @@ MAX_CHECK_BODY_BYTES = 1 << 20
 # A log-tail check reads one line at a time; a log that writes megabytes with no newline is read in pieces of this size
 # instead of being held in memory (and scrubbed, and sent to Odoo) whole.
 MAX_LOG_LINE_CHARS = 64 * 1024
+# How much of the end of one piece is searched again with the next, so a pattern that straddles two pieces is found.
+LOG_LINE_OVERLAP_CHARS = 4096
+
+
+# [@ANCHOR: pager_duty:read_log_line]
+# Verified by [@ANCHOR: pager_duty:test_log_tail_long_line]
+def read_log_line(f, pattern):
+    """Reads one whole line from `f` in pieces of MAX_LOG_LINE_CHARS, so a line with no newline never sits in memory whole.
+    Returns (head, matched): the first MAX_LOG_LINE_CHARS of the line, and whether `pattern` (may be None) matches anywhere in it,
+    also across a piece boundary. head is "" at end of file. A line is one alert, however long it is."""
+    head, tail, matched = "", "", False
+    while True:
+        piece = f.readline(MAX_LOG_LINE_CHARS)
+        if not piece:
+            break
+        if not head:
+            head = piece
+        elif len(head) < MAX_LOG_LINE_CHARS:
+            head = (head + piece)[:MAX_LOG_LINE_CHARS]
+        if pattern and not matched:
+            matched = bool(pattern.search(tail + piece))
+        tail = piece[-LOG_LINE_OVERLAP_CHARS:]
+        if piece.endswith("\n"):
+            break
+    return head, matched
 
 
 # [@ANCHOR: pager_duty:proxy_retry_delay]
@@ -2474,11 +2499,11 @@ def log_tail_thread(client, check):
                 if stat_obj.st_size < f.tell():
                     # Truncated in place (copytruncate rotation): same inode, so read again from the start.
                     f.seek(0, 0)
-                line = f.readline(MAX_LOG_LINE_CHARS)
+                line, matched = read_log_line(f, pattern)
                 if not line:
                     time.sleep(0.5)  # audit-ignore-sleep
                     continue
-                if pattern and pattern.search(line):
+                if matched:
                     if time.time() - thread_start_time < grace:
                         logger.info(
                             f"[{name}] Suppressed log alert during grace period."
