@@ -190,9 +190,16 @@ hamlan_lan() {
 	return 0
 }
 
+# Part 97: the node's own /60 is the source set the boundary holds to the allow-list on the node's output (no table yet is fine: the init loads it at boot)
+boundary_prefix() {
+	p=$(uci -q get hams_node.main.prefix60 2>/dev/null)
+	[ -z "$p" ] || nft add element inet hams_boundary ham_src "{ $p }" 2>/dev/null
+	return 0
+}
+
 if [ "$1" = render ]; then render; exit $?; fi
 if [ "$1" = remove ]; then remove; exit $?; fi
 on || { remove; exit $?; }
 batch=$(render) || exit 1
 [ -n "$batch" ] || exit 0
-printf '%s\n' "$batch" | uci batch && uci commit firewall && commit_net && hamlan_lan
+printf '%s\n' "$batch" | uci batch && uci commit firewall && commit_net && hamlan_lan && boundary_prefix

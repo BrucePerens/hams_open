@@ -189,6 +189,11 @@ class RemoveTests(unittest.TestCase):
         self.assertEqual(env.run(SBIN / "hams-node-fw", "ensure", "wg-hams").returncode, 0)
         self.assertEqual(env.read("nftcalls"), ['add element inet hams_boundary rf_ifaces { "wlan0-mesh" }'])
 
+    def test_apply_adds_the_nodes_prefix_to_the_boundary_source_set(self):
+        env = Env(self, prefix60="2001:db8:ab40:10::/60")
+        self.assertEqual(env.run(SBIN / "hams-node-fw", "apply").returncode, 0)
+        self.assertIn("add element inet hams_boundary ham_src { 2001:db8:ab40:10::/60 }", env.read("nftcalls"))
+
     def test_no_forwarding_from_the_lan_or_the_tunnel_to_rf_is_rendered(self):
         # LAN hosts reach RF only if the member adds a forwarding; the boundary then applies to it whatever the source (ham_boundary forward chain)
         lines = Env(self).run(SBIN / "hams-node-fw", "render").stdout.splitlines()

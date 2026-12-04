@@ -12,6 +12,7 @@ DEFAULTS = {
     "ham_tls_port": 8443,  # integrity-only TLS (ham_tls); suite enforced by the proxy, never offered encrypted
     "plain_tcp_ports": [80],  # readable protocols allowed toward the mesh
     "plain_udp_ports": [53],
+    "ham_prefixes": [],  # IPv6 prefixes of our network (the node's /60): only packets from these are held to the allow-list on the node's own output; hams-node-fw/boundary init add the node's prefix at run time
     "tunnel_mark": 0x97,  # fwmark put on end-to-end encrypted traffic: `ip rule fwmark` sends it to the tunnel-only table (hams-node-rf-route)
     "nflog_group": 97,  # station-identification consumer reads this group (openwrt/hams-node hams-node-station-id)
     "log_backend": "nflog",  # "syslog" for images without nfnetlink_log (AREDN 4.26.10.0 x86-64 has only nf_log_syslog)
@@ -38,6 +39,7 @@ def render_ruleset(config=None):
     names = [cfg["mesh_if"]] if isinstance(cfg["mesh_if"], str) else list(cfg["mesh_if"])
     elements = "\n\t\telements = { %s }" % ", ".join('"%s"' % n for n in sorted(set(names))) if names else ""
     mesh = "@rf_ifaces"
+    prefixes = "\n\t\telements = { %s }" % ", ".join(sorted(set(cfg["ham_prefixes"]))) if cfg["ham_prefixes"] else ""
     udp_bad = set(ENCRYPTED_UDP) | {int(cfg["wg_port"])}
     tcp_bad = set(ENCRYPTED_TCP)
     tcp_ok = set(cfg["plain_tcp_ports"]) | {cfg["ham_tls_port"]}
@@ -51,6 +53,12 @@ def render_ruleset(config=None):
 	# every RF-facing interface; the first rules of each chain apply to exactly these (hams-node-fw ensure -r adds a radio when it is found)
 	set rf_ifaces {
 		type ifname;%(elements)s
+	}
+
+	# source prefixes of our network; the node's own mesh traffic (AREDN routing and services, from the mesh addresses) is not ours and is not held to the allow-list
+	set ham_src {
+		type ipv6_addr;
+		flags interval;%(prefixes)s
 	}
 
 	chain input {
@@ -79,19 +87,25 @@ def render_ruleset(config=None):
 	}
 
 	chain output {
-		# the node's own traffic toward RF is default-deny too: whatever routing decided, only the readable allow-list leaves on an RF interface
+		# whatever routing decided, encrypted traffic never leaves on an RF interface, from anyone
 		type filter hook output priority 0; policy accept;
 		oifname != %(mesh)s accept
 		oifname %(mesh)s meta l4proto %(protos)s counter name refused_encrypted drop
 		oifname %(mesh)s udp dport %(udp_bad)s counter name refused_encrypted drop
 		oifname %(mesh)s tcp dport %(tcp_bad)s counter name refused_encrypted drop
-		oifname %(mesh)s tcp dport %(tcp_ok)s accept
-		oifname %(mesh)s udp dport %(udp_ok)s accept
-		oifname %(mesh)s ct state established,related accept
+		# the node's own mesh traffic (OLSR, Babel, DHCP, NTP, AREDN services) comes from mesh addresses and is plaintext by design: it passes;
+		# traffic from our network's addresses is default-deny beyond the readable allow-list
+		oifname %(mesh)s ip6 saddr @ham_src goto ham_output
+	}
+
+	chain ham_output {
+		tcp dport %(tcp_ok)s accept
+		udp dport %(udp_ok)s accept
+		ct state established,related accept
 		# integrity-only IPsec AH, neighbour discovery and ping, and BGP (authenticated by AH)
-		oifname %(mesh)s meta l4proto { ah, icmp, icmpv6 } accept
-		oifname %(mesh)s tcp dport 179 accept
-		oifname %(mesh)s counter name refused_other drop
+		meta l4proto { ah, icmp, icmpv6 } accept
+		tcp dport 179 accept
+		counter name refused_other drop
 	}
 
 	chain forward {
@@ -111,7 +125,7 @@ def render_ruleset(config=None):
 	}
 }
 """ % {
-        "mesh": mesh, "elements": elements, "mark": int(cfg["tunnel_mark"]), "wg_port": int(cfg["wg_port"]), "log": log,
+        "mesh": mesh, "elements": elements, "prefixes": prefixes, "mark": int(cfg["tunnel_mark"]), "wg_port": int(cfg["wg_port"]), "log": log,
         "protos": "{ %s }" % ", ".join(ENCRYPTED_PROTOCOLS), "udp_bad": _ports(udp_bad), "tcp_bad": _ports(tcp_bad),
         "tcp_ok": _ports(tcp_ok), "udp_ok": _ports(cfg["plain_udp_ports"]),
     }

@@ -109,6 +109,57 @@ class BoundaryTests(unittest.TestCase):
     def test_other_interfaces_are_not_filtered(self):
         self.assertIn('oifname != @rf_ifaces accept', chain(self.text, "forward"))
 
+    def test_rf_interfaces_come_from_config_as_a_set_the_rules_share(self):
+        # Tests [@ANCHOR: ham_boundary:render_ruleset]
+        self.assertIn('elements = { "br-dtdlink" }', self.text)
+        text = ham_boundary.render_ruleset({"mesh_if": ["wlan0-mesh", "br-dtdlink", "wlan1-mesh"]})
+        self.assertIn('elements = { "br-dtdlink", "wlan0-mesh", "wlan1-mesh" }', text)
+        self.assertEqual(ham_boundary.render_ruleset({"mesh_if": "wlan0-mesh"}).count("wlan0-mesh"), 1)
+        self.assertIn("set rf_ifaces {", ham_boundary.render_ruleset({"mesh_if": []}))  # radios are added at run time (hams-node-fw ensure -r)
+
+    def test_quic_and_other_encrypted_udp_are_dropped_by_name_and_steered_to_the_tunnel(self):
+        for port in (443, 853):
+            verdict, line = first_match(self.text, "udp", port)
+            self.assertEqual(verdict, "drop", port)
+            self.assertIn("refused_encrypted", line)
+            self.assertRegex(chain(self.text, "steer"), r"udp dport \{[^}]*\b%d\b[^}]*\} meta mark set 151" % port)
+
+    def test_a_lan_host_forwarded_toward_rf_meets_the_same_allow_list(self):
+        # Tests [@ANCHOR: ham_boundary:render_ruleset]
+        fwd = chain(self.text, "forward")
+        self.assertNotIn("iifname", fwd)  # the source side does not matter: LAN, hamlan, the tunnel
+        for flow, verdict in (({"proto": "tcp", "dport": 80, "new": True}, "forward"), ({"proto": "udp", "dport": 443, "new": True}, "refused_encrypted"),
+                              ({"proto": "udp", "dport": 4433, "new": True}, "refused_other"), ({"proto": "tcp", "dport": 5222, "new": True}, "refused_other")):
+            self.assertEqual(evaluate(self.text, dict(flow, to_rf=True)), verdict, flow)
+        self.assertEqual(evaluate(self.text, {"to_rf": False, "proto": "udp", "dport": 4433, "new": True}), "forward")
+
+    def test_the_nodes_output_toward_rf_is_default_deny_only_for_our_network_addresses(self):
+        # Tests [@ANCHOR: ham_boundary:render_ruleset]
+        out = chain(self.text, "output")
+        self.assertIn("oifname != @rf_ifaces accept", out)
+        self.assertIn("oifname @rf_ifaces ip6 saddr @ham_src goto ham_output", out)
+        ham = [ln.strip() for ln in chain(self.text, "ham_output").splitlines() if ln.strip() and not ln.strip().startswith("#")]
+        self.assertTrue(ham[-1].endswith("counter name refused_other drop"))
+        for allowed in ("tcp dport { 80, 8443 } accept", "udp dport { 53 } accept", "ct state established,related accept", "tcp dport 179 accept", "meta l4proto { ah, icmp, icmpv6 } accept"):
+            self.assertIn(allowed, ham)
+        self.assertNotRegex("\n".join(ham), r"udp dport \{[^}]*\b443\b[^}]*\} accept")  # QUIC from our network is refused
+
+    def test_aredn_own_traffic_is_not_held_to_the_allow_list_but_encrypted_ports_still_are(self):
+        # Tests [@ANCHOR: ham_boundary:render_ruleset]
+        out = chain(self.text, "output")
+        # OLSR 698, Babel 6696, DHCP 67/68, NTP 123 and other AREDN plaintext: never named, never dropped; the chain policy accepts them
+        self.assertNotRegex(out, r"\b(698|6696|67|68|123)\b")
+        self.assertIn("policy accept", out)
+        lines = [ln.strip() for ln in out.splitlines() if ln.strip().startswith("oifname")]
+        self.assertEqual(len(lines), 5)
+        self.assertEqual(lines[-1], "oifname @rf_ifaces ip6 saddr @ham_src goto ham_output")  # the only other restriction is scoped to our addresses
+        self.assertTrue(all("refused_encrypted" in ln for ln in lines[1:-1]))  # encrypted ports are dropped for everyone
+
+    def test_our_prefixes_are_rendered_into_the_source_set(self):
+        text = ham_boundary.render_ruleset({"ham_prefixes": ["2001:db8:ab50::/60", "2001:db8:ab40::/60"]})
+        self.assertIn("elements = { 2001:db8:ab40::/60, 2001:db8:ab50::/60 }", text)
+        self.assertIn("flags interval;", self.text)
+
     def test_syslog_backend_has_no_nflog_group(self):
         text = ham_boundary.render_ruleset({"log_backend": "syslog"})
         self.assertNotIn("log group", text)
