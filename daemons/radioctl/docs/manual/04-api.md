@@ -133,6 +133,8 @@ pub struct RigOptions {
     pub max_transmit: Duration,
     pub heartbeat: Option<Duration>,
     pub control_lines: Option<Arc<dyn ControlLines>>,
+    pub cw_wpm: u32,
+    pub cw_hang: Duration,
 }
 
 pub struct PollConfig {
@@ -147,7 +149,7 @@ pub struct PollConfig {
 
 Defaults: queue of 64, 2 second deadline, polling on (fast fields 250 ms to 2 s, meters 1 s to 5 s, the
 PTT state at least every 2 s whatever the traffic),
-an event-stream buffer of 64 per subscriber, a scope-frame buffer of 16 per subscriber, a 180 second transmit limit (`DEFAULT_MAX_TRANSMIT`), no heartbeat, no link watch (`link_watch`: a serial link's `watch()`, chapter [5](05-transports.md), so the actor follows the port across a reconnect and unkeys when it is back).
+an event-stream buffer of 64 per subscriber, a scope-frame buffer of 16 per subscriber, a 180 second transmit limit (`DEFAULT_MAX_TRANSMIT`), no heartbeat, a `cw_wpm` of `DEFAULT_CW_WPM` and a `cw_hang` of `DEFAULT_CW_HANG` (the keyer speed and break-in hang time used to estimate how long a `SendCw` lasts; set `cw_wpm` to the keyer's real speed, since a figure higher than the real one is unsafe), no link watch (`link_watch`: a serial link's `watch()`, chapter [5](05-transports.md), so the actor follows the port across a reconnect and unkeys when it is back).
 
 ## Rig handles
 
