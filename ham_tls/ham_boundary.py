@@ -117,6 +117,9 @@ def render_ruleset(config=None):
 	chain forward {
 		type filter hook forward priority -10; policy accept;
 		oifname != %(mesh)s accept
+		# AREDN mesh transit (in on RF, out on RF, neither from nor to our /60) is other people's traffic and passes untouched
+		iifname %(mesh)s oifname %(mesh)s meta nfproto ipv4 accept
+		iifname %(mesh)s oifname %(mesh)s meta nfproto ipv6 ip6 saddr != @ham_src ip6 daddr != @ham_src accept
 		# encrypted traffic never leaves toward RF
 		oifname %(mesh)s meta l4proto %(protos)s counter name refused_encrypted drop
 		oifname %(mesh)s udp dport %(udp_bad)s counter name refused_encrypted drop

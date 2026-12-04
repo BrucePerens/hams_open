@@ -71,6 +71,9 @@ table inet hams_boundary {
 	chain forward {
 		type filter hook forward priority -10; policy accept;
 		oifname != @rf_ifaces accept
+		# AREDN mesh transit (in on RF, out on RF, neither from nor to our /60) is other people's traffic and passes untouched
+		iifname @rf_ifaces oifname @rf_ifaces meta nfproto ipv4 accept
+		iifname @rf_ifaces oifname @rf_ifaces meta nfproto ipv6 ip6 saddr != @ham_src ip6 daddr != @ham_src accept
 		# encrypted traffic never leaves toward RF
 		oifname @rf_ifaces meta l4proto { esp } counter name refused_encrypted drop
 		oifname @rf_ifaces udp dport { 443, 500, 853, 1194, 4500, 5525, 51820 } counter name refused_encrypted drop

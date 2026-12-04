@@ -15,7 +15,7 @@ def chain(text, name):
 
 
 def to_mesh(text):
-    return [line.strip() for line in chain(text, "forward").splitlines() if 'oifname @rf_ifaces' in line]
+    return [line.strip() for line in chain(text, "forward").splitlines() if line.strip().startswith('oifname @rf_ifaces')]
 
 
 def first_match(text, proto, port):
@@ -160,12 +160,33 @@ class BoundaryTests(unittest.TestCase):
 
     def test_a_lan_host_forwarded_toward_rf_meets_the_same_allow_list(self):
         # Tests [@ANCHOR: ham_boundary:render_ruleset]
-        fwd = chain(self.text, "forward")
-        self.assertNotIn("iifname", fwd)  # the source side does not matter: LAN, hamlan, the tunnel
-        for flow, verdict in (({"proto": "tcp", "dport": 80, "new": True}, "forward"), ({"proto": "udp", "dport": 443, "new": True}, "refused_encrypted"),
-                              ({"proto": "udp", "dport": 4433, "new": True}, "refused_other"), ({"proto": "tcp", "dport": 5222, "new": True}, "refused_other")):
-            self.assertEqual(evaluate(self.text, dict(flow, to_rf=True)), verdict, flow)
+        # Bruce 2026-12-04 (explain gap E10): AREDN mesh transit (RF in, RF out, not ours) is exempt; traffic from our side is still held to the list.
+        for src in ("lan", "tunnel", "ours"):
+            for flow, verdict in (({"proto": "tcp", "dport": 80, "new": True}, "forward"), ({"proto": "tcp", "dport": 443, "new": True}, "refused_encrypted"),
+                                  ({"proto": "udp", "dport": 4433, "new": True}, "refused_other"), ({"proto": "tcp", "dport": 5222, "new": True}, "refused_other")):
+                self.assertEqual(evaluate(self.text, dict(flow, to_rf=True, src=src)), verdict, (src, flow))
         self.assertEqual(evaluate(self.text, {"to_rf": False, "proto": "udp", "dport": 4433, "new": True}), "forward")
+
+    def test_mesh_transit_rf_to_rf_passes_untouched(self):
+        # Tests [@ANCHOR: ham_boundary:render_ruleset]
+        # Bruce 2026-12-04, explain gap E10: "Exempt mesh transit."
+        for flow in ({"proto": "tcp", "dport": 443}, {"proto": "tcp", "dport": 22}, {"proto": "udp", "dport": 51820}, {"proto": "esp"}, {"proto": "tcp", "dport": 5222}):
+            self.assertEqual(evaluate(self.text, dict(flow, to_rf=True, src="rf", new=True)), "forward", flow)
+            self.assertEqual(evaluate(self.text, dict(flow, to_rf=True, src="rf", new=True, v4=True)), "forward", flow)
+        # a packet from RF addressed to or from the node's /60 is not transit
+        self.assertEqual(evaluate(self.text, {"proto": "tcp", "dport": 443, "to_rf": True, "src": "rf", "new": True, "ours": True}), "refused_encrypted")
+
+    def test_lan_to_rf_https_is_dropped_and_port_80_is_allowed_and_logged(self):
+        # Tests [@ANCHOR: ham_boundary:render_ruleset]
+        self.assertEqual(evaluate(self.text, {"proto": "tcp", "dport": 443, "to_rf": True, "src": "lan", "new": True}), "refused_encrypted")
+        verdict, line = first_match(self.text, "tcp", 80)
+        self.assertEqual(verdict, "accept")
+        self.assertIn("log group 97 prefix", line)
+
+    def test_tunnel_to_rf_is_still_filtered(self):
+        # Tests [@ANCHOR: ham_boundary:render_ruleset]
+        self.assertEqual(evaluate(self.text, {"proto": "tcp", "dport": 22, "to_rf": True, "src": "tunnel", "new": True}), "refused_encrypted")
+        self.assertEqual(evaluate(self.text, {"proto": "tcp", "dport": 5222, "to_rf": True, "src": "tunnel", "new": True}), "refused_other")
 
     def test_the_nodes_output_toward_rf_is_default_deny_only_for_our_network_addresses(self):
         # Tests [@ANCHOR: ham_boundary:render_ruleset]
@@ -212,6 +233,10 @@ def evaluate(text, flow):
         return "forward"
     for line in chain(text, "forward").splitlines():
         line = line.strip()
+        if line.startswith('iifname @rf_ifaces oifname @rf_ifaces '):  # mesh transit exemption (explain gap E10)
+            if flow.get("src") == "rf" and (flow.get("v4") or not flow.get("ours")) and ("nfproto ipv4" in line) == bool(flow.get("v4")):
+                return "forward"
+            continue
         if not line.startswith('oifname @rf_ifaces '):
             continue
         rest = line.split(None, 2)[2]
