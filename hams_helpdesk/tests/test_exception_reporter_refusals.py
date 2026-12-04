@@ -128,3 +128,18 @@ class TestTicketGuards(HamsTransactionCase):
         with self.assertRaises(AccessError):
             csam.with_user(self.manager).action_ncmec_mark_report_filed_manually()
         self.assertEqual(csam.ncmec_report_state, "not_reported")
+
+
+@tagged("post_install", "-at_install", "standard")
+class TestPreDispatchWithoutRoute(HamsTransactionCase):
+    def test_pre_dispatch_with_no_matched_route_records_nothing(self):
+        # Tests [@ANCHOR: hams_helpdesk:exc_ir_http_pre_dispatch]
+        from odoo.addons.http_routing.models.ir_http import IrHttp as IrHttpRouting
+        from odoo.addons.hams_helpdesk.models.ir_http_exception import ROUTE_RULE_KEY
+
+        self.safe_patch_object(IrHttpRouting, "_pre_dispatch")
+        environ = {}
+        request = self.safe_patch("odoo.addons.hams_helpdesk.models.ir_http_exception.request")
+        request.httprequest.environ = environ
+        self.env["ir.http"]._pre_dispatch(None, {})
+        self.assertNotIn(ROUTE_RULE_KEY, environ)
