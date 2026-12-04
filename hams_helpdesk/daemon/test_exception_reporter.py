@@ -379,7 +379,7 @@ class ReportExceptionTests(unittest.TestCase):
     def test_the_report_carries_the_frames_and_not_the_message_or_locals(self):
         # Tests [@ANCHOR: hams_helpdesk:daemon_frames_only]
         try:
-            secret = "member-data-123"  # noqa: F841
+            secret = "member-data-123"; self.assertTrue(secret)
             raise ValueError("secret text in the message")
         except ValueError as caught:
             text = er.frames_only(caught)
