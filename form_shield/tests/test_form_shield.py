@@ -34,6 +34,17 @@ class TestFormShield(HamsTransactionCase):
         rows = self.env["form.shield.rejection"].search([("form_id", "=", form_id)])
         return {row.reason: row.count for row in rows}
 
+    def test_refuse_counts_a_callers_own_refusal_and_returns_its_verdict(self):
+        # Tests [@ANCHOR: form_shield:refuse]
+        # Tests [@ANCHOR: form_shield:rejection_name]
+        first = self.shield.refuse("contact", "caller_reason")
+        self.assertEqual(first, shield_module.Verdict(False, shield_module.RETRY, "caller_reason"))
+        second = self.shield.refuse("contact", "caller_reason", shield_module.LIMITED)
+        self.assertEqual(second, shield_module.Verdict(False, shield_module.LIMITED, "caller_reason"))
+        self.assertEqual(self.counters()["caller_reason"], 2)
+        row = self.env["form.shield.rejection"].search([("form_id", "=", "contact"), ("reason", "=", "caller_reason")])
+        self.assertEqual(row.name, "%s contact caller_reason" % row.day)
+
     # [@ANCHOR: form_shield:test_check_accepts_a_solved_challenge_once]
     def test_check_accepts_a_solved_challenge_once(self):
         # Tests [@ANCHOR: form_shield:redis_connection]
