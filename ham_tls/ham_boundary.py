@@ -13,7 +13,7 @@ DEFAULTS = {
     "plain_tcp_ports": [80],  # readable protocols allowed toward the mesh
     "plain_udp_ports": [53],
     "tunnel_mark": 0x97,  # fwmark put on end-to-end encrypted traffic: `ip rule fwmark` sends it to the tunnel-only table (hams-node-rf-route)
-    "nflog_group": 97,  # station-identification consumer reads this group (ham_policy.log_connection)
+    "nflog_group": 97,  # station-identification consumer reads this group (openwrt/hams-node hams-node-station-id)
     "log_backend": "nflog",  # "syslog" for images without nfnetlink_log (AREDN 4.26.10.0 x86-64 has only nf_log_syslog)
 }
 # Encrypted protocols that are dropped by name in addition to the default drop, so the counter says why.

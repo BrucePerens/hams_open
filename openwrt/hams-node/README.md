@@ -149,6 +149,10 @@ enrolled device token (`/etc/hams-node/device_token`, mode 0600) over HTTPS. ham
 `<host>.<mesh>.<callsign>.ham` and drops them 24 hours after the reports stop. Exit codes: 0 reported, 1 refused or not
 enrolled, 3 token revoked, 4 hams.com unreachable (cron retries).
 
+## Station-identification record (`hams-node-station-id`, separate package)
+
+Part 97.119: `ham_boundary` logs each new flow toward RF with the prefix `hams-station-id ` (nflog group 97, or the kernel log when the image has no `nfnetlink_log`; with nflog run ulogd2 to write group 97 to the system log). `hams-node-station-id` reads `logread -f` and appends `TIME CALLSIGN SRC -> DST PROTO/PORT` to `/var/log/hams-station-id.log` (one `.1` file kept at 256 KiB). The callsign is the enrolled owner's (`/etc/hams-node/owner`); without it the init script does nothing and the tool exits 1. Tests: `tests/test_hams_node_station_id.py`.
+
 ## Per-peer traffic totals (`hams-node-traffic`, separate package)
 
 `hams-node-traffic start` adds an hourly cron line that runs `hams-node-traffic run`: it reads `wg show IFACE transfer` (default
