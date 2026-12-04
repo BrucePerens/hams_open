@@ -73,6 +73,14 @@ class BoundaryLoaderTests(unittest.TestCase):
         self.assertIn("init.d/hams-node-boundary", mk)
         self.assertIn("postinst", mk)
 
+    def test_the_firewall_package_pulls_the_boundary_in(self):
+        # hams-node-fw is the registry of RF interfaces and adds each radio to this table's set; installing it without the table
+        # left the hamrf zone with no encrypted-traffic drop, allow-list or station-ID log toward RF
+        mk = (HERE.parent / "pkg" / "hams-node-fw.mk").read_text()
+        depends = [line for line in mk.splitlines() if line.strip().startswith("DEPENDS:=")]
+        self.assertEqual(len(depends), 1)
+        self.assertIn("+hams-node-boundary", depends[0].split())
+
 
 if __name__ == "__main__":
     unittest.main()
