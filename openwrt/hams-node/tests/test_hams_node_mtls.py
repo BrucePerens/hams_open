@@ -182,11 +182,26 @@ class MtlsTests(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertTrue((self.state / "mtls" / "crls.pem").stat().st_size > 0, "the verify CGI reads it")
 
-    def test_an_expired_crl_is_not_accepted(self):
+    def test_an_expired_crl_is_stored_as_the_last_known_list_when_none_is_held(self):
+        # Bruce 2026-12-04: a list past its nextUpdate is still the newest the node has; it is kept and enforced
         self.enrolled()
         (self.fake / "crl.der").write_bytes(gencrl(self.root / "ca", 1))
         time.sleep(2)
-        self.assertEqual(self.run_script("crl").returncode, 1)
+        result = self.run_script("crl")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertTrue((self.state / "mtls" / "identity.crl").stat().st_size > 0)
+        self.assertIn("days old", result.stderr, "the age of the list is logged")
+
+    def test_an_older_crl_number_never_replaces_a_newer_one(self):
+        self.enrolled()
+        older = gencrl(self.root / "ca")
+        (self.fake / "crl.der").write_bytes(gencrl(self.root / "ca"))
+        self.assertEqual(self.run_script("crl").returncode, 0)
+        held = (self.state / "mtls" / "identity.crl").read_bytes()
+        (self.fake / "crl.der").write_bytes(older)
+        result = self.run_script("crl")
+        self.assertEqual(result.returncode, 1)
+        self.assertEqual((self.state / "mtls" / "identity.crl").read_bytes(), held, result.stderr)
 
     def test_a_crl_signed_by_another_ca_is_refused_and_not_used(self):
         self.enrolled()
