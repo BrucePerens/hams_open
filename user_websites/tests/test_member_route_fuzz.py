@@ -131,8 +131,8 @@ class TestUserWebsitesMemberRouteFuzz(HamsHttpCase):
         self.assertTrue(post.active)
         self.assertEqual(post.name, "Two post")
         self.assertEqual(self.env["website.page"].search_count([("name", "=", "Hijacked")]), 0)
-        for path in (f"/my/site/fuzztwo", f"/my/site/fuzztwo/page/{page.id}", f"/my/site/fuzzone/page/{page.id}",
-                     f"/my/site/fuzzone/page/new?x=1", f"/blog_post/edit/{post.id}"):
+        for path in ("/my/site/fuzztwo", f"/my/site/fuzztwo/page/{page.id}", f"/my/site/fuzzone/page/{page.id}",
+                     "/my/site/fuzzone/page/new?x=1", f"/blog_post/edit/{post.id}"):
             body = self.url_open(path, allow_redirects=True).text
             self.assertNotIn("Two About", body, path)
             self.assertNotIn("<p>two</p>", body, path)
