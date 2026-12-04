@@ -82,6 +82,7 @@ from . import test_template_literals_translatable
 
 from . import test_report_form_autocomplete
 
+from . import test_privacy_routes_access
 from .open_source_defaults import pin_package
 
 pin_package(__name__)
