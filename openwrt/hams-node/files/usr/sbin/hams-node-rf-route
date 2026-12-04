@@ -4,7 +4,7 @@
 # RF-first routing on the node: routes to the prefixes in PREFIXES_FILE (one per line; '#' comments) over an "rf" link get metric 100,
 # over an "internet" (WireGuard) link metric 200, so the RF route wins while it exists and the tunnel is the automatic backup.
 # Part 97: traffic that is encrypted end to end must never be steered onto RF. ham_boundary marks it (fwmark 151, 0x97); a rule at priority 89
-# sends marked packets to table 197, which holds the tunnel routes only, so a marked packet never takes the RF route. Nothing is done
+# sends marked packets to table 197, which holds the tunnel routes and an unreachable default, so a marked packet never takes the RF route. Nothing is done
 # for an empty prefix list (inert while the /40 is unset: the registry then lists no prefixes).
 set -u
 
@@ -49,6 +49,8 @@ while read -r prefix extra; do
 done < "$file"
 [ $seen = 1 ] && [ "$type" = internet ] && {
 	ip -6 rule del fwmark $MARK lookup $TUNNEL_TABLE priority 89 2>/dev/null
+	# table 197 ends in unreachable: a marked packet with no tunnel route is refused, never sent on to the main table's RF route
+	[ "$action" = apply ] && { ip -6 route replace unreachable default table $TUNNEL_TABLE || status=1; } || ip -6 route del unreachable default table $TUNNEL_TABLE 2>/dev/null
 	[ "$action" = apply ] && { ip -6 rule add fwmark $MARK lookup $TUNNEL_TABLE priority 89 || status=1; }
 }
 exit $status
