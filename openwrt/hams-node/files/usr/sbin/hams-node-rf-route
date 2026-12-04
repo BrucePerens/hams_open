@@ -47,11 +47,12 @@ while read -r prefix extra; do
 		else
 			ip -6 route del "$prefix" dev "$iface" metric $TUNNEL_METRIC 2>/dev/null
 			ip -6 route del "$prefix" dev "$iface" table $TUNNEL_TABLE 2>/dev/null
-			ip -6 route del unreachable "$prefix" table $TUNNEL_TABLE metric $REFUSE_METRIC 2>/dev/null
+			# the refusal in table 197 stays: with the tunnel down, marked (encrypted) traffic is refused, never sent over the RF route
 		fi
 	fi
 done < "$file"
-[ $seen = 1 ] && [ "$type" = internet ] && {
+# the mark rule is only (re)installed on apply and kept on down, for the same reason
+[ $seen = 1 ] && [ "$type" = internet ] && [ "$action" = apply ] && {
 	ip -6 rule del fwmark $MARK lookup $TUNNEL_TABLE priority 89 2>/dev/null
 	[ "$action" = apply ] && { ip -6 rule add fwmark $MARK lookup $TUNNEL_TABLE priority 89 || status=1; }
 }
