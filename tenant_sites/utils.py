@@ -20,6 +20,7 @@ TENANT_PATH_ALLOW = re.compile(
     r"|/website/(?:static|image)(?:/|\Z)"
     r"|/[a-z0-9_]+/static/"
     r"|/robots\.txt\Z"
+    r"|/feed\Z"
     r"|/sitemap[^/]*\.xml\Z"
     r"|/favicon\.ico\Z)"
 )
@@ -32,6 +33,9 @@ TENANT_MODULE_ALLOW = (
     # (perens.com, 2026-10-29). The module's other routes live under /<slug>/..., which
     # TENANT_PATH_ALLOW refuses on a tenant host.
     "odoo.addons.user_websites.controllers.blog_urls",
+    # ham_init's /feed: where feed readers subscribed to a tenant's old WordPress address land; it redirects to the tenant's
+    # blog feed (postopen.org /feed answered 404 on every poll, about 300 a day, because neither the path nor this module was allowed).
+    "odoo.addons.ham_init.controllers.site_feed",
     "odoo.addons.web.",
     "odoo.addons.http_routing.",
     "odoo.addons.edge_cache.",
