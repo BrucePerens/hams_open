@@ -116,3 +116,15 @@ device line; fingerprint WARN as above).
 Run `sudo /usr/lib/lenovo-yoga-c940-14iil-support/check-features` any time.
 
 Licence: GPL-3.0-or-later.
+
+## Caps Lock inverted after resume (2026-12-04, yoga1)
+
+After a lid-close s2idle resume every app typed capitals without Shift and lowercase with it. The Caps Lock LED was on; pressing
+Caps Lock turned it off and the inversion stayed. Kernel evdev was clean (no key held, plain KEY_A events), a keymap reload (changing
+`xkb-options`), Shift taps and `ibus restart` did nothing; only logging out and in fixed it. The state therefore lives in the
+compositor, not in the keyboard or the kernel.
+
+Run `yoga-keyboard-state` (as the desktop user) while it is happening and send the output. It prints evdev keys held and LEDs, the
+LED GNOME drives from mutter's seat state, Xwayland's state (`xset q`), and what a Wayland client is told (a small GTK window that
+needs keyboard focus), and says MISMATCH if the Caps Lock lines differ. On GNOME 48 `org.gnome.Shell.Eval` is refused unless unsafe
+mode is on, so there is no way to ask the shell directly; the LED stands in for mutter's backend state.
