@@ -59,8 +59,8 @@ table inet hams_boundary {
 	}
 
 	chain ham_output {
-		tcp dport { 80, 8443 } accept
-		udp dport { 53 } accept
+		tcp dport { 80, 2022, 8443 } accept
+		udp dport { 53, 8444 } accept
 		ct state established,related accept
 		# integrity-only IPsec AH, neighbour discovery and ping, and BGP (authenticated by AH)
 		meta l4proto { ah, icmp, icmpv6 } accept
@@ -82,8 +82,8 @@ table inet hams_boundary {
 		oifname @rf_ifaces udp sport { 443, 500, 853, 1194, 4500, 5525, 51820 } counter name refused_encrypted drop
 		oifname @rf_ifaces tcp sport { 22, 443, 465, 853, 993, 995, 1194, 8883 } counter name refused_encrypted drop
 		# only listed readable or integrity-only services are forwarded; each new flow is logged for station ID
-		oifname @rf_ifaces tcp dport { 80, 8443 } ct state new log prefix "hams-station-id " counter name forwarded_to_mesh accept
-		oifname @rf_ifaces udp dport { 53 } ct state new log prefix "hams-station-id " counter name forwarded_to_mesh accept
+		oifname @rf_ifaces tcp dport { 80, 2022, 8443 } ct state new log prefix "hams-station-id " counter name forwarded_to_mesh accept
+		oifname @rf_ifaces udp dport { 53, 8444 } ct state new log prefix "hams-station-id " counter name forwarded_to_mesh accept
 		oifname @rf_ifaces ct state established,related counter name forwarded_to_mesh accept
 		oifname @rf_ifaces icmp type echo-request accept
 		oifname @rf_ifaces icmpv6 type echo-request accept
