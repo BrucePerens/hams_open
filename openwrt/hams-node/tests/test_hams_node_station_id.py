@@ -5,6 +5,7 @@ nf_log_syslog or ulogd's nflog group 97 output) and writes one line per new flow
 import os
 import pathlib
 import subprocess
+import sys
 import tempfile
 import unittest
 
@@ -13,6 +14,9 @@ SCRIPT = HERE.parent / "files" / "usr" / "sbin" / "hams-node-station-id"
 
 FLOW4 = "Dec  4 10:00:01 node kernel: [ 12.3] hams-station-id IN=br-lan OUT=br-dtdlink MAC=aa SRC=10.1.2.3 DST=10.9.8.7 LEN=60 TTL=63 ID=1 DF PROTO=TCP SPT=40000 DPT=80 WINDOW=64240 SYN"
 FLOW6 = "hams-station-id IN=hams0 OUT=br-dtdlink SRC=2001:db8:ab40::5 DST=2001:db8:ab50::9 LEN=80 PROTO=UDP SPT=5000 DPT=53 LEN=20"
+sys.path.insert(0, str(HERE.parents[2] / "ham_tls"))
+import ham_boundary  # noqa: E402
+
 STAMP = r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ"
 
 
@@ -67,9 +71,6 @@ class StationIdTests(unittest.TestCase):
         self.assertEqual(len(out.read_text().splitlines()), 1)
 
     def test_the_boundary_log_prefix_is_the_one_the_script_reads(self):
-        import sys
-        sys.path.insert(0, str(HERE.parents[2] / "ham_tls"))
-        import ham_boundary
         for backend in ("nflog", "syslog"):
             self.assertIn('prefix "hams-station-id "', ham_boundary.render_ruleset({"log_backend": backend}))
         self.assertIn("hams-station-id ", SCRIPT.read_text())
