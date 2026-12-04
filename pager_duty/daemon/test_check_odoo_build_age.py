@@ -55,11 +55,10 @@ class BuildAgeTests(unittest.TestCase):
         self.assertIn("31 days old", err)
         self.assertEqual(run_main(("19.0.20261107", "19.0.20261107"), datetime.date(2026, 12, 8), ["--max-age-days", "60"])[0], 0)
 
-    def test_a_newer_nightly_is_low_even_when_the_installed_build_is_young(self):
-        code, _, err = run_main(("19.0.20261107", "19.0.20261203"), datetime.date(2026, 11, 10))
-        self.assertEqual(code, 1)
-        self.assertTrue(err.startswith("SEVERITY:low\n"))
-        self.assertIn("19.0.20261203", err)
+    def test_a_newer_nightly_does_not_fire(self):
+        code, out, err = run_main(("19.0.20261107", "19.0.20261203"), datetime.date(2026, 11, 10))
+        self.assertEqual((code, err), (0, ""))
+        self.assertIn("current", out)
 
     def test_an_unreadable_version_or_a_missing_package_pages(self):
         for pair in (("weird", None), (None, None)):

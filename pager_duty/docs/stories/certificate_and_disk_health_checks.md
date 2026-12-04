@@ -64,14 +64,14 @@ also estimates how long that time is.
 ## The Odoo build age
 
 `check_odoo_build_age.py` exists because Odoo's package is on hold and upgraded by hand, and `unattended-upgrades` covers Debian
-origins only, so nothing else says how old the running Odoo core is or that a newer nightly, which carries upstream security fixes,
-is waiting.
+origins only, so nothing else says how old the running Odoo core is. A "newer nightly exists" test is left out on purpose: Odoo
+publishes nightlies almost daily, so it would keep a low incident open permanently.
 
 1.  **Build date.** `build_date()` reads the date a nightly package version ends in (`19.0.20261107` is the build of 2026-11-07),
     and gives nothing for a version that names no real date. [@ANCHOR: pager_duty:odoo_build_date]
 2.  **Versions.** `package_versions()` returns the installed and candidate versions from `apt-cache policy`, with nothing for
     "(none)". [@ANCHOR: pager_duty:odoo_build_versions]
-3.  **Verdict.** `problem()` is `low` (recorded, does not page) when the candidate is a newer build or the installed build is
+3.  **Verdict.** `problem()` is `low` (recorded, does not page) when the installed build is
     older than the limit (30 days, `--max-age-days`), and `high` when no build date can be read from the installed version.
     [@ANCHOR: pager_duty:odoo_build_problem]
 4.  **The check itself.** `main()` prints `SEVERITY:<level>` and the message on stderr when failing, and one line on stdout when
