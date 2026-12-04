@@ -116,3 +116,11 @@ device line; fingerprint WARN as above).
 Run `sudo /usr/lib/lenovo-yoga-c940-14iil-support/check-features` any time.
 
 Licence: GPL-3.0-or-later.
+
+## Lid closed on AC power (2026-12-04)
+
+yoga1 suspended (s2idle) with the lid closed while on AC, cutting off a remote session. Cause: every suspend in the journal is
+`systemd-logind: Lid closed. Suspending...`; logind.conf is empty so `HandleLidSwitchExternalPower` defaults to `suspend`. GNOME is
+not involved: `sleep-inactive-ac-type` is already `nothing` and no logind idle action is set. The package installs
+`/etc/systemd/logind.conf.d/50-lenovo-yoga-c940-14iil.conf` with `HandleLidSwitchExternalPower=ignore` (and `HandleLidSwitchDocked=ignore`,
+already logind's default) and signals logind to reread it; on battery the lid still suspends. No log out needed.
