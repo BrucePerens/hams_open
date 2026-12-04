@@ -65,6 +65,19 @@ class TestStaticHostPurge(RealTransactionCase):
         self.env["cloudflare.config.manager"]._trigger_edge_purge_static_assets()
         self.assertFalse(self.PurgeQueue.search([]))
 
+    def test_a_second_run_with_no_file_change_queues_nothing_even_after_a_cached_read(self):
+        # Tests [@ANCHOR: cloudflare:COMM_trigger_edge_purge_static_assets]
+        """The cron read a cached "0" for the stored mtime and purged on every run; the second run must see the value the first stored."""
+        self.website.write({"cdn_activated": True, "cdn_url": "https://static.example.test"})
+        utils = self.env["zero_sudo.security.utils"]
+        self.assertEqual(utils._get_system_param("cloudflare.last_static_mtime", "0"), "0")  # primes the cached reader with "0"
+        manager = self.env["cloudflare.config.manager"]
+        manager._trigger_edge_purge_static_assets()
+        self.assertTrue(self._hosts())
+        self.PurgeQueue.search([], limit=10000).unlink()
+        manager._trigger_edge_purge_static_assets()
+        self.assertFalse(self.PurgeQueue.search([]))
+
     def test_a_failure_while_queuing_leaves_the_change_unrecorded_so_the_next_run_retries(self):
         # Tests [@ANCHOR: cloudflare:COMM_trigger_edge_purge_static_assets]
         """The change used to be recorded before the rows were created: a failed create lost the purge for good."""
