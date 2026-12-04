@@ -21,7 +21,7 @@ get() { uci -q get "hams_node_fw.main.$1" 2>/dev/null; }
 on() { [ "$(get enabled)" = 1 ] || { [ -z "$(get enabled)" ] && [ -n "$(uci -q get hams_node.main.prefix60 2>/dev/null)" ]; }; }
 in_list() { for _x in $(get "$1"); do [ "$_x" = "$2" ] && return 0; done; return 1; }
 reload_fw() { [ -x "${HAMS_NODE_INITD:-/etc/init.d}/firewall" ] && "${HAMS_NODE_INITD:-/etc/init.d}/firewall" reload; return 0; }
-ENCRYPTED_PORTS=" tcp:22 tcp:443 tcp:853 tcp:993 tcp:995 tcp:465 tcp:8883 tcp:1194 udp:51820 udp:5525 udp:500 udp:4500 udp:1194 "
+ENCRYPTED_PORTS=" tcp:22 tcp:443 tcp:853 tcp:993 tcp:995 tcp:465 tcp:8883 tcp:1194 udp:51820 udp:5525 udp:500 udp:4500 udp:1194 udp:443 udp:853 "
 
 # the firewall sections this package names itself: zones and rules, identified by their section-name prefix
 remove_batch() {
