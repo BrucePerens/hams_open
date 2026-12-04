@@ -14,7 +14,8 @@ Every route goes through `ir.http._dispatch`, which `hams_helpdesk` wraps.
    `[@ANCHOR: hams_helpdesk:request_has_nul_byte]`. A NUL in the path is refused even earlier, while the
    URL is being matched, before any converter looks anything up (the member-site converters search the
    database during matching, and the page lookup that follows a 404 would too), and is a 400, not a 404, so
-   that fall-back is never tried `[@ANCHOR: hams_helpdesk:nul_byte_in_path]`.
+   that fall-back is never tried `[@ANCHOR: hams_helpdesk:nul_byte_in_path]`. A number of more than 4300 digits in the
+   path (an id for an `<int:...>` route; Python refuses to convert it, which was a 500) is refused the same way.
 2. **A missing required parameter.** A route called without a parameter its handler cannot do without (a
    stock handler declares them as required positionals, such as an `app_id` or `tx_id`) raised `TypeError`
    and was a 500. The reply is now a 400 that names the missing parameters (never a value). This covers
