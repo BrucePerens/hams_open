@@ -38,6 +38,7 @@ pub struct Queue {
     num: u16,
 }
 
+// [@ANCHOR: hams_flow_inspect_nl_attr]
 fn attr(out: &mut Vec<u8>, kind: u16, data: &[u8]) {
     out.extend_from_slice(&((data.len() + 4) as u16).to_ne_bytes());
     out.extend_from_slice(&kind.to_ne_bytes());
@@ -47,6 +48,7 @@ fn attr(out: &mut Vec<u8>, kind: u16, data: &[u8]) {
     }
 }
 
+// [@ANCHOR: hams_flow_inspect_nl_message]
 /// A netlink message: header, nfgenmsg (family 0, version 0, queue number), then the attributes.
 fn message(kind: u16, flags: u16, num: u16, attrs: &[u8]) -> Vec<u8> {
     let mut m = Vec::with_capacity(20 + attrs.len());
@@ -61,6 +63,7 @@ fn message(kind: u16, flags: u16, num: u16, attrs: &[u8]) -> Vec<u8> {
 }
 
 impl Queue {
+    // [@ANCHOR: hams_flow_inspect_queue_open]
     /// Open and bind queue `num`, copying whole packets. Without a listener the kernel drops queued packets (fail closed).
     pub fn open(num: u16) -> io::Result<Queue> {
         // SAFETY: plain libc socket calls with checked results; the structs are fully initialised.
@@ -117,6 +120,7 @@ impl Queue {
         Ok(q)
     }
 
+    // [@ANCHOR: hams_flow_inspect_queue_config]
     /// Send a config message and read its acknowledgement; an error is returned as the OS error.
     fn config(&self, attrs: &[u8]) -> io::Result<()> {
         self.send(&message(
@@ -136,6 +140,7 @@ impl Queue {
         Ok(())
     }
 
+    // [@ANCHOR: hams_flow_inspect_queue_send]
     fn send(&self, m: &[u8]) -> io::Result<()> {
         // SAFETY: m is a valid buffer of its length.
         let r = unsafe { libc::send(self.fd, m.as_ptr().cast(), m.len(), 0) };
@@ -145,6 +150,7 @@ impl Queue {
         Ok(())
     }
 
+    // [@ANCHOR: hams_flow_inspect_queue_recv]
     /// Wait up to one second for netlink data; `Ok(0)` means the wait timed out.
     pub fn recv(&self, buf: &mut [u8]) -> io::Result<usize> {
         // SAFETY: buf is a valid writable buffer of its length.
@@ -159,6 +165,7 @@ impl Queue {
         Ok(r as usize)
     }
 
+    // [@ANCHOR: hams_flow_inspect_queue_verdict]
     /// Answer a packet: accept (with the pass bit set in its mark, if `mark` is given) or drop.
     pub fn verdict(&self, id: u32, accept: bool, mark: Option<u32>) -> io::Result<()> {
         let mut hdr = (if accept { NF_ACCEPT } else { NF_DROP })

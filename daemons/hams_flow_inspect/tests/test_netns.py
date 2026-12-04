@@ -91,7 +91,7 @@ def sh(*cmd, **kw):
 
 def inner(tmp, binary):
     """Runs inside `unshare -Urnm`; prints one JSON line."""
-    holders = []
+    holders: list = []
     try:
         run_inner(tmp, binary, holders)
     finally:
@@ -201,6 +201,10 @@ def run_inner(tmp, binary, holders):
 
 
 class NetnsTests(unittest.TestCase):
+    tmp: str
+    stderr: str
+    r: dict
+
     @classmethod
     def setUpClass(cls):
         missing = [n for n, p in TOOLS.items() if not p]

@@ -73,6 +73,13 @@ fn is_drop(d: Decision) -> bool {
 }
 
 // Tests [@ANCHOR: hams_flow_inspect_packet]
+// Tests [@ANCHOR: hams_flow_inspect_parse_ip]
+// Tests [@ANCHOR: hams_flow_inspect_decide]
+// Tests [@ANCHOR: hams_flow_inspect_decide_udp]
+// Tests [@ANCHOR: hams_flow_inspect_describe]
+// Tests [@ANCHOR: hams_flow_inspect_addr_text]
+// Tests [@ANCHOR: hams_flow_inspect_kind_name]
+// Tests [@ANCHOR: hams_flow_inspect_kind_tcp_port]
 #[test]
 fn an_rfc9150_tls_flow_passes_and_is_marked_when_the_server_hello_is_in() {
     let (mut i, now) = (Inspector::new(), Instant::now());

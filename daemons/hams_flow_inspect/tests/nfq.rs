@@ -25,6 +25,16 @@ fn packet(id: u32, mark: u32, ip: &[u8]) -> Vec<u8> {
 }
 
 // Tests [@ANCHOR: hams_flow_inspect_parse_queued]
+// Tests [@ANCHOR: hams_flow_inspect_main]
+// Tests [@ANCHOR: hams_flow_inspect_run_loop]
+// Tests [@ANCHOR: hams_flow_inspect_write_counts]
+// Tests [@ANCHOR: hams_flow_inspect_queue_config]
+// Tests [@ANCHOR: hams_flow_inspect_queue_open]
+// Tests [@ANCHOR: hams_flow_inspect_queue_recv]
+// Tests [@ANCHOR: hams_flow_inspect_queue_send]
+// Tests [@ANCHOR: hams_flow_inspect_queue_verdict]
+// Tests [@ANCHOR: hams_flow_inspect_nl_attr]
+// Tests [@ANCHOR: hams_flow_inspect_nl_message]
 #[test]
 fn two_queued_packets_in_one_datagram_are_read_with_their_ids_marks_and_bytes() {
     let mut d = packet(7, 0x55, &[0x45, 1, 2, 3, 4]);

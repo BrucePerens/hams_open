@@ -22,6 +22,7 @@ struct Cur<'a> {
 }
 
 impl<'a> Cur<'a> {
+    // [@ANCHOR: hams_flow_inspect_cursor_take]
     fn take(&mut self, n: usize) -> Result<&'a [u8], Check> {
         let end = self.at + n;
         if end > self.b.len() {
@@ -44,6 +45,7 @@ impl<'a> Cur<'a> {
     }
 }
 
+// [@ANCHOR: hams_flow_inspect_tls_header]
 /// The TLS record and handshake header: returns a cursor at the start of the handshake body.
 fn tls_header(b: &[u8], want: u8) -> Result<Cur<'_>, Check> {
     let mut c = Cur { b, at: 0 };
@@ -105,6 +107,7 @@ pub fn server_hello(b: &[u8]) -> Check {
     }
 }
 
+// [@ANCHOR: hams_flow_inspect_only_none]
 /// One SSH name-list must be exactly "none".
 fn only_none(c: &mut Cur<'_>) -> Result<(), Check> {
     let n = c.u32()?;
@@ -117,6 +120,7 @@ fn only_none(c: &mut Cur<'_>) -> Result<(), Check> {
     Ok(())
 }
 
+// [@ANCHOR: hams_flow_inspect_skip_list]
 fn skip_list(c: &mut Cur<'_>) -> Result<(), Check> {
     let n = c.u32()?;
     if n > 4096 {

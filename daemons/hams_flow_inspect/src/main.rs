@@ -7,6 +7,7 @@ use std::time::{Duration, Instant};
 /// Bit of the packet mark (and then the conntrack mark) that means "this flow passed".
 const PASS_BIT: u32 = 0x8000_0000;
 
+// [@ANCHOR: hams_flow_inspect_main]
 fn main() {
     let mut queue = 97u16;
     let mut counts_path = String::from("/run/hams-flow-inspect.counts");
@@ -29,6 +30,7 @@ fn usage() -> ! {
     std::process::exit(2);
 }
 
+// [@ANCHOR: hams_flow_inspect_run_loop]
 fn run(queue: u16, counts_path: &str) -> std::io::Result<()> {
     let q = Queue::open(queue)?;
     let mut insp = Inspector::new();
@@ -64,6 +66,7 @@ fn run(queue: u16, counts_path: &str) -> std::io::Result<()> {
     }
 }
 
+// [@ANCHOR: hams_flow_inspect_write_counts]
 fn write_counts(path: &str, insp: &Inspector) {
     let mut lines: Vec<String> = insp
         .counts

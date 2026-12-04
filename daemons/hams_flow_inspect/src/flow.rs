@@ -28,6 +28,7 @@ pub enum Kind {
 }
 
 impl Kind {
+    // [@ANCHOR: hams_flow_inspect_kind_name]
     /// The name used in counters and logs.
     pub fn name(self) -> &'static str {
         match self {
@@ -37,6 +38,7 @@ impl Kind {
             Kind::Dns => "dns",
         }
     }
+    // [@ANCHOR: hams_flow_inspect_kind_tcp_port]
     fn tcp(port: u16) -> Option<Kind> {
         match port {
             8443 => Some(Kind::Tls),
@@ -87,6 +89,7 @@ struct Pkt<'a> {
     payload: &'a [u8],
 }
 
+// [@ANCHOR: hams_flow_inspect_parse_ip]
 fn parse(p: &[u8]) -> Result<Pkt<'_>, &'static str> {
     let (src, dst, proto, off) = match p.first().map(|b| b >> 4) {
         Some(4) if p.len() >= 20 => {
@@ -167,6 +170,7 @@ impl Inspector {
         d
     }
 
+    // [@ANCHOR: hams_flow_inspect_decide]
     fn decide(&mut self, ip: &[u8], now: Instant) -> Decision {
         let p = match parse(ip) {
             Ok(p) => p,
@@ -286,6 +290,7 @@ impl Inspector {
         }
     }
 
+    // [@ANCHOR: hams_flow_inspect_decide_udp]
     fn udp(p: &Pkt<'_>) -> Decision {
         if p.dport != 53 && p.sport != 53 {
             return Decision::Drop("-", "unexpected port");
@@ -312,6 +317,7 @@ impl Inspector {
         });
     }
 
+    // [@ANCHOR: hams_flow_inspect_describe]
     /// `src:port > dst:port` of an IP packet, for the log.
     pub fn describe(ip: &[u8]) -> String {
         match parse(ip) {
@@ -332,6 +338,7 @@ impl Inspector {
     }
 }
 
+// [@ANCHOR: hams_flow_inspect_addr_text]
 fn addr(a: &Addr) -> String {
     if a.0 == 4 {
         std::net::Ipv4Addr::new(a.1[0], a.1[1], a.1[2], a.1[3]).to_string()

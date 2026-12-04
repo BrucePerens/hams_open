@@ -1,4 +1,4 @@
-import socket, subprocess, threading, time, os, sys
+import socket, subprocess, time
 def listener(port):
     s=socket.socket(); s.setsockopt(socket.SOL_SOCKET,socket.SO_REUSEADDR,1); s.bind(("127.0.0.1",port)); s.listen(1); return s
 out={}

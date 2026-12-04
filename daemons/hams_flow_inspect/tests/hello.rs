@@ -15,6 +15,10 @@ fn bad(c: Check) -> bool {
 }
 
 // Tests [@ANCHOR: hams_flow_inspect_client_hello]
+// Tests [@ANCHOR: hams_flow_inspect_cursor_take]
+// Tests [@ANCHOR: hams_flow_inspect_only_none]
+// Tests [@ANCHOR: hams_flow_inspect_skip_list]
+// Tests [@ANCHOR: hams_flow_inspect_tls_header]
 #[test]
 fn a_real_openssl_client_hello_is_refused_and_the_rfc9150_one_passes() {
     assert!(bad(client_hello(&fx("client_hello_trim"))));
