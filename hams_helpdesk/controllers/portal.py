@@ -213,7 +213,8 @@ class HelpdeskPortal(CustomerPortal):
             if value not in _PORTAL_EXCLUDED_TICKET_TYPES
         ]
         valid_types = dict(portal_selection)
-        form = form or {}
+        # ?form=x arrives as a string; the form dict only ever comes from portal_ticket_submit.
+        form = form if isinstance(form, dict) else {}
         requested_type = form.get("ticket_type") or kw.get("ticket_type")
         default_ticket_type = requested_type if requested_type in valid_types else "general"
         return request.render(
