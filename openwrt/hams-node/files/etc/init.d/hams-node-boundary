@@ -1,0 +1,17 @@
+#!/bin/sh /etc/rc.common
+# SPDX-License-Identifier: GPL-2.0-or-later
+# Part 97: loads the nftables table hams_boundary (no encrypted traffic toward RF, each new flow logged "hams-station-id " for hams-node-station-id).
+# The file is ham_tls/ham_boundary.py's render_ruleset({"log_backend": "syslog"}), the image having no nfnetlink_log; a test keeps them equal.
+START=20
+STOP=90
+RULES=${HAMS_NODE_BOUNDARY_RULES:-/etc/hams-node/boundary.nft}
+
+start() {
+	nft delete table inet hams_boundary 2>/dev/null
+	nft -f "$RULES"
+}
+
+stop() {
+	nft delete table inet hams_boundary 2>/dev/null
+	return 0
+}
