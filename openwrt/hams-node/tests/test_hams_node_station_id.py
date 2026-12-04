@@ -89,7 +89,40 @@ class InitTests(unittest.TestCase):
         return (root / "log").read_text() if (root / "log").exists() else ""
 
     def test_a_valid_owner_starts_the_service_with_respawn(self):
-        self.assertIn("respawn", self.start("w1aw\n"))
+        log = self.start("w1aw\n")
+        self.assertIn("respawn", log)
+        self.assertIn("command /usr/sbin/hams-node-station-id follow", log)  # one process tree for procd, not a `sh -c "logread | ..."` pipeline
+
+    def test_stopping_follow_ends_its_logread_child_too(self):
+        import signal, time
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        root = pathlib.Path(tmp.name)
+        (root / "owner").write_text("w1aw\n")
+        (root / "bin").mkdir()
+        fake = root / "bin" / "logread"
+        fake.write_text('#!/bin/sh\necho $$ > "%s/logread.pid"\nexec sleep 60\n' % root)
+        fake.chmod(0o755)
+        env = dict(os.environ, PATH="%s:%s" % (root / "bin", os.environ["PATH"]), HAMS_NODE_STATE=str(root), HAMS_NODE_STATE_RUN=str(root),
+                   HAMS_NODE_STATION_ID_LOG=str(root / "log"))
+        proc = subprocess.Popen(["sh", str(SCRIPT), "follow"], env=env)
+        for _ in range(100):
+            if (root / "logread.pid").exists() and (root / "logread.pid").read_text().strip():
+                break
+            time.sleep(0.05)
+        child = int((root / "logread.pid").read_text())
+        os.kill(child, 0)  # alive while the service runs
+        proc.send_signal(signal.SIGTERM)
+        self.assertEqual(proc.wait(timeout=10), 0)
+        for _ in range(100):
+            try:
+                os.kill(child, 0)
+            except ProcessLookupError:
+                break
+            time.sleep(0.05)
+        else:
+            self.fail("logread was left running after the service stopped")
+        self.assertEqual([p.name for p in root.glob("hams-station-id.*")], [])
 
     def test_a_bad_or_missing_owner_starts_nothing_so_respawn_cannot_loop(self):
         for owner in ("not a call!\n", "\n", None):
