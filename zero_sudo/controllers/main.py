@@ -6,6 +6,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 
 from odoo import http
+from odoo.exceptions import AccessDenied
 from odoo.http import request
 from odoo.addons.web.controllers.home import Home
 from odoo.addons.web.controllers.session import Session
@@ -144,6 +145,9 @@ class ZeroSudoSession(Session):
     # post-super() check already did. The post-super() check below stays as
     # defense in depth (e.g. a login string that doesn't exact-match here).
     def authenticate(self, db, login, password, base_location=None):
+        if login is not None and not isinstance(login, str):
+            # A JSON-RPC login that is a number, list or object cannot be a login; refuse it as core refuses a wrong one.
+            raise AccessDenied()
         if login:
             request.env.cr.execute(  # audit-ignore-sql: Tested by [@ANCHOR: zero_sudo:COMM_json_session_authenticate_interceptor]  # fmt: skip
                 "SELECT id, is_service_account FROM res_users WHERE login = %s",
