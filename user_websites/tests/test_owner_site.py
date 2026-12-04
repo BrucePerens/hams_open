@@ -14,7 +14,7 @@ import re
 import struct
 
 import redis
-from PIL import Image
+from PIL import EpsImagePlugin, Image, PsdImagePlugin, TiffImagePlugin
 
 import odoo.http
 from odoo.tests import tagged
@@ -233,7 +233,6 @@ class TestOwnerImageDecoders(HamsTransactionCase):
     def test_image_reencode_never_enters_tiff_eps_or_psd_decoders(self):
         # Tests [@ANCHOR: user_websites:owner_image_reencode]
         # hams1 runs Pillow 11.1.0 with open decoder CVEs: only the picture types we serve may be opened.
-        from PIL import EpsImagePlugin, PsdImagePlugin, TiffImagePlugin
         for cls in (TiffImagePlugin.TiffImageFile, EpsImagePlugin.EpsImageFile, PsdImagePlugin.PsdImageFile):
             self.safe_patch_object(cls, "_open", side_effect=AssertionError("a TIFF, EPS or PSD decoder was entered"))
         for payload in (b"II*\x00" + b"\x00" * 64, b"%!PS-Adobe-3.0 EPSF-3.0\n%%BoundingBox: 0 0 10 10\n", b"8BPS\x00\x01" + b"\x00" * 64):
