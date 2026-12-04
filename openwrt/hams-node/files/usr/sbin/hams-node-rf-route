@@ -4,11 +4,13 @@
 # RF-first routing on the node: routes to the prefixes in PREFIXES_FILE (one per line; '#' comments) over an "rf" link get metric 100,
 # over an "internet" (WireGuard) link metric 200, so the RF route wins while it exists and the tunnel is the automatic backup.
 # Part 97: traffic that is encrypted end to end must never be steered onto RF. ham_boundary marks it (fwmark 151, 0x97); a rule at priority 89
-# sends marked packets to table 197, which holds the tunnel routes and an unreachable default, so a marked packet never takes the RF route. Nothing is done
+# sends marked packets to table 197, which holds the tunnel routes and, behind each of them (metric 4096), an unreachable route for the same prefix, so a marked packet for
+# our network never takes the RF route. There is no unreachable default: marked traffic is every TLS/SSH/QUIC flow (the node's own and forwarded), and one to a
+# non-ham destination must miss table 197 and fall through to the main table's internet route. Nothing is done
 # for an empty prefix list (inert while the /40 is unset: the registry then lists no prefixes).
 set -u
 
-RF_METRIC=100 TUNNEL_METRIC=200 TUNNEL_TABLE=197 MARK=151
+RF_METRIC=100 TUNNEL_METRIC=200 TUNNEL_TABLE=197 MARK=151 REFUSE_METRIC=4096
 
 if [ $# -ne 4 ] || { [ "$1" != apply ] && [ "$1" != down ]; }; then
 	echo "usage: hams-node-rf-route apply|down INTERFACE LINK_TYPE PREFIXES_FILE" >&2; exit 2
@@ -37,6 +39,7 @@ while read -r prefix extra; do
 		else
 			ip -6 route replace "$prefix" dev "$iface" metric $TUNNEL_METRIC || status=1
 			ip -6 route replace "$prefix" dev "$iface" table $TUNNEL_TABLE || status=1
+			ip -6 route replace unreachable "$prefix" table $TUNNEL_TABLE metric $REFUSE_METRIC || status=1
 		fi
 	else
 		if [ "$type" = rf ]; then
@@ -44,13 +47,12 @@ while read -r prefix extra; do
 		else
 			ip -6 route del "$prefix" dev "$iface" metric $TUNNEL_METRIC 2>/dev/null
 			ip -6 route del "$prefix" dev "$iface" table $TUNNEL_TABLE 2>/dev/null
+			ip -6 route del unreachable "$prefix" table $TUNNEL_TABLE metric $REFUSE_METRIC 2>/dev/null
 		fi
 	fi
 done < "$file"
 [ $seen = 1 ] && [ "$type" = internet ] && {
 	ip -6 rule del fwmark $MARK lookup $TUNNEL_TABLE priority 89 2>/dev/null
-	# table 197 ends in unreachable: a marked packet with no tunnel route is refused, never sent on to the main table's RF route
-	[ "$action" = apply ] && { ip -6 route replace unreachable default table $TUNNEL_TABLE || status=1; } || ip -6 route del unreachable default table $TUNNEL_TABLE 2>/dev/null
 	[ "$action" = apply ] && { ip -6 rule add fwmark $MARK lookup $TUNNEL_TABLE priority 89 || status=1; }
 }
 exit $status
