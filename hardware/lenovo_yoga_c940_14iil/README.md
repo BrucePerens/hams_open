@@ -117,6 +117,14 @@ Run `sudo /usr/lib/lenovo-yoga-c940-14iil-support/check-features` any time.
 
 Licence: GPL-3.0-or-later.
 
+## Keyboard state dump: `yoga-keyboard-state`
+
+For the 2026-12-04 bug (after a lid-close resume every key typed with inverted case; logging out fixed it), run
+`yoga-keyboard-state` as the desktop user while it is happening and keep the output. It prints evdev keys held and LEDs, the LED
+GNOME drives from mutter's seat state, Xwayland's state (`xset q`) and what a Wayland client is told (a small GTK window that
+needs keyboard focus), and says MISMATCH if the Caps Lock lines differ. On GNOME 48 `org.gnome.Shell.Eval` is refused unless unsafe
+mode is on, so the shell cannot be asked directly; the LED stands in for mutter's backend state.
+
 ## Lid closed on AC power (2026-12-04)
 
 yoga1 suspended (s2idle) with the lid closed while on AC, cutting off a remote session. Cause: every suspend in the journal is
