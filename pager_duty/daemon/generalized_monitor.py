@@ -2290,7 +2290,7 @@ def record_check_status(client, check, success):
         except RuntimeError as e:
             # Only a server that has not been upgraded yet (HTTP 404: no such method) gets the old generic write; deploy this
             # daemon first, then Odoo. A refusal (403) or any other error goes to the handler below.
-            if "JSON-2 API Error 404" not in str(e):
+            if not str(e).startswith("JSON-2 API Error 404:"):
                 raise
             legacy_method = "write"  # a name held in a variable: the old method is not part of this daemon's allowlist
             client.execute(
