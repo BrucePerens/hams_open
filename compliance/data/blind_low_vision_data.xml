@@ -1,0 +1,109 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
+<odoo>
+    <!-- Source notes for every statement on this page (check them against origin/main before editing the page):
+         theme_hams: README.md and static/src/scss/tokens.scss, accessibility.scss (Day, Night, Red light, High contrast, text size to 200 percent,
+         reading fonts, spacing, bigger targets, reduced motion), static/src/js/hams_display_boot.js and hams_display_panel.js (the Display panel and
+         saving it to the member's account), static/src/scss/palette.scss and tests/test_colour_palette.py (colour-vision palette),
+         views/accessibility_templates.xml and tests/test_a11y_skip_link_target.py (skip link), tests/a11y_checker.py and
+         tests/test_a11y_audit_browser.py (the audit rules), tests/test_display_text_200_browser.py (TestPublicPagesContrastBrowser, text at 200
+         percent) and tests/test_portal_pages_contrast_browser.py (TestPortalPagesContrastBrowser).
+         ham_propagation: static/src/xml/propagation_dashboard.xml (forecast table, live region, Pause Announcements).
+         docs/reviews/ACCESSIBILITY_AUDIT_2026-11-12.md in hams_com records what was and was not tested.
+         The template sits outside the noupdate block so -u rewrites it; the page and document records stay noupdate. -->
+    <data>
+        <template id="blind_low_vision_template" name="How We Serve Blind and Low-Vision Members">
+            <!-- [@ANCHOR: compliance:blind_low_vision_page] -->
+            <t t-call="website.layout">
+                <t t-set="additional_title">How we serve blind and low-vision members</t>
+                <t t-set="website_meta_description">What hams.com does for blind and low-vision members: display choices, skip links, accessibility audits, colour-vision palettes, and what is not yet tested.</t>
+                <div id="wrap" class="oe_structure oe_empty">
+                    <section class="s_text_block pt40 pb40">
+                        <div class="container s_allow_columns shadow-sm p-5 bg-white rounded mt-4 mb-4">
+                            <h1 class="mb-4 fw-bold">How We Serve Blind and Low-Vision Members</h1>
+
+                            <p>Amateur radio has always had blind and low-vision operators. This page says what
+                            hams.com's software does for them today. It describes only what the running code and its
+                            automated tests do. It does not claim that the site conforms to any
+                            accessibility standard, and it says plainly what has not been tested.</p>
+
+                            <h2 class="h3 mt-4">Display choices on the website</h2>
+                            <p>The Display panel lets any visitor choose, and a signed-in member's choices are saved
+                            to their account:</p>
+                            <ul>
+                                <li>Text size: 125, 150 or 200 percent of the browser's default.</li>
+                                <li>Day, Night or Red light colours. Night also applies by itself on a device set to
+                                dark. A High-contrast option sits on top of any of the three, and it also applies by itself
+                                when the device asks for more contrast.</li>
+                                <li>Reading fonts: Atkinson Hyperlegible or OpenDyslexic, on request only.</li>
+                                <li>Wider spacing, bigger click and tap targets, and reduced motion.</li>
+                                <li>A colour-vision palette for the status colours (see below).</li>
+                            </ul>
+
+                            <h2 class="h3 mt-4">Structure for screen readers and keyboards</h2>
+                            <ul>
+                                <li>Every page has a "Skip to Content" link that goes to the page's main region, and
+                                a test checks that on the pages it covers.</li>
+                                <li>An automated audit checks the public and member pages for page language and title,
+                                one main region and named navigation regions, heading order, labels on form controls and
+                                buttons, text in links, alternative text on images, valid ARIA references, a visible
+                                change on keyboard focus, and a minimum tap target size. A check that fails stops the
+                                software's test run. A short list of known problems, mostly in stock Odoo pages,
+                                is kept in the test itself.</li>
+                                <li>Tests measure text contrast on the public pages and on the signed-in member pages
+                                in light, dark, Night and Red light, with and without the largest reading
+                                options. High contrast is held to 7:1 for text.</li>
+                                <li>Tests load the main public pages with text at 200 percent and check that nothing
+                                scrolls sideways or is cut off at desktop and phone widths.</li>
+                            </ul>
+
+                            <h2 class="h3 mt-4">The propagation forecast</h2>
+                            <p>The forecast map is hidden from screen readers. Its forecast is also given as a table
+                            of region, band and status, which a screen reader announces politely as it changes.
+                            A "Pause Announcements" button stops the announcements.</p>
+
+                            <h2 class="h3 mt-4">Colour vision</h2>
+                            <p>On the website, the colour-vision palette replaces the transmit, receive, warning and
+                            information colours with ones chosen to stay distinguishable under the three kinds
+                            of dichromacy (red-blind, green-blind and blue-blind). A test checks every pair of the
+                            palette's colours against simulated versions of each of those kinds of colour vision,
+                            and checks the contrast of text and graphics.</p>
+
+
+                            <h2 class="h3 mt-4">What has not been done</h2>
+                            <ul>
+                                <li>No blind or low-vision person has yet tested the website with a screen reader,
+                                and we have no record of NVDA, JAWS, VoiceOver, TalkBack or Orca testing. Automated checks cannot show whether a screen reader reads a
+                                page in a sensible order or speaks the announcements at the right moment.</li>
+                                <li>This page is not an accessibility conformance report. See also our
+                                <a href="/accessibility">Accessibility Statement</a>. If you meet a
+                                barrier, tell us at the address given there.</li>
+                            </ul>
+
+                            <t t-call="compliance.compliance_legal_links"/>
+                        </div>
+                    </section>
+                </div>
+            </t>
+        </template>
+    </data>
+
+    <data noupdate="1">
+
+        <record id="blind_low_vision_page" model="website.page">
+            <field name="name">How We Serve Blind and Low-Vision Members</field>
+            <field name="url">/blind-low-vision</field>
+            <field name="is_published">True</field>
+            <field name="view_id" ref="blind_low_vision_template"/>
+            <field name="track">True</field>
+        </record>
+
+        <record id="doc_blind_low_vision" model="compliance.document">
+            <field name="name">How We Serve Blind and Low-Vision Members</field>
+            <field name="description">Display choices, skip links and audits, the propagation forecast table, colour-vision palettes, and what has not been tested yet.</field>
+            <field name="url">/blind-low-vision</field>
+            <field name="sequence">7</field>
+        </record>
+
+    </data>
+</odoo>
