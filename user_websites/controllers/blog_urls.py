@@ -201,6 +201,10 @@ class UserBlogRedirects(WebsiteBlog):
                 page_number = 1
             target = path if page_number == 1 else f"{path}/page/{page_number}"
             return request.redirect(target, code=301, local=True)
+        try:  # stock blog turns page -1 into SQL "LIMIT -n" (a 500), and ?page=abc into an error
+            page = max(int(page or 1), 1)
+        except (TypeError, ValueError):
+            page = 1
         return super().blog(blog=blog, tag=tag, page=page, search=search, **opt)
 
     # [@ANCHOR: user_websites:COMM_stock_blog_feed_redirect]

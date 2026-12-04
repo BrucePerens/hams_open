@@ -57,6 +57,7 @@ from . import test_user_blog_urls
 from . import test_owner_site
 from . import test_owner_ownership_refusals
 from . import test_report_shield
+from . import test_stock_blog_negative_page
 from . import test_mail_sender_fallback
 from . import test_rpc_exposure
 from . import test_open_source_defaults
