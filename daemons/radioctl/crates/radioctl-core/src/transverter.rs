@@ -106,6 +106,7 @@ impl Band {
         on_air >= self.min && on_air <= self.max
     }
 
+    // [@ANCHOR: radioctl_core_transverter_band_mapping]
     fn mapping(&self, dir: Direction) -> &Mapping {
         match dir {
             Direction::Rx => &self.rx,
@@ -210,6 +211,7 @@ impl<S: SwitchPort> Transverter<S> {
         self.leave().await
     }
 
+    // [@ANCHOR: radioctl_core_transverter_leave]
     /// Reverses the active band's switches (all are tried); the band stays active on a failure
     /// so the state is not claimed to be clean.
     async fn leave(&mut self) -> Result<(), RigError> {

@@ -73,3 +73,11 @@ Sets a VFO to the fundamental for an on-air frequency; refused without an active
 ### `pub async fn Transverter::frequency(&self, &RigHandle, Vfo, Direction) -> Result<Hz, RigError>` [@ANCHOR: radioctl:radioctl_core_transverter_frequency]
 
 Reads a VFO and returns its on-air frequency through the chosen mapping.
+
+### `fn Band::mapping(&self, Direction) -> &Mapping` [@ANCHOR: radioctl:radioctl_core_transverter_band_mapping]
+
+Picks the band's receive or transmit mapping.
+
+### `async fn Transverter::leave(&mut self)` [@ANCHOR: radioctl:radioctl_core_transverter_leave]
+
+Reverses the active band's switches in reverse order, trying all; the band stays active if any fails.

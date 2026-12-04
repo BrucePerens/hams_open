@@ -144,6 +144,8 @@ fn band_edges_and_the_rig_range_are_enforced() {
 // Tests [@ANCHOR: radioctl_core_transverter_new]
 // Tests [@ANCHOR: radioctl_core_transverter_active]
 // Tests [@ANCHOR: radioctl_core_transverter_band_for]
+// Tests [@ANCHOR: radioctl_core_transverter_band_mapping]
+// Tests [@ANCHOR: radioctl_core_transverter_leave]
 // Tests [@ANCHOR: radioctl_core_transverter_activate]
 // Tests [@ANCHOR: radioctl_core_transverter_deactivate]
 // Tests [@ANCHOR: radioctl_core_transverter_switch_action]
