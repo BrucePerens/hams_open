@@ -553,7 +553,7 @@
                             <t t-if="website.is_public_user()">
                                 <div class="mb-3">
                                     <label for="email" class="form-label">Your Email Address:</label>
-                                    <input type="email" class="form-control" name="email" id="email" required="required" placeholder="name@example.com"/>
+                                    <input type="email" class="form-control" name="email" id="email" required="required" autocomplete="email" placeholder="name@example.com"/>
                                 </div>
                             </t>
 
@@ -595,7 +595,7 @@
                     <t t-if="website.is_public_user()">
                         <div class="mb-3">
                             <label for="email" class="form-label">Your email address</label>
-                            <input type="email" class="form-control" name="email" id="email" required="required" t-att-value="email" placeholder="name@example.com"/>
+                            <input type="email" class="form-control" name="email" id="email" required="required" autocomplete="email" t-att-value="email" placeholder="name@example.com"/>
                         </div>
                     </t>
                     <div class="mb-3">

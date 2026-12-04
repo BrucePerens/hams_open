@@ -75,6 +75,8 @@ from . import test_moderator_named_in_notes
 from . import test_site_creation_refusals
 from . import test_template_literals_translatable
 
+from . import test_report_form_autocomplete
+
 from .open_source_defaults import pin_package
 
 pin_package(__name__)
