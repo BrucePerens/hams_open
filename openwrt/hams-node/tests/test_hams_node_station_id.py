@@ -4,9 +4,11 @@ nf_log_syslog or ulogd's nflog group 97 output) and writes one line per new flow
 
 import os
 import pathlib
+import signal
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 
 HERE = pathlib.Path(__file__).resolve().parent
@@ -94,7 +96,6 @@ class InitTests(unittest.TestCase):
         self.assertIn("command /usr/sbin/hams-node-station-id follow", log)  # one process tree for procd, not a `sh -c "logread | ..."` pipeline
 
     def test_stopping_follow_ends_its_logread_child_too(self):
-        import signal, time
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         root = pathlib.Path(tmp.name)
