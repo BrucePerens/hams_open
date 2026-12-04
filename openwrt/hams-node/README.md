@@ -239,8 +239,8 @@ self-signed one (pin it or use `curl -k`); use the member certificate with `curl
   certificate, or a clock far wrong, does not lock the owner out. Revocation is not relaxed: the signed deprecation list is read on every
   request, and the CRLs apply as below.  Tested in QEMU on OpenWrt 25.12.5 (nginx 1.30.7): `openwrt/image/tools/mtls_test.py`, which also moves the guest clock 5 and 35 days either way. In the grace window LuCI's 403 login page is not turned into the sign-in redirect (nginx allows one error_page hop); the owner opens `/hams-sso`.
 - Revocation: the shipped CA-level CRLs plus the identity CRL, fetched from `/identity-ca/crl` every 6 hours by cron
-  (`hams-node-mtls crl`, signature checked against the pinned CAs, last good copy kept). While a CRL is past its `nextUpdate` (the node
-  was offline from hams.com) it is not applied, so an offline owner is not locked out; revocation is then enforced again on the next fetch.
+  (`hams-node-mtls crl`, signature checked against the pinned CAs, last good copy kept). A node that cannot fetch a current list keeps enforcing the newest one it has held, past its `nextUpdate`, and logs its age;
+  a list with a lower CRL number never replaces a higher one; before any list was ever held, certificates that chain to the roots are accepted.
 - Not enrolled, or after `unenroll`/`hams-node-mtls off`: uhttpd is put back as it was and the stock login is unchanged (first-boot setup).
 - Single sign-on, no router password: once nginx has verified the owner certificate, LuCI's login page (403) is redirected to `/hams-sso`, a
   loopback-only CGI (uhttpd `hamssso` on 127.0.0.1:8081, reachable only through nginx) that opens an rpcd session for the internal login

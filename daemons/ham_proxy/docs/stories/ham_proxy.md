@@ -128,7 +128,8 @@ With `--verify HOST:PORT` the proxy checks `/.ham/login` with hams.com first; wi
 - [@ANCHOR: ham_proxy_local_remember] A certificate hams.com vouched for is cached as `SERIAL.pem` only when its serial matches and it chains to the pinned CA (temp file, then rename).
 - [@ANCHOR: ham_proxy_local_forget] A certificate hams.com refuses is deleted from the cache so it cannot log in later while offline.
 - [@ANCHOR: ham_proxy_login_answer_from_reply] `answer_from_reply` turns hams.com's HTTP reply into an answer: only no reply or a 502/503/504 is `Unreachable` (the offline check may run); every other reply that is not a clean success, including errors and garbage, is `Refused`, so a client cannot reach the offline check by making hams.com answer badly.
-- [@ANCHOR: ham_proxy_local_crl_revoked] With `--crl PEM` (the identity CRL the node's mTLS gate keeps), a cached certificate listed on the CRL is refused offline; checked with `openssl verify -crl_check_all`, and only while the CRL's nextUpdate is in the future (a stale or missing CRL is ignored so nobody is locked out by an old file).
+- [@ANCHOR: ham_proxy_local_crl_revoked] With `--crl PEM` (the identity CRL the node's mTLS gate keeps), a cached certificate listed on the CRL is refused offline; checked with `openssl verify -crl_check_all`, and whatever the CRL's nextUpdate (a node that cannot get a current list keeps using the old one; its age is logged); a missing CRL file revokes nothing.
+- [@ANCHOR: ham_proxy_local_crl_age_days] `crl_age_days` is the whole days since a CRL's thisUpdate, `None` when the file cannot be read.
 
 ### `OpensslCrypto` [@ANCHOR: ham_proxy_openssl_crypto_struct]
 
@@ -190,7 +191,7 @@ It has no fields.
 | `dir` | `PathBuf` | Directory of `SERIAL.pem` member certificates (lower-case hex serial). |
 | `ca_pem` | `PathBuf` | The pinned member CA certificates (PEM, one or more). |
 | `deprecation` | `Option<PathBuf>` | The signed deprecation list (`cert:ISSUER_SHA256:SERIAL` lines), if the node has one. |
-| `crl` | `Option<PathBuf>` | The identity CA's CRL (PEM) as the node's mTLS gate keeps it; used only while its nextUpdate is in the future. |
+| `crl` | `Option<PathBuf>` | The identity CA's CRL (PEM) as the node's mTLS gate keeps it; enforced whatever its nextUpdate. |
 
 **Notes.** Plain configuration with paths only; nothing is cached in memory, so each check re-reads the files. A serial that is not hex of 40 digits or less is refused before any file is opened.
 
