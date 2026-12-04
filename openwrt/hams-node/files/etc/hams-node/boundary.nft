@@ -3,19 +3,25 @@ table inet hams_boundary {
 	counter refused_other { }
 	counter forwarded_to_mesh { }
 
+	# every RF-facing interface; the first rules of each chain apply to exactly these (hams-node-fw ensure -r adds a radio when it is found)
+	set rf_ifaces {
+		type ifname;
+		elements = { "br-dtdlink" }
+	}
+
 	chain input {
 		type filter hook input priority 0; policy accept;
 		# the WireGuard overlay terminates here, from the internet side only
-		iifname "br-dtdlink" udp dport 51820 drop
+		iifname @rf_ifaces udp dport 51820 drop
 	}
 
 	chain steer {
 		# RF-first routing prefers RF routes, so traffic that is encrypted end to end is marked here and routed through the tunnel-only
 		# table instead; it is never steered onto RF. Traffic from the mesh side is not marked.
 		type filter hook prerouting priority -150; policy accept;
-		iifname "br-dtdlink" return
+		iifname @rf_ifaces return
 		meta l4proto { esp } meta mark set 151
-		udp dport { 500, 1194, 4500, 5525, 51820 } meta mark set 151
+		udp dport { 443, 500, 853, 1194, 4500, 5525, 51820 } meta mark set 151
 		tcp dport { 22, 443, 465, 853, 993, 995, 1194, 8883 } meta mark set 151
 	}
 
@@ -24,31 +30,39 @@ table inet hams_boundary {
 		# through the tunnel-only table and never leaves over an RF route
 		type route hook output priority -150; policy accept;
 		meta l4proto { esp } meta mark set 151
-		udp dport { 500, 1194, 4500, 5525, 51820 } meta mark set 151
+		udp dport { 443, 500, 853, 1194, 4500, 5525, 51820 } meta mark set 151
 		tcp dport { 22, 443, 465, 853, 993, 995, 1194, 8883 } meta mark set 151
 	}
 
 	chain output {
-		# backstop: whatever routing decided, an encrypted-port packet never leaves on the RF interface
+		# the node's own traffic toward RF is default-deny too: whatever routing decided, only the readable allow-list leaves on an RF interface
 		type filter hook output priority 0; policy accept;
-		oifname "br-dtdlink" meta l4proto { esp } counter name refused_encrypted drop
-		oifname "br-dtdlink" udp dport { 500, 1194, 4500, 5525, 51820 } counter name refused_encrypted drop
-		oifname "br-dtdlink" tcp dport { 22, 443, 465, 853, 993, 995, 1194, 8883 } counter name refused_encrypted drop
+		oifname != @rf_ifaces accept
+		oifname @rf_ifaces meta l4proto { esp } counter name refused_encrypted drop
+		oifname @rf_ifaces udp dport { 443, 500, 853, 1194, 4500, 5525, 51820 } counter name refused_encrypted drop
+		oifname @rf_ifaces tcp dport { 22, 443, 465, 853, 993, 995, 1194, 8883 } counter name refused_encrypted drop
+		oifname @rf_ifaces tcp dport { 80, 8443 } accept
+		oifname @rf_ifaces udp dport { 53 } accept
+		oifname @rf_ifaces ct state established,related accept
+		# integrity-only IPsec AH, neighbour discovery and ping, and BGP (authenticated by AH)
+		oifname @rf_ifaces meta l4proto { ah, icmp, icmpv6 } accept
+		oifname @rf_ifaces tcp dport 179 accept
+		oifname @rf_ifaces counter name refused_other drop
 	}
 
 	chain forward {
 		type filter hook forward priority -10; policy accept;
-		oifname != "br-dtdlink" accept
+		oifname != @rf_ifaces accept
 		# encrypted traffic never leaves toward RF
-		oifname "br-dtdlink" meta l4proto { esp } counter name refused_encrypted drop
-		oifname "br-dtdlink" udp dport { 500, 1194, 4500, 5525, 51820 } counter name refused_encrypted drop
-		oifname "br-dtdlink" tcp dport { 22, 443, 465, 853, 993, 995, 1194, 8883 } counter name refused_encrypted drop
+		oifname @rf_ifaces meta l4proto { esp } counter name refused_encrypted drop
+		oifname @rf_ifaces udp dport { 443, 500, 853, 1194, 4500, 5525, 51820 } counter name refused_encrypted drop
+		oifname @rf_ifaces tcp dport { 22, 443, 465, 853, 993, 995, 1194, 8883 } counter name refused_encrypted drop
 		# only listed readable or integrity-only services are forwarded; each new flow is logged for station ID
-		oifname "br-dtdlink" tcp dport { 80, 8443 } ct state new log prefix "hams-station-id " counter name forwarded_to_mesh accept
-		oifname "br-dtdlink" udp dport { 53 } ct state new log prefix "hams-station-id " counter name forwarded_to_mesh accept
-		oifname "br-dtdlink" ct state established,related counter name forwarded_to_mesh accept
-		oifname "br-dtdlink" icmp type echo-request accept
-		oifname "br-dtdlink" icmpv6 type echo-request accept
-		oifname "br-dtdlink" counter name refused_other drop
+		oifname @rf_ifaces tcp dport { 80, 8443 } ct state new log prefix "hams-station-id " counter name forwarded_to_mesh accept
+		oifname @rf_ifaces udp dport { 53 } ct state new log prefix "hams-station-id " counter name forwarded_to_mesh accept
+		oifname @rf_ifaces ct state established,related counter name forwarded_to_mesh accept
+		oifname @rf_ifaces icmp type echo-request accept
+		oifname @rf_ifaces icmpv6 type echo-request accept
+		oifname @rf_ifaces counter name refused_other drop
 	}
 }

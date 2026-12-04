@@ -53,8 +53,17 @@ class RfRouteTests(unittest.TestCase):
             "-6 route replace %s dev wg-hams metric 200" % P1,
             "-6 route replace %s dev wg-hams table 197" % P1,
             "-6 rule del fwmark 151 lookup 197 priority 89",
+            "-6 route replace unreachable default table 197",
             "-6 rule add fwmark 151 lookup 197 priority 89",
         ])
+
+    def test_the_tunnel_only_table_ends_in_unreachable_so_marked_traffic_never_falls_through_to_the_rf_route(self):
+        # a marked packet with no tunnel route would otherwise miss table 197 and reach the main table's RF route
+        result, calls = self.run_script("internet", P1 + "\n", iface="wg-hams")
+        self.assertIn("-6 route replace unreachable default table 197", calls)
+        self.assertLess(calls.index("-6 route replace unreachable default table 197"), calls.index("-6 rule add fwmark 151 lookup 197 priority 89"))
+        result, calls = self.run_script("internet", P1 + "\n", iface="wg-hams", action="down")
+        self.assertIn("-6 route del unreachable default table 197", calls)
 
     def test_the_boundary_mark_is_the_one_the_rule_matches(self):
         mark = ham_boundary.DEFAULTS["tunnel_mark"]

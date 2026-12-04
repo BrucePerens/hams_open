@@ -5,7 +5,9 @@ USE_PROCD=1
 START=98
 
 start_service() {
-	[ -s /etc/hams-node/owner ] || return 0
+	# no service without a valid owner callsign: the daemon exits 1 on a bad one and procd respawn would loop
+	call=$(sed -n 1p "${HAMS_NODE_OWNER:-/etc/hams-node/owner}" 2>/dev/null | tr 'a-z' 'A-Z')
+	case $call in '' | *[!A-Z0-9/-]*) logger -t hams-node-station-id "no valid owner callsign, not started" 2>/dev/null; return 0 ;; esac
 	procd_open_instance
 	procd_set_param command /bin/sh -c "logread -f | /usr/sbin/hams-node-station-id"
 	procd_set_param respawn

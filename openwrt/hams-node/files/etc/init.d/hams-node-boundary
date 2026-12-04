@@ -8,7 +8,10 @@ RULES=${HAMS_NODE_BOUNDARY_RULES:-/etc/hams-node/boundary.nft}
 
 start() {
 	nft delete table inet hams_boundary 2>/dev/null
-	nft -f "$RULES"
+	nft -f "$RULES" || return 1
+	# every radio hams-node-fw knows (a member's rf_iface list, found by hams-node-rf) joins the set of RF interfaces the rules apply to
+	for i in $(uci -q get hams_node_fw.main.rf_iface 2>/dev/null); do nft add element inet hams_boundary rf_ifaces "{ \"$i\" }"; done
+	return 0
 }
 
 stop() {
