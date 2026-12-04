@@ -15,6 +15,11 @@ case "$1" in
             elif ! grep -q '^system-db:local' /etc/dconf/profile/user; then
                 printf 'system-db:local\n' >> /etc/dconf/profile/user
             fi
+            install -D -m 0644 /usr/share/lenovo-yoga-c940-14iil-support/logind-50-lenovo-yoga-c940-14iil.conf \
+                /etc/systemd/logind.conf.d/50-lenovo-yoga-c940-14iil.conf
+            if [ -d /run/systemd/system ]; then
+                systemctl kill -s HUP systemd-logind >/dev/null 2>&1 || true
+            fi
             if command -v dconf >/dev/null 2>&1; then
                 dconf update >/dev/null 2>&1 || true
             fi

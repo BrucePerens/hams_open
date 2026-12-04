@@ -124,3 +124,11 @@ For the 2026-12-04 bug (after a lid-close resume every key typed with inverted c
 GNOME drives from mutter's seat state, Xwayland's state (`xset q`) and what a Wayland client is told (a small GTK window that
 needs keyboard focus), and says MISMATCH if the Caps Lock lines differ. On GNOME 48 `org.gnome.Shell.Eval` is refused unless unsafe
 mode is on, so the shell cannot be asked directly; the LED stands in for mutter's backend state.
+
+## Lid closed on AC power (2026-12-04)
+
+yoga1 suspended (s2idle) with the lid closed while on AC, cutting off a remote session. Cause: every suspend in the journal is
+`systemd-logind: Lid closed. Suspending...`; logind.conf is empty so `HandleLidSwitchExternalPower` defaults to `suspend`. GNOME is
+not involved: `sleep-inactive-ac-type` is already `nothing` and no logind idle action is set. The package installs
+`/etc/systemd/logind.conf.d/50-lenovo-yoga-c940-14iil.conf` with `HandleLidSwitchExternalPower=ignore` (and `HandleLidSwitchDocked=ignore`,
+already logind's default) and signals logind to reread it; on battery the lid still suspends. No log out needed.

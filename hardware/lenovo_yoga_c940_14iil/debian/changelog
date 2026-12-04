@@ -1,3 +1,11 @@
+lenovo-yoga-c940-14iil (1.2.8) unstable; urgency=medium
+
+  * support: closing the lid on AC power no longer suspends (logind HandleLidSwitchExternalPower=ignore, docked also
+    ignore); on battery the lid still suspends.  yoga1 slept on AC with the lid closed on 2026-12-04 under the logind
+    default and cut off a remote session.
+
+ -- Bruce Perens <bruce@perens.com>  Fri, 04 Dec 2026 16:00:00 +0000
+
 lenovo-yoga-c940-14iil (1.2.6) unstable; urgency=medium
 
   * support: yoga-keyboard-state dumps the keyboard state each layer reports (evdev keys held and LEDs, the Caps Lock
