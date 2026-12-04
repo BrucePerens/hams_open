@@ -31,7 +31,7 @@ class Env:
         test.addCleanup(tmp.cleanup)
         self.root = pathlib.Path(tmp.name)
         (self.root / "bin").mkdir()
-        for name, text in (("uci", UCI), ("wg", '#!/bin/sh\necho "$*" >> "$FAKE/wgcalls"\n'), ("ip", "#!/bin/sh\nexit 0\n")):
+        for name, text in (("uci", UCI), ("wg", '#!/bin/sh\necho "$*" >> "$FAKE/wgcalls"\n'), ("ip", "#!/bin/sh\nexit 0\n"), ("nft", '#!/bin/sh\necho "$*" >> "$FAKE/nftcalls"\n')):
             (self.root / "bin" / name).write_text(text)
             (self.root / "bin" / name).chmod(0o755)
         (self.root / "uci").write_text("".join("%s=%s\n" % kv for kv in dict(BASE, **over).items()))
@@ -182,6 +182,17 @@ class RemoveTests(unittest.TestCase):
         self.assertIn("add_list hams_node_fw.main.iface=wg-hams", env.read("addlist"))
         self.assertIn("add_list hams_node_fw.main.rf_iface=rf0", env.read("addlist"))
         self.assertIn("set firewall.hams_zone.name=ham", env.read("batch"))
+
+    def test_a_new_radio_joins_the_boundary_set_of_rf_interfaces_and_a_tunnel_does_not(self):
+        env = Env(self)
+        self.assertEqual(env.run(SBIN / "hams-node-fw", "ensure", "-r", "wlan0-mesh").returncode, 0)
+        self.assertEqual(env.run(SBIN / "hams-node-fw", "ensure", "wg-hams").returncode, 0)
+        self.assertEqual(env.read("nftcalls"), ['add element inet hams_boundary rf_ifaces { "wlan0-mesh" }'])
+
+    def test_no_forwarding_from_the_lan_or_the_tunnel_to_rf_is_rendered(self):
+        # LAN hosts reach RF only if the member adds a forwarding; the boundary then applies to it whatever the source (ham_boundary forward chain)
+        lines = Env(self).run(SBIN / "hams-node-fw", "render").stdout.splitlines()
+        self.assertEqual([ln for ln in lines if ln.endswith(".dest=hamrf")], [])
 
     def test_ensure_refuses_wireguard_name_on_rf_and_is_idempotent(self):
         env = Env(self)

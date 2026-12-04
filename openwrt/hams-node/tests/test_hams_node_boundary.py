@@ -26,6 +26,9 @@ class BoundaryLoaderTests(unittest.TestCase):
         nft = root / "bin" / "nft"
         nft.write_text('#!/bin/sh\necho "nft $*" >> "%s/log"\n[ -n "${NFT_FAIL:-}" ] && exit 1\nexit 0\n' % root)
         nft.chmod(0o755)
+        uci = root / "bin" / "uci"
+        uci.write_text('#!/bin/sh\necho "${HAMS_TEST_RF:-}"\n')
+        uci.chmod(0o755)
         env = dict(os.environ, PATH="%s:%s" % (root / "bin", os.environ["PATH"]), HAMS_NODE_BOUNDARY_RULES=str(RULES), **extra)
         result = subprocess.run(["sh", "-c", '. "%s"; %s' % (INIT, fn)], env=env, capture_output=True, text=True)
         log = root / "log"
@@ -44,6 +47,11 @@ class BoundaryLoaderTests(unittest.TestCase):
         result, log = self.run_fn("start")
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(log, ["nft delete table inet hams_boundary", "nft -f %s" % RULES])
+
+    def test_start_adds_every_known_radio_to_the_rf_interface_set(self):
+        result, log = self.run_fn("start", HAMS_TEST_RF="wlan0-mesh wlan1-mesh")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(log[2:], ['nft add element inet hams_boundary rf_ifaces { "wlan0-mesh" }', 'nft add element inet hams_boundary rf_ifaces { "wlan1-mesh" }'])
 
     def test_a_failed_load_fails_the_start(self):
         result, _ = self.run_fn("start", NFT_FAIL="1")
