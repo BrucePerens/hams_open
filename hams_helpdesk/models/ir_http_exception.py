@@ -200,7 +200,8 @@ class IrHttpExceptionReport(models.AbstractModel):
     # [@ANCHOR: hams_helpdesk:exc_ir_http_pre_dispatch]
     @classmethod
     def _pre_dispatch(cls, rule, args):
-        request.httprequest.environ[ROUTE_RULE_KEY] = rule.rule
+        if rule is not None:  # a caller with no matched route (e.g. a slug lookup of a missing record) has no pattern to record
+            request.httprequest.environ[ROUTE_RULE_KEY] = rule.rule
         return super()._pre_dispatch(rule, args)
 
     # [@ANCHOR: hams_helpdesk:nul_byte_in_path]
