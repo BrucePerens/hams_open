@@ -18,13 +18,27 @@
                     <section class="s_text_block pt40 pb40">
                         <div class="container s_allow_columns shadow-sm p-5 bg-white rounded mt-4 mb-4">
                             <h1 class="mb-4 fw-bold">Accessibility Statement</h1>
-                            <p class="text-muted">Last Updated: January 01, 2026</p>
+                            <p class="text-muted">Last Updated: December 03, 2026</p>
 
                             <h2 class="h3 mt-4">1. Our Commitment</h2>
                             <p>We are committed to ensuring digital accessibility for people with disabilities. We are continually improving the user experience for everyone and applying the relevant accessibility standards.</p>
 
                             <h2 class="h3 mt-4">2. Conformance Status</h2>
-                            <p>The Web Content Accessibility Guidelines (WCAG) defines requirements for designers and developers to improve accessibility for people with disabilities. It defines three levels of conformance: Level A, Level AA, and Level AAA. This platform is partially conformant with WCAG 2.1 level AA.</p>
+                            <p>The Web Content Accessibility Guidelines (WCAG) define requirements for designers and developers to improve accessibility for people with disabilities, at three levels of conformance: A, AA and AAA. This platform is <strong>partially conformant with WCAG 2.2 level AA</strong>. We assessed it ourselves on 3 December 2026 against every Level A and Level AA success criterion, in the format of the Accessibility Conformance Report (VPAT 2.5, WCAG edition). The report is kept with the source code as <code>docs/compliance/ACCESSIBILITY_CONFORMANCE_REPORT.md</code>; it gives the status of each criterion with the evidence for it. We have not been assessed by anyone outside the project.</p>
+                            <p><strong>What the assessment covered:</strong> the home page; sign-up and onboarding including the guardian page; sign-in; the member pages for profile, logbook, clubs, nets and events; the news pages and the Weekly Solar Report; the callbook; the training course reader; and the operating console in receive-only and demonstration mode. It used the axe-core rules, scripted keyboard-only walks of each page, 200% text size and 320 pixel (400% zoom) reflow checks, and checks of headings, landmarks, labels, error and status messages, target size and the WCAG 2.2 additions.</p>
+                            <p><strong>No person who uses a screen reader, a magnifier or voice control has tested the site for us.</strong> Everything above is automated rules, scripted keyboard use and measurement; none of it was heard through a screen reader. A "Supports" in the report means we found no failure by those methods, not that a blind or low-vision person confirmed it works. We intend to arrange testing with such users and will publish what it finds.</p>
+                            <p><strong>Where the site does not yet meet Level A or AA:</strong></p>
+                            <ul>
+                                <li>1.1.1 Non-text content: some images (the portal home icons, and possibly course figures, news thumbnails and solar charts) have missing or unreviewed text alternatives.</li>
+                                <li>1.3.1 and 2.4.6 Structure and headings: the training lesson reader has two level-one headings, some pages that are part of the underlying platform skip heading levels, and the news submission form's help text was marked up wrongly.</li>
+                                <li>1.3.5 Identify input purpose: some sign-up, contact and newsletter fields do not tell the browser what they are for, so it cannot fill them in.</li>
+                                <li>1.4.1 Use of colour: the "Go there" links on the add-a-listing pages are set apart from the text around them by colour alone.</li>
+                                <li>1.4.10 Reflow: the glossary and the certificates page need sideways scrolling at 320 pixels.</li>
+                                <li>2.1.1 Keyboard: some scrolling tables on member pages cannot be scrolled with the keyboard.</li>
+                                <li>2.4.7 and 2.4.11 Focus: the focus ring on the event page's share links is faint, and the cookie notice and the "is this computer your own" box can hide the control that has keyboard focus until you answer them.</li>
+                                <li>2.5.3 Label in name: three buttons on the events list have an accessible name that does not match their visible text.</li>
+                            </ul>
+                            <p>Each of these has a fix in progress or a filed to-do. The report also lists criteria we did not evaluate (among them 1.4.11 non-text contrast, 2.2.1 and 2.2.2 timing and moving content, 2.5.1 and 2.5.2 pointer gestures and cancellation) and criteria that do not apply because the pages have no recorded audio or video. Where the report and this page differ, the report is the more recent.</p>
 
                             <!-- Empty slot: a theme that offers display and reading choices (theme_hams) replaces it with its own section. Without such a theme there is no panel to describe. -->
                             <!-- [@ANCHOR: COMM_compliance_accessibility_display_slot] Verified by [@ANCHOR: COMM_test_accessibility_statement_has_no_theme_only_panel_text] -->
