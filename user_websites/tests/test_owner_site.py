@@ -28,7 +28,7 @@ from odoo.addons.user_websites.models.member_html import (
     RESERVED_PAGE_SLUGS,
     sanitize_member_html,
 )
-from odoo.addons.zero_sudo.tests.common import HamsHttpCase
+from odoo.addons.zero_sudo.tests.common import HamsHttpCase, HamsTransactionCase
 
 # Markers of hams.com's own site chrome: its header (id="top") with the main menu, and its footer
 # (id="bottom"). Member sites must carry neither.
@@ -224,6 +224,21 @@ class TestMemberHtmlSanitizer(BaseCase):
         self.assertEqual(owner_site._image_mimetype(b"RIFF\x00\x00\x00\x00WEBPVP8 "), "image/webp")
         self.assertIsNone(owner_site._image_mimetype(b"<svg xmlns='http://www.w3.org/2000/svg'/>"))
         self.assertIsNone(owner_site._image_mimetype(b"GIF"))
+
+
+
+
+@tagged("post_install", "-at_install")
+class TestOwnerImageDecoders(HamsTransactionCase):
+    def test_image_reencode_never_enters_tiff_eps_or_psd_decoders(self):
+        # Tests [@ANCHOR: user_websites:owner_image_reencode]
+        # hams1 runs Pillow 11.1.0 with open decoder CVEs: only the picture types we serve may be opened.
+        from PIL import EpsImagePlugin, PsdImagePlugin, TiffImagePlugin
+        for cls in (TiffImagePlugin.TiffImageFile, EpsImagePlugin.EpsImageFile, PsdImagePlugin.PsdImageFile):
+            self.safe_patch_object(cls, "_open", side_effect=AssertionError("a TIFF, EPS or PSD decoder was entered"))
+        for payload in (b"II*\x00" + b"\x00" * 64, b"%!PS-Adobe-3.0 EPSF-3.0\n%%BoundingBox: 0 0 10 10\n", b"8BPS\x00\x01" + b"\x00" * 64):
+            for mimetype in ("image/png", "image/jpeg", "image/webp", "image/gif"):
+                self.assertIsNone(owner_site.clean_member_image(payload, mimetype))
 
 
 @tagged("post_install", "-at_install")
