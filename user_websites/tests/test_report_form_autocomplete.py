@@ -16,3 +16,9 @@ class TestReportFormAutocomplete(HamsHttpCase):
         fields = page.xpath("//div[@id='reportViolationModal']//input[@name='email']")
         self.assertTrue(fields, "no report-a-violation e-mail control in the page footer")
         self.assertEqual(fields[0].get("autocomplete"), "email")
+
+    def test_standalone_report_page_email_carries_its_input_purpose(self):
+        page = html.fromstring(self.url_open("/website/report_violation?url=/contactus").content)
+        fields = page.xpath("//form//input[@name='email']")
+        self.assertTrue(fields, "no e-mail control on the standalone report page")
+        self.assertEqual(fields[0].get("autocomplete"), "email")
