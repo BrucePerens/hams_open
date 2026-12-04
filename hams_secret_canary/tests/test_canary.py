@@ -346,3 +346,28 @@ class TestWsgiHook(CanaryCase, HamsHttpCase):
         self.assertIn("test_secret", responses[0])
         for line in logs.output:
             self.assertNotIn(SECRET, line)
+
+
+    def test_an_alarm_backend_failure_after_the_response_is_logged_and_never_reaches_the_client(self):
+        request_xml = "<?xml version='1.0'?><methodCall><methodName>%s</methodName><params></params></methodCall>" % SECRET
+        rpc = sys.modules["odoo.addons.rpc.controllers.xmlrpc"]
+        self.safe_patch_object(rpc, "xmlrpc_handle_exception_int", lambda error: rpc.dumps(xmlrpc.client.Fault(1, str(error))))
+        attempts = []
+        real_raise_alarm = alerts.raise_alarm
+
+        def failing_alarm(env, alarm):
+            if alarm.source != "response":
+                return real_raise_alarm(env, alarm)  # the log scan of the traceback keeps its real backends
+            attempts.append(alarm.source)
+            raise RuntimeError("backend down")
+
+        self.safe_patch_object(alerts, "raise_alarm", failing_alarm)
+        with self.assertLogs("odoo.addons.hams_secret_canary.models.secret_canary", "ERROR") as logs:
+            response = self.url_open("/xmlrpc/2/common", data=request_xml, headers={"Content-Type": "text/xml"})
+            with release_test_lock():
+                deadline = time.monotonic() + 10
+                while not any("alarm backend failed" in line for line in logs.output) and time.monotonic() < deadline:
+                    time.sleep(0.05)
+        self.assertEqual(response.status_code, 200)  # the failure stayed on the server side
+        self.assertIn("response", attempts)
+        self.assertTrue(any("an alarm backend failed" in line for line in logs.output))
