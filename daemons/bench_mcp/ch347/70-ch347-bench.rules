@@ -1,0 +1,9 @@
+# Added by bench_mcp (https://github.com/BrucePerens/hams_open).
+# What: lets members of the group "plugdev" open the WCH CH347 USB adapter (USB 1a86:55da, 55db, 55dc, 55dd, 55de), both the
+#       raw USB device and its serial ports (ttyACM*), and keeps ModemManager from probing it.
+# Why:  the bench_ch347_* tools run as the user that runs the bench server; the ports are otherwise root:dialout.
+# Scope: only vendor 1a86 with those five product ids; no other USB device and no other permission.
+# Caveat: anyone in plugdev can then use the adapter's UART, I2C, SPI and JTAG pins, and whatever they are wired to.
+# Remove: delete this file and run `sudo udevadm control --reload`; replug the adapter.
+SUBSYSTEM=="usb", ATTRS{idVendor}=="1a86", ATTRS{idProduct}=="55d[a-e]", GROUP="plugdev", MODE="0660", TAG+="uaccess", ENV{ID_MM_DEVICE_IGNORE}="1"
+SUBSYSTEM=="tty", ATTRS{idVendor}=="1a86", ATTRS{idProduct}=="55d[a-e]", GROUP="plugdev", MODE="0660", ENV{ID_MM_DEVICE_IGNORE}="1"
