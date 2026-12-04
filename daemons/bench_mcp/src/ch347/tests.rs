@@ -145,6 +145,8 @@ fn mode_zero_reports_two_uarts_and_tells_the_operator_how_to_get_i2c_spi_and_jta
 }
 
 // Tests [@ANCHOR: ch347_operator_instruction]
+// Tests [@ANCHOR: ch347_met_by]
+// Tests [@ANCHOR: ch347_wanted]
 // Tests [@ANCHOR: ch347_need_parse]
 #[test]
 fn the_switch_is_re_detected_after_a_replug() {

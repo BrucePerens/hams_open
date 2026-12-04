@@ -118,6 +118,7 @@ impl Need {
         }
     }
     fn met_by(self, m: &Mode) -> bool {
+        // [@ANCHOR: ch347_met_by]
         match self {
             Need::Uart => !m.uart_headers.is_empty(),
             Need::Uart2 => m.uart_headers.len() > 1,
@@ -127,6 +128,7 @@ impl Need {
     }
     /// The mode to ask for: the one the driver uses for this function.
     fn wanted(self) -> &'static Mode {
+        // [@ANCHOR: ch347_wanted]
         let pid = match self {
             Need::Uart => 0x55da,
             Need::Uart2 => 0x55da,
