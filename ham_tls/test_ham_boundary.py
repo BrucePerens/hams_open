@@ -176,6 +176,13 @@ class BoundaryTests(unittest.TestCase):
         # a packet from RF addressed to or from the node's /60 is not transit
         self.assertEqual(evaluate(self.text, {"proto": "tcp", "dport": 443, "to_rf": True, "src": "rf", "new": True, "ours": True}), "refused_encrypted")
 
+    def test_mesh_transit_rf_to_rf_on_port_22_passes_as_source_or_destination_port(self):
+        # Tests [@ANCHOR: ham_boundary:render_ruleset]  (the E03 sport rules must not drop RF-to-RF transit)
+        for flow in ({"proto": "tcp", "dport": 22}, {"proto": "tcp", "sport": 22, "dport": 40000}):
+            for v4 in (False, True):
+                self.assertEqual(evaluate(self.text, dict(flow, to_rf=True, src="rf", new=False, v4=v4)), "forward", (flow, v4))
+        self.assertEqual(evaluate(self.text, {"proto": "tcp", "sport": 22, "dport": 40000, "to_rf": True, "src": "lan", "new": False}), "refused_encrypted")
+
     def test_lan_to_rf_https_is_dropped_and_port_80_is_allowed_and_logged(self):
         # Tests [@ANCHOR: ham_boundary:render_ruleset]
         self.assertEqual(evaluate(self.text, {"proto": "tcp", "dport": 443, "to_rf": True, "src": "lan", "new": True}), "refused_encrypted")
