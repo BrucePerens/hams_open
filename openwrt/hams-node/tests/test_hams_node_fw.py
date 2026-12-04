@@ -189,6 +189,14 @@ class RemoveTests(unittest.TestCase):
         self.assertEqual(env.run(SBIN / "hams-node-fw", "ensure", "wg-hams").returncode, 0)
         self.assertEqual(env.read("nftcalls"), ['add element inet hams_boundary rf_ifaces { "wlan0-mesh" }'])
 
+    def test_a_radio_the_member_listed_joins_the_live_boundary_set_too(self):
+        # rf0 is already in hams_node_fw.main.rf_iface (the member's one setting); `hams-node-rf scan` runs ensure -r on it at boot and on
+        # every ifup, and that must still put it in the running nft set (the table may have been loaded before the member added it)
+        env = Env(self)
+        self.assertEqual(env.run(SBIN / "hams-node-fw", "ensure", "-r", "rf0").returncode, 0)
+        self.assertEqual(env.read("addlist"), [])
+        self.assertEqual(env.read("nftcalls"), ['add element inet hams_boundary rf_ifaces { "rf0" }'])
+
     def test_apply_adds_the_nodes_prefix_to_the_boundary_source_set(self):
         env = Env(self, prefix60="2001:db8:ab40:10::/60")
         self.assertEqual(env.run(SBIN / "hams-node-fw", "apply").returncode, 0)
