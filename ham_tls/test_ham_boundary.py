@@ -106,6 +106,40 @@ class BoundaryTests(unittest.TestCase):
         self.assertIn('oifname @rf_ifaces meta l4proto { esp } counter name refused_encrypted drop', out)
         self.assertNotRegex(out, r"dport \{[^}]*\b(80|8443|53)\b[^}]*\} counter")
 
+    def test_replies_from_encrypted_ports_never_leave_on_rf_in_output_and_forward(self):
+        # Tests [@ANCHOR: ham_boundary:render_ruleset]  (E03: a node listener on 22/443 answers with that as the SOURCE port)
+        for name in ("output", "forward"):
+            out = chain(self.text, name)
+            self.assertRegex(out, r'oifname @rf_ifaces tcp sport \{[^}]*\b22\b[^}]*\b443\b[^}]*\} counter name refused_encrypted drop', name)
+            self.assertRegex(out, r'oifname @rf_ifaces udp sport \{[^}]*\b443\b[^}]*\b51821\b[^}]*\} counter name refused_encrypted drop', name)
+            self.assertNotRegex(out, r"sport \{[^}]*\b(80|8443|53)\b[^}]*\}", name)
+            # before any accept that could pass a reply (established, our /60 sources)
+            self.assertLess(out.index("tcp sport"), out.index("ct state new" if name == "forward" else "goto ham_output"), name)
+
+    def test_a_forwarded_reply_with_an_encrypted_source_port_is_refused_toward_rf(self):
+        # Tests [@ANCHOR: ham_boundary:render_ruleset]
+        for proto, sport in (("tcp", 22), ("tcp", 443), ("udp", 443)):
+            self.assertEqual(evaluate(self.text, {"to_rf": True, "proto": proto, "sport": sport, "dport": 40000, "new": False}), "refused_encrypted", (proto, sport))
+        self.assertEqual(evaluate(self.text, {"to_rf": True, "proto": "tcp", "sport": 22, "dport": 40000, "new": False}), "refused_encrypted")
+        self.assertEqual(evaluate(self.text, {"to_rf": False, "proto": "tcp", "sport": 22, "dport": 40000, "new": False}), "forward")
+        self.assertEqual(evaluate(self.text, {"to_rf": True, "proto": "tcp", "sport": 80, "dport": 40000, "new": False}), "forward")
+
+    def test_rf_side_requests_to_encrypted_ports_are_dropped_in_input_with_no_admin_exemption(self):
+        # Tests [@ANCHOR: ham_boundary:render_ruleset]  (Bruce 2026-12-04: no encryption on the hams.com network; nodes are administered off it)
+        out = chain(self.text, "input")
+        self.assertRegex(out, r'iifname @rf_ifaces tcp dport \{[^}]*\b22\b[^}]*\b443\b[^}]*\} counter name refused_encrypted drop')
+        self.assertRegex(out, r'iifname @rf_ifaces udp dport \{[^}]*\b443\b[^}]*\b51821\b[^}]*\} counter name refused_encrypted drop')
+        self.assertNotIn("accept", out.replace("policy accept", ""))
+        for line in out.splitlines():
+            self.assertNotRegex(line, r"saddr|ct state|iifname !=", line)
+
+    def test_replies_and_requests_on_encrypted_ports_pass_on_non_rf_interfaces(self):
+        for name in ("input", "output", "forward"):
+            for line in chain(self.text, name).splitlines():
+                if "sport" in line or ("iifname" in line and "dport" in line):
+                    self.assertRegex(line, r"(oifname|iifname) @rf_ifaces", line)
+        self.assertIn("oifname != @rf_ifaces accept", chain(self.text, "output"))
+
     def test_other_interfaces_are_not_filtered(self):
         self.assertIn('oifname != @rf_ifaces accept', chain(self.text, "forward"))
 
@@ -151,7 +185,7 @@ class BoundaryTests(unittest.TestCase):
         self.assertNotRegex(out, r"\b(698|6696|67|68|123)\b")
         self.assertIn("policy accept", out)
         lines = [ln.strip() for ln in out.splitlines() if ln.strip().startswith("oifname")]
-        self.assertEqual(len(lines), 5)
+        self.assertEqual(len(lines), 7)
         self.assertEqual(lines[-1], "oifname @rf_ifaces ip6 saddr @ham_src goto ham_output")  # the only other restriction is scoped to our addresses
         self.assertTrue(all("refused_encrypted" in ln for ln in lines[1:-1]))  # encrypted ports are dropped for everyone
 
@@ -184,9 +218,9 @@ def evaluate(text, flow):
         proto, port, new = flow["proto"], flow.get("dport"), flow["new"]
         if rest.startswith("meta l4proto"):
             hit = proto == "esp"
-        elif re.match(r"(tcp|udp) dport", rest):
-            m = re.match(r"(tcp|udp) dport \{ ([\d, ]+) \}", rest)
-            hit = proto == m.group(1) and port in [int(p) for p in m.group(2).split(",")]
+        elif re.match(r"(tcp|udp) [ds]port", rest):
+            m = re.match(r"(tcp|udp) ([ds])port \{ ([\d, ]+) \}", rest)
+            hit = proto == m.group(1) and (port if m.group(2) == "d" else flow.get("sport")) in [int(p) for p in m.group(3).split(",")]
             hit = hit and ("ct state new" not in rest or new)
         elif rest.startswith("ct state established"):
             hit = not new
