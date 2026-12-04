@@ -4,6 +4,7 @@
 import importlib.util
 import io
 import os
+import sys
 import tempfile
 from contextlib import redirect_stdout
 
@@ -70,3 +71,14 @@ class TestReportSummary(BaseCase):
             with redirect_stdout(out):
                 self.assertEqual(_tool().main([handle.name]), 0)
         self.assertEqual(out.getvalue(), "No RPC guard would-be refusals or refusals in the input.\n")
+
+    def test_main_reads_standard_input_when_no_file_is_named(self):
+        line = "2026-11-12 10:00:01,100 4002 WARNING hams_prod odoo.addons.hams_rpc_guard.policy: RPC guard (enforce): 7 call(s) to res.partner.read by a portal user, reason strict-portal.\n"
+        out = io.StringIO()
+        real_stdin = sys.stdin
+        self.addCleanup(setattr, sys, "stdin", real_stdin)
+        sys.stdin = io.StringIO(line)
+        with redirect_stdout(out):
+            self.assertEqual(_tool().main([]), 0)
+        self.assertIn("res.partner.read", out.getvalue())
+        self.assertTrue(out.getvalue().lstrip().startswith("7 "))
