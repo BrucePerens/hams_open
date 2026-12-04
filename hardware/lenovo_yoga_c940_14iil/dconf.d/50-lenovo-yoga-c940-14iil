@@ -3,7 +3,12 @@
 # touchpad for only 0.2 s after a key, 0.5 s during continuous typing, and not at all for Ctrl/Alt shortcuts; GNOME 48
 # turns tap-to-click on by default, so a thumb brushing the pad a moment later is a click, and three brushes a triple
 # click that selects the whole field.  With tapping off, only a press of the clickpad clicks.
+# The second section enables the shell extension that keeps Caps Lock from inverting after a resume (see README.md); a
+# user who has set their own enabled-extensions list adds it by hand.
 # To undo: remove /etc/dconf/db/local.d/50-lenovo-yoga-c940-14iil and run dconf update.
 [org/gnome/desktop/peripherals/touchpad]
 tap-to-click=false
 disable-while-typing=true
+
+[org/gnome/shell]
+enabled-extensions=['yoga-lock-key-bypass@hams.com']
