@@ -15,13 +15,13 @@ def chain(text, name):
 
 
 def to_mesh(text):
-    return [line.strip() for line in chain(text, "forward").splitlines() if 'oifname "br-dtdlink"' in line]
+    return [line.strip() for line in chain(text, "forward").splitlines() if 'oifname @rf_ifaces' in line]
 
 
 def first_match(text, proto, port):
     """The first forward rule toward the mesh that matches proto/port, as a (verdict, line) pair."""
     for line in to_mesh(text):
-        if line.startswith('oifname "br-dtdlink" ') and not re.search(r"(tcp|udp) dport", line):
+        if line.startswith('oifname @rf_ifaces ') and not re.search(r"(tcp|udp) dport", line):
             continue
         m = re.search(r"%s dport \{ ([\d, ]+) \}" % proto, line)
         if m and str(port) in [p.strip() for p in m.group(1).split(",")]:
@@ -66,7 +66,7 @@ class BoundaryTests(unittest.TestCase):
         self.assertGreaterEqual(first_accept, 3)
 
     def test_the_wireguard_overlay_port_is_refused_from_the_mesh_side(self):
-        self.assertIn('iifname "br-dtdlink" udp dport 51821 drop', chain(self.text, "input"))
+        self.assertIn('iifname @rf_ifaces udp dport 51821 drop', chain(self.text, "input"))
 
     def test_counters_are_declared(self):
         for name in ("refused_encrypted", "refused_other", "forwarded_to_mesh"):
@@ -82,7 +82,7 @@ class BoundaryTests(unittest.TestCase):
 
     def test_encrypted_traffic_is_marked_for_the_tunnel_only_table_and_mesh_traffic_is_not(self):
         steer = chain(self.text, "steer")
-        self.assertIn('iifname "br-dtdlink" return', steer)
+        self.assertIn('iifname @rf_ifaces return', steer)
         self.assertIn("meta l4proto { esp } meta mark set 151", steer)
         self.assertRegex(steer, r"udp dport \{[^}]*51820[^}]*\} meta mark set 151")
         self.assertRegex(steer, r"tcp dport \{[^}]*443[^}]*\} meta mark set 151")
@@ -101,18 +101,64 @@ class BoundaryTests(unittest.TestCase):
     def test_backstop_drops_encrypted_ports_leaving_on_the_rf_interface(self):
         out = chain(self.text, "output")
         self.assertIn("type filter hook output", out)
-        self.assertRegex(out, r'oifname "br-dtdlink" udp dport \{[^}]*51820[^}]*\} counter name refused_encrypted drop')
-        self.assertRegex(out, r'oifname "br-dtdlink" tcp dport \{[^}]*443[^}]*\} counter name refused_encrypted drop')
-        self.assertIn('oifname "br-dtdlink" meta l4proto { esp } counter name refused_encrypted drop', out)
+        self.assertRegex(out, r'oifname @rf_ifaces udp dport \{[^}]*51820[^}]*\} counter name refused_encrypted drop')
+        self.assertRegex(out, r'oifname @rf_ifaces tcp dport \{[^}]*443[^}]*\} counter name refused_encrypted drop')
+        self.assertIn('oifname @rf_ifaces meta l4proto { esp } counter name refused_encrypted drop', out)
         self.assertNotRegex(out, r"dport \{[^}]*\b(80|8443|53)\b[^}]*\} counter")
-        self.assertIn('oifname "wlan0-mesh" tcp dport', chain(ham_boundary.render_ruleset({"mesh_if": "wlan0-mesh"}), "output"))
 
     def test_other_interfaces_are_not_filtered(self):
-        self.assertIn('oifname != "br-dtdlink" accept', chain(self.text, "forward"))
+        self.assertIn('oifname != @rf_ifaces accept', chain(self.text, "forward"))
 
-    def test_mesh_interface_comes_from_config(self):
-        text = ham_boundary.render_ruleset({"mesh_if": "wlan0-mesh"})
-        self.assertIn('oifname "wlan0-mesh" counter name refused_other drop', text)
+    def test_rf_interfaces_come_from_config_as_a_set_the_rules_share(self):
+        # Tests [@ANCHOR: ham_boundary:render_ruleset]
+        self.assertIn('elements = { "br-dtdlink" }', self.text)
+        text = ham_boundary.render_ruleset({"mesh_if": ["wlan0-mesh", "br-dtdlink", "wlan1-mesh"]})
+        self.assertIn('elements = { "br-dtdlink", "wlan0-mesh", "wlan1-mesh" }', text)
+        self.assertEqual(ham_boundary.render_ruleset({"mesh_if": "wlan0-mesh"}).count("wlan0-mesh"), 1)
+        self.assertIn("set rf_ifaces {", ham_boundary.render_ruleset({"mesh_if": []}))  # radios are added at run time (hams-node-fw ensure -r)
+
+    def test_quic_and_other_encrypted_udp_are_dropped_by_name_and_steered_to_the_tunnel(self):
+        for port in (443, 853):
+            verdict, line = first_match(self.text, "udp", port)
+            self.assertEqual(verdict, "drop", port)
+            self.assertIn("refused_encrypted", line)
+            self.assertRegex(chain(self.text, "steer"), r"udp dport \{[^}]*\b%d\b[^}]*\} meta mark set 151" % port)
+
+    def test_a_lan_host_forwarded_toward_rf_meets_the_same_allow_list(self):
+        # Tests [@ANCHOR: ham_boundary:render_ruleset]
+        fwd = chain(self.text, "forward")
+        self.assertNotIn("iifname", fwd)  # the source side does not matter: LAN, hamlan, the tunnel
+        for flow, verdict in (({"proto": "tcp", "dport": 80, "new": True}, "forward"), ({"proto": "udp", "dport": 443, "new": True}, "refused_encrypted"),
+                              ({"proto": "udp", "dport": 4433, "new": True}, "refused_other"), ({"proto": "tcp", "dport": 5222, "new": True}, "refused_other")):
+            self.assertEqual(evaluate(self.text, dict(flow, to_rf=True)), verdict, flow)
+        self.assertEqual(evaluate(self.text, {"to_rf": False, "proto": "udp", "dport": 4433, "new": True}), "forward")
+
+    def test_the_nodes_output_toward_rf_is_default_deny_only_for_our_network_addresses(self):
+        # Tests [@ANCHOR: ham_boundary:render_ruleset]
+        out = chain(self.text, "output")
+        self.assertIn("oifname != @rf_ifaces accept", out)
+        self.assertIn("oifname @rf_ifaces ip6 saddr @ham_src goto ham_output", out)
+        ham = [ln.strip() for ln in chain(self.text, "ham_output").splitlines() if ln.strip() and not ln.strip().startswith("#")]
+        self.assertTrue(ham[-1].endswith("counter name refused_other drop"))
+        for allowed in ("tcp dport { 80, 8443 } accept", "udp dport { 53 } accept", "ct state established,related accept", "tcp dport 179 accept", "meta l4proto { ah, icmp, icmpv6 } accept"):
+            self.assertIn(allowed, ham)
+        self.assertNotRegex("\n".join(ham), r"udp dport \{[^}]*\b443\b[^}]*\} accept")  # QUIC from our network is refused
+
+    def test_aredn_own_traffic_is_not_held_to_the_allow_list_but_encrypted_ports_still_are(self):
+        # Tests [@ANCHOR: ham_boundary:render_ruleset]
+        out = chain(self.text, "output")
+        # OLSR 698, Babel 6696, DHCP 67/68, NTP 123 and other AREDN plaintext: never named, never dropped; the chain policy accepts them
+        self.assertNotRegex(out, r"\b(698|6696|67|68|123)\b")
+        self.assertIn("policy accept", out)
+        lines = [ln.strip() for ln in out.splitlines() if ln.strip().startswith("oifname")]
+        self.assertEqual(len(lines), 5)
+        self.assertEqual(lines[-1], "oifname @rf_ifaces ip6 saddr @ham_src goto ham_output")  # the only other restriction is scoped to our addresses
+        self.assertTrue(all("refused_encrypted" in ln for ln in lines[1:-1]))  # encrypted ports are dropped for everyone
+
+    def test_our_prefixes_are_rendered_into_the_source_set(self):
+        text = ham_boundary.render_ruleset({"ham_prefixes": ["2001:db8:ab50::/60", "2001:db8:ab40::/60"]})
+        self.assertIn("elements = { 2001:db8:ab40::/60, 2001:db8:ab50::/60 }", text)
+        self.assertIn("flags interval;", self.text)
 
     def test_syslog_backend_has_no_nflog_group(self):
         text = ham_boundary.render_ruleset({"log_backend": "syslog"})
@@ -132,7 +178,7 @@ def evaluate(text, flow):
         return "forward"
     for line in chain(text, "forward").splitlines():
         line = line.strip()
-        if not line.startswith('oifname "br-dtdlink" '):
+        if not line.startswith('oifname @rf_ifaces '):
             continue
         rest = line.split(None, 2)[2]
         proto, port, new = flow["proto"], flow.get("dport"), flow["new"]

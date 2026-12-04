@@ -260,3 +260,9 @@ character. Test: `tests/test_nul_in_request_params.py`.
 ### `mask_email(address)` [@ANCHOR: hams_base:log_mask_email]
 
 Masks an email address before it is written to a log line, so a log never holds a member's full address. Argument: `address`, an address or a `Name <address>` string (or nothing). It returns `j***@example.com` (the first character of the local part, three asterisks, then the domain), and `***` for an empty value or anything that is not an address. Pure, no database, never raises. Tests: `test_mask_email_keeps_first_letter_and_domain`.
+
+### `ir.http._pre_dispatch(rule, args)` [@ANCHOR: hams_base:slug_of_missing_record_is_404]
+
+A URL such as `/event/0` makes the model converter return an empty record, and http_routing's canonical-URL redirect then raises
+`ValueError: Cannot slug non-existent record`, a 500. That one error is answered as a 404, like any other missing id; every other
+`ValueError` still propagates. Test: `tests/test_slug_missing_record.py`.

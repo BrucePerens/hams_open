@@ -44,5 +44,10 @@ from . import test_menu_visibility
 from . import test_lets_encrypt_race
 from . import test_autodiscovery_race
 from . import test_report_incident_race
+from . import test_hostile_input
 from . import test_log_viewer_form_labels
 from . import test_refusal_branches
+from . import test_coverage_gaps
+from . import test_domain_push_names
+from . import test_ping_route
+from . import test_controller_gaps

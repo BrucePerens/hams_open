@@ -198,3 +198,25 @@ class TestComplianceHooks(HamsTransactionCase):
             "The hook should be idempotent and capable of restoring boilerplate pages."
         )
         self.assertTrue(boilerplate_page.is_published, msg_restore)
+
+
+@tagged("post_install", "-at_install")
+class TestComplianceHookFailures(HamsTransactionCase):
+    # Tests [@ANCHOR: COMM_compliance_post_init_cookie_bar]
+    def test_07_a_failing_enforcement_fails_the_install_instead_of_passing_quietly(self):
+        # The hook must raise when its SQL fails (the cookie-consent enforcement would otherwise silently never run).
+        # A real function of the same name with another return type makes the CREATE OR REPLACE fail.
+        self.env.cr.execute("DROP FUNCTION IF EXISTS compliance_enforce_protection()")
+        self.env.cr.execute("CREATE FUNCTION compliance_enforce_protection() RETURNS integer AS 'SELECT 1' LANGUAGE sql")
+        with self.assertRaises(Exception), self.assertLogs("odoo.addons.compliance.hooks", level="ERROR"):
+            post_init_hook(self.env)
+
+    # Tests [@ANCHOR: COMM_compliance_post_init_cookie_bar]
+    def test_08_a_failing_enforcement_call_fails_the_install_instead_of_passing_quietly(self):
+        # A trigger that refuses every website update makes the enforcement procedure itself fail.
+        self.env.cr.execute(
+            "CREATE FUNCTION compliance_test_refuse() RETURNS trigger AS $$ BEGIN RAISE EXCEPTION 'refused'; END $$ LANGUAGE plpgsql")
+        self.env.cr.execute(
+            "CREATE TRIGGER compliance_test_refuse BEFORE UPDATE ON website FOR EACH ROW EXECUTE FUNCTION compliance_test_refuse()")
+        with self.assertRaises(Exception), self.assertLogs("odoo.addons.compliance.hooks", level="ERROR"):
+            post_init_hook(self.env)
