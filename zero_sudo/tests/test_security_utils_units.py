@@ -662,10 +662,14 @@ class TestSecurityUtilsUnits(SafePatchMixin, BaseCase):
 
     def test_set_system_param(self):
         util, log, asked = self._param()
+        dropped = []
+        self.safe_patch_object(su, "invalidate_model_cache", new=lambda env, model: dropped.append(("local", model)))
+        self.safe_patch_object(su, "notify_model_invalidation", new=lambda env, model: dropped.append(("workers", model)))
         self.assertEqual(util._set_system_param(WRITE_WHITELIST[0], "v"), "set-result")
         self.assertEqual(log.set_calls, [(WRITE_WHITELIST[0], "v")])
         self.assertEqual(asked, [CONFIG])
         self.assertEqual(log.created, [])
+        self.assertEqual(dropped, [("local", "zero_sudo.security.utils"), ("workers", "zero_sudo.security.utils")])
         util, log, asked = self._param()
         with self.assertRaises(AccessError) as caught:
             util._set_system_param("x.plain", "v")

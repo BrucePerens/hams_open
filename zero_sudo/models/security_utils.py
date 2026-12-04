@@ -1085,7 +1085,12 @@ class ZeroSudoSecurityUtils(models.AbstractModel):
 
         # See the matching comment in _get_system_param() above.
         env_svc = self._get_service_env("zero_sudo.config_service_internal")
-        return env_svc["ir.config_parameter"].set_param(key, value)
+        result = env_svc["ir.config_parameter"].set_param(key, value)
+        # _get_system_param reads a non-secret key through _read_system_param_cached: drop the old copy (here and in the other
+        # workers), or a cron that reads its own cursor and writes it back keeps reading the first value.
+        invalidate_model_cache(self.env, "zero_sudo.security.utils")
+        notify_model_invalidation(self.env, "zero_sudo.security.utils")
+        return result
 
     @api.model
     @distributed_cache()
