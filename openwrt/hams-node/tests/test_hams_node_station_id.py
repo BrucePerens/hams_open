@@ -1,0 +1,80 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+"""Tests for hams-node-station-id: it reads the kernel-log form of the hams_boundary station-ID log (prefix "hams-station-id ", as from
+nf_log_syslog or ulogd's nflog group 97 output) and writes one line per new flow toward RF with the time, the owner's callsign and the flow."""
+
+import os
+import pathlib
+import subprocess
+import sys
+import tempfile
+import unittest
+
+HERE = pathlib.Path(__file__).resolve().parent
+SCRIPT = HERE.parent / "files" / "usr" / "sbin" / "hams-node-station-id"
+
+FLOW4 = "Dec  4 10:00:01 node kernel: [ 12.3] hams-station-id IN=br-lan OUT=br-dtdlink MAC=aa SRC=10.1.2.3 DST=10.9.8.7 LEN=60 TTL=63 ID=1 DF PROTO=TCP SPT=40000 DPT=80 WINDOW=64240 SYN"
+FLOW6 = "hams-station-id IN=hams0 OUT=br-dtdlink SRC=2001:db8:ab40::5 DST=2001:db8:ab50::9 LEN=80 PROTO=UDP SPT=5000 DPT=53 LEN=20"
+sys.path.insert(0, str(HERE.parents[2] / "ham_tls"))
+import ham_boundary  # noqa: E402
+
+STAMP = r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ"
+
+
+class StationIdTests(unittest.TestCase):
+    def run_script(self, lines, owner="w1aw\n"):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        root = pathlib.Path(tmp.name)
+        if owner is not None:
+            (root / "owner").write_text(owner)
+        out = root / "station-id.log"
+        env = dict(os.environ, HAMS_NODE_STATE=str(root), HAMS_NODE_STATION_ID_LOG=str(out))
+        result = subprocess.run(["sh", str(SCRIPT)], input="\n".join(lines) + "\n", env=env, capture_output=True, text=True)
+        return result, (out.read_text().splitlines() if out.exists() else [])
+
+    def test_a_flow_toward_rf_is_recorded_with_time_callsign_and_flow(self):
+        result, log = self.run_script([FLOW4, FLOW6])
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(len(log), 2)
+        self.assertRegex(log[0], r"^%s W1AW 10\.1\.2\.3 -> 10\.9\.8\.7 TCP/80$" % STAMP)
+        self.assertRegex(log[1], r"^%s W1AW 2001:db8:ab40::5 -> 2001:db8:ab50::9 UDP/53$" % STAMP)
+
+    def test_other_log_lines_are_ignored(self):
+        junk = ["kernel: other: IN=br-lan OUT=br-wan SRC=1.1.1.1 DST=2.2.2.2 PROTO=TCP DPT=80",
+                "hams-station-id: W1AW 10.0.0.1 -> 10.0.0.2 TCP/80",  # our own output, if it were logged: no feedback
+                "hams-station-id IN=a OUT=b PROTO=TCP DPT=80", ""]
+        result, log = self.run_script(junk)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(log, [])
+
+    def test_without_an_owner_callsign_nothing_is_recorded_and_it_fails(self):
+        result, log = self.run_script([FLOW4], owner=None)
+        self.assertEqual(result.returncode, 1)
+        self.assertEqual(log, [])
+        self.assertIn("callsign", result.stderr)
+
+    def test_a_bad_callsign_file_is_refused(self):
+        result, log = self.run_script([FLOW4], owner="W1AW; rm -rf /\n")
+        self.assertEqual(result.returncode, 1)
+        self.assertEqual(log, [])
+
+    def test_the_log_is_rotated_when_it_grows_past_the_cap(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        root = pathlib.Path(tmp.name)
+        (root / "owner").write_text("W1AW\n")
+        out = root / "log"
+        out.write_text("x" * 200 + "\n")
+        env = dict(os.environ, HAMS_NODE_STATE=str(root), HAMS_NODE_STATION_ID_LOG=str(out), HAMS_NODE_STATION_ID_MAX="100")
+        subprocess.run(["sh", str(SCRIPT)], input=FLOW4 + "\n", env=env, check=True, capture_output=True, text=True)
+        self.assertEqual((root / "log.1").read_text(), "x" * 200 + "\n")
+        self.assertEqual(len(out.read_text().splitlines()), 1)
+
+    def test_the_boundary_log_prefix_is_the_one_the_script_reads(self):
+        for backend in ("nflog", "syslog"):
+            self.assertIn('prefix "hams-station-id "', ham_boundary.render_ruleset({"log_backend": backend}))
+        self.assertIn("hams-station-id ", SCRIPT.read_text())
+
+
+if __name__ == "__main__":
+    unittest.main()
