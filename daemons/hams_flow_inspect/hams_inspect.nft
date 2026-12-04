@@ -1,0 +1,51 @@
+table inet hams_inspect {
+	set rf_ifaces {
+		type ifname;
+	}
+
+	chain queue_forward {
+		type filter hook forward priority -11; policy accept;
+		# mesh transit (in on RF, out on RF) is not ours to read
+		iifname @rf_ifaces oifname @rf_ifaces return
+		iifname @rf_ifaces tcp dport { 80, 2022, 8443 } ct mark & 0x80000000 == 0 queue num 97
+		iifname @rf_ifaces tcp sport { 80, 2022, 8443 } ct mark & 0x80000000 == 0 queue num 97
+		iifname @rf_ifaces udp dport { 53 } ct mark & 0x80000000 == 0 queue num 97
+		iifname @rf_ifaces udp sport { 53 } ct mark & 0x80000000 == 0 queue num 97
+		oifname @rf_ifaces tcp dport { 80, 2022, 8443 } ct mark & 0x80000000 == 0 queue num 97
+		oifname @rf_ifaces tcp sport { 80, 2022, 8443 } ct mark & 0x80000000 == 0 queue num 97
+		oifname @rf_ifaces udp dport { 53 } ct mark & 0x80000000 == 0 queue num 97
+		oifname @rf_ifaces udp sport { 53 } ct mark & 0x80000000 == 0 queue num 97
+	}
+
+	chain queue_output {
+		type filter hook output priority -11; policy accept;
+		oifname @rf_ifaces tcp dport { 80, 2022, 8443 } ct mark & 0x80000000 == 0 queue num 97
+		oifname @rf_ifaces tcp sport { 80, 2022, 8443 } ct mark & 0x80000000 == 0 queue num 97
+		oifname @rf_ifaces udp dport { 53 } ct mark & 0x80000000 == 0 queue num 97
+		oifname @rf_ifaces udp sport { 53 } ct mark & 0x80000000 == 0 queue num 97
+	}
+
+	chain queue_input {
+		type filter hook input priority -11; policy accept;
+		iifname @rf_ifaces tcp dport { 80, 2022, 8443 } ct mark & 0x80000000 == 0 queue num 97
+		iifname @rf_ifaces tcp sport { 80, 2022, 8443 } ct mark & 0x80000000 == 0 queue num 97
+		iifname @rf_ifaces udp dport { 53 } ct mark & 0x80000000 == 0 queue num 97
+		iifname @rf_ifaces udp sport { 53 } ct mark & 0x80000000 == 0 queue num 97
+	}
+
+	chain mark_forward {
+		type filter hook forward priority -9; policy accept;
+		iifname @rf_ifaces meta mark & 0x80000000 != 0 ct mark set ct mark | 0x80000000
+		oifname @rf_ifaces meta mark & 0x80000000 != 0 ct mark set ct mark | 0x80000000
+	}
+
+	chain mark_output {
+		type filter hook output priority -9; policy accept;
+		oifname @rf_ifaces meta mark & 0x80000000 != 0 ct mark set ct mark | 0x80000000
+	}
+
+	chain mark_input {
+		type filter hook input priority -9; policy accept;
+		iifname @rf_ifaces meta mark & 0x80000000 != 0 ct mark set ct mark | 0x80000000
+	}
+}
