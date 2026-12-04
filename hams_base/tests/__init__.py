@@ -23,3 +23,4 @@ from . import test_nul_in_request_params
 from . import test_bounded_int_converter
 from . import test_log_masks_email
 from . import test_dmarc_purge_cron
+from . import test_hostile_input
