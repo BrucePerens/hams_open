@@ -10,8 +10,8 @@ DEFAULTS = {
     "wg_if": "wg-hams",  # WireGuard interface of the overlay; terminates here
     "wg_port": 51820,  # overlay WireGuard listen port (UDP), accepted from the internet side only
     "ham_tls_port": 8443,  # integrity-only TLS (ham_tls); suite enforced by the proxy, never offered encrypted
-    "plain_tcp_ports": [80],  # readable protocols allowed toward the mesh
-    "plain_udp_ports": [53],
+    "plain_tcp_ports": [80, 2022],  # readable protocols allowed toward the mesh: HTTP, and the hams.com ssh (cipher none; HAM-0003)
+    "plain_udp_ports": [53, 8444],  # DNS, and reliable broadcast (signed frames; hams_shared design 1618)
     "ham_prefixes": [],  # IPv6 prefixes of our network (the node's /60): only packets from these are held to the allow-list on the node's own output; hams-node-fw/boundary init add the node's prefix at run time
     "tunnel_mark": 0x97,  # fwmark put on end-to-end encrypted traffic: `ip rule fwmark` sends it to the tunnel-only table (hams-node-rf-route)
     "nflog_group": 97,  # station-identification consumer reads this group (openwrt/hams-node hams-node-station-id)

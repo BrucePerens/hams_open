@@ -56,6 +56,18 @@ class BoundaryTests(unittest.TestCase):
             self.assertIn("log group 97 prefix", line)
             self.assertIn("ct state new", line)
 
+    def test_hams_ssh_and_reliable_broadcast_pass_toward_rf_and_port_22_does_not(self):
+        verdict, line = first_match(self.text, "tcp", 2022)
+        self.assertEqual(verdict, "accept")
+        self.assertIn("ct state new", line)
+        self.assertEqual(first_match(self.text, "tcp", 22)[0], "drop")
+        verdict, line = first_match(self.text, "udp", 8444)
+        self.assertEqual(verdict, "accept")
+        self.assertIn("ct state new", line)
+
+    def test_the_ssh_port_cannot_be_an_encrypted_one(self):
+        self.assertFalse({2022, 8444} & (set(ham_boundary.ENCRYPTED_TCP) | set(ham_boundary.ENCRYPTED_UDP)))
+
     def test_everything_else_toward_the_mesh_is_dropped_by_default(self):
         self.assertTrue(to_mesh(self.text)[-1].endswith("counter name refused_other drop"))
 
@@ -86,7 +98,7 @@ class BoundaryTests(unittest.TestCase):
         self.assertIn("meta l4proto { esp } meta mark set 151", steer)
         self.assertRegex(steer, r"udp dport \{[^}]*51820[^}]*\} meta mark set 151")
         self.assertRegex(steer, r"tcp dport \{[^}]*443[^}]*\} meta mark set 151")
-        self.assertNotRegex(steer, r"dport \{[^}]*\b(80|8443|53)\b[^}]*\} meta mark")
+        self.assertNotRegex(steer, r"dport \{[^}]*\b(80|2022|8443|53|8444)\b[^}]*\} meta mark")
         self.assertLess(steer.index("return"), steer.index("meta mark set"))
         self.assertIn("meta mark set 7", ham_boundary.render_ruleset({"tunnel_mark": 7}))
 
@@ -96,7 +108,7 @@ class BoundaryTests(unittest.TestCase):
         self.assertIn("meta l4proto { esp } meta mark set 151", out)
         self.assertRegex(out, r"udp dport \{[^}]*51820[^}]*\} meta mark set 151")
         self.assertRegex(out, r"tcp dport \{[^}]*443[^}]*\} meta mark set 151")
-        self.assertNotRegex(out, r"dport \{[^}]*\b(80|8443|53)\b[^}]*\} meta mark")
+        self.assertNotRegex(out, r"dport \{[^}]*\b(80|2022|8443|53|8444)\b[^}]*\} meta mark")
 
     def test_backstop_drops_encrypted_ports_leaving_on_the_rf_interface(self):
         out = chain(self.text, "output")
@@ -104,7 +116,7 @@ class BoundaryTests(unittest.TestCase):
         self.assertRegex(out, r'oifname @rf_ifaces udp dport \{[^}]*51820[^}]*\} counter name refused_encrypted drop')
         self.assertRegex(out, r'oifname @rf_ifaces tcp dport \{[^}]*443[^}]*\} counter name refused_encrypted drop')
         self.assertIn('oifname @rf_ifaces meta l4proto { esp } counter name refused_encrypted drop', out)
-        self.assertNotRegex(out, r"dport \{[^}]*\b(80|8443|53)\b[^}]*\} counter")
+        self.assertNotRegex(out, r"dport \{[^}]*\b(80|2022|8443|53|8444)\b[^}]*\} counter")
 
     def test_replies_from_encrypted_ports_never_leave_on_rf_in_output_and_forward(self):
         # Tests [@ANCHOR: ham_boundary:render_ruleset]  (E03: a node listener on 22/443 answers with that as the SOURCE port)
@@ -112,7 +124,7 @@ class BoundaryTests(unittest.TestCase):
             out = chain(self.text, name)
             self.assertRegex(out, r'oifname @rf_ifaces tcp sport \{[^}]*\b22\b[^}]*\b443\b[^}]*\} counter name refused_encrypted drop', name)
             self.assertRegex(out, r'oifname @rf_ifaces udp sport \{[^}]*\b443\b[^}]*\b51821\b[^}]*\} counter name refused_encrypted drop', name)
-            self.assertNotRegex(out, r"sport \{[^}]*\b(80|8443|53)\b[^}]*\}", name)
+            self.assertNotRegex(out, r"sport \{[^}]*\b(80|2022|8443|53|8444)\b[^}]*\}", name)
             # before any accept that could pass a reply (established, our /60 sources)
             self.assertLess(out.index("tcp sport"), out.index("ct state new" if name == "forward" else "goto ham_output"), name)
 
@@ -202,7 +214,7 @@ class BoundaryTests(unittest.TestCase):
         self.assertIn("oifname @rf_ifaces ip6 saddr @ham_src goto ham_output", out)
         ham = [ln.strip() for ln in chain(self.text, "ham_output").splitlines() if ln.strip() and not ln.strip().startswith("#")]
         self.assertTrue(ham[-1].endswith("counter name refused_other drop"))
-        for allowed in ("tcp dport { 80, 8443 } accept", "udp dport { 53 } accept", "ct state established,related accept", "tcp dport 179 accept", "meta l4proto { ah, icmp, icmpv6 } accept"):
+        for allowed in ("tcp dport { 80, 2022, 8443 } accept", "udp dport { 53, 8444 } accept", "ct state established,related accept", "tcp dport 179 accept", "meta l4proto { ah, icmp, icmpv6 } accept"):
             self.assertIn(allowed, ham)
         self.assertNotRegex("\n".join(ham), r"udp dport \{[^}]*\b443\b[^}]*\} accept")  # QUIC from our network is refused
 
