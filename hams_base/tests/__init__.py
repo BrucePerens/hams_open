@@ -24,4 +24,5 @@ from . import test_bounded_int_converter
 from . import test_slug_missing_record
 from . import test_log_masks_email
 from . import test_dmarc_purge_cron
+from . import test_fallback_unstorable_path
 from . import test_hostile_input

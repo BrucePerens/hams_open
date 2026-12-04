@@ -96,6 +96,21 @@ class IrHttp(models.AbstractModel):
         return super()._dispatch(endpoint)
 
     @classmethod
+    def _serve_fallback(cls):
+        # [@ANCHOR: hams_base:fallback_unstorable_path]
+        """Answer a clean 404 for a path no stored page or attachment can have.
+
+        When no controller matches, core looks the path up in ir.attachment and website.page. PostgreSQL cannot hold a NUL
+        in a string (``/x/%00``: "A string literal cannot contain NUL"), and the page lookup is a LIKE, which fails on a
+        path that ends in a backslash (``/%5c``: "LIKE pattern must not end with escape character"). Each was a 500 and
+        an exception ticket on every unmatched route. No stored URL holds either, so the lookup is skipped.
+        """
+        path = request.httprequest.path
+        if _has_nul(path) or path.endswith("\\"):
+            return None
+        return super()._serve_fallback()
+
+    @classmethod
     def _url_localized(
         cls,
         url=None,
