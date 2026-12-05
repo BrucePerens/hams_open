@@ -4,11 +4,34 @@ use hams_net_bcast::hosts::{parse, Entry};
 use hams_net_bcast::store::*;
 use std::fs;
 
-fn tmp(tag: &str) -> std::path::PathBuf {
+/// A scratch directory that removes itself when dropped, including when a failing test unwinds.
+struct Scratch(std::path::PathBuf);
+
+impl std::ops::Deref for Scratch {
+    type Target = std::path::Path;
+    fn deref(&self) -> &std::path::Path {
+        &self.0
+    }
+}
+
+impl AsRef<std::path::Path> for Scratch {
+    fn as_ref(&self) -> &std::path::Path {
+        &self.0
+    }
+}
+
+impl Drop for Scratch {
+    fn drop(&mut self) {
+        let _ = fs::remove_dir_all(&self.0);
+    }
+}
+
+// temp-dir-helper: the returned Scratch removes the directory when dropped
+fn tmp(tag: &str) -> Scratch {
     let d = std::env::temp_dir().join(format!("hosttbl-{tag}-{}", std::process::id()));
     let _ = fs::remove_dir_all(&d);
     fs::create_dir_all(&d).unwrap();
-    d
+    Scratch(d)
 }
 
 fn entries(text: &str) -> Vec<Entry> {
