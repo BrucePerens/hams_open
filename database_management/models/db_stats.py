@@ -121,27 +121,27 @@ class DatabaseTableStat(models.Model):
             [("dead_percent", ">", 20.0), ("dead_tuples", ">", 10000)], limit=1000
         )
         if high_bloat:
-            # PagerDuty is explicitly declared in __manifest__.py dependencies
+            tables = ", ".join(
+                [f"{t.table_name} ({t.dead_percent:.1f}%)" for t in high_bloat]
+            )
+            desc = (
+                "Database Bloat Warning! The"
+                " following tables have >20%"
+                " dead tuples and require a"
+                " manual Vacuum Analyze: " + tables
+            )
+            _logger.warning(desc)
+            # An incident is opened only where a pager module is installed; the log line above is the alert otherwise.
             try:
-                env_svc = self.env["zero_sudo.security.utils"]._get_service_env(
-                    "pager_duty.user_pager_service_internal"
-                )
-                tables = ", ".join(
-                    [f"{t.table_name} ({t.dead_percent:.1f}%)" for t in high_bloat]
-                )
-                desc = (
-                    "Database Bloat Warning! The"
-                    " following tables have >20%"
-                    " dead tuples and require a"
-                    " manual Vacuum Analyze: " + tables
-                )
-                env_svc["pager.incident"].report_incident(
-                    {
-                        "source": "DBA Autovacuum Monitor",
-                        "severity": "medium",
-                        "description": desc,
-                    }
-                )
+                env_svc = self._pager_env()
+                if env_svc is not None:
+                    env_svc["pager.incident"].report_incident(
+                        {
+                            "source": "DBA Autovacuum Monitor",
+                            "severity": "medium",
+                            "description": desc,
+                        }
+                    )
             except (AccessError, UserError) as e:
                 # Best effort by design: this runs from the recurring stats cron, which finds the same
                 # bloat and reports it again on its next run, so a missing pager account costs one cycle.
@@ -151,6 +151,17 @@ class DatabaseTableStat(models.Model):
                     " incident: %s",
                     e,
                 )
+
+    # [@ANCHOR: COMM_bloat_alert_pager_env]
+    def _pager_env(self):
+        """The environment to report an incident with, or None when no `pager.incident` model is installed."""
+        if "pager.incident" not in self.env:  # burn-ignore-optional-cross-repo-dep: pager_duty is an optional add-on
+            return None
+        if "zero_sudo.security.utils" in self.env:  # burn-ignore-optional-cross-repo-dep: zero_sudo is an optional add-on
+            return self.env["zero_sudo.security.utils"]._get_service_env(
+                "pager_duty.user_pager_service_internal"
+            )
+        return self.env
 
 
 # [@ANCHOR: database_management_db_stats_database_query_stat]
