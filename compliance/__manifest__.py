@@ -12,7 +12,7 @@ Upon installation, it:
     "author": "Bruce Perens K6BP",
     "website": "https://perens.com/",
     "category": "Website",
-    "version": "1.5",
+    "version": "1.6",
     "license": "AGPL-3",
     "depends": ["base",
                 "website",
