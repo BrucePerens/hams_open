@@ -150,7 +150,7 @@ It lets an administrator audit values before and after running the optimization 
 | `state` | Selection | `input` then `generated`. |
 | `patroni_primary`, `patroni_secondary`, `pgbouncer_ini` | Text | Outputs, read-only. |
 
-**Steps:** `_validate_inputs()` (`COMM_pg_ha_wizard_validate_inputs`), then `_get_executable` for `patroni`, `pgbouncer` and `etcd`, then it fills the three outputs (node1 includes an `initdb` bootstrap section; PgBouncer listens on 6432 in transaction pool mode) and sets `state = generated`. **Returns** an `ir.actions.act_window` reopening the wizard. **Errors:** `UserError` from validation or a missing binary. The outputs contain the replication password in clear text, so they are shown only to Database Managers. Tests: `test_02_ha_wizard`, `test_02a_ha_wizard_password_not_predictable`, the `test_tdd_pg_config_yaml_injection*` set.
+**Steps:** `_validate_inputs()` (`COMM_pg_ha_wizard_validate_inputs`), then it fills the three outputs (node1 includes an `initdb` bootstrap section; PgBouncer listens on 6432 in transaction pool mode) and sets `state = generated`. **Returns** an `ir.actions.act_window` reopening the wizard. **Errors:** `UserError` from validation. The outputs contain the replication password in clear text, so they are shown only to Database Managers. Tests: `test_02_ha_wizard`, `test_02a_ha_wizard_password_not_predictable`, the `test_tdd_pg_config_yaml_injection*` set.
 
 ### `COMM_db_active_sessions` [@ANCHOR: COMM_db_active_sessions]
 

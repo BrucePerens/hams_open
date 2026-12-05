@@ -96,7 +96,6 @@ class TestDatabaseManagementTDD(HamsTransactionCase):
             "replication_user": "replicator",
             "replication_pass": "SecureRepPass123!"
         })
-        self.safe_patch("odoo.addons.database_management.models.pg_config.PgHaWizard._get_executable", return_value="/bin/mock")
 
         with self.assertRaises(UserError):
             wizard.action_generate()
@@ -117,7 +116,6 @@ class TestDatabaseManagementTDD(HamsTransactionCase):
             "replication_user": "replicator",
             "replication_pass": "goodpass\n    malicious_key: value",
         })
-        self.safe_patch("odoo.addons.database_management.models.pg_config.PgHaWizard._get_executable", return_value="/bin/mock")
 
         msg = "Replication Password contains characters"
         with self.assertRaisesRegex(UserError, msg):
@@ -139,7 +137,6 @@ class TestDatabaseManagementTDD(HamsTransactionCase):
                 "replication_user": "replicator",
                 "replication_pass": bad_pass,
             })
-            self.safe_patch("odoo.addons.database_management.models.pg_config.PgHaWizard._get_executable", return_value="/bin/mock")
             msg = "Replication Password contains characters"
             with self.assertRaisesRegex(UserError, msg):
                 wizard.action_generate()
@@ -159,7 +156,6 @@ class TestDatabaseManagementTDD(HamsTransactionCase):
             "replication_pass": "SecureRepPass123!",
             "etcd_hosts": "etcd:2379\n  malicious_key: value",
         })
-        self.safe_patch("odoo.addons.database_management.models.pg_config.PgHaWizard._get_executable", return_value="/bin/mock")
 
         msg = "Invalid Etcd Hosts format"
         with self.assertRaisesRegex(UserError, msg):
@@ -179,7 +175,6 @@ class TestDatabaseManagementTDD(HamsTransactionCase):
             "replication_pass": "SecureRepPass123!",
             "etcd_hosts": "10.0.0.1:2379",
         }
-        self.safe_patch("odoo.addons.database_management.models.pg_config.PgHaWizard._get_executable", return_value="/bin/mock")
         for field, message in (
             ("cluster_name", "Invalid cluster name"),
             ("superuser_user", "Invalid superuser name"),
@@ -205,7 +200,6 @@ class TestDatabaseManagementTDD(HamsTransactionCase):
             "replication_pass": "SecureRepPass123!",
             "etcd_hosts": "10.0.0.1:2379,10.0.0.2:2379",
         })
-        self.safe_patch("odoo.addons.database_management.models.pg_config.PgHaWizard._get_executable", return_value="/bin/mock")
 
         wizard.action_generate()
         self.assertEqual(wizard.state, "generated")

@@ -274,19 +274,6 @@ class PgHaWizard(models.TransientModel):
     patroni_secondary = fields.Text(string="Secondary Patroni YAML", readonly=True)
     pgbouncer_ini = fields.Text(string="PgBouncer INI", readonly=True)
 
-    # [@ANCHOR: COMM_pg_ha_wizard_get_executable]
-    def _get_executable(self, cmd_name):
-        pkg_map = {
-            "patroni": "patroni",
-            "pgbouncer": "pgbouncer",
-            "etcd": "etcd",
-        }
-        return self.env["zero_sudo.security.utils"]._ensure_executable(
-            cmd_name,
-            svc_xml_id="database_management.user_database_management_service",
-            pkg_name=pkg_map.get(cmd_name, cmd_name),
-        )
-
     # [@ANCHOR: COMM_pg_ha_wizard_validate_inputs]
     def _validate_inputs(self):
         for address, label in ((self.primary_ip, _("Primary")), (self.secondary_ip, _("Secondary"))):
@@ -369,11 +356,6 @@ class PgHaWizard(models.TransientModel):
 
         # # Verified by [@ANCHOR: COMM_pg_ha_wizard]
         self._validate_inputs()
-
-        # Check required binaries before generating config
-        self._get_executable("patroni")
-        self._get_executable("pgbouncer")
-        self._get_executable("etcd")
 
         # A double-quoted scalar (JSON strings are valid YAML) keeps "00123456" or "12:34:56" a string; plain, YAML 1.1 reads them as numbers.
         replication_scalar = json.dumps(self.replication_pass)

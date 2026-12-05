@@ -259,15 +259,11 @@ Test id for the PostgreSQL configuration views. `test_03_views` in `tests/test_p
 | `state` | Selection | `input` then `generated`. |
 | `patroni_primary`, `patroni_secondary`, `pgbouncer_ini` | Text | Outputs, read-only. |
 
-**Steps:** `_validate_inputs()` (`COMM_pg_ha_wizard_validate_inputs`), then `_get_executable` for `patroni`, `pgbouncer` and `etcd`, then it fills the three outputs (node1 includes an `initdb` bootstrap section; PgBouncer listens on 6432 in transaction pool mode) and sets `state = generated`. **Returns** an `ir.actions.act_window` reopening the wizard. **Errors:** `UserError` from validation or a missing binary. The outputs contain the replication password in clear text, so they are shown only to Database Managers. Tests: `test_02_ha_wizard`, `test_02a_ha_wizard_password_not_predictable`, the `test_tdd_pg_config_yaml_injection*` set.
+**Steps:** `_validate_inputs()` (`COMM_pg_ha_wizard_validate_inputs`), then it fills the three outputs (node1 includes an `initdb` bootstrap section; PgBouncer listens on 6432 in transaction pool mode) and sets `state = generated`. **Returns** an `ir.actions.act_window` reopening the wizard. **Errors:** `UserError` from validation. The outputs contain the replication password in clear text, so they are shown only to Database Managers. Tests: `test_02_ha_wizard`, `test_02a_ha_wizard_password_not_predictable`, the `test_tdd_pg_config_yaml_injection*` set.
 
 ### `COMM_pg_ha_wizard_validate_inputs` [@ANCHOR: COMM_pg_ha_wizard_validate_inputs]
 
 `PgHaWizard._validate_inputs(self)`, called first by `COMM_pg_ha_wizard`. It raises `UserError` unless: the primary and secondary IPs parse with `ipaddress.ip_address`; the replication and superuser passwords differ, each has at least 8 characters and is free of YAML-breaking content (control characters, `:` followed by whitespace or the end, whitespace followed by `#`, trailing whitespace, or a leading character from `` `@%&*!|>'",[{]}# ``); `cluster_name`, `superuser_user` and `replication_user` match `^[a-zA-Z0-9_]+\Z` (so a trailing newline is refused); and `etcd_hosts` is comma-separated `host:port` pairs matching `^[a-zA-Z0-9_.-]+:[0-9]+(,...)*\Z`. The checks exist because these values are put unescaped into generated YAML. Returns nothing; no side effects. Tests: `test_02d_ha_wizard_validation_errors`, `test_tdd_pg_config_*` including the trailing-newline and password cases.
-
-### `COMM_pg_ha_wizard_get_executable` [@ANCHOR: COMM_pg_ha_wizard_get_executable]
-
-`PgHaWizard._get_executable(self, cmd_name)` resolves the full path of `patroni`, `pgbouncer` or `etcd` for the High Availability wizard. It calls `zero_sudo.security.utils._ensure_executable(cmd_name, svc_xml_id="database_management.user_database_management_service", pkg_name=...)` where the package name is the command name. A binary found on `PATH` is used; otherwise `binary_downloader` is asked to install it, as the service account (the test `test_02c_etcd_auto_download` covers etcd). Returns the path string. Errors from the helper propagate, so generating the configuration fails when a tool is neither present nor installable. The wizard only checks presence; it does not run these tools. Tests: `test_02c_etcd_auto_download`, `test_02b_ha_wizard_missing_binaries`.
 
 ### `COMM_bloat_alert_synergy` [@ANCHOR: COMM_bloat_alert_synergy]
 
