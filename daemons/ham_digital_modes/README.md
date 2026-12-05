@@ -4498,3 +4498,67 @@ impl ToneSynthesizer { pub fn synthesize(&mut self, freqs_hz_q16: &[i32], peak_q
 | `peak_q16` | `i64` | Each tone's peak, Q16.16 PCM units. |
 
 **Returns.** The `N` (160) samples in Q16.16 (`i64`), the sum of the tones, each sample rounded to nearest. The stored phases advance by `N` steps. `synthesize_hz` and `dtmf` wrap it. Pure apart from the phase; no panic. Test: `single_tone_has_requested_peak_and_continuous_phase`.
+
+## Mercury-compatible modem internals (`src/mercury/`)
+
+Overview, provenance and the per-function stories: `docs/stories/mercury_modem.md`. The structures below are cited by their anchors (ADR 0090).
+
+#### OFDM data modes (`src/mercury/ofdm.rs`)
+
+### `Mode` [@ANCHOR: mercury_ofdm_mode]
+**Purpose.** The parameters of one OFDM data mode (DATAC13, QAM16C2 and the others): everything that differs between modes. All of the modem's other tables and sizes derive from it, and nothing else varies per mode. A `static` table `MODES` holds one per supported mode; `mode_by_name` finds one. Immutable, `Sync`, never serialized.
+
+| Field | Meaning |
+|---|---|
+| `name`, `index` | The mode's name and Mercury's `-m` mode index. |
+| `nc`, `ns`, `np` | Data carriers; symbols per frame (the first is the pilot row); frames per packet. |
+| `bps` | Bits per constellation point: 2 (QPSK) or 4 (16QAM). |
+| `ts`, `tcp` | Symbol body and cyclic prefix durations in seconds. |
+| `nuw`, `uw_len`, `uw_tail` | Unique word length in bits; how many bits of the fixed 24 bit word are copied in (16 or 24); whether it is copied again to end at the last bit. |
+| `code` | Name of the LDPC code (a data file under `src/mercury/data/`). |
+| `amp`, `clip1`, `clip2` | Transmit scale, the clipper drive before and the gain after the band-pass filter. |
+| `filter`, `centred` | The band-pass prototype's name; whether the filter is centred on the mean carrier frequency instead of 1500 Hz. |
+
+### `Code` [@ANCHOR: mercury_ofdm_code]
+**Purpose.** One accumulator (repeat-accumulate) LDPC code, loaded from its data file: the parity table that both the encoder (`parity`) and the decoder (`decode`) walk. It is read only after construction; building one parses the table (about 6500 rows for the largest), so a caller builds it once per mode.
+
+| Field | Meaning |
+|---|---|
+| `k` | Information bits of the full code (code length minus parity bits). |
+| `npar` | Parity bits of the full code; also the number of rows. |
+| `rows` | Private. For each parity bit, the indices of the information bits it covers (parity bit p is the previous parity bit XOR these). |
+
+### `Geometry` [@ANCHOR: mercury_ofdm_geometry_sizes]
+**Purpose.** The sizes and tables derived from a `Mode` and its `Code` by `Mode::geometry`, so they are computed once and used by both the transmitter and the receiver. Plain data; never changes after construction.
+
+| Field | Meaning |
+|---|---|
+| `m`, `ncp`, `sps`, `spf` | Samples in a symbol body, in the cyclic prefix, in a whole symbol, in a whole frame. |
+| `bits_per_frame`, `bits_per_packet` | Data bits (pilot rows excluded) in a frame and in a packet. |
+| `coded_bits`, `data_bits` | Codeword length sent, and the frame bits (payload and CRC) it carries; `data_bits` is a whole number of bytes. |
+| `nlower` | Index of the first carrier column; column c sits at `(nlower + c)` symbol-rates above 0 Hz. |
+| `uw_bits`, `uw_sym_at` | The unique word's bits, and the constellation point positions it occupies in the packet. |
+
+### `Tx` [@ANCHOR: mercury_ofdm_tx]
+**Purpose.** A transmitter and receiver for one mode: it owns the code, the geometry, the tuned band-pass filter and its history, and the twiddle table. `burst` takes `&mut self` because the filter carries its state from burst to burst, as the radio's does; the receiver methods take `&self`. Not thread-safe to share for transmitting; one instance belongs to one transmit path.
+
+| Field | Meaning |
+|---|---|
+| `mode`, `code`, `g` | The mode, its loaded code and its geometry. |
+| `taps`, `hist` | Private. The complex band-pass taps and the last input samples the filter saw. |
+| `tw` | Private. The unit-circle table of `m` points the symbol transform uses. |
+
+### `Decoded` [@ANCHOR: mercury_ofdm_decoded]
+**Purpose.** What `Tx::demodulate` returns when it reads a frame: the frame and where and at what dial offset it was found. Plain data, owned by the caller.
+
+| Field | Meaning |
+|---|---|
+| `frame` | The frame bytes: payload followed by its 2 byte CRC (already checked). |
+| `start` | Sample index in the input where the known preamble was found (the band-pass delays it by half its length). |
+| `offset_hz` | The dial offset estimated, in hertz. |
+| `snr_db` | The packet's SNR in 3 kHz in dB (`Tx::snr3k`), what a poll's SNR code carries. |
+
+
+#### `Session::call_progress` [@ANCHOR: mercury_session_call_progress]
+**Purpose.** While a `CONNECT` is calling, queues the host's `BITRATE` progress line (`Host::CallBitrate`) on the first CALL and every 20 s after, as Mercury does, so a host's idle timer does not run out. The modem calls it on every tick, also while a CALL is on the air; outside the calling state it does nothing. **Input:** `now` in ms. **Output:** none (the line is taken with the other host events).
+

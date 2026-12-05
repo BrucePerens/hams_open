@@ -25,6 +25,8 @@ pub mod dstar;
 #[cfg(feature = "std")]
 pub mod ft8;
 #[cfg(feature = "std")]
+pub mod mercury;
+#[cfg(feature = "std")]
 pub mod psk31;
 #[cfg(feature = "std")]
 pub mod rtty;
