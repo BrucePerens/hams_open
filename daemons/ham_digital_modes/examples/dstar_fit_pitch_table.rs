@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: LGPL-3.0-or-later
+// SPDX-License-Identifier: AGPL-3.0-or-later
 //! Offline (no chip access): fits the real chip's D-STAR pitch-index-to-fundamental-frequency mapping from
 //! previously captured data. Reads `<dir>/dstar_channel_payloads.hex` (one hex CHANNEL payload per line, as
 //! written by `ambe_chip_pcm_vs_float_synthesis_half_rate`) and `<dir>/dstar_chip_decoded.wav`, decodes each

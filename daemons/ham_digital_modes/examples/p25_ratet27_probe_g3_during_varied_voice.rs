@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: LGPL-3.0-or-later
+// SPDX-License-Identifier: AGPL-3.0-or-later
 //! Closes the caveat left by `p25_ratet27_probe_dtx_voice_active.rs`: that tool's 3
 //! `VOICE_ACTIVE=1` test points were all the same noise realization merely rescaled, so `g3`'s
 //! observed constancy there could reflect shared signal shape rather than a genuine "always

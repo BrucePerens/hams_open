@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Derived in part from mbelib (ISC, Copyright (C) 2010 mbelib Author); notice in NOTICE-mbelib.md.
 //! Encode-side quantization: the real inverse of `decode::dequantize`'s table lookups. Like
 //! `ambe_dstar::quantize` (mbelib is decode-only, so there is no real reference encoder to check
 //! this against), this module's own nearest-neighbor search -- plain Euclidean distance in the

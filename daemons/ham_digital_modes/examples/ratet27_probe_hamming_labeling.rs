@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: LGPL-3.0-or-later
+// SPDX-License-Identifier: AGPL-3.0-or-later
 //! Offline check (no chip needed; reads `ratet27_dump_frames_for_mbelib`'s `ratet27_frames.txt`): for
 //! real, clean chip-produced frames, how many bit errors do the textbook Hamming code
 //! (`general::fec::hamming_decode`, what `DecoderState::decode_parameters` uses) and the chip-real

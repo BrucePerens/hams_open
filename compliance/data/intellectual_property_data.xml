@@ -142,8 +142,9 @@
                             file-by-file survey), but the overwhelming majority of the codebase — every Odoo
                             addon module (models, controllers, views) in both repositories — is licensed
                             <strong>AGPL-3.0-or-later</strong>. Known, deliberate exceptions: the Rust
-                            <code>daemons/ham_digital_modes/</code> decoder daemon is
-                            <strong>LGPL-3.0-or-later</strong>, and the mypy Odoo-type-stub tooling under
+                            <code>daemons/ham_digital_modes/</code> Codec2 port (and its
+                            <code>codec2_3200_capi</code> C wrapper) keeps its original
+                            <strong>LGPL</strong> license, and the mypy Odoo-type-stub tooling under
                             <code>hams_shared/tools/</code> is <strong>GPL-3.0-or-later</strong>.
                             <code>hams_shared</code> is tracked as its own independent git submodule of
                             <code>hams_open</code>, with its own commit history, but its files carry the same

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: LGPL-3.0-or-later
+// SPDX-License-Identifier: AGPL-3.0-or-later
 //! Zero-chip-time convention search: uses the two confirmed-unprotected wire bit positions from
 //! `p25_ratet27_bitflip_oracle.rs` (131 and 143) as ground truth to find which framing convention
 //! is correct, instead of guessing and re-testing against the chip.

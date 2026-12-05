@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: LGPL-3.0-or-later
+// SPDX-License-Identifier: AGPL-3.0-or-later
 //! Quick check: decode a real D-STAR-mode frame captured from the live chip (via AMBEServer3003,
 //! RATEP configured to the confirmed D-STAR rate-control-word) through this crate's own
 //! `ambe_dstar::decode`, and print the recovered parameters for a sanity look.

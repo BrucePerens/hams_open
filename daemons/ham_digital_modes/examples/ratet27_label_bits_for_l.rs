@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: LGPL-3.0-or-later
+// SPDX-License-Identifier: AGPL-3.0-or-later
 //! Offline: labels every data bit of a frame's `u` vectors with the parameter the TIA layout assigns it, for
 //! either the TIA pitch map or the chip's measured log map (`chip`), so a bit-flip probe's chip responses
 //! (`ratet27_probe_bit_layout`) can be re-scored under each `L` hypothesis without touching the chip.

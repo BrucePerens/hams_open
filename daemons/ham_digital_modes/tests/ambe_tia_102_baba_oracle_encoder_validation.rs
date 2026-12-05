@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: LGPL-3.0-or-later
+// SPDX-License-Identifier: AGPL-3.0-or-later
 //! Regression tests from the encoder cross-validation against the OP25 `imbe_vocoder` (Pavel Yazev's fixed-point
 //! IMBE encoder and decoder, GPL, used only as an external oracle built in a scratch directory; see
 //! `docs/references/tia_102_baba_cross_validation.md`, "Encoder oracle"). Everything asserted here is a small number

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: LGPL-3.0-or-later
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // Thin C wrapper over ft8_lib (vendored, MIT-licensed -- see LICENSE-MIT
 // in this directory) giving Rust an opaque-pointer, allocation-and-
 // struct-layout-free API. Every ft8_lib struct with a non-trivial layout

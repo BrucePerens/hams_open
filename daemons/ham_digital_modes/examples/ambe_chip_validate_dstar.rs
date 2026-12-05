@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: LGPL-3.0-or-later
+// SPDX-License-Identifier: AGPL-3.0-or-later
 //! Validates this crate's D-STAR AMBE frame parsing (`ambe_dstar`) against a real DVSI AMBE3003 chip
 //! reachable over the LAN via AMBEServer3003 -- the permanent, committed replacement for the
 //! throwaway Python capture script this investigation started with (see

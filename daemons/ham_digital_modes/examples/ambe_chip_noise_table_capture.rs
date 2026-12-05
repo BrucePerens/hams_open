@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: LGPL-3.0-or-later
+// SPDX-License-Identifier: AGPL-3.0-or-later
 //! Captures a fresh, independent copy of the chip's deterministic muted/comfort-noise table
 //! (`docs/references/AMBE_CHIP_NOISE_GENERATOR.md`), for validating the 81-tap shaping filter that
 //! was fitted on `tools/chip_noise/table_65536.i16` but never checked against a separate capture --

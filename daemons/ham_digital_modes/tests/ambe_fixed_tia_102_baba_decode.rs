@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: LGPL-3.0-or-later
+// SPDX-License-Identifier: AGPL-3.0-or-later
 //! Cross-checks `ambe::fixed::tia_102_baba::decode::DecoderState` against its floating-point sibling
 //! `ambe::float::tia_102_baba::decode::DecoderState`, decoding the *same* real encoded bits on both sides
 //! -- the first true end-to-end (bits-in, PCM-out) fixed-vs-float comparison for this port, one level

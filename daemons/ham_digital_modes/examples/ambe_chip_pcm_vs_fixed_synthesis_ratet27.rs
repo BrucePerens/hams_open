@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: LGPL-3.0-or-later
+// SPDX-License-Identifier: AGPL-3.0-or-later
 //! The fixed-point sibling of `ambe_chip_pcm_vs_float_synthesis_ratet27.rs` -- the actual deliverable
 //! the standing "finish the fixed-point AMBE implementation, test it against the chip" `/goal` named.
 //! Everything up to this harness (the arithmetic primitives, all three modes' parameter dequantize,

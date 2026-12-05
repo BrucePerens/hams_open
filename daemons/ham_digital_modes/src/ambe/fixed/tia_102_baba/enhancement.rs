@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: LGPL-3.0-or-later
+// SPDX-License-Identifier: AGPL-3.0-or-later
 //! Fixed-point port of `ambe::float::tia_102_baba::enhancement` (Eq. 105-116) -- spectral amplitude
 //! enhancement and adaptive smoothing. **The float sibling's own doc comment specifically warns
 //! that Eq. 112 (`V_M`'s `epsilon_T <= 4` branch) and Eq. 115 (`tau_M`'s `epsilon_T <= 6` branch)

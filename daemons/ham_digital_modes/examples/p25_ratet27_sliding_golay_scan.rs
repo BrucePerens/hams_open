@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: LGPL-3.0-or-later
+// SPDX-License-Identifier: AGPL-3.0-or-later
 //! Sliding 23-bit Golay-window scan across real RATET(27) captured frames -- not assuming the
 //! textbook IMBE `c0..c7` block positions at all, since tonight's AMBE+2 investigation found the
 //! real chip's parameter layout for its "half-rate" configuration is genuinely AMBE-family

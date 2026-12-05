@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: LGPL-3.0-or-later
+// SPDX-License-Identifier: AGPL-3.0-or-later
 //! Tests the "the AMBE chip is bassy" hypothesis: the chip may add low-frequency content *below* the
 //! coded bands (a sub-fundamental/low-harmonic boost), which `ratet27_diagnose_harmonic_extension.rs`
 //! (it only looked above `L_hat*omega0`) could not see. Reports (1) the long-term average power

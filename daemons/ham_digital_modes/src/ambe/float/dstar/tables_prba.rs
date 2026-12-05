@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Derived in part from mbelib (ISC, Copyright (C) 2010 mbelib Author); notice in NOTICE-mbelib.md.
 // Generated verbatim from mbelib's ambe3600x2400_const.h (ISC-licensed numeric data;
 // see tables.rs's own module doc comment for provenance). Included by tables.rs.
 

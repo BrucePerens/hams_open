@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: LGPL-3.0-or-later
+// SPDX-License-Identifier: AGPL-3.0-or-later
 //! Direct follow-up to section 32's adaptive-baseline discovery: tests whether `u6`'s instability
 //! at 600Hz (15 distinct values across 20 frames with 60 settling frames, section 30's retraction)
 //! resolves with a much longer, more patient settling period, the same way `VOICE_ACTIVE` did once

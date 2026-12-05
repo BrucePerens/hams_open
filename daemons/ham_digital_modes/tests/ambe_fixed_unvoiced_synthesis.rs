@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: LGPL-3.0-or-later
+// SPDX-License-Identifier: AGPL-3.0-or-later
 //! Cross-checks `ambe::fixed::general::unvoiced_synthesis` against its floating-point sibling
 //! `ambe::float::tia_102_baba::unvoiced_synthesis`. Scalar helpers (the synthesis window, the `gamma_w`
 //! constant) are held to this crate's usual 1% relative tolerance; full synthesized PCM frames are

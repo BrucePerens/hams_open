@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: LGPL-3.0-or-later
+// SPDX-License-Identifier: AGPL-3.0-or-later
 //! Live chip validation for `ambe_plus_2::decode`'s `TONE_IDX` decode (DVSI's own documented field,
 //! `AMBE-3000R Vocoder Chip Users Manual` Table 103/104 -- see `decode_tone_idx`'s own doc comment):
 //! feeds all 16 real ITU-T Q.23 DTMF digit tones, plus 4 representative single (non-DTMF) tones, to

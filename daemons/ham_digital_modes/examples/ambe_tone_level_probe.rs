@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: LGPL-3.0-or-later
+// SPDX-License-Identifier: AGPL-3.0-or-later
 #![allow(dead_code)]
 //! Tone-level calibration against the real chip's decoder for D-STAR (and, with `--features ambe_plus_2`, AMBE+2
 //! half-rate): builds tone frames with this crate's tone encoders across the level field's range, sends each to the

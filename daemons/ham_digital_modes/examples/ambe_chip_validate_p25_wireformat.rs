@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: LGPL-3.0-or-later
+// SPDX-License-Identifier: AGPL-3.0-or-later
 //! Falsification-test harness for DVSI AMBE3003's real, undocumented P25 wire-format bit order --
 //! see `docs/references/AMBE_CHIP_VALIDATION_FINDINGS.md` section 3's "real next steps" (item 1) for
 //! the full background and methodology this implements.

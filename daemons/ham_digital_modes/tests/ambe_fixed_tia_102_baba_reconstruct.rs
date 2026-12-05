@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: LGPL-3.0-or-later
+// SPDX-License-Identifier: AGPL-3.0-or-later
 //! Cross-checks `ambe::fixed::tia_102_baba::reconstruct`/`prediction` against their floating-point
 //! siblings across a representative sweep of real parameter combinations, run as short multi-frame
 //! sequences (including an `L`-changing sequence, exercising the previous-frame resampling in

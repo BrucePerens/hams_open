@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: LGPL-3.0-or-later
+// SPDX-License-Identifier: AGPL-3.0-or-later
 //! Properly controlled follow-up to the L_hat boundary sweep (`p25_ratet27_capture_lhat_boundary_
 //! sweep.rs`), whose result was ambiguous because it lacked a same-`L_hat` control pair at matched
 //! frequency distance. This tool tests, around the 202.6Hz `L_hat` 18->17 boundary, three

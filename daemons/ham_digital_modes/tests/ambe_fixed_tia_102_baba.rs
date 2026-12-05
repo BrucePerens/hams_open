@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: LGPL-3.0-or-later
+// SPDX-License-Identifier: AGPL-3.0-or-later
 //! Cross-checks `ambe::fixed::tia_102_baba::parameter_encoding` against its floating-point sibling --
 //! kept as an integration test (outside `src/ambe/fixed`) for the same reason as
 //! `tests/ambe_fixed_general.rs`: no `f64` token may appear inside `src/ambe/fixed` itself.

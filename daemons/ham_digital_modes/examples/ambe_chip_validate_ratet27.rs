@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: LGPL-3.0-or-later
+// SPDX-License-Identifier: AGPL-3.0-or-later
 //! The first real PASS/FAIL chip-validation harness for RATET(27) (P25 full-rate with FEC), in the
 //! same style as `ambe_chip_validate_dstar.rs` and `ambe_chip_validate_ambe_plus_2.rs`: captures
 //! real frames from the live chip across several frequencies and checks that this crate's own

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: LGPL-3.0-or-later
+// SPDX-License-Identifier: AGPL-3.0-or-later
 //! Live chip validation for `ambe::dvsi_p25fec::dtmf`: feeds all 16 real ITU-T Q.23 DTMF digit tones to
 //! the chip and confirms `decode_dtmf_digit` correctly recovers the exact row/column pair for
 //! every one, straight from the chip's own live response (not the frozen capture the module's own

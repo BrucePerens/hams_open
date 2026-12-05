@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: LGPL-3.0-or-later
+// SPDX-License-Identifier: AGPL-3.0-or-later
 //! Behavioural tests of the mode-independent `MbeSynthesizer` (float and fixed-point) and of
 //! `SynthesisState::synthesize_repeated_frame_scaled`: determinism, repeat-frame scaling, fixed vs
 //! float agreement, and silence/invalid-input handling, all on hand-built harmonic parameters.

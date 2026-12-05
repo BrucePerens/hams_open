@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: LGPL-3.0-or-later
+// SPDX-License-Identifier: AGPL-3.0-or-later
 //! Fixed-point spectral amplitude estimation (TIA-102.BABA_2003.pdf section 5.3, Eq. 43-44):
 //! fixed-point sibling of [`crate::ambe::float::tia_102_baba::spectral_amplitude`].
 //!

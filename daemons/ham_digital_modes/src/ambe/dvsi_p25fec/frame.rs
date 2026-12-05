@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: LGPL-3.0-or-later
+// SPDX-License-Identifier: AGPL-3.0-or-later
 //! A single, reusable decode of a whole RATET(27) channel frame's 8 sub-blocks, consolidating what
 //! was previously scattered as repeated boilerplate (byte-to-wire-bit unpacking, then one
 //! `decode_block` call per block) across roughly 15 different validation/probe examples. This ties

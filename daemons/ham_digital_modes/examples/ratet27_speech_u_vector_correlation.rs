@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: LGPL-3.0-or-later
+// SPDX-License-Identifier: AGPL-3.0-or-later
 //! Follow-up to `ratet27_compare_textbook_u_vectors_to_chip.rs`'s negative single-frequency result:
 //! that test used an *assumed exact* pitch and found no correspondence, but per
 //! `examples/ambe_chip_validate_dstar.rs`'s own doc comment, this chip's encoder is known to never

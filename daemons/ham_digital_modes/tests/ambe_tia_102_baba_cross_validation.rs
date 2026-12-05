@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: LGPL-3.0-or-later
+// SPDX-License-Identifier: AGPL-3.0-or-later
 //! Regression tests from the TIA-102.BABA cross-validation against the mbelib and kchmck `imbe.rs` decoders
 //! (`docs/references/tia_102_baba_cross_validation.md`).
 //!

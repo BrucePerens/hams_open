@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: LGPL-3.0-or-later
+// SPDX-License-Identifier: AGPL-3.0-or-later
 //! Cross-checks `ambe::fixed::tia_102_baba::pitch_refinement` against the float sibling on real speech:
 //! both are handed the same initial pitch (from the fixed stage-1 tracker) for the same frame, and
 //! the refined periods and the refinement error `E_R` at the chosen period are compared.

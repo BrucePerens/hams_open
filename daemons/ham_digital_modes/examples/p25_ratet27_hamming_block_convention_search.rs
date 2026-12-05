@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: LGPL-3.0-or-later
+// SPDX-License-Identifier: AGPL-3.0-or-later
 //! Zero-chip-time convention search using a much stronger constraint than
 //! `p25_ratet27_c7_pitch_bit_convention_search.rs`'s 2-bit check.
 //!

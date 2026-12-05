@@ -1,6 +1,6 @@
 # ham_digital_modes
 
-Amateur-radio digital-mode encoders and decoders as a library crate (LGPL-3.0-or-later): PSK31 (phase-shift keying at 31 baud, a keyboard digital mode), RTTY (radio teletype), FT8 (a weak-signal digital mode), WSPR (digital amateur-radio modes), the D-STAR header,
+Amateur-radio digital-mode encoders and decoders as a library crate (AGPL-3.0-or-later, except the Codec2 port, which stays LGPL-3.0-or-later): PSK31 (phase-shift keying at 31 baud, a keyboard digital mode), RTTY (radio teletype), FT8 (a weak-signal digital mode), WSPR (digital amateur-radio modes), the D-STAR header,
 Codec2 1600/3200 voice frames, and the AMBE voice codec family (D-STAR, P25 and, behind the `ambe_plus_2` feature, AMBE+2 half-rate).
 The hams_local_relay daemon depends on it as a pinned git dependency. `--no-default-features` builds only the fixed-point Codec2 3200
 path as `no_std` (see `docs/CODEC2_NO_STD.md`); everything else needs the default `std` feature. `cargo test` runs the unit and

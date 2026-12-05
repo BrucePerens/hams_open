@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: LGPL-3.0-or-later
+// SPDX-License-Identifier: AGPL-3.0-or-later
 //! Directly tests the contamination *mechanism* proposed (not yet confirmed) in section 38's own
 //! correction: that the original bit-8 amplitude probe's contaminated "baseline" readings (e.g.
 //! `1049` at amplitude 138.2, vs. the properly-settled `1561`) resulted from insufficient settling

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: LGPL-3.0-or-later
+// SPDX-License-Identifier: AGPL-3.0-or-later
 //! Live chip validation for `ambe::dvsi_p25fec::dtx`: with `DTX_ENABLE` on, confirms
 //! `is_dtx_silence_frame` correctly classifies fresh live silence as silence and fresh live loud
 //! tones/noise as not-silence, straight from the chip's own current response (not the frozen
