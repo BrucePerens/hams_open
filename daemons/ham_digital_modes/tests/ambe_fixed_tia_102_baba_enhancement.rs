@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: LGPL-3.0-or-later
+// SPDX-License-Identifier: AGPL-3.0-or-later
 //! Cross-checks `ambe::fixed::tia_102_baba::enhancement`/`error_estimation` against their floating-point
 //! siblings. `realistic_amplitude_sweep` sweeps peak harmonic amplitude from `0.5` to `3000` --
 //! spanning the real `R_M0` range `examples/ambe_fixed_chip_validate_ratet27.rs`'s own live-chip run

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: LGPL-3.0-or-later
+// SPDX-License-Identifier: AGPL-3.0-or-later
 //! Third follow-up to `p25_ratet27_capture_frames.rs`: qualitatively different stimuli from
 //! anything tried so far (dual-tone/DTMF-style two-sinusoid mixes, fast intra-frame chirps, and
 //! extreme-pitch tones outside AMBE's normal 57-444Hz range) -- a last attempt to move the `g3`

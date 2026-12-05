@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: LGPL-3.0-or-later
+// SPDX-License-Identifier: AGPL-3.0-or-later
 //! One-shot diagnostic: try several plausible bit-packing conventions for unpacking a real
 //! chip-captured 18-byte frame into c0..c7 (widths 23,23,23,23,15,15,15,7 = 144 bits), and run each
 //! through this crate's own decoder's FEC stage. If a convention is right, a real chip's own

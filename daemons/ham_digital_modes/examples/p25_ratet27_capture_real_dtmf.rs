@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: LGPL-3.0-or-later
+// SPDX-License-Identifier: AGPL-3.0-or-later
 //! Follow-up to `p25_ratet27_capture_tone_send_forced.rs`: that tool forced `TS_ENABLE`
 //! unconditionally with a plain sawtooth and got a constant, input-independent placeholder pattern,
 //! suggesting the chip's own tone-frame substitution needs genuinely tone-classified input (a real

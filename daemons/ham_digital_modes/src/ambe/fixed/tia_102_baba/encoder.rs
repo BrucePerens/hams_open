@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: LGPL-3.0-or-later
+// SPDX-License-Identifier: AGPL-3.0-or-later
 //! Streaming fixed-point analysis front end: fixed-point sibling of
 //! [`crate::ambe::float::tia_102_baba::encoder::FrameAnalyzer`]. It buffers PCM, keeps the per-frame
 //! `E(P)` tables and the two-frame look-ahead, runs look-back/look-ahead tracking, the initial-pitch

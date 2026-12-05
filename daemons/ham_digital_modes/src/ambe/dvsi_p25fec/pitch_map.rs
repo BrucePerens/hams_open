@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: LGPL-3.0-or-later
+// SPDX-License-Identifier: AGPL-3.0-or-later
 //! The chip's pitch index map at its `RATET(27)` / "P25 FEC" setting (not TIA-102.BABA's linear Eq. 45/46).
 
 use std::f64::consts::PI;

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: LGPL-3.0-or-later
+// SPDX-License-Identifier: AGPL-3.0-or-later
 //! How much audio damage does each of the 49 data bits cause when it is wrong? Real speech is encoded; then one data bit at a
 //! time is flipped in every third frame (rebuilt as a valid frame, so this isolates the parameter's own sensitivity from the
 //! channel code) and the decode is compared with the clean decode over the affected frames: mean log-envelope distance (dB) and

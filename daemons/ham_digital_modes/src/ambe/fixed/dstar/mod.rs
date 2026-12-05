@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Derived in part from mbelib (ISC, Copyright (C) 2010 mbelib Author); notice in NOTICE-mbelib.md.
 //! Fixed-point D-STAR port -- see [`super`]'s own doc comment for the numeric convention. The
 //! bit-level FEC/whitening/interleave layer is already pure integer/bitwise arithmetic (reused from
 //! [`super::super::float::dstar`] directly) -- only [`decode`]'s own parameter dequantization

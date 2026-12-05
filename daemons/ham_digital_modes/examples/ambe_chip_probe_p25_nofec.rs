@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: LGPL-3.0-or-later
+// SPDX-License-Identifier: AGPL-3.0-or-later
 //! Probes the real DVSI AMBE3003 chip's P25 **NOFEC** mode (RATEP word confirmed from a real
 //! working reference, G4KLX AMBETools' `DV3000SerialController.cpp`, `DV3000_REQ_P25_NOFEC`) --
 //! unlike the FEC-protected `CHANNEL` output every other P25 harness in this crate uses, NOFEC mode

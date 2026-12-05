@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: LGPL-3.0-or-later
+// SPDX-License-Identifier: AGPL-3.0-or-later
 //! Fourth follow-up targeting `g3`'s stubborn GF(2) rank-8 plateau (see
 //! `p25_ratet27_capture_frames.rs`'s module doc and `AMBE_CHIP_VALIDATION_FINDINGS.md` section 23).
 //! Reasoning: this crate's own encode pipeline includes a real frame-to-frame *prediction residual*

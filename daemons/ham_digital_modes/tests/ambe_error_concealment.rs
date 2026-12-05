@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: LGPL-3.0-or-later
+// SPDX-License-Identifier: AGPL-3.0-or-later
 //! The audio-quality damaged-frame policy (`ErrorPolicy::Concealing`) in the float D-STAR and AMBE+2 decoders: identical to the clean
 //! policy on an error-free stream, and a fading repeat (not a hard mute) through a burst of ruined frames.
 

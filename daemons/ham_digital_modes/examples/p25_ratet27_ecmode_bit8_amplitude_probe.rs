@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: LGPL-3.0-or-later
+// SPDX-License-Identifier: AGPL-3.0-or-later
 //! Section 36 found `ECMODE_IN` bit 8 is a real, previously undocumented feature (shifts
 //! `g1`/`g2`/`u4`/`u5`/`u6`/`c7` on identical content, leaves `g0`/`g3` unaffected), most plausibly
 //! one of noise suppression, echo cancellation, or companding -- named as existing-but-untested

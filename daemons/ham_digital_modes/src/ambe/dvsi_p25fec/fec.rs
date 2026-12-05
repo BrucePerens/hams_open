@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: LGPL-3.0-or-later
+// SPDX-License-Identifier: AGPL-3.0-or-later
 //! The real DVSI chip's FEC codes for RATET(27), determined directly by sampling the live chip's
 //! own encoder output rather than by black-box bit-flip relational testing -- see
 //! `dvsi_p25fec::wire_format`'s module doc for why relational testing (this investigation's original

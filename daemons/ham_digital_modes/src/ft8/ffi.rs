@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: LGPL-3.0-or-later
+// SPDX-License-Identifier: AGPL-3.0-or-later
 //! Raw FFI declarations matching vendor/ft8_lib/shim.c exactly.
 //! `Ft8Session` is deliberately opaque here -- Rust never constructs or
 //! reads its fields, only holds and passes the pointer shim.c's own

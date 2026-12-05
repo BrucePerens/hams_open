@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: LGPL-3.0-or-later
+// SPDX-License-Identifier: AGPL-3.0-or-later
 //! Verifies a candidate broader DTX classifier (`g0 >= DTX_SILENCE_G0`, i.e. `g0 >= 3841`) against
 //! every committed RATET(27) capture dataset in `docs/references/ratet27_captures/`, before adding
 //! it to `ambe::dvsi_p25fec::dtx` as `is_dtx_inactive_frame`. Section 35 found `g0` reads exactly `3841`

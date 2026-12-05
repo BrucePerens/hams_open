@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Derived in part from mbelib (ISC, Copyright (C) 2010 mbelib Author); notice in NOTICE-mbelib.md.
 //! Parameter extraction and dequantization for AMBE+2 half-rate frames -- see `mod.rs`'s own doc
 //! comment for the real, source-verified `b0..b8` bit-scatter this module implements directly
 //! (traced from mbelib's real `mbe_decodeAmbe2450Parms`), and for why the FEC/whitening layer

@@ -1,4 +1,5 @@
-// SPDX-License-Identifier: LGPL-3.0-or-later
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Derived in part from mbelib (ISC, Copyright (C) 2010 mbelib Author); notice in NOTICE-mbelib.md.
 //! The shared MBE "speech frame" dequantization core -- fixed-point port of the mbelib-derived
 //! `dequantize` body both `ambe::float::ambe_plus_2::decode` and `ambe::float::dstar::decode` carry
 //! almost line-for-line identically (same PRBA -> Gm -> Ri 8-point cosine sum, Cik construction, HOC

@@ -1,4 +1,5 @@
-// SPDX-License-Identifier: LGPL-3.0-or-later
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Derived in part from mbelib (ISC, Copyright (C) 2010 mbelib Author); notice in NOTICE-mbelib.md.
 //! Fixed-point port of [`crate::ambe::float::mbe_synthesis`]: the mode-independent MBE frame
 //! synthesis D-STAR and AMBE+2 half-rate share, turning one frame's already-dequantized
 //! `(w0, per-harmonic voicing, Ml)` into 20 ms of Q16.16 PCM by reusing

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: LGPL-3.0-or-later
+// SPDX-License-Identifier: AGPL-3.0-or-later
 //
 // A real prototype for stpcpy(), forced into scope via `-include` for every file this crate's
 // build.rs compiles when targeting Windows -- see windows_stpcpy_compat.c for why the function

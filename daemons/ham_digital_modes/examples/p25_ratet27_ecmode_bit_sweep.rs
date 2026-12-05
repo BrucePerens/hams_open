@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: LGPL-3.0-or-later
+// SPDX-License-Identifier: AGPL-3.0-or-later
 //! Section 21's own record leaves an explicit, named, untried lever for `g3`'s stubborn rank-8
 //! plateau (2687 real captured frames of every audio stimulus tried all land in the same GF(2)
 //! subspace): "an encoder feature/mode this investigation's SPEECH-packet-only testing never

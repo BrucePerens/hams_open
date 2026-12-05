@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Derived in part from mbelib (ISC, Copyright (C) 2010 mbelib Author); notice in NOTICE-mbelib.md.
 //! Assembles a transmittable 72-bit D-STAR AMBE frame from `decode::RawParameters` -- the exact
 //! inverse of `decode::extract_raw_parameters` (scattering `b0..b8` back into the 49-bit `d[]`
 //! layout) followed by `decode::parse_frame`'s own real FEC/whitening steps run forward (Golay-

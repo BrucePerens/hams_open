@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: LGPL-3.0-or-later
+// SPDX-License-Identifier: AGPL-3.0-or-later
 //! Cross-checks `ambe::fixed::general`'s arithmetic primitives against `f64` std -- kept as an
 //! integration test (outside `src/ambe/fixed`) rather than an inline `#[cfg(test)]` module,
 //! specifically so no `f64` token ever needs to appear inside `src/ambe/fixed` itself. See

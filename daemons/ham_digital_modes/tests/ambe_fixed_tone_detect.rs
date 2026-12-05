@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: LGPL-3.0-or-later
+// SPDX-License-Identifier: AGPL-3.0-or-later
 //! Compares `ambe::fixed::general::tone_detect::detect_tone` (integer, `i16` frames) with the float
 //! `ambe::float::tone_detect::detect_tone` on a broad set of synthetic frames: all 16 DTMF digits and a sweep of
 //! single tones at several levels and phase offsets, unequal-level DTMF pairs, noise, silence, voiced-like harmonic

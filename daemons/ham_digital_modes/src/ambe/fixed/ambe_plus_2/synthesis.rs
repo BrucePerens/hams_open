@@ -1,4 +1,5 @@
-// SPDX-License-Identifier: LGPL-3.0-or-later
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Derived in part from mbelib (ISC, Copyright (C) 2010 mbelib Author); notice in NOTICE-mbelib.md.
 //! Fixed-point port of [`crate::ambe::float::ambe_plus_2::synthesis`]: AMBE+2 half-rate
 //! bits-to-PCM decoding. `parse_frame` -> `extract_raw_parameters` -> fixed `dequantize` -> the
 //! shared fixed [`MbeSynthesizer`]. Erasures repeat the previous frame, silence frames produce

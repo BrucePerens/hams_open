@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: LGPL-3.0-or-later
+// SPDX-License-Identifier: AGPL-3.0-or-later
 //! Cross-checks `ambe::fixed::general::voiced_synthesis` against its floating-point sibling
 //! `ambe::float::tia_102_baba::voiced_synthesis`, at this port's documented 40 dB SNR bar (see
 //! `ambe_fixed_unvoiced_synthesis.rs`'s own doc comment for why a per-value relative-error check

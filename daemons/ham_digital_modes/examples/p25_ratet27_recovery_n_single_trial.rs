@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: LGPL-3.0-or-later
+// SPDX-License-Identifier: AGPL-3.0-or-later
 //! Single-trial building block for sweeping the busy-history recovery frame count from a FRESH
 //! process each time -- necessary because testing multiple (busy-history, recovery) trials within
 //! one continuous connection was found to be confounded (each trial's starting decoder state

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: LGPL-3.0-or-later
+// SPDX-License-Identifier: AGPL-3.0-or-later
 //! Closes a real coverage gap this document's own executive summary implied but never checked:
 //! `ECMODE_IN`'s `DTX_ENABLE`/`TS_ENABLE` bits (and the resulting DTX-silence / DTMF-tone special
 //! frames `ambe::dvsi_p25fec::dtx`/`ambe::dvsi_p25fec::dtmf` classify) were only ever tested under

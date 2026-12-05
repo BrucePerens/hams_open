@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: LGPL-3.0-or-later
+// SPDX-License-Identifier: AGPL-3.0-or-later
 //! Live chip validation for `ambe::fixed::ambe_plus_2::decode`: feeds real recorded speech through
 //! the real DVSI chip (RATET(33), AMBE+2 half-rate FEC), and for every resulting real channel frame,
 //! confirms the fixed-point `dequantize` tracks the already-chip-validated floating-point sibling

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: LGPL-3.0-or-later
+// SPDX-License-Identifier: AGPL-3.0-or-later
 //! Replays DVSI's own real reference test speech (`in.dat`, bundled with the USB-3000 software
 //! package's Linux client, `usb3k-linux.tar.gz`) through the real chip at RATET(33) (AMBE+2
 //! half-rate with FEC -- the same rate `examples/ambe_chip_validate_ambe_plus_2.rs` already

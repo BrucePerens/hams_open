@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: LGPL-3.0-or-later
+// SPDX-License-Identifier: AGPL-3.0-or-later
 //! Damaged-frame concealment for the D-STAR and AMBE+2 half-rate decoders (`ErrorPolicy::Concealing`), designed for audio quality
 //! rather than for compatibility with any reference decoder.
 //!

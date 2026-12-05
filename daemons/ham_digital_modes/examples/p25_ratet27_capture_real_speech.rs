@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: LGPL-3.0-or-later
+// SPDX-License-Identifier: AGPL-3.0-or-later
 //! Companion to `p25_ratet27_capture_frames.rs`: streams real recorded speech (the OSR speech
 //! corpus fixtures already cleared for use in this crate, `tests/fixtures/osr_speech/`) through the
 //! real chip, 160-sample (20ms) frames at a time, to get much richer spectral/parameter coverage

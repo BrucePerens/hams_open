@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: LGPL-3.0-or-later
+// SPDX-License-Identifier: AGPL-3.0-or-later
 //! A bounded, one-shot probe: has any RATET(27) example in this codebase ever driven the DVSI
 //! chip's own *decode* direction (send it a real 144-bit channel frame, ask it to synthesize PCM
 //! back)? A grep across every existing `examples/*ratet27*.rs` file found none that ever construct

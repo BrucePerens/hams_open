@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: LGPL-3.0-or-later
+// SPDX-License-Identifier: AGPL-3.0-or-later
 //! Captures real chip channel frames and the chip's own decoded PCM, and dumps them to files so an
 //! independent decoder (mbelib, built from `/home/bruce/workspace/tmp/mbelib_research/mbelib`) can be run
 //! on the identical bits: `<out>/ratet27_frames.txt` (one line per frame: eight hex words `c0..c7`, the

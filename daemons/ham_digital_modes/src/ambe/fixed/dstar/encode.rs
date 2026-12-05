@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: LGPL-3.0-or-later
+// SPDX-License-Identifier: AGPL-3.0-or-later
 //! Fixed-point D-STAR encode side. The bit layout (`pack_raw_parameters`, `build_frame`, `pack_tone_parameters`,
 //! `build_tone_frame`) is already pure integer in the float sibling (checked: no `f32`/`f64` anywhere in those four
 //! functions or in `RawParameters`), so it is re-exported unchanged instead of duplicated. What this module adds is

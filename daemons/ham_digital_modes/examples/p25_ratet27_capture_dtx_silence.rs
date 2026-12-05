@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: LGPL-3.0-or-later
+// SPDX-License-Identifier: AGPL-3.0-or-later
 //! Tests whether `DTX_ENABLE` (`ECMODE_IN` bit 11, Discontinuous Transmission / Voice Activity
 //! Detection) changes RATET(27)'s wire format for silence, following the same primary-source-
 //! motivated pattern that found the real DTMF encoding mode

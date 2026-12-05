@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: LGPL-3.0-or-later
+// SPDX-License-Identifier: AGPL-3.0-or-later
 //! Fixed-point voicing and amplitude analysis at a *given* (already quantized) pitch, for the D-STAR and
 //! AMBE+2 encoders: fixed-point sibling of `ambe::float::mbe_encode::analyze_at_pitch`. The quantization half of that
 //! float module is `general::mbe_encode::quantize_speech`.

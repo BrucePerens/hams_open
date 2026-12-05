@@ -26,7 +26,7 @@ across the tracked source tree (`*.py`, `*.pyi`, `*.rs`, `*.xml`, `*.js`, `*.ts`
 | License | File count | Where |
 |---|---|---|
 | AGPL-3.0-or-later | 275 | The default across every Odoo addon module (models, controllers, views), including `compliance/` |
-| LGPL-3.0-or-later | 7 | `daemons/ham_digital_modes/` only (the Rust digital-modes decoder daemon; matches its `Cargo.toml` `license` field) |
+| LGPL-3.0-or-later | 7 | `daemons/ham_digital_modes/` only (as of that survey; since 2026-12-05 only the Codec2 port keeps LGPL, see the dated note below) |
 | GPL-3.0-or-later | 4 | `hams_shared/tools/odoo_mypy_plugin.py`, its test, and `hams_shared/tools/odoo_type_stubs/odoo/*.pyi` |
 | No SPDX header | 226 of 461 `.py` files | See "Unlabeled files" below |
 
@@ -87,9 +87,23 @@ reason as `hardware/panasonic_cf19/`. Not counted in the 2026-08-25 survey table
 **`hardware/convertible_helper/` (a user service and udev rule for convertible laptops, added 2026-10-28) is GPL-3.0-or-later**, for the same reason as
 `hardware/panasonic_cf19/`: it is a desktop-side tool, not a network service. Not counted in the 2026-08-25 survey table above.
 
-**`daemons/ham_digital_modes/` is LGPL-3.0-or-later** -- a standalone Rust daemon (PSK31/FT8/WSPR
-decoding), not an Odoo addon, and license-compatible with being linked into other programs more
-permissively than AGPL would allow. Its `Cargo.toml` license field agrees.
+**`daemons/ham_digital_modes/` is AGPL-3.0-or-later, except its Codec2 port** (changed 2026-12-05; it was
+LGPL-3.0-or-later throughout) -- a standalone Rust daemon (PSK31/FT8/WSPR decoding, AMBE, D-STAR), not an
+Odoo addon. The Codec2 port (`src/codec2_3200/`, `src/codec2_1600/`, and the examples and tests whose names
+begin with `codec2`, plus the separate `daemons/codec2_3200_capi/` C wrapper) keeps LGPL-3.0-or-later, the
+license of the Codec2 project it follows. `vendor/` code keeps its own license. The AMBE/D-STAR code is our
+own, informed by ISC-licensed mbelib and the TIA-102.BABA standard, so it is AGPL like the rest. The crate's
+`Cargo.toml` license field is `AGPL-3.0-or-later AND LGPL-3.0-or-later`; `codec2_3200_capi` stays
+`LGPL-3.0-or-later`. `vendor/ft8_lib/shim.c` (our C wrapper over MIT ft8_lib) is AGPL-3.0-or-later.
+
+**mbelib-derived AMBE code.** `src/ambe/` modules (notably `float/dstar`, `float/ambe_plus_2`, the fixed ports built on them, and tables generated from mbelib's constants) were traced from or use data of mbelib, which is ISC-licensed (permissive). They are AGPL-3.0-or-later, with mbelib's ISC copyright and permission notice kept in `daemons/ham_digital_modes/NOTICE-mbelib.md` and a pointer line in each such file.
+
+**Dated note, 2026-12-05 (Bruce).** The Codec2 port was licensed like the original Codec2 as a courtesy to
+the Codec2 team. That choice was never meant to carry LGPL over the rest of the repository, so everything in
+`ham_digital_modes` that was LGPL-3.0-or-later and is not part of the Codec2 port (or derived from someone
+else's LGPL code) is now AGPL-3.0-or-later, the repository default. Mentions of LGPL elsewhere in the repo
+(deny.toml allow-lists, Hamlib/libperseus/libusb notes, the PipeWire patch) describe third-party code and are
+unchanged.
 
 **`daemons/hams_modem_vara/` is "AGPL-3.0-or-later AND MIT"** (its `Cargo.toml` license field) -- the VARA-compatible modem for the
 relay, a standalone Rust cargo workspace beside `ham_digital_modes`, not an Odoo addon. `vendor/xara/` holds four crates (xara-phy,
@@ -136,14 +150,14 @@ vendoring a second one, a real pre-existing gap for the first, not a new omissio
 | `ft8_lib` | MIT (`vendor/ft8_lib/LICENSE-MIT`) | FT8/FT4 decode reference, predates this survey |
 | `codec2-mod` | **Not uniform** -- LGPL-2.1-only for most of the tree, but its bundled KISS FFT (`src/kiss_fft.c`, `src/kiss_fftr.c`, `inc/kiss_fft.h`, `inc/kiss_fftr.h`, `inc/kiss_fft_log.h`, `inc/_kiss_fft_guts.h`) is separately BSD-3-Clause per its own SPDX headers | M17 project's Codec2 3200bps fork, itself derived from David Rowe's LGPL-2.1-only `drowe67/codec2` (checked directly against that project's own file headers, not assumed); see `vendor/codec2-mod/VENDORED_FROM.md` for the exact commit and the full per-file license breakdown, and `docs/references/CODEC2_MOD_FIXED_POINT_PLAN.md` for the fixed-point analysis it supports |
 
-`ft8_lib` (MIT) is straightforwardly compatible with this crate's own LGPL-3.0-or-later: vendoring
+`ft8_lib` (MIT) is straightforwardly compatible with this crate's own AGPL-3.0-or-later: vendoring
 preserves its license file unmodified rather than relicensing it, the same relationship `external/`'s
 table above has with the rest of this repo's AGPL-3.0-or-later.
 
 **`codec2-mod`'s LGPL-2.1-only portion is a real, open compatibility question, not yet resolved**:
 LGPL-2.1-only code (no "or later version" grant) is not automatically combinable into an
 LGPL-3.0-or-later work -- this isn't a formality, it's the specific reason this project's own choice
-of LGPL-3.0-or-later (see above) is not guaranteed to extend to Codec2-mod-derived code. Not yet a
+of LGPL-3.0-or-later for the Codec2 port (see above) is not guaranteed to extend to Codec2-mod-derived code. Not yet a
 real problem, since nothing in `vendor/codec2-mod/` is linked into this crate's build (see
 `vendor/codec2-mod/VENDORED_FROM.md`) -- but whoever writes an actual fixed-point implementation
 informed by this vendored reference needs to resolve it deliberately (most likely: treat the
