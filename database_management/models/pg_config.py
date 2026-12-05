@@ -135,7 +135,7 @@ class PgHaWizard(models.TransientModel):
     name = fields.Char(string="Name", default=lambda self: self._description)
 
     cluster_name = fields.Char(
-        string="Cluster Name", required=True, default="hams_cluster"
+        string="Cluster Name", required=True, default="pg_cluster"
     )
     primary_ip = fields.Char(
         string="Primary Node IP", required=True, default="10.0.0.1"

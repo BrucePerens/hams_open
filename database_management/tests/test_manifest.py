@@ -1,0 +1,28 @@
+# Copyright © Bruce Perens K6BP.
+# SPDX-License-Identifier: AGPL-3.0-or-later
+
+# -*- coding: utf-8 -*-
+from odoo.modules.module import Manifest
+from odoo.tests.common import TransactionCase, tagged
+
+
+@tagged("post_install", "-at_install")
+class TestManifest(TransactionCase):
+    """The module is meant for every Odoo user, so its manifest describes it that way."""
+
+    def setUp(self):
+        super().setUp()
+        self.manifest = Manifest.for_addon("database_management")
+
+    def test_manifest_is_for_every_odoo_installation(self):
+        self.assertNotEqual(self.manifest["category"], "Ham Radio")
+        self.assertTrue(self.manifest["website"].startswith("https://"))
+        self.assertGreater(len(self.manifest["description"]), 200)
+        self.assertNotIn("hams", self.manifest["summary"].lower())
+
+    def test_mail_is_not_a_dependency(self):
+        # Nothing in the module uses mail.
+        self.assertNotIn("mail", self.manifest["depends"])
+
+    def test_ha_wizard_cluster_name_default_is_neutral(self):
+        self.assertEqual(self.env["pg.ha.wizard"].default_get(["cluster_name"])["cluster_name"], "pg_cluster")

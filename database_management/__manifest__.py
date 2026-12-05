@@ -4,18 +4,29 @@
 # -*- coding: utf-8 -*-
 {
     "name": "Database Management",
-    "summary": "DBA Toolkit for Autovacuum, Dead Tuples, and Slow Queries",
-    "description": "DBA Toolkit for Autovacuum, Dead Tuples, and Slow Queries.",
-    "author": "Bruce Perens K6BP",
-    "category": "Ham Radio",
+    "summary": "PostgreSQL monitoring, tuning and high-availability tools for Odoo administrators",
+    "description": """
+Database Management
+===================
+Database administration tools inside Odoo, for PostgreSQL 13 and later:
+
+* table bloat and dead tuples, with a Vacuum Analyze action and a daily bloat alert;
+* slow queries from pg_stat_statements, with an EXPLAIN helper;
+* active sessions, with a terminate action;
+* index usage, an index advisor and replication status;
+* a tuning wizard that reads the server's RAM and cores and applies the settings, or shows the SQL when the
+  Odoo database role is not allowed to;
+* a high-availability wizard that writes Patroni and PgBouncer configuration (scram-sha-256) for two nodes.
+
+It needs no other Odoo module than base and web_tour. See README.md for the PostgreSQL requirements.
+""",
+    "author": "Bruce Perens K6BP and contributors",
+    "website": "https://github.com/BrucePerens/hams_open/tree/main/database_management",
+    "category": "Administration",
     "license": "AGPL-3",
     "version": "1.1",
-        "external_dependencies": {
-        "bin": ["vacuumdb"],
-    },
     "depends": [
         "base",
-        "mail",
         "zero_sudo",
         "binary_downloader",
         "pager_duty",
