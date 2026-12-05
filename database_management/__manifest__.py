@@ -17,6 +17,7 @@
         "base",
         "mail",
         "zero_sudo",
+        "binary_downloader",
         "pager_duty",
         "web_tour",
     ],
