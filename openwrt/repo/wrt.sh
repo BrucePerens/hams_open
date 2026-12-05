@@ -50,19 +50,19 @@ else
 fi
 url=$BASE/$feed
 if [ "$pm" = apk ]; then idx=packages.adb; else idx=Packages.sig; fi
-wget -qO /dev/null "$url/$idx" || die "no hams.com packages for $feed (unsupported release or architecture)"
+wget -T 30 -qO /dev/null "$url/$idx" || die "no hams.com packages for $feed (unsupported release or architecture)"
 
 mkdir -p "$(dirname "$list")"
 if [ "$pm" = apk ]; then
 	mkdir -p "$keydir"
-	wget -qO "$keydir/hams-feed.pem" "$BASE/keys/hams-feed-apk.pem" || die "cannot fetch the package key"
+	wget -T 30 -qO "$keydir/hams-feed.pem" "$BASE/keys/hams-feed-apk.pem" || die "cannot fetch the package key"
 	echo "$url/packages.adb" > "$list"
 	apk update
 	apk add hams-gateway
 	echo "Changed: added $keydir/hams-feed.pem and $list; installed hams-gateway."
 else
 	mkdir -p "$R/etc/opkg/keys"
-	wget -qO "$R/etc/opkg/keys/hams-feed.pub" "$BASE/keys/hams-feed-usign.pub" || die "cannot fetch the package key"
+	wget -T 30 -qO "$R/etc/opkg/keys/hams-feed.pub" "$BASE/keys/hams-feed-usign.pub" || die "cannot fetch the package key"
 	# opkg names a key file by its id: the 8 key-number bytes after the 2-byte algorithm tag of the base64 body
 	id=$(sed -n 2p "$R/etc/opkg/keys/hams-feed.pub" | base64 -d | od -An -tx1 -j2 -N8 | tr -d ' \n')
 	mv "$R/etc/opkg/keys/hams-feed.pub" "$R/etc/opkg/keys/hams-$id"
