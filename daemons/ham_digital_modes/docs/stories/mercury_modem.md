@@ -40,9 +40,9 @@ Fixed data tables (`src/mercury/data/`) are parameters of coding schemes and fil
 
 | File | Content | Origin |
 |---|---|---|
-| `mercury_ldpc_8_16.txt` | parity-check graph of the floor mode's rate 8/16 LDPC code (800 checks) | PENDING REPLACEMENT: currently extracted from Mercury 1.9.26's `C_8_16` table (GPL-3.0); it is to be replaced by values derived by our own generator before this module is published |
-| `mercury_nav_tones.txt` | the twelve fixed NAV tone lists (8 tones each) | PENDING REPLACEMENT: currently extracted from Mercury 1.9.26's `mfsk_nav_tones` (GPL-3.0); to be replaced by values we derive ourselves before this module is published |
+| `mercury_ldpc_8_16.txt` | parity-check graph of the floor mode's rate 8/16 LDPC code (800 checks) | values extracted from Mercury 1.9.26's `C_8_16` table (`modem/mfsk/mfsk_ldpc_8_16.c`, GPL-3.0) for interoperability. Factual interoperability data, not copyrightable under 17 U.S.C. 102(b); to the extent any copyright applies, licensed AGPL-3.0-or-later (file header, `LICENSING.md`) |
+| `mercury_nav_tones.txt` | the twelve fixed NAV tone lists (8 tones each) | values extracted from Mercury 1.9.26's `mfsk_nav_tones` (`modem/mfsk/mfsk.c`, GPL-3.0) for interoperability. Same statement: factual data, not copyrightable under 17 U.S.C. 102(b); to the extent any copyright applies, licensed AGPL-3.0-or-later |
 | `mercury_ofdm_H_*.txt`, `mercury_ofdm_HRA_56_56.txt` | the nine accumulator LDPC parity tables of the OFDM modes | values extracted mechanically from the codec2 / Mercury 1.9.26 `modem/freedv/*.h/.c` code tables (codec2 is LGPL-2.1) for interoperability; the extraction is a script, not hand copying |
 | `mercury_ofdm_filters.txt` | five transmit low-pass FIR prototypes (8000 Hz) | values from codec2's `filter_coef.h` (LGPL-2.1). They are Hamming-windowed sinc filters; two (`filtP1150S1350`, `filtP1400S1600`) are reproduced by that formula to double precision, the others to within 0.05 percent of the peak tap, so the table is derivable from the formula |
 
-No file in this module is a verbatim copy of Mercury source code.
+No file in this module is a copy of Mercury source code; the two tables from Mercury (above) are data, with the statement given there.

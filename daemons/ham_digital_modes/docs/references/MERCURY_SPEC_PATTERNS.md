@@ -8,7 +8,7 @@ An 8 tone list L gives 16 symbols: symbol p carries tone (L[p mod 8] + 13 p) mod
 
 ## NAV classes
 
-Twelve fixed 8 tone lists (data file `src/mercury/data/mercury_nav_tones.txt`; source `mfsk_nav_tones` in Mercury's `modem/mfsk/mfsk.c`), class k meaning the keydown that follows ends within 2000, 2574, 3313, 4264, 5487, 7062, 9089, 11698, 15055, 19376, 24937 or 32094 ms. A sender picks the smallest class that covers its keydown; a longer need uses the last class.
+Twelve fixed 8 tone lists (data file `src/mercury/data/mercury_nav_tones.txt`; source `mfsk_nav_tones` in Mercury 1.9.26's `modem/mfsk/mfsk.c`, GPL-3.0; factual interoperability data, not copyrightable under 17 U.S.C. 102(b), and to the extent any copyright applies licensed AGPL-3.0-or-later), class k meaning the keydown that follows ends within 2000, 2574, 3313, 4264, 5487, 7062, 9089, 11698, 15055, 19376, 24937 or 32094 ms. A sender picks the smallest class that covers its keydown; a longer need uses the last class.
 
 ## Session-bound ACK and BREAK lists
 

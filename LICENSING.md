@@ -158,6 +158,13 @@ upstream as `codec2-mod` above), extracted by `tools/mercury_oracle/extract_ldpc
 data, not code; the filters are also Hamming-windowed sinc designs reproducible from the formula. This is the same open
 LGPL-2.1-only versus LGPL-3.0-or-later question as the `codec2-mod` entry, and is recorded here for the same reason.
 
+**Two Mercury data tables under AGPL-3.0-or-later (Bruce, 2026-12-05).** `daemons/ham_digital_modes/src/mercury/data/mercury_ldpc_8_16.txt`
+(the rate 8/16 LDPC parity-check graph, 800 checks) and `mercury_nav_tones.txt` (the twelve NAV tone lists) hold values taken from
+Mercury 1.9.26 (Rhizomatica, GPL-3.0; `modem/mfsk/mfsk_ldpc_8_16.c` table `C_8_16` and `modem/mfsk/mfsk.c` `mfsk_nav_tones`).
+They are factual interoperability data: a station must use exactly these values to be heard by Mercury, so they are marked not
+copyrightable under 17 U.S.C. 102(b); to the extent any copyright applies, each file is licensed AGPL-3.0-or-later, stated in
+its SPDX header. No Mercury source code is in this crate.
+
 ## Unlabeled files
 
 Just under half of this repo's Python files (226 of 461) carry no `SPDX-License-Identifier` at
