@@ -29,6 +29,6 @@ unprivileged Odoo database role. This file is the audit and the order of the fix
 ## Order and pull requests
 
 Plan #3820; HA auth #3821; tuning #3823; pager optional #3824; metadata and install docs #3825; vacuum without `vacuumdb` #3827;
-HA wizard without the binary check (stacked on #3821); drop `zero_sudo`, `binary_downloader` and `pager_duty` from the manifest #3828
+HA wizard without the binary check #3829 (stacked on #3821); drop `zero_sudo`, `binary_downloader` and `pager_duty` from the manifest #3828
 (stacked on the HA binary-check, vacuum, pager and metadata PRs, so the dependency list is edited once). Verified on a stock Odoo
 addons path holding only this module: it installs. The hams.com explain-doc rows G07 and G09 are updated in a separate hams_com PR.
