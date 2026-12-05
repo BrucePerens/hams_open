@@ -14,7 +14,7 @@ fn walk(dir: &Path, out: &mut Vec<std::path::PathBuf>) {
     }
 }
 
-// [@ANCHOR: mercury_doc_refs_resolve]
+// Tests [@ANCHOR: mercury_doc_refs_resolve]
 #[test]
 fn mercury_spec_references_resolve() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR"));
