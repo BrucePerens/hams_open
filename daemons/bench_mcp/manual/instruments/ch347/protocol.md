@@ -16,4 +16,7 @@ The UARTs are CDC-ACM serial ports of the kernel's `cdc_acm` driver; the driver 
 | product ids per mode | observation and public documentation | 1a86:55da seen on the dev box in M0 (both switches OFF); 55db to 55de from WCH's and flashrom's device tables |
 | Debian openocd 0.12.0 has no ch347 adapter | observation | the packaged binary and interface scripts were searched, 2026-12-04 |
 
+| SPI command bytes and packet layout | other public documentation | the public description of flashrom 1.4.0's ch347_spi programmer (facts only; no code taken) |
+| I2C stream bytes | other public documentation | the CH341-family stream convention; not verified on this chip |
+
 Nothing was copied from vendor source, firmware or drivers.

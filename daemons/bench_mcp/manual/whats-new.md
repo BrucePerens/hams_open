@@ -10,6 +10,7 @@ One section per build version (`## <version>`), one line per page: `- <page path
 
 ## 0.1.0
 
+- instruments/ch347/spi-i2c: SPI transfer and I2C scan, read and write on the CH347 in mode M1 through libusb (`bench_ch347_spi_transfer`, `bench_ch347_i2c_*`); fixtures only.
 - instruments/ch347: the WCH CH347 USB adapter (Waveshare USB TO UART/I2C/SPI/JTAG): mode table with DIP switch positions, `bench_ch347_status`, `bench_ch347_uart_transact`; fixtures only (I2C, SPI, JTAG not driven yet).
 - instruments/usb_blaster: the Altera USB-Blaster JTAG cable through openFPGALoader (`bench_jtag_scan`, `bench_jtag_sram_load`, `bench_jtag_flash_write`); flash writes off unless the owner enables and approves each use; fixtures only, cable detected on the dev box 2026-11-23.
 - instruments/rtlsdr: the RTL-SDR dongle (R820T) as a receive-only SDR (all seven pages), `ppm` on bench_sdr_capture and bench_sdr_survey, config key `direct_samp`; verified on a dongle with NOAA weather radio
