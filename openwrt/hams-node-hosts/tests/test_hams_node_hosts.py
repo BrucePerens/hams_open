@@ -3,9 +3,11 @@
 (all addresses of a name answered, in the ranked order, every time; one reload per real change). The dnsmasq part needs dnsmasq, dig
 and `unshare -Urnm`, and builds the binary with cargo; a missing tool skips it."""
 
+import json
 import os
 import pathlib
 import shutil
+import socket
 import subprocess
 import tempfile
 import unittest
@@ -62,7 +64,6 @@ class InitTests(unittest.TestCase):
     def test_babel_socket_selects_babel_mode(self):
         self.tool("dnsmasq", "exit 0\n")
         sock = self.root / "no.sock"
-        import socket
         s = socket.socket(socket.AF_UNIX)
         s.bind(str(sock))
         self.addCleanup(s.close)
@@ -89,7 +90,6 @@ def build_binary():
     if r.returncode:
         raise RuntimeError(r.stderr)
     out = subprocess.run(["cargo", "metadata", "--no-deps", "--format-version=1"], cwd=CRATE, capture_output=True, text=True)
-    import json
     return pathlib.Path(json.loads(out.stdout)["target_directory"]) / "debug" / "hams_node_hosts"
 
 
