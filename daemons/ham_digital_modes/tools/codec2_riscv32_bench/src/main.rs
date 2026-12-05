@@ -2,7 +2,7 @@
 #![no_main]
 #![allow(dead_code, static_mut_refs, unused_imports, unused_variables)]
 mod prof;
-use ham_digital_modes::codec2_3200::{DecoderFixed, EncoderFixed, BYTES_PER_FRAME, SAMPLES_PER_FRAME};
+use ham_codec2::codec2_3200::{DecoderFixed, EncoderFixed, BYTES_PER_FRAME, SAMPLES_PER_FRAME};
 use core::fmt::Write;
 
 core::arch::global_asm!(r#"
@@ -173,7 +173,7 @@ pub extern "C" fn main() -> ! {
     }
     #[cfg(feature = "mode1600")]
     {
-        use ham_digital_modes::codec2_1600 as c;
+        use ham_codec2::codec2_1600 as c;
         // Codec2 1600 (40 ms frames) over the same speech excerpt, own checksum.
         let m = SPEECH.len() / 2 / c::SAMPLES_PER_FRAME;
         let mut e = c::EncoderFixed::new();
@@ -208,11 +208,11 @@ pub extern "C" fn main() -> ! {
 
 #[cfg(feature = "mode1600")]
 #[inline(never)]
-fn do_encode_1600(e: &mut ham_digital_modes::codec2_1600::EncoderFixed, fr: &[i16; 320]) -> [u8; 8] {
+fn do_encode_1600(e: &mut ham_codec2::codec2_1600::EncoderFixed, fr: &[i16; 320]) -> [u8; 8] {
     e.encode(fr)
 }
 #[cfg(feature = "mode1600")]
 #[inline(never)]
-fn do_decode_1600(d: &mut ham_digital_modes::codec2_1600::DecoderFixed, b: &[u8; 8]) -> [i16; 320] {
+fn do_decode_1600(d: &mut ham_codec2::codec2_1600::DecoderFixed, b: &[u8; 8]) -> [i16; 320] {
     d.decode(b)
 }

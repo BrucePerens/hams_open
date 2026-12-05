@@ -7,7 +7,7 @@ version = "0.1.0"
 edition = "2021"
 [dependencies]
 # The real crate, no_std: no copying of sources any more.
-ham_digital_modes = { path = "../..", default-features = false }
+ham_codec2 = { path = "../../../ham_codec2", default-features = false }
 [profile.release]
 opt-level = 3
 lto = "fat"
@@ -20,10 +20,10 @@ panic = "abort"
 # Per-stage instruction marks inside the crate (its `codec2_profile` feature). Turn off with
 # `--no-default-features` for the plain whole-frame counts with zero hook overhead.
 default = ["profile"]
-profile = ["ham_digital_modes/codec2_profile"]
+profile = ["ham_codec2/codec2_profile"]
 small = []
 # Also build the 16 kHz spectral bridge (about 19 KB more decoder state) to measure its cost.
-bridge = ["ham_digital_modes/codec2_16k_bridge"]
+bridge = ["ham_codec2/codec2_16k_bridge"]
 # Also run `decode_16k_fixed` (the 16 kHz spectral-bridge decode) over the same frames and report its
 # instructions per frame and its own checksum. Implies the bridge feature.
 decode16k = ["bridge"]

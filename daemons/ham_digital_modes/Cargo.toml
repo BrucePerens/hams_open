@@ -6,6 +6,8 @@ description = "Amateur radio digital mode encode/decode: PSK31, WSPR, FT8"
 license = "AGPL-3.0-or-later AND LGPL-3.0-or-later"
 
 [dependencies]
+# The Codec2 port lives in its own LGPL-2.1-only crate; re-exported from lib.rs.
+ham_codec2 = { path = "../ham_codec2", default-features = false }
 # For erf() in ft8.rs's GFSK transmit waveform synthesis (see
 # docs/references/FT8_FT4_GFSK_WAVEFORM_SPEC.md) -- Rust's std never
 # stabilized erf, and this needs to be accurate (it directly shapes a
@@ -57,13 +59,13 @@ cc = "1.0"
 # (`--no-default-features`) builds ONLY the fixed-point Codec2 3200 path as `no_std`, using `core`
 # only (no heap, no floating-point unit needed). See docs/CODEC2_NO_STD.md.
 default = ["std"]
-std = ["dep:libm", "dep:rustfft", "dep:microfft", "codec2_16k_bridge"]
+std = ["dep:libm", "dep:rustfft", "dep:microfft", "codec2_16k_bridge", "ham_codec2/std"]
 # The 16 kHz output spectral bridge (about 19 KB extra decoder state). Off unless asked for; the
 # `std` build turns it on so the default build keeps every existing API.
-codec2_16k_bridge = []
+codec2_16k_bridge = ["ham_codec2/codec2_16k_bridge"]
 # Instruction-count hooks for the bare-metal bench (tools/codec2_riscv32_bench): the crate calls an
 # extern `codec2_profile_mark(id)` the harness provides. Off by default; adds no code when off.
-codec2_profile = []
+codec2_profile = ["ham_codec2/codec2_profile"]
 # AMBE+2 (DMR / Yaesu System Fusion / P25 Phase 2 half-rate, TIA-102.BABA-1's 2009 addendum) is
 # gated off by default and on only for internal chip-compatibility testing. All 12 patents the
 # addendum names had expired by 2017-12-04 (table in src/ambe/float/ambe_plus_2/AMBE_PLUS_2_NOTES.md),
