@@ -23,10 +23,14 @@ fn mercury_spec_references_resolve() {
     walk(&root.join("docs/stories"), &mut files);
     let mut missing = Vec::new();
     for f in files {
-        let Ok(text) = std::fs::read_to_string(&f) else { continue };
+        let Ok(text) = std::fs::read_to_string(&f) else {
+            continue;
+        };
         for (i, _) in text.match_indices("docs/") {
             let rest = &text[i..];
-            let end = rest.find(|c: char| !(c.is_ascii_alphanumeric() || "/_.-".contains(c))).unwrap_or(rest.len());
+            let end = rest
+                .find(|c: char| !(c.is_ascii_alphanumeric() || "/_.-".contains(c)))
+                .unwrap_or(rest.len());
             let path = rest[..end].trim_end_matches('.');
             if path.contains("/MERCURY_") && !root.join(path).exists() {
                 missing.push(format!("{}: {path}", f.display()));
