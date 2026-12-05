@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: LGPL-3.0-or-later
+// SPDX-License-Identifier: AGPL-3.0-or-later
 
 //! Mercury's carousel ARQ: the erasure-coded block layer, the control and data frame layouts, the caller-as-timing-master turn
 //! rules and the link adaptation over the seven speed levels. Written from `docs/design/MERCURY_SPEC_CAROUSEL.md` (the floor) and

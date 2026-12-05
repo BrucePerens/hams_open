@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: LGPL-3.0-or-later
+// SPDX-License-Identifier: AGPL-3.0-or-later
 //! A Mercury-compatible HF data modem: the physical layer (MFSK floor mode, OFDM data modes, LDPC, interleaver, CRC, framing,
 //! NAV tones), the carousel ARQ and the connect handshake. Written from our own spec of the Mercury protocol, interoperable with
 //! Mercury (Rhizomatica, GPL-3.0); no Mercury code is copied. Pure sample and byte processing: no audio device, no sockets, no

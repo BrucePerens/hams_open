@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: LGPL-3.0-or-later
+// SPDX-License-Identifier: AGPL-3.0-or-later
 
 //! Oracle tool for the Mercury carousel ARQ: one end of a session driven by commands on stdin, one per line, each answered with the
 //! actions taken, `NEXT` (the earliest deadline, 0 none), `STATE` and `OK`. The same protocol as `tools/mercury_oracle/arq_oracle.c`,

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: LGPL-3.0-or-later
+// SPDX-License-Identifier: AGPL-3.0-or-later
 
 //! Oracle tool for the Mercury MFSK mode (`mod2k` and `demod2k`: the same in the MFSK2K geometry; `mod500`, `demod500`, `modpat500` and
 //! `detect500` in MFSK500's): `mod HEX OUT [LEAD_S]` writes the burst for a payload (hex, up to 98 bytes) as mono s32

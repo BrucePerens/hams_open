@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: LGPL-3.0-or-later
+// SPDX-License-Identifier: AGPL-3.0-or-later
 
 //! Mercury's session-setup frames (spec section 8): the callsign coder, the callsign check, and the 14 byte CALL and ACCEPT
 //! frames (padded to the 98 payload bytes of an MFSK modem frame). Written from `docs/design/MERCURY_PROTOCOL_SPEC.md`.

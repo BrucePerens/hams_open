@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: LGPL-3.0-or-later
+// SPDX-License-Identifier: AGPL-3.0-or-later
 
 //! Tests of the Mercury OFDM data modes: sizes, code, interleaver, burst and receiver. Pure computation, no I/O.
 //! Agreement with the real Mercury binary and modem library is checked by `tools/mercury_oracle/diff.py --ofdm`.

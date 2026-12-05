@@ -1,4 +1,4 @@
-<!-- SPDX-License-Identifier: LGPL-3.0-or-later -->
+<!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
 # Mercury-compatible HF data modem (`ham_digital_modes::mercury`)
 
 A modem and link protocol that interoperates with Mercury (Rhizomatica's HF data modem, GPL-3.0, the VARA-compatible

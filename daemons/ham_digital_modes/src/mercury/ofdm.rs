@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: LGPL-3.0-or-later
+// SPDX-License-Identifier: AGPL-3.0-or-later
 
 //! Mercury's OFDM data modes (the DATAC / QAM16 / DATAN families), written from `docs/design/MERCURY_SPEC_OFDM.md`: the burst
 //! transmitter (code, interleaver, pilots, unique word, OFDM symbols, clipper, band-pass) and a receiver. Pure functions on

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: LGPL-3.0-or-later
+// SPDX-License-Identifier: AGPL-3.0-or-later
 
 //! Mercury's tone patterns (spec section 7): the NAV classes, the directed HAIL suffix, the session-bound ACK and BREAK lists and the
 //! session seed, plus a detector for a 16 symbol pattern. Written from `docs/design/MERCURY_PROTOCOL_SPEC.md` and

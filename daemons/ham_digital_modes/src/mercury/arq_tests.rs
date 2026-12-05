@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: LGPL-3.0-or-later
+// SPDX-License-Identifier: AGPL-3.0-or-later
 
 //! Tests of the carousel ARQ. Agreement with Mercury's own carousel (frames, patterns, deadlines and state at every step of scripted
 //! sessions) is checked by `tools/mercury_oracle/arq_diff.py`; these tests check the codes, the wire layouts and whole sessions in process.

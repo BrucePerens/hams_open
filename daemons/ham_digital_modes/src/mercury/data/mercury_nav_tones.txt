@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-# Factual interoperability data (a parameter table of a coding scheme, values fixed by the Mercury protocol), not copyrightable
+# Factual interoperability data (values fixed by the Mercury protocol), not copyrightable
 # under 17 U.S.C. 102(b). To the extent any copyright applies, this file is licensed AGPL-3.0-or-later.
 # Mercury 1.9.26 NAV tone lists, class 0..11, 8 tones each (modem/mfsk/mfsk.c mfsk_nav_tones). Data only.
 1 0 24 8 17 11 30 28

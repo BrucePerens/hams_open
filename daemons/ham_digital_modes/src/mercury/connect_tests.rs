@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: LGPL-3.0-or-later
+// SPDX-License-Identifier: AGPL-3.0-or-later
 
 //! Tests of the callsign coder and the CALL and ACCEPT frames. Agreement with the real Mercury is checked by `tools/mercury_oracle/diff.py`.
 

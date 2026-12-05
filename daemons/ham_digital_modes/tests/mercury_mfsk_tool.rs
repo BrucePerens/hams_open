@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: LGPL-3.0-or-later
+// SPDX-License-Identifier: AGPL-3.0-or-later
 
 //! The `mercury-mfsk-tool` oracle tool, run for real: bad command lines end in an error message and exit status 2, never a
 //! panic. Its good paths are covered by `tools/mercury_oracle/diff.py` and by `mercury_mfsk_tests.rs`. Offline files only.

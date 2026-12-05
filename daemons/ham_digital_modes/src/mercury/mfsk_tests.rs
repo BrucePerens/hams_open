@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: LGPL-3.0-or-later
+// SPDX-License-Identifier: AGPL-3.0-or-later
 
 //! Tests of the Mercury MFSK floor mode: frame check, code, interleaver, burst and its demodulator. Pure computation, no I/O.
 //! Agreement with the real Mercury binary is checked by `tools/mercury_oracle/diff.py`.

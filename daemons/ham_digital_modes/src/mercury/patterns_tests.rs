@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: LGPL-3.0-or-later
+// SPDX-License-Identifier: AGPL-3.0-or-later
 
 //! Tests of the tone patterns. Agreement with Mercury is checked by `tools/mercury_oracle/diff.py` (tone lists, session lists, seeds).
 

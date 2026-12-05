@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: LGPL-3.0-or-later
+// SPDX-License-Identifier: AGPL-3.0-or-later
 
 //! The Mercury session layer at the MFSK floor (step 10 of the native replacement): what sits between the VARA host interface
 //! (`vara_host.rs`) and the carousel ARQ (`mercury_arq.rs`). It places a call (CALL, with retries), answers one (ACCEPT, with

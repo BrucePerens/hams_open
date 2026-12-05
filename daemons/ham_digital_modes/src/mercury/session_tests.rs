@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: LGPL-3.0-or-later
+// SPDX-License-Identifier: AGPL-3.0-or-later
 
 //! Tests of the session layer: two ends over a simulated half-duplex channel with air times and no audio. Agreement with Mercury
 //! itself (CALL retries, ACCEPT, the first carousel frame, DISCONNECT and its answer, in real time over fake audio) is checked by

@@ -1,4 +1,4 @@
-<!-- SPDX-License-Identifier: LGPL-3.0-or-later -->
+<!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
 # Mercury carousel ARQ and link adaptation
 
 Part of the Mercury-compatible modem, `ham_digital_modes::mercury` (`mercury_modem.md` is the overview).
