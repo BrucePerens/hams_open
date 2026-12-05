@@ -182,6 +182,18 @@ class CertScript(unittest.TestCase):
         self.assertEqual((self.homes / "k6bp" / ".ssh" / "authorized_keys").read_text(), old)
         self.assertEqual(sorted(p.name for p in (self.homes / "k6bp" / ".ssh").iterdir()), ["authorized_keys"])
 
+    def test_paths_with_spaces_in_the_anchors_and_intermediates_arguments(self):
+        spaced = self.root / "a dir with spaces"
+        spaced.mkdir()
+        anchors, inter = spaced / "anchors.pem", spaced / "inter mediates.pem"
+        anchors.write_bytes(self.ca.anchors.read_bytes())
+        inter.write_bytes(self.ca.intermediates.read_bytes())
+        cert, _ = self.ca.issue("k6bp", callsign="K6BP")
+        self.cache_cert(cert)
+        args = ["sh", str(SCRIPT), "-a", str(anchors), "-i", str(inter), "-r", str(self.crl), "-c", str(self.cache), "-p", str(self.passwd), "server"]
+        result = subprocess.run(args, capture_output=True, text=True)
+        self.assertEqual(len(self.keys("k6bp")), 1, result.stderr)
+
     def test_client_side_known_hosts_from_node_certificates(self):
         node, _ = self.ca.issue("node", callsign="K6BP", eku="serverAuth", san="DNS:node.k6bp.ham,IP:10.1.2.3")
         swl, _ = self.ca.issue("swlnode", callsign="K6BP", eku="serverAuth", policy=throwaway_ca.POLICY_SWL, san="DNS:swl.ham")

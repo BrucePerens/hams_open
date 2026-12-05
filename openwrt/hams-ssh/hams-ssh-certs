@@ -35,8 +35,6 @@ tmp=$(mktemp -d "${TMPDIR:-/tmp}/hams-ssh-certs.XXXXXX") || exit 1
 trap 'rm -rf "$tmp"' EXIT
 want=sslclient
 [ "$mode" = client ] && want=sslserver
-untrusted=
-[ -z "$inter" ] || untrusted="-untrusted $inter"
 
 refuse() { echo "hams-ssh-certs: refused $1: $2" >&2; }
 
@@ -65,10 +63,8 @@ keyline() {
 check() {
 	f=$1
 	openssl x509 -in "$f" -noout 2>/dev/null || { refuse "$f" "not a certificate"; return 1; }
-	# shellcheck disable=SC2086
-	openssl verify -purpose "$want" -CAfile "$anchors" $untrusted "$f" >/dev/null 2>&1 || { refuse "$f" "chain, dates or key usage do not verify"; return 1; }
-	# shellcheck disable=SC2086
-	openssl verify -purpose "$want" -CAfile "$anchors" $untrusted -crl_check -CRLfile "$crl" -no_check_time "$f" >/dev/null 2>&1 || { refuse "$f" "revoked, or no CRL for its issuer"; return 1; }
+	openssl verify -purpose "$want" -CAfile "$anchors" ${inter:+-untrusted "$inter"} "$f" >/dev/null 2>&1 || { refuse "$f" "chain, dates or key usage do not verify"; return 1; }
+	openssl verify -purpose "$want" -CAfile "$anchors" ${inter:+-untrusted "$inter"} -crl_check -CRLfile "$crl" -no_check_time "$f" >/dev/null 2>&1 || { refuse "$f" "revoked, or no CRL for its issuer"; return 1; }
 	openssl x509 -in "$f" -noout -ext certificatePolicies 2>/dev/null | grep -qF "$SWL_POLICY" && { refuse "$f" "listener (SWL) certificate"; return 1; }
 	callsign=$(openssl x509 -in "$f" -noout -subject -nameopt oid,sep_multiline,-space_eq | sed -n "s/^ *$CALLSIGN_OID=//p" | head -n 1)
 	case $callsign in '' | *[!A-Z0-9]*) refuse "$f" "no callsign"; return 1 ;; esac
