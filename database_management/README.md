@@ -33,14 +33,13 @@ The `database_management` module provides a comprehensive suite of Database Admi
 *   **Performance Tuning Wizard:** Automatically calculates optimal PostgreSQL parameters based on hardware specifications and applies them via `ALTER SYSTEM`.
 *   **High Availability Orchestrator:** Generates production-ready configurations for a two-node cluster: a Patroni YAML file for each node (pointing at your existing etcd hosts) and a PgBouncer INI file. It displays them for copying; it does not deploy anything, and it does not generate etcd's own configuration.
 *   **Automated Alerts:** Logs a warning, and opens an incident in the optional `pager_duty` Odoo module when that is installed (not the commercial service of that name), when table bloat exceeds critical thresholds. A daily cron job opens one incident (severity medium) listing every table with more than 20% dead tuples and more than 10,000 dead tuples.
-*   **Zero-Sudo Architecture:** Ensures all operations are performed with minimum necessary privileges using dedicated service accounts. "Zero-Sudo" is this codebase's rule, enforced by the `zero_sudo` module, that Odoo's `.sudo()` is never used.
 
 ---
 
 ## 🛠 Architecture & Security
 
-### Micro-Privilege Architecture
-This module strictly adheres to a Zero-Sudo policy. Session termination (`pg_terminate_backend`), query-statistics reset (`pg_stat_statements_reset`) and Explain run as the `user_database_management_service` service account. Privilege elevation is handled via `_get_service_env()` from the `zero_sudo` module, ensuring that no `sudo()` calls are used in the codebase. The Optimization Wizard's `ALTER SYSTEM` statements do not use the service account; they run on a separate database cursor opened from the Odoo registry. The service account is an Odoo user, not a PostgreSQL role: its SQL still runs over Odoo's own database connection, so PostgreSQL-level permissions are those of Odoo's database user.
+### Privileges
+Session termination (`pg_terminate_backend`), query-statistics reset (`pg_stat_statements_reset`) and Explain are available only to the Database Manager group (`group_database_management_manager`, implied by Settings); the code checks the group before using the database cursor (`_dba_cursor`). They run on the caller's own cursor with the PostgreSQL rights of Odoo's database role. The Optimization Wizard's `ALTER SYSTEM` statements and Vacuum run on a connection of their own. There is no service user, and the module needs no add-on other than `base` and `web_tour`; on hams.com the optional `zero_sudo` module supplies the `public_rpc` marker and the shared test classes.
 
 ### Multi-Tenant & Global Awareness
 Models in this module are designed to be **logically global**. Since they monitor PostgreSQL system statistics (such as `pg_stat_user_tables`, `pg_stat_statements`, and `pg_stat_replication`), the data they provide represents the aggregate state of the whole current database (and, for replication, of the whole PostgreSQL server), not of any one Odoo company. In multi-tenant environments where multiple Odoo companies share a single database, these statistics correctly reflect the performance and health of the shared infrastructure.
@@ -69,7 +68,7 @@ None on the Odoo host. Vacuum runs through Odoo's own database connection. Patro
 
 ## 📚 Documentation & Help
 
-User-facing documentation is available directly within the Knowledge module, when it is installed: `zero_sudo`'s knowledge-doc bootstrap creates the article from this module's `knowledge_docs` manifest entry.
+User-facing documentation is in `data/documentation.html`. Where a Knowledge-style module is installed that reads the `knowledge_docs` manifest key (hams.com's `zero_sudo` does), it is published as an article; stock Odoo ignores the key.
 *   **Guide:** `Database Management Guide` (installed from `data/documentation.html`).
 
 ---
@@ -196,7 +195,7 @@ Test id for the statistics views. `test_04_views` in `tests/test_db_management.p
 
 ### `COMM_test_dba_cron` [@ANCHOR: COMM_test_dba_cron]
 
-Test id for the scheduled bloat check and the stat models. `test_02_bloat_cron` patches `_get_service_env` with a mock and triggers the cron record `database_management.cron_check_bloat` (job "DBA: Check Autovacuum Bloat", model `database.table.stat`, run as `user_database_management_service`, daily, code `model.cron_check_bloat()`, with the manager group named on the job so Odoo allows the action). The same anchor is cited by `data/cron.xml` as the audit-ignore justification and on the replication and index-advisor models. Failure means the cron record or `cron_check_bloat` no longer runs. See `COMM_bloat_alert_synergy`.
+Test id for the scheduled bloat check and the stat models. `test_02_bloat_cron` checks the job runs as the superuser (no service account) and triggers the cron record `database_management.cron_check_bloat` (job "DBA: Check Autovacuum Bloat", model `database.table.stat`, run as `user_database_management_service`, daily, code `model.cron_check_bloat()`, with the manager group named on the job so Odoo allows the action). The same anchor is cited by `data/cron.xml` as the audit-ignore justification and on the replication and index-advisor models. Failure means the cron record or `cron_check_bloat` no longer runs. See `COMM_bloat_alert_synergy`.
 
 ### `COMM_test_db_security` [@ANCHOR: COMM_test_db_security]
 
@@ -208,7 +207,7 @@ Test id for the browser tour `db_management_bloat_tour` (`static/src/tours/db_bl
 
 ### `COMM_db_terminate_backend` [@ANCHOR: COMM_db_terminate_backend]
 
-`DatabaseActivity.action_terminate_backend(self)` (`@public_rpc`), the "Terminate Session" button. It collects the `pid` of every selected row, switches to the `user_database_management_service` environment and runs one statement, `SELECT pg_terminate_backend(pid) FROM unnest(%s) AS pid`, with the pid list as a bound array (one round trip for any number of sessions). **Returns** `True`, also when the list is empty. Errors from the database propagate. The service account is a PostgreSQL role with enough privilege to signal the target backends; a pid that no longer exists or belongs to a superuser is simply not terminated (`pg_terminate_backend` returns false and the result is not inspected). A terminated client loses its transaction. Not undoable. Tests: `test_03_terminate_backend`.
+`DatabaseActivity.action_terminate_backend(self)` (`@public_rpc`), the "Terminate Session" button. It collects the `pid` of every selected row, checks the Database Manager group (`_dba_cursor`) and, on the caller's cursor, runs one statement, `SELECT pg_terminate_backend(pid) FROM unnest(%s) AS pid`, with the pid list as a bound array (one round trip for any number of sessions). **Returns** `True`, also when the list is empty. Errors from the database propagate. The statement runs with the PostgreSQL rights of Odoo's database role. A terminated client loses its transaction. Not undoable. Tests: `test_03_terminate_backend`.
 
 ### `COMM_db_slow_queries` [@ANCHOR: COMM_db_slow_queries]
 
@@ -239,7 +238,7 @@ Tests: `test_04_views`, `COMM_test_dba_cron`.
 
 ### `COMM_bloat_alert_synergy` [@ANCHOR: COMM_bloat_alert_synergy]
 
-`DatabaseTableStat.cron_check_bloat(self)` (`@api.private`, `@api.model`), run once a day by the cron "DBA: Check Autovacuum Bloat" as the service account. It searches `database.table.stat` for tables with `dead_percent > 20` and `dead_tuples > 10000` (at most 1000 rows). If any exist it opens one incident through `pager.incident.report_incident` (the project's own `pager_duty` module) with source "DBA Autovacuum Monitor", severity `medium` and a description listing each table with its dead percentage and asking for a manual Vacuum Analyze. **Returns** nothing. **Errors:** `AccessError` and `UserError` from the pager service are logged as warnings and swallowed, so a misconfigured pager never fails the cron. Elevation uses `_get_service_env("pager_duty.user_pager_service_internal")`. Repeated runs open a new incident each day while the bloat persists. The incident is opened only when a `pager.incident` model exists (the optional `pager_duty` module, which is no longer a dependency); otherwise the same description is logged as a warning, which is the alert. Test: `test_02c_bloat_without_a_pager_module_is_logged_not_reported`, `test_02d_pager_env_is_none_when_no_incident_model_exists`. Tests: `test_02b_bloat_alert_synergy` and `COMM_test_dba_cron`.
+`DatabaseTableStat.cron_check_bloat(self)` (`@api.private`, `@api.model`), run once a day by the cron "DBA: Check Autovacuum Bloat". It searches `database.table.stat` for tables with `dead_percent > 20` and `dead_tuples > 10000` (at most 1000 rows). If any exist it opens one incident through `pager.incident.report_incident` (the project's own `pager_duty` module) with source "DBA Autovacuum Monitor", severity `medium` and a description listing each table with its dead percentage and asking for a manual Vacuum Analyze. **Returns** nothing. **Errors:** `AccessError` and `UserError` from the pager service are logged as warnings and swallowed, so a misconfigured pager never fails the cron. Where the optional `zero_sudo` module exists, the incident is opened through its `pager_duty` service account; otherwise through the current environment. Repeated runs open a new incident each day while the bloat persists. The incident is opened only when a `pager.incident` model exists (the optional `pager_duty` module, which is no longer a dependency); otherwise the same description is logged as a warning, which is the alert. Test: `test_02c_bloat_without_a_pager_module_is_logged_not_reported`, `test_02d_pager_env_is_none_when_no_incident_model_exists`. Tests: `test_02b_bloat_alert_synergy` and `COMM_test_dba_cron`.
 
 ### `COMM_bloat_alert_pager_env` [@ANCHOR: COMM_bloat_alert_pager_env]
 
@@ -247,4 +246,4 @@ Tests: `test_04_views`, `COMM_test_dba_cron`.
 
 ### `COMM_db_doc_injection` [@ANCHOR: COMM_db_doc_injection]
 
-Documentation bootstrap. `__manifest__.py` lists `knowledge_docs` with one entry, "Database Management Guide" (`data/documentation.html`, icon, category `workspace`). When the Knowledge module is installed, `zero_sudo`'s knowledge-doc bootstrap reads that key and creates or updates the article, so this module has no code of its own for it and uses no elevated privilege. The HTML file itself carries the other anchors of the module as comments, one section per feature (bloat alerts, vacuum, index advisor, index stats, slow queries and explain, active sessions, replication, tuning, high availability). Test: `test_08_doc_injection`, which only checks that the file opens (to-do: assert the article exists once Knowledge is present).
+Documentation bootstrap. `__manifest__.py` lists `knowledge_docs` with one entry, "Database Management Guide" (`data/documentation.html`, icon, category `workspace`). When the Knowledge module is installed, a loader such as hams.com's `zero_sudo` knowledge-doc bootstrap reads that key (stock Odoo ignores it) and creates or updates the article, so this module has no code of its own for it and uses no elevated privilege. The HTML file itself carries the other anchors of the module as comments, one section per feature (bloat alerts, vacuum, index advisor, index stats, slow queries and explain, active sessions, replication, tuning, high availability). Test: `test_08_doc_injection`, which only checks that the file opens (to-do: assert the article exists once Knowledge is present).

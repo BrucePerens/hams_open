@@ -9,7 +9,7 @@ from unittest.mock import MagicMock, PropertyMock
 from odoo.exceptions import UserError
 from odoo.tests.common import tagged
 
-from odoo.addons.zero_sudo.tests.common import HamsTransactionCase
+from odoo.addons.database_management.tests.common import HamsTransactionCase
 
 
 @tagged("post_install", "-at_install")
@@ -20,8 +20,8 @@ class TestExplainAndHaRefusals(HamsTransactionCase):
         cursor = MagicMock()
         cursor.fetchone.return_value = ["plan"]
         self.safe_patch(
-            "odoo.addons.zero_sudo.models.security_utils.ZeroSudoSecurityUtils._get_service_env",
-            return_value=MagicMock(cr=cursor),
+            "odoo.addons.database_management.models.db_stats._dba_cursor",
+            return_value=cursor,
         )
         return stat, cursor
 

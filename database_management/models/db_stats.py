@@ -11,9 +11,19 @@ from odoo import models, fields, api, _
 from odoo.exceptions import UserError, AccessError
 import odoo.tools.sql
 from odoo.sql_db import db_connect
-from odoo.addons.zero_sudo import public_rpc
+from odoo.addons.database_management.rpc import public_rpc
 
 _logger = logging.getLogger(__name__)
+
+
+def _dba_cursor(model):
+    """The cursor for the actions that change the database server's state (end sessions, reset statistics, explain).
+
+    Only a Database Manager may use them. They run on the caller's own cursor: Odoo's database role is the only
+    PostgreSQL identity there is, so a separate service user would add no privilege boundary."""
+    if not (model.env.su or model.env.user.has_group("database_management.group_database_management_manager")):
+        raise AccessError(_("Only a Database Manager may do this."))
+    return model.env.cr
 
 
 # [@ANCHOR: database_management_db_stats_database_table_stat]
@@ -256,13 +266,9 @@ class DatabaseQueryStat(models.Model):
     @api.private
     def action_reset_stats(self):
         # [@ANCHOR: COMM_db_reset_stats]
-        # micro-privilege: Use service account for stats reset
-        utils = self.env["zero_sudo.security.utils"]
-        env_svc = utils._get_service_env(
-            "database_management.user_database_management_service"
-        )
+        cr_svc = _dba_cursor(self)
         try:
-            env_svc.cr.execute("SELECT pg_stat_statements_reset()")
+            cr_svc.execute("SELECT pg_stat_statements_reset()")
             return {
                 "type": "ir.actions.client",
                 "tag": "display_notification",
@@ -281,11 +287,7 @@ class DatabaseQueryStat(models.Model):
     def action_explain_query(self):
         # [@ANCHOR: COMM_db_explain_query]
         self.ensure_one()
-        utils = self.env["zero_sudo.security.utils"]
-        env_svc = utils._get_service_env(
-            "database_management.user_database_management_service"
-        )
-        cr_svc = env_svc.cr
+        cr_svc = _dba_cursor(self)
 
         try:
             query_text = self.query.strip()
@@ -357,17 +359,13 @@ class DatabaseActivity(models.Model):
     @public_rpc
     def action_terminate_backend(self):
         # [@ANCHOR: COMM_db_terminate_backend]
-        # micro-privilege: Use service account for termination
-        utils = self.env["zero_sudo.security.utils"]
-        env_svc = utils._get_service_env(
-            "database_management.user_database_management_service"
-        )
+        cr_svc = _dba_cursor(self)
 
         pids = [rec.pid for rec in self if rec.pid]
         if pids:
             # Performance: Optimize latency by reducing database operation round-trips to only one.
             # We use SELECT unnest() to ensure the termination logic runs entirely on the DB server.
-            env_svc.cr.execute(
+            cr_svc.execute(
                 "SELECT pg_terminate_backend(pid) FROM unnest(%s) AS pid;",
                 (pids,),
             )

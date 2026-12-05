@@ -111,7 +111,7 @@
 
 <section>
     <h2>Security & Architecture</h2>
-    <p>To maintain a "Zero-Sudo" environment (this system's rule that Odoo's <code>sudo()</code> shortcut is never used), this module uses a dedicated service account (<code>user_database_management_service</code>) for sensitive operations: killing sessions, resetting query statistics and generating Explain plans. The Optimization Wizard's settings changes and Vacuum do not go through this account. This ensures that even administrative actions are performed with the minimum necessary privileges and are fully auditable.</p>
+    <p>Killing sessions, resetting query statistics and generating Explain plans are available only to the Database Manager group (which Settings implies). They run with the PostgreSQL rights of the database role Odoo connects as. The Optimization Wizard and Vacuum use a database connection of their own.</p>
     <h3>Multi-Tenant Considerations</h3>
     <p>Models in this module are classified as <strong>logically global</strong>. This is because they interface directly with PostgreSQL system views that track the health and activity of the entire current database (and, for replication, the whole PostgreSQL server) rather than of one company. In a multi-company setup, these metrics provide a unified view of the shared database resources, ensuring that administrators can optimize performance for all users simultaneously.</p>
 </section>

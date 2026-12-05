@@ -3,7 +3,7 @@
 import importlib.util
 import os
 
-from odoo.addons.zero_sudo.tests.common import HamsTransactionCase
+from odoo.addons.database_management.tests.common import HamsTransactionCase
 from odoo.tests.common import tagged
 
 MIGRATION = os.path.join(os.path.dirname(__file__), "..", "migrations", "1.1", "pre-migration.py")

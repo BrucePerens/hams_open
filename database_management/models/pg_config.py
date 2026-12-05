@@ -11,7 +11,7 @@ from odoo import models, fields, _
 from odoo.exceptions import UserError
 from psycopg2 import sql
 import odoo.tools.sql
-from odoo.addons.zero_sudo import public_rpc
+from odoo.addons.database_management.rpc import public_rpc
 
 
 # [@ANCHOR: database_management_pg_config_database_pg_setting]

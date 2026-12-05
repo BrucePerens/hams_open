@@ -4,7 +4,7 @@
 # -*- coding: utf-8 -*-
 import yaml
 from odoo.tests.common import tagged
-from odoo.addons.zero_sudo.tests.common import HamsTransactionCase
+from odoo.addons.database_management.tests.common import HamsTransactionCase
 from odoo.exceptions import UserError
 from psycopg2 import sql
 from unittest.mock import MagicMock
@@ -21,10 +21,6 @@ class TestPgConfig(HamsTransactionCase):
 
     def test_01_optimization_wizard(self):
         # Tests [@ANCHOR: COMM_pg_optimize_wizard_compute_settings]
-        mock_get_uid = self.safe_patch(
-            "odoo.addons.zero_sudo.models.security_utils.ZeroSudoSecurityUtils._get_service_uid"
-        )
-        mock_get_uid.return_value = self.admin.id
         self.safe_patch(
             "odoo.addons.database_management.models.pg_config.PgOptimizeWizard._can_alter_system", return_value=True
         )
