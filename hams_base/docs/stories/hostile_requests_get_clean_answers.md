@@ -49,7 +49,7 @@ without looking it up. (Entry `_serve_fallback` below.)
 `hams_base/tests/test_canonical_url_dot_segments.py` sends hostile and double-encoded paths with the
 dot segments left in the request and requires a 404 with nothing logged at error level.
 `hams_base/tests/test_fallback_unstorable_path.py` requests paths with a NUL or a trailing backslash and
-requires a 404 with no SQL or HTTP error logged.
+requires a 400 for the NUL (refused while the URL is matched) and a 404 for the backslash, with no SQL or HTTP error logged.
 `hams_base/tests/test_database_lockdown.py` posts a malformed XML-RPC body and requires a reply with no
 traceback or path.
 
