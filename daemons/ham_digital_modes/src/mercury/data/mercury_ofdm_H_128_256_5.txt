@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: LGPL-2.1-only
+# Provenance: the `H_128_256_5_H_rows` table of codec2's src/H_128_256_5.c (Copyright (C) 2018 James C. Ahlstrom, LGPL-2.1), re-laid out one check per line, 0-based; verified entry for entry.
 # H_128_256_5 128 5 256
 1 69 71 90 117
 43 65 70 82 112

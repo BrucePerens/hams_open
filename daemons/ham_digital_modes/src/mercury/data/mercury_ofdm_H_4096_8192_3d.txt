@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: LGPL-2.1-only
+# Provenance: the `H_4096_8192_3d_H_rows` table of codec2's src/H_4096_8192_3d.c (Copyright (C) 2018 James C. Ahlstrom, LGPL-2.1), re-laid out one check per line, 0-based; verified entry for entry.
 # H_4096_8192_3d 4096 9 8192
 67 282 370 1625 2724 3314
 30 326 3677
