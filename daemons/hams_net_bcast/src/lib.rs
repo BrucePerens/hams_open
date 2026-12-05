@@ -219,7 +219,7 @@ pub fn verify_envelope(m: &Message, s: &Signer, now: Option<u64>) -> Result<(), 
     if m.issued_at < s.not_before || m.issued_at > s.not_after {
         return Err(Reject::CertNotValid);
     }
-    if now.is_some_and(|n| m.issued_at > n + MAX_AHEAD) {
+    if now.is_some_and(|n| m.issued_at > n.saturating_add(MAX_AHEAD)) {
         return Err(Reject::FromTheFuture);
     }
     Ok(())
@@ -310,7 +310,9 @@ pub fn receive(
     }
     let file = match (m.delta_format, held) {
         (FORMAT_WHOLE, _) if !m.payload.is_empty() => Some(m.payload.clone()),
-        (FORMAT_ZSTD, Some(h)) if h.seq + 1 == m.seq => apply_delta(h.bytes, &m.payload),
+        (FORMAT_ZSTD, Some(h)) if h.seq.checked_add(1) == Some(m.seq) => {
+            apply_delta(h.bytes, &m.payload)
+        }
         _ => None,
     };
     match file {
