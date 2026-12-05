@@ -154,9 +154,9 @@ class DatabaseTableStat(models.Model):
 
     def _pager_env(self):
         """The environment to report an incident with, or None when no `pager.incident` model is installed."""
-        if "pager.incident" not in self.env:
+        if "pager.incident" not in self.env:  # burn-ignore-optional-cross-repo-dep: pager_duty is an optional add-on
             return None
-        if "zero_sudo.security.utils" in self.env:
+        if "zero_sudo.security.utils" in self.env:  # burn-ignore-optional-cross-repo-dep: zero_sudo is an optional add-on
             return self.env["zero_sudo.security.utils"]._get_service_env(
                 "pager_duty.user_pager_service_internal"
             )
