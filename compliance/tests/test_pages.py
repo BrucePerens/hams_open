@@ -230,11 +230,24 @@ class TestCompliancePagesHttp(HamsHttpCase):
         self.assertIn("64/211,353", visible)
         self.assertIn("64/210,921", visible)
         self.assertIn("64/210,901", visible)
-        self.assertIn("All 66 applications above", visible)
+        self.assertIn("All 66 provisional applications above", visible)
         self.assertEqual(response.text.count("<td>64/"), 66)
+        # The three design applications filed 2026-12-04 are listed in their own section, under 35 U.S.C. 171.
+        self.assertIn("Filed design patent applications", visible)
+        self.assertIn("35 U.S.C. § 171", visible)
+        for serial in ("30/095,523", "30/095,528", "30/095,536"):
+            self.assertIn(serial, visible)
+        self.assertEqual(visible.count("Display screen or portion thereof with graphical user interface"), 4)  # intro sentence + three rows
+        self.assertEqual(response.text.count("<td>30/"), 3)
+        for text in ("console waterfall band", "Operate screen", "callsign column strip"):
+            self.assertIn(text, visible)
+        # Only serials, titles, dates, entity status and customer number are public: no docket, confirmation or payment data.
+        for text in ("HAMS-PROV", "Transaction ID", "Card/", "Patent Center #"):
+            self.assertNotIn(text, visible)
         public_uid = self.env.ref("base.public_user").id
         registered_urls = self.env["compliance.document"].with_user(public_uid).search([]).mapped("url")
         self.assertIn("/intellectual-property", registered_urls)
+        self.assertIn("design", self.env.ref("compliance.doc_intellectual_property").description)
 
     def test_child_protection_page_reachable_and_registered(self):
         """The children's protection page resolves publicly with its guardian, suspension and 18-year sections and is listed in /compliance."""
