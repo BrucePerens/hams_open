@@ -278,7 +278,12 @@ def main(argv=None):
     openwrt_dir = os.path.join(a.src, "openwrt")
     tree = tree_id(openwrt_dir)
     releases = current_releases(fetch(OPENWRT))
-    areds = [] if a.no_aredn else aredn_releases()
+    areds, aredn_err = [], None
+    if not a.no_aredn:
+        try:
+            areds = aredn_releases()
+        except OSError as e:  # AREDN's site being down must not stop the OpenWrt feeds
+            aredn_err = "AREDN release listing not readable: %s" % e
     todo_wrt, todo_aredn = plan(state, releases, tree, areds, a.force)
     names, skipped = package_names(openwrt_dir)
     tools = os.path.join(a.work, "tools")
@@ -335,6 +340,7 @@ def main(argv=None):
         state.setdefault("report", {})["aredn/" + key] = {"status": status, "log_tail": (r.stderr or "")[-600:] if status != "ok" else ""}
         shutil.rmtree(work, ignore_errors=True)
         write_json(state_path, state)
+    state.setdefault("report", {})["aredn"] = {"error": aredn_err} if aredn_err else {"releases": areds}
     state["coverage"] = coverage(a.out)
     write_json(state_path, state)
     write_json(os.path.join(a.out, "index.json"), {k: state.get(k, {}) for k in ("report", "coverage")})

@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 import fcntl
+import json
 import importlib.util
 import pathlib
 import subprocess
@@ -91,6 +92,26 @@ class Helpers(unittest.TestCase):
             with open(work / "lock", "w") as fh:
                 fcntl.flock(fh, fcntl.LOCK_EX)
                 self.assertEqual(br.main(["--src", d, "--out", d + "/o", "--work", str(work), "--apk-key", "k", "--usign-key", "u"]), 0)
+
+    # Tests [@ANCHOR: wrt_repo:main]
+    def test_aredn_site_down_does_not_stop_the_run_and_is_reported(self):
+        with tempfile.TemporaryDirectory() as d:
+            d = pathlib.Path(d)
+            (d / "src/openwrt").mkdir(parents=True)
+            (d / "u.sec.pub").write_text("pub")
+            subprocess.run(["openssl", "ecparam", "-name", "prime256v1", "-genkey", "-noout", "-out", str(d / "k.pem")],
+                           check=True, stderr=subprocess.DEVNULL)
+            tree = br.tree_id(str(d / "src/openwrt"))
+            (d / "o").mkdir()
+            (d / "o/state.json").write_text(json.dumps({"openwrt": {"24.10": {"release": "24.10.7", "tree": tree},
+                                                                     "25.12": {"release": "25.12.6", "tree": tree}}}))
+            (d / "releases.html").write_text(INDEX)
+            for name, url in (("OPENWRT", (d / "releases.html").as_uri()), ("AREDN", (d / "absent/").as_uri())):
+                self.addCleanup(setattr, br, name, getattr(br, name))
+                setattr(br, name, url)  # OpenWrt's listing is a local file; AREDN's does not exist
+            self.assertEqual(br.main(["--src", str(d / "src"), "--out", str(d / "o"), "--work", str(d / "w"),
+                                      "--apk-key", str(d / "k.pem"), "--usign-key", str(d / "u.sec")]), 0)
+            self.assertIn("not readable", json.loads((d / "o/index.json").read_text())["report"]["aredn"]["error"])
 
 
 class Missing(unittest.TestCase):
