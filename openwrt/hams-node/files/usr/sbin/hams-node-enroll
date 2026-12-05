@@ -109,6 +109,7 @@ apply_config() { # the reply in $tmp -> the package's own settings
 	fi
 	case $depkey in '' | *[!A-Za-z0-9+/=]*) ;; *) printf '%s\n' "$depkey" > "$state/deprecation.pub" ;; esac
 	[ -x /usr/sbin/hams-node-status ] && /usr/sbin/hams-node-status -s "$state" start
+	[ -x /usr/sbin/hams-node-wgif ] && /usr/sbin/hams-node-wgif -s "$state"  # the wg-hams interface (hams-node package)
 	[ -x /usr/sbin/hams-node-lan ] && /usr/sbin/hams-node-lan apply  # hams-node-lan package: the /60 to the LANs
 	return 0
 }
