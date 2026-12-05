@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Derived in part from mbelib (ISC, Copyright (C) 2010 mbelib Author); notice in NOTICE-mbelib.md.
 //! Top-level bitstream decoder: the real inverse of [`super::encode_frame`], turning a received
 //! 144-bit frame (the eight code vectors `c_hat_0..c_hat_7`, or the 72 interleaved dibit symbols an
 //! actual P25 channel decoder hands over -- [`super::interleave::deinterleave_from_dibit_symbols`]

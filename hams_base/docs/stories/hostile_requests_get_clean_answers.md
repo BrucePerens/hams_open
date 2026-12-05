@@ -37,10 +37,19 @@ source paths and line numbers.
    code) and the legacy `/xmlrpc/` form (string fault code). Odoo still logs the real error in full.
 3. In developer mode the stock reply is kept, so a developer still sees the traceback. (Entries `scrubbed_fault_int` and `scrubbed_fault_string` below.)
 
+## A path the database cannot look up
+
+When no route matches, core looks the path up among the stored attachments and pages. A NUL in the path
+(`/x/%00`) or a backslash that ends it (`/%5c`) made PostgreSQL refuse the query, which was a 500 and an
+exception ticket for a request that is simply a missing page. Such a path is answered with the plain 404
+without looking it up. (Entry `_serve_fallback` below.)
+
 ## Verification
 
 `hams_base/tests/test_canonical_url_dot_segments.py` sends hostile and double-encoded paths with the
 dot segments left in the request and requires a 404 with nothing logged at error level.
+`hams_base/tests/test_fallback_unstorable_path.py` requests paths with a NUL or a trailing backslash and
+requires a 400 for the NUL (refused while the URL is matched) and a 404 for the backslash, with no SQL or HTTP error logged.
 `hams_base/tests/test_database_lockdown.py` posts a malformed XML-RPC body and requires a reply with no
 traceback or path.
 
@@ -65,6 +74,14 @@ which cannot raise this way) the error is re-raised unchanged. Other exceptions 
 locks, one extra join on the error path only. Security: a scanner can no longer produce a 500, an exception ticket
 and a traceback with library paths by probing with dot segments. Test:
 `tests/test_canonical_url_dot_segments.py`.
+
+### `ir.http._serve_fallback()` [@ANCHOR: hams_base:fallback_unstorable_path]
+
+Classmethod override in `hams_base/models/ir_http.py`; no arguments. Core calls it when no controller matches the path.
+It returns `None` (so the caller answers the clean 404) when `request.httprequest.path` holds a NUL or a lone surrogate
+(judged by `_has_nul`) or ends in a backslash; otherwise it returns the parent's answer. No database access, no side
+effects. Security: a scanner can no longer produce a 500 and an exception ticket with `/%00` or `/%5c`. Test:
+`tests/test_fallback_unstorable_path.py`.
 
 ### `ir.http._url_for(url_from, lang_code=None)` [@ANCHOR: hams_base:url_for_survives_dot_segments]
 
@@ -243,3 +260,9 @@ character. Test: `tests/test_nul_in_request_params.py`.
 ### `mask_email(address)` [@ANCHOR: hams_base:log_mask_email]
 
 Masks an email address before it is written to a log line, so a log never holds a member's full address. Argument: `address`, an address or a `Name <address>` string (or nothing). It returns `j***@example.com` (the first character of the local part, three asterisks, then the domain), and `***` for an empty value or anything that is not an address. Pure, no database, never raises. Tests: `test_mask_email_keeps_first_letter_and_domain`.
+
+### `ir.http._pre_dispatch(rule, args)` [@ANCHOR: hams_base:slug_of_missing_record_is_404]
+
+A URL such as `/event/0` makes the model converter return an empty record, and http_routing's canonical-URL redirect then raises
+`ValueError: Cannot slug non-existent record`, a 500. That one error is answered as a 404, like any other missing id; every other
+`ValueError` still propagates. Test: `tests/test_slug_missing_record.py`.

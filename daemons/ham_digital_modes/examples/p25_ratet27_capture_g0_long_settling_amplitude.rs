@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: LGPL-3.0-or-later
+// SPDX-License-Identifier: AGPL-3.0-or-later
 //! Re-tests `g0`'s amplitude relationship (section 23's gain-quantizer finding, originally captured
 //! with only 50 settling frames per amplitude) with a much longer settling period per section 32's
 //! adaptive-baseline discovery, to see whether the earlier "big jump then near-plateau" shape

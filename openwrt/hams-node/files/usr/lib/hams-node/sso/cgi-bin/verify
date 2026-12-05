@@ -4,7 +4,7 @@
 # client certificate it was shown in the query string (URL-escaped PEM; uhttpd hands a CGI only a fixed set of headers) and does NOT verify it (ssl_verify_client optional_no_ca);
 # this script is the whole check, so a wrong clock cannot lock the owner out. Answers 403, or 200 with X-Accel-Redirect to the named location nginx serves the real request from (OpenWrt's nginx has no auth_request
 # module). The query string is TARGET:CERTIFICATE, TARGET app or sso. It requires:
-#  - the certificate chains to the pinned member CA (openssl verify, and the CRLs while they are fresh, as before);
+#  - the certificate chains to the pinned member CA (openssl verify, and the newest CRLs held, whatever their nextUpdate; none held: the roots alone decide);
 #  - it carries the enrolled owner's callsign (Subject attribute 1.3.6.1.4.1.66926.1.1);
 #  - it is not on the signed deprecation list (cert:ISSUER_SHA256:SERIAL lines of the pinned CAs) - revocation stays strict;
 #  - its dates are right within GRACE_SECONDS (30 days) either side of notBefore/notAfter, so an outage that outlasts the certificate, or
@@ -35,9 +35,10 @@ openssl x509 -in "$work/leaf.pem" -noout > /dev/null 2>&1 || deny "unreadable ce
 # chain to the pinned CA, for client authentication (nginx used to enforce that purpose itself); the validity period is checked below with the grace
 crl=''
 if [ -s "$dir/identity.crl" ] && [ -s "$dir/crls.pem" ]; then
-	nu=$(openssl crl -in "$dir/identity.crl" -noout -nextupdate -dateopt iso_8601 2>/dev/null | cut -d= -f2)
-	nu=${nu%Z}
-	[ -n "$nu" ] && [ "$(date -u -d "$nu" +%s 2>/dev/null || echo 0)" -gt "$(date -u +%s)" ] && crl="-crl_check_all -CRLfile $dir/crls.pem"
+	# the newest list this node has held is enforced whatever its nextUpdate (Bruce 2026-12-04); its age goes to the log
+	lu=$(openssl crl -in "$dir/identity.crl" -noout -lastupdate -dateopt iso_8601 2>/dev/null | cut -d= -f2)
+	lu=$(date -u -d "${lu%Z}" +%s 2>/dev/null) && echo "hams-node verify: identity revocation list is $((($(date -u +%s) - lu) / 86400)) days old" >&2
+	crl="-crl_check_all -CRLfile $dir/crls.pem"
 fi
 # shellcheck disable=SC2086
 openssl verify -no_check_time -purpose sslclient -CAfile "$ca" $crl "$work/leaf.pem" > /dev/null 2>&1 || deny "does not chain to the member CA, or revoked"

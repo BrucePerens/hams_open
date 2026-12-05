@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: LGPL-3.0-or-later
+// SPDX-License-Identifier: AGPL-3.0-or-later
 //! Empirical probe: DVSI's manual documents `PKT_CHANFMT` (field `0x15`) as able to make output
 //! CHANNEL packets always include the `ECMODE_OUT` status word (`VOICE_ACTIVE`, `TONE_FRAME`
 //! flags) -- ground truth for what the chip itself classified a frame as, which would be much more

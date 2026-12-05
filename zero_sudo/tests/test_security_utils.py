@@ -159,6 +159,19 @@ class TestSecurityUtils(HamsTransactionCase):
         self.env.registry.clear_cache()
         self.assertEqual(self.env["ir.config_parameter"].get_param(write_key), "42")
 
+    def test_16b_get_system_param_sees_a_value_just_written_by_set_system_param(self):
+        # Tests [@ANCHOR: zero_sudo:COMM_set_system_param]
+        # Tests [@ANCHOR: zero_sudo:COMM_get_system_param]
+        """A non-secret key is read through the shared cache; writing it must drop the stale copy, or a cron that reads
+        and then advances its own cursor (cloudflare.last_static_mtime, user_websites.last_digest_id) re-reads its first value."""
+        utils = self.env["zero_sudo.security.utils"]
+        key = "caching.safe_quota_mb"
+        self.assertIn(key, utils._get_param_write_whitelist())
+        utils._set_system_param(key, "41")
+        self.assertEqual(utils._get_system_param(key), "41")
+        utils._set_system_param(key, "42")
+        self.assertEqual(utils._get_system_param(key), "42")
+
     def test_17_get_system_param_works_when_the_caller_is_itself_a_service_account(self):
         """
         Real regression: _get_system_param's internal read routes through

@@ -127,12 +127,12 @@ def clean_member_image(data, mimetype):
     """
     if mimetype == "image/gif":
         try:
-            width, height = Image.open(io.BytesIO(data)).size
+            width, height = Image.open(io.BytesIO(data), formats=["GIF"]).size
         except (UnidentifiedImageError, OSError, ValueError, SyntaxError, Image.DecompressionBombError):
             return None
         return data if width * height <= MAX_IMAGE_PIXELS else None
     try:
-        picture = Image.open(io.BytesIO(data))
+        picture = Image.open(io.BytesIO(data), formats=["JPEG", "PNG", "WEBP"])
         width, height = picture.size
         if width * height > MAX_IMAGE_PIXELS:
             return None

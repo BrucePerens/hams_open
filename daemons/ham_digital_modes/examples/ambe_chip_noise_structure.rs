@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: LGPL-3.0-or-later
+// SPDX-License-Identifier: AGPL-3.0-or-later
 #![allow(dead_code)]
 //! Structure of the chip's (deterministic after PKT_INIT) unvoiced noise: is the excitation independent of gain, pitch and
 //! spectral shape? Captures the first frames after a decoder INIT for several all-unvoiced frames and prints their

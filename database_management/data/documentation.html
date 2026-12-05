@@ -23,7 +23,7 @@
     <ol>
         <li>Select the tables you wish to clean in the list view.</li>
         <li>Click <strong>Vacuum Analyze Selected</strong>. This triggers the PostgreSQL <code>VACUUM ANALYZE</code> command, which removes dead tuples and updates optimizer statistics.
-            <br/><em>Performance Note:</em> The system automatically batches these requests to minimize overhead: all selected tables are cleaned by a single <code>vacuumdb</code> run. If that run fails or takes longer than 10 minutes, an error message is shown.</li>
+            <br/><em>Performance Note:</em> The system automatically batches these requests to minimize overhead: the tables are vacuumed one after another on a separate database connection. If a statement fails, an error message is shown.</li>
     </ol>
 
     <!-- [@ANCHOR: COMM_db_index_advisor] -->
@@ -89,11 +89,11 @@
     <p>Configuring PostgreSQL for Odoo can be complex. Our wizard automates this using industry-standard DBA formulas.</p>
     <ol>
         <li>Go to <strong>Database Health > Configuration & Tuning > Optimization Wizard</strong>.</li>
-        <li>Enter your server's <strong>Total RAM</strong> and <strong>CPU Cores</strong>.</li>
-        <li>Select your storage type (SSD is highly recommended) and the <strong>Max Connections</strong> you need (default 200).</li>
+        <li>Check the server's <strong>Total RAM</strong> and <strong>CPU Cores</strong>. They are filled in from this machine when PostgreSQL runs on it; if the database is on another host, enter that host's values.</li>
+        <li>Select your storage type (SSD is highly recommended) and the <strong>Max Connections</strong> you need (it starts at the server's current setting).</li>
         <li>Click <strong>Calculate & Apply Optimizations</strong>.</li>
     </ol>
-    <p>The formulas, with RAM in MB: <code>shared_buffers</code> = 25% of RAM; <code>effective_cache_size</code> = 75% of RAM; <code>maintenance_work_mem</code> = 5% of RAM, at most 1024 MB; <code>work_mem</code> = 25% of RAM divided by Max Connections, at least 4 MB; <code>random_page_cost</code> = 1.1 for SSD or 4.0 for HDD; <code>max_worker_processes</code> and <code>max_parallel_workers</code> = CPU Cores; <code>max_parallel_workers_per_gather</code> = half the CPU Cores, at least 2; <code>max_connections</code> = the value entered. They are written with <code>ALTER SYSTEM</code> (into <code>postgresql.auto.conf</code>) and the configuration is reloaded.</p>
+    <p>The formulas, with RAM in MB: <code>shared_buffers</code> = 25% of RAM; <code>effective_cache_size</code> = 75% of RAM; <code>maintenance_work_mem</code> = 5% of RAM, at most 1024 MB; <code>work_mem</code> = 25% of RAM divided by Max Connections, at least 4 MB; <code>random_page_cost</code> = 1.1 for SSD or 4.0 for HDD; <code>max_worker_processes</code> and <code>max_parallel_workers</code> = CPU Cores; <code>max_parallel_workers_per_gather</code> = half the CPU Cores, at least 2; <code>max_connections</code> = the value entered. They are written with <code>ALTER SYSTEM</code> (into <code>postgresql.auto.conf</code>) and the configuration is reloaded. If the database role Odoo uses may not do that, the wizard shows the exact SQL to run as a PostgreSQL superuser, and the same values as <code>postgresql.conf</code> lines.</p>
     <p><strong>Note:</strong> Some settings (like <code>shared_buffers</code>) require a full PostgreSQL service restart to take effect. The wizard always shows a reminder about this after applying; it does not restart PostgreSQL. The <strong>Pending Restart</strong> column in <strong>Configuration & Tuning > View Active Settings</strong> shows which settings are still waiting for a restart.</p>
 </section>
 
@@ -111,7 +111,7 @@
 
 <section>
     <h2>Security & Architecture</h2>
-    <p>To maintain a "Zero-Sudo" environment (this system's rule that Odoo's <code>sudo()</code> shortcut is never used), this module uses a dedicated service account (<code>user_database_management_service</code>) for sensitive operations: killing sessions, resetting query statistics and generating Explain plans. The Optimization Wizard's settings changes and Vacuum do not go through this account. This ensures that even administrative actions are performed with the minimum necessary privileges and are fully auditable.</p>
+    <p>Killing sessions, resetting query statistics and generating Explain plans are available only to the Database Manager group (which Settings implies). They run with the PostgreSQL rights of the database role Odoo connects as. The Optimization Wizard and Vacuum use a database connection of their own.</p>
     <h3>Multi-Tenant Considerations</h3>
     <p>Models in this module are classified as <strong>logically global</strong>. This is because they interface directly with PostgreSQL system views that track the health and activity of the entire current database (and, for replication, the whole PostgreSQL server) rather than of one company. In a multi-company setup, these metrics provide a unified view of the shared database resources, ensuring that administrators can optimize performance for all users simultaneously.</p>
 </section>

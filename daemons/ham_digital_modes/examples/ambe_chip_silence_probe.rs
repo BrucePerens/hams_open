@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: LGPL-3.0-or-later
+// SPDX-License-Identifier: AGPL-3.0-or-later
 #![allow(dead_code)]
 //! What the chip's ENCODER emits for silence and low-level noise, in D-STAR and AMBE+2 half-rate: prints, for digital
 //! silence and white noise of several amplitudes, each frame's raw parameters (`b0..b8`) or its classification, so

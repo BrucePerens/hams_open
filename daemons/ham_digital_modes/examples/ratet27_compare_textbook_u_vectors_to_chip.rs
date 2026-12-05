@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: LGPL-3.0-or-later
+// SPDX-License-Identifier: AGPL-3.0-or-later
 //! First concrete test of the semantic (u-vector) remapping question flagged as open in
 //! `AMBE_CHIP_VALIDATION_FINDINGS.md` section 23: does this crate's own textbook `u_hat_0..u_hat_7`
 //! (`ambe::encode_prioritized_bits`, whose own block widths `[12,12,12,12,11,11,11,7]` exactly match

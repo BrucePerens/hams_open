@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: LGPL-3.0-or-later
+// SPDX-License-Identifier: AGPL-3.0-or-later
 //! Clean amplitude/gain-correlation test: a single, fixed, well-converging frequency (200Hz
 //! sawtooth, established elsewhere in this investigation as reliable) at many different, precisely
 //! known peak amplitudes -- unlike pseudo-random noise (whose actual RMS is decorrelated from its

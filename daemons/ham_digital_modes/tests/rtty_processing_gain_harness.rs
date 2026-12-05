@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: LGPL-3.0-or-later
+// SPDX-License-Identifier: AGPL-3.0-or-later
 //! A real sensitivity measurement, not a pass/fail unit test: sweeps SNR (referenced to a
 //! standard 2500Hz ham receiver bandwidth, matching how hams actually report RTTY copy
 //! quality), frequency offset (real off-air mistuning), and start-of-signal timing phase,

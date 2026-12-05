@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: LGPL-3.0-or-later
+// SPDX-License-Identifier: AGPL-3.0-or-later
 //! Parity of the fixed-point TIA-102.BABA `Encoder` (`ambe::fixed::tia_102_baba::encoder::Encoder`, built on
 //! `encode::encode_frame`) with the float one on the first 150 frames of each of the four OSR speech files and on a
 //! mid-speech window, both streams decoded with the float decoder. `--nocapture` prints the measured numbers; the

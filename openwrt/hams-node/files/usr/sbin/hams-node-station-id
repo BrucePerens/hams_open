@@ -1,0 +1,34 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-2.0-or-later
+# hams-node-station-id: Part 97 (97.119) station-identification record for traffic that crosses to RF. Reads the node's system log on stdin
+# (`logread -f`) and, for each line the ham_boundary ruleset logged with the prefix "hams-station-id " (kernel nf_log_syslog, or ulogd's
+# output of nflog group 97), appends "TIME CALLSIGN SRC -> DST PROTO/PORT" to the log. CALLSIGN is the enrolled owner's (/etc/hams-node/owner).
+# `follow` reads `logread -f` itself, as one process tree that procd's stop ends (the logread child is killed with it; a shell pipeline left
+# the old pair running across a restart). Exit 1 without a valid callsign. The log is rotated once at a size cap (one .1 file kept).
+set -u
+state=${HAMS_NODE_STATE:-/etc/hams-node}
+log=${HAMS_NODE_STATION_ID_LOG:-/var/log/hams-station-id.log}
+max=${HAMS_NODE_STATION_ID_MAX:-262144}
+call=$(sed -n 1p "$state/owner" 2>/dev/null | tr 'a-z' 'A-Z')
+case $call in '' | *[!A-Z0-9/-]*) echo "hams-node-station-id: no valid owner callsign in $state/owner" >&2; exit 1 ;; esac
+
+if [ "${1:-}" = follow ]; then
+	fifo=$(mktemp -u "${HAMS_NODE_STATE_RUN:-/var/run}/hams-station-id.XXXXXX") && mkfifo "$fifo" || exit 1
+	logread -f > "$fifo" &
+	reader=$!
+	trap 'kill "$reader" 2>/dev/null; rm -f "$fifo"' EXIT
+	trap 'exit 0' TERM INT HUP
+	exec < "$fifo"
+fi
+
+while read -r line; do
+	case $line in *"hams-station-id "*" OUT="*" SRC="*" DST="*) ;; *) continue ;; esac
+	stamp=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+	rec=$(printf '%s\n' "$line" | awk -v t="$stamp" -v c="$call" '{
+		for (i = 1; i <= NF; i++) { split($i, kv, "="); if (kv[1] == "SRC" || kv[1] == "DST" || kv[1] == "PROTO" || kv[1] == "DPT") v[kv[1]] = kv[2] }
+		if (v["SRC"] != "" && v["DST"] != "") printf "%s %s %s -> %s %s%s\n", t, c, v["SRC"], v["DST"], v["PROTO"], (v["DPT"] != "" ? "/" v["DPT"] : "")
+	}')
+	[ -n "$rec" ] || continue
+	[ "$(wc -c < "$log" 2>/dev/null || echo 0)" -gt "$max" ] && mv "$log" "$log.1"
+	echo "$rec" >> "$log"
+done

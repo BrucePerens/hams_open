@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: LGPL-3.0-or-later
+// SPDX-License-Identifier: AGPL-3.0-or-later
 //! FT8 decode, built on vendored ft8_lib (Kārlis Goba, MIT-licensed --
 //! see vendor/ft8_lib/LICENSE-MIT) via a thin C shim (vendor/ft8_lib/
 //! shim.c) rather than a from-scratch reimplementation of its LDPC/

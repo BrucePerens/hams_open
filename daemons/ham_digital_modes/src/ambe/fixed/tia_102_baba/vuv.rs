@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: LGPL-3.0-or-later
+// SPDX-License-Identifier: AGPL-3.0-or-later
 //! Fixed-point voiced/unvoiced determination (TIA-102.BABA_2003.pdf section 5.2, Eq. 31-42):
 //! fixed-point sibling of [`crate::ambe::float::tia_102_baba::vuv`], built on
 //! [`super::pitch_refinement`]'s exact-fraction band arithmetic ([`Pitch`]) and spectrum error sums.

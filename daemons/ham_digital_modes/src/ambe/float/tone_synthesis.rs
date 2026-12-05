@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: LGPL-3.0-or-later
+// SPDX-License-Identifier: AGPL-3.0-or-later
 //! Tone-frame synthesis shared by D-STAR and AMBE+2 half-rate: turns a decoded tone frame (a single
 //! tone, a DTMF digit, or a call-progress tone) into 20 ms of PCM sinusoids, with phase carried
 //! across frames so a held tone is continuous.

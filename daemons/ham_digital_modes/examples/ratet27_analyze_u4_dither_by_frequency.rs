@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: LGPL-3.0-or-later
+// SPDX-License-Identifier: AGPL-3.0-or-later
 //! Corrects section 34's overclaim that `u4`'s two-value dither pattern differs by exactly `53` at
 //! *every* tested point: that claim came from a fixed-200Hz, varying-amplitude dataset, and checking
 //! it against `rms_normalized_pitch_sweep_57to444hz.tsv` (fixed amplitude, varying frequency, 20

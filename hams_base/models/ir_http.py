@@ -8,7 +8,7 @@ from odoo import api, models, tools
 from odoo.addons.base.models.ir_http import SignedIntConverter
 from odoo.http import request
 from odoo.service import security
-from werkzeug.exceptions import BadRequest
+from werkzeug.exceptions import BadRequest, NotFound
 
 ROUTE_INT_LIMIT = 2**31
 
@@ -65,6 +65,22 @@ class IrHttp(models.AbstractModel):
         return super()._match(path)
 
     @classmethod
+    def _pre_dispatch(cls, rule, args):
+        # [@ANCHOR: hams_base:slug_of_missing_record_is_404]
+        # Verified by [@ANCHOR: hams_base:test_slug_of_missing_record_is_404]
+        """``/event/0`` (any ``<model(...):x>`` route given id 0) is a 404, not a 500.
+
+        The converter turns ``0`` into an empty record, and http_routing's canonical-URL redirect then slugs it:
+        ``ValueError: Cannot slug non-existent record``. There is no such record, so the answer is the same 404
+        as for any other missing id."""
+        try:
+            return super()._pre_dispatch(rule, args)
+        except ValueError as error:
+            if str(error).startswith("Cannot slug non-existent record"):
+                raise NotFound() from error
+            raise
+
+    @classmethod
     def _dispatch(cls, endpoint):
         # [@ANCHOR: hams_base:refuse_nul_in_request_params]
         """Answer 400 to a request with a NUL character or a lone UTF-16 surrogate in any parameter.
@@ -78,6 +94,21 @@ class IrHttp(models.AbstractModel):
         if _has_nul(request.params):
             raise BadRequest("A NUL character or a lone surrogate is not allowed in a request.")
         return super()._dispatch(endpoint)
+
+    @classmethod
+    def _serve_fallback(cls):
+        # [@ANCHOR: hams_base:fallback_unstorable_path]
+        """Answer a clean 404 for a path no stored page or attachment can have.
+
+        When no controller matches, core looks the path up in ir.attachment and website.page. PostgreSQL cannot hold a NUL
+        in a string (``/x/%00``: "A string literal cannot contain NUL"), and the page lookup is a LIKE, which fails on a
+        path that ends in a backslash (``/%5c``: "LIKE pattern must not end with escape character"). Each was a 500 and
+        an exception ticket on every unmatched route. No stored URL holds either, so the lookup is skipped.
+        """
+        path = request.httprequest.path
+        if _has_nul(path) or path.endswith("\\"):
+            return None
+        return super()._serve_fallback()
 
     @classmethod
     def _url_localized(

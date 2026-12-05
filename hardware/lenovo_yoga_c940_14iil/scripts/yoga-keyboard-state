@@ -1,0 +1,156 @@
+#!/usr/bin/python3 -I
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""Dump the keyboard modifier and LED state seen by each layer, to run WHILE the "Caps Lock inverted after resume" bug is present.
+
+Layers, bottom to top:
+  evdev     kernel keyboard devices: keys held (EVIOCGKEY) and LEDs (EVIOCGLED); needs root, uses `sudo -n` if not root
+  sysfs     /sys/class/leds/*::capslock and ::numlock; GNOME writes these from ITS seat state, so they show mutter's backend lock state
+  Xwayland  `xset q` (X clients; Xwayland builds its state from the Wayland modifier events)
+  Wayland   a small GTK window reads what the Wayland compositor sends clients; it must get keyboard focus, so click it if it asks
+
+On GNOME 48 org.gnome.Shell.Eval is refused unless unsafe mode is on, so the compositor's own state is read through the LED.
+Caps Lock lines that disagree are printed as MISMATCH; the bug is "LED on or off, Wayland/Xwayland the opposite".
+Changes nothing.  Run as the desktop user, in the session:  yoga-keyboard-state
+"""
+import fcntl
+import glob
+import os
+import re
+import subprocess
+import sys
+
+LED_NAMES = {0: "num", 1: "caps", 2: "scroll"}
+KEY_NAMES = {29: "LEFTCTRL", 42: "LEFTSHIFT", 54: "RIGHTSHIFT", 56: "LEFTALT", 58: "CAPSLOCK", 69: "NUMLOCK",
+             97: "RIGHTCTRL", 100: "RIGHTALT", 125: "LEFTMETA", 126: "RIGHTMETA"}
+
+
+def ioctl_number(nr, length):
+    """_IOR('E', nr, length)."""
+    return (2 << 30) | (length << 16) | (ord("E") << 8) | nr
+
+
+def set_bits(data):
+    return [i * 8 + b for i, byte in enumerate(data) for b in range(8) if byte >> b & 1]
+
+
+def keyboards(proc_devices):
+    """[(name, /dev/input/eventN)] for devices with the kbd handler, from /proc/bus/input/devices text."""
+    found = []
+    for block in proc_devices.strip().split("\n\n"):
+        name = re.search(r'^N: Name="(.*)"', block, re.M)
+        handlers = re.search(r"^H: Handlers=(.*)", block, re.M)
+        if name and handlers and "kbd" in handlers.group(1).split():
+            event = re.search(r"\bevent\d+\b", handlers.group(1))
+            if event:
+                found.append((name.group(1), "/dev/input/" + event.group(0)))
+    return found
+
+
+def evdev_report(proc_devices):
+    lines = []
+    for name, path in keyboards(proc_devices):
+        try:
+            fd = os.open(path, os.O_RDONLY | os.O_NONBLOCK)
+        except OSError as e:
+            lines.append(f"evdev {path} {name!r}: {e.strerror}")
+            continue
+        try:
+            keys = bytearray(96)
+            leds = bytearray(1)
+            fcntl.ioctl(fd, ioctl_number(0x18, len(keys)), keys)
+            fcntl.ioctl(fd, ioctl_number(0x19, len(leds)), leds)
+        finally:
+            os.close(fd)
+        held = [KEY_NAMES.get(k, str(k)) for k in set_bits(keys)]
+        on = [LED_NAMES.get(b, str(b)) for b in set_bits(leds)]
+        lines.append(f"evdev {path} {name!r}: held={held or 'none'} leds_on={on or 'none'}")
+    return lines
+
+
+def sysfs_leds(root="/sys/class/leds"):
+    """{'capslock': 0/1, ...}: the first LED of each lock kind."""
+    state = {}
+    for kind in ("capslock", "numlock"):
+        for path in sorted(glob.glob(f"{root}/*::{kind}")):
+            with open(path + "/brightness") as f:
+                state.setdefault(kind, int(f.read()) > 0)
+    return state
+
+
+def xset_locks(text):
+    """{'caps': bool, 'num': bool} from `xset q` text."""
+    m = re.search(r"Caps Lock:\s+(on|off)\s+Num Lock:\s+(on|off)", text)
+    return {"caps": m.group(1) == "on", "num": m.group(2) == "on"} if m else {}
+
+
+def verdict(caps):
+    """caps: {layer: bool}.  Returns a line saying whether the layers agree."""
+    if len(set(caps.values())) > 1:
+        return "MISMATCH Caps Lock: " + ", ".join(f"{k}={'on' if v else 'off'}" for k, v in caps.items())
+    return "Caps Lock agrees across layers: " + ", ".join(f"{k}={'on' if v else 'off'}" for k, v in caps.items())
+
+
+GTK_PROBE = r"""
+import gi, sys
+gi.require_version("Gtk", "3.0")
+from gi.repository import Gtk, Gdk, GLib
+w = Gtk.Window(title="yoga-keyboard-state (click me if nothing happens)")
+w.set_default_size(420, 60)
+w.add(Gtk.Label(label="reading keyboard state..."))
+def read():
+    k = Gdk.Keymap.get_for_display(Gdk.Display.get_default())
+    print("caps=%d num=%d mods=0x%x" % (k.get_caps_lock_state(), k.get_num_lock_state(), int(k.get_modifier_state())))
+    sys.stdout.flush(); Gtk.main_quit(); return False
+w.connect("focus-in-event", lambda *a: GLib.timeout_add(400, read) and False)
+GLib.timeout_add_seconds(15, lambda: (print("no keyboard focus"), Gtk.main_quit()))
+w.show_all(); Gtk.main()
+"""
+
+
+def wayland_probe():
+    env = dict(os.environ, GDK_BACKEND="wayland")
+    try:
+        out = subprocess.run(["python3", "-I", "-c", GTK_PROBE], env=env, capture_output=True, text=True, timeout=30).stdout
+    except (OSError, subprocess.TimeoutExpired) as e:
+        return None, f"wayland probe failed: {e}"
+    m = re.search(r"caps=(\d) num=(\d) mods=(0x[0-9a-f]+)", out)
+    if not m:
+        return None, "wayland probe: " + (out.strip() or "no output (needs python3-gi and gir1.2-gtk-3.0)")
+    return {"caps": m.group(1) == "1", "num": m.group(2) == "1"}, f"wayland client sees: caps={m.group(1)} num={m.group(2)} effective_mods={m.group(3)}"
+
+
+def main():
+    with open("/proc/bus/input/devices") as f:
+        devices = f.read()
+    if len(sys.argv) > 1 and sys.argv[1] == "--evdev":
+        print("\n".join(evdev_report(devices)))
+        return 0
+    if os.geteuid() == 0:
+        print("\n".join(evdev_report(devices)))
+    else:
+        r = subprocess.run(["sudo", "-n", sys.executable, "-I", os.path.abspath(__file__), "--evdev"], capture_output=True, text=True)
+        print(r.stdout.strip() if r.returncode == 0 else "evdev: needs root and `sudo -n` failed; run: sudo " + os.path.abspath(__file__) + " --evdev")
+    caps = {}
+    leds = sysfs_leds()
+    print("sysfs LEDs (mutter's seat state):", {k: ("on" if v else "off") for k, v in leds.items()} or "none found")
+    if "capslock" in leds:
+        caps["led"] = leds["capslock"]
+    if os.environ.get("DISPLAY"):
+        try:
+            x = xset_locks(subprocess.run(["xset", "q"], capture_output=True, text=True, timeout=10).stdout)
+        except (OSError, subprocess.TimeoutExpired):
+            x = {}
+        print("Xwayland (xset q):", x or "unavailable")
+        if "caps" in x:
+            caps["xwayland"] = x["caps"]
+    if os.environ.get("WAYLAND_DISPLAY"):
+        w, text = wayland_probe()
+        print(text)
+        if w:
+            caps["wayland"] = w["caps"]
+    print(verdict(caps))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

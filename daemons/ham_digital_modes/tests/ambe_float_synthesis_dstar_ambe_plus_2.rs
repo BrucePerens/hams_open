@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: LGPL-3.0-or-later
+// SPDX-License-Identifier: AGPL-3.0-or-later
 //! End-to-end float bits-to-PCM tests for D-STAR and AMBE+2 half-rate: speech frames synthesize
 //! finite, audible, bounded PCM across many frames; tone frames (single tone, DTMF, call progress)
 //! synthesize sinusoids at the right frequencies; erasure repeats the last frame and silence is zero.

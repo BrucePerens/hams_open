@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: LGPL-3.0-or-later
+// SPDX-License-Identifier: AGPL-3.0-or-later
 //
 // `stpcpy` is a POSIX/glibc extension (copies a string and returns a pointer to its terminating
 // NUL, rather than plain `strcpy`'s pointer to the start) -- mingw-w64's own headers genuinely

@@ -5,6 +5,7 @@ permanent bounce or a spam complaint (ses_webhook adds those to mail.blacklist).
 from a queued mail just before it is sent and marks the mail `exception` (the state a refused send gets, so callers that check it are told) when no recipient is left."""
 from odoo import models
 from odoo.tools import email_normalize, email_split
+from odoo.tools.mail import email_split_and_format
 
 
 # [@ANCHOR: hams_base:mail_skips_blacklisted_recipients]
@@ -41,12 +42,15 @@ class MailMailBlacklist(models.Model):
             def keep(address):
                 return email_normalize(address) not in blocked
 
-            to_kept = [a for a in email_split(mail.email_to or "") if keep(a)]
-            cc_kept = [a for a in email_split(mail.email_cc or "") if keep(a)]
+            to_all = email_split_and_format(mail.email_to or "")
+            cc_all = email_split_and_format(mail.email_cc or "")
+            to_kept = [a for a in to_all if keep(a)]
+            cc_kept = [a for a in cc_all if keep(a)]
             partners_kept = mail.recipient_ids.filtered(lambda p: p.email_normalized not in blocked)
+            if len(to_kept) == len(to_all) and len(cc_kept) == len(cc_all) and partners_kept == mail.recipient_ids:
+                continue
             if not (to_kept or cc_kept or partners_kept):
-                if mail.email_to or mail.email_cc or mail.recipient_ids:
-                    mail.write({"state": "exception", "failure_reason": "Every recipient is on the mail blacklist."})
+                mail.write({"state": "exception", "failure_reason": "Every recipient is on the mail blacklist."})
                 continue
             mail.write(
                 {

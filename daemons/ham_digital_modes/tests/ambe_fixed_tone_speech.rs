@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: LGPL-3.0-or-later
+// SPDX-License-Identifier: AGPL-3.0-or-later
 //! No frame of the four OSR speech files is a tone: the fixed tone detector (which the fixed D-STAR and AMBE+2
 //! encoders consult for every 20 ms slot, `k*160..(k+1)*160`) rejects every slot of every file, like the float one.
 

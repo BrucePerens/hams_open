@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: LGPL-3.0-or-later
+// SPDX-License-Identifier: AGPL-3.0-or-later
 #![allow(dead_code)]
 //! Is the chip's unvoiced-noise excitation deterministic, and does it start from the same state after a reconfiguration?
 //! Sends the same all-unvoiced frames twice with a full re-configuration in between and compares the PCM sample by

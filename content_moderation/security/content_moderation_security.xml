@@ -42,6 +42,7 @@
             <field name="name">Service Account: Content Moderation</field>
         </record>
 
+        <!-- Verified by [@ANCHOR: test_content_owner_cannot_read_the_report_about_their_content] -->
         <record id="content_violation_report_user_rule" model="ir.rule">
             <field name="name">Content Violation Report User Rule</field>
             <field name="model_id" ref="model_content_violation_report"/>

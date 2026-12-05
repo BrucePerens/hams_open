@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Derived in part from mbelib (ISC, Copyright (C) 2010 mbelib Author); notice in NOTICE-mbelib.md.
 //! AMBE+2 half-rate (the DMR / Yaesu System Fusion / P25 Phase 2 generation, TIA-102.BABA-1's own
 //! 2009 addendum to the base P25 IMBE standard `super::tia_102_baba` implements): a 72-bit frame every
 //! 20ms (3600 total / 2450 speech / 1150 FEC bps -- DVSI's own USB-3000 Manual lists this as

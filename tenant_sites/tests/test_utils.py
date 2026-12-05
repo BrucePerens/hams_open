@@ -54,13 +54,13 @@ class TestTenantSitesUtils(HamsTransactionCase):
         allowed = ("/", "/blog", "/blog/news-1/post-2", "/web/assets/1/abc/web.assets_frontend.min.css",
                    "/web/image/12/image_1024", "/web/content/5", "/web/static/lib/x.js",
                    "/website/static/src/img/a.png", "/theme_x/static/a.css", "/robots.txt", "/sitemap.xml",
-                   "/sitemap-1.xml", "/favicon.ico")
+                   "/sitemap-1.xml", "/favicon.ico", "/feed")
         for path in allowed:
             self.assertTrue(utils.tenant_path_allowed(path), path)
         refused = ["/odoo", "/odoo/action-1", "/jsonrpc", "/xmlrpc/2/common", "/json/2/res.users", "/websocket",
                    "/website/info", "/website/force/1", "/@/", "/my", "/my/home", "/shop", "/blogger", "/about",
                    "/longpolling/poll", "/mail/x", "/robots.txt/x", "",
-                   "/\n", "/robots.txt\n", "/favicon.ico\n", "/blog\n", "/sitemap.xml\n"]
+                   "/feed/x", "/feed\n", "/\n", "/robots.txt\n", "/favicon.ico\n", "/blog\n", "/sitemap.xml\n"]
         # The /web/ backend paths, each tagged: they are test data for the allow-list, not navigation.
         refused.append("/web")  # burn-ignore-route: refused-path test data
         refused.append("/web/login")
@@ -83,6 +83,10 @@ class TestTenantSitesUtils(HamsTransactionCase):
         self.assertFalse(utils.tenant_module_allowed("/k6bp", "odoo.addons.user_websites.controllers.main"))
         self.assertFalse(utils.tenant_module_allowed("/robots.txt", "odoo.addons.web.controllers.home"))
         self.assertTrue(utils.tenant_module_allowed("/blog", "odoo.addons.website_blog.controllers.main"))
+        # ham_init's /feed redirect to a tenant's blog feed (postopen.org /feed answered 404 until it was allowed here);
+        # the rest of ham_init stays refused on a tenant host.
+        self.assertTrue(utils.tenant_module_allowed("/feed", "odoo.addons.ham_init.controllers.site_feed"))
+        self.assertFalse(utils.tenant_module_allowed("/", "odoo.addons.ham_init.controllers.ham_net_site"))
         self.assertTrue(utils.tenant_module_allowed("/web/image/1", "odoo.addons.web.controllers.binary"))
         self.assertFalse(utils.tenant_module_allowed("/blog", "odoo.addons.user_websites.controllers.main"))
         self.assertFalse(utils.tenant_module_allowed("/blog", "odoo.addons.ham_shack.controllers.main"))

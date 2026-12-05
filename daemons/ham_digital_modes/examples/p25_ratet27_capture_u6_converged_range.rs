@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: LGPL-3.0-or-later
+// SPDX-License-Identifier: AGPL-3.0-or-later
 //! Focused follow-up to the `u6` pitch-candidate correction (section 30): `u6` was found highly
 //! unstable below ~280Hz (5-8 distinct values across 8 frames) but frame-stable at 340Hz and above.
 //! Rather than force convergence at low frequencies (a known, accepted chip limitation this

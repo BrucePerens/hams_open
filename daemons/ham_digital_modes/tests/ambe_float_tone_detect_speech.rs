@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: LGPL-3.0-or-later
+// SPDX-License-Identifier: AGPL-3.0-or-later
 //! Real speech must never be reported as a tone: a false detection makes the encoder emit a tone frame that decoders
 //! synthesize at tone level (24000 rms for AMBE+2), which once inflated a speech stream's decoded level 2.4x.
 

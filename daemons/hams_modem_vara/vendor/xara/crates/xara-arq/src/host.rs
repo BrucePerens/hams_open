@@ -1,0 +1,73 @@
+use crate::compression::Compression;
+use xara_phy::fm::level::{FmBandwidth, Record};
+use xara_phy::hf::level::Bandwidth;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum LinkBw {
+    Hf(Bandwidth),
+    Fm(FmBandwidth),
+}
+
+impl From<Bandwidth> for LinkBw {
+    fn from(bw: Bandwidth) -> Self {
+        LinkBw::Hf(bw)
+    }
+}
+
+impl From<FmBandwidth> for LinkBw {
+    fn from(bw: FmBandwidth) -> Self {
+        LinkBw::Fm(bw)
+    }
+}
+
+#[derive(Clone, Debug)]
+pub struct HostSettings {
+    pub mycalls: Vec<String>,
+    pub chat: bool,
+    pub retries: u32,
+    pub compression: Compression,
+    /// Highest level the station may use; `None` (the default) is the full speed of the mode.
+    /// Not a licence cap: no station here is limited by registration. Tests use it to replay
+    /// recordings of a VARA that was capped.
+    pub level_cap: Option<usize>,
+}
+
+impl HostSettings {
+    pub fn new(mycall: &str, retries: u32) -> Self {
+        Self { mycalls: vec![mycall.into()], chat: false, retries, compression: Compression::Text, level_cap: None }
+    }
+
+    pub fn primary_call(&self) -> String {
+        self.mycalls.first().cloned().unwrap_or_default()
+    }
+}
+
+pub const QRT_RECEIVED: &str = "QRT Received";
+
+#[derive(Clone, Debug, PartialEq)]
+pub enum HostEvent {
+    Connected {
+        caller: String,
+        answerer: String,
+        vias: Vec<String>,
+        bw: LinkBw,
+    },
+    Disconnected,
+    UnableToConnect,
+    TimedOut,
+    Pending,
+    CancelPending,
+    Unencrypted,
+    Registered(bool),
+    Buffer(usize),
+    Data(Vec<u8>),
+    Sn(f64),
+    RxFrame(Record),
+    Log(String),
+    /// FM Ping or Autotune we sent: `call` answered (S/N it heard us at, Autotune step), or didn't (`sn` None).
+    Probe {
+        call: String,
+        sn: Option<f64>,
+        step: Option<u8>,
+    },
+}

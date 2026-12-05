@@ -20,6 +20,23 @@ checked with `apk adbdump`).
 The package is architecture independent (shell scripts); use the SDK of the node's target for the dependency
 metadata.
 
+### opkg routers (TurrisOS 9, OpenWrt 24.10, OpenWrt One before 25.12): `.ipk`
+
+Routers that still use opkg get `.ipk` files from the same `Makefile` (every subpackage is `PKGARCH:=all`, so any 24.10 SDK builds files that
+install on any 24.10 target). Verified 2026-12-04 with `openwrt-sdk-24.10.8-mvebu-cortexa9_gcc-13.3.0_musl_eabi` (sha256 from
+`downloads.openwrt.org/releases/24.10.8/targets/mvebu/cortexa9/sha256sums`), 19 files `hams-node*_0.1.0-r1_all.ipk`, for a Turris Omnia
+(TurrisOS 9.1.5, kernel 6.6, `arm_cortex-a9_vfpv3-d16`); every dependency except `ham-proxy` is in the Turris feeds. In the unpacked SDK:
+
+    printf 'src-link hams <repo>/openwrt\n' > feeds.conf
+    ./scripts/feeds update hams && ./scripts/feeds install hams-node
+    make defconfig && make -C package/feeds/hams/hams-node compile TOPDIR=$PWD
+    ls bin/packages/*/hams/
+
+Build this way, not with `make package/hams-node/compile`: that also builds the dependencies (BIRD, `ham-proxy` with Rust, nginx), which the router
+installs from its own feeds. Install on the router with `opkg install ./hams-node_*.ipk ./hams-node-enroll_*.ipk ...` (a local file path needs
+no feed signature; opkg fetches the missing dependencies from the router's feeds). Skip `hams-node-mtls` and `hams-node-ssh` on a router that
+has its own admin web interface or that you manage over SSH with a key of your own: they take over the web server and the SSH login once enrolled.
+
 Contents: `hams-node-siit` renders one Jool SIIT instance file per mesh domain from the registry export (the same
 files as `ipv6_siit/siit_map.py gateway_configs`) and loads them; `hams-node-wg` adds WireGuard
 peers on Internet links only; `hams-node-rf-route apply|down IFACE rf|internet PREFIXES` gives RF routes metric 100 and tunnel routes metric 200 (RF first, tunnel as backup) and keeps end-to-end encrypted traffic off RF: `ham_boundary` marks it (fwmark 151) and a rule sends it to table 197, which holds tunnel routes only. It does nothing for an empty prefix list.
@@ -27,7 +44,7 @@ peers on Internet links only; `hams-node-rf-route apply|down IFACE rf|internet P
 `hams-node-ondemand` (off by default, `/etc/config/hams_node_ondemand`): an nft set `inet hams_ondemand seen` (keyed on the /60,
 A successful lookup is cached in the state directory (`directory.cache`); with hams.com unreachable the cached entry is used, so a tunnel re-connects without the internet. An explicit not-found/suspended answer drops the entry.
 timeout = idle minutes, refreshed by every forwarded packet to `ham_prefix`) is the traffic detector. A new element is the first packet:
-the daemon asks the members-only directory lookup (member certificate), checks the record is for that /60, and adds a WireGuard peer
+the daemon asks the members-only directory lookup (`directory/device_lookup` with the enrolment device token, `token_file`; no certificate on the router. A member certificate with `directory/lookup` still works through `cert` and `key`), checks the record is for that /60, and adds a WireGuard peer
 (`AllowedIPs` = the /60). A peer whose /60 has left the set (10 idle minutes) is removed. Unknown, suspended or stale answers create
 nothing and are not asked again for 60 s. At most `max_peers` (256) peers; the oldest idle one goes first. An `rf` link is refused.
 Run in the QEMU test image with real peers (`image/tools/ondemand_test.py`, see `image/README.md`). The set is polled once a second (`nft monitor` sends no event for an element a packet adds to a dynamic set), so a first packet waits at most a second for its peer. Memory limit: all `hams-node-ondemand` processes together stay under 8 MB RSS with 256 peers (measured about 2 MB).
@@ -35,6 +52,8 @@ Run in the QEMU test image with real peers (`image/tools/ondemand_test.py`, see 
 Adding a subpackage: create `pkg/<name>.mk` with its `define Package/<name>`, `/description`, `/conffiles` and `/install` blocks
 (copy `pkg/hams-node-report.mk`; the file name is the package name). Do not edit `Makefile`: it includes `pkg/*.mk` in sorted order
 and calls `BuildPackage` for each, so parallel subpackage changes never touch the same file.
+
+`hams-gateway` (`pkg/hams-gateway.mk`) is a files-free meta package that depends on hams-node, -fw, -boundary, -dns and -enroll: `apk add hams-gateway` (or the one-line installer `wget -qO- https://hams.com/wrt.sh | sh`) installs the whole gateway.
 
 ## RF detection (hams-node-rf)
 
@@ -149,6 +168,10 @@ enrolled device token (`/etc/hams-node/device_token`, mode 0600) over HTTPS. ham
 `<host>.<mesh>.<callsign>.ham` and drops them 24 hours after the reports stop. Exit codes: 0 reported, 1 refused or not
 enrolled, 3 token revoked, 4 hams.com unreachable (cron retries).
 
+## Station-identification record (`hams-node-station-id`, separate package)
+
+Part 97.119: `ham_boundary` logs each new flow toward RF with the prefix `hams-station-id ` (nflog group 97, or the kernel log when the image has no `nfnetlink_log`; with nflog run ulogd2 to write group 97 to the system log). `hams-node-station-id` reads `logread -f` and appends `TIME CALLSIGN SRC -> DST PROTO/PORT` to `/var/log/hams-station-id.log` (one `.1` file kept at 256 KiB). The callsign is the enrolled owner's (`/etc/hams-node/owner`); without it the init script does nothing and the tool exits 1. Tests: `tests/test_hams_node_station_id.py`.
+
 ## Per-peer traffic totals (`hams-node-traffic`, separate package)
 
 `hams-node-traffic start` adds an hourly cron line that runs `hams-node-traffic run`: it reads `wg show IFACE transfer` (default
@@ -235,8 +258,8 @@ self-signed one (pin it or use `curl -k`); use the member certificate with `curl
   certificate, or a clock far wrong, does not lock the owner out. Revocation is not relaxed: the signed deprecation list is read on every
   request, and the CRLs apply as below.  Tested in QEMU on OpenWrt 25.12.5 (nginx 1.30.7): `openwrt/image/tools/mtls_test.py`, which also moves the guest clock 5 and 35 days either way. In the grace window LuCI's 403 login page is not turned into the sign-in redirect (nginx allows one error_page hop); the owner opens `/hams-sso`.
 - Revocation: the shipped CA-level CRLs plus the identity CRL, fetched from `/identity-ca/crl` every 6 hours by cron
-  (`hams-node-mtls crl`, signature checked against the pinned CAs, last good copy kept). While a CRL is past its `nextUpdate` (the node
-  was offline from hams.com) it is not applied, so an offline owner is not locked out; revocation is then enforced again on the next fetch.
+  (`hams-node-mtls crl`, signature checked against the pinned CAs, last good copy kept). A node that cannot fetch a current list keeps enforcing the newest one it has held, past its `nextUpdate`, and logs its age;
+  a list with a lower CRL number never replaces a higher one; before any list was ever held, certificates that chain to the roots are accepted.
 - Not enrolled, or after `unenroll`/`hams-node-mtls off`: uhttpd is put back as it was and the stock login is unchanged (first-boot setup).
 - Single sign-on, no router password: once nginx has verified the owner certificate, LuCI's login page (403) is redirected to `/hams-sso`, a
   loopback-only CGI (uhttpd `hamssso` on 127.0.0.1:8081, reachable only through nginx) that opens an rpcd session for the internal login
@@ -447,3 +470,9 @@ source must agree within `tolerance`, a backward step over `back_max` or a forwa
 one-shot SNTP query (`/usr/libexec/hams-time/ntp`, no encryption): `ntp` reads `list ntp_server` (internet servers) and `hamnet-ntp`
 reads `list hamnet_ntp_server` (nodes on the ham network with a good clock, so it works with no internet). GPS, WWV/WWVB and RTC
 sources are any executable that prints `EPOCH [ERROR]`. Security checks never depend on this clock (sequence numbers, wide tolerances).
+
+## The WireGuard interface (`hams-node-wgif`, in the hams-node package)
+
+`hams-node-wgif` makes `wg-hams` (`hams_node_ondemand.main.interface`): `wg.key`, listen port `hams_node_endpoint.main.port` (51820), address
+`<hams_node.main.prefix60>::1/128`, route `hams_node_ondemand.main.ham_prefix`. `hams-node-enroll` runs it after every enrolment and renewal, and the
+`hams-node` init script runs it at boot, so the interface is back after a reboot. It does nothing until the node is enrolled and is safe to run again.

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: LGPL-3.0-or-later
+// SPDX-License-Identifier: AGPL-3.0-or-later
 //! Amplitude-quantization cross-validation helper (see `docs/references/tia_102_baba_cross_validation.md`): builds
 //! sequences of spectral amplitude vectors `M_l` (integers, so an external fixed-point encoder can take the same
 //! numbers), runs them through this crate's [`quantize_spectral_amplitudes`] (Eq. 54-64) and writes

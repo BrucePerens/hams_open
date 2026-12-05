@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: LGPL-3.0-or-later
+// SPDX-License-Identifier: AGPL-3.0-or-later
 //! Offline (no chip access) comparison of D-STAR synthesis variants against previously captured chip PCM.
 //! For each capture directory (written by `ambe_chip_pcm_vs_float_synthesis_half_rate`, files
 //! `dstar_channel_payloads.hex` and `dstar_chip_decoded.wav`), decodes the same frames with (A) the shipping

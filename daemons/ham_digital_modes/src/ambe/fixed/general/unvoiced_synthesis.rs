@@ -1,4 +1,5 @@
-// SPDX-License-Identifier: LGPL-3.0-or-later
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Derived in part from mbelib (ISC, Copyright (C) 2010 mbelib Author); notice in NOTICE-mbelib.md.
 //! Fixed-point port of [`super::super::float::tia_102_baba::unvoiced_synthesis`] (TIA-102.BABA_2003.pdf
 //! section 11.2, Eq. 117-126) -- see that module's own doc comment for the spec derivation and the
 //! `kchmck/imbe.rs` cross-check; this module only documents the *fixed-point-specific* choices.

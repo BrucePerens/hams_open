@@ -21,6 +21,7 @@ pub const DRIVER_KINDS: &[(&str, Kind)] = &[
     ("atm6301", Kind::Psu),
     ("audio", Kind::Audio),
     ("bladerf", Kind::Sdr),
+    ("ch347", Kind::Ch347),
     ("elad", Kind::Elad),
     ("example", Kind::Example),
     ("glasgow", Kind::Glasgow),
@@ -84,6 +85,8 @@ pub enum Kind {
     Sa,
     /// An ELAD FDM-DUO, FDM-S2 or FDM-S1 receiver through the `elad_usb` crate (receive only).
     Elad,
+    /// A WCH CH347 USB adapter (`ch347` module): UARTs through CDC-ACM; the function set follows the USB mode.
+    Ch347,
     /// The skeleton instrument (`example` module): an imaginary SCPI signal source, the starting point for a new driver.
     Example,
     /// The procedure runner (`procedure` module): programs that call bench tools in loops, next to the server.

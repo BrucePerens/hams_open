@@ -369,3 +369,48 @@ class PostReportRefusesARedirectTests(unittest.TestCase):
         self.assertIn("302", str(raised.exception))
         self.assertEqual(probe.first_headers[0]["authorization"], "Bearer reporter-key")
         self.assertEqual(probe.sink_headers, [], "the redirect target must never be asked")
+
+
+class ReportExceptionTests(unittest.TestCase):
+    def setUp(self):
+        er._LAST_REPORT.clear()
+        self.addCleanup(er._LAST_REPORT.clear)
+
+    def test_the_report_carries_the_frames_and_not_the_message_or_locals(self):
+        # Tests [@ANCHOR: hams_helpdesk:daemon_frames_only]
+        try:
+            secret = "member-data-123"; self.assertTrue(secret)
+            raise ValueError("secret text in the message")
+        except ValueError as caught:
+            text = er.frames_only(caught)
+        self.assertTrue(text.startswith("builtins.ValueError: <message withheld>"))
+        self.assertIn("in test_the_report_carries_the_frames_and_not_the_message_or_locals", text)
+        self.assertNotIn("secret", text)
+        self.assertNotIn("member-data", text)
+
+    def test_one_report_a_minute_per_daemon_and_a_failed_delivery_is_not_raised(self):
+        # Tests [@ANCHOR: hams_helpdesk:daemon_report_exception]
+        with mock.patch.object(er, "post_report", return_value={"recorded": True}) as post:
+            first = er.report_exception("a.service", ValueError("x"), url="http://odoo.test")
+            again = er.report_exception("a.service", ValueError("x"))
+            other = er.report_exception("b.service", ValueError("x"))
+        self.assertEqual((first, again, other), ({"recorded": True}, None, {"recorded": True}))
+        self.assertEqual([call.args[0]["unit"] for call in post.call_args_list], ["a.service", "b.service"])
+        self.assertEqual(post.call_args_list[0].kwargs, {"url": "http://odoo.test"})
+        err = io.StringIO()
+        with mock.patch.object(er, "post_report", side_effect=er.ReportError("Odoo answered HTTP 403")), redirect_stderr(err):
+            self.assertIsNone(er.report_exception("c.service", ValueError("x")))
+        self.assertIn("not delivered: Odoo answered HTTP 403", err.getvalue())
+
+
+class LoadKeyRefusalTests(unittest.TestCase):
+    def test_a_missing_or_unreadable_key_file_is_a_failed_report(self):
+        # Tests [@ANCHOR: hams_helpdesk:daemon_load_key]
+        directory = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, directory)
+        binary = os.path.join(directory, "binary.env")
+        with open(binary, "wb") as handle:
+            handle.write(b"\xff\xfe\x00bad")
+        for path in (None, os.path.join(directory, "none.env"), directory, binary):
+            with self.assertRaises(er.ReportError, msg=path):
+                er.load_key(path)

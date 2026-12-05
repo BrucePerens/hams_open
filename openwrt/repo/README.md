@@ -1,0 +1,101 @@
+# hams.com OpenWrt and AREDN package repositories (build pipeline)
+
+`build_repo.py` builds, signs and lays out the whole repository in one directory that the web server serves. Nothing is uploaded
+by it. Run it from cron on the build host (hourly is fine; a run with nothing new exits in seconds):
+
+    openwrt/repo/build_repo.py --src ~/hams_open --out /srv/hams-packages --work /home/.../wrt-work \
+        --apk-key ~/.secrets/hams-feed-apk.pem --usign-key ~/.secrets/hams-feed-usign.sec
+
+Keys: the apk key is an EC prime256v1 PEM, the opkg key a `usign` pair (`usign -G`; the public key is the secret's name plus `.pub`).
+Both live outside any repository; the real ones are made only with Bruce's OK. Tests use throwaway keys.
+
+## What a run does
+
+1. Reads `downloads.openwrt.org/releases/`: the newest service release of each of the two newest stable series (release candidates
+   ignored). A new release or series is picked up on the next run.
+2. For a series whose release or whose package sources (`tree_id` over `openwrt/`) differ from `state.json`: downloads that release's
+   x86-64 SDK (sha256 checked), builds the packages, indexes and signs one feed per package architecture (`openwrt/<series>/<arch>/`,
+   the architectures are the directories of `releases/<release>/packages/`), then deletes the SDK. 25.12 and later: apk
+   (`packages.adb`, signed with the apk key). Older: ipk (`Packages`, `Packages.gz`, `Packages.sig` signed with usign).
+   Every package in `openwrt/` that is `PKGARCH:=all` (the whole of hams-node and its LuCI app) is built once per release and copied
+   into every architecture directory. A package that is compiled per architecture (`ham-proxy`, needs Rust cross builds) is listed
+   under `skipped` with its reason in `index.json`; every release x arch carries all the other packages.
+3. Reads the AREDN release directories (`downloads.arednmesh.org/releases/<major>/<minor>/<release>/`). For each release x target
+   (the list in `AREDN_TARGETS`) not yet tried at the current sources: runs `../aredn-jool/build_aredn_jool.sh` one at a time (it needs
+   40 to 60 GB and 1 to 3 hours; a run refuses to start with under 80 GB free) and deletes the build tree afterwards. A target whose
+   kconfig or module-ABI check fails (exit 3) is recorded as `refused` in `index.json` and left out of the index, never published. A
+   success is published as `aredn/<release>/<target>/` with the Jool apks plus the arch-independent hams-node apks of the newest apk
+   series. AREDN nightlies (`snapshots/`) have no git tag, which `build_aredn_jool.sh` needs, so only tagged releases are built.
+4. Writes `keys/hams-feed-apk.pem` and `keys/hams-feed-usign.pub`, and `index.json` (per release: format, architectures, skipped
+   packages with reasons, per feed directory the package files and whether it is indexed, AREDN status per release x target).
+
+Output layout (what `https://hams.com/...` serves; the hosting route is a separate change):
+
+    keys/hams-feed-apk.pem  keys/hams-feed-usign.pub  index.json
+    openwrt/<series>/<arch>/{packages.adb,*.apk}      (25.12 and later)
+    openwrt/<series>/<arch>/{Packages,Packages.gz,Packages.sig,*.ipk}   (24.10)
+    aredn/<release>/<target>/{packages.adb,*.apk}
+
+One run takes the lock `WORK/lock`, so two runs never build at once.
+
+## Functions
+
+### `[@ANCHOR: wrt_repo:current_releases]` `current_releases`
+The newest service release of each of the two newest stable OpenWrt series from the release index.
+
+### `[@ANCHOR: wrt_repo:aredn_releases]` `aredn_releases`
+Crawls the AREDN release directories into a sorted list of release names.
+
+### `[@ANCHOR: wrt_repo:packages]` `package_names`
+Splits `openwrt/` packages into arch-independent (built) and per-arch compiled (skipped with a reason).
+
+### `[@ANCHOR: wrt_repo:build_sdk]` `build_openwrt_packages`
+Downloads and checks the SDK of a release, builds the arch-independent packages, keeps the SDK's apk and usign tools, returns the package directory.
+
+### `[@ANCHOR: wrt_repo:ipk_index]` `ipk_index`
+Writes the opkg `Packages` text for a directory of ipks.
+
+### `[@ANCHOR: wrt_repo:missing]` `missing`
+Wanted packages the SDK build did not produce; they are listed under `missing` in `index.json` for the release.
+
+### `[@ANCHOR: wrt_repo:plan]` `plan`
+Decides which OpenWrt series and AREDN release x target need a build, from `state.json`, the current releases and the source hash.
+
+### `[@ANCHOR: wrt_repo:coverage]` `coverage`
+Lists every feed directory of the output with its packages and whether it has a signed index.
+
+### `[@ANCHOR: wrt_repo:fetch]` `fetch`
+Reads a URL (bytes or text).
+
+### `[@ANCHOR: wrt_repo:hrefs]` `hrefs`
+Relative links of a directory listing page.
+
+### `[@ANCHOR: wrt_repo:vkey]` `vkey`
+Sort key of a dotted version.
+
+### `[@ANCHOR: wrt_repo:package_format]` `package_format`
+apk from OpenWrt 25.12 on, ipk before.
+
+### `[@ANCHOR: wrt_repo:tree_id]` `tree_id`
+Hash of the package sources; a change means a rebuild.
+
+### `[@ANCHOR: wrt_repo:run]` `run`
+Runs a command and raises on a non-zero exit.
+
+### `[@ANCHOR: wrt_repo:copy_tools]` `copy_tools`
+Keeps the SDK's apk and usign (wrapper scripts with their loader and libraries) for signing after the SDK is deleted.
+
+### `[@ANCHOR: wrt_repo:publish_feed]` `publish_feed`
+Indexes and signs one feed directory (apk or opkg).
+
+### `[@ANCHOR: wrt_repo:free_gb]` `free_gb`
+Free space of a path, for the AREDN start check.
+
+### `[@ANCHOR: wrt_repo:write_json]` `write_json`
+Atomic write of state.json and index.json.
+
+### `[@ANCHOR: wrt_repo:main]` `main`
+One run: discover, build what is new, publish, write the index; takes a lock so only one run builds.
+
+Tests: `python3 -m unittest discover -s openwrt/repo/tests` (the publish tests use an unpacked SDK for apk and usign, found under
+`/home/bruce/agent_work/tools/openwrt-sdk`).

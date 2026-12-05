@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: LGPL-3.0-or-later
+// SPDX-License-Identifier: AGPL-3.0-or-later
 //! Direct follow-up to the `g1`/`g2` vs. `L_hat` correlation lead in
 //! `AMBE_CHIP_VALIDATION_FINDINGS.md` section 24: tests whether `g1`/`g2` jump in lock-step exactly
 //! at `vuv::harmonics_count`'s own known integer step-function transition frequencies, by capturing

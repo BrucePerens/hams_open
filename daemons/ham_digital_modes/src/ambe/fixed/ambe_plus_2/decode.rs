@@ -1,4 +1,5 @@
-// SPDX-License-Identifier: LGPL-3.0-or-later
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Derived in part from mbelib (ISC, Copyright (C) 2010 mbelib Author); notice in NOTICE-mbelib.md.
 //! Fixed-point port of `ambe::float::ambe_plus_2::decode`'s own `dequantize` -- built on
 //! [`crate::ambe::fixed::general::mbe_speech`]'s shared MBE speech-dequantize core, since AMBE+2
 //! half-rate's own body is (per that module's doc comment) almost line-for-line identical to

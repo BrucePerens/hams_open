@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: LGPL-3.0-or-later
+// SPDX-License-Identifier: AGPL-3.0-or-later
 //! Fixed-point port of [`super::super::float::tia_102_baba::decode`] -- the top-level bitstream decoder,
 //! turning a received 144-bit frame into a synthesized 20 ms PCM frame. See the float sibling's own
 //! doc comment for the full decode order and the reasoning behind each step (demodulation of

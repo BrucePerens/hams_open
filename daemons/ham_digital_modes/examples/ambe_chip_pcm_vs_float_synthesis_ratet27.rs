@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: LGPL-3.0-or-later
+// SPDX-License-Identifier: AGPL-3.0-or-later
 //! The first real chip-PCM-vs-synthesized-PCM comparison for RATET(27) -- a gap in the fixed-point
 //! port's validation: no example or test in this
 //! codebase had ever compared this crate's own synthesized PCM against the *chip's own* decoded PCM,

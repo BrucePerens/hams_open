@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: LGPL-3.0-or-later
+// SPDX-License-Identifier: AGPL-3.0-or-later
 //! Cross-checks `ambe::fixed::tia_102_baba::pitch` against `ambe::float::tia_102_baba::pitch` on real speech
 //! (the four `tests/fixtures/osr_speech` files, every frame at the codec's 160-sample stride).
 //!

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: LGPL-3.0-or-later
+// SPDX-License-Identifier: AGPL-3.0-or-later
 //! Tone detection for the D-STAR and AMBE+2 encoders: recognizes a DTMF digit or a single sustained tone in one
 //! 20 ms (160-sample) frame, the way the real chip's `TD_ENABLE` detector does, so an encoder can emit a tone frame
 //! instead of a speech frame. Behaviour was matched to the chip with `examples/dstar_tone_detect_probe.rs`:

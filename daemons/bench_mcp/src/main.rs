@@ -7,6 +7,7 @@
 //! is the directory for captures and screenshots.
 
 mod audio;
+mod ch347;
 #[cfg(test)]
 mod checklist;
 mod config;
@@ -201,6 +202,12 @@ const MODULES: &[Module] = &[
         call: audio::call,
         tool_defs: audio::tool_defs,
         sample: r#""sound":{"driver":"audio","tier":"full"}"#,
+    },
+    Module {
+        prefix: "bench_ch347_",
+        call: ch347::call,
+        tool_defs: ch347::tool_defs,
+        sample: r#""ch347":{"driver":"ch347","tier":"read_config"}"#,
     },
     Module {
         prefix: "bench_elad_",

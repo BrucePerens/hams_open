@@ -21,7 +21,7 @@ get() { uci -q get "hams_node_fw.main.$1" 2>/dev/null; }
 on() { [ "$(get enabled)" = 1 ] || { [ -z "$(get enabled)" ] && [ -n "$(uci -q get hams_node.main.prefix60 2>/dev/null)" ]; }; }
 in_list() { for _x in $(get "$1"); do [ "$_x" = "$2" ] && return 0; done; return 1; }
 reload_fw() { [ -x "${HAMS_NODE_INITD:-/etc/init.d}/firewall" ] && "${HAMS_NODE_INITD:-/etc/init.d}/firewall" reload; return 0; }
-ENCRYPTED_PORTS=" tcp:22 tcp:443 tcp:853 tcp:993 tcp:995 tcp:465 tcp:8883 tcp:1194 udp:51820 udp:5525 udp:500 udp:4500 udp:1194 "
+ENCRYPTED_PORTS=" tcp:22 tcp:443 tcp:853 tcp:993 tcp:995 tcp:465 tcp:8883 tcp:1194 udp:51820 udp:5525 udp:500 udp:4500 udp:1194 udp:443 udp:853 "
 
 # the firewall sections this package names itself: zones and rules, identified by their section-name prefix
 remove_batch() {
@@ -50,6 +50,9 @@ ensure)
 	case $2 in '' | *[!A-Za-z0-9_-]*) echo "hams-node-fw: bad interface name" >&2; exit 1 ;; esac
 	other=rf_iface; [ $list = rf_iface ] && other=iface
 	in_list $other "$2" && { echo "hams-node-fw: $2 is already in the other zone" >&2; exit 1; }
+	# Part 97: a radio joins the boundary's set of RF interfaces at once (hams-node-boundary loads the rest at boot; no table yet is fine);
+	# also when the member listed it by hand (adding to the set twice is harmless), since the table may have been loaded before they did
+	[ $list = rf_iface ] && nft add element inet hams_boundary rf_ifaces "{ \"$2\" }" 2>/dev/null
 	in_list $list "$2" && exit 0
 	uci add_list "hams_node_fw.main.$list=$2" && uci commit hams_node_fw || exit 1
 	"$0" apply && reload_fw
@@ -188,9 +191,16 @@ hamlan_lan() {
 	return 0
 }
 
+# Part 97: the node's own /60 is the source set the boundary holds to the allow-list on the node's output (no table yet is fine: the init loads it at boot)
+boundary_prefix() {
+	p=$(uci -q get hams_node.main.prefix60 2>/dev/null)
+	[ -z "$p" ] || nft add element inet hams_boundary ham_src "{ $p }" 2>/dev/null
+	return 0
+}
+
 if [ "$1" = render ]; then render; exit $?; fi
 if [ "$1" = remove ]; then remove; exit $?; fi
 on || { remove; exit $?; }
 batch=$(render) || exit 1
 [ -n "$batch" ] || exit 0
-printf '%s\n' "$batch" | uci batch && uci commit firewall && commit_net && hamlan_lan
+printf '%s\n' "$batch" | uci batch && uci commit firewall && commit_net && hamlan_lan && boundary_prefix

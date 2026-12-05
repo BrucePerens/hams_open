@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: LGPL-3.0-or-later
+// SPDX-License-Identifier: AGPL-3.0-or-later
 //! Frame-to-frame statistics of the decoded D-STAR parameters on real speech, used to set the priors of the damaged-frame
 //! concealment (pitch changes slowly, voicing rarely flips, gain and spectrum move smoothly). Prints quantiles.
 use ham_digital_modes::ambe::float::dstar::decode::{

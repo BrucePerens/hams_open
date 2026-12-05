@@ -6,7 +6,7 @@ from psycopg2 import errors
 
 from odoo import api, models
 from odoo.http import request
-from odoo.tools import SQL
+from odoo.tools import SQL, mute_logger
 
 _logger = logging.getLogger(__name__)
 
@@ -45,7 +45,10 @@ class WebsiteVisitor(models.Model):
             return None
         try:
             with self.env.cr.savepoint():
-                return super()._handle_webpage_dispatch(website_page)
+                # odoo.sql_db logs every failed statement at ERROR (with the SQL and the visitor's token) before this handler
+                # sees the exception; the INFO line below is the record of the handled case.
+                with mute_logger("odoo.sql_db"):
+                    return super()._handle_webpage_dispatch(website_page)
         except _CONCURRENCY_ERRORS as error:
             _logger.info("Visitor track skipped on a concurrent upsert of the same visitor: %s", type(error).__name__)
             return None
