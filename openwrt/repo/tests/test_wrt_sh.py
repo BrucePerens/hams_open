@@ -1,6 +1,5 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 """wrt.sh run against a fake root, a fake wget serving a local directory, and stand-in apk/opkg that log their arguments."""
-import os
 import pathlib
 import subprocess
 import tempfile
