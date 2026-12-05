@@ -126,6 +126,7 @@ class TestDatabaseManagement(HamsTransactionCase):
         mock_env["pager.incident"].report_incident.assert_called()
 
     def test_02c_bloat_without_a_pager_module_is_logged_not_reported(self):
+        # Tests [@ANCHOR: COMM_bloat_alert_pager_env]
         # Tests [@ANCHOR: COMM_bloat_alert_synergy]
         # The alert needs no pager_duty module: with none installed the cron logs the warning and carries on.
         stat = MagicMock(table_name="test_table", dead_percent=50.0)
@@ -136,6 +137,7 @@ class TestDatabaseManagement(HamsTransactionCase):
         self.assertIn("test_table (50.0%)", logs.output[0])
 
     def test_02d_pager_env_is_none_when_no_incident_model_exists(self):
+        # Tests [@ANCHOR: COMM_bloat_alert_pager_env]
         # Tests [@ANCHOR: COMM_bloat_alert_synergy]
         env_class = type(self.env)
         original = env_class.__contains__

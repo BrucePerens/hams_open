@@ -273,6 +273,10 @@ The model `database.table.stat` (`models/db_stats.py`), the table-statistics mod
 
 **Security:** only `group_database_management_manager` holds an access row, read-only (`perm_write`, `perm_create` and `perm_unlink` are 0); every other persona, including portal and public, gets `AccessError`. **Methods:** `action_vacuum_analyze` and `cron_check_bloat`. **Tests:** `test_01_security` in `tests/test_db_security.py` and `COMM_test_dba_view`.
 
+### `COMM_bloat_alert_pager_env` [@ANCHOR: COMM_bloat_alert_pager_env]
+
+`DatabaseTableStat._pager_env(self)` returns the environment to open the bloat incident with, or `None` when no `pager.incident` model is installed (then `cron_check_bloat` only logs). Where `zero_sudo` is installed it returns the `pager_duty` service account's environment, otherwise the current one. Tests: `test_02c_bloat_without_a_pager_module_is_logged_not_reported`, `test_02d_pager_env_is_none_when_no_incident_model_exists`.
+
 ### `COMM_db_doc_injection` [@ANCHOR: COMM_db_doc_injection]
 
 Documentation bootstrap. `__manifest__.py` lists `knowledge_docs` with one entry, "Database Management Guide" (`data/documentation.html`, icon, category `workspace`). When the Knowledge module is installed, `zero_sudo`'s knowledge-doc bootstrap reads that key and creates or updates the article, so this module has no code of its own for it and uses no elevated privilege. The HTML file itself carries the other anchors of the module as comments, one section per feature (bloat alerts, vacuum, index advisor, index stats, slow queries and explain, active sessions, replication, tuning, high availability). Test: `test_08_doc_injection`, which only checks that the file opens (to-do: assert the article exists once Knowledge is present).

@@ -152,6 +152,7 @@ class DatabaseTableStat(models.Model):
                     e,
                 )
 
+    # [@ANCHOR: COMM_bloat_alert_pager_env]
     def _pager_env(self):
         """The environment to report an incident with, or None when no `pager.incident` model is installed."""
         if "pager.incident" not in self.env:  # burn-ignore-optional-cross-repo-dep: pager_duty is an optional add-on
