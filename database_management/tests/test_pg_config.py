@@ -276,7 +276,7 @@ class TestPgConfig(HamsTransactionCase):
         )
         wizard.action_generate()
         self.assertEqual(wizard.state, "generated")
-        self.assertFalse(hasattr(wizard, "_get_executable"))
+        self.assertNotIn("_get_executable", dir(wizard))
         mock_which.assert_not_called()
 
     def test_03_views(self):
