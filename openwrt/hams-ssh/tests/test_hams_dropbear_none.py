@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 """The none Dropbear builds, authenticates by public key and runs a command; the stock cipher names are refused. Builds once (downloads the pinned tarball on first run)."""
 
+import hashlib
 import os
 import pathlib
 import re
@@ -82,7 +83,7 @@ class StockConfigOffersNoNone(unittest.TestCase):
             src = pathlib.Path(tmp) / f"dropbear-{version}"
             for patch in sorted((HERE / "patches").glob("*.patch")):
                 subprocess.run(["patch", "-p1", "-s", "-d", str(src), "-i", str(patch)], check=True)
-            self.assertEqual(subprocess.run(f"echo '{sha}  {tarball}' | sha256sum -c -", shell=True, capture_output=True).returncode, 0)
+            self.assertEqual(hashlib.sha256(tarball.read_bytes()).hexdigest(), sha)
             subprocess.run(["./configure", "--enable-bundled-libtom", "--disable-zlib"], cwd=src, check=True, capture_output=True)
             subprocess.run(["make", "default_options_guard.h"], cwd=src, check=True, capture_output=True)
             text = subprocess.run(["cc", "-E", "-P", "-I.", "-Isrc", "-Ilibtomcrypt/src/headers", "-Ilibtommath", *defines, "src/common-algo.c"], cwd=src, check=True, capture_output=True, text=True).stdout
