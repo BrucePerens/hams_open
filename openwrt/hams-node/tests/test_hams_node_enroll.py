@@ -122,7 +122,8 @@ class EnrollTests(unittest.TestCase):
             self.assertEqual(stat.S_IMODE(secret.stat().st_mode), 0o600, secret)
         uci = (self.fake / "uci").read_text()
         self.assertIn("hams_node_ondemand.main.ham_prefix=2001:db8:ab00::/40", uci)
-        self.assertIn("hams_node_ondemand.main.lookup_url=https://portal.example/api/ipv6/directory/lookup", uci)
+        self.assertIn("hams_node_ondemand.main.lookup_url=https://portal.example/api/ipv6/directory/device_lookup", uci)
+        self.assertIn("hams_node_ondemand.main.token_file=%s" % token, uci)  # lookups use the device token, no certificate on the router
         self.assertIn("hams_node.main.prefix60=2001:db8:ab00:10::/60", uci)
         self.assertIn("hams-node-enroll fetch", self.cron.read_text())
         polls = [c for c in self.calls() if c.endswith("/poll " + c.split(" ", 1)[1])]
@@ -250,7 +251,7 @@ class EnrollTests(unittest.TestCase):
         result = self.run_uci_url("https://uci.example.test", "enroll")
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertTrue(all(c.startswith("https://uci.example.test/api/ipv6/enroll/") for c in self.calls()), self.calls())
-        self.assertIn("lookup_url=https://uci.example.test/api/ipv6/directory/lookup", (self.fake / "uci").read_text())
+        self.assertIn("lookup_url=https://uci.example.test/api/ipv6/directory/device_lookup", (self.fake / "uci").read_text())
 
     def test_built_in_default_is_used_only_when_uci_url_is_unset(self):
         self.queue("start", reply(status="success", device_code="d1", user_code="ABCD-EFGH", expires_in=600, interval=5))

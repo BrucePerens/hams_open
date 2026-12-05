@@ -56,10 +56,12 @@ class Harness:
         """The /60s in the nft 'seen' set."""
         self.stub("nft", 'echo "elements = { %s }"' % ", ".join(prefixes))
 
-    def run(self, *args, link="internet", iface="wg-hams", max_peers=None):
+    def run(self, *args, link="internet", iface="wg-hams", max_peers=None, token_file=None):
         cmd = ["sh", str(SCRIPT), "-i", iface, "-t", link, "-u", "https://x/lookup", "-s", str(self.state)]
         if max_peers:
             cmd += ["-m", str(max_peers)]
+        if token_file:
+            cmd += ["-T", str(token_file)]
         env = dict(os.environ, PATH="%s:%s:%s" % (self.bin, HERE, os.environ["PATH"]), HAMS_NOW=str(self.now),
                    HAMS_NODE_PINNED_KEYS=str(self.root / "pinned_keys"),
                    HAMS_NODE_DEPRECATION_LIST=str(self.root / "deprecation_list"))
@@ -153,6 +155,30 @@ class PinnedLookupTests(unittest.TestCase):
 
 
 class OnDemandTests(unittest.TestCase):
+    def test_lookup_carries_the_device_token_when_a_token_file_is_given(self):
+        h = Harness(self)
+        h.set_lookup({"2001:db8:1:20::5": record("2001:db8:1:20::/60")})
+        token = h.root / "device_token"
+        token.write_text("tok_en-1\n")
+        self.assertEqual(h.run("packet", "2001:db8:1:20::5", token_file=token).returncode, 0)
+        self.assertEqual(len(h.wg_calls()), 1)
+        self.assertIn('"token":"tok_en-1"', h.lookups()[0])
+
+    def test_a_token_with_odd_characters_is_never_sent(self):
+        h = Harness(self)
+        h.set_lookup({"2001:db8:1:20::5": record("2001:db8:1:20::/60")})
+        token = h.root / "device_token"
+        token.write_text('x"}\n')
+        h.run("packet", "2001:db8:1:20::5", token_file=token)
+        self.assertEqual(h.wg_calls(), [])
+        self.assertEqual(h.lookups(), [])
+
+    def test_no_token_file_sends_no_token(self):
+        h = Harness(self)
+        h.set_lookup({"2001:db8:1:20::5": record("2001:db8:1:20::/60")})
+        h.run("packet", "2001:db8:1:20::5")
+        self.assertNotIn("token", h.lookups()[0])
+
     def test_first_packet_creates_peer_then_no_second_lookup(self):
         h = Harness(self)
         h.set_lookup({"2001:db8:1:20::5": record("2001:db8:1:20::/60")})
@@ -326,6 +352,7 @@ class ConfigTests(unittest.TestCase):
         init = HERE.parent / "files/etc/init.d/hams-node-ondemand"
         self.assertEqual(subprocess.run(["sh", "-n", str(init)]).returncode, 0)
         self.assertIn("update @seen { ip6 daddr & ffff:ffff:ffff:fff0:: }", init.read_text())
+        self.assertIn("-T $token_file", init.read_text())
 
     def test_ruleset_avoids_nft_keyword_chain_name_and_ends_statement_before_brace(self):
         # nft 1.1 on AREDN 4.26.10.0 rejected `chain fwd` (a keyword) and a statement closed by `} }` on one line
