@@ -28,11 +28,13 @@ class Website(models.Model):
         and the addresses a tenant host may route (the home page, the blog). Odoo also lists every page that belongs
         to no website and the plain route of every controller of every installed module, which on perens.com were
         about 9,900 main-site addresses (events, members, forum) that all answer 404 there."""
-        found = super()._enumerate_pages(query_string=query_string, force=force)
         self.ensure_one()
         if not self.env["tenant.site"]._is_tenant_website(self.id):
-            yield from found
+            yield from super()._enumerate_pages(query_string=query_string, force=force)
             return
+        found = super(Website, self.with_context(tenant_sitemap=True))._enumerate_pages(
+            query_string=query_string, force=force
+        )
         service_pages = self.env["tenant.site.host"]._service_env()["website.page"]
         own_urls = set(service_pages.search([("website_id", "=", self.id)]).mapped("url"))
         for record in found:
