@@ -27,6 +27,7 @@ class Discovery(unittest.TestCase):
     def test_newest_two_series_latest_service_release_no_rc(self):
         self.assertEqual(br.current_releases(INDEX), {"24.10": "24.10.7", "25.12": "25.12.6"})
 
+    # Tests [@ANCHOR: wrt_repo:package_format]
     def test_formats(self):
         self.assertEqual(br.package_format("25.12.6"), "apk")
         self.assertEqual(br.package_format("24.10.7"), "ipk")
@@ -49,6 +50,47 @@ class Packages(unittest.TestCase):
         self.assertIn("hams-node-fw", built)
         self.assertIn("ham-proxy", skipped)
         self.assertNotIn("ham-proxy", built)
+
+
+class Helpers(unittest.TestCase):
+    # Tests [@ANCHOR: wrt_repo:hrefs]
+    # Tests [@ANCHOR: wrt_repo:vkey]
+    def test_listing_links_and_version_order(self):
+        self.assertEqual(br.hrefs('<a href="../">u</a><a href="a/">a</a><a href="http://x/">x</a><a href="?C=N">s</a>'), ["a/"])
+        self.assertLess(br.vkey("4.9.1.0"), br.vkey("4.26.0.0"))
+
+    # Tests [@ANCHOR: wrt_repo:fetch]
+    def test_fetch_reads_text_and_bytes(self):
+        with tempfile.TemporaryDirectory() as d:
+            f = pathlib.Path(d) / "x"
+            f.write_bytes(b"hi")
+            self.assertEqual(br.fetch(f.as_uri()), "hi")
+            self.assertEqual(br.fetch(f.as_uri(), binary=True), b"hi")
+
+    # Tests [@ANCHOR: wrt_repo:run]
+    def test_run_raises_on_failure(self):
+        br.run(["true"])
+        with self.assertRaises(RuntimeError):
+            br.run(["false"])
+
+    # Tests [@ANCHOR: wrt_repo:free_gb]
+    # Tests [@ANCHOR: wrt_repo:write_json]
+    def test_free_space_and_json_write(self):
+        with tempfile.TemporaryDirectory() as d:
+            self.assertGreater(br.free_gb(d), 0)
+            p = pathlib.Path(d) / "s.json"
+            br.write_json(str(p), {"a": 1})
+            self.assertEqual(p.read_text().split(), ["{", '"a":', "1", "}"])
+
+    # Tests [@ANCHOR: wrt_repo:main]
+    def test_a_second_run_while_one_builds_does_nothing(self):
+        import fcntl
+        with tempfile.TemporaryDirectory() as d:
+            work = pathlib.Path(d) / "w"
+            work.mkdir()
+            with open(work / "lock", "w") as fh:
+                fcntl.flock(fh, fcntl.LOCK_EX)
+                self.assertEqual(br.main(["--src", d, "--out", d + "/o", "--work", str(work), "--apk-key", "k", "--usign-key", "u"]), 0)
 
 
 class Missing(unittest.TestCase):
@@ -75,6 +117,7 @@ class Plan(unittest.TestCase):
         self.assertEqual(wrt, ["24.10", "25.12"])  # a merge touching the packages rebuilds everything
         self.assertEqual(len(aredn), len(br.AREDN_TARGETS))
 
+    # Tests [@ANCHOR: wrt_repo:tree_id]
     def test_tree_id_changes_with_content(self):
         with tempfile.TemporaryDirectory() as d:
             (pathlib.Path(d) / "a").write_text("1")
@@ -98,6 +141,8 @@ class Publish(unittest.TestCase):
         subprocess.run([str(self.tools / "bin/usign"), "-G", "-c", "t", "-s", str(self.us), "-p", str(self.us) + ".pub"], check=True)
 
     # Tests [@ANCHOR: wrt_repo:coverage]
+    # Tests [@ANCHOR: wrt_repo:publish_feed]
+    # Tests [@ANCHOR: wrt_repo:copy_tools]
     def test_apk_feed_is_signed_and_covered(self):
         built = self.root / "built"
         src = self.root / "src/usr/bin"

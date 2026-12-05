@@ -64,5 +64,38 @@ Decides which OpenWrt series and AREDN release x target need a build, from `stat
 ### `[@ANCHOR: wrt_repo:coverage]` `coverage`
 Lists every feed directory of the output with its packages and whether it has a signed index.
 
+### `[@ANCHOR: wrt_repo:fetch]` `fetch`
+Reads a URL (bytes or text).
+
+### `[@ANCHOR: wrt_repo:hrefs]` `hrefs`
+Relative links of a directory listing page.
+
+### `[@ANCHOR: wrt_repo:vkey]` `vkey`
+Sort key of a dotted version.
+
+### `[@ANCHOR: wrt_repo:package_format]` `package_format`
+apk from OpenWrt 25.12 on, ipk before.
+
+### `[@ANCHOR: wrt_repo:tree_id]` `tree_id`
+Hash of the package sources; a change means a rebuild.
+
+### `[@ANCHOR: wrt_repo:run]` `run`
+Runs a command and raises on a non-zero exit.
+
+### `[@ANCHOR: wrt_repo:copy_tools]` `copy_tools`
+Keeps the SDK's apk and usign (wrapper scripts with their loader and libraries) for signing after the SDK is deleted.
+
+### `[@ANCHOR: wrt_repo:publish_feed]` `publish_feed`
+Indexes and signs one feed directory (apk or opkg).
+
+### `[@ANCHOR: wrt_repo:free_gb]` `free_gb`
+Free space of a path, for the AREDN start check.
+
+### `[@ANCHOR: wrt_repo:write_json]` `write_json`
+Atomic write of state.json and index.json.
+
+### `[@ANCHOR: wrt_repo:main]` `main`
+One run: discover, build what is new, publish, write the index; takes a lock so only one run builds.
+
 Tests: `python3 -m unittest discover -s openwrt/repo/tests` (the publish tests use an unpacked SDK for apk and usign, found under
 `/home/bruce/agent_work/tools/openwrt-sdk`).

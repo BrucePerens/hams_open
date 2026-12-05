@@ -27,17 +27,20 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 OPENWRT_DIR = os.path.dirname(HERE)
 
 
+# [@ANCHOR: wrt_repo:fetch]
 def fetch(url, binary=False):
     with urllib.request.urlopen(url, timeout=120) as r:
         data = r.read()
     return data if binary else data.decode("utf-8", "replace")
 
 
+# [@ANCHOR: wrt_repo:hrefs]
 def hrefs(html):
     """Relative links of an Apache/nginx directory listing."""
     return [h for h in re.findall(r'href="([^"?#/][^"]*)"', html) if not h.startswith(("http", ".."))]
 
 
+# [@ANCHOR: wrt_repo:vkey]
 def vkey(v):
     return tuple(int(x) for x in v.split("."))
 
@@ -53,6 +56,7 @@ def current_releases(index_html):
     return {s: latest[s] for s in series}
 
 
+# [@ANCHOR: wrt_repo:package_format]
 def package_format(release):
     """apk from OpenWrt 25.12, ipk (opkg) before."""
     return "apk" if vkey(release)[0] >= 25 else "ipk"
@@ -73,6 +77,7 @@ def aredn_releases(fetch_fn=None):
     return sorted(found, key=vkey)
 
 
+# [@ANCHOR: wrt_repo:tree_id]
 def tree_id(src):
     """Hash of the gateway package sources: a change here means a rebuild."""
     h = hashlib.sha256()
@@ -106,6 +111,7 @@ def package_names(openwrt_dir):
     return built, skipped
 
 
+# [@ANCHOR: wrt_repo:run]
 def run(cmd, **kw):
     r = subprocess.run(cmd, text=True, **kw)
     if r.returncode:
@@ -152,6 +158,7 @@ def build_openwrt_packages(release, src, work, names, jobs):
     return out
 
 
+# [@ANCHOR: wrt_repo:copy_tools]
 def copy_tools(sdk, tools):
     """The SDK's apk and usign are wrapper scripts around the SDK's own loader and libraries: copy those too."""
     host = os.path.join(sdk, "staging_dir/host")
@@ -183,6 +190,7 @@ def ipk_index(directory):
     return "\n".join(out)
 
 
+# [@ANCHOR: wrt_repo:publish_feed]
 def publish_feed(fmt, built, dest, tools, apk_key, usign_key):
     """Index and sign one feed directory: packages.adb (apk) or Packages, Packages.gz, Packages.sig (opkg usign)."""
     os.makedirs(dest, exist_ok=True)
@@ -217,11 +225,13 @@ def plan(state, releases, tree, aredn_rels, force=False):
     return todo_wrt, todo_aredn
 
 
+# [@ANCHOR: wrt_repo:free_gb]
 def free_gb(path):
     st = os.statvfs(path)
     return st.f_bavail * st.f_frsize / 1e9
 
 
+# [@ANCHOR: wrt_repo:write_json]
 def write_json(path, data):
     with open(path + ".tmp", "w") as fh:
         json.dump(data, fh, indent=1, sort_keys=True)
@@ -243,6 +253,7 @@ def coverage(out):
     return cov
 
 
+# [@ANCHOR: wrt_repo:main]
 def main(argv=None):
     ap = argparse.ArgumentParser()
     ap.add_argument("--src", required=True, help="hams_open checkout")
