@@ -20,6 +20,23 @@ checked with `apk adbdump`).
 The package is architecture independent (shell scripts); use the SDK of the node's target for the dependency
 metadata.
 
+### opkg routers (TurrisOS 9, OpenWrt 24.10, OpenWrt One before 25.12): `.ipk`
+
+Routers that still use opkg get `.ipk` files from the same `Makefile` (every subpackage is `PKGARCH:=all`, so any 24.10 SDK builds files that
+install on any 24.10 target). Verified 2026-12-04 with `openwrt-sdk-24.10.8-mvebu-cortexa9_gcc-13.3.0_musl_eabi` (sha256 from
+`downloads.openwrt.org/releases/24.10.8/targets/mvebu/cortexa9/sha256sums`), 19 files `hams-node*_0.1.0-r1_all.ipk`, for a Turris Omnia
+(TurrisOS 9.1.5, kernel 6.6, `arm_cortex-a9_vfpv3-d16`); every dependency except `ham-proxy` is in the Turris feeds. In the unpacked SDK:
+
+    printf 'src-link hams <repo>/openwrt\n' > feeds.conf
+    ./scripts/feeds update hams && ./scripts/feeds install hams-node
+    make defconfig && make -C package/feeds/hams/hams-node compile TOPDIR=$PWD
+    ls bin/packages/*/hams/
+
+Build this way, not with `make package/hams-node/compile`: that also builds the dependencies (BIRD, `ham-proxy` with Rust, nginx), which the router
+installs from its own feeds. Install on the router with `opkg install ./hams-node_*.ipk ./hams-node-enroll_*.ipk ...` (a local file path needs
+no feed signature; opkg fetches the missing dependencies from the router's feeds). Skip `hams-node-mtls` and `hams-node-ssh` on a router that
+has its own admin web interface or that you manage over SSH with a key of your own: they take over the web server and the SSH login once enrolled.
+
 Contents: `hams-node-siit` renders one Jool SIIT instance file per mesh domain from the registry export (the same
 files as `ipv6_siit/siit_map.py gateway_configs`) and loads them; `hams-node-wg` adds WireGuard
 peers on Internet links only; `hams-node-rf-route apply|down IFACE rf|internet PREFIXES` gives RF routes metric 100 and tunnel routes metric 200 (RF first, tunnel as backup) and keeps end-to-end encrypted traffic off RF: `ham_boundary` marks it (fwmark 151) and a rule sends it to table 197, which holds tunnel routes only. It does nothing for an empty prefix list.
