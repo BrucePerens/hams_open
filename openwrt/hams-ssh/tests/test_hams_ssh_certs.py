@@ -162,7 +162,6 @@ class CertScript(unittest.TestCase):
         self.assertEqual(len(self.keys("w1aw")), 1)
 
     def test_a_failed_write_keeps_the_old_authorized_keys(self):
-
         first, _ = self.ca.issue("k6bp", callsign="K6BP")
         second, _ = self.ca.issue("k6bp2", callsign="K6BP")
         self.cache_cert(first)
