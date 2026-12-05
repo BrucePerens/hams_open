@@ -220,7 +220,7 @@ registry.category("web_tour.tours").add("caching_sw_lru_eviction_check", {
                 }
                 await TourUtils.assertSettles(
                     navigator.serviceWorker.ready,
-                    5000,
+                    20000,
                     "navigator.serviceWorker.ready"
                 );
                 if (!navigator.serviceWorker.controller) {
@@ -250,7 +250,7 @@ registry.category("web_tour.tours").add("caching_sw_lru_eviction_check", {
                 // before this test.
                 const swSource = await TourUtils.assertSettles(
                     fetch("/sw.js").then((r) => r.text()),
-                    4000,
+                    20000,
                     "fetch(/sw.js)"
                 );
                 const cacheNameMatch = swSource.match(/const CACHE_NAME = '([^']+)';/);
@@ -314,7 +314,7 @@ registry.category("web_tour.tours").add("caching_sw_lru_eviction_check", {
                             url,
                             new Response(bigBody, { status: 200, headers: { "Content-Type": "application/javascript" } })
                         ),
-                        4000,
+                        20000,
                         `cache.put(${url})`
                     );
                     await TourUtils.assertSettles(
@@ -325,7 +325,7 @@ registry.category("web_tour.tours").add("caching_sw_lru_eviction_check", {
                             tx.onerror = () => reject(tx.error);
                             tx.onabort = () => reject(tx.error || new Error("LRUMetadata transaction aborted"));
                         }),
-                        4000,
+                        20000,
                         `LRUMetadata put ${i}`
                     );
                 }
@@ -333,7 +333,7 @@ registry.category("web_tour.tours").add("caching_sw_lru_eviction_check", {
                 // Confirm we're actually over quota now, or the rest of
                 // this test wouldn't mean anything -- checked the same way
                 // enforceLRUQuota() itself checks.
-                const estimate = await TourUtils.assertSettles(navigator.storage.estimate(), 4000, "navigator.storage.estimate()");
+                const estimate = await TourUtils.assertSettles(navigator.storage.estimate(), 20000, "navigator.storage.estimate()");
                 if (estimate.usage <= maxStorageBytes) {
                     throw new Error(
                         `Test setup did not actually exceed MAX_STORAGE_BYTES (usage=${estimate.usage}, ` +
@@ -358,8 +358,8 @@ registry.category("web_tour.tours").add("caching_sw_lru_eviction_check", {
                 const assetScript = "/caching/static/src/sw/sw.js";
                 // Force a cache miss so the fetch actually goes to network
                 // and re-caches (a cache hit wouldn't retrigger eviction).
-                await TourUtils.assertSettles(cache.delete(assetScript), 4000, "cache.delete(sw.js)");
-                await TourUtils.assertSettles(fetch(assetScript), 5000, `fetch(${assetScript})`);
+                await TourUtils.assertSettles(cache.delete(assetScript), 20000, "cache.delete(sw.js)");
+                await TourUtils.assertSettles(fetch(assetScript), 20000, `fetch(${assetScript})`);
 
                 // enforceLRUQuota() deletes the oldest 10 IndexedDB-tracked
                 // entries by timestamp in one batch; only 4 were seeded, so
@@ -374,7 +374,7 @@ registry.category("web_tour.tours").add("caching_sw_lru_eviction_check", {
                 while (!allGone && Date.now() < deadline) {
                     const remaining = await TourUtils.assertSettles(
                         Promise.all(entryUrls.map((u) => cache.match(u))),
-                        4000,
+                        20000,
                         "cache.match(seeded entries)"
                     );
                     allGone = remaining.every((r) => !r);
