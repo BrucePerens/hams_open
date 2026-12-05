@@ -6,7 +6,7 @@
 1. **Dashboard Review:** The administrator opens the "Table Statistics" view `COMM_db_index_stats` and sorts by "Dead %".
 2. **Detection:** They identify the `mail_message` table as having 45% bloat.
 3. **Remediation:** They select the table and click the **Vacuum Analyze** button `COMM_vacuum_analyze`.
-4. **Verification:** The system executes the command via `vacuumdb` in a background process to avoid ORM timeouts.
+4. **Verification:** The system runs `VACUUM (ANALYZE)` on its own database cursor, outside the ORM transaction.
 5. **Observation:** The administrator refreshes the view to see the "Dead %" drop and performance improve.
 
 ## Journey 2: Optimizing Database for New Hardware
@@ -72,14 +72,13 @@ Unique indexes are excluded because they enforce constraints and cannot simply b
 
 ### `COMM_vacuum_analyze` [@ANCHOR: COMM_vacuum_analyze]
 
-`DatabaseTableStat.action_vacuum_analyze(self)` (`@public_rpc`), the "Vacuum Analyze" button on the table-statistics list. It runs `vacuumdb -z -t <table> ... <dbname>` once for all selected rows that have a `table_name`, in a subprocess so the vacuum is outside the ORM transaction (a vacuum cannot run inside one).
+`DatabaseTableStat.action_vacuum_analyze(self)` (`@public_rpc`), the "Vacuum Analyze" button on the table-statistics list. It runs `VACUUM (ANALYZE) <table>` for each selected row that has a `table_name`, on a connection of its own taken out of transaction mode (a vacuum cannot run inside a transaction block). It uses Odoo's own database connection: no `vacuumdb` binary, no password, no `PG*` environment.
 
 | Input | Detail |
 |---|---|
 | `self` | One or more `database.table.stat` records; rows without a table name are ignored. |
-| environment | Built minimally (ADR 0044): `PATH`, `PGPORT` (default 5432), `PGUSER` (default `odoo`) and `PGHOST` only if set. No password is passed: with `PGHOST` unset `vacuumdb` uses the local socket and peer authentication. |
 
-**Returns:** `True` (also when nothing was selected). **Errors:** `UserError` with the stderr text when `vacuumdb` exits non-zero, "timed out" after 600 seconds, or on `OSError`. **Safety:** `shell=False`, table names go as separate argv items, the binary comes from `COMM_db_table_stat_get_executable`. Blocking for up to ten minutes, so it holds a web worker. Idempotent and safe to repeat. Tests: `test_01_vacuum_analyze`, `test_01a_vacuum_uses_the_local_socket_and_never_a_password`, `test_01b_vacuum_analyze_failures`.
+**Returns:** `True` (also when nothing was selected). **Errors:** `UserError` with the database message when a statement fails (for example the role does not own the table). **Safety:** table names are quoted with `psycopg2.sql.Identifier`. Idempotent and safe to repeat. Tests: `test_01_vacuum_analyze`, `test_01c_vacuum_analyze_failure_is_a_user_error`.
 
 ### `COMM_db_settings_audit` [@ANCHOR: COMM_db_settings_audit]
 

@@ -3,13 +3,14 @@
 
 # -*- coding: utf-8 -*-
 import logging
-import os
-import subprocess
 
+import psycopg2
+from psycopg2 import sql
 
 from odoo import models, fields, api, _
 from odoo.exceptions import UserError, AccessError
 import odoo.tools.sql
+from odoo.sql_db import db_connect
 from odoo.addons.zero_sudo import public_rpc
 
 _logger = logging.getLogger(__name__)
@@ -59,58 +60,26 @@ class DatabaseTableStat(models.Model):
         """
         )
 
-    # [@ANCHOR: COMM_db_table_stat_get_executable]
-    def _get_executable(self, cmd_name):
-        return self.env["zero_sudo.security.utils"]._ensure_executable(
-            cmd_name,
-            svc_xml_id="database_management.user_database_management_service",
-            pkg_name="postgresql-client" if cmd_name == "vacuumdb" else cmd_name,
-        )
-
     @public_rpc
     def action_vacuum_analyze(self):
         # [@ANCHOR: COMM_vacuum_analyze]
-        exe = self._get_executable("vacuumdb")
-        db_name = self.env.cr.dbname
-        # ADR-0044: Use minimal environment for subprocess to prevent secret leakage
-        # No password: with PGHOST unset vacuumdb uses the local socket and peer authentication, the way the Odoo process itself
-        # connects (hams_shared docs/DATABASE_SEPARATION.md). A PGHOST that names a TCP host is the operator's own arrangement.
-        env_vars = {
-            "PATH": os.environ.get("PATH", ""),
-            "PGPORT": os.environ.get("PGPORT", "5432"),
-            "PGUSER": os.environ.get("PGUSER", "odoo"),
-        }
-        if os.environ.get("PGHOST"):
-            env_vars["PGHOST"] = os.environ["PGHOST"]
-
-        # Performance: Batching tables to reduce subprocess overhead and connection round-trips
+        # Performance: one statement per table, all on one connection.
         table_names = self.filtered(lambda r: r.table_name).mapped("table_name")
         if not table_names:
             return True
 
-        cmd = [exe, "-z"]
-        for name in table_names:
-            cmd.extend(["-t", name])
-        cmd.append(db_name)
-
         try:
-            # The subprocess bypasses the active ORM transaction block allowing physical vacuuming
-            res = subprocess.run(
-                cmd,
-                capture_output=True,
-                text=True,
-                timeout=600,  # Increased timeout for batched execution
-                env=env_vars,
-                shell=False,
-            )
-            if res.returncode != 0:
-                _logger.warning("Vacuum failed for %s: %s", table_names, res.stderr)
-                raise UserError(_("Vacuum failed: %s") % res.stderr)
-        except subprocess.TimeoutExpired:
-            raise UserError(_("Vacuum timed out for tables: %s") % table_names)
-        except OSError as e:
-            _logger.exception("Error executing vacuumdb")
-            raise UserError(_("Error executing vacuumdb: %s") % str(e))
+            # VACUUM cannot run inside a transaction block, and an Odoo cursor always opens one, so it runs on its own
+            # connection of its own taken out of transaction mode (as Odoo's database service does for CREATE DATABASE). It uses Odoo's own
+            # database connection, so it needs no vacuumdb binary, no password and no PG* environment; the Odoo role
+            # owns its tables and may vacuum them.
+            with db_connect(self.env.cr.dbname).cursor() as vacuum_cr:
+                vacuum_cr._cnx.autocommit = True
+                for name in table_names:
+                    vacuum_cr.execute(sql.SQL("VACUUM (ANALYZE) {}").format(sql.Identifier(name)))
+        except psycopg2.Error as e:
+            _logger.warning("Vacuum failed for %s: %s", table_names, e)
+            raise UserError(_("Vacuum failed: %s") % e)
         return True
 
     @api.private

@@ -1,5 +1,4 @@
-import os
-from unittest.mock import MagicMock, patch
+from unittest.mock import MagicMock
 # Copyright © Bruce Perens K6BP.
 # SPDX-License-Identifier: AGPL-3.0-or-later
 
@@ -8,7 +7,9 @@ from odoo.tests.common import tagged
 from odoo.addons.zero_sudo.tests.common import HamsTransactionCase
 # from unittest.mock import MagicMock, PropertyMock
 from odoo.exceptions import UserError
-import subprocess
+from contextlib import contextmanager
+import psycopg2
+from odoo.sql_db import Cursor
 import odoo
 import logging
 
@@ -18,27 +19,34 @@ class TestDatabaseManagement(HamsTransactionCase):
     # Tests [@ANCHOR: database_management_db_stats_database_index_advisor]
     # Tests [@ANCHOR: database_management_db_stats_database_index_stat]
     # Tests [@ANCHOR: database_management_db_stats_database_table_stat]
+    def _mock_cursor(self):
+        """Replace the vacuum connection with a recorder. A real VACUUM cannot run inside the test transaction."""
+        mock_cr = MagicMock(spec=Cursor)
+        mock_cr._cnx = MagicMock(autocommit=False)
+
+        @contextmanager
+        def mock_cursor():
+            yield mock_cr
+
+        self.safe_patch(
+            "odoo.addons.database_management.models.db_stats.db_connect",
+            return_value=MagicMock(cursor=mock_cursor),
+        )
+        return mock_cr
+
     def test_01_vacuum_analyze(self):
         # Tests [@ANCHOR: COMM_vacuum_analyze]
-
-        # Tests [@ANCHOR: COMM_db_table_stat_get_executable]
+        # The vacuum used to run the vacuumdb binary (found or downloaded) with PGUSER=odoo; it now runs VACUUM on a
+        # cursor of Odoo's own connection, so it works wherever Odoo does.
         mock_run = self.safe_patch("subprocess.run")
-        self.safe_patch("shutil.which", return_value="/bin/mock")
-        mock_res = MagicMock()
-        mock_res.returncode = 0
-        mock_run.return_value = mock_res
-
-        stat = self.env["database.table.stat"].search(
-            [("table_name", "=", "res_users")], limit=1
-        )
-        msg_table = "[!] DIAGNOSTIC FOR AI: res_users table must exist in database.table.stat view."
-        self.assertTrue(
-            stat,
-            msg_table,
-        )
-        if stat:
-            stat.action_vacuum_analyze()
-            mock_run.assert_called()
+        mock_cr = self._mock_cursor()
+        stat = self.env["database.table.stat"].search([("table_name", "=", "res_users")], limit=1)
+        self.assertTrue(stat, "res_users table must exist in database.table.stat view.")
+        stat.action_vacuum_analyze()
+        mock_run.assert_not_called()
+        self.assertIs(mock_cr._cnx.autocommit, True, "VACUUM cannot run in a transaction block")
+        statement = mock_cr.execute.call_args[0][0].as_string(self.env.cr._obj)
+        self.assertEqual(statement, 'VACUUM (ANALYZE) "res_users"')
 
     def test_01b_table_stat_id_is_the_table_oid_so_it_survives_between_reads(self):
         # Tests [@ANCHOR: COMM_db_table_stat_init]
@@ -49,54 +57,12 @@ class TestDatabaseManagement(HamsTransactionCase):
         self.env.cr.execute("SELECT 'public.res_users'::regclass::oid")
         self.assertEqual(stat.id, self.env.cr.fetchone()[0])
 
-    def test_01a_vacuum_uses_the_local_socket_and_never_a_password(self):
+    def test_01c_vacuum_analyze_failure_is_a_user_error(self):
         # Tests [@ANCHOR: COMM_vacuum_analyze]
-        mock_run = self.safe_patch("subprocess.run")
-        self.safe_patch("shutil.which", return_value="/bin/mock")
-        mock_run.return_value = MagicMock(returncode=0)
+        mock_cr = self._mock_cursor()
+        mock_cr.execute.side_effect = psycopg2.errors.InsufficientPrivilege("permission denied")
         stat = self.env["database.table.stat"].search([("table_name", "=", "res_users")], limit=1)
-        self.assertTrue(stat)
-        with patch.dict(os.environ, {"PGPASSWORD": "leaked", "PGHOST": ""}):
-            stat.action_vacuum_analyze()
-        env = mock_run.call_args.kwargs["env"]
-        self.assertNotIn("PGPASSWORD", env)
-        self.assertNotIn("PGHOST", env, "no PGHOST means libpq uses the local socket")
-        with patch.dict(os.environ, {"PGHOST": "/var/run/postgresql"}):
-            stat.action_vacuum_analyze()
-        self.assertEqual(mock_run.call_args.kwargs["env"]["PGHOST"], "/var/run/postgresql")
-
-    def test_01b_vacuum_analyze_failures(self):
-        mock_run = self.safe_patch("subprocess.run")
-        mock_which = self.safe_patch("shutil.which")
-        stat = self.env["database.table.stat"].search(
-            [("table_name", "=", "res_users")], limit=1
-        )
-        if not stat:
-            return
-
-        # 1. Missing Binary
-        mock_which.return_value = None
-        msg_missing = "[!] DIAGNOSTIC FOR AI: action_vacuum_analyze should raise UserError if binary is missing."
-        with self.assertRaises(
-            UserError,
-            msg=msg_missing,
-        ):
-            stat.action_vacuum_analyze()
-
-        # 2. Non-Zero Exit Code
-        mock_which.return_value = "/bin/mock"
-        mock_res = MagicMock()
-        mock_res.returncode = 1
-        mock_res.stderr = "Permission denied"
-        mock_run.return_value = mock_res
-        msg_fail = "[!] DIAGNOSTIC FOR AI: action_vacuum_analyze should raise UserError if vacuumdb fails."
-        with self.assertRaises(UserError, msg=msg_fail):
-            stat.action_vacuum_analyze()
-
-        # 3. Timeout
-        mock_run.side_effect = subprocess.TimeoutExpired(cmd="vacuumdb", timeout=600)
-        msg_timeout = "[!] DIAGNOSTIC FOR AI: action_vacuum_analyze should raise UserError on timeout."
-        with self.assertRaises(UserError, msg=msg_timeout):
+        with self.assertRaisesRegex(UserError, "Vacuum failed"):
             stat.action_vacuum_analyze()
 
     def test_02_bloat_cron(self):

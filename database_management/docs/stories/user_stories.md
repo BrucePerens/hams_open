@@ -98,10 +98,6 @@ Tests: `test_04_views`, `COMM_test_dba_cron`.
 
 `DatabaseReplicationStat.init(self)`. Drops and recreates the view `database_replication_stat` selecting from `pg_stat_replication`: `id` from `row_number() OVER ()`, constant name `'SQL View'`, user, application, client address, state, the four LSN columns and three lag columns cast to `text` (so the Odoo model can hold them in Char fields), `sync_priority` and `sync_state`. No arguments, no return value, read-only on the catalog; runs at install and upgrade. Test: `test_04_views`.
 
-### `COMM_db_table_stat_get_executable` [@ANCHOR: COMM_db_table_stat_get_executable]
-
-`DatabaseTableStat._get_executable(self, cmd_name)` resolves the full path of a command-line tool for the vacuum action. It calls `zero_sudo.security.utils._ensure_executable(cmd_name, svc_xml_id="database_management.user_database_management_service", pkg_name=...)`. The package name is `postgresql-client` when `cmd_name` is `vacuumdb`, otherwise the command name itself. The helper uses the binary found on `PATH` or, if none, asks `binary_downloader` to install it as the module's service account. Returns the path as a string; errors from the helper (the binary cannot be found or installed) propagate to the caller. No `.sudo()` is used. Test: `test_01_vacuum_analyze` patches it.
-
 ### `COMM_db_slow_queries` [@ANCHOR: COMM_db_slow_queries]
 
 The model `database.query.stat`, the slow-query list (APM). Read-only, backed by the view of `COMM_db_query_stat_init` over `pg_stat_statements` for the current database; global across companies. Default order `total_time desc`.
@@ -155,14 +151,13 @@ Access: Database Manager group, read only. Tests: `test_04_views` and `COMM_test
 
 ### `COMM_vacuum_analyze` [@ANCHOR: COMM_vacuum_analyze]
 
-`DatabaseTableStat.action_vacuum_analyze(self)` (`@public_rpc`), the "Vacuum Analyze" button on the table-statistics list. It runs `vacuumdb -z -t <table> ... <dbname>` once for all selected rows that have a `table_name`, in a subprocess so the vacuum is outside the ORM transaction (a vacuum cannot run inside one).
+`DatabaseTableStat.action_vacuum_analyze(self)` (`@public_rpc`), the "Vacuum Analyze" button on the table-statistics list. It runs `VACUUM (ANALYZE) <table>` for each selected row that has a `table_name`, on a connection of its own taken out of transaction mode (a vacuum cannot run inside a transaction block). It uses Odoo's own database connection: no `vacuumdb` binary, no password, no `PG*` environment.
 
 | Input | Detail |
 |---|---|
 | `self` | One or more `database.table.stat` records; rows without a table name are ignored. |
-| environment | Built minimally (ADR 0044): `PATH`, `PGPORT` (default 5432), `PGUSER` (default `odoo`) and `PGHOST` only if set. No password is passed: with `PGHOST` unset `vacuumdb` uses the local socket and peer authentication. |
 
-**Returns:** `True` (also when nothing was selected). **Errors:** `UserError` with the stderr text when `vacuumdb` exits non-zero, "timed out" after 600 seconds, or on `OSError`. **Safety:** `shell=False`, table names go as separate argv items, the binary comes from `COMM_db_table_stat_get_executable`. Blocking for up to ten minutes, so it holds a web worker. Idempotent and safe to repeat. Tests: `test_01_vacuum_analyze`, `test_01a_vacuum_uses_the_local_socket_and_never_a_password`, `test_01b_vacuum_analyze_failures`.
+**Returns:** `True` (also when nothing was selected). **Errors:** `UserError` with the database message when a statement fails (for example the role does not own the table). **Safety:** table names are quoted with `psycopg2.sql.Identifier`. Idempotent and safe to repeat. Tests: `test_01_vacuum_analyze`, `test_01c_vacuum_analyze_failure_is_a_user_error`.
 
 ### `COMM_db_active_sessions` [@ANCHOR: COMM_db_active_sessions]
 
