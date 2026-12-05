@@ -20,6 +20,7 @@ Usage (the pager.check "script" field): check_odoo_build_age.py [--max-age-days 
 
 import argparse
 import datetime
+import os
 import re
 import subprocess
 import sys
@@ -43,7 +44,10 @@ def build_date(version):
 # [@ANCHOR: pager_duty:odoo_build_versions]
 def package_versions(package):
     """(installed, candidate) from `apt-cache policy`; either is None when apt says "(none)" or the package is unknown."""
-    out = subprocess.run(["apt-cache", "policy", package], capture_output=True, text=True, timeout=30, check=True).stdout
+    # LC_ALL=C: apt-cache translates "Installed", "Candidate" and "(none)"; on a host with another language the keys would not be found.
+    out = subprocess.run(
+        ["apt-cache", "policy", package], capture_output=True, text=True, timeout=30, check=True, env={**{k: v for k, v in os.environ.items() if k != "LANGUAGE"}, "LC_ALL": "C"}
+    ).stdout
     found = {}
     for line in out.splitlines():
         key, _, value = line.strip().partition(":")
