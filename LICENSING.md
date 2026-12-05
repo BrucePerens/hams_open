@@ -142,6 +142,14 @@ informed by this vendored reference needs to resolve it deliberately (most likel
 vendored tree as reference-only and write genuinely independent new code, not a derivative one)
 rather than assume vendoring already settled it.
 
+**`ham_digital_modes::mercury` data tables (2026-12-05).** `daemons/ham_digital_modes/src/mercury/data/` holds fixed
+parameter tables the Mercury-compatible modem needs in order to interoperate. The nine LDPC parity tables
+(`mercury_ofdm_H_*.txt`, `mercury_ofdm_HRA_56_56.txt`) and the five transmit filter prototypes
+(`mercury_ofdm_filters.txt`) are values of codec2's published code and filter tables (codec2 is LGPL-2.1-only, the same
+upstream as `codec2-mod` above), extracted by `tools/mercury_oracle/extract_ldpc.py` in the hams.com repository. They are
+data, not code; the filters are also Hamming-windowed sinc designs reproducible from the formula. This is the same open
+LGPL-2.1-only versus LGPL-3.0-or-later question as the `codec2-mod` entry, and is recorded here for the same reason.
+
 ## Unlabeled files
 
 Just under half of this repo's Python files (226 of 461) carry no `SPDX-License-Identifier` at
