@@ -13,12 +13,12 @@ unprivileged Odoo database role. This file is the audit and the order of the fix
 | 3 | Vacuum shells out to `vacuumdb`, found or downloaded by `binary_downloader`, with a hard-wired `PGUSER=odoo` and a `postgresql-client` package name. Fails where the Odoo role is not called `odoo`, or the client is not installed. | `DatabaseTableStat.action_vacuum_analyze`, manifest `external_dependencies` | Run `VACUUM (ANALYZE)` on an autocommit cursor of Odoo's own connection. No binary, no `PG*` environment. | vacuum |
 | 4 | The HA wizard refuses to generate unless `patroni`, `pgbouncer` and `etcd` are installed on the Odoo host, and tries to download them. They run on other machines. | `PgHaWizard._get_executable` | Remove the check; the wizard only writes text. Drop the `binary_downloader` dependency. | vacuum |
 | 5 | Bloat alert needs the `pager_duty` module. | manifest, `cron_check_bloat` | Drop the dependency. Report an incident only if `pager.incident` exists; always log a warning. | pager |
-| 6 | Depends on `zero_sudo`: `public_rpc`, service-account env, `_ensure_executable`, a service user with `is_service_account`, a cron that runs as it, and tests built on `HamsTransactionCase`. | manifest, both model files, `security.xml`, `cron.xml`, tests | Drop the dependency. `public_rpc` becomes an optional import with a no-op fallback. Actions use the caller's cursor behind the Database Manager group check; the cron runs as the superuser; no service user. Tests use a base class that falls back to Odoo's `TransactionCase`. | zero_sudo |
+| 6 | Depends on `zero_sudo`: `public_rpc`, service-account env, `_ensure_executable`, a service user with `is_service_account`, and tests built on `HamsTransactionCase`. | manifest, both model files, `security.xml`, `rpc_exposure.json`, tests | Drop the dependency. The repository's lint forbids soft imports, so `public_rpc` goes and `rpc_exposure.json` is regenerated with `hams_rpc_guard/exposure_scan.py` (same exposure). The privileged actions check the Database Manager group and use the caller's cursor. The cron user stays a plain, password-less `res.users` (no `is_service_account`). The tests keep the shared Hams test classes (a lint rule), documented in the README: the module runs on stock Odoo, its tests run from a hams_open checkout. | zero_sudo |
 | 7 | Hard-coded names: `hams_cluster`, `10.0.0.x` examples, `/var/lib/postgresql/data`, `dbmgt@hams.local`, "Hams.com utilizes Patroni" in a view. | `pg_config.py`, views, security | Neutral defaults; `data_dir` becomes a field; hams text removed. | metadata |
-| 8 | Manifest: category "Ham Radio", author is one person, no `website`, no `application`, a one-line description, a `knowledge_docs` key only hams understands, `mail` listed but unused. | `__manifest__.py` | Category "Administration/Database", author "Bruce Perens K6BP and contributors", website, longer description, `application: True`. Keep `knowledge_docs` (stock Odoo ignores unknown keys; it is documented as optional). Drop `mail`. | metadata |
+| 8 | Manifest: category "Ham Radio", author is one person, no `website`, a one-line description. | `__manifest__.py` | Category "Administration", author "Bruce Perens K6BP and contributors", website, longer description. `mail` stays (the service user's `notification_type`); `knowledge_docs` stays (stock Odoo ignores unknown keys). | metadata |
 | 9 | No install doc: the PostgreSQL requirements (`pg_stat_statements` in `shared_preload_libraries`, rights for `ALTER SYSTEM`, `pg_monitor` for other roles' sessions) are scattered or missing. README and docs speak of PagerDuty, Zero-Sudo and `vacuumdb`. | `README.md`, `docs/`, `static/description` | README "Install and requirements" section; remove the hams-only claims; note what works without which privilege. | metadata |
-| 10 | No translations. | module root | Add `i18n/database_management.pot`. | metadata |
-| 11 | Tests need hams modules (`zero_sudo.tests.common`, mocks of `_get_service_env`, of `binary_downloader`). | `tests/` | Each PR moves the tests it touches to the common base class; the zero_sudo PR finishes the rest. Tours stay (need only `web_tour`). | zero_sudo |
+| 10 | No translations. | module root | User-facing strings already use `_()` and view text; the repository's `generate_pot.py` and Odoo's own exporter produce the template, so no per-module file is added. README says how. | metadata |
+| 11 | Tests need hams modules (`zero_sudo.tests.common`, mocks of `_get_service_env`, of `binary_downloader`). | `tests/` | See row 6. Tours stay (need only `web_tour`). | zero_sudo |
 
 ## Left as it is
 
@@ -26,7 +26,9 @@ unprivileged Odoo database role. This file is the audit and the order of the fix
 - `data/documentation.html` is a plain HTML page; it is read only if a Knowledge-style loader asks for it.
 - No new security machinery: auth settings are corrected only.
 
-## Order
+## Order and pull requests
 
-1. This plan. 2. HA auth. 3. Tuning wizard. 4. Vacuum without `vacuumdb` (and the HA binary check). 5. Optional pager. 6. Drop `zero_sudo`.
-7. Metadata, install docs, translations. The hams.com explain-doc rows G07 and G09 are updated in a separate hams_com PR.
+Plan #3820; HA auth #3821; tuning #3823; pager optional #3824; metadata and install docs #3825; vacuum without `vacuumdb` #3827;
+HA wizard without the binary check (stacked on #3821); drop `zero_sudo`, `binary_downloader` and `pager_duty` from the manifest #3828
+(stacked on the HA binary-check, vacuum, pager and metadata PRs, so the dependency list is edited once). Verified on a stock Odoo
+addons path holding only this module: it installs. The hams.com explain-doc rows G07 and G09 are updated in a separate hams_com PR.
