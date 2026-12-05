@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 import fcntl
+import json
 import importlib.util
 import pathlib
 import subprocess
@@ -94,8 +95,6 @@ class Helpers(unittest.TestCase):
 
     # Tests [@ANCHOR: wrt_repo:main]
     def test_aredn_site_down_does_not_stop_the_run_and_is_reported(self):
-        import json
-        from unittest import mock
         with tempfile.TemporaryDirectory() as d:
             d = pathlib.Path(d)
             (d / "src/openwrt").mkdir(parents=True)
@@ -106,10 +105,12 @@ class Helpers(unittest.TestCase):
             (d / "o").mkdir()
             (d / "o/state.json").write_text(json.dumps({"openwrt": {"24.10": {"release": "24.10.7", "tree": tree},
                                                                      "25.12": {"release": "25.12.6", "tree": tree}}}))
-            with mock.patch.object(br, "fetch", return_value=INDEX), \
-                    mock.patch.object(br, "aredn_releases", side_effect=OSError("down")):
-                self.assertEqual(br.main(["--src", str(d / "src"), "--out", str(d / "o"), "--work", str(d / "w"),
-                                          "--apk-key", str(d / "k.pem"), "--usign-key", str(d / "u.sec")]), 0)
+            (d / "releases.html").write_text(INDEX)
+            for name, url in (("OPENWRT", (d / "releases.html").as_uri()), ("AREDN", (d / "absent/").as_uri())):
+                self.addCleanup(setattr, br, name, getattr(br, name))
+                setattr(br, name, url)  # OpenWrt's listing is a local file; AREDN's does not exist
+            self.assertEqual(br.main(["--src", str(d / "src"), "--out", str(d / "o"), "--work", str(d / "w"),
+                                      "--apk-key", str(d / "k.pem"), "--usign-key", str(d / "u.sec")]), 0)
             self.assertIn("not readable", json.loads((d / "o/index.json").read_text())["report"]["aredn"]["error"])
 
 
