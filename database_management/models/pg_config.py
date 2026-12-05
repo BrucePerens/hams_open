@@ -3,6 +3,7 @@
 
 # -*- coding: utf-8 -*-
 import json
+import os
 import re
 import secrets
 import ipaddress
@@ -60,27 +61,67 @@ class PgOptimizeWizard(models.TransientModel):
     _description = "PostgreSQL Optimization Wizard"
     name = fields.Char(string="Name", default=lambda self: self._description)
 
-    ram_gb = fields.Integer(string="Total Server RAM (GB)", required=True, default=8)
-    cpu_cores = fields.Integer(string="Total CPU Cores", required=True, default=4)
+    # [@ANCHOR: COMM_pg_optimize_wizard_server_is_local]
+    def _server_is_local(self):
+        self.env.cr.execute("SELECT inet_server_addr()::text")
+        address = self.env.cr.fetchone()[0]
+        return address is None or ipaddress.ip_interface(address).ip.is_loopback
+
+    # [@ANCHOR: COMM_pg_optimize_wizard_hardware]
+    def _hardware(self):
+        """(RAM in GB, CPU cores, note) of the database server, when Odoo and PostgreSQL share a machine.
+
+        PostgreSQL does not report the RAM or cores of its host, so they are read from this machine, and only when the
+        connection is local (a Unix socket, which has no server address, or a loopback address). Otherwise the
+        administrator is asked, with placeholders filled in."""
+        ram_gb = cores = 0
+        if self._server_is_local():
+            cores = os.cpu_count() or 0
+            try:
+                with open("/proc/meminfo") as meminfo:
+                    kb = int(meminfo.readline().split()[1])  # "MemTotal:  16384000 kB"
+                ram_gb = max(1, round(kb / 1024 / 1024))
+            except (OSError, ValueError, IndexError):
+                ram_gb = 0
+        if ram_gb and cores:
+            return ram_gb, cores, _("RAM and cores were read from this server, which also runs PostgreSQL.")
+        return 8, 4, _(
+            "The database server's RAM and cores could not be read from here. 8 GB and 4 cores are placeholders: "
+            "enter the real values."
+        )
+
+    # [@ANCHOR: COMM_pg_optimize_wizard_default_max_connections]
+    def _default_max_connections(self):
+        self.env.cr.execute("SELECT current_setting('max_connections')::int")
+        return self.env.cr.fetchone()[0]
+
+    ram_gb = fields.Integer(
+        string="Total Server RAM (GB)", required=True, default=lambda self: self._hardware()[0]
+    )
+    cpu_cores = fields.Integer(
+        string="Total CPU Cores", required=True, default=lambda self: self._hardware()[1]
+    )
+    hardware_note = fields.Char(
+        string="Hardware", readonly=True, default=lambda self: self._hardware()[2]
+    )
     storage_type = fields.Selection(
         [("ssd", "SSD / NVMe"), ("hdd", "Traditional HDD")],
         required=True,
         default="ssd",
     )
     max_connections = fields.Integer(
-        string="Max Connections", required=True, default=200
+        string="Max Connections",
+        required=True,
+        default=lambda self: self._default_max_connections(),
+        help="Pre-filled with the server's current max_connections.",
     )
+    state = fields.Selection([("input", "Input"), ("manual", "Manual")], default="input")
+    manual_sql = fields.Text(string="SQL to run", readonly=True)
+    manual_conf = fields.Text(string="Or add to postgresql.conf", readonly=True)
 
-    @public_rpc
-    def action_apply_optimizations(self):
-        # [@ANCHOR: COMM_pg_optimize_wizard]
-
-        # # Verified by [@ANCHOR: COMM_pg_optimize_wizard]
-        if self.ram_gb <= 0 or self.cpu_cores <= 0 or self.max_connections <= 0:
-            raise UserError(_("RAM, CPU and Max Connections must be greater than zero."))
-
-
-        # Standard DBA Tuning Algorithms
+    # [@ANCHOR: COMM_pg_optimize_wizard_compute_settings]
+    def _compute_settings(self):
+        """The tuning values (name -> text) for the entered hardware."""
         shared_buffers_mb = int((self.ram_gb * 1024) * 0.25)
         effective_cache_mb = int((self.ram_gb * 1024) * 0.75)
         maintenance_work_mem_mb = min(1024, int((self.ram_gb * 1024) * 0.05))
@@ -88,8 +129,7 @@ class PgOptimizeWizard(models.TransientModel):
         random_page_cost = 1.1 if self.storage_type == "ssd" else 4.0
         max_worker_processes = self.cpu_cores
         max_parallel_workers = max(2, int(self.cpu_cores / 2))
-
-        settings = {
+        return {
             "shared_buffers": f"{shared_buffers_mb}MB",
             "effective_cache_size": f"{effective_cache_mb}MB",
             "maintenance_work_mem": f"{maintenance_work_mem_mb}MB",
@@ -101,18 +141,71 @@ class PgOptimizeWizard(models.TransientModel):
             "max_connections": str(self.max_connections),
         }
 
-        with self.env.registry.cursor() as cr:
-            # ALTER SYSTEM cannot run inside a transaction block, and an Odoo cursor always opens one (as Odoo's own
-            # database service does for CREATE DATABASE, it takes the connection out of transaction mode first).
-            cr._cnx.autocommit = True
-            for param, val in settings.items():
-                # CRITICAL: AST-compliant parameterized execution for ALTER SYSTEM
-                query = sql.SQL("ALTER SYSTEM SET {} = {}").format(
-                    sql.Identifier(param), sql.Literal(val)
-                )
-                cr.execute(query)
+    # [@ANCHOR: COMM_pg_optimize_wizard_can_alter_system]
+    def _can_alter_system(self, param):
+        """Whether the Odoo database role may run ALTER SYSTEM SET for `param`.
 
-            cr.execute("SELECT pg_reload_conf()")
+        PostgreSQL 15 and later can grant ALTER SYSTEM per parameter; before that only a superuser may."""
+        cr = self.env.cr
+        cr.execute("SELECT current_setting('server_version_num')::int")
+        if cr.fetchone()[0] >= 150000:
+            cr.execute("SELECT has_parameter_privilege(current_user, %s, 'ALTER SYSTEM')", (param,))
+        else:
+            cr.execute("SELECT rolsuper FROM pg_roles WHERE rolname = current_user")
+        return bool(cr.fetchone()[0])
+
+    # [@ANCHOR: COMM_pg_optimize_wizard_can_reload]
+    def _can_reload(self):
+        self.env.cr.execute("SELECT has_function_privilege(current_user, 'pg_reload_conf()', 'EXECUTE')")
+        return bool(self.env.cr.fetchone()[0])
+
+    @public_rpc
+    def action_apply_optimizations(self):
+        # [@ANCHOR: COMM_pg_optimize_wizard]
+
+        # # Verified by [@ANCHOR: COMM_pg_optimize_wizard]
+        if self.ram_gb <= 0 or self.cpu_cores <= 0 or self.max_connections <= 0:
+            raise UserError(_("RAM, CPU and Max Connections must be greater than zero."))
+
+        settings = self._compute_settings()
+        allowed = {param: val for param, val in settings.items() if self._can_alter_system(param)}
+        reload_allowed = self._can_reload()
+
+        if allowed:
+            with self.env.registry.cursor() as cr:
+                # ALTER SYSTEM cannot run inside a transaction block, and an Odoo cursor always opens one (as Odoo's own
+                # database service does for CREATE DATABASE, it takes the connection out of transaction mode first).
+                cr._cnx.autocommit = True
+                for param, val in allowed.items():
+                    # CRITICAL: AST-compliant parameterized execution for ALTER SYSTEM
+                    query = sql.SQL("ALTER SYSTEM SET {} = {}").format(
+                        sql.Identifier(param), sql.Literal(val)
+                    )
+                    cr.execute(query)
+                if reload_allowed:
+                    cr.execute("SELECT pg_reload_conf()")
+
+        manual = {param: val for param, val in settings.items() if param not in allowed}
+        if manual or not reload_allowed:
+            # The role may not change these settings (the normal case for an Odoo role that is not a superuser, and on
+            # managed PostgreSQL): hand the administrator the exact statements instead of failing.
+            lines = [f"ALTER SYSTEM SET {param} = '{val}';" for param, val in manual.items()]
+            if not reload_allowed:
+                lines.append("SELECT pg_reload_conf();")
+            self.write(
+                {
+                    "state": "manual",
+                    "manual_sql": "\n".join(lines),
+                    "manual_conf": "\n".join(f"{param} = '{val}'" for param, val in manual.items()),
+                }
+            )
+            return {
+                "type": "ir.actions.act_window",
+                "res_model": "pg.optimize.wizard",
+                "res_id": self.id,
+                "view_mode": "form",
+                "target": "new",
+            }
 
         return {
             "type": "ir.actions.client",

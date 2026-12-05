@@ -180,10 +180,14 @@
 | Field | Type | Meaning |
 |---|---|---|
 | `name` | `Char` | Name (default=`lambda self: self._description`) |
-| `ram_gb` | `Integer` | Total Server RAM (GB) (required=`True`; default=`8`) |
-| `cpu_cores` | `Integer` | Total CPU Cores (required=`True`; default=`4`) |
+| `ram_gb` | `Integer` | Total Server RAM (GB) (required=`True`; default: read from the local server, else `8`) |
+| `cpu_cores` | `Integer` | Total CPU Cores (required=`True`; default: read from the local server, else `4`) |
+| `hardware_note` | `Char` | Hardware (read-only; says where the defaults came from) |
 | `storage_type` | `Selection` | no label or help in the source (values `ssd`, `hdd`; required=`True`; default=`"ssd"`) |
-| `max_connections` | `Integer` | Max Connections (required=`True`; default=`200`) |
+| `max_connections` | `Integer` | Max Connections (required=`True`; default: the server's current `max_connections`) |
+| `state` | `Selection` | `input` or `manual` (default `input`) |
+| `manual_sql` | `Text` | SQL to run (read-only) |
+| `manual_conf` | `Text` | Or add to postgresql.conf (read-only) |
 
 **Class attributes.** `_name = "pg.optimize.wizard"`; `_description = "PostgreSQL Optimization Wizard"`.
 
