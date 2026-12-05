@@ -181,31 +181,6 @@ class PgHaWizard(models.TransientModel):
     patroni_secondary = fields.Text(string="Secondary Patroni YAML", readonly=True)
     pgbouncer_ini = fields.Text(string="PgBouncer INI", readonly=True)
 
-    def _check_yaml_safe_password(self, password, label):
-        """Refuse a password the generated YAML would change or reject (see the notes in _validate_inputs)."""
-        pw = password
-        yaml_unsafe_leading_chars = "`@%&*!|>'\",[{]}#"
-        if (
-            re.search(r"[\x00-\x1f\x7f]", pw)
-            or re.search(r":(\s|$)", pw)
-            or re.search(r"\s#", pw)
-            or pw != pw.strip()
-            # A leading "- " or "? " is a YAML sequence/key indicator and fails the parse; leading
-            # whitespace is silently dropped, so the config would carry a different password.
-            or re.match(r"[-?](\s|$)", pw)
-            or pw[0] in yaml_unsafe_leading_chars
-        ):
-            raise UserError(
-                _(
-                    "%s contains characters that would break the "
-                    "generated YAML configuration (control characters, trailing "
-                    "whitespace, ': ' or ' #' sequences, or certain leading special "
-                    "characters). Please choose a different password."
-                )
-                % label
-            )
-
-
     # [@ANCHOR: COMM_pg_ha_wizard_validate_inputs]
     def _validate_inputs(self):
         for address, label in ((self.primary_ip, _("Primary")), (self.secondary_ip, _("Secondary"))):
@@ -224,8 +199,32 @@ class PgHaWizard(models.TransientModel):
             raise UserError(
                 _("Superuser Password must be at least 8 characters long.")
             )
-        self._check_yaml_safe_password(self.replication_pass, _("Replication Password"))
-        self._check_yaml_safe_password(self.superuser_pass, _("Superuser Password"))
+        # Each password goes into the generated YAML, so each must survive it unchanged (see the checks below); and they must differ.
+        for password, label in (
+            (self.replication_pass, _("Replication Password")),
+            (self.superuser_pass, _("Superuser Password")),
+        ):
+            pw = password
+            yaml_unsafe_leading_chars = "`@%&*!|>'\",[{]}#"
+            if (
+                re.search(r"[\x00-\x1f\x7f]", pw)
+                or re.search(r":(\s|$)", pw)
+                or re.search(r"\s#", pw)
+                or pw != pw.strip()
+                # A leading "- " or "? " is a YAML sequence/key indicator and fails the parse; leading
+                # whitespace is silently dropped, so the config would carry a different password.
+                or re.match(r"[-?](\s|$)", pw)
+                or pw[0] in yaml_unsafe_leading_chars
+            ):
+                raise UserError(
+                    _(
+                        "%s contains characters that would break the "
+                        "generated YAML configuration (control characters, trailing "
+                        "whitespace, ': ' or ' #' sequences, or certain leading special "
+                        "characters). Please choose a different password."
+                    )
+                    % label
+                )
         if self.superuser_pass == self.replication_pass:
             raise UserError(
                 _("The Superuser Password and the Replication Password must be different.")
