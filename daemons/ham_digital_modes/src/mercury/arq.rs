@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 //! Mercury's carousel ARQ: the erasure-coded block layer, the control and data frame layouts, the caller-as-timing-master turn
-//! rules and the link adaptation over the seven speed levels. Written from `docs/design/MERCURY_SPEC_CAROUSEL.md` (the floor) and
-//! `docs/design/MERCURY_SPEC_LADDER.md` (the ladder); a station that transmits only MFSK is the profile of
+//! rules and the link adaptation over the seven speed levels. Written from `docs/references/MERCURY_SPEC_CAROUSEL.md` (the floor) and
+//! `docs/references/MERCURY_SPEC_LADDER.md` (the ladder); a station that transmits only MFSK is the profile of
 //! [`Config::floor_only`]. The side-by-side harness is `tools/mercury_oracle/arq_diff.py`.
 //!
 //! The core owns no clock, radio or audio: the host feeds it frames (with their mode and SNR), patterns, "transmit finished",

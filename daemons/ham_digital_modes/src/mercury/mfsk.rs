@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-//! The Mercury MFSK floor mode (32 tones, 100 byte frame) written from `docs/design/MERCURY_PROTOCOL_SPEC.md`: frame check, LDPC
+//! The Mercury MFSK floor mode (32 tones, 100 byte frame) written from `docs/references/MERCURY_PROTOCOL_SPEC.md`: frame check, LDPC
 //! code, interleaver, burst modulator and demodulator, and the 16 symbol tone patterns. Pure functions on samples (8000 Hz, i16)
 //! so the modem core, the tests and the oracle tool share them. No audio device, no PTT.
 

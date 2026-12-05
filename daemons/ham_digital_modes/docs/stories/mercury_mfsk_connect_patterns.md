@@ -5,7 +5,7 @@ Part of the Mercury-compatible modem, `ham_digital_modes::mercury` (`mercury_mod
 
 ## Mercury MFSK floor mode (`src/mercury/mfsk.rs`, `examples/mercury_mfsk_tool.rs`)
 
-Written from `docs/design/MERCURY_PROTOCOL_SPEC.md`; samples in and out, no audio device, no PTT. `tools/mercury_oracle/diff.py` runs a real Mercury beside it (FIFO audio, `-P none`, in `unshare -rn`) and counts differences. Tests: `src/mercury/mfsk_tests.rs`.
+Written from `docs/references/MERCURY_PROTOCOL_SPEC.md`; samples in and out, no audio device, no PTT. `tools/mercury_oracle/diff.py` runs a real Mercury beside it (FIFO audio, `-P none`, in `unshare -rn`) and counts differences. Tests: `src/mercury/mfsk_tests.rs`.
 
 ## `crc16` [@ANCHOR: mercury_mfsk_crc16]
 
@@ -41,7 +41,7 @@ Finds a burst (preamble and postamble correlated together, then refined on the d
 
 ## Mercury CALL and ACCEPT frames (`src/mercury/connect.rs`)
 
-The callsign coder, the callsign check and the 14 byte CALL and ACCEPT frames (`docs/design/MERCURY_SPEC_CONNECT.md`). Tests: `src/mercury/connect_tests.rs`; `diff.py` checks them against Mercury.
+The callsign coder, the callsign check and the 14 byte CALL and ACCEPT frames (`docs/references/MERCURY_SPEC_CONNECT.md`). Tests: `src/mercury/connect_tests.rs`; `diff.py` checks them against Mercury.
 
 ## `bw_token` [@ANCHOR: mercury_connect_bw_token]
 
@@ -227,7 +227,7 @@ Emits a bit and then the pending opposite bits of the arithmetic coder.
 
 ## Mercury tone patterns (`src/mercury/patterns.rs`)
 
-NAV classes, directed HAIL, session-bound ACK/BREAK lists and the session seed (`docs/design/MERCURY_SPEC_PATTERNS.md`). Tests: `src/mercury/patterns_tests.rs`.
+NAV classes, directed HAIL, session-bound ACK/BREAK lists and the session seed (`docs/references/MERCURY_SPEC_PATTERNS.md`). Tests: `src/mercury/patterns_tests.rs`.
 
 ## `pattern_from_tones` [@ANCHOR: mercury_mfsk_pattern_from_tones]
 

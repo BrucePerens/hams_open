@@ -46,3 +46,5 @@ Fixed data tables (`src/mercury/data/`) are parameters of coding schemes and fil
 | `mercury_ofdm_filters.txt` | five transmit low-pass FIR prototypes (8000 Hz) | values from codec2's `filter_coef.h` (LGPL-2.1). They are Hamming-windowed sinc filters; two (`filtP1150S1350`, `filtP1400S1600`) are reproduced by that formula to double precision, the others to within 0.05 percent of the peak tap, so the table is derivable from the formula |
 
 No file in this module is a copy of Mercury source code; the two tables from Mercury (above) are data, with the statement given there.
+
+Every `docs/*/MERCURY_*.md` path named in the sources, tables and stories resolves to a file (the specs are in `docs/references/`); `tests/mercury_doc_refs.rs` checks it. [@ANCHOR: mercury_doc_refs_resolve]

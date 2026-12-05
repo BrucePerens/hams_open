@@ -4,7 +4,7 @@
 //! (`vara_host.rs`) and the carousel ARQ (`mercury_arq.rs`). It places a call (CALL, with retries), answers one (ACCEPT, with
 //! retries and the late-connect fallback), hands a connected session to the carousel, ends it (DISCONNECT and its answer, the
 //! drain of what is queued), and ends it alone when the peer has been silent for 240 s. Written from
-//! `docs/design/MERCURY_SPEC_CAROUSEL.md` section 9 and `MERCURY_SPEC_SESSION.md`; the live check against Mercury is
+//! `docs/references/MERCURY_SPEC_CAROUSEL.md` section 9 and `MERCURY_SPEC_SESSION.md`; the live check against Mercury is
 //! `tools/mercury_oracle/live_diff.py`.
 //!
 //! Pure state: no audio, no sockets, no clock of its own. The caller feeds it decoded frames, heard patterns, "transmit

@@ -555,7 +555,7 @@ One end of a carousel session at the MFSK floor: its timers, the caller's keydow
 
 Reads commands on stdin and prints the actions, deadline and state after each.
 
-### Link adaptation over the seven levels (`docs/design/MERCURY_SPEC_LADDER.md`)
+### Link adaptation over the seven levels (`docs/references/MERCURY_SPEC_LADDER.md`)
 
 ## `Mode` [@ANCHOR: mercury_arq_mode]
 

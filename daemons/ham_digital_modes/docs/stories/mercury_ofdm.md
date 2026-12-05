@@ -5,7 +5,7 @@ Part of the Mercury-compatible modem, `ham_digital_modes::mercury` (`mercury_mod
 
 ## Mercury OFDM data modes (`src/mercury/ofdm.rs`)
 
-Written from `docs/design/MERCURY_SPEC_OFDM.md` (part 2 of the Mercury spec): one OFDM modem, a table of modes, accumulator LDPC codes from data files (`data/mercury_ofdm_*.txt`), a transmit chain (clipper and band-pass) and a receiver. Samples in and out, no audio device, no PTT. `tools/mercury_oracle/diff.py --ofdm NAME` compares each mode with Mercury's binary (transmit audio, within one least significant bit) and with Mercury's own modem library (`ofdm_oracle.c`) on decoding. Tests: `src/mercury/ofdm_tests.rs`.
+Written from `docs/references/MERCURY_SPEC_OFDM.md` (part 2 of the Mercury spec): one OFDM modem, a table of modes, accumulator LDPC codes from data files (`data/mercury_ofdm_*.txt`), a transmit chain (clipper and band-pass) and a receiver. Samples in and out, no audio device, no PTT. `tools/mercury_oracle/diff.py --ofdm NAME` compares each mode with Mercury's binary (transmit audio, within one least significant bit) and with Mercury's own modem library (`ofdm_oracle.c`) on decoding. Tests: `src/mercury/ofdm_tests.rs`.
 
 ## `Mode::geometry` [@ANCHOR: mercury_ofdm_geometry]
 
