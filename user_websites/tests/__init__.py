@@ -83,7 +83,7 @@ from . import test_template_literals_translatable
 from . import test_report_form_autocomplete
 
 from . import test_privacy_routes_access
+from . import test_owned_mixin_context_default
 from .open_source_defaults import pin_package
 
 pin_package(__name__)
-from . import test_owned_mixin_context_default
