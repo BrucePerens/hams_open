@@ -52,7 +52,8 @@ class RunBuildRepo(unittest.TestCase):
     def test_rsync_destination_gets_the_output(self):
         dest = self.d / "web/"
         self.assertEqual(self.run_it(HAMS_WRT_RSYNC=str(dest) + "/").returncode, 0)
-        self.assertTrue((dest / "wrt.sh").exists() and (dest / "index.json").exists())
+        self.assertTrue((dest / "wrt.sh").exists())
+        self.assertTrue((dest / "index.json").exists())
 
 
 if __name__ == "__main__":
