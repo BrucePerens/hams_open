@@ -23,6 +23,7 @@ define Package/hams-node/install
 	$(INSTALL_DIR) $(1)/usr/sbin $(1)/etc/init.d $(1)/etc/config $(1)/etc/hams-node
 	$(INSTALL_BIN) ./files/usr/sbin/hams-node-siit $(1)/usr/sbin/
 	$(INSTALL_BIN) ./files/usr/sbin/hams-node-wg $(1)/usr/sbin/
+	$(INSTALL_BIN) ./files/usr/sbin/hams-node-wgif $(1)/usr/sbin/
 	$(INSTALL_BIN) ./files/usr/sbin/hams-node-rf-route $(1)/usr/sbin/
 	$(INSTALL_BIN) ./files/usr/sbin/hams-node-ondemand $(1)/usr/sbin/
 	$(INSTALL_BIN) ./files/usr/sbin/hams-node-verify $(1)/usr/sbin/

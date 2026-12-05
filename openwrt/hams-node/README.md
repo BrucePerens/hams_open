@@ -451,3 +451,9 @@ source must agree within `tolerance`, a backward step over `back_max` or a forwa
 one-shot SNTP query (`/usr/libexec/hams-time/ntp`, no encryption): `ntp` reads `list ntp_server` (internet servers) and `hamnet-ntp`
 reads `list hamnet_ntp_server` (nodes on the ham network with a good clock, so it works with no internet). GPS, WWV/WWVB and RTC
 sources are any executable that prints `EPOCH [ERROR]`. Security checks never depend on this clock (sequence numbers, wide tolerances).
+
+## The WireGuard interface (`hams-node-wgif`, in the hams-node package)
+
+`hams-node-wgif` makes `wg-hams` (`hams_node_ondemand.main.interface`): `wg.key`, listen port `hams_node_endpoint.main.port` (51820), address
+`<hams_node.main.prefix60>::1/128`, route `hams_node_ondemand.main.ham_prefix`. `hams-node-enroll` runs it after every enrolment and renewal, and the
+`hams-node` init script runs it at boot, so the interface is back after a reboot. It does nothing until the node is enrolled and is safe to run again.

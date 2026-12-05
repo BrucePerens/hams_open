@@ -1,0 +1,25 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-2.0-or-later
+# hams-node-wgif: make the node's WireGuard interface (wg-hams) from wg.key and the enrolled settings. Idempotent: run at boot
+# (init script hams-node) and after every enrolment or configuration renewal; peers are added later by hams-node-ondemand.
+#   hams-node-wgif [-s STATE_DIR (/etc/hams-node)]
+# Interface: uci hams_node_ondemand.main.interface (wg-hams); listen port: uci hams_node_endpoint.main.port (51820); address:
+# <hams_node.main.prefix60>::1/128; route: hams_node_ondemand.main.ham_prefix. Does nothing until the node is enrolled.
+set -u
+state=/etc/hams-node
+while getopts s: opt; do
+	case $opt in s) state=$OPTARG ;; *) exit 2 ;; esac
+done
+keyfile=$state/wg.key
+iface=$(uci -q get hams_node_ondemand.main.interface 2>/dev/null)
+port=$(uci -q get hams_node_endpoint.main.port 2>/dev/null)
+p60=$(uci -q get hams_node.main.prefix60 2>/dev/null)
+ham=$(uci -q get hams_node_ondemand.main.ham_prefix 2>/dev/null)
+: "${iface:=wg-hams}" "${port:=51820}"
+[ -s "$keyfile" ] && [ -n "$p60" ] && [ -n "$ham" ] || exit 0
+case $iface$port$p60$ham in *[!A-Za-z0-9_:/.-]*) echo "hams-node-wgif: bad setting" >&2; exit 1 ;; esac
+ip link show "$iface" >/dev/null 2>&1 || ip link add "$iface" type wireguard || exit 1
+wg set "$iface" private-key "$keyfile" listen-port "$port" || exit 1
+ip link set "$iface" up
+ip -6 addr replace "${p60%%/*}1/128" dev "$iface"
+ip -6 route replace "$ham" dev "$iface"
