@@ -336,6 +336,20 @@ class TestTenantSitesHttp(HamsHttpCase):
         self.assertIn("/shared-page", main_paths)
         self.assertNotIn("/tenant-only", main_paths)
 
+    # [@ANCHOR: tenant_sites:test_tenant_sitemap_routing_map]
+    def test_tenant_sitemap_builder_sees_only_tenant_routes(self):
+        # Tests [@ANCHOR: tenant_sites:tenant_sitemap_routing_map]
+        # Tests [@ANCHOR: tenant_sites:tenant_sitemap_rules]
+        # perens.com's sitemap rebuild took 3 s because Odoo ran every module's URL generator and the result was
+        # then filtered; the builder must not see those routes at all.
+        ir_http = self.env["ir.http"]
+        everything = {rule.rule for rule in ir_http.routing_map().iter_rules()}
+        tenant = {rule.rule for rule in ir_http.with_context(tenant_sitemap=True).routing_map().iter_rules()}
+        self.assertIn("/", tenant)
+        self.assertTrue(tenant < everything)
+        self.assertEqual({path for path in tenant if not utils.tenant_path_allowed(path)}, set())
+        self.assertLess(len(tenant), len(everything) // 2)
+
     def _sitemap_paths(self, host):
         response = self.get("/sitemap.xml", host)
         self.assertEqual(response.status_code, 200, host)

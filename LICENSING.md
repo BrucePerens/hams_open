@@ -91,6 +91,14 @@ reason as `hardware/panasonic_cf19/`. Not counted in the 2026-08-25 survey table
 decoding), not an Odoo addon, and license-compatible with being linked into other programs more
 permissively than AGPL would allow. Its `Cargo.toml` license field agrees.
 
+**`daemons/hams_modem_vara/` is "AGPL-3.0-or-later AND MIT"** (its `Cargo.toml` license field) -- the VARA-compatible modem for the
+relay, a standalone Rust cargo workspace beside `ham_digital_modes`, not an Odoo addon. `vendor/xara/` holds four crates (xara-phy,
+xara-arq, xara-host, xara-testkit) and test vectors imported from xara-streisand 0.2.0 (MIT, copyright (c) 2026 x0rro; the notice is
+`vendor/xara/LICENSE` and `THIRD_PARTY_NOTICES.md` and must stay with that code). Files changed or added after the import are
+AGPL-3.0-or-later (`LICENSE-AGPL-3.0`); `daemons/hams_modem_vara/LICENSING.md` lists which, and `PROVENANCE.md` says where it came from.
+The vendored files carry no per-file SPDX headers, so they are not in the 2026-08-25 survey table above. This is a deliberate MIT
+exception inside the AGPL tree: MIT is compatible with AGPL, and the combined work is AGPL-3.0-or-later.
+
 **The mypy Odoo-awareness tooling is GPL-3.0-or-later**, not AGPL-3.0-or-later like the rest of
 `hams_shared/tools/`. This was a deliberate, one-off choice, not a mistake left uncorrected: an
 early draft of the accompanying type stub was assembled by directly reading a real, existing
