@@ -376,7 +376,9 @@ fn snr_code(db: f32) -> i32 {
     if db.is_nan() {
         return SNR_CODE_NONE;
     }
-    (db.round_ties_even() as i64 + 24).clamp(0, (SNR_CODE_NONE - 1) as i64) as i32
+    // An infinite or huge reading saturates `as i64`, and adding 24 to that overflows: clamp the dB first.
+    (db.clamp(-100.0, 100.0).round_ties_even() as i64 + 24).clamp(0, (SNR_CODE_NONE - 1) as i64)
+        as i32
 }
 
 /// The dB of a code (NaN for none).
