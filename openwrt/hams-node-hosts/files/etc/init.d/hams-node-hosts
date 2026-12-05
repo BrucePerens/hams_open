@@ -1,0 +1,68 @@
+#!/bin/sh /etc/rc.common
+# SPDX-License-Identifier: GPL-2.0-or-later
+# Starts hams_node_hosts (renders the broadcast host tables into a hosts file, nearest first, dnsmasq reloaded at most once a minute).
+# Once, at start, it writes the dnsmasq lines that make dnsmasq read that file (a conf-dir is read only at start, so dnsmasq is restarted
+# here) and checks them with `dnsmasq --test`. Names it does not hold still go on to the resolvers of hams-node-dns (D4, option B).
+START=97
+USE_PROCD=1
+INITD=${HAMS_NODE_INITD:-/etc/init.d}
+CONF=${HAMS_NODE_HOSTS_CONF:-/tmp/dnsmasq.d/hams-hosts.conf}
+BIN=${HAMS_NODE_HOSTS_BIN:-/usr/sbin/hams_node_hosts}
+BABEL_SOCK=${HAMS_NODE_BABEL_SOCK:-/var/run/babel.sock}
+
+get() { uci -q get "hams_node_hosts.main.$1"; }
+
+# the dnsmasq lines: our own hosts directory, answers in file order (no round-robin), a short TTL so clients re-ask
+write_conf() {
+	mkdir -p "$(dirname "$1")" "$(get_out)"
+	printf 'addn-hosts=%s\nno-round-robin\nlocal-ttl=60\n' "$(get_out)" > "$1"
+}
+
+get_out() { local o; o=$(get out); echo "${o:-/var/run/hams/hosts.d}"; }
+
+reload_dnsmasq() {
+	[ -x "$INITD/dnsmasq" ] && "$INITD/dnsmasq" restart
+	return 0
+}
+
+# OpenWrt's dnsmasq reads extra files only from the directory in dhcp.@dnsmasq[0].confdir; set it when unset (as hams-node-dns does).
+ensure_confdir() {
+	local dir
+	dir=$(uci -q get 'dhcp.@dnsmasq[0].confdir')
+	if [ -z "$dir" ]; then
+		dir=$(dirname "$CONF")
+		uci -q get 'dhcp.@dnsmasq[0]' >/dev/null || return 0
+		uci set "dhcp.@dnsmasq[0].confdir=$dir" && uci commit dhcp
+	fi
+	CONF=$dir/$(basename "$CONF")
+}
+
+start_service() {
+	local store mode
+	[ "$(get enabled)" = 1 ] || return 0
+	store=$(get store); store=${store:-/etc/hams/hosts}
+	mode=$(get mode)
+	[ -n "$mode" ] || { if [ -S "$BABEL_SOCK" ]; then mode=babel; else mode=kernel; fi; }
+	ensure_confdir
+	mkdir -p "$store"
+	write_conf "$CONF"
+	if command -v dnsmasq >/dev/null && ! dnsmasq --test -C "$CONF" >/dev/null 2>&1; then
+		echo "hams-node-hosts: dnsmasq rejects its lines; not enabled" >&2
+		rm -f "$CONF"
+		return 1
+	fi
+	reload_dnsmasq
+	procd_open_instance
+	procd_set_param command "$BIN" run --store "$store" --out "$(get_out)" --mode "$mode"
+	procd_set_param respawn
+	procd_close_instance
+}
+
+stop_service() {
+	rm -f "$CONF"
+	reload_dnsmasq
+}
+
+service_triggers() {
+	procd_add_reload_trigger hams_node_hosts
+}

@@ -71,3 +71,10 @@ The zstd command line (`--patch-from`) and the Rust `zstd` crate are tested agai
 - [@ANCHOR: hams_net_kernel_parse_line] `parse_line`: one route line, `default` meaning prefix length 0.
 - [@ANCHOR: hams_net_kernel_key] `key`: an address's tier from its longest matching route (0 on-link LAN, 1 tunnel, 2 anything else, 3 no route) and its priority.
 - [@ANCHOR: hams_net_kernel_rank] `rank` orders each name's addresses per family by tier then priority, keeps the eight nearest and keeps unreachable ones last.
+
+## Node renderer (`src/store.rs` pass, `src/bin/hams_node_hosts.rs`)
+
+- [@ANCHOR: hams_net_store_mode] `Mode`: ranking costs come from Babel (AREDN node) or the kernel routes (any other host).
+- [@ANCHOR: hams_net_store_pass] `pass`: load the stored channels, merge, rank by the given route text and publish; says whether the hosts file changed.
+- [@ANCHOR: hams_net_node_hosts_main] `hams_node_hosts run`: every minute reads the route source, renders the table nearest first and reloads dnsmasq only when the file changed; a failed route source keeps the last routes.
+- [@ANCHOR: hams_net_node_hosts_sh] `sh`: run a shell command and return its output when it succeeded.

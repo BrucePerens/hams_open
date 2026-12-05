@@ -3,6 +3,7 @@
 //! that lets dnsmasq read it. The caller ranks the entries (`rank`), polls on its own schedule and signals dnsmasq.
 
 use crate::hosts::{merge, parse, Entry};
+use crate::rank::Ranker;
 use std::fs;
 use std::io;
 use std::path::Path;
@@ -107,4 +108,32 @@ fn hosts_bytes(entries: &[Entry]) -> Vec<u8> {
         s.push_str(&format!("{} {}\n", e.addr, e.name));
     }
     s.into_bytes()
+}
+
+// [@ANCHOR: hams_net_store_mode]
+/// Where the nearest-first costs come from.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Mode {
+    /// AREDN `dump-installed-routes` text.
+    Babel,
+    /// `ip route show` text of both families.
+    Kernel,
+}
+
+// [@ANCHOR: hams_net_store_pass]
+/// One render pass: load the store, merge, rank by `routes_text` (the last route text the source gave; empty keeps canonical
+/// order) and publish into `out`. Returns whether the hosts file changed, which is when dnsmasq needs its signal.
+pub fn pass(
+    store: &Path,
+    out: &Path,
+    mode: Mode,
+    routes_text: &str,
+    ranker: &mut Ranker,
+) -> io::Result<bool> {
+    let (entries, _dropped) = merged(&load(store)?);
+    let ranked = match mode {
+        Mode::Babel => ranker.rank(&entries, &crate::rank::parse_routes(routes_text)),
+        Mode::Kernel => crate::kernel::rank(&entries, &crate::kernel::parse_routes(routes_text)),
+    };
+    publish(out, &ranked)
 }

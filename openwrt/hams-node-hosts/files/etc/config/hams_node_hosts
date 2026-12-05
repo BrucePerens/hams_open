@@ -1,0 +1,9 @@
+# hams-node-hosts: serve the broadcast .ham host tables from a hosts file, nearest address first. Off by default.
+config hosts 'main'
+	option enabled '0'
+	# compressed channel versions kept across reboots
+	option store '/etc/hams/hosts'
+	# the hosts file dnsmasq reads (tmpfs; rendered again at every start)
+	option out '/var/run/hams/hosts.d'
+	# babel (AREDN node: routes from babeld) or kernel (any other host); empty = babel when /var/run/babel.sock exists
+	option mode ''
