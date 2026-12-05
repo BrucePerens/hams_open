@@ -169,7 +169,10 @@ impl Code {
         let text = code_text(name);
         let head: Vec<usize> = text
             .lines()
-            .next()
+            .find(|l| {
+                l.strip_prefix("# ")
+                    .is_some_and(|r| r.split_whitespace().next() == Some(name))
+            })
             .unwrap()
             .split_whitespace()
             .skip(2)
@@ -178,7 +181,7 @@ impl Code {
         let (npar, len) = (head[0], head[2]);
         let rows: Vec<Vec<u16>> = text
             .lines()
-            .skip(1)
+            .filter(|l| !l.starts_with('#'))
             .map(|l| {
                 l.split_whitespace()
                     .map(|v| v.parse::<u16>().unwrap())

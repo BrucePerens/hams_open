@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: LGPL-2.1-only
+# Provenance: the `H_1024_2048_4f_H_rows` table of codec2's src/H_1024_2048_4f.c (Copyright (C) 2018 James C. Ahlstrom, LGPL-2.1), re-laid out one check per line, 0-based; verified entry for entry.
 # H_1024_2048_4f 1024 12 2048
 15 183 397 737 1012
 6 46 110 140 178 213 231 401 525 757

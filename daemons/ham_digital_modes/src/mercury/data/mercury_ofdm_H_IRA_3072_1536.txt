@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Provenance: accumulator LDPC parity table of Mercury 1.9.26 (Rhizomatica, GPL-3.0); not a codec2 table. Factual interoperability data, not copyrightable
+# under 17 U.S.C. 102(b). To the extent any copyright applies, this file is licensed AGPL-3.0-or-later.
 # H_IRA_3072_1536 1536 4 3072
 0 203 662 1512
 200 974 1350

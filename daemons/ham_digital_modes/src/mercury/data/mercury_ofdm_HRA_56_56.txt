@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: LGPL-2.1-only
+# Provenance: the `HRA_56_56_H_rows` table of codec2's src/HRA_56_56.c (Copyright (C) 2018 James C. Ahlstrom, LGPL-2.1), re-laid out one check per line, 0-based; verified entry for entry.
 # HRA_56_56 56 3 112
 3 13 40
 32 45 54
