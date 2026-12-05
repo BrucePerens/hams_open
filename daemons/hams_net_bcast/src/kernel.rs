@@ -48,10 +48,13 @@ fn parse_line(line: &str) -> Option<KernelRoute> {
     }
     let (prefix, len) = match dest {
         "default" => (
-            line.contains(':')
-                .then(|| "::".parse().ok())
-                .flatten()
-                .or_else(|| "0.0.0.0".parse().ok())?,
+            // `ip -6 route` always prints `pref`, which covers a default with no gateway ("default dev wg0 metric 1024 pref medium");
+            // an IPv4 default through an IPv6 gateway ("via inet6 fe80::1") stays IPv4.
+            (line.split_whitespace().any(|w| w == "pref")
+                || (line.contains(':') && !line.contains("inet6")))
+            .then(|| "::".parse().ok())
+            .flatten()
+            .or_else(|| "0.0.0.0".parse().ok())?,
             0,
         ),
         d => match d.split_once('/') {
