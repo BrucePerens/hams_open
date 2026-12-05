@@ -293,7 +293,7 @@ def main(argv=None):
             state.setdefault("openwrt", {})[series] = {"release": rel, "tree": tree}
             state.setdefault("report", {})["openwrt/" + series] = {"release": rel, "format": fmt, "arches": archs, "skipped": skipped,
                                                                   "missing": missing(built, names)}
-        except Exception as e:  # recorded, next series still runs
+        except (RuntimeError, OSError, StopIteration) as e:  # recorded in index.json; the next series still runs
             state.setdefault("report", {})["openwrt/" + series] = {"release": rel, "error": str(e)}
         shutil.rmtree(work, ignore_errors=True)
         write_json(state_path, state)
