@@ -44,7 +44,7 @@ peers on Internet links only; `hams-node-rf-route apply|down IFACE rf|internet P
 `hams-node-ondemand` (off by default, `/etc/config/hams_node_ondemand`): an nft set `inet hams_ondemand seen` (keyed on the /60,
 A successful lookup is cached in the state directory (`directory.cache`); with hams.com unreachable the cached entry is used, so a tunnel re-connects without the internet. An explicit not-found/suspended answer drops the entry.
 timeout = idle minutes, refreshed by every forwarded packet to `ham_prefix`) is the traffic detector. A new element is the first packet:
-the daemon asks the members-only directory lookup (member certificate), checks the record is for that /60, and adds a WireGuard peer
+the daemon asks the members-only directory lookup (`directory/device_lookup` with the enrolment device token, `token_file`; no certificate on the router. A member certificate with `directory/lookup` still works through `cert` and `key`), checks the record is for that /60, and adds a WireGuard peer
 (`AllowedIPs` = the /60). A peer whose /60 has left the set (10 idle minutes) is removed. Unknown, suspended or stale answers create
 nothing and are not asked again for 60 s. At most `max_peers` (256) peers; the oldest idle one goes first. An `rf` link is refused.
 Run in the QEMU test image with real peers (`image/tools/ondemand_test.py`, see `image/README.md`). The set is polled once a second (`nft monitor` sends no event for an element a packet adds to a dynamic set), so a first packet waits at most a second for its peer. Memory limit: all `hams-node-ondemand` processes together stay under 8 MB RSS with 256 peers (measured about 2 MB).

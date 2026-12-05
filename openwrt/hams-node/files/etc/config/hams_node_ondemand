@@ -1,10 +1,12 @@
 # hams-node on-demand tunnels: a WireGuard peer is made on the first packet to a member /60 and removed after idle_minutes
 config ondemand 'main'
 	option enabled '0'
-	# directory lookup API (members only), e.g. https://hams.com/api/ipv6/directory/lookup, with the member certificate
+	# directory lookup API (members only). hams-node-enroll sets https://hams.com/api/ipv6/directory/device_lookup and token_file (the
+	# device token stands for the member); a member certificate (cert, key) with directory/lookup still works
 	option lookup_url ''
 	option cert ''
 	option key ''
+	option token_file ''
 	# the Hams.com Net prefix whose destinations are watched (CIDR, set from the portal download)
 	option ham_prefix ''
 	option interface 'wg-hams'
