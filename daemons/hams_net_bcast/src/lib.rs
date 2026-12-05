@@ -4,6 +4,8 @@
 //! certificate serial) `seq` rule. No networking, no certificate-chain or CRL checking: the caller resolves the
 //! signing certificate into a [`Signer`] (chain, CRL and fingerprint lookup are the relay's job) and supplies the clock.
 
+pub mod hosts;
+
 use p256::ecdsa::signature::Verifier;
 use p256::ecdsa::{Signature, VerifyingKey};
 use sha2::{Digest, Sha256};

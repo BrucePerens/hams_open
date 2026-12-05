@@ -26,3 +26,16 @@ The part of the reliable-broadcast design (`docs/design/hams-net-reliable-broadc
 - [@ANCHOR: hams_net_bcast_cursor_string] `Cur::string`: a length-prefixed UTF-8 string.
 
 The zstd command line (`--patch-from`) and the Rust `zstd` crate are tested against each other in both directions (`tests/bcast.rs`).
+
+## Host tables (`src/hosts.rs`, design note `docs/design/hams-net-host-tables.md`, sections 1 and 2)
+
+- [@ANCHOR: hams_net_hosts_owner_of] A host name's owner is the label immediately left of `.ham`.
+- [@ANCHOR: hams_net_hosts_owner_label] A callsign's owner label is its lower-case base call (`K6BP/M` is `k6bp`).
+- [@ANCHOR: hams_net_hosts_valid_name] A name is `[a-z0-9-]` labels of 1 to 63 bytes, at most 253 bytes, ending in `.ham` with a label before it.
+- [@ANCHOR: hams_net_hosts_valid_addr] An address that is unspecified, loopback, link-local, multicast or IPv4-mapped is refused.
+- [@ANCHOR: hams_net_hosts_parse_line] A line is exactly `ADDR NAME` with one space; aliases, comments and blank lines are dropped.
+- [@ANCHOR: hams_net_hosts_parse] A file is read line by line; bad lines are counted and dropped, the rest kept; an owner channel keeps only names its callsign owns, the aggregate any `.ham` name.
+- [@ANCHOR: hams_net_hosts_canonical] The canonical file is `ADDR NAME` lines sorted by name, IPv4 before IPv6, then address.
+- [@ANCHOR: hams_net_hosts_merge] The names of an owner the subscriber follows come only from that owner's channels, so a stale aggregate never brings back a removed name.
+- [@ANCHOR: hams_net_hosts_entry] `Entry`: one host-table line; `name` is the lower-case `.ham` host name, `addr` its IPv4 or IPv6 address.
+- [@ANCHOR: hams_net_hosts_parsed] `Parsed`: `entries` are the kept lines, sorted and de-duplicated; `dropped` counts the lines that failed a check.
