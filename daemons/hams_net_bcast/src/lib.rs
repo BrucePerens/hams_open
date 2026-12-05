@@ -118,17 +118,21 @@ pub fn encode(m: &Message) -> Vec<u8> {
 struct Cur<'a>(&'a [u8]);
 
 impl<'a> Cur<'a> {
+    // [@ANCHOR: hams_net_bcast_cursor_take]
     fn take(&mut self, n: usize) -> Option<&'a [u8]> {
         let (a, b) = self.0.split_at_checked(n)?;
         self.0 = b;
         Some(a)
     }
+    // [@ANCHOR: hams_net_bcast_cursor_arr]
     fn arr<const N: usize>(&mut self) -> Option<[u8; N]> {
         self.take(N)?.try_into().ok()
     }
+    // [@ANCHOR: hams_net_bcast_cursor_u16]
     fn u16(&mut self) -> Option<usize> {
         Some(u16::from_be_bytes(self.arr()?) as usize)
     }
+    // [@ANCHOR: hams_net_bcast_cursor_string]
     fn string(&mut self) -> Option<String> {
         let n = self.u16()?;
         String::from_utf8(self.take(n)?.to_vec()).ok()

@@ -20,5 +20,9 @@ The part of the reliable-broadcast design (`docs/design/hams-net-reliable-broadc
 - [@ANCHOR: hams_net_bcast_seen] `Seen`: what a node stored for a channel: the signing certificate's serial and `notBefore`, and the highest accepted `seq`.
 - [@ANCHOR: hams_net_bcast_seq_table] `SeqTable`: one `Seen` per channel.
 - [@ANCHOR: hams_net_bcast_held] `Held`: the version a subscriber holds, its `seq` and its bytes.
+- [@ANCHOR: hams_net_bcast_cursor_take] `Cur::take`: the next n bytes, `None` if fewer remain.
+- [@ANCHOR: hams_net_bcast_cursor_arr] `Cur::arr`: the next N bytes as a fixed array.
+- [@ANCHOR: hams_net_bcast_cursor_u16] `Cur::u16`: a big-endian 2-byte length.
+- [@ANCHOR: hams_net_bcast_cursor_string] `Cur::string`: a length-prefixed UTF-8 string.
 
 The zstd command line (`--patch-from`) and the Rust `zstd` crate are tested against each other in both directions (`tests/bcast.rs`).

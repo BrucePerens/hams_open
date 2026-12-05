@@ -69,6 +69,10 @@ fn channel_id_is_the_hash_prefix_of_namespace_and_name() {
 // Tests [@ANCHOR: hams_net_bcast_encode]
 // Tests [@ANCHOR: hams_net_bcast_decode]
 // Tests [@ANCHOR: hams_net_bcast_cursor]
+// Tests [@ANCHOR: hams_net_bcast_cursor_take]
+// Tests [@ANCHOR: hams_net_bcast_cursor_arr]
+// Tests [@ANCHOR: hams_net_bcast_cursor_u16]
+// Tests [@ANCHOR: hams_net_bcast_cursor_string]
 // Tests [@ANCHOR: hams_net_bcast_signing_bytes]
 #[test]
 fn wire_round_trip_and_signing_bytes_cover_every_field() {
