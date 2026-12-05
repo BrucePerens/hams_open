@@ -7,8 +7,9 @@ USE_PROCD=1
 STATE=${HAMS_SSH_STATE:-/etc/hams-ssh}
 CRONTAB=${HAMS_SSH_CRONTAB:-/etc/crontabs/root}
 CRON_LINE='17 4 * * * /etc/init.d/hams-node-ssh-none refresh'
-EXTRA_COMMANDS="refresh"
-EXTRA_HELP="	refresh	rebuild the login keys from the certificate cache"
+EXTRA_COMMANDS="refresh cleanup"
+EXTRA_HELP="	refresh	rebuild the login keys from the certificate cache
+	cleanup	remove the daily cron line and the firewall opening (run by the package before it is removed)"
 
 opt() { uci -q get "hams_node_ssh_none.main.$1"; }
 
@@ -55,6 +56,17 @@ open_port() {
 	uci -q get hams_node_fw.main.open | grep -qw "tcp:$port" || {
 		uci add_list "hams_node_fw.main.open=tcp:$port" && uci commit hams_node_fw
 	}
+}
+
+# Undo what start_service added outside this package's own files: the cron line and the firewall opening.
+cleanup() {
+	local port
+	port=$(opt port); [ -n "$port" ] || port=2022
+	[ ! -f "$CRONTAB" ] || sed -i '\#hams-node-ssh-none refresh#d' "$CRONTAB"
+	uci -q get hams_node_fw.main.open | grep -qw "tcp:$port" && {
+		uci del_list "hams_node_fw.main.open=tcp:$port" && uci commit hams_node_fw
+	}
+	return 0
 }
 
 start_service() {

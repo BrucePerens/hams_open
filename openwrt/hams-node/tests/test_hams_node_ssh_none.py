@@ -26,6 +26,7 @@ UCI = """#!/bin/sh
 [ "$1" = -q ] && shift
 case $1 in
 get) grep "^$2=" "$FAKE/uci" | cut -d= -f2- ;;
+del_list) grep -vxF "${2%%=*}=${2#*=}" "$FAKE/uci" > "$FAKE/uci.new"; mv "$FAKE/uci.new" "$FAKE/uci" ;;
 add_list) echo "${2%%=*}=${2#*=}" >> "$FAKE/uci"; echo "uci add_list $2" >> "$FAKE/log" ;;
 commit) echo "uci commit $2" >> "$FAKE/log" ;;
 esac
@@ -115,6 +116,14 @@ class InitTests(Base):
         self.run_fn("start_service")
         self.assertEqual((self.root / "crontab").read_text().count("hams-node-ssh-none refresh"), 1)
         self.assertIn("hams_node_fw.main.open=tcp:2022", (self.root / "uci").read_text())
+
+    def test_cleanup_removes_the_cron_line_and_the_firewall_opening_and_the_package_runs_it_on_removal(self):
+        self.run_fn("start_service")
+        (self.root / "crontab").write_text("0 1 * * * other\n" + (self.root / "crontab").read_text())
+        self.run_fn("cleanup")
+        self.assertEqual((self.root / "crontab").read_text(), "0 1 * * * other\n")
+        self.assertNotIn("tcp:2022", (self.root / "uci").read_text())
+        self.assertIn("ssh-none cleanup", (NODE / "pkg" / "hams-node-ssh-none.mk").read_text())
 
     def test_disabled_no_rf_address_or_no_node_key_starts_nothing(self):
         for over in ({"hams_node_ssh_none.main.enabled": "0"}, {"hams_node_fw.main.rf_iface": "eth9"}, {"nokey": 1, "hams_node_ssh_none.main.node_key": "/missing"}):
