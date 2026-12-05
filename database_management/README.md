@@ -126,7 +126,7 @@ One entry per anchor named in this document, read from the module code (`models/
 
 ### `COMM_vacuum_analyze` [@ANCHOR: COMM_vacuum_analyze]
 
-`DatabaseTableStat.action_vacuum_analyze(self)` (`@public_rpc`), the "Vacuum Analyze" button on the table-statistics list. It runs `VACUUM (ANALYZE) <table>` for each selected row that has a `table_name`, on a separate registry cursor taken out of transaction mode (a vacuum cannot run inside a transaction block). It uses Odoo's own database connection: no `vacuumdb` binary, no password, no `PG*` environment.
+`DatabaseTableStat.action_vacuum_analyze(self)` (`@public_rpc`), the "Vacuum Analyze" button on the table-statistics list. It runs `VACUUM (ANALYZE) <table>` for each selected row that has a `table_name`, on a connection of its own taken out of transaction mode (a vacuum cannot run inside a transaction block). It uses Odoo's own database connection: no `vacuumdb` binary, no password, no `PG*` environment.
 
 | Input | Detail |
 |---|---|

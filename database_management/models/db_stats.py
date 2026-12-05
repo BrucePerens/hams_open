@@ -10,6 +10,7 @@ from psycopg2 import sql
 from odoo import models, fields, api, _
 from odoo.exceptions import UserError, AccessError
 import odoo.tools.sql
+from odoo.sql_db import db_connect
 from odoo.addons.zero_sudo import public_rpc
 
 _logger = logging.getLogger(__name__)
@@ -69,10 +70,10 @@ class DatabaseTableStat(models.Model):
 
         try:
             # VACUUM cannot run inside a transaction block, and an Odoo cursor always opens one, so it runs on its own
-            # cursor taken out of transaction mode (as the Optimization Wizard does for ALTER SYSTEM). It uses Odoo's own
+            # connection of its own taken out of transaction mode (as Odoo's database service does for CREATE DATABASE). It uses Odoo's own
             # database connection, so it needs no vacuumdb binary, no password and no PG* environment; the Odoo role
             # owns its tables and may vacuum them.
-            with self.env.registry.cursor() as cr:
+            with db_connect(self.env.cr.dbname).cursor() as cr:
                 cr._cnx.autocommit = True
                 for name in table_names:
                     cr.execute(sql.SQL("VACUUM (ANALYZE) {}").format(sql.Identifier(name)))

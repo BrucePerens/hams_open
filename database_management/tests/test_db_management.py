@@ -9,6 +9,7 @@ from odoo.addons.zero_sudo.tests.common import HamsTransactionCase
 from odoo.exceptions import UserError
 from contextlib import contextmanager
 import psycopg2
+from odoo.sql_db import Cursor
 import odoo
 import logging
 
@@ -19,15 +20,18 @@ class TestDatabaseManagement(HamsTransactionCase):
     # Tests [@ANCHOR: database_management_db_stats_database_index_stat]
     # Tests [@ANCHOR: database_management_db_stats_database_table_stat]
     def _mock_cursor(self):
-        """Replace the registry cursor with a recorder. A real VACUUM cannot run inside the test transaction."""
-        mock_cr = MagicMock()
+        """Replace the vacuum connection with a recorder. A real VACUUM cannot run inside the test transaction."""
+        mock_cr = MagicMock(spec=Cursor)
         mock_cr._cnx = MagicMock(autocommit=False)
 
         @contextmanager
         def mock_cursor():
             yield mock_cr
 
-        self.safe_patch_object(self.env.registry, "cursor", side_effect=mock_cursor)
+        self.safe_patch(
+            "odoo.addons.database_management.models.db_stats.db_connect",
+            return_value=MagicMock(cursor=mock_cursor),
+        )
         return mock_cr
 
     def test_01_vacuum_analyze(self):
