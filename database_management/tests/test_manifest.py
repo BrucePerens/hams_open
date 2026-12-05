@@ -3,11 +3,13 @@
 
 # -*- coding: utf-8 -*-
 from odoo.modules.module import Manifest
-from odoo.tests.common import TransactionCase, tagged
+from odoo.tests.common import tagged
+
+from odoo.addons.zero_sudo.tests.common import HamsTransactionCase
 
 
 @tagged("post_install", "-at_install")
-class TestManifest(TransactionCase):
+class TestManifest(HamsTransactionCase):
     """The module is meant for every Odoo user, so its manifest describes it that way."""
 
     def setUp(self):
