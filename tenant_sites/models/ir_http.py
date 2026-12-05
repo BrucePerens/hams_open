@@ -120,6 +120,18 @@ class IrHttp(models.AbstractModel):
             return cls._tenant_refuse()
         return super()._match(path_info)
 
+    # [@ANCHOR: tenant_sites:tenant_sitemap_routing_map]
+    # Verified by [@ANCHOR: tenant_sites:test_tenant_sitemap_routing_map]
+    def routing_map(self, key=None):
+        """With the context key `tenant_sitemap`, the routing map's rules are only those a tenant host may answer.
+        Odoo's sitemap builder walks every rule and runs every module's URL generator (events, members, forum:
+        about 9,900 URLs), and a tenant sitemap then dropped them all again: the rebuild took 3 s. Without the
+        key this is Odoo's own map."""
+        routing_map = super().routing_map(key=key)
+        if not self.env.context.get("tenant_sitemap"):
+            return routing_map
+        return _TenantRules(routing_map)
+
     # [@ANCHOR: tenant_sites:COMM_route_module]
     # Verified by [@ANCHOR: tenant_sites:COMM_test_route_module]
     @classmethod
@@ -214,3 +226,16 @@ class IrHttp(models.AbstractModel):
             # of a site must never carry a Set-Cookie.
             response.headers.setlist("Set-Cookie", [])
             response.headers.setlist(PLAIN_MARKER, [])
+
+
+class _TenantRules:
+    """The part of a werkzeug routing map that the sitemap builder reads: its rules, cut down to tenant routes."""
+
+    def __init__(self, routing_map):
+        self._map = routing_map
+
+    def iter_rules(self):
+        for rule in self._map.iter_rules():
+            module_name = rule.endpoint.func.original_endpoint.__module__
+            if utils.tenant_path_allowed(rule.rule) and utils.tenant_module_allowed(rule.rule, module_name):
+                yield rule
