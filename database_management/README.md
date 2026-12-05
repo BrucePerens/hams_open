@@ -34,13 +34,12 @@ Models in this module are designed to be **logically global**. Since they monito
 
 *   **Input Validation:** The HA wizard parses node IP addresses with Python's `ipaddress` module, requires cluster and user names to match `^[a-zA-Z0-9_]+$`, requires etcd hosts as comma-separated `host:port` pairs, and requires a replication password of at least 8 characters with no characters that would break the generated YAML; the password is written as a double-quoted scalar so a number-like one (`00123456`) stays the string the operator was shown. `COMM_pg_ha_wizard`
 
-*   **Binary Safety:** Execution of external binaries (e.g., `vacuumdb`) is managed via `zero_sudo.security.utils._ensure_executable()`, which uses the binary found on `PATH` or, if there is none, asks `binary_downloader` to install it. `vacuumdb` runs without a shell and with a minimal environment (`PATH`, `PGPORT`, `PGUSER`, and `PGHOST` if set; no password: by default it uses the local socket with peer authentication, as the Odoo process does). `COMM_vacuum_analyze`
 *   **Access Control:** Model access rights are granted to the `database_management.group_database_management_manager` group ("Database Manager", listed under the "Database Management" privilege). Odoo's `base.group_system` (Settings) implies that group, and the **Database & SRE** menu is shown only to `base.group_system`.
 
 ### Components
 *   **Stat Views:** Native PostgreSQL statistics are exposed via Odoo models (`database.table.stat`, `database.index.stat`, `database.query.stat`, `database.activity`, `database.replication.stat`, `database.index.advisor`, `database.pg.setting`) using PostgreSQL views. `COMM_db_index_stats`
 
-*   **Vacuum Automation:** Manual `VACUUM ANALYZE` is triggered via `subprocess` calling `vacuumdb`, bypassing Odoo's transaction blocks to allow physical cleanup. `COMM_vacuum_analyze`
+*   **Vacuum Automation:** Manual `VACUUM (ANALYZE)` runs on a separate autocommit cursor of Odoo's own connection, outside Odoo's transaction block. `COMM_vacuum_analyze`
 
 *   **Configuration Management:** The Optimization Wizard `COMM_pg_optimize_wizard` writes to `postgresql.auto.conf` and reloads the configuration.
 
@@ -48,11 +47,7 @@ Models in this module are designed to be **logically global**. Since they monito
 
 ## 📦 External Dependencies
 
-This module requires the following external binaries or Python dependencies. Only `vacuumdb` is declared in `__manifest__.py`; the other three are needed only by the High Availability Orchestrator, which checks for them on the Odoo host before generating configuration:
-*   `vacuumdb`: PostgreSQL client application for cleaning databases.
-*   `patroni`: High availability solution for PostgreSQL.
-*   `pgbouncer`: Lightweight connection pooler for PostgreSQL.
-*   `etcd`: Distributed key-value store for Patroni.
+None on the Odoo host. Vacuum runs through Odoo's own database connection. Patroni, PgBouncer and etcd are installed on the database hosts by the administrator; the High Availability wizard only writes text for them.
 
 ---
 
@@ -68,7 +63,7 @@ User-facing documentation is available directly within the Knowledge module, whe
 The module includes an exhaustive test suite covering standard and integration scenarios:
 *   **Standard Tests:** Verify model logic, view rendering, and security constraints. `COMM_test_dba_view`
 
-*   **Integration Tests:** Simulate `vacuumdb` execution and HA configuration generation. `COMM_test_dba_cron`
+*   **Integration Tests:** Check the generated VACUUM statements and HA configuration generation. `COMM_test_dba_cron`
 
 *   **Security Tests:** Verify that only authorized users can access sensitive DBA tools and that standard users are isolated. `COMM_test_db_security`
 
@@ -82,7 +77,7 @@ The module includes an exhaustive test suite covering standard and integration s
 
 *   `COMM_db_terminate_backend`: Logic for killing active sessions.
 
-*   `COMM_vacuum_analyze`: Subprocess orchestration for `vacuumdb`.
+*   `COMM_vacuum_analyze`: Vacuum on its own cursor.
 
 *   `COMM_pg_optimize_wizard`: Hardware-based tuning calculations.
 
@@ -127,18 +122,17 @@ One entry per anchor named in this document, read from the module code (`models/
 | `state` | Selection | `input` then `generated`. |
 | `patroni_primary`, `patroni_secondary`, `pgbouncer_ini` | Text | Outputs, read-only. |
 
-**Steps:** `_validate_inputs()` (`COMM_pg_ha_wizard_validate_inputs`), then `_get_executable` for `patroni`, `pgbouncer` and `etcd`, then it fills the three outputs (node1 includes an `initdb` bootstrap section; PgBouncer listens on 6432 in transaction pool mode) and sets `state = generated`. **Returns** an `ir.actions.act_window` reopening the wizard. **Errors:** `UserError` from validation or a missing binary. The outputs contain the replication password in clear text, so they are shown only to Database Managers. Tests: `test_02_ha_wizard`, `test_02a_ha_wizard_password_not_predictable`, the `test_tdd_pg_config_yaml_injection*` set.
+**Steps:** `_validate_inputs()` (`COMM_pg_ha_wizard_validate_inputs`), then then it fills the three outputs (node1 includes an `initdb` bootstrap section; PgBouncer listens on 6432 in transaction pool mode) and sets `state = generated`. **Returns** an `ir.actions.act_window` reopening the wizard. **Errors:** `UserError` from validation or a missing binary. The outputs contain the replication password in clear text, so they are shown only to Database Managers. Tests: `test_02_ha_wizard`, `test_02a_ha_wizard_password_not_predictable`, the `test_tdd_pg_config_yaml_injection*` set.
 
 ### `COMM_vacuum_analyze` [@ANCHOR: COMM_vacuum_analyze]
 
-`DatabaseTableStat.action_vacuum_analyze(self)` (`@public_rpc`), the "Vacuum Analyze" button on the table-statistics list. It runs `vacuumdb -z -t <table> ... <dbname>` once for all selected rows that have a `table_name`, in a subprocess so the vacuum is outside the ORM transaction (a vacuum cannot run inside one).
+`DatabaseTableStat.action_vacuum_analyze(self)` (`@public_rpc`), the "Vacuum Analyze" button on the table-statistics list. It runs `VACUUM (ANALYZE) <table>` for each selected row that has a `table_name`, on a separate registry cursor taken out of transaction mode (a vacuum cannot run inside a transaction block). It uses Odoo's own database connection: no `vacuumdb` binary, no password, no `PG*` environment.
 
 | Input | Detail |
 |---|---|
 | `self` | One or more `database.table.stat` records; rows without a table name are ignored. |
-| environment | Built minimally (ADR 0044): `PATH`, `PGPORT` (default 5432), `PGUSER` (default `odoo`) and `PGHOST` only if set. No password is passed: with `PGHOST` unset `vacuumdb` uses the local socket and peer authentication. |
 
-**Returns:** `True` (also when nothing was selected). **Errors:** `UserError` with the stderr text when `vacuumdb` exits non-zero, "timed out" after 600 seconds, or on `OSError`. **Safety:** `shell=False`, table names go as separate argv items, the binary comes from `COMM_db_table_stat_get_executable`. Blocking for up to ten minutes, so it holds a web worker. Idempotent and safe to repeat. Tests: `test_01_vacuum_analyze`, `test_01a_vacuum_uses_the_local_socket_and_never_a_password`, `test_01b_vacuum_analyze_failures`.
+**Returns:** `True` (also when nothing was selected). **Errors:** `UserError` with the database message when a statement fails (for example the role does not own the table). **Safety:** table names are quoted with `psycopg2.sql.Identifier`. Idempotent and safe to repeat. Tests: `test_01_vacuum_analyze`, `test_01c_vacuum_analyze_failure_is_a_user_error`.
 
 ### `COMM_db_index_stats` [@ANCHOR: COMM_db_index_stats]
 

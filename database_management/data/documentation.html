@@ -23,7 +23,7 @@
     <ol>
         <li>Select the tables you wish to clean in the list view.</li>
         <li>Click <strong>Vacuum Analyze Selected</strong>. This triggers the PostgreSQL <code>VACUUM ANALYZE</code> command, which removes dead tuples and updates optimizer statistics.
-            <br/><em>Performance Note:</em> The system automatically batches these requests to minimize overhead: all selected tables are cleaned by a single <code>vacuumdb</code> run. If that run fails or takes longer than 10 minutes, an error message is shown.</li>
+            <br/><em>Performance Note:</em> The system automatically batches these requests to minimize overhead: the tables are vacuumed one after another on a separate database connection. If a statement fails, an error message is shown.</li>
     </ol>
 
     <!-- [@ANCHOR: COMM_db_index_advisor] -->

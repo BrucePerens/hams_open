@@ -10,9 +10,6 @@
     "category": "Ham Radio",
     "license": "AGPL-3",
     "version": "1.1",
-        "external_dependencies": {
-        "bin": ["vacuumdb"],
-    },
     "depends": [
         "base",
         "mail",
