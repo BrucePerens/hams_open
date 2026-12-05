@@ -27,6 +27,7 @@ It needs no other Odoo module than base and web_tour. See README.md for the Post
     "version": "1.1",
     "depends": [
         "base",
+        "mail",
         "zero_sudo",
         "binary_downloader",
         "pager_duty",
