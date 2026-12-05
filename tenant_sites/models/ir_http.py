@@ -12,6 +12,7 @@ or a one-word name (this machine's daemons calling the JSON-2 API, the test harn
 an SSH tunnel, and cloudflared's own simulator in the tests) is always `main`."""
 
 import logging
+from types import SimpleNamespace
 
 from werkzeug.exceptions import MethodNotAllowed, NotFound
 from werkzeug.wrappers import Response
@@ -130,7 +131,8 @@ class IrHttp(models.AbstractModel):
         routing_map = super().routing_map(key=key)
         if not self.env.context.get("tenant_sitemap"):
             return routing_map
-        return _TenantRules(routing_map)
+        # the sitemap builder reads only iter_rules()
+        return SimpleNamespace(iter_rules=lambda: _tenant_rules(routing_map))
 
     # [@ANCHOR: tenant_sites:COMM_route_module]
     # Verified by [@ANCHOR: tenant_sites:COMM_test_route_module]
@@ -228,14 +230,12 @@ class IrHttp(models.AbstractModel):
             response.headers.setlist(PLAIN_MARKER, [])
 
 
-class _TenantRules:
-    """The part of a werkzeug routing map that the sitemap builder reads: its rules, cut down to tenant routes."""
 
-    def __init__(self, routing_map):
-        self._map = routing_map
-
-    def iter_rules(self):
-        for rule in self._map.iter_rules():
-            module_name = rule.endpoint.func.original_endpoint.__module__
-            if utils.tenant_path_allowed(rule.rule) and utils.tenant_module_allowed(rule.rule, module_name):
-                yield rule
+# [@ANCHOR: tenant_sites:tenant_sitemap_rules]
+# Verified by [@ANCHOR: tenant_sites:test_tenant_sitemap_routing_map]
+def _tenant_rules(routing_map):
+    """The rules of a werkzeug routing map that a tenant host may answer."""
+    for rule in routing_map.iter_rules():
+        module_name = rule.endpoint.func.original_endpoint.__module__
+        if utils.tenant_path_allowed(rule.rule) and utils.tenant_module_allowed(rule.rule, module_name):
+            yield rule

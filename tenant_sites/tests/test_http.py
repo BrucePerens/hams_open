@@ -339,6 +339,7 @@ class TestTenantSitesHttp(HamsHttpCase):
     # [@ANCHOR: tenant_sites:test_tenant_sitemap_routing_map]
     def test_tenant_sitemap_builder_sees_only_tenant_routes(self):
         # Tests [@ANCHOR: tenant_sites:tenant_sitemap_routing_map]
+        # Tests [@ANCHOR: tenant_sites:tenant_sitemap_rules]
         # perens.com's sitemap rebuild took 3 s because Odoo ran every module's URL generator and the result was
         # then filtered; the builder must not see those routes at all.
         ir_http = self.env["ir.http"]
