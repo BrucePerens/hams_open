@@ -5,7 +5,7 @@ see_also: [instruments/ch347/spi-i2c, instruments/ch347/overview]
 tools: [bench_ch347_spi_transfer]
 instrument: ch347
 tier: read_config
-verified: fixtures only
+verified: measured on the unit (Waveshare USB TO UART/I2C/SPI/JTAG board, CH347T, switches in M1, bcdDevice 4.41), 2026-12-04
 ---
 
 # bench_ch347_spi_transfer
@@ -15,6 +15,8 @@ Configures the SPI engine (mode, clock divisor), asserts chip select, writes `tx
 ## Arguments
 
 <!-- arguments -->
+
+`full_duplex: true` clocks `tx_hex` out and returns one received byte per byte sent (give no `rx_len`); with MOSI jumpered to MISO the bytes come back. An unknown argument name is refused (not ignored), and a call with neither `tx_hex` nor `rx_len` is refused.
 
 Returns `tx_bytes`, `rx_bytes`, `rx_hex`, `cs`, `mode`, `clock_div`. `clock_div` is a divisor code 0 to 7 (higher is slower); the actual clock is not read back.
 
@@ -27,3 +29,7 @@ Returns `tx_bytes`, `rx_bytes`, `rx_hex`, `cs`, `mode`, `clock_div`. `clock_div`
 ## Example
 
 `{"tx_hex":"9f","rx_len":3}` against a flash chip returns `{"rx_hex":"ef4017", ...}` (simulated chip in the tests).
+
+## What was measured
+
+Measured on the unit with nothing wired: `tx_hex` 9f with `rx_len` 3 returned `ffffff` (MISO floating high), and a full-duplex transfer of four bytes returned four bytes; chip select returned high. The echo of MOSI on MISO was not measured (no jumper), and no SPI device was attached.

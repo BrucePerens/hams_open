@@ -5,12 +5,12 @@ see_also: [instruments/ch347/spi-i2c, instruments/ch347/overview]
 tools: [bench_ch347_i2c_read]
 instrument: ch347
 tier: read_config
-verified: fixtures only
+verified: measured on the unit (Waveshare USB TO UART/I2C/SPI/JTAG board, CH347T, switches in M1, bcdDevice 4.41), 2026-12-04
 ---
 
 # bench_ch347_i2c_read
 
-Optionally writes `reg_hex` (at most 4 bytes), then reads `n` bytes. NOT verified on the unit.
+Optionally writes `reg_hex` (at most 4 bytes), then reads `n` bytes. Only the not-acknowledged path is measured on the unit.
 
 ## Arguments
 
@@ -27,3 +27,7 @@ Returns `acknowledged`, `rx_hex`, `rx_bytes`. An address that does not acknowled
 ## Example
 
 `{"addr":80,"n":4,"reg_hex":"00"}` returns `{"acknowledged":true,"rx_hex":"00010203"}` (simulated).
+
+## What was measured
+
+Measured on the unit with nothing wired: an absent device gives `acknowledged: false`. A read from a present device was not measured.

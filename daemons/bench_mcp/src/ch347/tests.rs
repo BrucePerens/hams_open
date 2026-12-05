@@ -47,20 +47,57 @@ impl Vendor for Sim {
                     self.out.push_back(p);
                 }
             }
-            0xAA => {
-                let s = &d[3..];
-                // The simulated stream: SET, STA, OUT(len) addr [data], then STO or IN.
-                let addr = s[3] >> 1;
-                let present = addr == 0x50;
-                let outn = (s[2] & 0x1f) as usize;
-                let mut pl = vec![u8::from(present); outn];
-                if s[3] & 1 == 1 && present {
-                    let n = (s[4] & 0x3f) as usize;
-                    pl.extend((0..n).map(|i| i as u8));
-                }
-                let mut p = vec![0xAA, pl.len() as u8, 0];
-                p.extend(pl);
+            0xC2 => {
+                // MOSI wired to MISO: every byte comes back.
+                let mut p = vec![0xC2, d[1], d[2]];
+                p.extend_from_slice(&d[3..]);
                 self.out.push_back(p);
+            }
+            0xAA => {
+                if d[1] & 0xF0 == 0x60 {
+                    return Ok(()); // speed set: no answer
+                }
+                // A frame is 0xAA, the stream, 0x00. Simulated device at 0x50: OUT bytes are acknowledged when the
+                // address matches; IN bytes count up from 0.
+                let s = &d[1..d.len() - 1];
+                let (mut i, mut present, mut first, mut count) = (0, false, true, 0u8);
+                let mut acks = vec![];
+                let mut data = vec![];
+                while i < s.len() {
+                    match s[i] {
+                        0x74 => {
+                            first = true;
+                            i += 1;
+                        }
+                        0x75 => i += 1,
+                        op if op & 0xC0 == 0x80 => {
+                            let n = (op & 0x3f) as usize;
+                            for (j, b) in s[i + 1..i + 1 + n].iter().enumerate() {
+                                if j == 0 && first {
+                                    present = b >> 1 == 0x50;
+                                    first = false;
+                                }
+                                acks.push(u8::from(present));
+                            }
+                            i += 1 + n;
+                        }
+                        op if op & 0xC0 == 0xC0 => {
+                            let n = (op & 0x3f).max(1);
+                            if present {
+                                for _ in 0..n {
+                                    data.push(count);
+                                    count += 1;
+                                }
+                            } else {
+                                data.extend(std::iter::repeat_n(0xff, n as usize));
+                            }
+                            i += 1;
+                        }
+                        _ => return Err("bad stream".into()),
+                    }
+                }
+                acks.extend(data);
+                self.out.push_back(acks);
             }
             _ => return Err("bad command".into()),
         }
@@ -400,7 +437,14 @@ fn spi_reads_a_jedec_id_releases_chip_select_and_refuses_the_wrong_mode_with_the
     // Wrong mode: M0 has no SPI.
     let t0 = TestDir::new("ch347_spi_m0");
     let r0 = tree(&t0, "55da", &["ttyACM0", "ttyACM1"]);
-    let e = call_with(&r0, &ov, &insts, "bench_ch347_spi_transfer", &json!({})).unwrap_err();
+    let e = call_with(
+        &r0,
+        &ov,
+        &insts,
+        "bench_ch347_spi_transfer",
+        &json!({"tx_hex": "9f"}),
+    )
+    .unwrap_err();
     assert!(
         e.contains("mode M1")
             && e.contains("switch 1 OFF, switch 2 ON")
@@ -416,7 +460,6 @@ fn spi_reads_a_jedec_id_releases_chip_select_and_refuses_the_wrong_mode_with_the
 // Tests [@ANCHOR: ch347_i2c_read_stream]
 // Tests [@ANCHOR: ch347_i2c_write_stream]
 // Tests [@ANCHOR: ch347_i2c_frame]
-// Tests [@ANCHOR: ch347_i2c_payload]
 // Tests [@ANCHOR: ch347_i2c_speed]
 // Tests [@ANCHOR: ch347_addr_arg]
 // Tests [@ANCHOR: ch347_speed_arg]
@@ -436,7 +479,6 @@ fn i2c_scan_read_and_write_against_a_simulated_device_at_0x50() {
     )
     .unwrap();
     assert_eq!(v["addresses"], json!([0x50]));
-    assert_eq!(v["verified_on_hardware"], false);
     let v = call_with(
         &r,
         &ov,
@@ -512,5 +554,52 @@ fn the_real_opener_refuses_an_address_that_is_not_on_the_bus() {
     assert!(
         e.contains("no longer on the bus") || e.contains("libusb"),
         "{e}"
+    );
+}
+
+// Tests [@ANCHOR: ch347_spi_duplex]
+// Tests [@ANCHOR: ch347_unknown_args]
+// Tests [@ANCHOR: ch347_i2c_set_speed]
+// Tests [@ANCHOR: ch347_i2c_answer]
+#[test]
+fn spi_full_duplex_returns_what_was_clocked_and_unknown_or_empty_arguments_are_errors() {
+    let t = TestDir::new("ch347_spi_dup");
+    let r = tree(&t, "55db", &["ttyACM0"]);
+    let log: Log = Default::default();
+    let ov = sim(log.clone());
+    let insts = bench("read_config");
+    let v = call_with(
+        &r,
+        &ov,
+        &insts,
+        "bench_ch347_spi_transfer",
+        &json!({"tx_hex": "9f000000", "full_duplex": true}),
+    )
+    .unwrap();
+    assert_eq!(v["tx_bytes"], 4);
+    assert_eq!(v["rx_hex"], "9f000000");
+    // The misspelt name that once did nothing, an empty call, and bad duplex use.
+    for bad in [
+        json!({"data_hex": "9f000000"}),
+        json!({}),
+        json!({"tx_hex": "9f", "rx_len": 1, "full_duplex": true}),
+        json!({"rx_len": 2, "full_duplex": true}),
+        json!({"full_duplex": "yes", "tx_hex": "9f"}),
+    ] {
+        let e = call_with(&r, &ov, &insts, "bench_ch347_spi_transfer", &bad).unwrap_err();
+        assert!(!e.is_empty(), "{bad}");
+    }
+    let e = call_with(
+        &r,
+        &ov,
+        &insts,
+        "bench_ch347_spi_transfer",
+        &json!({"data_hex": "9f"}),
+    )
+    .unwrap_err();
+    assert!(e.contains("data_hex") && e.contains("tx_hex"), "{e}");
+    assert!(
+        log.borrow().iter().all(|p| p[0] != 0xC4),
+        "nothing may have been sent for refused calls"
     );
 }
