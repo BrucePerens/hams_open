@@ -2,7 +2,7 @@
 title: CH347 overview and mode table
 summary: The four Waveshare modes M0 to M3 with DIP switch positions, USB product ids, functions and header pins, and the tools.
 see_also: [instruments/ch347/setup, instruments/ch347/limits, concepts/safety-tiers]
-tools: [bench_ch347_status, bench_ch347_uart_transact]
+tools: [bench_ch347_status, bench_ch347_uart_transact, bench_ch347_spi_transfer, bench_ch347_i2c_scan, bench_ch347_i2c_read, bench_ch347_i2c_write]
 instrument: ch347
 verified: measured on the unit (Waveshare USB TO UART/I2C/SPI/JTAG board, CH347T, switches in M0, bcdDevice 4.41), 2026-12-04
 ---
@@ -35,5 +35,7 @@ Serial port numbering in the tools follows the kernel order: in M0 port 0 is the
 |---|---|---|
 | [bench_ch347_status](tools/bench_ch347_status) | read_only | finds the adapter, reports the mode from the product id, the serial ports, and for each function whether it exists or the instruction to give the operator; `need` asks about one function |
 | [bench_ch347_uart_transact](tools/bench_ch347_uart_transact) | read_config | open a serial port at a baud rate, optionally send bytes, collect what arrives |
+| [bench_ch347_spi_transfer](tools/bench_ch347_spi_transfer) | read_config | SPI: chip select, send, read (M1) |
+| [bench_ch347_i2c_scan](tools/bench_ch347_i2c_scan), [_read](tools/bench_ch347_i2c_read), [_write](tools/bench_ch347_i2c_write) | read_config | I2C scan, read, write (M1; not verified on the unit) |
 
-Not yet driven by this build: I2C, SPI (M1) and JTAG (M3). The Debian openocd (0.12.0) has no CH347 adapter, so JTAG needs a newer openocd. When a function is missing in the current mode the answer carries `operator_instruction`: relay it to the operator word for word, wait for them to say it is done, then call `bench_ch347_status` again (it re-reads the USB tree on every call).
+I2C and SPI (M1) are driven through libusb (see [SPI and I2C](instruments/ch347/spi-i2c)); JTAG (M3) is not. The Debian openocd (0.12.0) has no CH347 adapter, so JTAG needs a newer openocd. When a function is missing in the current mode the answer carries `operator_instruction`: relay it to the operator word for word, wait for them to say it is done, then call `bench_ch347_status` again (it re-reads the USB tree on every call).

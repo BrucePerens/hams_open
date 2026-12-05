@@ -1,8 +1,90 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+use super::vendor::Vendor;
 use super::*;
 use crate::testdir::TestDir;
 use std::fs;
 use std::os::fd::FromRawFd;
+
+fn nv(_: &Found) -> Result<Box<dyn Vendor>, String> {
+    Err("no vendor interface in this test".into())
+}
+
+/// A simulated chip: a SPI flash that answers 0x9f with a JEDEC id, and an I2C device at 0x50 holding bytes 0..; it records
+/// every packet and whether chip select ended high.
+struct Sim {
+    out: std::collections::VecDeque<Vec<u8>>,
+    cs_low: bool,
+    sent: Vec<u8>,
+    spi_pending: Vec<u8>,
+    log: std::rc::Rc<std::cell::RefCell<Vec<Vec<u8>>>>,
+}
+
+impl Vendor for Sim {
+    fn write(&mut self, d: &[u8]) -> Result<(), String> {
+        self.log.borrow_mut().push(d.to_vec());
+        match d[0] {
+            0xC0 => self.out.push_back(d.to_vec()),
+            0xC1 => self.cs_low = d[3] == 0x80,
+            0xC4 => {
+                self.spi_pending.extend_from_slice(&d[3..]);
+                self.out.push_back(vec![0xC4, 1, 0, 0]);
+            }
+            0xC3 => {
+                let n = u32::from_le_bytes([d[3], d[4], d[5], d[6]]) as usize;
+                let id = [0xef, 0x40, 0x17];
+                let data: Vec<u8> = (0..n)
+                    .map(|i| {
+                        if self.spi_pending == [0x9f] {
+                            id[i % 3]
+                        } else {
+                            0xff
+                        }
+                    })
+                    .collect();
+                for c in data.chunks(100) {
+                    let mut p = vec![0xC3, c.len() as u8, 0];
+                    p.extend_from_slice(c);
+                    self.out.push_back(p);
+                }
+            }
+            0xAA => {
+                let s = &d[3..];
+                // The simulated stream: SET, STA, OUT(len) addr [data], then STO or IN.
+                let addr = s[3] >> 1;
+                let present = addr == 0x50;
+                let outn = (s[2] & 0x1f) as usize;
+                let mut pl = vec![u8::from(present); outn];
+                if s[3] & 1 == 1 && present {
+                    let n = (s[4] & 0x3f) as usize;
+                    pl.extend((0..n).map(|i| i as u8));
+                }
+                let mut p = vec![0xAA, pl.len() as u8, 0];
+                p.extend(pl);
+                self.out.push_back(p);
+            }
+            _ => return Err("bad command".into()),
+        }
+        let _ = &self.sent;
+        Ok(())
+    }
+    fn read(&mut self, _: usize) -> Result<Vec<u8>, String> {
+        self.out.pop_front().ok_or_else(|| "timeout".to_string())
+    }
+}
+
+type Log = std::rc::Rc<std::cell::RefCell<Vec<Vec<u8>>>>;
+
+fn sim(log: Log) -> impl Fn(&Found) -> Result<Box<dyn Vendor>, String> {
+    move |_| {
+        Ok(Box::new(Sim {
+            out: Default::default(),
+            cs_low: false,
+            sent: vec![],
+            spi_pending: vec![],
+            log: log.clone(),
+        }) as Box<dyn Vendor>)
+    }
+}
 
 fn bench(tier: &str) -> Vec<Instrument> {
     crate::config::parse(&format!(
@@ -79,7 +161,14 @@ fn mode_zero_reports_two_uarts_and_tells_the_operator_how_to_get_i2c_spi_and_jta
     for n in ["ttyACM0", "ttyACM1"] {
         fs::write(r.dev.join(n), "").unwrap();
     }
-    let v = call_with(&r, &bench("read_only"), "bench_ch347_status", &json!({})).unwrap();
+    let v = call_with(
+        &r,
+        &nv,
+        &bench("read_only"),
+        "bench_ch347_status",
+        &json!({}),
+    )
+    .unwrap();
     let d = &v["devices"][0];
     assert_eq!(d["vid_pid"], "1a86:55da");
     assert_eq!(d["mode"], "M0");
@@ -109,6 +198,7 @@ fn mode_zero_reports_two_uarts_and_tells_the_operator_how_to_get_i2c_spi_and_jta
     // `need` asks for one function and gets ready or the instruction.
     let v = call_with(
         &r,
+        &nv,
         &bench("read_only"),
         "bench_ch347_status",
         &json!({"need": "spi"}),
@@ -117,6 +207,7 @@ fn mode_zero_reports_two_uarts_and_tells_the_operator_how_to_get_i2c_spi_and_jta
     assert_eq!(v["devices"][0]["need"]["ready"], false);
     let v = call_with(
         &r,
+        &nv,
         &bench("read_only"),
         "bench_ch347_status",
         &json!({"need": "uart2"}),
@@ -125,6 +216,7 @@ fn mode_zero_reports_two_uarts_and_tells_the_operator_how_to_get_i2c_spi_and_jta
     assert_eq!(v["devices"][0]["need"]["ready"], true);
     assert!(call_with(
         &r,
+        &nv,
         &bench("read_only"),
         "bench_ch347_status",
         &json!({"need": "gpio"})
@@ -133,6 +225,7 @@ fn mode_zero_reports_two_uarts_and_tells_the_operator_how_to_get_i2c_spi_and_jta
     // Tier gate and listing.
     assert!(call_with(
         &r,
+        &nv,
         &bench("read_only"),
         "bench_ch347_uart_transact",
         &json!({})
@@ -140,8 +233,8 @@ fn mode_zero_reports_two_uarts_and_tells_the_operator_how_to_get_i2c_spi_and_jta
     .unwrap_err()
     .contains("tier"));
     assert_eq!(tool_defs(&bench("read_only")).len(), 1);
-    assert_eq!(tool_defs(&bench("read_config")).len(), 2);
-    assert!(call_with(&r, &bench("full"), "nope", &json!({})).is_err());
+    assert_eq!(tool_defs(&bench("read_config")).len(), 6);
+    assert!(call_with(&r, &nv, &bench("full"), "nope", &json!({})).is_err());
 }
 
 // Tests [@ANCHOR: ch347_operator_instruction]
@@ -195,6 +288,7 @@ fn uart_loopback_on_a_pty_and_every_refusal_names_what_to_do() {
     let insts = bench("read_config");
     let v = call_with(
         &r,
+        &nv,
         &insts,
         "bench_ch347_uart_transact",
         &json!({"data_hex": "48 69 0d", "baud": 9600, "read_ms": 300}),
@@ -206,6 +300,7 @@ fn uart_loopback_on_a_pty_and_every_refusal_names_what_to_do() {
     // Read-only window with nothing sent.
     let v = call_with(
         &r,
+        &nv,
         &insts,
         "bench_ch347_uart_transact",
         &json!({"read_ms": 0}),
@@ -221,7 +316,7 @@ fn uart_loopback_on_a_pty_and_every_refusal_names_what_to_do() {
         json!({"max_bytes": 0}),
     ] {
         assert!(
-            call_with(&r, &insts, "bench_ch347_uart_transact", &bad).is_err(),
+            call_with(&r, &nv, &insts, "bench_ch347_uart_transact", &bad).is_err(),
             "{bad}"
         );
     }
@@ -234,6 +329,7 @@ fn a_missing_port_in_this_mode_carries_the_operator_instruction() {
     fs::write(r.dev.join("ttyACM0"), "").unwrap();
     let e = call_with(
         &r,
+        &nv,
         &bench("read_config"),
         "bench_ch347_uart_transact",
         &json!({"port": 1}),
@@ -249,10 +345,169 @@ fn a_missing_port_in_this_mode_carries_the_operator_instruction() {
     let r = tree(&t2, "55dc", &[]);
     let e = call_with(
         &r,
+        &nv,
         &bench("read_config"),
         "bench_ch347_uart_transact",
         &json!({}),
     )
     .unwrap_err();
     assert!(e.contains("mode M0"), "{e}");
+}
+
+// Tests [@ANCHOR: ch347_open_vendor]
+// Tests [@ANCHOR: ch347_spi]
+// Tests [@ANCHOR: ch347_spi_transfer]
+// Tests [@ANCHOR: ch347_spi_body]
+// Tests [@ANCHOR: ch347_spi_cfg_packet]
+// Tests [@ANCHOR: ch347_cs_packet]
+// Tests [@ANCHOR: ch347_opt_hex]
+// Tests [@ANCHOR: ch347_hexs]
+#[test]
+fn spi_reads_a_jedec_id_releases_chip_select_and_refuses_the_wrong_mode_with_the_instruction() {
+    let t = TestDir::new("ch347_spi");
+    let r = tree(&t, "55db", &["ttyACM0"]);
+    let log: Log = Default::default();
+    let ov = sim(log.clone());
+    let insts = bench("read_config");
+    let v = call_with(
+        &r,
+        &ov,
+        &insts,
+        "bench_ch347_spi_transfer",
+        &json!({"tx_hex": "9f", "rx_len": 3, "mode": 3, "clock_div": 5}),
+    )
+    .unwrap();
+    assert_eq!(v["rx_hex"], "ef4017");
+    let l = log.borrow();
+    assert_eq!(l[0][0], 0xC0);
+    assert_eq!(l[0][15], 5 << 3);
+    assert_eq!((l[0][9], l[0][11]), (2, 1));
+    assert_eq!(l.last().unwrap()[0], 0xC1);
+    assert_eq!(l.last().unwrap()[3], 0xC0, "chip select ends high");
+    drop(l);
+    for bad in [
+        json!({"cs": 2}),
+        json!({"mode": 4}),
+        json!({"clock_div": 8}),
+        json!({"rx_len": 70000}),
+        json!({"tx_hex": "xyz"}),
+    ] {
+        assert!(
+            call_with(&r, &ov, &insts, "bench_ch347_spi_transfer", &bad).is_err(),
+            "{bad}"
+        );
+    }
+    // Wrong mode: M0 has no SPI.
+    let t0 = TestDir::new("ch347_spi_m0");
+    let r0 = tree(&t0, "55da", &["ttyACM0", "ttyACM1"]);
+    let e = call_with(&r0, &ov, &insts, "bench_ch347_spi_transfer", &json!({})).unwrap_err();
+    assert!(
+        e.contains("mode M1")
+            && e.contains("switch 1 OFF, switch 2 ON")
+            && e.contains("bench_ch347_status"),
+        "{e}"
+    );
+}
+
+// Tests [@ANCHOR: ch347_i2c]
+// Tests [@ANCHOR: ch347_i2c_scan]
+// Tests [@ANCHOR: ch347_i2c_read]
+// Tests [@ANCHOR: ch347_i2c_write]
+// Tests [@ANCHOR: ch347_i2c_read_stream]
+// Tests [@ANCHOR: ch347_i2c_write_stream]
+// Tests [@ANCHOR: ch347_i2c_frame]
+// Tests [@ANCHOR: ch347_i2c_payload]
+// Tests [@ANCHOR: ch347_i2c_speed]
+// Tests [@ANCHOR: ch347_addr_arg]
+// Tests [@ANCHOR: ch347_speed_arg]
+#[test]
+fn i2c_scan_read_and_write_against_a_simulated_device_at_0x50() {
+    let t = TestDir::new("ch347_i2c");
+    let r = tree(&t, "55db", &["ttyACM0"]);
+    let log: Log = Default::default();
+    let ov = sim(log.clone());
+    let insts = bench("read_config");
+    let v = call_with(
+        &r,
+        &ov,
+        &insts,
+        "bench_ch347_i2c_scan",
+        &json!({"speed_hz": 400000}),
+    )
+    .unwrap();
+    assert_eq!(v["addresses"], json!([0x50]));
+    assert_eq!(v["verified_on_hardware"], false);
+    let v = call_with(
+        &r,
+        &ov,
+        &insts,
+        "bench_ch347_i2c_read",
+        &json!({"addr": 0x50, "n": 4, "reg_hex": "00"}),
+    )
+    .unwrap();
+    assert_eq!(v["rx_hex"], "00010203");
+    let v = call_with(
+        &r,
+        &ov,
+        &insts,
+        "bench_ch347_i2c_read",
+        &json!({"addr": 0x51, "n": 1}),
+    )
+    .unwrap();
+    assert_eq!(v["acknowledged"], false);
+    let v = call_with(
+        &r,
+        &ov,
+        &insts,
+        "bench_ch347_i2c_write",
+        &json!({"addr": 0x50, "data_hex": "0011"}),
+    )
+    .unwrap();
+    assert_eq!(v["acknowledged"], true);
+    let v = call_with(
+        &r,
+        &ov,
+        &insts,
+        "bench_ch347_i2c_write",
+        &json!({"addr": 0x20, "data_hex": "00"}),
+    )
+    .unwrap();
+    assert_eq!(v["acknowledged"], false);
+    for (tool, bad) in [
+        ("bench_ch347_i2c_read", json!({"addr": 3, "n": 1})),
+        ("bench_ch347_i2c_read", json!({"addr": 0x50})),
+        ("bench_ch347_i2c_read", json!({"addr": 0x50, "n": 31})),
+        ("bench_ch347_i2c_write", json!({"addr": 0x50})),
+        (
+            "bench_ch347_i2c_write",
+            json!({"addr": 0x50, "data_hex": ""}),
+        ),
+        ("bench_ch347_i2c_scan", json!({"speed_hz": 123})),
+    ] {
+        assert!(
+            call_with(&r, &ov, &insts, tool, &bad).is_err(),
+            "{tool} {bad}"
+        );
+    }
+    let t0 = TestDir::new("ch347_i2c_m3");
+    let r3 = tree(&t0, "55dd", &["ttyACM0"]);
+    let e = call_with(&r3, &ov, &insts, "bench_ch347_i2c_scan", &json!({})).unwrap_err();
+    assert!(e.contains("mode M1"), "{e}");
+}
+
+// Tests [@ANCHOR: ch347_open_usb]
+#[test]
+fn the_real_opener_refuses_an_address_that_is_not_on_the_bus() {
+    let f = Found {
+        usb_path: "9-9".into(),
+        mode: MODES[1],
+        ttys: vec![],
+        bus: 250,
+        address: 250,
+    };
+    let e = vendor::open_usb(&f).err().unwrap();
+    assert!(
+        e.contains("no longer on the bus") || e.contains("libusb"),
+        "{e}"
+    );
 }

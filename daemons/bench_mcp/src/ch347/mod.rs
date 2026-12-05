@@ -10,6 +10,7 @@
 
 #[cfg(test)]
 mod tests;
+pub mod vendor;
 
 use crate::config::{Instrument, Kind, Tier};
 use crate::link::{Port, Serial};
@@ -157,6 +158,9 @@ pub struct Found {
     pub mode: Mode,
     /// Serial device names (`ttyACM0`), in interface order.
     pub ttys: Vec<String>,
+    /// USB bus number and device address (from sysfs), for the libusb transport; 0 when unreadable.
+    pub bus: u8,
+    pub address: u8,
 }
 
 /// The two directories the driver reads, so the tests can use a fake tree.
@@ -196,6 +200,34 @@ pub const SPECS: &[Spec] = &[
         desc: "CH347 UART: opens serial `port` (0 or 1, default 0; port 1 exists only in mode M0) at `baud` (default 115200, 8N1, no flow control), optionally writes `data_hex` (at most 65536 bytes), then collects what arrives for `read_ms` milliseconds (0 to 5000, default 200, at most `max_bytes`, default 4096). Returns tx_bytes, rx_hex and rx_text. With TX wired to RX it reads back what it sent. Never wired to a radio by this driver; the owner connects the target.",
         props: r#"{"instrument":{"type":"string"},"port":{"type":"integer","description":"0 or 1, default 0"},"baud":{"type":"integer","description":"1200 to 4000000 from the standard list, default 115200"},"data_hex":{"type":"string","description":"bytes to send, hex digits, default none"},"read_ms":{"type":"integer","description":"read window in ms, 0 to 5000, default 200"},"max_bytes":{"type":"integer","description":"most bytes to return, 1 to 65536, default 4096"}}"#,
         required: &[],
+    },
+    Spec {
+        name: "bench_ch347_spi_transfer",
+        tier: Tier::ReadConfig,
+        desc: "CH347 SPI master (needs mode M1: switch 1 OFF, switch 2 ON, then replug; otherwise the answer is the operator instruction): chip select `cs` low, sends `tx_hex` (at most 4096 bytes), reads `rx_len` bytes (0 to 65536), chip select high again even on error. SPI `mode` 0 to 3 (default 0), `clock_div` 0 to 7 (default 4; higher is slower). SPI header pins: VCC SDO SCK CS1 / GND SDI CS0 NC. Example: JEDEC id of a flash chip is tx_hex 9f, rx_len 3. Never connect a radio.",
+        props: r#"{"instrument":{"type":"string"},"tx_hex":{"type":"string","description":"bytes to send, hex, default none"},"rx_len":{"type":"integer","description":"bytes to read after sending, 0 to 65536, default 0"},"cs":{"type":"integer","description":"chip select 0 or 1, default 0"},"mode":{"type":"integer","description":"SPI mode 0 to 3, default 0"},"clock_div":{"type":"integer","description":"clock divisor code 0 to 7, default 4"}}"#,
+        required: &[],
+    },
+    Spec {
+        name: "bench_ch347_i2c_scan",
+        tier: Tier::ReadConfig,
+        desc: "CH347 I2C master (needs mode M1: switch 1 OFF, switch 2 ON, then replug; otherwise the answer is the operator instruction): writes each address 0x08 to 0x77 with no data and lists the ones that acknowledge. `speed_hz` 20000, 100000 (default), 400000 or 750000. I2C header pins: VCC SCL / GND SDA. NOT yet verified on the unit.",
+        props: r#"{"instrument":{"type":"string"},"speed_hz":{"type":"integer","description":"20000, 100000, 400000 or 750000; default 100000"}}"#,
+        required: &[],
+    },
+    Spec {
+        name: "bench_ch347_i2c_read",
+        tier: Tier::ReadConfig,
+        desc: "CH347 I2C: reads `n` bytes (1 to 30) from 7-bit `addr`. With `reg_hex` (at most 4 bytes) it first writes those bytes (a register pointer) and then reads. Needs mode M1 (see bench_ch347_status). NOT yet verified on the unit.",
+        props: r#"{"instrument":{"type":"string"},"addr":{"type":"integer","description":"7-bit address 8 to 119"},"n":{"type":"integer","description":"bytes to read, 1 to 30"},"reg_hex":{"type":"string","description":"bytes written first, hex, default none"},"speed_hz":{"type":"integer","description":"default 100000"}}"#,
+        required: &["addr", "n"],
+    },
+    Spec {
+        name: "bench_ch347_i2c_write",
+        tier: Tier::ReadConfig,
+        desc: "CH347 I2C: writes `data_hex` (1 to 30 bytes) to 7-bit `addr` and reports whether it was acknowledged. Needs mode M1 (see bench_ch347_status). NOT yet verified on the unit.",
+        props: r#"{"instrument":{"type":"string"},"addr":{"type":"integer","description":"7-bit address 8 to 119"},"data_hex":{"type":"string","description":"bytes to write, hex, 1 to 30 bytes"},"speed_hz":{"type":"integer","description":"default 100000"}}"#,
+        required: &["addr", "data_hex"],
     },
 ];
 
@@ -290,10 +322,18 @@ pub fn detect(r: &Roots) -> Vec<Found> {
                 ttys.extend(names);
             }
         }
+        let num = |f: &str| {
+            read_trim(&d.join(f))
+                .and_then(|s| s.parse::<u8>().ok())
+                .unwrap_or(0)
+        };
+        let (bus, address) = (num("busnum"), num("devnum"));
         out.push(Found {
             usb_path: name,
             mode: *mode,
             ttys,
+            bus,
+            address,
         });
     }
     out
@@ -349,7 +389,7 @@ pub fn status(r: &Roots, args: &Value) -> Result<Value, String> {
                 "functions": {
                     "uart": fun(Need::Uart.met_by(m), Need::Uart, "serial port(s) listed above"),
                     "uart_second_port": fun(Need::Uart2.met_by(m), Need::Uart2, "port 1 present"),
-                    "i2c_spi": fun(Need::I2cSpi.met_by(m), Need::I2cSpi, "vendor interface; not driven by this build"),
+                    "i2c_spi": fun(Need::I2cSpi.met_by(m), Need::I2cSpi, "SPI and I2C tools: bench_ch347_spi_transfer, bench_ch347_i2c_scan, _read, _write"),
                     "jtag": fun(Need::Jtag.met_by(m), Need::Jtag, "vendor interface; the packaged openocd 0.12 has no ch347 adapter, so no JTAG tool exists yet"),
                 },
             });
@@ -466,12 +506,125 @@ pub fn uart_transact(r: &Roots, args: &Value) -> Result<Value, String> {
 }
 
 pub fn call(insts: &[Instrument], name: &str, args: &Value) -> Result<Value, String> {
-    call_with(&real_roots(), insts, name, args)
+    call_with(&real_roots(), &vendor::open_usb, insts, name, args)
 }
 
-/// `call` with the directories given, so the tests run the whole path against a fake tree and a pty.
+/// The one adapter, in a mode that has SPI and I2C, with its vendor interface open; otherwise the operator instruction.
+fn open_vendor(r: &Roots, ov: &vendor::OpenVendor) -> Result<Box<dyn vendor::Vendor>, String> {
+    // [@ANCHOR: ch347_open_vendor]
+    let found = detect(r);
+    let f = match found.as_slice() {
+        [one] => one,
+        [] => return Err("no CH347 on the USB bus. Next: call bench_ch347_status.".into()),
+        _ => return Err("more than one CH347 is plugged in; unplug one".into()),
+    };
+    if !Need::I2cSpi.met_by(&f.mode) {
+        return Err(operator_instruction(Need::I2cSpi, &f.mode));
+    }
+    ov(f)
+}
+
+fn addr_arg(args: &Value) -> Result<u8, String> {
+    // [@ANCHOR: ch347_addr_arg]
+    Ok(int(args, "addr", 0, 8, 119).and_then(|a| {
+        if args.get("addr").is_none() {
+            Err("addr is required".into())
+        } else {
+            Ok(a)
+        }
+    })? as u8)
+}
+
+fn speed_arg(args: &Value) -> Result<u8, String> {
+    // [@ANCHOR: ch347_speed_arg]
+    vendor::i2c_speed_code(int(args, "speed_hz", 100_000, 1, 1_000_000)? as u32)
+}
+
+fn opt_hex(args: &Value, key: &str, max: usize) -> Result<Vec<u8>, String> {
+    // [@ANCHOR: ch347_opt_hex]
+    match args.get(key) {
+        None | Some(Value::Null) => Ok(Vec::new()),
+        Some(v) => {
+            let b = hex_bytes(v.as_str().ok_or(format!("{key} must be a string"))?)?;
+            if b.len() > max {
+                return Err(format!("{key} is at most {max} bytes"));
+            }
+            Ok(b)
+        }
+    }
+}
+
+fn spi(r: &Roots, ov: &vendor::OpenVendor, args: &Value) -> Result<Value, String> {
+    // [@ANCHOR: ch347_spi]
+    let cfg = vendor::SpiCfg {
+        cs: int(args, "cs", 0, 0, 1)? as u8,
+        mode: int(args, "mode", 0, 0, 3)? as u8,
+        div: int(args, "clock_div", 4, 0, 7)? as u8,
+    };
+    let tx = opt_hex(args, "tx_hex", 4096)?;
+    let rx_len = int(args, "rx_len", 0, 0, 65536)? as usize;
+    let mut v = open_vendor(r, ov)?;
+    let rx = vendor::spi_transfer(v.as_mut(), &cfg, &tx, rx_len)?;
+    Ok(
+        json!({"tx_bytes": tx.len(), "rx_bytes": rx.len(), "rx_hex": hexs(&rx), "cs": cfg.cs, "mode": cfg.mode, "clock_div": cfg.div}),
+    )
+}
+
+fn hexs(b: &[u8]) -> String {
+    // [@ANCHOR: ch347_hexs]
+    b.iter().map(|x| format!("{x:02x}")).collect()
+}
+
+fn i2c(r: &Roots, ov: &vendor::OpenVendor, name: &str, args: &Value) -> Result<Value, String> {
+    // [@ANCHOR: ch347_i2c]
+    let speed = speed_arg(args)?;
+    match name {
+        "bench_ch347_i2c_scan" => {
+            let mut v = open_vendor(r, ov)?;
+            let found = vendor::i2c_scan(v.as_mut(), speed)?;
+            Ok(
+                json!({"addresses": found, "addresses_hex": found.iter().map(|a| format!("0x{a:02x}")).collect::<Vec<_>>(), "verified_on_hardware": false}),
+            )
+        }
+        "bench_ch347_i2c_read" => {
+            let addr = addr_arg(args)?;
+            let n = int(args, "n", 0, 1, 30)? as usize;
+            if args.get("n").is_none() {
+                return Err("n is required".into());
+            }
+            let reg = opt_hex(args, "reg_hex", 4)?;
+            let mut v = open_vendor(r, ov)?;
+            if !reg.is_empty() && !vendor::i2c_write(v.as_mut(), speed, addr, &reg)? {
+                return Ok(
+                    json!({"acknowledged": false, "note": "the register write was not acknowledged"}),
+                );
+            }
+            match vendor::i2c_read(v.as_mut(), speed, addr, n)? {
+                Some(d) => {
+                    Ok(json!({"acknowledged": true, "rx_hex": hexs(&d), "rx_bytes": d.len()}))
+                }
+                None => Ok(
+                    json!({"acknowledged": false, "note": "no device acknowledged this address"}),
+                ),
+            }
+        }
+        _ => {
+            let addr = addr_arg(args)?;
+            let data = opt_hex(args, "data_hex", 30)?;
+            if data.is_empty() {
+                return Err("data_hex must have 1 to 30 bytes".into());
+            }
+            let mut v = open_vendor(r, ov)?;
+            let ack = vendor::i2c_write(v.as_mut(), speed, addr, &data)?;
+            Ok(json!({"acknowledged": ack, "tx_bytes": data.len()}))
+        }
+    }
+}
+
+/// `call` with the directories and the vendor-interface opener given, so the tests run the whole path against a fake tree, a pty and a simulated chip.
 pub fn call_with(
     r: &Roots,
+    ov: &vendor::OpenVendor,
     insts: &[Instrument],
     name: &str,
     args: &Value,
@@ -491,6 +644,10 @@ pub fn call_with(
     match name {
         "bench_ch347_status" => status(r, args),
         "bench_ch347_uart_transact" => uart_transact(r, args),
+        "bench_ch347_spi_transfer" => spi(r, ov, args),
+        "bench_ch347_i2c_scan" | "bench_ch347_i2c_read" | "bench_ch347_i2c_write" => {
+            i2c(r, ov, name, args)
+        }
         _ => Err(format!("{name} does not apply to {:?}", inst.name)),
     }
 }
