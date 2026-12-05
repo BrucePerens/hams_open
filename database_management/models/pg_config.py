@@ -2,6 +2,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 
 # -*- coding: utf-8 -*-
+import json
 import re
 import secrets
 import ipaddress
@@ -292,6 +293,9 @@ class PgHaWizard(models.TransientModel):
         self._get_executable("pgbouncer")
         self._get_executable("etcd")
 
+        # A double-quoted scalar (JSON strings are valid YAML) keeps "00123456" or "12:34:56" a string; plain, YAML 1.1 reads them as numbers.
+        password_scalar = json.dumps(self.replication_pass)
+
         etcd_config = (
             "host: " + self.etcd_hosts
             if "," not in self.etcd_hosts
@@ -322,10 +326,10 @@ postgresql:
   authentication:
     replication:
       username: {self.replication_user}
-      password: {self.replication_pass}
+      password: {password_scalar}
     superuser:
       username: {self.superuser_user}
-      password: {self.replication_pass}"""
+      password: {password_scalar}"""
 
         self.patroni_secondary = f"""scope: {self.cluster_name}
 namespace: /db/
@@ -342,10 +346,10 @@ postgresql:
   authentication:
     replication:
       username: {self.replication_user}
-      password: {self.replication_pass}
+      password: {password_scalar}
     superuser:
       username: {self.superuser_user}
-      password: {self.replication_pass}"""
+      password: {password_scalar}"""
 
         self.pgbouncer_ini = f"""[databases]
 * = host={self.primary_ip} port=5432 auth_user=pgbouncer
