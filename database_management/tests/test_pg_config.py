@@ -2,6 +2,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 
 # -*- coding: utf-8 -*-
+import yaml
 from odoo.tests.common import tagged
 from odoo.addons.zero_sudo.tests.common import HamsTransactionCase
 from odoo.exceptions import UserError
@@ -109,12 +110,12 @@ class TestPgConfig(HamsTransactionCase):
         self.assertEqual(wizard.state, "generated", msg_gen)
         # Assert Patroni Primary details
         self.assertIn("192.168.1.10:8008", wizard.patroni_primary)
-        self.assertIn("password: testpass", wizard.patroni_primary)
+        self.assertIn("password: \"testpass\"", wizard.patroni_primary)
         self.assertIn("name: node1", wizard.patroni_primary)
 
         # Assert Patroni Secondary details
         self.assertIn("192.168.1.11:8008", wizard.patroni_secondary)
-        self.assertIn("password: testpass", wizard.patroni_secondary)
+        self.assertIn("password: \"testpass\"", wizard.patroni_secondary)
         self.assertIn("name: node2", wizard.patroni_secondary)
 
         # Assert PgBouncer details
@@ -165,6 +166,25 @@ class TestPgConfig(HamsTransactionCase):
         msg_pass = "Password must be at least 8 characters"
         with self.assertRaisesRegex(UserError, msg_pass):
             wizard2.action_generate()
+
+    def test_02e_ha_wizard_yaml_keeps_a_number_like_password_a_string(self):
+        # Tests [@ANCHOR: COMM_pg_ha_wizard]
+        # A plain `password: 00123456` is read by YAML 1.1 (Patroni uses PyYAML) as the octal integer 42798, so Patroni
+        # would set a different password than the one the operator was shown. The generated YAML must give back the
+        # same string for every password the wizard accepts.
+        self.safe_patch(
+            "odoo.addons.database_management.models.pg_config.PgHaWizard._get_executable",
+            return_value="/bin/mock",
+        )
+        for password in ("00123456", "12345678", "0x123456", "2020-01-01", "12:34:56"):
+            wizard = self.env["pg.ha.wizard"].with_user(self.admin).create(
+                {"primary_ip": "10.0.0.1", "secondary_ip": "10.0.0.2", "replication_pass": password}
+            )
+            wizard.action_generate()
+            for text in (wizard.patroni_primary, wizard.patroni_secondary):
+                auth = yaml.safe_load(text)["postgresql"]["authentication"]
+                self.assertEqual(auth["replication"]["password"], password)
+                self.assertEqual(auth["superuser"]["password"], password)
 
     def test_02a_ha_wizard_password_not_predictable(self):
         # Tests [@ANCHOR: COMM_pg_ha_wizard]
