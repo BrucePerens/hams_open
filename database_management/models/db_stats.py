@@ -73,10 +73,10 @@ class DatabaseTableStat(models.Model):
             # connection of its own taken out of transaction mode (as Odoo's database service does for CREATE DATABASE). It uses Odoo's own
             # database connection, so it needs no vacuumdb binary, no password and no PG* environment; the Odoo role
             # owns its tables and may vacuum them.
-            with db_connect(self.env.cr.dbname).cursor() as cr:
-                cr._cnx.autocommit = True
+            with db_connect(self.env.cr.dbname).cursor() as vacuum_cr:
+                vacuum_cr._cnx.autocommit = True
                 for name in table_names:
-                    cr.execute(sql.SQL("VACUUM (ANALYZE) {}").format(sql.Identifier(name)))
+                    vacuum_cr.execute(sql.SQL("VACUUM (ANALYZE) {}").format(sql.Identifier(name)))
         except psycopg2.Error as e:
             _logger.warning("Vacuum failed for %s: %s", table_names, e)
             raise UserError(_("Vacuum failed: %s") % e)
