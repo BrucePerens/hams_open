@@ -88,10 +88,6 @@ class TestPgConfig(HamsTransactionCase):
         )
 
     def test_02_ha_wizard(self):
-        self.safe_patch(
-            "odoo.addons.database_management.models.pg_config.PgHaWizard._get_executable",
-            return_value="/bin/mock",
-        )
         # Tests [@ANCHOR: COMM_pg_ha_wizard]
         wizard = (
             self.env["pg.ha.wizard"]
@@ -172,10 +168,6 @@ class TestPgConfig(HamsTransactionCase):
         # A plain `password: 00123456` is read by YAML 1.1 (Patroni uses PyYAML) as the octal integer 42798, so Patroni
         # would set a different password than the one the operator was shown. The generated YAML must give back the
         # same string for every password the wizard accepts.
-        self.safe_patch(
-            "odoo.addons.database_management.models.pg_config.PgHaWizard._get_executable",
-            return_value="/bin/mock",
-        )
         for password in ("00123456", "12345678", "0x123456", "2020-01-01", "12:34:56"):
             wizard = self.env["pg.ha.wizard"].with_user(self.admin).create(
                 {"primary_ip": "10.0.0.1", "secondary_ip": "10.0.0.2", "replication_pass": password}
@@ -190,10 +182,6 @@ class TestPgConfig(HamsTransactionCase):
         # Tests [@ANCHOR: COMM_pg_ha_wizard_validate_inputs]
         # `{ip}:8008` is not a valid address with an IPv6 literal ("fd00::1:8008" has no port); the generated files would
         # be wrong, so the wizard says so instead of producing them.
-        self.safe_patch(
-            "odoo.addons.database_management.models.pg_config.PgHaWizard._get_executable",
-            return_value="/bin/mock",
-        )
         wizard = self.env["pg.ha.wizard"].with_user(self.admin).create(
             {"primary_ip": "fd00::1", "secondary_ip": "10.0.0.2"}
         )
@@ -201,10 +189,6 @@ class TestPgConfig(HamsTransactionCase):
             wizard.action_generate()
 
     def _ha_wizard_texts(self, **values):
-        self.safe_patch(
-            "odoo.addons.database_management.models.pg_config.PgHaWizard._get_executable",
-            return_value="/bin/mock",
-        )
         vals = {"primary_ip": "10.0.0.1", "secondary_ip": "10.0.0.2", "replication_pass": "RepPass-12345"}
         vals.update(values)
         wizard = self.env["pg.ha.wizard"].with_user(self.admin).create(vals)
@@ -282,41 +266,18 @@ class TestPgConfig(HamsTransactionCase):
         self.assertGreaterEqual(len(wizard1.replication_pass), 16)
         self.assertNotEqual(wizard1.replication_pass, wizard2.replication_pass)
 
-    def test_02b_ha_wizard_missing_binaries(self):
-        mock_which = self.safe_patch("shutil.which")
-        wizard = (
-            self.env["pg.ha.wizard"]
-            .with_user(self.admin)
-            .create({"primary_ip": "10.0.0.1", "secondary_ip": "10.0.0.2"})
+    def test_02b_ha_wizard_needs_no_binary_on_the_odoo_host(self):
+        # Tests [@ANCHOR: COMM_pg_ha_wizard]
+        # Patroni, PgBouncer and etcd run on the database hosts; the wizard only writes text, so it used to refuse to
+        # generate (and try to download them) on an Odoo host that has none of them.
+        mock_which = self.safe_patch("shutil.which", return_value=None)
+        wizard = self.env["pg.ha.wizard"].with_user(self.admin).create(
+            {"primary_ip": "10.0.0.1", "secondary_ip": "10.0.0.2"}
         )
-
-        # Test missing patroni throws error
-        def mock_which_side_effect(cmd):
-            if cmd == "etcd":
-                return "/bin/etcd"
-            return None
-
-        mock_which.side_effect = mock_which_side_effect
-
-        with self.assertRaises(UserError):
-            wizard.action_generate()
-
-    def test_02c_etcd_auto_download(self):
-        # Tests [@ANCHOR: COMM_pg_ha_wizard_get_executable]
-        mock_ensure = self.safe_patch(
-            "odoo.addons.binary_downloader.models.binary_manifest.BinaryManifest.ensure_executable"
-        )
-        # Prove the system defers to the generalized downloader
-        mock_ensure.return_value = "/bin/etcd"
-        wizard = (
-            self.env["pg.ha.wizard"]
-            .with_user(self.admin)
-            .create({"primary_ip": "10.0.0.1", "secondary_ip": "10.0.0.2"})
-        )
-        exe_path = wizard._get_executable("etcd")
-
-        mock_ensure.assert_called_once_with("etcd")
-        self.assertEqual(exe_path, "/bin/etcd")
+        wizard.action_generate()
+        self.assertEqual(wizard.state, "generated")
+        self.assertFalse(hasattr(wizard, "_get_executable"))
+        mock_which.assert_not_called()
 
     def test_03_views(self):
         # Tests [@ANCHOR: COMM_test_pg_config_views]

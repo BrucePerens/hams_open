@@ -218,6 +218,6 @@
 
 **Invariants, ownership and concurrency.** Odoo runs each request in one database transaction; rows are created, read and changed through the ORM with the caller's access rights, and nothing here is shared between threads except through the database. Constraints and defaults are those in the field list above; no other invariant is stated in the class docstring.
 
-**Methods.** `_get_executable`, `_validate_inputs`, `action_generate`.
+**Methods.** `_check_yaml_safe_password`, `_validate_inputs`, `action_generate`.
 
 **See also:** test `test_01_security (tests/test_db_security.py)`.
