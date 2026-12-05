@@ -12,6 +12,8 @@ pub mod connect;
 pub mod mfsk;
 /// The OFDM data modes (DATAC family) and their accumulator LDPC codes.
 pub mod ofdm;
+/// The PSK3 data frame and the PSKC control frame (Mercury 1.9.27): three-carrier differential QPSK, no preamble.
+pub mod psk;
 /// The short on-air patterns (ack, break, hail) and their detectors.
 pub mod patterns;
 /// The session layer: connect, data, hang-up, over the ARQ and the modem frames.

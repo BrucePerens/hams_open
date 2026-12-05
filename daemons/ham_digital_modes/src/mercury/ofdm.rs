@@ -159,6 +159,8 @@ fn code_text(name: &str) -> &'static str {
         "H_16200_9720" => include_str!("data/mercury_ofdm_H_16200_9720.txt"),
         "H_IRA_3072_1536" => include_str!("data/mercury_ofdm_H_IRA_3072_1536.txt"),
         "H_IRA_3072_2048" => include_str!("data/mercury_ofdm_H_IRA_3072_2048.txt"),
+        "H_IRA_2172_1080" => include_str!("data/mercury_psk_H_IRA_2172_1080.txt"),
+        "H_IRA_648_128" => include_str!("data/mercury_psk_H_IRA_648_128.txt"),
         _ => panic!("unknown code {name}"),
     }
 }
