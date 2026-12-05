@@ -186,6 +186,20 @@ class TestPgConfig(HamsTransactionCase):
                 self.assertEqual(auth["replication"]["password"], password)
                 self.assertEqual(auth["superuser"]["password"], password)
 
+    def test_02f_ha_wizard_refuses_an_ipv6_node_address(self):
+        # Tests [@ANCHOR: COMM_pg_ha_wizard_validate_inputs]
+        # `{ip}:8008` is not a valid address with an IPv6 literal ("fd00::1:8008" has no port); the generated files would
+        # be wrong, so the wizard says so instead of producing them.
+        self.safe_patch(
+            "odoo.addons.database_management.models.pg_config.PgHaWizard._get_executable",
+            return_value="/bin/mock",
+        )
+        wizard = self.env["pg.ha.wizard"].with_user(self.admin).create(
+            {"primary_ip": "fd00::1", "secondary_ip": "10.0.0.2"}
+        )
+        with self.assertRaisesRegex(UserError, "IPv4"):
+            wizard.action_generate()
+
     def test_02a_ha_wizard_password_not_predictable(self):
         # Tests [@ANCHOR: COMM_pg_ha_wizard]
         # The replication password must never default to a fixed, predictable

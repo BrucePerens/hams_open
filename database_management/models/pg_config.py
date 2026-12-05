@@ -183,14 +183,14 @@ class PgHaWizard(models.TransientModel):
 
     # [@ANCHOR: COMM_pg_ha_wizard_validate_inputs]
     def _validate_inputs(self):
-        try:
-            ipaddress.ip_address(self.primary_ip)
-        except ValueError:
-            raise UserError(_("Invalid Primary Node IP format."))
-        try:
-            ipaddress.ip_address(self.secondary_ip)
-        except ValueError:
-            raise UserError(_("Invalid Secondary Node IP format."))
+        for address, label in ((self.primary_ip, _("Primary")), (self.secondary_ip, _("Secondary"))):
+            try:
+                parsed = ipaddress.ip_address(address)
+            except ValueError:
+                raise UserError(_("Invalid %s Node IP format.", label))
+            if parsed.version != 4:
+                # The templates write "<ip>:8008"; an IPv6 literal would need brackets.
+                raise UserError(_("The %s Node IP must be an IPv4 address.", label))
         if not self.replication_pass or len(self.replication_pass) < 8:
             raise UserError(
                 _("Replication Password must be at least 8 characters long.")
