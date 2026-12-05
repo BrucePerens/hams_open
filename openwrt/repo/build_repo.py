@@ -1,0 +1,345 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-2.0-or-later
+"""Build the hams.com OpenWrt and AREDN package repositories (see README.md). Nothing is uploaded; the output
+directory is what the web server serves.
+usage: build_repo.py --src HAMS_OPEN_TREE --out OUTDIR --work WORKDIR --apk-key PEM --usign-key SEC [--no-aredn] [--force]"""
+import argparse
+import fcntl
+import hashlib
+import json
+import os
+import pathlib
+import re
+import shutil
+import subprocess
+import tarfile
+import sys
+import urllib.request
+
+OPENWRT = "https://downloads.openwrt.org/releases/"
+AREDN = "https://downloads.arednmesh.org/releases/"
+# AREDN targets build_aredn_jool.sh supports (its header lists the same names)
+AREDN_TARGETS = ("x86-64", "ath79-generic", "ath79-mikrotik", "ath79-nand", "ipq40xx-generic", "ipq40xx-mikrotik",
+                 "mediatek-filogic", "ramips-mt7621", "ramips-mt76x8")
+SERIES_KEPT = 2  # the newest stable series plus the previous one
+AREDN_MIN_FREE_GB = 80
+HERE = os.path.dirname(os.path.abspath(__file__))
+OPENWRT_DIR = os.path.dirname(HERE)
+
+
+# [@ANCHOR: wrt_repo:fetch]
+def fetch(url, binary=False):
+    with urllib.request.urlopen(url, timeout=120) as r:
+        data = r.read()
+    return data if binary else data.decode("utf-8", "replace")
+
+
+# [@ANCHOR: wrt_repo:hrefs]
+def hrefs(html):
+    """Relative links of an Apache/nginx directory listing."""
+    return [h for h in re.findall(r'href="([^"?#/][^"]*)"', html) if not h.startswith(("http", ".."))]
+
+
+# [@ANCHOR: wrt_repo:vkey]
+def vkey(v):
+    return tuple(int(x) for x in v.split("."))
+
+
+# [@ANCHOR: wrt_repo:current_releases]
+def current_releases(index_html):
+    """Newest service release of each of the SERIES_KEPT newest stable series; release candidates are ignored."""
+    rels = sorted({h.rstrip("/") for h in hrefs(index_html) if re.fullmatch(r"\d+\.\d+\.\d+/", h)}, key=vkey)
+    latest = {}
+    for r in rels:
+        latest[r.rsplit(".", 1)[0]] = r
+    series = sorted(latest, key=vkey)[-SERIES_KEPT:]
+    return {s: latest[s] for s in series}
+
+
+# [@ANCHOR: wrt_repo:package_format]
+def package_format(release):
+    """apk from OpenWrt 25.12, ipk (opkg) before."""
+    return "apk" if vkey(release)[0] >= 25 else "ipk"
+
+
+# [@ANCHOR: wrt_repo:aredn_releases]
+def aredn_releases(fetch_fn=None):
+    """Every AREDN release directory (releases/<major>/<minor>/<release>/), oldest first."""
+    fetch_fn = fetch_fn or fetch
+    found = []
+    for major in hrefs(fetch_fn(AREDN)):
+        if not re.fullmatch(r"\d+/", major):
+            continue
+        for minor in hrefs(fetch_fn(AREDN + major)):
+            if not re.fullmatch(r"\d+/", minor):
+                continue
+            found += [h.rstrip("/") for h in hrefs(fetch_fn(AREDN + major + minor)) if re.fullmatch(r"\d+\.\d+\.\d+\.\d+/", h)]
+    return sorted(found, key=vkey)
+
+
+# [@ANCHOR: wrt_repo:tree_id]
+def tree_id(src):
+    """Hash of the gateway package sources: a change here means a rebuild."""
+    h = hashlib.sha256()
+    for root, dirs, files in os.walk(src):
+        dirs[:] = sorted(d for d in dirs if d not in ("tests", ".git", "repo", "image", "feed"))
+        for f in sorted(files):
+            p = os.path.join(root, f)
+            h.update(os.path.relpath(p, src).encode())
+            with open(p, "rb") as fh:
+                h.update(fh.read())
+    return h.hexdigest()
+
+
+# [@ANCHOR: wrt_repo:packages]
+def package_names(openwrt_dir):
+    """(built, skipped): arch-independent packages (PKGARCH:=all) are built once per release; the rest need a per-arch build."""
+    built, skipped = [], {}
+    for top in sorted(os.listdir(openwrt_dir)):
+        d = os.path.join(openwrt_dir, top)
+        mk = os.path.join(d, "Makefile")
+        if not os.path.isfile(mk) or top in ("image", "feed", "aredn-jool"):
+            continue
+        pkgs = os.path.join(d, "pkg")
+        files = [os.path.join(pkgs, f) for f in sorted(os.listdir(pkgs)) if f.endswith(".mk")] if os.path.isdir(pkgs) else [mk]
+        for f in files:
+            name = top if f == mk else os.path.basename(f)[:-3]
+            if "PKGARCH:=all" in pathlib.Path(f).read_text(encoding="utf-8"):
+                built.append(name)
+            else:
+                skipped[name] = "compiled per architecture (needs a cross build per arch); not built by this pipeline yet"
+    return built, skipped
+
+
+# [@ANCHOR: wrt_repo:run]
+def run(cmd, **kw):
+    r = subprocess.run(cmd, text=True, **kw)
+    if r.returncode:
+        raise RuntimeError("%s failed (%d)" % (cmd[0] if isinstance(cmd, list) else cmd, r.returncode))
+    return r
+
+
+# [@ANCHOR: wrt_repo:build_sdk]
+def build_openwrt_packages(release, src, work, names, jobs):
+    """Download and check the x86-64 SDK of RELEASE, build the arch-independent packages, keep its static apk and usign in WORK/../tools; return the directory with the built packages."""
+    base = "%s%s/targets/x86/64/" % (OPENWRT, release)
+    sdk_file = next(h for h in hrefs(fetch(base)) if h.startswith("openwrt-sdk-") and h.endswith(".tar.zst"))
+    sums = fetch(base + "sha256sums")
+    want = next(l.split()[0] for l in sums.splitlines() if l.rstrip().endswith("*" + sdk_file))
+    tarball = os.path.join(work, sdk_file)
+    with open(tarball, "wb") as fh:
+        fh.write(fetch(base + sdk_file, binary=True))
+    got = hashlib.sha256(pathlib.Path(tarball).read_bytes()).hexdigest()
+    if got != want:
+        raise RuntimeError("SDK checksum mismatch for %s" % sdk_file)
+    run(["tar", "--zstd", "-xf", tarball, "-C", work])
+    os.unlink(tarball)
+    sdk = os.path.join(work, sdk_file[: -len(".tar.zst")])
+    with open(os.path.join(sdk, "feeds.conf"), "w") as fh:
+        fh.write(pathlib.Path(sdk, "feeds.conf.default").read_text())
+        fh.write("src-link hams %s\n" % os.path.abspath(src))
+    run(["./scripts/feeds", "update", "-a"], cwd=sdk, stdout=subprocess.DEVNULL)
+    run(["./scripts/feeds", "install", "-a", "-p", "hams"], cwd=sdk, stdout=subprocess.DEVNULL)
+    with open(os.path.join(sdk, ".config"), "w") as fh:
+        fh.write("".join("CONFIG_PACKAGE_%s=m\n" % n for n in names))
+    run(["make", "defconfig"], cwd=sdk, stdout=subprocess.DEVNULL)
+    tops = sorted({n for n in names if os.path.isdir(os.path.join(src, n))} | {"hams-node"})
+    run(["make", "-j%d" % jobs] + ["package/%s/compile" % t for t in tops], cwd=sdk)
+    out = os.path.join(work, "built")
+    os.makedirs(out)
+    ext = "." + package_format(release)
+    for root, _d, files in os.walk(os.path.join(sdk, "bin", "packages")):
+        for f in files:
+            if f.endswith(ext) and root.endswith("hams") and any(re.match(re.escape(n) + r"[-_]\d", f) for n in names):
+                shutil.copy(os.path.join(root, f), out)
+    tools = os.path.join(os.path.dirname(work), "tools")
+    os.makedirs(tools, exist_ok=True)
+    copy_tools(sdk, tools)
+    return out
+
+
+# [@ANCHOR: wrt_repo:copy_tools]
+def copy_tools(sdk, tools):
+    """The SDK's apk and usign are wrapper scripts around the SDK's own loader and libraries: copy those too."""
+    host = os.path.join(sdk, "staging_dir/host")
+    shutil.rmtree(tools, ignore_errors=True)
+    os.makedirs(os.path.join(tools, "bin"))
+    os.makedirs(os.path.join(tools, "lib"))
+    for f in ("apk", ".apk.bin", "usign", ".usign.bin"):  # 24.10 SDKs have no apk
+        if os.path.exists(os.path.join(host, "bin", f)):
+            shutil.copy2(os.path.join(host, "bin", f), os.path.join(tools, "bin"))
+    for f in os.listdir(os.path.join(host, "lib")):
+        p = os.path.join(host, "lib", f)
+        if os.path.isfile(p) and (".so" in f):
+            shutil.copy2(p, os.path.join(tools, "lib"), follow_symlinks=False)
+
+
+# [@ANCHOR: wrt_repo:ipk_index]
+def ipk_index(directory):
+    """The opkg Packages text: each ipk's control file plus Filename, Size and SHA256sum (what ipkg-make-index.sh writes)."""
+    out = []
+    for f in sorted(os.listdir(directory)):
+        if not f.endswith(".ipk"):
+            continue
+        p = os.path.join(directory, f)
+        data = pathlib.Path(p).read_bytes()
+        with tarfile.open(p, "r:gz") as outer:
+            ctl = tarfile.open(fileobj=outer.extractfile("./control.tar.gz"), mode="r:gz")
+            control = ctl.extractfile("./control").read().decode().rstrip("\n")
+        out.append("%s\nFilename: %s\nSize: %d\nSHA256sum: %s\n" % (control, f, len(data), hashlib.sha256(data).hexdigest()))
+    return "\n".join(out)
+
+
+# [@ANCHOR: wrt_repo:publish_feed]
+def publish_feed(fmt, built, dest, tools, apk_key, usign_key):
+    """Index and sign one feed directory: packages.adb (apk) or Packages, Packages.gz, Packages.sig (opkg usign)."""
+    os.makedirs(dest, exist_ok=True)
+    if fmt == "apk":
+        env = dict(os.environ, APK=os.path.join(tools, "bin/apk"))
+        run(["sh", os.path.join(OPENWRT_DIR, "feed/build_feed.sh"), "-k", apk_key, "-o", dest, built], env=env)
+        return
+    for f in os.listdir(built):
+        shutil.copy(os.path.join(built, f), dest)
+    with open(os.path.join(dest, "Packages"), "w") as fh:
+        fh.write(ipk_index(dest))
+    with open(os.path.join(dest, "Packages"), "rb") as fh, open(os.path.join(dest, "Packages.gz"), "wb") as gz:
+        run(["gzip", "-9nc"], stdin=fh, stdout=gz)
+    run([os.path.join(tools, "bin/usign"), "-S", "-m", os.path.join(dest, "Packages"), "-s", usign_key,
+         "-x", os.path.join(dest, "Packages.sig")])
+
+
+# [@ANCHOR: wrt_repo:missing]
+def missing(built, names):
+    """Wanted packages with no file in the built directory: reported, never silently dropped."""
+    files = os.listdir(built)
+    return sorted(n for n in names if not any(re.match(re.escape(n) + r"[-_]\d", f) for f in files))
+
+
+# [@ANCHOR: wrt_repo:plan]
+def plan(state, releases, tree, aredn_rels, force=False):
+    """What a run must build: OpenWrt series whose release or package sources changed, AREDN release x target not yet tried at this source."""
+    todo_wrt = [s for s, r in releases.items()
+                if force or state.get("openwrt", {}).get(s) != {"release": r, "tree": tree}]
+    todo_aredn = [(r, t) for r in aredn_rels for t in AREDN_TARGETS
+                  if force or state.get("aredn", {}).get("%s/%s" % (r, t), {}).get("tree") != tree]
+    return todo_wrt, todo_aredn
+
+
+# [@ANCHOR: wrt_repo:free_gb]
+def free_gb(path):
+    st = os.statvfs(path)
+    return st.f_bavail * st.f_frsize / 1e9
+
+
+# [@ANCHOR: wrt_repo:write_json]
+def write_json(path, data):
+    with open(path + ".tmp", "w") as fh:
+        json.dump(data, fh, indent=1, sort_keys=True)
+    os.replace(path + ".tmp", path)
+
+
+# [@ANCHOR: wrt_repo:coverage]
+def coverage(out):
+    """Every feed directory of the output with its package files, for index.json; a directory without an index is listed as incomplete."""
+    cov = {}
+    for kind in ("openwrt", "aredn"):
+        root = os.path.join(out, kind)
+        for rel in sorted(os.listdir(root)) if os.path.isdir(root) else []:
+            for arch in sorted(os.listdir(os.path.join(root, rel))):
+                d = os.path.join(root, rel, arch)
+                files = sorted(f for f in os.listdir(d) if f.endswith((".apk", ".ipk")))
+                indexed = os.path.exists(os.path.join(d, "packages.adb")) or os.path.exists(os.path.join(d, "Packages.sig"))
+                cov["%s/%s/%s" % (kind, rel, arch)] = {"packages": files, "indexed": indexed}
+    return cov
+
+
+# [@ANCHOR: wrt_repo:main]
+def main(argv=None):
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--src", required=True, help="hams_open checkout")
+    ap.add_argument("--out", required=True)
+    ap.add_argument("--work", required=True)
+    ap.add_argument("--apk-key", required=True, help="EC prime256v1 PEM (outside any repository)")
+    ap.add_argument("--usign-key", required=True, help="usign secret key; the public key is the same name + .pub")
+    ap.add_argument("--no-aredn", action="store_true")
+    ap.add_argument("--force", action="store_true")
+    ap.add_argument("-j", "--jobs", type=int, default=8)
+    a = ap.parse_args(argv)
+    os.makedirs(a.out, exist_ok=True)
+    os.makedirs(a.work, exist_ok=True)
+    lock = open(os.path.join(a.work, "lock"), "w")
+    try:
+        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except OSError:
+        print("another build is running")
+        return 0
+    state_path = os.path.join(a.out, "state.json")
+    state = json.loads(pathlib.Path(state_path).read_text()) if os.path.exists(state_path) else {}
+    openwrt_dir = os.path.join(a.src, "openwrt")
+    tree = tree_id(openwrt_dir)
+    releases = current_releases(fetch(OPENWRT))
+    areds = [] if a.no_aredn else aredn_releases()
+    todo_wrt, todo_aredn = plan(state, releases, tree, areds, a.force)
+    names, skipped = package_names(openwrt_dir)
+    tools = os.path.join(a.work, "tools")
+    keys = os.path.join(a.out, "keys")
+    os.makedirs(keys, exist_ok=True)
+    shutil.copy(a.usign_key + ".pub", keys + "/hams-feed-usign.pub")
+    with open(keys + "/hams-feed-apk.pem", "w") as fh:
+        run(["openssl", "ec", "-in", a.apk_key, "-pubout"], stdout=fh, stderr=subprocess.DEVNULL)
+    for series in todo_wrt:
+        rel = releases[series]
+        work = os.path.join(a.work, "sdk-" + rel)
+        shutil.rmtree(work, ignore_errors=True)
+        os.makedirs(work)
+        try:
+            built = build_openwrt_packages(rel, a.src, work, names, a.jobs)
+            fmt = package_format(rel)
+            sdir = os.path.join(a.out, "openwrt", series)
+            shutil.rmtree(sdir, ignore_errors=True)
+            publish_feed(fmt, built, os.path.join(sdir, "all"), tools, a.apk_key, a.usign_key)
+            archs = [h.rstrip("/") for h in hrefs(fetch("%s%s/packages/" % (OPENWRT, rel))) if h.endswith("/")]
+            for arch in archs:
+                publish_feed(fmt, built, os.path.join(sdir, arch), tools, a.apk_key, a.usign_key)
+            state.setdefault("openwrt", {})[series] = {"release": rel, "tree": tree}
+            state.setdefault("report", {})["openwrt/" + series] = {"release": rel, "format": fmt, "arches": archs, "skipped": skipped,
+                                                                  "missing": missing(built, names)}
+        except (RuntimeError, OSError, StopIteration) as e:  # recorded in index.json; the next series still runs
+            state.setdefault("report", {})["openwrt/" + series] = {"release": rel, "error": str(e)}
+        shutil.rmtree(work, ignore_errors=True)
+        write_json(state_path, state)
+    apk_series = sorted((s for s in state.get("openwrt", {}) if package_format(s + ".0") == "apk"), key=vkey)
+    for rel, target in todo_aredn:  # one build at a time; each needs 40-60 GB
+        if free_gb(a.work) < AREDN_MIN_FREE_GB:
+            state.setdefault("report", {})["aredn/%s/%s" % (rel, target)] = {"error": "less than %d GB free, not started" % AREDN_MIN_FREE_GB}
+            continue
+        work = os.path.join(a.work, "aredn")
+        shutil.rmtree(work, ignore_errors=True)
+        r = subprocess.run(["sh", os.path.join(OPENWRT_DIR, "aredn-jool/build_aredn_jool.sh"), "-t", target, "-r", rel,
+                            "-w", os.path.join(work, "w"), "-o", os.path.join(work, "o"), "-j", str(a.jobs)],
+                           text=True, capture_output=True)
+        key = "%s/%s" % (rel, target)
+        if r.returncode == 0 and os.path.exists(os.path.join(work, "o", target, "VERIFIED")):
+            built = os.path.join(work, "o", target)
+            if apk_series:  # hams-node is arch independent: take it from the newest apk series
+                for f in os.listdir(os.path.join(a.out, "openwrt", apk_series[-1], "all")):
+                    if f.endswith(".apk"):
+                        shutil.copy(os.path.join(a.out, "openwrt", apk_series[-1], "all", f), built)
+            dest = os.path.join(a.out, "aredn", rel, target)
+            shutil.rmtree(dest, ignore_errors=True)
+            publish_feed("apk", built, dest, tools, a.apk_key, a.usign_key)
+            status = "ok"
+        else:
+            status = "refused (ABI check failed)" if r.returncode == 3 else "build failed (%d)" % r.returncode
+        state.setdefault("aredn", {})[key] = {"tree": tree, "status": status}
+        state.setdefault("report", {})["aredn/" + key] = {"status": status, "log_tail": (r.stderr or "")[-600:] if status != "ok" else ""}
+        shutil.rmtree(work, ignore_errors=True)
+        write_json(state_path, state)
+    state["coverage"] = coverage(a.out)
+    write_json(state_path, state)
+    write_json(os.path.join(a.out, "index.json"), {k: state.get(k, {}) for k in ("report", "coverage")})
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
