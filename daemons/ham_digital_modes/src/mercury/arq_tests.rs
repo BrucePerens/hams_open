@@ -617,10 +617,20 @@ fn tool_protocol_is_covered_by_the_harness() {
 // Tests [@ANCHOR: mercury_arq_level_of_mode]
 // Tests [@ANCHOR: mercury_arq_start_level]
 // Tests [@ANCHOR: mercury_arq_piece_for_start]
-// Tests [@ANCHOR: mercury_arq_snr_code]
 // Tests [@ANCHOR: mercury_arq_snr_of_code]
 // Tests [@ANCHOR: mercury_arq_mode_gap]
 // Tests [@ANCHOR: mercury_arq_config_floor_only]
+// Tests [@ANCHOR: mercury_arq_snr_code]
+#[test]
+fn snr_code_saturates_on_infinite_readings() {
+    // `as i64` saturates for +inf and 1e30; adding the 24 dB offset used to overflow (panic with overflow checks on).
+    assert_eq!(snr_code(f32::INFINITY), 62);
+    assert_eq!(snr_code(1e30), 62);
+    assert_eq!(snr_code(f32::NEG_INFINITY), 0);
+    assert_eq!(snr_code(f32::MAX), 62);
+    assert_eq!(snr_code(f32::MIN), 0);
+}
+
 #[test]
 fn ladder_tables() {
     for m in ALL_MODES {
