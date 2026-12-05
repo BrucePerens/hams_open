@@ -156,3 +156,9 @@ required-features = ["ambe_plus_2"]
 [[example]]
 name = "p25_ambe_plus_2_forced_tone_probe"
 required-features = ["ambe_plus_2"]
+
+[[example]]
+name = "mercury_arq_tool"
+
+[[example]]
+name = "mercury_mfsk_tool"

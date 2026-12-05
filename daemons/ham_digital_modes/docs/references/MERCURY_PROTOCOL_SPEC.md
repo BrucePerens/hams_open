@@ -101,7 +101,7 @@ Receiver notes (informative): Mercury band-limits its input to +-400 Hz around t
 
 Systematic: coded bits 0..799 are the information bits, 800..1599 parity. It is a quasi-cyclic irregular repeat-accumulate code with circulant size 100 from Mercury v1 (author Fadi Jerji).
 
-The graph is data, not a rule: 800 parity checks, each listing the variable indices it covers (3 to 8 of the 800 information indices followed by one or two parity indices). It is stored as `daemons/ham_digital_modes/src/mercury/data/mercury_ldpc_8_16.txt`, extracted mechanically from the table `C_8_16` of Mercury's `modem/mfsk/mfsk_ldpc_8_16.c`. Source: Mercury 1.9.26 (GPL-3.0). It is a factual parameter table of a coding scheme; if counsel later wants it regenerated from a published code design instead, only this file changes.
+The graph is data, not a rule: 800 parity checks, each listing the variable indices it covers (3 to 8 of the 800 information indices followed by one or two parity indices). It is stored as `daemons/ham_digital_modes/src/mercury/data/mercury_ldpc_8_16.txt`, extracted mechanically from the table `C_8_16` of Mercury's `modem/mfsk/mfsk_ldpc_8_16.c`. Source: Mercury 1.9.26 (GPL-3.0). It is a factual parameter table of a coding scheme, needed for interoperability: not copyrightable under 17 U.S.C. 102(b), and to the extent any copyright applies, licensed AGPL-3.0-or-later (file header; `LICENSING.md`).
 
 Structure used by encoder and decoder:
 - Check row i (0..799) contains exactly one or two parity variables: 800 + i, and (for i > 0) 800 + i - 1; the others are information indices.
