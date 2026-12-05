@@ -99,7 +99,7 @@ fn parse_route_line(line: &str) -> Option<Route> {
 
 // [@ANCHOR: hams_net_rank_contains]
 /// True when `addr` lies inside `prefix/len` (same family only).
-fn contains(prefix: &IpAddr, len: u8, addr: &IpAddr) -> bool {
+pub(crate) fn contains(prefix: &IpAddr, len: u8, addr: &IpAddr) -> bool {
     let (p, a, bits) = match (prefix, addr) {
         (IpAddr::V4(p), IpAddr::V4(a)) => (u32::from(*p) as u128, u32::from(*a) as u128, 32u32),
         (IpAddr::V6(p), IpAddr::V6(a)) => (u128::from(*p), u128::from(*a), 128u32),

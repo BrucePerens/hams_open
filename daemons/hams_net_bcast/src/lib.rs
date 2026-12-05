@@ -5,6 +5,7 @@
 //! signing certificate into a [`Signer`] (chain, CRL and fingerprint lookup are the relay's job) and supplies the clock.
 
 pub mod hosts;
+pub mod kernel;
 pub mod rank;
 pub mod store;
 

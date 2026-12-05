@@ -63,3 +63,11 @@ The zstd command line (`--patch-from`) and the Rust `zstd` crate are tested agai
 - [@ANCHOR: hams_net_store_merged] `merged` reads owner channels as their callsign and the `hams.com` channel as the aggregate; an owner's channels beat the aggregate, and several channels of one owner are united.
 - [@ANCHOR: hams_net_store_hosts_bytes] The hosts file keeps the order the ranker gave, one `ADDR NAME` line per entry.
 - [@ANCHOR: hams_net_store_publish] `publish` writes the hosts file only when its bytes changed and says whether it did, so dnsmasq is signalled only on a real change.
+
+## Kernel-route ranker (`src/kernel.rs`, design note section 4.2)
+
+- [@ANCHOR: hams_net_kernel_route] `KernelRoute`: destination, on-link or via a gateway, interface class and route priority.
+- [@ANCHOR: hams_net_kernel_parse_routes] `parse_routes` reads `ip route show` text of both families; blackhole-type routes and junk lines are skipped.
+- [@ANCHOR: hams_net_kernel_parse_line] `parse_line`: one route line, `default` meaning prefix length 0.
+- [@ANCHOR: hams_net_kernel_key] `key`: an address's tier from its longest matching route (0 on-link LAN, 1 tunnel, 2 anything else, 3 no route) and its priority.
+- [@ANCHOR: hams_net_kernel_rank] `rank` orders each name's addresses per family by tier then priority, keeps the eight nearest and keeps unreachable ones last.
