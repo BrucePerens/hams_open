@@ -224,6 +224,30 @@ It lets an administrator audit values before and after running the optimization 
 
 Test id for the PostgreSQL configuration views. `test_03_views` in `tests/test_pg_config.py` calls `get_view` for the `database.pg.setting` list (expects the field `setting`), the `pg.optimize.wizard` form (`ram_gb`) and the `pg.ha.wizard` form (`primary_ip`), proving they compile. The settings list and the two wizard forms in `views/pg_config_views.xml` cite this anchor as their audit-ignore reason. The same test also cites `COMM_db_settings_audit` and `COMM_db_pg_setting_init`. Failure means a view or a field name changed.
 
+### `COMM_pg_optimize_wizard_server_is_local` [@ANCHOR: COMM_pg_optimize_wizard_server_is_local]
+
+`PgOptimizeWizard._server_is_local(self)` is true when PostgreSQL runs on the Odoo machine: `inet_server_addr()` is NULL (Unix socket) or a loopback address. It is the only test of whether the RAM and cores of this machine describe the database server. Tests: `test_01e_optimization_wizard_reads_hardware_of_a_local_server`, `test_01f_optimization_wizard_asks_for_the_hardware_of_a_remote_server`.
+
+### `COMM_pg_optimize_wizard_hardware` [@ANCHOR: COMM_pg_optimize_wizard_hardware]
+
+`PgOptimizeWizard._hardware(self)` returns `(ram_gb, cpu_cores, note)`: the RAM (from `/proc/meminfo`) and `os.cpu_count()` of this machine when `_server_is_local`, else the placeholders 8 and 4 with a note asking for the real values. It fills the form defaults. Tests: `test_01e_optimization_wizard_reads_hardware_of_a_local_server`, `test_01f_optimization_wizard_asks_for_the_hardware_of_a_remote_server`.
+
+### `COMM_pg_optimize_wizard_default_max_connections` [@ANCHOR: COMM_pg_optimize_wizard_default_max_connections]
+
+`PgOptimizeWizard._default_max_connections(self)` returns the server's current `max_connections` as the form default. Test: `test_01e_optimization_wizard_reads_hardware_of_a_local_server`.
+
+### `COMM_pg_optimize_wizard_compute_settings` [@ANCHOR: COMM_pg_optimize_wizard_compute_settings]
+
+`PgOptimizeWizard._compute_settings(self)` returns the nine setting names with their values (text) for the entered hardware, by the formulas under `COMM_pg_optimize_wizard`. No side effects. Tests: `test_01_optimization_wizard`, `test_01c_optimization_wizard_without_rights_shows_the_sql`.
+
+### `COMM_pg_optimize_wizard_can_alter_system` [@ANCHOR: COMM_pg_optimize_wizard_can_alter_system]
+
+`PgOptimizeWizard._can_alter_system(self, param)` asks PostgreSQL whether the database role may run `ALTER SYSTEM SET` for `param`: `has_parameter_privilege(..., 'ALTER SYSTEM')` on PostgreSQL 15 and later, `rolsuper` before. Tests: `test_01c_optimization_wizard_without_rights_shows_the_sql`, `test_01d_optimization_wizard_applies_what_the_role_may_and_shows_the_rest`.
+
+### `COMM_pg_optimize_wizard_can_reload` [@ANCHOR: COMM_pg_optimize_wizard_can_reload]
+
+`PgOptimizeWizard._can_reload(self)` asks PostgreSQL whether the role may execute `pg_reload_conf()`. Tests: `test_01c_optimization_wizard_without_rights_shows_the_sql`, `test_01d_optimization_wizard_applies_what_the_role_may_and_shows_the_rest`.
+
 ### `COMM_pg_ha_wizard` [@ANCHOR: COMM_pg_ha_wizard]
 
 `PgHaWizard.action_generate(self)` (`@public_rpc`) on the transient model `pg.ha.wizard`, the High Availability orchestrator. It only produces text for the operator to copy; it deploys nothing.

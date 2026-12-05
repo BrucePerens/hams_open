@@ -61,11 +61,13 @@ class PgOptimizeWizard(models.TransientModel):
     _description = "PostgreSQL Optimization Wizard"
     name = fields.Char(string="Name", default=lambda self: self._description)
 
+    # [@ANCHOR: COMM_pg_optimize_wizard_server_is_local]
     def _server_is_local(self):
         self.env.cr.execute("SELECT inet_server_addr()::text")
         address = self.env.cr.fetchone()[0]
         return address is None or ipaddress.ip_interface(address).ip.is_loopback
 
+    # [@ANCHOR: COMM_pg_optimize_wizard_hardware]
     def _hardware(self):
         """(RAM in GB, CPU cores, note) of the database server, when Odoo and PostgreSQL share a machine.
 
@@ -88,6 +90,7 @@ class PgOptimizeWizard(models.TransientModel):
             "enter the real values."
         )
 
+    # [@ANCHOR: COMM_pg_optimize_wizard_default_max_connections]
     def _default_max_connections(self):
         self.env.cr.execute("SELECT current_setting('max_connections')::int")
         return self.env.cr.fetchone()[0]
@@ -116,6 +119,7 @@ class PgOptimizeWizard(models.TransientModel):
     manual_sql = fields.Text(string="SQL to run", readonly=True)
     manual_conf = fields.Text(string="Or add to postgresql.conf", readonly=True)
 
+    # [@ANCHOR: COMM_pg_optimize_wizard_compute_settings]
     def _compute_settings(self):
         """The tuning values (name -> text) for the entered hardware."""
         shared_buffers_mb = int((self.ram_gb * 1024) * 0.25)
@@ -137,6 +141,7 @@ class PgOptimizeWizard(models.TransientModel):
             "max_connections": str(self.max_connections),
         }
 
+    # [@ANCHOR: COMM_pg_optimize_wizard_can_alter_system]
     def _can_alter_system(self, param):
         """Whether the Odoo database role may run ALTER SYSTEM SET for `param`.
 
@@ -149,6 +154,7 @@ class PgOptimizeWizard(models.TransientModel):
             cr.execute("SELECT rolsuper FROM pg_roles WHERE rolname = current_user")
         return bool(cr.fetchone()[0])
 
+    # [@ANCHOR: COMM_pg_optimize_wizard_can_reload]
     def _can_reload(self):
         self.env.cr.execute("SELECT has_function_privilege(current_user, 'pg_reload_conf()', 'EXECUTE')")
         return bool(self.env.cr.fetchone()[0])

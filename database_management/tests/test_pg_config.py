@@ -20,6 +20,7 @@ class TestPgConfig(HamsTransactionCase):
         self.admin = self.env.ref("base.user_admin")
 
     def test_01_optimization_wizard(self):
+        # Tests [@ANCHOR: COMM_pg_optimize_wizard_compute_settings]
         mock_get_uid = self.safe_patch(
             "odoo.addons.zero_sudo.models.security_utils.ZeroSudoSecurityUtils._get_service_uid"
         )
@@ -99,6 +100,9 @@ class TestPgConfig(HamsTransactionCase):
         )
 
     def test_01c_optimization_wizard_without_rights_shows_the_sql(self):
+        # Tests [@ANCHOR: COMM_pg_optimize_wizard_can_reload]
+        # Tests [@ANCHOR: COMM_pg_optimize_wizard_can_alter_system]
+        # Tests [@ANCHOR: COMM_pg_optimize_wizard_compute_settings]
         # Tests [@ANCHOR: COMM_pg_optimize_wizard]
         # G09: for an Odoo role that may not ALTER SYSTEM (the normal case) the wizard used to die with a database error.
         self.safe_patch(
@@ -120,6 +124,8 @@ class TestPgConfig(HamsTransactionCase):
         self.assertNotIn("ALTER", wizard.manual_conf)
 
     def test_01d_optimization_wizard_applies_what_the_role_may_and_shows_the_rest(self):
+        # Tests [@ANCHOR: COMM_pg_optimize_wizard_can_reload]
+        # Tests [@ANCHOR: COMM_pg_optimize_wizard_can_alter_system]
         # Tests [@ANCHOR: COMM_pg_optimize_wizard]
         # PostgreSQL 15 grants ALTER SYSTEM per parameter, so a role can be allowed some settings and not others.
         self.safe_patch(
@@ -147,6 +153,9 @@ class TestPgConfig(HamsTransactionCase):
         self.assertNotIn("pg_reload_conf", wizard.manual_sql)
 
     def test_01e_optimization_wizard_reads_hardware_of_a_local_server(self):
+        # Tests [@ANCHOR: COMM_pg_optimize_wizard_default_max_connections]
+        # Tests [@ANCHOR: COMM_pg_optimize_wizard_hardware]
+        # Tests [@ANCHOR: COMM_pg_optimize_wizard_server_is_local]
         # Tests [@ANCHOR: COMM_pg_optimize_wizard]
         self.safe_patch(
             "odoo.addons.database_management.models.pg_config.PgOptimizeWizard._server_is_local", return_value=True
@@ -162,6 +171,8 @@ class TestPgConfig(HamsTransactionCase):
         self.assertEqual(wizard.max_connections, self.env.cr.fetchone()[0])
 
     def test_01f_optimization_wizard_asks_for_the_hardware_of_a_remote_server(self):
+        # Tests [@ANCHOR: COMM_pg_optimize_wizard_hardware]
+        # Tests [@ANCHOR: COMM_pg_optimize_wizard_server_is_local]
         # Tests [@ANCHOR: COMM_pg_optimize_wizard]
         self.safe_patch(
             "odoo.addons.database_management.models.pg_config.PgOptimizeWizard._server_is_local", return_value=False
