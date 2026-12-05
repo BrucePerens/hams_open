@@ -74,6 +74,15 @@ class BuildAgeTests(unittest.TestCase):
         with mock.patch.object(check.subprocess, "run", return_value=done):
             self.assertEqual(check.package_versions("odoo"), (None, None))
 
+    def test_apt_cache_runs_untranslated(self):
+        done = subprocess.CompletedProcess([], 0, stdout=POLICY.format(candidate="19.0.20261203"))
+        with mock.patch.object(check.subprocess, "run", return_value=done) as run, \
+                mock.patch.dict(os.environ, {"LC_ALL": "de_DE.UTF-8", "LANGUAGE": "de"}):
+            check.package_versions("odoo")
+        env = run.call_args.kwargs["env"]
+        self.assertEqual(env["LC_ALL"], "C")
+        self.assertNotIn("LANGUAGE", env)
+
     def test_a_failing_apt_cache_pages(self):
         with mock.patch.object(check, "package_versions", side_effect=FileNotFoundError("apt-cache")), \
                 contextlib.redirect_stderr(io.StringIO()) as err:

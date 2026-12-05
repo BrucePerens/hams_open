@@ -6,6 +6,22 @@ The `database_management` module provides a comprehensive suite of Database Admi
 
 ---
 
+## Install and requirements
+
+*   **Odoo:** 19.0. The module needs only `base` and `web_tour` (the UI tours); it works on a stock Odoo with no other add-on. Copy the `database_management` folder into an addons path and install it from Apps. The views are shown to the **Database Manager** group, which Settings (`base.group_system`) implies.
+*   **PostgreSQL:** 13 or later. Every generated setting and statement is valid on all of them.
+*   **What each tool needs from the database role Odoo connects as** (the normal role is not a superuser; nothing here requires one):
+    *   Table, index, activity (your own database), replication and settings views: nothing extra. To see other roles' query text in the activity view the role needs `pg_read_all_stats` (or `pg_monitor`).
+    *   Vacuum Analyze: the role must own the tables, which it does for Odoo's own.
+    *   Slow queries: `pg_stat_statements` must be in `shared_preload_libraries` in `postgresql.conf` (restart PostgreSQL), and the role must be allowed `CREATE EXTENSION pg_stat_statements` (once, by a superuser) and, for Reset, `pg_stat_statements_reset`.
+    *   Terminate session: the role may only end its own sessions unless it has `pg_signal_backend`.
+    *   Optimization Wizard: `ALTER SYSTEM` is a superuser right (PostgreSQL 15 and later can grant it per setting with `GRANT ALTER SYSTEM ON PARAMETER ...`). Without it the wizard shows the exact SQL and `postgresql.conf` lines for an administrator to apply; it also needs `pg_reload_conf()` rights to reload, and says so when it does not have them.
+    *   HA wizard: none; it only writes text.
+*   **Optional modules:** with the `pager_duty` module installed, the daily bloat check also opens an incident there; without one it logs a warning. With `knowledge`, a loader that reads the `knowledge_docs` manifest key can publish the guide; stock Odoo ignores the key.
+*   **Translations:** user-facing text in the Python and the views is marked for translation. Export a template with Settings > Translations > Export Translation (module `database_management`) and put the translated file in `i18n/<lang>.po`.
+
+---
+
 ## 🚀 Key Features
 
 *   **Stat Tracking:** Real-time visibility into table bloat, index usage, and cache hit ratios.
@@ -16,7 +32,7 @@ The `database_management` module provides a comprehensive suite of Database Admi
 *   **Replication Monitoring:** Real-time tracking of PostgreSQL replication lag and status across the cluster.
 *   **Performance Tuning Wizard:** Automatically calculates optimal PostgreSQL parameters based on hardware specifications and applies them via `ALTER SYSTEM`.
 *   **High Availability Orchestrator:** Generates production-ready configurations for a two-node cluster: a Patroni YAML file for each node (pointing at your existing etcd hosts) and a PgBouncer INI file. It displays them for copying; it does not deploy anything, and it does not generate etcd's own configuration.
-*   **Automated Alerts:** Integrates with PagerDuty to notify SREs when table bloat exceeds critical thresholds. "PagerDuty" here is this project's own `pager_duty` Odoo module, not the commercial service. A daily cron job opens one incident (severity medium) listing every table with more than 20% dead tuples and more than 10,000 dead tuples.
+*   **Automated Alerts:** Logs a warning, and opens an incident in the optional `pager_duty` Odoo module when that is installed (not the commercial service of that name), when table bloat exceeds critical thresholds. A daily cron job opens one incident (severity medium) listing every table with more than 20% dead tuples and more than 10,000 dead tuples.
 *   **Zero-Sudo Architecture:** Ensures all operations are performed with minimum necessary privileges using dedicated service accounts. "Zero-Sudo" is this codebase's rule, enforced by the `zero_sudo` module, that Odoo's `.sudo()` is never used.
 
 ---
@@ -34,13 +50,12 @@ Models in this module are designed to be **logically global**. Since they monito
 
 *   **Input Validation:** The HA wizard parses node IP addresses with Python's `ipaddress` module, requires cluster and user names to match `^[a-zA-Z0-9_]+$`, requires etcd hosts as comma-separated `host:port` pairs, and requires a replication password of at least 8 characters with no characters that would break the generated YAML; the password is written as a double-quoted scalar so a number-like one (`00123456`) stays the string the operator was shown. `COMM_pg_ha_wizard`
 
-*   **Binary Safety:** Execution of external binaries (e.g., `vacuumdb`) is managed via `zero_sudo.security.utils._ensure_executable()`, which uses the binary found on `PATH` or, if there is none, asks `binary_downloader` to install it. `vacuumdb` runs without a shell and with a minimal environment (`PATH`, `PGPORT`, `PGUSER`, and `PGHOST` if set; no password: by default it uses the local socket with peer authentication, as the Odoo process does). `COMM_vacuum_analyze`
 *   **Access Control:** Model access rights are granted to the `database_management.group_database_management_manager` group ("Database Manager", listed under the "Database Management" privilege). Odoo's `base.group_system` (Settings) implies that group, and the **Database & SRE** menu is shown only to `base.group_system`.
 
 ### Components
 *   **Stat Views:** Native PostgreSQL statistics are exposed via Odoo models (`database.table.stat`, `database.index.stat`, `database.query.stat`, `database.activity`, `database.replication.stat`, `database.index.advisor`, `database.pg.setting`) using PostgreSQL views. `COMM_db_index_stats`
 
-*   **Vacuum Automation:** Manual `VACUUM ANALYZE` is triggered via `subprocess` calling `vacuumdb`, bypassing Odoo's transaction blocks to allow physical cleanup. `COMM_vacuum_analyze`
+*   **Vacuum Automation:** Manual `VACUUM (ANALYZE)` runs on a separate autocommit cursor of Odoo's own connection, outside Odoo's transaction block. `COMM_vacuum_analyze`
 
 *   **Configuration Management:** The Optimization Wizard `COMM_pg_optimize_wizard` writes to `postgresql.auto.conf` and reloads the configuration.
 
@@ -48,11 +63,7 @@ Models in this module are designed to be **logically global**. Since they monito
 
 ## 📦 External Dependencies
 
-This module requires the following external binaries or Python dependencies. Only `vacuumdb` is declared in `__manifest__.py`; the other three are needed only by the High Availability Orchestrator, which checks for them on the Odoo host before generating configuration:
-*   `vacuumdb`: PostgreSQL client application for cleaning databases.
-*   `patroni`: High availability solution for PostgreSQL.
-*   `pgbouncer`: Lightweight connection pooler for PostgreSQL.
-*   `etcd`: Distributed key-value store for Patroni.
+None on the Odoo host. Vacuum runs through Odoo's own database connection. Patroni, PgBouncer and etcd are installed on the database hosts by the administrator; the High Availability wizard only writes text for them.
 
 ---
 
@@ -68,7 +79,7 @@ User-facing documentation is available directly within the Knowledge module, whe
 The module includes an exhaustive test suite covering standard and integration scenarios:
 *   **Standard Tests:** Verify model logic, view rendering, and security constraints. `COMM_test_dba_view`
 
-*   **Integration Tests:** Simulate `vacuumdb` execution and HA configuration generation. `COMM_test_dba_cron`
+*   **Integration Tests:** Check the generated VACUUM statements and HA configuration generation. `COMM_test_dba_cron`
 
 *   **Security Tests:** Verify that only authorized users can access sensitive DBA tools and that standard users are isolated. `COMM_test_db_security`
 
@@ -82,7 +93,7 @@ The module includes an exhaustive test suite covering standard and integration s
 
 *   `COMM_db_terminate_backend`: Logic for killing active sessions.
 
-*   `COMM_vacuum_analyze`: Subprocess orchestration for `vacuumdb`.
+*   `COMM_vacuum_analyze`: Vacuum on its own cursor.
 
 *   `COMM_pg_optimize_wizard`: Hardware-based tuning calculations.
 
@@ -102,16 +113,41 @@ One entry per anchor named in this document, read from the module code (`models/
 
 ### `COMM_pg_optimize_wizard` [@ANCHOR: COMM_pg_optimize_wizard]
 
-`PgOptimizeWizard.action_apply_optimizations(self)` (`@public_rpc`) on the transient model `pg.optimize.wizard`, which computes PostgreSQL tuning values from the hardware and writes them with `ALTER SYSTEM`.
+`PgOptimizeWizard.action_apply_optimizations(self)` (`@public_rpc`) on the transient model `pg.optimize.wizard`, which computes PostgreSQL tuning values from the hardware and writes them with `ALTER SYSTEM` when the database role may, and otherwise shows the SQL.
 
 | Field | Type | Meaning |
 |---|---|---|
-| `ram_gb` | Integer | Server RAM in GB, default 8, must be above 0. |
-| `cpu_cores` | Integer | Cores, default 4, above 0. |
+| `ram_gb` | Integer | Server RAM in GB, above 0. Pre-filled from `/proc/meminfo` when PostgreSQL runs on the same machine as Odoo (Unix socket or loopback connection); otherwise a placeholder of 8 that the administrator replaces (see `hardware_note`). |
+| `cpu_cores` | Integer | Cores, above 0. Pre-filled from `os.cpu_count()` in the same case; otherwise a placeholder of 4. |
 | `storage_type` | Selection | `ssd` (default) or `hdd`. |
-| `max_connections` | Integer | Default 200, above 0. |
+| `max_connections` | Integer | Above 0. Pre-filled with the server's current `max_connections`. |
+| `state`, `manual_sql`, `manual_conf` | Selection, Text, Text | `manual` once the wizard has shown SQL instead of applying. |
 
-**Formulas:** `shared_buffers` 25% of RAM; `effective_cache_size` 75%; `maintenance_work_mem` 5% capped at 1024 MB; `work_mem` = 25% of RAM / `max_connections`, at least 4 MB; `random_page_cost` 1.1 (ssd) or 4.0; `max_worker_processes` and `max_parallel_workers` = cores; `max_parallel_workers_per_gather` = max(2, cores/2). **Behaviour:** values go through `psycopg2.sql` (`Identifier` and `Literal`) on a separate registry cursor, followed by `pg_reload_conf()`. **Returns** a sticky warning notification that `shared_buffers` and `max_connections` need a PostgreSQL restart. **Errors:** `UserError` for a non-positive input. Writes `postgresql.auto.conf`, a persistent server-wide change; the database user must be a superuser. Tests: `test_01_optimization_wizard`, `test_01b_optimization_wizard_errors`.
+**Formulas:** `shared_buffers` 25% of RAM; `effective_cache_size` 75%; `maintenance_work_mem` 5% capped at 1024 MB; `work_mem` = 25% of RAM / `max_connections`, at least 4 MB; `random_page_cost` 1.1 (ssd) or 4.0; `max_worker_processes` and `max_parallel_workers` = cores; `max_parallel_workers_per_gather` = max(2, cores/2). **Behaviour:** values go through `psycopg2.sql` (`Identifier` and `Literal`) on a separate registry cursor, followed by `pg_reload_conf()`. Before writing, it asks PostgreSQL whether the role may `ALTER SYSTEM` each parameter (`has_parameter_privilege` on PostgreSQL 15 and later, `rolsuper` before) and may call `pg_reload_conf()`. **Returns** a sticky warning notification that `shared_buffers` and `max_connections` need a PostgreSQL restart, or, for every setting the role may not change, re-opens the wizard in the `manual` state with the exact `ALTER SYSTEM SET ...;` statements and the same values as `postgresql.conf` lines (the settings it could change are applied). **Errors:** `UserError` for a non-positive input. Writes `postgresql.auto.conf`, a persistent server-wide change; no superuser is needed, but without the right the wizard only shows the SQL. Tests: `test_01_optimization_wizard`, `test_01b_optimization_wizard_errors`.
+
+### `COMM_pg_optimize_wizard_server_is_local` [@ANCHOR: COMM_pg_optimize_wizard_server_is_local]
+
+`PgOptimizeWizard._server_is_local(self)` is true when PostgreSQL runs on the Odoo machine: `inet_server_addr()` is NULL (Unix socket) or a loopback address. It is the only test of whether the RAM and cores of this machine describe the database server. Tests: `test_01e_optimization_wizard_reads_hardware_of_a_local_server`, `test_01f_optimization_wizard_asks_for_the_hardware_of_a_remote_server`.
+
+### `COMM_pg_optimize_wizard_hardware` [@ANCHOR: COMM_pg_optimize_wizard_hardware]
+
+`PgOptimizeWizard._hardware(self)` returns `(ram_gb, cpu_cores, note)`: the RAM (from `/proc/meminfo`) and `os.cpu_count()` of this machine when `_server_is_local`, else the placeholders 8 and 4 with a note asking for the real values. It fills the form defaults. Tests: `test_01e_optimization_wizard_reads_hardware_of_a_local_server`, `test_01f_optimization_wizard_asks_for_the_hardware_of_a_remote_server`.
+
+### `COMM_pg_optimize_wizard_default_max_connections` [@ANCHOR: COMM_pg_optimize_wizard_default_max_connections]
+
+`PgOptimizeWizard._default_max_connections(self)` returns the server's current `max_connections` as the form default. Test: `test_01e_optimization_wizard_reads_hardware_of_a_local_server`.
+
+### `COMM_pg_optimize_wizard_compute_settings` [@ANCHOR: COMM_pg_optimize_wizard_compute_settings]
+
+`PgOptimizeWizard._compute_settings(self)` returns the nine setting names with their values (text) for the entered hardware, by the formulas under `COMM_pg_optimize_wizard`. No side effects. Tests: `test_01_optimization_wizard`, `test_01c_optimization_wizard_without_rights_shows_the_sql`.
+
+### `COMM_pg_optimize_wizard_can_alter_system` [@ANCHOR: COMM_pg_optimize_wizard_can_alter_system]
+
+`PgOptimizeWizard._can_alter_system(self, param)` asks PostgreSQL whether the database role may run `ALTER SYSTEM SET` for `param`: `has_parameter_privilege(..., 'ALTER SYSTEM')` on PostgreSQL 15 and later, `rolsuper` before. Tests: `test_01c_optimization_wizard_without_rights_shows_the_sql`, `test_01d_optimization_wizard_applies_what_the_role_may_and_shows_the_rest`.
+
+### `COMM_pg_optimize_wizard_can_reload` [@ANCHOR: COMM_pg_optimize_wizard_can_reload]
+
+`PgOptimizeWizard._can_reload(self)` asks PostgreSQL whether the role may execute `pg_reload_conf()`. Tests: `test_01c_optimization_wizard_without_rights_shows_the_sql`, `test_01d_optimization_wizard_applies_what_the_role_may_and_shows_the_rest`.
 
 ### `COMM_pg_ha_wizard` [@ANCHOR: COMM_pg_ha_wizard]
 
@@ -119,7 +155,7 @@ One entry per anchor named in this document, read from the module code (`models/
 
 | Field | Type | Meaning |
 |---|---|---|
-| `cluster_name` | Char | Patroni scope, default `hams_cluster`. |
+| `cluster_name` | Char | Patroni scope, default `pg_cluster`. |
 | `primary_ip`, `secondary_ip` | Char | Node addresses, defaults 10.0.0.1 and 10.0.0.2. |
 | `etcd_hosts` | Char | Comma-separated `host:port`, default `etcd:2379`. |
 | `replication_user`, `superuser_user` | Char | Defaults `replicator`, `postgres`. |
@@ -133,14 +169,13 @@ One entry per anchor named in this document, read from the module code (`models/
 
 ### `COMM_vacuum_analyze` [@ANCHOR: COMM_vacuum_analyze]
 
-`DatabaseTableStat.action_vacuum_analyze(self)` (`@public_rpc`), the "Vacuum Analyze" button on the table-statistics list. It runs `vacuumdb -z -t <table> ... <dbname>` once for all selected rows that have a `table_name`, in a subprocess so the vacuum is outside the ORM transaction (a vacuum cannot run inside one).
+`DatabaseTableStat.action_vacuum_analyze(self)` (`@public_rpc`), the "Vacuum Analyze" button on the table-statistics list. It runs `VACUUM (ANALYZE) <table>` for each selected row that has a `table_name`, on a connection of its own taken out of transaction mode (a vacuum cannot run inside a transaction block). It uses Odoo's own database connection: no `vacuumdb` binary, no password, no `PG*` environment.
 
 | Input | Detail |
 |---|---|
 | `self` | One or more `database.table.stat` records; rows without a table name are ignored. |
-| environment | Built minimally (ADR 0044): `PATH`, `PGPORT` (default 5432), `PGUSER` (default `odoo`) and `PGHOST` only if set. No password is passed: with `PGHOST` unset `vacuumdb` uses the local socket and peer authentication. |
 
-**Returns:** `True` (also when nothing was selected). **Errors:** `UserError` with the stderr text when `vacuumdb` exits non-zero, "timed out" after 600 seconds, or on `OSError`. **Safety:** `shell=False`, table names go as separate argv items, the binary comes from `COMM_db_table_stat_get_executable`. Blocking for up to ten minutes, so it holds a web worker. Idempotent and safe to repeat. Tests: `test_01_vacuum_analyze`, `test_01a_vacuum_uses_the_local_socket_and_never_a_password`, `test_01b_vacuum_analyze_failures`.
+**Returns:** `True` (also when nothing was selected). **Errors:** `UserError` with the database message when a statement fails (for example the role does not own the table). **Safety:** table names are quoted with `psycopg2.sql.Identifier`. Idempotent and safe to repeat. Tests: `test_01_vacuum_analyze`, `test_01c_vacuum_analyze_failure_is_a_user_error`.
 
 ### `COMM_db_index_stats` [@ANCHOR: COMM_db_index_stats]
 
@@ -204,7 +239,11 @@ Tests: `test_04_views`, `COMM_test_dba_cron`.
 
 ### `COMM_bloat_alert_synergy` [@ANCHOR: COMM_bloat_alert_synergy]
 
-`DatabaseTableStat.cron_check_bloat(self)` (`@api.private`, `@api.model`), run once a day by the cron "DBA: Check Autovacuum Bloat" as the service account. It searches `database.table.stat` for tables with `dead_percent > 20` and `dead_tuples > 10000` (at most 1000 rows). If any exist it opens one incident through `pager.incident.report_incident` (the project's own `pager_duty` module) with source "DBA Autovacuum Monitor", severity `medium` and a description listing each table with its dead percentage and asking for a manual Vacuum Analyze. **Returns** nothing. **Errors:** `AccessError` and `UserError` from the pager service are logged as warnings and swallowed, so a misconfigured pager never fails the cron. Elevation uses `_get_service_env("pager_duty.user_pager_service_internal")`. Repeated runs open a new incident each day while the bloat persists. Tests: `test_02b_bloat_alert_synergy` and `COMM_test_dba_cron`.
+`DatabaseTableStat.cron_check_bloat(self)` (`@api.private`, `@api.model`), run once a day by the cron "DBA: Check Autovacuum Bloat" as the service account. It searches `database.table.stat` for tables with `dead_percent > 20` and `dead_tuples > 10000` (at most 1000 rows). If any exist it opens one incident through `pager.incident.report_incident` (the project's own `pager_duty` module) with source "DBA Autovacuum Monitor", severity `medium` and a description listing each table with its dead percentage and asking for a manual Vacuum Analyze. **Returns** nothing. **Errors:** `AccessError` and `UserError` from the pager service are logged as warnings and swallowed, so a misconfigured pager never fails the cron. Elevation uses `_get_service_env("pager_duty.user_pager_service_internal")`. Repeated runs open a new incident each day while the bloat persists. The incident is opened only when a `pager.incident` model exists (the optional `pager_duty` module, which is no longer a dependency); otherwise the same description is logged as a warning, which is the alert. Test: `test_02c_bloat_without_a_pager_module_is_logged_not_reported`, `test_02d_pager_env_is_none_when_no_incident_model_exists`. Tests: `test_02b_bloat_alert_synergy` and `COMM_test_dba_cron`.
+
+### `COMM_bloat_alert_pager_env` [@ANCHOR: COMM_bloat_alert_pager_env]
+
+`DatabaseTableStat._pager_env(self)` returns the environment to open the bloat incident with, or `None` when no `pager.incident` model is installed (then `cron_check_bloat` only logs). Where `zero_sudo` is installed it returns the `pager_duty` service account's environment, otherwise the current one. Tests: `test_02c_bloat_without_a_pager_module_is_logged_not_reported`, `test_02d_pager_env_is_none_when_no_incident_model_exists`.
 
 ### `COMM_db_doc_injection` [@ANCHOR: COMM_db_doc_injection]
 

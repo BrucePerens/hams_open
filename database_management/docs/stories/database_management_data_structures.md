@@ -18,7 +18,7 @@
 
 **Invariants, ownership and concurrency.** Odoo runs each request in one database transaction; rows are created, read and changed through the ORM with the caller's access rights, and nothing here is shared between threads except through the database. Constraints and defaults are those in the field list above; no other invariant is stated in the class docstring.
 
-**Methods.** `init`, `_get_executable`, `action_vacuum_analyze`, `cron_check_bloat`.
+**Methods.** `init`, `action_vacuum_analyze`, `cron_check_bloat`.
 
 **See also:** test `test_01_vacuum_analyze (tests/test_db_management.py)`.
 
@@ -180,10 +180,14 @@
 | Field | Type | Meaning |
 |---|---|---|
 | `name` | `Char` | Name (default=`lambda self: self._description`) |
-| `ram_gb` | `Integer` | Total Server RAM (GB) (required=`True`; default=`8`) |
-| `cpu_cores` | `Integer` | Total CPU Cores (required=`True`; default=`4`) |
+| `ram_gb` | `Integer` | Total Server RAM (GB) (required=`True`; default: read from the local server, else `8`) |
+| `cpu_cores` | `Integer` | Total CPU Cores (required=`True`; default: read from the local server, else `4`) |
+| `hardware_note` | `Char` | Hardware (read-only; says where the defaults came from) |
 | `storage_type` | `Selection` | no label or help in the source (values `ssd`, `hdd`; required=`True`; default=`"ssd"`) |
-| `max_connections` | `Integer` | Max Connections (required=`True`; default=`200`) |
+| `max_connections` | `Integer` | Max Connections (required=`True`; default: the server's current `max_connections`) |
+| `state` | `Selection` | `input` or `manual` (default `input`) |
+| `manual_sql` | `Text` | SQL to run (read-only) |
+| `manual_conf` | `Text` | Or add to postgresql.conf (read-only) |
 
 **Class attributes.** `_name = "pg.optimize.wizard"`; `_description = "PostgreSQL Optimization Wizard"`.
 
@@ -200,7 +204,7 @@
 | Field | Type | Meaning |
 |---|---|---|
 | `name` | `Char` | Name (default=`lambda self: self._description`) |
-| `cluster_name` | `Char` | Cluster Name (required=`True`; default=`"hams_cluster"`) |
+| `cluster_name` | `Char` | Cluster Name (required=`True`; default=`"pg_cluster"`) |
 | `primary_ip` | `Char` | Primary Node IP (required=`True`; default=`"10.0.0.1"`) |
 | `secondary_ip` | `Char` | Secondary Node IP (required=`True`; default=`"10.0.0.2"`) |
 | `etcd_hosts` | `Char` | Etcd Hosts: Comma-separated list of etcd hosts (e.g., 10.0.0.1:2379,10.0.0.2:2379) (required=`True`; default=`"etcd:2379"`) |

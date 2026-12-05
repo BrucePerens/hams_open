@@ -1,0 +1,13 @@
+# The unencrypted-but-authenticated ssh server (hams-dropbear) of this node. It listens only on the addresses of the radio interfaces
+# (hams_node_fw.main.rf_iface), never on the internet side. Sessions log in as the lower-case callsign of the certificate, with the key of a cached,
+# verified hams.com certificate and nothing else.
+config ssh_none 'main'
+	option enabled '1'
+	option port '2022'
+	# The private key of this node's certificate (PEM); converted to the Dropbear host key when it changes, so the host key is the certificate's key.
+	option node_key '/etc/hams-ssh/node.key'
+	# The certificate cache, filled from www.ham with the CRL: roots, operating CAs, CRL, and the certificates of the members allowed to log in.
+	option anchors '/etc/hams-ssh/anchors.pem'
+	option intermediates '/etc/hams-ssh/intermediates.pem'
+	option crl '/etc/hams-ssh/crl.pem'
+	option certs '/etc/hams-ssh/certs'

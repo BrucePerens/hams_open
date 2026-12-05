@@ -131,6 +131,35 @@ class TestPagerIncidentStandard(HamsTransactionCase):
         self.assertEqual(critical, first, "the worse report lands on the open incident")
         self.assertEqual(self.incident_model.browse(first).severity, "critical")
 
+    def test_01a2_an_invented_severity_does_not_get_a_throttle_key_of_its_own(self):
+        # Tests [@ANCHOR: pd_redis_rate_limit]
+        """The rate limit is per source and known severity; a different made-up severity on every call must not escape it."""
+        taken = set()
+
+        class FakeRedis:
+            def __init__(self, connection_pool=None):
+                pass
+
+            def set(self, key, value, ex=None, nx=False):
+                if nx and key in taken:
+                    return None
+                taken.add(key)
+                return True
+
+        self.safe_patch("odoo.addons.pager_duty.models.incident.redis_pool", MagicMock())
+        mock_redis = self.safe_patch("odoo.addons.pager_duty.models.incident.redis")
+        mock_redis.Redis = FakeRedis
+        mock_redis.exceptions = real_redis.exceptions
+        website = self.env["website"].get_current_website()
+        # The 'default' key of this source is already taken: a report with an unknown severity is a repeat of it.
+        taken.add(f"pager_rate_limit:junk_sev_daemon:{website.id if website else 'global'}:default")
+        for junk in ("x1", "x2", ["list"]):
+            self.assertFalse(
+                self.incident_model.report_incident({"source": "junk_sev_daemon", "severity": junk, "description": "b"}),
+                "an invented severity is throttled like a repeat of the same source, not let through",
+            )
+        self.assertEqual(len(taken), 1, "no invented severity made a throttle key of its own")
+
     def test_01b_a_huge_source_and_description_are_bounded_and_the_source_still_dedupes(self):
         # Tests [@ANCHOR: report_incident_rate_limit]
         self.safe_patch("odoo.addons.pager_duty.models.incident.redis_pool", None)  # no rate limit: two reports in a row
@@ -721,7 +750,8 @@ class TestPagerIncidentIntegration(HamsTransactionCase):
             port=int(os.getenv("REDIS_PORT") or "6379"),
             db=0,
         )
-        r.delete("pager_rate_limit:test_daemon")
+        for key in r.scan_iter("pager_rate_limit:test_daemon:*"):
+            r.delete(key)
 
         # First request passes the cache check
         res1 = self.incident_model.report_incident(vals)
@@ -743,7 +773,8 @@ class TestPagerIncidentIntegration(HamsTransactionCase):
             port=int(os.getenv("REDIS_PORT") or "6379"),
             db=0,
         )
-        r.delete("pager_rate_limit:test_daemon_2")
+        for key in r.scan_iter("pager_rate_limit:test_daemon_2:*"):
+            r.delete(key)
 
         incident_id = self.incident_model.report_incident(vals)
         self.assertTrue(incident_id, "Incident failed to create in integration mode.")
