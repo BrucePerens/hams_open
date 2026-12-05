@@ -145,13 +145,15 @@ pub enum Act {
 
 /// What the session tells the host.
 // [@ANCHOR: mercury_session_host]
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq)]
 pub enum Host {
     Connected {
         caller: String,
         called: String,
         /// The session bandwidth (Hz), what `CONNECTED` reports.
         bw: u32,
+        /// The signal to noise ratio of the call heard (the answerer only), what `SN` reports.
+        snr: Option<f32>,
     },
     Disconnected,
     Pending,
@@ -883,6 +885,7 @@ impl Session {
             caller: self.remote.clone(),
             called: self.local.clone(),
             bw: self.bw,
+            snr: self.car_snr,
         });
         self.start_held(now);
     }
@@ -985,6 +988,7 @@ impl Session {
             caller: self.local.clone(),
             called: self.remote.clone(),
             bw: self.bw,
+            snr: None,
         });
         self.start_held(now);
         self.pump(now);
