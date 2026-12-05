@@ -115,7 +115,7 @@ One entry per anchor named in this document, read from the module code (`models/
 
 ### `COMM_pg_ha_wizard` [@ANCHOR: COMM_pg_ha_wizard]
 
-`PgHaWizard.action_generate(self)` (`@public_rpc`) on the transient model `pg.ha.wizard`, the High Availability orchestrator. It only produces text for the operator to copy; it deploys nothing.
+`PgHaWizard.action_generate(self)` (`@public_rpc`) on the transient model `pg.ha.wizard`, the High Availability orchestrator. It only produces text for the operator to copy; it deploys nothing. Every generated login method is `scram-sha-256` (initdb `auth-host` and `auth-local`, `pg_hba`, PgBouncer `auth_type`), valid for every PostgreSQL version Odoo supports; the local socket uses `trust` only when the administrator ticks `local_trust`. The superuser and the replication role have different passwords.
 
 | Field | Type | Meaning |
 |---|---|---|
@@ -123,7 +123,9 @@ One entry per anchor named in this document, read from the module code (`models/
 | `primary_ip`, `secondary_ip` | Char | Node addresses, defaults 10.0.0.1 and 10.0.0.2. |
 | `etcd_hosts` | Char | Comma-separated `host:port`, default `etcd:2379`. |
 | `replication_user`, `superuser_user` | Char | Defaults `replicator`, `postgres`. |
-| `replication_pass` | Char | Default `secrets.token_urlsafe(24)`; also used for the superuser entry. |
+| `replication_pass` | Char | Default `secrets.token_urlsafe(24)`; the password of the replication role only. |
+| `superuser_pass` | Char | Default `secrets.token_urlsafe(24)`, separate from `replication_pass` (the wizard refuses equal values). |
+| `local_trust` | Boolean | Default off. Off: initdb and `pg_hba` use `scram-sha-256` for the local socket as well. On: `trust` for the local socket only; network logins stay `scram-sha-256`. |
 | `state` | Selection | `input` then `generated`. |
 | `patroni_primary`, `patroni_secondary`, `pgbouncer_ini` | Text | Outputs, read-only. |
 

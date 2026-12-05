@@ -160,6 +160,19 @@ class PgHaWizard(models.TransientModel):
     superuser_user = fields.Char(
         string="Superuser Name", required=True, default="postgres"
     )
+    superuser_pass = fields.Char(
+        string="Superuser Password",
+        required=True,
+        default=lambda self: secrets.token_urlsafe(24),
+        help="Must differ from the replication password: the replication role can only stream WAL, the superuser can do anything.",
+    )
+    local_trust = fields.Boolean(
+        string="Trust local socket logins",
+        default=False,
+        help="Off (default): every login, including the local Unix socket, needs its password (scram-sha-256). "
+        "On: any local operating-system user can connect to PostgreSQL on a node without a password. Only for a node "
+        "that nobody but the database administrator can log in to.",
+    )
 
     state = fields.Selection(
         [("input", "Input"), ("generated", "Generated")], default="input"
@@ -195,63 +208,39 @@ class PgHaWizard(models.TransientModel):
             raise UserError(
                 _("Replication Password must be at least 8 characters long.")
             )
-        # YAML-injection guard: `action_generate()` below interpolates
-        # `replication_pass` unescaped into the generated Patroni YAML (twice,
-        # under `authentication.replication.password` and
-        # `authentication.superuser.password`) via a plain f-string, exactly
-        # like `cluster_name` (validated below, and independently regression-
-        # tested against this same injection class in
-        # test_tdd_pg_config_yaml_injection). Unlike cluster_name/superuser_user/
-        # replication_user, this field was never checked for characters that
-        # can break YAML's plain-scalar syntax. The field is also rendered as
-        # a masked `password="True"` input in the form view, so a user is not
-        # expected to be visually reviewing it for stray YAML-breaking
-        # characters before it gets embedded into a config file. This also
-        # closes the gap between this module's own README ("Strict regex
-        # validation for IP addresses and complexity requirements for
-        # replication passwords") and the code, which previously ran no regex
-        # against this field at all.
-        #
-        # The exact character set below was derived empirically (PyYAML
-        # `safe_load` against the real template shape, not guessed from the
-        # spec) rather than banning every YAML "indicator" character
-        # outright: a leading '-'/'?'/':' is actually a SAFE plain scalar as
-        # long as it isn't followed by a space (confirmed -- rejecting it
-        # unconditionally would have been both wrong and dangerous here,
-        # since `secrets.token_urlsafe()` -- this field's own default
-        # generator -- can legitimately produce a value starting with '-').
-        # What's actually unsafe, confirmed the same way:
-        #   - any control character (newline/CR/NUL/tab/etc.) -- the
-        #     original key-injection vector this fix started from;
-        #   - ':' followed by whitespace or end-of-string -- reopens a
-        #     mapping ("mapping values are not allowed here");
-        #   - whitespace followed by '#' -- starts an inline comment,
-        #     silently truncating everything after it;
-        #   - trailing whitespace -- silently stripped by the YAML parser,
-        #     so the deployed password would differ from the one entered;
-        #   - a LEADING character from YAML's indicator set (excluding the
-        #     three shown safe above) -- each one misparses the whole value
-        #     (e.g. a leading '#' makes the password parse as `None`; a
-        #     leading '&' makes it a YAML anchor).
-        pw = self.replication_pass
-        yaml_unsafe_leading_chars = "`@%&*!|>'\",[{]}#"
-        if (
-            re.search(r"[\x00-\x1f\x7f]", pw)
-            or re.search(r":(\s|$)", pw)
-            or re.search(r"\s#", pw)
-            or pw != pw.strip()
-            # A leading "- " or "? " is a YAML sequence/key indicator and fails the parse; leading
-            # whitespace is silently dropped, so the config would carry a different password.
-            or re.match(r"[-?](\s|$)", pw)
-            or pw[0] in yaml_unsafe_leading_chars
-        ):
+        if not self.superuser_pass or len(self.superuser_pass) < 8:
             raise UserError(
-                _(
-                    "Replication Password contains characters that would break the "
-                    "generated YAML configuration (control characters, trailing "
-                    "whitespace, ': ' or ' #' sequences, or certain leading special "
-                    "characters). Please choose a different password."
+                _("Superuser Password must be at least 8 characters long.")
+            )
+        # Each password goes into the generated YAML, so each must survive it unchanged (see the checks below); and they must differ.
+        for password, label in (
+            (self.replication_pass, _("Replication Password")),
+            (self.superuser_pass, _("Superuser Password")),
+        ):
+            pw = password
+            yaml_unsafe_leading_chars = "`@%&*!|>'\",[{]}#"
+            if (
+                re.search(r"[\x00-\x1f\x7f]", pw)
+                or re.search(r":(\s|$)", pw)
+                or re.search(r"\s#", pw)
+                or pw != pw.strip()
+                # A leading "- " or "? " is a YAML sequence/key indicator and fails the parse; leading
+                # whitespace is silently dropped, so the config would carry a different password.
+                or re.match(r"[-?](\s|$)", pw)
+                or pw[0] in yaml_unsafe_leading_chars
+            ):
+                raise UserError(
+                    _(
+                        "%s contains characters that would break the "
+                        "generated YAML configuration (control characters, trailing "
+                        "whitespace, ': ' or ' #' sequences, or certain leading special "
+                        "characters). Please choose a different password."
+                    )
+                    % label
                 )
+        if self.superuser_pass == self.replication_pass:
+            raise UserError(
+                _("The Superuser Password and the Replication Password must be different.")
             )
 
         alnum_pattern = re.compile(r"^[a-zA-Z0-9_]+\Z")
@@ -294,7 +283,17 @@ class PgHaWizard(models.TransientModel):
         self._get_executable("etcd")
 
         # A double-quoted scalar (JSON strings are valid YAML) keeps "00123456" or "12:34:56" a string; plain, YAML 1.1 reads them as numbers.
-        password_scalar = json.dumps(self.replication_pass)
+        replication_scalar = json.dumps(self.replication_pass)
+        superuser_scalar = json.dumps(self.superuser_pass)
+        # scram-sha-256 everywhere: md5 is deprecated and PostgreSQL 14 and later hash passwords with SCRAM by default.
+        # Trust is used only for the local Unix socket and only when the administrator ticked the box.
+        local_method = "trust" if self.local_trust else "scram-sha-256"
+        pg_hba = f"""  pg_hba:
+    - local all all {local_method}
+    - host replication {self.replication_user} {self.primary_ip}/32 scram-sha-256
+    - host replication {self.replication_user} {self.secondary_ip}/32 scram-sha-256
+    - host all {self.superuser_user} {self.primary_ip}/32 scram-sha-256
+    - host all {self.superuser_user} {self.secondary_ip}/32 scram-sha-256"""
 
         etcd_config = (
             "host: " + self.etcd_hosts
@@ -315,21 +314,22 @@ bootstrap:
     ttl: 30
     loop_wait: 10
   initdb:
-    - auth-host: md5
-    - auth-local: trust
+    - auth-host: scram-sha-256
+    - auth-local: {local_method}
     - encoding: UTF8
     - data-checksums
 postgresql:
   listen: {self.primary_ip}:5432
   connect_address: {self.primary_ip}:5432
   data_dir: /var/lib/postgresql/data
+{pg_hba}
   authentication:
     replication:
       username: {self.replication_user}
-      password: {password_scalar}
+      password: {replication_scalar}
     superuser:
       username: {self.superuser_user}
-      password: {password_scalar}"""
+      password: {superuser_scalar}"""
 
         self.patroni_secondary = f"""scope: {self.cluster_name}
 namespace: /db/
@@ -343,13 +343,14 @@ postgresql:
   listen: {self.secondary_ip}:5432
   connect_address: {self.secondary_ip}:5432
   data_dir: /var/lib/postgresql/data
+{pg_hba}
   authentication:
     replication:
       username: {self.replication_user}
-      password: {password_scalar}
+      password: {replication_scalar}
     superuser:
       username: {self.superuser_user}
-      password: {password_scalar}"""
+      password: {superuser_scalar}"""
 
         self.pgbouncer_ini = f"""[databases]
 * = host={self.primary_ip} port=5432 auth_user=pgbouncer
@@ -357,7 +358,7 @@ postgresql:
 [pgbouncer]
 listen_port = 6432
 listen_addr = *
-auth_type = md5
+auth_type = scram-sha-256
 auth_file = /etc/pgbouncer/userlist.txt
 pool_mode = transaction
 max_client_conn = 1000
