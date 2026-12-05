@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: LGPL-3.0-or-later
+// SPDX-License-Identifier: AGPL-3.0-or-later
 #![allow(dead_code)]
 //! Encode-direction comparison of this crate's AMBE+2 half-rate [`Encoder`] against the real chip's encoder on real speech,
 //! the sibling of `ratet27_chip_encode_compare`. For several analysis-centre offsets: (1) encode the input with our

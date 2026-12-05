@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Derived in part from mbelib (ISC, Copyright (C) 2010 mbelib Author); notice in NOTICE-mbelib.md.
 //! **TIA-102.BABA: the Project 25 (APCO P25) Phase 1 full-rate IMBE vocoder** -- the voice codec of the digital
 //! land-mobile radio standard used by North American public-safety agencies (police, fire, EMS) and also on amateur
 //! P25 repeaters and reflectors. 7200 bps over the air: 4400 bps of speech plus 2800 bps of FEC, 144 bits per 20 ms

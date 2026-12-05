@@ -1,5 +1,5 @@
 // Copyright © Bruce Perens K6BP.
-// SPDX-License-Identifier: LGPL-3.0-or-later
+// SPDX-License-Identifier: AGPL-3.0-or-later
 #![allow(dead_code)]
 
 //! RTTY (Radio Teletype), pure Rust, no vendored third-party code. Per

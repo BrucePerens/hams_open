@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: LGPL-3.0-or-later
+// SPDX-License-Identifier: AGPL-3.0-or-later
 //! Streaming fixed-point PCM-to-frame encoder for AMBE+2 half-rate, the sibling of
 //! [`crate::ambe::fixed::dstar::encoder`] and of [`crate::ambe::float::ambe_plus_2::encoder::Encoder`] (same public
 //! surface, same u128 logical frames; input is 16-bit PCM). Pitch is the nearest entry of the 120-entry `W0_TABLE`

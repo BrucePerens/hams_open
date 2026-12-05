@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: LGPL-3.0-or-later
+// SPDX-License-Identifier: AGPL-3.0-or-later
 //! Focused follow-up to the `g0` pitch-quantizer-shape lead in
 //! `AMBE_CHIP_VALIDATION_FINDINGS.md` section 23: denser frequency sampling *strictly within*
 //! AMBE's own documented 57-444Hz voice-pitch range (every ~20Hz), averaging multiple converged

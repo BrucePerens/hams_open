@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: LGPL-3.0-or-later
+// SPDX-License-Identifier: AGPL-3.0-or-later
 //! A follow-up to `ratet27_diagnose_harmonic_extension.rs`'s own striking finding: in every one of
 //! 10 real, predominantly-voiced captured frames, harmonics 1-6 (bands 1-2) decoded as UNVOICED while
 //! higher harmonics decoded voiced -- backwards from ordinary voiced-speech acoustics (voicing

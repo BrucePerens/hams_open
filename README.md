@@ -11,9 +11,9 @@ Welcome to a comprehensive suite of open-source modules designed for **Odoo 19 C
 ## 📡 Amateur Radio Digital Modes & Vocoders
 
 `daemons/ham_digital_modes` is a from-scratch (except where noted) suite of amateur radio digital
-mode and voice-codec implementations, kept in its own LGPL-3.0-or-later crate specifically so its
-decode paths can depend on GPL-3.0 reference code (an LGPL project may incorporate a GPL
-dependency; the AGPL/proprietary code elsewhere in this ecosystem cannot). Current state, verified
+mode and voice-codec implementations, kept in its own AGPL-3.0-or-later crate (the Codec2 port inside it keeps its original LGPL
+license) so its decode paths can depend on GPL-3.0 reference code (the AGPL may incorporate a GPL-3.0
+dependency; proprietary code cannot). Current state, verified
 against the code itself rather than assumed:
 
 * **AMBE/IMBE vocoder** (`ambe/`): the P25 (a public-safety radio standard) and D-STAR (an amateur digital-voice standard) generation of the algorithm, implemented directly

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: LGPL-3.0-or-later
+// SPDX-License-Identifier: AGPL-3.0-or-later
 //! Encoder cross-validation helper: encodes raw 16-bit little-endian 8 kHz PCM with this crate's TIA-102.BABA
 //! [`Encoder`] and prints, per frame, the same stage-by-stage line format as the scratch C++ driver that wraps the
 //! OP25 `imbe_vocoder` encoder (an external test oracle; see `docs/references/tia_102_baba_cross_validation.md`), so

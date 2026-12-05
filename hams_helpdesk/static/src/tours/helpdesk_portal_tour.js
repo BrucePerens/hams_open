@@ -3,10 +3,13 @@
 // [@ANCHOR: COMM_helpdesk_portal_tour]
 /** @odoo-module **/
 import { registry } from "@web/core/registry";
+import { TourUtils } from "@zero_sudo/js/tour_utils";
 
 registry.category("web_tour.tours").add("helpdesk_portal_tour", {
     url: "/my/tickets?debug=1",
     steps: () => [
+        // Each page load can auto-show the cookies bar, a .modal that makes web_tour refuse clicks elsewhere.
+        TourUtils.dismissCookiesBar(),
         {
             // Tests [@ANCHOR: COMM_helpdesk_portal_list]
             content: "Click on New Ticket",
@@ -14,6 +17,7 @@ registry.category("web_tour.tours").add("helpdesk_portal_tour", {
             run: 'click',
             expectUnloadPage: true,
         },
+        TourUtils.dismissCookiesBar(),
         {
             // Tests [@ANCHOR: COMM_helpdesk_portal_new]
             content: "Fill Subject",
@@ -36,6 +40,7 @@ registry.category("web_tour.tours").add("helpdesk_portal_tour", {
             run: 'click',
             expectUnloadPage: true,
         },
+        TourUtils.dismissCookiesBar(),
         {
             // Tests [@ANCHOR: COMM_helpdesk_portal_detail]
             content: "Wait for Detail Page",

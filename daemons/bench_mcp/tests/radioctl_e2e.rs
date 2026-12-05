@@ -262,7 +262,12 @@ fn a_server_killed_while_the_rig_is_keyed_is_covered_by_the_watchdog_and_the_nex
         b.managed().join("dr.keyed.json").exists(),
         "the dead server could not remove its record"
     );
-    let guard_log = std::fs::read_to_string(b.managed().join("dr.guard.log")).unwrap_or_default();
+    let read_log = || std::fs::read_to_string(b.managed().join("dr.guard.log")).unwrap_or_default();
+    // The rig can read un-keyed a moment before the watchdog's log shows the reason (seen under load), so the log is waited for too.
+    wait_until(12, "the watchdog's log to say why", || {
+        read_log().contains("pipe closed")
+    });
+    let guard_log = read_log();
     assert!(guard_log.contains("pipe closed"), "{guard_log}");
     // The next server finds the leftover daemon and the record, stops the first, and reports it.
     let mut s2 = Server::start(&b);

@@ -116,35 +116,15 @@ impl LocalVerifier {
     }
 
     // [@ANCHOR: ham_proxy_local_crl_revoked]
-    /// True when a fresh CRL lists the cached certificate. A stale or missing CRL is not used (nobody is locked out by an old CRL);
-    /// the CRL is checked with `openssl verify`, the crate having no CRL support.
+    /// True when the CRL lists the cached certificate. Bruce 2026-12-04: a node that cannot get a current list keeps using the old one, so
+    /// the CRL is enforced whatever its nextUpdate (its age is logged); a missing CRL file means none was ever held and revokes nothing.
+    /// The CRL is checked with `openssl verify`, the crate having no CRL support.
     fn crl_revoked(&self, serial: &str) -> bool {
         let Some(crl) = self.crl.as_ref().filter(|c| c.is_file()) else {
             return false;
         };
-        let next = Command::new("openssl")
-            .args([
-                "crl",
-                "-noout",
-                "-nextupdate",
-                "-dateopt",
-                "iso_8601",
-                "-in",
-            ])
-            .arg(crl)
-            .output();
-        let fresh = next.ok().filter(|o| o.status.success()).is_some_and(|o| {
-            let digits: String = String::from_utf8_lossy(&o.stdout)
-                .split_once('=')
-                .map(|x| x.1.chars().filter(char::is_ascii_digit).collect())
-                .unwrap_or_default();
-            Asn1Time::from_str(&format!("{digits}Z"))
-                .ok()
-                .zip(Asn1Time::from_unix(now()).ok())
-                .is_some_and(|(n, t)| n > t)
-        });
-        if !fresh {
-            return false;
+        if let Some(days) = crl_age_days(crl) {
+            eprintln!("ham_proxy: the identity revocation list is {days} days old");
         }
         let checked = Command::new("openssl")
             .args(["verify", "-no_check_time", "-crl_check_all", "-CAfile"])
@@ -303,4 +283,31 @@ pub fn local_from(
         deprecation: deprecation.map(Path::to_path_buf),
         crl: crl.map(Path::to_path_buf),
     }
+}
+
+// [@ANCHOR: ham_proxy_local_crl_age_days]
+/// Whole days since the CRL's thisUpdate, or `None` when it cannot be read.
+pub fn crl_age_days(crl: &Path) -> Option<i64> {
+    let out = Command::new("openssl")
+        .args([
+            "crl",
+            "-noout",
+            "-lastupdate",
+            "-dateopt",
+            "iso_8601",
+            "-in",
+        ])
+        .arg(crl)
+        .output()
+        .ok()
+        .filter(|o| o.status.success())?;
+    let digits: String = String::from_utf8_lossy(&out.stdout)
+        .split_once('=')?
+        .1
+        .chars()
+        .filter(char::is_ascii_digit)
+        .collect();
+    let last = Asn1Time::from_str(&format!("{digits}Z")).ok()?;
+    let secs = Asn1Time::from_unix(now()).ok()?.diff(&last).ok()?;
+    Some(-(i64::from(secs.days) + i64::from(secs.secs) / 86_400))
 }

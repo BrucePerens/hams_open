@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: LGPL-3.0-or-later
+// SPDX-License-Identifier: AGPL-3.0-or-later
 //! Objective round-trip quality of every codec configuration (encode real speech, decode, compare with the input):
 //! float and fixed-point D-STAR, AMBE+2 half-rate and TIA-102.BABA. No chip needed. For each configuration and speaker it
 //! reports the log frame-energy correlation (after the best alignment, which absorbs the codec's delay), the mean

@@ -1,0 +1,33 @@
+# The VARA-compatible modem for the relay (imported from xara-streisand 0.2.0, MIT; see PROVENANCE.md).
+[workspace]
+resolver = "3"
+members = ["vendor/xara/crates/xara-phy", "vendor/xara/crates/xara-arq", "vendor/xara/crates/xara-host", "vendor/xara/crates/xara-testkit"]
+
+[workspace.package]
+version = "0.2.0"
+edition = "2024"
+rust-version = "1.85"
+publish = false
+license = "AGPL-3.0-or-later AND MIT"
+readme = "README.md"
+repository = "https://github.com/Tom-Neverwinter/xara-streisand"
+
+[workspace.dependencies]
+xara-phy = { path = "vendor/xara/crates/xara-phy" }
+xara-arq = { path = "vendor/xara/crates/xara-arq" }
+xara-host = { path = "vendor/xara/crates/xara-host" }
+xara-testkit = { path = "vendor/xara/crates/xara-testkit" }
+num-complex = "0.4"
+rustfft = "6.4"
+miniz_oxide = "0.9"
+libc = "0.2"
+
+[workspace.lints.rust]
+unsafe_op_in_unsafe_fn = "deny"
+
+[profile.dev]
+debug = "line-tables-only"
+
+[profile.test]
+opt-level = 2
+incremental = false

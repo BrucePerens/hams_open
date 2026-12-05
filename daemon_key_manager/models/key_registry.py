@@ -901,7 +901,8 @@ class DaemonKeyRegistry(models.Model):
         )
 
     def _assert_account_may_hold_key(self):
-        """Refuses archived accounts and __system__/group_system accounts."""
+        """Refuses archived accounts and __system__/group_system/group_erp_manager accounts (the same two groups
+        zero_sudo_verify_service_uid refuses)."""
         self.ensure_one()
         if not self.user_id.active:
             # [@ANCHOR: COMM_rotation_safety_archived_user]
@@ -910,9 +911,11 @@ class DaemonKeyRegistry(models.Model):
             msg = _("Cannot rotate key for archived service account: %s")
             raise UserError(msg % self.user_id.login)
 
-        if self.user_id.id == self.env.ref(
-            "base.user_root"
-        ).id or self.user_id._has_group("base.group_system"):
+        if (
+            self.user_id.id == self.env.ref("base.user_root").id
+            or self.user_id._has_group("base.group_system")
+            or self.user_id._has_group("base.group_erp_manager")
+        ):
             msg = _(
                 "Security Alert: The __system__ user ID cannot be used "
                 "to provision a key. This account is forbidden from "

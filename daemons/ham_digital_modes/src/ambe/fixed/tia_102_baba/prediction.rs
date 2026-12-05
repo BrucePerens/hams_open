@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: LGPL-3.0-or-later
+// SPDX-License-Identifier: AGPL-3.0-or-later
 //! Fixed-point port of `ambe::float::tia_102_baba::prediction`: the decoder-side `reconstruct_log2_amplitude` and the
 //! encoder-side `prediction_residual` (both built on the shared predicted/bias-correction terms).
 //! `prediction_coefficient` is an exact table lookup (`L` only has 48 possible values, `9..=56`) rather than the

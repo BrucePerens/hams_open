@@ -1,0 +1,481 @@
+pub mod code;
+
+use crate::dsp::sine;
+use crate::format::Format as OnAir;
+use crate::hf::level::Bandwidth;
+use crate::hf::tx;
+use crate::rnd::VbRnd;
+use std::f64::consts::SQRT_2;
+
+pub const SYMBOL_SAMPLES: usize = 2048;
+pub const NUM_CODES: usize = 58;
+pub const ATU_SYMBOLS: usize = 70;
+pub const ATU_SILENT_SYMBOLS: usize = 24;
+pub const TONE_BIN: u32 = 64;
+pub const COMB: u32 = 14;
+pub const SEED_OFF: u32 = 10;
+pub const SEED_OFF_REPLY_2750: u32 = 300;
+pub const SEED_OFF_LEVEL: u32 = 1500;
+pub const KISS_L1_SEED: u64 = 0x02D2_77B0;
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Format {
+    pub nsym: u32,
+    pub ntones: usize,
+    pub(crate) lead_long_ms: f64,
+    pub(crate) lead_short_ms: f64,
+    pub min_hits: u32,
+    pub snr_db: f32,
+    pub k_db: f32,
+}
+
+const FORMATS: [Format; 3] = [
+    Format { nsym: 32, ntones: 1, lead_long_ms: 40.0, lead_short_ms: 40.0, min_hits: 19, snr_db: -15.5, k_db: 3.0 },
+    Format { nsym: 16, ntones: 1, lead_long_ms: 80.0, lead_short_ms: 40.0, min_hits: 13, snr_db: -7.5, k_db: 3.0 },
+    Format { nsym: 8, ntones: 2, lead_long_ms: 160.0, lead_short_ms: 40.0, min_hits: 12, snr_db: -3.5, k_db: 6.0 },
+];
+
+impl Format {
+    pub fn norm(&self) -> f64 {
+        if self.ntones == 1 { SQRT_2 } else { 2.0 }
+    }
+}
+
+#[derive(Clone, Copy, Default, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub enum Fmt {
+    #[default]
+    F0,
+    F1,
+    F2,
+}
+
+impl Fmt {
+    pub const ALL: [Fmt; 3] = [Fmt::F0, Fmt::F1, Fmt::F2];
+
+    pub const fn index(self) -> usize {
+        self as usize
+    }
+
+    pub const fn from_index(i: usize) -> Option<Self> {
+        match i {
+            0 => Some(Fmt::F0),
+            1 => Some(Fmt::F1),
+            2 => Some(Fmt::F2),
+            _ => None,
+        }
+    }
+
+    pub const fn from_bits(r: u8) -> Self {
+        match r {
+            0 => Fmt::F0,
+            1 => Fmt::F1,
+            _ => Fmt::F2,
+        }
+    }
+
+    pub const fn bits(self) -> u8 {
+        self as u8
+    }
+
+    pub const fn params(self) -> Format {
+        FORMATS[self as usize]
+    }
+
+    pub const fn more_robust(self) -> Self {
+        match self {
+            Fmt::F0 | Fmt::F1 => Fmt::F0,
+            Fmt::F2 => Fmt::F1,
+        }
+    }
+}
+
+impl TryFrom<u64> for Fmt {
+    type Error = u64;
+    fn try_from(v: u64) -> Result<Self, u64> {
+        usize::try_from(v).ok().and_then(Fmt::from_index).ok_or(v)
+    }
+}
+
+impl std::fmt::Debug for Fmt {
+    fn fmt(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
+        write!(f, "{}", self.index())
+    }
+}
+
+impl std::fmt::Display for Fmt {
+    fn fmt(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
+        write!(f, "{}", self.index())
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Role {
+    Answerer = 0,
+    Caller = 1,
+}
+
+impl Role {
+    pub const fn peer(self) -> Self {
+        match self {
+            Role::Answerer => Role::Caller,
+            Role::Caller => Role::Answerer,
+        }
+    }
+}
+
+pub const fn book_off(sender: Role) -> u32 {
+    match sender {
+        Role::Answerer => 278,
+        Role::Caller => 50,
+    }
+}
+
+pub const fn connect_off(sender: Role) -> u32 {
+    match sender {
+        Role::Answerer => 1078,
+        Role::Caller => 850,
+    }
+}
+
+pub const fn req_seed_off(bw: Bandwidth) -> u32 {
+    match bw {
+        Bandwidth::Hz500 => 7,
+        Bandwidth::Hz2300 | Bandwidth::Sat => 0,
+        Bandwidth::Hz2750 => 8,
+    }
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Symbol {
+    t: [u32; 2],
+    n: u8,
+}
+
+impl Symbol {
+    fn push(&mut self, k: u32) {
+        self.t[usize::from(self.n)] = k;
+        self.n += 1;
+    }
+}
+
+impl std::ops::Deref for Symbol {
+    type Target = [u32];
+    fn deref(&self) -> &[u32] {
+        &self.t[..usize::from(self.n)]
+    }
+}
+
+impl<'a> IntoIterator for &'a Symbol {
+    type Item = &'a u32;
+    type IntoIter = std::slice::Iter<'a, u32>;
+    fn into_iter(self) -> Self::IntoIter {
+        self.iter()
+    }
+}
+
+impl FromIterator<u32> for Symbol {
+    fn from_iter<I: IntoIterator<Item = u32>>(it: I) -> Self {
+        let mut s = Self::default();
+        it.into_iter().for_each(|k| s.push(k));
+        s
+    }
+}
+
+pub type Codeword = Vec<Symbol>;
+
+/// VARA HF 4.9.1 from 2027 adds this to every call key it seeds its control codebooks with (lab, 2026-11-19: real
+/// VARA HF with its clock in 2027 calls N1CALL and W1AW at their 2026 keys + 687, the same in 2027 and 2028, and
+/// links with the whole session's codes at the shifted key).
+pub const KEY_SHIFT_2027: u32 = 687;
+
+pub fn family(code: u32, bw: Bandwidth) -> u32 {
+    if bw == Bandwidth::Sat {
+        return sat_family(code);
+    }
+    match (code::connect_reply_q(code), code::connect_req_alias(code)) {
+        (Some((b, _)), _) => bw_family(b),
+        (_, Some((Bandwidth::Hz2750, _))) => bw_family(Bandwidth::Hz2300),
+        (_, Some((b, _))) => bw_family(b),
+        _ if code::KISS.contains(&code) || code == code::CQ => 1,
+        _ => bw_family(bw),
+    }
+}
+
+/// VARA SAT generates codes 1..=47 in its main book (HF: 1..=58).
+pub const SAT_CODES: u32 = 47;
+/// SAT's per-link codes, generated as HF's BREAK and IDLE are and used as they are: on a recorded SAT link the
+/// answerer sends the first after the header and the second when it has nothing to send.
+pub const SAT_CONNECT_CODES: [u32; 2] = [code::BREAK, code::IDLE];
+/// Seed of SAT's code 47 (HF seeds code 47 with 0xCD80A4).
+pub const SAT_SEED_47: u64 = 0x0192_AD1A;
+
+/// SAT's tone combs (base = n·COMB + off): families 1 and 3 share (1, 16); family 2 is (2, 11).
+pub const fn sat_family_comb(v: u32) -> (u32, u32) {
+    match v {
+        2 => (2, 11),
+        _ => (1, 16),
+    }
+}
+
+pub const fn sat_family(code: u32) -> u32 {
+    match code {
+        22..=25 | 31..=35 => 1,
+        41..=44 => 3,
+        _ => 2,
+    }
+}
+
+pub const fn bw_family(bw: Bandwidth) -> u32 {
+    match bw {
+        Bandwidth::Hz500 => 1,
+        Bandwidth::Hz2300 | Bandwidth::Sat => 2,
+        Bandwidth::Hz2750 => 3,
+    }
+}
+
+pub const fn family_comb(v: u32) -> (u32, u32) {
+    match v {
+        1 => (1, 50),
+        2 => (4, 29),
+        _ => (5, 22),
+    }
+}
+
+pub fn gen_code(r: &mut VbRnd, fmt: Fmt, v: u32) -> Codeword {
+    gen_code_comb(r, fmt, v, family_comb(v))
+}
+
+fn gen_code_comb(r: &mut VbRnd, fmt: Fmt, v: u32, (n, off): (u32, u32)) -> Codeword {
+    let f = fmt.params();
+    (2..=f.nsym)
+        .map(|s| {
+            let mut bases = Symbol::default();
+            while bases.len() < f.ntones {
+                let b = r.rand_int(n) * COMB + off;
+                if !bases.contains(&b) {
+                    bases.push(b);
+                }
+            }
+            bases.iter().map(|&b| b + u32::from(s % 2 == 0 && v != 1) + 2 * r.rand_int(6)).collect()
+        })
+        .collect()
+}
+
+/// A generator re-seeded with seed_wide, plus a format's shifts (0 on the legacy format): for seeds derived from call
+/// keys, and for the constant ones.
+struct Reseed(VbRnd, u64, u64);
+
+impl Reseed {
+    fn seed(&mut self, x: u64) {
+        self.0.seed_rnd_wide(x + self.1);
+    }
+
+    fn seed_const(&mut self, x: u64) {
+        self.0.seed_rnd_wide(x + self.2);
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Codebook {
+    pub bw: Bandwidth,
+    /// The on-air format the codes are for (`rx_entries` tags detections with it).  SAT has one format.
+    pub format: OnAir,
+    codes: [[Vec<Codeword>; 3]; 2],
+}
+
+impl Codebook {
+    /// A codebook in the process default format (`hf::default_format`).
+    pub fn new(seed_value: u32, mycall_hashes: [u32; 5], role: Role, bw: Bandwidth) -> Self {
+        Self::new_in(crate::hf::default_format(), seed_value, mycall_hashes, role, bw)
+    }
+
+    /// A codebook in format `fmt`.  The 2027 format re-seeds at every point of the legacy generator with
+    /// `hf::key_shift_in` added, the constant seeds (CQ, unproto) included (`hf::constant_shift_in`; NMS air-interface
+    /// spec, section 3.2 and Table 13: seed_2027 replaces seed_wide).
+    pub fn new_in(fmt: OnAir, seed_value: u32, mycall_hashes: [u32; 5], role: Role, bw: Bandwidth) -> Self {
+        if bw == Bandwidth::Sat {
+            return Self::new_sat(seed_value, mycall_hashes, role);
+        }
+        let shifts = [crate::hf::key_shift_in(fmt), crate::hf::constant_shift_in(fmt)].map(u64::from);
+        let mut r = Reseed(VbRnd::new(), shifts[0], shifts[1]);
+        let side_off = [book_off(role.peer()), book_off(role)].map(u64::from);
+        let seed = u64::from(seed_value);
+        let mut codes: [[Vec<Codeword>; 3]; 2] = Default::default();
+        for (u, &so) in side_off.iter().enumerate() {
+            for f in Fmt::ALL {
+                let fo = f.index() as u64 + so;
+                let book = &mut codes[u][f.index()];
+                book.push(Vec::new());
+                r.seed(seed + u64::from(SEED_OFF) + fo);
+                for c in 1..=NUM_CODES as u32 {
+                    if let Some((b, k)) = code::connect_req_alias(c) {
+                        let peer = if u == 1 && k == 0 { seed_value } else { mycall_hashes[k as usize] };
+                        r.seed(u64::from(peer) + fo + u64::from(req_seed_off(b)));
+                    }
+                    match c {
+                        code::CONNECT_REPLY_2750 => r.seed(seed + u64::from(SEED_OFF_REPLY_2750) + fo),
+                        code::KISS_L2 => r.seed_const(0xCD80A4 + fo),
+                        code::CQ => r.seed_const(0xA3CE37 + fo),
+                        code::KISS_L4 => r.seed_const(0x49E730 + fo),
+                        _ if c == code::start_level_code(1) => r.seed(seed + u64::from(SEED_OFF_LEVEL) + fo),
+                        _ => {}
+                    }
+                    let v = if c == code::KISS_L1 { bw_family(bw) } else { family(c, bw) };
+                    book.push(gen_code(&mut r.0, f, v));
+                }
+                r.seed_const(KISS_L1_SEED + fo);
+                book[code::KISS_L1 as usize] = gen_code(&mut r.0, f, family(code::KISS_L1, bw));
+            }
+        }
+        Self { bw, format: fmt, codes }
+    }
+
+    pub fn set_connect_codes(&mut self, seed_value: u32, role: Role) {
+        self.set_connect_codes_tx_rnd(seed_value, role);
+    }
+
+    pub fn set_connect_codes_tx_rnd(&mut self, seed_value: u32, role: Role) -> VbRnd {
+        if self.bw == Bandwidth::Sat {
+            self.set_sat_connect_codes(seed_value, role);
+            return VbRnd::new();
+        }
+        let seed_value = u64::from(seed_value) + u64::from(crate::hf::key_shift_in(self.format));
+        let side_off = [connect_off(role.peer()), connect_off(role)].map(u64::from);
+        let mut r = VbRnd::new();
+        for (u, &so) in side_off.iter().enumerate() {
+            for f in Fmt::ALL {
+                r.seed_rnd_wide(f.index() as u64 + seed_value + so);
+                for c in [code::BREAK, code::IDLE] {
+                    self.codes[u][f.index()][c as usize] = gen_code(&mut r, f, family(c, self.bw));
+                }
+            }
+        }
+        r
+    }
+
+    /// VARA SAT 4.4.5's codebook: HF's generator with 47 codes, no
+    /// KISS or start-level codes, SAT's tone combs, code 45 seeded like HF's CQ and code 47 by
+    /// `SAT_SEED_47`.  Its connect codes come from `set_sat_connect_codes`.  Bandwidth-family
+    /// codes use family 2, as HF 2300's do. Checked against every control codeword heard on a recorded link
+    /// between two real VARA SAT stations (`tests/sat_ctrl_lab.rs`).
+    pub fn new_sat(seed_value: u32, mycall_hashes: [u32; 5], role: Role) -> Self {
+        let side_off = [book_off(role.peer()), book_off(role)].map(u64::from);
+        let seed = u64::from(seed_value);
+        let mut codes: [[Vec<Codeword>; 3]; 2] = Default::default();
+        let mut r = VbRnd::new();
+        for (u, &so) in side_off.iter().enumerate() {
+            for f in Fmt::ALL {
+                let fo = f.index() as u64 + so;
+                let book = &mut codes[u][f.index()];
+                *book = vec![Vec::new(); NUM_CODES + 1];
+                r.seed_rnd_wide(seed + u64::from(SEED_OFF) + fo);
+                for c in 1..=SAT_CODES {
+                    if let Some((b, k)) = code::connect_req_alias(c) {
+                        let peer = if u == 1 && k == 0 { seed_value } else { mycall_hashes[k as usize] };
+                        r.seed_rnd_wide(u64::from(peer) + fo + u64::from(req_seed_off(b)));
+                    }
+                    match c {
+                        code::CONNECT_REPLY_2750 => r.seed_rnd_wide(seed + u64::from(SEED_OFF_REPLY_2750) + fo),
+                        45 => r.seed_rnd_wide(0xA3CE37 + fo),
+                        47 => r.seed_rnd_wide(SAT_SEED_47 + fo),
+                        _ => {}
+                    }
+                    let v = sat_family(c);
+                    book[c as usize] = gen_code_comb(&mut r, f, v, sat_family_comb(v));
+                }
+            }
+        }
+        let mut cb = Self { bw: Bandwidth::Sat, format: OnAir::Legacy, codes };
+        cb.set_sat_connect_codes(seed_value, role);
+        cb
+    }
+
+    /// SAT's per-link codes, BREAK and IDLE, seeded as HF's.
+    pub fn set_sat_connect_codes(&mut self, seed_value: u32, role: Role) {
+        let side_off = [connect_off(role.peer()), connect_off(role)].map(u64::from);
+        let mut r = VbRnd::new();
+        for (u, &so) in side_off.iter().enumerate() {
+            for f in Fmt::ALL {
+                r.seed_rnd_wide(f.index() as u64 + u64::from(seed_value) + so);
+                for c in SAT_CONNECT_CODES {
+                    self.codes[u][f.index()][c as usize] = gen_code_comb(&mut r, f, 2, sat_family_comb(2));
+                }
+            }
+        }
+    }
+
+    pub fn rx(&self, fmt: Fmt, code: u32) -> &Codeword {
+        &self.codes[0][fmt.index()][code as usize]
+    }
+
+    pub fn tx(&self, fmt: Fmt, code: u32) -> &Codeword {
+        &self.codes[1][fmt.index()][code as usize]
+    }
+}
+
+pub fn leadin_grids() -> [Vec<Symbol>; 3] {
+    let mut r = VbRnd::new();
+    FORMATS.map(|f| {
+        (0..100)
+            .map(|_| {
+                let mut ts = Symbol::default();
+                while ts.len() < f.ntones {
+                    let x = r.rand_int(34) + 50;
+                    if !ts.contains(&x) {
+                        ts.push(x);
+                    }
+                }
+                ts
+            })
+            .collect()
+    })
+}
+
+pub fn leadin_symbols(fmt: Fmt, code: u32, extra: u32) -> u32 {
+    let f = fmt.params();
+    let ms = if code::LONG_LEADIN.contains(&code) { f.lead_long_ms } else { f.lead_short_ms };
+    (ms / (SYMBOL_SAMPLES as f64 / 48.0)).ceil() as u32 + extra
+}
+
+pub fn synth(lead: &[Symbol], codeword: &[Symbol]) -> Vec<f64> {
+    lead.iter()
+        .chain(codeword)
+        .flat_map(|tones| {
+            let rows: Vec<&[f64]> = tones.iter().map(|&k| sine(k, SYMBOL_SAMPLES)).collect();
+            (0..SYMBOL_SAMPLES).map(move |n| rows.iter().map(|r| r[n]).sum::<f64>() / tones.len() as f64)
+        })
+        .collect()
+}
+
+pub fn gain(fmt: Fmt, drive_db: f64) -> f64 {
+    tx::gain(f64::from(fmt.params().k_db), drive_db)
+}
+
+pub fn frame_audio(grids: &[Vec<Symbol>; 3], cb: &Codebook, fmt: Fmt, code: u32, extra: u32) -> Vec<f64> {
+    let f = fmt.params();
+    let scale = 2.0 * f.ntones as f64 / f.norm();
+    synth(&grids[fmt.index()][..leadin_symbols(fmt, code, extra) as usize], cb.tx(fmt, code))
+        .iter()
+        .map(|v| v * scale)
+        .collect()
+}
+
+pub fn atu_tone(fmt: Fmt) -> Vec<f64> {
+    let tone = synth(&[[TONE_BIN].into_iter().collect(); ATU_SYMBOLS], &[]);
+    let scale = 1.0 / fmt.params().norm();
+    tone.iter().map(|v| v * scale).chain(std::iter::repeat_n(0.0, ATU_SILENT_SYMBOLS * SYMBOL_SAMPLES)).collect()
+}
+
+/// A VARA SAT control frame. SAT's symbols are HF's at half the length with the same tone numbers, so this is
+/// HF's synthesis with every other sample kept. A call opens with the tuner tone, every other frame with the
+/// 10-symbol preamble (both as heard from VARA SAT, see `crate::sat`); SAT sends only `Fmt::F0`.
+pub fn sat_frame_audio(cb: &Codebook, code: u32) -> Vec<f64> {
+    let f = Fmt::F0.params();
+    let scale = 2.0 * f.ntones as f64 / f.norm();
+    let head: Vec<Symbol> = if code == code::CONNECT_REQ_2300 {
+        vec![[crate::sat::TUNE_TONE].into_iter().collect(); crate::sat::TUNE_SYMBOLS]
+    } else {
+        crate::sat::preamble().into_iter().map(|k| [k].into_iter().collect()).collect()
+    };
+    synth(&head, cb.tx(Fmt::F0, code)).iter().step_by(2).map(|v| v * scale).collect()
+}

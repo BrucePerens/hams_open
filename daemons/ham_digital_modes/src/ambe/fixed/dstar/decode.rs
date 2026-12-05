@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: LGPL-3.0-or-later
+// SPDX-License-Identifier: AGPL-3.0-or-later
 //! Fixed-point port of `ambe::float::dstar::decode`'s own `dequantize` -- built on
 //! [`crate::ambe::fixed::general::mbe_speech`]'s shared MBE speech-dequantize core (see that
 //! module's own doc comment for why D-STAR shares it with AMBE+2 half-rate rather than duplicating).

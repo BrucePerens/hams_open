@@ -3,7 +3,7 @@ name = "ham_digital_modes"
 version = "0.1.0"
 edition = "2021"
 description = "Amateur radio digital mode encode/decode: PSK31, WSPR, FT8"
-license = "LGPL-3.0-or-later"
+license = "AGPL-3.0-or-later AND LGPL-3.0-or-later"
 
 [dependencies]
 # For erf() in ft8.rs's GFSK transmit waveform synthesis (see
@@ -156,3 +156,9 @@ required-features = ["ambe_plus_2"]
 [[example]]
 name = "p25_ambe_plus_2_forced_tone_probe"
 required-features = ["ambe_plus_2"]
+
+[[example]]
+name = "mercury_arq_tool"
+
+[[example]]
+name = "mercury_mfsk_tool"

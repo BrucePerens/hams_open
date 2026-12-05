@@ -3,12 +3,16 @@
 
 import os
 import pathlib
+import re
 import subprocess
+import sys
 import tempfile
 import unittest
 
 HERE = pathlib.Path(__file__).resolve().parent
 SBIN = HERE.parent / "files" / "usr" / "sbin"
+sys.path.insert(0, str(HERE.parents[2] / "ham_tls"))
+import ham_boundary  # noqa: E402
 UCI = """#!/bin/sh
 if [ "$1" = batch ]; then cat >> "$FAKE/batch"; exit 0; fi
 if [ "$1" = commit ]; then echo "$*" >> "$FAKE/commits"; exit 0; fi
@@ -31,7 +35,7 @@ class Env:
         test.addCleanup(tmp.cleanup)
         self.root = pathlib.Path(tmp.name)
         (self.root / "bin").mkdir()
-        for name, text in (("uci", UCI), ("wg", '#!/bin/sh\necho "$*" >> "$FAKE/wgcalls"\n'), ("ip", "#!/bin/sh\nexit 0\n")):
+        for name, text in (("uci", UCI), ("wg", '#!/bin/sh\necho "$*" >> "$FAKE/wgcalls"\n'), ("ip", "#!/bin/sh\nexit 0\n"), ("nft", '#!/bin/sh\necho "$*" >> "$FAKE/nftcalls"\n')):
             (self.root / "bin" / name).write_text(text)
             (self.root / "bin" / name).chmod(0o755)
         (self.root / "uci").write_text("".join("%s=%s\n" % kv for kv in dict(BASE, **over).items()))
@@ -182,6 +186,44 @@ class RemoveTests(unittest.TestCase):
         self.assertIn("add_list hams_node_fw.main.iface=wg-hams", env.read("addlist"))
         self.assertIn("add_list hams_node_fw.main.rf_iface=rf0", env.read("addlist"))
         self.assertIn("set firewall.hams_zone.name=ham", env.read("batch"))
+
+    def test_a_new_radio_joins_the_boundary_set_of_rf_interfaces_and_a_tunnel_does_not(self):
+        env = Env(self)
+        self.assertEqual(env.run(SBIN / "hams-node-fw", "ensure", "-r", "wlan0-mesh").returncode, 0)
+        self.assertEqual(env.run(SBIN / "hams-node-fw", "ensure", "wg-hams").returncode, 0)
+        self.assertEqual(env.read("nftcalls"), ['add element inet hams_boundary rf_ifaces { "wlan0-mesh" }'])
+
+    def test_a_radio_the_member_listed_joins_the_live_boundary_set_too(self):
+        # rf0 is already in hams_node_fw.main.rf_iface (the member's one setting); `hams-node-rf scan` runs ensure -r on it at boot and on
+        # every ifup, and that must still put it in the running nft set (the table may have been loaded before the member added it)
+        env = Env(self)
+        self.assertEqual(env.run(SBIN / "hams-node-fw", "ensure", "-r", "rf0").returncode, 0)
+        self.assertEqual(env.read("addlist"), [])
+        self.assertEqual(env.read("nftcalls"), ['add element inet hams_boundary rf_ifaces { "rf0" }'])
+
+    def test_the_encrypted_port_list_is_the_boundarys_list(self):
+        # QUIC and DoQ (udp 443, 853) are encrypted too: the boundary drops them toward RF, so this firewall must never open them toward RF either
+        text = (SBIN / "hams-node-fw").read_text()
+        listed = set(re.search(r'^ENCRYPTED_PORTS="([^"]*)"', text, re.M).group(1).split())
+        boundary = {"tcp:%d" % p for p in ham_boundary.ENCRYPTED_TCP} | {"udp:%d" % p for p in ham_boundary.ENCRYPTED_UDP}
+        self.assertEqual(listed, boundary)
+
+    def test_a_quic_port_is_not_opened_toward_rf(self):
+        result = Env(self, open="udp:443 tcp:8080").run(SBIN / "hams-node-fw", "render")
+        lines = result.stdout.splitlines()
+        self.assertIn("set firewall.hams_in_udp_443.src=ham", lines)
+        self.assertNotIn("set firewall.hams_rf_in_udp_443=rule", lines)
+        self.assertIn("set firewall.hams_rf_in_tcp_8080=rule", lines)
+
+    def test_apply_adds_the_nodes_prefix_to_the_boundary_source_set(self):
+        env = Env(self, prefix60="2001:db8:ab40:10::/60")
+        self.assertEqual(env.run(SBIN / "hams-node-fw", "apply").returncode, 0)
+        self.assertIn("add element inet hams_boundary ham_src { 2001:db8:ab40:10::/60 }", env.read("nftcalls"))
+
+    def test_no_forwarding_from_the_lan_or_the_tunnel_to_rf_is_rendered(self):
+        # LAN hosts reach RF only if the member adds a forwarding; the boundary then applies to it whatever the source (ham_boundary forward chain)
+        lines = Env(self).run(SBIN / "hams-node-fw", "render").stdout.splitlines()
+        self.assertEqual([ln for ln in lines if ln.endswith(".dest=hamrf")], [])
 
     def test_ensure_refuses_wireguard_name_on_rf_and_is_idempotent(self):
         env = Env(self)

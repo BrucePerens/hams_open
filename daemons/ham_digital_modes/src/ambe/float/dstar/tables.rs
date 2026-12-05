@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Derived in part from mbelib (ISC, Copyright (C) 2010 mbelib Author); notice in NOTICE-mbelib.md.
 //! D-STAR's own AMBE quantizer tables -- unlike the P25 half/full-rate codec in `super::tia_102_baba`
 //! (built directly from the published TIA-102.BABA text), DVSI has never published a spec for
 //! D-STAR's own, older/smaller AMBE variant. These table *values* are transcribed from mbelib

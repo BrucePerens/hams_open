@@ -373,7 +373,7 @@ fn write_crl(f: &Fixture, revoked: bool, days: i64) -> std::path::PathBuf {
 
 // Tests [@ANCHOR: ham_proxy_local_crl_revoked]
 #[test]
-fn a_certificate_on_a_fresh_crl_is_refused_a_stale_crl_is_ignored() {
+fn a_certificate_on_the_crl_is_refused_even_after_its_next_update() {
     let mut f = fixture();
     f.install(&f.member(-10, 300));
     f.local.crl = Some(write_crl(&f, false, 1));
@@ -384,12 +384,31 @@ fn a_certificate_on_a_fresh_crl_is_refused_a_stale_crl_is_ignored() {
     );
     f.local.crl = Some(write_crl(&f, true, 1));
     assert_eq!(f.login(), None, "listed on a fresh CRL");
+    // Bruce 2026-12-04: a node that cannot get a current list keeps using the old one
     f.local.crl = Some(write_crl(&f, true, -1));
+    assert_eq!(f.login(), None, "listed on a CRL past its nextUpdate");
+    f.local.crl = Some(write_crl(&f, false, -1));
     assert_eq!(
         f.login().as_deref(),
         Some("W1AW"),
-        "a stale CRL is not used"
+        "not listed on a CRL past its nextUpdate"
     );
     f.local.crl = Some(f.dir.path().join("missing.crl"));
     assert_eq!(f.login().as_deref(), Some("W1AW"), "no CRL file");
+}
+
+// Tests [@ANCHOR: ham_proxy_local_crl_age_days]
+#[test]
+fn the_age_of_a_crl_is_counted_in_whole_days_from_its_this_update() {
+    let f = fixture();
+    let crl = write_crl(&f, false, 1);
+    let days = ham_proxy::member_local::crl_age_days(&crl).unwrap();
+    assert!(
+        days > 0,
+        "the fixture list was issued on 2026-01-01: {days}"
+    );
+    assert_eq!(
+        ham_proxy::member_local::crl_age_days(&f.dir.path().join("missing.crl")),
+        None
+    );
 }

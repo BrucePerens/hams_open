@@ -3,6 +3,7 @@
 # -*- coding: utf-8 -*-
 import logging
 import hmac
+import re
 
 from odoo import http, _
 from odoo.http import request
@@ -10,6 +11,9 @@ from odoo.addons.distributed_redis_cache.redis_pool import redis, redis_pool
 
 _logger = logging.getLogger(__name__)
 
+# A name as DNS writes it (letters, digits, "-", "_", "." and a "*" label for a wildcard, never starting with "-" or "."): no space, newline, ";" or other character
+# that would be read as a separator when the list is joined into the certbot check's target.
+DOMAIN_NAME_RE = re.compile(r"\A[A-Za-z0-9*_][A-Za-z0-9*_.-]*\Z")
 MAX_FAILED_ATTEMPTS = 10
 FAILED_ATTEMPTS_WINDOW = 60
 # edge_routing sends every custom domain and DNS zone in one list (the push replaces the certbot target), in pages of 1000
@@ -86,7 +90,7 @@ class PagerDutyController(http.Controller):
         if (
             not isinstance(domains, list)
             or len(domains) > MAX_DOMAINS
-            or not all(isinstance(d, str) and d and len(d) <= 253 and "," not in d for d in domains)
+            or not all(isinstance(d, str) and len(d) <= 253 and DOMAIN_NAME_RE.match(d) for d in domains)
         ):
             # audit-ignore-i18n: Tested by [@ANCHOR: pd_domain_api_i18n]  # fmt: skip
             return {"status": "error", "message": _("domains must be a list of domain names")}

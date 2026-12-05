@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: LGPL-3.0-or-later
+// SPDX-License-Identifier: AGPL-3.0-or-later
 #![allow(dead_code)]
 //! Decode-direction pitch calibration: takes one real captured chip frame, overwrites its `b0` (the 6 top data bits
 //! of `u0` plus bits 2:1 of `u7`) with each target value, sends the frame to the chip's decoder repeatedly, and

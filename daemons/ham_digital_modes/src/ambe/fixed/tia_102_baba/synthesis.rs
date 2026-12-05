@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: LGPL-3.0-or-later
+// SPDX-License-Identifier: AGPL-3.0-or-later
 //! Fixed-point port of [`super::super::float::tia_102_baba::synthesis`] -- top-level decoder-side
 //! synthesis orchestration (TIA-102.BABA_2003.pdf sections 8-11 combined): wires
 //! [`super::reconstruct::reconstruct_spectral_amplitudes`]'s own output through

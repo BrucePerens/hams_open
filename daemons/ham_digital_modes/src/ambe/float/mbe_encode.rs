@@ -1,4 +1,5 @@
-// SPDX-License-Identifier: LGPL-3.0-or-later
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Derived in part from mbelib (ISC, Copyright (C) 2010 mbelib Author); notice in NOTICE-mbelib.md.
 //! Mode-independent quantization of one frame's MBE speech parameters for D-STAR and AMBE+2 half-rate: the
 //! inverse of the shared dequantization chain (`dstar::decode::dequantize` / `ambe_plus_2::decode::dequantize`,
 //! both transcribed from mbelib's `mbe_decodeAmbe2400Parms` / `mbe_decodeAmbe2450Parms`).

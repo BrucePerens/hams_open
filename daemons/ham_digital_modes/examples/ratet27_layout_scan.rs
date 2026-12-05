@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: LGPL-3.0-or-later
+// SPDX-License-Identifier: AGPL-3.0-or-later
 #![allow(dead_code)]
 //! Layout scan for a chip rate setting: captures encoder frames for harmonic signals and, for each of several
 //! interpretations of the 18 payload bytes (the chip's own proprietary layout used by this crate; the standard P25

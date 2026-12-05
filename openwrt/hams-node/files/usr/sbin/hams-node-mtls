@@ -35,11 +35,21 @@ sso=127.0.0.1:8081
 cron=${HAMS_NODE_CRON:-/etc/crontabs/root}
 job="/usr/sbin/hams-node-mtls crl"
 
-# crl_fresh FILE: its nextUpdate has not passed (openssl crl has no -checkend)
-crl_fresh() {
-	nu=$(openssl crl -in "$1" -noout -nextupdate -dateopt iso_8601 2>/dev/null | cut -d= -f2)
-	nu=${nu%Z}
-	[ -n "$nu" ] && [ "$(date -u -d "$nu" +%s 2>/dev/null || echo 0)" -gt "$(date -u +%s)" ]
+# crl_number FILE: the CRL number as upper-case hex without leading zeros (empty when it has none)
+crl_number() { openssl crl -in "$1" -noout -crlnumber 2>/dev/null | cut -d= -f2 | tr a-f A-F | sed 's/^0*//'; }
+
+# crl_age_days FILE: whole days since the CRL's thisUpdate
+crl_age_days() {
+	lu=$(openssl crl -in "$1" -noout -lastupdate -dateopt iso_8601 2>/dev/null | cut -d= -f2)
+	lu=$(date -u -d "${lu%Z}" +%s 2>/dev/null) || return 1
+	echo $(( ($(date -u +%s) - lu) / 86400 ))
+}
+
+# number_newer NEW OLD: NEW is a higher CRL number than OLD (hex strings; longer is higher, then compare as text)
+number_newer() {
+	[ ${#1} -gt ${#2} ] && return 0
+	[ ${#1} -lt ${#2} ] && return 1
+	[ "$1" \> "$2" ]
 }
 
 reload_nginx() { [ -x /etc/init.d/hams-node-mtls ] && { /etc/init.d/hams-node-mtls enable; /etc/init.d/hams-node-mtls restart; }; return 0; }
@@ -51,13 +61,21 @@ do_crl() {
 	f=$dir/identity.crl.new
 	openssl crl -inform DER -in "$f" -outform PEM -out "$f.pem" 2>/dev/null || cp "$f" "$f.pem"
 	rm -f "$f"
-	if openssl crl -in "$f.pem" -CAfile "$ca" -noout 2>/dev/null && crl_fresh "$f.pem"; then
-		mv "$f.pem" "$dir/identity.crl"
-	else
+	# Bruce 2026-12-04: a list past its nextUpdate is still the newest one this node has, so it is kept and enforced; only a list that is
+	# unsigned by the pinned CA, or numbered below the one already held, is refused.
+	if ! openssl crl -in "$f.pem" -CAfile "$ca" -noout 2>/dev/null; then
 		rm -f "$f.pem"
-		echo "hams-node-mtls: fetched CRL is unsigned by the pinned CA or expired; keeping the last one" >&2
+		echo "hams-node-mtls: fetched CRL is not signed by the pinned CA; keeping the last one" >&2
 		exit 1
 	fi
+	if [ -s "$dir/identity.crl" ] && ! number_newer "$(crl_number "$f.pem")" "$(crl_number "$dir/identity.crl")" &&
+		[ "$(crl_number "$f.pem")" != "$(crl_number "$dir/identity.crl")" ]; then
+		rm -f "$f.pem"
+		echo "hams-node-mtls: fetched CRL has a lower CRL number than the one held; keeping the held one" >&2
+		exit 1
+	fi
+	mv "$f.pem" "$dir/identity.crl"
+	echo "hams-node-mtls: identity revocation list is $(crl_age_days "$dir/identity.crl") days old" >&2
 	do_apply
 }
 
@@ -71,8 +89,8 @@ do_apply() {
 		openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:prime256v1 -nodes -days 3650 -subj "/CN=hams-node" \
 			-keyout "$dir/server.key" -out "$dir/server.crt" 2>/dev/null || exit 1
 	fi
-	# revocation: the CA-level CRLs shipped with the package plus the identity CRL; the verifier uses them only while the identity CRL is
-	# fresh (an offline node must not lock its owner out; the CRL is refreshed from cron). The deprecation list is read by the verifier.
+	# revocation: the CA-level CRLs shipped with the package plus the newest identity CRL this node has held, enforced whatever its nextUpdate
+	# (a node that cannot get a current list keeps using the old one; refreshed from cron). The deprecation list is read by the verifier.
 	cat "$state/member-crls.pem" "$dir/identity.crl" > "$dir/crls.pem" 2>/dev/null
 	gate="proxy_method GET;
 			proxy_pass_request_body off;

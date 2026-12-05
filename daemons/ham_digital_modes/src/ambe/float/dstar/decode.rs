@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Derived in part from mbelib (ISC, Copyright (C) 2010 mbelib Author); notice in NOTICE-mbelib.md.
 //! Bit-level frame parsing (FEC + whitening) and parameter dequantization for D-STAR's AMBE frame --
 //! see `mod.rs`'s own doc comment for the real, source-verified frame structure and the `b0..b8`
 //! bit-index mapping this module implements directly.

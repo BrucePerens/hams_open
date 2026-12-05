@@ -1,0 +1,80 @@
+# Hams.com Net reliable broadcast (shared crate)
+
+The part of the reliable-broadcast design (`docs/design/hams-net-reliable-broadcast.md` in hams_shared, sections 1.2 and 2.2) that the relay and the node packages share. No networking: the caller resolves the signing certificate (chain, CRL) into a `Signer`, supplies the clock and does the HTTP fetches. Decisions D1 to D11 are built to the recommended answers.
+
+- [@ANCHOR: hams_net_bcast_channel_id] A channel id is `SHA-256("hams-bcast-v1\0" || namespace || 0x00 || name)[0..16]`.
+- [@ANCHOR: hams_net_bcast_message] A message carries channel, namespace and name, `seq`, `issued_at`, publisher callsign, the SHA-256 of the whole new file, a one-byte `delta_format` (0 whole file or head, 1 zstd patch-from), the signing certificate's fingerprint, the payload and the signature.
+- [@ANCHOR: hams_net_bcast_signing_bytes] The publisher signs every field but the signature, with the SHA-256 of the payload in its place.
+- [@ANCHOR: hams_net_bcast_encode] Fixed wire layout, strings and signature with 2-byte lengths, payload with a 4-byte length.
+- [@ANCHOR: hams_net_bcast_decode] A short message, trailing bytes or a payload above 64 KiB is refused.
+- [@ANCHOR: hams_net_bcast_signer] The signing certificate as the caller resolved it: serial, validity and P-256 key.
+- [@ANCHOR: hams_net_bcast_reject] The reasons a message is dropped.
+- [@ANCHOR: hams_net_bcast_verify_envelope] The signature is checked first, then the channel hash, the certificate validity at `issued_at`, and `issued_at` no more than 24 hours ahead of the receiver (skipped for a CRL message).
+- [@ANCHOR: hams_net_bcast_seq_accept] `seq` is kept per channel and certificate serial: the same serial needs a higher `seq`; a different serial is accepted only with a later `notBefore` (a rotated certificate), and an older certificate is refused.
+- [@ANCHOR: hams_net_bcast_apply_delta] A zstd patch-from is applied to the held bytes with the window capped at 8 MiB and the output at 1 MiB.
+- [@ANCHOR: hams_net_bcast_action] The outcome of a message: dropped, a verified new file to store, or a fetch of the whole file.
+- [@ANCHOR: hams_net_bcast_receive] Envelope, then seq, then the delta (format 1, only on exactly `seq - 1`) or whole file, then the hash. A gap, a missing base, an unknown format, a head or a hash mismatch becomes a fetch.
+- [@ANCHOR: hams_net_bcast_file_matches] A whole file, rebuilt or fetched, must hash to the announced SHA-256 and be at most 1 MiB.
+- [@ANCHOR: hams_net_bcast_channel_id_type] `ChannelId`: the 16 bytes of a channel id.
+- [@ANCHOR: hams_net_bcast_cursor] `Cur`: a read position over the wire bytes (the unread rest); every read is length-checked.
+- [@ANCHOR: hams_net_bcast_seen] `Seen`: what a node stored for a channel: the signing certificate's serial and `notBefore`, and the highest accepted `seq`.
+- [@ANCHOR: hams_net_bcast_seq_table] `SeqTable`: one `Seen` per channel.
+- [@ANCHOR: hams_net_bcast_held] `Held`: the version a subscriber holds, its `seq` and its bytes.
+- [@ANCHOR: hams_net_bcast_cursor_take] `Cur::take`: the next n bytes, `None` if fewer remain.
+- [@ANCHOR: hams_net_bcast_cursor_arr] `Cur::arr`: the next N bytes as a fixed array.
+- [@ANCHOR: hams_net_bcast_cursor_u16] `Cur::u16`: a big-endian 2-byte length.
+- [@ANCHOR: hams_net_bcast_cursor_string] `Cur::string`: a length-prefixed UTF-8 string.
+
+The zstd command line (`--patch-from`) and the Rust `zstd` crate are tested against each other in both directions (`tests/bcast.rs`).
+
+## Host tables (`src/hosts.rs`, design note `docs/design/hams-net-host-tables.md`, sections 1 and 2)
+
+- [@ANCHOR: hams_net_hosts_owner_of] A host name's owner is the label immediately left of `.ham`.
+- [@ANCHOR: hams_net_hosts_owner_label] A callsign's owner label is its lower-case base call (`K6BP/M` is `k6bp`).
+- [@ANCHOR: hams_net_hosts_valid_name] A name is `[a-z0-9-]` labels of 1 to 63 bytes, at most 253 bytes, ending in `.ham` with a label before it.
+- [@ANCHOR: hams_net_hosts_valid_addr] An address that is unspecified, loopback, link-local, multicast or IPv4-mapped is refused.
+- [@ANCHOR: hams_net_hosts_parse_line] A line is exactly `ADDR NAME` with one space; aliases, comments and blank lines are dropped.
+- [@ANCHOR: hams_net_hosts_parse] A file is read line by line; bad lines are counted and dropped, the rest kept; an owner channel keeps only names its callsign owns, the aggregate any `.ham` name.
+- [@ANCHOR: hams_net_hosts_canonical] The canonical file is `ADDR NAME` lines sorted by name, IPv4 before IPv6, then address.
+- [@ANCHOR: hams_net_hosts_merge] The names of an owner the subscriber follows come only from that owner's channels, so a stale aggregate never brings back a removed name.
+- [@ANCHOR: hams_net_hosts_entry] `Entry`: one host-table line; `name` is the lower-case `.ham` host name, `addr` its IPv4 or IPv6 address.
+- [@ANCHOR: hams_net_hosts_parsed] `Parsed`: `entries` are the kept lines, sorted and de-duplicated; `dropped` counts the lines that failed a check.
+
+## Nearest-first ranker (`src/rank.rs`, design note `docs/design/hams-net-host-tables.md`, sections 4.1 and 4.3)
+
+- [@ANCHOR: hams_net_rank_class] `Class`: the kind of link a route leaves by; LAN sorts before tunnel before RF.
+- [@ANCHOR: hams_net_rank_class_of_iface] `class_of_iface`: `wg*`, `tun*`, `gre*` are tunnels; `wlan*`, `br-wifi`, `br-fast` are RF; the rest LAN.
+- [@ANCHOR: hams_net_rank_route] `Route`: destination prefix, Babel metric (0 = directly connected) and link class.
+- [@ANCHOR: hams_net_rank_parse_routes] `parse_routes` reads AREDN `dump-installed-routes` lines; only installed table-20 routes below the infinite metric count.
+- [@ANCHOR: hams_net_rank_rank_kind] `Rank`: connected, a cost band, or no route; sorts in that order.
+- [@ANCHOR: hams_net_rank_band] `band`: costs fall into bands about 25 percent wide, so small metric noise never reorders addresses.
+- [@ANCHOR: hams_net_rank_ranker] `Ranker`: remembers each address's last band so it moves only when its cost is more than 10 percent beyond the band edge.
+- [@ANCHOR: hams_net_rank_locate] `Ranker::locate`: an address costs what its longest matching route costs; no route means unreachable.
+- [@ANCHOR: hams_net_rank_rank] `Ranker::rank` orders each name's addresses per family by band, then class, then canonical order; keeps the eight nearest; unreachable addresses sort last and stay.
+- [@ANCHOR: hams_net_rank_parse_route_line] `parse_route_line`: one `add route` line; anything not an installed finite table-20 route is skipped.
+- [@ANCHOR: hams_net_rank_contains] `contains`: whether an address lies inside a prefix of the same family.
+
+## Host-table store and renderer (`src/store.rs`, design note sections 3 and 6)
+
+- [@ANCHOR: hams_net_store_file_name] A channel is stored as `<namespace>~<name>.zst`.
+- [@ANCHOR: hams_net_store_write_atomic] Files are written to a dotfile beside the target and renamed, so a reader never sees half a file.
+- [@ANCHOR: hams_net_store_save] `save` keeps a channel's current file zstd-compressed, replacing the stored version.
+- [@ANCHOR: hams_net_store_load] `load` returns every stored channel; a missing store is empty and a damaged file is skipped.
+- [@ANCHOR: hams_net_store_merged] `merged` reads owner channels as their callsign and the `hams.com` channel as the aggregate; an owner's channels beat the aggregate, and several channels of one owner are united.
+- [@ANCHOR: hams_net_store_hosts_bytes] The hosts file keeps the order the ranker gave, one `ADDR NAME` line per entry.
+- [@ANCHOR: hams_net_store_publish] `publish` writes the hosts file only when its bytes changed and says whether it did, so dnsmasq is signalled only on a real change.
+
+## Kernel-route ranker (`src/kernel.rs`, design note section 4.2)
+
+- [@ANCHOR: hams_net_kernel_route] `KernelRoute`: destination, on-link or via a gateway, interface class and route priority.
+- [@ANCHOR: hams_net_kernel_parse_routes] `parse_routes` reads `ip route show` text of both families; blackhole-type routes and junk lines are skipped.
+- [@ANCHOR: hams_net_kernel_parse_line] `parse_line`: one route line, `default` meaning prefix length 0.
+- [@ANCHOR: hams_net_kernel_key] `key`: an address's tier from its longest matching route (0 on-link LAN, 1 tunnel, 2 anything else, 3 no route) and its priority.
+- [@ANCHOR: hams_net_kernel_rank] `rank` orders each name's addresses per family by tier then priority, keeps the eight nearest and keeps unreachable ones last.
+
+## Node renderer (`src/store.rs` pass, `src/bin/hams_node_hosts.rs`)
+
+- [@ANCHOR: hams_net_store_mode] `Mode`: ranking costs come from Babel (AREDN node) or the kernel routes (any other host).
+- [@ANCHOR: hams_net_store_pass] `pass`: load the stored channels, merge, rank by the given route text and publish; says whether the hosts file changed.
+- [@ANCHOR: hams_net_node_hosts_main] `hams_node_hosts run`: every minute reads the route source, renders the table nearest first and reloads dnsmasq only when the file changed; a failed route source keeps the last routes.
+- [@ANCHOR: hams_net_node_hosts_sh] `sh`: run a shell command and return its output when it succeeded.

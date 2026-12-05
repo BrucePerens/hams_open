@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: LGPL-3.0-or-later
+// SPDX-License-Identifier: AGPL-3.0-or-later
 //! The decisive real-hardware test for this whole investigation's own working hypothesis: does the
 //! real DVSI AMBE3003 chip's output, when configured for its own **AMBE+2 half-rate** rate
 //! (`PKT_RATET` Rate Index 33 "APCO Project 25 half-rate with FEC" / Index 34 "...with No FEC",

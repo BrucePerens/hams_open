@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: LGPL-3.0-or-later
+// SPDX-License-Identifier: AGPL-3.0-or-later
 //! Cross-checks the fixed-point AMBE+2 half-rate bits-to-PCM decoder
 //! (`ambe::fixed::ambe_plus_2::synthesis::AmbePlus2SynthesisDecoder`) against the floating-point one
 //! (`ambe::float::ambe_plus_2::synthesis`) on the same logical 72-bit frames: real speech (frames

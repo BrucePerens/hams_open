@@ -87,7 +87,8 @@ apply_config() { # the reply in $tmp -> the package's own settings
 	uci set hams_node.main.server_key="$serverkey"
 	uci set hams_node_ondemand.main=ondemand
 	uci set hams_node_ondemand.main.ham_prefix="$ham"
-	uci set hams_node_ondemand.main.lookup_url="$base/api/ipv6/directory/lookup"
+	uci set hams_node_ondemand.main.lookup_url="$base/api/ipv6/directory/device_lookup"
+	uci set hams_node_ondemand.main.token_file="$tokenfile"  # lookups use the device token: no member certificate on the router
 	uci commit hams_node
 	uci commit hams_node_ondemand
 	[ -n "$owner" ] && echo "$owner" > "$state/owner"  # the member whose certificate may manage this router
@@ -108,6 +109,7 @@ apply_config() { # the reply in $tmp -> the package's own settings
 	fi
 	case $depkey in '' | *[!A-Za-z0-9+/=]*) ;; *) printf '%s\n' "$depkey" > "$state/deprecation.pub" ;; esac
 	[ -x /usr/sbin/hams-node-status ] && /usr/sbin/hams-node-status -s "$state" start
+	[ -x /usr/sbin/hams-node-wgif ] && /usr/sbin/hams-node-wgif -s "$state"  # the wg-hams interface (hams-node package)
 	[ -x /usr/sbin/hams-node-lan ] && /usr/sbin/hams-node-lan apply  # hams-node-lan package: the /60 to the LANs
 	return 0
 }

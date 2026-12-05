@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: LGPL-3.0-or-later
+// SPDX-License-Identifier: AGPL-3.0-or-later
 //! Parity of the fixed-point D-STAR `Encoder` (`ambe::fixed::dstar::encoder`) with the float one
 //! (`ambe::float::dstar::encoder`) on the first 150 frames of each of the four OSR speech files, plus tone round trips
 //! and a check that no speech frame is emitted as a tone frame. Both streams are decoded with the float decoder.

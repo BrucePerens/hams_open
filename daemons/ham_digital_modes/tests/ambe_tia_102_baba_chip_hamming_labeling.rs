@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: LGPL-3.0-or-later
+// SPDX-License-Identifier: AGPL-3.0-or-later
 //! Regression test: `DecoderState::decode_parameters` (float and fixed) must FEC-decode `c4..c6` with
 //! the chip's real Hamming labeling (`dvsi_p25fec::fec::HAMMING_PARITY_CHIP`), not the textbook labeling.
 //! Found via live chip data: on 200 clean loopback frames the textbook labeling reported false

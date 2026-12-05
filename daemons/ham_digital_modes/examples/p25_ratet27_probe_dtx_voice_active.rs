@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: LGPL-3.0-or-later
+// SPDX-License-Identifier: AGPL-3.0-or-later
 //! Combines `p25_ratet27_probe_chanfmt_ecmode.rs`'s ground-truth `ECMODE_OUT` status flag readout
 //! with `p25_ratet27_capture_dtx_noise_levels.rs`'s noise-level sweep, to get an unambiguous read
 //! of the chip's own `VOICE_ACTIVE` classification (rather than inferring the silence/voice

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: LGPL-3.0-or-later
+// SPDX-License-Identifier: AGPL-3.0-or-later
 //! Discriminates AGC (adaptive, converges over some time constant) from a static compander (instant,
 //! permanent shift) for `ECMODE_IN` bit 8, per the temporal test named as the real discriminator
 //! after the amplitude-sweep probe's baseline column turned out to be contaminated by cross-

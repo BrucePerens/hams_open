@@ -24,3 +24,4 @@ from . import test_history_survives_config_delete
 from . import test_board_latest_partial
 from . import test_backup_health_incident
 from . import test_backup_key_from_store
+from . import test_hostile_input

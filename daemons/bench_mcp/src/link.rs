@@ -34,11 +34,21 @@ impl Serial {
         // A device on the config's `reserved_serial` list is never opened (nothing is opened before this check).
         crate::serial_guard::check_reserved_open(path)?;
         let speed = match baud {
+            1200 => libc::B1200,
+            2400 => libc::B2400,
+            4800 => libc::B4800,
             9600 => libc::B9600,
             19200 => libc::B19200,
             38400 => libc::B38400,
             57600 => libc::B57600,
             115200 => libc::B115200,
+            230400 => libc::B230400,
+            460800 => libc::B460800,
+            921600 => libc::B921600,
+            1_000_000 => libc::B1000000,
+            2_000_000 => libc::B2000000,
+            3_000_000 => libc::B3000000,
+            4_000_000 => libc::B4000000,
             _ => return Err(format!("unsupported baud rate {baud}")),
         };
         let f = OpenOptions::new()

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: LGPL-3.0-or-later
+// SPDX-License-Identifier: AGPL-3.0-or-later
 //! Strong check of the shared float quantizer (`mbe_encode::quantize_speech`): decode random indices with the real
 //! decoder, quantize the decoded parameters against the same previous-frame state, decode again, and require every
 //! harmonic amplitude to match. A scale error anywhere in the amplitude, gain or predictor recursion (a wrong predictor

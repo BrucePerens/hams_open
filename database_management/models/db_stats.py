@@ -3,16 +3,27 @@
 
 # -*- coding: utf-8 -*-
 import logging
-import os
-import subprocess
 
+import psycopg2
+from psycopg2 import sql
 
 from odoo import models, fields, api, _
 from odoo.exceptions import UserError, AccessError
 import odoo.tools.sql
-from odoo.addons.zero_sudo import public_rpc
+from odoo.sql_db import db_connect
 
 _logger = logging.getLogger(__name__)
+
+
+# [@ANCHOR: COMM_db_dba_cursor]
+def _dba_cursor(model):
+    """The cursor for the actions that change the database server's state (end sessions, reset statistics, explain).
+
+    Only a Database Manager may use them. They run on the caller's own cursor: Odoo's database role is the only
+    PostgreSQL identity there is, so a separate service user would add no privilege boundary."""
+    if not (model.env.su or model.env.user.has_group("database_management.group_database_management_manager")):
+        raise AccessError(_("Only a Database Manager may do this."))
+    return model.env.cr
 
 
 # [@ANCHOR: database_management_db_stats_database_table_stat]
@@ -59,58 +70,25 @@ class DatabaseTableStat(models.Model):
         """
         )
 
-    # [@ANCHOR: COMM_db_table_stat_get_executable]
-    def _get_executable(self, cmd_name):
-        return self.env["zero_sudo.security.utils"]._ensure_executable(
-            cmd_name,
-            svc_xml_id="database_management.user_database_management_service",
-            pkg_name="postgresql-client" if cmd_name == "vacuumdb" else cmd_name,
-        )
-
-    @public_rpc
     def action_vacuum_analyze(self):
         # [@ANCHOR: COMM_vacuum_analyze]
-        exe = self._get_executable("vacuumdb")
-        db_name = self.env.cr.dbname
-        # ADR-0044: Use minimal environment for subprocess to prevent secret leakage
-        # No password: with PGHOST unset vacuumdb uses the local socket and peer authentication, the way the Odoo process itself
-        # connects (hams_shared docs/DATABASE_SEPARATION.md). A PGHOST that names a TCP host is the operator's own arrangement.
-        env_vars = {
-            "PATH": os.environ.get("PATH", ""),
-            "PGPORT": os.environ.get("PGPORT", "5432"),
-            "PGUSER": os.environ.get("PGUSER", "odoo"),
-        }
-        if os.environ.get("PGHOST"):
-            env_vars["PGHOST"] = os.environ["PGHOST"]
-
-        # Performance: Batching tables to reduce subprocess overhead and connection round-trips
+        # Performance: one statement per table, all on one connection.
         table_names = self.filtered(lambda r: r.table_name).mapped("table_name")
         if not table_names:
             return True
 
-        cmd = [exe, "-z"]
-        for name in table_names:
-            cmd.extend(["-t", name])
-        cmd.append(db_name)
-
         try:
-            # The subprocess bypasses the active ORM transaction block allowing physical vacuuming
-            res = subprocess.run(
-                cmd,
-                capture_output=True,
-                text=True,
-                timeout=600,  # Increased timeout for batched execution
-                env=env_vars,
-                shell=False,
-            )
-            if res.returncode != 0:
-                _logger.warning("Vacuum failed for %s: %s", table_names, res.stderr)
-                raise UserError(_("Vacuum failed: %s") % res.stderr)
-        except subprocess.TimeoutExpired:
-            raise UserError(_("Vacuum timed out for tables: %s") % table_names)
-        except OSError as e:
-            _logger.exception("Error executing vacuumdb")
-            raise UserError(_("Error executing vacuumdb: %s") % str(e))
+            # VACUUM cannot run inside a transaction block, and an Odoo cursor always opens one, so it runs on its own
+            # connection of its own taken out of transaction mode (as Odoo's database service does for CREATE DATABASE). It uses Odoo's own
+            # database connection, so it needs no vacuumdb binary, no password and no PG* environment; the Odoo role
+            # owns its tables and may vacuum them.
+            with db_connect(self.env.cr.dbname).cursor() as vacuum_cr:
+                vacuum_cr._cnx.autocommit = True
+                for name in table_names:
+                    vacuum_cr.execute(sql.SQL("VACUUM (ANALYZE) {}").format(sql.Identifier(name)))
+        except psycopg2.Error as e:
+            _logger.warning("Vacuum failed for %s: %s", table_names, e)
+            raise UserError(_("Vacuum failed: %s") % e)
         return True
 
     @api.private
@@ -121,27 +99,27 @@ class DatabaseTableStat(models.Model):
             [("dead_percent", ">", 20.0), ("dead_tuples", ">", 10000)], limit=1000
         )
         if high_bloat:
-            # PagerDuty is explicitly declared in __manifest__.py dependencies
+            tables = ", ".join(
+                [f"{t.table_name} ({t.dead_percent:.1f}%)" for t in high_bloat]
+            )
+            desc = (
+                "Database Bloat Warning! The"
+                " following tables have >20%"
+                " dead tuples and require a"
+                " manual Vacuum Analyze: " + tables
+            )
+            _logger.warning(desc)
+            # An incident is opened only where a pager module is installed; the log line above is the alert otherwise.
             try:
-                env_svc = self.env["zero_sudo.security.utils"]._get_service_env(
-                    "pager_duty.user_pager_service_internal"
-                )
-                tables = ", ".join(
-                    [f"{t.table_name} ({t.dead_percent:.1f}%)" for t in high_bloat]
-                )
-                desc = (
-                    "Database Bloat Warning! The"
-                    " following tables have >20%"
-                    " dead tuples and require a"
-                    " manual Vacuum Analyze: " + tables
-                )
-                env_svc["pager.incident"].report_incident(
-                    {
-                        "source": "DBA Autovacuum Monitor",
-                        "severity": "medium",
-                        "description": desc,
-                    }
-                )
+                env_svc = self._pager_env()
+                if env_svc is not None:
+                    env_svc["pager.incident"].report_incident(
+                        {
+                            "source": "DBA Autovacuum Monitor",
+                            "severity": "medium",
+                            "description": desc,
+                        }
+                    )
             except (AccessError, UserError) as e:
                 # Best effort by design: this runs from the recurring stats cron, which finds the same
                 # bloat and reports it again on its next run, so a missing pager account costs one cycle.
@@ -151,6 +129,17 @@ class DatabaseTableStat(models.Model):
                     " incident: %s",
                     e,
                 )
+
+    # [@ANCHOR: COMM_bloat_alert_pager_env]
+    def _pager_env(self):
+        """The environment to report an incident with, or None when no `pager.incident` model is installed."""
+        if "pager.incident" not in self.env:  # burn-ignore-optional-cross-repo-dep: pager_duty is an optional add-on
+            return None
+        if "zero_sudo.security.utils" in self.env:  # burn-ignore-optional-cross-repo-dep: zero_sudo is an optional add-on
+            return self.env["zero_sudo.security.utils"]._get_service_env(
+                "pager_duty.user_pager_service_internal"
+            )
+        return self.env
 
 
 # [@ANCHOR: database_management_db_stats_database_query_stat]
@@ -241,7 +230,6 @@ class DatabaseQueryStat(models.Model):
             $$ LANGUAGE plpgsql;
         """)
 
-    @public_rpc
     def action_install_extension(self):
         # [@ANCHOR: COMM_db_install_extension]
         try:
@@ -276,13 +264,9 @@ class DatabaseQueryStat(models.Model):
     @api.private
     def action_reset_stats(self):
         # [@ANCHOR: COMM_db_reset_stats]
-        # micro-privilege: Use service account for stats reset
-        utils = self.env["zero_sudo.security.utils"]
-        env_svc = utils._get_service_env(
-            "database_management.user_database_management_service"
-        )
+        cr_svc = _dba_cursor(self)
         try:
-            env_svc.cr.execute("SELECT pg_stat_statements_reset()")
+            cr_svc.execute("SELECT pg_stat_statements_reset()")
             return {
                 "type": "ir.actions.client",
                 "tag": "display_notification",
@@ -297,15 +281,10 @@ class DatabaseQueryStat(models.Model):
             _logger.exception("Failed to reset query stats: %s", e)
             raise UserError(_("Could not reset statistics: %s") % str(e))
 
-    @public_rpc
     def action_explain_query(self):
         # [@ANCHOR: COMM_db_explain_query]
         self.ensure_one()
-        utils = self.env["zero_sudo.security.utils"]
-        env_svc = utils._get_service_env(
-            "database_management.user_database_management_service"
-        )
-        cr_svc = env_svc.cr
+        cr_svc = _dba_cursor(self)
 
         try:
             query_text = self.query.strip()
@@ -374,20 +353,15 @@ class DatabaseActivity(models.Model):
         """
         )
 
-    @public_rpc
     def action_terminate_backend(self):
         # [@ANCHOR: COMM_db_terminate_backend]
-        # micro-privilege: Use service account for termination
-        utils = self.env["zero_sudo.security.utils"]
-        env_svc = utils._get_service_env(
-            "database_management.user_database_management_service"
-        )
+        cr_svc = _dba_cursor(self)
 
         pids = [rec.pid for rec in self if rec.pid]
         if pids:
             # Performance: Optimize latency by reducing database operation round-trips to only one.
             # We use SELECT unnest() to ensure the termination logic runs entirely on the DB server.
-            env_svc.cr.execute(
+            cr_svc.execute(
                 "SELECT pg_terminate_backend(pid) FROM unnest(%s) AS pid;",
                 (pids,),
             )
@@ -531,6 +505,5 @@ class PgExplainWizard(models.TransientModel):
     explain_plan = fields.Text(string="Explain Plan", readonly=True)
 
     # [@ANCHOR: COMM_pg_explain_wizard_close]
-    @public_rpc
     def action_close(self):
         return {"type": "ir.actions.act_window_close"}

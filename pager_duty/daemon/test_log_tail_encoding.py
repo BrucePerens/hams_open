@@ -61,24 +61,52 @@ class LogTailEncoding(unittest.TestCase):
                 time.sleep(0.05)
             self.assertTrue(report.called, "alerts stopped after the log was truncated in place")
 
-    def test_a_huge_line_is_read_in_bounded_pieces(self):
-        # Tests [@ANCHOR: pager_duty:log_tail_thread]
+    def _tail(self, regex):
         handle, path = tempfile.mkstemp(suffix=".log")
         os.close(handle)
         self.addCleanup(os.remove, path)
-        check = {"name": "Long line test log", "target": path, "regex": "boom", "grace": 0}
-        with mock.patch.object(gm, "report") as report, \
-                mock.patch.object(gm.pagerduty_maintenance, "read_flag", return_value={"state": "off"}):
-            thread = threading.Thread(target=gm.log_tail_thread, args=("client", check), daemon=True)
-            thread.start()
-            deadline = time.time() + 120
-            while not report.called and time.time() < deadline:
-                with open(path, "a") as log:
-                    log.write("boom " + "x" * (4 * 64 * 1024) + "\n")
-                time.sleep(0.05)
-            self.assertTrue(report.called)
-            for call in report.call_args_list:
-                self.assertLessEqual(len(call.args[2]), 64 * 1024)
+        check = {"name": "Long line test log", "target": path, "regex": regex, "grace": 0}
+        patches = (mock.patch.object(gm, "report"),
+                   mock.patch.object(gm.pagerduty_maintenance, "read_flag", return_value={"state": "off"}))
+        report = patches[0].start()
+        patches[1].start()
+        self.addCleanup(patches[0].stop)
+        self.addCleanup(patches[1].stop)
+        threading.Thread(target=gm.log_tail_thread, args=("client", check), daemon=True).start()
+        # Small lines are written whole: keep writing until the tailer, which starts at the end of the file, has read one.
+        deadline = time.time() + 120
+        while not report.called and time.time() < deadline:
+            with open(path, "a") as log:
+                log.write("sentinel\n")
+            time.sleep(0.05)
+        self.assertTrue(report.called, "the tailer never read the file")
+        time.sleep(0.3)
+        report.reset_mock()
+        return path, report
+
+    def _write_and_wait(self, path, report, line):
+        with open(path, "a") as log:
+            log.write(line + "\n")
+        deadline = time.time() + 30
+        while not report.called and time.time() < deadline:
+            time.sleep(0.05)
+        time.sleep(1)  # any further alert for the same line would come now
+
+    # [@ANCHOR: pager_duty:test_log_tail_long_line]
+    def test_one_long_line_is_one_alert_with_a_bounded_message(self):
+        # Tests [@ANCHOR: pager_duty:log_tail_thread]
+        # Tests [@ANCHOR: pager_duty:read_log_line]
+        path, report = self._tail("boom|sentinel")
+        self._write_and_wait(path, report, "boom " * (gm.MAX_LOG_LINE_CHARS // 2))  # a match in every 64K piece
+        self.assertEqual(report.call_count, 1)
+        self.assertLessEqual(len(report.call_args.args[2]), gm.MAX_LOG_LINE_CHARS)
+
+    def test_a_pattern_across_a_piece_boundary_is_found(self):
+        # Tests [@ANCHOR: pager_duty:log_tail_thread]
+        # Tests [@ANCHOR: pager_duty:read_log_line]
+        path, report = self._tail("needle|sentinel")
+        self._write_and_wait(path, report, "x" * (gm.MAX_LOG_LINE_CHARS - 3) + "needle" + "y" * 100)
+        self.assertEqual(report.call_count, 1)
 
 
 if __name__ == "__main__":

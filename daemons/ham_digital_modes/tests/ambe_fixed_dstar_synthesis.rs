@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: LGPL-3.0-or-later
+// SPDX-License-Identifier: AGPL-3.0-or-later
 //! Cross-checks the fixed-point D-STAR bits-to-PCM decoder
 //! (`ambe::fixed::dstar::synthesis::DStarSynthesisDecoder`) against the floating-point one
 //! (`ambe::float::dstar::synthesis`) on the same logical 72-bit frames: real speech (frames built by

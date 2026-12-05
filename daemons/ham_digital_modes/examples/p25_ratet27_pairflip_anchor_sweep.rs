@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: LGPL-3.0-or-later
+// SPDX-License-Identifier: AGPL-3.0-or-later
 //! Extends the single-bit-flip oracle (`p25_ratet27_bitflip_oracle.rs`) to PAIRS of bits, to
 //! empirically discover FEC codeword boundaries among the 142 wire positions that single-flip
 //! testing found no effect from (all except the two confirmed-unprotected bits, 131 and 143).

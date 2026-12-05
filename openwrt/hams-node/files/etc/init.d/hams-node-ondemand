@@ -16,6 +16,7 @@ start_service() {
 	config_get idle main idle_minutes 10
 	config_get cert main cert
 	config_get key main key
+	config_get token_file main token_file
 	[ "$enabled" = 1 ] && [ -n "$url" ] && [ -n "$net" ] || return 0
 	nft delete table inet hams_ondemand 2>/dev/null
 	nft -f - <<NFT || return 1
@@ -28,6 +29,7 @@ table inet hams_ondemand {
 NFT
 	opts="-i $iface -t $type -u $url -s /tmp/hams-node-ondemand -m $max"
 	[ -n "$cert" ] && opts="$opts -c $cert -k $key"
+	[ -n "$token_file" ] && opts="$opts -T $token_file"
 	procd_open_instance run
 	procd_set_param command /usr/sbin/hams-node-ondemand $opts run
 	procd_set_param respawn

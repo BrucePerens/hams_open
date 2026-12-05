@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: LGPL-3.0-or-later
+// SPDX-License-Identifier: AGPL-3.0-or-later
 //! The real DVSI chip's `DTX_ENABLE` (Discontinuous Transmission / Voice Activity Detection)
 //! silence-classification behavior within RATET(27), determined by feeding pure digital silence and
 //! loud voiced content to the live chip with `ECMODE_IN`'s `DTX_ENABLE` bit forced on -- see
