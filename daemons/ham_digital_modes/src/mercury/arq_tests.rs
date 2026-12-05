@@ -805,3 +805,15 @@ fn bitrate_codes_name_levels_and_rounds_count_the_session_pieces() {
     assert_eq!(round_bytes(13_500, 0), 2 * 4 * 23);
     assert_eq!(round_bytes(13_500, 6), 9 * 49 * 24);
 }
+
+// Tests [@ANCHOR: mercury_arq_defer_if_busy]
+#[test]
+fn defer_if_busy_survives_a_host_time_that_goes_backwards() {
+    let mut c = Carousel::new(&Config::floor_only(true, 13_500, 1, 0));
+    c.keyed = 1;
+    assert!(c.defer_if_busy(T_M, 10_000));
+    // An earlier `now` (a late-reported frame, a host clock step) used to underflow `now - held_since`.
+    assert!(c.defer_if_busy(T_M, 5_000));
+    c.keyed = 2;
+    assert!(c.defer_if_busy(T_M, 4_000));
+}

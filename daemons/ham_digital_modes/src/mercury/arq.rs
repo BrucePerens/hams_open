@@ -3470,14 +3470,14 @@ impl Carousel {
         let k = self.peer_keyed(now);
         let holding = self.held == Held::Carrier || self.held == Held::CarrierSaid;
         let reserved = k == 2 || k == 3;
-        if reserved && holding && now - self.held_since >= CARRIER_HOLD_MAX_MS {
+        if reserved && holding && now.saturating_sub(self.held_since) >= CARRIER_HOLD_MAX_MS {
             return false;
         }
         if k != 0 {
             if self.held != Held::Carrier && self.held != Held::CarrierSaid {
                 self.held = Held::Carrier;
                 self.held_since = now;
-            } else if self.held == Held::Carrier && now - self.held_since >= 2000 {
+            } else if self.held == Held::Carrier && now.saturating_sub(self.held_since) >= 2000 {
                 self.held = Held::CarrierSaid;
             }
             self.arm(t, now + CARRIER_CHECK_MS);
