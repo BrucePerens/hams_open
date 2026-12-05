@@ -23,11 +23,10 @@ class TestDatabaseManagementTDD(HamsTransactionCase):
         
         mock_cr = MagicMock()
         mock_cr.fetchone.return_value = ["mock plan"]
-        mock_env = MagicMock(cr=mock_cr)
-        
+
         with self.safe_patch(
-            "odoo.addons.zero_sudo.models.security_utils.ZeroSudoSecurityUtils._get_service_env",
-            return_value=mock_env,
+            "odoo.addons.database_management.models.db_stats._dba_cursor",
+            return_value=mock_cr,
         ):
             stat.action_explain_query()
             
@@ -73,11 +72,10 @@ class TestDatabaseManagementTDD(HamsTransactionCase):
         self.safe_patch_object(type(stat), "query", new_callable=PropertyMock, return_value="SELECT 1;")
         
         mock_cr = MagicMock()
-        mock_env = MagicMock(cr=mock_cr)
-        
+
         with self.safe_patch(
-            "odoo.addons.zero_sudo.models.security_utils.ZeroSudoSecurityUtils._get_service_env",
-            return_value=mock_env,
+            "odoo.addons.database_management.models.db_stats._dba_cursor",
+            return_value=mock_cr,
         ):
             try:
                 stat.action_explain_query()

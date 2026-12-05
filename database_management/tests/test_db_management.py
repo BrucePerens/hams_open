@@ -67,16 +67,16 @@ class TestDatabaseManagement(HamsTransactionCase):
 
     def test_02_bloat_cron(self):
         # Tests [@ANCHOR: COMM_test_dba_cron]
-        mock_env = MagicMock()
-        with self.safe_patch("odoo.addons.zero_sudo.models.security_utils.ZeroSudoSecurityUtils._get_service_env", return_value=mock_env):
-            cron = self.env.ref("database_management.cron_check_bloat")
-            Trigger = self.env["ir.cron.trigger"].with_user(self.env.ref("base.user_root"))
-            before = Trigger.search_count([("cron_id", "=", cron.id)])
-            cron._trigger()
-            self.assertEqual(
-                Trigger.search_count([("cron_id", "=", cron.id)]), before + 1,
-                "triggering the bloat cron must schedule one run",
-            )
+        cron = self.env.ref("database_management.cron_check_bloat")
+        # The job's user is a plain res.users: it needs no field that only another module adds.
+        self.assertEqual(cron.user_id, self.env.ref("database_management.user_database_management_service"))
+        Trigger = self.env["ir.cron.trigger"].with_user(self.env.ref("base.user_root"))
+        before = Trigger.search_count([("cron_id", "=", cron.id)])
+        cron._trigger()
+        self.assertEqual(
+            Trigger.search_count([("cron_id", "=", cron.id)]), before + 1,
+            "triggering the bloat cron must schedule one run",
+        )
             
     def test_02b_bloat_alert_synergy(self):
         # Tests [@ANCHOR: COMM_bloat_alert_synergy]
@@ -87,7 +87,7 @@ class TestDatabaseManagement(HamsTransactionCase):
         mock_stat.dead_percent = 50.0
         
         with self.safe_patch_object(type(self.env["database.table.stat"]), "search", return_value=[mock_stat]):
-            with self.safe_patch_object(type(self.env["zero_sudo.security.utils"]), "_get_service_env", return_value=mock_env):
+            with self.safe_patch_object(type(self.env["database.table.stat"]), "_pager_env", return_value=mock_env):
                 self.env["database.table.stat"].cron_check_bloat()
         mock_env["pager.incident"].report_incident.assert_called()
 
@@ -129,10 +129,10 @@ class TestDatabaseManagement(HamsTransactionCase):
         
         act = self.env["database.activity"].search([], limit=1)
         if act:
-            mock_svc_env = MagicMock()
-            with self.safe_patch_object(type(self.env["zero_sudo.security.utils"]), "_get_service_env", return_value=mock_svc_env):
+            mock_cr = MagicMock()
+            with self.safe_patch("odoo.addons.database_management.models.db_stats._dba_cursor", return_value=mock_cr):
                 act.action_terminate_backend()
-                mock_svc_env.cr.execute.assert_called()
+                mock_cr.execute.assert_called()
         self.assertIn("database.activity", self.env)
 
     # Tests [@ANCHOR: database_management_db_stats_pg_explain_wizard]
@@ -198,12 +198,8 @@ class TestDatabaseManagement(HamsTransactionCase):
         model = self.env["database.query.stat"]
 
         mock_cr = MagicMock()
-        mock_env = MagicMock(cr=mock_cr)
 
-        with self.safe_patch(
-            "odoo.addons.zero_sudo.models.security_utils.ZeroSudoSecurityUtils._get_service_env",
-            return_value=mock_env,
-        ):
+        with self.safe_patch("odoo.addons.database_management.models.db_stats._dba_cursor", return_value=mock_cr):
             model.action_reset_stats()
 
         mock_cr.execute.assert_any_call("SELECT pg_stat_statements_reset()")

@@ -21,10 +21,6 @@ class TestPgConfig(HamsTransactionCase):
 
     def test_01_optimization_wizard(self):
         # Tests [@ANCHOR: COMM_pg_optimize_wizard_compute_settings]
-        mock_get_uid = self.safe_patch(
-            "odoo.addons.zero_sudo.models.security_utils.ZeroSudoSecurityUtils._get_service_uid"
-        )
-        mock_get_uid.return_value = self.admin.id
         self.safe_patch(
             "odoo.addons.database_management.models.pg_config.PgOptimizeWizard._can_alter_system", return_value=True
         )

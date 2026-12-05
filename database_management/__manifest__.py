@@ -18,7 +18,7 @@ Database administration tools inside Odoo, for PostgreSQL 13 and later:
   Odoo database role is not allowed to;
 * a high-availability wizard that writes Patroni and PgBouncer configuration (scram-sha-256) for two nodes.
 
-It needs no other Odoo module than base and web_tour. See README.md for the PostgreSQL requirements.
+It needs no Odoo module beyond base, mail and web_tour, and nothing from outside Odoo. See README.md for the PostgreSQL requirements.
 """,
     "author": "Bruce Perens K6BP and contributors",
     "website": "https://github.com/BrucePerens/hams_open/tree/main/database_management",
@@ -28,9 +28,6 @@ It needs no other Odoo module than base and web_tour. See README.md for the Post
     "depends": [
         "base",
         "mail",
-        "zero_sudo",
-        "pager_duty",
-        "binary_downloader",
         "web_tour",
     ],
     "data": [
