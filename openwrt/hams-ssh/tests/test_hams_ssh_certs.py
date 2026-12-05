@@ -3,6 +3,8 @@
 
 import datetime
 import pathlib
+import resource
+import signal
 import subprocess
 import sys
 import tempfile
@@ -158,6 +160,27 @@ class CertScript(unittest.TestCase):
         self.server()
         self.assertEqual((mine / "authorized_keys").read_text(), "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIhandwritten admin@laptop\n")
         self.assertEqual(len(self.keys("w1aw")), 1)
+
+    def test_a_failed_write_keeps_the_old_authorized_keys(self):
+        first, _ = self.ca.issue("k6bp", callsign="K6BP")
+        second, _ = self.ca.issue("k6bp2", callsign="K6BP")
+        self.cache_cert(first)
+        self.server()
+        old = (self.homes / "k6bp" / ".ssh" / "authorized_keys").read_text()
+        self.cache_cert(second)
+        self.server()
+        full = (self.homes / "k6bp" / ".ssh" / "authorized_keys").read_text()
+        self.assertGreater(len(full), len(old))
+        (self.homes / "k6bp" / ".ssh" / "authorized_keys").write_text(old)
+
+        def limit():  # the file system "fills up": writes past the size fail with EFBIG instead of killing the process
+            signal.signal(signal.SIGXFSZ, signal.SIG_IGN)
+            resource.setrlimit(resource.RLIMIT_FSIZE, (len(full) - 10, len(full) - 10))
+
+        args = ["sh", str(SCRIPT), "-a", str(self.ca.anchors), "-i", str(self.ca.intermediates), "-r", str(self.crl), "-c", str(self.cache), "-p", str(self.passwd), "server"]
+        subprocess.run(args, capture_output=True, text=True, preexec_fn=limit)
+        self.assertEqual((self.homes / "k6bp" / ".ssh" / "authorized_keys").read_text(), old)
+        self.assertEqual(sorted(p.name for p in (self.homes / "k6bp" / ".ssh").iterdir()), ["authorized_keys"])
 
     def test_client_side_known_hosts_from_node_certificates(self):
         node, _ = self.ca.issue("node", callsign="K6BP", eku="serverAuth", san="DNS:node.k6bp.ham,IP:10.1.2.3")

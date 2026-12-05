@@ -108,7 +108,7 @@ write_keys() { # write_keys ACCOUNT LINES_FILE: ~/.ssh/authorized_keys of the ac
 	home=$(home_of "$1")
 	[ -n "$home" ] || { echo "hams-ssh-certs: no local account $1, its callsign cannot log in" >&2; return 0; }
 	mkdir -p "$home/.ssh" && chmod 700 "$home/.ssh"
-	{ echo "$MARK"; cat "$2"; } > "$home/.ssh/authorized_keys.new.$$"
+	{ echo "$MARK"; cat "$2"; } > "$home/.ssh/authorized_keys.new.$$" || { rm -f "$home/.ssh/authorized_keys.new.$$"; echo "hams-ssh-certs: cannot write the keys of $1 (disk full?); its file is left as it is" >&2; return 0; }
 	[ "$(id -u)" != 0 ] || chown "$1" "$home/.ssh" "$home/.ssh/authorized_keys.new.$$" 2>/dev/null
 	replace "$home/.ssh/authorized_keys.new.$$" "$home/.ssh/authorized_keys"
 }
