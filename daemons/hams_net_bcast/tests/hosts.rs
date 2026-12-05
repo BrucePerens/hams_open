@@ -27,6 +27,8 @@ fn slashed_call_uses_base() {
 }
 
 // Tests [@ANCHOR: hams_net_hosts_parse]
+// Tests [@ANCHOR: hams_net_hosts_entry]
+// Tests [@ANCHOR: hams_net_hosts_parsed]
 // Tests [@ANCHOR: hams_net_hosts_canonical]
 #[test]
 fn canonical_roundtrip_sorted_ipv4_first() {
