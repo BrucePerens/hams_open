@@ -65,6 +65,8 @@ pub fn parse_routes(text: &str) -> Vec<Route> {
     text.lines().filter_map(parse_route_line).collect()
 }
 
+// [@ANCHOR: hams_net_rank_parse_route_line]
+/// One `add route` line, or `None` when it is not an installed finite table-20 route.
 fn parse_route_line(line: &str) -> Option<Route> {
     let mut t = line.split_whitespace();
     if t.next()? != "add" || t.next()? != "route" {
@@ -95,6 +97,7 @@ fn parse_route_line(line: &str) -> Option<Route> {
     })
 }
 
+// [@ANCHOR: hams_net_rank_contains]
 /// True when `addr` lies inside `prefix/len` (same family only).
 fn contains(prefix: &IpAddr, len: u8, addr: &IpAddr) -> bool {
     let (p, a, bits) = match (prefix, addr) {

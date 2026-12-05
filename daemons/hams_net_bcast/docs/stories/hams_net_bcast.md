@@ -51,3 +51,5 @@ The zstd command line (`--patch-from`) and the Rust `zstd` crate are tested agai
 - [@ANCHOR: hams_net_rank_ranker] `Ranker`: remembers each address's last band so it moves only when its cost is more than 10 percent beyond the band edge.
 - [@ANCHOR: hams_net_rank_locate] `Ranker::locate`: an address costs what its longest matching route costs; no route means unreachable.
 - [@ANCHOR: hams_net_rank_rank] `Ranker::rank` orders each name's addresses per family by band, then class, then canonical order; keeps the eight nearest; unreachable addresses sort last and stay.
+- [@ANCHOR: hams_net_rank_parse_route_line] `parse_route_line`: one `add route` line; anything not an installed finite table-20 route is skipped.
+- [@ANCHOR: hams_net_rank_contains] `contains`: whether an address lies inside a prefix of the same family.

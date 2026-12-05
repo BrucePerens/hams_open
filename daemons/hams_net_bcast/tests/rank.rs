@@ -39,6 +39,8 @@ fn interface_classes() {
 }
 
 // Tests [@ANCHOR: hams_net_rank_parse_routes]
+// Tests [@ANCHOR: hams_net_rank_parse_route_line]
+// Tests [@ANCHOR: hams_net_rank_contains]
 // Tests [@ANCHOR: hams_net_rank_route]
 #[test]
 fn parses_only_installed_table_20_finite_routes() {
