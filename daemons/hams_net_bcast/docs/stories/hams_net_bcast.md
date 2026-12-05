@@ -53,3 +53,13 @@ The zstd command line (`--patch-from`) and the Rust `zstd` crate are tested agai
 - [@ANCHOR: hams_net_rank_rank] `Ranker::rank` orders each name's addresses per family by band, then class, then canonical order; keeps the eight nearest; unreachable addresses sort last and stay.
 - [@ANCHOR: hams_net_rank_parse_route_line] `parse_route_line`: one `add route` line; anything not an installed finite table-20 route is skipped.
 - [@ANCHOR: hams_net_rank_contains] `contains`: whether an address lies inside a prefix of the same family.
+
+## Host-table store and renderer (`src/store.rs`, design note sections 3 and 6)
+
+- [@ANCHOR: hams_net_store_file_name] A channel is stored as `<namespace>~<name>.zst`.
+- [@ANCHOR: hams_net_store_write_atomic] Files are written to a dotfile beside the target and renamed, so a reader never sees half a file.
+- [@ANCHOR: hams_net_store_save] `save` keeps a channel's current file zstd-compressed, replacing the stored version.
+- [@ANCHOR: hams_net_store_load] `load` returns every stored channel; a missing store is empty and a damaged file is skipped.
+- [@ANCHOR: hams_net_store_merged] `merged` reads owner channels as their callsign and the `hams.com` channel as the aggregate; an owner's channels beat the aggregate, and several channels of one owner are united.
+- [@ANCHOR: hams_net_store_hosts_bytes] The hosts file keeps the order the ranker gave, one `ADDR NAME` line per entry.
+- [@ANCHOR: hams_net_store_publish] `publish` writes the hosts file only when its bytes changed and says whether it did, so dnsmasq is signalled only on a real change.
