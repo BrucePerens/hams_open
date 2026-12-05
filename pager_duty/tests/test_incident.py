@@ -721,7 +721,8 @@ class TestPagerIncidentIntegration(HamsTransactionCase):
             port=int(os.getenv("REDIS_PORT") or "6379"),
             db=0,
         )
-        r.delete("pager_rate_limit:test_daemon")
+        for key in r.scan_iter("pager_rate_limit:test_daemon:*"):
+            r.delete(key)
 
         # First request passes the cache check
         res1 = self.incident_model.report_incident(vals)
@@ -743,7 +744,8 @@ class TestPagerIncidentIntegration(HamsTransactionCase):
             port=int(os.getenv("REDIS_PORT") or "6379"),
             db=0,
         )
-        r.delete("pager_rate_limit:test_daemon_2")
+        for key in r.scan_iter("pager_rate_limit:test_daemon_2:*"):
+            r.delete(key)
 
         incident_id = self.incident_model.report_incident(vals)
         self.assertTrue(incident_id, "Incident failed to create in integration mode.")
