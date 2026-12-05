@@ -20,8 +20,94 @@ use crate::mercury::arq::{
     drain_budget_for, drain_estimate_ms, start_level, Carousel, Config, Mode, Out, DEAF_MFSK_TX,
     DEAF_SNR,
 };
-use crate::mercury::connect::{build_accept, build_call, callsign_crc, parse, Connect};
+use crate::mercury::connect::{
+    build_accept, build_call, callsign_crc, parse_any_minor, Connect, MINOR, TYPE_CALL2,
+};
 use crate::mercury::patterns::session_seed;
+
+/// A station we call that was just heard taking another caller is left alone this long past the last proof of it (Mercury 1.9.27;
+/// `MERCURY_SPEC_CONNECT.md`, "CALL held for a busy callee"), at most `RIVAL_MAX_MS` into the call, plus a spread of 0 to
+/// `RIVAL_SPREAD_MS` so two callers released by the same exchange do not key together.
+const RIVAL_HOLD_MS: u64 = 180_000;
+const RIVAL_SPREAD_MS: u64 = 30_000;
+const RIVAL_MAX_MS: u64 = 600_000;
+const RIVAL_ROWS: usize = 8;
+
+/// One connect exchange between other stations: an ACCEPT (called station to caller) or a CALL (to the called station from the
+/// caller; `caller` is 0 when its callsign could not be read). A CALL's row keeps the first frame of its run.
+#[derive(Clone, Copy, Default)]
+struct RivalRow {
+    used: bool,
+    accept: bool,
+    called: u16,
+    caller: u16,
+    first: u64,
+    last: u64,
+}
+
+/// The eight most recent such exchanges.
+// [@ANCHOR: mercury_session_rivals]
+#[derive(Default)]
+struct Rivals {
+    rows: [RivalRow; RIVAL_ROWS],
+}
+
+impl Rivals {
+    /// Remember a frame heard at `now`; the oldest row goes when a new exchange needs its place.
+    fn heard(&mut self, accept: bool, called: u16, caller: u16, now: u64) {
+        let mut found = None;
+        let mut oldest = 0;
+        for (i, r) in self.rows.iter().enumerate() {
+            if r.used && r.accept == accept && r.called == called && r.caller == caller {
+                found = Some(i);
+                break;
+            }
+            if !r.used || (self.rows[oldest].used && r.last < self.rows[oldest].last) {
+                oldest = i;
+            }
+        }
+        let i = found.unwrap_or(oldest);
+        if found.is_none() {
+            self.rows[i] = RivalRow {
+                used: true,
+                accept,
+                called,
+                caller,
+                ..RivalRow::default()
+            };
+        }
+        let r = &mut self.rows[i];
+        if r.first == 0 || now >= r.last + RIVAL_HOLD_MS {
+            r.first = now;
+        }
+        r.last = now;
+    }
+
+    /// The latest proof that the station with this check is taking another caller (0: none): its own exchange (it ACCEPTs, CALLs or
+    /// is ACCEPTed) at its latest frame, or a third station's CALL to it at the first CALL of that run.
+    fn seen(&self, crc: u16) -> u64 {
+        let mut best = 0;
+        for r in self.rows.iter().filter(|r| r.used) {
+            let own = if r.accept {
+                r.called == crc || r.caller == crc
+            } else {
+                r.caller != 0 && r.caller == crc
+            };
+            let called = !r.accept && r.called == crc && !own;
+            let at = if own {
+                r.last
+            } else if called {
+                r.first
+            } else {
+                0
+            };
+            if at != 0 && at > best {
+                best = at;
+            }
+        }
+        best
+    }
+}
 
 /// Air time of one floor frame, ms.
 const FLOOR_AIR_MS: u64 = 13_500;
@@ -250,6 +336,10 @@ pub struct Session {
     /// The reply being sent is a DISCONNECT frame to a stale ACCEPT, not a pattern.
     stale_reply: bool,
     rng: u64,
+    /// The connect exchanges of other stations heard (the CALL hold).
+    rivals: Rivals,
+    /// When our last transmission ended.
+    tx_end: u64,
     acts: Vec<Act>,
     host: Vec<Host>,
     /// This station transmits only MFSK (the default).
@@ -306,6 +396,8 @@ impl Session {
             stale: None,
             stale_reply: false,
             rng: entropy | 1,
+            rivals: Rivals::default(),
+            tx_end: 0,
             acts: Vec::new(),
             host: Vec::new(),
             mfsk_only: true,
@@ -547,7 +639,8 @@ impl Session {
         }
         self.remote = theircall.to_ascii_uppercase();
         self.local = self.cfg.mycall.to_ascii_uppercase();
-        self.session = ((self.rand() & 0x7F) as u8) | 1;
+        // 2..126, even: the low bit is the encryption offer, which we never make
+        self.session = (((self.rand() % 63) + 1) << 1) as u8;
         self.retries_left = if self.cfg.retries == 0 {
             CALL_RETRIES
         } else {
@@ -557,8 +650,38 @@ impl Session {
         self.started = now;
         self.st = St::Calling;
         self.calls_sent = 0;
-        self.send_call(now);
+        if let Some(until) = self.rival_hold(now) {
+            // the station called is taking another caller: the first CALL waits (tick_calling sends it)
+            self.deadline = until.min(self.started + CALL_MAX_MS);
+        } else {
+            self.send_call(now);
+        }
         self.call_progress(now);
+    }
+
+    /// Until when the station we call holds our CALLs, taking another caller (None: not at all): `RIVAL_HOLD_MS` past the last proof
+    /// of it, at most `RIVAL_MAX_MS` into the call, then this call's share of the spread.
+    // [@ANCHOR: mercury_session_rival_hold]
+    fn rival_hold(&self, now: u64) -> Option<u64> {
+        let at = self.rivals.seen(callsign_crc(&self.remote));
+        if at == 0 {
+            return None;
+        }
+        let until = (at + RIVAL_HOLD_MS).min(self.started + RIVAL_MAX_MS) + self.rival_spread();
+        (now < until).then_some(until)
+    }
+
+    /// This call's share of the spread: from our callsign and the call's start, the same at every look.
+    // [@ANCHOR: mercury_session_rival_spread]
+    fn rival_spread(&self) -> u64 {
+        let mut x =
+            self.started ^ (u64::from(callsign_crc(&self.local)) << 40) ^ 0x9E37_79B9_7F4A_7C15;
+        x ^= x >> 30;
+        x = x.wrapping_mul(0xBF58_476D_1CE4_E5B9);
+        x ^= x >> 27;
+        x = x.wrapping_mul(0x94D0_49BB_1331_11EB);
+        x ^= x >> 31;
+        x % (RIVAL_SPREAD_MS + 1)
     }
 
     /// The host's `BITRATE` line while calling: due on the first CALL and every `CALL_PROGRESS_MS` after, for the carrier of the CALL
@@ -760,7 +883,7 @@ impl Session {
             self.on_session_frame(now, bytes, age_ms, mode, snr_db);
         } else if bytes.len() >= 8 && bytes[0] >> 5 == 0 && bytes[1] == 4 {
             self.on_disconnect(now, bytes[3]);
-        } else if let Some(c) = parse(bytes) {
+        } else if let Some(c) = parse_any_minor(bytes) {
             match c {
                 Connect::Call {
                     session,
@@ -768,8 +891,18 @@ impl Session {
                     caller,
                     tx_mfsk_only,
                     bw_hz,
+                    minor,
                     ..
                 } => {
+                    if self.dialed(called_crc).is_none() {
+                        // a third station's CALL to another: news for a CALL of ours to either (any minor)
+                        self.rivals
+                            .heard(false, called_crc, callsign_crc(&caller), now);
+                    }
+                    if minor < MINOR {
+                        // Mercury 1.9.20 to 1.9.26: the versions do not connect, the CALL is not answered
+                        return;
+                    }
                     let heard = Heard {
                         mode,
                         snr,
@@ -788,8 +921,26 @@ impl Session {
                     snr_db,
                     tx_mfsk_only,
                     bw_hz,
-                    ..
+                    minor,
+                    crypto,
                 } => {
+                    if minor < MINOR {
+                        // the station we called answers from a minor we do not connect to: no CALL of ours ever will
+                        if self.st == St::Calling
+                            && session == self.session
+                            && called_crc == callsign_crc(&self.remote)
+                        {
+                            self.ended(false);
+                        }
+                        return;
+                    }
+                    if self.dialed(caller_crc).is_none() {
+                        self.rivals.heard(true, called_crc, caller_crc, now);
+                    }
+                    if crypto {
+                        // takes an offer we never made (the offer is the session id's low bit): not an ACCEPT of ours
+                        return;
+                    }
                     let heard = Heard {
                         mode,
                         snr,
@@ -803,6 +954,12 @@ impl Session {
                     };
                     self.on_accept(now, session, (caller_crc, called_crc), nonce, peer, heard)
                 }
+            }
+        } else if bytes.len() >= 14 && bytes[0] >> 5 == TYPE_CALL2 && bytes[1] & 0x80 == 0 {
+            // a CALL whose caller cannot be read (another protocol version): still news that the station it names is called
+            let called = u16::from_le_bytes([bytes[2], bytes[3]]);
+            if self.dialed(called).is_none() {
+                self.rivals.heard(false, called, 0, now);
             }
         }
     }
@@ -836,7 +993,7 @@ impl Session {
             bytes,
             age_ms,
             mode,
-            mode == Mode::Datac16,
+            mode.is_control(),
             snr_db,
         );
         self.pump(now);
@@ -1135,6 +1292,7 @@ impl Session {
     /// What we were sending has finished.
     // [@ANCHOR: mercury_session_on_tx_done]
     pub fn on_tx_done(&mut self, now: u64) {
+        self.tx_end = now;
         let Some(kind) = self.tx.take() else {
             return;
         };
@@ -1288,6 +1446,11 @@ impl Session {
             self.ended(false);
             return;
         }
+        if let Some(until) = self.rival_hold(now) {
+            // the station called is taking another caller: no CALL keyed and no retry used up while it does
+            self.deadline = until.min(self.started + CALL_MAX_MS);
+            return;
+        }
         if self.keyed != 0 && self.defer < DEFER_MAX {
             // a frame is arriving: not the place for a CALL
             self.defer += 1;
@@ -1295,7 +1458,9 @@ impl Session {
             return;
         }
         self.defer = 0;
-        self.retries_left -= 1;
+        if self.calls_sent != 0 {
+            self.retries_left -= 1;
+        }
         self.send_call(now);
     }
 
@@ -1421,7 +1586,8 @@ impl Session {
                     .car
                     .as_ref()
                     .map_or(now, |c| c.free_at(now, self.floor.air_ms()));
-                if (self.keyed != 0 || free > now) && self.defer < DEFER_MAX {
+                let unsensed = self.tx_end + self.car.as_ref().map_or(0, |c| c.unsensed_round_ms());
+                if (self.keyed != 0 || free > now || now < unsensed) && self.defer < DEFER_MAX {
                     self.defer += 1;
                     self.deadline = now + DEFER_STEP_MS;
                     return;
@@ -1446,6 +1612,12 @@ impl Session {
         }
         if self.tx.is_none() && !self.disc_sent && self.deadline != 0 && now >= self.deadline {
             if self.keyed == 0 && now >= self.last_rx + PEER_QUIET_MS {
+                // a PSK round of the caller's may be on the air with no sync to show for it (`MERCURY_SPEC_LADDER.md` section 12)
+                let clear = self.tx_end + self.car.as_ref().map_or(0, |c| c.unsensed_round_ms());
+                if now < clear {
+                    self.deadline = clear;
+                    return;
+                }
                 self.abort = true;
                 self.send_disconnect();
                 return;

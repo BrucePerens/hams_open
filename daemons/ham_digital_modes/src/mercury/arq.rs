@@ -93,6 +93,10 @@ const SHORT_RUNG_FAILING: f64 = 0.6;
 const SNR_GATE_DB: f32 = 3.0;
 const SNR_HYST_DB: f32 = 5.0;
 const SNR_MIN_DATAC15_DB: f32 = -7.0;
+/// The peer reads my frames at this much or more: my control frames go on the short PSKC (`MERCURY_SPEC_LADDER.md` section 12).
+const SNR_MIN_CTL_FAST_DB: f32 = 3.0;
+/// The margin under that gate within which a peer's keydown may still open with a PSKC frame (`unsensed_round_ms`).
+const CTL_FAST_MARGIN_DB: f32 = 3.0;
 const CTL_DEAF_ON_DB: f32 = SNR_MIN_DATAC15_DB - 0.5;
 const CTL_DEAF_OFF_DB: f32 = SNR_MIN_DATAC15_DB + 1.0;
 const CTL_LOSS_OFF_DB: f32 = CTL_DEAF_OFF_DB + SNR_GATE_DB;
@@ -125,6 +129,7 @@ pub enum Mode {
     MfskN32,
     MfskW2,
     Datac16,
+    Pskc,
     Datac15,
     Datac4,
     Datac3,
@@ -136,13 +141,15 @@ pub enum Mode {
     Datan1,
     Qam16n1,
     Qam16n2,
+    Psk3,
 }
 
-const ALL_MODES: [Mode; 15] = [
+const ALL_MODES: [Mode; 17] = [
     Mode::Mfsk,
     Mode::MfskN32,
     Mode::MfskW2,
     Mode::Datac16,
+    Mode::Pskc,
     Mode::Datac15,
     Mode::Datac4,
     Mode::Datac3,
@@ -154,6 +161,7 @@ const ALL_MODES: [Mode; 15] = [
     Mode::Datan1,
     Mode::Qam16n1,
     Mode::Qam16n2,
+    Mode::Psk3,
 ];
 
 impl Mode {
@@ -176,6 +184,8 @@ impl Mode {
             Mode::Datan1 => "DATAN1",
             Mode::Qam16n1 => "QAM16N1",
             Mode::Qam16n2 => "QAM16N2",
+            Mode::Psk3 => "PSK3",
+            Mode::Pskc => "PSKC",
         }
     }
 
@@ -203,6 +213,8 @@ impl Mode {
             Mode::Qam16c2w => 2850,
             Mode::Datan1 => 4600,
             Mode::Qam16n1 | Mode::Qam16n2 => 2700,
+            Mode::Psk3 => 4300,
+            Mode::Pskc => 1860,
         }
     }
 
@@ -223,6 +235,8 @@ impl Mode {
             Mode::Datan1 => 243,
             Mode::Qam16n1 => 179,
             Mode::Qam16n2 => 242,
+            Mode::Psk3 => 133,
+            Mode::Pskc => 14,
         }
     }
 
@@ -230,6 +244,18 @@ impl Mode {
     // [@ANCHOR: mercury_arq_mode_is_mfsk]
     pub fn is_mfsk(self) -> bool {
         matches!(self, Mode::Mfsk | Mode::MfskN32 | Mode::MfskW2)
+    }
+
+    /// A PSK frame (PSK3 or the short control frame).
+    // [@ANCHOR: mercury_arq_mode_is_psk]
+    pub fn is_psk(self) -> bool {
+        matches!(self, Mode::Psk3 | Mode::Pskc)
+    }
+
+    /// A control frame's mode: DATAC16, or the short PSKC.
+    // [@ANCHOR: mercury_arq_mode_is_control]
+    pub fn is_control(self) -> bool {
+        matches!(self, Mode::Datac16 | Mode::Pskc)
     }
 
     /// The SNR the mode needs, dB (the floor: none).
@@ -245,6 +271,7 @@ impl Mode {
             Mode::Datac17 => 5.5,
             Mode::Datac1 => 3.0,
             Mode::Datac3 => -1.0,
+            Mode::Psk3 => -3.0,
             Mode::Datac4 => -6.0,
             Mode::Datac15 => -7.0,
             Mode::MfskW2 => -6.5,
@@ -270,7 +297,8 @@ impl Mode {
             Mode::Mfsk => 100,
             Mode::MfskN32 => 103,
             Mode::MfskW2 => 104,
-            Mode::Datac16 => 15,
+            Mode::Datac16 | Mode::Pskc => 15,
+            Mode::Psk3 => 110,
         }
     }
 }
@@ -285,7 +313,7 @@ pub fn level_of_bitrate_code(code: u32) -> Option<usize> {
     ALL_MODES
         .iter()
         .copied()
-        .filter(|m| *m != Mode::Datac16)
+        .filter(|m| !m.is_control())
         .find(|m| m.bitrate_code() == code)
         .and_then(level_of_mode)
 }
@@ -294,7 +322,7 @@ pub fn level_of_bitrate_code(code: u32) -> Option<usize> {
 const LADDER: [Mode; NLEVELS] = [
     Mode::Mfsk,
     Mode::MfskW2,
-    Mode::Datac4,
+    Mode::Psk3,
     Mode::Datac3,
     Mode::Datac1,
     Mode::Datac17,
@@ -312,12 +340,30 @@ const LADDER_500: [Mode; NLEVELS] = [
 const LADDER_2750: [Mode; NLEVELS] = [
     Mode::Mfsk,
     Mode::MfskW2,
-    Mode::Datac4,
+    Mode::Psk3,
     Mode::Datac3,
     Mode::Datac1,
     Mode::Datac17w,
     Mode::Qam16c2w,
 ];
+
+/// A data frame's room past its segments, filled with bytes that look random after one zero segment header (the parse stops there),
+/// a fixed function of the byte's place so a frame resent whole is the same frame (`MERCURY_SPEC_LADDER.md` section 12): zeros put
+/// one symbol on every carrier, which clips and reads low on the peer's SNR estimate.
+// [@ANCHOR: mercury_arq_fill_room]
+fn fill_room(x: &mut [u8], mut pos: usize) {
+    let room = x.len();
+    if room >= pos + SEG_HDR {
+        pos += SEG_HDR;
+    }
+    for (i, b) in x.iter_mut().enumerate().take(room).skip(pos) {
+        let mut v = (i as u32).wrapping_mul(0x9E37_79B1);
+        v ^= v >> 15;
+        v = v.wrapping_mul(0x2C1B_3C6D);
+        v ^= v >> 12;
+        *b = (v >> 8) as u8;
+    }
+}
 
 /// The session's ladder for a bandwidth and whether the session's floor is the 500 Hz MFSK.
 // [@ANCHOR: mercury_arq_ladder_for]
@@ -619,8 +665,18 @@ struct MLog {
     k: u8,
     done: u8,
     mk: u8,
-    pat: bool,
+    /// `LOG_*`.
+    flags: u8,
 }
+
+/// A pattern: the callee's answers name no id.
+const LOG_PAT: u8 = 1;
+/// Keyed after a round of the callee's heard since the keydown before it: the callee is mid-stream (`m_watch`).
+const LOG_AFTER_ROUND: u8 = 2;
+/// `m_watch` has kept its continuation slots.
+const LOG_KEPT: u8 = 4;
+/// `m_watch` freed its slots on silence alone: a guess a round of the callee's in one of them proves wrong.
+const LOG_WATCHED: u8 = 8;
 
 // [@ANCHOR: mercury_arq_anchor]
 #[derive(Clone, Copy, Default)]
@@ -1472,6 +1528,25 @@ impl Carousel {
         self.master && self.end_req == EndReq::Wish
     }
 
+    /// How long after my last keydown the peer's next one may be on the air unsensed (Mercury 1.9.27): a PSK decoder reports no sync, a
+    /// frame is found only once it has ended. The round my keydown asked for on a PSK rung, and the short control frame in front of
+    /// it from a peer that hears me well; 0 when neither can come (`MERCURY_SPEC_LADDER.md` section 12).
+    // [@ANCHOR: mercury_arq_unsensed_round_ms]
+    pub fn unsensed_round_ms(&self) -> u64 {
+        let mut ms = 0;
+        if self.poll_n > 0 && self.lmode(self.poll_level).is_psk() {
+            ms = self.s_round_ms(self.poll_level, self.poll_n as usize);
+        }
+        let snr = self.my_snr();
+        if (self.master || !self.is_idle())
+            && !self.peer_ctl_on_floor()
+            && (snr.is_nan() || snr >= SNR_MIN_CTL_FAST_DB - CTL_FAST_MARGIN_DB)
+        {
+            ms += Mode::Pskc.air_ms() + CHAIN_GAP_MS;
+        }
+        ms
+    }
+
     /// Keydowns of the caller's longer than the slot check allowed (always 0).
     // [@ANCHOR: mercury_arq_overruns]
     pub fn overruns(&self) -> u32 {
@@ -1678,7 +1753,7 @@ impl Carousel {
         let ctl = if self.ctl_on_floor() {
             self.level_air(0)
         } else {
-            Mode::Datac16.air_ms()
+            self.ctl_mode().air_ms()
         };
         let room = self.max_keydown_ms as i64
             - (HEAD_MS + TAIL_MS) as i64
@@ -1829,6 +1904,21 @@ impl Carousel {
         )
     }
 
+    /// The mode of my control frames off the floor: the short PSKC to a peer that hears me at 3 dB or more (by how it says it hears
+    /// me, moved by how I hear it since; a reading not yet moved counts as said), else DATAC16. The peer decodes both.
+    // [@ANCHOR: mercury_arq_ctl_mode]
+    fn ctl_mode(&self) -> Mode {
+        let mut db = self.peer_hears_me_db();
+        if db.is_nan() && self.peer_snr_ms != 0 {
+            db = self.peer_snr_db;
+        }
+        if db >= SNR_MIN_CTL_FAST_DB {
+            Mode::Pskc
+        } else {
+            Mode::Datac16
+        }
+    }
+
     /// The peer's control comes on the floor (I hear it below the control mode).
     // [@ANCHOR: mercury_arq_peer_ctl_on_floor]
     fn peer_ctl_on_floor(&self) -> bool {
@@ -1914,7 +2004,9 @@ impl Carousel {
             if ema >= CTL_LOSS_OFF_DB {
                 self.deaf = 0;
             }
-        } else if self.deaf != DEAF_MFSK_TX && !(self.deaf == DEAF_HARD && mode.is_mfsk()) {
+        } else if self.deaf != DEAF_MFSK_TX
+            && !(self.deaf == DEAF_HARD && (mode.is_mfsk() || mode.is_psk()))
+        {
             let was = self.deaf != 0;
             let db = if !was && mode.is_mfsk() && r < ema {
                 r
@@ -2195,9 +2287,9 @@ impl Carousel {
         self.cap_level(start_level(self.low_reading())).min(top)
     }
 
-    /// The level to ask the peer's next round on.
-    // [@ANCHOR: mercury_arq_choose_level]
-    fn choose_level(&self, now: u64) -> usize {
+    /// The measured level that delivers most a second (-1: none measured), and its goodput.
+    // [@ANCHOR: mercury_arq_best_level]
+    fn best_level(&self) -> (i32, f64) {
         let mut best: i32 = -1;
         let mut best_gp = -1.0f64;
         for lv in 0..=self.max_level {
@@ -2210,6 +2302,42 @@ impl Carousel {
                 best = lv as i32;
             }
         }
+        (best, best_gp)
+    }
+
+    /// What the callee takes the peer's next message to be, for `no_marginal_probe`: what it said, or, with nothing said, as long as
+    /// its last one.
+    // [@ANCHOR: mercury_arq_s_probe_want]
+    fn s_probe_want(&self) -> usize {
+        let want = self.s_peer_expect();
+        if want == 0 && self.peer_backlog == 0 && self.peer_has_data && self.peer_last_msg != 0 {
+            return self.peer_next_guess();
+        }
+        want
+    }
+
+    /// No probe of a rung within half the gate of its threshold for a short message (Mercury 1.9.27): one frame carries it on the
+    /// rung that delivers best, and the probe wins nothing. A rung with more room is still probed, and so is anything for a peer
+    /// whose backlog is not short (`want` 0). From the floor (best 0) the probe stays.
+    // [@ANCHOR: mercury_arq_no_marginal_probe]
+    fn no_marginal_probe(&self, lv: usize, want: usize) -> usize {
+        let (best, _) = self.best_level();
+        if best > 0
+            && lv as i32 > best
+            && self.snr_valid
+            && self.snr_ema < self.lmode(lv).min_db() + SNR_GATE_DB / 2.0
+            && want != 0
+            && want <= BL_SMALL_BYTES
+        {
+            return best as usize;
+        }
+        lv
+    }
+
+    /// The level to ask the peer's next round on.
+    // [@ANCHOR: mercury_arq_choose_level]
+    fn choose_level(&self, now: u64) -> usize {
+        let (best, best_gp) = self.best_level();
         if best < 0 {
             let mut top = if self.polls != 0 {
                 self.fall_level(self.snr_level)
@@ -2698,6 +2826,7 @@ impl Carousel {
                     break;
                 }
             }
+            fill_room(&mut x, pos);
             out.push(Frame {
                 bytes: x,
                 gap_ms: if nf > 0 { gap } else { 0 },
@@ -2778,7 +2907,7 @@ impl Carousel {
         true
     }
 
-    /// A control frame: on DATAC16, or on the floor behind the mark to a peer that hears me below the control mode.
+    /// A control frame: on DATAC16 or PSKC, or on the floor behind the mark to a peer that hears me below the control mode.
     // [@ANCHOR: mercury_arq_put_ctl]
     fn put_ctl(&self, m: &Msg) -> Frame {
         if self.ctl_on_floor() {
@@ -2795,7 +2924,7 @@ impl Carousel {
             Frame {
                 bytes: encode_ctl(m).to_vec(),
                 gap_ms: 0,
-                mode: Mode::Datac16,
+                mode: self.ctl_mode(),
             }
         }
     }
@@ -3154,7 +3283,7 @@ impl Carousel {
         }
         let mut found: Option<&MLog> = None;
         for l in &self.mlog {
-            if !l.pat && l.mk == self.poll_id && found.is_none_or(|f| l.e > f.e) {
+            if l.flags & LOG_PAT == 0 && l.mk == self.poll_id && found.is_none_or(|f| l.e > f.e) {
                 found = Some(l);
             }
         }
@@ -3217,7 +3346,7 @@ impl Carousel {
             return (Kd::Done, 0, 0);
         }
         let floor = self.poll_level == 0;
-        let mut lv = self.choose_level(now);
+        let mut lv = self.no_marginal_probe(self.choose_level(now), self.s_probe_want());
         if floor && lv > 0 && !(self.snr_valid && self.snr_ema >= SNR_MIN_DATAC15_DB) {
             lv = 0;
         }
@@ -3315,6 +3444,9 @@ impl Carousel {
     /// Log a keydown of mine that ended at `e`, with the slots it opens for the callee.
     // [@ANCHOR: mercury_arq_m_log_add]
     fn m_log_add(&mut self, e: u64) {
+        // My keydown before this one ended at prev_e: data of the callee's heard since is a round this keydown answers.
+        let prev_e = self.mlog.last().map_or(0, |l| l.e);
+        let after_round = self.peer_data_ms != 0 && self.peer_data_ms > prev_e;
         self.mlog.retain(|l| Self::mslot_hi(l, l.k) + GUARD_MS > e);
         if self.mlog.len() == MLOG_MAX {
             self.mlog.remove(0);
@@ -3323,7 +3455,11 @@ impl Carousel {
         l.e = e;
         l.done = 0;
         l.tg = TG_MS;
-        l.pat = self.m_kind == Kd::PatAck || self.m_kind == Kd::PatBreak;
+        l.flags = if self.m_kind == Kd::PatAck || self.m_kind == Kd::PatBreak {
+            LOG_PAT
+        } else {
+            0
+        } | if after_round { LOG_AFTER_ROUND } else { 0 };
         self.mlog.push(l);
     }
 
@@ -3366,13 +3502,14 @@ impl Carousel {
             let mut hits = 0;
             let mut hj = 0;
             for (j, l) in self.mlog.iter().enumerate() {
-                if slot > l.k as i32 || l.done & (1 << slot) != 0 {
+                if slot > l.k as i32 || (l.done & (1 << slot) != 0 && l.flags & LOG_WATCHED == 0) {
                     continue;
                 }
+                let lpat = l.flags & LOG_PAT != 0;
                 if if pat {
-                    !l.pat
+                    !lpat
                 } else {
-                    l.pat || l.mk as i32 != mk
+                    lpat || l.mk as i32 != mk
                 } {
                     continue;
                 }
@@ -3382,6 +3519,13 @@ impl Carousel {
                 }
             }
             if hits == 1 {
+                // A keydown whose slots m_watch freed on silence alone is found by a frame that names it: the callee did answer it
+                // and I missed that, and it is continuing. The slots up to this one are over, the ones after it open again.
+                let l = &mut self.mlog[hj];
+                if l.flags & LOG_WATCHED != 0 {
+                    l.flags = (l.flags & !LOG_WATCHED) | LOG_KEPT;
+                    l.done = ((1u16 << slot) - 1) as u8;
+                }
                 self.m_close_from(hj, slot as u8);
                 return;
             }
@@ -3412,7 +3556,7 @@ impl Carousel {
         let mut hits = 0;
         let mut hj = 0;
         for (j, l) in self.mlog.iter().enumerate() {
-            if l.pat || l.mk as i32 != mk {
+            if l.flags & LOG_PAT != 0 || l.mk as i32 != mk {
                 continue;
             }
             if Self::mslot_lo(l, 0) <= te && te <= Self::mslot_hi(l, 0) + ds {
@@ -3438,7 +3582,7 @@ impl Carousel {
         let mut freed = false;
         let lc = self.last_carrier_ms;
         for l in self.mlog.iter_mut() {
-            if l.k == 0 || l.pat || l.done & 1 != 0 {
+            if l.k == 0 || l.flags & (LOG_PAT | LOG_KEPT) != 0 || l.done & 1 != 0 {
                 continue;
             }
             let (lo, hi) = (Self::mslot_lo(l, 0), Self::mslot_hi(l, 0));
@@ -3447,8 +3591,13 @@ impl Carousel {
                 if next == 0 || t < next {
                     next = t;
                 }
+            } else if lc < lo && l.flags & LOG_AFTER_ROUND != 0 {
+                // After a round of the callee's I heard it is mid-stream, and its silence is no sign it has stopped: a continuation
+                // either way, so the slots stay as they are.
+                l.flags |= LOG_KEPT;
             } else if lc < lo {
                 l.done = 0xFF;
+                l.flags |= LOG_WATCHED;
                 freed = true;
             }
         }
@@ -3624,13 +3773,13 @@ impl Carousel {
         self.m_state = MState::Plan;
     }
 
-    /// Air of my control frame: DATAC16, or a floor frame to a peer that hears me below it.
+    /// Air of my control frame: DATAC16 or PSKC, or a floor frame to a peer that hears me below the control mode.
     // [@ANCHOR: mercury_arq_my_ctl_air]
     fn my_ctl_air(&self) -> u64 {
         if self.ctl_on_floor() {
             self.level_air(0)
         } else {
-            Mode::Datac16.air_ms()
+            self.ctl_mode().air_ms()
         }
     }
 
@@ -3871,7 +4020,7 @@ impl Carousel {
     fn m_start_recv(&mut self, now: u64) {
         self.m_enter(Phase::Recv, now);
         self.silent_polls &= !SILENT_ASKED;
-        let c = self.choose_level(now);
+        let c = self.no_marginal_probe(self.choose_level(now), self.m_peer_expect());
         let lv = self.deaf_rung(c);
         let mut n = self.poll_size(lv, now);
         let sl = self.short_rung(lv, self.m_peer_expect(), &mut n);
@@ -3897,7 +4046,7 @@ impl Carousel {
         {
             return false;
         }
-        let mut lv = self.choose_level(now);
+        let mut lv = self.no_marginal_probe(self.choose_level(now), self.m_peer_expect());
         if self.deaf != 0 {
             lv = 0;
         }
