@@ -2,7 +2,7 @@
 # Factual interoperability data (values fixed by the Mercury protocol), not copyrightable
 # under 17 U.S.C. 102(b). To the extent any copyright applies, this file is licensed AGPL-3.0-or-later.
 # Mercury 1.9.26 rate 8/16 LDPC graph (N=1600, K=800): one line per parity check, the variable indices it covers.
-# Source: modem/mfsk/mfsk_ldpc_8_16.c table C_8_16 (Mercury v1, Fadi Jerji; Rhizomatica; GPL-3.0). Data only; see docs/design/MERCURY_PROTOCOL_SPEC.md section 4.
+# Source: modem/mfsk/mfsk_ldpc_8_16.c table C_8_16 (Mercury v1, Fadi Jerji; Rhizomatica; GPL-3.0). Data only; see docs/references/MERCURY_PROTOCOL_SPEC.md section 4.
 131 388 581 800
 173 219 542 582 772 800 801
 150 322 615 753 801 802

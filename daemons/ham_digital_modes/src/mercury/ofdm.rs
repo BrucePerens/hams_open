@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-//! Mercury's OFDM data modes (the DATAC / QAM16 / DATAN families), written from `docs/design/MERCURY_SPEC_OFDM.md`: the burst
+//! Mercury's OFDM data modes (the DATAC / QAM16 / DATAN families), written from `docs/references/MERCURY_SPEC_OFDM.md`: the burst
 //! transmitter (code, interleaver, pilots, unique word, OFDM symbols, clipper, band-pass) and a receiver. Pure functions on
 //! samples (8000 Hz, i16) so the modem core, the tests and the oracle tool share them. No audio device, no PTT.
 //! Not a copy of codec2: the spec describes the waveform in our words; the code tables are data files.

@@ -1,4 +1,4 @@
-# Mercury 1.9.26 OFDM transmit band-pass prototypes: low-pass FIR taps, sample rate 8000 Hz (Hamming windowed sinc; see docs/design/MERCURY_SPEC_OFDM.md section 7).
+# Mercury 1.9.26 OFDM transmit band-pass prototypes: low-pass FIR taps, sample rate 8000 Hz (Hamming windowed sinc; see docs/references/MERCURY_SPEC_OFDM.md section 7).
 # Source: modem/freedv/filter_coef.h (codec2, LGPL-2.1; factual coefficient tables). One filter per block: `name n_taps`, then the taps, one per line.
 filtP200S400 100
 0.0004961403001099
