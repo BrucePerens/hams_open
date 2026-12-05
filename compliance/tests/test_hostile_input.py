@@ -9,6 +9,7 @@ from odoo.tests.common import tagged
 class TestHostileCompliancePages(HamsHttpCase):
     # Tests [@ANCHOR: COMM_compliance_index_route]
     # Tests [@ANCHOR: compliance:dmca_page_route]
+    # Tests [@ANCHOR: zero_sudo:nul_byte_in_path]
 
     def test_compliance_pages_take_any_query_and_method_without_a_500(self):
         for path in ("/compliance", "/compliance/dmca", "/compliance/" + "9" * 4000, "/compliance/%00", "/compliance/dmca/%00"):
