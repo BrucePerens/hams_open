@@ -4,7 +4,7 @@
 # -*- coding: utf-8 -*-
 from odoo.tests.common import tagged
 from odoo.tools import mute_logger
-from odoo.addons.database_management.tests.common import HamsTransactionCase
+from odoo.addons.zero_sudo.tests.common import HamsTransactionCase
 
 from odoo.exceptions import UserError
 from psycopg2.errors import ReadOnlySqlTransaction

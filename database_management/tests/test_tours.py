@@ -3,7 +3,7 @@
 
 # -*- coding: utf-8 -*-
 from odoo.tests import tagged
-from odoo.addons.database_management.tests.common import HamsHttpCase
+from odoo.addons.zero_sudo.tests.common import HamsHttpCase
 
 
 @tagged("post_install", "-at_install")

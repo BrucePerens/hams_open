@@ -72,7 +72,7 @@ Unique indexes are excluded because they enforce constraints and cannot simply b
 
 ### `COMM_vacuum_analyze` [@ANCHOR: COMM_vacuum_analyze]
 
-`DatabaseTableStat.action_vacuum_analyze(self)` (`@public_rpc`), the "Vacuum Analyze" button on the table-statistics list. It runs `VACUUM (ANALYZE) <table>` for each selected row that has a `table_name`, on a connection of its own taken out of transaction mode (a vacuum cannot run inside a transaction block). It uses Odoo's own database connection: no `vacuumdb` binary, no password, no `PG*` environment.
+`DatabaseTableStat.action_vacuum_analyze(self)`, the "Vacuum Analyze" button on the table-statistics list. It runs `VACUUM (ANALYZE) <table>` for each selected row that has a `table_name`, on a connection of its own taken out of transaction mode (a vacuum cannot run inside a transaction block). It uses Odoo's own database connection: no `vacuumdb` binary, no password, no `PG*` environment.
 
 | Input | Detail |
 |---|---|
@@ -98,7 +98,7 @@ It lets an administrator audit values before and after running the optimization 
 
 ### `COMM_pg_optimize_wizard` [@ANCHOR: COMM_pg_optimize_wizard]
 
-`PgOptimizeWizard.action_apply_optimizations(self)` (`@public_rpc`) on the transient model `pg.optimize.wizard`, which computes PostgreSQL tuning values from the hardware and writes them with `ALTER SYSTEM` when the database role may, and otherwise shows the SQL.
+`PgOptimizeWizard.action_apply_optimizations(self)` on the transient model `pg.optimize.wizard`, which computes PostgreSQL tuning values from the hardware and writes them with `ALTER SYSTEM` when the database role may, and otherwise shows the SQL.
 
 | Field | Type | Meaning |
 |---|---|---|
@@ -136,7 +136,7 @@ It lets an administrator audit values before and after running the optimization 
 
 ### `COMM_pg_ha_wizard` [@ANCHOR: COMM_pg_ha_wizard]
 
-`PgHaWizard.action_generate(self)` (`@public_rpc`) on the transient model `pg.ha.wizard`, the High Availability orchestrator. It only produces text for the operator to copy; it deploys nothing. Every generated login method is `scram-sha-256` (initdb `auth-host` and `auth-local`, `pg_hba`, PgBouncer `auth_type`), valid for every PostgreSQL version Odoo supports; the local socket uses `trust` only when the administrator ticks `local_trust`. The superuser and the replication role have different passwords.
+`PgHaWizard.action_generate(self)` on the transient model `pg.ha.wizard`, the High Availability orchestrator. It only produces text for the operator to copy; it deploys nothing. Every generated login method is `scram-sha-256` (initdb `auth-host` and `auth-local`, `pg_hba`, PgBouncer `auth_type`), valid for every PostgreSQL version Odoo supports; the local socket uses `trust` only when the administrator ticks `local_trust`. The superuser and the replication role have different passwords.
 
 | Field | Type | Meaning |
 |---|---|---|
@@ -168,7 +168,7 @@ The Odoo session itself is excluded. Its button `action_terminate_backend` is `C
 
 ### `COMM_db_terminate_backend` [@ANCHOR: COMM_db_terminate_backend]
 
-`DatabaseActivity.action_terminate_backend(self)` (`@public_rpc`), the "Terminate Session" button. It collects the `pid` of every selected row, checks the Database Manager group (`_dba_cursor`) and, on the caller's cursor, runs one statement, `SELECT pg_terminate_backend(pid) FROM unnest(%s) AS pid`, with the pid list as a bound array (one round trip for any number of sessions). **Returns** `True`, also when the list is empty. Errors from the database propagate. The statement runs with the PostgreSQL rights of Odoo's database role. A terminated client loses its transaction. Not undoable. Tests: `test_03_terminate_backend`.
+`DatabaseActivity.action_terminate_backend(self)`, the "Terminate Session" button. It collects the `pid` of every selected row, checks the Database Manager group (`_dba_cursor`) and, on the caller's cursor, runs one statement, `SELECT pg_terminate_backend(pid) FROM unnest(%s) AS pid`, with the pid list as a bound array (one round trip for any number of sessions). **Returns** `True`, also when the list is empty. Errors from the database propagate. The statement runs with the PostgreSQL rights of Odoo's database role. A terminated client loses its transaction. Not undoable. Tests: `test_03_terminate_backend`.
 
 ### `COMM_db_slow_queries` [@ANCHOR: COMM_db_slow_queries]
 

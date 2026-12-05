@@ -11,7 +11,6 @@ from odoo import models, fields, _
 from odoo.exceptions import UserError
 from psycopg2 import sql
 import odoo.tools.sql
-from odoo.addons.database_management.rpc import public_rpc
 
 
 # [@ANCHOR: database_management_pg_config_database_pg_setting]
@@ -159,7 +158,6 @@ class PgOptimizeWizard(models.TransientModel):
         self.env.cr.execute("SELECT has_function_privilege(current_user, 'pg_reload_conf()', 'EXECUTE')")
         return bool(self.env.cr.fetchone()[0])
 
-    @public_rpc
     def action_apply_optimizations(self):
         # [@ANCHOR: COMM_pg_optimize_wizard]
 
@@ -350,7 +348,6 @@ class PgHaWizard(models.TransientModel):
                 )
             )
 
-    @public_rpc
     def action_generate(self):
         # [@ANCHOR: COMM_pg_ha_wizard]
 

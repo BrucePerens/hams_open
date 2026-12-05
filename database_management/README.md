@@ -8,7 +8,7 @@ The `database_management` module provides a comprehensive suite of Database Admi
 
 ## Install and requirements
 
-*   **Odoo:** 19.0. The module needs only `base` and `web_tour` (the UI tours); it works on a stock Odoo with no other add-on. Copy the `database_management` folder into an addons path and install it from Apps. The views are shown to the **Database Manager** group, which Settings (`base.group_system`) implies.
+*   **Odoo:** 19.0. The module needs only `base`, `mail` (for the service user's notification setting) and `web_tour` (the UI tours); it works on a stock Odoo with no other add-on. Copy the `database_management` folder into an addons path and install it from Apps. The views are shown to the **Database Manager** group, which Settings (`base.group_system`) implies.
 *   **PostgreSQL:** 13 or later. Every generated setting and statement is valid on all of them.
 *   **What each tool needs from the database role Odoo connects as** (the normal role is not a superuser; nothing here requires one):
     *   Table, index, activity (your own database), replication and settings views: nothing extra. To see other roles' query text in the activity view the role needs `pg_read_all_stats` (or `pg_monitor`).
@@ -39,7 +39,7 @@ The `database_management` module provides a comprehensive suite of Database Admi
 ## 🛠 Architecture & Security
 
 ### Privileges
-Session termination (`pg_terminate_backend`), query-statistics reset (`pg_stat_statements_reset`) and Explain are available only to the Database Manager group (`group_database_management_manager`, implied by Settings); the code checks the group before using the database cursor (`_dba_cursor`). They run on the caller's own cursor with the PostgreSQL rights of Odoo's database role. The Optimization Wizard's `ALTER SYSTEM` statements and Vacuum run on a connection of their own. There is no service user, and the module needs no add-on other than `base` and `web_tour`; on hams.com the optional `zero_sudo` module supplies the `public_rpc` marker and the shared test classes.
+Session termination (`pg_terminate_backend`), query-statistics reset (`pg_stat_statements_reset`) and Explain are available only to the Database Manager group (`group_database_management_manager`, implied by Settings); the code checks the group before using the database cursor (`_dba_cursor`). They run on the caller's own cursor with the PostgreSQL rights of Odoo's database role. The Optimization Wizard's `ALTER SYSTEM` statements and Vacuum run on a connection of their own. The bloat cron runs as the module's own password-less user, `user_database_management_service` (Database Manager group only; nobody can log in as it). The module needs no add-on other than `base`, `mail` and `web_tour`.
 
 ### Multi-Tenant & Global Awareness
 Models in this module are designed to be **logically global**. Since they monitor PostgreSQL system statistics (such as `pg_stat_user_tables`, `pg_stat_statements`, and `pg_stat_replication`), the data they provide represents the aggregate state of the whole current database (and, for replication, of the whole PostgreSQL server), not of any one Odoo company. In multi-tenant environments where multiple Odoo companies share a single database, these statistics correctly reflect the performance and health of the shared infrastructure.
@@ -75,7 +75,7 @@ User-facing documentation is in `data/documentation.html`. Where a Knowledge-sty
 
 ## 🧪 Testing & Verification
 
-The module includes an exhaustive test suite covering standard and integration scenarios:
+The module includes an exhaustive test suite covering standard and integration scenarios. The module itself runs on a stock Odoo; its tests inherit the shared `HamsTransactionCase` / `HamsHttpCase` classes of this repository's `zero_sudo` add-on (a lint rule here), so run them from a hams_open checkout:
 *   **Standard Tests:** Verify model logic, view rendering, and security constraints. `COMM_test_dba_view`
 
 *   **Integration Tests:** Check the generated VACUUM statements and HA configuration generation. `COMM_test_dba_cron`
@@ -112,7 +112,7 @@ One entry per anchor named in this document, read from the module code (`models/
 
 ### `COMM_pg_optimize_wizard` [@ANCHOR: COMM_pg_optimize_wizard]
 
-`PgOptimizeWizard.action_apply_optimizations(self)` (`@public_rpc`) on the transient model `pg.optimize.wizard`, which computes PostgreSQL tuning values from the hardware and writes them with `ALTER SYSTEM` when the database role may, and otherwise shows the SQL.
+`PgOptimizeWizard.action_apply_optimizations(self)` on the transient model `pg.optimize.wizard`, which computes PostgreSQL tuning values from the hardware and writes them with `ALTER SYSTEM` when the database role may, and otherwise shows the SQL.
 
 | Field | Type | Meaning |
 |---|---|---|
@@ -150,7 +150,7 @@ One entry per anchor named in this document, read from the module code (`models/
 
 ### `COMM_pg_ha_wizard` [@ANCHOR: COMM_pg_ha_wizard]
 
-`PgHaWizard.action_generate(self)` (`@public_rpc`) on the transient model `pg.ha.wizard`, the High Availability orchestrator. It only produces text for the operator to copy; it deploys nothing. Every generated login method is `scram-sha-256` (initdb `auth-host` and `auth-local`, `pg_hba`, PgBouncer `auth_type`), valid for every PostgreSQL version Odoo supports; the local socket uses `trust` only when the administrator ticks `local_trust`. The superuser and the replication role have different passwords.
+`PgHaWizard.action_generate(self)` on the transient model `pg.ha.wizard`, the High Availability orchestrator. It only produces text for the operator to copy; it deploys nothing. Every generated login method is `scram-sha-256` (initdb `auth-host` and `auth-local`, `pg_hba`, PgBouncer `auth_type`), valid for every PostgreSQL version Odoo supports; the local socket uses `trust` only when the administrator ticks `local_trust`. The superuser and the replication role have different passwords.
 
 | Field | Type | Meaning |
 |---|---|---|
@@ -168,7 +168,7 @@ One entry per anchor named in this document, read from the module code (`models/
 
 ### `COMM_vacuum_analyze` [@ANCHOR: COMM_vacuum_analyze]
 
-`DatabaseTableStat.action_vacuum_analyze(self)` (`@public_rpc`), the "Vacuum Analyze" button on the table-statistics list. It runs `VACUUM (ANALYZE) <table>` for each selected row that has a `table_name`, on a connection of its own taken out of transaction mode (a vacuum cannot run inside a transaction block). It uses Odoo's own database connection: no `vacuumdb` binary, no password, no `PG*` environment.
+`DatabaseTableStat.action_vacuum_analyze(self)`, the "Vacuum Analyze" button on the table-statistics list. It runs `VACUUM (ANALYZE) <table>` for each selected row that has a `table_name`, on a connection of its own taken out of transaction mode (a vacuum cannot run inside a transaction block). It uses Odoo's own database connection: no `vacuumdb` binary, no password, no `PG*` environment.
 
 | Input | Detail |
 |---|---|
@@ -207,7 +207,7 @@ Test id for the browser tour `db_management_bloat_tour` (`static/src/tours/db_bl
 
 ### `COMM_db_terminate_backend` [@ANCHOR: COMM_db_terminate_backend]
 
-`DatabaseActivity.action_terminate_backend(self)` (`@public_rpc`), the "Terminate Session" button. It collects the `pid` of every selected row, checks the Database Manager group (`_dba_cursor`) and, on the caller's cursor, runs one statement, `SELECT pg_terminate_backend(pid) FROM unnest(%s) AS pid`, with the pid list as a bound array (one round trip for any number of sessions). **Returns** `True`, also when the list is empty. Errors from the database propagate. The statement runs with the PostgreSQL rights of Odoo's database role. A terminated client loses its transaction. Not undoable. Tests: `test_03_terminate_backend`.
+`DatabaseActivity.action_terminate_backend(self)`, the "Terminate Session" button. It collects the `pid` of every selected row, checks the Database Manager group (`_dba_cursor`) and, on the caller's cursor, runs one statement, `SELECT pg_terminate_backend(pid) FROM unnest(%s) AS pid`, with the pid list as a bound array (one round trip for any number of sessions). **Returns** `True`, also when the list is empty. Errors from the database propagate. The statement runs with the PostgreSQL rights of Odoo's database role. A terminated client loses its transaction. Not undoable. Tests: `test_03_terminate_backend`.
 
 ### `COMM_db_slow_queries` [@ANCHOR: COMM_db_slow_queries]
 

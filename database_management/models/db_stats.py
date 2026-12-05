@@ -11,7 +11,6 @@ from odoo import models, fields, api, _
 from odoo.exceptions import UserError, AccessError
 import odoo.tools.sql
 from odoo.sql_db import db_connect
-from odoo.addons.database_management.rpc import public_rpc
 
 _logger = logging.getLogger(__name__)
 
@@ -70,7 +69,6 @@ class DatabaseTableStat(models.Model):
         """
         )
 
-    @public_rpc
     def action_vacuum_analyze(self):
         # [@ANCHOR: COMM_vacuum_analyze]
         # Performance: one statement per table, all on one connection.
@@ -231,7 +229,6 @@ class DatabaseQueryStat(models.Model):
             $$ LANGUAGE plpgsql;
         """)
 
-    @public_rpc
     def action_install_extension(self):
         # [@ANCHOR: COMM_db_install_extension]
         try:
@@ -283,7 +280,6 @@ class DatabaseQueryStat(models.Model):
             _logger.exception("Failed to reset query stats: %s", e)
             raise UserError(_("Could not reset statistics: %s") % str(e))
 
-    @public_rpc
     def action_explain_query(self):
         # [@ANCHOR: COMM_db_explain_query]
         self.ensure_one()
@@ -356,7 +352,6 @@ class DatabaseActivity(models.Model):
         """
         )
 
-    @public_rpc
     def action_terminate_backend(self):
         # [@ANCHOR: COMM_db_terminate_backend]
         cr_svc = _dba_cursor(self)
@@ -509,6 +504,5 @@ class PgExplainWizard(models.TransientModel):
     explain_plan = fields.Text(string="Explain Plan", readonly=True)
 
     # [@ANCHOR: COMM_pg_explain_wizard_close]
-    @public_rpc
     def action_close(self):
         return {"type": "ir.actions.act_window_close"}

@@ -117,7 +117,7 @@ Without the extension the view holds one placeholder row whose `query` explains 
 
 ### `COMM_db_install_extension` [@ANCHOR: COMM_db_install_extension]
 
-`DatabaseQueryStat.action_install_extension(self)` (`@public_rpc`), the "Install pg_stat_statements" button. Executes `CREATE EXTENSION IF NOT EXISTS pg_stat_statements` with the caller's cursor, then calls `init()` again to rebuild the view. **Returns** a client action showing the notification "Installation Attempted" asking the user to refresh. **Errors:** any exception is logged and re-raised as `UserError` with three numbered steps (set `shared_preload_libraries = 'pg_stat_statements'`, restart PostgreSQL, make sure the database user may `CREATE EXTENSION`) and the technical detail. It cannot make PostgreSQL preload the library: that needs a server restart outside this module. Idempotent. Test: `test_05_action_install_extension_happy_path`.
+`DatabaseQueryStat.action_install_extension(self)`, the "Install pg_stat_statements" button. Executes `CREATE EXTENSION IF NOT EXISTS pg_stat_statements` with the caller's cursor, then calls `init()` again to rebuild the view. **Returns** a client action showing the notification "Installation Attempted" asking the user to refresh. **Errors:** any exception is logged and re-raised as `UserError` with three numbered steps (set `shared_preload_libraries = 'pg_stat_statements'`, restart PostgreSQL, make sure the database user may `CREATE EXTENSION`) and the technical detail. It cannot make PostgreSQL preload the library: that needs a server restart outside this module. Idempotent. Test: `test_05_action_install_extension_happy_path`.
 
 ### `COMM_db_reset_stats` [@ANCHOR: COMM_db_reset_stats]
 
@@ -125,11 +125,11 @@ Without the extension the view holds one placeholder row whose `query` explains 
 
 ### `COMM_db_explain_query` [@ANCHOR: COMM_db_explain_query]
 
-`DatabaseQueryStat.action_explain_query(self)` (`@public_rpc`), the Explain button on one slow-query row (`ensure_one`). It strips the stored query text and refuses anything that does not start with `SELECT` or `WITH` (case-insensitive), so a data-changing statement is never run. It then calls `SELECT dba_explain_query(%s)` on the caller's cursor with the text as a bound parameter. The SQL function turns on read-only transactions before executing `EXPLAIN (ANALYZE, BUFFERS)`, so the query is really executed once but cannot write. The plan is stored in a new `pg.explain.wizard` record and the method returns an `ir.actions.act_window` opening it as a dialog titled "Query Explain Plan". **Errors:** every failure (including the refusal) is logged and raised as `UserError("Could not generate explain plan: ...")`. The query can be expensive. Tests: `test_07_explain_query_security`, `test_tdd_db_stats_transaction`, `test_tdd_db_stats_semicolon`.
+`DatabaseQueryStat.action_explain_query(self)`, the Explain button on one slow-query row (`ensure_one`). It strips the stored query text and refuses anything that does not start with `SELECT` or `WITH` (case-insensitive), so a data-changing statement is never run. It then calls `SELECT dba_explain_query(%s)` on the caller's cursor with the text as a bound parameter. The SQL function turns on read-only transactions before executing `EXPLAIN (ANALYZE, BUFFERS)`, so the query is really executed once but cannot write. The plan is stored in a new `pg.explain.wizard` record and the method returns an `ir.actions.act_window` opening it as a dialog titled "Query Explain Plan". **Errors:** every failure (including the refusal) is logged and raised as `UserError("Could not generate explain plan: ...")`. The query can be expensive. Tests: `test_07_explain_query_security`, `test_tdd_db_stats_transaction`, `test_tdd_db_stats_semicolon`.
 
 ### `COMM_pg_explain_wizard_close` [@ANCHOR: COMM_pg_explain_wizard_close]
 
-`PgExplainWizard.action_close(self)` (`@public_rpc`) on the transient model `pg.explain.wizard`, which shows a query and its plan (read-only fields `query` and `explain_plan`, both Text, created by `COMM_db_explain_query`). The method takes no arguments and returns `{"type": "ir.actions.act_window_close"}`, which closes the dialog and returns the user to the list. No side effects; the wizard record is discarded later by Odoo's transient-model vacuum. Access rows give the Database Manager group full rights on the wizard. Test: `test_07b_explain_wizard_close`.
+`PgExplainWizard.action_close(self)` on the transient model `pg.explain.wizard`, which shows a query and its plan (read-only fields `query` and `explain_plan`, both Text, created by `COMM_db_explain_query`). The method takes no arguments and returns `{"type": "ir.actions.act_window_close"}`, which closes the dialog and returns the user to the list. No side effects; the wizard record is discarded later by Odoo's transient-model vacuum. Access rows give the Database Manager group full rights on the wizard. Test: `test_07b_explain_wizard_close`.
 
 ### `COMM_db_index_advisor` [@ANCHOR: COMM_db_index_advisor]
 
@@ -151,7 +151,7 @@ Access: Database Manager group, read only. Tests: `test_04_views` and `COMM_test
 
 ### `COMM_vacuum_analyze` [@ANCHOR: COMM_vacuum_analyze]
 
-`DatabaseTableStat.action_vacuum_analyze(self)` (`@public_rpc`), the "Vacuum Analyze" button on the table-statistics list. It runs `VACUUM (ANALYZE) <table>` for each selected row that has a `table_name`, on a connection of its own taken out of transaction mode (a vacuum cannot run inside a transaction block). It uses Odoo's own database connection: no `vacuumdb` binary, no password, no `PG*` environment.
+`DatabaseTableStat.action_vacuum_analyze(self)`, the "Vacuum Analyze" button on the table-statistics list. It runs `VACUUM (ANALYZE) <table>` for each selected row that has a `table_name`, on a connection of its own taken out of transaction mode (a vacuum cannot run inside a transaction block). It uses Odoo's own database connection: no `vacuumdb` binary, no password, no `PG*` environment.
 
 | Input | Detail |
 |---|---|
@@ -179,11 +179,11 @@ The Odoo session itself is excluded. Its button `action_terminate_backend` is `C
 
 ### `COMM_db_terminate_backend` [@ANCHOR: COMM_db_terminate_backend]
 
-`DatabaseActivity.action_terminate_backend(self)` (`@public_rpc`), the "Terminate Session" button. It collects the `pid` of every selected row, checks the Database Manager group (`_dba_cursor`) and, on the caller's cursor, runs one statement, `SELECT pg_terminate_backend(pid) FROM unnest(%s) AS pid`, with the pid list as a bound array (one round trip for any number of sessions). **Returns** `True`, also when the list is empty. Errors from the database propagate. The statement runs with the PostgreSQL rights of Odoo's database role. A terminated client loses its transaction. Not undoable. Tests: `test_03_terminate_backend`.
+`DatabaseActivity.action_terminate_backend(self)`, the "Terminate Session" button. It collects the `pid` of every selected row, checks the Database Manager group (`_dba_cursor`) and, on the caller's cursor, runs one statement, `SELECT pg_terminate_backend(pid) FROM unnest(%s) AS pid`, with the pid list as a bound array (one round trip for any number of sessions). **Returns** `True`, also when the list is empty. Errors from the database propagate. The statement runs with the PostgreSQL rights of Odoo's database role. A terminated client loses its transaction. Not undoable. Tests: `test_03_terminate_backend`.
 
 ### `COMM_pg_optimize_wizard` [@ANCHOR: COMM_pg_optimize_wizard]
 
-`PgOptimizeWizard.action_apply_optimizations(self)` (`@public_rpc`) on the transient model `pg.optimize.wizard`, which computes PostgreSQL tuning values from the hardware and writes them with `ALTER SYSTEM` when the database role may, and otherwise shows the SQL.
+`PgOptimizeWizard.action_apply_optimizations(self)` on the transient model `pg.optimize.wizard`, which computes PostgreSQL tuning values from the hardware and writes them with `ALTER SYSTEM` when the database role may, and otherwise shows the SQL.
 
 | Field | Type | Meaning |
 |---|---|---|
@@ -245,7 +245,7 @@ Test id for the PostgreSQL configuration views. `test_03_views` in `tests/test_p
 
 ### `COMM_pg_ha_wizard` [@ANCHOR: COMM_pg_ha_wizard]
 
-`PgHaWizard.action_generate(self)` (`@public_rpc`) on the transient model `pg.ha.wizard`, the High Availability orchestrator. It only produces text for the operator to copy; it deploys nothing. Every generated login method is `scram-sha-256` (initdb `auth-host` and `auth-local`, `pg_hba`, PgBouncer `auth_type`), valid for every PostgreSQL version Odoo supports; the local socket uses `trust` only when the administrator ticks `local_trust`. The superuser and the replication role have different passwords.
+`PgHaWizard.action_generate(self)` on the transient model `pg.ha.wizard`, the High Availability orchestrator. It only produces text for the operator to copy; it deploys nothing. Every generated login method is `scram-sha-256` (initdb `auth-host` and `auth-local`, `pg_hba`, PgBouncer `auth_type`), valid for every PostgreSQL version Odoo supports; the local socket uses `trust` only when the administrator ticks `local_trust`. The superuser and the replication role have different passwords.
 
 | Field | Type | Meaning |
 |---|---|---|

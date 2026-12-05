@@ -1,13 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
 <odoo>
     <data noupdate="0">
-        <!-- Runs as the superuser (OdooBot). It was once a dedicated service account; that account is gone. noupdate="0" so an
-             upgrade applies the new user to the existing row. -->
+        <!-- The job runs as this module's own user (security.xml): a user with no password, so nobody can log in as it, in the
+             Database Manager group only. noupdate="0" so an upgrade applies group and user to an existing row. -->
         <record id="cron_check_bloat" model="ir.cron">
             <!-- audit-ignore-cron: Tested by [@ANCHOR: COMM_test_dba_cron] -->
             <field name="name">DBA: Check Autovacuum Bloat</field>
             <field name="model_id" ref="model_database_table_stat"/>
-            <field name="user_id" ref="base.user_root"/>
+            <field name="user_id" ref="user_database_management_service"/>
             <field name="group_ids" eval="[(6, 0, [ref('group_database_management_manager')])]"/>
             <field name="state">code</field>
             <field name="code">model.cron_check_bloat()</field>

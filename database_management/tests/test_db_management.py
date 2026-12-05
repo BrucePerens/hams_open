@@ -4,7 +4,7 @@ from unittest.mock import MagicMock
 
 # -*- coding: utf-8 -*-
 from odoo.tests.common import tagged
-from odoo.addons.database_management.tests.common import HamsTransactionCase
+from odoo.addons.zero_sudo.tests.common import HamsTransactionCase
 # from unittest.mock import MagicMock, PropertyMock
 from odoo.exceptions import UserError
 from contextlib import contextmanager
@@ -68,9 +68,8 @@ class TestDatabaseManagement(HamsTransactionCase):
     def test_02_bloat_cron(self):
         # Tests [@ANCHOR: COMM_test_dba_cron]
         cron = self.env.ref("database_management.cron_check_bloat")
-        # No service account any more: the job runs as the superuser, so no other module is needed.
-        self.assertEqual(cron.user_id, self.env.ref("base.user_root"))
-        self.assertFalse(self.env.ref("database_management.user_database_management_service", raise_if_not_found=False))
+        # The job's user is a plain res.users: it needs no field that only another module adds.
+        self.assertEqual(cron.user_id, self.env.ref("database_management.user_database_management_service"))
         Trigger = self.env["ir.cron.trigger"].with_user(self.env.ref("base.user_root"))
         before = Trigger.search_count([("cron_id", "=", cron.id)])
         cron._trigger()
