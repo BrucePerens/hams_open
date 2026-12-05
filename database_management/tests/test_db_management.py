@@ -125,6 +125,25 @@ class TestDatabaseManagement(HamsTransactionCase):
                 self.env["database.table.stat"].cron_check_bloat()
         mock_env["pager.incident"].report_incident.assert_called()
 
+    def test_02c_bloat_without_a_pager_module_is_logged_not_reported(self):
+        # Tests [@ANCHOR: COMM_bloat_alert_synergy]
+        # The alert needs no pager_duty module: with none installed the cron logs the warning and carries on.
+        stat = MagicMock(table_name="test_table", dead_percent=50.0)
+        self.safe_patch_object(type(self.env["database.table.stat"]), "search", return_value=[stat])
+        self.safe_patch_object(type(self.env["database.table.stat"]), "_pager_env", return_value=None)
+        with self.assertLogs("odoo.addons.database_management.models.db_stats", "WARNING") as logs:
+            self.env["database.table.stat"].cron_check_bloat()
+        self.assertIn("test_table (50.0%)", logs.output[0])
+
+    def test_02d_pager_env_is_none_when_no_incident_model_exists(self):
+        # Tests [@ANCHOR: COMM_bloat_alert_synergy]
+        env_class = type(self.env)
+        original = env_class.__contains__
+        self.safe_patch_object(
+            env_class, "__contains__", new=lambda env, name: name != "pager.incident" and original(env, name)
+        )
+        self.assertIsNone(self.env["database.table.stat"]._pager_env())
+
     def test_03_db_index_stats(self):
         # Tests [@ANCHOR: COMM_db_index_stats]
         mock_search = self.safe_patch_object(
