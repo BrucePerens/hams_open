@@ -36,6 +36,8 @@ Output layout (what `https://hams.com/...` serves; the hosting route is a separa
     openwrt/<series>/<arch>/{Packages,Packages.gz,Packages.sig,*.ipk}   (24.10)
     aredn/<release>/<target>/{packages.adb,*.apk}
 
+If AREDN's release listing cannot be read, the OpenWrt feeds are still built and `index.json` says so under `report.aredn`.
+
 One run takes the lock `WORK/lock`, so two runs never build at once.
 
 ## Functions
