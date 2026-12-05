@@ -4,6 +4,7 @@
 
 use std::net::{IpAddr, Ipv6Addr};
 
+// [@ANCHOR: hams_net_hosts_entry]
 /// One host-table line: a lower-case `.ham` name and one address.
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub struct Entry {
@@ -13,6 +14,7 @@ pub struct Entry {
     pub addr: IpAddr,
 }
 
+// [@ANCHOR: hams_net_hosts_parsed]
 /// The result of reading a hosts file: the good lines in canonical order and how many lines were dropped.
 #[derive(Debug, PartialEq, Eq)]
 pub struct Parsed {

@@ -37,3 +37,5 @@ The zstd command line (`--patch-from`) and the Rust `zstd` crate are tested agai
 - [@ANCHOR: hams_net_hosts_parse] A file is read line by line; bad lines are counted and dropped, the rest kept; an owner channel keeps only names its callsign owns, the aggregate any `.ham` name.
 - [@ANCHOR: hams_net_hosts_canonical] The canonical file is `ADDR NAME` lines sorted by name, IPv4 before IPv6, then address.
 - [@ANCHOR: hams_net_hosts_merge] The names of an owner the subscriber follows come only from that owner's channels, so a stale aggregate never brings back a removed name.
+- [@ANCHOR: hams_net_hosts_entry] `Entry`: one host-table line; `name` is the lower-case `.ham` host name, `addr` its IPv4 or IPv6 address.
+- [@ANCHOR: hams_net_hosts_parsed] `Parsed`: `entries` are the kept lines, sorted and de-duplicated; `dropped` counts the lines that failed a check.
