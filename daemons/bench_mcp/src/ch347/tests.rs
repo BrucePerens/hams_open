@@ -496,6 +496,9 @@ fn i2c_scan_read_and_write_against_a_simulated_device_at_0x50() {
 }
 
 // Tests [@ANCHOR: ch347_open_usb]
+// Tests [@ANCHOR: ch347_usb_vendor_write]
+// Tests [@ANCHOR: ch347_usb_vendor_read]
+// (the two bulk calls run only in the ignored hardware test tests/hil_ch347.rs)
 #[test]
 fn the_real_opener_refuses_an_address_that_is_not_on_the_bus() {
     let f = Found {

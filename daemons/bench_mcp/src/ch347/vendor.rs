@@ -67,12 +67,14 @@ pub fn open_usb(f: &super::Found) -> Result<Box<dyn Vendor>, String> {
 
 impl Vendor for UsbVendor {
     fn write(&mut self, data: &[u8]) -> Result<(), String> {
+        // [@ANCHOR: ch347_usb_vendor_write]
         self.handle
             .write_bulk(EP_OUT, data, TIMEOUT)
             .map(|_| ())
             .map_err(|e| format!("bulk write: {e}"))
     }
     fn read(&mut self, max: usize) -> Result<Vec<u8>, String> {
+        // [@ANCHOR: ch347_usb_vendor_read]
         let mut b = vec![0u8; max];
         let n = self
             .handle
