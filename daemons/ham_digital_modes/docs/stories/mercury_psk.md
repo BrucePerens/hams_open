@@ -38,3 +38,11 @@ The one-symbol raised-cosine pulse, the frame's length in samples, the clip-and-
 ## Receive steps [@ANCHOR: mercury_psk_rx_feed] [@ANCHOR: mercury_psk_rx_reset] [@ANCHOR: mercury_psk_decode_at]
 
 `feed` takes samples and returns the frames decoded; `reset` drops held samples; `decode_at` decodes the frame at one start position.
+
+## Construction [@ANCHOR: mercury_psk_new] [@ANCHOR: mercury_psk_layout] [@ANCHOR: mercury_psk_codeword] [@ANCHOR: mercury_psk_unit]
+
+`Psk::new` builds a modem for one level: the layout (`Layout::new`: scrambling phases, marker and data cells, bit permutation) and the LDPC code. `codeword` is the payload, CRC and parity as the bits the layout places; `unit` scales a complex value to length one.
+
+## Receiver construction and search [@ANCHOR: mercury_psk_rx_new] [@ANCHOR: mercury_psk_rx_step]
+
+`Rx::new` makes an empty receiver for a modem. `step` looks for the next frame in the held samples and returns it decoded, or moves on.
