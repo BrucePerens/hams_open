@@ -25,7 +25,7 @@ endef
 
 define Package/hams-node-ssh-none/prerm
 #!/bin/sh
-[ -n "$$IPKG_INSTROOT" ] || { /etc/init.d/hams-node-ssh-none stop; /etc/init.d/hams-node-ssh-none disable; }
+[ -n "$$IPKG_INSTROOT" ] || { /etc/init.d/hams-node-ssh-none stop; /etc/init.d/hams-node-ssh-none cleanup; /etc/init.d/hams-node-ssh-none disable; }
 exit 0
 endef
 
