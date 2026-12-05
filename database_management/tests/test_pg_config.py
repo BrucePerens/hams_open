@@ -24,6 +24,12 @@ class TestPgConfig(HamsTransactionCase):
             "odoo.addons.zero_sudo.models.security_utils.ZeroSudoSecurityUtils._get_service_uid"
         )
         mock_get_uid.return_value = self.admin.id
+        self.safe_patch(
+            "odoo.addons.database_management.models.pg_config.PgOptimizeWizard._can_alter_system", return_value=True
+        )
+        self.safe_patch(
+            "odoo.addons.database_management.models.pg_config.PgOptimizeWizard._can_reload", return_value=True
+        )
         # Tests [@ANCHOR: COMM_pg_optimize_wizard]
         wizard = (
             self.env["pg.optimize.wizard"]
@@ -86,6 +92,83 @@ class TestPgConfig(HamsTransactionCase):
         self.assertTrue(
             any("SET \"random_page_cost\" = '1.1'" in s for s in query_strings)
         )
+
+    def _optimize_wizard(self):
+        return self.env["pg.optimize.wizard"].with_user(self.admin).create(
+            {"ram_gb": 16, "cpu_cores": 8, "storage_type": "ssd", "max_connections": 500}
+        )
+
+    def test_01c_optimization_wizard_without_rights_shows_the_sql(self):
+        # Tests [@ANCHOR: COMM_pg_optimize_wizard]
+        # G09: for an Odoo role that may not ALTER SYSTEM (the normal case) the wizard used to die with a database error.
+        self.safe_patch(
+            "odoo.addons.database_management.models.pg_config.PgOptimizeWizard._can_alter_system", return_value=False
+        )
+        self.safe_patch(
+            "odoo.addons.database_management.models.pg_config.PgOptimizeWizard._can_reload", return_value=False
+        )
+        opened = self.safe_patch_object(self.env.registry, "cursor")
+        wizard = self._optimize_wizard()
+        res = wizard.action_apply_optimizations()
+        opened.assert_not_called()
+        self.assertEqual(res["type"], "ir.actions.act_window")
+        self.assertEqual(wizard.state, "manual")
+        self.assertIn("ALTER SYSTEM SET shared_buffers = '4096MB';", wizard.manual_sql)
+        self.assertIn("ALTER SYSTEM SET max_connections = '500';", wizard.manual_sql)
+        self.assertIn("SELECT pg_reload_conf();", wizard.manual_sql)
+        self.assertIn("work_mem = '8MB'", wizard.manual_conf)
+        self.assertNotIn("ALTER", wizard.manual_conf)
+
+    def test_01d_optimization_wizard_applies_what_the_role_may_and_shows_the_rest(self):
+        # Tests [@ANCHOR: COMM_pg_optimize_wizard]
+        # PostgreSQL 15 grants ALTER SYSTEM per parameter, so a role can be allowed some settings and not others.
+        self.safe_patch(
+            "odoo.addons.database_management.models.pg_config.PgOptimizeWizard._can_alter_system",
+            side_effect=lambda param: param == "work_mem",
+        )
+        self.safe_patch(
+            "odoo.addons.database_management.models.pg_config.PgOptimizeWizard._can_reload", return_value=True
+        )
+        mock_cr = MagicMock(spec=Cursor)
+        mock_cr._cnx = MagicMock(autocommit=False)
+
+        @contextmanager
+        def mock_cursor():
+            yield mock_cr
+
+        self.safe_patch_object(self.env.registry, "cursor", side_effect=mock_cursor)
+        wizard = self._optimize_wizard()
+        wizard.action_apply_optimizations()
+        applied = [c[0][0].as_string(self.env.cr._obj) for c in mock_cr.execute.call_args_list if not isinstance(c[0][0], str)]
+        self.assertEqual(len(applied), 1)
+        self.assertIn("work_mem", applied[0])
+        self.assertNotIn("work_mem", wizard.manual_sql)
+        self.assertIn("shared_buffers", wizard.manual_sql)
+        self.assertNotIn("pg_reload_conf", wizard.manual_sql)
+
+    def test_01e_optimization_wizard_reads_hardware_of_a_local_server(self):
+        # Tests [@ANCHOR: COMM_pg_optimize_wizard]
+        self.safe_patch(
+            "odoo.addons.database_management.models.pg_config.PgOptimizeWizard._server_is_local", return_value=True
+        )
+        self.safe_patch("odoo.addons.database_management.models.pg_config.os.cpu_count", return_value=12)
+        ram_gb, cores, _note = self.env["pg.optimize.wizard"]._hardware()
+        with open("/proc/meminfo") as meminfo:
+            expected = max(1, round(int(meminfo.readline().split()[1]) / 1024 / 1024))
+        self.assertEqual((ram_gb, cores), (expected, 12))
+        wizard = self.env["pg.optimize.wizard"].with_user(self.admin).create({})
+        self.assertEqual((wizard.ram_gb, wizard.cpu_cores), (expected, 12))
+        self.env.cr.execute("SELECT current_setting('max_connections')::int")
+        self.assertEqual(wizard.max_connections, self.env.cr.fetchone()[0])
+
+    def test_01f_optimization_wizard_asks_for_the_hardware_of_a_remote_server(self):
+        # Tests [@ANCHOR: COMM_pg_optimize_wizard]
+        self.safe_patch(
+            "odoo.addons.database_management.models.pg_config.PgOptimizeWizard._server_is_local", return_value=False
+        )
+        ram_gb, cores, note = self.env["pg.optimize.wizard"]._hardware()
+        self.assertEqual((ram_gb, cores), (8, 4))
+        self.assertIn("enter the real values", note)
 
     def test_02_ha_wizard(self):
         self.safe_patch(

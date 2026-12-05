@@ -102,16 +102,17 @@ One entry per anchor named in this document, read from the module code (`models/
 
 ### `COMM_pg_optimize_wizard` [@ANCHOR: COMM_pg_optimize_wizard]
 
-`PgOptimizeWizard.action_apply_optimizations(self)` (`@public_rpc`) on the transient model `pg.optimize.wizard`, which computes PostgreSQL tuning values from the hardware and writes them with `ALTER SYSTEM`.
+`PgOptimizeWizard.action_apply_optimizations(self)` (`@public_rpc`) on the transient model `pg.optimize.wizard`, which computes PostgreSQL tuning values from the hardware and writes them with `ALTER SYSTEM` when the database role may, and otherwise shows the SQL.
 
 | Field | Type | Meaning |
 |---|---|---|
-| `ram_gb` | Integer | Server RAM in GB, default 8, must be above 0. |
-| `cpu_cores` | Integer | Cores, default 4, above 0. |
+| `ram_gb` | Integer | Server RAM in GB, above 0. Pre-filled from `/proc/meminfo` when PostgreSQL runs on the same machine as Odoo (Unix socket or loopback connection); otherwise a placeholder of 8 that the administrator replaces (see `hardware_note`). |
+| `cpu_cores` | Integer | Cores, above 0. Pre-filled from `os.cpu_count()` in the same case; otherwise a placeholder of 4. |
 | `storage_type` | Selection | `ssd` (default) or `hdd`. |
-| `max_connections` | Integer | Default 200, above 0. |
+| `max_connections` | Integer | Above 0. Pre-filled with the server's current `max_connections`. |
+| `state`, `manual_sql`, `manual_conf` | Selection, Text, Text | `manual` once the wizard has shown SQL instead of applying. |
 
-**Formulas:** `shared_buffers` 25% of RAM; `effective_cache_size` 75%; `maintenance_work_mem` 5% capped at 1024 MB; `work_mem` = 25% of RAM / `max_connections`, at least 4 MB; `random_page_cost` 1.1 (ssd) or 4.0; `max_worker_processes` and `max_parallel_workers` = cores; `max_parallel_workers_per_gather` = max(2, cores/2). **Behaviour:** values go through `psycopg2.sql` (`Identifier` and `Literal`) on a separate registry cursor, followed by `pg_reload_conf()`. **Returns** a sticky warning notification that `shared_buffers` and `max_connections` need a PostgreSQL restart. **Errors:** `UserError` for a non-positive input. Writes `postgresql.auto.conf`, a persistent server-wide change; the database user must be a superuser. Tests: `test_01_optimization_wizard`, `test_01b_optimization_wizard_errors`.
+**Formulas:** `shared_buffers` 25% of RAM; `effective_cache_size` 75%; `maintenance_work_mem` 5% capped at 1024 MB; `work_mem` = 25% of RAM / `max_connections`, at least 4 MB; `random_page_cost` 1.1 (ssd) or 4.0; `max_worker_processes` and `max_parallel_workers` = cores; `max_parallel_workers_per_gather` = max(2, cores/2). **Behaviour:** values go through `psycopg2.sql` (`Identifier` and `Literal`) on a separate registry cursor, followed by `pg_reload_conf()`. Before writing, it asks PostgreSQL whether the role may `ALTER SYSTEM` each parameter (`has_parameter_privilege` on PostgreSQL 15 and later, `rolsuper` before) and may call `pg_reload_conf()`. **Returns** a sticky warning notification that `shared_buffers` and `max_connections` need a PostgreSQL restart, or, for every setting the role may not change, re-opens the wizard in the `manual` state with the exact `ALTER SYSTEM SET ...;` statements and the same values as `postgresql.conf` lines (the settings it could change are applied). **Errors:** `UserError` for a non-positive input. Writes `postgresql.auto.conf`, a persistent server-wide change; no superuser is needed, but without the right the wizard only shows the SQL. Tests: `test_01_optimization_wizard`, `test_01b_optimization_wizard_errors`.
 
 ### `COMM_pg_ha_wizard` [@ANCHOR: COMM_pg_ha_wizard]
 
