@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
+import fcntl
 import importlib.util
 import pathlib
 import subprocess
@@ -84,7 +85,6 @@ class Helpers(unittest.TestCase):
 
     # Tests [@ANCHOR: wrt_repo:main]
     def test_a_second_run_while_one_builds_does_nothing(self):
-        import fcntl
         with tempfile.TemporaryDirectory() as d:
             work = pathlib.Path(d) / "w"
             work.mkdir()
