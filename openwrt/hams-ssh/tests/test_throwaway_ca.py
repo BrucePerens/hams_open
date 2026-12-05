@@ -16,7 +16,6 @@ def openssl(*args, cwd=None):
     return subprocess.run(["openssl", *args], check=True, capture_output=True, text=True, cwd=cwd).stdout
 
 
-# [@ANCHOR: hams_ssh_test_throwaway_ca]
 class ThrowawayCA:
     """Root plus operating CA in `directory`; `anchors` is the root PEM, `intermediates` the operating CA PEM."""
 
@@ -61,7 +60,6 @@ class ThrowawayCA:
         )
         openssl("ca", "-batch", "-notext", "-config", str(self.dir / "root.cnf"), "-in", str(csr), "-extfile", str(ext), "-days", str(days), "-out", str(out), cwd=self.dir)
 
-    # [@ANCHOR: hams_ssh_test_issue]
     def issue(self, name, callsign="K6BP", policy=POLICY_LICENSED, eku="clientAuth", san=None, key_type="prime256v1", days=3, start=None, end=None, own_ca=None):
         """Issues certificate `name`; returns (cert path, key path). callsign None: no callsign attribute. start/end are datetimes (UTC)."""
         key = self.dir / (name + ".key")

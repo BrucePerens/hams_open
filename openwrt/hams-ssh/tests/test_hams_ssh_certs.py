@@ -10,7 +10,7 @@ import unittest
 
 HERE = pathlib.Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
-import throwaway_ca  # noqa: E402
+import test_throwaway_ca as throwaway_ca  # noqa: E402
 
 SCRIPT = HERE.parent / "hams-ssh-certs"
 NOW = datetime.datetime.now(datetime.timezone.utc)
@@ -25,7 +25,6 @@ def blob_of(cert):
     return subprocess.run(["ssh-keygen", "-i", "-m", "PKCS8", "-f", str(path)], check=True, capture_output=True, text=True).stdout.split()[:2]
 
 
-# [@ANCHOR: test_hams_ssh_certs_cases]
 class CertScript(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
