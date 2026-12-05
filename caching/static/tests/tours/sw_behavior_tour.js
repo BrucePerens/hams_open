@@ -239,6 +239,9 @@ registry.category("web_tour.tours").add("caching_sw_lru_eviction_check", {
         {
             content: "Test 3: exceeding the storage quota evicts the oldest LRU entries",
             trigger: "body",
+            // The step seeds four entries, fetches through the SW and polls for the eviction; the tour's default 10 s per step is
+            // too short for that chain on a loaded box (the step failed with "TIMEOUT ... 10000 ms" there). Each await below keeps its own ceiling.
+            timeout: 60000,
             run: async function () {
                 // Tests enforceLRUQuota() in sw.js -- the exact code path
                 // the missing-onerror-handler hang bug (see
