@@ -7,7 +7,7 @@ by it. Run it from cron on the build host (hourly is fine; a run with nothing ne
         --apk-key ~/.secrets/hams-feed-apk.pem --usign-key ~/.secrets/hams-feed-usign.sec
 
 Keys: the apk key is an EC prime256v1 PEM, the opkg key a `usign` pair (`usign -G`; the public key is the secret's name plus `.pub`).
-Both live outside any repository; the real ones are made only with Bruce's OK. Tests use throwaway keys.
+Both live outside any repository. The real pair is in `~/.secrets/hams-feed/` on the dev box (made 2026-12-05); only the public halves are committed, in `keys/` here (`build_repo.py` also writes them into the output). Tests use throwaway keys.
 
 ## What a run does
 
