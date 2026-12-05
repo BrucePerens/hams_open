@@ -124,6 +124,7 @@ struct Layout {
 }
 
 impl Layout {
+    // [@ANCHOR: mercury_psk_layout]
     fn new(lv: &Level, n: usize) -> Layout {
         let nc = lv.fc.len();
         let nsym = lv.nsym;
@@ -191,6 +192,7 @@ const CLIP_TAPS: usize = 129;
 const CLIP_MARGIN: f64 = 400.0;
 
 impl Psk {
+    // [@ANCHOR: mercury_psk_new]
     pub fn new(lv: &'static Level) -> Psk {
         let code = Code::new(lv.code);
         let k = code.k;
@@ -235,6 +237,7 @@ impl Psk {
     }
 
     /// The coded bits of a frame (information bits first).
+    // [@ANCHOR: mercury_psk_codeword]
     fn codeword(&self, frame: &[u8]) -> Vec<u8> {
         let mut cw: Vec<u8> = (0..self.k)
             .map(|i| (frame[i >> 3] >> (7 - (i & 7))) & 1)
@@ -382,6 +385,7 @@ pub fn burst_snr(raw: f32) -> f32 {
     BURST_KNOT[i - 1] + t * (BURST_KNOT[i] - BURST_KNOT[i - 1])
 }
 
+// [@ANCHOR: mercury_psk_unit]
 fn unit(v: C64) -> C64 {
     let a = v.norm();
     if a > 1e-30 {
@@ -423,6 +427,7 @@ pub struct Rx<'a> {
 }
 
 impl<'a> Rx<'a> {
+    // [@ANCHOR: mercury_psk_rx_new]
     pub fn new(m: &'a Psk) -> Rx<'a> {
         let (lv, lay) = (m.lv, &m.lay);
         let nc = lay.nc;
@@ -594,6 +599,7 @@ impl<'a> Rx<'a> {
     }
 
     /// One z sample arrived: its products, and the search at the newest start that fits.
+    // [@ANCHOR: mercury_psk_rx_step]
     fn step(&mut self) -> Option<Decoded> {
         let (lv, lay) = (self.m.lv, &self.m.lay);
         let r = RSPS as i64;

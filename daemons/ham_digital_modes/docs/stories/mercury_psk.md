@@ -26,3 +26,15 @@ A fresh receiver over a buffer, the first frame in it.
 ## `burst_snr` [@ANCHOR: mercury_psk_burst_snr]
 
 The marker reading on the scale of the other modes (the burst's S/N in 3 kHz), by the table of the spec.
+
+## Pieces [@ANCHOR: mercury_psk_level] [@ANCHOR: mercury_psk_level_by_name]
+
+`Level` is one frame type's constants; `level_by_name` finds it by its mode name.
+
+## Transmit helpers [@ANCHOR: mercury_psk_pulse] [@ANCHOR: mercury_psk_tx_samples] [@ANCHOR: mercury_psk_clip] [@ANCHOR: mercury_psk_xorshift32]
+
+The one-symbol raised-cosine pulse, the frame's length in samples, the clip-and-band-pass peak reducer, and the xorshift32 generator behind the phase scrambling.
+
+## Receive steps [@ANCHOR: mercury_psk_rx_feed] [@ANCHOR: mercury_psk_rx_reset] [@ANCHOR: mercury_psk_decode_at]
+
+`feed` takes samples and returns the frames decoded; `reset` drops held samples; `decode_at` decodes the frame at one start position.

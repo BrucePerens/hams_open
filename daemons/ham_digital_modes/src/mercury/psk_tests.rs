@@ -36,6 +36,13 @@ fn payload(m: &Psk) -> Vec<u8> {
 }
 
 // Tests [@ANCHOR: mercury_psk_modem]
+// Tests [@ANCHOR: mercury_psk_layout]
+// Tests [@ANCHOR: mercury_psk_new]
+// Tests [@ANCHOR: mercury_psk_codeword]
+// Tests [@ANCHOR: mercury_psk_pulse]
+// Tests [@ANCHOR: mercury_psk_tx_samples]
+// Tests [@ANCHOR: mercury_psk_level]
+// Tests [@ANCHOR: mercury_psk_level_by_name]
 #[test]
 fn sizes_and_layout() {
     let (a, c) = (Psk::new(&PSK3), Psk::new(&PSKC));
@@ -83,6 +90,12 @@ fn clean_round_trip_both_frames() {
 }
 
 // Tests [@ANCHOR: mercury_psk_rx]
+// Tests [@ANCHOR: mercury_psk_rx_new]
+// Tests [@ANCHOR: mercury_psk_rx_step]
+// Tests [@ANCHOR: mercury_psk_rx_feed]
+// Tests [@ANCHOR: mercury_psk_rx_reset]
+// Tests [@ANCHOR: mercury_psk_unit]
+// Tests [@ANCHOR: mercury_psk_clip]
 #[test]
 fn seeded_frame_needs_its_seed() {
     let m = Psk::new(&PSKC);
