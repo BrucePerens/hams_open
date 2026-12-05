@@ -149,6 +149,16 @@ class CertScript(unittest.TestCase):
                 self.assertEqual(result.returncode, 1, (text, kw, result.stderr))
                 self.assertEqual(self.keys("k6bp"), before, (text, kw))
 
+    def test_a_hand_written_authorized_keys_without_the_marker_survives_a_refresh(self):
+        cert, _ = self.ca.issue("w1aw", callsign="W1AW")
+        self.cache_cert(cert)
+        mine = self.homes / "n0abc" / ".ssh"
+        mine.mkdir()
+        (mine / "authorized_keys").write_text("ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIhandwritten admin@laptop\n")
+        self.server()
+        self.assertEqual((mine / "authorized_keys").read_text(), "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIhandwritten admin@laptop\n")
+        self.assertEqual(len(self.keys("w1aw")), 1)
+
     def test_client_side_known_hosts_from_node_certificates(self):
         node, _ = self.ca.issue("node", callsign="K6BP", eku="serverAuth", san="DNS:node.k6bp.ham,IP:10.1.2.3")
         swl, _ = self.ca.issue("swlnode", callsign="K6BP", eku="serverAuth", policy=throwaway_ca.POLICY_SWL, san="DNS:swl.ham")
