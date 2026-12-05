@@ -2,6 +2,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 
 # -*- coding: utf-8 -*-
+import yaml
 from odoo.tests.common import tagged
 from odoo.addons.zero_sudo.tests.common import HamsTransactionCase
 from odoo.exceptions import UserError
@@ -175,7 +176,6 @@ class TestPgConfig(HamsTransactionCase):
             "odoo.addons.database_management.models.pg_config.PgHaWizard._get_executable",
             return_value="/bin/mock",
         )
-        import yaml
         for password in ("00123456", "12345678", "0x123456", "2020-01-01", "12:34:56"):
             wizard = self.env["pg.ha.wizard"].with_user(self.admin).create(
                 {"primary_ip": "10.0.0.1", "secondary_ip": "10.0.0.2", "replication_pass": password}
