@@ -3,7 +3,9 @@
 """A log line that is not valid UTF-8 must not kill a log check's tail thread. Plain unittest, no Odoo:
     python3 pager_duty/daemon/test_log_tail_encoding.py
 """
+import io
 import os
+import re
 import sys
 import tempfile
 import threading
@@ -107,6 +109,15 @@ class LogTailEncoding(unittest.TestCase):
         path, report = self._tail("needle|sentinel")
         self._write_and_wait(path, report, "x" * (gm.MAX_LOG_LINE_CHARS - 3) + "needle" + "y" * 100)
         self.assertEqual(report.call_count, 1)
+
+    def test_an_anchored_pattern_does_not_match_at_a_piece_seam(self):
+        # Tests [@ANCHOR: pager_duty:read_log_line]
+        line = "a" * gm.MAX_LOG_LINE_CHARS + "bbb\n"
+        # The last LOG_LINE_OVERLAP_CHARS of the first piece plus the next piece start with 4096 "a": not a line start.
+        seam = re.compile("^a{%d}b" % gm.LOG_LINE_OVERLAP_CHARS)
+        self.assertFalse(gm.read_log_line(io.StringIO(line), seam)[1])
+        self.assertTrue(gm.read_log_line(io.StringIO(line), re.compile("^a{10}"))[1])  # a real line start still matches
+        self.assertTrue(gm.read_log_line(io.StringIO(line), re.compile("a{%d}b" % gm.LOG_LINE_OVERLAP_CHARS))[1])  # unanchored seam match still found
 
 
 if __name__ == "__main__":
