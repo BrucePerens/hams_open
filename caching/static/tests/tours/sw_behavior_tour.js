@@ -365,7 +365,9 @@ registry.category("web_tour.tours").add("caching_sw_lru_eviction_check", {
                 // cached, so poll with a bounded deadline instead of
                 // racing it.
                 let allGone = false;
-                const deadline = Date.now() + 5000;
+                // The poll ends the moment the entries are gone; the ceiling only bounds a real failure. On a loaded box the
+                // SW's chain (cache.put, IndexedDB metadata, storage estimate, deletes) takes more than a few seconds.
+                const deadline = Date.now() + 30000;
                 while (!allGone && Date.now() < deadline) {
                     const remaining = await TourUtils.assertSettles(
                         Promise.all(entryUrls.map((u) => cache.match(u))),
