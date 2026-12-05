@@ -66,4 +66,4 @@ class TestMailBlacklist(HamsTransactionCase):
         self.assertEqual(garbled.email_to, "not an address")
         self.assertEqual(garbled.state, "outgoing")
         self.assertEqual(clean.state, "outgoing")
-        self.assertEqual(hit.email_to, "Ann <ann@example.com>")
+        self.assertEqual(hit.email_to, '"Ann" <ann@example.com>')
