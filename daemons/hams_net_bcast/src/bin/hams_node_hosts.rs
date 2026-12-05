@@ -14,7 +14,6 @@ const KERNEL_CMD: &str = "ip -4 route show; ip -6 route show";
 const RELOAD_CMD: &str = "/etc/init.d/dnsmasq reload";
 
 // [@ANCHOR: hams_net_node_hosts_sh]
-// [@ANCHOR: hams_net_node_hosts_sh]
 fn sh(cmd: &str) -> Option<String> {
     let o = Command::new("sh").arg("-c").arg(cmd).output().ok()?;
     o.status
@@ -22,7 +21,6 @@ fn sh(cmd: &str) -> Option<String> {
         .then(|| String::from_utf8_lossy(&o.stdout).into_owned())
 }
 
-// [@ANCHOR: hams_net_node_hosts_main]
 // [@ANCHOR: hams_net_node_hosts_main]
 fn main() {
     let mut a = std::env::args().skip(1);
