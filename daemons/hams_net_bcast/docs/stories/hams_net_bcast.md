@@ -39,3 +39,15 @@ The zstd command line (`--patch-from`) and the Rust `zstd` crate are tested agai
 - [@ANCHOR: hams_net_hosts_merge] The names of an owner the subscriber follows come only from that owner's channels, so a stale aggregate never brings back a removed name.
 - [@ANCHOR: hams_net_hosts_entry] `Entry`: one host-table line; `name` is the lower-case `.ham` host name, `addr` its IPv4 or IPv6 address.
 - [@ANCHOR: hams_net_hosts_parsed] `Parsed`: `entries` are the kept lines, sorted and de-duplicated; `dropped` counts the lines that failed a check.
+
+## Nearest-first ranker (`src/rank.rs`, design note `docs/design/hams-net-host-tables.md`, sections 4.1 and 4.3)
+
+- [@ANCHOR: hams_net_rank_class] `Class`: the kind of link a route leaves by; LAN sorts before tunnel before RF.
+- [@ANCHOR: hams_net_rank_class_of_iface] `class_of_iface`: `wg*`, `tun*`, `gre*` are tunnels; `wlan*`, `br-wifi`, `br-fast` are RF; the rest LAN.
+- [@ANCHOR: hams_net_rank_route] `Route`: destination prefix, Babel metric (0 = directly connected) and link class.
+- [@ANCHOR: hams_net_rank_parse_routes] `parse_routes` reads AREDN `dump-installed-routes` lines; only installed table-20 routes below the infinite metric count.
+- [@ANCHOR: hams_net_rank_rank_kind] `Rank`: connected, a cost band, or no route; sorts in that order.
+- [@ANCHOR: hams_net_rank_band] `band`: costs fall into bands about 25 percent wide, so small metric noise never reorders addresses.
+- [@ANCHOR: hams_net_rank_ranker] `Ranker`: remembers each address's last band so it moves only when its cost is more than 10 percent beyond the band edge.
+- [@ANCHOR: hams_net_rank_locate] `Ranker::locate`: an address costs what its longest matching route costs; no route means unreachable.
+- [@ANCHOR: hams_net_rank_rank] `Ranker::rank` orders each name's addresses per family by band, then class, then canonical order; keeps the eight nearest; unreachable addresses sort last and stay.
