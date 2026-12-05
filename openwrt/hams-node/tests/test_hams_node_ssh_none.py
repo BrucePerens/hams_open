@@ -5,9 +5,12 @@ import os
 import pathlib
 import subprocess
 import tempfile
+import sys
 import unittest
 
 HERE = pathlib.Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE.parents[1] / "hams-ssh" / "tests"))
+import test_throwaway_ca as throwaway_ca  # noqa: E402
 NODE = HERE.parent
 INITD = NODE / "files" / "etc" / "init.d" / "hams-node-ssh-none"
 SSH = NODE.parent / "hams-ssh"
@@ -56,7 +59,7 @@ class InitTests(Base):
     def run_fn(self, fn, **over):
         cfg = {"hams_node_ssh_none.main.enabled": "1", "hams_node_ssh_none.main.port": "2022", "hams_node_ssh_none.main.node_key": str(self.root / "node.key"),
                "hams_node_ssh_none.main.anchors": "/a.pem", "hams_node_ssh_none.main.intermediates": "/i.pem", "hams_node_ssh_none.main.crl": "/c.pem",
-               "hams_node_ssh_none.main.certs": "/certs", "hams_node_fw.main.rf_iface": "rf0"}
+               "hams_node_ssh_none.main.certs": "/certs", "hams_node_ssh_none.main.call": "W1AW", "hams_node_fw.main.rf_iface": "rf0"}
         cfg.update(over)
         (self.root / "uci").write_text("".join("%s=%s\n" % kv for kv in cfg.items() if kv[1] is not None))
         if "nokey" not in over and not (self.root / "node.key").exists():
@@ -79,6 +82,18 @@ class InitTests(Base):
         self.assertIn("-w", command)
         self.assertEqual(command[command.index("-r") + 1], str(self.root / "state" / "host_key"))
         self.assertIn("procd_set_param respawn", self.log())
+
+    def test_the_daemon_identifies_with_the_configured_call(self):
+        self.run_fn("start_service", **{"hams_node_ssh_none.main.call": "K6CLUB"})
+        self.assertIn("procd_set_param env HAMS_SSH_CALL=K6CLUB", self.log())
+
+    def test_without_a_configured_call_the_node_certificate_call_is_used_and_no_call_means_no_start(self):
+        cert, _ = throwaway_ca.ThrowawayCA(self.root / "ca").issue("node", callsign="N0ABC", eku="serverAuth")
+        self.run_fn("start_service", **{"hams_node_ssh_none.main.call": None, "hams_node_ssh_none.main.node_cert": str(cert)})
+        self.assertIn("procd_set_param env HAMS_SSH_CALL=N0ABC", self.log())
+        result = self.run_fn("start_service", **{"hams_node_ssh_none.main.call": None, "hams_node_ssh_none.main.node_cert": "/missing"})
+        self.assertNotIn("procd_open_instance", self.log())
+        self.assertIn("no call sign", result.stderr)
 
     def test_logins_are_built_from_the_cache_before_the_daemon_starts(self):
         self.run_fn("start_service")
@@ -135,7 +150,23 @@ class ClientWrapper(Base):
         (self.root / "log").unlink(missing_ok=True)
         return subprocess.run(["sh", str(SSH / "files" / "usr" / "bin" / "hams-ssh"), *args], env=env, capture_output=True, text=True)
 
+    def cert(self, callsign):
+        cfg = self.root / "cfg"
+        cfg.mkdir(exist_ok=True)
+        cert, _ = throwaway_ca.ThrowawayCA(self.root / "ca").issue("member", callsign=callsign)
+        (cfg / "cert.pem").write_bytes(cert.read_bytes())
+
+    def test_the_client_identifies_with_the_call_of_its_own_certificate_and_refuses_without_one(self):
+        (self.bin / "hams-dbclient").write_text('#!/bin/sh\necho "call=$HAMS_SSH_CALL" >> "$FAKE/log"\n')
+        result = self.run_wrapper("w1aw@node.ham")
+        self.assertNotEqual(result.returncode, 0)
+        self.assertEqual(self.log(), [])
+        self.cert("K6BP")
+        self.run_wrapper("w1aw@node.ham")
+        self.assertEqual(self.log(), ["call=K6BP"])
+
     def test_connect_uses_the_cert_key_port_2022_batch_mode_and_its_own_known_hosts_home(self):
+        self.cert("K6BP")
         self.run_wrapper("w1aw@node.ham", "uptime")
         (line,) = self.log()
         self.assertEqual(line, "hams-dbclient -o BatchMode=yes -i %s -p 2022 w1aw@node.ham uptime" % (self.root / "cfg" / "key"))

@@ -3,13 +3,17 @@
 # hams-ssh [dbclient options] USER@HOST [COMMAND]: ssh to a hams.com station over the none Dropbear (nothing encrypted, every packet authenticated).
 # hams-ssh refresh: rebuild known_hosts from the cached node certificates (run it from cron at least daily and after each cache refresh).
 # Files, all under HAMS_SSH_DIR (default ~/.config/hams-ssh): key (your member certificate's private key), anchors.pem (the hams.com roots), intermediates.pem
-# (the operating CAs), crl.pem, certs/*.pem (the node certificates you may connect to), home/.ssh/known_hosts (written by `refresh`). A host whose
+# (the operating CAs), cert.pem (your member certificate; its call sign identifies your station, 97.119), crl.pem, certs/*.pem (the node certificates you may connect to), home/.ssh/known_hosts (written by `refresh`). A host whose
 # certificate is not in the cache is refused (BatchMode: no prompt, no trust on first use). HAMS_SSH_PORT overrides the port (default 2022).
 dir=${HAMS_SSH_DIR:-$HOME/.config/hams-ssh}
 if [ "${1:-}" = refresh ]; then
 	mkdir -p "$dir/home/.ssh"
 	exec hams-ssh-certs -a "$dir/anchors.pem" -i "$dir/intermediates.pem" -r "$dir/crl.pem" -c "$dir/certs" -k "$dir/home/.ssh/known_hosts" client
 fi
+# station identification: the call sign of your own certificate (subject attribute 1.3.6.1.4.1.66926.1.1) goes into the DE <call> messages the client sends
+HAMS_SSH_CALL=$(openssl x509 -in "$dir/cert.pem" -noout -subject -nameopt oid,sep_multiline,-space_eq 2>/dev/null | sed -n 's/^ *1\.3\.6\.1\.4\.1\.66926\.1\.1=//p' | head -n 1)
+[ -n "$HAMS_SSH_CALL" ] || { echo "hams-ssh: no call sign in $dir/cert.pem; cannot identify the station" >&2; exit 1; }
+export HAMS_SSH_CALL
 HOME=$dir/home
 export HOME
 exec hams-dbclient -o BatchMode=yes -i "$dir/key" -p "${HAMS_SSH_PORT:-2022}" "$@"
