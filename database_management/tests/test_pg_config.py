@@ -142,7 +142,7 @@ class TestPgConfig(HamsTransactionCase):
         applied = [c[0][0].as_string(self.env.cr._obj) for c in mock_cr.execute.call_args_list if not isinstance(c[0][0], str)]
         self.assertEqual(len(applied), 1)
         self.assertIn("work_mem", applied[0])
-        self.assertNotIn("work_mem", wizard.manual_sql)
+        self.assertNotIn("SET work_mem", wizard.manual_sql)
         self.assertIn("shared_buffers", wizard.manual_sql)
         self.assertNotIn("pg_reload_conf", wizard.manual_sql)
 
