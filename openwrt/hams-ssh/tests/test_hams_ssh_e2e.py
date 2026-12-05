@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 """End to end: the none Dropbear server and client, the certificate-cache script and the hams-ssh wrapper, in a private user+mount+network namespace (no root, nothing
 on the real network) with a throwaway CA. Proves the refusals (listener, callsign-less, revoked, uncached or expired), that a flipped byte kills the session, and that
-the shell bytes cross the wire in the clear."""
+the shell bytes cross the wire in the clear, and that each end identifies itself (97.119): "DE CALL" at the start and every interval, the call in the disconnect."""
 
 import datetime
 import os
@@ -23,6 +23,7 @@ OUT = "CLEAR_BYTES_42"  # the command prints this; the command text itself never
 COMMAND = "printf '%s%s\\n' CLEAR_ BYTES_42"
 NOW = datetime.datetime.now(datetime.timezone.utc)
 DAY = datetime.timedelta(days=1)
+ID_SECONDS = "2"  # the test interval; the installed default is 540 (9 minutes)
 ACCOUNTS = ("k6bp", "w1aw")
 SHIM = "#include <grp.h>\n#include <sys/types.h>\nint initgroups(const char *u, gid_t g) { return 0; }\n"
 SHIM += "int setgroups(size_t n, const gid_t *l) { return 0; }\n"
@@ -92,17 +93,21 @@ class Scenario:
         shutil_copy(self.ca.anchors, self.client / "anchors.pem")
         shutil_copy(self.ca.intermediates, self.client / "intermediates.pem")
         shutil_copy(crl, self.client / "crl.pem")
+        shutil_copy(self.member_cert, self.client / "cert.pem")
         subprocess.run([str(self.case.bin / "hams-dropbearconvert"), "openssh", "dropbear", str(self.member_key), str(self.client / "key")], check=True, capture_output=True)
         return subprocess.run(["sh", str(SSH / "files" / "usr" / "bin" / "hams-ssh"), "refresh"], env=dict(env, HAMS_SSH_DIR=str(self.client)), capture_output=True, text=True)
 
-    def serve(self):
+    def serve(self, call="W1AW"):
         self.log = (self.root / "server.log").open("w")
+        env = dict(os.environ, LD_PRELOAD=str(self.case.shim), HAMS_SSH_ID_SECONDS=ID_SECONDS)
+        if call:
+            env["HAMS_SSH_CALL"] = call
         return self.case.ns.popen("timeout", "40", str(self.case.bin / "hams-dropbear"), "-F", "-E", "-s", "-r", str(self.host_key), "-p", LOOPBACK + ":" + PORT,
-                                  stderr=self.log, env=dict(os.environ, LD_PRELOAD=str(self.case.shim)))
+                                  stderr=self.log, env=env)
 
-    def connect(self, user="k6bp", port=PORT):
-        env = dict(os.environ, PATH=str(self.case.bin) + ":" + os.environ["PATH"], HAMS_SSH_DIR=str(self.client), HAMS_SSH_PORT=port)
-        return self.case.ns.run("sh", str(SSH / "files" / "usr" / "bin" / "hams-ssh"), user + "@" + LOOPBACK, COMMAND, env=env)
+    def connect(self, user="k6bp", port=PORT, command=COMMAND):
+        env = dict(os.environ, PATH=str(self.case.bin) + ":" + os.environ["PATH"], HAMS_SSH_DIR=str(self.client), HAMS_SSH_PORT=port, HAMS_SSH_ID_SECONDS=ID_SECONDS)
+        return self.case.ns.run("sh", str(SSH / "files" / "usr" / "bin" / "hams-ssh"), user + "@" + LOOPBACK, command, env=env)
 
     def stop(self, server):
         server.terminate()
@@ -278,6 +283,39 @@ class HamsSshEndToEnd(unittest.TestCase):
         self.assertNotEqual(result.returncode, 0)
         self.assertNotIn("CLEAR_", result.stdout, "the altered packet is never delivered")
         self.assertIn("Integrity error", result.stderr)
+
+    def test_both_stations_identify_at_the_start_every_interval_and_in_the_disconnect(self):
+        world = self.scenario()
+        world.cache()
+        world.build_files()
+        prefix = str(world.root / "wire")
+        server, tap = world.serve(), self.ns.popen(sys.executable, str(HERE / "test_tap_proxy.py"), TAP, PORT, prefix)
+        time.sleep(1)
+        try:
+            result = world.connect(port=TAP, command="sleep 5; " + COMMAND)  # idle for 2.5 intervals
+        finally:
+            world.stop(server)
+            tap.wait(timeout=30)
+        self.assertEqual(result.stdout.strip(), OUT, result.stderr)
+        for call, wire in (("W1AW", prefix + ".s2c"), ("K6BP", prefix + ".c2s")):
+            data = pathlib.Path(wire).read_bytes()
+            text = b"\x00\x00\x00\x07DE " + call.encode()
+            self.assertGreaterEqual(data.count(b"\x04\x01" + text + b"\x00\x00\x00\x00"), 3, f"{call}: DEBUG at the start, then every interval, while the session is idle")
+            self.assertEqual(data.count(b"\x01\x00\x00\x00\x0b" + text + b"\x00\x00\x00\x00"), 1, f"{call}: the disconnect carries the call")
+
+    def test_a_station_with_no_call_sign_does_not_start(self):
+        world = self.scenario()
+        world.cache()
+        world.build_files()
+        server = world.serve(call=None)
+        time.sleep(1)
+        try:
+            result = world.connect()
+        finally:
+            world.stop(server)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("HAMS_SSH_CALL", world.server_log())
+        self.assertNotIn(OUT, result.stdout)
 
 
 if __name__ == "__main__":

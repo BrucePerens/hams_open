@@ -6,6 +6,10 @@ config ssh_none 'main'
 	option port '2022'
 	# The private key of this node's certificate (PEM); converted to the Dropbear host key when it changes, so the host key is the certificate's key.
 	option node_key '/etc/hams-ssh/node.key'
+	# Station identification (97.119): the server sends "DE <call>" every 9 minutes and the call in its disconnect. The call is this node's certificate's
+	# call sign; set `call` to identify with the club call when the node is licensed under one.
+	option node_cert '/etc/hams-ssh/node.pem'
+	# option call 'W1AW'
 	# The certificate cache, filled from www.ham with the CRL: roots, operating CAs, CRL, and the certificates of the members allowed to log in.
 	option anchors '/etc/hams-ssh/anchors.pem'
 	option intermediates '/etc/hams-ssh/intermediates.pem'

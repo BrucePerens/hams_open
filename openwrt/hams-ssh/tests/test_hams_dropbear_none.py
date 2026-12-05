@@ -32,7 +32,7 @@ class NoneDropbear(unittest.TestCase):
         cls.log = open(cls.base / "server.log", "w")
         cls.server = subprocess.Popen(
             [str(cls.bin / "hams-dropbear"), "-F", "-E", "-s", "-w", "-j", "-k", "-r", str(cls.base / "host"), "-p", LOOPBACK + ":" + PORT, "-D", str(keys)],
-            stderr=cls.log,
+            stderr=cls.log, env={**os.environ, "HAMS_SSH_CALL": "W1AW"},
         )
 
     @classmethod
@@ -45,7 +45,7 @@ class NoneDropbear(unittest.TestCase):
     def client(self, *extra):
         return subprocess.run(
             [str(self.bin / "hams-dbclient"), "-y", "-i", str(self.user_key), "-p", PORT, *extra, os.environ.get("USER", "root") + "@" + LOOPBACK, "echo clear-ok"],
-            capture_output=True, text=True, timeout=30, env={**os.environ, "HOME": str(self.base)},
+            capture_output=True, text=True, timeout=30, env={**os.environ, "HOME": str(self.base), "HAMS_SSH_CALL": "K6BP"},
         )
 
     def test_none_cipher_logs_in(self):
