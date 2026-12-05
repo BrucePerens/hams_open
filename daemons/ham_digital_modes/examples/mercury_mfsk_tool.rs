@@ -186,8 +186,17 @@ fn run(a: &[String]) -> Result<bool, String> {
             };
             match m.demod(&x, seed, true) {
                 Some(d) => {
-                    println!("{}", d.frame.iter().map(|b| format!("{b:02x}")).collect::<String>());
-                    eprintln!("snr {:.2} raw {:.2} seeded {}", d.snr_db, d.raw_snr_db, d.seeded);
+                    println!(
+                        "{}",
+                        d.frame
+                            .iter()
+                            .map(|b| format!("{b:02x}"))
+                            .collect::<String>()
+                    );
+                    eprintln!(
+                        "snr {:.2} raw {:.2} seeded {}",
+                        d.snr_db, d.raw_snr_db, d.seeded
+                    );
                 }
                 None => return Ok(false),
             }
@@ -196,7 +205,13 @@ fn run(a: &[String]) -> Result<bool, String> {
         Some("pmodes") => {
             for l in [&psk::PSK3, &psk::PSKC] {
                 let m = psk::Psk::new(l);
-                println!("{} {} {} {}", l.name, l.mode_number, m.frame_bytes(), m.tx_samples());
+                println!(
+                    "{} {} {} {}",
+                    l.name,
+                    l.mode_number,
+                    m.frame_bytes(),
+                    m.tx_samples()
+                );
             }
         }
         // omodes: the registered OFDM modes, one per line: NAME INDEX FRAME_BYTES (payload plus CRC) BURST_SAMPLES.

@@ -39,8 +39,14 @@ fn payload(m: &Psk) -> Vec<u8> {
 #[test]
 fn sizes_and_layout() {
     let (a, c) = (Psk::new(&PSK3), Psk::new(&PSKC));
-    assert_eq!((a.frame_bytes(), a.payload_bytes(), a.tx_samples()), (135, 133, 30881));
-    assert_eq!((c.frame_bytes(), c.payload_bytes(), c.tx_samples()), (16, 14, 11521));
+    assert_eq!(
+        (a.frame_bytes(), a.payload_bytes(), a.tx_samples()),
+        (135, 133, 30881)
+    );
+    assert_eq!(
+        (c.frame_bytes(), c.payload_bytes(), c.tx_samples()),
+        (16, 14, 11521)
+    );
     assert_eq!(data_cells(&PSK3), 1086);
     assert_eq!(data_cells(&PSKC), 324);
 }
@@ -54,7 +60,9 @@ fn burst_has_the_peak_and_length() {
         assert_eq!(a.len(), m.tx_samples());
         assert_eq!(a.iter().map(|v| v.unsigned_abs()).max().unwrap(), 16384);
         // nothing outside the carriers' band: the energy above 3 kHz is tiny
-        let hi: f64 = (0..a.len() - 1).map(|i| (a[i + 1] as f64 - a[i] as f64).powi(2)).sum::<f64>();
+        let hi: f64 = (0..a.len() - 1)
+            .map(|i| (a[i + 1] as f64 - a[i] as f64).powi(2))
+            .sum::<f64>();
         let all: f64 = a.iter().map(|v| (*v as f64).powi(2)).sum::<f64>();
         assert!(hi < 4.0 * all, "{hi} {all}");
     }
@@ -122,12 +130,19 @@ fn shift(audio: &[i16], df: f64) -> Vec<i16> {
 // Tests [@ANCHOR: mercury_psk_decode_at]
 #[test]
 fn decodes_through_noise_and_a_dial_offset() {
-    for (lv, snr, df) in [(&PSK3, -3.0, 0.0), (&PSKC, -3.0, 0.0), (&PSK3, 12.0, 12.0), (&PSKC, 12.0, -15.0)] {
+    for (lv, snr, df) in [
+        (&PSK3, -3.0, 0.0),
+        (&PSKC, -3.0, 0.0),
+        (&PSK3, 12.0, 12.0),
+        (&PSKC, 12.0, -15.0),
+    ] {
         let m = Psk::new(lv);
         let f = m.make_frame(&payload(&m), 0);
         let clean = padded(&m.modulate(&f), 3000, 5000);
         let a = noisy(&shift(&clean, df), snr, 77);
-        let d = m.demod(&a, 0, true).unwrap_or_else(|| panic!("{} at {snr} dB, {df} Hz", lv.name));
+        let d = m
+            .demod(&a, 0, true)
+            .unwrap_or_else(|| panic!("{} at {snr} dB, {df} Hz", lv.name));
         assert_eq!(d.frame, f);
     }
 }

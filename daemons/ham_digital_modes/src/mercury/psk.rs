@@ -284,7 +284,9 @@ impl Psk {
         self.clip(&mut acc);
         let pk = acc.iter().fold(0f64, |m, v| m.max(v.abs()));
         let g = if pk > 0.0 { PEAK / pk } else { 0.0 };
-        acc.iter().map(|v| (v * g).round_ties_even() as i16).collect()
+        acc.iter()
+            .map(|v| (v * g).round_ties_even() as i16)
+            .collect()
     }
 
     /// Peak reduction (spec section 4 step 5): clip CLIP_DB under the peak and band-pass, CLIP_ROUNDS times.
