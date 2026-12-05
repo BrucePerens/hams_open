@@ -9,6 +9,20 @@ by it. Run it from cron on the build host (hourly is fine; a run with nothing ne
 Keys: the apk key is an EC prime256v1 PEM, the opkg key a `usign` pair (`usign -G`; the public key is the secret's name plus `.pub`).
 Both live outside any repository; the real ones are made only with Bruce's OK. Tests use throwaway keys.
 
+## Running it on a schedule
+
+`run_build_repo.sh` is the hourly job: it keeps its own clone of hams_open main under `$HAMS_WRT_BASE` (default `~/agent_work/wrt-repo`),
+runs `build_repo.py`, installs `wrt.sh` into the output and, if `HAMS_WRT_RSYNC` is set, rsyncs the output to the web host. It refuses
+to run without both signing keys. Settings (all optional) go in `~/.config/hams-wrt-repo.env`; the variables are listed in the script header.
+One-time setup on the build host: clone once to `~/agent_work/wrt-repo/src`, then
+
+    mkdir -p ~/.config/systemd/user
+    cp ~/agent_work/wrt-repo/src/openwrt/repo/hams-wrt-repo.{service,timer} ~/.config/systemd/user/
+    systemctl --user enable --now hams-wrt-repo.timer
+
+A merge that touches `openwrt/` is picked up by the next hourly run (the source hash changes); a new OpenWrt or AREDN release is picked
+up the same way.
+
 ## What a run does
 
 1. Reads `downloads.openwrt.org/releases/`: the newest service release of each of the two newest stable series (release candidates
