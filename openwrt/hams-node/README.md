@@ -53,6 +53,8 @@ Adding a subpackage: create `pkg/<name>.mk` with its `define Package/<name>`, `/
 (copy `pkg/hams-node-report.mk`; the file name is the package name). Do not edit `Makefile`: it includes `pkg/*.mk` in sorted order
 and calls `BuildPackage` for each, so parallel subpackage changes never touch the same file.
 
+`hams-gateway` (`pkg/hams-gateway.mk`) is a files-free meta package that depends on hams-node, -fw, -boundary, -dns and -enroll: `apk add hams-gateway` (or the one-line installer `wget -qO- https://hams.com/wrt.sh | sh`) installs the whole gateway.
+
 ## RF detection (hams-node-rf)
 
 `hams-node-rf scan` runs at boot and on every interface up/down. An interface is RF when listed in `hams_node_fw.main.rf_iface` (the one
