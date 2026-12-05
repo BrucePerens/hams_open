@@ -15,6 +15,7 @@ from odoo.sql_db import db_connect
 _logger = logging.getLogger(__name__)
 
 
+# [@ANCHOR: COMM_db_dba_cursor]
 def _dba_cursor(model):
     """The cursor for the actions that change the database server's state (end sessions, reset statistics, explain).
 

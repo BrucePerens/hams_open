@@ -146,6 +146,7 @@ class TestDbSecurity(HamsTransactionCase):
         self.assertTrue(ha_wiz)
 
     def test_04_privileged_actions_need_the_database_manager_group(self):
+        # Tests [@ANCHOR: COMM_db_dba_cursor]
         # Tests [@ANCHOR: COMM_db_reset_stats]
         # Tests [@ANCHOR: COMM_db_terminate_backend]
         # Tests [@ANCHOR: COMM_db_explain_query]
