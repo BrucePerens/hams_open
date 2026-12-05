@@ -281,11 +281,27 @@ fn apply_delta_caps_output_and_rejects_garbage() {
     assert_eq!(apply_delta(&old, &patch(&old, &new)), Some(new));
 }
 
+/// A scratch directory that removes itself when dropped, including when a failing test unwinds.
+struct Scratch(std::path::PathBuf);
+
+impl Drop for Scratch {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.0);
+    }
+}
+
+// temp-dir-helper: the returned Scratch removes the directory when dropped
+fn scratch_dir() -> Scratch {
+    let dir = std::env::temp_dir().join(format!("hams_net_bcast_{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    Scratch(dir)
+}
+
 /// The zstd CLI and the Rust crate agree on patch-from, both directions.
 #[test]
 fn zstd_cli_patch_from_round_trips_with_the_rust_crate() {
-    let dir = std::env::temp_dir().join(format!("hams_net_bcast_{}", std::process::id()));
-    std::fs::create_dir_all(&dir).unwrap();
+    let scratch = scratch_dir();
+    let dir = scratch.0.clone();
     let (o, n, p, r) = (
         dir.join("old"),
         dir.join("new"),
@@ -328,5 +344,4 @@ fn zstd_cli_patch_from_round_trips_with_the_rust_crate() {
         &s(&r),
     ]);
     assert_eq!(std::fs::read(&r).unwrap(), new);
-    std::fs::remove_dir_all(&dir).unwrap();
 }
