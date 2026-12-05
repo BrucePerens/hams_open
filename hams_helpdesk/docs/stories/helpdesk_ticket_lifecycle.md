@@ -23,7 +23,7 @@ The tour `helpdesk_operator_tour` (`static/src/tours/helpdesk_operator_tour.js`,
 
 ## Portal interface tracking [@ANCHOR: hams_helpdesk:COMM_helpdesk_portal_tour]
 
-The tour `helpdesk_portal_tour` (`static/src/tours/helpdesk_portal_tour.js`, run by `test_helpdesk_portal_tour` as the portal user `portal_cust_tour`) starts at `/my/tickets`, submits a new ticket with subject, callsign and description, checks the detail page (breadcrumb, callsign, status badge), closes the ticket and checks the badge. It is the browser-level check of the portal list, new, detail and close pages.
+The tour `helpdesk_portal_tour` (`static/src/tours/helpdesk_portal_tour.js`, run by `test_helpdesk_portal_tour` as the portal user `portal_cust_tour`) starts at `/my/tickets`, submits a new ticket with subject, callsign and description, checks the detail page (breadcrumb, callsign, status badge), closes the ticket and checks the badge. It is the browser-level check of the portal list, new, detail and close pages. Each page starts with the shared `TourUtils.dismissCookiesBar()` step, because the website cookies bar is a modal that can show late on a loaded page and makes the tour engine refuse clicks outside it ("below a modal").
 
 ## Security and Micro-Privileges [@ANCHOR: COMM_helpdesk_micro_privilege]
 
