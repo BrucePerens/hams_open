@@ -44,7 +44,10 @@ fn message(v: &Value) -> Message {
 fn shared_vectors_channel_ids() {
     let v = vectors();
     for c in v["channel_ids"].as_array().unwrap() {
-        let id = channel_id(c["namespace"].as_str().unwrap(), c["name"].as_str().unwrap());
+        let id = channel_id(
+            c["namespace"].as_str().unwrap(),
+            c["name"].as_str().unwrap(),
+        );
         assert_eq!(id.to_vec(), unhex(&c["id"]));
     }
 }
@@ -64,10 +67,25 @@ fn shared_vectors_encode_decode_sign_and_verify_byte_for_byte() {
     };
     for mv in v["messages"].as_array().unwrap() {
         let m = message(mv);
-        assert_eq!(signing_bytes(&m), unhex(&mv["signing_bytes"]), "{}", mv["label"]);
+        assert_eq!(
+            signing_bytes(&m),
+            unhex(&mv["signing_bytes"]),
+            "{}",
+            mv["label"]
+        );
         assert_eq!(encode(&m), unhex(&mv["wire"]), "{}", mv["label"]);
-        assert_eq!(decode(&unhex(&mv["wire"])), Some(m.clone()), "{}", mv["label"]);
-        assert_eq!(verify_envelope(&m, &signer, None), Ok(()), "{}", mv["label"]);
+        assert_eq!(
+            decode(&unhex(&mv["wire"])),
+            Some(m.clone()),
+            "{}",
+            mv["label"]
+        );
+        assert_eq!(
+            verify_envelope(&m, &signer, None),
+            Ok(()),
+            "{}",
+            mv["label"]
+        );
     }
 }
 
