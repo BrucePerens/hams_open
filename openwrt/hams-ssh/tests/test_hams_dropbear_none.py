@@ -1,8 +1,10 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 """The none Dropbear builds, authenticates by public key and runs a command; the stock cipher names are refused. Builds once (downloads the pinned tarball on first run)."""
 
+import hashlib
 import os
 import pathlib
+import re
 import shutil
 import subprocess
 import tempfile
@@ -61,6 +63,41 @@ class NoneDropbear(unittest.TestCase):
              "-p", PORT, LOOPBACK, "echo clear-ok"], capture_output=True, text=True, timeout=30)
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("no matching cipher", result.stderr)
+
+
+class StockConfigOffersNoNone(unittest.TestCase):
+    """Preprocessor-level check, no build: the patched cipher table of the pinned source, preprocessed WITHOUT localoptions.h (so without
+    HAMS_SSH_NONE), has no "none" cipher; with -DHAMS_SSH_NONE it is the only entry. Needs the tarball in the build script's cache (downloads it once)."""
+
+    def cipher_table(self, *defines):
+        script = (HERE / "build_hams_dropbear.sh").read_text()
+        version = re.search(r"^VERSION=(\S+)", script, re.M).group(1)
+        sha = re.search(r"^SHA256=(\S+)", script, re.M).group(1)
+        tarball = pathlib.Path.home() / ".cache/hams/hams-ssh" / f"dropbear-{version}.tar.bz2"
+        if not tarball.exists():
+            tarball.parent.mkdir(parents=True, exist_ok=True)
+            subprocess.run(["curl", "-fsSL", "-o", str(tarball) + ".part", f"https://matt.ucc.asn.au/dropbear/releases/dropbear-{version}.tar.bz2"], check=True)
+            os.replace(str(tarball) + ".part", tarball)
+        with tempfile.TemporaryDirectory() as tmp:
+            subprocess.run(["tar", "-xjf", str(tarball), "-C", tmp], check=True)
+            src = pathlib.Path(tmp) / f"dropbear-{version}"
+            for patch in sorted((HERE / "patches").glob("*.patch")):
+                subprocess.run(["patch", "-p1", "-s", "-d", str(src), "-i", str(patch)], check=True)
+            self.assertEqual(hashlib.sha256(tarball.read_bytes()).hexdigest(), sha)
+            subprocess.run(["./configure", "--enable-bundled-libtom", "--disable-zlib"], cwd=src, check=True, capture_output=True)
+            subprocess.run(["make", "default_options_guard.h"], cwd=src, check=True, capture_output=True)
+            text = subprocess.run(["cc", "-E", "-P", "-I.", "-Isrc", "-Ilibtomcrypt/src/headers", "-Ilibtommath", *defines, "src/common-algo.c"], cwd=src, check=True, capture_output=True, text=True).stdout
+        return re.search(r"algo_type sshciphers\[\] = \{.*?\n\};", text, re.S).group(0)
+
+    def test_stock_config_does_not_offer_none(self):
+        table = self.cipher_table()
+        self.assertNotIn('"none"', table)
+        self.assertIn("aes128-ctr", table)
+
+    def test_none_build_offers_only_none(self):
+        table = self.cipher_table("-DHAMS_SSH_NONE")
+        self.assertIn('"none"', table)
+        self.assertNotIn("aes128-ctr", table)
 
 
 if __name__ == "__main__":
