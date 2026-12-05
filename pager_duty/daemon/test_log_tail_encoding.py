@@ -4,6 +4,7 @@
     python3 pager_duty/daemon/test_log_tail_encoding.py
 """
 import os
+import re
 import sys
 import tempfile
 import threading
@@ -107,6 +108,21 @@ class LogTailEncoding(unittest.TestCase):
         path, report = self._tail("needle|sentinel")
         self._write_and_wait(path, report, "x" * (gm.MAX_LOG_LINE_CHARS - 3) + "needle" + "y" * 100)
         self.assertEqual(report.call_count, 1)
+
+    def test_a_half_written_last_line_is_held_until_its_newline(self):
+        # Tests [@ANCHOR: pager_duty:read_log_line]
+        handle, path = tempfile.mkstemp(suffix=".log")
+        os.close(handle)
+        self.addCleanup(os.remove, path)
+        pattern = re.compile("boom now")
+        with open(path, "w") as log:
+            log.write("boom ")
+        with open(path, "r") as f:
+            self.assertEqual(gm.read_log_line(f, pattern), ("", False))
+            with open(path, "a") as log:
+                log.write("now\n")
+            self.assertEqual(gm.read_log_line(f, pattern), ("boom now\n", True))
+            self.assertEqual(gm.read_log_line(f, pattern), ("", False))
 
 
 if __name__ == "__main__":
