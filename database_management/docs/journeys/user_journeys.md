@@ -141,7 +141,7 @@ It lets an administrator audit values before and after running the optimization 
 
 | Field | Type | Meaning |
 |---|---|---|
-| `cluster_name` | Char | Patroni scope, default `hams_cluster`. |
+| `cluster_name` | Char | Patroni scope, default `pg_cluster`. |
 | `primary_ip`, `secondary_ip` | Char | Node addresses, defaults 10.0.0.1 and 10.0.0.2. |
 | `etcd_hosts` | Char | Comma-separated `host:port`, default `etcd:2379`. |
 | `replication_user`, `superuser_user` | Char | Defaults `replicator`, `postgres`. |

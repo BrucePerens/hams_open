@@ -6,6 +6,22 @@ The `database_management` module provides a comprehensive suite of Database Admi
 
 ---
 
+## Install and requirements
+
+*   **Odoo:** 19.0. The module needs only `base` and `web_tour` (the UI tours); it works on a stock Odoo with no other add-on. Copy the `database_management` folder into an addons path and install it from Apps. The views are shown to the **Database Manager** group, which Settings (`base.group_system`) implies.
+*   **PostgreSQL:** 13 or later. Every generated setting and statement is valid on all of them.
+*   **What each tool needs from the database role Odoo connects as** (the normal role is not a superuser; nothing here requires one):
+    *   Table, index, activity (your own database), replication and settings views: nothing extra. To see other roles' query text in the activity view the role needs `pg_read_all_stats` (or `pg_monitor`).
+    *   Vacuum Analyze: the role must own the tables, which it does for Odoo's own.
+    *   Slow queries: `pg_stat_statements` must be in `shared_preload_libraries` in `postgresql.conf` (restart PostgreSQL), and the role must be allowed `CREATE EXTENSION pg_stat_statements` (once, by a superuser) and, for Reset, `pg_stat_statements_reset`.
+    *   Terminate session: the role may only end its own sessions unless it has `pg_signal_backend`.
+    *   Optimization Wizard: `ALTER SYSTEM` is a superuser right (PostgreSQL 15 and later can grant it per setting with `GRANT ALTER SYSTEM ON PARAMETER ...`). Without it the wizard shows the exact SQL and `postgresql.conf` lines for an administrator to apply; it also needs `pg_reload_conf()` rights to reload, and says so when it does not have them.
+    *   HA wizard: none; it only writes text.
+*   **Optional modules:** with the `pager_duty` module installed, the daily bloat check also opens an incident there; without one it logs a warning. With `knowledge`, a loader that reads the `knowledge_docs` manifest key can publish the guide; stock Odoo ignores the key.
+*   **Translations:** user-facing text in the Python and the views is marked for translation. Export a template with Settings > Translations > Export Translation (module `database_management`) and put the translated file in `i18n/<lang>.po`.
+
+---
+
 ## 🚀 Key Features
 
 *   **Stat Tracking:** Real-time visibility into table bloat, index usage, and cache hit ratios.
@@ -144,7 +160,7 @@ One entry per anchor named in this document, read from the module code (`models/
 
 | Field | Type | Meaning |
 |---|---|---|
-| `cluster_name` | Char | Patroni scope, default `hams_cluster`. |
+| `cluster_name` | Char | Patroni scope, default `pg_cluster`. |
 | `primary_ip`, `secondary_ip` | Char | Node addresses, defaults 10.0.0.1 and 10.0.0.2. |
 | `etcd_hosts` | Char | Comma-separated `host:port`, default `etcd:2379`. |
 | `replication_user`, `superuser_user` | Char | Defaults `replicator`, `postgres`. |

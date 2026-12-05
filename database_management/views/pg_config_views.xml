@@ -56,7 +56,7 @@
         <field name="arch" type="xml">
             <form string="High Availability Failover Wizard">
                 <div class="alert alert-warning" role="alert" invisible="state == 'generated'">
-                    To achieve enterprise High Availability, Hams.com utilizes <strong>Patroni</strong> (for automated failover and etcd leader election) and <strong>PgBouncer</strong> (for connection pooling). Enter your bare-metal topology below to generate the exact YAML configuration files required for your system administrators.
+                    For high availability this wizard writes configuration for <strong>Patroni</strong> (for automated failover and etcd leader election) and <strong>PgBouncer</strong> (for connection pooling). Enter your bare-metal topology below to generate the exact YAML configuration files required for your system administrators.
                 </div>
                 <sheet>
                     <field name="state" invisible="1"/>

@@ -204,7 +204,7 @@
 | Field | Type | Meaning |
 |---|---|---|
 | `name` | `Char` | Name (default=`lambda self: self._description`) |
-| `cluster_name` | `Char` | Cluster Name (required=`True`; default=`"hams_cluster"`) |
+| `cluster_name` | `Char` | Cluster Name (required=`True`; default=`"pg_cluster"`) |
 | `primary_ip` | `Char` | Primary Node IP (required=`True`; default=`"10.0.0.1"`) |
 | `secondary_ip` | `Char` | Secondary Node IP (required=`True`; default=`"10.0.0.2"`) |
 | `etcd_hosts` | `Char` | Etcd Hosts: Comma-separated list of etcd hosts (e.g., 10.0.0.1:2379,10.0.0.2:2379) (required=`True`; default=`"etcd:2379"`) |
