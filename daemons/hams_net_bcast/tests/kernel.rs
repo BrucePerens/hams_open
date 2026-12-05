@@ -86,3 +86,22 @@ fn keeps_eight_per_family() {
         .collect();
     assert_eq!(rank(&t, &[]).len(), 8);
 }
+
+// Tests [@ANCHOR: hams_net_kernel_parse_line]
+// `ip -6 route` prints a default route of a tunnel with no `via` and no colon ("default dev wg0 metric 1024 pref medium"):
+// it is the IPv6 default route, not the IPv4 one.
+#[test]
+fn ipv6_default_route_without_a_gateway_is_ipv6() {
+    let r = parse_routes("default dev wg0 metric 1024 pref medium\n");
+    assert_eq!(r.len(), 1);
+    assert!(r[0].prefix.is_ipv6());
+    let ranked = rank(&[e("a.ham", "2001:db8::1"), e("a.ham", "2001:db8::2")], &r);
+    assert_eq!(ranked.len(), 2);
+}
+
+// Tests [@ANCHOR: hams_net_kernel_parse_line]
+#[test]
+fn ipv4_default_through_an_ipv6_gateway_stays_ipv4() {
+    let r = parse_routes("default via inet6 fe80::1 dev eth0 metric 100\n");
+    assert!(r[0].prefix.is_ipv4());
+}
