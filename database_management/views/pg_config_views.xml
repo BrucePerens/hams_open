@@ -62,6 +62,8 @@
                             <field name="replication_user"/>
                             <field name="replication_pass" password="True"/>
                             <field name="superuser_user"/>
+                            <field name="superuser_pass" password="True"/>
+                            <field name="local_trust"/>
                         </group>
                     </group>
                     <notebook invisible="state == 'input'">

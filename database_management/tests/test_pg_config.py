@@ -184,7 +184,7 @@ class TestPgConfig(HamsTransactionCase):
             for text in (wizard.patroni_primary, wizard.patroni_secondary):
                 auth = yaml.safe_load(text)["postgresql"]["authentication"]
                 self.assertEqual(auth["replication"]["password"], password)
-                self.assertEqual(auth["superuser"]["password"], password)
+                self.assertNotEqual(auth["superuser"]["password"], password)
 
     def test_02f_ha_wizard_refuses_an_ipv6_node_address(self):
         # Tests [@ANCHOR: COMM_pg_ha_wizard_validate_inputs]
@@ -199,6 +199,70 @@ class TestPgConfig(HamsTransactionCase):
         )
         with self.assertRaisesRegex(UserError, "IPv4"):
             wizard.action_generate()
+
+    def _ha_wizard_texts(self, **values):
+        self.safe_patch(
+            "odoo.addons.database_management.models.pg_config.PgHaWizard._get_executable",
+            return_value="/bin/mock",
+        )
+        vals = {"primary_ip": "10.0.0.1", "secondary_ip": "10.0.0.2", "replication_pass": "RepPass-12345"}
+        vals.update(values)
+        wizard = self.env["pg.ha.wizard"].with_user(self.admin).create(vals)
+        wizard.action_generate()
+        return wizard
+
+    def test_02g_ha_wizard_superuser_has_its_own_password(self):
+        # Tests [@ANCHOR: COMM_pg_ha_wizard]
+        # G07: the superuser used to be given the replication password.
+        wizard = self._ha_wizard_texts(superuser_pass="SuperPass-67890")
+        for text in (wizard.patroni_primary, wizard.patroni_secondary):
+            auth = yaml.safe_load(text)["postgresql"]["authentication"]
+            self.assertEqual(auth["replication"]["password"], "RepPass-12345")
+            self.assertEqual(auth["superuser"]["password"], "SuperPass-67890")
+        other = self.env["pg.ha.wizard"].with_user(self.admin).create({})
+        self.assertNotEqual(other.superuser_pass, other.replication_pass)
+
+    def test_02h_ha_wizard_refuses_one_password_for_both_roles(self):
+        # Tests [@ANCHOR: COMM_pg_ha_wizard_validate_inputs]
+        wizard = self.env["pg.ha.wizard"].with_user(self.admin).create(
+            {"replication_pass": "SamePass-12345", "superuser_pass": "SamePass-12345"}
+        )
+        with self.assertRaisesRegex(UserError, "must be different"):
+            wizard.action_generate()
+        weak = self.env["pg.ha.wizard"].with_user(self.admin).create({"superuser_pass": "short"})
+        with self.assertRaisesRegex(UserError, "Superuser Password must be at least 8"):
+            weak.action_generate()
+        yamlish = self.env["pg.ha.wizard"].with_user(self.admin).create({"superuser_pass": "#startsWithHash"})
+        with self.assertRaisesRegex(UserError, "Superuser Password contains characters"):
+            yamlish.action_generate()
+
+    def test_02i_ha_wizard_uses_scram_and_no_trust_by_default(self):
+        # Tests [@ANCHOR: COMM_pg_ha_wizard]
+        # G07: md5 is deprecated; trust on the local socket only when the administrator opts in.
+        wizard = self._ha_wizard_texts()
+        primary = yaml.safe_load(wizard.patroni_primary)
+        initdb = {k: v for item in primary["bootstrap"]["initdb"] if isinstance(item, dict) for k, v in item.items()}
+        self.assertEqual(initdb["auth-host"], "scram-sha-256")
+        self.assertEqual(initdb["auth-local"], "scram-sha-256")
+        for text in (wizard.patroni_primary, wizard.patroni_secondary, wizard.pgbouncer_ini):
+            self.assertNotIn("md5", text)
+            self.assertNotIn("trust", text)
+        self.assertIn("auth_type = scram-sha-256", wizard.pgbouncer_ini)
+        hba = yaml.safe_load(wizard.patroni_secondary)["postgresql"]["pg_hba"]
+        self.assertIn("host replication replicator 10.0.0.1/32 scram-sha-256", hba)
+        self.assertIn("host replication replicator 10.0.0.2/32 scram-sha-256", hba)
+        self.assertNotIn("0.0.0.0/0", " ".join(hba))
+
+    def test_02j_ha_wizard_local_trust_only_when_opted_in(self):
+        # Tests [@ANCHOR: COMM_pg_ha_wizard]
+        wizard = self._ha_wizard_texts(local_trust=True)
+        primary = yaml.safe_load(wizard.patroni_primary)
+        initdb = {k: v for item in primary["bootstrap"]["initdb"] if isinstance(item, dict) for k, v in item.items()}
+        self.assertEqual(initdb["auth-local"], "trust")
+        self.assertIn("local all all trust", primary["postgresql"]["pg_hba"])
+        # Network logins stay scram-sha-256 either way.
+        self.assertEqual(initdb["auth-host"], "scram-sha-256")
+        self.assertNotIn("host all all trust", " ".join(primary["postgresql"]["pg_hba"]))
 
     def test_02a_ha_wizard_password_not_predictable(self):
         # Tests [@ANCHOR: COMM_pg_ha_wizard]

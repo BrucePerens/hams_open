@@ -207,6 +207,8 @@
 | `replication_user` | `Char` | Replication User (required=`True`; default=`"replicator"`) |
 | `replication_pass` | `Char` | Replication Password (required=`True`; default=`lambda self: secrets.token_urlsafe(24)`) |
 | `superuser_user` | `Char` | Superuser Name (required=`True`; default=`"postgres"`) |
+| `superuser_pass` | `Char` | Superuser Password (required=`True`; default=`lambda self: secrets.token_urlsafe(24)`) |
+| `local_trust` | `Boolean` | Trust local socket logins (default=`False`) |
 | `state` | `Selection` | no label or help in the source (values `input`, `generated`; default=`"input"`) |
 | `patroni_primary` | `Text` | Primary Patroni YAML (readonly=`True`) |
 | `patroni_secondary` | `Text` | Secondary Patroni YAML (readonly=`True`) |

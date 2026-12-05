@@ -225,7 +225,7 @@ Test id for the PostgreSQL configuration views. `test_03_views` in `tests/test_p
 
 ### `COMM_pg_ha_wizard` [@ANCHOR: COMM_pg_ha_wizard]
 
-`PgHaWizard.action_generate(self)` (`@public_rpc`) on the transient model `pg.ha.wizard`, the High Availability orchestrator. It only produces text for the operator to copy; it deploys nothing.
+`PgHaWizard.action_generate(self)` (`@public_rpc`) on the transient model `pg.ha.wizard`, the High Availability orchestrator. It only produces text for the operator to copy; it deploys nothing. Every generated login method is `scram-sha-256` (initdb `auth-host` and `auth-local`, `pg_hba`, PgBouncer `auth_type`), valid for every PostgreSQL version Odoo supports; the local socket uses `trust` only when the administrator ticks `local_trust`. The superuser and the replication role have different passwords.
 
 | Field | Type | Meaning |
 |---|---|---|
@@ -233,7 +233,9 @@ Test id for the PostgreSQL configuration views. `test_03_views` in `tests/test_p
 | `primary_ip`, `secondary_ip` | Char | Node addresses, defaults 10.0.0.1 and 10.0.0.2. |
 | `etcd_hosts` | Char | Comma-separated `host:port`, default `etcd:2379`. |
 | `replication_user`, `superuser_user` | Char | Defaults `replicator`, `postgres`. |
-| `replication_pass` | Char | Default `secrets.token_urlsafe(24)`; also used for the superuser entry. |
+| `replication_pass` | Char | Default `secrets.token_urlsafe(24)`; the password of the replication role only. |
+| `superuser_pass` | Char | Default `secrets.token_urlsafe(24)`, separate from `replication_pass` (the wizard refuses equal values). |
+| `local_trust` | Boolean | Default off. Off: initdb and `pg_hba` use `scram-sha-256` for the local socket as well. On: `trust` for the local socket only; network logins stay `scram-sha-256`. |
 | `state` | Selection | `input` then `generated`. |
 | `patroni_primary`, `patroni_secondary`, `pgbouncer_ini` | Text | Outputs, read-only. |
 
@@ -241,7 +243,7 @@ Test id for the PostgreSQL configuration views. `test_03_views` in `tests/test_p
 
 ### `COMM_pg_ha_wizard_validate_inputs` [@ANCHOR: COMM_pg_ha_wizard_validate_inputs]
 
-`PgHaWizard._validate_inputs(self)`, called first by `COMM_pg_ha_wizard`. It raises `UserError` unless: the primary and secondary IPs parse with `ipaddress.ip_address`; the replication password has at least 8 characters and is free of YAML-breaking content (control characters, `:` followed by whitespace or the end, whitespace followed by `#`, trailing whitespace, or a leading character from `` `@%&*!|>'",[{]}# ``); `cluster_name`, `superuser_user` and `replication_user` match `^[a-zA-Z0-9_]+\Z` (so a trailing newline is refused); and `etcd_hosts` is comma-separated `host:port` pairs matching `^[a-zA-Z0-9_.-]+:[0-9]+(,...)*\Z`. The checks exist because these values are put unescaped into generated YAML. Returns nothing; no side effects. Tests: `test_02d_ha_wizard_validation_errors`, `test_tdd_pg_config_*` including the trailing-newline and password cases.
+`PgHaWizard._validate_inputs(self)`, called first by `COMM_pg_ha_wizard`. It raises `UserError` unless: the primary and secondary IPs parse with `ipaddress.ip_address`; the replication and superuser passwords differ, each has at least 8 characters and is free of YAML-breaking content (control characters, `:` followed by whitespace or the end, whitespace followed by `#`, trailing whitespace, or a leading character from `` `@%&*!|>'",[{]}# ``); `cluster_name`, `superuser_user` and `replication_user` match `^[a-zA-Z0-9_]+\Z` (so a trailing newline is refused); and `etcd_hosts` is comma-separated `host:port` pairs matching `^[a-zA-Z0-9_.-]+:[0-9]+(,...)*\Z`. The checks exist because these values are put unescaped into generated YAML. Returns nothing; no side effects. Tests: `test_02d_ha_wizard_validation_errors`, `test_tdd_pg_config_*` including the trailing-newline and password cases.
 
 ### `COMM_pg_ha_wizard_get_executable` [@ANCHOR: COMM_pg_ha_wizard_get_executable]
 
