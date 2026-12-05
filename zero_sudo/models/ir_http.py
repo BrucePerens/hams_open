@@ -1,4 +1,6 @@
 # -*- coding: utf-8 -*-
+import werkzeug.exceptions
+
 from odoo import models, api, _
 from odoo.http import request
 from odoo.exceptions import AccessError
@@ -82,6 +84,16 @@ class IrHttp(models.AbstractModel):
             # whole header in one call and has no such gap.
             response.headers.setlist("Set-Cookie", hardened)
         return res
+
+    # [@ANCHOR: zero_sudo:nul_byte_in_path]
+    @classmethod
+    def _match(cls, path_info):
+        """A NUL byte in the path is a 400 before any converter or page lookup sees it. PostgreSQL cannot compare a
+        string with a NUL, so the fall-back lookups that follow a 404 (website pages, attachments) raised ValueError,
+        a 500, on every module set that lacks a handler of its own. A 400, not a 404, so that fall-back is not tried."""
+        if "\x00" in (path_info or ""):
+            raise werkzeug.exceptions.BadRequest("The address holds an invalid character.")
+        return super()._match(path_info)
 
     # [@ANCHOR: zero_sudo:_is_service_account_cached]
     @api.model
