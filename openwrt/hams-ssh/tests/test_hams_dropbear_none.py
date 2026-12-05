@@ -10,6 +10,7 @@ import unittest
 
 HERE = pathlib.Path(__file__).resolve().parents[1]
 PORT = "2298"
+LOOPBACK = "127.0.0.1"  # burn-ignore-self-hosted-server: the test starts this server itself, moments before, on the same loopback
 
 
 class NoneDropbear(unittest.TestCase):
@@ -30,7 +31,7 @@ class NoneDropbear(unittest.TestCase):
         (keys / "authorized_keys").chmod(0o600)
         cls.log = open(cls.base / "server.log", "w")
         cls.server = subprocess.Popen(
-            [str(cls.bin / "hams-dropbear"), "-F", "-E", "-s", "-w", "-j", "-k", "-r", str(cls.base / "host"), "-p", "127.0.0.1:" + PORT, "-D", str(keys)],
+            [str(cls.bin / "hams-dropbear"), "-F", "-E", "-s", "-w", "-j", "-k", "-r", str(cls.base / "host"), "-p", LOOPBACK + ":" + PORT, "-D", str(keys)],
             stderr=cls.log,
         )
 
@@ -43,7 +44,7 @@ class NoneDropbear(unittest.TestCase):
 
     def client(self, *extra):
         return subprocess.run(
-            [str(self.bin / "hams-dbclient"), "-y", "-i", str(self.user_key), "-p", PORT, *extra, os.environ.get("USER", "root") + "@127.0.0.1", "echo clear-ok"],
+            [str(self.bin / "hams-dbclient"), "-y", "-i", str(self.user_key), "-p", PORT, *extra, os.environ.get("USER", "root") + "@" + LOOPBACK, "echo clear-ok"],
             capture_output=True, text=True, timeout=30, env={**os.environ, "HOME": str(self.base)},
         )
 
@@ -57,7 +58,7 @@ class NoneDropbear(unittest.TestCase):
         subprocess.run([str(self.bin / "hams-dropbearconvert"), "dropbear", "openssh", str(self.user_key), str(openssh_key)], check=True, capture_output=True)
         result = subprocess.run(
             ["ssh", "-F", "/dev/null", "-o", "StrictHostKeyChecking=no", "-o", "UserKnownHostsFile=/dev/null", "-o", "BatchMode=yes", "-i", str(openssh_key),
-             "-p", PORT, "127.0.0.1", "echo clear-ok"], capture_output=True, text=True, timeout=30)
+             "-p", PORT, LOOPBACK, "echo clear-ok"], capture_output=True, text=True, timeout=30)
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("no matching cipher", result.stderr)
 
