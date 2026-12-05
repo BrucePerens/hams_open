@@ -133,6 +133,22 @@ class CertScript(unittest.TestCase):
         self.assertEqual(result.returncode, 1)
         self.assertEqual(self.keys("k6bp"), before)
 
+    def test_empty_or_partial_crl_or_anchors_leave_the_files_alone(self):
+        cert, _ = self.ca.issue("k6bp", callsign="K6BP")
+        self.cache_cert(cert)
+        self.server()
+        before = self.keys("k6bp")
+        self.assertEqual(len(before), 1)
+        bad = self.root / "bad.pem"
+        for text in ("", "-----BEGIN X509 CRL-----\nMIIB\n"):
+            bad.write_text(text)
+            for kw in ({"crl": bad}, {"anchors": bad}):
+                args = ["sh", str(SCRIPT), "-a", str(kw.get("anchors", self.ca.anchors)), "-i", str(self.ca.intermediates), "-r", str(kw.get("crl", self.crl)),
+                        "-c", str(self.cache), "-p", str(self.passwd), "server"]
+                result = subprocess.run(args, capture_output=True, text=True)
+                self.assertEqual(result.returncode, 1, (text, kw, result.stderr))
+                self.assertEqual(self.keys("k6bp"), before, (text, kw))
+
     def test_client_side_known_hosts_from_node_certificates(self):
         node, _ = self.ca.issue("node", callsign="K6BP", eku="serverAuth", san="DNS:node.k6bp.ham,IP:10.1.2.3")
         swl, _ = self.ca.issue("swlnode", callsign="K6BP", eku="serverAuth", policy=throwaway_ca.POLICY_SWL, san="DNS:swl.ham")
