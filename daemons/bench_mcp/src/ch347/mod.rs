@@ -205,7 +205,7 @@ pub const SPECS: &[Spec] = &[
         name: "bench_ch347_spi_transfer",
         tier: Tier::ReadConfig,
         desc: "CH347 SPI master (needs mode M1: switch 1 OFF, switch 2 ON, then replug; otherwise the answer is the operator instruction): chip select `cs` low, sends `tx_hex` (at most 4096 bytes), reads `rx_len` bytes (0 to 65536), chip select high again even on error. SPI `mode` 0 to 3 (default 0), `clock_div` 0 to 7 (default 4; higher is slower). SPI header pins: VCC SDO SCK CS1 / GND SDI CS0 NC. Example: JEDEC id of a flash chip is tx_hex 9f, rx_len 3. Never connect a radio.",
-        props: r#"{"instrument":{"type":"string"},"tx_hex":{"type":"string","description":"bytes to send, hex, default none"},"rx_len":{"type":"integer","description":"bytes to read after sending, 0 to 65536, default 0"},"cs":{"type":"integer","description":"chip select 0 or 1, default 0"},"mode":{"type":"integer","description":"SPI mode 0 to 3, default 0"},"clock_div":{"type":"integer","description":"clock divisor code 0 to 7, default 4"}}"#,
+        props: r#"{"instrument":{"type":"string"},"tx_hex":{"type":"string","description":"bytes to send, hex, default none"},"rx_len":{"type":"integer","description":"bytes to read after sending, 0 to 65536, default 0"},"full_duplex":{"type":"boolean","description":"true: clock tx_hex out and return the bytes received at the same time (MISO), instead of send then read; no rx_len"},"cs":{"type":"integer","description":"chip select 0 or 1, default 0"},"mode":{"type":"integer","description":"SPI mode 0 to 3, default 0"},"clock_div":{"type":"integer","description":"clock divisor code 0 to 7, default 4"}}"#,
         required: &[],
     },
     Spec {
@@ -505,6 +505,30 @@ pub fn uart_transact(r: &Roots, args: &Value) -> Result<Value, String> {
     }))
 }
 
+/// An argument the tool does not have is an error, never a silent no-op (a misspelt `tx_hex` once sent nothing).
+fn unknown_args(spec: &Spec, args: &Value) -> Result<(), String> {
+    // [@ANCHOR: ch347_unknown_args]
+    let Some(o) = args.as_object() else {
+        return Ok(());
+    };
+    let known: Value = serde_json::from_str(spec.props).unwrap_or_default();
+    let bad: Vec<&String> = o
+        .keys()
+        .filter(|k| known.get(k.as_str()).is_none())
+        .collect();
+    if bad.is_empty() {
+        return Ok(());
+    }
+    let names: Vec<&str> = known
+        .as_object()
+        .map(|m| m.keys().map(|k| k.as_str()).collect())
+        .unwrap_or_default();
+    Err(format!(
+        "unknown argument(s) {bad:?} for {}; its arguments are {names:?}",
+        spec.name
+    ))
+}
+
 pub fn call(insts: &[Instrument], name: &str, args: &Value) -> Result<Value, String> {
     call_with(&real_roots(), &vendor::open_usb, insts, name, args)
 }
@@ -563,8 +587,21 @@ fn spi(r: &Roots, ov: &vendor::OpenVendor, args: &Value) -> Result<Value, String
     };
     let tx = opt_hex(args, "tx_hex", 4096)?;
     let rx_len = int(args, "rx_len", 0, 0, 65536)? as usize;
+    let duplex = match args.get("full_duplex") {
+        None | Some(Value::Null) => false,
+        Some(Value::Bool(b)) => *b,
+        Some(_) => return Err("full_duplex must be true or false".into()),
+    };
+    if tx.is_empty() && rx_len == 0 {
+        return Err(
+            "nothing to do: give tx_hex (bytes to send) and/or rx_len (bytes to read)".into(),
+        );
+    }
+    if duplex && (tx.is_empty() || rx_len != 0) {
+        return Err("full_duplex needs tx_hex and no rx_len: it returns one received byte for each byte sent".into());
+    }
     let mut v = open_vendor(r, ov)?;
-    let rx = vendor::spi_transfer(v.as_mut(), &cfg, &tx, rx_len)?;
+    let rx = vendor::spi_transfer(v.as_mut(), &cfg, &tx, rx_len, duplex)?;
     Ok(
         json!({"tx_bytes": tx.len(), "rx_bytes": rx.len(), "rx_hex": hexs(&rx), "cs": cfg.cs, "mode": cfg.mode, "clock_div": cfg.div}),
     )
@@ -583,7 +620,7 @@ fn i2c(r: &Roots, ov: &vendor::OpenVendor, name: &str, args: &Value) -> Result<V
             let mut v = open_vendor(r, ov)?;
             let found = vendor::i2c_scan(v.as_mut(), speed)?;
             Ok(
-                json!({"addresses": found, "addresses_hex": found.iter().map(|a| format!("0x{a:02x}")).collect::<Vec<_>>(), "verified_on_hardware": false}),
+                json!({"addresses": found, "addresses_hex": found.iter().map(|a| format!("0x{a:02x}")).collect::<Vec<_>>()}),
             )
         }
         "bench_ch347_i2c_read" => {
@@ -594,12 +631,7 @@ fn i2c(r: &Roots, ov: &vendor::OpenVendor, name: &str, args: &Value) -> Result<V
             }
             let reg = opt_hex(args, "reg_hex", 4)?;
             let mut v = open_vendor(r, ov)?;
-            if !reg.is_empty() && !vendor::i2c_write(v.as_mut(), speed, addr, &reg)? {
-                return Ok(
-                    json!({"acknowledged": false, "note": "the register write was not acknowledged"}),
-                );
-            }
-            match vendor::i2c_read(v.as_mut(), speed, addr, n)? {
+            match vendor::i2c_read(v.as_mut(), speed, addr, &reg, n)? {
                 Some(d) => {
                     Ok(json!({"acknowledged": true, "rx_hex": hexs(&d), "rx_bytes": d.len()}))
                 }
@@ -641,6 +673,10 @@ pub fn call_with(
             spec.tier, inst.name, inst.tier
         ));
     }
+    unknown_args(spec, args)?;
+    // One adapter conversation at a time in this process (module tools are not serialized by the server).
+    static BUSY: std::sync::Mutex<()> = std::sync::Mutex::new(());
+    let _held = BUSY.lock().unwrap_or_else(|e| e.into_inner());
     match name {
         "bench_ch347_status" => status(r, args),
         "bench_ch347_uart_transact" => uart_transact(r, args),

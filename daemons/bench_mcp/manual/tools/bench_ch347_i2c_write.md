@@ -5,12 +5,12 @@ see_also: [instruments/ch347/spi-i2c, instruments/ch347/overview]
 tools: [bench_ch347_i2c_write]
 instrument: ch347
 tier: read_config
-verified: fixtures only
+verified: measured on the unit (Waveshare USB TO UART/I2C/SPI/JTAG board, CH347T, switches in M1, bcdDevice 4.41), 2026-12-04
 ---
 
 # bench_ch347_i2c_write
 
-Writes `data_hex`. NOT verified on the unit.
+Writes `data_hex`. Only the not-acknowledged path is measured on the unit.
 
 ## Arguments
 
@@ -27,3 +27,7 @@ Returns `acknowledged` and `tx_bytes`.
 ## Example
 
 `{"addr":80,"data_hex":"0011"}` returns `{"acknowledged":true,"tx_bytes":2}` (simulated).
+
+## What was measured
+
+Measured on the unit with nothing wired: an absent device gives `acknowledged: false`. A write to a present device was not measured.

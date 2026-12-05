@@ -5,7 +5,7 @@ see_also: [instruments/ch347/spi-i2c, instruments/ch347/overview]
 tools: [bench_ch347_i2c_scan]
 instrument: ch347
 tier: read_config
-verified: fixtures only
+verified: measured on the unit (Waveshare USB TO UART/I2C/SPI/JTAG board, CH347T, switches in M1, bcdDevice 4.41), 2026-12-04
 ---
 
 # bench_ch347_i2c_scan
@@ -27,3 +27,7 @@ Returns `addresses` (numbers), `addresses_hex` and `verified_on_hardware`.
 ## Example
 
 `{}` returns `{"addresses_hex":["0x50"], ...}` (simulated device).
+
+## What was measured
+
+Measured on the unit with nothing wired: the scan completed and found no address (every address byte got the not-acknowledged answer). The acknowledged answer (a device present) was not measured; the simulated chip in the tests uses the same layout.
