@@ -1,0 +1,143 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+import importlib.util
+import os
+import pathlib
+import shutil
+import subprocess
+import tempfile
+import unittest
+
+HERE = pathlib.Path(__file__).resolve().parents[1]
+spec = importlib.util.spec_from_file_location("build_repo", HERE / "build_repo.py")
+br = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(br)
+
+INDEX = "".join('<a href="%s/">x</a>' % v for v in (
+    "23.05.6", "24.10.0-rc1", "24.10.6", "24.10.7", "25.12.0-rc5", "25.12.5", "25.12.6", "snapshots"))
+
+
+def tools_dir():
+    for p in ("/home/bruce/agent_work/tools/openwrt-sdk",):
+        for sdk in pathlib.Path(p).glob("openwrt-sdk-*"):
+            if (sdk / "staging_dir/host/bin/apk").exists():
+                return sdk
+    return None
+
+
+class Discovery(unittest.TestCase):
+    # Tests [@ANCHOR: wrt_repo:current_releases]
+    def test_newest_two_series_latest_service_release_no_rc(self):
+        self.assertEqual(br.current_releases(INDEX), {"24.10": "24.10.7", "25.12": "25.12.6"})
+
+    def test_formats(self):
+        self.assertEqual(br.package_format("25.12.6"), "apk")
+        self.assertEqual(br.package_format("24.10.7"), "ipk")
+
+    # Tests [@ANCHOR: wrt_repo:aredn_releases]
+    def test_aredn_releases_crawled(self):
+        pages = {
+            br.AREDN: '<a href="../">..</a><a href="4/">4</a>',
+            br.AREDN + "4/": '<a href="26/">26</a>',
+            br.AREDN + "4/26/": '<a href="../">..</a><a href="4.26.10.0/">a</a><a href="4.26.7.0/">b</a>',
+        }
+        self.assertEqual(br.aredn_releases(pages.__getitem__), ["4.26.7.0", "4.26.10.0"])
+
+
+class Packages(unittest.TestCase):
+    # Tests [@ANCHOR: wrt_repo:packages]
+    def test_real_tree_lists_arch_independent_and_reports_compiled(self):
+        built, skipped = br.package_names(str(HERE.parent))
+        self.assertIn("hams-node", built)
+        self.assertIn("hams-node-fw", built)
+        self.assertIn("ham-proxy", skipped)
+        self.assertNotIn("ham-proxy", built)
+
+
+class Missing(unittest.TestCase):
+    # Tests [@ANCHOR: wrt_repo:missing]
+    def test_reports_packages_without_a_built_file(self):
+        with tempfile.TemporaryDirectory() as d:
+            (pathlib.Path(d) / "hams-node-0.1.0-r1.apk").write_text("x")
+            (pathlib.Path(d) / "hams-node-fw_0.1.0-r1_all.ipk").write_text("x")
+            self.assertEqual(br.missing(d, ["hams-node", "hams-node-fw", "luci-app-hams-node"]), ["luci-app-hams-node"])
+
+
+class Plan(unittest.TestCase):
+    # Tests [@ANCHOR: wrt_repo:plan]
+    def test_new_release_or_changed_sources_trigger_a_build_without_a_human(self):
+        rels = {"24.10": "24.10.7", "25.12": "25.12.6"}
+        state = {"openwrt": {"24.10": {"release": "24.10.7", "tree": "t"}, "25.12": {"release": "25.12.5", "tree": "t"}},
+                 "aredn": {"4.26.10.0/x86-64": {"tree": "t"}}}
+        wrt, aredn = br.plan(state, rels, "t", ["4.26.10.0", "4.27.0.0"])
+        self.assertEqual(wrt, ["25.12"])  # service release 25.12.6 is new
+        self.assertNotIn(("4.26.10.0", "x86-64"), aredn)
+        self.assertIn(("4.26.10.0", "ath79-generic"), aredn)
+        self.assertEqual([t for r, t in aredn if r == "4.27.0.0"], list(br.AREDN_TARGETS))  # new AREDN release: all targets
+        wrt, aredn = br.plan(state, rels, "changed", ["4.26.10.0"])
+        self.assertEqual(wrt, ["24.10", "25.12"])  # a merge touching the packages rebuilds everything
+        self.assertEqual(len(aredn), len(br.AREDN_TARGETS))
+
+    def test_tree_id_changes_with_content(self):
+        with tempfile.TemporaryDirectory() as d:
+            (pathlib.Path(d) / "a").write_text("1")
+            a = br.tree_id(d)
+            (pathlib.Path(d) / "a").write_text("2")
+            self.assertNotEqual(a, br.tree_id(d))
+
+
+@unittest.skipUnless(tools_dir(), "needs an unpacked OpenWrt SDK for apk and usign")
+class Publish(unittest.TestCase):
+    def setUp(self):
+        t = tempfile.TemporaryDirectory()
+        self.addCleanup(t.cleanup)
+        self.root = pathlib.Path(t.name)
+        sdk = tools_dir()
+        self.tools = self.root / "tools"
+        br.copy_tools(str(sdk), str(self.tools))
+        self.apk_key = self.root / "k.pem"
+        subprocess.run(["openssl", "ecparam", "-name", "prime256v1", "-genkey", "-noout", "-out", str(self.apk_key)], check=True)
+        self.us = self.root / "u.sec"
+        subprocess.run([str(self.tools / "bin/usign"), "-G", "-c", "t", "-s", str(self.us), "-p", str(self.us) + ".pub"], check=True)
+
+    # Tests [@ANCHOR: wrt_repo:coverage]
+    def test_apk_feed_is_signed_and_covered(self):
+        built = self.root / "built"
+        src = self.root / "src/usr/bin"
+        src.mkdir(parents=True)
+        (src / "x").write_text("#!/bin/sh\n")
+        built.mkdir()
+        subprocess.run([str(self.tools / "bin/apk"), "mkpkg", "--info", "name:hams-t", "--info", "version:1-r1", "--info", "arch:noarch",
+                        "--info", "description:t", "--info", "license:GPL-2.0-or-later", "--files", str(self.root / "src"),
+                        "--output", str(built / "hams-t-1-r1.apk")], check=True, capture_output=True)
+        out = self.root / "out"
+        br.publish_feed("apk", str(built), str(out / "openwrt/25.12/x86_64"), str(self.tools), str(self.apk_key), str(self.us))
+        cov = br.coverage(str(out))
+        self.assertEqual(cov["openwrt/25.12/x86_64"], {"packages": ["hams-t-1-r1.apk"], "indexed": True})
+
+    # Tests [@ANCHOR: wrt_repo:ipk_index]
+    def test_ipk_feed_has_a_signature_that_usign_verifies(self):
+        built = self.root / "built"
+        built.mkdir()
+        # a minimal ipk: ar of debian-binary, control.tar.gz, data.tar.gz
+        w = self.root / "w"
+        (w / "c").mkdir(parents=True)
+        (w / "d").mkdir()
+        (w / "c/control").write_text("Package: hams-t\nVersion: 1-1\nArchitecture: all\nDescription: t\n")
+        (w / "debian-binary").write_text("2.0\n")
+        subprocess.run(["tar", "czf", "control.tar.gz", "-C", "c", "."], cwd=w, check=True)
+        subprocess.run(["tar", "czf", "data.tar.gz", "-C", "d", "."], cwd=w, check=True)
+        subprocess.run(["tar", "czf", str(built / "hams-t_1-1_all.ipk"), "./debian-binary", "./control.tar.gz", "./data.tar.gz"], cwd=w, check=True)
+        out = self.root / "o24"
+        br.publish_feed("ipk", str(built), str(out), str(self.tools), str(self.apk_key), str(self.us))
+        self.assertIn(b"Package: hams-t", (out / "Packages").read_bytes())
+        ok = subprocess.run([str(self.tools / "bin/usign"), "-V", "-m", str(out / "Packages"), "-p", str(self.us) + ".pub",
+                             "-x", str(out / "Packages.sig")], capture_output=True)
+        self.assertEqual(ok.returncode, 0, ok.stderr)
+        (out / "Packages").write_bytes((out / "Packages").read_bytes() + b"x")
+        bad = subprocess.run([str(self.tools / "bin/usign"), "-V", "-m", str(out / "Packages"), "-p", str(self.us) + ".pub",
+                              "-x", str(out / "Packages.sig")], capture_output=True)
+        self.assertNotEqual(bad.returncode, 0)
+
+
+if __name__ == "__main__":
+    unittest.main()
