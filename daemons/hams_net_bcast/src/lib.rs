@@ -6,6 +6,7 @@
 
 pub mod hosts;
 pub mod rank;
+pub mod store;
 
 use p256::ecdsa::signature::Verifier;
 use p256::ecdsa::{Signature, VerifyingKey};
