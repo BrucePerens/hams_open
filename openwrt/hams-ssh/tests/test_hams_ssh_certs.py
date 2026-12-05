@@ -122,9 +122,32 @@ class CertScript(unittest.TestCase):
         self.ca.revoke(cert)
         self.server(crl=self.ca.crl("later.pem"))
         self.assertEqual(self.keys("k6bp"), [])
-        (self.cache / cert.name).unlink()
+
+    def test_removed_certificate_loses_its_line_while_another_remains(self):
+        gone, _ = self.ca.issue("k6bp", callsign="K6BP")
+        kept, _ = self.ca.issue("w1aw", callsign="W1AW")
+        self.cache_cert(gone)
+        self.cache_cert(kept)
+        self.server()
+        (self.cache / gone.name).unlink()
         self.server()
         self.assertEqual(self.keys("k6bp"), [])
+        self.assertEqual(len(self.keys("w1aw")), 1)
+
+    def test_empty_or_unparsable_cache_keeps_the_last_good_files(self):
+        cert, _ = self.ca.issue("k6bp", callsign="K6BP")
+        self.cache_cert(cert)
+        self.server()
+        self.client()
+        keys_before, known_before = self.keys("k6bp"), self.known()
+        (self.cache / cert.name).unlink()
+        for label in ("empty", "garbage"):
+            if label == "garbage":
+                (self.cache / "bad.pem").write_text("not a certificate\n")
+            for result in (self.server(), self.client()):
+                self.assertIn("keeping", result.stderr, label)
+            self.assertEqual(self.keys("k6bp"), keys_before, label)
+            self.assertEqual(self.known(), known_before, label)
 
     def test_missing_crl_leaves_the_files_alone(self):
         cert, _ = self.ca.issue("k6bp", callsign="K6BP")

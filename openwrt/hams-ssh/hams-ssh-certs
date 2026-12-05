@@ -72,6 +72,13 @@ check() {
 	return 0
 }
 
+# An empty or unparsable cache (a bad fetch) keeps the last good files instead of wiping every login.
+parsed=0
+for f in "$cache"/*.pem; do
+	[ -f "$f" ] && openssl x509 -in "$f" -noout 2>/dev/null && parsed=1 && break
+done
+[ "$parsed" = 1 ] || { echo "hams-ssh-certs: warning: no parsable certificate in $cache, keeping the existing authorized_keys and known_hosts" >&2; exit 1; }
+
 : > "$tmp/accounts"
 for f in "$cache"/*.pem; do
 	[ -f "$f" ] || continue
