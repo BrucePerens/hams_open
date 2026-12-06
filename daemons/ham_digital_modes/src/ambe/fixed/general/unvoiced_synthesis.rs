@@ -425,7 +425,7 @@ mod tests {
         // 56 unvoiced harmonics at omega0 = 0.3 rad put the top band edges well past bin 128
         // (the float twin clamps them; this one used to index `uw` at 256 and panic).
         let noise = NoiseState::new();
-        let omega0_q32 = (0.3f64 * (1u64 << 32) as f64).round() as i64;
+        let omega0_q32 = 1_288_490_189; // 0.3 rad in Q32, rounded
         let voiced = vec![false; 56];
         let amplitudes = vec![65536i32; 56];
         let mut state = UnvoicedState::new();
