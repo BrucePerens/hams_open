@@ -14,6 +14,7 @@ root = sys.argv[1] + "/lib/ft8/"
 
 def block(text, name):
     m = re.search(r"data\s+" + name + r"\s*/(.*?)/\s*(?:\n\s*\n|\n[a-z])", text, re.S | re.I)
+    assert m is not None, name
     body = re.sub(r"!.*", "", m.group(1))
     return [int(x) for x in re.findall(r"-?\d+", body.replace("&", " "))]
 
