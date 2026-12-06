@@ -799,3 +799,33 @@ fn a_session_found_by_the_500_hz_call_runs_on_the_500_hz_floor() {
     s.floor = Mode::Mfsk;
     assert_eq!(s.disc_interval(), 18_000);
 }
+
+// Tests [@ANCHOR: mercury_session_rivals]
+// Tests [@ANCHOR: mercury_session_rivals_heard]
+// Tests [@ANCHOR: mercury_session_rivals_seen]
+// Tests [@ANCHOR: mercury_session_rival_hold]
+// Tests [@ANCHOR: mercury_session_rival_spread]
+#[test]
+fn a_rival_call_holds_ours_for_the_hold_time_and_a_spread() {
+    let mut s = Session::new(1);
+    s.local = "K6BP".into();
+    s.remote = "W1AW".into();
+    s.started = 1000;
+    let (me, them, third) = (
+        callsign_crc("K6BP"),
+        callsign_crc("W1AW"),
+        callsign_crc("N0XYZ"),
+    );
+    assert_eq!(s.rival_hold(2000), None);
+    // a third station calls W1AW at 5000
+    s.rivals.heard(false, them, third, 5000);
+    assert_eq!(s.rivals.seen(them), 5000);
+    assert_eq!(s.rivals.seen(me), 0);
+    let until = s.rival_hold(5100).unwrap();
+    assert!(s.rival_spread() <= RIVAL_SPREAD_MS);
+    assert_eq!(until, 5000 + RIVAL_HOLD_MS + s.rival_spread());
+    assert_eq!(s.rival_hold(until), None);
+    // the hold never runs past the cap into the call
+    s.rivals.heard(false, them, third, 5000 + RIVAL_MAX_MS * 2);
+    assert!(s.rival_hold(5100 + RIVAL_MAX_MS * 2).is_none());
+}

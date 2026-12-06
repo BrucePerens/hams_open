@@ -53,6 +53,7 @@ struct Rivals {
 }
 
 impl Rivals {
+    // [@ANCHOR: mercury_session_rivals_heard]
     /// Remember a frame heard at `now`; the oldest row goes when a new exchange needs its place.
     fn heard(&mut self, accept: bool, called: u16, caller: u16, now: u64) {
         let mut found = None;
@@ -83,6 +84,7 @@ impl Rivals {
         r.last = now;
     }
 
+    // [@ANCHOR: mercury_session_rivals_seen]
     /// The latest proof that the station with this check is taking another caller (0: none): its own exchange (it ACCEPTs, CALLs or
     /// is ACCEPTed) at its latest frame, or a third station's CALL to it at the first CALL of that run.
     fn seen(&self, crc: u16) -> u64 {

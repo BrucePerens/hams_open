@@ -902,3 +902,7 @@ Answer the caller both ways: my poll for its round, then my own round, in one ke
 The callee's probe watch fired: no round came on the level my poll asked for.
 
 
+
+## `s_probe_want` [@ANCHOR: mercury_arq_s_probe_want] [@ANCHOR: mercury_arq_no_marginal_probe]
+
+What the callee takes the peer's next message to be (what it said, or with nothing said as long as its last one); `no_marginal_probe` uses it to keep the callee off a level whose round would be marginal at the peer's reported SNR.
