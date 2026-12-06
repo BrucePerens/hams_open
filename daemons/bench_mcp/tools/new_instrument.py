@@ -72,17 +72,18 @@ def main(argv):
             "choose the vendor or model name"
         )
     table = names(word)
-    for src, dst in plan(word):
+    pages = ROOT / "manual/tools"
+    hil = ROOT / "tests/hil_example.rs"
+    new_pages = [pages / renamed(p.name, table) for p in sorted(pages.glob("bench_example_*.md"))]
+    for dst in [d for _, d in plan(word)] + new_pages + [ROOT / f"tests/hil_{word}.rs"]:
         if dst.exists():
             sys.exit(f"{dst} exists; nothing was copied")
     for src, dst in plan(word):
         copy_tree(src, dst, table)
-    pages = ROOT / "manual/tools"
     for page in sorted(pages.glob("bench_example_*.md")):
         text = renamed(page.read_text("utf-8"), table)
         out = pages / renamed(page.name, table)
         out.write_text(text, encoding="utf-8")
-    hil = ROOT / "tests/hil_example.rs"
     if hil.exists():
         text = renamed(hil.read_text("utf-8"), table)
         target = ROOT / f"tests/hil_{word}.rs"
