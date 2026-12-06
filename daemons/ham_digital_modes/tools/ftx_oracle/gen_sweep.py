@@ -61,14 +61,14 @@ for c in ("PJ4/KA1ABC", "G4ABC/QRP", "VE3/W9XYZ", "3DA0XY", "TEST/ABC", "KH1/KH7
         M.append(f"{c} <K1ABC> {t}".strip())
     M.append(f"CQ {c}")
 # EU VHF: serial edges, R prefix, grid edges
-for s in (1, 2, 1000, 2047, 2048, 4095, 4096):
-    M.append(f"<PA3XYZ> <G4ABC/P> 52{s:04d} JO22AA")
-    M.append(f"<PA3XYZ> <G4ABC/P> R 59{s:04d} IO91NP")
+for serial in (1, 2, 1000, 2047, 2048, 4095, 4096):
+    M.append(f"<PA3XYZ> <G4ABC/P> 52{serial:04d} JO22AA")
+    M.append(f"<PA3XYZ> <G4ABC/P> R 59{serial:04d} IO91NP")
 for g in ("AA00AA", "RR99XX", "JN58TD", "FN31PR"):
     M.append(f"<K1ABC> <W9XYZ> 570001 {g}")
-for m in M:
-    r = subprocess.run([sys.argv[1], m], capture_output=True, text=True).stdout.split("\n")
-    sent = r[0]
-    if sent.replace("<", "").replace(">", "") != m.replace("<", "").replace(">", "") and "<" not in m:  # the oracle cut the text to free text: not the message asked for
+for msg in M:
+    out = subprocess.run([sys.argv[1], msg], capture_output=True, text=True).stdout.split("\n")
+    sent = out[0]
+    if sent.replace("<", "").replace(">", "") != msg.replace("<", "").replace(">", "") and "<" not in msg:  # the oracle cut the text to free text: not the message asked for
         sent = "*** bad message ***"
-    print(f"{m}|{sent}|{r[1]}")
+    print(f"{msg}|{sent}|{out[1]}")
