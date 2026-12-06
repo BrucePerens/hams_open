@@ -78,10 +78,25 @@ fn read_wav(path: &Path) -> Vec<f32> {
         .collect()
 }
 
-fn tmp(tag: &str) -> PathBuf {
+/// A scratch directory that removes itself, also when the test fails.
+struct Scratch(PathBuf);
+impl std::ops::Deref for Scratch {
+    type Target = std::path::Path;
+    fn deref(&self) -> &std::path::Path {
+        &self.0
+    }
+}
+impl Drop for Scratch {
+    fn drop(&mut self) {
+        drop(std::fs::remove_dir_all(&self.0));
+    }
+}
+
+fn tmp(tag: &str) -> Scratch {
+    // temp-dir-helper: Scratch's Drop removes the whole tree
     let d = std::env::temp_dir().join(format!("jtty_oracle_{tag}_{}", std::process::id()));
     std::fs::create_dir_all(&d).unwrap();
-    d
+    Scratch(d)
 }
 
 #[test]
@@ -160,7 +175,7 @@ fn wsjtx_audio_is_decoded_by_us() {
             &dir,
             "sjtty",
             &[msg, "1700", "0.0", "0.5", "1", "384", "1", "-5"],
-            Some(&work),
+            Some(&*work),
         );
         let x = read_wav(&work.join("000000_000001.wav"));
         let d = decode(&x, 200.0, 2800.0);

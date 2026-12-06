@@ -5,11 +5,26 @@ use hams_net_bcast::store::*;
 use std::fs;
 use std::process::Command;
 
-fn tmp(tag: &str) -> std::path::PathBuf {
+/// A scratch directory that removes itself, also when the test fails.
+struct Scratch(std::path::PathBuf);
+impl std::ops::Deref for Scratch {
+    type Target = std::path::Path;
+    fn deref(&self) -> &std::path::Path {
+        &self.0
+    }
+}
+impl Drop for Scratch {
+    fn drop(&mut self) {
+        drop(std::fs::remove_dir_all(&self.0));
+    }
+}
+
+fn tmp(tag: &str) -> Scratch {
+    // temp-dir-helper: Scratch's Drop removes the whole tree
     let d = std::env::temp_dir().join(format!("nodehosts-{tag}-{}", std::process::id()));
     let _ = fs::remove_dir_all(&d);
     fs::create_dir_all(&d).unwrap();
-    d
+    Scratch(d)
 }
 
 const BABEL: &str = "add route a prefix 10.0.0.2/32 installed yes metric 128 table 20 if br-fast\nadd route b prefix 10.0.0.1/32 installed yes metric 600 table 20 if br-fast\n";
