@@ -172,6 +172,17 @@ parity-check graph) and `mercury_nav_tones.txt` (the twelve NAV tone lists) hold
 (Rhizomatica, GPL-3.0; `modem/mfsk/mfsk_ldpc_8_16.c` table `C_8_16` and `modem/mfsk/mfsk.c` `mfsk_nav_tones`). They are not
 copyrightable under 17 U.S.C. 102(b); to the extent any copyright applies, they are licensed AGPL-3.0-or-later.
 
+## HF propagation engines (`engines/`, 2026-12-06)
+
+Vendored with Bruce's approval of 2026-12-05; both are run by our own server code as separate programs. Details and
+upstream commits in `engines/README.md`.
+
+| Component | Where | License | Notes |
+|---|---|---|---|
+| VOACAP (NTIA/ITS), the `voacapl` GCC port | `engines/voacapl/` | US-government work (NTIA/ITS notice in `COPYING`: no objection to use for any purpose; keep the disclaimer text) | Watson's port changes are CC0 (`COPYING`). Coefficient and data files under `itshfbc/` fall under the same notice (`debian/copyright`, `Files: *`). Running it as a commercial service is allowed. |
+| `dst2csv.f90`, `dst2ascii.f90` | `engines/voacapl/voacapl/itshfbc/bin/dst/` | GPL-3.0 | Output converters, not the engine; unmodified source kept. The build script builds them with the rest; the daemon does not run them. |
+| ITURHFProp, P.533, P.372 and the P.1239 / ionospheric data | `engines/iturhfprop/` | ITU-R Study Group 3 terms: usable by implementers "free from any copyright assertions", provided as is (`iturhfprop/README.upstream.md`, end of file) | No licence file and no non-commercial clause; the data files have no separate terms. |
+
 ## Unlabeled files
 
 Just under half of this repo's Python files (226 of 461) carry no `SPDX-License-Identifier` at
