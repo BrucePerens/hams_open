@@ -7,7 +7,7 @@ license = "AGPL-3.0-or-later"
 
 [dependencies]
 # The Codec2 port lives in its own LGPL-2.1-only crate; re-exported from lib.rs.
-ham_codec2 = { path = "../ham_codec2", default-features = false }
+ham_codec2 = { path = "../ham_codec2", version = "0.1.0", default-features = false }
 # For erf() in ft8.rs's GFSK transmit waveform synthesis (see
 # docs/references/FT8_FT4_GFSK_WAVEFORM_SPEC.md) -- Rust's std never
 # stabilized erf, and this needs to be accurate (it directly shapes a
