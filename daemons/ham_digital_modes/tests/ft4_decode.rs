@@ -200,3 +200,32 @@ fn a_reversed_or_non_finite_frequency_range_finds_nothing() {
         assert!(ft4_rx::decode(&x, lo, hi).is_empty(), "{lo} {hi}");
     }
 }
+
+/// A lone signal at -15 dB is at the edge of belief propagation (about 4 in 10 decode); the
+/// ordered-statistics fallback decodes about 6 in 10, and noise alone still gives nothing.
+#[test]
+// Tests [@ANCHOR: ftx_osd_decode]
+// Tests [@ANCHOR: ftx_rx_mode_struct]
+fn lone_signals_at_minus_15_db_decode_beyond_belief_propagation() {
+    let m = "CQ K1ABC FN42";
+    let mut ok = 0;
+    for t in 0..30u64 {
+        let f0 = 800.0 + t as f64 * 13.7;
+        let mut sd = t * 7919 + 3;
+        let w = ft4::synthesize(m, f0).unwrap();
+        let mut x = noise(90000, &mut sd);
+        let amp = (2.0 * 2500.0 / 6000.0f64).sqrt() * 10f64.powf(-15.0 / 20.0);
+        let s0 = 6000 + (t as usize * 37) % 3000;
+        for (i, v) in w.iter().enumerate() {
+            x[s0 + i] += (*v as f64 * amp) as f32;
+        }
+        let d = ft4_rx::decode(&x, f0 - 8.0, f0 + 8.0);
+        ok += d.iter().any(|g| g.text == m) as u32;
+        assert!(d.iter().all(|g| g.text == m), "false decode {d:?}");
+    }
+    assert!(ok >= 16, "{ok}/30");
+    for t in 0..4u64 {
+        let mut sd = t + 99;
+        assert!(ft4_rx::decode(&noise(90000, &mut sd), 300.0, 3000.0).is_empty());
+    }
+}
