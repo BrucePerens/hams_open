@@ -119,7 +119,7 @@ pub fn tbcc_decode(metric: &[[f64; 4]; INFO_BITS], list: usize) -> Vec<u64> {
         }
     }
     let mut ends: Vec<usize> = (0..NS).collect();
-    ends.sort_by(|a, b| score[*b].partial_cmp(&score[*a]).unwrap());
+    ends.sort_by(|a, b| score[*b].total_cmp(&score[*a]));
     ends.iter()
         .take(list)
         .map(|&end| {
@@ -171,7 +171,7 @@ pub fn decode_frame_at(
             let enc = wire::tbcc_encode(info);
             let agree = (0..INFO_BITS)
                 .filter(|&t| {
-                    (0..4).max_by(|a, b| metric[t][*a].partial_cmp(&metric[t][*b]).unwrap())
+                    (0..4).max_by(|a, b| metric[t][*a].total_cmp(&metric[t][*b]))
                         == Some(enc[t] as usize)
                 })
                 .count();
@@ -252,7 +252,7 @@ fn coarse_candidates(x: &[f32], f_lo: f64, f_hi: f64) -> Vec<(i64, f64, f64)> {
             }
         }
     }
-    scores.sort_by(|a, b| b.0.partial_cmp(&a.0).unwrap());
+    scores.sort_by(|a, b| b.0.total_cmp(&a.0));
     scores
         .into_iter()
         .take(60)
@@ -335,7 +335,7 @@ pub fn decode_frames(x: &[f32], f_lo: f64, f_hi: f64) -> Vec<FrameDecode> {
             }
         }
     }
-    found.sort_by(|a, b| a.start.partial_cmp(&b.start).unwrap());
+    found.sort_by(|a, b| a.start.total_cmp(&b.start));
     found
 }
 
@@ -346,7 +346,7 @@ pub fn group_messages(frames: &[FrameDecode]) -> Vec<MessageDecode> {
     let ft = FRAME_SAMPLES as f64 / SAMPLE_RATE as f64;
     let mut chains: Vec<Vec<&FrameDecode>> = Vec::new();
     let mut sorted: Vec<&FrameDecode> = frames.iter().collect();
-    sorted.sort_by(|a, b| a.start.partial_cmp(&b.start).unwrap());
+    sorted.sort_by(|a, b| a.start.total_cmp(&b.start));
     for f in sorted {
         let slot = chains.iter_mut().find(|c| {
             let l = c.last().unwrap();
@@ -370,12 +370,7 @@ pub fn group_messages(frames: &[FrameDecode]) -> Vec<MessageDecode> {
             }
         })
         .collect();
-    out.sort_by(|a, b| {
-        a.start
-            .partial_cmp(&b.start)
-            .unwrap()
-            .then(a.freq.partial_cmp(&b.freq).unwrap())
-    });
+    out.sort_by(|a, b| a.start.total_cmp(&b.start).then(a.freq.total_cmp(&b.freq)));
     out
 }
 
