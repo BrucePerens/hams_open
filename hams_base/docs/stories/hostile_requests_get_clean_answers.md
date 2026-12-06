@@ -107,6 +107,14 @@ as in `<int(max=9999999999):timestamp>`. Test: `tests/test_bounded_int_converter
 
 The constructor of the `<int:x>` route converter. Arguments: the URL `map` and core's own `fixed_digits`, `min`, `max` and `signed`, with the defaults changed so that the range is -2147483647 to 2147483647 (the largest database id) instead of unbounded. It passes them straight to core's signed integer converter and returns nothing. A route that needs a bigger number overrides `max`, as in `<int(max=9999999999):timestamp>`. Test: `test_03_a_route_can_raise_the_limit`.
 
+### `BoundedIntConverter.to_python(value)` [@ANCHOR: hams_base:bounded_int_converter_to_python]
+
+Core's conversion, except that a number with more digits than Python's `int()` accepts (4300; `ValueError` there answered 500 on every `<int:x>` route) does not match the route: a plain 404. Test: `test_04_a_number_past_the_python_digit_limit_is_a_404_not_an_error`.
+
+### `ir.http._unslug(value)` [@ANCHOR: hams_base:unslug_digit_limit]
+
+Core's split of `name-123` into slug and id, except that a trailing number of more than 4300 digits answers `(None, None)` instead of raising `ValueError`. The website menu runs it on the last segment of the requested URL while rendering the 404 page, so a 5000-digit id in a URL (`/my/site/x/page/99...9`) turned the 404 into a 500. Test: `test_05_unslug_of_thousands_of_digits_is_not_an_error`.
+
 ### `_has_dot_segment(path)` [@ANCHOR: hams_base:has_dot_segment]
 
 Module-level function in `hams_base/models/ir_http.py`. `path` is the path part of a URL (`str`). Returns `True` when Odoo's
