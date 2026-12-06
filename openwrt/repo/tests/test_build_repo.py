@@ -50,8 +50,32 @@ class Packages(unittest.TestCase):
         built, skipped = br.package_names(str(HERE.parent))
         self.assertIn("hams-node", built)
         self.assertIn("hams-node-fw", built)
-        self.assertIn("ham-proxy", skipped)
         self.assertNotIn("ham-proxy", built)
+        self.assertIn("ham-proxy", skipped)
+
+
+class PerArch(unittest.TestCase):
+    # Tests [@ANCHOR: wrt_repo:compiled_packages]
+    def test_real_tree_lists_the_per_arch_packages_with_their_real_names(self):
+        self.assertEqual(br.compiled_packages(str(HERE.parent)),
+                         {"ham-proxy": ["ham-proxy"], "hams-node-hosts": ["hams-node-hosts"], "hams-ssh": ["hams-dropbear"]})
+
+    # Tests [@ANCHOR: wrt_repo:rust_triple]
+    def test_every_openwrt_package_arch_maps_to_a_musl_target_or_none(self):
+        want = {"aarch64_cortex-a53": "aarch64-unknown-linux-musl", "x86_64": "x86_64-unknown-linux-musl",
+                "arm_cortex-a7": "armv7-unknown-linux-musleabi", "arm_cortex-a9_neon": "armv7-unknown-linux-musleabihf",
+                "arm_arm1176jzf-s_vfp": "arm-unknown-linux-musleabihf", "arm_xscale": "armv5te-unknown-linux-musleabi",
+                "mipsel_24kc": "mipsel-unknown-linux-musl", "mips_24kc": "mips-unknown-linux-musl",
+                "mips64el_mips64r2": "mips64el-unknown-linux-muslabi64", "powerpc_8548": "powerpc-unknown-linux-musl",
+                "riscv64_generic": "riscv64gc-unknown-linux-musl", "i386_pentium4": "i686-unknown-linux-musl",
+                "armeb_xscale": None, "unknown_arch": None}
+        for arch, triple in want.items():
+            self.assertEqual(br.rust_triple(arch), triple, arch)
+
+    # Tests [@ANCHOR: wrt_repo:arch_targets]
+    def test_targets_json_gives_the_targets_of_each_arch(self):
+        self.assertEqual(br.arch_targets('{"ath79/generic": "mips_24kc", "ramips/mt7621": "mipsel_24kc", "realtek/rtl838x": "mips_24kc"}'),
+                         {"mips_24kc": ["ath79/generic", "realtek/rtl838x"], "mipsel_24kc": ["ramips/mt7621"]})
 
 
 class Helpers(unittest.TestCase):

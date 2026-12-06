@@ -32,8 +32,11 @@ up the same way.
    the architectures are the directories of `releases/<release>/packages/`), then deletes the SDK. 25.12 and later: apk
    (`packages.adb`, signed with the apk key). Older: ipk (`Packages`, `Packages.gz`, `Packages.sig` signed with usign).
    Every package in `openwrt/` that is `PKGARCH:=all` (the whole of hams-node and its LuCI app) is built once per release and copied
-   into every architecture directory. A package that is compiled per architecture (`ham-proxy`, needs Rust cross builds) is listed
-   under `skipped` with its reason in `index.json`; every release x arch carries all the other packages.
+   into every architecture directory. The packages compiled per architecture (`ham-proxy`, `hams-node-hosts`, `hams-dropbear` from `hams-ssh`)
+   are built once per package architecture with that architecture's own SDK (a target from the release's `.targets.json`; the SDK
+   tree is deleted after each architecture). Rust packages use the host cargo against the SDK's gcc, with the musl target of
+   `rust_triple`; a target without a prebuilt std is built from source with nightly `-Z build-std`. A package that cannot be built for an
+   architecture is listed under `arch_missing` with its reason in `index.json`; it is never silently dropped.
 3. Reads the AREDN release directories (`downloads.arednmesh.org/releases/<major>/<minor>/<release>/`). For each release x target
    (the list in `AREDN_TARGETS`) not yet tried at the current sources: runs `../aredn-jool/build_aredn_jool.sh` one at a time (it needs
    40 to 60 GB and 1 to 3 hours; a run refuses to start with under 80 GB free) and deletes the build tree afterwards. A target whose
