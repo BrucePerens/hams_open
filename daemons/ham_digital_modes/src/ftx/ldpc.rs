@@ -109,6 +109,7 @@ pub fn bp_decode(llr: &[f32; N], max_iter: usize) -> Option<[u8; 77]> {
 }
 
 /// The generator as 91 rows of 174 bits (row `i` is the codeword of info bit `i` alone), 64 bits per word.
+// [@ANCHOR: ftx_code_rows]
 fn code_rows() -> &'static Vec<[u64; 3]> {
     static ROWS: std::sync::OnceLock<Vec<[u64; 3]>> = std::sync::OnceLock::new();
     ROWS.get_or_init(|| {

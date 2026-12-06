@@ -27,6 +27,7 @@ fn noisy(cw: &[u8; 174], sigma: f32, rng: &mut Rng) -> [f32; 174] {
 
 #[test]
 // Tests [@ANCHOR: ftx_osd_decode]
+// Tests [@ANCHOR: ftx_code_rows]
 fn osd_recovers_codewords_belief_propagation_cannot() {
     let mut rng = Rng(7);
     let bits = pack77("CQ K1ABC FN42").unwrap();
