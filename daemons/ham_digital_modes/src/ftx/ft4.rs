@@ -75,8 +75,31 @@ pub fn modulate(tones: &[u8; NN], f0: f64) -> Vec<f32> {
 // [@ANCHOR: ftx_ft4_modulate_at]
 pub fn modulate_at(tones: &[u8; NN], f0: f64, rate: u32) -> Vec<f32> {
     let nsps = NSPS * (rate / SAMPLE_RATE) as usize;
-    let n = (NN + 2) * nsps;
     let dw = 2.0 * std::f64::consts::PI * f0 / rate as f64;
+    let mut out: Vec<f32> = phases(tones, nsps, dw)
+        .into_iter()
+        .map(|p| p.sin() as f32)
+        .collect();
+    ramp(&mut out, nsps);
+    out
+}
+
+/// The FT4 signal at 12 kHz as complex baseband (tone 0 at 0 Hz, unit amplitude), starting one
+/// symbol time before symbol 0 (see `modulate`). Used to subtract a decoded signal from a slot.
+// [@ANCHOR: ftx_ft4_baseband]
+pub(crate) fn baseband(tones: &[u8; NN]) -> Vec<(f32, f32)> {
+    let ph = phases(tones, NSPS, 0.0);
+    let mut re: Vec<f32> = ph.iter().map(|p| p.cos() as f32).collect();
+    let mut im: Vec<f32> = ph.iter().map(|p| p.sin() as f32).collect();
+    ramp(&mut re, NSPS);
+    ramp(&mut im, NSPS);
+    re.into_iter().zip(im).collect()
+}
+
+/// Phase at each sample of the FT4 signal: carrier step `dw` per sample plus the Gaussian-smoothed tone deviation.
+// [@ANCHOR: ftx_ft4_phases]
+fn phases(tones: &[u8; NN], nsps: usize, dw: f64) -> Vec<f64> {
+    let n = (NN + 2) * nsps;
     let step = 2.0 * std::f64::consts::PI / nsps as f64;
     let tone_at = |slot: i64| -> f64 {
         if (1..=NN as i64).contains(&slot) {
@@ -88,7 +111,7 @@ pub fn modulate_at(tones: &[u8; NN], f0: f64, rate: u32) -> Vec<f32> {
     let mut out = Vec::with_capacity(n);
     let mut phase = 0.0f64;
     for s in 0..n {
-        out.push(phase.sin() as f32);
+        out.push(phase);
         let q = (s / nsps) as i64;
         let mut dev = 0.0;
         for j in q - 1..=q + 1 {
@@ -100,12 +123,18 @@ pub fn modulate_at(tones: &[u8; NN], f0: f64, rate: u32) -> Vec<f32> {
             phase -= 2.0 * std::f64::consts::PI;
         }
     }
+    out
+}
+
+/// Raised-cosine ramp over the first and last symbol time.
+// [@ANCHOR: ftx_ft4_ramp]
+fn ramp(out: &mut [f32], nsps: usize) {
+    let n = out.len();
     for i in 0..nsps {
         let w = (0.5 * (1.0 - (std::f64::consts::PI * i as f64 / nsps as f64).cos())) as f32;
         out[i] *= w;
         out[n - 1 - i] *= w;
     }
-    out
 }
 
 /// Audio (12 kHz mono) for message text with tone 0 at `f0` Hz.

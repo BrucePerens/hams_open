@@ -44,3 +44,21 @@ Each entry restates the function's doc comment and names the test that calls it 
 - `decode_with` (ft8_rx.rs): Like `decode`, resolving hashed calls through `hashes` and adding every call the slot reveals to it, so later slots resolve them too.
   Verified by `several_signals_in_one_slot` in `daemons/ham_digital_modes/tests/ft8_decode.rs`.
   *(Reference: `src/ftx/ft8_rx.rs` -> `[@ANCHOR: ham_digital_modes:ftx_ft8_decode_with]`)*
+- `decode_pass` (rx.rs): One search of the audio for signals the earlier passes did not find; the engine runs up to three, each on the audio with the signals found so far subtracted.
+  Verified by `ft8_weak_signal_beside_a_strong_one_is_found` in `daemons/ham_digital_modes/tests/ftx_subtract.rs`.
+  *(Reference: `src/ftx/rx.rs` -> `[@ANCHOR: ham_digital_modes:ftx_rx_decode_pass]`)*
+- `subtract` (rx.rs): Remove a decoded signal from the audio: rebuild its waveform, refine its time and frequency, fit its complex gain in windows, and subtract.
+  Verified by `ft8_weak_signal_beside_a_strong_one_is_found` in `daemons/ham_digital_modes/tests/ftx_subtract.rs`.
+  *(Reference: `src/ftx/rx.rs` -> `[@ANCHOR: ham_digital_modes:ftx_rx_subtract]`)*
+- `synthesize_baseband` (ft8.rs): The FT8 signal as complex baseband (tone 0 at 0 Hz), the modulation of `synthesize_waveform` without its carrier.
+  Verified by `ft8_weak_signal_beside_a_strong_one_is_found` in `daemons/ham_digital_modes/tests/ftx_subtract.rs`.
+  *(Reference: `src/ft8.rs` -> `[@ANCHOR: ham_digital_modes:ft8_synthesize_baseband]`)*
+- `ft8_tones_from_bits` (mod.rs): The 79 FT8 channel tones for 77 message bits.
+  Verified by `ft8_weak_signal_beside_a_strong_one_is_found` in `daemons/ham_digital_modes/tests/ftx_subtract.rs`.
+  *(Reference: `src/ftx/mod.rs` -> `[@ANCHOR: ham_digital_modes:ftx_ft8_tones_from_bits]`)*
+- `polar_with_pulse` (ft8.rs): Per sample amplitude and modulation phase (without the carrier) of the FT8 GFSK signal.
+  Verified by `ft8_weak_signal_beside_a_strong_one_is_found` in `daemons/ham_digital_modes/tests/ftx_subtract.rs`.
+  *(Reference: `src/ft8.rs` -> `[@ANCHOR: ham_digital_modes:ft8_polar_with_pulse]`)*
+- `window_corr` (rx.rs): Correlation of the audio with a decoded signal's baseband, in windows, with each window's energy and centre.
+  Verified by `ft8_weak_signal_beside_a_strong_one_is_found` in `daemons/ham_digital_modes/tests/ftx_subtract.rs`.
+  *(Reference: `src/ftx/rx.rs` -> `[@ANCHOR: ham_digital_modes:ftx_rx_window_corr]`)*
