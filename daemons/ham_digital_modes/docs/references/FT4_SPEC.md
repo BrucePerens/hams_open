@@ -35,7 +35,10 @@ sources were not copied, and `ft4sim` (the WSJT-X simulator) is used only as a t
 4. Soft bits: the 87 data symbols' four tone amplitudes give two bits each (Gray map above):
    LLR = strongest tone with the bit set minus strongest with it clear, normalised to unit RMS
    and scaled; scales 1.5, 2.5 and 4 are tried in turn.
-5. Shared decoder: sum-product LDPC with CRC-14, unscramble, unpack.
+5. Shared decoder: sum-product LDPC with CRC-14, unscramble, unpack. When it fails and the sync fraction
+   is at least 0.5, the ordered-statistics fallback of `FT8_RX_SPEC.md` is tried (discrepancy at most 0.06):
+   a lone signal at -15 dB decodes in about 6 of 10 slots instead of 4 of 10. `jt9` still decodes ~97% at -16 dB
+   where we decode about 15% (it has coherent multi-symbol metrics and subtraction; we have neither).
 
 Non-coherent only (no multi-symbol coherent metrics, no signal subtraction, no a-priori decoding),
 which costs a few dB against WSJT-X (reference sensitivity about -17.5 dB in 2500 Hz). Measured:
