@@ -74,6 +74,24 @@ Splits `openwrt/` packages into arch-independent (built) and per-arch compiled (
 ### `[@ANCHOR: wrt_repo:build_sdk]` `build_openwrt_packages`
 Downloads and checks the SDK of a release, builds the arch-independent packages, keeps the SDK's apk and usign tools, returns the package directory.
 
+### `[@ANCHOR: wrt_repo:get_sdk]` `get_sdk`
+Downloads and sha256-checks the SDK of a release for one target, unpacks it and links the hams feed; returns the SDK directory.
+
+### `[@ANCHOR: wrt_repo:compiled_packages]` `compiled_packages`
+Lists the packages compiled per architecture, with their real package names (`hams-ssh` builds `hams-dropbear`).
+
+### `[@ANCHOR: wrt_repo:rust_triple]` `rust_triple`
+Maps an OpenWrt package architecture to its Rust musl target; `None` where Rust has none.
+
+### `[@ANCHOR: wrt_repo:rust_ready]` `rust_ready`
+Installs the prebuilt standard library of a Rust target, or falls back to nightly `-Z build-std` for targets without one.
+
+### `[@ANCHOR: wrt_repo:arch_targets]` `arch_targets`
+Reads a release's `.targets.json` into the targets whose SDK builds for each package architecture.
+
+### `[@ANCHOR: wrt_repo:build_arch]` `build_arch_packages`
+Builds the per-architecture packages with one architecture's own SDK, using each package's own makefile so hams-node's tree is not built; returns the files and the reason for each package not built.
+
 ### `[@ANCHOR: wrt_repo:ipk_index]` `ipk_index`
 Writes the opkg `Packages` text for a directory of ipks.
 
