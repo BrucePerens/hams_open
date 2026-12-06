@@ -222,10 +222,13 @@ class Wire:
                 message = json.loads(line)
             except ValueError:
                 continue
+            if not isinstance(message, dict):
+                continue
             op = message.get("op")
             if op == "reply":
+                ident = message.get("id")
                 with self.lock:
-                    slot = self.pending.get(message.get("id"))
+                    slot = self.pending.get(ident) if isinstance(ident, int) else None
                 if slot is not None:
                     slot["reply"] = message
                     slot["event"].set()
