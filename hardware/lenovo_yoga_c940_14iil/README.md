@@ -147,7 +147,7 @@ What the mutter 48.7 and gnome-shell 48.7 source shows (read, not yet reproduced
   their locked/latched modifiers carried over, which is why the keymap reload and Shift taps changed nothing.
 - In a focused text field `meta_display_handle_event` first offers each key event to the input method; if it is "filtered" the
   event is not shown to the Wayland keyboard state until the shell puts a copy back. gnome-shell sends every key to IBus
-  (`inputMethod.js` `vfunc_filter_key_event`) and puts the copy back only when IBus answers; an error or a cancelled request
+  (GNOME Shell's inputMethod.js, `vfunc_filter_key_event`) and puts the copy back only when IBus answers; an error or a cancelled request
   (`catch` only logs) drops the event for good. The LED toggled (backend), the Wayland state did not: "LED off, clients inverted".
 - Not shown: what made the first reply go missing around the resume. No kernel i8042/atkbd message, no mutter or IBus error and no
   logind pause appear in the journal around 12:52 (s2idle does not pause the session's devices, so mutter's release/reclaim path is

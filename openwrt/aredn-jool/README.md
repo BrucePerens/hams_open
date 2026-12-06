@@ -25,8 +25,8 @@ modules proved identical) and Jool built; the resulting kmod must depend on `ker
 
 A kmod built with the stock OpenWrt 25.12 SDK loads on AREDN 4.26.10.0 (the vermagic matches) but every Jool netlink reply fails with
 `genlmsg_reply() failed (errcode -111)`. Cause (2026-11-23): the SDK x86-64 kernel has `CONFIG_NET_NS=y`, AREDN's has it off (also `NETFILTER_EGRESS`,
-`NF_CONNTRACK_EVENTS`, `NF_CONNTRACK_LABELS` differ: about 1500 option differences). `genlmsg_reply()` is an inline function: `genlmsg_unicast(genl_info_net(info), skb, info->snd_portid)`,
-and `genl_info_net()` reads `info->_net`, a `possible_net_t` that exists only with NET_NS. In the module built with NET_NS the field is read at an offset that
+`NF_CONNTRACK_EVENTS`, `NF_CONNTRACK_LABELS` differ: about 1500 option differences). `genlmsg_reply()` is an inline function: `genlmsg_unicast` called with `genl_info_net` of `info`, `skb` and `info->snd_portid`,
+and `genl_info_net` reads `info->_net`, a `possible_net_t` that exists only with NET_NS. In the module built with NET_NS the field is read at an offset that
 holds something else in AREDN's `struct genl_info`, so the unicast goes to a bogus netns and fails with ECONNREFUSED. Without modversions nothing checks
 struct layout at load time. Any module built against a kernel whose layout-affecting options differ has this class of bug: hence checks 2 and 3.
 
