@@ -200,6 +200,9 @@ fn try_decode(a: &[[f64; 4]]) -> Option<String> {
 /// Decode every FT4 signal found in 12 kHz audio (one slot) with tone 0 between `f_lo` and `f_hi` Hz.
 // [@ANCHOR: ftx_ft4_decode]
 pub fn decode(x: &[f32], f_lo: f64, f_hi: f64) -> Vec<Decoded> {
+    if x.len() < (NN + 1) * NSPS {
+        return vec![];
+    }
     let span = 3.0 * DF;
     let nbins = ((f_hi - f_lo + span) / BIN).ceil() as usize + 1;
     let p = spectrogram(x, f_lo, nbins);
@@ -219,7 +222,7 @@ pub fn decode(x: &[f32], f_lo: f64, f_hi: f64) -> Vec<Decoded> {
             }
         }
     }
-    cands.sort_by(|a, b| b.0.partial_cmp(&a.0).unwrap());
+    cands.sort_by(|a, b| b.0.total_cmp(&a.0));
     // Keep the strongest candidates that are not near an already kept one.
     let mut kept: Vec<(f32, usize, usize)> = vec![];
     for c in cands {

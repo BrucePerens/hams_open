@@ -143,3 +143,13 @@ fn decodes_wsjtx_ft4sim_audio() {
     eprintln!("{report}");
     std::fs::remove_dir_all(&tmp).ok();
 }
+
+#[test]
+fn garbage_audio_does_not_panic() {
+    let mut x = vec![f32::NAN; 72576];
+    assert!(ft4_rx::decode(&x, 300.0, 2900.0).is_empty());
+    x.fill(f32::INFINITY);
+    assert!(ft4_rx::decode(&x, 300.0, 2900.0).is_empty());
+    assert!(ft4_rx::decode(&[], 300.0, 2900.0).is_empty());
+    assert!(ft4_rx::decode(&[0.0; 100], 300.0, 2900.0).is_empty());
+}
