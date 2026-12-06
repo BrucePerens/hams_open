@@ -425,6 +425,8 @@ def bench_series(
     series stops with an error past ``max_failed``. Progress is
     emitted as ``<name>.progress``."""
     # [@ANCHOR: proc_py_series]
+    if retries < 0:
+        raise ValueError("series needs retries of 0 or more")
     values, failed, cycles, streak = [], [], 0, 0
     limit = count if max_failed is None else max_failed
     for index in range(count):
