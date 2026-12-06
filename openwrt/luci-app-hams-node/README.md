@@ -12,5 +12,5 @@ LuCI page (Services > Hamlink) for the `hams-node` package, OpenWrt 25.12, clien
 
 Tests: `python3 -m unittest discover -s tests` (backend with uci/nft stand-ins, and the ACL and menu files).
 
-The view is stored as `status.js.in` and installed as `status.js` (Makefile): a LuCI view file ends in a top-level `return`, which the
+The view is stored as `status.js.in` and installed as status.js (Makefile): a LuCI view file ends in a top-level `return`, which the
 repository's ES-module JS linters reject.

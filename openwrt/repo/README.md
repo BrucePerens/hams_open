@@ -25,7 +25,7 @@ up the same way.
 
 ## What a run does
 
-1. Reads `downloads.openwrt.org/releases/`: the newest service release of each of the two newest stable series (release candidates
+1. Reads the releases directory of downloads.openwrt.org: the newest service release of each of the two newest stable series (release candidates
    ignored). A new release or series is picked up on the next run.
 2. For a series whose release or whose package sources (`tree_id` over `openwrt/`) differ from `state.json`: downloads that release's
    x86-64 SDK (sha256 checked), builds the packages, indexes and signs one feed per package architecture (`openwrt/<series>/<arch>/`,

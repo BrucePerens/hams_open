@@ -100,7 +100,7 @@ Tests: `python3 -m unittest discover -s openwrt/hams-node/tests` (a stand-in `js
 
 ## Tested on a virtual AREDN node (2026-11-23)
 
-Image: `aredn-4.26.10.0-x86-64-generic-ext4-combined.img.gz` from `downloads.arednmesh.org/releases/4/26/4.26.10.0/targets/x86/64/`
+Image: `aredn-4.26.10.0-x86-64-generic-ext4-combined.img.gz` from the AREDN download site (releases/4/26/4.26.10.0/targets/x86/64/ on downloads.arednmesh.org)
 (sha256 in `sha256sums`; kernel 6.12.94, apk-tools 3.0.5, busybox 1.37, real `jsonfilter`). QEMU under the build user, no root:
 
     gunzip -k aredn-*.img.gz; cp aredn-*.img disk.img; qemu-img resize -f raw disk.img 256M

@@ -1,6 +1,6 @@
 # Digital mode data structures (D-STAR header, FT8, PSK31, RTTY, WSPR, timing)
 
-As a developer changing this code, I want every data structure in `src/dstar.rs`, `src/ft8.rs`, `src/ft8/ffi.rs`, `src/psk31.rs`, `src/rtty.rs`, `src/timing_characterizer.rs`, `src/wspr.rs`, `src/wspr_decode.rs` and `src/wspr_sync.rs` explained in full (ADR 0113): what it is for, its fields and units, who creates and changes it, and how it is stored or sent. Each entry sits under the anchor on the definition in code; the tests cite the same anchors.
+As a developer changing this code, I want every data structure in `src/dstar.rs`, `src/ft8.rs`, `src/psk31.rs`, `src/rtty.rs`, `src/timing_characterizer.rs`, `src/wspr.rs`, `src/wspr_decode.rs` and `src/wspr_sync.rs` explained in full (ADR 0113): what it is for, its fields and units, who creates and changes it, and how it is stored or sent. Each entry sits under the anchor on the definition in code; the tests cite the same anchors.
 
 ## `DStarHeader` [@ANCHOR: ham_digital_modes:dstar_dstar_header_struct]
 

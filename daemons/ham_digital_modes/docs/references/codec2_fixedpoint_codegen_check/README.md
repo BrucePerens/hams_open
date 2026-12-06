@@ -2,7 +2,7 @@
 
 Standalone extraction of `lpc.rs`'s two `i128`-using functions (`q_mul`,
 `div_round_i128`), used to answer a real question from
-`../CODEC2_FIXED_POINT_WIDTH_REDUCTION_STUDY.md`: on the actual no-FPU target
+`../../../../ham_codec2/docs/references/CODEC2_FIXED_POINT_WIDTH_REDUCTION_STUDY.md`: on the actual no-FPU target
 class this port cares about (cheap HTs, ESP32-class parts), does the `i128`
 intermediate in either function compile to an efficient inlined instruction
 sequence, or a full software bignum-library call? This is a static codegen

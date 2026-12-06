@@ -9,7 +9,7 @@ the wire format is identical at `v3.2.0-rc1`, where the mode was introduced on 2
 
 - `Release_Notes.txt` (3.2.0-rc1 entry)
 - `doc/user_guide/en/jtty.adoc`, `doc/user_guide/en/protocols.adoc`
-- `lib/jtty/jtty_source_encoding.txt` (the canonical source grammar), `lib/jtty/jtty_design.md`
+- `lib/jtty/jtty_source_encoding.txt` (the canonical source grammar), and the design note jtty_design.md in the same directory
 - `lib/jtty/genjtty.f90`, `lib/jtty/tbcc.f90`, `lib/jtty/jtty_fec_mod.f90`,
   `lib/jtty/jtty_tbcc_code_profile.f90`, `lib/jtty/gen_jttywave.f90`, `lib/ft8/gen_ft8wave.f90`
 - `lib/77bit/packjt77.f90`, `lib/77bit/packjt77_grammar.f90` (call28 packing, ARRL section list)

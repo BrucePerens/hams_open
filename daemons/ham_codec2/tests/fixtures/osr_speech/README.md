@@ -2,7 +2,7 @@
 
 Real recorded speech from the [Open Speech Repository](http://www.voiptroubleshooter.com/open_speech/)
 (OSR), a corpus published specifically for VoIP/codec/packet-loss-concealment testing. Used here to
-exercise this crate's own AMBE (`src/ambe/`) and D-STAR AMBE (`src/ambe_dstar/`) codecs against real
+exercise the AMBE codecs of `daemons/ham_digital_modes/src/ambe/` (D-STAR AMBE included) against real
 human speech for the first time -- every test and live-chip-validation harness in this crate to date
 has used only synthetic tones (pure sine waves or synthetic harmonic signals), never real recorded
 voice, which is a real, previously-unaddressed gap in test coverage this fixture closes.

@@ -373,13 +373,13 @@ turns a received quantiser index into the centre of its bin. `reconstruct_gain_v
 
 ### `previous_log2_amplitude_q16` [@ANCHOR: ham_digital_modes:previous_log2_amplitude_q16]
 
-Returns `log2(M_tilde_j(-1))` in Q16.16, the previous frame's harmonic amplitude the gain predictor needs, for any `j >= 0`. It applies the
+Returns `log2` of `M_tilde` for harmonic `j` of the previous frame in Q16.16, the previous frame's harmonic amplitude the gain predictor needs, for any `j >= 0`. It applies the
 standard's two boundary assumptions (Eq. 56 and 57): for `j = 0` it returns 0, and for `j` above the previous frame's harmonic count
 it clamps to the last harmonic. The amplitude table is one-indexed.
 
 | Argument | Type | Meaning |
 |---|---|---|
-| `previous_m_q16` | `&[i32]` | Previous amplitudes `M_tilde(-1)`, Q16.16, `j = 1..=l_hat_prev` at index `j - 1`. |
+| `previous_m_q16` | `&[i32]` | Previous amplitudes `M_tilde` of the previous frame, Q16.16, `j = 1..=l_hat_prev` at index `j - 1`. |
 | `l_hat_prev` | `u32` | Previous frame's harmonic count; must be at least 1 and at most the slice length. |
 | `j` | `u32` | Harmonic index. |
 

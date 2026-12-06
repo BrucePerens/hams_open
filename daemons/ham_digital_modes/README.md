@@ -13,7 +13,7 @@ audio to text, the frame layouts) is in the user-visible stories under `docs/sto
 
 - `psk31_text_to_audio_and_back.md`, `rtty_text_to_audio_and_back.md`, `ft8_message_codec.md`, `wspr_transmit_and_receive.md`,
   `dstar_header_framing.md`, `signal_timing_characterizer.md`
-- `codec2_voice_frames.md`, `codec2_3200_and_ambe_internals.md`
+- `ambe_internals.md`, and in `daemons/ham_codec2/docs/stories/`: `codec2_voice_frames.md`, `codec2_3200_internals.md`
 - `ambe_p25_voice_frame_wire_path.md`, `ambe_dstar_and_half_rate_frame_layout.md`, `ambe_pitch_refinement.md`
 
 # Internals
