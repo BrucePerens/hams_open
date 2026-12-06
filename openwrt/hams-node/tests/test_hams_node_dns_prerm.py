@@ -8,6 +8,9 @@ import tempfile
 import unittest
 
 PKG = pathlib.Path(__file__).resolve().parent.parent / "pkg"
+INITD = pathlib.Path(__file__).resolve().parent.parent / "files/etc/init.d/hams-node-dns"
+# the conf-dir the init script sets when none is configured: the directory of its default snippet path
+CONFDIR = re.search(r"OUT=\$\{HAMS_NODE_DNS_OUT:-([^}]*)/[^/}]*\}", INITD.read_text()).group(1)
 
 
 def prerm():
@@ -26,7 +29,7 @@ class DnsPrerm(unittest.TestCase):
             return log.read_text() if log.exists() else ""
 
     def test_remove_deletes_the_options_it_added(self):
-        log = self.run_prerm("/tmp/dnsmasq.d")
+        log = self.run_prerm(CONFDIR)
         self.assertIn("del_list dhcp.@dnsmasq[0].rebind_domain=ham", log)
         self.assertIn("delete dhcp.@dnsmasq[0].confdir", log)
         self.assertIn("commit dhcp", log)
@@ -35,7 +38,7 @@ class DnsPrerm(unittest.TestCase):
         self.assertNotIn("delete dhcp.@dnsmasq[0].confdir", self.run_prerm("/etc/dnsmasq.d"))
 
     def test_upgrade_changes_nothing(self):
-        self.assertEqual(self.run_prerm("/tmp/dnsmasq.d", "upgrade"), "")
+        self.assertEqual(self.run_prerm(CONFDIR, "upgrade"), "")
 
 
 if __name__ == "__main__":
