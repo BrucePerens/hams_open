@@ -3,19 +3,19 @@
 Each entry restates the function's doc comment and names the test that calls it and asserts on the result (anchors ADR 0090, entries ADR 0113).
 
 - `df` (rx.rs): df
-  Verified by `?` in `daemons/ham_digital_modes/tests/?`.
+  Verified by `several_signals_in_one_slot` in `daemons/ham_digital_modes/tests/ft8_decode.rs`.
   *(Reference: `src/ftx/rx.rs` -> `[@ANCHOR: ham_digital_modes:ftx_df]`)*
 - `hop` (rx.rs): hop
-  Verified by `?` in `daemons/ham_digital_modes/tests/?`.
+  Verified by `several_signals_in_one_slot` in `daemons/ham_digital_modes/tests/ft8_decode.rs`.
   *(Reference: `src/ftx/rx.rs` -> `[@ANCHOR: ham_digital_modes:ftx_hop]`)*
 - `bin` (rx.rs): bin
-  Verified by `?` in `daemons/ham_digital_modes/tests/?`.
+  Verified by `several_signals_in_one_slot` in `daemons/ham_digital_modes/tests/ft8_decode.rs`.
   *(Reference: `src/ftx/rx.rs` -> `[@ANCHOR: ham_digital_modes:ftx_bin]`)*
 - `bits` (rx.rs): bits
-  Verified by `?` in `daemons/ham_digital_modes/tests/?`.
+  Verified by `several_signals_in_one_slot` in `daemons/ham_digital_modes/tests/ft8_decode.rs`.
   *(Reference: `src/ftx/rx.rs` -> `[@ANCHOR: ham_digital_modes:ftx_bits]`)*
 - `is_sync` (rx.rs): is_sync
-  Verified by `?` in `daemons/ham_digital_modes/tests/?`.
+  Verified by `several_signals_in_one_slot` in `daemons/ham_digital_modes/tests/ft8_decode.rs`.
   *(Reference: `src/ftx/rx.rs` -> `[@ANCHOR: ham_digital_modes:ftx_is_sync]`)*
 - `tone_amp` (rx.rs): Complex amplitude of tone frequency `f` over `nsps` samples starting at `start`.
   Verified by `several_signals_in_one_slot` in `daemons/ham_digital_modes/tests/ft8_decode.rs`.
@@ -38,6 +38,9 @@ Each entry restates the function's doc comment and names the test that calls it 
 - `decode` (rx.rs): Decode every signal of mode `m` found in 12 kHz audio (one slot) with tone 0 between `f_lo` and `f_hi` Hz. `finish` turns the 77 decoded bits into message text (FT4 unscrambles first).
   Verified by `several_signals_in_one_slot` in `daemons/ham_digital_modes/tests/ft8_decode.rs`.
   *(Reference: `src/ftx/rx.rs` -> `[@ANCHOR: ham_digital_modes:ftx_rx_decode]`)*
-- `decode` (ft8_rx.rs): Decode every FT8 signal found in 12 kHz audio (one slot) with tone 0 between `f_lo` and `f_hi` Hz.
+- `decode` (ft8_rx.rs): Decode every FT8 signal found in 12 kHz audio (one slot) with tone 0 between `f_lo` and `f_hi` Hz, with no hashed calls known beforehand.
   Verified by `several_signals_in_one_slot` in `daemons/ham_digital_modes/tests/ft8_decode.rs`.
   *(Reference: `src/ftx/ft8_rx.rs` -> `[@ANCHOR: ham_digital_modes:ftx_ft8_decode]`)*
+- `decode_with` (ft8_rx.rs): Like `decode`, resolving hashed calls through `hashes` and adding every call the slot reveals to it, so later slots resolve them too.
+  Verified by `several_signals_in_one_slot` in `daemons/ham_digital_modes/tests/ft8_decode.rs`.
+  *(Reference: `src/ftx/ft8_rx.rs` -> `[@ANCHOR: ham_digital_modes:ftx_ft8_decode_with]`)*

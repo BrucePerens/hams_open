@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //! FT8 receive: the shared engine (`rx.rs`) with FT8's frame parameters (docs/references/FT8_RX_SPEC.md).
 
-use super::message::unpack77;
+use super::hash::Hashes;
+use super::message::unpack77_with;
 use super::rx::{self, Mode};
 use super::{FT8_COSTAS, FT8_GRAY};
 
@@ -35,18 +36,28 @@ pub struct Decoded {
     pub snr_db: f64,
 }
 
-/// Decode every FT8 signal found in 12 kHz audio (one slot) with tone 0 between `f_lo` and `f_hi` Hz.
+/// Decode every FT8 signal found in 12 kHz audio (one slot) with tone 0 between `f_lo` and `f_hi` Hz,
+/// with no hashed calls known beforehand.
 // [@ANCHOR: ftx_ft8_decode]
 pub fn decode(x: &[f32], f_lo: f64, f_hi: f64) -> Vec<Decoded> {
+    decode_with(x, f_lo, f_hi, &mut Hashes::default())
+}
+
+/// Like `decode`, resolving hashed calls through `hashes` and adding every call the slot reveals
+/// to it, so later slots resolve them too.
+// [@ANCHOR: ftx_ft8_decode_with]
+pub fn decode_with(x: &[f32], f_lo: f64, f_hi: f64, hashes: &mut Hashes) -> Vec<Decoded> {
     debug_assert_eq!(FT8_COSTAS.len(), COSTAS.len());
-    rx::decode(&MODE, x, f_lo, f_hi, &|bits| unpack77(bits))
-        .into_iter()
-        .map(|f| Decoded {
-            text: f.text,
-            freq: f.freq,
-            dt: f.start as f64 / 12_000.0 - T_START,
-            sync: f.sync,
-            snr_db: f.snr_db,
-        })
-        .collect()
+    rx::decode(&MODE, x, f_lo, f_hi, &mut |bits| {
+        unpack77_with(bits, hashes)
+    })
+    .into_iter()
+    .map(|f| Decoded {
+        text: f.text,
+        freq: f.freq,
+        dt: f.start as f64 / 12_000.0 - T_START,
+        sync: f.sync,
+        snr_db: f.snr_db,
+    })
+    .collect()
 }

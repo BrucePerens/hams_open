@@ -14,6 +14,7 @@
 //! (Franke/Somerville/Taylor, "The FT4 and FT8 Communication Protocols," QEX, July/August 2020).
 
 use crate::ftx::ft8_rx;
+use crate::ftx::hash::Hashes;
 
 /// Channel symbols in one FT8 transmission.
 pub const FT8_NN: usize = 79;
@@ -73,6 +74,8 @@ pub struct Ft8Decoder {
     f_min: f32,
     f_max: f32,
     audio: Vec<f32>,
+    /// Calls seen so far, kept across slots to resolve hashed calls.
+    hashes: Hashes,
 }
 
 impl Ft8Decoder {
@@ -95,6 +98,7 @@ impl Ft8Decoder {
             f_min,
             f_max,
             audio: Vec::new(),
+            hashes: Hashes::default(),
         })
     }
 
@@ -121,7 +125,7 @@ impl Ft8Decoder {
     // [@ANCHOR: Ft8Decoder::decode_timed]
     pub fn decode_timed(&mut self) -> Vec<(String, i32, f32, f32)> {
         let x = to_12k(&self.audio, self.rate);
-        ft8_rx::decode(&x, self.f_min as f64, self.f_max as f64)
+        ft8_rx::decode_with(&x, self.f_min as f64, self.f_max as f64, &mut self.hashes)
             .into_iter()
             .map(|d| {
                 (
@@ -134,7 +138,7 @@ impl Ft8Decoder {
             .collect()
     }
 
-    /// Clears the accumulated audio for the next FT8 slot.
+    /// Clears the accumulated audio for the next FT8 slot (the calls seen so far are kept).
     pub fn reset(&mut self) {
         self.audio.clear();
     }

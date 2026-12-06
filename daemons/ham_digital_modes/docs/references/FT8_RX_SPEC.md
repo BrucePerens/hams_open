@@ -33,8 +33,16 @@ first bit most significant). The first symbol nominally starts 0.5 s into a 15 s
 - Four simultaneous signals at -8..-15 dB in one slot all decode, with frequency within 2 Hz and start
   within 50 ms.
 
+## Message types
+
+All 77-bit types of the shared codec decode (`FTX_CODEC_SPEC.md`): standard, free text, DXpedition,
+Field Day, telemetry, RTTY Roundup, nonstandard calls and EU VHF. `Ft8Decoder` keeps a table of calls
+seen (`ftx::hash::Hashes`) across slots, so a hashed call resolves to `<CALL>` once that call has
+been heard; until then it shows `<...>`, as in WSJT-X. Against ft8_lib on `ft8sim` slots of every
+type at -10 dB we decode 18 messages, ft8_lib 10, and every ft8_lib message is among ours
+(`tests/ft8_decode.rs`). WSPR-in-FT8 (0.6) is not decoded.
+
 ## Not yet covered
 
-Message types the shared codec does not unpack (nonstandard/hashed callsigns, Field Day, RTTY Round
-Up, DXpedition, EU VHF, telemetry; see `FTX_CODEC_SPEC.md`) are not reported; ft8_lib decoded some of
-them. Signal subtraction and a second pass for hidden weak signals are not implemented.
+Signal subtraction and a second pass for hidden weak signals are not implemented; hashed calls
+resolve only from earlier messages, not from later ones in the same slot.

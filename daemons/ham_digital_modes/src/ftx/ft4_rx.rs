@@ -2,7 +2,8 @@
 //! FT4 receive: the shared engine (`rx.rs`) with FT4's frame parameters (docs/references/FT4_SPEC.md).
 
 use super::ft4::{scramble, NN, NSPS, SAMPLE_RATE};
-use super::message::unpack77;
+use super::hash::Hashes;
+use super::message::unpack77_with;
 use super::rx::{self, Mode};
 
 const MODE: Mode = Mode {
@@ -37,16 +38,25 @@ pub struct Decoded {
     pub sync: f32,
 }
 
-/// Decode every FT4 signal found in 12 kHz audio (one slot) with tone 0 between `f_lo` and `f_hi` Hz.
+/// Decode every FT4 signal found in 12 kHz audio (one slot) with tone 0 between `f_lo` and `f_hi` Hz,
+/// with no hashed calls known beforehand.
 // [@ANCHOR: ftx_ft4_decode]
 pub fn decode(x: &[f32], f_lo: f64, f_hi: f64) -> Vec<Decoded> {
-    rx::decode(&MODE, x, f_lo, f_hi, &|bits| unpack77(&scramble(bits)))
-        .into_iter()
-        .map(|f| Decoded {
-            text: f.text,
-            freq: f.freq,
-            dt: f.start as f64 / SAMPLE_RATE as f64 - T_START,
-            sync: f.sync,
-        })
-        .collect()
+    decode_with(x, f_lo, f_hi, &mut Hashes::default())
+}
+
+/// Like `decode`, resolving hashed calls through `hashes` and adding every call the slot reveals.
+// [@ANCHOR: ftx_ft4_decode_with]
+pub fn decode_with(x: &[f32], f_lo: f64, f_hi: f64, hashes: &mut Hashes) -> Vec<Decoded> {
+    rx::decode(&MODE, x, f_lo, f_hi, &mut |bits| {
+        unpack77_with(&scramble(bits), hashes)
+    })
+    .into_iter()
+    .map(|f| Decoded {
+        text: f.text,
+        freq: f.freq,
+        dt: f.start as f64 / SAMPLE_RATE as f64 - T_START,
+        sync: f.sync,
+    })
+    .collect()
 }

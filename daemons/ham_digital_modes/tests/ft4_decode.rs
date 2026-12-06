@@ -40,6 +40,7 @@ fn slot(text: &str, f0: f64, dt: f64, snr: f64, seed: u64) -> Vec<f32> {
 
 #[test]
 // Tests [@ANCHOR: ftx_ft4_decode]
+// Tests [@ANCHOR: ftx_ft4_decode_with]
 // Tests [@ANCHOR: ftx_rx_decode]
 // Tests [@ANCHOR: ftx_rx_tone_amp]
 // Tests [@ANCHOR: ftx_rx_spectrogram]

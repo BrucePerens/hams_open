@@ -46,6 +46,7 @@ fn decode(x: &[f32]) -> Vec<(String, i32, f32, f32)> {
 
 #[test]
 // Tests [@ANCHOR: ftx_ft8_decode]
+// Tests [@ANCHOR: ftx_ft8_decode_with]
 // Tests [@ANCHOR: ftx_rx_decode]
 // Tests [@ANCHOR: ftx_rx_tone_amp]
 // Tests [@ANCHOR: ftx_rx_spectrogram]
@@ -117,6 +118,20 @@ fn decodes_at_least_what_the_ft8_lib_oracle_does() {
         ("CQ DX K6BP CM87", "-18"),
         ("W9XYZ K1ABC RR73", "-19"),
         ("K1ABC W9XYZ R-09", "-20"),
+        // every other message type
+        ("K1ABC RR73; W9XYZ <KH1/KH7Z> -08", "-10"),
+        ("WA9XYZ KA1ABC R 16A EMA", "-10"),
+        ("K1ABC W9XYZ 1D NB", "-10"),
+        ("0123456789ABCDEF01", "-10"),
+        ("TU; W9XYZ K1ABC R 579 MA", "-10"),
+        ("K1ABC G8ABC 559 0013", "-10"),
+        ("K1ABC PJ4/G8ABC 579 CA", "-10"),
+        ("<WA9XYZ> PJ4/KA1ABC RR73", "-10"),
+        ("CQ PJ4/KA1ABC", "-10"),
+        ("PJ4/KA1ABC <W9XYZ> 73", "-10"),
+        ("<PA3XYZ> <G4ABC/P> R 590003 IO91NP", "-10"),
+        ("<K1ABC> W9XYZ -12", "-10"),
+        ("W1AW/P K1ABC 17B SB", "-10"),
     ] {
         let st = Command::new("ft8sim")
             .current_dir(&tmp)
@@ -154,5 +169,44 @@ fn decodes_at_least_what_the_ft8_lib_oracle_does() {
     assert!(
         missed.is_empty(),
         "ft8_lib decoded what we did not: {missed:?}"
+    );
+}
+
+/// Every message type survives TX audio -> noise -> our decoder, and a hashed call resolves once the
+/// call has been heard in an earlier slot.
+#[test]
+fn all_message_types_decode_and_hashes_resolve_across_slots() {
+    let mut d = Ft8Decoder::new(12000, 200.0, 3000.0).unwrap();
+    let mut run = |m: &str, seed: u64| -> Vec<String> {
+        d.reset();
+        d.feed(&slot(&[(m, 1500.0, 0.5, -8.0)], seed));
+        d.decode().into_iter().map(|x| x.0).collect()
+    };
+    for (i, m) in [
+        "K1ABC RR73; W9XYZ <KH1/KH7Z> -08",
+        "WA9XYZ KA1ABC R 16A EMA",
+        "K1ABC W9XYZ 32F DX",
+        "0123456789ABCDEF01",
+        "TU; W9XYZ K1ABC R 579 MA",
+        "K1ABC G8ABC 559 0013",
+        "<PA3XYZ> <G4ABC/P> R 590003 IO91NP",
+    ]
+    .iter()
+    .enumerate()
+    {
+        let want =
+            ham_digital_modes::ftx::message::unpack77(&ham_digital_modes::ftx::pack77(m).unwrap())
+                .unwrap();
+        assert_eq!(run(m, 40 + i as u64), vec![want], "{m}");
+    }
+    // Unknown hash, then the call is heard, then the hash resolves.
+    assert_eq!(
+        run("PJ4/KA1ABC <W9XYZ> 73", 61),
+        vec!["PJ4/KA1ABC <...> 73"]
+    );
+    assert_eq!(run("CQ W9XYZ EN37", 62), vec!["CQ W9XYZ EN37"]);
+    assert_eq!(
+        run("PJ4/KA1ABC <W9XYZ> 73", 63),
+        vec!["PJ4/KA1ABC <W9XYZ> 73"]
     );
 }

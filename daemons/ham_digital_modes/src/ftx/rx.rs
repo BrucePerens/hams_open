@@ -236,7 +236,7 @@ pub fn decode(
     x: &[f32],
     f_lo: f64,
     f_hi: f64,
-    finish: &dyn Fn(&[u8; 77]) -> Option<String>,
+    finish: &mut dyn FnMut(&[u8; 77]) -> Option<String>,
 ) -> Vec<Found> {
     // A reversed or non-finite range finds nothing (the old FT4 decoder underflowed `nbins - width` and panicked on it).
     if x.len() < m.nn * m.nsps || !(f_lo.is_finite() && f_hi.is_finite() && f_hi > f_lo) {
