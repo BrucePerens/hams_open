@@ -9,7 +9,7 @@ const POLY: u32 = 0x2757;
 pub fn crc14(bits77: &[u8; 77]) -> u16 {
     let mut rem = 0u32;
     for i in 0..96 {
-        let bit = if i < 77 { bits77[i] as u32 } else { 0 };
+        let bit = bits77.get(i).map_or(0, |&b| b as u32);
         let feedback = rem & 0x2000 != 0;
         rem = ((rem << 1) | bit) & 0x3FFF;
         if feedback {
