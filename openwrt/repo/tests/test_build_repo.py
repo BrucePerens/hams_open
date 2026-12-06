@@ -138,6 +138,13 @@ class Plan(unittest.TestCase):
         self.assertEqual(wrt, ["24.10", "25.12"])  # a merge touching the packages rebuilds everything
         self.assertEqual(len(aredn), len(br.AREDN_TARGETS))
 
+    # Tests [@ANCHOR: wrt_repo:newest_aredn]
+    def test_only_the_newest_aredn_releases_are_kept(self):
+        rels = ["4.24.6.0", "4.25.1.0", "4.26.1.0", "4.26.10.0"]
+        self.assertEqual(br.newest_aredn(rels, 3), rels[1:])
+        self.assertEqual(br.newest_aredn(rels, 9), rels)
+        self.assertEqual(br.newest_aredn(rels, 0), [])
+
     # Tests [@ANCHOR: wrt_repo:tree_id]
     def test_tree_id_changes_with_content(self):
         with tempfile.TemporaryDirectory() as d:

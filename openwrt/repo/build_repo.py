@@ -77,6 +77,12 @@ def aredn_releases(fetch_fn=None):
     return sorted(found, key=vkey)
 
 
+# [@ANCHOR: wrt_repo:newest_aredn]
+def newest_aredn(releases, n):
+    """The newest N of the sorted AREDN release list: older releases are not built, so a first run does not try every release ever published."""
+    return releases[-n:] if n > 0 else []
+
+
 # [@ANCHOR: wrt_repo:tree_id]
 def tree_id(src):
     """Hash of the gateway package sources: a change here means a rebuild."""
@@ -262,6 +268,7 @@ def main(argv=None):
     ap.add_argument("--apk-key", required=True, help="EC prime256v1 PEM (outside any repository)")
     ap.add_argument("--usign-key", required=True, help="usign secret key; the public key is the same name + .pub")
     ap.add_argument("--no-aredn", action="store_true")
+    ap.add_argument("--aredn-newest", type=int, default=3, help="build only the newest N AREDN releases (default 3)")
     ap.add_argument("--force", action="store_true")
     ap.add_argument("-j", "--jobs", type=int, default=8)
     a = ap.parse_args(argv)
@@ -281,7 +288,7 @@ def main(argv=None):
     areds, aredn_err = [], None
     if not a.no_aredn:
         try:
-            areds = aredn_releases()
+            areds = newest_aredn(aredn_releases(), a.aredn_newest)
         except OSError as e:  # AREDN's site being down must not stop the OpenWrt feeds
             aredn_err = "AREDN release listing not readable: %s" % e
     todo_wrt, todo_aredn = plan(state, releases, tree, areds, a.force)
