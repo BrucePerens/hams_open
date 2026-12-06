@@ -265,3 +265,23 @@ It has no fields.
 | `0` | `Mutex<HashMap<String, Session>>` | The sessions by id behind one mutex; at most 4096 are held and expired ones are dropped first. |
 
 **Notes.** `Default` is empty. Shared by all connection threads, the lock held only for a lookup or an insert.
+
+## Callsign certificates on the RF leg (HAM-0008 section 9)
+
+Both peers of an integrity-only link on the ham-only network present a certificate that carries a callsign. The check runs inside the handshake (a verify callback), so a refused peer never reads or writes a request byte.
+
+- [@ANCHOR: ham_proxy_cert_policies] `policies(cert)` lists the policy OIDs of the certificatePolicies extension (read from the DER; empty when there is none).
+- [@ANCHOR: ham_proxy_require_callsign_cert] `require_callsign_cert(cert)` returns the callsign (Subject `1.3.6.1.4.1.66926.1.1`, capital letters and digits) of a certificate with the station (`.2.1`) or licensed-member (`.2.2`) policy; the listener policy (`.2.3`), no callsign, a malformed or a doubled callsign, or neither policy is refused.
+- [@ANCHOR: ham_proxy_station] `Station::load(cert, key)` is the node's own certificate and key, presented as the client certificate; it must itself pass the rule.
+- [@ANCHOR: ham_proxy_ham_acceptor_mutual] `ham_acceptor_mutual(cert, key, client_ca)` is the binary's ham-side acceptor (`--client-ca PEM`): a client certificate chaining to `client_ca` is required and must pass the rule.
+- [@ANCHOR: ham_proxy_station_connector] `station_connector(ca, station)` is the connector toward a gateway: its certificate must chain to `ca` and pass the rule, and the node presents `station` (`--node-cert`, `--node-key`).
+- [@ANCHOR: ham_proxy_connect_ham_server_station] `connect_ham_server_station` is `connect_ham_server` with the same rule on the DANE-pinned server's certificate and the node's certificate presented.
+- [@ANCHOR: ham_proxy_lan_upstream_gateway_station] `Upstream::gateway_station(addr, ca, station)` builds the node's upstream with both; the `--lan` binary always uses it. `Upstream::gateway`, `ham_acceptor` and `ham_connector` (no callsign rule) remain for tests and the benchmark and are not used by the binary.
+- [@ANCHOR: ham_proxy_cert_tlv] Internal: one DER element (tag, content, rest), used to walk a certificate for its policies.
+- [@ANCHOR: ham_proxy_cert_oid_text] Internal: dotted text of a DER object identifier.
+- [@ANCHOR: ham_proxy_cert_enforce] Internal: installs the callsign rule as the TLS verify callback, so the handshake itself fails; with `chain` the usual chain result must also be good, for DANE it is ignored.
+- [@ANCHOR: ham_proxy_station_load] `Station::load` reads the node's certificate and key and refuses a certificate that fails the rule.
+- [@ANCHOR: ham_proxy_station_present] Internal: sets the station certificate as the client certificate of a connector.
+- [@ANCHOR: ham_proxy_dane_builder] Internal: the DANE client builder with the callsign rule and the station certificate.
+- [@ANCHOR: ham_proxy_dane_pinned] Internal: the TLSA pin check shared by `connect_ham_server` and `connect_ham_server_station`.
+

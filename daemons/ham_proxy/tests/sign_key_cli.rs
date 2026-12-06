@@ -1,6 +1,7 @@
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 //! The `ham_proxy` binary with `--sign-key`: an HTML page comes back with a verifiable `X-Ham-Integrity` header.
-use ham_proxy::ham_connector;
+mod common;
+use ham_proxy::callsign_cert::{station_connector, Station};
 use ham_proxy::indicator::{header, verify_header, HEADER};
 use openssl::pkey::PKey;
 use openssl::ssl::{SslAcceptor, SslFiletype, SslMethod};
@@ -52,6 +53,8 @@ fn sign_key_adds_a_verifiable_integrity_header() {
         "-out",
         &cert,
     ]);
+    let srv = common::station_cert(d.path(), "srv", "W1GW");
+    let node = common::station_cert(d.path(), "node", "W1NODE");
     // not the openssl tool: macOS ships LibreSSL 3.3, which cannot make ed25519 keys
     let ed = PKey::generate_ed25519().unwrap();
     std::fs::write(&sign, ed.private_key_to_pem_pkcs8().unwrap()).unwrap();
@@ -91,9 +94,11 @@ fn sign_key_adds_a_verifiable_integrity_header() {
                 "--listen",
                 &format!("127.0.0.1:{port}"),
                 "--cert",
-                &cert,
+                srv.0.to_str().unwrap(),
                 "--key",
-                &key,
+                srv.1.to_str().unwrap(),
+                "--client-ca",
+                node.0.to_str().unwrap(),
                 "--ca",
                 &cert,
                 "--site",
@@ -104,7 +109,7 @@ fn sign_key_adds_a_verifiable_integrity_header() {
             .spawn()
             .unwrap(),
     );
-    let cli = ham_connector(std::path::Path::new(&cert)).unwrap();
+    let cli = station_connector(&srv.0, &Station::load(&node.0, &node.1).unwrap()).unwrap();
     let tcp = (0..50)
         .find_map(|_| {
             TcpStream::connect(("127.0.0.1", port)).ok().or_else(|| {

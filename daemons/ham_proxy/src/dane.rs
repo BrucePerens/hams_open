@@ -2,6 +2,7 @@
 //! given (the node's validating resolver for the signed `.ham` zone) and accepts the server only if a record
 //! pins its certificate.
 
+use crate::callsign_cert::{dane_builder, Station};
 use crate::crypto::OpensslCrypto;
 use crate::{ham_client_builder, require_integrity_only, ProxyError};
 use openssl::ssl::{SslStream, SslVerifyMode};
@@ -64,6 +65,30 @@ pub fn connect_ham_server(
 ) -> Result<SslStream<TcpStream>, ProxyError> {
     let mut b = ham_client_builder()?;
     b.set_verify(SslVerifyMode::NONE); // identity comes from DANE, not from a CA
+    pinned(b, tcp, host, port, resolver)
+}
+
+// [@ANCHOR: ham_proxy_connect_ham_server_station]
+/// [`connect_ham_server`] on the ham-only network: the server's certificate must also carry a callsign (a listener or callsign-less one fails
+/// the handshake) and `station` is presented as the client certificate.
+pub fn connect_ham_server_station(
+    tcp: TcpStream,
+    host: &str,
+    port: u16,
+    resolver: &str,
+    station: &Station,
+) -> Result<SslStream<TcpStream>, ProxyError> {
+    pinned(dane_builder(station)?, tcp, host, port, resolver)
+}
+
+// [@ANCHOR: ham_proxy_dane_pinned]
+fn pinned(
+    b: openssl::ssl::SslConnectorBuilder,
+    tcp: TcpStream,
+    host: &str,
+    port: u16,
+    resolver: &str,
+) -> Result<SslStream<TcpStream>, ProxyError> {
     let mut cfg = b.build().configure()?;
     cfg.set_verify_hostname(false);
     let s = cfg.connect(host, tcp)?;

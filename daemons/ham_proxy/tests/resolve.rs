@@ -1,7 +1,9 @@
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 //! The AREDN-side gateway: `.ham` names looked up at the Hamlink resolver, never a private address, whitelist enforced.
 use ham_proxy::resolve::{aaaa_query, address_allowed, parse_aaaa};
-use ham_proxy::{ham_connector, GATEWAY};
+mod common;
+use ham_proxy::callsign_cert::{station_connector, Station};
+use ham_proxy::GATEWAY;
 use openssl::ssl::{SslAcceptor, SslMethod};
 use std::io::{Read, Write};
 use std::net::{IpAddr, TcpListener, TcpStream, UdpSocket};
@@ -112,7 +114,7 @@ fn resolver(answer: &'static str) -> String {
     addr
 }
 
-struct Gw(Child, u16, PathBuf, PathBuf);
+struct Gw(Child, u16, PathBuf, PathBuf, PathBuf, PathBuf);
 impl Drop for Gw {
     fn drop(&mut self) {
         let _ = self.0.kill();
@@ -121,13 +123,15 @@ impl Drop for Gw {
 }
 
 /// The gateway binary as hams-node-web starts it (IPv4 listen address), with no whitelist file: only `.ham` names are permitted.
-fn gateway(dir: &Path, c: &Path, k: &Path, dns: &str, allow_private: bool) -> Gw {
+fn gateway(dir: &Path, c: &Path, _k: &Path, dns: &str, allow_private: bool) -> Gw {
     let port = TcpListener::bind("127.0.0.1:0")
         .unwrap()
         .local_addr()
         .unwrap()
         .port();
     std::fs::write(dir.join("none.txt"), "# no sites: only .ham names\n").unwrap();
+    let srv = common::station_cert(dir, "srv", "W1GW");
+    let node = common::station_cert(dir, "node", "W1NODE");
     let mut cmd = Command::new(env!("CARGO_BIN_EXE_ham_proxy"));
     cmd.args(["--gateway", "--callsign", "w1aw", "--ham-resolver", dns]);
     if allow_private {
@@ -136,9 +140,11 @@ fn gateway(dir: &Path, c: &Path, k: &Path, dns: &str, allow_private: bool) -> Gw
     let child = cmd
         .args(["--listen", &format!("127.0.0.1:{port}")])
         .arg("--cert")
-        .arg(c)
+        .arg(&srv.0)
         .arg("--key")
-        .arg(k)
+        .arg(&srv.1)
+        .arg("--client-ca")
+        .arg(&node.0)
         .arg("--ca")
         .arg(c)
         .arg("--whitelist")
@@ -147,7 +153,7 @@ fn gateway(dir: &Path, c: &Path, k: &Path, dns: &str, allow_private: bool) -> Gw
         .arg(dir.join("id.log"))
         .spawn()
         .unwrap();
-    Gw(child, port, dir.join("id.log"), c.to_path_buf())
+    Gw(child, port, dir.join("id.log"), srv.0, node.0, node.1)
 }
 
 fn get(g: &Gw, host: &str) -> String {
@@ -159,7 +165,7 @@ fn get(g: &Gw, host: &str) -> String {
         }
         thread::sleep(std::time::Duration::from_millis(100));
     }
-    let mut s = ham_connector(&g.3)
+    let mut s = station_connector(&g.3, &Station::load(&g.4, &g.5).unwrap())
         .unwrap()
         .connect("localhost", tcp.unwrap())
         .unwrap();
