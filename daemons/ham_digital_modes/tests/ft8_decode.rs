@@ -5,6 +5,33 @@
 use ham_digital_modes::ft8::{encode_message, synthesize_waveform, Ft8Decoder};
 use std::process::Command;
 
+/// A scratch directory that removes itself, also when the test fails.
+struct Scratch(std::path::PathBuf);
+impl std::ops::Deref for Scratch {
+    type Target = std::path::Path;
+    fn deref(&self) -> &std::path::Path {
+        &self.0
+    }
+}
+impl AsRef<std::path::Path> for Scratch {
+    fn as_ref(&self) -> &std::path::Path {
+        &self.0
+    }
+}
+impl Drop for Scratch {
+    fn drop(&mut self) {
+        drop(std::fs::remove_dir_all(&self.0));
+    }
+}
+impl Scratch {
+    // temp-dir-helper: Drop removes the whole tree
+    fn new(name: &str) -> Scratch {
+        let dir = std::env::temp_dir().join(format!("{name}_{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        Scratch(dir)
+    }
+}
+
 fn noise(n: usize, seed: &mut u64) -> Vec<f32> {
     (0..n)
         .map(|_| {
@@ -108,8 +135,7 @@ fn decodes_at_least_what_the_ft8_lib_oracle_does() {
         eprintln!("FT8_LIB_ORACLE_DIR or ft8sim missing: oracle diff skipped");
         return;
     };
-    let tmp = std::env::temp_dir().join(format!("ft8or_{}", std::process::id()));
-    std::fs::create_dir_all(&tmp).unwrap();
+    let tmp = Scratch::new("ft8or");
     let (mut ours_n, mut theirs_n, mut missed) = (0, 0, vec![]);
     for (msg, snr) in [
         ("CQ K1ABC FN42", "-8"),
@@ -164,7 +190,6 @@ fn decodes_at_least_what_the_ft8_lib_oracle_does() {
         theirs_n += theirs.len();
         missed.extend(theirs.into_iter().filter(|t| !ours.contains(t)));
     }
-    std::fs::remove_dir_all(&tmp).ok();
     eprintln!("decoded: ours {ours_n}, ft8_lib {theirs_n}");
     assert!(
         missed.is_empty(),

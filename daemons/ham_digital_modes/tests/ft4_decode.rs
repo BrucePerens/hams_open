@@ -3,6 +3,33 @@
 use ham_digital_modes::ftx::{ft4, ft4_rx};
 use std::process::Command;
 
+/// A scratch directory that removes itself, also when the test fails.
+struct Scratch(std::path::PathBuf);
+impl std::ops::Deref for Scratch {
+    type Target = std::path::Path;
+    fn deref(&self) -> &std::path::Path {
+        &self.0
+    }
+}
+impl AsRef<std::path::Path> for Scratch {
+    fn as_ref(&self) -> &std::path::Path {
+        &self.0
+    }
+}
+impl Drop for Scratch {
+    fn drop(&mut self) {
+        drop(std::fs::remove_dir_all(&self.0));
+    }
+}
+impl Scratch {
+    // temp-dir-helper: Drop removes the whole tree
+    fn new(name: &str) -> Scratch {
+        let dir = std::env::temp_dir().join(format!("{name}_{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        Scratch(dir)
+    }
+}
+
 fn noise(n: usize, seed: &mut u64) -> Vec<f32> {
     // Sum of 12 uniforms: close enough to Gaussian, unit variance.
     (0..n)
@@ -118,8 +145,7 @@ fn decodes_wsjtx_ft4sim_audio() {
         eprintln!("FT4_ORACLE_DIR not set: ft4sim test skipped");
         return;
     };
-    let tmp = std::env::temp_dir().join(format!("ft4sim_{}", std::process::id()));
-    std::fs::create_dir_all(&tmp).unwrap();
+    let tmp = Scratch::new("ft4sim");
     let mut report = String::new();
     for (msg, f0, dt, fspread, delay, snr, need) in [
         ("CQ W9XYZ EN37", "1500", "0.0", "0", "0", "-8", true),
@@ -147,7 +173,6 @@ fn decodes_wsjtx_ft4sim_audio() {
         assert!(got || !need, "{report}");
     }
     eprintln!("{report}");
-    std::fs::remove_dir_all(&tmp).ok();
 }
 
 #[test]
