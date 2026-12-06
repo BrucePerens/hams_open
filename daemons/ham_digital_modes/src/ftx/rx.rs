@@ -4,11 +4,12 @@
 //! 12 kHz, M-ary FSK with tone spacing equal to the baud rate, and differ only in the `Mode`
 //! parameters.
 
-use super::ldpc::bp_decode;
+use super::ldpc::{bp_decode, osd_decode};
 
 const FS: f64 = 12_000.0;
 
 /// What differs between FT8 and FT4 on receive.
+// [@ANCHOR: ftx_rx_mode_struct]
 pub struct Mode {
     /// Samples per symbol (tone spacing and baud rate are `12000 / nsps` Hz).
     pub nsps: usize,
@@ -28,6 +29,9 @@ pub struct Mode {
     pub sup_bins: usize,
     /// Candidates tried per slot.
     pub max_cands: usize,
+    /// Ordered-statistics fallback after belief propagation fails: the smallest sync fraction
+    /// and the largest discrepancy fraction it accepts (`None` = belief propagation only).
+    pub osd: Option<(f64, f32)>,
 }
 
 /// A decoded signal as found by the engine.
@@ -293,15 +297,28 @@ pub fn decode(
             }
         }
         let a = amps(m, x, best.1, best.2);
-        for scale in [1.5, 2.5, 4.0] {
-            let Some(bits) = bp_decode(&llr(m, &a, scale), 40) else {
-                continue;
-            };
-            let Some(text) = finish(&bits) else { continue };
+        let (_, sig, noise) = best.0;
+        let snr = 10.0 * ((sig - noise).max(1e-9 * noise) / noise.max(1e-30)).log10()
+            - 10.0 * (2500.0 / m.df()).log10();
+        let llrs = [1.5, 2.5, 4.0].map(|scale| llr(m, &a, scale));
+        let bits = llrs.iter().find_map(|l| bp_decode(l, 40)).or_else(|| {
+            // Ordered-statistics fallback for what belief propagation cannot reach. A strong signal
+            // leaks into candidates a few tones and symbols away, and those can produce a chance
+            // CRC match, so it needs a strong sync match, a small discrepancy, and no decoded
+            // signal within 8 tones that is more than 6 dB stronger.
+            let (min_sync, max_frac) = m.osd?;
+            let shadowed = out
+                .iter()
+                .any(|d| (d.freq - best.2).abs() < 8.0 * m.df() && d.snr_db - snr > 6.0);
+            if best.0 .0 < min_sync || shadowed {
+                return None;
+            }
+            osd_decode(&llrs[1], 2)
+                .filter(|r| r.1 <= max_frac)
+                .map(|r| r.0)
+        });
+        if let Some(text) = bits.and_then(|b| finish(&b)) {
             if !out.iter().any(|d| d.text == text) {
-                let (_, sig, noise) = best.0;
-                let snr = 10.0 * ((sig - noise).max(1e-9 * noise) / noise.max(1e-30)).log10()
-                    - 10.0 * (2500.0 / m.df()).log10();
                 out.push(Found {
                     text,
                     freq: best.2,
@@ -310,7 +327,6 @@ pub fn decode(
                     snr_db: snr,
                 });
             }
-            break;
         }
     }
     out

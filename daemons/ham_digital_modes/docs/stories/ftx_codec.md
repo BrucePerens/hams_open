@@ -17,6 +17,9 @@ Each entry restates the function's doc comment and names the test that calls it 
 - `bp_decode` (ldpc.rs): Sum-product decode of 174 log-likelihood ratios (positive = bit 1). Returns the 77 message bits of the first codeword that satisfies every parity check and the CRC, within `max_iter` iterations.
   Verified by `bp_decodes_noisy_codewords` in `daemons/ham_digital_modes/tests/ftx_codec.rs`.
   *(Reference: `src/ftx/ldpc.rs` -> `[@ANCHOR: ham_digital_modes:ftx_bp_decode]`)*
+- `osd_decode` (ldpc.rs): Ordered-statistics decode of 174 log-likelihood ratios, the fallback when belief propagation fails: returns the CRC-valid codeword of smallest discrepancy among the most-reliable-basis codeword and its order-1/2 neighbours, with the discrepancy as a fraction of the total |LLR|.
+  Verified by `osd_recovers_codewords_belief_propagation_cannot` in `daemons/ham_digital_modes/tests/ftx_osd.rs`.
+  *(Reference: `src/ftx/ldpc.rs` -> `[@ANCHOR: ham_digital_modes:ftx_osd_decode]`)*
 - `put` (message.rs): put
   Verified by `packing_matches_wsjtx_bit_for_bit` in `daemons/ham_digital_modes/tests/ftx_codec.rs`.
   *(Reference: `src/ftx/message.rs` -> `[@ANCHOR: ham_digital_modes:ftx_put]`)*
