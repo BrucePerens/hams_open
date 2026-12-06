@@ -165,11 +165,17 @@ class PolicyError(RuntimeError):
     """The audit hook refused an operation."""
 
 
+def host_input(fd: int) -> IO[bytes]:
+    """The host's lines as bytes: json.loads rejects a line that is
+    not UTF-8 and the reader skips it."""
+    return open(fd, "rb", closefd=False)
+
+
 # [@ANCHOR: proc_py_wire_class]
 class Wire:
     """The newline-delimited JSON pipe to the host."""
 
-    def __init__(self, out_fd: int, in_file: IO[str]):
+    def __init__(self, out_fd: int, in_file: IO[bytes]):
         # [@ANCHOR: proc_py_wire_init]
         self.out_fd = out_fd
         self.in_file = in_file
@@ -865,7 +871,7 @@ def main(argv):
     os.close(devnull)
     scratch = os.path.realpath(config["scratch"])
     WIRES.append(
-        Wire(out_fd, open(0, encoding="utf-8", closefd=False))
+        Wire(out_fd, host_input(0))
     )
     sys.stdin = open(os.devnull, encoding="utf-8")
     sys.stdout = Output("stdout")
