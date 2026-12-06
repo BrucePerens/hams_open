@@ -43,6 +43,7 @@ class WireReaderTests(unittest.TestCase):
         self.assertEqual(slot["reply"]["value"], 5)
         self.assertTrue(slot["event"].is_set())
 
+    # Tests [@ANCHOR: proc_py_host_input]
     def test_invalid_utf8_line_is_skipped(self):
         # The host input is read as bytes, so a line that is not UTF-8 is skipped like any other junk line.
         reply = json.dumps({"op": "reply", "id": 1, "ok": True}) + "\n"
@@ -51,7 +52,7 @@ class WireReaderTests(unittest.TestCase):
         os.close(write_fd)
         wire = make_wire([])
         wire.in_file = rt.host_input(read_fd)
-        slot = {"event": threading.Event(), "reply": None}
+        slot: dict[str, Any] = {"event": threading.Event(), "reply": None}
         wire.pending[1] = slot
         with mock.patch.object(rt.os, "_exit", side_effect=SystemExit(3)):
             with self.assertRaises(SystemExit):

@@ -166,6 +166,7 @@ class PolicyError(RuntimeError):
 
 
 def host_input(fd: int) -> IO[bytes]:
+    # [@ANCHOR: proc_py_host_input]
     """The host's lines as bytes: json.loads rejects a line that is
     not UTF-8 and the reader skips it."""
     return open(fd, "rb", closefd=False)
