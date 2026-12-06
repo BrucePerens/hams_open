@@ -82,7 +82,7 @@ Site gateway (`--gateway`, tests `tests/gateway.rs`):
 
 Upstream lookup for the AREDN gateway (`--ham-resolver`, `--allow-private-upstream`, tests `tests/resolve.rs`):
 
-- [@ANCHOR: ham_proxy_connect_upstream] opens the connection to the site: a `.ham` host through the Hams.com Net resolver ([@ANCHOR: ham_proxy_set_ham_resolver]; [@ANCHOR: ham_proxy_aaaa_query] builds the query, [@ANCHOR: ham_proxy_resolve_lookup] sends it, [@ANCHOR: ham_proxy_parse_aaaa] and [@ANCHOR: ham_proxy_resolve_skip_name] read the answer), anything else through the system resolver. Only addresses [@ANCHOR: ham_proxy_address_allowed] accepts are tried (no loopback, private, link-local, unique-local, multicast or IPv4-mapped address), so no name leads the gateway to its operator's home LAN; [@ANCHOR: ham_proxy_allow_private_upstream] lifts that for a lab.
+- [@ANCHOR: ham_proxy_connect_upstream] opens the connection to the site: a `.ham` host through the Hamlink resolver ([@ANCHOR: ham_proxy_set_ham_resolver]; [@ANCHOR: ham_proxy_aaaa_query] builds the query, [@ANCHOR: ham_proxy_resolve_lookup] sends it, [@ANCHOR: ham_proxy_parse_aaaa] and [@ANCHOR: ham_proxy_resolve_skip_name] read the answer), anything else through the system resolver. Only addresses [@ANCHOR: ham_proxy_address_allowed] accepts are tried (no loopback, private, link-local, unique-local, multicast or IPv4-mapped address), so no name leads the gateway to its operator's home LAN; [@ANCHOR: ham_proxy_allow_private_upstream] lifts that for a lab.
 
 ## Binding to hams_net_core
 

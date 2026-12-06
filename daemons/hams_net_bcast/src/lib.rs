@@ -1,4 +1,4 @@
-//! Hams.com Net reliable broadcast, the part the relay and the node packages share (design note
+//! Hamlink reliable broadcast, the part the relay and the node packages share (design note
 //! `docs/design/hams-net-reliable-broadcast.md` in hams_shared, sections 1.2 and 2.2): channel id, the signed message and
 //! its canonical signing bytes, envelope verification, delta apply with the SHA-256 check, and the per-(channel,
 //! certificate serial) `seq` rule. No networking, no certificate-chain or CRL checking: the caller resolves the

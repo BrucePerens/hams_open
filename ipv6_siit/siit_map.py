@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Stateless SIIT address mapping for the hams.com Net IPv4 translation block
+"""Stateless SIIT address mapping for the Hamlink IPv4 translation block
 (docs/proposals/IPV6_MEMBER_NETWORK.md, 'IPv4 translation block' and 'AREDN interconnect').
 
 Each IPv4 address space (domain; one per linked AREDN mesh, so overlapping 10/8 meshes never collide) gets

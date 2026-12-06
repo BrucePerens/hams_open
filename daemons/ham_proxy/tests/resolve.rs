@@ -1,5 +1,5 @@
 #![allow(clippy::unwrap_used, clippy::expect_used)]
-//! The AREDN-side gateway: `.ham` names looked up at the Hams.com Net resolver, never a private address, whitelist enforced.
+//! The AREDN-side gateway: `.ham` names looked up at the Hamlink resolver, never a private address, whitelist enforced.
 use ham_proxy::resolve::{aaaa_query, address_allowed, parse_aaaa};
 use ham_proxy::{ham_connector, GATEWAY};
 use openssl::ssl::{SslAcceptor, SslMethod};

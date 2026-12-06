@@ -1,6 +1,6 @@
 # ham_proxy
 
-Prototype of the ham-side proxy for the Hams.com Net (design: `hams_com/docs/proposals/IPV6_MEMBER_NETWORK.md`). Towards the ham it speaks
+Prototype of the ham-side proxy for the Hamlink (design: `hams_com/docs/proposals/IPV6_MEMBER_NETWORK.md`). Towards the ham it speaks
 integrity-only TLS (RFC 9150 `TLS_SHA256_SHA256`/`TLS_SHA384_SHA384`, or TLS 1.2 `NULL-SHA256`): authenticated and integrity-protected, not encrypted,
 as Part 97 requires on the air. Towards the Internet site it speaks ordinary verified TLS. It was built to measure against Squid; the result and the
 choice of base are in `hams_com/docs/runbooks/HAM_PROXY_IMPLEMENTATION_BASE.md`.
@@ -51,7 +51,7 @@ never at hams.com. Deployment files: `deploy/` (systemd service, whitelist refre
 
 ## `.ham` lookups and never a private address (`--ham-resolver`, `--allow-private-upstream`)
 
-`--ham-resolver IP:PORT` looks `.ham` names up (AAAA, UDP) at the Hams.com Net resolver instead of the system resolver (`src/resolve.rs`). It exists for the
+`--ham-resolver IP:PORT` looks `.ham` names up (AAAA, UDP) at the Hamlink resolver instead of the system resolver (`src/resolve.rs`). It exists for the
 AREDN gateway, where the node's dnsmasq drops AAAA answers and answers `.ham` A queries with the gateway itself. Every upstream connection, `.ham` or not,
 only goes to an address that is not loopback, unspecified, private (RFC 1918, 100.64/10), link-local, unique-local, multicast or IPv4-mapped, so no name
 (including a rebinding answer) leads the gateway to its operator's home LAN. `--allow-private-upstream` lifts that for a lab with a local site; it is for tests only.

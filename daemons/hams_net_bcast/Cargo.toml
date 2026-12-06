@@ -2,7 +2,7 @@
 name = "hams_net_bcast"
 version = "0.1.0"
 edition = "2021"
-description = "Hams.com Net reliable broadcast: channel id, signed message, envelope verify, zstd delta apply and the per-certificate seq rule (docs/design/hams-net-reliable-broadcast.md in hams_shared)"
+description = "Hamlink reliable broadcast: channel id, signed message, envelope verify, zstd delta apply and the per-certificate seq rule (docs/design/hams-net-reliable-broadcast.md in hams_shared)"
 license = "AGPL-3.0-or-later"
 publish = false
 rust-version = "1.98"

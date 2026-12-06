@@ -1,4 +1,4 @@
-# Hams.com Net shared core
+# Hamlink shared core
 
 Platform-free Rust crate shared by the local relay, hams-node and the phone apps. It mirrors the Python implementations; `tests/vectors/*.json` are read by both sides (parity). Consumers supply the directory transport, the clock and the WireGuard backend.
 
