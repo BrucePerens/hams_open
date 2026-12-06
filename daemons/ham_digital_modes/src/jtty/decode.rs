@@ -9,6 +9,9 @@ use rustfft::{num_complex::Complex, FftPlanner};
 const FRAME_SAMPLES: usize = FRAME_SYMBOLS * NSPS;
 /// Minimum number of the 46 data symbols whose strongest tone matches the decoded frame.
 const MIN_AGREE: usize = 30;
+/// The same for a frame expected one frame time from an already decoded one: its time and
+/// frequency are known, so far fewer chance candidates exist and the bar can be lower.
+const MIN_AGREE_NEIGHBOUR: usize = 16;
 const HOP: usize = NSPS / 4;
 const TONE_HZ: f64 = SAMPLE_RATE as f64 / NSPS as f64;
 
@@ -92,7 +95,7 @@ fn tone_for(reg: u32) -> usize {
 /// Soft tail-biting decode (wrap-around Viterbi, two laps) of the 46 data symbols; returns the
 /// information words (46 bits) of the best end states, best first.
 // [@ANCHOR: jtty_tbcc_decode]
-pub fn tbcc_decode(metric: &[[f64; 4]; INFO_BITS]) -> Vec<u64> {
+pub fn tbcc_decode(metric: &[[f64; 4]; INFO_BITS], list: usize) -> Vec<u64> {
     const NS: usize = 512;
     let mut score = vec![0.0f64; NS];
     let mut back = vec![[0u8; NS]; 2 * INFO_BITS];
@@ -118,7 +121,7 @@ pub fn tbcc_decode(metric: &[[f64; 4]; INFO_BITS]) -> Vec<u64> {
     let mut ends: Vec<usize> = (0..NS).collect();
     ends.sort_by(|a, b| score[*b].partial_cmp(&score[*a]).unwrap());
     ends.iter()
-        .take(6)
+        .take(list)
         .map(|&end| {
             let (mut s, mut info) = (end, 0u64);
             for t in (0..INFO_BITS).rev() {
@@ -133,16 +136,33 @@ pub fn tbcc_decode(metric: &[[f64; 4]; INFO_BITS]) -> Vec<u64> {
 
 /// Try to decode one frame at a known `start` sample and tone-0 frequency `f0`.
 // [@ANCHOR: jtty_decode_frame_at]
-pub fn decode_frame_at(x: &[f32], start: i64, f0: f64) -> Option<(u64, Atom, bool)> {
+pub fn decode_frame_at(
+    x: &[f32],
+    start: i64,
+    f0: f64,
+    neighbour: bool,
+) -> Option<(u64, Atom, bool)> {
+    let (min_agree, list) = if neighbour {
+        (MIN_AGREE_NEIGHBOUR, 40)
+    } else {
+        (MIN_AGREE, 6)
+    };
     let mut metric = [[0.0f64; 4]; INFO_BITS];
+    let mut raw = [[0.0f64; 4]; INFO_BITS];
+    let mut mean = 0.0;
+    for (t, r) in raw.iter_mut().enumerate() {
+        *r = symbol_powers(x, start, f0, 13 + t);
+        mean += r.iter().sum::<f64>();
+    }
+    mean = mean / (4 * INFO_BITS) as f64 + 1e-30;
+    // Energy relative to the frame's mean tone energy: strong symbols count for more, which suits
+    // fading channels better than a per-symbol normalisation.
     for (t, m) in metric.iter_mut().enumerate() {
-        let p = symbol_powers(x, start, f0, 13 + t);
-        let total: f64 = p.iter().sum::<f64>() + 1e-30;
         for k in 0..4 {
-            m[k] = (p[k] / total).sqrt();
+            m[k] = raw[t][k] / mean;
         }
     }
-    for info in tbcc_decode(&metric) {
+    for info in tbcc_decode(&metric, list) {
         let word = info >> 12;
         if wire::crc12(word) as u64 != info & 0xFFF {
             continue;
@@ -157,7 +177,7 @@ pub fn decode_frame_at(x: &[f32], start: i64, f0: f64) -> Option<(u64, Atom, boo
                 .count();
             // A CRC-12 alone lets about one noise candidate in 4000 through; a genuine frame
             // also agrees with the strongest received tone in most data symbols.
-            if agree < MIN_AGREE {
+            if agree < min_agree {
                 continue;
             }
             return Some((word, atom, eom));
@@ -272,9 +292,12 @@ fn refine(
 pub fn decode_frames(x: &[f32], f_lo: f64, f_hi: f64) -> Vec<FrameDecode> {
     let mut found: Vec<FrameDecode> = Vec::new();
     let mut tried: Vec<(i64, f64)> = Vec::new();
-    let mut queue: Vec<(i64, f64, f64)> = coarse_candidates(x, f_lo, f_hi);
+    let mut queue: Vec<(i64, f64, bool)> = coarse_candidates(x, f_lo, f_hi)
+        .into_iter()
+        .map(|(s, f, _)| (s, f, false))
+        .collect();
     queue.reverse();
-    while let Some((start, f0, _)) = queue.pop() {
+    while let Some((start, f0, neighbour)) = queue.pop() {
         if found.iter().any(|d| {
             (d.start * SAMPLE_RATE as f64 - start as f64).abs() < 100.0 && (d.freq - f0).abs() < 6.0
         }) {
@@ -289,7 +312,7 @@ pub fn decode_frames(x: &[f32], f_lo: f64, f_hi: f64) -> Vec<FrameDecode> {
         tried.push((start, f0));
         let (s1, f1, _) = refine(x, start, f0, 48, 12, 8.0, 2.0);
         let (s2, f2, q) = refine(x, s1, f1, 12, 3, 2.0, 0.5);
-        if let Some((_, atom, eom)) = decode_frame_at(x, s2, f2) {
+        if let Some((_, atom, eom)) = decode_frame_at(x, s2, f2, neighbour) {
             if found.iter().any(|d| {
                 (d.start * SAMPLE_RATE as f64 - s2 as f64).abs() < 100.0
                     && (d.freq - f2).abs() < 6.0
@@ -307,7 +330,7 @@ pub fn decode_frames(x: &[f32], f_lo: f64, f_hi: f64) -> Vec<FrameDecode> {
             for dir in [1i64, -1] {
                 let next = s2 + dir * FRAME_SAMPLES as i64;
                 if next >= 0 && (next as usize) + FRAME_SAMPLES <= x.len() {
-                    queue.push((next, f2, 0.0));
+                    queue.push((next, f2, true));
                 }
             }
         }
@@ -327,7 +350,7 @@ pub fn group_messages(frames: &[FrameDecode]) -> Vec<MessageDecode> {
     for f in sorted {
         let slot = chains.iter_mut().find(|c| {
             let l = c.last().unwrap();
-            !l.eom && (l.freq - f.freq).abs() < 4.0 && (f.start - l.start - ft).abs() < 0.02
+            !l.eom && (l.freq - f.freq).abs() < 8.0 && (f.start - l.start - ft).abs() < 0.02
         });
         match slot {
             Some(c) => c.push(f),
