@@ -14,3 +14,6 @@ Each entry restates the function's doc comment and names the test that calls it 
 - `synthesize_at` (ft4.rs): Audio at a whole multiple of 12 kHz for message text with tone 0 at `f0` Hz.
   Verified by `ft4_48k_round_trip_through_streaming_decoder` in `daemons/ham_digital_modes/tests/ft4_live.rs`.
   *(Reference: `src/ftx/ft4.rs` -> `[@ANCHOR: ham_digital_modes:ftx_ft4_synthesize_at]`)*
+- `baseband` (ft4.rs): The FT4 signal as complex baseband (tone 0 at 0 Hz), starting one symbol time before symbol 0; used to subtract a decoded signal from a slot.
+  Verified by `ft4_weak_signal_beside_a_strong_one_is_found` in `daemons/ham_digital_modes/tests/ftx_subtract.rs`.
+  *(Reference: `src/ftx/ft4.rs` -> `[@ANCHOR: ham_digital_modes:ftx_ft4_baseband]`)*

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //! FT4 receive: the shared engine (`rx.rs`) with FT4's frame parameters (docs/references/FT4_SPEC.md).
 
-use super::ft4::{scramble, NN, NSPS, SAMPLE_RATE};
+use super::ft4::{self, scramble, NN, NSPS, SAMPLE_RATE};
 use super::hash::Hashes;
 use super::message::unpack77_with;
 use super::rx::{self, Mode};
@@ -22,7 +22,13 @@ const MODE: Mode = Mode {
     sup_bins: 6,
     max_cands: 40,
     osd: Some((0.5, 0.06)),
+    baseband,
 };
+
+/// Baseband of the FT4 signal for decoded bits (symbol 0 starts one symbol time in).
+fn baseband(bits: &[u8; 77]) -> (rx::Baseband, usize) {
+    (ft4::baseband(&ft4::tones_from_bits(&scramble(bits))), NSPS)
+}
 
 /// Nominal start of the first symbol in a slot, seconds.
 const T_START: f64 = 0.5;

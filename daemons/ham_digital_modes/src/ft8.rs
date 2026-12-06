@@ -228,6 +228,35 @@ fn synthesize_waveform_with_pulse(
     base_freq_hz: f32,
     pulse: impl Fn(f64, f64) -> f64,
 ) -> Vec<f32> {
+    let dt = 1.0 / sample_rate as f64;
+    polar_with_pulse(tones, sample_rate, pulse)
+        .into_iter()
+        .enumerate()
+        .map(|(i, (amplitude, phase))| {
+            let carrier_phase =
+                2.0 * std::f64::consts::PI * base_freq_hz as f64 * (i as f64 * dt) + phase;
+            (amplitude * carrier_phase.cos()) as f32
+        })
+        .collect()
+}
+
+/// The FT8 signal at 12 kHz as complex baseband (tone 0 at 0 Hz, unit amplitude), one sample per
+/// 12 kHz tick from the start of symbol 0: `amp * exp(j * phi(t))`, the same modulation as
+/// `synthesize_waveform` without its carrier. Used to subtract a decoded signal from a slot.
+// [@ANCHOR: ft8_synthesize_baseband]
+pub(crate) fn synthesize_baseband(tones: &[u8; FT8_NN]) -> Vec<(f32, f32)> {
+    polar_with_pulse(tones, 12_000, gfsk_pulse)
+        .into_iter()
+        .map(|(a, ph)| ((a * ph.cos()) as f32, (a * ph.sin()) as f32))
+        .collect()
+}
+
+/// Per sample (amplitude, modulation phase without the carrier) of the FT8 GFSK signal.
+fn polar_with_pulse(
+    tones: &[u8; FT8_NN],
+    sample_rate: u32,
+    pulse: impl Fn(f64, f64) -> f64,
+) -> Vec<(f64, f64)> {
     let t_sym = FT8_SYMBOL_PERIOD_S;
     let n_symbols = FT8_NN;
     let total_duration_s = n_symbols as f64 * t_sym;
@@ -284,8 +313,7 @@ fn synthesize_waveform_with_pulse(
             1.0
         };
 
-        let carrier_phase = 2.0 * std::f64::consts::PI * base_freq_hz as f64 * t + phase;
-        samples.push((amplitude * carrier_phase.cos()) as f32);
+        samples.push((amplitude, phase));
     }
 
     samples

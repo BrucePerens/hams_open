@@ -24,7 +24,13 @@ pub(crate) const FT8_GRAY: [u8; 8] = [0, 1, 3, 2, 5, 6, 4, 7];
 /// The 79 FT8 channel tones for message text, or `None` if the text cannot be packed.
 // [@ANCHOR: ftx_ft8_tones]
 pub fn ft8_tones(text: &str) -> Option<[u8; 79]> {
-    let cw = ldpc::encode174(&pack77(text)?);
+    Some(ft8_tones_from_bits(&pack77(text)?))
+}
+
+/// The 79 FT8 channel tones for 77 message bits.
+// [@ANCHOR: ftx_ft8_tones_from_bits]
+pub fn ft8_tones_from_bits(msg: &[u8; 77]) -> [u8; 79] {
+    let cw = ldpc::encode174(msg);
     let mut t = [0u8; 79];
     t[..7].copy_from_slice(&FT8_COSTAS);
     t[36..43].copy_from_slice(&FT8_COSTAS);
@@ -33,5 +39,5 @@ pub fn ft8_tones(text: &str) -> Option<[u8; 79]> {
         let v = (cw[3 * i] << 2) | (cw[3 * i + 1] << 1) | cw[3 * i + 2];
         t[7 + i + if i >= 29 { 7 } else { 0 }] = FT8_GRAY[v as usize];
     }
-    Some(t)
+    t
 }

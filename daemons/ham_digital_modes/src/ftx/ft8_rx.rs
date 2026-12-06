@@ -4,7 +4,7 @@
 use super::hash::Hashes;
 use super::message::unpack77_with;
 use super::rx::{self, Mode};
-use super::{FT8_COSTAS, FT8_GRAY};
+use super::{ft8_tones_from_bits, FT8_COSTAS, FT8_GRAY};
 
 const COSTAS: [usize; 7] = [3, 1, 4, 0, 6, 5, 2];
 const MODE: Mode = Mode {
@@ -18,7 +18,16 @@ const MODE: Mode = Mode {
     sup_bins: 2,
     max_cands: 150,
     osd: Some((0.3, 0.07)),
+    baseband,
 };
+
+/// Baseband of the FT8 signal for decoded bits (symbol 0 starts at index 0).
+fn baseband(bits: &[u8; 77]) -> (rx::Baseband, usize) {
+    (
+        crate::ft8::synthesize_baseband(&ft8_tones_from_bits(bits)),
+        0,
+    )
+}
 
 /// Nominal start of the first symbol in a slot, seconds.
 const T_START: f64 = 0.5;
