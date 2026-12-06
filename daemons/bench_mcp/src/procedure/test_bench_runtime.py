@@ -112,6 +112,10 @@ class ApiTests(unittest.TestCase):
         with self.assertRaises(rt.ProcedureFailure):
             rt.bench_series("s", 4, measure, retries=0, max_failed=1)
 
+    def test_series_rejects_negative_retries(self):
+        with self.assertRaises(ValueError):
+            rt.bench_series("s", 2, lambda i: i, retries=-1)
+
     def test_series_cycles_once_per_point_then_gives_up(self):
         cycled = []
 
