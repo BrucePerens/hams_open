@@ -1,0 +1,155 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+//! FT4 receive tests: our own audio, with noise and offsets.
+use ham_digital_modes::ftx::{ft4, ft4_rx};
+use std::process::Command;
+
+fn noise(n: usize, seed: &mut u64) -> Vec<f32> {
+    // Sum of 12 uniforms: close enough to Gaussian, unit variance.
+    (0..n)
+        .map(|_| {
+            let mut s = 0.0;
+            for _ in 0..12 {
+                *seed = seed
+                    .wrapping_mul(6364136223846793005)
+                    .wrapping_add(1442695040888963407);
+                s += (*seed >> 40) as f64 / (1u64 << 24) as f64;
+            }
+            (s - 6.0) as f32
+        })
+        .collect()
+}
+
+/// A slot of 72576 samples with the signal placed at `dt` s and `snr` dB in 2500 Hz.
+fn slot(text: &str, f0: f64, dt: f64, snr: f64, seed: u64) -> Vec<f32> {
+    let w = ft4::synthesize(text, f0).unwrap();
+    let mut x = vec![0.0f32; 72576];
+    let start = ((dt + 0.5) * 12000.0) as usize - ft4::NSPS;
+    let amp = (2.0 * 2500.0 / 6000.0f64).sqrt() * 10f64.powf(snr / 20.0);
+    let mut s = seed;
+    let n = noise(x.len(), &mut s);
+    for (i, v) in w.iter().enumerate() {
+        if start + i < x.len() {
+            x[start + i] = (*v as f64 * amp) as f32;
+        }
+    }
+    for (a, b) in x.iter_mut().zip(n) {
+        *a += b;
+    }
+    x
+}
+
+#[test]
+// Tests [@ANCHOR: ftx_ft4_decode]
+// Tests [@ANCHOR: ftx_ft4_rx_tone_amp]
+// Tests [@ANCHOR: ftx_ft4_rx_spectrogram]
+// Tests [@ANCHOR: ftx_ft4_rx_grid_sync]
+// Tests [@ANCHOR: ftx_ft4_rx_amps]
+// Tests [@ANCHOR: ftx_ft4_rx_amp_sync]
+// Tests [@ANCHOR: ftx_ft4_rx_llr]
+// Tests [@ANCHOR: ftx_ft4_rx_try_decode]
+fn decodes_clean_and_offset() {
+    for (msg, f0, dt) in [
+        ("CQ W9XYZ EN37", 1500.0, 0.0),
+        ("K1ABC W9XYZ -12", 937.3, 0.13),
+        ("W9XYZ K1ABC R-09", 2411.0, -0.2),
+    ] {
+        let x = slot(msg, f0, dt, 0.0, 7);
+        let d = ft4_rx::decode(&x, 300.0, 2900.0);
+        assert!(d.iter().any(|d| d.text == msg), "{msg}: {d:?}");
+        let g = d.iter().find(|d| d.text == msg).unwrap();
+        assert!(
+            (g.freq - f0).abs() < 3.0 && (g.dt - dt).abs() < 0.01,
+            "{g:?}"
+        );
+    }
+}
+
+#[test]
+fn noise_only_decodes_nothing() {
+    let mut s = 3;
+    assert!(ft4_rx::decode(&noise(72576, &mut s), 300.0, 2900.0).is_empty());
+}
+
+#[test]
+fn weak_signal_sweep() {
+    let mut ok = 0;
+    let mut tot = 0;
+    for snr in [-10.0, -12.0, -14.0] {
+        for seed in 0..4 {
+            let x = slot(
+                "CQ W9XYZ EN37",
+                1200.0 + 37.0 * seed as f64,
+                0.05,
+                snr,
+                100 + seed,
+            );
+            tot += 1;
+            if ft4_rx::decode(&x, 300.0, 2900.0)
+                .iter()
+                .any(|d| d.text == "CQ W9XYZ EN37")
+            {
+                ok += 1;
+            }
+        }
+        eprintln!("snr {snr}: cumulative {ok}/{tot}");
+    }
+    assert!(ok >= 4, "{ok}/{tot}");
+}
+
+fn read_wav16(path: &std::path::Path) -> Vec<f32> {
+    let b = std::fs::read(path).unwrap();
+    b[44..]
+        .chunks(2)
+        .map(|c| i16::from_le_bytes([c[0], c[1]]) as f32)
+        .collect()
+}
+
+/// WSJT-X's own FT4 simulator (tools/ftx_oracle builds `ft4sim`) writes noisy slots, optionally
+/// with Watterson fading; we must decode them. Needs FT4_ORACLE_DIR.
+#[test]
+fn decodes_wsjtx_ft4sim_audio() {
+    let Ok(dir) = std::env::var("FT4_ORACLE_DIR") else {
+        eprintln!("FT4_ORACLE_DIR not set: ft4sim test skipped");
+        return;
+    };
+    let tmp = std::env::temp_dir().join(format!("ft4sim_{}", std::process::id()));
+    std::fs::create_dir_all(&tmp).unwrap();
+    let mut report = String::new();
+    for (msg, f0, dt, fspread, delay, snr, need) in [
+        ("CQ W9XYZ EN37", "1500", "0.0", "0", "0", "-8", true),
+        ("K1ABC W9XYZ R-09", "800", "0.2", "0", "0", "-12", true),
+        ("CQ DX K1ABC FN42", "2200", "-0.1", "0", "0", "-14", false),
+        ("CQ W9XYZ EN37", "1500", "0.0", "1.0", "0.5", "-4", false),
+    ] {
+        let st = Command::new(format!("{dir}/ft4sim"))
+            .current_dir(&tmp)
+            .args([msg, f0, dt, fspread, delay, "1", snr])
+            .output()
+            .unwrap();
+        assert!(st.status.success());
+        let wav = std::fs::read_dir(&tmp)
+            .unwrap()
+            .map(|e| e.unwrap().path())
+            .find(|p| p.extension().is_some_and(|e| e == "wav"))
+            .unwrap();
+        let x = read_wav16(&wav);
+        std::fs::remove_file(&wav).unwrap();
+        let got = ft4_rx::decode(&x, 300.0, 2900.0)
+            .iter()
+            .any(|d| d.text == msg);
+        report += &format!("{msg} f0 {f0} dt {dt} fspread {fspread} snr {snr}: {got}\n");
+        assert!(got || !need, "{report}");
+    }
+    eprintln!("{report}");
+    std::fs::remove_dir_all(&tmp).ok();
+}
+
+#[test]
+fn garbage_audio_does_not_panic() {
+    let mut x = vec![f32::NAN; 72576];
+    assert!(ft4_rx::decode(&x, 300.0, 2900.0).is_empty());
+    x.fill(f32::INFINITY);
+    assert!(ft4_rx::decode(&x, 300.0, 2900.0).is_empty());
+    assert!(ft4_rx::decode(&[], 300.0, 2900.0).is_empty());
+    assert!(ft4_rx::decode(&[0.0; 100], 300.0, 2900.0).is_empty());
+}
