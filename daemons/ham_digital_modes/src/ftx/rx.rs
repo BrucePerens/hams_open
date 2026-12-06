@@ -96,38 +96,32 @@ fn tone_amp(m: &Mode, x: &[f32], start: i64, f: f64) -> (f64, f64) {
 
 /// Power spectrogram: `p[bin][frame]` is the power of frequency `f_lo + bin*bin_spacing` over the
 /// `nsps` samples starting at `frame*hop`.
+///
+/// Mixing the slot down by `f_lo` makes bin `b` of a zero-padded FFT of `nsps * bin_div` points
+/// (spacing `FS / (nsps * bin_div)` = `bin()`) the same rectangular-window DFT value the direct
+/// per-bin sum gives; only the unobservable common phase differs.
 // [@ANCHOR: ftx_rx_spectrogram]
 fn spectrogram(m: &Mode, x: &[f32], f_lo: f64, nbins: usize) -> Vec<Vec<f32>> {
+    use rustfft::num_complex::Complex64;
     let (nsps, hop) = (m.nsps, m.hop());
     let nframes = x.len().saturating_sub(nsps) / hop + 1;
-    let mut out = Vec::with_capacity(nbins);
-    let mut cum = vec![(0.0f64, 0.0f64); x.len() + 1];
-    for b in 0..nbins {
-        let w = 2.0 * std::f64::consts::PI * (f_lo + b as f64 * m.bin()) / FS;
-        let (rs, rc) = w.sin_cos();
-        let (mut cr, mut ci) = (1.0f64, 0.0f64);
-        let (mut ar, mut ai) = (0.0f64, 0.0f64);
-        for (n, &v) in x.iter().enumerate() {
-            ar += v as f64 * cr;
-            ai -= v as f64 * ci;
-            cum[n + 1] = (ar, ai);
-            let (nr, ni) = (cr * rc - ci * rs, cr * rs + ci * rc);
-            cr = nr;
-            ci = ni;
-            if n & 1023 == 1023 {
-                let mag = (cr * cr + ci * ci).sqrt();
-                cr /= mag;
-                ci /= mag;
-            }
+    let nfft = nsps * m.bin_div;
+    let fft = rustfft::FftPlanner::<f64>::new().plan_fft_forward(nfft);
+    let w = -2.0 * std::f64::consts::PI * f_lo / FS;
+    let y: Vec<Complex64> = x
+        .iter()
+        .enumerate()
+        .map(|(n, &v)| Complex64::from_polar(v as f64, w * n as f64))
+        .collect();
+    let mut out = vec![vec![0.0f32; nframes]; nbins];
+    let mut buf = vec![Complex64::new(0.0, 0.0); nfft];
+    for t in 0..nframes {
+        buf[..nsps].copy_from_slice(&y[t * hop..t * hop + nsps]);
+        buf[nsps..].fill(Complex64::new(0.0, 0.0));
+        fft.process(&mut buf);
+        for (b, row) in out.iter_mut().enumerate() {
+            row[t] = buf[b % nfft].norm_sqr() as f32;
         }
-        let row: Vec<f32> = (0..nframes)
-            .map(|t| {
-                let (a, b2) = (cum[t * hop + nsps], cum[t * hop]);
-                let (dr, di) = (a.0 - b2.0, a.1 - b2.1);
-                (dr * dr + di * di) as f32
-            })
-            .collect();
-        out.push(row);
     }
     out
 }
@@ -330,4 +324,98 @@ pub fn decode(
         }
     }
     out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The direct per-bin recurrence the FFT spectrogram replaced (reference for the pin test).
+    fn spectrogram_direct(m: &Mode, x: &[f32], f_lo: f64, nbins: usize) -> Vec<Vec<f32>> {
+        let (nsps, hop) = (m.nsps, m.hop());
+        let nframes = x.len().saturating_sub(nsps) / hop + 1;
+        let mut out = Vec::with_capacity(nbins);
+        let mut cum = vec![(0.0f64, 0.0f64); x.len() + 1];
+        for b in 0..nbins {
+            let w = 2.0 * std::f64::consts::PI * (f_lo + b as f64 * m.bin()) / FS;
+            let (rs, rc) = w.sin_cos();
+            let (mut cr, mut ci) = (1.0f64, 0.0f64);
+            let (mut ar, mut ai) = (0.0f64, 0.0f64);
+            for (n, &v) in x.iter().enumerate() {
+                ar += v as f64 * cr;
+                ai -= v as f64 * ci;
+                cum[n + 1] = (ar, ai);
+                let (nr, ni) = (cr * rc - ci * rs, cr * rs + ci * rc);
+                cr = nr;
+                ci = ni;
+                if n & 1023 == 1023 {
+                    let mag = (cr * cr + ci * ci).sqrt();
+                    cr /= mag;
+                    ci /= mag;
+                }
+            }
+            out.push(
+                (0..nframes)
+                    .map(|t| {
+                        let (a, b2) = (cum[t * hop + nsps], cum[t * hop]);
+                        let (dr, di) = (a.0 - b2.0, a.1 - b2.1);
+                        (dr * dr + di * di) as f32
+                    })
+                    .collect(),
+            );
+        }
+        out
+    }
+
+    fn mode(nsps: usize, bin_div: usize) -> Mode {
+        Mode {
+            nsps,
+            nn: 79,
+            ntones: 8,
+            sync: &[],
+            gray: &[],
+            bin_div,
+            sync_min: 0.2,
+            sup_bins: 2,
+            max_cands: 1,
+            osd: None,
+        }
+    }
+
+    // Tests [@ANCHOR: ftx_rx_spectrogram]
+    #[test]
+    fn fft_spectrogram_matches_the_direct_one() {
+        // Fixed input: noise from an LCG plus two tones, an off-grid `f_lo`.
+        let mut s = 12345u64;
+        let x: Vec<f32> = (0..30_000)
+            .map(|n| {
+                s = s
+                    .wrapping_mul(6364136223846793005)
+                    .wrapping_add(1442695040888963407);
+                let noise = ((s >> 40) as f32 / (1u64 << 24) as f32 - 0.5) * 0.4;
+                let t = n as f32 / 12_000.0;
+                noise
+                    + (2.0 * std::f32::consts::PI * 613.7 * t).sin()
+                    + 0.3 * (2.0 * std::f32::consts::PI * 1042.1 * t).sin()
+            })
+            .collect();
+        for (nsps, div, f_lo, nbins) in [(1920, 2, 517.3, 60), (576, 4, 301.9, 90)] {
+            let m = mode(nsps, div);
+            let (a, b) = (
+                spectrogram(&m, &x, f_lo, nbins),
+                spectrogram_direct(&m, &x, f_lo, nbins),
+            );
+            assert_eq!((a.len(), a[0].len()), (b.len(), b[0].len()));
+            let peak = b.iter().flatten().fold(0.0f32, |p, &v| p.max(v));
+            let worst = a
+                .iter()
+                .flatten()
+                .zip(b.iter().flatten())
+                .fold(0.0f32, |w, (&p, &q)| w.max((p - q).abs()));
+            assert!(
+                worst <= 1e-4 * peak,
+                "nsps {nsps}: worst {worst} peak {peak}"
+            );
+        }
+    }
 }
