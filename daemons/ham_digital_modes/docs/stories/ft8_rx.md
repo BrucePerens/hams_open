@@ -62,3 +62,12 @@ Each entry restates the function's doc comment and names the test that calls it 
 - `window_corr` (rx.rs): Correlation of the audio with a decoded signal's baseband, in windows, with each window's energy and centre.
   Verified by `ft8_weak_signal_beside_a_strong_one_is_found` in `daemons/ham_digital_modes/tests/ftx_subtract.rs`.
   *(Reference: `src/ftx/rx.rs` -> `[@ANCHOR: ham_digital_modes:ftx_rx_window_corr]`)*
+- `amps_complex` (rx.rs): Complex tone amplitudes of each channel symbol, all referred to one carrier phase so neighbouring symbols can be added coherently.
+  Verified by `ft8_threshold_signals_decode` in `daemons/ham_digital_modes/tests/ftx_coherent.rs`.
+  *(Reference: `src/ftx/rx.rs` -> `[@ANCHOR: ham_digital_modes:ftx_rx_amps_complex]`)*
+- `refine_freq` (rx.rs): Tone-0 frequency refined on the Costas symbols summed coherently over each sync word.
+  Verified by `ft8_threshold_signals_decode` in `daemons/ham_digital_modes/tests/ftx_coherent.rs`.
+  *(Reference: `src/ftx/rx.rs` -> `[@ANCHOR: ham_digital_modes:ftx_rx_refine_freq]`)*
+- `llr_coherent` (rx.rs): Log-likelihood ratios from groups of 2 or 3 neighbouring data symbols judged together by the coherent sum of their complex amplitudes.
+  Verified by `ft8_threshold_signals_decode` in `daemons/ham_digital_modes/tests/ftx_coherent.rs`.
+  *(Reference: `src/ftx/rx.rs` -> `[@ANCHOR: ham_digital_modes:ftx_rx_llr_coherent]`)*
