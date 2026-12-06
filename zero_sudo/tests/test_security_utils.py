@@ -368,7 +368,6 @@ class TestSecurityUtils(HamsTransactionCase):
                 utils._get_service_uid(xml_id)
 
     def test_service_uid_cache_dropped_after_rollback(self):
-        utils = self.env["zero_sudo.security.utils"]
         xml_id = "zero_sudo.mail_service_internal"
         self.env.ref(xml_id).active = False
         self.env.flush_all()
