@@ -44,6 +44,17 @@ class TestBlogNoCover(HamsHttpCase):
         self.assertEqual(idx.status_code, 200)
         self.assertIn(f"Cover Post {uid}", idx.text)
         self.assertNotIn("o_list_cover", idx.text)
+        self.assertNotIn("o_wblog_post_page_cover", idx.text)
+        self.assertNotIn("o_record_has_cover", idx.text)
+        # The single-blog index (where the top banner cover would show) is served only through the member route
+        # above, so also check the fully inherited index view of this website.
+        view = self.env["ir.ui.view"].with_context(website_id=website.id).search(
+            [("key", "=", "website_blog.blog_post_short")], order="website_id desc", limit=1
+        )
+        combined = view.get_combined_arch()
+        self.assertIn("o_wblog_blog_top", combined)
+        self.assertNotIn("record_cover", combined.replace("post_cover_image", ""))
+        self.assertNotIn("o_record_has_cover", combined)
 
     def test_01_default_website(self):
         website = self.env["website"].get_current_website()
