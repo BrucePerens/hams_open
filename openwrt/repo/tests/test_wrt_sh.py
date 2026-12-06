@@ -8,7 +8,9 @@ import unittest
 SCRIPT = pathlib.Path(__file__).resolve().parents[1] / "wrt.sh"
 SDK = next(pathlib.Path("/home/bruce/agent_work/tools/openwrt-sdk").glob("openwrt-sdk-*"), None)
 WGET = """#!/bin/sh
-# wget -qO DEST URL : URL must start with $BASE; the file is read from $SERVE
+# wget -T SECONDS -qO DEST URL : URL must start with $BASE; the file is read from $SERVE
+[ "$1" = -T ] || exit 2
+shift 2
 [ "$1" = -qO ] || exit 2
 f=${3#"$BASE"}
 [ -f "$SERVE$f" ] || exit 1
@@ -113,6 +115,20 @@ class WrtSh(unittest.TestCase):
         self.assertEqual(r.returncode, 0, r.stderr)
         self.assertEqual((self.root / "fs/etc/opkg/customfeeds.conf").read_text(), "")
         self.assertEqual(list((self.root / "fs/etc/opkg/keys").iterdir()), [])
+
+    def test_opkg_second_run_keeps_one_feed_line(self):
+        import base64
+        self.release("24.10.8", "mips_24kc", "ath79/generic")
+        self.pm("opkg")
+        body = base64.b64encode(b"Ed" + bytes(range(8)) + bytes(32)).decode()
+        (self.root / "serve/keys/hams-feed-usign.pub").write_text("untrusted comment: t\n%s\n" % body)
+        feeds = self.root / "fs/etc/opkg/customfeeds.conf"
+        feeds.parent.mkdir(parents=True)
+        feeds.write_text("src/gz other http://x/y\n")
+        for _ in range(2):
+            r = self.run_sh()
+            self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual(feeds.read_text(), "src/gz other http://x/y\nsrc/gz hams http://t/p/openwrt/24.10/mips_24kc\n")
 
 
 if __name__ == "__main__":

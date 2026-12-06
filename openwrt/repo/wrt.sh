@@ -66,6 +66,8 @@ else
 	# opkg names a key file by its id: the 8 key-number bytes after the 2-byte algorithm tag of the base64 body
 	id=$(sed -n 2p "$R/etc/opkg/keys/hams-feed.pub" | base64 -d | od -An -tx1 -j2 -N8 | tr -d ' \n')
 	mv "$R/etc/opkg/keys/hams-feed.pub" "$R/etc/opkg/keys/hams-$id"
+	# a second run replaces the feed line instead of adding another
+	[ ! -f "$list" ] || sed -i '/^src\/gz hams /d' "$list"
 	echo "src/gz hams $url" >> "$list"
 	opkg update
 	opkg install hams-gateway
