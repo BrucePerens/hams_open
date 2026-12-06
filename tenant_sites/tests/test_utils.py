@@ -86,7 +86,11 @@ class TestTenantSitesUtils(HamsTransactionCase):
         # ham_init's /feed redirect to a tenant's blog feed (postopen.org /feed answered 404 until it was allowed here);
         # the rest of ham_init stays refused on a tenant host.
         self.assertTrue(utils.tenant_module_allowed("/feed", "odoo.addons.ham_init.controllers.site_feed"))
-        self.assertFalse(utils.tenant_module_allowed("/", "odoo.addons.ham_init.controllers.ham_net_site"))
+        # ham_init's overrides of the website's `/` call super() for tenant hosts, so they may answer `/` (only `/`).
+        self.assertTrue(utils.tenant_module_allowed("/", "odoo.addons.ham_init.controllers.ham_net_site"))
+        self.assertTrue(utils.tenant_module_allowed("/", "odoo.addons.ham_init.controllers.crawler_host"))
+        self.assertFalse(utils.tenant_module_allowed("/robots.txt", "odoo.addons.ham_init.controllers.ham_net_site"))
+        self.assertFalse(utils.tenant_module_allowed("/crawler", "odoo.addons.ham_init.controllers.crawler_host"))
         self.assertTrue(utils.tenant_module_allowed("/web/image/1", "odoo.addons.web.controllers.binary"))
         self.assertFalse(utils.tenant_module_allowed("/blog", "odoo.addons.user_websites.controllers.main"))
         self.assertFalse(utils.tenant_module_allowed("/blog", "odoo.addons.ham_shack.controllers.main"))
