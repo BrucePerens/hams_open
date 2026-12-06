@@ -1,4 +1,5 @@
 #!/bin/bash
+# SPDX-License-Identifier: LGPL-2.1-only
 # Guards the `no_std` build of the fixed-point Codec2 3200 path (see docs/CODEC2_NO_STD.md).
 #
 #   tools/check_codec2_no_std.sh              # everything below
