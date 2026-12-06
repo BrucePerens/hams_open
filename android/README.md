@@ -1,4 +1,4 @@
-# Hams.com Net Android app (skeleton)
+# Hamlink Android app (skeleton)
 
 Design: `docs/proposals/IPV6_MEMBER_NETWORK.md`, "Phones: Android and iOS". Code only: not published (relay release hold).
 
