@@ -40,7 +40,8 @@ for i in $ifaces; do
 done
 printf '%s' "$nb" | sed '/^$/d' | sort -u > "$STATE/rf_neighbours"
 
-if [ "$(uci -q get hams_node_bird.main.rf_live 2>/dev/null)" != "$live" ]; then
+# only where hams-node-bird has made its config: without it (a gateway with no routing daemon) uci set fails with "Entry not found"
+if uci -q get hams_node_bird.main >/dev/null 2>&1 && [ "$(uci -q get hams_node_bird.main.rf_live 2>/dev/null)" != "$live" ]; then
 	uci set "hams_node_bird.main.rf_live=$live" && uci commit hams_node_bird
 fi
 if [ $live = 1 ]; then
