@@ -21,6 +21,7 @@ class _MarksServiceCheckDirty(models.AbstractModel):
     _description = "Marks the service-account check memo dirty on writes"
 
     def _drop_verdict_cache(self, vals):
+        # [@ANCHOR: zero_sudo:svc_drop_verdict_cache]
         mark_service_check_dirty(self.env.cr)
         if _VERDICT_FIELDS.intersection(vals):
             self.env.registry.clear_cache()

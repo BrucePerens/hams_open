@@ -85,7 +85,7 @@ used even if its uid is cached, and a human user cannot be impersonated by namin
 
 The verify procedure ran on every `_get_service_uid` call (about 16 a second on hams1, mostly from the public-request
 path). A passed verification for a `(uid, xml_id)` pair is now cached per worker process and database by `_verified_service_uid`
-`[@ANCHOR: zero_sudo:svc_verified_process_cache]` (stamped with the registry's cache sequence); a failure raises and is never cached. A write to `res.users` or
+`[@ANCHOR: zero_sudo:svc_verified_process_cache]` (live check `[@ANCHOR: zero_sudo:svc_verify_live]`, cache drop `[@ANCHOR: zero_sudo:svc_drop_verdict_cache]`) (stamped with the registry's cache sequence); a failure raises and is never cached. A write to `res.users` or
 `res.groups` that touches `active`, groups, the service flag or the implied-group relations calls `registry.clear_cache()`, which Odoo
 signals through the database so every worker drops the cache on its next request. The transaction that made the write is also marked dirty
 (`zero_sudo/models/service_check_dirty.py`) and runs the live check until it ends, so it never sees or stores a stale verdict. The dirty mark

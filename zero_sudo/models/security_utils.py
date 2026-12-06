@@ -184,6 +184,7 @@ class ZeroSudoSecurityUtils(models.AbstractModel):
         )
 
     def _verify_service_uid_live(self, uid, xml_id):
+        # [@ANCHOR: zero_sudo:svc_verify_live]
         with self.env.cr.savepoint(flush=False):
             self.env.cr.execute("SELECT zero_sudo_verify_service_uid(%s, %s)", (uid, xml_id))  # audit-ignore-sql: # Tested by [@ANCHOR: zero_sudo:COMM_test_get_service_uid_sql_verify]  # fmt: skip
 

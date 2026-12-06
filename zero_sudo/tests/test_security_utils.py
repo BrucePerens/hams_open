@@ -289,6 +289,8 @@ class TestSecurityUtils(HamsTransactionCase):
         # [@ANCHOR: zero_sudo:COMM_test_service_uid_verify_memo]
         # Tests [@ANCHOR: zero_sudo:COMM_get_service_uid_sql_verify]
         # Tests [@ANCHOR: zero_sudo:svc_verified_process_cache]
+        # Tests [@ANCHOR: zero_sudo:svc_verify_live]
+        # Tests [@ANCHOR: zero_sudo:svc_drop_verdict_cache]
         # Tests [@ANCHOR: zero_sudo:svc_check_mark_dirty]
         # Tests [@ANCHOR: zero_sudo:svc_check_reset_memo]
         # Tests [@ANCHOR: zero_sudo:svc_check_register_reset]
