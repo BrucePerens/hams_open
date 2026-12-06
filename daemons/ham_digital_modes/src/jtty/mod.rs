@@ -3,6 +3,7 @@
 //! Protocol facts: docs/references/JTTY_SPEC.md. WSJT-X is used only as a test oracle
 //! (tools/jtty_oracle), never by this module.
 
+pub mod decode;
 pub mod pack;
 pub mod source;
 pub mod wire;
