@@ -40,7 +40,14 @@ TENANT_MODULE_ALLOW = (
     "odoo.addons.http_routing.",
     "odoo.addons.edge_cache.",
 )
-# These two paths exist in both web and website; only the website controller may answer them.
+# These two paths exist in both web and website; only the website controller may answer them, and the two ham_init
+# controllers that extend the website's `/` (they answer only their own hosts and call super() for every other, a tenant
+# host included). Without them a tenant's home page was refused whenever ham_init was installed, because the routing
+# map's endpoint for `/` is then ham_init's override, not the website's.
+WEBSITE_ROOT_EXTENSIONS = (
+    "odoo.addons.ham_init.controllers.ham_net_site",
+    "odoo.addons.ham_init.controllers.crawler_host",
+)
 WEBSITE_ONLY_PATHS = ("/", "/robots.txt")
 
 
@@ -122,5 +129,5 @@ def tenant_module_allowed(path, module_name):
     """Whether the controller module that matched `path` may answer on a tenant host."""
     name = module_name or ""
     if path in WEBSITE_ONLY_PATHS:
-        return name.startswith("odoo.addons.website.")
+        return name.startswith(("odoo.addons.website.",) + (WEBSITE_ROOT_EXTENSIONS if path == "/" else ()))
     return name.startswith(TENANT_MODULE_ALLOW)
