@@ -2,14 +2,14 @@
 define Package/hams-node-dns
   SECTION:=net
   CATEGORY:=Network
-  TITLE:=hams.com Net .ham name forwarding for hams-node
+  TITLE:=Hamlink .ham name forwarding for hams-node
   URL:=https://hams.com
   DEPENDS:=+hams-node +uci
   PKGARCH:=all
 endef
 
 define Package/hams-node-dns/description
-  Writes a dnsmasq snippet that forwards only .ham and the member /40 reverse zone to the hams.com Net resolvers.
+  Writes a dnsmasq snippet that forwards only .ham and the member /40 reverse zone to the Hamlink resolvers.
 endef
 
 define Package/hams-node-dns/conffiles

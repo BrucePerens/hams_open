@@ -2,7 +2,7 @@
 define Package/hams-node-proxyca
   SECTION:=net
   CATEGORY:=Network
-  TITLE:=hams.com Net proxy: per-node name-constrained CA and PAC file for browsers
+  TITLE:=Hamlink proxy: per-node name-constrained CA and PAC file for browsers
   URL:=https://hams.com
   DEPENDS:=+openssl-util +ham-proxy +uci
   PKGARCH:=all

@@ -14,7 +14,7 @@ define Package/luci-app-hams-node
   SECTION:=luci
   CATEGORY:=LuCI
   SUBMENU:=3. Applications
-  TITLE:=LuCI page for the hams.com Net node (hams-node)
+  TITLE:=LuCI page for the Hamlink node (hams-node)
   URL:=https://hams.com
   DEPENDS:=+hams-node +hams-node-proxyca +luci-base +rpcd
   PKGARCH:=all

@@ -2,7 +2,7 @@
 define Package/hams-node-zone
   SECTION:=net
   CATEGORY:=Network
-  TITLE:=hams.com Net .ham zone as a local secondary for hams-node
+  TITLE:=Hamlink .ham zone as a local secondary for hams-node
   URL:=https://hams.com
   DEPENDS:=+hams-node-dns +unbound-daemon +uci
   PKGARCH:=all

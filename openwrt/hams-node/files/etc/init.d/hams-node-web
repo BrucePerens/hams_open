@@ -1,6 +1,6 @@
 #!/bin/sh /etc/rc.common
 # SPDX-License-Identifier: GPL-2.0-or-later
-# Runs the Hams.com Net web gateway (ham_proxy --gateway) for IPv4 clients on an AREDN mesh, and makes the node's dnsmasq answer .ham A queries
+# Runs the Hamlink web gateway (ham_proxy --gateway) for IPv4 clients on an AREDN mesh, and makes the node's dnsmasq answer .ham A queries
 # with the gateway's address. Does nothing until /etc/config/hams_node_web is enabled and complete (see hams-node-web).
 START=97
 USE_PROCD=1

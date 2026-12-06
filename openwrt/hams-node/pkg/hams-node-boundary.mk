@@ -2,7 +2,7 @@
 define Package/hams-node-boundary
   SECTION:=net
   CATEGORY:=Network
-  TITLE:=hams.com Net Part 97 boundary (no encryption toward RF) for hams-node
+  TITLE:=Hamlink Part 97 boundary (no encryption toward RF) for hams-node
   URL:=https://hams.com
   DEPENDS:=+nftables-json
   PKGARCH:=all

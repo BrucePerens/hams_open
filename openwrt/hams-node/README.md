@@ -357,7 +357,7 @@ to the stock OpenWrt router form). Results:
   go into that directory.
 - **AREDN's dnsmasq has `filter-AAAA`** (`/etc/dnsmasq.conf`): every AAAA answer, also a forwarded one, is dropped (A answered, AAAA `answers=0`;
   a plain dnsmasq with `--filter-AAAA` and the same forward behaves the same). So through the node's resolver the SIIT AAAA of a .ham name is never
-  seen. IPv6 clients must ask the hams.com Net resolvers directly (second gateway form: the stock OpenWrt router's dnsmasq has no such filter).
+  seen. IPv6 clients must ask the Hamlink resolvers directly (second gateway form: the stock OpenWrt router's dnsmasq has no such filter).
   The forward still serves the non-AAAA types (service-ad CNAME targets, TXT, PTR). The filter is firmware configuration and is not changed here.
 - **AAAA for IPv6 clients (final rule, tested 2026-11-23).** The filter is not only a setting: a second dnsmasq of AREDN's own binary (no
   `filter-AAAA`, `-C /dev/null`) also answers every forwarded AAAA with NODATA (`config ... is NODATA` in its log; a local `host-record` AAAA is
@@ -396,7 +396,7 @@ for Windows, macOS, Linux, Firefox, Chrome and Android. Changing the whitelist n
 AREDN is IPv4-only, so an IPv4 client on the mesh cannot reach a `.ham` name directly. `hams-node-web` (off by default, `/etc/config/hams_node_web`) runs
 `ham_proxy --gateway` on the node's own private mesh/LAN IPv4 address and makes the node's dnsmasq answer A queries for `.ham` with that address
 (`address=/ham/ADDR`, written to `/tmp/dnsmasq.d/hams-web.conf`). The client then connects to the gateway with integrity-only TLS (authenticated, never
-encrypted: Part 97), which looks the name up at the Hams.com Net resolver itself (`resolver`, because AREDN's dnsmasq drops AAAA), connects over the
+encrypted: Part 97), which looks the name up at the Hamlink resolver itself (`resolver`, because AREDN's dnsmasq drops AAAA), connects over the
 node's IPv6 path (SIIT/WireGuard on the Internet link) and relays the page, adding the signed integrity indicator when `sign_key` is set. Sites that are not `.ham` are
 served only if on the hams.com signed whitelist (`whitelist`, `whitelist_key`); everything else is refused before any upstream connection, and each flow is
 written to the station-ID log with the callsign.

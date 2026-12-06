@@ -2,7 +2,7 @@
 
 Your router made its own certificate authority. It can only vouch for `.ham` names, the whitelisted sites and the ham network's addresses; a
 certificate it signs for any other site is rejected by your browser. Its private key never leaves the router. Download the certificate
-(`ca.pem`, a public file) from the router's LuCI page "hams.com Net", then install it:
+(`ca.pem`, a public file) from the router's LuCI page "Hamlink", then install it:
 
 - **Windows** (Chrome, Edge): double-click `ca.pem`, Install Certificate, Current User, "Place all certificates in the following store",
   Trusted Root Certification Authorities. Firefox: see below.

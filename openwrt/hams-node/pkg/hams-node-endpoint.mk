@@ -2,7 +2,7 @@
 define Package/hams-node-endpoint
   SECTION:=net
   CATEGORY:=Network
-  TITLE:=hams.com Net signed WireGuard endpoint updates for hams-node
+  TITLE:=Hamlink signed WireGuard endpoint updates for hams-node
   URL:=https://hams.com
   DEPENDS:=+hams-node-enroll +openssl-util +jsonfilter +uclient-fetch +uci
   PKGARCH:=all

@@ -64,7 +64,7 @@ def render_ruleset(config=None):
 	chain input {
 		type filter hook input priority 0; policy accept;
 		# the WireGuard overlay terminates here, from the internet side only; and no encrypted service answers an RF client (administer the node over the
-		# hams.com network or its own address off it, never over RF; no exemption)
+		# Hamlink or its own address off it, never over RF; no exemption)
 		iifname %(mesh)s udp dport %(wg_port)d drop
 		iifname %(mesh)s udp dport %(udp_bad)s counter name refused_encrypted drop
 		iifname %(mesh)s tcp dport %(tcp_bad)s counter name refused_encrypted drop

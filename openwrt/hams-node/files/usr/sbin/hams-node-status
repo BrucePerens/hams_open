@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 # hams-node-status: the router's switch-off and warning channel (docs/proposals/IPV6_DEPRECATION_LIST.md in hams_com).
 # Every 2 minutes (cron) it asks hams.com for a tiny signed status. Only a correctly signed "disabled" for this device turns the node
-# off: WireGuard interface down, Hams.com Net routes removed, bird/on-demand/report/traffic stopped; the configuration is kept and the
+# off: WireGuard interface down, Hamlink routes removed, bird/on-demand/report/traffic stopped; the configuration is kept and the
 # reason is saved for LuCI. A later signed "ok" turns it back on. FAIL OPEN: no network, DNS or TLS failure, a bad or missing signature,
 # any other reply = "no information", and nothing changes. Each poll sends a fresh random nonce that the signed status must carry back, so a
 # recorded signed status (or one made for another router) cannot be replayed, even one with the same list number.

@@ -24,7 +24,7 @@ CARGO_LINKER=$(TARGET_CC_NOCACHE)
 define Package/ham-proxy
   SECTION:=net
   CATEGORY:=Network
-  TITLE:=ham_proxy, the integrity-only TLS web proxy of hams.com Net
+  TITLE:=ham_proxy, the integrity-only TLS web proxy of Hamlink
   URL:=https://hams.com
   DEPENDS:=+libgcc +libatomic
 endef
