@@ -37,6 +37,7 @@ pub struct MessageDecode {
 }
 
 /// Power of the 384-sample DFT at `freq` over `x[start..start+NSPS]` (zero outside the buffer).
+// [@ANCHOR: jtty_tone_power]
 fn tone_power(x: &[f32], start: i64, freq: f64) -> f64 {
     let w = 2.0 * std::f64::consts::PI * freq / SAMPLE_RATE as f64;
     let (sw, cw) = w.sin_cos();
@@ -57,6 +58,7 @@ fn tone_power(x: &[f32], start: i64, freq: f64) -> f64 {
 }
 
 /// The four tone powers of symbol `sym` of a frame starting at `start` with tone 0 at `f0`.
+// [@ANCHOR: jtty_symbol_powers]
 fn symbol_powers(x: &[f32], start: i64, f0: f64, sym: usize) -> [f64; 4] {
     let mut p = [0.0; 4];
     for (k, pk) in p.iter_mut().enumerate() {
@@ -66,6 +68,7 @@ fn symbol_powers(x: &[f32], start: i64, f0: f64, sym: usize) -> [f64; 4] {
 }
 
 /// Sync quality of a frame hypothesis: sync-tone power over total power across the 13 symbols.
+// [@ANCHOR: jtty_sync_quality]
 fn sync_quality(x: &[f32], start: i64, f0: f64) -> f64 {
     let (mut good, mut all) = (0.0, 0.0);
     for (i, t) in SYNC.iter().enumerate() {
@@ -81,6 +84,7 @@ fn sync_quality(x: &[f32], start: i64, f0: f64) -> f64 {
 }
 
 /// Tone emitted when the register is `reg` (10 bits, newest input in bit 0).
+// [@ANCHOR: jtty_tone_for]
 fn tone_for(reg: u32) -> usize {
     wire::tone_of_bits((reg & G0).count_ones() & 1, (reg & G1).count_ones() & 1) as usize
 }
@@ -146,7 +150,10 @@ pub fn decode_frame_at(x: &[f32], start: i64, f0: f64) -> Option<(u64, Atom, boo
         if let Some((atom, eom)) = decode_word(word) {
             let enc = wire::tbcc_encode(info);
             let agree = (0..INFO_BITS)
-                .filter(|&t| (0..4).max_by(|a, b| metric[t][*a].partial_cmp(&metric[t][*b]).unwrap()) == Some(enc[t] as usize))
+                .filter(|&t| {
+                    (0..4).max_by(|a, b| metric[t][*a].partial_cmp(&metric[t][*b]).unwrap())
+                        == Some(enc[t] as usize)
+                })
                 .count();
             // A CRC-12 alone lets about one noise candidate in 4000 through; a genuine frame
             // also agrees with the strongest received tone in most data symbols.
@@ -160,6 +167,7 @@ pub fn decode_frame_at(x: &[f32], start: i64, f0: f64) -> Option<(u64, Atom, boo
 }
 
 /// Coarse search: quarter-symbol steps in time, half-tone steps in frequency.
+// [@ANCHOR: jtty_coarse_candidates]
 fn coarse_candidates(x: &[f32], f_lo: f64, f_hi: f64) -> Vec<(i64, f64, f64)> {
     if x.len() < FRAME_SAMPLES {
         return Vec::new();
@@ -233,7 +241,16 @@ fn coarse_candidates(x: &[f32], f_lo: f64, f_hi: f64) -> Vec<(i64, f64, f64)> {
 }
 
 /// Refine a candidate in time and frequency by sync quality.
-fn refine(x: &[f32], start: i64, f0: f64, dt: i64, tstep: i64, df: f64, fstep: f64) -> (i64, f64, f64) {
+// [@ANCHOR: jtty_refine]
+fn refine(
+    x: &[f32],
+    start: i64,
+    f0: f64,
+    dt: i64,
+    tstep: i64,
+    df: f64,
+    fstep: f64,
+) -> (i64, f64, f64) {
     let mut best = (start, f0, -1.0);
     let mut dti = -dt;
     while dti <= dt {
@@ -258,20 +275,34 @@ pub fn decode_frames(x: &[f32], f_lo: f64, f_hi: f64) -> Vec<FrameDecode> {
     let mut queue: Vec<(i64, f64, f64)> = coarse_candidates(x, f_lo, f_hi);
     queue.reverse();
     while let Some((start, f0, _)) = queue.pop() {
-        if found.iter().any(|d| (d.start * SAMPLE_RATE as f64 - start as f64).abs() < 100.0 && (d.freq - f0).abs() < 6.0) {
+        if found.iter().any(|d| {
+            (d.start * SAMPLE_RATE as f64 - start as f64).abs() < 100.0 && (d.freq - f0).abs() < 6.0
+        }) {
             continue;
         }
-        if tried.iter().any(|(s, f)| (s - start).abs() < 24 && (f - f0).abs() < 3.0) {
+        if tried
+            .iter()
+            .any(|(s, f)| (s - start).abs() < 24 && (f - f0).abs() < 3.0)
+        {
             continue;
         }
         tried.push((start, f0));
         let (s1, f1, _) = refine(x, start, f0, 48, 12, 8.0, 2.0);
         let (s2, f2, q) = refine(x, s1, f1, 12, 3, 2.0, 0.5);
         if let Some((_, atom, eom)) = decode_frame_at(x, s2, f2) {
-            if found.iter().any(|d| (d.start * SAMPLE_RATE as f64 - s2 as f64).abs() < 100.0 && (d.freq - f2).abs() < 6.0) {
+            if found.iter().any(|d| {
+                (d.start * SAMPLE_RATE as f64 - s2 as f64).abs() < 100.0
+                    && (d.freq - f2).abs() < 6.0
+            }) {
                 continue;
             }
-            found.push(FrameDecode { freq: f2, start: s2 as f64 / SAMPLE_RATE as f64, sync: q, atom, eom });
+            found.push(FrameDecode {
+                freq: f2,
+                start: s2 as f64 / SAMPLE_RATE as f64,
+                sync: q,
+                atom,
+                eom,
+            });
             // Neighbouring frames of the same transmission follow at exactly one frame time.
             for dir in [1i64, -1] {
                 let next = s2 + dir * FRAME_SAMPLES as i64;
@@ -316,7 +347,12 @@ pub fn group_messages(frames: &[FrameDecode]) -> Vec<MessageDecode> {
             }
         })
         .collect();
-    out.sort_by(|a, b| a.start.partial_cmp(&b.start).unwrap().then(a.freq.partial_cmp(&b.freq).unwrap()));
+    out.sort_by(|a, b| {
+        a.start
+            .partial_cmp(&b.start)
+            .unwrap()
+            .then(a.freq.partial_cmp(&b.freq).unwrap())
+    });
     out
 }
 

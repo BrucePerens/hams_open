@@ -7,7 +7,10 @@ struct Rng(u64);
 impl Rng {
     fn gauss(&mut self) -> f64 {
         let mut u = || {
-            self.0 = self.0.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+            self.0 = self
+                .0
+                .wrapping_mul(6364136223846793005)
+                .wrapping_add(1442695040888963407);
             ((self.0 >> 11) as f64 + 1.0) / (1u64 << 53) as f64
         };
         (-2.0 * u().ln()).sqrt() * (2.0 * std::f64::consts::PI * u()).cos()
@@ -35,6 +38,12 @@ fn channel(sig: &[f32], lead: usize, total: usize, snr_db: f64, seed: u64) -> Ve
 // Tests [@ANCHOR: jtty_decode_frames]
 // Tests [@ANCHOR: jtty_decode_frame_at]
 // Tests [@ANCHOR: jtty_tbcc_decode]
+// Tests [@ANCHOR: jtty_tone_power]
+// Tests [@ANCHOR: jtty_symbol_powers]
+// Tests [@ANCHOR: jtty_sync_quality]
+// Tests [@ANCHOR: jtty_tone_for]
+// Tests [@ANCHOR: jtty_coarse_candidates]
+// Tests [@ANCHOR: jtty_refine]
 fn clean_signal_decodes_at_any_offset() {
     for (lead, f0) in [(0usize, 1500.0), (5000, 1234.5), (13_777, 2210.0)] {
         let sig = jtty::synthesize("CQ K1ABC CQ", f0).unwrap();
@@ -84,7 +93,10 @@ fn two_signals_decode_together() {
     }
     let d = decode(&y, 200.0, 2800.0);
     let texts: Vec<&str> = d.iter().map(|m| m.text.as_str()).collect();
-    assert!(texts.contains(&"CQ K1ABC CQ") && texts.contains(&"WB9XYZ"), "{texts:?}");
+    assert!(
+        texts.contains(&"CQ K1ABC CQ") && texts.contains(&"WB9XYZ"),
+        "{texts:?}"
+    );
 }
 
 #[test]
@@ -92,14 +104,16 @@ fn noise_alone_decodes_nothing() {
     for seed in 0..12 {
         let mut rng = Rng(99 + seed);
         let y: Vec<f32> = (0..12_000 * 20).map(|_| rng.gauss() as f32).collect();
-        assert!(decode(&y, 200.0, 2800.0).is_empty(), "false decode, seed {seed}");
+        assert!(
+            decode(&y, 200.0, 2800.0).is_empty(),
+            "false decode, seed {seed}"
+        );
     }
     assert!(decode(&[], 200.0, 2800.0).is_empty());
     let mut rng = Rng(5);
     let y: Vec<f32> = (0..12_000 * 3).map(|_| rng.gauss() as f32).collect();
     assert!(decode(&y[..1000], 200.0, 2800.0).is_empty());
 }
-
 
 #[test]
 fn each_signal_decodes_once() {
