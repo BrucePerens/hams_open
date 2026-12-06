@@ -31,5 +31,5 @@ fn mercury_data_tables_carry_their_licence() {
         }
         seen += 1;
     }
-    assert_eq!(seen, 12);
+    assert_eq!(seen, 14);
 }

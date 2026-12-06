@@ -7,7 +7,7 @@
 //! ACCEPT of a floor-only callee) and prints the 100 byte frame as hex (exit 1 if none) and, on stderr, a CALL or ACCEPT it holds; `arith TEXT`; `call|accept OUT SESSION A B BW`. Offline files only: no audio device, no PTT.
 
 use ham_digital_modes::mercury::mfsk::*;
-use ham_digital_modes::mercury::{connect, ofdm, patterns};
+use ham_digital_modes::mercury::{connect, ofdm, patterns, psk};
 
 // [@ANCHOR: mercury_mfsk_tool_write_s32]
 fn write_s32(path: &str, x: &[i16], lead: usize) -> Result<(), String> {
@@ -70,6 +70,12 @@ fn lead(a: &[String], i: usize) -> Result<usize, String> {
     }
 }
 
+fn psk_mode(name: &str) -> Result<psk::Psk, String> {
+    psk::level_by_name(name)
+        .map(psk::Psk::new)
+        .ok_or(format!("unknown PSK frame {name:?}"))
+}
+
 fn ofdm_mode(name: &str) -> Result<&'static ofdm::Mode, String> {
     ofdm::mode_by_name(name).ok_or(format!("unknown mode {name:?}"))
 }
@@ -95,7 +101,7 @@ fn main() {
         Ok(false) => std::process::exit(1),
         Err(e) => {
             eprintln!("mercury-mfsk-tool: {e}");
-            eprintln!("usage: mod|mod2k|mod500 HEX OUT [LEAD_S [SEED]] | demod2k|demod500 IN [SEED] | modpat|modpat500 ack|break|hail OUT [KEY] | demod IN [SEED] | detect|detect500 IN [KEY] | omod MODE HEX OUT [LEAD_S [PRIOR_HEX]] | odemod MODE IN | omodes | odigest MODE | arith TEXT | call|accept OUT SESSION A B BW [mfsk_only [floor]] | patterns ARG...");
+            eprintln!("usage: mod|mod2k|mod500 HEX OUT [LEAD_S [SEED]] | demod2k|demod500 IN [SEED] | modpat|modpat500 ack|break|hail OUT [KEY] | demod IN [SEED] | detect|detect500 IN [KEY] | omod MODE HEX OUT [LEAD_S [PRIOR_HEX]] | odemod MODE IN | omodes | odigest MODE | pmod MODE HEX OUT [LEAD_S [SEED]] | pdemod MODE IN [SEED] | pmodes | arith TEXT | call|accept OUT SESSION A B BW [mfsk_only [floor]] | patterns ARG...");
             std::process::exit(2);
         }
     }
@@ -155,6 +161,57 @@ fn run(a: &[String]) -> Result<bool, String> {
                         .collect::<String>()
                 ),
                 None => return Ok(false),
+            }
+        }
+        // pmod NAME HEX OUT [LEAD_S [SEED]]: a PSK frame (PSK3 or PSKC) for a payload (hex, zero filled), CRC XORed with SEED.
+        Some("pmod") => {
+            let m = psk_mode(arg(a, 2, "MODE")?)?;
+            let payload = hex(arg(a, 3, "HEX")?)?;
+            let out = arg(a, 4, "OUT")?;
+            let lead = lead(a, 5)?;
+            let seed = match a.get(6) {
+                Some(s) => num::<u16>(s, "SEED")?,
+                None => 0,
+            };
+            write_s32(out, &m.modulate(&m.make_frame(&payload, seed)), lead)?;
+        }
+        // pdemod NAME IN [SEED]: decodes a PSK frame file; prints the frame (payload and CRC) as hex and, on stderr, the burst S/N
+        // reading; exit 1 if none. Without SEED the plain CRC only; with it the seeded CRC or the plain one.
+        Some("pdemod") => {
+            let m = psk_mode(arg(a, 2, "MODE")?)?;
+            let x = read_s32(arg(a, 3, "IN")?)?;
+            let seed = match a.get(4) {
+                Some(s) => num::<u16>(s, "SEED")?,
+                None => 0,
+            };
+            match m.demod(&x, seed, true) {
+                Some(d) => {
+                    println!(
+                        "{}",
+                        d.frame
+                            .iter()
+                            .map(|b| format!("{b:02x}"))
+                            .collect::<String>()
+                    );
+                    eprintln!(
+                        "snr {:.2} raw {:.2} seeded {}",
+                        d.snr_db, d.raw_snr_db, d.seeded
+                    );
+                }
+                None => return Ok(false),
+            }
+        }
+        // pmodes: the PSK frames, one per line: NAME MERCURY_MODE FRAME_BYTES (payload plus CRC) SAMPLES.
+        Some("pmodes") => {
+            for l in [&psk::PSK3, &psk::PSKC] {
+                let m = psk::Psk::new(l);
+                println!(
+                    "{} {} {} {}",
+                    l.name,
+                    l.mode_number,
+                    m.frame_bytes(),
+                    m.tx_samples()
+                );
             }
         }
         // omodes: the registered OFDM modes, one per line: NAME INDEX FRAME_BYTES (payload plus CRC) BURST_SAMPLES.

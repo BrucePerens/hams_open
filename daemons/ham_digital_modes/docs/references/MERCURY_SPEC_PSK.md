@@ -58,6 +58,8 @@ For each carrier c (0..nc-1, nc = 3) and each symbol k (0..nsym-1):
 5. **Peak reduction**, six rounds: find the peak |x|; clip every sample to plus or minus (peak / 10^(2/20)); band-pass (a 129 tap Hamming-windowed sinc band-pass, passing (first carrier - 400) to (last carrier + 400) Hz, so 500 to 2500 Hz, FIR taps h[t] = w[t] x (sin(2 pi f2 t) - sin(2 pi f1 t)) / (pi t), t = i - 64, centre tap 2 (f2 - f1), f1 and f2 in cycles a sample, w[i] = 0.54 - 0.46 cos(2 pi i / 128)); the filtered signal is read with the filter's delay (64) removed. Mercury does the filter as FFT products; the same result by direct convolution is the same frame.
 6. Scale so the largest sample is 16384 and round to nearest (ties to even). The output is the whole frame; there is no leading silence added by the modem (the Mercury program sends it 800 samples after its first output sample like every mode, section 8 of the main spec).
 
+Measured (2026-12-05, `tools/mercury_oracle/diff.py --psk all` against Mercury 1.9.27's own modem): our frames equal Mercury's to within 1 least significant bit for both levels, plain and seeded; each decoder decodes the other's audio clean, at +30 and -60 Hz dial offset and with a dropped tenth of a second; a wrong seed decodes in neither; 3 of 4 frames decode down to PSK3 0 dB (Mercury -1 dB) and PSKC -2 dB (Mercury -2 dB) of S/N in 3 kHz on white noise. `docs/stories/mercury_psk.md`.
+
 ## 5. Receiver (informative; any receiver that decodes the same frames interoperates)
 
 Mercury's receiver, which ours follows because it is what the oracle checks against, runs a streaming search and needs no preamble.

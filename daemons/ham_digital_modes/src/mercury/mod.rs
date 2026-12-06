@@ -14,5 +14,7 @@ pub mod mfsk;
 pub mod ofdm;
 /// The short on-air patterns (ack, break, hail) and their detectors.
 pub mod patterns;
+/// The PSK3 data frame and the PSKC control frame (Mercury 1.9.27): three-carrier differential QPSK, no preamble.
+pub mod psk;
 /// The session layer: connect, data, hang-up, over the ARQ and the modem frames.
 pub mod session;
