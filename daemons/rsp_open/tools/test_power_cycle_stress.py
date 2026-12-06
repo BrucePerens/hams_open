@@ -143,7 +143,7 @@ class IterationTest(unittest.TestCase):
     def test_receiver_that_never_enumerates_ends_the_wait(self):
         a = iter_args(backend="cmd", cmd_off="off", cmd_on="on", appear_timeout=0.05)
         pcs.run = lambda cmd, timeout=60, stdin=None: (0, "", "")
-        states = iter([[]])
+        states: Any = iter([[]])
         pcs.sdrplay_devices = lambda: next(states, [])
         rec = pcs.one_iteration(a, pcs.Power(a), 1)
         self.assertIn("did not enumerate", rec["error"])
