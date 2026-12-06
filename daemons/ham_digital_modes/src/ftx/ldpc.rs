@@ -119,8 +119,8 @@ fn code_rows() -> &'static Vec<[u64; 3]> {
                 let mut r = [0u64; 3];
                 let mut set = |b: usize| r[b / 64] |= 1u64 << (b % 64);
                 set(i);
-                for j in 0..M {
-                    if g[j][i] == 1 {
+                for (j, row) in g.iter().enumerate() {
+                    if row[i] == 1 {
                         set(K + j);
                     }
                 }
@@ -232,10 +232,10 @@ pub fn osd_decode(llr: &[f32; N], order: usize) -> Option<([u8; 77], f32)> {
         }
         try_cand(c1);
         if order >= 2 {
-            for j in i + 1..K {
+            for rj in &rows[i + 1..K] {
                 let mut c2 = c1;
                 for w in 0..3 {
-                    c2[w] ^= rows[j][w];
+                    c2[w] ^= rj[w];
                 }
                 try_cand(c2);
             }
