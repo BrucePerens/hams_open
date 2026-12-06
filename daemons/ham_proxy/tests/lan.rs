@@ -522,3 +522,10 @@ fn upstream_head_drops_disguised_and_body_headers() {
         "{out}"
     );
 }
+
+// Tests [@ANCHOR: ham_proxy_asn1_unix]
+#[test]
+fn asn1_unix_checks_time_t_range() {
+    assert!(ham_proxy::asn1_unix(1_700_000_000).is_some());
+    assert!(ham_proxy::asn1_unix(i64::MAX).is_none());
+}
