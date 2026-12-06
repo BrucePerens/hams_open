@@ -306,7 +306,7 @@ impl Net {
                             None => true,
                             Some(db) => {
                                 db >= f.mode.min_db() + 1.0
-                                    && (f.mode == Mode::Datac16 || f.mode == self.bound[1 - s])
+                                    && (f.mode.is_control() || f.mode == self.bound[1 - s])
                             }
                         };
                         if start < te && end > ts {
@@ -364,7 +364,7 @@ impl Net {
                 }
                 Ev::Frame(s, b, age, mode) => {
                     let snr = self.snr.unwrap_or(0.0);
-                    self.c[s].on_frame(t, &b, age, mode, mode == Mode::Datac16, snr);
+                    self.c[s].on_frame(t, &b, age, mode, mode.is_control(), snr);
                     s
                 }
                 Ev::Pattern(s, k) => {
@@ -745,6 +745,14 @@ fn ladder_tables() {
 // Tests [@ANCHOR: mercury_arq_tx_mode]
 // Tests [@ANCHOR: mercury_arq_rx_mode]
 // Tests [@ANCHOR: mercury_arq_piece]
+// Tests [@ANCHOR: mercury_arq_mode_is_psk]
+// Tests [@ANCHOR: mercury_arq_mode_is_control]
+// Tests [@ANCHOR: mercury_arq_fill_room]
+// Tests [@ANCHOR: mercury_arq_unsensed_round_ms]
+// Tests [@ANCHOR: mercury_arq_ctl_mode]
+// Tests [@ANCHOR: mercury_arq_best_level]
+// Tests [@ANCHOR: mercury_arq_s_probe_want]
+// Tests [@ANCHOR: mercury_arq_no_marginal_probe]
 #[test]
 fn ladder_session_runs_fast_at_high_snr_and_on_the_floor_at_low_snr() {
     for (snr, fastest, limit) in [
@@ -768,7 +776,7 @@ fn ladder_session_runs_fast_at_high_snr_and_on_the_floor_at_low_snr() {
             .sent_modes
             .iter()
             .copied()
-            .filter(|&m| m != Mode::Datac16)
+            .filter(|&m| !m.is_control())
             .collect();
         let rate = |m: Mode| m.payload() as u64 * 1000 / m.air_ms();
         let top = data.iter().copied().max_by_key(|&m| rate(m)).unwrap();

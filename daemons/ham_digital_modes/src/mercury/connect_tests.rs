@@ -66,17 +66,18 @@ fn bandwidth_tokens() {
 #[test]
 fn call_frame_round_trips() {
     let f = build_call(42, "k6bp", "W1AW", 2300, false).unwrap();
-    assert_eq!(f[0], (6 << 5) | 2 | (2 << 2));
+    assert_eq!(f[0], (6 << 5) | 2 | (3 << 2));
     assert_eq!(f[1], 42);
     assert_eq!(
         parse(&f),
         Some(Connect::Call {
             session: 42,
             bw_hz: 2300,
-            minor: 2,
+            minor: 3,
             tx_mfsk_only: false,
             called_crc: callsign_crc("W1AW"),
-            caller: "K6BP".into()
+            caller: "K6BP".into(),
+            crypto_offer: false,
         })
     );
     let g = build_call(200, "K6BP", "W1AW", 500, true).unwrap();
@@ -108,7 +109,7 @@ fn accept_frame_round_trips_and_rejects_old_or_reserved() {
         Some(Connect::Accept {
             session: 9,
             bw_hz: 2300,
-            minor: 2,
+            minor: 3,
             tx_mfsk_only: false,
             caller_crc: callsign_crc("K6BP"),
             called_crc: callsign_crc("W1AW"),
@@ -116,14 +117,29 @@ fn accept_frame_round_trips_and_rejects_old_or_reserved() {
             start_rung: 4,
             control_deaf: true,
             snr_db: Some(-7),
+            crypto: false,
         })
     );
+    // bit 4 is the encryption answer; bits 7..5 are reserved
+    let mut c = f;
+    c[8] |= 0x10;
+    assert!(matches!(
+        parse(&c),
+        Some(Connect::Accept { crypto: true, .. })
+    ));
     let mut r = f;
-    r[8] |= 0x10;
+    r[8] |= 0x20;
     assert_eq!(parse(&r), None);
-    let mut old = f;
-    old[0] = (6 << 5) | 2 | (1 << 2);
-    assert_eq!(parse(&old), None);
+    // minors 0 to 2 (Mercury 1.9.20 to 1.9.26) are read by parse_any_minor and refused by parse
+    for minor in 0..3u8 {
+        let mut old = f;
+        old[0] = (6 << 5) | 2 | (minor << 2);
+        assert_eq!(parse(&old), None);
+        assert!(matches!(
+            parse_any_minor(&old),
+            Some(Connect::Accept { minor: m, .. }) if m == minor
+        ));
+    }
     let mut other = f;
     other[0] = 3 << 5;
     assert_eq!(parse(&other), None);
@@ -137,3 +153,37 @@ fn accept_frame_round_trips_and_rejects_old_or_reserved() {
 // Tests [@ANCHOR: mercury_connect_bitwriter_struct]
 // Tests [@ANCHOR: mercury_connect_bitwriter_bit]
 // Tests [@ANCHOR: mercury_connect_bitwriter_pending]
+
+// Tests [@ANCHOR: mercury_connect_parse_any_minor]
+#[test]
+fn call_offer_is_the_session_ids_low_bit() {
+    let f = build_call(43, "K6BP", "W1AW", 2300, false).unwrap();
+    assert!(matches!(
+        parse(&f),
+        Some(Connect::Call {
+            crypto_offer: true,
+            session: 43,
+            ..
+        })
+    ));
+    let g = build_call(42, "K6BP", "W1AW", 2300, false).unwrap();
+    assert!(matches!(
+        parse(&g),
+        Some(Connect::Call {
+            crypto_offer: false,
+            ..
+        })
+    ));
+}
+
+// Tests [@ANCHOR: mercury_connect_parse_any_minor]
+#[test]
+fn an_older_minor_is_read_by_parse_any_minor_only() {
+    let mut f = build_call(42, "K6BP", "W1AW", 2300, false).unwrap();
+    f[0] = (f[0] & !(3 << 2)) | (2 << 2);
+    assert_eq!(parse(&f), None);
+    assert!(matches!(
+        parse_any_minor(&f),
+        Some(Connect::Call { minor: 2, .. })
+    ));
+}

@@ -902,3 +902,11 @@ Answer the caller both ways: my poll for its round, then my own round, in one ke
 The callee's probe watch fired: no round came on the level my poll asked for.
 
 
+
+## `s_probe_want` [@ANCHOR: mercury_arq_s_probe_want] [@ANCHOR: mercury_arq_no_marginal_probe]
+
+What the callee takes the peer's next message to be (what it said, or with nothing said as long as its last one); `no_marginal_probe` uses it to keep the callee off a level whose round would be marginal at the peer's reported SNR.
+
+## Mercury 1.9.27 modes and control [@ANCHOR: mercury_arq_mode_is_psk] [@ANCHOR: mercury_arq_mode_is_control] [@ANCHOR: mercury_arq_ctl_mode] [@ANCHOR: mercury_arq_best_level] [@ANCHOR: mercury_arq_fill_room] [@ANCHOR: mercury_arq_unsensed_round_ms]
+
+PSK3 sits at rung 2 and PSKC is the short control frame. `is_psk` and `is_control` name the two groups; `ctl_mode` picks PSKC for control frames once the peer hears me at 3 dB or more, DATAC16 otherwise. `best_level` is the measured level that delivers most a second, with its goodput. `fill_room` fills a data frame's room past its segments with place-fixed pseudo-random bytes (zeros would clip and read low on the peer's SNR estimate). `unsensed_round_ms` is how long a PSK round or control frame may be on the air without the decoder reporting sync, which the carrier-sense wait must cover.

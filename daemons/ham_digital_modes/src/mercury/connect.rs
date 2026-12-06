@@ -9,8 +9,8 @@ use crate::mercury::mfsk::crc16;
 
 /// Packet type of CALL and ACCEPT (the framer byte's top three bits).
 pub const TYPE_CALL2: u8 = 6;
-/// Minor revision this implementation sends and the lowest it accepts.
-pub const MINOR: u8 = 2;
+/// Minor revision this implementation sends and the lowest it accepts (3 from Mercury 1.9.27; the field's last value).
+pub const MINOR: u8 = 3;
 pub const CONTROL_FRAME: usize = 14;
 const ALPHABET: &[u8; 37] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-";
 const EOF_SYM: usize = 37;
@@ -249,6 +249,8 @@ pub enum Connect {
         tx_mfsk_only: bool,
         called_crc: u16,
         caller: String,
+        /// The caller offers encryption (the session id's low bit); we never take it.
+        crypto_offer: bool,
     },
     Accept {
         session: u8,
@@ -261,20 +263,29 @@ pub enum Connect {
         start_rung: u8,
         control_deaf: bool,
         snr_db: Option<i32>,
+        /// The callee takes the encryption the CALL offered.
+        crypto: bool,
     },
 }
 
-/// Parses a CALL or ACCEPT (at least 14 bytes). `None` for another packet type, a minor below 2, an unknown bandwidth, or an ACCEPT with a reserved bit set.
+/// Parses a CALL or ACCEPT (at least 14 bytes). `None` for another packet type, a minor below `MINOR` (Mercury 1.9.20 to 1.9.26 do not
+/// connect to us: `parse_any_minor` reads them), an unknown bandwidth, or an ACCEPT with a reserved bit set.
 // [@ANCHOR: mercury_connect_parse]
 pub fn parse(f: &[u8]) -> Option<Connect> {
+    parse_any_minor(f).filter(|c| match c {
+        Connect::Call { minor, .. } | Connect::Accept { minor, .. } => *minor >= MINOR,
+    })
+}
+
+/// `parse` without the minor test: a CALL or ACCEPT of any minor (the ACCEPT format is the same in every minor; the frame says
+/// which it is). What a session does with a minor below `MINOR` is its own business.
+// [@ANCHOR: mercury_connect_parse_any_minor]
+pub fn parse_any_minor(f: &[u8]) -> Option<Connect> {
     if f.len() < CONTROL_FRAME || f[0] >> 5 != TYPE_CALL2 {
         return None;
     }
     let ext = f[0] & 0x1F;
     let minor = (ext >> 2) & 3;
-    if minor < MINOR {
-        return None;
-    }
     let bw_hz = bw_from_token(ext)?;
     let tx_mfsk_only = ext & 0x10 != 0;
     let session = f[1] & 0x7F;
@@ -287,9 +298,10 @@ pub fn parse(f: &[u8]) -> Option<Connect> {
             tx_mfsk_only,
             called_crc: u16::from_le_bytes([f[2], f[3]]),
             caller,
+            crypto_offer: f[1] & 1 != 0,
         });
     }
-    if f[8] & 0xF0 != 0 || f[10..14] != [0; 4] {
+    if f[8] & 0xE0 != 0 || f[10..14] != [0; 4] {
         return None;
     }
     Some(Connect::Accept {
@@ -307,6 +319,7 @@ pub fn parse(f: &[u8]) -> Option<Connect> {
         } else {
             Some(f[9] as i32 - 128)
         },
+        crypto: f[8] & 0x10 != 0,
     })
 }
 

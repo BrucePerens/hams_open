@@ -249,3 +249,7 @@ How a CALL or ACCEPT was heard: its carrier, my SNR reading of it, and whether i
 What an ACCEPT says of the session: the level the caller's rounds start on, whether the callee hears the caller below the control mode, and the callee's reading of the CALL.
 
 
+
+## CALL back-off [@ANCHOR: mercury_session_rivals] [@ANCHOR: mercury_session_rivals_heard] [@ANCHOR: mercury_session_rivals_seen] [@ANCHOR: mercury_session_rival_hold] [@ANCHOR: mercury_session_rival_spread]
+
+A station we call may be taking another caller. The session remembers the eight latest CALL/ACCEPT exchanges it heard (`Rivals`), and holds its own CALLs for 180 s past the last proof (at most 600 s into the call) plus a spread of up to 30 s that is the same at every look (`rival_hold`, `rival_spread`), as Mercury 1.9.27 does.
