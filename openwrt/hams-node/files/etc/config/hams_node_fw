@@ -1,4 +1,4 @@
-# hams-node firewall zones for the hams.com Net. Inbound from the ham network is closed except what is opened here.
+# hams-node firewall zones for Hamlink. Inbound from the ham network is closed except what is opened here.
 config fw 'main'
 	# Optional separate ham-reachable segment (zone hamlan), only if set: a VLAN id or ports, not both
 	# option hamlan_vlan '42'

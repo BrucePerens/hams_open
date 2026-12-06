@@ -137,7 +137,7 @@ class BoundaryTests(unittest.TestCase):
         self.assertEqual(evaluate(self.text, {"to_rf": True, "proto": "tcp", "sport": 80, "dport": 40000, "new": False}), "forward")
 
     def test_rf_side_requests_to_encrypted_ports_are_dropped_in_input_with_no_admin_exemption(self):
-        # Tests [@ANCHOR: ham_boundary:render_ruleset]  (Bruce 2026-12-04: no encryption on the hams.com network; nodes are administered off it)
+        # Tests [@ANCHOR: ham_boundary:render_ruleset]  (Bruce 2026-12-04: no encryption on Hamlink; nodes are administered off it)
         out = chain(self.text, "input")
         self.assertRegex(out, r'iifname @rf_ifaces tcp dport \{[^}]*\b22\b[^}]*\b443\b[^}]*\} counter name refused_encrypted drop')
         self.assertRegex(out, r'iifname @rf_ifaces udp dport \{[^}]*\b443\b[^}]*\b51821\b[^}]*\} counter name refused_encrypted drop')

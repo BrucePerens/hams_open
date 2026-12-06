@@ -1,4 +1,4 @@
-# hams-node-web: the Hams.com Net web gateway for AREDN users (IPv4 clients on the mesh load .ham pages). Off by default.
+# hams-node-web: the Hamlink web gateway for AREDN users (IPv4 clients on the mesh load .ham pages). Off by default.
 config web 'main'
 	option enabled '0'
 	# the node's own AREDN LAN or mesh IPv4 address the gateway listens on (never 0.0.0.0, never a WAN address); required
@@ -9,7 +9,7 @@ config web 'main'
 	# integrity-only TLS certificate and key of the gateway (no encrypting suite is ever negotiated toward the mesh)
 	option cert '/etc/hams-node/web/cert.pem'
 	option key '/etc/hams-node/web/key.pem'
-	# Hams.com Net resolver (ip:port, UDP) used for .ham names; required, because AREDN's dnsmasq drops AAAA answers
+	# Hamlink resolver (ip:port, UDP) used for .ham names; required, because AREDN's dnsmasq drops AAAA answers
 	option resolver ''
 	# optional: CA file the sites' certificates are checked against (default: the node's own CA store; a node without one needs this)
 	option ca ''

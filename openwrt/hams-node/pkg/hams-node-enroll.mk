@@ -2,7 +2,7 @@
 define Package/hams-node-enroll
   SECTION:=net
   CATEGORY:=Network
-  TITLE:=hams.com Net enrolment and configuration renewal for hams-node
+  TITLE:=Hamlink enrolment and configuration renewal for hams-node
   URL:=https://hams.com
   DEPENDS:=+hams-node +wireguard-tools +jsonfilter +uclient-fetch +uci
   PKGARCH:=all

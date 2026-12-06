@@ -11,7 +11,7 @@ config proxyca 'main'
 	# option net_cidr '2001:db8:ab00::/40'
 	# the operator's callsign, written to the station-ID log with every flow (Part 97); required to enable
 	option callsign ''
-	# the Hams.com Net resolver (ip:port, UDP) for the TLSA records of .ham servers; required to enable
+	# the Hamlink resolver (ip:port, UDP) for the TLSA records of .ham servers; required to enable
 	option resolver ''
 	# optional: where .ham names are looked up (AAAA), as for hams-node-web
 	# option ham_resolver ''

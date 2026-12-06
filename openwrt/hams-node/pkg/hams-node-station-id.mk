@@ -2,7 +2,7 @@
 define Package/hams-node-station-id
   SECTION:=net
   CATEGORY:=Network
-  TITLE:=hams.com Net station-identification record for traffic crossing to RF
+  TITLE:=Hamlink station-identification record for traffic crossing to RF
   URL:=https://hams.com
   DEPENDS:=+hams-node-enroll
   PKGARCH:=all

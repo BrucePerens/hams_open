@@ -1,6 +1,6 @@
 # luci-app-hams-node
 
-LuCI page (Services > hams.com Net) for the `hams-node` package, OpenWrt 25.12, client-side JS view.
+LuCI page (Services > Hamlink) for the `hams-node` package, OpenWrt 25.12, client-side JS view.
 
 - Status (read-only, polled every 5 s through the rpcd exec plugin `hams-node`): enrolment state, delegated /60, `.ham` name
   (`uci hams_node.main.ham_name`), active WireGuard peers (`/tmp/hams-node-ondemand/peers`), Part 97 boundary counters

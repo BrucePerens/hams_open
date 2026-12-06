@@ -1,7 +1,7 @@
 #!/bin/sh
 # SPDX-License-Identifier: GPL-2.0-or-later
 # hams-node-dns render [OUTFILE]
-# Writes a dnsmasq snippet from uci hams_node_dns that forwards only the private .ham root and the /40 reverse zone to the hams.com Net
+# Writes a dnsmasq snippet from uci hams_node_dns that forwards only the private .ham root and the /40 reverse zone to Hamlink
 # resolvers (format of ham_ipv6net/client/router_config.py resolver_conf: server=/ham/ADDRESS). It never writes a default "server=" line, so
 # public names keep going to the node's normal upstream resolvers and are not sent to the ham resolvers. Reload dnsmasq afterwards.
 set -u
@@ -45,7 +45,7 @@ fi
 mkdir -p "$(dirname "$out")"
 tmp="$out.new"
 {
-	echo "# hams-node: forward the private .ham root and the member reverse zone to the Hams.com Net resolvers only"
+	echo "# hams-node: forward the private .ham root and the member reverse zone to the Hamlink resolvers only"
 	for r in $resolvers; do
 		echo "server=/ham/$r"
 		if [ -n "$rev" ]; then echo "server=/$rev/$r"; fi

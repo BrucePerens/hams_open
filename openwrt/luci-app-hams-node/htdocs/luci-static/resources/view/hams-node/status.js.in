@@ -26,7 +26,7 @@ function draw(box, s) {
 		row(_('Ham-side traffic'), b.integrity_only ? _('Integrity-only (authenticated, not encrypted)') : '-')
 	];
 	if (s.disabled)
-		rows.unshift(row(_('Switched off by hams.com'), E('strong', { 'class': 'label-danger' }, (s.disabled_reason || _('no reason given')) + ' ' + _('(tunnels and routes are down; your configuration is kept. Re-enrol your router from the hams.com Net page, then ask staff to re-enable it.)'))));
+		rows.unshift(row(_('Switched off by hams.com'), E('strong', { 'class': 'label-danger' }, (s.disabled_reason || _('no reason given')) + ' ' + _('(tunnels and routes are down; your configuration is kept. Re-enrol your router from the Hamlink page, then ask staff to re-enable it.)'))));
 	if (s.deprecated)
 		rows.push(row(_('Blocked rogue entries'), String(s.deprecated)));
 	if (s.code)
@@ -55,7 +55,7 @@ return view.extend({
 		draw(box, status);
 		poll.add(function() { return callStatus().then(function(s) { draw(box, s); }); }, 5);
 
-		var m = new form.Map('hams_node_ondemand', _('hams.com Net'), _('Node status and settings.'));
+		var m = new form.Map('hams_node_ondemand', _('Hamlink'), _('Node status and settings.'));
 		var s = m.section(form.NamedSection, 'main', 'ondemand', _('Settings'));
 		s.addremove = false;
 		var o = s.option(form.Flag, 'enabled', _('Enable on-demand tunnels'));

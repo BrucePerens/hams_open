@@ -7,7 +7,7 @@ config ondemand 'main'
 	option cert ''
 	option key ''
 	option token_file ''
-	# the Hams.com Net prefix whose destinations are watched (CIDR, set from the portal download)
+	# the Hamlink prefix whose destinations are watched (CIDR, set from the portal download)
 	option ham_prefix ''
 	option interface 'wg-hams'
 	# only "internet" is accepted; an RF link never gets WireGuard

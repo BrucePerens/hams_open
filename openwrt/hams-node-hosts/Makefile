@@ -22,7 +22,7 @@ CARGO_LINKER=$(TARGET_CC_NOCACHE)
 define Package/hams-node-hosts
   SECTION:=net
   CATEGORY:=Network
-  TITLE:=hams.com Net host tables as a hosts file for dnsmasq, nearest first
+  TITLE:=Hamlink host tables as a hosts file for dnsmasq, nearest first
   URL:=https://hams.com
   DEPENDS:=+hams-node +uci +libgcc
 endef

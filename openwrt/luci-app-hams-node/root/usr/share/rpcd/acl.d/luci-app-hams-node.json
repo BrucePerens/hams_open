@@ -1,6 +1,6 @@
 {
 	"luci-app-hams-node": {
-		"description": "Grant access to the hams.com Net node status and enrolment start; the node settings (uci) are read-only here and never written through LuCI",
+		"description": "Grant access to the Hamlink node status and enrolment start; the node settings (uci) are read-only here and never written through LuCI",
 		"read": {
 			"ubus": { "hams-node": [ "status", "proxy_ca" ] },
 			"uci": [ "hams_node", "hams_node_ondemand" ]
