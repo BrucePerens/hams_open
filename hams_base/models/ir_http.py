@@ -9,6 +9,7 @@ from odoo.addons.base.models.ir_http import SignedIntConverter
 from odoo.http import request
 from odoo.service import security
 from werkzeug.exceptions import BadRequest, NotFound
+from werkzeug.routing import ValidationError
 
 ROUTE_INT_LIMIT = 2**31
 
@@ -22,6 +23,16 @@ class BoundedIntConverter(SignedIntConverter):
     def __init__(self, map, fixed_digits=0, min=-ROUTE_INT_LIMIT + 1, max=ROUTE_INT_LIMIT - 1, signed=True):
         super().__init__(map, fixed_digits=fixed_digits, min=min, max=max, signed=signed)
 
+    # [@ANCHOR: hams_base:bounded_int_converter_to_python]
+    # Verified by [@ANCHOR: test_04_a_number_past_the_python_digit_limit_is_a_404_not_an_error]
+    def to_python(self, value):
+        """As core's, but a number of more than 4300 digits (Python's int() string limit raises ValueError for it, which was a 500)
+        does not match the route either."""
+        try:
+            return super().to_python(value)
+        except ValueError as error:
+            raise ValidationError() from error
+
 
 # [@ANCHOR: hams_base_ir_http_ir_http]
 class IrHttp(models.AbstractModel):
@@ -31,6 +42,18 @@ class IrHttp(models.AbstractModel):
     def _get_converters(cls):
         # [@ANCHOR: hams_base:bounded_int_converters]
         return {**super()._get_converters(), "int": BoundedIntConverter}
+
+    @classmethod
+    def _unslug(cls, value):
+        # [@ANCHOR: hams_base:unslug_digit_limit]
+        # Verified by [@ANCHOR: test_05_unslug_of_thousands_of_digits_is_not_an_error]
+        """Core's ``_unslug``, but a trailing number of more than 4300 digits (``int()`` raises ValueError) is "no id". The website
+        menu (``_unslug_url``) runs it on the last segment of the requested URL while rendering the 404 page, so a 5000-digit
+        id in a URL turned the 404 into a 500."""
+        try:
+            return super()._unslug(value)
+        except ValueError:
+            return None, None
 
     @classmethod
     def _match(cls, path):
