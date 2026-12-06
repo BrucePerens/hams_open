@@ -19,6 +19,11 @@ class BlogPost(models.Model):
     name = fields.Char(string="Name", default=lambda self: self._description)
     _inherit = ["blog.post", "user_websites.owned.mixin"]
 
+    thumbnail = fields.Image(
+        string="Thumbnail", max_width=320, max_height=320, copy=False,
+        help="The small picture the author chose for the post's place in lists. Unset: lists show none (news posts fall back to their automatic link thumbnail).",
+    )
+
     view_count = fields.Integer(
         string="View Count", default=0, help="Privacy-friendly tracking of post views."
     )
@@ -293,6 +298,7 @@ class BlogPost(models.Model):
         ):
             allowed = {
                 "name",
+                "thumbnail",
                 "content",
                 "is_published",
                 "owner_user_id",
@@ -391,6 +397,7 @@ class BlogPost(models.Model):
         ):
             allowed = {
                 "name",
+                "thumbnail",
                 "content",
                 "is_published",
                 "owner_user_id",

@@ -344,6 +344,7 @@
                     <t t-foreach="posts" t-as="post">
                         <div class="card mb-4 shadow-sm border-0">
                             <div class="card-body">
+                                <img t-if="post.thumbnail" t-attf-src="/web/image/blog.post/#{post.id}/thumbnail" alt="" width="96" class="float-end ms-3 img-thumbnail"/>
                                 <h3 class="card-title fw-bold" t-out="post.name"/>
                                 <p class="text-muted" t-if="post.subtitle" t-out="post.subtitle"/>
                                 <span t-if="is_owner and not post.is_published" class="badge bg-warning text-dark ms-1">Draft</span>
@@ -380,8 +381,9 @@
                 <div class="card shadow-sm mt-3">
                     <div class="card-body">
                         <div t-if="(error or request.params.get('error')) == 'missing_fields'" class="alert alert-danger" role="alert">Please give the post a title of at most 120 characters before saving.</div>
+                        <div t-if="(error or request.params.get('error')) == 'thumbnail'" class="alert alert-danger" role="alert">That thumbnail could not be used. Use a JPEG, PNG, GIF or WebP picture of at most 2 MB.</div>
                         <div t-if="(error or request.params.get('error')) == 'too_long'" class="alert alert-danger" role="alert">That post is too long. Shorten it and save again.</div>
-                        <form t-attf-action="/blog_post/edit/submit/#{post.id}" method="post" id="blog_post_edit_form" class="uw-editor-form">
+                        <form t-attf-action="/blog_post/edit/submit/#{post.id}" method="post" enctype="multipart/form-data" id="blog_post_edit_form" class="uw-editor-form">
                             <input type="hidden" name="csrf_token" t-att-value="request.csrf_token()"/>
                             <div class="mb-3">
                                 <label for="name" class="form-label fw-bold">Title</label>
@@ -393,6 +395,19 @@
                                 <t t-set="editor_html" t-value="editor_initial"/>
                                 <t t-set="upload_url" t-value="'/my/site/%s/image' % site_slug"/>
                             </t>
+                            <!-- [@ANCHOR: user_websites:UX_BLOG_THUMBNAIL] The thumbnail choice of the post form; read by _thumbnail_from_form. -->
+                            <fieldset class="mt-3" id="uw_thumbnail">
+                                <legend class="form-label fw-bold fs-6">Thumbnail</legend>
+                                <img t-if="post.thumbnail" t-attf-src="/web/image/blog.post/#{post.id}/thumbnail" alt="" width="80" class="img-thumbnail mb-2"/>
+                                <div class="form-check"><input type="radio" class="form-check-input" id="thumb_keep" name="thumb_choice" value="" checked="checked"/><label class="form-check-label" for="thumb_keep">Leave as it is</label></div>
+                                <div class="form-check"><input type="radio" class="form-check-input" id="thumb_none" name="thumb_choice" value="none"/><label class="form-check-label" for="thumb_none">No thumbnail</label></div>
+                                <div class="form-check" t-foreach="body_images" t-as="src">
+                                    <input type="radio" class="form-check-input" t-att-id="'thumb_%d' % src_index" name="thumb_choice" t-att-value="src"/>
+                                    <label class="form-check-label" t-att-for="'thumb_%d' % src_index"><img t-att-src="src" alt="A picture in this post" width="80" class="img-thumbnail"/></label>
+                                </div>
+                                <label for="thumbnail" class="form-label mt-2">Or upload a picture</label>
+                                <input type="file" class="form-control" id="thumbnail" name="thumbnail" accept="image/jpeg,image/png,image/gif,image/webp"/>
+                            </fieldset>
                             <div class="form-check mt-3 mb-4">
                                 <input type="checkbox" class="form-check-input" id="is_published" name="is_published" t-att-checked="'checked' if (post.is_published if form_published is None else form_published) else None"/>
                                 <label for="is_published" class="form-check-label fw-bold">Published (visible to the public)</label>

@@ -4,8 +4,10 @@
 from odoo import http
 from odoo.http import request
 from markupsafe import Markup
+from odoo.addons.user_websites.models.member_image import MAX_IMAGE_BYTES, _image_mimetype, clean_member_image
 from odoo.addons.user_websites.models.member_html import MAX_BODY_CHARS, sanitize_member_html
 from odoo.addons.user_websites.models.site_slug import legacy_slug_target
+import base64
 import json
 import logging
 import os
@@ -1073,6 +1075,29 @@ class UserWebsitesController(http.Controller):
             return request.redirect("/my/home")
         return self._render_blog_post_editor(post)
 
+    # [@ANCHOR: user_websites:blog_post_thumbnail_from_form]
+    # Verified by [@ANCHOR: test_blog_post_thumbnail]
+    def _thumbnail_from_form(self, post, upload, choice):
+        """(value, ok) for the post's thumbnail from the edit form: an uploaded picture (JPEG, PNG, GIF, WebP, re-encoded like
+        every member picture), else `choice`: "none" removes it, a /web/image/<id> address that is one of the pictures in the
+        post's stored body uses that picture, anything else leaves it as it is. `value` is None to leave it, False to remove
+        it, else base64 picture data; `ok` is False when the picture could not be used."""
+        if upload is not None and upload.filename:
+            data = upload.read(MAX_IMAGE_BYTES + 1)
+            mimetype = data and len(data) <= MAX_IMAGE_BYTES and _image_mimetype(data)
+            data = mimetype and clean_member_image(data, mimetype)
+            return (base64.b64encode(data), True) if data else (None, False)
+        if choice == "none":
+            return False, True
+        match = re.match(r"/web/image/(\d+)(?:[/?]|\Z)", choice or "")
+        if match and f'src="{choice}"' in sanitize_member_html(post.content)[0]:
+            env_svc = request.env["zero_sudo.security.utils"]._get_service_env("user_websites.user_websites_service_account")
+            attachment = env_svc["ir.attachment"].browse(int(match.group(1))).exists()
+            if attachment and attachment.datas and (attachment.mimetype or "").startswith("image/") and attachment.mimetype != "image/svg+xml":
+                return attachment.datas, True
+            return None, False
+        return None, True
+
     def _render_blog_post_editor(self, post, error=None, name=None, content=None, is_published=None):
         # [@ANCHOR: user_websites:fn_main_render_blog_post_editor]
         # Verified by [@ANCHOR: test_blog_post_save_error_keeps_what_was_typed]
@@ -1093,6 +1118,7 @@ class UserWebsitesController(http.Controller):
                 "post": post,
                 "default_title": "Edit Blog Post",
                 "editor_initial": Markup(clean_html),
+                "body_images": list(dict.fromkeys(re.findall(r'<img[^>]*?src="(/web/image/\d+[^"]*)"', sanitize_member_html(post.content)[0]))),
                 "form_name": name,
                 "form_published": is_published,
                 "error": error,
@@ -1117,7 +1143,7 @@ class UserWebsitesController(http.Controller):
     )
     # [@ANCHOR: user_websites:COMM_blog_post_edit_submit]
     def blog_post_edit_submit(
-        self, post_id, name="", content="", is_published="", **kwargs
+        self, post_id, name="", content="", is_published="", thumb_choice="", **kwargs
     ):
         # Verified by [@ANCHOR: test_owner_can_edit_own_blog_post]
 
@@ -1133,6 +1159,10 @@ class UserWebsitesController(http.Controller):
         name = (name or "").strip()
         if not name or len(name) > BLOG_TITLE_MAX_CHARS:
             return self._render_blog_post_editor(post, "missing_fields", name, content, is_published)
+
+        thumbnail, thumbnail_ok = self._thumbnail_from_form(post, request.httprequest.files.get("thumbnail"), thumb_choice)
+        if not thumbnail_ok:
+            return self._render_blog_post_editor(post, "thumbnail", name, content, is_published)
 
         # [!] SECURITY: blog.post's own "content" field is declared sanitize=False (stock
         # website_blog), so the ORM does not sanitize a write to it. The post body is written
@@ -1158,13 +1188,10 @@ class UserWebsitesController(http.Controller):
         # field set regardless of what's passed here, and applies the service-account
         # escalation, cache-invalidation and Cloudflare-purge side effects every other
         # blog.post write in this module already relies on.
-        post.write(
-            {
-                "name": name,
-                "content": sanitized_content,
-                "is_published": bool(is_published),
-            }
-        )
+        vals = {"name": name, "content": sanitized_content, "is_published": bool(is_published)}
+        if thumbnail is not None:
+            vals["thumbnail"] = thumbnail
+        post.write(vals)
         return request.redirect(post.website_url)
 
     @http.route("/user-websites/documentation", type="http", auth="user", website=True)
