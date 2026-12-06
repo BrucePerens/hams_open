@@ -55,38 +55,40 @@ redis_cache_module.crypto_key_provider = crypto_key_from_store
 # deployment: `self.env.cr.dbname` is the same constant on every call in that shape.
 _SERVICE_UID_CACHE = {}
 
-# Per-transaction memo of "zero_sudo_verify_service_uid(uid, xml_id) already passed in THIS transaction", kept in
-# `cr.cache`. Odoo cursors run REPEATABLE READ, so the live check sees one fixed snapshot for the whole transaction
-# except for the transaction's own writes: a second check in the same transaction can only differ if this
-# transaction wrote to res.users / res.groups (see `mark_service_check_dirty`), after which nothing is served from
-# the memo any more. Only passes are memoised; the memo is dropped on commit and on rollback.
+# A passed `zero_sudo_verify_service_uid(uid, xml_id)` is cached per worker process in `_VERIFIED_UIDS`, keyed by
+# (dbname, uid, xml_id) and stamped with the registry's 'default' cache sequence. `service_check_dirty.py` calls
+# `registry.clear_cache()` on writes to res.users / res.groups that can change the verdict; Odoo bumps the sequence
+# through the database at commit and every worker's `check_signaling()` adopts it, so every stamp goes stale in
+# EVERY worker. Only passes are stored; a failed check raises and is never cached.
+# A transaction that itself wrote res.users / res.groups is marked dirty and re-checks live until it ends.
 # Verified by [@ANCHOR: zero_sudo:COMM_test_service_uid_verify_memo]
-_VERIFIED_KEY = "zero_sudo.verified_service_uids"
-_DIRTY_KEY = "zero_sudo.service_check_dirty"
+# Kept as an attribute on the cursor, not in `cr.cache`: Odoo clears `cr.cache` on every savepoint rollback, which
+# would forget a write the transaction made earlier. Commit and rollback of the transaction reset it.
+_DIRTY_ATTR = "_zero_sudo_service_check_dirty"
+_RESET_ATTR = "_zero_sudo_service_check_reset_registered"
+_VERIFIED_UIDS = {}
 
 
 def mark_service_check_dirty(cr):
     # [@ANCHOR: zero_sudo:svc_check_mark_dirty]
-    """This transaction wrote a res.users / res.groups row: stop trusting the memo until the transaction ends."""
-    cr.cache.pop(_VERIFIED_KEY, None)
-    cr.cache[_DIRTY_KEY] = True
+    """This transaction wrote a res.users / res.groups row: check live until the transaction ends."""
+    setattr(cr, _DIRTY_ATTR, True)
     _register_memo_reset(cr)
 
 
 def _reset_memo(cr):
     # [@ANCHOR: zero_sudo:svc_check_reset_memo]
-    cr.cache.pop(_VERIFIED_KEY, None)
-    cr.cache.pop(_DIRTY_KEY, None)
+    setattr(cr, _DIRTY_ATTR, False)
 
 
 def _register_memo_reset(cr):
     # [@ANCHOR: zero_sudo:svc_check_register_reset]
-    if not cr.cache.get("zero_sudo.memo_reset_registered"):
-        cr.cache["zero_sudo.memo_reset_registered"] = True
+    if not cr.__dict__.get(_RESET_ATTR, False):
+        setattr(cr, _RESET_ATTR, True)
 
         def reset():
             _reset_memo(cr)
-            cr.cache.pop("zero_sudo.memo_reset_registered", None)
+            setattr(cr, _RESET_ATTR, False)
 
         cr.postcommit.add(reset)
         cr.postrollback.add(reset)
@@ -181,6 +183,22 @@ class ZeroSudoSecurityUtils(models.AbstractModel):
             % 2147483647
         )
 
+    def _verify_service_uid_live(self, uid, xml_id):
+        with self.env.cr.savepoint(flush=False):
+            self.env.cr.execute("SELECT zero_sudo_verify_service_uid(%s, %s)", (uid, xml_id))  # audit-ignore-sql: # Tested by [@ANCHOR: zero_sudo:COMM_test_get_service_uid_sql_verify]  # fmt: skip
+
+    def _verified_service_uid(self, uid, xml_id):
+        # [@ANCHOR: zero_sudo:svc_verified_process_cache]
+        """Live check, remembered per process on success only (a raise is never cached)."""
+        registry = self.env.registry
+        stamp = (id(registry), registry.cache_sequences.get("default"))
+        key = (self.env.cr.dbname, uid, xml_id)
+        if _VERIFIED_UIDS.get(key) == stamp:
+            return True
+        self._verify_service_uid_live(uid, xml_id)
+        _VERIFIED_UIDS[key] = stamp
+        return True
+
     @api.model
     def _get_service_uid(self, xml_id):
         # [@ANCHOR: zero_sudo:COMM_get_service_uid]
@@ -256,16 +274,13 @@ class ZeroSudoSecurityUtils(models.AbstractModel):
             # this env does exactly that.
             self.env.flush_all()
             cr = self.env.cr
-            memo = cr.cache.get(_VERIFIED_KEY)
-            if uid is not None and not cr.cache.get(_DIRTY_KEY) and memo is not None and (uid, xml_id) in memo:
-                return uid  # already verified in this transaction's snapshot, nothing written since
-            with self.env.cr.savepoint(flush=False):
-                if uid is not None:
-                    self.env.cr.execute("SELECT zero_sudo_verify_service_uid(%s, %s)", (uid, xml_id))  # audit-ignore-sql: # Tested by [@ANCHOR: zero_sudo:COMM_test_get_service_uid_sql_verify]  # fmt: skip
-                    if not cr.cache.get(_DIRTY_KEY):
-                        cr.cache.setdefault(_VERIFIED_KEY, set()).add((uid, xml_id))
-                        _register_memo_reset(cr)
+            if uid is not None:
+                if cr.__dict__.get(_DIRTY_ATTR, False):
+                    self._verify_service_uid_live(uid, xml_id)
                 else:
+                    self._verified_service_uid(uid, xml_id)
+            else:
+                with self.env.cr.savepoint(flush=False):
                     self.env.cr.execute("SELECT zero_sudo_get_service_uid(%s)", (xml_id,))  # audit-ignore-sql: # Tested by [@ANCHOR: zero_sudo:COMM_test_get_service_uid_sql_resolve]  # fmt: skip
                     uid = self.env.cr.fetchone()[0]
         except psycopg2.errors.RaiseException as e:

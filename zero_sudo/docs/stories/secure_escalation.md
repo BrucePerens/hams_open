@@ -81,15 +81,15 @@ true it raises `<xmlid> is a human user, not a Service Account.` The row is read
 used even if its uid is cached, and a human user cannot be impersonated by naming their xmlid. On a cache hit Python calls
 `SELECT zero_sudo_verify_service_uid(%s, %s)` with the cached uid. Test: `COMM_test_get_service_uid_sql_verify`.
 
-### One verification per transaction
+### One verification per worker process
 
 The verify procedure ran on every `_get_service_uid` call (about 16 a second on hams1, mostly from the public-request
-path). A passed verification for a `(uid, xml_id)` pair is now remembered in `cr.cache` for the rest of the transaction
-only. Odoo cursors run REPEATABLE READ, so the procedure would see the same snapshot again anyway; the one thing that can
-change its answer is this transaction's own writes. Any ORM `write`, flush (`_write_multi`) or `unlink` on `res.users` or
-`res.groups` (`zero_sudo/models/service_check_dirty.py`) marks the transaction dirty, the memo is dropped, and every later
-call in that transaction runs the live check. Only passes are remembered, the memo is cleared on commit and on rollback,
-and a changed account in another transaction is picked up by the next transaction's first call. Test: `COMM_test_service_uid_verify_memo`. Functions: `[@ANCHOR: zero_sudo:svc_check_mark_dirty]`, `[@ANCHOR: zero_sudo:svc_check_reset_memo]`, `[@ANCHOR: zero_sudo:svc_check_register_reset]`, `[@ANCHOR: zero_sudo:svc_check_dirty_write]`, `[@ANCHOR: zero_sudo:svc_check_dirty_write_multi]`, `[@ANCHOR: zero_sudo:svc_check_dirty_unlink]`.
+path). A passed verification for a `(uid, xml_id)` pair is now cached per worker process and database by `_verified_service_uid`
+`[@ANCHOR: zero_sudo:svc_verified_process_cache]` (stamped with the registry's cache sequence); a failure raises and is never cached. A write to `res.users` or
+`res.groups` that touches `active`, groups, the service flag or the implied-group relations calls `registry.clear_cache()`, which Odoo
+signals through the database so every worker drops the cache on its next request. The transaction that made the write is also marked dirty
+(`zero_sudo/models/service_check_dirty.py`) and runs the live check until it ends, so it never sees or stores a stale verdict. The dirty mark
+is cleared on commit and on rollback. Test: `COMM_test_service_uid_verify_memo`. Functions: `[@ANCHOR: zero_sudo:svc_check_mark_dirty]`, `[@ANCHOR: zero_sudo:svc_check_reset_memo]`, `[@ANCHOR: zero_sudo:svc_check_register_reset]`, `[@ANCHOR: zero_sudo:svc_check_dirty_write]`, `[@ANCHOR: zero_sudo:svc_check_dirty_write_multi]`, `[@ANCHOR: zero_sudo:svc_check_dirty_unlink]`.
 
 The three classes in `service_check_dirty.py` carry no fields of their own and add no table or access rule. `_MarksServiceCheckDirty` `[@ANCHOR: zero_sudo:svc_check_dirty_mixin_class]` is an abstract model (`zero_sudo.service.check.dirty`) whose `write`, `_write_multi` and `unlink` first call `mark_service_check_dirty(cursor)` and then the parent method, so the mark is set even when the parent raises and the transaction is then rolled back (the memo is also cleared on rollback). `ResUsersServiceCheckDirty` `[@ANCHOR: zero_sudo:svc_check_dirty_res_users_class]` and `ResGroupsServiceCheckDirty` `[@ANCHOR: zero_sudo:svc_check_dirty_res_groups_class]` mix it into `res.users` and `res.groups` with `_inherit = [model, mixin]`; they are the only two models whose writes can change the service-account verdict, so no other model pays the cost. Arguments and return values are those of the ORM methods, unchanged; no error is raised by the mark itself.
 
