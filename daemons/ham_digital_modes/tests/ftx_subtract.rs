@@ -100,6 +100,8 @@ fn pair(ft8: bool, strong_snr: f64, weak_snr: f64, df: f64, seed: u64) -> (bool,
 // Tests [@ANCHOR: ftx_rx_subtract]
 // Tests [@ANCHOR: ft8_synthesize_baseband]
 // Tests [@ANCHOR: ftx_ft8_tones_from_bits]
+// Tests [@ANCHOR: ft8_polar_with_pulse]
+// Tests [@ANCHOR: ftx_rx_window_corr]
 fn ft8_weak_signal_beside_a_strong_one_is_found() {
     let (s, w) = pair(true, 10.0, -12.0, 12.5, 0);
     assert!(s, "strong FT8 signal");
@@ -110,6 +112,8 @@ fn ft8_weak_signal_beside_a_strong_one_is_found() {
 // Tests [@ANCHOR: ftx_rx_decode_pass]
 // Tests [@ANCHOR: ftx_rx_subtract]
 // Tests [@ANCHOR: ftx_ft4_baseband]
+// Tests [@ANCHOR: ftx_ft4_phases]
+// Tests [@ANCHOR: ftx_ft4_ramp]
 fn ft4_weak_signal_beside_a_strong_one_is_found() {
     let (s, w) = pair(false, 10.0, -12.0, 12.5, 0);
     assert!(s, "strong FT4 signal");

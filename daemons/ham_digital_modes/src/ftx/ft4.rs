@@ -97,6 +97,7 @@ pub(crate) fn baseband(tones: &[u8; NN]) -> Vec<(f32, f32)> {
 }
 
 /// Phase at each sample of the FT4 signal: carrier step `dw` per sample plus the Gaussian-smoothed tone deviation.
+// [@ANCHOR: ftx_ft4_phases]
 fn phases(tones: &[u8; NN], nsps: usize, dw: f64) -> Vec<f64> {
     let n = (NN + 2) * nsps;
     let step = 2.0 * std::f64::consts::PI / nsps as f64;
@@ -126,6 +127,7 @@ fn phases(tones: &[u8; NN], nsps: usize, dw: f64) -> Vec<f64> {
 }
 
 /// Raised-cosine ramp over the first and last symbol time.
+// [@ANCHOR: ftx_ft4_ramp]
 fn ramp(out: &mut [f32], nsps: usize) {
     let n = out.len();
     for i in 0..nsps {

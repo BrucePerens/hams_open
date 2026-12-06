@@ -56,3 +56,9 @@ Each entry restates the function's doc comment and names the test that calls it 
 - `ft8_tones_from_bits` (mod.rs): The 79 FT8 channel tones for 77 message bits.
   Verified by `ft8_weak_signal_beside_a_strong_one_is_found` in `daemons/ham_digital_modes/tests/ftx_subtract.rs`.
   *(Reference: `src/ftx/mod.rs` -> `[@ANCHOR: ham_digital_modes:ftx_ft8_tones_from_bits]`)*
+- `polar_with_pulse` (ft8.rs): Per sample amplitude and modulation phase (without the carrier) of the FT8 GFSK signal.
+  Verified by `ft8_weak_signal_beside_a_strong_one_is_found` in `daemons/ham_digital_modes/tests/ftx_subtract.rs`.
+  *(Reference: `src/ft8.rs` -> `[@ANCHOR: ham_digital_modes:ft8_polar_with_pulse]`)*
+- `window_corr` (rx.rs): Correlation of the audio with a decoded signal's baseband, in windows, with each window's energy and centre.
+  Verified by `ft8_weak_signal_beside_a_strong_one_is_found` in `daemons/ham_digital_modes/tests/ftx_subtract.rs`.
+  *(Reference: `src/ftx/rx.rs` -> `[@ANCHOR: ham_digital_modes:ftx_rx_window_corr]`)*

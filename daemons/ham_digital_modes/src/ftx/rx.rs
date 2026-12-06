@@ -384,6 +384,7 @@ fn decode_pass(
 /// Correlation of `x` with the baseband signal `c` (whose sample 0 is at `x[at]`) mixed up to
 /// `f0` Hz, in windows of `GAIN_WINDOW` samples: per window the sum of `x * conj(c * carrier)` and
 /// the window's energy `sum |c|^2`, plus the window's centre in `c`'s index.
+// [@ANCHOR: ftx_rx_window_corr]
 fn window_corr(x: &[f32], c: &[(f32, f32)], at: i64, f0: f64) -> Vec<((f64, f64), f64, f64)> {
     let w = 2.0 * std::f64::consts::PI * f0 / FS;
     let mut out = vec![];

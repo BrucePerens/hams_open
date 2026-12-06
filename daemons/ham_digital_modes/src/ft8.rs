@@ -252,6 +252,7 @@ pub(crate) fn synthesize_baseband(tones: &[u8; FT8_NN]) -> Vec<(f32, f32)> {
 }
 
 /// Per sample (amplitude, modulation phase without the carrier) of the FT8 GFSK signal.
+// [@ANCHOR: ft8_polar_with_pulse]
 fn polar_with_pulse(
     tones: &[u8; FT8_NN],
     sample_rate: u32,
