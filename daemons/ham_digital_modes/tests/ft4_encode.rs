@@ -7,6 +7,13 @@ use std::process::Command;
 fn golden() -> Vec<(String, Vec<u8>)> {
     include_str!("ftx_data/oracle_golden.txt")
         .lines()
+        .filter(|l| !l.contains("*** bad message ***"))
+        // WSJT-X's FT4 generator refuses some message types (all-zero tones); FT4 carries the rest.
+        .filter(|l| {
+            l.split('|')
+                .nth(4)
+                .is_some_and(|t| t.bytes().any(|c| c != b'0'))
+        })
         .map(|l| {
             let f: Vec<&str> = l.split('|').collect();
             (f[0].to_string(), f[4].bytes().map(|c| c - b'0').collect())
