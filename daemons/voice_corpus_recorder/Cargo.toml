@@ -10,7 +10,7 @@ rust-version = "1.98"
 [dependencies]
 # ka9q-radio radiod client (closed command schema, loopback multicast, RTP); 16-bit PCM only, no Opus.
 radiod_client = { path = "../radiod_client", default-features = false }
-# FT8 decoding (vendored MIT ft8_lib behind a small FFI) for the decoded-text log.
+# FT8 decoding (our own decoder in ham_digital_modes) for the decoded-text log.
 ham_digital_modes = { path = "../ham_digital_modes" }
 serde_json = "1"
 tokio = { version = "1", default-features = false, features = ["rt", "net", "time", "macros", "signal"] }

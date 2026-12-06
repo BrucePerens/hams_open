@@ -1,142 +1,116 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-//! FT8 decode, built on vendored ft8_lib (Kārlis Goba, MIT-licensed --
-//! see vendor/ft8_lib/LICENSE-MIT) via a thin C shim (vendor/ft8_lib/
-//! shim.c) rather than a from-scratch reimplementation of its LDPC/
-//! Costas-sync decode algorithms. Real, tested end to end against the
-//! actual K1JT reference tools this session installed (`wsjtx` 2.7.0):
-//! a noisy signal generated with `ft8sim` at a real SNR, decoded
-//! correctly by both `jt9` (the reference) and this module. See
-//! `tests/reference_decode.rs` for the harness that proves it, run
-//! against a swept range of SNR values, not just one clean case.
+//! FT8 decode and encode, our own implementation on the shared FTx codec (`src/ftx`): 77-bit
+//! message, CRC-14, LDPC(174,91), and the receive engine `ftx::rx` (docs/references/FT8_RX_SPEC.md).
+//! WSJT-X and ft8_lib are test oracles only (tools/ft8_lib_oracle, tests/reference_decode.rs) and
+//! are never built into or linked with this crate.
 //!
-//! FT8 is a slotted protocol (~15s transmit windows): feed accumulates
-//! audio into ft8_lib's internal waterfall; call `decode()` once per
-//! slot boundary (the caller's job to track, same as any FT8 client),
-//! then `reset()` before the next slot.
+//! FT8 is a slotted protocol (~15s transmit windows): `feed` accumulates audio; call `decode()`
+//! once per slot boundary (the caller's job to track, same as any FT8 client), then `reset()`
+//! before the next slot.
 //!
-//! `encode_message()` covers message-packing (77-bit payload) and tone
-//! generation (the discrete 0..7 tone-index sequence a real FT8
-//! transmission consists of) -- both are the vendored `ft8_lib`'s own
-//! real code (`ftx_message_encode`/`ft8_encode`), not reimplemented
-//! here, and verified against `ft8sim`'s own printed tone sequence (see
-//! `tests/reference_decode.rs`).
-//!
-//! `synthesize_waveform()` turns that tone sequence into an actual
-//! transmittable audio waveform: continuous-phase GFSK synthesis with
-//! the real Gaussian pulse shape (BT=2.0) and raised-cosine start/end
-//! amplitude ramp, per the protocol's own published spec -- see
-//! `docs/references/FT8_FT4_GFSK_WAVEFORM_SPEC.md` (Franke/Somerville/
-//! Taylor, "The FT4 and FT8 Communication Protocols," QEX, July/August
-//! 2020) for the exact equations and why this was deliberately left
-//! unbuilt until that primary source was available. Verified by real
-//! round-trip: synthesizing a known message and feeding the result back
-//! into this module's own already-reference-verified `Ft8Decoder`
-//! recovers the original message (see the tests below).
+//! `encode_message()` packs a message and returns its 79 channel tones. `synthesize_waveform()`
+//! turns that tone sequence into transmittable audio: continuous-phase GFSK with the Gaussian pulse
+//! (BT=2.0) and raised-cosine start/end ramp, per `docs/references/FT8_FT4_GFSK_WAVEFORM_SPEC.md`
+//! (Franke/Somerville/Taylor, "The FT4 and FT8 Communication Protocols," QEX, July/August 2020).
 
-mod ffi;
+use crate::ftx::ft8_rx;
+use crate::ftx::hash::Hashes;
+
+/// Channel symbols in one FT8 transmission.
+pub const FT8_NN: usize = 79;
+
+/// Resample to 12 kHz: integer multiples are low-pass filtered (windowed sinc, 4.5 kHz cutoff)
+/// and decimated; other rates use linear interpolation.
+// [@ANCHOR: ft8_to_12k]
+fn to_12k(x: &[f32], rate: u32) -> Vec<f32> {
+    if rate == 12_000 {
+        return x.to_vec();
+    }
+    if rate % 12_000 == 0 {
+        let f = (rate / 12_000) as usize;
+        let half = 4 * f;
+        let fc = 4500.0 / rate as f64;
+        let h: Vec<f64> = (0..=2 * half)
+            .map(|i| {
+                let n = i as f64 - half as f64;
+                let sinc = if n == 0.0 {
+                    2.0 * fc
+                } else {
+                    (2.0 * std::f64::consts::PI * fc * n).sin() / (std::f64::consts::PI * n)
+                };
+                let w = 0.5 - 0.5 * (std::f64::consts::PI * i as f64 / half as f64).cos();
+                sinc * w
+            })
+            .collect();
+        let gain: f64 = h.iter().sum();
+        return (0..x.len() / f)
+            .map(|o| {
+                let c = o * f;
+                let mut s = 0.0;
+                for (i, hv) in h.iter().enumerate() {
+                    let j = c as i64 + i as i64 - half as i64;
+                    if j >= 0 && (j as usize) < x.len() {
+                        s += hv * x[j as usize] as f64;
+                    }
+                }
+                (s / gain) as f32
+            })
+            .collect();
+    }
+    let ratio = rate as f64 / 12_000.0;
+    (0..(x.len() as f64 / ratio) as usize)
+        .map(|o| {
+            let p = o as f64 * ratio;
+            let i = p as usize;
+            let fr = (p - i as f64) as f32;
+            x[i] * (1.0 - fr) + x[(i + 1).min(x.len() - 1)] * fr
+        })
+        .collect()
+}
 
 // [@ANCHOR: ft8_ft8_decoder_struct]
 pub struct Ft8Decoder {
-    session: *mut ffi::Ft8Session,
-    pending: Vec<f32>,
-    block_size: usize,
+    rate: u32,
+    f_min: f32,
+    f_max: f32,
+    audio: Vec<f32>,
+    /// Calls seen so far, kept across slots to resolve hashed calls.
+    hashes: Hashes,
 }
 
-// The underlying C session holds no thread-local or global state of its
-// own (aside from the ftx_lib callsign hashtable documented in shim.c,
-// which is a known, deliberate process-wide limitation, not a
-// thread-safety issue for a single session's own decode calls) -- Send
-// is safe as long as one session is only ever used from one thread at a
-// time, which the &mut self API already enforces.
-unsafe impl Send for Ft8Decoder {}
-
 impl Ft8Decoder {
-    /// `sample_rate` must match the actual input audio (12000 Hz is
-    /// FT8's own standard rate; ft8_lib itself does not resample).
-    /// `f_min`/`f_max` bound the analysis frequency range in Hz within
-    /// the audio passband -- 200.0/3000.0 matches WSJT-X's own default
-    /// FT8 analysis window.
+    /// `sample_rate` is the input audio rate (12000 Hz is FT8's own; integer multiples such as 48000
+    /// are decimated). `f_min`/`f_max` bound the audio frequency of a signal's lowest tone in Hz;
+    /// 200.0/3000.0 matches WSJT-X's default FT8 analysis window.
     // [@ANCHOR: Ft8Decoder::new]
     pub fn new(sample_rate: u32, f_min: f32, f_max: f32) -> Option<Self> {
-        // The C shim does no range validation: a negative or inverted
-        // range hung feed()/decode() or crashed inside ft8_lib.
         let nyquist = sample_rate as f32 / 2.0;
-        if !(f_min.is_finite() && f_max.is_finite())
+        if sample_rate == 0
+            || !(f_min.is_finite() && f_max.is_finite())
             || f_min < 0.0
             || f_max <= f_min
             || f_max > nyquist
         {
             return None;
         }
-        let session = unsafe { ffi::ft8_session_new(sample_rate as i32, f_min, f_max) };
-        if session.is_null() {
-            return None;
-        }
-        let block_size = unsafe { ffi::ft8_session_block_size(session) } as usize;
-        if block_size == 0 {
-            // The vendored shim computes `block_size = sample_rate *
-            // symbol_period` (monitor.c) with no validation of its own --
-            // a zero (or negative, cast down) `sample_rate` argument
-            // yields a live, non-NULL session whose block_size is 0.
-            // `feed()`'s own `while pending.len() - offset >=
-            // self.block_size` loop never terminates when block_size is
-            // 0 (the right-hand side is always 0, so the condition is
-            // always true and `offset` never advances) -- a real,
-            // reachable infinite-loop/hang, not a crash, on nothing more
-            // exotic than a caller passing sample_rate: 0 (a plausible
-            // real-world config bug, e.g. a failed audio-device
-            // negotiation reporting 0 Hz). Every other decoder in this
-            // crate already guards the equivalent case explicitly
-            // (psk31_demodulate's `if samples_per_symbol == 0 { return
-            // Vec::new(); }`, rtty_scan's `if window_len == 0 { return
-            // out; }`, Psk31Decoder::new's own `.max(1.0)` clamp) --
-            // treat this the same way the null-session check just above
-            // already does: fail construction rather than hand back a
-            // decoder that can never make forward progress.
-            unsafe {
-                ffi::ft8_session_free(session);
-            }
-            return None;
-        }
         Some(Ft8Decoder {
-            session,
-            pending: Vec::with_capacity(block_size),
-            block_size,
+            rate: sample_rate,
+            f_min,
+            f_max,
+            audio: Vec::new(),
+            hashes: Hashes::default(),
         })
     }
 
-    /// Accumulates audio samples, feeding one analysis block at a time
-    /// into ft8_lib's waterfall as enough samples arrive. Does not
-    /// itself attempt to decode -- call `decode()` at the end of a
-    /// ~15s FT8 slot.
+    /// Accumulates audio samples; call `decode()` at the end of a ~15s FT8 slot.
     // [@ANCHOR: Ft8Decoder::feed]
     pub fn feed(&mut self, samples: &[f32]) {
-        self.pending.extend_from_slice(samples);
-        let mut offset = 0;
-        while self.pending.len() - offset >= self.block_size {
-            let block = &self.pending[offset..offset + self.block_size];
-            unsafe {
-                ffi::ft8_session_process(self.session, block.as_ptr());
-            }
-            offset += self.block_size;
-        }
-        self.pending.drain(0..offset);
+        self.audio.extend_from_slice(samples);
     }
 
-    /// Attempts to decode every candidate found in the waterfall
-    /// accumulated so far. Returns (message_text, snr_estimate,
-    /// freq_hz) triples -- `freq_hz` is that candidate's own real
-    /// detected audio frequency within this decoder's analysis passband
-    /// (see `ft8_session_decode`'s own doc comment in shim.c for the
-    /// exact formula, traced from ft8_lib's own candidate-to-bin-index
-    /// mapping, not guessed). This is `AUTO_TUNE_AND_MODE_DETECTION.md`'s
-    /// real per-decode frequency for FT8, the same thing WSPR's own
-    /// `wspr_sync::find_sync()`/`base_hz` already provides -- not a new
-    /// measurement, ft8_lib's own candidate search already locates every
-    /// decode in frequency as part of its normal sync search; this just
-    /// surfaces that number through the FFI instead of discarding it.
-    /// Does not clear the waterfall -- call `reset()` before the next
-    /// slot's audio.
+    /// Decodes every signal in the audio accumulated so far. Returns (message_text, snr_estimate
+    /// in 2500 Hz dB, freq_hz of the lowest tone). Does not clear the audio -- call `reset()` before
+    /// the next slot's audio.
     // [@ANCHOR: Ft8Decoder::decode]
     pub fn decode(&mut self) -> Vec<(String, i32, f32)> {
         self.decode_timed()
@@ -150,62 +124,32 @@ impl Ft8Decoder {
     /// FT8 slot boundary and the DT as WSJT-X reports it is this value minus 0.5 s.
     // [@ANCHOR: Ft8Decoder::decode_timed]
     pub fn decode_timed(&mut self) -> Vec<(String, i32, f32, f32)> {
-        const MAX_MESSAGES: usize = 50;
-        let mut out_messages =
-            [[0 as std::os::raw::c_char; ffi::FTX_MAX_MESSAGE_LENGTH]; MAX_MESSAGES];
-        let mut out_snr = [0i32; MAX_MESSAGES];
-        let mut out_freq_hz = [0f32; MAX_MESSAGES];
-        let mut out_time_s = [0f32; MAX_MESSAGES];
-
-        let count = unsafe {
-            ffi::ft8_session_decode(
-                self.session,
-                out_messages.as_mut_ptr(),
-                out_snr.as_mut_ptr(),
-                out_freq_hz.as_mut_ptr(),
-                out_time_s.as_mut_ptr(),
-                MAX_MESSAGES as i32,
-            )
-        };
-
-        (0..count as usize)
-            .map(|i| {
-                let cstr = unsafe { std::ffi::CStr::from_ptr(out_messages[i].as_ptr()) };
+        let x = to_12k(&self.audio, self.rate);
+        ft8_rx::decode_with(&x, self.f_min as f64, self.f_max as f64, &mut self.hashes)
+            .into_iter()
+            .map(|d| {
                 (
-                    cstr.to_string_lossy().trim().to_string(),
-                    out_snr[i],
-                    out_freq_hz[i],
-                    out_time_s[i],
+                    d.text,
+                    d.snr_db.round() as i32,
+                    d.freq as f32,
+                    (d.dt + 0.5) as f32,
                 )
             })
             .collect()
     }
 
-    /// Clears the accumulated waterfall for the next FT8 slot.
+    /// Clears the accumulated audio for the next FT8 slot (the calls seen so far are kept).
     pub fn reset(&mut self) {
-        self.pending.clear();
-        unsafe {
-            ffi::ft8_session_reset(self.session);
-        }
+        self.audio.clear();
     }
 }
 
-/// Packs `text` into an FT8 message and generates its real 79-symbol
-/// tone sequence (each element a tone index 0..7), via the vendored
-/// `ft8_lib`'s own `ftx_message_encode`/`ft8_encode` -- not
-/// reimplemented. Returns `None` if `text` can't be packed as a valid
-/// FT8 message (see `ftx_message_rc_t` in message.h -- e.g. an invalid
-/// callsign). Does not produce audio; pass the result to
-/// `synthesize_waveform()` for that.
+/// Packs `text` into an FT8 message and generates its 79-symbol tone sequence (each element a tone
+/// index 0..7). Returns `None` if `text` can't be packed as a valid FT8 message. Does not produce
+/// audio; pass the result to `synthesize_waveform()` for that.
 // [@ANCHOR: encode_message]
-pub fn encode_message(text: &str) -> Option<[u8; ffi::FT8_NN]> {
-    let c_text = std::ffi::CString::new(text).ok()?;
-    let mut tones = [0u8; ffi::FT8_NN];
-    let result = unsafe { ffi::ft8_encode_message(c_text.as_ptr(), tones.as_mut_ptr()) };
-    if result != ffi::FT8_NN as i32 {
-        return None;
-    }
-    Some(tones)
+pub fn encode_message(text: &str) -> Option<[u8; FT8_NN]> {
+    crate::ftx::ft8_tones(text)
 }
 
 /// FT8 symbol/signaling interval, seconds -- docs/references/
@@ -252,11 +196,7 @@ fn gfsk_pulse(t_over_symbol_period: f64, symbol_period_s: f64) -> f64 {
 /// integral of that deviation, and a raised-cosine amplitude ramp over
 /// the first/last T/8 = 20ms so the signal doesn't key on/off with a
 /// hard edge.
-pub fn synthesize_waveform(
-    tones: &[u8; ffi::FT8_NN],
-    sample_rate: u32,
-    base_freq_hz: f32,
-) -> Vec<f32> {
+pub fn synthesize_waveform(tones: &[u8; FT8_NN], sample_rate: u32, base_freq_hz: f32) -> Vec<f32> {
     synthesize_waveform_with_pulse(tones, sample_rate, base_freq_hz, gfsk_pulse)
 }
 
@@ -267,13 +207,13 @@ pub fn synthesize_waveform(
 /// integration/ramp logic.
 // [@ANCHOR: synthesize_waveform_with_pulse]
 fn synthesize_waveform_with_pulse(
-    tones: &[u8; ffi::FT8_NN],
+    tones: &[u8; FT8_NN],
     sample_rate: u32,
     base_freq_hz: f32,
     pulse: impl Fn(f64, f64) -> f64,
 ) -> Vec<f32> {
     let t_sym = FT8_SYMBOL_PERIOD_S;
-    let n_symbols = ffi::FT8_NN;
+    let n_symbols = FT8_NN;
     let total_duration_s = n_symbols as f64 * t_sym;
     let n_samples = (total_duration_s * sample_rate as f64).round() as usize;
     let dt = 1.0 / sample_rate as f64;
@@ -335,18 +275,10 @@ fn synthesize_waveform_with_pulse(
     samples
 }
 
-impl Drop for Ft8Decoder {
-    fn drop(&mut self) {
-        unsafe {
-            ffi::ft8_session_free(self.session);
-        }
-    }
-}
-
 #[cfg(test)]
 mod tests {
     // Tests [@ANCHOR: ft8_ft8_decoder_struct]
-    // Tests [@ANCHOR: ffi_ft8_session_struct]
+    // Tests [@ANCHOR: ft8_to_12k]
     use super::*;
 
     #[test]

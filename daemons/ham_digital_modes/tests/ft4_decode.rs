@@ -40,13 +40,19 @@ fn slot(text: &str, f0: f64, dt: f64, snr: f64, seed: u64) -> Vec<f32> {
 
 #[test]
 // Tests [@ANCHOR: ftx_ft4_decode]
-// Tests [@ANCHOR: ftx_ft4_rx_tone_amp]
-// Tests [@ANCHOR: ftx_ft4_rx_spectrogram]
-// Tests [@ANCHOR: ftx_ft4_rx_grid_sync]
-// Tests [@ANCHOR: ftx_ft4_rx_amps]
-// Tests [@ANCHOR: ftx_ft4_rx_amp_sync]
-// Tests [@ANCHOR: ftx_ft4_rx_llr]
-// Tests [@ANCHOR: ftx_ft4_rx_try_decode]
+// Tests [@ANCHOR: ftx_ft4_decode_with]
+// Tests [@ANCHOR: ftx_rx_decode]
+// Tests [@ANCHOR: ftx_rx_tone_amp]
+// Tests [@ANCHOR: ftx_rx_spectrogram]
+// Tests [@ANCHOR: ftx_rx_grid_sync]
+// Tests [@ANCHOR: ftx_rx_amps]
+// Tests [@ANCHOR: ftx_rx_amp_sync]
+// Tests [@ANCHOR: ftx_rx_llr]
+// Tests [@ANCHOR: ftx_df]
+// Tests [@ANCHOR: ftx_hop]
+// Tests [@ANCHOR: ftx_bin]
+// Tests [@ANCHOR: ftx_bits]
+// Tests [@ANCHOR: ftx_is_sync]
 fn decodes_clean_and_offset() {
     for (msg, f0, dt) in [
         ("CQ W9XYZ EN37", 1500.0, 0.0),

@@ -6,9 +6,11 @@
 pub mod crc;
 pub mod ft4;
 pub mod ft4_rx;
+pub mod ft8_rx;
 pub mod hash;
 pub mod ldpc;
 pub mod message;
+pub mod rx;
 mod sections;
 mod tables;
 
@@ -17,7 +19,7 @@ pub use message::{pack77, unpack77};
 /// FT8 Costas sync tones, sent three times per transmission (symbols 0-6, 36-42, 72-78).
 pub const FT8_COSTAS: [u8; 7] = [3, 1, 4, 0, 6, 5, 2];
 /// Gray map from three codeword bits to an FT8 tone.
-const FT8_GRAY: [u8; 8] = [0, 1, 3, 2, 5, 6, 4, 7];
+pub(crate) const FT8_GRAY: [u8; 8] = [0, 1, 3, 2, 5, 6, 4, 7];
 
 /// The 79 FT8 channel tones for message text, or `None` if the text cannot be packed.
 // [@ANCHOR: ftx_ft8_tones]

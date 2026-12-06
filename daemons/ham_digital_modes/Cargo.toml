@@ -16,7 +16,7 @@ ham_codec2 = { path = "../ham_codec2", default-features = false }
 # algorithms, not a crude approximation of its own.
 libm = { version = "0.2", optional = true }
 # wspr_decode.rs's sync search: FT8's own decode takes the vendored-C
-# route (ft8.rs, vendor/ft8_lib, MIT-licensed) instead of a from-scratch
+# route (ft8.rs, since replaced by our own decoder) instead of a from-scratch
 # DSP reimplementation, but no equivalent permissively-licensed C WSPR
 # decoder exists to vendor the same way -- the real reference decoder
 # (`wsprd`, part of WSJT-X) is GPL, and the MIT-licensed reference this
@@ -49,9 +49,6 @@ microfft = { version = "0.6", features = ["size-512", "size-1024"], optional = t
 
 [dev-dependencies]
 proptest = "1"
-
-[build-dependencies]
-cc = "1.0"
 
 [features]
 # Default-on: everything in the crate (FT8, WSPR, PSK31, RTTY, D-STAR, the whole AMBE tree,

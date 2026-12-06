@@ -34,31 +34,15 @@ As a developer changing this code, I want every data structure in `src/dstar.rs`
 
 ## `Ft8Decoder` [@ANCHOR: ham_digital_modes:ft8_ft8_decoder_struct]
 
-**Purpose.** Safe wrapper around one FT8 (a weak-signal digital mode) decoding session of the vendored `ft8_lib`: audio is pushed in with `feed`, decoded messages are pulled out. Defined in `ft8.rs`; marked `Send` (one session may move between threads but is used by one thread at a time, which `&mut self` enforces).
+**Purpose.** One FT8 (a weak-signal digital mode) receive slot: audio is pushed in with `feed`, decoded messages are pulled out with `decode`, `reset` starts the next slot. Defined in `ft8.rs`; decoding is our own (`ftx::ft8_rx`).
 
 **Definition.** `pub struct Ft8Decoder` (struct) in `daemons/ham_digital_modes/src/ft8.rs`.
 
 | Field | Type | Meaning |
 |---|---|---|
-| `session` | `*mut ffi::Ft8Session` | Raw pointer to the C session (`ffi::Ft8Session`); owned by this struct and freed on drop. |
-| `pending` | `Vec<f32>` | Audio samples buffered until a full block is available. |
-| `block_size` | `usize` | Samples per processing block as reported by the C library (checked to be non-zero at construction). |
-
-**Notes.** The C library keeps one process-wide callsign hash table (a documented limitation in `shim.c`).
-
-## `Ft8Session` [@ANCHOR: ham_digital_modes:ffi_ft8_session_struct]
-
-**Purpose.** The opaque handle of the vendored `ft8_lib` C session (`vendor/ft8_lib/shim.c`). Rust never constructs it or reads its fields: it only holds and passes the pointer the C allocator returns (`ft8_session_new`, freed by `ft8_session_free`).
-
-**Definition.** `pub struct Ft8Session` (struct) in `daemons/ham_digital_modes/src/ft8/ffi.rs`.
-
-| Field | Type | Meaning |
-|---|---|---|
-| `_private` | `[u8; 0]` | Zero-length private field that makes the type opaque (`#[repr(C)]`). |
-
-**Used by.** `ft8_session_block_size`, `ft8_session_decode`, `ft8_session_free`, `ft8_session_new`, `ft8_session_process`, `ft8_session_reset` (functions whose signature names it).
-
-**Notes.** Declared in `ft8/ffi.rs`; the safe wrapper is `Ft8Decoder`.
+| `rate` | `u32` | Input sample rate in Hz (integer multiples of 12000 are decimated). |
+| `f_min`, `f_max` | `f32` | Analysis range for a signal's lowest tone, Hz. |
+| `audio` | `Vec<f32>` | Samples fed since the last `reset`. |
 
 ## `VaricodeAccumulator` [@ANCHOR: ham_digital_modes:psk31_varicode_accumulator_struct]
 
