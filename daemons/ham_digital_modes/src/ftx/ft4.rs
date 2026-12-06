@@ -68,9 +68,16 @@ fn pulse(t: f64) -> f64 {
 /// raised-cosine ramp over each).
 // [@ANCHOR: ftx_ft4_modulate]
 pub fn modulate(tones: &[u8; NN], f0: f64) -> Vec<f32> {
-    let n = (NN + 2) * NSPS;
-    let dw = 2.0 * std::f64::consts::PI * f0 / SAMPLE_RATE as f64;
-    let step = 2.0 * std::f64::consts::PI / NSPS as f64;
+    modulate_at(tones, f0, SAMPLE_RATE)
+}
+
+/// `modulate` at another sample rate, a whole multiple of 12 kHz (the relay's sound card runs at 48 kHz).
+// [@ANCHOR: ftx_ft4_modulate_at]
+pub fn modulate_at(tones: &[u8; NN], f0: f64, rate: u32) -> Vec<f32> {
+    let nsps = NSPS * (rate / SAMPLE_RATE) as usize;
+    let n = (NN + 2) * nsps;
+    let dw = 2.0 * std::f64::consts::PI * f0 / rate as f64;
+    let step = 2.0 * std::f64::consts::PI / nsps as f64;
     let tone_at = |slot: i64| -> f64 {
         if (1..=NN as i64).contains(&slot) {
             tones[(slot - 1) as usize] as f64
@@ -82,10 +89,10 @@ pub fn modulate(tones: &[u8; NN], f0: f64) -> Vec<f32> {
     let mut phase = 0.0f64;
     for s in 0..n {
         out.push(phase.sin() as f32);
-        let q = (s / NSPS) as i64;
+        let q = (s / nsps) as i64;
         let mut dev = 0.0;
         for j in q - 1..=q + 1 {
-            let t = ((s + 1) as f64 - (j as f64 + 0.5) * NSPS as f64) / NSPS as f64;
+            let t = ((s + 1) as f64 - (j as f64 + 0.5) * nsps as f64) / nsps as f64;
             dev += tone_at(j) * pulse(t);
         }
         phase += dw + step * dev;
@@ -93,8 +100,8 @@ pub fn modulate(tones: &[u8; NN], f0: f64) -> Vec<f32> {
             phase -= 2.0 * std::f64::consts::PI;
         }
     }
-    for i in 0..NSPS {
-        let w = (0.5 * (1.0 - (std::f64::consts::PI * i as f64 / NSPS as f64).cos())) as f32;
+    for i in 0..nsps {
+        let w = (0.5 * (1.0 - (std::f64::consts::PI * i as f64 / nsps as f64).cos())) as f32;
         out[i] *= w;
         out[n - 1 - i] *= w;
     }
@@ -105,4 +112,10 @@ pub fn modulate(tones: &[u8; NN], f0: f64) -> Vec<f32> {
 // [@ANCHOR: ftx_ft4_synthesize]
 pub fn synthesize(text: &str, f0: f64) -> Option<Vec<f32>> {
     Some(modulate(&tones(text)?, f0))
+}
+
+/// Audio at `rate` (a whole multiple of 12 kHz) for message text with tone 0 at `f0` Hz.
+// [@ANCHOR: ftx_ft4_synthesize_at]
+pub fn synthesize_at(text: &str, f0: f64, rate: u32) -> Option<Vec<f32>> {
+    Some(modulate_at(&tones(text)?, f0, rate))
 }

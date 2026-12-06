@@ -13,8 +13,8 @@
 //! (BT=2.0) and raised-cosine start/end ramp, per `docs/references/FT8_FT4_GFSK_WAVEFORM_SPEC.md`
 //! (Franke/Somerville/Taylor, "The FT4 and FT8 Communication Protocols," QEX, July/August 2020).
 
-use crate::ftx::ft8_rx;
 use crate::ftx::hash::Hashes;
+use crate::ftx::{ft4_rx, ft8_rx};
 
 /// Channel symbols in one FT8 transmission.
 pub const FT8_NN: usize = 79;
@@ -74,6 +74,8 @@ pub struct Ft8Decoder {
     f_min: f32,
     f_max: f32,
     audio: Vec<f32>,
+    /// FT4 (7.5 s slots) rather than FT8.
+    ft4: bool,
     /// Calls seen so far, kept across slots to resolve hashed calls.
     hashes: Hashes,
 }
@@ -98,8 +100,17 @@ impl Ft8Decoder {
             f_min,
             f_max,
             audio: Vec::new(),
+            ft4: false,
             hashes: Hashes::default(),
         })
+    }
+
+    /// A decoder for FT4: same arguments as `new`, fed one 7.5 s slot at a time.
+    // [@ANCHOR: Ft8Decoder::new_ft4]
+    pub fn new_ft4(sample_rate: u32, f_min: f32, f_max: f32) -> Option<Self> {
+        let mut d = Self::new(sample_rate, f_min, f_max)?;
+        d.ft4 = true;
+        Some(d)
     }
 
     /// Accumulates audio samples; call `decode()` at the end of a ~15s FT8 slot.
@@ -125,16 +136,21 @@ impl Ft8Decoder {
     // [@ANCHOR: Ft8Decoder::decode_timed]
     pub fn decode_timed(&mut self) -> Vec<(String, i32, f32, f32)> {
         let x = to_12k(&self.audio, self.rate);
-        ft8_rx::decode_with(&x, self.f_min as f64, self.f_max as f64, &mut self.hashes)
+        let (f_lo, f_hi) = (self.f_min as f64, self.f_max as f64);
+        let found: Vec<(String, f64, f64, f64)> = if self.ft4 {
+            ft4_rx::decode_with(&x, f_lo, f_hi, &mut self.hashes)
+                .into_iter()
+                .map(|d| (d.text, d.freq, d.dt, d.snr_db))
+                .collect()
+        } else {
+            ft8_rx::decode_with(&x, f_lo, f_hi, &mut self.hashes)
+                .into_iter()
+                .map(|d| (d.text, d.freq, d.dt, d.snr_db))
+                .collect()
+        };
+        found
             .into_iter()
-            .map(|d| {
-                (
-                    d.text,
-                    d.snr_db.round() as i32,
-                    d.freq as f32,
-                    (d.dt + 0.5) as f32,
-                )
-            })
+            .map(|(text, freq, dt, snr)| (text, snr.round() as i32, freq as f32, (dt + 0.5) as f32))
             .collect()
     }
 
