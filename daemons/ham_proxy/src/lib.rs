@@ -4,6 +4,7 @@
 //! response is streamed back until the site closes. A prototype for measuring, not a finished proxy.
 
 mod body;
+pub mod callsign_cert;
 pub mod crypto;
 pub mod dane;
 pub mod indicator;

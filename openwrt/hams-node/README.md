@@ -458,7 +458,7 @@ remote target over WireGuard were not available in the VM).
 
 `hams-node-proxyca` depends on `ham-proxy` and ships a procd init script that makes the CA and PAC file and runs `ham_proxy --lan` (respawned). Off by default
 (`option enabled '0'` in `/etc/config/hams_node_proxyca`). To use it set `enabled '1'`, `callsign`, `resolver` (TLSA/.ham resolver, ip:port), `gateway` (host:port of the
-site gateway) and `gateway_ca`, and `proxy` to this node's own private LAN address and port; then `/etc/init.d/hams-node-proxyca restart`. `hams-node-proxyca args`
+site gateway) and `gateway_ca`, `node_cert` and `node_key` (this station's certificate and key; the certificate carries the callsign, the gateway and every `.ham` server must show one too, a listener certificate is refused in the handshake), and `proxy` to this node's own private LAN address and port; then `/etc/init.d/hams-node-proxyca restart`. `hams-node-proxyca args`
 refuses anything else: it listens only on a private IPv4 (10/8, 172.16/12, 192.168/16) or unique-local IPv6 address, never a wildcard or a public address, and
 refuses to start without a callsign. Tests: `tests/test_hams_node_initd_proxyca.py`.
 

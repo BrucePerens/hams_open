@@ -8,7 +8,7 @@ choice of base are in `hams_com/docs/runbooks/HAM_PROXY_IMPLEMENTATION_BASE.md`.
 Limits: half-duplex request/response relay (one request head, no body; the response streams back until the site closes), a new site handshake per
 request, thread per connection. Not a finished proxy.
 
-Run: `ham_proxy --listen 127.0.0.1:8443 --cert cert.pem --key key.pem --site example.org:443 [--ca site-ca.pem] [--sign-key ed25519.pem]` (`--sign-key` adds the signed `X-Ham-Integrity` header to HTML).
+Run: `ham_proxy --listen 127.0.0.1:8443 --cert cert.pem --key key.pem --client-ca client-ca.pem --site example.org:443 [--ca site-ca.pem] [--sign-key ed25519.pem]` (`--sign-key` adds the signed `X-Ham-Integrity` header to HTML).
 Test: `cargo test` (needs the `openssl` command line tool for test certificates). Benchmark client: `cargo run --release --example bench`.
 OpenWrt/static builds: `--features vendored` builds OpenSSL from source.
 
@@ -64,3 +64,7 @@ is the proxy the node's PAC file (`hams-node-proxyca`) points browsers at. `CONN
 (name-constrained to `.ham` and the whitelist); plain `http://` is accepted and upgraded. Upstream the request is integrity-only TLS only: a `.ham` server
 directly (DANE), a whitelisted site through the site gateway. The browser leg is ordinary TLS on the member's own LAN and must never be carried over RF.
 Code: `src/lan.rs`; tests: `tests/lan.rs`.
+
+## Callsign certificates (`--client-ca`, `--node-cert`, `--node-key`)
+
+Every ham-side party carries a callsign (HAM-0008 section 9). The listening modes require a client certificate chaining to `--client-ca`; `--lan` presents `--node-cert`/`--node-key` to the gateway and to `.ham` servers and requires theirs. The certificate needs the station (`1.3.6.1.4.1.66926.2.1`) or licensed-member (`.2.2`) policy and a callsign in the Subject (`1.3.6.1.4.1.66926.1.1`); a listener certificate (`.2.3`), a callsign-less one or none is refused in the handshake, before any request. Code: `src/callsign_cert.rs`; tests: `tests/callsign_cert.rs`.

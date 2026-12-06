@@ -6,7 +6,8 @@
 //! operator, which verifies the real site. Nothing here ever offers an encrypting suite on the ham side.
 
 use crate::body::{read_body, read_request, with_body};
-use crate::dane::connect_ham_server;
+use crate::callsign_cert::{station_connector, Station};
+use crate::dane::{connect_ham_server, connect_ham_server_station};
 use crate::policy::Policy;
 use crate::resolve;
 use crate::{
@@ -86,6 +87,9 @@ pub enum Upstream {
         name: String,
         /// Integrity-only client that trusts the gateway's CA.
         connector: SslConnector,
+        /// The node's own station certificate; with it the gateway's and every `.ham` server's certificate must carry a callsign
+        /// and the node presents this one (the ham-only network rule, [`crate::callsign_cert`]). The binary always sets it.
+        station: Option<Station>,
     },
 }
 
@@ -97,6 +101,19 @@ impl Upstream {
             addr: addr.to_string(),
             name,
             connector: ham_connector(ca)?,
+            station: None,
+        })
+    }
+
+    // [@ANCHOR: ham_proxy_lan_upstream_gateway_station]
+    /// A gateway upstream for the ham-only network: both certificates carry callsigns (see [`station_connector`]).
+    pub fn gateway_station(addr: &str, ca: &Path, station: Station) -> Result<Self, ProxyError> {
+        let name = addr.rsplit_once(':').map_or(addr, |(h, _)| h).to_string();
+        Ok(Upstream::Gateway {
+            addr: addr.to_string(),
+            name,
+            connector: station_connector(ca, &station)?,
+            station: Some(station),
         })
     }
 }
@@ -228,15 +245,19 @@ fn connect_upstream(
     up: &Upstream,
     resolver: &str,
 ) -> Result<SslStream<TcpStream>, ProxyError> {
-    if t.host == "ham" || t.host.ends_with(".ham") {
-        let tcp = resolve::connect_upstream(&format!("{}:{}", t.host, t.port))?;
-        return connect_ham_server(tcp, &t.host, t.port, resolver);
-    }
     let Upstream::Gateway {
         addr,
         name,
         connector,
+        station,
     } = up;
+    if t.host == "ham" || t.host.ends_with(".ham") {
+        let tcp = resolve::connect_upstream(&format!("{}:{}", t.host, t.port))?;
+        return match station {
+            Some(st) => connect_ham_server_station(tcp, &t.host, t.port, resolver, st),
+            None => connect_ham_server(tcp, &t.host, t.port, resolver),
+        };
+    }
     let s = connector.connect(name, resolve::connect_upstream(addr)?)?;
     require_integrity_only(&s)?;
     Ok(s)

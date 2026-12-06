@@ -67,7 +67,7 @@ do_pac() {
 
 do_args() {
 	[ "$(get enabled)" = 1 ] || exit 0
-	call=$(get callsign) res=$(get resolver) gw=$(get gateway) gca=$(get gateway_ca) log=$(get log) hres=$(get ham_resolver) sk=$(get sign_key)
+	call=$(get callsign) res=$(get resolver) gw=$(get gateway) gca=$(get gateway_ca) log=$(get log) hres=$(get ham_resolver) sk=$(get sign_key) ncert=$(get node_cert) nkey=$(get node_key)
 	die() { echo "hams-node-proxyca: $1" >&2; exit 1; }
 	host=${proxy%:*}
 	# a private IPv4 (10/8, 172.16/12, 192.168/16) or a unique-local IPv6 address in brackets; never 0.0.0.0, [::] or a public address
@@ -80,10 +80,12 @@ do_args() {
 	case $res in '' | *[!A-Fa-f0-9:.\[\]]*) die "resolver (ip:port, for the .ham TLSA records) is required" ;; esac
 	case $gw in '' | *[!A-Za-z0-9.:\[\]-]*) die "gateway (host:port of the site gateway) is required" ;; esac
 	[ -n "$gca" ] && [ -n "$log" ] || die "gateway_ca and log are required"
+	[ -n "$ncert" ] && [ -n "$nkey" ] || die "node_cert and node_key (this station's certificate, which carries the callsign) are required"
 	[ -s "$dir/ca.pem" ] && [ -s "$dir/ca.key" ] || die "no CA yet (hams-node-proxyca ca)"
 	[ -r "$wl" ] || die "whitelist file missing"
 	for a in --lan --listen "$proxy" --proxy-ca "$dir/ca.pem" --proxy-ca-key "$dir/ca.key" --whitelist "$wl" --callsign "$call" --log "$log" \
-		--resolver "$res" --upstream-gateway "$gw" --upstream-ca "$gca"; do echo "$a"; done
+		--resolver "$res" --upstream-gateway "$gw" --upstream-ca "$gca" \
+		--node-cert "$ncert" --node-key "$nkey"; do echo "$a"; done
 	[ -z "$hres" ] || { echo --ham-resolver; echo "$hres"; }
 	[ -z "$sk" ] || { echo --sign-key; echo "$sk"; }
 }

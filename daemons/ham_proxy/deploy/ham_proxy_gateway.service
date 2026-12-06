@@ -7,7 +7,7 @@ Wants=network-online.target
 
 [Service]
 EnvironmentFile=/etc/ham_gateway/gateway.env
-ExecStart=/usr/local/bin/ham_proxy --gateway --listen ${GATEWAY_LISTEN} --cert /etc/ham_gateway/cert.pem --key /etc/ham_gateway/key.pem \
+ExecStart=/usr/local/bin/ham_proxy --gateway --listen ${GATEWAY_LISTEN} --cert /etc/ham_gateway/cert.pem --key /etc/ham_gateway/key.pem --client-ca /etc/ham_gateway/client_ca.pem \
     --signed-whitelist /var/lib/ham_gateway/whitelist.json --whitelist-key /etc/ham_gateway/whitelist_key.hex \
     --callsign ${GATEWAY_CALLSIGN} --log /var/log/ham_gateway/stationid.log
 DynamicUser=yes
