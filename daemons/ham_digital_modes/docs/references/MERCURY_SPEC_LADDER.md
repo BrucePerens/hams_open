@@ -1,6 +1,6 @@
 # Mercury spec part 3: the speed ladder and link adaptation (clean-room)
 
-Continues `MERCURY_SPEC_CAROUSEL.md` (the carousel at the floor, for a station that transmits only MFSK) and `MERCURY_SPEC_OFDM.md` (the modes). Same basis: written from reading Mercury 1.9.26 (its carousel, session state machine, mode table and modem glue) under Bruce's ruling of 2026-11-28, in our own words, no code copied. Private; the relay and console release hold applies.
+Continues `MERCURY_SPEC_CAROUSEL.md` (the carousel at the floor, for a station that transmits only MFSK) and `MERCURY_SPEC_OFDM.md` (the modes). Same basis: written from reading Mercury 1.9.26, updated for 1.9.27 (section 12; its carousel, session state machine, mode table and modem glue) under Bruce's ruling of 2026-11-28, in our own words, no code copied. Private; the relay and console release hold applies.
 
 This part covers a station that is **not** MFSK-only: it climbs the ladder of seven speed levels, puts its control frames on the control mode, measures every rung and the SNR, and falls back. Everything in `MERCURY_SPEC_CAROUSEL.md` still holds unless this part says otherwise; section numbers there are written C1..C10 here. An MFSK-only station is the special case "I transmit only MFSK" of section 4 below (its peer's deafness to it is `MFSK_TX` for good), so one implementation can do both.
 
@@ -12,13 +12,13 @@ The wire names a **level** 0..6 (3 bits; 7 is corrupt). Each end maps it to a mo
 |---|---|---|---|
 | 0 | MFSK (1 kHz floor) | MFSK 500 Hz | MFSK |
 | 1 | MFSK_W2 (2 kHz MFSK) | DATAC15 | MFSK_W2 |
-| 2 | DATAC4 | DATAC4 | DATAC4 |
+| 2 | PSK3 (1.9.27; DATAC4 before) | DATAC4 | PSK3 (1.9.27; DATAC4 before) |
 | 3 | DATAC3 | DATAC3 | DATAC3 |
 | 4 | DATAC1 | DATAN1 | DATAC1 |
 | 5 | DATAC17 | QAM16N1 | DATAC17W |
 | 6 | QAM16C2 | QAM16N2 | QAM16C2W |
 
-"Deep" variants: a BW2300 or BW2750 session that connected on the 500 Hz MFSK keeps that as level 0 and the rest of its ladder unchanged. The top level allowed is the level of the bandwidth's top mode (6 on all three ladders); an unknown bandwidth gets 6. A received frame's level is found from its mode: either MFSK floor is level 0; any other mode is the level it has on whichever ladder carries it; a mode on no ladder (the 16-tone measurement MFSK) is no level and its frame is dropped.
+"Deep" variants: a BW2300 or BW2750 session that connected on the 500 Hz MFSK keeps that as level 0 and the rest of its ladder unchanged (level 2 is PSK3 there too). The top level allowed is the level of the bandwidth's top mode (6 on all three ladders); an unknown bandwidth gets 6. A received frame's level is found from its mode: either MFSK floor is level 0; any other mode is the level it has on whichever ladder carries it; a mode on no ladder (the 16-tone measurement MFSK) is no level and its frame is dropped.
 
 Mode table (air time of one frame in ms, rounded; payload bytes the carousel fills, i.e. the modem frame less its 2 byte CRC):
 
@@ -32,22 +32,24 @@ Mode table (air time of one frame in ms, rounded; payload bytes the carousel fil
 | DATAC17 | 5900 | 1184 | MFSK | 13500 | 98 |
 | QAM16C2 | 3300 | 1183 | MFSK 500 Hz | 27000 | 98 |
 | | | | MFSK_W2 | 6950 | 98 |
+| | | | PSK3 (1.9.27) | 4300 | 133 |
+| | | | PSKC (1.9.27, control) | 1860 | 14 |
 
 A mode missing from the table counts as 4400 ms and 14 bytes.
 
 - **Piece size P** = 23 when the session's start level for the caller's rounds is 0 (C9), else 24. Every row, every block and every frame of the session uses it.
-- **Pieces per frame** at level lv = floor((payload - 2 - 4) / P). BW2300 with P = 24: 3, 3, 2, 5, 21, 49, 49; with P = 23: 4, 4, 2, 5, 21, 51, 51.
+- **Pieces per frame** at level lv = floor((payload - 2 - 4) / P). BW2300 with P = 24: 3, 3, 5, 5, 21, 49, 49; with P = 23: 4, 4, 5, 5, 21, 51, 51 (level 2 is PSK3's 133 bytes; DATAC4's 54 gave 2 on both).
 - **Gap between frames of a round**: 200 on QAM16C2 (only the 2300 Hz one) and on any MFSK, 100 on the others.
 - **Round air** of n frames = n * air + (n - 1) * gap.
-- **Keydown cap** of a level for a limit L (30000, or the station's own shorter limit): floor(L / air), but at most 3 on DATAC15 and DATAC4, then clamped to 1..15. With the station's own limit below 30000, n is lowered further until round air + 110 + 200 fits L. The station's own cap governs what it asks for and sends; a peer's rounds and polls are bounded by the 30000 cap (`peer cap`). BW2300 at 30000: 2, 4, 3, 7, 6, 5, 9.
-- **Decode lateness D** of a mode: 4500 for MFSK, 1000 for OFDM (the control mode is OFDM).
+- **Keydown cap** of a level for a limit L (30000, or the station's own shorter limit): floor(L / air), but at most 3 on DATAC15 and DATAC4 (not on PSK3), then clamped to 1..15. With the station's own limit below 30000, n is lowered further until round air + 110 + 200 fits L. The station's own cap governs what it asks for and sends; a peer's rounds and polls are bounded by the 30000 cap (`peer cap`). BW2300 at 30000: 2, 4, 6, 7, 6, 5, 9 (3 at level 2 before PSK3).
+- **Decode lateness D** of a mode: 4500 for MFSK, 1000 for OFDM (the control mode is OFDM) and for PSK.
 - **Control frame**: on the control mode DATAC16, the 14 byte message alone (no marker); on the floor (section 4) as C4.
 
 ## 2. SNR
 
 **Codes.** A control message carries how its sender hears the receiver, as a 6 bit code: round(dB) + 24 clamped to 0..62, 63 = no reading. Its bits are spread as in C4 (bit 0 in byte 1 bit 0; bits 2..1 in byte 11 bits 1..0; bits 5..3 in byte 11 bits 7..5). A decoded code c means c - 24 dB.
 
-**Thresholds** (dB, "needs"): MFSK floor none (taken as -99), MFSK_W2 -6.5, DATAC15 -7, DATAC4 -6, DATAC3 -1, DATAN1 0, DATAC1 3, DATAC17 5.5, QAM16N1 6, DATAC17W 6.5, QAM16N2 7.5, QAM16C2 11.5, QAM16C2W 13.5. Gate margin G_snr = 3. Hysteresis H = 5.
+**Thresholds** (dB, "needs"): MFSK floor none (taken as -99), MFSK_W2 -6.5, PSK3 -3, DATAC15 -7, DATAC4 -6 (BW500 only now), DATAC3 -1, DATAN1 0, DATAC1 3, DATAC17 5.5, QAM16N1 6, DATAC17W 6.5, QAM16N2 7.5, QAM16C2 11.5, QAM16C2W 13.5. Gate margin G_snr = 3. Hysteresis H = 5.
 
 **Start level** for a reading s: the first of these that holds, else 0: s >= 16.5 -> the level of QAM16C2 (6); s >= 10.5 -> DATAC17's (5); s >= 8 -> DATAC1's (4); s >= 1 -> DATAC3's (3); s >= -3 -> DATAC15's (1; DATAC15 sits at level 1 of the BW500 ladder, so on BW2300 this is MFSK_W2). Each is the mode's threshold plus H (DATAC3: threshold + 2; DATAC15 a fixed -3). Capped at the session's top level.
 
@@ -183,3 +185,13 @@ These replace the floor-only values of C7/C8:
 ## 11. Test method
 
 The `arq_oracle.c` driver compiles Mercury's own carousel from its tree; for this part it is driven with "not MFSK-only" (no CAR_DEAF_MFSK_TX at either end), a chosen ladder, start levels and an SNR per frame from the harness's channel model, so link adaptation can be compared action by action with our core (`mercury-arq-tool`) by `arq_diff.py`. Loopback sessions on the simulated audio channel at several SNRs check that fast levels are used at high SNR and the floor at low; `live_diff.py` runs a session against Mercury 1.9.26 over FIFO audio (offline, never keyed).
+
+## 12. Mercury 1.9.27 (connect minor 3): what changed in this part
+
+Read from Mercury 1.9.27, our words. The PSK waveforms are `MERCURY_SPEC_PSK.md`.
+
+- **Rung 2** of the BW2300 and BW2750 ladders (and their "deep" forms) is PSK3, not DATAC4: table in section 1. BW500's rung 2 stays DATAC4. The wire carries a level, so the two ends must agree on the minor (`MERCURY_SPEC_CONNECT.md`): a minor 2 station would map level 2 to DATAC4 and lose every round there. PSK3's air is 4300 ms, payload 133, threshold -3.0 dB (section 2; measured 90 % at -4.5 dB burst S/N on white noise plus 1.5), BITRATE code 110. Everything else about a level (statistics, goodput, probing) is unchanged; on the ladder PSK3's threshold sits between MFSK_W2's and DATAC3's.
+- **The short control frame.** A control frame off the floor goes on PSKC (1860 ms) instead of DATAC16 (3740 ms) when the peer hears me at 3.0 dB or more, else on DATAC16. "How the peer hears me" is section 2's reading (peer_db + (ema - peer_mine)); when that is unknown but the peer has reported a code (peer_ms set), the reported peer_db itself. Both decode on every control plane, so nothing on the wire says which one comes; a PSKC frame is a control frame of the control mode's size and counts as control (the "control-only" test of section 2 step 2, the control-deafness rules, the DATAC16-only rule of section 4 all apply to it as to DATAC16). The CONNECT (CALL and ACCEPT) stays on DATAC16 or the floor. Wherever section 1, 3 and 8 count the control frame's air (keydown cap behind a control frame, round plan lengths, `overhead`, the reply window), the PSKC air is used when that is the frame that goes.
+- **An unsensed round.** A PSK decoder reports no sync: a frame is found only after it has ended (`MERCURY_SPEC_PSK.md` section 5). So for a time after my keydown, the peer's answer may be on the air with nothing to show for it, and I must not key over it. `unsensed_round(c)`, in ms, 0 when it cannot come: the sum of two terms. (1) If the poll I last sent asked for n > 0 frames on a PSK3 level: the round's slot, LEAD_MAX + round air(level, n) + TAIL (the lead and tail allowances of the carousel's keydown, as a poll's answer slot is sized). (2) The peer's keydown may open with a PSKC control frame: when I am the caller, or my direction has something in flight (not idle), and the peer's control is not on the floor, and my own reading `ema` of the peer is not below 0.0 (3.0 minus a margin of 3.0; an unknown reading is not below) - the air of PSKC plus a chain gap (100). A caller idle with nothing in flight keys on its own timer outside the reply window, so it is excluded from term (2). Used wherever the channel is judged clear before an out-of-turn keydown: the clear time after my last keydown becomes its end + reply window + `unsensed_round(c)` when that is later (the callee's ABORT DISCONNECT, the caller's DISCONNECT).
+- **Lost-peer watchdog.** The 240 000 ms silence limit counts from the last frame heard; it is not earlier than a time at which my silence has moved my control to the floor and a floor poll has had a chance to reach the other end, which can lie past 240 000 when the silence fallback is long. Caller: heard + SILENT + exchange + D_MFSK + S_FALLBACK + exchange + poll, where exchange = a floor control frame + TG + D_MFSK + a floor control frame + 2 TURN_G + IDLE_POLL_MIN. Callee: later of (its last keydown's end + D_MFSK + SILENT + exchange) and (heard + S_FALLBACK), plus exchange + poll + D_MFSK. Not implemented by us in the first step (we end at 240 000), see the story.
+- **Not on the wire, optional:** a data frame's spare room is filled with fixed pseudo-random bytes (after one zero segment header) instead of zeros: byte i of the room is a hash of i, `x = i * 0x9E3779B1; x ^= x >> 15; x *= 0x2C1B3C6D; x ^= x >> 12; byte = (x >> 8) & 255` (32 bit); receivers ignore it. A short message does not probe a rung within half the gate of its threshold when a better rung is measured and the backlog is small (`no_marginal_probe`): the level chosen is then the best measured one.
