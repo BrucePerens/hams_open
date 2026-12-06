@@ -62,6 +62,9 @@ The newest service release of each of the two newest stable OpenWrt series from 
 ### `[@ANCHOR: wrt_repo:aredn_releases]` `aredn_releases`
 Crawls the AREDN release directories into a sorted list of release names.
 
+### `[@ANCHOR: wrt_repo:newest_aredn]` `newest_aredn`
+Keeps the newest N AREDN releases (`--aredn-newest`, default 3; `HAMS_WRT_AREDN_NEWEST` in the run script).
+
 ### `[@ANCHOR: wrt_repo:packages]` `package_names`
 Splits `openwrt/` packages into arch-independent (built) and per-arch compiled (skipped with a reason).
 

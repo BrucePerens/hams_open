@@ -6,6 +6,7 @@
 #   HAMS_WRT_BASE   (default $HOME/agent_work/wrt-repo)  clone, scratch and output live under it
 #   HAMS_WRT_URL    (default git@github.com:BrucePerens/hams_open.git)
 #   HAMS_WRT_APK_KEY (default $HOME/.secrets/hams-feed-apk.pem)  HAMS_WRT_USIGN_KEY (default $HOME/.secrets/hams-feed-usign.sec)
+#   HAMS_WRT_AREDN_NEWEST (default 3) build only the newest N AREDN releases
 #   HAMS_WRT_RSYNC  (default unset) rsync destination, e.g. host:/var/lib/hams/packages/
 set -eu
 [ -f "${HAMS_WRT_ENV:-$HOME/.config/hams-wrt-repo.env}" ] && . "${HAMS_WRT_ENV:-$HOME/.config/hams-wrt-repo.env}"
@@ -21,7 +22,7 @@ else
     git clone -q --depth 1 -b main "${HAMS_WRT_URL:-git@github.com:BrucePerens/hams_open.git}" "$BASE/src"
 fi
 nice -n 15 python3 "$BASE/src/openwrt/repo/build_repo.py" --src "$BASE/src" --out "$BASE/out" --work "$BASE/work" \
-    --apk-key "$APK" --usign-key "$USIGN"
+    --apk-key "$APK" --usign-key "$USIGN" ${HAMS_WRT_AREDN_NEWEST:+--aredn-newest "$HAMS_WRT_AREDN_NEWEST"}
 install -m 0644 "$BASE/src/openwrt/repo/wrt.sh" "$BASE/out/wrt.sh"
 if [ -n "${HAMS_WRT_RSYNC:-}" ]; then
     rsync -a --delete "$BASE/out/" "$HAMS_WRT_RSYNC"
