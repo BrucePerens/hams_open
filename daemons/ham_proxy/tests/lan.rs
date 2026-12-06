@@ -383,6 +383,7 @@ impl Drop for Killed {
 // Tests [@ANCHOR: ham_proxy_run_lan]
 // Tests [@ANCHOR: ham_proxy_load_policy]
 // Tests [@ANCHOR: ham_proxy_load_signed]
+// Tests [@ANCHOR: ham_proxy_lan_upstream_gateway_station]
 fn the_binary_runs_the_lan_listener_from_its_flags() {
     let dir = tempfile::tempdir().unwrap();
     let (ca_pem, ca_key) = node_ca(dir.path());
