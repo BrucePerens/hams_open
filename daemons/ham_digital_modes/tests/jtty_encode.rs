@@ -68,6 +68,11 @@ fn golden() -> Vec<(Atom, u64)> {
 
 #[test]
 // Tests [@ANCHOR: jtty_encode_atom]
+// Tests [@ANCHOR: jtty_base36_value]
+// Tests [@ANCHOR: jtty_token_fields]
+// Tests [@ANCHOR: jtty_token_text]
+// Tests [@ANCHOR: jtty_grid_code]
+// Tests [@ANCHOR: jtty_struct30]
 fn golden_words_encode_exactly() {
     for (atom, word) in golden() {
         assert_eq!(encode_atom(&atom, true), Some(word), "{atom:?}");
@@ -76,6 +81,8 @@ fn golden_words_encode_exactly() {
 
 #[test]
 // Tests [@ANCHOR: jtty_decode_word]
+// Tests [@ANCHOR: jtty_decode_struct30]
+// Tests [@ANCHOR: jtty_grid_text]
 // Tests [@ANCHOR: jtty_atom_render]
 fn golden_words_decode_and_render() {
     for (atom, word) in golden() {
@@ -211,6 +218,9 @@ fn frames(text: &str) -> usize {
 
 #[test]
 // Tests [@ANCHOR: jtty_pack_text]
+// Tests [@ANCHOR: jtty_atom_key]
+// Tests [@ANCHOR: jtty_decimal]
+// Tests [@ANCHOR: jtty_candidates]
 // Tests [@ANCHOR: jtty_normalize_text]
 fn packing_uses_the_documented_frame_counts() {
     for (text, n) in [
@@ -239,6 +249,7 @@ fn packing_uses_the_documented_frame_counts() {
 }
 
 #[test]
+// Tests [@ANCHOR: jtty_render_message]
 fn packed_messages_render_back_to_the_normalised_text() {
     for text in [
         "CQ K1ABC CQ",
@@ -266,6 +277,8 @@ fn only_the_last_frame_carries_eom() {
 
 #[test]
 // Tests [@ANCHOR: jtty_crc12]
+// Tests [@ANCHOR: jtty_tone_of_bits]
+// Tests [@ANCHOR: jtty_parity]
 // Tests [@ANCHOR: jtty_info_bits]
 fn crc_is_zero_remainder_and_detects_a_flipped_bit() {
     // Appending the CRC to the payload leaves a zero remainder when run through the same CRC.
@@ -312,6 +325,7 @@ fn frame_has_sync_then_46_tail_biting_tones() {
 // Tests [@ANCHOR: jtty_message_tones]
 // Tests [@ANCHOR: jtty_synthesize]
 // Tests [@ANCHOR: jtty_modulate]
+// Tests [@ANCHOR: jtty_pulse]
 fn synthesis_has_the_documented_length_and_tone_frequencies() {
     let one = jtty::synthesize("CQ K1ABC CQ", 1500.0).unwrap();
     assert_eq!(one.len(), 59 * 384);

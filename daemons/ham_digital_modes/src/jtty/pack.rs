@@ -27,6 +27,7 @@ pub fn normalize_text(raw: &str) -> String {
     out.trim_end().to_string()
 }
 
+// [@ANCHOR: jtty_atom_key]
 fn atom_key(a: &Atom) -> u32 {
     // 100*kind + 2*subtype + role, the tie-break order of spec section 7.
     match a {
@@ -42,6 +43,7 @@ fn atom_key(a: &Atom) -> u32 {
     }
 }
 
+// [@ANCHOR: jtty_decimal]
 fn decimal(word: &str) -> Option<u32> {
     if word.is_empty() || word.len() > 6 || !word.bytes().all(|c| c.is_ascii_digit()) {
         return None;
@@ -59,6 +61,7 @@ const CALL_ACTIONS: [CallAction; 6] = [
 ];
 
 /// Every compact atom that could start at the beginning of `rest` (the text from a token start).
+// [@ANCHOR: jtty_candidates]
 fn candidates(rest: &str) -> Vec<Atom> {
     let words: Vec<&str> = rest.split(' ').take(3).collect();
     let mut v = Vec::new();

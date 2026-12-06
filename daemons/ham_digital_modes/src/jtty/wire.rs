@@ -41,6 +41,7 @@ pub fn info_bits(payload: u64) -> u64 {
 }
 
 /// Tone (0..=3) for a coded bit pair `(c0, c1)`: Gray mapping 00, 01, 11, 10.
+// [@ANCHOR: jtty_tone_of_bits]
 pub fn tone_of_bits(c0: u32, c1: u32) -> u8 {
     match (c0, c1) {
         (0, 0) => 0,
@@ -50,6 +51,7 @@ pub fn tone_of_bits(c0: u32, c1: u32) -> u8 {
     }
 }
 
+// [@ANCHOR: jtty_parity]
 fn parity(x: u32) -> u32 {
     x.count_ones() & 1
 }
@@ -81,6 +83,7 @@ pub fn frame_tones(payload: u64) -> [u8; FRAME_SYMBOLS] {
 }
 
 /// Gaussian frequency pulse of the GFSK filter (BT = 2), `t` in symbol periods.
+// [@ANCHOR: jtty_pulse]
 fn pulse(t: f64) -> f64 {
     const BT: f64 = 2.0;
     let c = std::f64::consts::PI * (2.0 / std::f64::consts::LN_2).sqrt();

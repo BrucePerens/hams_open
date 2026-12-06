@@ -92,6 +92,7 @@ pub enum Atom {
     Text5(String),
 }
 
+// [@ANCHOR: jtty_base36_value]
 fn base36_value(token: &str) -> Option<u32> {
     let mut v = 0u32;
     for c in token.chars() {
@@ -101,6 +102,7 @@ fn base36_value(token: &str) -> Option<u32> {
 }
 
 /// Spec section 6: base-36 token with its length bit; `None` unless 2 or 3 characters.
+// [@ANCHOR: jtty_token_fields]
 fn token_fields(token: &str) -> Option<(u32, u32)> {
     let n = token.len();
     if n != 2 && n != 3 {
@@ -109,6 +111,7 @@ fn token_fields(token: &str) -> Option<(u32, u32)> {
     Some(((n - 2) as u32, base36_value(token)?))
 }
 
+// [@ANCHOR: jtty_token_text]
 fn token_text(length1: u32, value: u32) -> Option<String> {
     let n = 2 + length1 as usize;
     let lo = if n == 3 { 36 * 36 } else { 0 };
@@ -200,6 +203,7 @@ pub fn unpack_call28(n28: u32) -> Option<String> {
     (pack_call28(&call) == Some(n28)).then_some(call)
 }
 
+// [@ANCHOR: jtty_grid_code]
 fn grid_code(grid: &str) -> Option<u32> {
     let b = grid.as_bytes();
     if b.len() != 4 || !(b'A'..=b'R').contains(&b[0]) || !(b'A'..=b'R').contains(&b[1]) {
@@ -214,6 +218,7 @@ fn grid_code(grid: &str) -> Option<u32> {
     )
 }
 
+// [@ANCHOR: jtty_grid_text]
 fn grid_text(code: u32) -> Option<String> {
     if code >= 32400 {
         return None;
@@ -230,6 +235,7 @@ fn grid_text(code: u32) -> Option<String> {
     ))
 }
 
+// [@ANCHOR: jtty_struct30]
 fn struct30(body: u64, family: u64) -> u64 {
     (body << 5) | (family << 2) | 0b10
 }
@@ -376,6 +382,7 @@ pub fn decode_word(word: u64) -> Option<(Atom, bool)> {
     Some((atom, eom))
 }
 
+// [@ANCHOR: jtty_decode_struct30]
 fn decode_struct30(n32: u64) -> Option<Atom> {
     let family = (n32 >> 2) & 7;
     let body = n32 >> 5;
