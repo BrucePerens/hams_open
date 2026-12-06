@@ -39,6 +39,12 @@ linearly interpolated; 12000 passes through unchanged.
 not finite, is inverted, or goes past Nyquist.
 *(Reference: `src/ft8.rs`)*
 
+### `Ft8Decoder::new_ft4` [@ANCHOR: Ft8Decoder::new_ft4]
+
+`Ft8Decoder::new_ft4` takes the same arguments as `new` and returns a decoder that reads FT4 (7.5 s slots) instead of FT8. `feed`,
+`decode_timed` and `reset` work as for FT8, and the table of hashed calls is kept across slots the same way.
+*(Reference: `src/ft8.rs`)*
+
 ### `Ft8Decoder::feed` [@ANCHOR: Ft8Decoder::feed]
 
 `Ft8Decoder::feed` accepts audio in chunks of any size and appends it to the slot's buffer. It does not decode.

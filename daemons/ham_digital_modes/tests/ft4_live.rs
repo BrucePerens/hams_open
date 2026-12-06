@@ -1,5 +1,5 @@
 //! FT4 through the streaming decoder at the relay's 48 kHz rate.
-use ham_digital_modes::{ftx, ft8::Ft8Decoder};
+use ham_digital_modes::{ft8::Ft8Decoder, ftx};
 
 // Tests [@ANCHOR: ftx_ft4_synthesize_at]
 // Tests [@ANCHOR: ftx_ft4_modulate_at]
@@ -23,5 +23,8 @@ fn ft4_48k_round_trip_through_streaming_decoder() {
 #[test]
 fn ft4_modulate_at_12k_is_modulate() {
     let t = ftx::ft4::tones("CQ K1ABC FN42").unwrap();
-    assert_eq!(ftx::ft4::modulate_at(&t, 1000.0, 12_000), ftx::ft4::modulate(&t, 1000.0));
+    assert_eq!(
+        ftx::ft4::modulate_at(&t, 1000.0, 12_000),
+        ftx::ft4::modulate(&t, 1000.0)
+    );
 }

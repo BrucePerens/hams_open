@@ -13,8 +13,8 @@
 //! (BT=2.0) and raised-cosine start/end ramp, per `docs/references/FT8_FT4_GFSK_WAVEFORM_SPEC.md`
 //! (Franke/Somerville/Taylor, "The FT4 and FT8 Communication Protocols," QEX, July/August 2020).
 
-use crate::ftx::{ft4_rx, ft8_rx};
 use crate::ftx::hash::Hashes;
+use crate::ftx::{ft4_rx, ft8_rx};
 
 /// Channel symbols in one FT8 transmission.
 pub const FT8_NN: usize = 79;
