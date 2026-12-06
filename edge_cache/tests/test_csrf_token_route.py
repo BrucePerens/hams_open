@@ -19,7 +19,7 @@ class TestCsrfTokenRoute(HamsHttpCase):
 
     # Tests [@ANCHOR: COMM_cloudflare_csrf_token_route]
     def test_the_token_is_json_never_cached_and_ignores_the_query(self):
-        for query in ("", "?csrf_token=attacker", "?a=" + "x" * 5000, "?%00=1"):
+        for query in ("", "?csrf_token=attacker", "?a=" + "x" * 5000, "?%7B%FF=1&=&&"):
             with self.subTest(query=query[:20]):
                 response = self.url_open("/cloudflare/csrf_token" + query)
                 self.assertEqual(response.status_code, 200)
@@ -28,6 +28,15 @@ class TestCsrfTokenRoute(HamsHttpCase):
                 token = response.json()["csrf_token"]
                 self.assertTrue(token)
                 self.assertNotIn("attacker", token)
+
+    # Tests [@ANCHOR: COMM_cloudflare_csrf_token_route]
+    def test_a_nul_byte_in_the_query_is_never_a_server_error(self):
+        # hams_base's ir_http refuses NUL in a query with 400 before any route runs; without hams_base (this module alone,
+        # as in open source) the route ignores the query and answers 200. Either is right; a 5xx is not.
+        response = self.url_open("/cloudflare/csrf_token?%00=1")
+        self.assertIn(response.status_code, (200, 400))
+        if response.status_code == 200:
+            self.assertTrue(response.json()["csrf_token"])
 
     # Tests [@ANCHOR: COMM_cloudflare_csrf_token_route]
     def test_each_visitor_gets_a_token_of_their_own_session(self):
