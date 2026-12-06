@@ -4,6 +4,8 @@
 from odoo import models, fields, api, _
 from odoo.exceptions import AccessError, ValidationError
 from odoo.tools import html_sanitize
+
+from .member_html import sanitize_headline
 import time
 import hashlib
 import hmac
@@ -19,6 +21,11 @@ class BlogPost(models.Model):
     name = fields.Char(string="Name", default=lambda self: self._description)
     _inherit = ["blog.post", "user_websites.owned.mixin"]
 
+    name_html = fields.Html(
+        string="Headline with bold and italic", sanitize=False, copy=False,
+        help="The title with bold and italic, written only through _headline_vals. Unset when the title is plain.",
+    )
+
     view_count = fields.Integer(
         string="View Count", default=0, help="Privacy-friendly tracking of post views."
     )
@@ -32,6 +39,20 @@ class BlogPost(models.Model):
         "(name, user_websites_group_id) WHERE user_websites_group_id IS NOT NULL AND deleted_by_owner IS NULL",
         "This group already has a blog post with this exact title!",
     )
+
+    # [@ANCHOR: user_websites:blog_post_headline_vals]
+    # Verified by [@ANCHOR: test_blog_post_headline_vals]
+    @api.model
+    def _headline_vals(self, vals):
+        """Makes `vals` consistent about the headline: name_html is cleaned to bold and italic only and sets the plain
+        `name`; a new plain `name` alone (a rename) drops a stale rich form."""
+        if "name_html" in vals:
+            rich, plain = sanitize_headline(vals["name_html"])
+            vals["name_html"] = rich
+            if rich:
+                vals["name"] = plain
+        elif "name" in vals:
+            vals["name_html"] = False
 
     # [@ANCHOR: user_websites:blog_post_website_url]
     # Verified by [@ANCHOR: test_user_blog_urls_use_the_callsign]
@@ -279,6 +300,8 @@ class BlogPost(models.Model):
         # every legitimate caller (internal/portal/admin all hold
         # group_user_websites_user, which grants create=1, via implied_ids).
         self.check_access("create")
+        for vals in vals_list:
+            self._headline_vals(vals)
         self._check_proxy_ownership_create(vals_list)
         self._check_blog_post_quota(vals_list)
         if not (
@@ -293,6 +316,7 @@ class BlogPost(models.Model):
         ):
             allowed = {
                 "name",
+                "name_html",
                 "content",
                 "is_published",
                 "owner_user_id",
@@ -377,6 +401,7 @@ class BlogPost(models.Model):
     # [@ANCHOR: user_websites:COMM_blog_post_write]
     def write(self, vals):
         self.check_access("write")
+        self._headline_vals(vals)
         self._check_proxy_ownership_write(vals)
 
         if not (
@@ -391,6 +416,7 @@ class BlogPost(models.Model):
         ):
             allowed = {
                 "name",
+                "name_html",
                 "content",
                 "is_published",
                 "owner_user_id",

@@ -542,6 +542,18 @@ publish checkbox. It posts to `/my/site/<slug>/page/save`. It shows the messages
 `too_long` and `not_editable`; a page built with the website builder's advanced blocks cannot be edited here and the form is
 replaced by a notice. The blog post form is the same pattern (`UX_BLOG_POST_EDIT_FORM`). Tested in `tests/test_owner_site.py`.
 
+### Headline editor: `UX_HEADLINE_EDITOR` [@ANCHOR: user_websites:UX_HEADLINE_EDITOR]
+
+A blog post's title can carry bold and italic. The template `user_websites.headline_editor` is a plain one-line text field that
+`static/src/js/headline_editor.js` [@ANCHOR: user_websites_js_headline_editor] swaps for an editable box with Bold and Italic buttons
+(`headline_editor_start` [@ANCHOR: user_websites:headline_editor_start], `headline_editor_sync` [@ANCHOR: user_websites:headline_editor_sync]
+keep the plain field and a hidden markup field in step); without script the plain field still works. The server is the authority:
+`sanitize_headline` [@ANCHOR: user_websites:sanitize_headline] keeps only `<strong>` and `<em>`, and `blog.post._headline_vals`
+[@ANCHOR: user_websites:blog_post_headline_vals] stores the cleaned form in `name_html` and the plain text in `name` (a plain rename
+drops the old markup). Only the post page and the index cards show the rich form, through the t-field widget `headline`
+[@ANCHOR: user_websites:qweb_headline]; the page title, feeds, search and mail subjects use the plain `name`. Tested in
+`tests/test_blog_rich_headline.py` and `static/tests/headline_editor.test.js`.
+
 ### Rich Editor: `UX_RICH_EDITOR` [@ANCHOR: user_websites:UX_RICH_EDITOR]
 
 The template `user_websites.rich_editor` is the WYSIWYG block that page and post forms call with `editor_name`, `editor_label`,
