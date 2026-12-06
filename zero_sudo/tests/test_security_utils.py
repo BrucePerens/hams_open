@@ -25,6 +25,12 @@ _logger = logging.getLogger(__name__)
 @tagged("post_install", "-at_install")
 class TestSecurityUtils(HamsTransactionCase):
 
+    def setUp(self):
+        super().setUp()
+        # The test cursor lives across tests and is never really committed: start each test as a fresh transaction.
+        for attr in ("_zero_sudo_service_check_dirty", "_zero_sudo_service_check_reset_registered"):
+            self.env.cr.__dict__[attr] = False
+
     def test_01_mechanical_secret_block_enforcement(self):
         # [@ANCHOR: zero_sudo:COMM_test_01_mechanical_secret_block_enforcement]
         # ---
@@ -279,9 +285,12 @@ class TestSecurityUtils(HamsTransactionCase):
             self.env.cr.execute = original_execute
         return len(calls)
 
-    def test_service_uid_verify_runs_once_per_transaction(self):
+    def test_service_uid_verify_cached_per_process(self):
         # [@ANCHOR: zero_sudo:COMM_test_service_uid_verify_memo]
         # Tests [@ANCHOR: zero_sudo:COMM_get_service_uid_sql_verify]
+        # Tests [@ANCHOR: zero_sudo:svc_verified_process_cache]
+        # Tests [@ANCHOR: zero_sudo:svc_verify_live]
+        # Tests [@ANCHOR: zero_sudo:svc_drop_verdict_cache]
         # Tests [@ANCHOR: zero_sudo:svc_check_mark_dirty]
         # Tests [@ANCHOR: zero_sudo:svc_check_reset_memo]
         # Tests [@ANCHOR: zero_sudo:svc_check_register_reset]
@@ -294,38 +303,79 @@ class TestSecurityUtils(HamsTransactionCase):
         utils = self.env["zero_sudo.security.utils"]
         xml_id = "zero_sudo.mail_service_internal"
         utils._get_service_uid(xml_id)
-        self.env.cr.cache.pop("zero_sudo.verified_service_uids", None)  # start this transaction's memo empty
-        self.assertEqual(self._verify_calls(lambda: [utils._get_service_uid(xml_id) for _ in range(20)]), 1)
+        # A later transaction is a fresh cursor cache; the process cache must still answer without SQL.
+        self.env.cr.cache.clear()
+        self.assertEqual(self._verify_calls(lambda: [utils._get_service_uid(xml_id) for _ in range(20)]), 0)
 
-    def test_service_uid_memo_never_serves_a_stale_grant(self):
+    def _commit_in_this_test(self):
+        """What commit does to this cursor: the dirty mark ends, the process cache stays as the writes left it."""
+        self.env.cr.postcommit.run()
+        self.assertIn("default", self.registry.cache_invalidated)  # the write asked for the cache signal
+        before = self.registry.cache_sequences["default"]
+        self.registry.signal_changes()  # commit bumps the cache sequence that every worker adopts
+        self.assertEqual(self.registry.cache_sequences["default"], before + 1)
+
+    def test_service_uid_deactivation_takes_effect_next_transaction(self):
         utils = self.env["zero_sudo.security.utils"]
         xml_id = "zero_sudo.mail_service_internal"
         user = self.env.ref(xml_id)
-        utils._get_service_uid(xml_id)  # memoised pass
         utils._get_service_uid(xml_id)
-        user.group_ids = [(4, self.env.ref("base.group_erp_manager").id)]  # privilege escalation in this transaction
-        with self.assertRaises(AccessError):
+        user.active = False
+        self.env.flush_all()
+        self.assertTrue(self.env.cr._zero_sudo_service_check_dirty)
+        with self.assertRaises(AccessError):  # same transaction: live check
             utils._get_service_uid(xml_id)
-        with self.assertRaises(AccessError):
+        self.env.flush_all()
+        self._commit_in_this_test()
+        with self.assertRaises(AccessError):  # next transaction: cache was dropped, live check fails
             utils._get_service_uid(xml_id)
 
-    def test_service_uid_memo_sees_deactivation_and_implied_group_changes(self):
+    def test_service_uid_admin_group_takes_effect_next_transaction(self):
         utils = self.env["zero_sudo.security.utils"]
         xml_id = "zero_sudo.mail_service_internal"
         user = self.env.ref(xml_id)
         utils._get_service_uid(xml_id)
-        utils._get_service_uid(xml_id)
-        user.active = False  # plain assignment, flushed lazily
+        user.group_ids = [(4, self.env.ref("base.group_system").id)]
+        with self.assertRaises(AccessError):
+            utils._get_service_uid(xml_id)
+        self.env.flush_all()
+        self._commit_in_this_test()
         with self.assertRaises(AccessError):
             utils._get_service_uid(xml_id)
 
-    def test_service_uid_memo_dropped_after_rollback(self):
+    def test_service_uid_cache_cleared_by_other_worker_signal(self):
         utils = self.env["zero_sudo.security.utils"]
         xml_id = "zero_sudo.mail_service_internal"
+        registry = self.registry
         utils._get_service_uid(xml_id)
-        self.assertTrue(self.env.cr.cache.get("zero_sudo.verified_service_uids"))
+        self.assertEqual(self._verify_calls(lambda: utils._get_service_uid(xml_id)), 0)
+        # Another worker changed a user: it clears its cache and signals through the database (committed insert).
+        seen = registry.cache_sequences["default"]
+        with registry.cursor() as other_worker_cr:
+            other_worker_cr.execute("INSERT INTO orm_signaling_default DEFAULT VALUES RETURNING id")
+            if other_worker_cr.fetchone()[0] == seen:  # earlier tests moved the local counter only; get ahead of it
+                other_worker_cr.execute("INSERT INTO orm_signaling_default DEFAULT VALUES")
+        registry.check_signaling()  # the start of this worker's next request
+        self.assertEqual(self._verify_calls(lambda: utils._get_service_uid(xml_id)), 1)
+
+    def test_service_uid_failure_is_never_cached(self):
+        utils = self.env["zero_sudo.security.utils"]
+        xml_id = "zero_sudo.mail_service_internal"
+        user = self.env.ref(xml_id)
+        user.active = False
+        self.env.flush_all()
+        self._commit_in_this_test()
+        for _ in range(2):
+            with self.assertRaises(AccessError):
+                utils._get_service_uid(xml_id)
+
+    def test_service_uid_cache_dropped_after_rollback(self):
+        xml_id = "zero_sudo.mail_service_internal"
+        self.env.ref(xml_id).active = False
+        self.env.flush_all()
+        self.assertTrue(self.env.cr._zero_sudo_service_check_dirty)
         self.env.cr.postrollback.run()  # what Cursor.rollback() does after the SQL ROLLBACK
-        self.assertFalse(self.env.cr.cache.get("zero_sudo.verified_service_uids"))
+        self.assertFalse(self.env.cr._zero_sudo_service_check_dirty)
 
     def test_03_bdd_event_bus_payload_generation(self):
         # [@ANCHOR: zero_sudo:COMM_test_coherent_cache_signal]
