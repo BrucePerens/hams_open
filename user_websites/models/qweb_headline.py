@@ -18,6 +18,8 @@ class IrQwebFieldHeadline(models.AbstractModel):
 
     @api.model
     def record_to_html(self, record, field_name, options):
+        # [@ANCHOR: user_websites:fn_headline_record_to_html]
+        # Verified by [@ANCHOR: test_headline_widget_renders_rich_title]
         if record and record.name_html:
             return Markup(record.name_html)
         return super().record_to_html(record, field_name, options)

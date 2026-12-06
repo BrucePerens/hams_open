@@ -544,15 +544,33 @@ replaced by a notice. The blog post form is the same pattern (`UX_BLOG_POST_EDIT
 
 ### Headline editor: `UX_HEADLINE_EDITOR` [@ANCHOR: user_websites:UX_HEADLINE_EDITOR]
 
-A blog post's title can carry bold and italic. The template `user_websites.headline_editor` is a plain one-line text field that
-`static/src/js/headline_editor.js` [@ANCHOR: user_websites_js_headline_editor] swaps for an editable box with Bold and Italic buttons
-(`headline_editor_start` [@ANCHOR: user_websites:headline_editor_start], `headline_editor_sync` [@ANCHOR: user_websites:headline_editor_sync]
-keep the plain field and a hidden markup field in step); without script the plain field still works. The server is the authority:
-`sanitize_headline` [@ANCHOR: user_websites:sanitize_headline] keeps only `<strong>` and `<em>`, and `blog.post._headline_vals`
-[@ANCHOR: user_websites:blog_post_headline_vals] stores the cleaned form in `name_html` and the plain text in `name` (a plain rename
-drops the old markup). Only the post page and the index cards show the rich form, through the t-field widget `headline`
-[@ANCHOR: user_websites:qweb_headline]; the page title, feeds, search and mail subjects use the plain `name`. Tested in
-`tests/test_blog_rich_headline.py` and `static/tests/headline_editor.test.js`.
+A blog post's title, and a news story's headline, can carry bold and italic. The template `user_websites.headline_editor` takes
+`he_id`, `he_name`, `he_html_name`, `he_label`, `he_text`, `he_html` and an optional `he_maxlength` (default 120) from the calling
+form. It draws a plain text field (the fallback that works without script, and what the server reads if no markup arrives), a
+hidden field for the markup, and, hidden until the script runs, an editable one-line box with Bold and Italic buttons. The visible
+wording is the label and the two button names only. Tested in `tests/test_blog_rich_headline.py`.
+
+The script `static/src/js/headline_editor.js` [@ANCHOR: user_websites_js_headline_editor] is an Interaction on `.uw-headline-editor`.
+Its `start` [@ANCHOR: user_websites:headline_editor_start] fills the box from the hidden markup (or the plain text), hides the plain
+field and drops its `required` flag (a hidden required field would block the submit), blocks the Enter key, and pastes plain text only.
+Its `sync` [@ANCHOR: user_websites:headline_editor_sync] copies the box's text (white space collapsed) into the plain field and its
+markup into the hidden field after every edit, so a submit always carries both. It returns nothing and cannot fail on an empty box:
+the server refuses an empty title. Tested in `static/tests/headline_editor.test.js`.
+
+`sanitize_headline(source)` in `models/member_html.py` [@ANCHOR: user_websites:sanitize_headline] takes the submitted markup (any
+string; anything else counts as empty) and returns `(html, plain)`. Only bold and italic survive, as `<strong>` and `<em>`; every other
+tag is unwrapped, scripts and styles are dropped with their text, attributes are dropped, text is escaped (the walk over the parsed nodes is `_headline_pieces` [@ANCHOR: user_websites:fn_headline_pieces]). `html` is False when no
+formatting is left or the result is over 1000 characters; `plain` is the text with white space collapsed. It never raises.
+
+`blog.post._headline_vals(vals)` [@ANCHOR: user_websites:blog_post_headline_vals] runs on every create and write of a post, for every
+caller: a given `name_html` is cleaned and its plain text becomes `name`; a `name` written alone (a rename, or a website-builder
+edit) clears `name_html`, so the stored rich form never disagrees with the plain title. `name_html` is also on the member's allowed
+field list, so an RPC write goes through the same cleaning.
+
+The t-field widget `headline` (`ir.qweb.field.headline`) [@ANCHOR: user_websites:qweb_headline] is applied to the post page title, the
+blog index cards and the member blog index: it renders `name_html` when set, else the plain name, keeping the element and its edit
+attributes (`record_to_html` [@ANCHOR: user_websites:fn_headline_record_to_html]). The page title tag, feeds, og:title, search and mail subjects read `name` and stay plain. Tested in
+`tests/test_blog_rich_headline.py`.
 
 ### Rich Editor: `UX_RICH_EDITOR` [@ANCHOR: user_websites:UX_RICH_EDITOR]
 

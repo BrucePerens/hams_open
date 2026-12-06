@@ -34,6 +34,8 @@ _HEADLINE_TAGS = {"strong": "strong", "b": "strong", "em": "em", "i": "em"}
 
 
 def _headline_pieces(node, out):
+    # [@ANCHOR: user_websites:fn_headline_pieces]
+    # Verified by [@ANCHOR: test_sanitize_headline]
     for child in node:
         tag = child.tag.lower() if isinstance(child.tag, str) else ""
         if tag in DROP_WITH_CONTENT:
