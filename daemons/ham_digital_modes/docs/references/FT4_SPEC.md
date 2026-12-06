@@ -19,7 +19,25 @@ with FT8: `FTX_CODEC_SPEC.md`.
    symbols with zero deviation, with a raised-cosine ramp over the first and over the last 576
    samples. The carrier is `sin(phase)`. Transmission starts 0.5 s into a 7.5 s slot.
 
-## Receive (next step)
+## Receive
 
-103 symbols x 576 samples; four Costas-style sync words give time and frequency; per-symbol
-soft metrics feed the shared LDPC decoder.
+Our own receiver (`src/ftx/ft4_rx.rs`), written from the frame structure above; WSJT-X's decoder
+sources were not copied, and `ft4sim` (the WSJT-X simulator) is used only as a test oracle.
+
+1. Spectrogram: for every frequency on a 5.2 Hz grid (a quarter of the 20.833 Hz tone spacing) the
+   power of that frequency over each 576-sample window, hopped a quarter symbol (144 samples).
+   Computed with a running complex mixer and prefix sums, so any window costs two subtractions.
+2. Sync search: for every (start, frequency) the fraction of power, over the 16 sync symbols
+   (four words at symbols 0, 33, 66, 99), that lies on the expected tone. Noise gives 0.25;
+   candidates above 0.33 are ranked and de-duplicated (within 4 hops and 6 bins), keeping 40.
+3. Refinement: the same fraction from exact tone amplitudes, over +-72 samples (24 step) and
+   +-2.6 Hz (1.3 step).
+4. Soft bits: the 87 data symbols' four tone amplitudes give two bits each (Gray map above):
+   LLR = strongest tone with the bit set minus strongest with it clear, normalised to unit RMS
+   and scaled; scales 1.5, 2.5 and 4 are tried in turn.
+5. Shared decoder: sum-product LDPC with CRC-14, unscramble, unpack.
+
+Non-coherent only (no multi-symbol coherent metrics, no signal subtraction, no a-priori decoding),
+which costs a few dB against WSJT-X (reference sensitivity about -17.5 dB in 2500 Hz). Measured:
+`tests/ft4_decode.rs` decodes 11 of 12 of our own noisy slots at -10, -12 and -14 dB; and
+WSJT-X `ft4sim` slots at -8, -12, -14 dB and -4 dB with Watterson fading (1 Hz spread, 0.5 ms).

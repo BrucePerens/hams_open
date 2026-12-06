@@ -5,6 +5,7 @@
 
 pub mod crc;
 pub mod ft4;
+pub mod ft4_rx;
 pub mod ldpc;
 pub mod message;
 mod tables;
