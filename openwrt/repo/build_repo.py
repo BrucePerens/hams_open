@@ -113,7 +113,7 @@ def package_names(openwrt_dir):
             if "PKGARCH:=all" in pathlib.Path(f).read_text(encoding="utf-8"):
                 built.append(name)
             else:
-                skipped[name] = "compiled per architecture (needs a cross build per arch); not built by this pipeline yet"
+                skipped[name] = "compiled per architecture: built per architecture by build_arch_packages (see compiled_packages)"
     return built, skipped
 
 
@@ -125,10 +125,10 @@ def run(cmd, **kw):
     return r
 
 
-# [@ANCHOR: wrt_repo:build_sdk]
-def build_openwrt_packages(release, src, work, names, jobs):
-    """Download and check the x86-64 SDK of RELEASE, build the arch-independent packages, keep its static apk and usign in WORK/../tools; return the directory with the built packages."""
-    base = "%s%s/targets/x86/64/" % (OPENWRT, release)
+# [@ANCHOR: wrt_repo:get_sdk]
+def get_sdk(release, target, work, src):
+    """Download and check the SDK of RELEASE for TARGET ("x86/64"), unpack it into WORK and link the hams feed; return its directory."""
+    base = "%s%s/targets/%s/" % (OPENWRT, release, target)
     sdk_file = next(h for h in hrefs(fetch(base)) if h.startswith("openwrt-sdk-") and h.endswith(".tar.zst"))
     sums = fetch(base + "sha256sums")
     want = next(l.split()[0] for l in sums.splitlines() if l.rstrip().endswith("*" + sdk_file))
@@ -146,6 +146,13 @@ def build_openwrt_packages(release, src, work, names, jobs):
         fh.write("src-link hams %s\n" % os.path.abspath(src))
     run(["./scripts/feeds", "update", "-a"], cwd=sdk, stdout=subprocess.DEVNULL)
     run(["./scripts/feeds", "install", "-a", "-p", "hams"], cwd=sdk, stdout=subprocess.DEVNULL)
+    return sdk
+
+
+# [@ANCHOR: wrt_repo:build_sdk]
+def build_openwrt_packages(release, src, work, names, jobs):
+    """Download and check the x86-64 SDK of RELEASE, build the arch-independent packages, keep its static apk and usign in WORK/../tools; return the directory with the built packages."""
+    sdk = get_sdk(release, "x86/64", work, src)
     with open(os.path.join(sdk, ".config"), "w") as fh:
         fh.write("".join("CONFIG_PACKAGE_%s=m\n" % n for n in names))
     run(["make", "defconfig"], cwd=sdk, stdout=subprocess.DEVNULL)
@@ -162,6 +169,123 @@ def build_openwrt_packages(release, src, work, names, jobs):
     os.makedirs(tools, exist_ok=True)
     copy_tools(sdk, tools)
     return out
+
+
+# [@ANCHOR: wrt_repo:compiled_packages]
+def compiled_packages(openwrt_dir):
+    """{top directory: [package names]} of the packages that are compiled per architecture (no PKGARCH:=all), e.g. hams-ssh -> hams-dropbear."""
+    found = {}
+    for top in sorted(os.listdir(openwrt_dir)):
+        mk = os.path.join(openwrt_dir, top, "Makefile")
+        if not os.path.isfile(mk) or top in ("image", "feed", "aredn-jool", "hams-node") or os.path.isdir(os.path.join(openwrt_dir, top, "pkg")):
+            continue
+        text = pathlib.Path(mk).read_text(encoding="utf-8")
+        if "PKGARCH:=all" not in text:
+            found[top] = re.findall(r"^define Package/([\w.+-]+)$", text, re.M)
+    return found
+
+
+# [@ANCHOR: wrt_repo:rust_triple]
+def rust_triple(arch):
+    """Rust musl target of an OpenWrt package architecture, or None when Rust has none (a Rust package is then reported missing for that arch)."""
+    if arch.startswith("aarch64"):
+        return "aarch64-unknown-linux-musl"
+    if arch == "x86_64":
+        return "x86_64-unknown-linux-musl"
+    if arch == "i386_pentium4":
+        return "i686-unknown-linux-musl"
+    if arch.startswith("i386"):
+        return "i586-unknown-linux-musl"
+    if arch.startswith("armeb"):
+        return None
+    if arch.startswith("arm_cortex"):
+        return "armv7-unknown-linux-musleabihf" if ("vfp" in arch or "neon" in arch) else "armv7-unknown-linux-musleabi"
+    if arch == "arm_arm1176jzf-s_vfp":
+        return "arm-unknown-linux-musleabihf"
+    if arch.startswith("arm_"):
+        return "armv5te-unknown-linux-musleabi"
+    for prefix, triple in (("mips64el", "mips64el-unknown-linux-muslabi64"), ("mips64", "mips64-unknown-linux-muslabi64"),
+                           ("mipsel", "mipsel-unknown-linux-musl"), ("mips", "mips-unknown-linux-musl"),
+                           ("powerpc64", "powerpc64-unknown-linux-musl"), ("powerpc", "powerpc-unknown-linux-musl"),
+                           ("riscv64", "riscv64gc-unknown-linux-musl"), ("loongarch64", "loongarch64-unknown-linux-musl")):
+        if arch.startswith(prefix):
+            return triple
+    return None
+
+
+# [@ANCHOR: wrt_repo:rust_ready]
+def rust_ready(triple):
+    """Make the Rust standard library of TRIPLE available; return "" when a prebuilt one was installed, "1" when it must be built from source
+    (nightly -Z build-std, for the tier 3 targets), as the packages' RUST_BUILD_STD variable wants it."""
+    listed = subprocess.run(["rustc", "--print", "target-list"], text=True, capture_output=True).stdout.split()
+    if triple in listed and subprocess.run(["rustup", "target", "add", triple], capture_output=True).returncode == 0:
+        return ""
+    run(["rustup", "toolchain", "install", "nightly", "--profile", "minimal", "--component", "rust-src"], stdout=subprocess.DEVNULL)
+    return "1"
+
+
+# [@ANCHOR: wrt_repo:arch_targets]
+def arch_targets(targets_json):
+    """{package architecture: [target/subtarget, ...]} from OpenWrt's .targets.json (the targets whose SDK can build for that architecture)."""
+    out = {}
+    for target, arch in sorted(json.loads(targets_json).items()):
+        out.setdefault(arch, []).append(target)
+    return out
+
+
+# [@ANCHOR: wrt_repo:build_arch]
+def build_arch_packages(release, arch, targets, src, work, compiled, jobs, dl):
+    """Build the per-architecture packages for one OpenWrt package architecture with the SDK of one of its TARGETS; return (directory with the
+    built files, {package: reason} for those not built). The SDK build tree is removed at the end."""
+    sdk = None
+    for t in targets:
+        try:
+            sdk = get_sdk(release, t, work, src)
+            break
+        except (OSError, RuntimeError, StopIteration):
+            shutil.rmtree(work, ignore_errors=True)
+            os.makedirs(work)
+    out = os.path.join(work, "built")
+    os.makedirs(out, exist_ok=True)
+    if sdk is None:
+        return out, {n: "no SDK for architecture %s" % arch for names in compiled.values() for n in names}
+    triple = rust_triple(arch)
+    rust = {"ham-proxy", "hams-node-hosts"}
+    reasons = {}
+    with open(os.path.join(sdk, ".config"), "w") as fh:
+        fh.write("".join("CONFIG_PACKAGE_%s=m\n" % n for names in compiled.values() for n in names))
+        fh.write('CONFIG_DOWNLOAD_FOLDER="%s"\n' % dl)
+    run(["make", "defconfig"], cwd=sdk, stdout=subprocess.DEVNULL)
+    run(["make", "-j%d" % jobs, "package/toolchain/compile"], cwd=sdk, stdout=subprocess.DEVNULL)  # the libc and libgcc packages the others' library check needs
+    std = None
+    ext = "." + package_format(release)
+    for top, names in compiled.items():
+        for n in names:
+            # The package's own makefile, not `make package/X/compile`: that first builds the whole dependency tree, and hams-node (a runtime
+            # dependency of hams-node-hosts) pulls in Jool, BIRD and nginx. The SDK's toolchain is already prepared.
+            args = ["make", "-r", "-C", os.path.join(sdk, "package/feeds/hams", top), "TOPDIR=" + sdk, "INCLUDE_DIR=" + sdk + "/include",
+                    "SCRIPT_DIR=" + sdk + "/scripts", "BUILD_SUBDIR=package/feeds/hams/" + top, "compile", "-j%d" % jobs,
+                    "HAMS_OPEN_TREE=" + os.path.abspath(src)]
+            if top in rust:
+                if triple is None:
+                    reasons[n] = "Rust has no musl target for %s" % arch
+                    continue
+                try:
+                    std = rust_ready(triple) if std is None else std
+                except RuntimeError as e:
+                    reasons[n] = str(e)
+                    continue
+                args += ["RUST_TARGET=" + triple, "RUST_BUILD_STD=" + std]
+            try:
+                run(args, cwd=sdk)
+            except RuntimeError as e:
+                reasons[n] = str(e)
+    for root, _d, files in os.walk(os.path.join(sdk, "bin", "packages")):
+        for f in files:
+            if f.endswith(ext) and root.endswith("hams") and any(re.match(re.escape(n) + r"[-_]\d", f) for names in compiled.values() for n in names):
+                shutil.copy(os.path.join(root, f), out)
+    shutil.rmtree(sdk, ignore_errors=True)
+    return out, reasons
 
 
 # [@ANCHOR: wrt_repo:copy_tools]
@@ -311,10 +435,28 @@ def main(argv=None):
             shutil.rmtree(sdir, ignore_errors=True)
             publish_feed(fmt, built, os.path.join(sdir, "all"), tools, a.apk_key, a.usign_key)
             archs = [h.rstrip("/") for h in hrefs(fetch("%s%s/packages/" % (OPENWRT, rel))) if h.endswith("/")]
+            arch_missing = {}
+            targets = arch_targets(fetch("%s%s/.targets.json" % (OPENWRT, rel)))
+            compiled = compiled_packages(openwrt_dir)
+            dl = os.path.join(a.work, "dl")
+            os.makedirs(dl, exist_ok=True)
             for arch in archs:
-                publish_feed(fmt, built, os.path.join(sdir, arch), tools, a.apk_key, a.usign_key)
+                files = os.path.join(work, "arch-" + arch)  # the arch-independent packages plus this architecture's own
+                shutil.copytree(built, files)
+                awork = os.path.join(work, "sdk-" + arch)
+                os.makedirs(awork)
+                try:
+                    own, why = build_arch_packages(rel, arch, targets.get(arch, []), a.src, awork, compiled, a.jobs, dl)
+                    for f in os.listdir(own):
+                        shutil.copy(os.path.join(own, f), files)
+                    arch_missing[arch] = {**why, **{n: "no file built" for n in missing(files, [n for ns in compiled.values() for n in ns]) if n not in why}}
+                except (RuntimeError, OSError) as e:  # one architecture failing must not stop the others
+                    arch_missing[arch] = {"all compiled packages": str(e)}
+                shutil.rmtree(awork, ignore_errors=True)
+                publish_feed(fmt, files, os.path.join(sdir, arch), tools, a.apk_key, a.usign_key)
+                shutil.rmtree(files, ignore_errors=True)
             state.setdefault("openwrt", {})[series] = {"release": rel, "tree": tree}
-            state.setdefault("report", {})["openwrt/" + series] = {"release": rel, "format": fmt, "arches": archs, "skipped": skipped,
+            state.setdefault("report", {})["openwrt/" + series] = {"release": rel, "format": fmt, "arches": archs, "skipped": skipped, "arch_missing": {k: v for k, v in arch_missing.items() if v},
                                                                   "missing": missing(built, names)}
         except (RuntimeError, OSError, StopIteration) as e:  # recorded in index.json; the next series still runs
             state.setdefault("report", {})["openwrt/" + series] = {"release": rel, "error": str(e)}

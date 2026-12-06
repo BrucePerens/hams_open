@@ -1,5 +1,7 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 import fcntl
+import hashlib
+import os
 import json
 import importlib.util
 import pathlib
@@ -50,8 +52,112 @@ class Packages(unittest.TestCase):
         built, skipped = br.package_names(str(HERE.parent))
         self.assertIn("hams-node", built)
         self.assertIn("hams-node-fw", built)
-        self.assertIn("ham-proxy", skipped)
         self.assertNotIn("ham-proxy", built)
+        self.assertIn("ham-proxy", skipped)
+
+
+class PerArch(unittest.TestCase):
+    def swap(self, obj, name, value):
+        old = getattr(obj, name)
+        setattr(obj, name, value)
+        self.addCleanup(setattr, obj, name, old)
+
+    # Tests [@ANCHOR: wrt_repo:compiled_packages]
+    def test_real_tree_lists_the_per_arch_packages_with_their_real_names(self):
+        self.assertEqual(br.compiled_packages(str(HERE.parent)),
+                         {"ham-proxy": ["ham-proxy"], "hams-node-hosts": ["hams-node-hosts"], "hams-ssh": ["hams-dropbear"]})
+
+    # Tests [@ANCHOR: wrt_repo:rust_triple]
+    def test_every_openwrt_package_arch_maps_to_a_musl_target_or_none(self):
+        want = {"aarch64_cortex-a53": "aarch64-unknown-linux-musl", "x86_64": "x86_64-unknown-linux-musl",
+                "arm_cortex-a7": "armv7-unknown-linux-musleabi", "arm_cortex-a9_neon": "armv7-unknown-linux-musleabihf",
+                "arm_arm1176jzf-s_vfp": "arm-unknown-linux-musleabihf", "arm_xscale": "armv5te-unknown-linux-musleabi",
+                "mipsel_24kc": "mipsel-unknown-linux-musl", "mips_24kc": "mips-unknown-linux-musl",
+                "mips64el_mips64r2": "mips64el-unknown-linux-muslabi64", "powerpc_8548": "powerpc-unknown-linux-musl",
+                "riscv64_generic": "riscv64gc-unknown-linux-musl", "i386_pentium4": "i686-unknown-linux-musl",
+                "armeb_xscale": None, "unknown_arch": None}
+        for arch, triple in want.items():
+            self.assertEqual(br.rust_triple(arch), triple, arch)
+
+    # Tests [@ANCHOR: wrt_repo:arch_targets]
+    def test_targets_json_gives_the_targets_of_each_arch(self):
+        self.assertEqual(br.arch_targets('{"ath79/generic": "mips_24kc", "ramips/mt7621": "mipsel_24kc", "realtek/rtl838x": "mips_24kc"}'),
+                         {"mips_24kc": ["ath79/generic", "realtek/rtl838x"], "mipsel_24kc": ["ramips/mt7621"]})
+
+    # Tests [@ANCHOR: wrt_repo:rust_ready]
+    def test_rust_ready_uses_prebuilt_std_or_falls_back_to_build_std(self):
+        def fake(listed, add_ok):
+            def sub(cmd, **kw):
+                out = " ".join(listed) if cmd[0] == "rustc" else ""
+                return subprocess.CompletedProcess(cmd, 0 if (cmd[0] != "rustup" or add_ok) else 1, stdout=out)
+            return sub
+        calls = []
+        self.swap(br.subprocess, "run", fake(["aarch64-unknown-linux-musl"], True))
+        self.assertEqual(br.rust_ready("aarch64-unknown-linux-musl"), "")
+        self.swap(br.subprocess, "run", fake(["mipsel-unknown-linux-musl"], False))
+        self.swap(br, "run", lambda cmd, **kw: calls.append(cmd))
+        self.assertEqual(br.rust_ready("mipsel-unknown-linux-musl"), "1")
+        self.assertIn("nightly", calls[0])
+
+    # Tests [@ANCHOR: wrt_repo:get_sdk]
+    def test_get_sdk_checks_the_sha256_and_links_the_feed(self):
+        data = b"sdk-bytes"
+        listing = '<a href="openwrt-sdk-1-x.Linux-x86_64.tar.zst">x</a>'
+        sums = "%s *openwrt-sdk-1-x.Linux-x86_64.tar.zst\n" % hashlib.sha256(data).hexdigest()
+        pages = {"https://downloads.openwrt.org/releases/1.0.0/targets/a/b/": listing,
+                 "https://downloads.openwrt.org/releases/1.0.0/targets/a/b/sha256sums": sums,
+                 "https://downloads.openwrt.org/releases/1.0.0/targets/a/b/openwrt-sdk-1-x.Linux-x86_64.tar.zst": data}
+
+        def fetch(url, binary=False):
+            return pages[url]
+
+        def run(cmd, **kw):
+            if cmd[0] == "tar":
+                sdk = pathlib.Path(cmd[-1]) / "openwrt-sdk-1-x.Linux-x86_64"
+                sdk.mkdir()
+                (sdk / "feeds.conf.default").write_text("src-git base x\n")
+        self.swap(br, "fetch", fetch)
+        self.swap(br, "run", run)
+        with tempfile.TemporaryDirectory() as t:
+            sdk = br.get_sdk("1.0.0", "a/b", t, "/src/hams_open/openwrt")
+            self.assertIn("src-link hams /src/hams_open/openwrt", pathlib.Path(sdk, "feeds.conf").read_text())
+            pages["https://downloads.openwrt.org/releases/1.0.0/targets/a/b/openwrt-sdk-1-x.Linux-x86_64.tar.zst"] = b"tampered"
+            with self.assertRaises(RuntimeError):
+                br.get_sdk("1.0.0", "a/b", t, "/src")
+
+    # Tests [@ANCHOR: wrt_repo:build_arch]
+    def test_build_arch_uses_each_packages_own_makefile_and_reports_failures(self):
+        cmds = []
+
+        def fake_sdk(rel, target, work, src):
+            sdk = pathlib.Path(work) / "sdk"
+            (sdk / "bin/packages/x/hams").mkdir(parents=True)
+            return str(sdk)
+
+        def run(cmd, **kw):
+            cmds.append(cmd)
+            if "-C" in cmd and cmd[cmd.index("-C") + 1].endswith("/ham-proxy"):
+                raise RuntimeError("make failed (2)")
+            if "-C" in cmd:
+                top = cmd[cmd.index("-C") + 1].rsplit("/", 1)[1]
+                name = {"hams-ssh": "hams-dropbear"}.get(top, top)
+                pathlib.Path(kw["cwd"], "bin/packages/x/hams/%s-1.0-r1.apk" % name).write_text("x")
+        compiled = {"ham-proxy": ["ham-proxy"], "hams-node-hosts": ["hams-node-hosts"], "hams-ssh": ["hams-dropbear"]}
+        self.swap(br, "get_sdk", fake_sdk)
+        self.swap(br, "run", run)
+        self.swap(br, "rust_ready", lambda triple: "")
+        with tempfile.TemporaryDirectory() as t:
+            out, why = br.build_arch_packages("25.12.6", "aarch64_generic", ["a/b"], "/src", t, compiled, 2, "/dl")
+            self.assertEqual(sorted(os.listdir(out)), ["hams-dropbear-1.0-r1.apk", "hams-node-hosts-1.0-r1.apk"])
+            self.assertEqual(why, {"ham-proxy": "make failed (2)"})
+            self.assertFalse(os.path.exists(os.path.join(t, "sdk")))
+        builds = [c for c in cmds if "-C" in c]
+        self.assertTrue(all("compile" in c for c in builds))
+        self.assertIn("RUST_TARGET=aarch64-unknown-linux-musl", builds[0])
+        self.assertFalse(any(any("RUST_TARGET" in a for a in c) for c in builds if c[c.index("-C") + 1].endswith("hams-ssh")))
+        with tempfile.TemporaryDirectory() as t:
+            _out, why = br.build_arch_packages("25.12.6", "armeb_xscale", ["a/b"], "/src", t, compiled, 2, "/dl")
+            self.assertEqual(why["ham-proxy"], "Rust has no musl target for armeb_xscale")
 
 
 class Helpers(unittest.TestCase):

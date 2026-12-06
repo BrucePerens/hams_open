@@ -32,8 +32,11 @@ up the same way.
    the architectures are the directories of `releases/<release>/packages/`), then deletes the SDK. 25.12 and later: apk
    (`packages.adb`, signed with the apk key). Older: ipk (`Packages`, `Packages.gz`, `Packages.sig` signed with usign).
    Every package in `openwrt/` that is `PKGARCH:=all` (the whole of hams-node and its LuCI app) is built once per release and copied
-   into every architecture directory. A package that is compiled per architecture (`ham-proxy`, needs Rust cross builds) is listed
-   under `skipped` with its reason in `index.json`; every release x arch carries all the other packages.
+   into every architecture directory. The packages compiled per architecture (`ham-proxy`, `hams-node-hosts`, `hams-dropbear` from `hams-ssh`)
+   are built once per package architecture with that architecture's own SDK (a target from the release's `.targets.json`; the SDK
+   tree is deleted after each architecture). Rust packages use the host cargo against the SDK's gcc, with the musl target of
+   `rust_triple`; a target without a prebuilt std is built from source with nightly `-Z build-std`. A package that cannot be built for an
+   architecture is listed under `arch_missing` with its reason in `index.json`; it is never silently dropped.
 3. Reads the AREDN release directories (`downloads.arednmesh.org/releases/<major>/<minor>/<release>/`). For each release x target
    (the list in `AREDN_TARGETS`) not yet tried at the current sources: runs `../aredn-jool/build_aredn_jool.sh` one at a time (it needs
    40 to 60 GB and 1 to 3 hours; a run refuses to start with under 80 GB free) and deletes the build tree afterwards. A target whose
@@ -70,6 +73,24 @@ Splits `openwrt/` packages into arch-independent (built) and per-arch compiled (
 
 ### `[@ANCHOR: wrt_repo:build_sdk]` `build_openwrt_packages`
 Downloads and checks the SDK of a release, builds the arch-independent packages, keeps the SDK's apk and usign tools, returns the package directory.
+
+### `[@ANCHOR: wrt_repo:get_sdk]` `get_sdk`
+Downloads and sha256-checks the SDK of a release for one target, unpacks it and links the hams feed; returns the SDK directory.
+
+### `[@ANCHOR: wrt_repo:compiled_packages]` `compiled_packages`
+Lists the packages compiled per architecture, with their real package names (`hams-ssh` builds `hams-dropbear`).
+
+### `[@ANCHOR: wrt_repo:rust_triple]` `rust_triple`
+Maps an OpenWrt package architecture to its Rust musl target; `None` where Rust has none.
+
+### `[@ANCHOR: wrt_repo:rust_ready]` `rust_ready`
+Installs the prebuilt standard library of a Rust target, or falls back to nightly `-Z build-std` for targets without one.
+
+### `[@ANCHOR: wrt_repo:arch_targets]` `arch_targets`
+Reads a release's `.targets.json` into the targets whose SDK builds for each package architecture.
+
+### `[@ANCHOR: wrt_repo:build_arch]` `build_arch_packages`
+Builds the per-architecture packages with one architecture's own SDK, using each package's own makefile so hams-node's tree is not built; returns the files and the reason for each package not built.
 
 ### `[@ANCHOR: wrt_repo:ipk_index]` `ipk_index`
 Writes the opkg `Packages` text for a directory of ipks.
