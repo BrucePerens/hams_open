@@ -75,6 +75,9 @@ fn ask(port: u16, conn: &SslConnector) -> Option<String> {
 fn policies_and_callsign_are_read_from_the_certificate() {
     // Tests [@ANCHOR: ham_proxy_cert_policies]
     // Tests [@ANCHOR: ham_proxy_require_callsign_cert]
+    // Tests [@ANCHOR: ham_proxy_cert_tlv]
+    // Tests [@ANCHOR: ham_proxy_cert_oid_text]
+    // Tests [@ANCHOR: ham_proxy_station_load]
     let d = scratch("read");
     let ca = make_ca(&d.0);
     let st = make_leaf(&d.0, &ca, "st", Some(STATION), Some("w1aw"));
@@ -101,6 +104,8 @@ fn two_callsign_certificates_complete_the_handshake() {
     // Tests [@ANCHOR: ham_proxy_ham_acceptor_mutual]
     // Tests [@ANCHOR: ham_proxy_station_connector]
     // Tests [@ANCHOR: ham_proxy_station]
+    // Tests [@ANCHOR: ham_proxy_cert_enforce]
+    // Tests [@ANCHOR: ham_proxy_station_present]
     let d = scratch("ok");
     let ca = make_ca(&d.0);
     let srv = make_leaf(&d.0, &ca, "srv", Some(STATION), Some("W1GW"));
@@ -209,6 +214,8 @@ fn tlsa_for(cert: &X509) -> String {
 #[test]
 fn a_pinned_ham_server_must_also_carry_a_callsign() {
     // Tests [@ANCHOR: ham_proxy_connect_ham_server_station]
+    // Tests [@ANCHOR: ham_proxy_dane_builder]
+    // Tests [@ANCHOR: ham_proxy_dane_pinned]
     let d = scratch("dane");
     let ca = make_ca(&d.0);
     let cli = make_leaf(&d.0, &ca, "cli", Some(STATION), Some("W1NODE"));

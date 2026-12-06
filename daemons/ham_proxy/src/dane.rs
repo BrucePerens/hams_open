@@ -81,6 +81,7 @@ pub fn connect_ham_server_station(
     pinned(dane_builder(station)?, tcp, host, port, resolver)
 }
 
+// [@ANCHOR: ham_proxy_dane_pinned]
 fn pinned(
     b: openssl::ssl::SslConnectorBuilder,
     tcp: TcpStream,

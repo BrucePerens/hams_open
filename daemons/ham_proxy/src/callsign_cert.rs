@@ -19,6 +19,7 @@ pub const LICENSED_POLICY: &str = "1.3.6.1.4.1.66926.2.2";
 /// Certificate policy of a listener (SWL) certificate: never admitted to the ham-only network.
 pub const LISTENER_POLICY: &str = "1.3.6.1.4.1.66926.2.3";
 
+// [@ANCHOR: ham_proxy_cert_tlv]
 /// One DER element: (tag, content, rest).
 fn tlv(d: &[u8]) -> Option<(u8, &[u8], &[u8])> {
     let (&tag, d) = d.split_first()?;
@@ -40,6 +41,7 @@ fn tlv(d: &[u8]) -> Option<(u8, &[u8], &[u8])> {
     (d.len() >= len).then(|| (tag, &d[..len], &d[len..]))
 }
 
+// [@ANCHOR: ham_proxy_cert_oid_text]
 /// Dotted text of a DER OBJECT IDENTIFIER body.
 fn oid_text(b: &[u8]) -> String {
     let mut arcs: Vec<u64> = Vec::new();
@@ -158,6 +160,7 @@ pub fn require_callsign_cert(cert: &X509Ref) -> Result<String, ProxyError> {
     }
 }
 
+// [@ANCHOR: ham_proxy_cert_enforce]
 /// Make the handshake itself fail on the peer's certificate: at depth 0 the callsign rule above decides; with `chain` the usual chain
 /// result must also be good, without it (DANE-EE, where a TLSA record pins the certificate) the chain result is ignored.
 fn enforce(b: &mut SslContextBuilder, mode: SslVerifyMode, chain: bool) {
@@ -181,6 +184,7 @@ pub struct Station {
 }
 
 impl Station {
+    // [@ANCHOR: ham_proxy_station_load]
     /// Load a PEM certificate (chain) and key; the certificate must itself pass [`require_callsign_cert`].
     pub fn load(cert: &Path, key: &Path) -> Result<Self, ProxyError> {
         let cert = X509::from_pem(&std::fs::read(cert)?)?;
@@ -191,6 +195,7 @@ impl Station {
         })
     }
 
+    // [@ANCHOR: ham_proxy_station_present]
     /// Present this certificate as the client certificate.
     pub(crate) fn present(&self, b: &mut SslContextBuilder) -> Result<(), ProxyError> {
         b.set_certificate(&self.cert)?;
@@ -233,6 +238,7 @@ pub fn station_connector(ca: &Path, station: &Station) -> Result<SslConnector, P
     Ok(b.build())
 }
 
+// [@ANCHOR: ham_proxy_dane_builder]
 /// A client builder for a `.ham` server pinned by DANE: the chain is not checked, the callsign rule is, and `station` is presented.
 pub(crate) fn dane_builder(
     station: &Station,

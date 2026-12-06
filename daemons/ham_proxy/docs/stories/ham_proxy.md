@@ -277,3 +277,11 @@ Both peers of an integrity-only link on the ham-only network present a certifica
 - [@ANCHOR: ham_proxy_station_connector] `station_connector(ca, station)` is the connector toward a gateway: its certificate must chain to `ca` and pass the rule, and the node presents `station` (`--node-cert`, `--node-key`).
 - [@ANCHOR: ham_proxy_connect_ham_server_station] `connect_ham_server_station` is `connect_ham_server` with the same rule on the DANE-pinned server's certificate and the node's certificate presented.
 - [@ANCHOR: ham_proxy_lan_upstream_gateway_station] `Upstream::gateway_station(addr, ca, station)` builds the node's upstream with both; the `--lan` binary always uses it. `Upstream::gateway`, `ham_acceptor` and `ham_connector` (no callsign rule) remain for tests and the benchmark and are not used by the binary.
+- [@ANCHOR: ham_proxy_cert_tlv] Internal: one DER element (tag, content, rest), used to walk a certificate for its policies.
+- [@ANCHOR: ham_proxy_cert_oid_text] Internal: dotted text of a DER object identifier.
+- [@ANCHOR: ham_proxy_cert_enforce] Internal: installs the callsign rule as the TLS verify callback, so the handshake itself fails; with `chain` the usual chain result must also be good, for DANE it is ignored.
+- [@ANCHOR: ham_proxy_station_load] `Station::load` reads the node's certificate and key and refuses a certificate that fails the rule.
+- [@ANCHOR: ham_proxy_station_present] Internal: sets the station certificate as the client certificate of a connector.
+- [@ANCHOR: ham_proxy_dane_builder] Internal: the DANE client builder with the callsign rule and the station certificate.
+- [@ANCHOR: ham_proxy_dane_pinned] Internal: the TLSA pin check shared by `connect_ham_server` and `connect_ham_server_station`.
+
