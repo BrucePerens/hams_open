@@ -751,6 +751,8 @@ fn ladder_tables() {
 // Tests [@ANCHOR: mercury_arq_unsensed_round_ms]
 // Tests [@ANCHOR: mercury_arq_ctl_mode]
 // Tests [@ANCHOR: mercury_arq_best_level]
+// Tests [@ANCHOR: mercury_arq_s_probe_want]
+// Tests [@ANCHOR: mercury_arq_no_marginal_probe]
 #[test]
 fn ladder_session_runs_fast_at_high_snr_and_on_the_floor_at_low_snr() {
     for (snr, fastest, limit) in [
