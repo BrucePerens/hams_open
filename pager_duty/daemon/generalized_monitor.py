@@ -256,7 +256,8 @@ def read_log_line(f, pattern):
         elif len(head) < MAX_LOG_LINE_CHARS:
             head = (head + piece)[:MAX_LOG_LINE_CHARS]
         if pattern and not matched:
-            matched = bool(pattern.search(tail + piece))
+            # "\0" stands in for the earlier text of a later piece, so a "^" cannot match at the seam, only at the real line start.
+            matched = bool(pattern.search(("\0" + tail if tail else "") + piece))
         tail = piece[-LOG_LINE_OVERLAP_CHARS:]
         if piece.endswith("\n"):
             break
