@@ -49,6 +49,7 @@ from odoo.http import request
 from odoo.addons.edge_routing.utils import slugify
 from odoo.addons.distributed_redis_cache.redis_pool import expiring_counter
 from odoo.addons.user_websites.controllers.main import redis_client, UserWebsitesController
+from odoo.addons.user_websites.models import member_image
 from odoo.addons.user_websites.models.member_image import MAX_IMAGE_BYTES, _image_mimetype, clean_member_image
 from odoo.addons.user_websites.models.site_slug import legacy_slug_target
 from odoo.addons.user_websites.models.member_html import (
@@ -60,6 +61,7 @@ from odoo.addons.user_websites.models.member_html import (
 
 _logger = logging.getLogger(__name__)
 
+MAX_IMAGE_PIXELS = member_image.MAX_IMAGE_PIXELS  # ham_classifieds reads it here
 SVC = "user_websites.user_websites_service_account"
 MAX_TITLE_CHARS = 120
 # Characters XML 1.0 cannot hold; in a title they end up in the page arch attribute and the page write fails.
