@@ -3,7 +3,7 @@ name = "ham_digital_modes"
 version = "0.1.0"
 edition = "2021"
 description = "Amateur radio digital mode encode/decode: PSK31, WSPR, FT8"
-license = "AGPL-3.0-or-later AND LGPL-3.0-or-later"
+license = "AGPL-3.0-or-later"
 
 [dependencies]
 # The Codec2 port lives in its own LGPL-2.1-only crate; re-exported from lib.rs.
