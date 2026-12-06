@@ -73,11 +73,18 @@ class PerArch(unittest.TestCase):
                 "arm_cortex-a7": "armv7-unknown-linux-musleabi", "arm_cortex-a9_neon": "armv7-unknown-linux-musleabihf",
                 "arm_arm1176jzf-s_vfp": "arm-unknown-linux-musleabihf", "arm_xscale": "armv5te-unknown-linux-musleabi",
                 "mipsel_24kc": "mipsel-unknown-linux-musl", "mips_24kc": "mips-unknown-linux-musl",
-                "mips64el_mips64r2": "mips64el-unknown-linux-muslabi64", "powerpc_8548": "powerpc-unknown-linux-musl",
+                "mips64el_mips64r2": "mips64el-unknown-linux-muslabi64", "powerpc_8548": None, "powerpc_464fp": "powerpc-unknown-linux-musl",
+                "powerpc64_e5500": "powerpc64-unknown-linux-musl",
                 "riscv64_generic": "riscv64gc-unknown-linux-musl", "i386_pentium4": "i686-unknown-linux-musl",
                 "armeb_xscale": None, "unknown_arch": None}
         for arch, triple in want.items():
             self.assertEqual(br.rust_triple(arch), triple, arch)
+
+    # Tests [@ANCHOR: wrt_repo:system_openssl]
+    def test_system_openssl_only_for_32_bit_powerpc(self):
+        self.assertTrue(br.system_openssl("powerpc-unknown-linux-musl"))
+        for t in ("powerpc64-unknown-linux-musl", "mips-unknown-linux-musl", None):
+            self.assertFalse(br.system_openssl(t), t)
 
     # Tests [@ANCHOR: wrt_repo:arch_targets]
     def test_targets_json_gives_the_targets_of_each_arch(self):
