@@ -22,6 +22,7 @@ def _write(path, checks, mtime):
 class ConfigReload(unittest.TestCase):
     def test_reload_checks_starts_new_stops_removed_and_keeps_unchanged(self):
         # Tests [@ANCHOR: pager_duty:reload_checks]
+        # Tests [@ANCHOR: pager_duty:check_identity]
         # Tests [@ANCHOR: pager_duty:test_reload_checks_starts_new_stops_removed_and_keeps_unchanged]
         a = {"name": "A", "website_id": 1, "interval": 60}
         b = {"name": "B", "website_id": 1, "interval": 60}

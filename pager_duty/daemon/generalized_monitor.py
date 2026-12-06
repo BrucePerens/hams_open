@@ -2553,6 +2553,7 @@ def check_once(checks):
     return 1 if failed else 0
 
 
+# [@ANCHOR: pager_duty:check_identity]
 def check_identity(check):
     """What makes a check the same check across a configuration reload: its name and its website."""
     return (check.get("name", "Unknown"), check.get("website_id"))
