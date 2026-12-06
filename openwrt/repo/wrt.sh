@@ -41,8 +41,11 @@ if [ -n "$aredn" ]; then
 	[ -n "$target" ] || die "cannot read the target of this AREDN node"
 	feed=aredn/$aredn/$target
 else
-	case ${DISTRIB_RELEASE:-} in
-	[0-9]*.[0-9]*.*) series=${DISTRIB_RELEASE%.*} ;;
+	rel=${DISTRIB_RELEASE:-}
+	# TurrisOS numbers its own releases; 9.x is built on OpenWrt 24.10
+	[ "${DISTRIB_ID:-}" != TurrisOS ] || case $rel in 9.*) rel=24.10.0 ;; esac
+	case $rel in
+	[0-9]*.[0-9]*.*) series=${rel%.*} ;;
 	*) die "unsupported release '${DISTRIB_RELEASE:-unknown}': only released OpenWrt versions are covered" ;;
 	esac
 	[ -n "${DISTRIB_ARCH:-}" ] || die "cannot read the package architecture"

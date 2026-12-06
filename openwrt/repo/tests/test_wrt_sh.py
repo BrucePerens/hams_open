@@ -86,6 +86,17 @@ class WrtSh(unittest.TestCase):
         self.assertFalse((self.root / "fs/etc/apk").exists())
         self.assertEqual(self.logged(), [])
 
+    def test_turrisos_9_uses_the_24_10_feed(self):
+        (self.root / "fs/etc/openwrt_release").write_text(
+            "DISTRIB_ID='TurrisOS'\nDISTRIB_RELEASE='9.1.5'\nDISTRIB_ARCH='mips_24kc'\nDISTRIB_TARGET='x'\n")
+        self.pm("opkg")
+        (self.root / "bin/usign").write_text("#!/bin/sh\necho 0001020304050607\n")
+        (self.root / "bin/usign").chmod(0o755)
+        (self.root / "serve/keys/hams-feed-usign.pub").write_text("untrusted comment: t\nAAAA\n")
+        r = self.run_sh()
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual((self.root / "fs/etc/opkg/customfeeds.conf").read_text(), "src/gz hams http://t/p/openwrt/24.10/mips_24kc\n")
+
     def test_snapshot_is_refused(self):
         self.release("SNAPSHOT", "x86_64")
         self.pm("apk")
