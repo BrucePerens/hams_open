@@ -25,5 +25,5 @@ nice -n 15 python3 "$BASE/src/openwrt/repo/build_repo.py" --src "$BASE/src" --ou
     --apk-key "$APK" --usign-key "$USIGN" ${HAMS_WRT_AREDN_NEWEST:+--aredn-newest "$HAMS_WRT_AREDN_NEWEST"}
 install -m 0644 "$BASE/src/openwrt/repo/wrt.sh" "$BASE/out/wrt.sh"
 if [ -n "${HAMS_WRT_RSYNC:-}" ]; then
-    rsync -a --delete "$BASE/out/" "$HAMS_WRT_RSYNC"
+    rsync -a --delete --timeout=60 "$BASE/out/" "$HAMS_WRT_RSYNC"
 fi
