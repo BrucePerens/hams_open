@@ -745,6 +745,12 @@ fn ladder_tables() {
 // Tests [@ANCHOR: mercury_arq_tx_mode]
 // Tests [@ANCHOR: mercury_arq_rx_mode]
 // Tests [@ANCHOR: mercury_arq_piece]
+// Tests [@ANCHOR: mercury_arq_mode_is_psk]
+// Tests [@ANCHOR: mercury_arq_mode_is_control]
+// Tests [@ANCHOR: mercury_arq_fill_room]
+// Tests [@ANCHOR: mercury_arq_unsensed_round_ms]
+// Tests [@ANCHOR: mercury_arq_ctl_mode]
+// Tests [@ANCHOR: mercury_arq_best_level]
 #[test]
 fn ladder_session_runs_fast_at_high_snr_and_on_the_floor_at_low_snr() {
     for (snr, fastest, limit) in [
