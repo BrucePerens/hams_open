@@ -305,3 +305,7 @@ A failure reading the DNS zones is logged and answered with HTTP 503 (`Retry-Aft
 `controllers/user_websites_api.py`; it takes no arguments and only answers GET. The result is a JSON object with HTTP 200;
 the order of names is not defined because duplicates are removed through a set. The endpoint reveals only names that are
 already public through DNS and certificates. Tested by `tests/test_domains_api.py`.
+
+## Blog pages carry no cover graphic
+
+On every website of the database, a blog post page opens with its title and the story at once: no half- or full-screen cover and no scroll-down arrow, and the next-post teaser at the bottom is the text link "Next post: <title>". Blog index cards show title, date and teaser, with no cover image. The templates `blog_post_no_cover` and `blog_index_no_cover` in `views/blog_post_views.xml` inherit `website_blog.blog_post_complete` and `website_blog.post_cover_image` [@ANCHOR: blog_no_cover_templates]. Cover image data stays stored on the posts. Tested by `tests/test_blog_no_cover.py`.
