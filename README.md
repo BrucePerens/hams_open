@@ -37,9 +37,9 @@ against the code itself rather than assumed:
   same GPLv3-licensed K1JT/K9AN reference lineage.
 * **PSK31** (`psk31.rs`) and **RTTY** (`rtty.rs`): pure Rust, no vendored third-party code, both
   directions implemented for each.
-* **FT8** (`ft8.rs`): decode built on vendored `ft8_lib` (Kārlis Goba, MIT-licensed) via a thin C
-  shim, verified end to end against real K1JT reference tools (`wsjtx`) across a swept SNR (signal-to-noise ratio) range,
-  not just a single clean case.
+* **FT8 / FT4** (`ft8.rs`, `ftx/`): our own encoder and decoder (shared 77-bit codec, LDPC and receive
+  engine), verified against WSJT-X (`jt9`, `ft8sim`, `ft4sim`) and ft8_lib as test oracles only, across a
+  swept SNR (signal-to-noise ratio) range, not just a single clean case.
 
 `daemons/rsp_open` is a separate, AGPL-3.0-or-later Rust library: an open driver for the SDRplay
 RSP2pro receiver (a software-defined radio, SDR, from the maker SDRplay) (USB 1df7:3010), written clean-room from the observed USB traffic of the author's

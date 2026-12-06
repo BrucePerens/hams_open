@@ -23,7 +23,7 @@ it, each in its own SSRC range. Nothing here opens the USB device, and nothing c
   frequency, start and end (UTC), duration, sample rate, signal level and band floor. A segment ends when its
   channel closes, after 3 s without audio, or at `max_segment_s` (120 s, then the next file continues it);
   segments under `min_segment_s` (2 s) are deleted.
-* **FT8.** Nine dial frequencies (160 to 10 m), 15 s UTC slots, decoded with `ham_digital_modes` (ft8_lib), one
+* **FT8.** Nine dial frequencies (160 to 10 m), 15 s UTC slots, decoded with `ham_digital_modes`, one
   JSON line per decode in `out_dir/ft8/<UTC day>.jsonl`: slot, band, dial, audio frequency, SNR, DT, text.
 * **Disk guard.** Once a minute: below `min_free_gb` (50 GB) free, no voice segment is started and the voice
   channels close; recording resumes on its own. Nothing is deleted (QSO audio is kept, as the retention rule says);

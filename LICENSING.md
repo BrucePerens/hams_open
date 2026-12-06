@@ -89,7 +89,7 @@ reason as `hardware/panasonic_cf19/`. Not counted in the 2026-08-25 survey table
 
 **`daemons/ham_digital_modes/` is AGPL-3.0-or-later** (changed 2026-12-05; it was LGPL-3.0-or-later throughout) -- a standalone Rust daemon (PSK31/FT8/WSPR decoding, AMBE, D-STAR), not an
 Odoo addon. The Codec2 port lives in its own crate, **`daemons/ham_codec2/` (LGPL-2.1-only**, the license of the Codec2 project it follows), which `ham_digital_modes` depends on and re-exports; the separate `daemons/codec2_3200_capi/` C wrapper is also LGPL-2.1-only and depends only on `ham_codec2`. `vendor/` code keeps its own license. The AMBE/D-STAR code is our
-own, informed by ISC-licensed mbelib and the TIA-102.BABA standard, so it is AGPL like the rest. `vendor/ft8_lib/shim.c` (our C wrapper over MIT ft8_lib) is AGPL-3.0-or-later.
+own, informed by ISC-licensed mbelib and the TIA-102.BABA standard, so it is AGPL like the rest. FT8/FT4 are our own code; `tools/ft8_lib_oracle/` holds MIT ft8_lib and our C wrapper over it (`shim.c`, AGPL-3.0-or-later) as a test oracle only, never built into the crate.
 
 **mbelib-derived AMBE code.** `src/ambe/` modules (notably `float/dstar`, `float/ambe_plus_2`, the fixed ports built on them, and tables generated from mbelib's constants) were traced from or use data of mbelib, which is ISC-licensed (permissive). They are AGPL-3.0-or-later, with mbelib's ISC copyright and permission notice kept in `daemons/ham_digital_modes/NOTICE-mbelib.md` and a pointer line in each such file.
 
@@ -142,10 +142,10 @@ vendoring a second one, a real pre-existing gap for the first, not a new omissio
 
 | Library | License | Notes |
 |---|---|---|
-| `ft8_lib` | MIT (`vendor/ft8_lib/LICENSE-MIT`) | FT8/FT4 decode reference, predates this survey |
+| `ft8_lib` | MIT (`tools/ft8_lib_oracle/ft8_lib/LICENSE-MIT`) | Test oracle only (not built into the crate since FT8/FT4 became our own code) |
 | `codec2-mod` | **Not uniform** -- LGPL-2.1-only for most of the tree, but its bundled KISS FFT (`src/kiss_fft.c`, `src/kiss_fftr.c`, `inc/kiss_fft.h`, `inc/kiss_fftr.h`, `inc/kiss_fft_log.h`, `inc/_kiss_fft_guts.h`) is separately BSD-3-Clause per its own SPDX headers | M17 project's Codec2 3200bps fork, itself derived from David Rowe's LGPL-2.1-only `drowe67/codec2` (checked directly against that project's own file headers, not assumed); see `vendor/codec2-mod/VENDORED_FROM.md` for the exact commit and the full per-file license breakdown, and `docs/references/CODEC2_MOD_FIXED_POINT_PLAN.md` for the fixed-point analysis it supports |
 
-`ft8_lib` (MIT) is straightforwardly compatible with this crate's own AGPL-3.0-or-later: vendoring
+`ft8_lib` (MIT) is straightforwardly compatible with this crate's own AGPL-3.0-or-later: keeping it as a test oracle
 preserves its license file unmodified rather than relicensing it, the same relationship `external/`'s
 table above has with the rest of this repo's AGPL-3.0-or-later.
 
