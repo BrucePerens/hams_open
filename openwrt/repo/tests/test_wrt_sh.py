@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 """wrt.sh run against a fake root, a fake wget serving a local directory, and stand-in apk/opkg that log their arguments."""
+import base64
 import pathlib
 import subprocess
 import tempfile
@@ -117,7 +118,6 @@ class WrtSh(unittest.TestCase):
         self.assertEqual(list((self.root / "fs/etc/opkg/keys").iterdir()), [])
 
     def test_opkg_second_run_keeps_one_feed_line(self):
-        import base64
         self.release("24.10.8", "mips_24kc", "ath79/generic")
         self.pm("opkg")
         body = base64.b64encode(b"Ed" + bytes(range(8)) + bytes(32)).decode()
