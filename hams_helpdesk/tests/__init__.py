@@ -49,3 +49,4 @@ from . import test_portal_xss
 from . import test_triage_related_exceptions
 from . import test_portal_close_website
 from . import test_public_post_fuzz_extra
+from . import test_portal_anonymous_routes
