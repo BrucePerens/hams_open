@@ -9,10 +9,12 @@ import tempfile
 import threading
 import unittest
 from pathlib import Path
+from typing import Any
 from unittest import mock
 
 _spec = importlib.util.spec_from_file_location("bench_runtime_under_test", Path(__file__).with_name("bench_runtime.py"))
-rt = importlib.util.module_from_spec(_spec)
+assert _spec is not None and _spec.loader is not None
+rt: Any = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(rt)
 
 
@@ -60,7 +62,7 @@ class WireReaderTests(unittest.TestCase):
 
 class FakeWire:
     def __init__(self):
-        self.sent = []
+        self.sent: list[Any] = []
         self.cancel = threading.Event()
         self.cancel_reason = None
 
@@ -94,7 +96,7 @@ class ApiTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             rt.bench_retry(lambda: 1, tries=0)
         with self.assertRaises(KeyError):
-            rt.bench_retry(lambda: {}["x"], tries=3)
+            rt.bench_retry(lambda: {"a": 1}["x"], tries=3)
 
     # Tests [@ANCHOR: proc_py_series]
     def test_series_lists_failed_points_and_stops_past_max_failed(self):
