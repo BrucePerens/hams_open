@@ -60,6 +60,12 @@ The classes of `src/procedure/bench_runtime.py`, the program that runs inside th
 
 **See also:** test `the_audit_hook_blocks_processes_sockets_devices_and_writes_outside_scratch_and_allows_bench_call` (src/procedure/tests.rs).
 
+### `host_input` [@ANCHOR: bench_mcp:proc_py_host_input]
+
+**Purpose and location.** Opens the host's standard input (file descriptor 0) as bytes for the `Wire` reader, so a line that is not valid UTF-8 is rejected by `json.loads` and skipped like any other junk line. Defined in `bench_runtime.py`.
+
+**See also:** test `test_invalid_utf8_line_is_skipped` (src/procedure/test_bench_runtime.py).
+
 ### `Wire` [@ANCHOR: bench_mcp:proc_py_wire_class]
 
 **Purpose and location.** The newline-delimited JSON pipe from the procedure process to the host. Defined in `bench_runtime.py`; one instance per process, kept in `WIRES[0]` and read with `wire()`. The host writes replies and cancel requests to the process's standard input, the process writes requests and events to a file descriptor.

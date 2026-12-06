@@ -21,7 +21,8 @@ _spec.loader.exec_module(rt)
 def make_wire(lines):
     read_fd, write_fd = os.pipe()
     os.close(read_fd)
-    return rt.Wire(write_fd, io.StringIO("".join(lines)))
+    data = "".join(line for line in lines if isinstance(line, str)).encode()
+    return rt.Wire(write_fd, io.BytesIO(data))
 
 
 class WireReaderTests(unittest.TestCase):
@@ -40,6 +41,23 @@ class WireReaderTests(unittest.TestCase):
         reply = json.dumps({"op": "reply", "id": 1, "ok": True, "value": 5}) + "\n"
         wire, slot = self.run_reader(["not json\n", "\n", reply])
         self.assertEqual(slot["reply"]["value"], 5)
+        self.assertTrue(slot["event"].is_set())
+
+    # Tests [@ANCHOR: proc_py_host_input]
+    def test_invalid_utf8_line_is_skipped(self):
+        # The host input is read as bytes, so a line that is not UTF-8 is skipped like any other junk line.
+        reply = json.dumps({"op": "reply", "id": 1, "ok": True}) + "\n"
+        read_fd, write_fd = os.pipe()
+        os.write(write_fd, b"\xff\xfe bad\n" + reply.encode())
+        os.close(write_fd)
+        wire = make_wire([])
+        wire.in_file = rt.host_input(read_fd)
+        slot: dict[str, Any] = {"event": threading.Event(), "reply": None}
+        wire.pending[1] = slot
+        with mock.patch.object(rt.os, "_exit", side_effect=SystemExit(3)):
+            with self.assertRaises(SystemExit):
+                wire.reader()
+        os.close(read_fd)
         self.assertTrue(slot["event"].is_set())
 
     def test_json_that_is_not_an_object_does_not_stop_the_reader(self):
