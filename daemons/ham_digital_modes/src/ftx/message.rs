@@ -229,7 +229,13 @@ fn pack_standard(words: &[&str]) -> Option<[u8; 77]> {
         (x, y) => x.or(y),
     };
     let tail = &rest[1..];
+    // After CQ (any form) a standard message carries only a grid, or nothing; `RR73` there is
+    // the grid RR73 and the rest (`CQ K1ABC -05`, `CQ K1ABC RRR`) goes out as free text, as in
+    // WSJT-X.
+    let cq = (2..NTOKENS).contains(&n28a);
     let (ir, igrid) = match tail {
+        [t] if cq => (0, grid_index(t)?),
+        _ if cq && !tail.is_empty() => return None,
         [] => (0, MAXGRID4 + 1),
         ["RRR"] => (0, MAXGRID4 + 2),
         ["RR73"] => (0, MAXGRID4 + 3),
