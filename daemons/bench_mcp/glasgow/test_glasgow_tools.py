@@ -79,9 +79,9 @@ class InstallerTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             archive = Path(d) / "a.tar.gz"
             with tarfile.open(archive, "w:gz") as t:
-                info = tarfile.TarInfo(f"glasgow-{install_glasgow.COMMIT}/software/x")
-                info.size = 0
-                t.addfile(info, io.BytesIO(b""))
+                member = tarfile.TarInfo(f"glasgow-{install_glasgow.COMMIT}/software/x")
+                member.size = 0
+                t.addfile(member, io.BytesIO(b""))
             dest = Path(d) / "install"
             commands = []
 
