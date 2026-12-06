@@ -5,6 +5,7 @@ directory is what the web server serves.
 usage: build_repo.py --src HAMS_OPEN_TREE --out OUTDIR --work WORKDIR --apk-key PEM --usign-key SEC [--no-aredn] [--force]"""
 import argparse
 import fcntl
+import glob
 import hashlib
 import json
 import os
@@ -204,6 +205,8 @@ def rust_triple(arch):
         return "arm-unknown-linux-musleabihf"
     if arch.startswith("arm_"):
         return "armv5te-unknown-linux-musleabi"
+    if arch in ("powerpc_8540", "powerpc_8548"):  # e500 cores have no FPU and the SDK's GCC (no -mspe since GCC 9) builds soft-float; Rust's powerpc targets are hard-float or SPE
+        return None
     for prefix, triple in (("mips64el", "mips64el-unknown-linux-muslabi64"), ("mips64", "mips64-unknown-linux-muslabi64"),
                            ("mipsel", "mipsel-unknown-linux-musl"), ("mips", "mips-unknown-linux-musl"),
                            ("powerpc64", "powerpc64-unknown-linux-musl"), ("powerpc", "powerpc-unknown-linux-musl"),
@@ -211,6 +214,12 @@ def rust_triple(arch):
         if arch.startswith(prefix):
             return triple
     return None
+
+
+# [@ANCHOR: wrt_repo:system_openssl]
+def system_openssl(triple):
+    """True when the openssl-src crate cannot build OpenSSL for TRIPLE (none of the 32-bit powerpc musl targets are in its table), so ham-proxy links the SDK's own OpenSSL instead."""
+    return triple is not None and triple.startswith("powerpc-")
 
 
 # [@ANCHOR: wrt_repo:rust_ready]
@@ -276,6 +285,9 @@ def build_arch_packages(release, arch, targets, src, work, compiled, jobs, dl):
                     reasons[n] = str(e)
                     continue
                 args += ["RUST_TARGET=" + triple, "RUST_BUILD_STD=" + std]
+                if n == "ham-proxy" and system_openssl(triple):
+                    run(["make", "-j%d" % jobs, "package/openssl/compile"], cwd=sdk)
+                    args.append("OPENSSL_DIR=" + glob.glob(os.path.join(sdk, "staging_dir/target-*/usr"))[0])
             try:
                 run(args, cwd=sdk)
             except RuntimeError as e:

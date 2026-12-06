@@ -81,7 +81,10 @@ Downloads and sha256-checks the SDK of a release for one target, unpacks it and 
 Lists the packages compiled per architecture, with their real package names (`hams-ssh` builds `hams-dropbear`).
 
 ### `[@ANCHOR: wrt_repo:rust_triple]` `rust_triple`
-Maps an OpenWrt package architecture to its Rust musl target; `None` where Rust has none.
+Maps an OpenWrt package architecture to its Rust musl target; `None` where Rust has none. The e500 cores (`powerpc_8540`, `powerpc_8548`) have no FPU and the SDK's GCC builds them soft-float (it has no `-mspe`), which no Rust target matches: `None`, so the Rust packages are reported missing there instead of shipping hard-float binaries that fault.
+
+### `[@ANCHOR: wrt_repo:system_openssl]` `system_openssl`
+True for the 32-bit powerpc targets, which the `openssl-src` crate cannot build OpenSSL for; `ham-proxy` then links the SDK's OpenSSL (`OPENSSL_DIR`) instead of `--features vendored`.
 
 ### `[@ANCHOR: wrt_repo:rust_ready]` `rust_ready`
 Installs the prebuilt standard library of a Rust target, or falls back to nightly `-Z build-std` for targets without one.
