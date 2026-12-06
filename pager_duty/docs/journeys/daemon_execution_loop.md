@@ -32,6 +32,8 @@ Returns nothing. On a successful provision the directory of the returned `path` 
 
 - **Watchdog:** The main thread starts an execution thread for each check and monitors their heartbeats [@ANCHOR: daemon_main_loop]. (These are liveness signals each polling thread records for the watchdog; they are unrelated to the "Heartbeat (Push Monitor)" check type, where a remote job pings Odoo.)
 
+- **Configuration reload:** Every 10 seconds the main loop compares the configuration file's modification time with the last one read [@ANCHOR: pager_duty:reload_checks]. When it changed, new checks (identity = name + website) get a thread, checks that are gone have their thread stopped, and unchanged checks keep their thread and counters. A file that does not parse is logged and the running checks stay. Tests: `test_reload_checks_starts_new_stops_removed_and_keeps_unchanged` and `test_reload_checks_keeps_the_old_list_when_the_file_does_not_parse` [@ANCHOR: pager_duty:test_reload_checks_starts_new_stops_removed_and_keeps_unchanged] [@ANCHOR: pager_duty:test_reload_checks_keeps_the_old_list_when_the_file_does_not_parse].
+
 - **Isolation:** Each check type (HTTP, XML-RPC, Heartbeat) runs in its own isolated logic block (next entry).
 
 ### `execute_check(check, client=None)` [@ANCHOR: daemon_execute_check]

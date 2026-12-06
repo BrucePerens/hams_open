@@ -20,6 +20,7 @@ import socket
 import ssl
 import subprocess
 import sys
+import threading
 import time
 import http.client
 import urllib.request
@@ -2335,7 +2336,7 @@ def record_check_status(client, check, success):
 
 
 # [@ANCHOR: pager_duty:polling_thread]
-def polling_thread(client, check):
+def polling_thread(client, check, stop=None):
     name = check.get("name", "Unknown")
     key = check_key(check)
     THREAD_NAMES[key] = name
@@ -2433,7 +2434,7 @@ def polling_thread(client, check):
     logger.info(f"[{name}] Applying startup jitter: sleeping for {jitter:.1f}s")
     time.sleep(jitter)  # audit-ignore-sleep
 
-    while True:
+    while not (stop and stop.is_set()):
         THREAD_HEARTBEATS[key] = time.time()
         parent = check.get("parent")
 
@@ -2448,6 +2449,8 @@ def polling_thread(client, check):
 
         wait = one_pass()
         time.sleep(wait)  # audit-ignore-sleep
+    # Stopped by a configuration reload; the reload already removed this thread's heartbeat.
+    THREAD_HEARTBEATS.pop(key, None)
 
 
 # [@ANCHOR: pager_duty:log_tail_thread]
@@ -2550,6 +2553,45 @@ def check_once(checks):
     return 1 if failed else 0
 
 
+def check_identity(check):
+    """What makes a check the same check across a configuration reload: its name and its website."""
+    return (check.get("name", "Unknown"), check.get("website_id"))
+
+
+# [@ANCHOR: pager_duty:reload_checks]
+def reload_checks(config_path, running, last_mtime, start, stop):
+    """Re-reads the configuration file when its modification time differs from last_mtime and brings `running` (identity ->
+    check dict) in line with it: start(check) for a new check, stop(check) for one that is gone. A check whose identity is
+    unchanged keeps its thread and its counters; its dict is updated in place, so a changed target or regex applies at the
+    next run (a changed interval or threshold applies after a daemon restart). A file that does not parse changes nothing.
+    Returns the mtime to pass next time."""
+    try:
+        mtime = os.stat(config_path).st_mtime
+    except OSError:
+        return last_mtime
+    if mtime == last_mtime:
+        return last_mtime
+    try:
+        with open(config_path, "r", encoding="utf-8") as f:
+            new_checks = json.load(f).get("checks", [])
+        new = {check_identity(c): c for c in new_checks}
+    except Exception as e:  # audit-ignore-catch-all
+        logger.error("Configuration reload of %s failed, keeping the %d checks already running: %s", config_path, len(running), e)
+        return mtime
+    for identity in [i for i in running if i not in new]:
+        logger.info("Configuration reload: stopping check %s", identity[0])
+        stop(running.pop(identity))
+    for identity, check in new.items():
+        if identity in running:
+            running[identity].clear()
+            running[identity].update(check)
+        else:
+            logger.info("Configuration reload: starting check %s", identity[0])
+            running[identity] = check
+            start(check)
+    return mtime
+
+
 # [@ANCHOR: pager_duty:daemon_resolve_config_path]
 def resolve_config_path(environ=None):
     """The configuration file this daemon reads, resolved by the same rule pager_check.PagerCheck._get_config_path writes by.
@@ -2623,7 +2665,7 @@ if __name__ == "__main__":
     # documented and fixed for the 2 proxy threads themselves, one layer
     # up.
     executor = concurrent.futures.ThreadPoolExecutor(
-        max_workers=max(1, len(checks) + 2)
+        max_workers=max(1, len(checks) + 2) + 200  # headroom for checks added by a configuration reload
     )
     futures = []
 
@@ -2714,15 +2756,36 @@ if __name__ == "__main__":
     futures.append(executor.submit(log_anomaly_proxy, client))
     futures.append(executor.submit(log_search_proxy, client))
 
-    for check in checks:
+    stop_events = {}
+
+    def start_check(check):
         if check.get("type") == "log":
             futures.append(executor.submit(log_tail_thread, client, check))
         else:
-            futures.append(executor.submit(polling_thread, client, check))
+            stop_events[check_identity(check)] = threading.Event()
+            futures.append(executor.submit(polling_thread, client, check, stop_events[check_identity(check)]))
+
+    def stop_check(check):
+        event = stop_events.pop(check_identity(check), None)
+        if event:
+            event.set()
+            THREAD_HEARTBEATS.pop(check_key(check), None)
+        else:
+            logger.warning("Check %s was removed from the configuration; its log-tail thread keeps running until a restart.", check.get("name"))
+
+    running_checks = {check_identity(c): c for c in checks}
+    for check in checks:
+        start_check(check)
+    config_mtime = os.stat(config_path).st_mtime
+
+    def add_check(check):
+        verify_and_install_dependencies(client, [check])
+        start_check(check)
 
     try:
         while True:
             time.sleep(10)  # audit-ignore-sleep
+            config_mtime = reload_checks(config_path, running_checks, config_mtime, add_check, stop_check)
             now = time.time()
             for t_name, last_beat in list(THREAD_HEARTBEATS.items()):
                 timeout = THREAD_TIMEOUTS.get(t_name, 300)
