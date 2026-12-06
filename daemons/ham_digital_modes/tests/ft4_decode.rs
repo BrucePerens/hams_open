@@ -153,3 +153,19 @@ fn garbage_audio_does_not_panic() {
     assert!(ft4_rx::decode(&[], 300.0, 2900.0).is_empty());
     assert!(ft4_rx::decode(&[0.0; 100], 300.0, 2900.0).is_empty());
 }
+
+// Tests [@ANCHOR: ftx_ft4_decode]
+#[test]
+fn a_reversed_or_non_finite_frequency_range_finds_nothing() {
+    let x = vec![0.1f32; 12_000 * 8];
+    for (lo, hi) in [
+        (2900.0, 300.0),
+        (300.0, f64::NAN),
+        (f64::NAN, 2900.0),
+        (f64::INFINITY, f64::INFINITY),
+        (300.0, f64::INFINITY),
+        (1000.0, 1001.0),
+    ] {
+        assert!(ft4_rx::decode(&x, lo, hi).is_empty(), "{lo} {hi}");
+    }
+}

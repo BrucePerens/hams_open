@@ -203,6 +203,11 @@ pub fn decode(x: &[f32], f_lo: f64, f_hi: f64) -> Vec<Decoded> {
     if x.len() < (NN + 1) * NSPS {
         return vec![];
     }
+    // A reversed or non-finite range finds nothing (it used to underflow `nbins - 12` and panic).
+    if !(f_lo.is_finite() && f_hi.is_finite() && f_hi >= f_lo) {
+        return vec![];
+    }
+    let f_hi = f_hi.min(FS / 2.0);
     let span = 3.0 * DF;
     let nbins = ((f_hi - f_lo + span) / BIN).ceil() as usize + 1;
     let p = spectrogram(x, f_lo, nbins);
