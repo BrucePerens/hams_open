@@ -12,7 +12,6 @@ use crate::resolve;
 use crate::{
     ham_connector, now, relay_response, request_identity, require_integrity_only, ProxyError,
 };
-use openssl::asn1::Asn1Time;
 use openssl::bn::{BigNum, MsbOption};
 use openssl::ec::{EcGroup, EcKey};
 use openssl::hash::MessageDigest;
@@ -59,10 +58,10 @@ impl Ca {
         b.set_issuer_name(self.cert.subject_name())?;
         b.set_pubkey(&key)?;
         let t = i64::try_from(now()).unwrap_or(0);
-        let (from, to) = (
-            Asn1Time::from_unix(t - 3600)?,
-            Asn1Time::from_unix(t + 86400)?,
-        );
+        let (Some(from), Some(to)) = (crate::asn1_unix(t - 3600), crate::asn1_unix(t + 86400))
+        else {
+            return Err(ProxyError::Tls("certificate time out of range".into()));
+        };
         b.set_not_before(&from)?;
         b.set_not_after(&to)?;
         b.append_extension(BasicConstraints::new().build()?)?;

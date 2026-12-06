@@ -148,9 +148,9 @@ impl LocalVerifier {
     // [@ANCHOR: ham_proxy_local_dates_ok]
     fn dates_ok(cert: &X509) -> bool {
         let t = now();
-        let (Ok(early), Ok(late)) = (
-            Asn1Time::from_unix(t + GRACE_SECONDS),
-            Asn1Time::from_unix(t - GRACE_SECONDS),
+        let (Some(early), Some(late)) = (
+            crate::asn1_unix(t + GRACE_SECONDS),
+            crate::asn1_unix(t - GRACE_SECONDS),
         ) else {
             return false;
         };
@@ -308,6 +308,6 @@ pub fn crl_age_days(crl: &Path) -> Option<i64> {
         .filter(char::is_ascii_digit)
         .collect();
     let last = Asn1Time::from_str(&format!("{digits}Z")).ok()?;
-    let secs = Asn1Time::from_unix(now()).ok()?.diff(&last).ok()?;
+    let secs = crate::asn1_unix(now())?.diff(&last).ok()?;
     Some(-(i64::from(secs.days) + i64::from(secs.secs) / 86_400))
 }
