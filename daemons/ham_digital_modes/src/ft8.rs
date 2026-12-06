@@ -26,7 +26,7 @@ fn to_12k(x: &[f32], rate: u32) -> Vec<f32> {
     if rate == 12_000 {
         return x.to_vec();
     }
-    if rate % 12_000 == 0 {
+    if rate.is_multiple_of(12_000) {
         let f = (rate / 12_000) as usize;
         let half = 4 * f;
         let fc = 4500.0 / rate as f64;

@@ -277,8 +277,8 @@ fn pack_free_text(text: &str) -> Option<[u8; 77]> {
         n = n * 42 + FREE_TEXT.chars().position(|a| a == c)? as u128;
     }
     let mut bits = [0u8; 77];
-    for i in 0..71 {
-        bits[i] = ((n >> (70 - i)) & 1) as u8;
+    for (i, bit) in bits.iter_mut().enumerate().take(71) {
+        *bit = ((n >> (70 - i)) & 1) as u8;
     }
     Some(bits)
 }
