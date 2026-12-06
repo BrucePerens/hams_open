@@ -211,7 +211,7 @@ pub fn upstream_head(head: &str, t: &Target, path: &str) -> Vec<u8> {
 // [@ANCHOR: ham_proxy_lan_refuse]
 /// Answer a browser with `status` and a short plain-text body.
 fn refuse<W: Write>(w: &mut W, status: &str) -> Result<(), ProxyError> {
-    let body = b"hams.com Net: this site is not available through the ham proxy\n";
+    let body = b"Hamlink: this site is not available through the ham proxy\n";
     write!(
         w,
         "HTTP/1.1 {status}\r\nContent-Type: text/plain\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",

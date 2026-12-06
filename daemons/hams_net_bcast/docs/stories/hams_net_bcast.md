@@ -1,4 +1,4 @@
-# Hams.com Net reliable broadcast (shared crate)
+# Hamlink reliable broadcast (shared crate)
 
 The part of the reliable-broadcast design (`docs/design/hams-net-reliable-broadcast.md` in hams_shared, sections 1.2 and 2.2) that the relay and the node packages share. No networking: the caller resolves the signing certificate (chain, CRL) into a `Signer`, supplies the clock and does the HTTP fetches. Decisions D1 to D11 are built to the recommended answers.
 
