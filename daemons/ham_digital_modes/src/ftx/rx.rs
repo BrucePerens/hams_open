@@ -239,6 +239,112 @@ fn llr(m: &Mode, a: &[Vec<f64>], scale: f64) -> [f32; 174] {
     o
 }
 
+/// Complex tone amplitudes of each channel symbol, all referred to one carrier phase. A tone's
+/// phase advances by a whole number of cycles per symbol, so only the carrier `f0` needs
+/// correcting for the start of each symbol; after that amplitudes of neighbouring symbols can be
+/// added coherently.
+// [@ANCHOR: ftx_rx_amps_complex]
+fn amps_complex(m: &Mode, x: &[f32], start: i64, f0: f64) -> Vec<Vec<(f64, f64)>> {
+    (0..m.nn)
+        .map(|k| {
+            let (s, c) = (-2.0 * std::f64::consts::PI * f0 * (k * m.nsps) as f64 / FS).sin_cos();
+            (0..m.ntones)
+                .map(|t| {
+                    let (re, im) =
+                        tone_amp(m, x, start + (k * m.nsps) as i64, f0 + t as f64 * m.df());
+                    (re * c - im * s, re * s + im * c)
+                })
+                .collect()
+        })
+        .collect()
+}
+
+/// Tone-0 frequency refined on the data-free part of the signal: the Costas symbols' complex
+/// amplitudes, summed coherently over each sync word, are largest at the right frequency.
+// [@ANCHOR: ftx_rx_refine_freq]
+fn refine_freq(m: &Mode, x: &[f32], start: i64, f0: f64) -> f64 {
+    let score = |f: f64| -> f64 {
+        m.sync
+            .iter()
+            .map(|&(k0, word)| {
+                let (mut re, mut im) = (0.0, 0.0);
+                for (i, &want) in word.iter().enumerate() {
+                    let k = k0 + i;
+                    let (s, c) =
+                        (-2.0 * std::f64::consts::PI * f * (k * m.nsps) as f64 / FS).sin_cos();
+                    let (a, b) =
+                        tone_amp(m, x, start + (k * m.nsps) as i64, f + want as f64 * m.df());
+                    re += a * c - b * s;
+                    im += a * s + b * c;
+                }
+                re * re + im * im
+            })
+            .sum()
+    };
+    let (mut f, mut best) = (f0, score(f0));
+    for step in [0.2, 0.1, 0.05] {
+        for d in [-step, step] {
+            let s = score(f + d);
+            if s > best {
+                (f, best) = (f + d, s);
+                break;
+            }
+        }
+    }
+    f
+}
+
+/// Like `llr`, but each group of `nsym` neighbouring data symbols is judged together: for every
+/// combination of their tones, the magnitude of the coherent sum of their complex amplitudes;
+/// a bit's value is the best combination with it set minus the best with it clear. A run of data
+/// symbols that does not divide evenly ends with a shorter group.
+// [@ANCHOR: ftx_rx_llr_coherent]
+fn llr_coherent(m: &Mode, a: &[Vec<(f64, f64)>], nsym: usize, scale: f64) -> [f32; 174] {
+    let nb = m.bits();
+    let data: Vec<usize> = (0..m.nn).filter(|&k| !m.is_sync(k)).collect();
+    let value: Vec<usize> = (0..m.ntones)
+        .map(|t| m.gray.iter().position(|&g| g as usize == t).unwrap())
+        .collect();
+    let mut raw = Vec::with_capacity(174);
+    let mut i = 0;
+    while i < data.len() {
+        // A group is symbols that follow one another directly.
+        let mut g = 1;
+        while g < nsym && i + g < data.len() && data[i + g] == data[i + g - 1] + 1 {
+            g += 1;
+        }
+        let ks = &data[i..i + g];
+        let combos = m.ntones.pow(g as u32);
+        let mut best = vec![[0.0f64; 2]; g * nb];
+        for combo in 0..combos {
+            let (mut re, mut im, mut rest, mut v) = (0.0, 0.0, combo, 0usize);
+            let mut tones = [0usize; 4];
+            for j in 0..g {
+                tones[j] = rest % m.ntones;
+                rest /= m.ntones;
+                let (r, q) = a[ks[j]][tones[j]];
+                re += r;
+                im += q;
+                v = (v << nb) | value[tones[j]];
+            }
+            let mag = (re * re + im * im).sqrt();
+            for (b, slot) in best.iter_mut().enumerate() {
+                let bit = (v >> (g * nb - 1 - b)) & 1;
+                slot[bit] = slot[bit].max(mag);
+            }
+        }
+        raw.extend(best.iter().map(|s| s[1] - s[0]));
+        i += g;
+    }
+    let mean = raw.iter().map(|v| v * v).sum::<f64>() / raw.len() as f64;
+    let sd = mean.sqrt().max(1e-12);
+    let mut o = [0.0f32; 174];
+    for (d, r) in o.iter_mut().zip(raw.iter()) {
+        *d = (r / sd * scale) as f32;
+    }
+    o
+}
+
 /// Decode every signal of mode `m` found in 12 kHz audio (one slot) with tone 0 between `f_lo`
 /// and `f_hi` Hz. `finish` turns the 77 decoded bits into message text (FT4 unscrambles first).
 // [@ANCHOR: ftx_rx_decode]
@@ -345,27 +451,41 @@ fn decode_pass(
                 }
             }
         }
-        let a = amps(m, x, best.1, best.2);
+        // Fine frequency first: coherent metrics need the phase right over several symbols.
+        best.2 = refine_freq(m, x, best.1, best.2);
+        let ac = amps_complex(m, x, best.1, best.2);
+        let a: Vec<Vec<f64>> = ac
+            .iter()
+            .map(|k| k.iter().map(|&(r, q)| (r * r + q * q).sqrt()).collect())
+            .collect();
         let (_, sig, noise) = best.0;
         let snr = 10.0 * ((sig - noise).max(1e-9 * noise) / noise.max(1e-30)).log10()
             - 10.0 * (2500.0 / m.df()).log10();
         let llrs = [1.5, 2.5, 4.0].map(|scale| llr(m, &a, scale));
-        let found = llrs.iter().find_map(|l| bp_decode(l, 40)).or_else(|| {
-            // Ordered-statistics fallback for what belief propagation cannot reach. A strong signal
-            // leaks into candidates a few tones and symbols away, and those can produce a chance
-            // CRC match, so it needs a strong sync match, a small discrepancy, and no decoded
-            // signal within 8 tones that is more than 6 dB stronger.
-            let (min_sync, max_frac) = m.osd?;
-            let shadowed = out
-                .iter()
-                .any(|d| (d.freq - best.2).abs() < 8.0 * m.df() && d.snr_db - snr > 6.0);
-            if best.0 .0 < min_sync || shadowed {
-                return None;
-            }
-            osd_decode(&llrs[1], 2)
-                .filter(|r| r.1 <= max_frac)
-                .map(|r| r.0)
-        });
+        let multi: Vec<[f32; 174]> = [2, 3]
+            .iter()
+            .map(|&n| llr_coherent(m, &ac, n, 3.0))
+            .collect();
+        let found = llrs
+            .iter()
+            .chain(multi.iter())
+            .find_map(|l| bp_decode(l, 40))
+            .or_else(|| {
+                // Ordered-statistics fallback for what belief propagation cannot reach. A strong signal
+                // leaks into candidates a few tones and symbols away, and those can produce a chance
+                // CRC match, so it needs a strong sync match, a small discrepancy, and no decoded
+                // signal within 8 tones that is more than 6 dB stronger.
+                let (min_sync, max_frac) = m.osd?;
+                let shadowed = out
+                    .iter()
+                    .any(|d| (d.freq - best.2).abs() < 8.0 * m.df() && d.snr_db - snr > 6.0);
+                if best.0 .0 < min_sync || shadowed {
+                    return None;
+                }
+                osd_decode(&multi[1], 2)
+                    .filter(|r| r.1 <= max_frac)
+                    .map(|r| r.0)
+            });
         if let Some((bits, text)) = found.and_then(|b| finish(&b).map(|t| (b, t))) {
             if !out.iter().any(|d| d.text == text) {
                 out.push(Found {
