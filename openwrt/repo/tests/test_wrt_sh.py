@@ -104,6 +104,8 @@ class WrtSh(unittest.TestCase):
         self.pm("opkg")
         usign = SDK / "staging_dir/host/bin/usign"
         sec, pub = self.root / "s.sec", self.root / "s.pub"
+        (self.root / "bin/usign").write_text('#!/bin/sh\nexec "%s" "$@"\n' % usign)
+        (self.root / "bin/usign").chmod(0o755)
         subprocess.run([str(usign), "-G", "-c", "t", "-s", str(sec), "-p", str(pub)], check=True)
         (self.root / "serve/keys/hams-feed-usign.pub").write_text(pub.read_text())
         fp = subprocess.run([str(usign), "-F", "-p", str(pub)], capture_output=True, text=True, check=True).stdout.strip()
@@ -120,6 +122,8 @@ class WrtSh(unittest.TestCase):
     def test_opkg_second_run_keeps_one_feed_line(self):
         self.release("24.10.8", "mips_24kc", "ath79/generic")
         self.pm("opkg")
+        (self.root / "bin/usign").write_text("#!/bin/sh\necho 0001020304050607\n")
+        (self.root / "bin/usign").chmod(0o755)
         body = base64.b64encode(b"Ed" + bytes(range(8)) + bytes(32)).decode()
         (self.root / "serve/keys/hams-feed-usign.pub").write_text("untrusted comment: t\n%s\n" % body)
         feeds = self.root / "fs/etc/opkg/customfeeds.conf"

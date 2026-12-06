@@ -63,8 +63,9 @@ if [ "$pm" = apk ]; then
 else
 	mkdir -p "$R/etc/opkg/keys"
 	wget -T 30 -qO "$R/etc/opkg/keys/hams-feed.pub" "$BASE/keys/hams-feed-usign.pub" || die "cannot fetch the package key"
-	# opkg names a key file by its id: the 8 key-number bytes after the 2-byte algorithm tag of the base64 body
-	id=$(sed -n 2p "$R/etc/opkg/keys/hams-feed.pub" | base64 -d | od -An -tx1 -j2 -N8 | tr -d ' \n')
+	# opkg names a key file by its fingerprint (stock OpenWrt has no od; usign is always there, opkg needs it)
+	id=$(usign -F -p "$R/etc/opkg/keys/hams-feed.pub")
+	[ -n "$id" ] || die "cannot read the package key fingerprint"
 	mv "$R/etc/opkg/keys/hams-feed.pub" "$R/etc/opkg/keys/hams-$id"
 	# a second run replaces the feed line instead of adding another
 	[ ! -f "$list" ] || sed -i '/^src\/gz hams /d' "$list"
