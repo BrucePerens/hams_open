@@ -6,8 +6,10 @@
 pub mod crc;
 pub mod ft4;
 pub mod ft4_rx;
+pub mod hash;
 pub mod ldpc;
 pub mod message;
+mod sections;
 mod tables;
 
 pub use message::{pack77, unpack77};

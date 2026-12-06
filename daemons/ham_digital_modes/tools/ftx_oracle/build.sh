@@ -23,6 +23,8 @@ add_executable(ft4_wave $HERE/ft4_wave.f90)
 target_link_libraries(ft4_wave wf fftw3f fftw3 m)
 add_executable(ft4sim $W/lib/ft4/ft4sim.f90)
 target_link_libraries(ft4sim wf fftw3f fftw3 m)
+add_executable(unpack_bits $HERE/unpack_bits.f90)
+target_link_libraries(unpack_bits wf fftw3f fftw3 m)
 add_executable(ftx_frames $HERE/ftx_frames.f90)
 target_link_libraries(ftx_frames wf fftw3f fftw3 m)
 EOT
