@@ -231,7 +231,7 @@ def upload_asset(release, filepath, filename, release_version, kv_account_id, na
         except OSError:
             pass
         zipfile = tarfile.open(binary_path, "r:gz")
-        zipfile.extractall('cfd') # specify which folder to extract to
+        zipfile.extractall("cfd", filter="data")  # refuse members that escape cfd
         zipfile.close()
 
         binary_path = os.path.join(os.getcwd(), 'cfd', 'cloudflared')
@@ -317,7 +317,7 @@ def assert_asset_version(binary_path, release_version):
         binary_version = get_binary_version(binary_path)
     elif ext == '.tgz':
         tar = tarfile.open(binary_path, "r:gz")
-        tar.extractall("tmp")
+        tar.extractall("tmp", filter="data")
         tar.close()
         binary_path = os.path.join(os.getcwd(), 'tmp', 'cloudflared')
         binary_version = get_binary_version(binary_path)
