@@ -107,3 +107,146 @@ pub fn bp_decode(llr: &[f32; N], max_iter: usize) -> Option<[u8; 77]> {
     }
     None
 }
+
+/// The generator as 91 rows of 174 bits (row `i` is the codeword of info bit `i` alone), 64 bits per word.
+// [@ANCHOR: ftx_code_rows]
+fn code_rows() -> &'static Vec<[u64; 3]> {
+    static ROWS: std::sync::OnceLock<Vec<[u64; 3]>> = std::sync::OnceLock::new();
+    ROWS.get_or_init(|| {
+        let g = generator();
+        (0..K)
+            .map(|i| {
+                let mut r = [0u64; 3];
+                let mut set = |b: usize| r[b / 64] |= 1u64 << (b % 64);
+                set(i);
+                for (j, row) in g.iter().enumerate() {
+                    if row[i] == 1 {
+                        set(K + j);
+                    }
+                }
+                r
+            })
+            .collect()
+    })
+}
+
+/// Ordered-statistics decode of 174 log-likelihood ratios (positive = bit 1), the fallback when
+/// belief propagation fails: rank the bits by |LLR|, solve for the codeword that agrees with the
+/// hard decisions on the 91 most reliable independent bits, then also try every codeword that
+/// differs from that in up to `order` (1 or 2) of those bits. Of the candidates with a correct CRC
+/// the one with the smallest discrepancy wins. Returns its 77 message bits and the discrepancy
+/// (sum of |LLR| over bits where it disagrees with the hard decisions) as a fraction of the sum of
+/// all |LLR|, small for a real signal and around one half for a chance CRC match.
+// [@ANCHOR: ftx_osd_decode]
+pub fn osd_decode(llr: &[f32; N], order: usize) -> Option<([u8; 77], f32)> {
+    let mut perm: Vec<usize> = (0..N).collect();
+    perm.sort_by(|&a, &b| llr[b].abs().total_cmp(&llr[a].abs()));
+    let mut rows: Vec<[u64; 3]> = code_rows()
+        .iter()
+        .map(|r| {
+            let mut o = [0u64; 3];
+            for (p, &orig) in perm.iter().enumerate() {
+                if r[orig / 64] >> (orig % 64) & 1 == 1 {
+                    o[p / 64] |= 1u64 << (p % 64);
+                }
+            }
+            o
+        })
+        .collect();
+    // Row-reduce so the first 91 independent bits (most reliable first) each belong to one row.
+    let mut pivots = Vec::with_capacity(K);
+    for p in 0..N {
+        let r = pivots.len();
+        if r == K {
+            break;
+        }
+        let bit = |row: &[u64; 3]| row[p / 64] >> (p % 64) & 1 == 1;
+        let Some(i) = (r..K).find(|&i| bit(&rows[i])) else {
+            continue;
+        };
+        rows.swap(r, i);
+        let pr = rows[r];
+        for (j, row) in rows.iter_mut().enumerate() {
+            if j != r && bit(row) {
+                for w in 0..3 {
+                    row[w] ^= pr[w];
+                }
+            }
+        }
+        pivots.push(p);
+    }
+    if pivots.len() < K {
+        return None;
+    }
+    let mag: Vec<f32> = perm.iter().map(|&o| llr[o].abs()).collect();
+    let total: f32 = mag.iter().sum();
+    if total <= 0.0 {
+        return None;
+    }
+    let mut hard = [0u64; 3];
+    for (p, &o) in perm.iter().enumerate() {
+        if llr[o] > 0.0 {
+            hard[p / 64] |= 1u64 << (p % 64);
+        }
+    }
+    let mut c0 = [0u64; 3];
+    for (r, &p) in pivots.iter().enumerate() {
+        if hard[p / 64] >> (p % 64) & 1 == 1 {
+            for w in 0..3 {
+                c0[w] ^= rows[r][w];
+            }
+        }
+    }
+    let disc = |c: &[u64; 3]| -> f32 {
+        let mut s = 0.0f32;
+        for w in 0..3 {
+            let mut d = c[w] ^ hard[w];
+            while d != 0 {
+                s += mag[w * 64 + d.trailing_zeros() as usize];
+                d &= d - 1;
+            }
+        }
+        s
+    };
+    let mut best: Option<(f32, [u64; 3])> = None;
+    let mut try_cand = |c: [u64; 3]| {
+        let d = disc(&c);
+        if best.as_ref().is_some_and(|b| b.0 <= d) {
+            return;
+        }
+        let mut info = [0u8; K];
+        for (p, &o) in perm.iter().enumerate() {
+            if o < K {
+                info[o] = (c[p / 64] >> (p % 64) & 1) as u8;
+            }
+        }
+        if crc_ok(&info) {
+            best = Some((d, c));
+        }
+    };
+    try_cand(c0);
+    for i in 0..K {
+        let mut c1 = c0;
+        for w in 0..3 {
+            c1[w] ^= rows[i][w];
+        }
+        try_cand(c1);
+        if order >= 2 {
+            for rj in &rows[i + 1..K] {
+                let mut c2 = c1;
+                for w in 0..3 {
+                    c2[w] ^= rj[w];
+                }
+                try_cand(c2);
+            }
+        }
+    }
+    let (d, c) = best?;
+    let mut msg = [0u8; 77];
+    for (p, &o) in perm.iter().enumerate() {
+        if o < 77 {
+            msg[o] = (c[p / 64] >> (p % 64) & 1) as u8;
+        }
+    }
+    Some((msg, d / total))
+}

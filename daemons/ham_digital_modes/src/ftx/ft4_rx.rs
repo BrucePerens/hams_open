@@ -21,6 +21,7 @@ const MODE: Mode = Mode {
     sync_min: 0.33,
     sup_bins: 6,
     max_cands: 40,
+    osd: None,
 };
 
 /// Nominal start of the first symbol in a slot, seconds.

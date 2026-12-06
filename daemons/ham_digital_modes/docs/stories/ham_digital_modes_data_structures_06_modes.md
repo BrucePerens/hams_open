@@ -44,6 +44,25 @@ As a developer changing this code, I want every data structure in `src/dstar.rs`
 | `f_min`, `f_max` | `f32` | Analysis range for a signal's lowest tone, Hz. |
 | `audio` | `Vec<f32>` | Samples fed since the last `reset`. |
 
+## `Mode` [@ANCHOR: ham_digital_modes:ftx_rx_mode_struct]
+
+**Purpose.** What differs between FT8 and FT4 on receive; the shared engine (`ftx::rx::decode`) is parameterised by one of these.
+
+**Definition.** `pub struct Mode` (struct) in `daemons/ham_digital_modes/src/ftx/rx.rs`.
+
+| Field | Type | Meaning |
+|---|---|---|
+| `nsps` | `usize` | Samples per symbol (tone spacing and baud rate are `12000 / nsps` Hz). |
+| `nn` | `usize` | Channel symbols per transmission. |
+| `ntones` | `usize` | Tones per symbol. |
+| `sync` | `&[(usize, &[usize])]` | Sync words: first symbol of each and its tone sequence. |
+| `gray` | `&[u8]` | Map from a data symbol's bit value (first bit most significant) to its tone. |
+| `bin_div` | `usize` | Spectrogram bins per tone spacing. |
+| `sync_min` | `f32` | Minimum sync-power fraction for a candidate (noise is `1/ntones`). |
+| `sup_bins` | `usize` | Candidates closer than this many bins (and 4 hops) to a stronger one are dropped. |
+| `max_cands` | `usize` | Candidates tried per slot. |
+| `osd` | `Option<(f64, f32)>` | Ordered-statistics fallback after belief propagation fails: smallest sync fraction and largest discrepancy fraction it accepts; `None` = belief propagation only. |
+
 ## `VaricodeAccumulator` [@ANCHOR: ham_digital_modes:psk31_varicode_accumulator_struct]
 
 **Purpose.** Incremental Varicode bit accumulator -- the same boundary-detection logic `psk31_decode_bits` uses, factored out so `Psk31Decoder` can feed it one bit at a time across many separate `feed()` calls instead of needing the whole bitstream up front.

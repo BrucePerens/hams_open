@@ -235,3 +235,28 @@ fn all_message_types_decode_and_hashes_resolve_across_slots() {
         vec!["PJ4/KA1ABC <W9XYZ> 73"]
     );
 }
+
+/// A lone signal at -20 dB is beyond belief propagation (it decodes about a quarter of them);
+/// the ordered-statistics fallback decodes about half, and noise alone still gives nothing.
+#[test]
+// Tests [@ANCHOR: ftx_osd_decode]
+// Tests [@ANCHOR: ftx_rx_mode_struct]
+fn lone_signals_at_minus_20_db_decode_beyond_belief_propagation() {
+    let m = "CQ K1ABC FN42";
+    let mut ok = 0;
+    for t in 0..30u64 {
+        let f0 = 800.0 + t as f32 * 13.7;
+        let mut sd = t * 7919 + 3;
+        let w = synthesize_waveform(&encode_message(m).unwrap(), 12000, f0);
+        let mut x = noise(15 * 12000, &mut sd);
+        let amp = (2.0 * 2500.0 / 6000.0f64).sqrt() * 10f64.powf(-20.0 / 20.0);
+        let s0 = 6000 + (t as usize * 37) % 3000;
+        for (i, v) in w.iter().enumerate() {
+            x[s0 + i] += (*v as f64 * amp) as f32;
+        }
+        let d = ham_digital_modes::ftx::ft8_rx::decode(&x, f0 as f64 - 8.0, f0 as f64 + 8.0);
+        ok += d.iter().any(|g| g.text == m) as u32;
+        assert!(d.iter().all(|g| g.text == m), "false decode {d:?}");
+    }
+    assert!(ok >= 11, "{ok}/30");
+}

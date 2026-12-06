@@ -18,7 +18,11 @@ first bit most significant). The first symbol nominally starts 0.5 s into a 15 s
    candidates above 0.2, strongest first, at most 150, suppressing neighbours within 4 hops and 2 bins.
 3. Refinement on exact tone amplitudes, +-1/2 hop in time and +-1/2 bin in frequency.
 4. Per-bit soft metrics from the eight tone amplitudes, normalised; LDPC(174,91) sum-product with
-   CRC-14; scales 1.5, 2.5, 4.0 tried in turn; `unpack77`.
+   CRC-14; scales 1.5, 2.5, 4.0 tried in turn; `unpack77`. When all three fail and the candidate's
+   sync fraction is at least 0.3, an ordered-statistics decode (order 2, `ldpc::osd_decode`) is tried
+   and accepted when its discrepancy is at most 0.07 of the total |LLR| and no already decoded signal
+   within 8 tones is more than 6 dB stronger (those are the strong signal's own sidelobes). Measured
+   on a lone signal at -20 dB, belief propagation alone decodes a quarter, with the fallback about half.
 5. SNR (2500 Hz): sync-tone power over the mean other-tone power, less the noise bandwidth ratio.
 
 `Ft8Decoder` resamples integer multiples of 12 kHz (e.g. 48 kHz) with a windowed-sinc low-pass
@@ -26,7 +30,7 @@ first bit most significant). The first symbol nominally starts 0.5 s into a 15 s
 
 ## Measured
 
-- WSJT-X `ft8sim` + `jt9` fading sweep (`tests/reference_decode.rs`): we decode down to -18 dB;
+- WSJT-X `ft8sim` + `jt9` fading sweep (`tests/reference_decode.rs`): we decode down to -19 dB, about half at -20 dB;
   `jt9` decodes -20 dB too (it has coherent metrics, a-priori passes and subtraction; we have none).
 - Against ft8_lib on ft8sim AWGN slots, -8..-20 dB: every message ft8_lib decodes, we decode; we also
   decode one at -20 dB that it does not (`tests/ft8_decode.rs`).
