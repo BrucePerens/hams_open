@@ -16,7 +16,7 @@ case $1 in
 commit) exit 0 ;;
 set) k=${2%%=*}; v=${2#*=}; grep -v "^$k=" "$f" > "$f.n"; echo "$k=$v" >> "$f.n"; mv "$f.n" "$f"; exit 0 ;;
 add_list) k=${2%%=*}; v=${2#*=}; echo "$k=$(grep "^$k=" "$f" | cut -d= -f2- | sed 's/$/ /')$v" > "$f.a"; grep -v "^$k=" "$f" >> "$f.a"; mv "$f.a" "$f"; exit 0 ;;
--q) [ "$2" = get ] && { v=$(grep "^$3=" "$f" | head -n 1) || exit 1; echo "${v#*=}"; exit 0; } ;;
+-q) [ "$2" = get ] && { v=$(grep -m 1 "^$3=" "$f") || exit 1; echo "${v#*=}"; exit 0; } ;;
 esac
 exit 0
 """
