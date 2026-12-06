@@ -3,7 +3,7 @@
 //! oracle. Per message type and SNR: several signals (own audio, frequency and time offsets)
 //! plus noise in one slot; both decoders get the identical WAV. `#[ignore]`d (it takes minutes):
 //! `FTX_VALIDATE_TRIALS=10 cargo test --release --test ftx_decode_validation -- --ignored --nocapture`
-//! prints one CSV row per mode/type/SNR. The always-on test checks the harness itself.
+//! (`FTX_VALIDATE_MODE=FT8` or `FT4` runs one mode) prints one CSV row per mode/type/SNR. The always-on test checks the harness itself.
 use ham_digital_modes::ft8::{encode_message, synthesize_waveform};
 use ham_digital_modes::ftx::{ft4, ft4_rx, ft8_rx, message::unpack77, pack77};
 use std::process::Command;
@@ -163,7 +163,7 @@ fn make_slot(ft8: bool, msgs: &[&str], snr: f64, seed: u64) -> Slot {
     Slot {
         wav,
         samples: x,
-        want,
+        want: want.iter().map(|w| norm(w)).collect(),
     }
 }
 
@@ -192,7 +192,11 @@ fn oracle(ft8: bool, wav: &[i16], tag: &str) -> Vec<String> {
     let f = dir.join("slot.wav");
     write_wav(&f, wav);
     let mut c = Command::new("jt9");
-    c.current_dir(&*dir).args(["-a", ".", "-t", ".", "-d", "3"]);
+    // HOME inside the scratch directory: jt9 keeps its call-hash table between runs.
+    c.current_dir(&*dir)
+        .env("HOME", &*dir)
+        .env("XDG_DATA_HOME", &*dir)
+        .args(["-a", ".", "-t", ".", "-d", "3"]);
     if ft8 {
         c.arg("-8");
     } else {
@@ -204,21 +208,44 @@ fn oracle(ft8: bool, wav: &[i16], tag: &str) -> Vec<String> {
         .filter(|l| !l.starts_with('<'))
         .filter_map(|l| {
             let f: Vec<&str> = l.split_whitespace().collect();
-            (f.len() > 5).then(|| f[5..].join(" "))
+            (f.len() > 5).then(|| norm(&f[5..].join(" ")))
         })
         .collect()
+}
+
+/// Compare texts the way the two decoders can legitimately differ: a hashed call is shown as
+/// `<...>` until some message of the slot names it (the order decides), and the installed
+/// (older) WSJT-X prints a telemetry message without its leading zeros (3.x keeps them).
+fn norm(t: &str) -> String {
+    let mut o = String::new();
+    let mut in_hash = false;
+    for c in t.chars() {
+        match c {
+            '<' => {
+                in_hash = true;
+                o.push_str("<>");
+            }
+            '>' => in_hash = false,
+            _ if !in_hash => o.push(c),
+            _ => {}
+        }
+    }
+    if (17..=18).contains(&o.len()) && o.bytes().all(|b| b.is_ascii_hexdigit()) {
+        o = o.trim_start_matches('0').to_string();
+    }
+    o
 }
 
 fn ours(ft8: bool, x: &[f32]) -> Vec<String> {
     if ft8 {
         ft8_rx::decode(x, 200.0, 3000.0)
             .into_iter()
-            .map(|d| d.text)
+            .map(|d| norm(&d.text))
             .collect()
     } else {
         ft4_rx::decode(x, 200.0, 3000.0)
             .into_iter()
-            .map(|d| d.text)
+            .map(|d| norm(&d.text))
             .collect()
     }
 }
@@ -248,7 +275,11 @@ fn decode_rates_against_wsjtx_oracle() {
         .and_then(|v| v.parse().ok())
         .unwrap_or(10);
     println!("mode,type,snr,sent,ours_ok,oracle_ok,both,ours_false,oracle_false");
+    let only = std::env::var("FTX_VALIDATE_MODE").unwrap_or_default();
     for ft8 in [true, false] {
+        if !only.is_empty() && only != if ft8 { "FT8" } else { "FT4" } {
+            continue;
+        }
         for (ty, msgs) in TYPES {
             for snr in [-10.0, -12.0, -14.0, -16.0, -18.0, -20.0] {
                 let seeds: Vec<u64> = (0..trials).collect();
@@ -297,6 +328,26 @@ fn decode_rates_against_wsjtx_oracle() {
                     t(3),
                     t(4)
                 );
+            }
+        }
+    }
+}
+
+#[test]
+#[ignore]
+fn show_what_each_decoder_prints_for_every_type() {
+    for ft8 in [true, false] {
+        for (ty, msgs) in TYPES {
+            let s = make_slot(ft8, msgs, -5.0, 3);
+            let (mut a, mut b) = (ours(ft8, &s.samples), oracle(ft8, &s.wav, "show"));
+            a.sort();
+            b.sort();
+            let mut w = s.want.clone();
+            w.sort();
+            let mark = |v: &Vec<String>| (v == &w).then_some("same").unwrap_or("DIFFERS");
+            println!("ft8={ft8} {ty}: ours {} oracle {}", mark(&a), mark(&b));
+            if a != w || b != w {
+                println!("  want   {w:?}\n  ours   {a:?}\n  oracle {b:?}");
             }
         }
     }
