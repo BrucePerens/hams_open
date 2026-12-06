@@ -70,4 +70,11 @@ test = false
 doc = false
 bench = false
 
+[[bin]]
+name = "all_engines_reply"
+path = "fuzz_targets/all_engines_reply.rs"
+test = false
+doc = false
+bench = false
+
 [workspace]
