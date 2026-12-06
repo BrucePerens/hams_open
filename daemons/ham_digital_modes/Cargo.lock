@@ -158,10 +158,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "ham_codec2"
+version = "0.1.0"
+dependencies = [
+ "microfft",
+ "rustfft",
+]
+
+[[package]]
 name = "ham_digital_modes"
 version = "0.1.0"
 dependencies = [
  "cc",
+ "ham_codec2",
  "libm",
  "microfft",
  "proptest",

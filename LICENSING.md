@@ -87,14 +87,9 @@ reason as `hardware/panasonic_cf19/`. Not counted in the 2026-08-25 survey table
 **`hardware/convertible_helper/` (a user service and udev rule for convertible laptops, added 2026-10-28) is GPL-3.0-or-later**, for the same reason as
 `hardware/panasonic_cf19/`: it is a desktop-side tool, not a network service. Not counted in the 2026-08-25 survey table above.
 
-**`daemons/ham_digital_modes/` is AGPL-3.0-or-later, except its Codec2 port** (changed 2026-12-05; it was
-LGPL-3.0-or-later throughout) -- a standalone Rust daemon (PSK31/FT8/WSPR decoding, AMBE, D-STAR), not an
-Odoo addon. The Codec2 port (`src/codec2_3200/`, `src/codec2_1600/`, and the examples and tests whose names
-begin with `codec2`, plus the separate `daemons/codec2_3200_capi/` C wrapper) keeps LGPL-3.0-or-later, the
-license of the Codec2 project it follows. `vendor/` code keeps its own license. The AMBE/D-STAR code is our
-own, informed by ISC-licensed mbelib and the TIA-102.BABA standard, so it is AGPL like the rest. The crate's
-`Cargo.toml` license field is `AGPL-3.0-or-later AND LGPL-3.0-or-later`; `codec2_3200_capi` stays
-`LGPL-3.0-or-later`. `vendor/ft8_lib/shim.c` (our C wrapper over MIT ft8_lib) is AGPL-3.0-or-later.
+**`daemons/ham_digital_modes/` is AGPL-3.0-or-later** (changed 2026-12-05; it was LGPL-3.0-or-later throughout) -- a standalone Rust daemon (PSK31/FT8/WSPR decoding, AMBE, D-STAR), not an
+Odoo addon. The Codec2 port lives in its own crate, **`daemons/ham_codec2/` (LGPL-2.1-only**, the license of the Codec2 project it follows), which `ham_digital_modes` depends on and re-exports; the separate `daemons/codec2_3200_capi/` C wrapper is also LGPL-2.1-only and depends only on `ham_codec2`. `vendor/` code keeps its own license. The AMBE/D-STAR code is our
+own, informed by ISC-licensed mbelib and the TIA-102.BABA standard, so it is AGPL like the rest. `vendor/ft8_lib/shim.c` (our C wrapper over MIT ft8_lib) is AGPL-3.0-or-later.
 
 **mbelib-derived AMBE code.** `src/ambe/` modules (notably `float/dstar`, `float/ambe_plus_2`, the fixed ports built on them, and tables generated from mbelib's constants) were traced from or use data of mbelib, which is ISC-licensed (permissive). They are AGPL-3.0-or-later, with mbelib's ISC copyright and permission notice kept in `daemons/ham_digital_modes/NOTICE-mbelib.md` and a pointer line in each such file.
 
