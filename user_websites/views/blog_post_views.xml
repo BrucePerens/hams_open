@@ -54,4 +54,18 @@
         <!-- audit-ignore-xpath: Tested by [@ANCHOR: test_blog_no_cover_templates] -->
         <xpath expr="//a" position="replace"/>
     </template>
+
+    <template id="blog_index_no_top_cover" inherit_id="website_blog.blog_post_short" priority="20" name="Blog index without top cover">
+        <!-- audit-ignore-view: Tested by [@ANCHOR: test_blog_no_cover_templates] -->
+        <!-- audit-ignore-xpath: Tested by [@ANCHOR: test_blog_no_cover_templates] -->
+        <xpath expr="//div[@id='o_wblog_blog_top']" position="replace">
+            <div id="o_wblog_blog_top" class="container pt-4">
+                <t t-if="blog">
+                    <h1 t-field="blog.name" placeholder="Blog's Title"/>
+                    <div t-field="blog.subtitle" class="h4" placeholder="Subtitle"/>
+                </t>
+                <h1 t-else="" class="o_not_editable">Our Latest Posts</h1>
+            </div>
+        </xpath>
+    </template>
 </odoo>
