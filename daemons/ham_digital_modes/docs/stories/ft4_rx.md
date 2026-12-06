@@ -8,3 +8,12 @@ Each entry restates the function's doc comment and names the test that calls it 
 - `decode_with` (ft4_rx.rs): Like `decode`, resolving hashed calls through `hashes` and adding every call the slot reveals.
   Verified by `decodes_clean_and_offset` in `daemons/ham_digital_modes/tests/ft4_decode.rs`.
   *(Reference: `src/ftx/ft4_rx.rs` -> `[@ANCHOR: ham_digital_modes:ftx_ft4_decode_with]`)*
+- `new_ft4` (ft8.rs): A streaming decoder for FT4: same arguments as `Ft8Decoder::new`, fed one 7.5 s slot at a time.
+  Verified by `ft4_48k_round_trip_through_streaming_decoder` in `daemons/ham_digital_modes/tests/ft4_live.rs`.
+  *(Reference: `src/ft8.rs` -> `[@ANCHOR: ham_digital_modes:Ft8Decoder::new_ft4]`)*
+- `modulate_at` (ft4.rs): `modulate` at another sample rate, a whole multiple of 12 kHz.
+  Verified by `ft4_modulate_at_12k_is_modulate` in `daemons/ham_digital_modes/tests/ft4_live.rs`.
+  *(Reference: `src/ftx/ft4.rs` -> `[@ANCHOR: ham_digital_modes:ftx_ft4_modulate_at]`)*
+- `synthesize_at` (ft4.rs): Audio at a whole multiple of 12 kHz for message text with tone 0 at `f0` Hz.
+  Verified by `ft4_48k_round_trip_through_streaming_decoder` in `daemons/ham_digital_modes/tests/ft4_live.rs`.
+  *(Reference: `src/ftx/ft4.rs` -> `[@ANCHOR: ham_digital_modes:ftx_ft4_synthesize_at]`)*

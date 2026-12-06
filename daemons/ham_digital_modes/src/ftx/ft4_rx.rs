@@ -36,6 +36,8 @@ pub struct Decoded {
     pub dt: f64,
     /// Sync quality: fraction of sync-symbol power on the expected tones (0.25 is noise).
     pub sync: f32,
+    /// Signal-to-noise estimate in a 2500 Hz bandwidth, dB.
+    pub snr_db: f64,
 }
 
 /// Decode every FT4 signal found in 12 kHz audio (one slot) with tone 0 between `f_lo` and `f_hi` Hz,
@@ -57,6 +59,7 @@ pub fn decode_with(x: &[f32], f_lo: f64, f_hi: f64, hashes: &mut Hashes) -> Vec<
         freq: f.freq,
         dt: f.start as f64 / SAMPLE_RATE as f64 - T_START,
         sync: f.sync,
+        snr_db: f.snr_db,
     })
     .collect()
 }
