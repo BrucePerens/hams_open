@@ -15,6 +15,7 @@ class TestBlogRichHeadline(HamsHttpCase):
     def test_sanitize_headline(self):
         # [@ANCHOR: test_sanitize_headline]
         # Tests [@ANCHOR: user_websites:sanitize_headline]
+        # Tests [@ANCHOR: user_websites:fn_headline_pieces]
         self.assertEqual(sanitize_headline("Big <b>news</b> <i onclick=x>today</i>"), ("Big <strong>news</strong> <em>today</em>", "Big news today"))
         self.assertEqual(sanitize_headline("<script>alert(1)</script>A <u>B</u> &amp; <a href='javascript:x'>C</a>"), (False, "A B & C"))
         self.assertEqual(sanitize_headline("a <b><i>x</i></b>\n  y")[0], "a <strong><em>x</em></strong> y")
@@ -46,6 +47,7 @@ class TestBlogRichHeadline(HamsHttpCase):
     def test_headline_widget_renders_rich_title(self):
         # [@ANCHOR: test_headline_widget_renders_rich_title]
         # Tests [@ANCHOR: user_websites:qweb_headline]
+        # Tests [@ANCHOR: user_websites:fn_headline_record_to_html]
         uid, blog, post = self._post(name_html="Hello <b>bold</b> <i>it</i>")
         self.env.flush_all()
         slug = self.env["ir.http"]._slug
