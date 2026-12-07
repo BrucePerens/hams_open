@@ -16,6 +16,7 @@ from odoo.addons.zero_sudo import public_rpc
 from odoo.addons.zero_sudo.models.module_secrets import backup_key_from_store
 
 
+# [@ANCHOR: backup_management:kopia_start_time_utc]
 def _kopia_start_time_utc(value):
     """kopia's RFC 3339 startTime (host offset, nanoseconds) as a naive UTC 'YYYY-MM-DD HH:MM:SS', or None."""
     if not value:
