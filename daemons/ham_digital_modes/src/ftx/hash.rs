@@ -19,9 +19,13 @@ pub fn call_n58(call: &str) -> Option<u64> {
     Some(n)
 }
 
-/// Hash of a call to `m` bits: the top `m` bits of the low 64 bits of `47055833459 * n58`.
+/// Hash of a call to `m` bits (1 to 32, else `None`): the top `m` bits of the low 64 bits of `47055833459 * n58`.
 // [@ANCHOR: ftx_hash_call]
 pub fn hash_call(call: &str, m: u32) -> Option<u32> {
+    // The result is a u32 and the shift below needs 0 < m <= 64; wider or empty hashes are not a thing.
+    if m == 0 || m > 32 {
+        return None;
+    }
     let n = call_n58(call)?;
     Some((n.wrapping_mul(47_055_833_459) >> (64 - m)) as u32)
 }
