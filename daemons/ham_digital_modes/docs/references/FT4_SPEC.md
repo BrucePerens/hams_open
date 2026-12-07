@@ -42,5 +42,5 @@ sources were not copied, and `ft4sim` (the WSJT-X simulator) is used only as a t
 
 Non-coherent only (no multi-symbol coherent metrics, no signal subtraction, no a-priori decoding),
 which costs a few dB against WSJT-X (reference sensitivity about -17.5 dB in 2500 Hz). Measured:
-`tests/ft4_decode.rs` decodes 11 of 12 of our own noisy slots at -10, -12 and -14 dB; and
+`tests/integration/ft4_decode.rs` decodes 11 of 12 of our own noisy slots at -10, -12 and -14 dB; and
 WSJT-X `ft4sim` slots at -8, -12, -14 dB and -4 dB with Watterson fading (1 Hz spread, 0.5 ms).

@@ -13,7 +13,7 @@
 //! carries the refined period `p8` (eighths of a sample, exact), the [`Pitch`] built from it (which
 //! also holds `omega0` in Q30) and `initial_pitch_error_q16` (Q16.16).
 //!
-//! Verified against the float analyzer in `tests/ambe_fixed_tia_102_baba_encoder.rs`. Measured over all four
+//! Verified against the float analyzer in `tests/integration/ambe_fixed_tia_102_baba_encoder.rs`. Measured over all four
 //! `osr_speech` files at centre offsets 0 and -37 (15552 frames, input pushed in 97-sample chunks):
 //! identical frame counts, the frame's own samples identical on 100%, refined period identical to the
 //! eighth of a sample on 99.92%, `E(P_hat_I)` within 0.001 on 99.95%, voicing identical on 99.994% of

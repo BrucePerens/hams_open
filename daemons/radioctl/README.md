@@ -38,7 +38,7 @@ A thread-safe, async-only Rust rig-control library, the only rig-control path of
   using the prelude (`use radioctl_protocols::prelude::*;`); the code is in chapter 2 of the manual and is
   the same file. `radioctld` serves a virtual radio from [`radioctld.example.toml`](radioctld.example.toml).
 - **Test.** `cargo test --all-features --no-fail-fast` runs everything, including the manual's own check
-  (`cargo test -p radioctld --test manual`); the Hamlib oracle needs Hamlib 4.6.2's `rigctld` and `rigctl`.
+  (`cargo test -p radioctld --test integration manual::`); the Hamlib oracle needs Hamlib 4.6.2's `rigctld` and `rigctl`.
   The Python tools have tests of their own: `python3 -m pytest tools/`. Details: manual chapter 11.
 - **Read next.** The [programmer's manual](docs/manual/README.md); the generated
   [rig support list](docs/RIG_SUPPORT.md); the [volunteer testing guide](docs/VOLUNTEER_TESTING.md) (run
@@ -69,7 +69,7 @@ daemons/radioctl/
   data/hamlib-<version>/  generated capability_matrix.json and HAMLIB_DIFFERENCES.md
 ```
 
-- The manual's code blocks are checked by `crates/radioctld/tests/manual.rs`.
+- The manual's code blocks are checked by `crates/radioctld/tests/integration/manual.rs`.
 - The manual's runnable examples are in `crates/radioctld/examples/` (see "Examples" below).
 
 ### Layout changes from the proposal
@@ -139,10 +139,10 @@ nice -n 10 cargo test -p radioctld --features hamlib-oracle
 
 ### Other test layers
 
-- Property tests (`proptest`): `radioctl-protocols/tests/integration/robustness.rs` (Yaesu, Flex, scope, HPSDR engines and `hpsdr` packet parsers; a virtual-rig panic found this way was fixed) and `radioctld/tests/parser_props.rs`.
+- Property tests (`proptest`): `radioctl-protocols/tests/integration/robustness.rs` (Yaesu, Flex, scope, HPSDR engines and `hpsdr` packet parsers; a virtual-rig panic found this way was fixed) and `radioctld/tests/integration/parser_props.rs`.
 - Hand-written transcripts for the FLEX-6400 and ANAN-100 are replayed through a per-family stand-in.
 - Convention test: `crates/radioctl-core/tests/conventions.rs` (see "Conventions").
-- Manual test: `crates/radioctld/tests/manual.rs`.
+- Manual test: `crates/radioctld/tests/integration/manual.rs`.
 - Virtual-rig fault injection: jitter, echo, chunked and truncated replies, dropped replies (manual chapter 11).
 
 ## Rig descriptions and conformance
@@ -521,7 +521,7 @@ cd tools && python3 -m unittest test_hamlib_caps_matrix                         
   - `lan_account` names the account;
   - `lan_password_secret` names a file in `server.secrets_dir` (owner-readable only) holding the password, which is never in the configuration file or a message;
   - a refused login or a missing secret stops the daemon from starting.
-- Tested against a fake radio on loopback only (`tests/ts890_lan.rs`); unverified on a radio.
+- Tested against a fake radio on loopback only (`tests/integration/ts890_lan.rs`); unverified on a radio.
 - After a reconnect the actor unkeys the rig and calls `ProtocolEngine::link_restored`, so the Kenwood, TS-890S, Elecraft, Flex and Barrett 4100 engines send their session set-up again (manual chapter 13).
 
 ### Rotators
@@ -541,7 +541,7 @@ All on purpose.
 - The VFO selected by `V` is radioctld's own state (radioctl addresses VFOs explicitly).
 - Split is VFO A to receive and VFO B to transmit. `X`/`\set_split_freq_mode` accept only the mode the rig is already in.
 - Passbands for a rig with no filter control are the mode's typical width.
-- Levels are scaled (0 to 1, or the rig's own integer for keyer speed) by the ranges the engines enforce. The ranges are repeated in `names::level_range` and pinned to the engines by `tests/levels.rs`.
+- Levels are scaled (0 to 1, or the rig's own integer for keyer speed) by the ranges the engines enforce. The ranges are repeated in `names::level_range` and pinned to the engines by `tests/integration/levels.rs`.
 - The CI-V keyer speed (`14 0C`) is 6 to 48 wpm, mapped to the radio's raw 0 to 250 by a measured table (unverified on a radio).
 
 ### Tests
@@ -551,7 +551,7 @@ All on purpose.
 - The bounds.
 - Property tests of the parser and a whole-pipeline fuzz.
 - Hamlib `rigctl` as an oracle against a virtual KX3, IC-7300 and TS-590SG (`--features hamlib-oracle`; needs `rigctl` or `RIGCTL=/path`).
-- `tests/ts890_lan.rs` for the TS-890S LAN session.
+- `tests/integration/ts890_lan.rs` for the TS-890S LAN session.
 
 ## Using the library
 

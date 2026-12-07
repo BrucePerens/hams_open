@@ -19,7 +19,7 @@ where it is not obvious.
 | Label | Meaning |
 |---|---|
 | **Implemented** | The code is on `main` and has tests. |
-| **Unverified** | The code exists, but no real radio has ever been used to check it. At the time of writing this applies to nearly every radio description: of the <!--count:facts-->2709<!--/count--> facts in the <!--count:description_files-->293<!--/count--> files in `rigs/`, only those the Elecraft KX3 bench run of 2026-11-05 exercised are `hardware-verified` (<!--count:hardware_verified-->1<!--/count--> description); the rest are `unverified` or `manual-checked`. [Chapter 6](06-rig-descriptions.md) has the states and [`RIG_SUPPORT.md`](../RIG_SUPPORT.md) the list. |
+| **Unverified** | The code exists, but no real radio has ever been used to check it. At the time of writing this applies to nearly every radio description: of the <!--count:facts-->2711<!--/count--> facts in the <!--count:description_files-->293<!--/count--> files in `rigs/`, only those the Elecraft KX3 bench run of 2026-11-05 exercised are `hardware-verified` (<!--count:hardware_verified-->1<!--/count--> description); the rest are `unverified` or `manual-checked`. [Chapter 6](06-rig-descriptions.md) has the states and [`RIG_SUPPORT.md`](../RIG_SUPPORT.md) the list. |
 | **Planned** | Described in a proposal (`hams_com/docs/proposals/`, not a public document), not in the code. Never rely on it. |
 
 A feature is called implemented only if this manual's author found it in the code. Chapter
@@ -45,6 +45,7 @@ A feature is called implemented only if this manual's author found it in the cod
 | [14. The station: power, switches, rotators, amplifiers](14-station.md) | use `radioctl-station`: the radio manager over real actors, Home Assistant, amplifier channels, rotators |
 | [15. Transmit power and meters](15-power.md) | read power in watts from a rig or an external wattmeter, calibrate a rig's meter, show a power |
 | [16. Verifying a description](16-verification.md) | run the self-test, understand the report and upload, use the bench runner, and see how a fact becomes `hardware-verified` |
+| [17. The transmit protocol: radio actors, switch leases and how they are proven](17-transmit-protocol.md) | see how a stop always beats a late start, how a switch is kept from moving under RF, and how the two formal models prove it |
 | [Appendix A. Capability matrix](A-capability-matrix.md) | summary of the generated Hamlib 4.6.2 matrix and the radioctl rigs |
 | [Appendix B. Glossary](B-glossary.md) | terms and abbreviations |
 | [Rig support list](../RIG_SUPPORT.md), [coverage plan](../RIG_COVERAGE_PLAN.md), [volunteer testing](../VOLUNTEER_TESTING.md) | see which of Hamlib's <!--count:models-->313<!--/count--> models have a description and which are verified, what is planned, and how to test your radio with the read-only `radioctl-selftest` (it uploads its report to hams.com) |
@@ -59,7 +60,7 @@ A feature is called implemented only if this manual's author found it in the cod
 
 ## Code in this manual is checked
 
-Every Rust block in these pages is one of three things, and the test `crates/radioctld/tests/manual.rs`
+Every Rust block in these pages is one of three things, and the test `crates/radioctld/tests/integration/manual.rs`
 fails when a page disagrees with the code:
 
 - `rust example=NAME`: a verbatim copy of `crates/radioctld/examples/NAME.rs`. Cargo builds every
@@ -77,7 +78,7 @@ own depends on `radioctl-core` (and `radioctl-protocols` for the engines) direct
 ```sh
 cd daemons/radioctl
 cargo run -p radioctld --example quickstart
-cargo test -p radioctld --test manual
+cargo test -p radioctld --test integration manual::
 ```
 
 ## Editing this manual

@@ -10,7 +10,7 @@
 //! quantities by cross-multiplication, so no division or square root enters a decision except the amplitude itself.
 //! The frame's phase per sample is a wrapping `u32` accumulator step (`hz/8000` turns).
 //!
-//! Agreement with the float detector, measured in `tests/ambe_fixed_tone_detect.rs` on 449 synthetic frames (all 16
+//! Agreement with the float detector, measured in `tests/integration/ambe_fixed_tone_detect.rs` on 449 synthetic frames (all 16
 //! DTMF digits at four levels and three phases, unequal-level pairs, 200 Hz and 400-3800 Hz single tones plus
 //! off-grid frequencies at five levels, the 100/300/3900 Hz non-detections, quiet tones, noise, silence, voiced-like
 //! harmonics, a tone in noise): identical decisions on all 449 (402 detections), worst amplitude error 0.0018%,

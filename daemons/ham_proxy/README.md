@@ -20,7 +20,7 @@ hams.com member certificate (ECDSA P-256, the same proof `ham_member_certs` alre
 `hams-member-cert-possession-v1\n<audience>\n<nonce>`) is answered 200 with the callsign or 403. The proxy mints and spends the nonces (single use, 120 s);
 hams.com checks the signature against the key it recorded (`POST /ham/login/verify`, over verified TLS). Nothing secret or reusable crosses the air, no
 custom crypto is involved, and no key is derived or used for encryption. Enable with `--verify HAMS_COM_HOST:443`. Code: `src/login.rs`; tests:
-`tests/login.rs` (replay, eavesdropper, wrong key, expired challenge, wrong site).
+`tests/integration/login.rs` (replay, eavesdropper, wrong key, expired challenge, wrong site).
 ### Session integrity
 
 The ham link is not encrypted, so a captured session cookie could be replayed. A login that also sends `epk=HEX` (the browser's ephemeral P-256 public
@@ -28,7 +28,7 @@ point; the signed audience then becomes `ham-login:<site>:epk=HEX`) gets `{"call
 secret (`src/session.rs`; MAC only, never encryption). Each later request carries `X-Ham-Session`, `X-Ham-Ts`, `X-Ham-Nonce`, optional
 `X-Ham-Body-Sha256` and `X-Ham-Mac` = HMAC-SHA256 over `ham-req-v1`, method, target, host, ts, nonce, body hash (RFC 9421 in spirit, fixed headers). The
 proxy refuses (403) a bad, stale or replayed proof, and forwards `X-Ham-Callsign` to the site (client `X-Ham-*` headers are always stripped). The proxy
-relays request heads only, so the body hash is the client's declared value; body integrity on the air is the link's own MAC. Tests: `tests/session.rs`.
+relays request heads only, so the body hash is the client's declared value; body integrity on the air is the link's own MAC. Tests: `tests/integration/session.rs`.
 
 ## Types
 
@@ -55,7 +55,7 @@ never at hams.com. Deployment files: `deploy/` (systemd service, whitelist refre
 AREDN gateway, where the node's dnsmasq drops AAAA answers and answers `.ham` A queries with the gateway itself. Every upstream connection, `.ham` or not,
 only goes to an address that is not loopback, unspecified, private (RFC 1918, 100.64/10), link-local, unique-local, multicast or IPv4-mapped, so no name
 (including a rebinding answer) leads the gateway to its operator's home LAN. `--allow-private-upstream` lifts that for a lab with a local site; it is for tests only.
-Tests: `tests/resolve.rs` (an IPv4 client loads a `.ham` page integrity-only, a non-whitelisted site is refused, a private answer is never connected).
+Tests: `tests/integration/resolve.rs` (an IPv4 client loads a `.ham` page integrity-only, a non-whitelisted site is refused, a private answer is never connected).
 
 ## LAN listener for browsers (`--lan`)
 
@@ -63,8 +63,8 @@ Tests: `tests/resolve.rs` (an IPv4 client loads a `.ham` page integrity-only, a 
 is the proxy the node's PAC file (`hams-node-proxyca`) points browsers at. `CONNECT` is terminated with a leaf certificate minted from the node CA
 (name-constrained to `.ham` and the whitelist); plain `http://` is accepted and upgraded. Upstream the request is integrity-only TLS only: a `.ham` server
 directly (DANE), a whitelisted site through the site gateway. The browser leg is ordinary TLS on the member's own LAN and must never be carried over RF.
-Code: `src/lan.rs`; tests: `tests/lan.rs`.
+Code: `src/lan.rs`; tests: `tests/integration/lan.rs`.
 
 ## Callsign certificates (`--client-ca`, `--node-cert`, `--node-key`)
 
-Every ham-side party carries a callsign (HAM-0008 section 9). The listening modes require a client certificate chaining to `--client-ca`; `--lan` presents `--node-cert`/`--node-key` to the gateway and to `.ham` servers and requires theirs. The certificate needs the station (`1.3.6.1.4.1.66926.2.1`) or licensed-member (`.2.2`) policy and a callsign in the Subject (`1.3.6.1.4.1.66926.1.1`); a listener certificate (`.2.3`), a callsign-less one or none is refused in the handshake, before any request. Code: `src/callsign_cert.rs`; tests: `tests/callsign_cert.rs`.
+Every ham-side party carries a callsign (HAM-0008 section 9). The listening modes require a client certificate chaining to `--client-ca`; `--lan` presents `--node-cert`/`--node-key` to the gateway and to `.ham` servers and requires theirs. The certificate needs the station (`1.3.6.1.4.1.66926.2.1`) or licensed-member (`.2.2`) policy and a callsign in the Subject (`1.3.6.1.4.1.66926.1.1`); a listener certificate (`.2.3`), a callsign-less one or none is refused in the handshake, before any request. Code: `src/callsign_cert.rs`; tests: `tests/integration/callsign_cert.rs`.

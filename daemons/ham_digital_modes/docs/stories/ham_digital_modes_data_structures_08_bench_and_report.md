@@ -21,4 +21,4 @@ As a developer changing this code, I want the data structures in `examples/ambe_
 
 **Definition.** `struct Uart;` (unit struct, no fields).
 
-**Behaviour and concerns.** `write_str` does one volatile byte write per character, never fails (always `Ok`), does not wait for the UART and does no buffering or locking; it assumes it is the only writer, as in the single-core benchmark. It touches a fixed physical address, so it is only meaningful on the emulated machine the benchmark is built for. Test: `tests/codec2_riscv32_bench_qemu.rs`, which runs the benchmark under QEMU and reads its output.
+**Behaviour and concerns.** `write_str` does one volatile byte write per character, never fails (always `Ok`), does not wait for the UART and does no buffering or locking; it assumes it is the only writer, as in the single-core benchmark. It touches a fixed physical address, so it is only meaningful on the emulated machine the benchmark is built for. Test: `tests/integration/codec2_riscv32_bench_qemu.rs`, which runs the benchmark under QEMU and reads its output.

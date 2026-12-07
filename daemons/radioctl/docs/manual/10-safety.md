@@ -212,7 +212,7 @@ transmitter to the first client that keys it. Another client's key or Morse requ
 owner unkeys, or disconnects, which unkeys the rig. Morse claims the transmitter the same way a key does,
 so a Morse sender that disconnects unkeys the rig too. A claim is made before the rig is asked and given
 back if the rig refuses. Stopping `radioctld` always sends each rig an unkey. These behaviours are
-tested (`radioctld/tests/arbitration.rs`, `radioctl-splitter/tests/splitter.rs`), including a refused
+tested (`radioctld/tests/integration/arbitration.rs`, `radioctl-splitter/tests/splitter.rs`), including a refused
 transmit command leaving no byte on the rig's transport. The library API itself has no owner concept:
 two tasks holding handles can both key; ownership is the service's job.
 
@@ -282,6 +282,9 @@ Treat a radio under radioctl as you would treat one under any CAT program: a dum
 decision first, and independent hardware stops (a time-out, switched power) for anything unattended.
 
 ## Switching under RF
+
+The protocol that is meant to replace the process-wide lock described here, with per-switch transmit leases and a proof, is
+chapter [17](17-transmit-protocol.md). This section describes what the code does today.
 
 A station that hosts selectors or amplifier lines (`[station]` in `radioctld`) never switches one on
 purpose while a rig is keyed. A switch holds a process-wide lock for its whole duration, so keying that

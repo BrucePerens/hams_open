@@ -2,7 +2,7 @@
 
 Written 2026-12-05 from the FT8 frame facts in `FTX_CODEC_SPEC.md` and the QEX paper (Franke,
 Somerville, Taylor, July/August 2020). WSJT-X and ft8_lib were used only as test oracles
-(`tools/ftx_oracle`, `tools/ft8_lib_oracle`, `tests/reference_decode.rs`); no code was copied, and
+(`tools/ftx_oracle`, `tools/ft8_lib_oracle`, `tests/integration/reference_decode.rs`); no code was copied, and
 neither is built into this crate.
 
 ## Frame
@@ -30,10 +30,10 @@ first bit most significant). The first symbol nominally starts 0.5 s into a 15 s
 
 ## Measured
 
-- WSJT-X `ft8sim` + `jt9` fading sweep (`tests/reference_decode.rs`): we decode down to -19 dB, about half at -20 dB;
+- WSJT-X `ft8sim` + `jt9` fading sweep (`tests/integration/reference_decode.rs`): we decode down to -19 dB, about half at -20 dB;
   `jt9` decodes -20 dB too (it has coherent metrics, a-priori passes and subtraction; we have none).
 - Against ft8_lib on ft8sim AWGN slots, -8..-20 dB: every message ft8_lib decodes, we decode; we also
-  decode one at -20 dB that it does not (`tests/ft8_decode.rs`).
+  decode one at -20 dB that it does not (`tests/integration/ft8_decode.rs`).
 - Four simultaneous signals at -8..-15 dB in one slot all decode, with frequency within 2 Hz and start
   within 50 ms.
 
@@ -44,7 +44,7 @@ Field Day, telemetry, RTTY Roundup, nonstandard calls and EU VHF. `Ft8Decoder` k
 seen (`ftx::hash::Hashes`) across slots, so a hashed call resolves to `<CALL>` once that call has
 been heard; until then it shows `<...>`, as in WSJT-X. Against ft8_lib on `ft8sim` slots of every
 type at -10 dB we decode 18 messages, ft8_lib 10, and every ft8_lib message is among ours
-(`tests/ft8_decode.rs`). WSPR-in-FT8 (0.6) is not decoded.
+(`tests/integration/ft8_decode.rs`). WSPR-in-FT8 (0.6) is not decoded.
 
 ## Not yet covered
 

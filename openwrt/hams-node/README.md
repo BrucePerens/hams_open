@@ -435,7 +435,7 @@ answered `foo.ham` with 10.0.2.15; AREDN's own services kept running.
 `ham-proxy` is the static binary: `openwrt/ham-proxy/Makefile` builds it with the host's cargo (`--features vendored`) for the node's musl Rust target using the
 SDK's cross compiler (`make package/ham-proxy/compile RUST_TARGET=x86_64-unknown-linux-musl`); the SDK has no rust, and mips needs a nightly `build-std`
 toolchain. The x86-64 musl build was measured earlier (6.1 MB, 4.5 MB RSS). The `ham-proxy` Makefile itself has not been run in an SDK yet; `ham_proxy`
-and the shell script are tested (`tests/test_hams_node_web.py`, `daemons/ham_proxy/tests/resolve.rs`).
+and the shell script are tested (`tests/test_hams_node_web.py`, `daemons/ham_proxy/tests/integration/resolve.rs`).
 
 ## IPv4 pool for AREDN clients (`hams-node-pool`, separate package)
 

@@ -14,3 +14,10 @@ crate-type = ["cdylib", "staticlib"]
 
 [dependencies]
 ham_codec2 = { path = "../ham_codec2" }
+
+# Smaller dev/test builds: panics keep file:line, no full debug info. Full info: see docs (CARGO_PROFILE_DEV_DEBUG=full).
+[profile.dev]
+debug = "line-tables-only"
+
+[profile.dev.package."*"]
+debug = false

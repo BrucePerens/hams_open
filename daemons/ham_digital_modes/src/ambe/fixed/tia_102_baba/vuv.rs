@@ -18,7 +18,7 @@
 //! The comparison `D_k < Theta_k` is made on the Q30 values directly, so it differs from the float
 //! sibling only where the two are within about `2^-30` relative of each other, or through the input
 //! quantisation of `S_w` (Q10) and the harmonic amplitudes (Q16); measured agreement on real speech
-//! is stated in `tests/ambe_fixed_tia_102_baba_vuv_amplitude.rs`.
+//! is stated in `tests/integration/ambe_fixed_tia_102_baba_vuv_amplitude.rs`.
 
 use super::pitch_refinement::{
     spectrum_error_and_energy, window_dft_16384_q22, Pitch, RefinementFrame,

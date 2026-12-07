@@ -1,6 +1,6 @@
 # Story: the RISC-V firmware bench under QEMU (codec2_riscv32_bench)
 
-Bare-metal instruction-count harness for the fixed-point Codec2 3200 path on a 32-bit RISC-V core with no floating point (riscv32imc, the ESP32-C3 class), run under QEMU. See `tools/codec2_riscv32_bench/prep.sh` for the build and run recipe. It is firmware: it has no operating system, so its functions cannot be called from an ordinary unit test. They are tested by running the real firmware under QEMU (an emulator, no hardware) from `tests/codec2_riscv32_bench_qemu.rs` in the parent crate, which builds the `small` variant, runs it, and checks the output and the checksum against the host build of the same codec.
+Bare-metal instruction-count harness for the fixed-point Codec2 3200 path on a 32-bit RISC-V core with no floating point (riscv32imc, the ESP32-C3 class), run under QEMU. See `tools/codec2_riscv32_bench/prep.sh` for the build and run recipe. It is firmware: it has no operating system, so its functions cannot be called from an ordinary unit test. They are tested by running the real firmware under QEMU (an emulator, no hardware) from `tests/integration/codec2_riscv32_bench_qemu.rs` in the parent crate, which builds the `small` variant, runs it, and checks the output and the checksum against the host build of the same codec.
 
 
 ## Functions (ADR 0113 entries)

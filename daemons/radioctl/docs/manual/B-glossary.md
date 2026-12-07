@@ -37,3 +37,10 @@
 | **Unverified** | A fact never checked against a real radio. |
 | **VFO** | Variable frequency oscillator: a tuning register. Most radios have A and B. |
 | **Virtual rig** | A simulated radio generated from a description. |
+| **Cooling** | The state of a transmit lease whose radio has stopped, while the hot-switch delay runs (chapter [17](17-transmit-protocol.md)). |
+| **Epoch (off-request counter)** | A per-radio counter raised by every off request; a key request compares its snapshot with it inside the port critical section (chapter [17](17-transmit-protocol.md)). |
+| **Hot-switch delay** | The time after a carrier ends before an antenna switch may move. |
+| **Lease, transmit** | A switch owner's permission for one radio to transmit through the switch; while one is out the switch does not move (chapter [17](17-transmit-protocol.md)). |
+| **Off-only sender** | Code that can send PTT-off and never PTT-on: the watchdog, a kill switch, a sweep when the program dies. |
+| **Port critical section** | The one short lock-held step in which the radio actor checks the epoch and writes PTT-on. |
+| **Switch owner** | The one task that owns an external antenna switch and moves it only when no lease is out. |

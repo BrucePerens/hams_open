@@ -354,7 +354,7 @@ fn tables() {
     }
 }
 
-/// The small golden-vector set behind `tests/ambe_tia_102_baba_cross_validation.rs`: three chains of frames built
+/// The small golden-vector set behind `tests/integration/ambe_tia_102_baba_cross_validation.rs`: three chains of frames built
 /// from raw quantizer indices (so nothing here depends on the analysis half of the encoder), written as wire
 /// frames with a `RESET` line between chains. Feed them to an external decoder and paste its output into the test.
 fn golden(prefix: &str) {

@@ -20,3 +20,10 @@ tokio = { version = "1", features = ["rt-multi-thread", "macros", "signal"] }
 [dev-dependencies]
 # A fake radiod on loopback multicast in src/rx888/testkit.rs (the version radiod_client uses).
 socket2 = { version = "0.6", features = ["all"] }
+
+# Smaller dev/test builds: panics keep file:line, no full debug info. Full info: see docs (CARGO_PROFILE_DEV_DEBUG=full).
+[profile.dev]
+debug = "line-tables-only"
+
+[profile.dev.package."*"]
+debug = false
