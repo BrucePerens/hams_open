@@ -1,0 +1,12 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+//! Monitor for SEPLOS BMS batteries (protocol 2.0) that runs user-defined commands when the
+//! battery enters and leaves an emergency state. See [`emergency`] for the exact rules.
+
+pub mod clock;
+pub mod emergency;
+pub mod history;
+pub mod probe;
+pub mod protocol;
+pub mod sun;
+pub mod telemetry;
+pub mod web;

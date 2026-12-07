@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Battery performance</title>
+<style>
+:root { color-scheme: light dark; --fg:#1b1f24; --bg:#fff; --mute:#5b6570; --grid:#d6dbe0; --a:#1769aa; --b:#b3541e; --c:#2e7d32; --bad:#b00020; }
+@media (prefers-color-scheme: dark) { :root { --fg:#e6e9ed; --bg:#14181d; --mute:#9aa5b1; --grid:#2c333b; --a:#5aaaf0; --b:#f0a068; --c:#6cc070; --bad:#ff6b81; } }
+body { margin:0; padding:1rem; font:15px/1.4 system-ui,sans-serif; color:var(--fg); background:var(--bg); max-width:60rem; margin-inline:auto; }
+h1 { font-size:1.3rem; margin:0 0 .25rem; } h2 { font-size:1.05rem; margin:1.5rem 0 .25rem; }
+#status { color:var(--mute); } #status b { color:var(--fg); } .bad { color:var(--bad); font-weight:600; }
+nav { display:flex; gap:.5rem; margin:1rem 0; } nav button { font:inherit; padding:.35rem .9rem; border:1px solid var(--grid); background:none; color:var(--fg); border-radius:.4rem; cursor:pointer; }
+nav button[aria-pressed=true] { background:var(--fg); color:var(--bg); }
+canvas { width:100%; height:240px; display:block; } .legend { color:var(--mute); font-size:.85rem; } .legend i { display:inline-block; width:.8rem; height:.25rem; margin:0 .3rem 0 .8rem; vertical-align:middle; }
+p.note { color:var(--mute); font-size:.9rem; }
+</style>
+</head>
+<body>
+<h1>Battery performance</h1>
+<div id="status">Loading…</div>
+<nav>
+<button data-view="daily" aria-pressed="true">Daily</button>
+<button data-view="monthly" aria-pressed="false">Monthly</button>
+<button data-view="annual" aria-pressed="false">Annual</button>
+</nav>
+<div id="view"></div>
+<script>
+const $ = (s) => document.querySelector(s);
+const css = (n) => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+async function get(u) { const r = await fetch(u); if (!r.ok) throw new Error(u); return r.json(); }
+
+// Draw lines or bars. series: [{name,color,values,type}], labels: x labels, yMax fixed or auto.
+function chart(canvas, labels, series, opt = {}) {
+  const dpr = devicePixelRatio || 1, w = canvas.clientWidth, h = canvas.clientHeight;
+  canvas.width = w * dpr; canvas.height = h * dpr;
+  const g = canvas.getContext('2d'); g.scale(dpr, dpr); g.clearRect(0, 0, w, h);
+  const L = 44, R = 8, T = 8, B = 24, pw = w - L - R, ph = h - T - B, n = labels.length;
+  const all = series.flatMap(s => s.values.filter(v => v != null));
+  let lo = opt.min ?? Math.min(0, ...all), hi = opt.max ?? Math.max(1, ...all) * 1.08;
+  if (hi <= lo) hi = lo + 1;
+  const X = (i) => L + (n <= 1 ? pw / 2 : (i + 0.5) * pw / n), Y = (v) => T + ph - (v - lo) / (hi - lo) * ph;
+  g.font = '11px system-ui'; g.fillStyle = css('--mute'); g.strokeStyle = css('--grid'); g.lineWidth = 1;
+  for (let k = 0; k <= 4; k++) { const v = lo + (hi - lo) * k / 4, y = Y(v); g.beginPath(); g.moveTo(L, y); g.lineTo(w - R, y); g.stroke(); g.textAlign = 'right'; g.fillText(v.toFixed(hi > 20 ? 0 : 1), L - 4, y + 4); }
+  const step = Math.max(1, Math.ceil(n / 8)); g.textAlign = 'center';
+  labels.forEach((t, i) => { if (i % step === 0) g.fillText(t, X(i), h - 6); });
+  for (const s of series) {
+    g.strokeStyle = g.fillStyle = s.color; g.lineWidth = 2;
+    if (s.type === 'bar') { const bw = Math.max(1, pw / n * 0.7 / series.filter(q => q.type === 'bar').length); const idx = series.filter(q => q.type === 'bar').indexOf(s);
+      s.values.forEach((v, i) => { if (v == null) return; g.fillRect(X(i) - pw / n * 0.35 + idx * bw, Y(Math.max(v, 0)), bw, Y(0) - Y(Math.max(v, 0))); }); }
+    else { g.beginPath(); let pen = false; s.values.forEach((v, i) => { if (v == null) { pen = false; return; } pen ? g.lineTo(X(i), Y(v)) : g.moveTo(X(i), Y(v)); pen = true; }); g.stroke(); }
+  }
+}
+function legend(items) { return '<div class="legend">' + items.map(([c, t]) => `<i style="background:${css(c)}"></i>${t}`).join('') + '</div>'; }
+function section(title, id, note, items) { return `<h2>${title}</h2>${legend(items)}<canvas id="${id}" role="img" aria-label="${title}"></canvas>${note ? `<p class="note">${note}</p>` : ''}`; }
+const MON = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+
+const views = {
+  async daily() {
+    const [recent, days] = await Promise.all([get('/api/recent'), get('/api/daily')]);
+    $('#view').innerHTML =
+      section('Last 48 hours: state of charge (%) and current (A)', 'c1', 'Current is positive while charging. Samples every five minutes.', [['--a', 'State of charge %'], ['--b', 'Current A']]) +
+      section('Last 90 days: lowest and highest state of charge (%)', 'c2', '', [['--b', 'Lowest %'], ['--a', 'Highest %']]) +
+      section('Last 90 days: amp-hours in and out per day', 'c3', 'Winter days put fewer amp-hours in; watch the gap close or reverse.', [['--c', 'Ah in'], ['--b', 'Ah out']]);
+    const t = (u) => new Date(u * 1000).toLocaleString([], { weekday: 'short', hour: '2-digit', minute: '2-digit' });
+    chart($('#c1'), recent.map(r => t(r[0])), [{ color: css('--a'), values: recent.map(r => r[1]) }, { color: css('--b'), values: recent.map(r => r[2]) }], { min: Math.min(0, ...recent.map(r => r[2])), max: 100 });
+    chart($('#c2'), days.map(d => d.date.slice(5)), [{ color: css('--b'), values: days.map(d => d.min_soc) }, { color: css('--a'), values: days.map(d => d.max_soc) }], { min: 0, max: 100 });
+    chart($('#c3'), days.map(d => d.date.slice(5)), [{ type: 'bar', color: css('--c'), values: days.map(d => d.ah_in) }, { type: 'bar', color: css('--b'), values: days.map(d => d.ah_out) }]);
+  },
+  async monthly() {
+    const m = await get('/api/monthly');
+    $('#view').innerHTML =
+      section('Average amp-hours in and out per day, by month', 'c1', 'When the green bars fall below the orange ones, the battery is being drawn down faster than the sun refills it.', [['--c', 'Ah in per day'], ['--b', 'Ah out per day']]) +
+      section('Lowest and average daily-minimum state of charge (%), by month', 'c2', '', [['--b', 'Lowest %'], ['--a', 'Average daily minimum %']]) +
+      section('Hours in emergency, by month', 'c3', '', [['--bad', 'Hours']]);
+    const L = m.map(p => p.label);
+    chart($('#c1'), L, [{ type: 'bar', color: css('--c'), values: m.map(p => p.avg_ah_in) }, { type: 'bar', color: css('--b'), values: m.map(p => p.avg_ah_out) }]);
+    chart($('#c2'), L, [{ color: css('--b'), values: m.map(p => p.min_soc) }, { color: css('--a'), values: m.map(p => p.avg_min_soc) }], { min: 0, max: 100 });
+    chart($('#c3'), L, [{ type: 'bar', color: css('--bad'), values: m.map(p => p.emergency_hours) }]);
+  },
+  async annual() {
+    const [y, s] = await Promise.all([get('/api/yearly'), get('/api/seasonal')]);
+    $('#view').innerHTML =
+      section('Typical year: average amp-hours in and out per day, by calendar month', 'c1', 'Every year of history averaged together. This is where the winter shortfall shows.', [['--c', 'Ah in per day'], ['--b', 'Ah out per day']]) +
+      section('Typical year: average daily-minimum state of charge (%)', 'c2', '', [['--a', 'Average daily minimum %']]) +
+      section('Each year: average amp-hours in and out per day', 'c3', 'A year that is only partly recorded is averaged over the days it has.', [['--c', 'Ah in per day'], ['--b', 'Ah out per day']]);
+    const L = s.map(p => MON[+p.label - 1]);
+    chart($('#c1'), L, [{ type: 'bar', color: css('--c'), values: s.map(p => p.avg_ah_in) }, { type: 'bar', color: css('--b'), values: s.map(p => p.avg_ah_out) }]);
+    chart($('#c2'), L, [{ color: css('--a'), values: s.map(p => p.avg_min_soc) }], { min: 0, max: 100 });
+    chart($('#c3'), y.map(p => p.label), [{ type: 'bar', color: css('--c'), values: y.map(p => p.avg_ah_in) }, { type: 'bar', color: css('--b'), values: y.map(p => p.avg_ah_out) }]);
+  },
+};
+let current = 'daily';
+async function show(v) {
+  current = v; document.querySelectorAll('nav button').forEach(b => b.setAttribute('aria-pressed', b.dataset.view === v));
+  try { await views[v](); } catch (e) { $('#view').textContent = 'No data yet.'; }
+}
+async function status() {
+  try {
+    const s = await get('/api/status');
+    if (!s) { $('#status').textContent = 'No reading yet.'; return; }
+    const age = Math.max(0, Math.round(Date.now() / 1000 - s.unix));
+    $('#status').innerHTML = `<b>${s.soc.toFixed(1)}%</b> · ${s.current.toFixed(1)} A · ${s.voltage.toFixed(1)} V · ` +
+      (s.emergency ? '<span class="bad">EMERGENCY</span>' : 'normal') + (s.clock_trusted ? '' : ' · <span class="bad">clock not trusted</span>') + ` · updated ${age} s ago`;
+  } catch (e) { $('#status').textContent = 'Monitor not responding.'; }
+}
+document.querySelectorAll('nav button').forEach(b => b.onclick = () => show(b.dataset.view));
+addEventListener('resize', () => show(current));
+status(); show('daily'); setInterval(status, 15000); setInterval(() => show(current), 300000);
+</script>
+</body>
+</html>

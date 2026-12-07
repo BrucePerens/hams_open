@@ -1,0 +1,116 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+//! Decoding of the SEPLOS telemetry (`TELEMETRY_GET`) INFO field.
+
+use crate::protocol::{self, ProtocolError};
+use std::io::{Read, Write};
+
+/// The battery values the emergency logic needs.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Telemetry {
+    /// Pack current in amps; positive while charging, negative while discharging.
+    pub current_amps: f32,
+    /// Total pack voltage in volts.
+    pub voltage: f32,
+    /// State of charge, 0.0 to 100.0 percent.
+    pub state_of_charge: f32,
+}
+
+/// Cursor over the ASCII-hex INFO field.
+struct Reader<'a> {
+    data: &'a [u8],
+    pos: usize,
+}
+
+impl Reader<'_> {
+    fn take(&mut self, n: usize) -> Result<&[u8], ProtocolError> {
+        let s = self.data.get(self.pos..self.pos + n).ok_or(ProtocolError::Truncated)?;
+        self.pos += n;
+        Ok(s)
+    }
+    fn u8(&mut self) -> Result<u8, ProtocolError> {
+        protocol::hex2(self.take(2)?)
+    }
+    fn u16(&mut self) -> Result<u16, ProtocolError> {
+        protocol::hex4(self.take(4)?)
+    }
+}
+
+/// Parse the INFO field of a telemetry reply.
+///
+/// Layout (ASCII hex): data flag(2) command group(2) cell count(2) cells(4 each) temperature count(2)
+/// temperatures(4 each) current(4, signed, 10 mA) voltage(4, 10 mV) residual capacity(4) custom
+/// field count(2) battery capacity(4) state of charge(4, 0.1 %) ...
+pub fn parse(info: &[u8]) -> Result<Telemetry, ProtocolError> {
+    let mut r = Reader { data: info, pos: 0 };
+    r.take(4)?; // data flag, command group
+    let cells = usize::from(r.u8()?);
+    r.take(cells * 4)?;
+    let temps = usize::from(r.u8()?);
+    r.take(temps * 4)?;
+    // Two's-complement 16-bit, in units of 10 mA.
+    let current = f32::from(r.u16()? as i16) / 100.0;
+    let voltage = f32::from(r.u16()?) / 100.0;
+    r.u16()?; // residual capacity
+    r.u8()?; // number of custom fields
+    r.u16()?; // battery capacity
+    let soc = f32::from(r.u16()?) / 10.0;
+    Ok(Telemetry { current_amps: current, voltage, state_of_charge: soc })
+}
+
+/// Ask the BMS at `address` for pack `pack` and decode the answer.
+pub fn read<P: Read + Write>(port: &mut P, address: u8, pack: u8) -> Result<Telemetry, ProtocolError> {
+    let mut pack_info = Vec::with_capacity(2);
+    const HEX: &[u8; 16] = b"0123456789ABCDEF";
+    pack_info.push(HEX[usize::from(pack >> 4)]);
+    pack_info.push(HEX[usize::from(pack & 0xf)]);
+    let request = protocol::encode_request(address, protocol::CMD_TELEMETRY_GET, &pack_info);
+    parse(&protocol::exchange(port, &request)?)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn h4(v: u16) -> String {
+        format!("{v:04X}")
+    }
+
+    fn sample(current: u16, soc_tenths: u16) -> Vec<u8> {
+        let mut s = String::from("0001"); // data flag + command group
+        s.push_str("10"); // 16 cells
+        for _ in 0..16 {
+            s.push_str(&h4(3300));
+        }
+        s.push_str("06");
+        for _ in 0..6 {
+            s.push_str(&h4(2981));
+        }
+        s.push_str(&h4(current));
+        s.push_str(&h4(5280)); // 52.80 V
+        s.push_str(&h4(10000)); // residual 100.00 Ah
+        s.push_str("04");
+        s.push_str(&h4(10000));
+        s.push_str(&h4(soc_tenths));
+        s.push_str(&h4(10000));
+        s.into_bytes()
+    }
+
+    #[test]
+    fn charging_current_is_positive() {
+        let t = parse(&sample(1250, 655)).ok();
+        let t = t.map(|t| (t.current_amps, t.voltage, t.state_of_charge));
+        assert_eq!(t, Some((12.5, 52.8, 65.5)));
+    }
+
+    #[test]
+    fn discharging_current_is_negative_twos_complement() {
+        // -3.00 A is 0xFED4 as a 16-bit two's-complement count of 10 mA.
+        let t = parse(&sample(0xFED4, 200)).ok();
+        assert_eq!(t.map(|t| t.current_amps), Some(-3.0));
+    }
+
+    #[test]
+    fn short_info_is_rejected() {
+        assert!(matches!(parse(b"0001"), Err(ProtocolError::Truncated)));
+    }
+}
