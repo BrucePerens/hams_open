@@ -1,4 +1,6 @@
 #!/bin/sh
 # SPDX-License-Identifier: AGPL-3.0-or-later
-# seplos_rs hook: emergency_end. Calls the Hamlink emergency script (opt-in --test timer not used: the emergency must persist).
-exec /usr/local/sbin/hams-emergency-end
+# seplos_rs hook: emergency_end. Leaves emergency mode, then ends the pager maintenance window if that succeeded.
+/usr/local/sbin/hams-emergency-end || exit $?
+/usr/local/bin/pager-duty maintenance end || logger -t seplos_rs-hook -p daemon.warning "emergency_end: pager-duty maintenance end failed"
+exit 0
