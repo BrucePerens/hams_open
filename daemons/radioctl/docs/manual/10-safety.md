@@ -283,6 +283,9 @@ decision first, and independent hardware stops (a time-out, switched power) for 
 
 ## Switching under RF
 
+The protocol that is meant to replace the process-wide lock described here, with per-switch transmit leases and a proof, is
+chapter [17](17-transmit-protocol.md). This section describes what the code does today.
+
 A station that hosts selectors or amplifier lines (`[station]` in `radioctld`) never switches one on
 purpose while a rig is keyed. A switch holds a process-wide lock for its whole duration, so keying that
 goes through radioctl (PTT, CW from any client) waits until the switch is done, and the switch waits for

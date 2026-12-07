@@ -88,4 +88,9 @@ fixed and kept as a record); item 5 waits for a bench. The manual fixes none of 
     (bulk endpoint 0x82, sample-rate bitstream choice) belongs to the shared-receiver service
     (`radiod`), which this board feeds; radioctl stops at control.
 
+12. **The transmit protocol of chapter [17](17-transmit-protocol.md) is not in the code yet.** Its two formal models are written and
+    checked (`models/tx_protocol/`); the radio actor with the port critical section and the switch owner with transmit leases are
+    planned. Until then the transmit gate, the unkey queue and the process-wide `tx_switch` lock of chapter 10 are what protects
+    a switch.
+
 Update this chapter whenever one of these changes.
