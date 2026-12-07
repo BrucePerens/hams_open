@@ -79,6 +79,15 @@ class FwTests(unittest.TestCase):
             self.assertIn(want, lines)
         self.assertFalse(any(ln.startswith("set firewall.hams_in_bgp") for ln in lines), "never toward the tunnel zone")
 
+    def test_zones_match_both_netifd_and_device_names(self):
+        # fw4 zone `network` takes netifd names, `device` takes device names; the lists hold either, so each name goes in both.
+        env = Env(self)
+        lines = env.run(SBIN / "hams-node-fw", "render").stdout.splitlines()
+        for sec, name in (("hams_rf_zone", "rf0"), ("hams_zone", "wg-hams")):
+            if "add_list firewall.%s.network=%s" % (sec, name) in lines:
+                self.assertIn("add_list firewall.%s.device=%s" % (sec, name), lines)
+        self.assertTrue([x for x in lines if x.startswith("add_list firewall.hams_rf_zone.device=")])
+
     def test_no_open_ports_means_no_rules(self):
         lines = Env(self, open="").run(SBIN / "hams-node-fw", "render").stdout.splitlines()
         self.assertEqual([ln for ln in lines if "=rule" in ln and "hams_in_" in ln], [])
