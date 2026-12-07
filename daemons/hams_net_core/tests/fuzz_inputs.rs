@@ -423,13 +423,7 @@ fn delta(from: u64, seq: u64) -> String {
 fn deprecation_documents_fuzz_never_panic_and_unsigned_ones_change_nothing() {
     let mut r = Rng(0xDE9);
     let c = Sig(Fake::default());
-    let seeds = [
-        full(3),
-        delta(3, 4),
-        full(0),
-        delta(0, 0),
-        full(u64::MAX),
-    ];
+    let seeds = [full(3), delta(3, 4), full(0), delta(0, 0), full(u64::MAX)];
     let refs: Vec<&str> = seeds.iter().map(String::as_str).collect();
     let mut l = dep_list(&c);
     for _ in 0..ROUNDS {
