@@ -44,6 +44,7 @@ class Website(models.Model):
             return
         posts = env_svc["blog.post"].search(
             [("blog_id", "in", owned_blogs.ids), ("is_published", "=", True)],
+            order="write_date desc, id desc",
             limit=SITEMAP_POSTS_MAX,
         )
         listed = set()
