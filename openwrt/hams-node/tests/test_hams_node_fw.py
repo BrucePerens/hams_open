@@ -200,7 +200,10 @@ class RemoveTests(unittest.TestCase):
         env = Env(self)
         self.assertEqual(env.run(SBIN / "hams-node-fw", "ensure", "-r", "wlan0-mesh").returncode, 0)
         self.assertEqual(env.run(SBIN / "hams-node-fw", "ensure", "wg-hams").returncode, 0)
-        self.assertEqual(env.read("nftcalls"), ['add element inet hams_boundary rf_ifaces { "wlan0-mesh" }'])
+        self.assertEqual(
+            env.read("nftcalls"),
+            ['add element inet hams_boundary rf_ifaces { "wlan0-mesh" }', 'add element inet hams_inspect rf_ifaces { "wlan0-mesh" }'],
+        )
 
     def test_a_radio_the_member_listed_joins_the_live_boundary_set_too(self):
         # rf0 is already in hams_node_fw.main.rf_iface (the member's one setting); `hams-node-rf scan` runs ensure -r on it at boot and on
@@ -208,7 +211,10 @@ class RemoveTests(unittest.TestCase):
         env = Env(self)
         self.assertEqual(env.run(SBIN / "hams-node-fw", "ensure", "-r", "rf0").returncode, 0)
         self.assertEqual(env.read("addlist"), [])
-        self.assertEqual(env.read("nftcalls"), ['add element inet hams_boundary rf_ifaces { "rf0" }'])
+        self.assertEqual(
+            env.read("nftcalls"),
+            ['add element inet hams_boundary rf_ifaces { "rf0" }', 'add element inet hams_inspect rf_ifaces { "rf0" }'],
+        )
 
     def test_the_encrypted_port_list_is_the_boundarys_list(self):
         # QUIC and DoQ (udp 443, 853) are encrypted too: the boundary drops them toward RF, so this firewall must never open them toward RF either

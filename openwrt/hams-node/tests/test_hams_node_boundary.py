@@ -4,6 +4,7 @@ image has no nfnetlink_log), and the init script replaces the table with it at b
 
 import os
 import pathlib
+import re
 import subprocess
 import sys
 import tempfile
@@ -51,7 +52,33 @@ class BoundaryLoaderTests(unittest.TestCase):
     def test_start_adds_every_known_radio_to_the_rf_interface_set(self):
         result, log = self.run_fn("start", HAMS_TEST_RF="wlan0-mesh wlan1-mesh")
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertEqual(log[2:], ['nft add element inet hams_boundary rf_ifaces { "wlan0-mesh" }', 'nft add element inet hams_boundary rf_ifaces { "wlan1-mesh" }'])
+        self.assertEqual(
+            log[2:],
+            [
+                'nft add element inet hams_boundary rf_ifaces { "wlan0-mesh" }',
+                'nft add element inet hams_inspect rf_ifaces { "wlan0-mesh" }',
+                'nft add element inet hams_boundary rf_ifaces { "wlan1-mesh" }',
+                'nft add element inet hams_inspect rf_ifaces { "wlan1-mesh" }',
+            ],
+        )
+
+    def test_the_boundary_and_inspector_sets_of_rf_interfaces_always_get_the_same_radios(self):
+        # HAM-0023: the inspector reads only flows on the radios the boundary guards; a radio in one set and not the other is a flow unseen
+        result, log = self.run_fn("start", HAMS_TEST_RF="a0 b0 c0")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        adds = {}
+        for line in log:
+            m = re.match(r"nft add element inet (hams_\w+) rf_ifaces \{ \"(\S+)\" \}", line)
+            if m:
+                adds.setdefault(m.group(1), []).append(m.group(2))
+        self.assertEqual(adds["hams_boundary"], ["a0", "b0", "c0"])
+        self.assertEqual(adds["hams_inspect"], adds["hams_boundary"])
+
+    def test_both_shipped_tables_declare_the_set_the_same_way(self):
+        inspect = (HERE.parents[2] / "daemons" / "hams_flow_inspect" / "hams_inspect.nft").read_text()
+        decl = re.compile(r"set rf_ifaces \{\s*type ifname;")
+        self.assertRegex(inspect, decl)
+        self.assertRegex(RULES.read_text(), decl)
 
     def test_start_adds_the_nodes_prefix_to_the_set_held_to_the_allow_list(self):
         result, log = self.run_fn("start", HAMS_TEST_P60="2001:db8:ab40:10::/60")
