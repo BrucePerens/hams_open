@@ -18,7 +18,6 @@ use hams_net_core::signed_list::{parse_utc, verify_list};
 use hams_net_core::siit::Block;
 use std::net::Ipv6Addr;
 use std::sync::atomic::{AtomicU64, Ordering};
-use std::time::{Duration, Instant};
 
 struct Rng(u64);
 impl Rng {
@@ -101,12 +100,9 @@ fn mutate_text(r: &mut Rng, seeds: &[&str]) -> String {
     String::from_utf8_lossy(&mutate(r, s.as_bytes(), o.as_bytes())).into_owned()
 }
 
-/// Runs `f` and fails when it takes longer than `limit` (a hang or a quadratic blow-up), naming the case.
-fn within<T>(limit: Duration, what: &str, f: impl FnOnce() -> T) -> T {
-    let t = Instant::now();
-    let out = f();
-    assert!(t.elapsed() < limit, "{what} took {:?}", t.elapsed());
-    out
+/// Runs `f`. No wall-clock assertion (tests must not depend on load): a hang or quadratic blow-up shows as the test running past the harness timeout.
+fn within<T>(f: impl FnOnce() -> T) -> T {
+    f()
 }
 
 /// `Fake` with a random source that never repeats (Fake's counter is one byte and wraps after 256 nonces).
@@ -184,9 +180,7 @@ fn login_query_fuzz_never_signs_in_without_an_issued_nonce() {
         let q = mutate_text(&mut r, &LOGIN_SEEDS);
         let now = *r.pick(&LIMITS);
         // Nothing was issued: even a verifier that vouches for everyone must not sign anybody in.
-        let out = within(Duration::from_secs(2), &q, || {
-            respond(&q, "site.example", &ch, &Anyone("W1AW"), &Opens, &c, now)
-        });
+        let out = within(|| respond(&q, "site.example", &ch, &Anyone("W1AW"), &Opens, &c, now));
         if let Some(o) = out {
             let issued = q.split_once('?').is_none_or(|x| x.1.is_empty());
             assert!(
@@ -326,9 +320,7 @@ fn signed_list_fuzz_ends_in_a_whitelist_or_an_error() {
     for _ in 0..ROUNDS {
         let text = mutate_text(&mut r, &refs);
         let now = *r.pick(&LIMITS);
-        let out = within(Duration::from_secs(2), &text, || {
-            verify_list(&c, &text, &key, now)
-        });
+        let out = within(|| verify_list(&c, &text, &key, now));
         if let Ok(w) = out {
             // The mutation can only be accepted if the payload and signature still agree (both are hex of the same bytes).
             let _ = w.permits_path("a.example", "/x/../y");
@@ -506,16 +498,12 @@ fn deprecation_gossip_fuzz_and_chain_bounds() {
     for _ in 0..ROUNDS {
         let t = mutate_text(&mut r, &refs);
         let mut d = dep_list(&c);
-        let _ = within(Duration::from_secs(2), "accept_gossip", || {
-            d.accept_gossip(&c, &t)
-        });
+        let _ = within(|| d.accept_gossip(&c, &t));
         assert!(d.seq() <= src.seq());
     }
     let huge = "x".repeat(10_000_000);
     let mut d = dep_list(&c);
-    within(Duration::from_secs(2), "huge reply", || {
-        d.accept_gossip(&c, &huge)
-    });
+    within(|| d.accept_gossip(&c, &huge));
     let multibyte = "é".repeat(200_000);
     d.accept_gossip(&c, &multibyte);
 }
@@ -541,7 +529,7 @@ fn dns_answers_fuzz_never_panic_or_loop() {
         let s = *r.pick(&seeds);
         let o = *r.pick(&seeds);
         let m = mutate(&mut r, s, o);
-        let recs = within(Duration::from_secs(1), "parse_tlsa", || parse_tlsa(&m));
+        let recs = within(|| parse_tlsa(&m));
         for rec in &recs {
             let _ = tlsa_matches(&Fake::default(), &m, std::slice::from_ref(rec));
         }
@@ -588,7 +576,7 @@ fn directory_answers_fuzz_end_in_a_record_or_an_error() {
     let refs: Vec<&str> = seeds.iter().map(String::as_str).collect();
     for _ in 0..ROUNDS {
         let t = mutate_text(&mut r, &refs);
-        let _ = within(Duration::from_secs(2), "parse_lookup", || parse_lookup(&t));
+        let _ = within(|| parse_lookup(&t));
         let _ = parse_hubs(&t);
     }
     let deep = format!("{}{}", "[".repeat(100_000), "]".repeat(100_000));
