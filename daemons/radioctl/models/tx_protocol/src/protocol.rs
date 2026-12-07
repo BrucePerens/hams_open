@@ -367,6 +367,7 @@ fn off_in_net(net: &BTreeSet<Msg>, r: u8) -> bool {
         .any(|m| matches!(m, Msg::Off { r: x, .. } if *x == r))
 }
 
+// [@ANCHOR: radioctl_models_i1_ok]
 /// I1 for radio `r`: a carrier that an off request made after its key request must end has that off owed.
 fn i1_ok(s: &St, r: usize) -> bool {
     let d = &s.rd[r];
@@ -384,6 +385,7 @@ impl Model for Proto {
     type State = St;
     type Action = Ev;
 
+    // [@ANCHOR: radioctl_models_init_states]
     fn init_states(&self) -> Vec<St> {
         let c = &self.cfg;
         let rd = (0..c.radios)
@@ -435,6 +437,7 @@ impl Model for Proto {
         }]
     }
 
+    // [@ANCHOR: radioctl_models_actions]
     fn actions(&self, s: &St, out: &mut Vec<Ev>) {
         let c = &self.cfg;
         for (i, d) in s.rd.iter().enumerate() {
@@ -595,6 +598,7 @@ impl Model for Proto {
         }
     }
 
+    // [@ANCHOR: radioctl_models_next_state]
     fn next_state(&self, last: &St, ev: Ev) -> Option<St> {
         let c = &self.cfg;
         let mut s = last.clone();
@@ -1031,6 +1035,7 @@ impl Model for Proto {
 }
 
 impl Proto {
+    // [@ANCHOR: radioctl_models_tick_allowed]
     /// Time may pass unless something that must be prompt is overdue.
     fn tick_allowed(&self, s: &St) -> bool {
         let c = &self.cfg;
@@ -1074,6 +1079,7 @@ pub struct Recovery {
 }
 
 /// Deadlock freedom: explores every reachable state and checks that each can reach a settled state by protocol events alone.
+// [@ANCHOR: radioctl_models_recovery]
 pub fn recovery(model: &Proto) -> Recovery {
     use std::collections::HashMap;
     let mut ids: HashMap<St, u32> = HashMap::new();

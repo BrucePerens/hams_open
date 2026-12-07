@@ -17,12 +17,14 @@ fn the_design_holds_with_one_off_sender() {
 }
 
 #[test]
+// Tests [@ANCHOR: radioctl_models_check_bounded]
 fn the_design_holds_with_two_off_senders_up_to_three_preemptions() {
     let runs = check_bounded(Variant::Correct, 2, Some(3));
     eprintln!("two off senders: {runs} interleavings explored (preemption bound 3)");
 }
 
 #[test]
+// Tests [@ANCHOR: radioctl_models_check_later_key_may_key]
 fn a_key_submitted_after_the_off_request_may_key() {
     check_later_key_may_key();
 }

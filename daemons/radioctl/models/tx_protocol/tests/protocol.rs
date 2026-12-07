@@ -45,6 +45,7 @@ const I3: &str = "I3: no PTT-on while the switch moves or settles";
 const I4: &str = "I4: the carrier never outlives w + c";
 
 #[test]
+// Tests [@ANCHOR: radioctl_models_init_states] [@ANCHOR: radioctl_models_actions] [@ANCHOR: radioctl_models_next_state] [@ANCHOR: radioctl_models_tick_allowed] [@ANCHOR: radioctl_models_i1_ok]
 fn the_design_holds_i1_to_i4() {
     let c = run(Cfg::design());
     report("design", &c);
@@ -66,6 +67,7 @@ fn so2r_never_wedges() {
 }
 
 #[test]
+// Tests [@ANCHOR: radioctl_models_recovery]
 fn the_design_never_wedges() {
     let r = recovery(&Proto::new(Cfg::recovery()));
     eprintln!("design recovery: {} states, {} stuck", r.states, r.stuck);

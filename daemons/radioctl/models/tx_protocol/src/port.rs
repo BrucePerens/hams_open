@@ -43,6 +43,7 @@ pub fn check(variant: Variant, off_senders: usize) -> usize {
     check_bounded(variant, off_senders, None)
 }
 
+// [@ANCHOR: radioctl_models_check_bounded]
 /// Like [`check`], but loom explores only schedules with at most `preemption_bound` forced thread switches (loom's own advice for
 /// models with three or more threads: a bound of 3 finds practically every ordering bug). `None` is exhaustive.
 pub fn check_bounded(
@@ -130,6 +131,7 @@ pub fn check_bounded(
     runs.load(std::sync::atomic::Ordering::Relaxed)
 }
 
+// [@ANCHOR: radioctl_models_check_later_key_may_key]
 /// A key request submitted AFTER the off request is a new request: it may key. (Proves the check is not "never key after any off".)
 pub fn check_later_key_may_key() {
     loom::model(|| {
