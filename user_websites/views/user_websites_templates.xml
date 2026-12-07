@@ -344,7 +344,7 @@
                     <t t-foreach="posts" t-as="post">
                         <div class="card mb-4 shadow-sm border-0">
                             <div class="card-body">
-                                <h3 class="card-title fw-bold" t-out="post.name"/>
+                                <h3 class="card-title fw-bold" t-out="post.name_html or post.name"/>
                                 <p class="text-muted" t-if="post.subtitle" t-out="post.subtitle"/>
                                 <span t-if="is_owner and not post.is_published" class="badge bg-warning text-dark ms-1">Draft</span>
                                 <a t-att-href="post.website_url" class="btn btn-outline-primary mt-2">Read Post</a>
@@ -384,8 +384,14 @@
                         <form t-attf-action="/blog_post/edit/submit/#{post.id}" method="post" id="blog_post_edit_form" class="uw-editor-form">
                             <input type="hidden" name="csrf_token" t-att-value="request.csrf_token()"/>
                             <div class="mb-3">
-                                <label for="name" class="form-label fw-bold">Title</label>
-                                <input type="text" class="form-control" id="name" name="name" required="1" maxlength="120" t-att-value="post.name if form_name is None else form_name"/>
+                                <t t-call="user_websites.headline_editor">
+                                    <t t-set="he_id" t-value="'name'"/>
+                                    <t t-set="he_name" t-value="'name'"/>
+                                    <t t-set="he_html_name" t-value="'name_html'"/>
+                                    <t t-set="he_label" t-value="'Title'"/>
+                                    <t t-set="he_text" t-value="post.name if form_name is None else form_name"/>
+                                    <t t-set="he_html" t-value="post.name_html if form_html is None else form_html"/>
+                                </t>
                             </div>
                             <t t-call="user_websites.rich_editor">
                                 <t t-set="editor_name" t-value="'content'"/>
@@ -405,6 +411,24 @@
                 </div>
             </div>
         </t>
+    </template>
+
+    <template id="headline_editor" name="One-line headline editor (bold, italic)">
+        <!-- audit-ignore-view: Tested by [@ANCHOR: test_blog_post_edit_title_keeps_bold_italic] -->
+        <!-- [@ANCHOR: user_websites:UX_HEADLINE_EDITOR]
+             A plain text field that static/src/js/headline_editor.js swaps for a one-line editable box with Bold and Italic
+             buttons. Without script the plain field still works. The server cleans the markup (sanitize_headline).
+             he_id, he_name, he_html_name, he_label, he_text, he_html and (optional) he_maxlength come from the calling template. -->
+        <div class="uw-headline-editor" data-uw-headline="1">
+            <label t-att-for="he_id" class="form-label fw-bold" t-out="he_label"/>
+            <div class="input-group">
+                <input type="text" class="form-control" t-att-id="he_id" t-att-name="he_name" required="1" t-att-maxlength="he_maxlength or 120" t-att-value="he_text"/>
+                <div class="form-control d-none" contenteditable="true" role="textbox" aria-label="Headline" data-uw-he-area="1" style="overflow:hidden;white-space:nowrap;"/>
+                <button type="button" class="btn btn-outline-secondary d-none" data-uw-he-cmd="bold" title="Bold (Ctrl+B)" aria-label="Bold"><i class="fa fa-bold" aria-hidden="true"/></button>
+                <button type="button" class="btn btn-outline-secondary d-none" data-uw-he-cmd="italic" title="Italic (Ctrl+I)" aria-label="Italic"><i class="fa fa-italic" aria-hidden="true"/></button>
+            </div>
+            <input type="hidden" t-att-name="he_html_name" t-att-value="he_html or ''" data-uw-he-html="1"/>
+        </div>
     </template>
 
     <template id="rich_editor" name="Member Site Rich Text Editor">

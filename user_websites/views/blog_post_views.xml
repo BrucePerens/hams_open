@@ -35,7 +35,7 @@
         <xpath expr="//div[@id='title']" position="replace">
             <div id="title" class="blog_header container pt-4" t-ignore="True">
                 <div class="o_wblog_post_title">
-                    <h1 t-field="blog_post.name" class="o_wblog_post_name" data-oe-expression="blog_post.name" t-att-data-blog-id="blog_post.id" placeholder="Blog Post Title"/>
+                    <h1 t-field="blog_post.name" t-options="{'widget': 'headline'}" class="o_wblog_post_name" data-oe-expression="blog_post.name" t-att-data-blog-id="blog_post.id" placeholder="Blog Post Title"/>
                     <div t-field="blog_post.subtitle" class="o_wblog_post_subtitle" placeholder="Subtitle"/>
                 </div>
             </div>
@@ -46,6 +46,15 @@
                 Next post:
                 <a t-att-href="'/blog/' + slug(next_post.blog_id) + '/' + slug(next_post)" t-out="next_post.name"/>
             </p>
+        </xpath>
+    </template>
+
+    <!-- Index cards show the headline with its bold and italic (page, title tag, feeds and search keep the plain name). -->
+    <template id="blog_index_rich_headline" inherit_id="website_blog.post_heading" priority="20" name="Blog index headline with bold and italic">
+        <!-- audit-ignore-view: Tested by [@ANCHOR: test_headline_widget_renders_rich_title] -->
+        <!-- audit-ignore-xpath: Tested by [@ANCHOR: test_headline_widget_renders_rich_title] -->
+        <xpath expr="//a[@t-field='blog_post.name']" position="attributes">
+            <attribute name="t-options">{'widget': 'headline'}</attribute>
         </xpath>
     </template>
 
