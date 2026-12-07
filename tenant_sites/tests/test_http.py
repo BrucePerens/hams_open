@@ -186,6 +186,31 @@ class TestTenantSitesHttp(HamsHttpCase):
         self.assertEqual(len(self.env["blog.blog"].search([("id", "in", [self.tenant_blog.id, self.shared_blog.id])])), 2)
         self.assertEqual(self.get(self.shared_post.website_url, MAIN).status_code, 200)
 
+    # [@ANCHOR: tenant_sites:COMM_test_scoped_tags]
+    def test_a_blog_tag_of_another_website_is_not_known_on_a_tenant_host(self):
+        # Tests [@ANCHOR: tenant_sites:COMM_scoped_tags]
+        # Tests [@ANCHOR: tenant_sites:COMM_scoped_tag_exists]
+        # Tests [@ANCHOR: tenant_sites:COMM_scoped_tag_search]
+        # Tests [@ANCHOR: tenant_sites_scoped_content_blog_tag]
+        # Odoo answers /blog/tag/<anything>-<id> with a redirect to the tag's real slug, so any tag id gave away the
+        # name of a tag used only on the main site (the tag URL must name a blog: with one blog Odoo
+        # redirects /blog/tag/... to it first).
+        env = self.env
+        main_tag = env["blog.tag"].create({"name": "MainOnlyTag"})
+        own_tag = env["blog.tag"].create({"name": "TenantOwnTag"})
+        self.main_post.tag_ids = main_tag
+        self.tenant_post.tag_ids = own_tag
+        tenant_blog_path = f"/blog/{env['ir.http']._slug(self.tenant_blog)}"
+        refused = self.get(f"{tenant_blog_path}/tag/x-{main_tag.id}", TENANT)
+        self.assertNotIn("mainonlytag", refused.headers.get("Location", "").lower())
+        self.assertNotIn("MainOnlyTag", refused.text)
+        own = self.get(f"{tenant_blog_path}/tag/x-{own_tag.id}", TENANT)
+        self.assertIn("tenantowntag", own.headers.get("Location", "").lower())
+        self.assertEqual(self.get(tenant_blog_path, TENANT).status_code, 200)
+        self.assertEqual(len(env["blog.tag"].search([("id", "in", [main_tag.id, own_tag.id])])), 2)
+        main_response = self.get(f"/blog/{env['ir.http']._slug(self.main_blog)}/tag/x-{main_tag.id}", MAIN)
+        self.assertIn("mainonlytag", main_response.headers.get("Location", "").lower())
+
     def test_the_backend_and_login_do_not_exist_on_a_tenant_host(self):
         paths = ["/odoo", "/odoo/action-1", "/jsonrpc", "/xmlrpc/2/common", "/xmlrpc/2/object",
                  "/json/2/res.users", "/websocket", "/longpolling/poll", "/website/info", "/website/force/1",
