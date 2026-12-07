@@ -21,6 +21,11 @@ interface with a peer, and check that `hams-node-enroll unenroll` revokes at the
 Not exercised: a live route-server session (no /40 yet),
 Jool SIIT itself (stand-ins), real enrolment, WireGuard peers. Tests: `python3 -m unittest discover -s openwrt/image/tests`.
 
+`tools/inspect_test.py IMAGE BINARY` (stock image, QEMU with a second NIC for `apk add kmod-nfnetlink-queue kmod-nft-queue`, a throwaway HTTP server on the host
+for the `x86_64-unknown-linux-musl` `hams_flow_inspect` from `daemons/hams_flow_inspect/tools/cross_build.sh`; HAM-0023): installs the `hams-flow-inspect` package files, starts it and the boundary,
+and checks in the real kernel that queue 97 is bound by the inspector and that `hams-node-fw ensure -r rf0` puts the radio in the `rf_ifaces` set of both tables. Needs the `hams-node-fw` and boundary init
+that add the radio to both sets. Verified on OpenWrt 25.12.5 x86-64 (kernel 6.12.94).
+
 `tools/lan_test.py IMAGE` (stock or test image, QEMU, no root): copies `hams-node-lan` in over the console, applies `2001:db8:ab40:10::/60`
 and checks that netifd gives br-lan `2001:db8:ab40:10::1/64`, odhcpd runs, and `remove` takes the /64 out of netifd's interface status
 (the kernel address lingers a while). Verified on OpenWrt 25.12.5 x86-64. It does not check a client's address (one guest only).
