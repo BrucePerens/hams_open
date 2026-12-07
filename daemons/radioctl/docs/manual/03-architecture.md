@@ -202,7 +202,7 @@ Cancellation rules, from the code:
 
 ## What the tests prove about this chapter
 
-`crates/radioctl-core/tests/actor.rs` contains, among others: a slow rig does not delay another rig's
+`crates/radioctl-core/tests/integration/actor.rs` contains, among others: a slow rig does not delay another rig's
 PTT-off; PTT-off abandons a slow read on the same rig; a stalled stream subscriber never delays PTT-off; a panicking subscriber task leaves the rig and other
 subscribers alone; a lagging stream subscriber skips and counts; the stream ends when the rig stops; two rigs on two runtimes work and a handle works with no runtime at all; the owned-runtime
 constructor works without any caller runtime; the description's inter-command gap is kept.

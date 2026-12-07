@@ -148,7 +148,7 @@ not a baud problem and ends the probe with that error. The probe never touches t
 before the rig actor exists, so the actor's start-up unkey pass still runs, at the chosen rate.
 
 `ProbePort` is the policy's only contact with a port, so the policy is tested without one
-(`crates/radioctl-core/tests/baud_probe.rs`: an in-memory virtual IC-7300 that answers at one rate only
+(`crates/radioctl-core/tests/integration/baud_probe.rs`: an in-memory virtual IC-7300 that answers at one rate only
 proves the order, one request per rate, one timeout per silent rate, the stop, and that the wire carried
 nothing but the read). `SerialProbePort` is the real one: each `open` is `open_serial` at the given rate with
 the same `SerialConfig` as the real link (so DTR and RTS are made inactive after every open, or never touched

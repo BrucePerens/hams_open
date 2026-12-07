@@ -151,7 +151,7 @@ impl Server {
 // Tests [@ANCHOR: radioctl_core_net_net_stats]
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_virtual_flexradio_is_read_through_the_network_link() {
-    let desc = rigfile::parse(include_str!("../../../rigs/flex-6300.toml"))
+    let desc = rigfile::parse(include_str!("../../../../rigs/flex-6300.toml"))
         .expect("flex file")
         .description;
     let rig = VirtualFlex::from_description(&desc).expect("virtual flex");
