@@ -1,0 +1,18 @@
+# /etc/hams/waveshare-relay.conf: settings for waveshare-relay (key = value; # starts a comment).
+# Command-line flags override these.
+
+# Address of the Waveshare Modbus POE ETH Relay 30CH board. 192.168.1.200 is the factory default;
+# set the board's real address here.
+host = 192.168.1.200
+
+# rtu = Modbus RTU over TCP (factory setting, port 4196); tcp = Modbus TCP (port 502).
+mode = rtu
+
+# Leave unset to use the mode's default port.
+# port = 4196
+
+# The 30CH always answers unit 1.
+unit = 1
+
+# Connect, read and write timeout.
+timeout_ms = 2000
