@@ -200,6 +200,15 @@ fn a_reversed_or_non_finite_frequency_range_finds_nothing() {
     }
 }
 
+// Tests [@ANCHOR: ftx_ft4_decode]
+#[test]
+fn a_range_far_past_nyquist_is_clamped_not_allocated() {
+    // 1e9 Hz used to size a spectrogram of hundreds of millions of bins (out-of-memory abort).
+    let x = vec![0.1f32; 12_000 * 8];
+    assert!(ft4_rx::decode(&x, 300.0, 1e9).is_empty());
+    assert!(ft4_rx::decode(&x, 1e8, 1e9).is_empty());
+}
+
 /// A lone signal at -15 dB is at the edge of belief propagation (about 4 in 10 decode); the
 /// ordered-statistics fallback decodes about 6 in 10, and noise alone still gives nothing.
 #[test]
