@@ -27,23 +27,51 @@ pub fn parse_utc(s: &str) -> Option<u64> {
         && b[10] == b'T'
         && [13, 16].iter().all(|&i| b[i] == b':')
         && b[19] == b'Z';
-    let num = |r: std::ops::Range<usize>| s.get(r)?.parse::<u64>().ok();
+    // Digits only: `u64::parse` also takes a leading `+`.
+    let num = |r: std::ops::Range<usize>| {
+        let t = s.get(r)?;
+        t.bytes()
+            .all(|c| c.is_ascii_digit())
+            .then(|| t.parse::<i64>().ok())
+            .flatten()
+    };
     if !ok {
         return None;
     }
     let (y, m, d) = (num(0..4)?, num(5..7)?, num(8..10)?);
     let (h, mi, se) = (num(11..13)?, num(14..16)?, num(17..19)?);
-    if !(1..=12).contains(&m) || !(1..=31).contains(&d) || h > 23 || mi > 59 || se > 60 {
+    let leap = y % 4 == 0 && (y % 100 != 0 || y % 400 == 0);
+    let month_days = [
+        31,
+        if leap { 29 } else { 28 },
+        31,
+        30,
+        31,
+        30,
+        31,
+        31,
+        30,
+        31,
+        30,
+        31,
+    ];
+    if !(1..=12).contains(&m)
+        || d < 1
+        || d > month_days[(m - 1) as usize]
+        || h > 23
+        || mi > 59
+        || se > 60
+    {
         return None;
     }
     // days since 1970-01-01 (proleptic Gregorian, civil-from-days inverse)
     let y = if m <= 2 { y - 1 } else { y };
-    let era = y / 400;
+    let era = y.div_euclid(400);
     let yoe = y - era * 400;
     let doy = (153 * (if m > 2 { m - 3 } else { m + 9 }) + 2) / 5 + d - 1;
     let doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
-    let days = (era * 146_097 + doe).checked_sub(719_468)?;
-    Some(days * 86_400 + h * 3600 + mi * 60 + se)
+    let days = u64::try_from(era * 146_097 + doe - 719_468).ok()?;
+    Some(days * 86_400 + (h * 3600 + mi * 60 + se) as u64)
 }
 
 // [@ANCHOR: hams_net_core_signed_list_verify_list]
