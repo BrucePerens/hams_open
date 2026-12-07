@@ -1,10 +1,10 @@
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 //! The LAN-facing listener: CONNECT terminated with leaf certificates from the node CA, plain http:// upgraded, policy before any upstream
 //! connection, and the upstream leg only ever integrity-only TLS.
+use crate::common;
+use ham_proxy::callsign_cert::ham_acceptor_mutual;
 use ham_proxy::lan::{parse_target, serve_lan, upstream_head, Ca, Target, Upstream};
 use ham_proxy::policy::{Policy, Whitelist};
-mod common;
-use ham_proxy::callsign_cert::ham_acceptor_mutual;
 use ham_proxy::{ham_acceptor, ProxyError};
 use openssl::ssl::{SslConnector, SslMethod};
 use std::io::{Read, Write};

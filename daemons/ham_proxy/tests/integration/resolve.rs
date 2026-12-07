@@ -1,8 +1,8 @@
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 //! The AREDN-side gateway: `.ham` names looked up at the Hamlink resolver, never a private address, whitelist enforced.
-use ham_proxy::resolve::{aaaa_query, address_allowed, parse_aaaa};
-mod common;
+use crate::common;
 use ham_proxy::callsign_cert::{station_connector, Station};
+use ham_proxy::resolve::{aaaa_query, address_allowed, parse_aaaa};
 use ham_proxy::GATEWAY;
 use openssl::ssl::{SslAcceptor, SslMethod};
 use std::io::{Read, Write};
