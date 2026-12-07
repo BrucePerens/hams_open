@@ -83,3 +83,41 @@ fn epk_opens_a_session_or_refuses() {
         assert!(out.contains(want), "{out}");
     }
 }
+
+/// A verifier that vouches for whatever callsign text it is given, as a hams.com reply or a cached certificate can carry.
+struct Says(&'static str);
+impl Verifier for Says {
+    fn verify(&self, _serial: &str, _nonce: &str, _aud: &str, _sig_b64: &str) -> Option<String> {
+        Some(self.0.into())
+    }
+}
+
+#[test]
+fn only_a_callsign_of_the_relay_ca_shape_signs_in() {
+    // Tests [@ANCHOR: hams_net_core_login_respond]
+    for (call, signs_in) in [
+        ("W1AW", true),
+        ("VE3/W1AW", true),
+        ("", false),
+        ("/", false),
+        ("//", false),
+        ("/W1AW", false),
+        ("W1AW/", false),
+        ("VE3//W1AW", false),
+        ("1234", false),
+        ("ABCD", false),
+        ("W1AW/1/2/3", false),
+        ("W1AWABCDE", false),
+        ("W1AW/P/QRP", true),
+        (" ", false),
+        ("W1AW\r\nX-Ham-Callsign: K1", false),
+        ("W1AW\"}", false),
+        ("W\u{e9}1AW", false),
+    ] {
+        let (c, ch) = (Fake::default(), Challenges::default());
+        let nonce = ch.issue(&c, 100).unwrap();
+        let q = format!("/.ham/login?serial=ab&nonce={nonce}&sig=0102&epk=aa");
+        let out = text(respond(&q, "site.example", &ch, &Says(call), &S, &c, 101).unwrap());
+        assert_eq!(out.starts_with("HTTP/1.1 200"), signs_in, "{call:?}: {out}");
+    }
+}

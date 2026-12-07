@@ -28,6 +28,7 @@ Internals:
 - [@ANCHOR: ham_proxy_ham_connector] `ham_connector(ca)` is the matching ham-side client (used by tests and the benchmark): same suites, verifies the proxy certificate against `ca`.
 - [@ANCHOR: ham_proxy_read_head] Reads from the ham until the blank line that ends a request head, returning the bytes that followed it (the start of a body) separately; fails with `BadRequest` after 64 KiB or an early close.
 - [@ANCHOR: ham_proxy_body_read] A request body framed by `Content-Length` or `Transfer-Encoding: chunked` (not both, not several lengths) is read up to 1 MiB, `Expect: 100-continue` is answered, and it is sent to the site with one `Content-Length`; anything else is refused with `BadRequest`.
+- [@ANCHOR: ham_proxy_chunks_feed] A chunked request body is decoded incrementally as it arrives: each read decodes only the new chunks, so a client sending one byte per record costs work in proportion to the body, and a chunk-size line over 4 KiB or a body over the cap is refused at once.
 - [@ANCHOR: ham_proxy_body_with_body] The head sent upstream has its client framing and `Expect` headers replaced by the proxy's own `Content-Length`.
 - [@ANCHOR: ham_proxy_body_matches_mac] For a verified session the body must match the `X-Ham-Body-Sha256` the MAC covered (empty when the header is absent), else the request is refused.
 - [@ANCHOR: ham_proxy_main] The `ham_proxy` binary entry point: runs the proxy and exits 1 with the error printed if setup fails.
