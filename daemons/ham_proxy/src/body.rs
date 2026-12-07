@@ -59,6 +59,7 @@ struct Chunks {
 const MAX_CHUNK_LINE: usize = 4096;
 
 impl Chunks {
+    // [@ANCHOR: ham_proxy_chunks_feed]
     /// Decode every complete chunk now in `b`. `Ok(true)`: the last chunk (size 0) is in and `out` is the body; `Ok(false)`: wait for more
     /// bytes. Malformed sizes and a body past [`MAX_BODY`] are errors.
     fn feed(&mut self, b: &[u8]) -> Result<bool, ProxyError> {
@@ -277,6 +278,7 @@ mod tests {
     #[test]
     fn a_chunked_body_sent_a_byte_at_a_time_is_decoded_once_not_on_every_read() {
         // Tests [@ANCHOR: ham_proxy_body_read]
+        // Tests [@ANCHOR: ham_proxy_chunks_feed]
         // Decoding the whole buffer again after each read made this quadratic: a 1 MiB body of one-byte chunks never finished.
         let mut body = b"1\r\na\r\n".repeat(10_000);
         body.extend_from_slice(b"0\r\n\r\n");
