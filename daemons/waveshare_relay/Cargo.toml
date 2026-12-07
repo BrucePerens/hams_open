@@ -1,0 +1,23 @@
+[package]
+name = "waveshare_relay"
+version = "0.1.0"
+edition = "2021"
+description = "Library and command-line tool for the Waveshare Modbus POE ETH Relay 30CH board (Modbus RTU over TCP and Modbus TCP), no dependencies"
+license = "AGPL-3.0-or-later"
+publish = false
+rust-version = "1.98"
+
+[[bin]]
+name = "waveshare-relay"
+path = "src/main.rs"
+
+[dependencies]
+
+[lints.rust]
+unsafe_code = "forbid"
+missing_docs = "warn"
+
+[lints.clippy]
+unwrap_used = "deny"
+expect_used = "deny"
+panic = "deny"
