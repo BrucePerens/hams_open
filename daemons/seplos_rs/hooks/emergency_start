@@ -1,0 +1,4 @@
+#!/bin/sh
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# seplos_rs hook: emergency_start. Calls the Hamlink emergency script (opt-in --test timer not used: the emergency must persist).
+exec /usr/local/sbin/hams-emergency-start

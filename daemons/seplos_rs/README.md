@@ -71,3 +71,7 @@ serial port is reopened on the next poll; no action fires for a read failure.
 
 `cargo test` runs the protocol, telemetry decoding, sun position and state-machine tests. It has not been run
 against a real battery.
+
+### Installing on a Pi
+
+`hooks/` holds the four hook programs (the emergency hooks call `/usr/local/sbin/hams-emergency-start|end`; the probe hooks switch the network relay channels listed in `/etc/seplos_rs/loads.conf` with `waveshare-relay`, and do nothing with a journal warning while that is TBD), a `loads.conf` template and `seplos_rs.service` (`IgnoreOnIsolate=yes` so the emergency target does not stop it). Cross-build: `cargo build --release --target aarch64-unknown-linux-musl` with `RUSTFLAGS=-Clinker=rust-lld`.
