@@ -3,7 +3,7 @@
 //! families through `conformance::engine_for`) and its virtual twin: random bytes, truncated and
 //! corrupted real replies, runs of one byte, and huge garbage must never panic or hang an engine.
 //! Bounded for CI (16 cases); for a long run: `PROPTEST_CASES=20000 cargo test -p
-//! radioctl-protocols --test all_rigs_fuzz --release`. Nothing here touches a radio.
+//! radioctl-protocols --test integration all_rigs_fuzz:: --release`. Nothing here touches a radio.
 #![allow(clippy::expect_used, clippy::panic)]
 
 use std::path::Path;

@@ -124,7 +124,7 @@ nice -n 10 cargo test --all-features --no-fail-fast
 ### Differential tests against Hamlib
 
 ```
-nice -n 10 cargo test -p radioctl-protocols --features hamlib-oracle --test rigctld_oracle -- --nocapture
+nice -n 10 cargo test -p radioctl-protocols --features hamlib-oracle --test integration rigctld_oracle:: -- --nocapture
 nice -n 10 cargo test -p radioctld --features hamlib-oracle
 ```
 
@@ -135,11 +135,11 @@ nice -n 10 cargo test -p radioctld --features hamlib-oracle
 - First results (Hamlib 4.6.2):
   - KX3 and IC-7300 agree on frequency, mode, PTT read, RIT (receiver incremental tuning) offset and keyer speed.
   - The oracle found and fixed two virtual-rig errors: IC-7300 `26 00` lacked the DATA flag byte, and the virtual KX3 lacked `PS`, `K2`/`K3`, `OM`, `IF`, `RV`, which Hamlib's KX3 backend sends at start-up.
-- Known disagreements are pinned in `tests/rigctld_oracle.rs`: `known_icom_divergences`, `known_ts890_divergences`.
+- Known disagreements are pinned in `tests/integration/rigctld_oracle.rs`: `known_icom_divergences`, `known_ts890_divergences`.
 
 ### Other test layers
 
-- Property tests (`proptest`): `radioctl-protocols/tests/robustness.rs` (Yaesu, Flex, scope, HPSDR engines and `hpsdr` packet parsers; a virtual-rig panic found this way was fixed) and `radioctld/tests/parser_props.rs`.
+- Property tests (`proptest`): `radioctl-protocols/tests/integration/robustness.rs` (Yaesu, Flex, scope, HPSDR engines and `hpsdr` packet parsers; a virtual-rig panic found this way was fixed) and `radioctld/tests/parser_props.rs`.
 - Hand-written transcripts for the FLEX-6400 and ANAN-100 are replayed through a per-family stand-in.
 - Convention test: `crates/radioctl-core/tests/conventions.rs` (see "Conventions").
 - Manual test: `crates/radioctld/tests/manual.rs`.
@@ -156,7 +156,7 @@ nice -n 10 cargo test -p radioctld --features hamlib-oracle
 - A file with an unexplained or unknown datum does not load.
 - Optional `[levels]` block: `levels.attenuator_db` (receive attenuator steps) and `levels.preamp_steps` (preamplifier steps). `Level::Attenuator` takes dB; `Level::Preamp` takes a step number.
 - Optional `[scope]` block (`scope.spans_hz`, icom-civ only).
-- `rigs/transcripts/*.toml` are wire transcripts replayed by `radioctl_protocols::conformance::replay` against the engine and the virtual rig generated from the same description (tests in `crates/radioctl-protocols/tests/rig_files.rs`).
+- `rigs/transcripts/*.toml` are wire transcripts replayed by `radioctl_protocols::conformance::replay` against the engine and the virtual rig generated from the same description (tests in `crates/radioctl-protocols/tests/integration/rig_files.rs`).
 - Everything in these files is unverified, and the transcripts are hand-written from our own simulator and bridge code (each `origin` says so). They prove that the description, the engine and the virtual rig agree with each other, not that they agree with a radio.
 - A real capture or an owner's bench run is what upgrades a `verified` field.
 
@@ -229,10 +229,10 @@ nice -n 10 cargo test -p radioctld --features hamlib-oracle
   - A command the model lacks in Hamlib is left out, not guessed: `read-ptt`, `split`, `rit-xit`, `transceive` only where Hamlib has the matching function; `second-vfo` only where Hamlib can set VFO B (not on the TS-140S, 680S, 711, 811, 950S and 950SDX); `levels` and `read-signal` only on the TS-480 (whose guide has now been read); the AG/RG/PC/KS forms of the older models differ and have not been read yet.
   - The TS-680S has no `identify`: Hamlib supposes it answers `ID006;` like the TS-140S and cannot tell them apart. The TS-940S has no `rtty` mode: Hamlib's mode table has no code for it.
   - Hamlib reads the second frequency back with `FA;` where radioctl reads `FB;` on the TS-450S, 480, 570D and 570S: pinned in `known_ascii_batch_divergences`. The other six agree on every step.
-  - Older dialect (`kenwood.dialect = "ts440"`): the TS-440S, from the IC-10 manual's command pages (read as images; `manual-checked` for the pages named in its facts): `MD` only sets, the mode and transmit VFO are read from the 38-character `IF`, split is `FN0;SP<n>;`, `RU`/`RD` take no parameter (an exact RIT offset is refused), and there is no `SM` or level command. Tests: `tests/ts440.rs`.
-  - Checked against the manuals (2026-10-31): the TS-570S/D appendix and the TS-450S/TS-690S external-control manual (tables read as page images). TS-570: `RU`/`RD` take no parameter (so `rit-xit` was removed, as for the TS-870S), `AG` is `AGnnn` and `SM` is `SMnnnn` (so no levels or signal), modes 7 and 9 added. TS-450S/TS-690S now use `kenwood.dialect = "ts450"` (`MD` and `FR`/`FT` set only, mode and transmit VFO read from `IF`, `AI1`). Tests: `tests/ts440.rs`.
+  - Older dialect (`kenwood.dialect = "ts440"`): the TS-440S, from the IC-10 manual's command pages (read as images; `manual-checked` for the pages named in its facts): `MD` only sets, the mode and transmit VFO are read from the 38-character `IF`, split is `FN0;SP<n>;`, `RU`/`RD` take no parameter (an exact RIT offset is refused), and there is no `SM` or level command. Tests: `tests/integration/ts440.rs`.
+  - Checked against the manuals (2026-10-31): the TS-570S/D appendix and the TS-450S/TS-690S external-control manual (tables read as page images). TS-570: `RU`/`RD` take no parameter (so `rit-xit` was removed, as for the TS-870S), `AG` is `AGnnn` and `SM` is `SMnnnn` (so no levels or signal), modes 7 and 9 added. TS-450S/TS-690S now use `kenwood.dialect = "ts450"` (`MD` and `FR`/`FT` set only, mode and transmit VFO read from `IF`, `AI1`). Tests: `tests/integration/ts440.rs`.
   - Nine older models (TS-50S, 140S, 680S, 711, 790, 811, 850, 940S, 950S/SDX): their instruction manuals (text layer, or OCR for the TS-950SDX scan) carry no PC command tables, only the optional IF-232C interface; each description's capability fact says which manual was read. They stay `unverified`.
-  - TS-990S (`kenwood.dialect = "ts990"`, from Kenwood's PC command reference, `manual-checked` per page): the main band only (`FA`), the mode as `OM0`, no split, PTT read or levels (band digits and other ranges), `RIT`/`XIT` and `SM0` as the classic set. Its LAN stream (`##CN`, `##ID`) is not implemented and unverified. Tests: `tests/ts990.rs`.
+  - TS-990S (`kenwood.dialect = "ts990"`, from Kenwood's PC command reference, `manual-checked` per page): the main band only (`FA`), the mode as `OM0`, no split, PTT read or levels (band digits and other ranges), `RIT`/`XIT` and `SM0` as the classic set. Its LAN stream (`##CN`, `##ID`) is not implemented and unverified. Tests: `tests/integration/ts990.rs`.
   - Not done: the R-5000 (Hamlib's IC-10 dialect: 32-character `IF`), the TS-930 (no known `ID`), the TS-990S sub receiver, levels and LAN. The TH and TM handhelds are a different command family. See `docs/RIG_COVERAGE_PLAN.md`.
 - The TS-2000 text was read from a third-party transcription of its manual, which the facts say.
 - The `IF;` layout that was unverified is resolved in `kenwood.rs`.
@@ -268,7 +268,7 @@ nice -n 10 cargo test -p radioctld --features hamlib-oracle
 - Test support:
   - `virtual_flex.rs` is a sans-IO virtual radio (our reading of the wiki, not a model of the real radio);
   - `flex_io.rs` serves it on a TCP listener;
-  - `tests/flex_actor.rs` drives it through the TCP transport and the rig actor and checks on the wire that no transmit command is sent while the gate is closed.
+  - `tests/integration/flex_actor.rs` drives it through the TCP transport and the rig actor and checks on the wire that no transmit command is sent while the gate is closed.
 - All unverified; the radio was off.
 
 ### OpenHPSDR
@@ -278,7 +278,7 @@ nice -n 10 cargo test -p radioctld --features hamlib-oracle
 - Claims: frequency, PTT, forward power, SWR, and the step attenuator as `Level::Attenuator` (0 to 31 dB; also `HpsdrControl::set_attenuator`).
 - No mode (placeholder code only) and no preamplifier.
 - PTT passes the actor's closed transmit gate, then the hpsdr crate's own gate, for a bounded lease at drive zero by default.
-- All unverified; tested against the loopback emulators in `tests/hpsdr_actor.rs`.
+- All unverified; tested against the loopback emulators in `tests/integration/hpsdr_actor.rs`.
 
 ### radiod receive channels (RX-888 and other ka9q-radio front ends)
 

@@ -36,26 +36,26 @@ fn shipped(text: &str) -> RigDescription {
 type Make = fn() -> (RigDescription, Box<dyn ProtocolEngine>);
 
 fn kenwood() -> (RigDescription, Box<dyn ProtocolEngine>) {
-    let d = shipped(include_str!("../../../rigs/kenwood-ts-590sg.toml"));
+    let d = shipped(include_str!("../../../../rigs/kenwood-ts-590sg.toml"));
     (d.clone(), Box::new(KenwoodEngine::new(d).expect("engine")))
 }
 fn elecraft() -> (RigDescription, Box<dyn ProtocolEngine>) {
-    let d = shipped(include_str!("../../../rigs/elecraft-kx3.toml"));
+    let d = shipped(include_str!("../../../../rigs/elecraft-kx3.toml"));
     (d.clone(), Box::new(ElecraftEngine::new(d).expect("engine")))
 }
 fn yaesu() -> (RigDescription, Box<dyn ProtocolEngine>) {
-    let d = shipped(include_str!("../../../rigs/yaesu-ft-991a.toml"));
+    let d = shipped(include_str!("../../../../rigs/yaesu-ft-991a.toml"));
     (d.clone(), Box::new(YaesuEngine::new(d).expect("engine")))
 }
 fn yaesu_legacy() -> (RigDescription, Box<dyn ProtocolEngine>) {
-    let d = shipped(include_str!("../../../rigs/yaesu-ft-817.toml"));
+    let d = shipped(include_str!("../../../../rigs/yaesu-ft-817.toml"));
     (
         d.clone(),
         Box::new(YaesuLegacyEngine::new(d).expect("engine")),
     )
 }
 fn civ() -> (RigDescription, Box<dyn ProtocolEngine>) {
-    let d = shipped(include_str!("../../../rigs/icom-ic-7300.toml"));
+    let d = shipped(include_str!("../../../../rigs/icom-ic-7300.toml"));
     (d.clone(), Box::new(CivEngine::new(d).expect("engine")))
 }
 

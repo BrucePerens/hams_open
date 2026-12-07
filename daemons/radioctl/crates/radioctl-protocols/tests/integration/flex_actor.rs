@@ -21,7 +21,7 @@ use tokio::runtime::Handle;
 use tokio::time::{sleep, timeout};
 
 fn description() -> RigDescription {
-    rigfile::parse(include_str!("../../../rigs/flex-6300.toml"))
+    rigfile::parse(include_str!("../../../../rigs/flex-6300.toml"))
         .expect("flex file")
         .description
 }

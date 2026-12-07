@@ -18,7 +18,7 @@ use radioctl_protocols::virtual_rig::VirtualRig;
 const NOW: Duration = Duration::from_secs(3);
 
 fn description() -> RigDescription {
-    rigfile::parse(include_str!("../../../rigs/kenwood-ts-440s.toml"))
+    rigfile::parse(include_str!("../../../../rigs/kenwood-ts-440s.toml"))
         .expect("loads")
         .description
 }

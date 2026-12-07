@@ -155,7 +155,7 @@ async fn a_kenwood_client_that_never_asked_for_auto_information_gets_none_back()
 // Tests [@ANCHOR: radioctl_core_actor_restore_session]
 #[tokio::test]
 async fn elecraft_auto_information_comes_back_once_and_the_rig_is_unkeyed() {
-    let description = rigfile::parse(include_str!("../../../rigs/elecraft-kx3.toml"))
+    let description = rigfile::parse(include_str!("../../../../rigs/elecraft-kx3.toml"))
         .expect("kx3 file")
         .description;
     let engine = ElecraftEngine::new(description.clone()).expect("engine");
@@ -183,7 +183,7 @@ async fn elecraft_auto_information_comes_back_once_and_the_rig_is_unkeyed() {
 // Tests [@ANCHOR: radioctl_virtual_flex_control_subscribed]
 #[tokio::test]
 async fn flex_subscriptions_come_back_once_and_the_gate_stays_closed() {
-    let description = rigfile::parse(include_str!("../../../rigs/flex-6300.toml"))
+    let description = rigfile::parse(include_str!("../../../../rigs/flex-6300.toml"))
         .expect("flex file")
         .description;
     let radio = VirtualFlex::from_description(&description).expect("virtual flex");
@@ -227,7 +227,7 @@ async fn flex_subscriptions_come_back_once_and_the_gate_stays_closed() {
 // Tests [@ANCHOR: radioctl_pcr_dialect_open_commands]
 #[tokio::test]
 async fn an_icom_pcr_is_powered_on_when_the_actor_starts_and_again_after_a_link_loss() {
-    let description = rigfile::parse(include_str!("../../../rigs/icom-ic-pcr1500.toml"))
+    let description = rigfile::parse(include_str!("../../../../rigs/icom-ic-pcr1500.toml"))
         .expect("pcr file")
         .description;
     let engine = radioctl_protocols::icom_pcr::engine(description.clone()).expect("engine");

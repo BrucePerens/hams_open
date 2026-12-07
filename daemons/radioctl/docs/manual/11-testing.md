@@ -30,16 +30,16 @@ that must use `expect` say so with an `allow` at the top.
 |---|---|---|
 | Unit tests | next to the code | encoders, decoders, name tables, the schedule and cache logic |
 | Virtual rigs | `radioctl-protocols/src/virtual_rig.rs`, `io.rs` | an engine and a simulated radio generated from the same description agree on every operation |
-| Transcript replay | `rigs/transcripts/`, `tests/rig_files.rs`, `conformance::replay` | a description, its engine and its virtual rig agree on the bytes of a recorded or hand-written session |
-| FlexRadio over TCP | `radioctl-protocols/tests/flex_actor.rs` | the Flex engine, the actor and the TCP transport against a virtual radio on a loopback listener; no keying line reaches the wire while the gate is closed |
+| Transcript replay | `rigs/transcripts/`, `tests/integration/rig_files.rs`, `conformance::replay` | a description, its engine and its virtual rig agree on the bytes of a recorded or hand-written session |
+| FlexRadio over TCP | `radioctl-protocols/tests/integration/flex_actor.rs` | the Flex engine, the actor and the TCP transport against a virtual radio on a loopback listener; no keying line reaches the wire while the gate is closed |
 | The actor | `radioctl-core/tests/actor.rs` | priorities, deadlines, preemption, the cache, polling, the event stream, the fail-closed unkeys and the transmit watchdog, two runtimes; time is paused with `start_paused` so the tests are fast and deterministic |
 | Transports | `radioctl-core/tests/transports.rs` | real pseudo-terminals, a vanished and reopened port, control lines, TCP, a fake sysfs tree |
-| OpenHPSDR over a loopback emulator | `radioctl-protocols/tests/hpsdr_actor.rs` | the HPSDR engine, the bridge and the actor against the `hpsdr` crate's Protocol 1 and 2 emulators |
-| Transmit frequency | `radioctl-protocols/tests/tx_frequency.rs` | on virtual Kenwood, Elecraft, Yaesu newcat and CI-V radios in split, `active_tx_frequency` equals the transmit VFO's frequency and the callback reports it |
+| OpenHPSDR over a loopback emulator | `radioctl-protocols/tests/integration/hpsdr_actor.rs` | the HPSDR engine, the bridge and the actor against the `hpsdr` crate's Protocol 1 and 2 emulators |
+| Transmit frequency | `radioctl-protocols/tests/integration/tx_frequency.rs` | on virtual Kenwood, Elecraft, Yaesu newcat and CI-V radios in split, `active_tx_frequency` equals the transmit VFO's frequency and the callback reports it |
 | The splitter | `radioctl-splitter/tests/splitter.rs` | shared reads, CI-V echo, unsolicited frames, PTT ownership, real ptys, TCP clients |
 | radioctld | `radioctld/tests/*.rs` | recorded protocol transcripts, several clients, arbitration, the closed gate leaving no byte on the transport, the bounds |
-| Property tests | `radioctl-protocols/tests/robustness.rs`, `radioctld/tests/parser_props.rs` | no byte sequence panics a parser; chunking does not change what a parser finds; whole-pipeline lines never transmit through a closed gate |
-| Hamlib oracle | `radioctl-protocols/tests/rigctld_oracle.rs`, `radioctld/tests/rigctl_oracle.rs` | agreement with Hamlib 4.6.2 (below) |
+| Property tests | `radioctl-protocols/tests/integration/robustness.rs`, `radioctld/tests/parser_props.rs` | no byte sequence panics a parser; chunking does not change what a parser finds; whole-pipeline lines never transmit through a closed gate |
+| Hamlib oracle | `radioctl-protocols/tests/integration/rigctld_oracle.rs`, `radioctld/tests/rigctl_oracle.rs` | agreement with Hamlib 4.6.2 (below) |
 | Conventions | `radioctl-core/tests/conventions.rs` | SPDX headers, AGPL manifests, anchor parity |
 | This manual | `radioctld/tests/manual.rs` | the pages match the code and the examples run |
 
@@ -71,7 +71,7 @@ chapter [3](03-architecture.md)).
 
 ## Transcript replay
 
-See chapter [6](06-rig-descriptions.md). `cargo test -p radioctl-protocols --test rig_files` loads every
+See chapter [6](06-rig-descriptions.md). `cargo test -p radioctl-protocols --test integration rig_files::` loads every
 description and replays every transcript. The recorded sessions of `radioctld`
 (`crates/radioctld/tests/transcripts/*.txt`) are text files of `>` client lines and `<` server lines
 replayed against a daemon over TCP.
@@ -92,7 +92,7 @@ is copied.
   opened the gate, and works in VFO mode.
 
 ```sh
-nice -n 10 cargo test -p radioctl-protocols --features hamlib-oracle --test rigctld_oracle -- --nocapture
+nice -n 10 cargo test -p radioctl-protocols --features hamlib-oracle --test integration rigctld_oracle:: -- --nocapture
 nice -n 10 cargo test -p radioctld --features hamlib-oracle
 ```
 

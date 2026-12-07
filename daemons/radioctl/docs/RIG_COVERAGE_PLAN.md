@@ -117,7 +117,7 @@ Left, with the reason:
 
 ### FlexRadio: what is done and what is left
 
-Done (2026-10-31, unverified): the eight Hamlib "SmartSDR Slice A to H" models (23005 to 23012) as `flex-smartsdr-slice-a` to `-h`: the SmartSDR engine with `flex.slice` 0 to 7 as VFO A, driven against the TCP twin by `tests/flex_slices.rs`. PowerSDR (2048) is recorded as not applicable (a software program, not a radio).
+Done (2026-10-31, unverified): the eight Hamlib "SmartSDR Slice A to H" models (23005 to 23012) as `flex-smartsdr-slice-a` to `-h`: the SmartSDR engine with `flex.slice` 0 to 7 as VFO A, driven against the TCP twin by `tests/integration/flex_slices.rs`. PowerSDR (2048) is recorded as not applicable (a software program, not a radio).
 
 Left: nothing in the SmartSDR family. SDR-1000 (23001) is recorded as not applicable (a parallel-port board). Hamlib has no separate Flex 1500, 3000 or 5000 models (those radios are reached through the PowerSDR program), so no `flex_legacy.rs` engine is needed.
 

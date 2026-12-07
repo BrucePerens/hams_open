@@ -20,7 +20,7 @@ use radioctl_protocols::virtual_rig::VirtualRig;
 const NOW: Duration = Duration::from_secs(3);
 
 fn description() -> RigDescription {
-    rigfile::parse(include_str!("../../../rigs/kenwood-ts-890s.toml"))
+    rigfile::parse(include_str!("../../../../rigs/kenwood-ts-890s.toml"))
         .expect("loads")
         .description
 }
@@ -674,7 +674,7 @@ fn an_auto_scroll_sweep_is_placed_from_the_edges_read_and_they_are_read_after_ea
 }
 
 fn serial_pair() -> (Ts890Engine, VirtualRig) {
-    let text = include_str!("../../../rigs/kenwood-ts-890s.toml")
+    let text = include_str!("../../../../rigs/kenwood-ts-890s.toml")
         .replace("\n[kenwood]\n", "\n[kenwood]\nscope_link = \"serial\"\n");
     let desc = rigfile::parse(&text).expect("loads").description;
     (
@@ -736,7 +736,7 @@ fn a_serial_description_asks_for_com_output_and_assembles_the_split_frames() {
     assert!(engine.feed(b";DD240;", NOW).is_empty());
     assert_eq!(engine.scope_frames_dropped(), 4);
     // `scope_link` must be known.
-    let bad = include_str!("../../../rigs/kenwood-ts-890s.toml")
+    let bad = include_str!("../../../../rigs/kenwood-ts-890s.toml")
         .replace("\n[kenwood]\n", "\n[kenwood]\nscope_link = \"usb\"\n");
     assert!(rigfile::parse(&bad).is_err());
 }

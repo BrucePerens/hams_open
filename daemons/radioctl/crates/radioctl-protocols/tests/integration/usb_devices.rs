@@ -8,8 +8,7 @@
 use radioctl_core::description::{Family, RigDescription, UsbProtocol};
 use std::path::Path;
 
-#[path = "../../../testdir.rs"]
-mod testdir;
+use crate::testdir;
 use std::sync::Arc;
 use std::time::Duration;
 

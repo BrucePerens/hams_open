@@ -23,13 +23,13 @@ radiod_client = { path = "../../../radiod_client", default-features = false, opt
 # tokio glue that exposes a VirtualRig as an in-memory duplex stream (module `io`).
 default = ["tokio-io"]
 tokio-io = ["dep:tokio", "dep:hpsdr", "dep:radiod_client"]
-# Differential tests against Hamlib's rigctld (tests/rigctld_oracle.rs). Needs the `rigctld`
+# Differential tests against Hamlib's rigctld (tests/integration/rigctld_oracle.rs). Needs the `rigctld`
 # binary (or RIGCTLD=/path) and fails loudly without it; off by default so a machine without
 # Hamlib can still run the rest. Run: cargo test -p radioctl-protocols --features hamlib-oracle
 hamlib-oracle = []
 
 [dev-dependencies]
-# A fake radiod on loopback multicast in tests/radiod_actor.rs (same version radiod_client uses).
+# A fake radiod on loopback multicast in tests/integration/radiod_actor.rs (same version radiod_client uses).
 socket2 = { version = "0.6", features = ["all"] }
 tokio = { workspace = true, features = ["rt", "rt-multi-thread", "macros", "time", "io-util", "sync", "test-util"] }
 proptest = "1"

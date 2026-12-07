@@ -720,7 +720,7 @@
 
 **Functions that touch it.** `build_legacy_block` (src/rigfile.rs:1104).
 
-**See also:** test `yaesu_legacy_in_split_refuses_a_key_on_because_vfo_b_is_unreadable (../radioctl-protocols/tests/tx_frequency.rs)`.
+**See also:** test `yaesu_legacy_in_split_refuses_a_key_on_because_vfo_b_is_unreadable (../radioctl-protocols/tests/integration/tx_frequency.rs)`.
 
 ### `LegacyCommandEntry` [@ANCHOR: radioctl:radioctl_core_rigfile_legacy_command_entry]
 
@@ -738,7 +738,7 @@
 
 **Functions that touch it.** none by signature (it is built or read inline).
 
-**See also:** test `yaesu_legacy_in_split_refuses_a_key_on_because_vfo_b_is_unreadable (../radioctl-protocols/tests/tx_frequency.rs)`.
+**See also:** test `yaesu_legacy_in_split_refuses_a_key_on_because_vfo_b_is_unreadable (../radioctl-protocols/tests/integration/tx_frequency.rs)`.
 
 ### `LegacyFreqEntry` [@ANCHOR: radioctl:radioctl_core_rigfile_legacy_freq_entry]
 
@@ -755,7 +755,7 @@
 
 **Functions that touch it.** none by signature (it is built or read inline).
 
-**See also:** test `yaesu_legacy_in_split_refuses_a_key_on_because_vfo_b_is_unreadable (../radioctl-protocols/tests/tx_frequency.rs)`.
+**See also:** test `yaesu_legacy_in_split_refuses_a_key_on_because_vfo_b_is_unreadable (../radioctl-protocols/tests/integration/tx_frequency.rs)`.
 
 ### `LegacyModeEntry` [@ANCHOR: radioctl:radioctl_core_rigfile_legacy_mode_entry]
 
@@ -772,7 +772,7 @@
 
 **Functions that touch it.** none by signature (it is built or read inline).
 
-**See also:** test `yaesu_legacy_in_split_refuses_a_key_on_because_vfo_b_is_unreadable (../radioctl-protocols/tests/tx_frequency.rs)`.
+**See also:** test `yaesu_legacy_in_split_refuses_a_key_on_because_vfo_b_is_unreadable (../radioctl-protocols/tests/integration/tx_frequency.rs)`.
 
 ### `LegacyFlagEntry` [@ANCHOR: radioctl:radioctl_core_rigfile_legacy_flag_entry]
 
@@ -790,7 +790,7 @@
 
 **Functions that touch it.** none by signature (it is built or read inline).
 
-**See also:** test `yaesu_legacy_in_split_refuses_a_key_on_because_vfo_b_is_unreadable (../radioctl-protocols/tests/tx_frequency.rs)`.
+**See also:** test `yaesu_legacy_in_split_refuses_a_key_on_because_vfo_b_is_unreadable (../radioctl-protocols/tests/integration/tx_frequency.rs)`.
 
 ### `LegacyReadEntry` [@ANCHOR: radioctl:radioctl_core_rigfile_legacy_read_entry]
 
@@ -812,7 +812,7 @@
 
 **Functions that touch it.** none by signature (it is built or read inline).
 
-**See also:** test `yaesu_legacy_in_split_refuses_a_key_on_because_vfo_b_is_unreadable (../radioctl-protocols/tests/tx_frequency.rs)`.
+**See also:** test `yaesu_legacy_in_split_refuses_a_key_on_because_vfo_b_is_unreadable (../radioctl-protocols/tests/integration/tx_frequency.rs)`.
 
 ### `KenwoodHhSection` [@ANCHOR: radioctl:radioctl_core_rigfile_kenwood_hh_section]
 
@@ -887,7 +887,7 @@
 
 **Functions that touch it.** none by signature (it is built or read inline).
 
-**See also:** test `protocol_1_virtual_anan_tunes_reports_power_and_keeps_the_gate_closed (../radioctl-protocols/tests/hpsdr_actor.rs)`.
+**See also:** test `protocol_1_virtual_anan_tunes_reports_power_and_keeps_the_gate_closed (../radioctl-protocols/tests/integration/hpsdr_actor.rs)`.
 
 ### `VendorSection` [@ANCHOR: radioctl:radioctl_core_rigfile_vendor_section]
 

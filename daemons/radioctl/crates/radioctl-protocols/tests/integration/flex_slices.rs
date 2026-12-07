@@ -19,14 +19,14 @@ use tokio::runtime::Handle;
 use tokio::time::timeout;
 
 const FILES: [&str; 8] = [
-    include_str!("../../../rigs/flex-smartsdr-slice-a.toml"),
-    include_str!("../../../rigs/flex-smartsdr-slice-b.toml"),
-    include_str!("../../../rigs/flex-smartsdr-slice-c.toml"),
-    include_str!("../../../rigs/flex-smartsdr-slice-d.toml"),
-    include_str!("../../../rigs/flex-smartsdr-slice-e.toml"),
-    include_str!("../../../rigs/flex-smartsdr-slice-f.toml"),
-    include_str!("../../../rigs/flex-smartsdr-slice-g.toml"),
-    include_str!("../../../rigs/flex-smartsdr-slice-h.toml"),
+    include_str!("../../../../rigs/flex-smartsdr-slice-a.toml"),
+    include_str!("../../../../rigs/flex-smartsdr-slice-b.toml"),
+    include_str!("../../../../rigs/flex-smartsdr-slice-c.toml"),
+    include_str!("../../../../rigs/flex-smartsdr-slice-d.toml"),
+    include_str!("../../../../rigs/flex-smartsdr-slice-e.toml"),
+    include_str!("../../../../rigs/flex-smartsdr-slice-f.toml"),
+    include_str!("../../../../rigs/flex-smartsdr-slice-g.toml"),
+    include_str!("../../../../rigs/flex-smartsdr-slice-h.toml"),
 ];
 
 fn description(text: &str) -> RigDescription {

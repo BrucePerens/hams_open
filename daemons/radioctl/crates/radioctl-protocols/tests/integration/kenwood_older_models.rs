@@ -41,7 +41,7 @@ fn observed(engine: &mut KenwoodEngine, rig: &mut VirtualRig, op: Op) -> Vec<Obs
 // Tests [@ANCHOR: radioctl_virtual_kenwood_if]
 #[test]
 fn the_r5000_if_answer_is_thirty_characters_between_if_and_the_semicolon() {
-    let (mut engine, mut rig) = parts(include_str!("../../../rigs/kenwood-r-5000.toml"));
+    let (mut engine, mut rig) = parts(include_str!("../../../../rigs/kenwood-r-5000.toml"));
     let request = engine.encode(&Op::GetMode).expect("encode");
     assert_eq!(request.bytes, b"IF;");
     let answer = rig.feed(&request.bytes, NOW);
@@ -85,7 +85,7 @@ fn the_r5000_if_answer_is_thirty_characters_between_if_and_the_semicolon() {
 // Tests [@ANCHOR: radioctl_kenwood_engine_decode_if]
 #[test]
 fn the_trc80_reads_its_frequency_from_if() {
-    let (mut engine, mut rig) = parts(include_str!("../../../rigs/kenwood-trc-80.toml"));
+    let (mut engine, mut rig) = parts(include_str!("../../../../rigs/kenwood-trc-80.toml"));
     let request = engine.encode(&Op::GetFrequency(Vfo::A)).expect("encode");
     assert_eq!(request.bytes, b"IF;");
     let set = engine

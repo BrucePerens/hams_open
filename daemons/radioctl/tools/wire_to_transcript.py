@@ -22,7 +22,7 @@
   zeros of the same length in every frame, for serial numbers and addresses.
 
 The result is a starting point: read it, scrub it, and check it replays (copy it to
-`rigs/transcripts/` and run `cargo test -p radioctl-protocols --test rig_files`) before keeping it.
+`rigs/transcripts/` and run `cargo test -p radioctl-protocols --test integration rig_files::`) before keeping it.
 
 Usage:
     wire_to_transcript.py --rig ID --wire FILE --log FILE [--redact HEX]... [--out FILE]

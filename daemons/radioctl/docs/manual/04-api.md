@@ -492,7 +492,7 @@ pub async fn active_tx_frequency(&self, freshness: Freshness) -> Result<Hz, RigE
   VFO (`FT`; split is `FR0;FT1;`, and from `IF` the other VFO when the split flag is set); Elecraft
   `FT` (`FT1` transmits on B); Yaesu newcat `FT` (the FT-991A, B in split); CI-V uses the
   unselected VFO (`Vfo::B`) as the transmit VFO in split.
-- **The follower test exists on virtual rigs.** `radioctl-protocols/tests/tx_frequency.rs` drives the
+- **The follower test exists on virtual rigs.** `radioctl-protocols/tests/integration/tx_frequency.rs` drives the
   Kenwood, Elecraft, Yaesu newcat and CI-V virtual radios into split, keys them on the virtual front panel
   (the gate stays closed; nothing reaches hardware), and checks that `active_tx_frequency` equals the
   transmit VFO's frequency and that the event stream reports it. It has not been run on a real radio.
@@ -554,7 +554,7 @@ pub async fn next(&mut self) -> Option<ScopeFrame>
   stats, with `scope_frames` published). Sweeps flow once `SetScopeOutput(true)` has run. No dB
   calibration is guessed.
 - The virtual IC-7300 and IC-7610 honour fixed edges and send sweeps; a test
-  (`radioctl-protocols/tests/scope.rs`) checks the round trip and the stream.
+  (`radioctl-protocols/tests/integration/scope.rs`) checks the round trip and the stream.
 - **Planned:** scope for non-Icom radios, scope speed and hold settings through `Op`, the descriptions of
   the IC-705 and IC-9700 listing the capability, and the relay's own scope-source frame built from a
   `ScopeFrame` (the relay does that, not this crate).

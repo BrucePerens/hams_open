@@ -28,27 +28,27 @@ fn shipped(text: &str) -> RigDescription {
 }
 
 fn ft991a() -> RigDescription {
-    shipped(include_str!("../../../rigs/yaesu-ft-991a.toml"))
+    shipped(include_str!("../../../../rigs/yaesu-ft-991a.toml"))
 }
 
 fn ft817() -> RigDescription {
-    shipped(include_str!("../../../rigs/yaesu-ft-817.toml"))
+    shipped(include_str!("../../../../rigs/yaesu-ft-817.toml"))
 }
 
 fn flex6400() -> RigDescription {
-    shipped(include_str!("../../../rigs/flex-6400.toml"))
+    shipped(include_str!("../../../../rigs/flex-6400.toml"))
 }
 
 fn anan100() -> RigDescription {
-    shipped(include_str!("../../../rigs/anan-100.toml"))
+    shipped(include_str!("../../../../rigs/anan-100.toml"))
 }
 
 fn radiod() -> RigDescription {
-    shipped(include_str!("../../../rigs/radiod-channel.toml"))
+    shipped(include_str!("../../../../rigs/radiod-channel.toml"))
 }
 
 fn ic7300() -> RigDescription {
-    shipped(include_str!("../../../rigs/icom-ic-7300.toml"))
+    shipped(include_str!("../../../../rigs/icom-ic-7300.toml"))
 }
 
 proptest! {

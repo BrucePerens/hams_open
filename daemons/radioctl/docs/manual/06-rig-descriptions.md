@@ -284,10 +284,10 @@ verified = { state = "unverified" }
    replayed 44 steps: engine, virtual rig and file agree
    ```
 
-   The workspace tests (`tests/rig_files.rs`) load every file in `rigs/` and replay every transcript
+   The workspace tests (`tests/integration/rig_files.rs`) load every file in `rigs/` and replay every transcript
    in `rigs/transcripts/`, so a new file is checked without further wiring.
 6. **Compare with Hamlib** where the oracle can: add the file to the relevant `*_divergences` list in
-   `crates/radioctl-protocols/tests/rigctld_oracle.rs` (chapter [11](11-testing.md)) and record each
+   `crates/radioctl-protocols/tests/integration/rigctld_oracle.rs` (chapter [11](11-testing.md)) and record each
    disagreement with the reason.
 7. **Document and merge** following the repository rules: a pull request, the linters, the test
    results in the PR text, and the manual's chapter 6 table updated.
@@ -323,7 +323,7 @@ owner.
    exchange that finished last before its result line; polls, unsolicited frames and anything it
    cannot convert (a command or result it does not know) are left as comments, and a step that
    shares its window with a poll carries a `# check:` comment. Read every step against the log,
-   copy the file to `rigs/transcripts/` and run `cargo test -p radioctl-protocols --test rig_files`
+   copy the file to `rigs/transcripts/` and run `cargo test -p radioctl-protocols --test integration rig_files::`
    to see that it replays, and only then keep it.
 3. For each fact you exercised, change `verified` to `hardware-verified` with the radio, its firmware
    version, the date and what exactly you tested:

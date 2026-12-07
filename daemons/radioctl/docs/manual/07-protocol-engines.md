@@ -322,7 +322,7 @@ receive I/Q is a separate data plane. So the engine speaks a small line protocol
   lease (`HpsdrOptions::ptt_lease`), closes it on `P 0`, and unkeys by itself when the lease runs out. The
   drive level is `HpsdrOptions::drive`, zero by default.
 - **Tests:** a virtual ANAN (a session against the `hpsdr` crate's loopback Protocol 1 or 2 emulator)
-  and `radioctl-protocols/tests/hpsdr_actor.rs`. The `hpsdr` crate, its emulator and these files are all
+  and `radioctl-protocols/tests/integration/hpsdr_actor.rs`. The `hpsdr` crate, its emulator and these files are all
   `unverified`; no HPSDR radio was used.
 
 ## Other engines and shared parts
