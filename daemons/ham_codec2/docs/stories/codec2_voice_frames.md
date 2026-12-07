@@ -153,7 +153,7 @@ The 3200 bps float decoder with wideband output. The decoded 0 to 4 kHz harmonic
 
 ### `DecoderFixed::decode_16k_fixed` [@ANCHOR: DecoderFixed::decode_16k_fixed]
 
-The integer-only wideband decoder for 3200 bps, compiled with the `codec2_16k_bridge` feature (which the default `std` build enables). The bridge is always on for outside callers. **Call interface:** `pub fn decode_16k_fixed(&mut self, bytes: &[u8; 8]) -> [i16; 320]`; same arguments, return value and "one method per decoder instance" rule as `Decoder::decode_16k`. **Errors:** none. **See also:** `SpectralBridgeStateFixed::synthesize_subframe_sb_fixed`, the stage underneath it, and the float-versus-fixed 16 kHz test in `tests/codec2_3200_16k_fixed_vs_float.rs`.
+The integer-only wideband decoder for 3200 bps, compiled with the `codec2_16k_bridge` feature (which the default `std` build enables). The bridge is always on for outside callers. **Call interface:** `pub fn decode_16k_fixed(&mut self, bytes: &[u8; 8]) -> [i16; 320]`; same arguments, return value and "one method per decoder instance" rule as `Decoder::decode_16k`. **Errors:** none. **See also:** `SpectralBridgeStateFixed::synthesize_subframe_sb_fixed`, the stage underneath it, and the float-versus-fixed 16 kHz test in `tests/integration/codec2_3200_16k_fixed_vs_float.rs`.
 
 ### `codec2_1600:Decoder::decode_16k` [@ANCHOR: codec2_1600:Decoder::decode_16k]
 

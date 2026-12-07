@@ -641,7 +641,7 @@ pub(super) fn shift_in(&mut self, new_samples: &[i16])
 
 **Purpose.** The energy index and the ten line spectral pair indexes of the frame now in the encoder's history
 buffer. It is the second half of `EncoderFixed::encode`, split out unchanged (bit for bit; the golden hash in
-`tests/codec2_3200_encoder_golden_hash.rs` pins it) so `EncoderMbe` can share it and differ only in pitch and
+`tests/integration/codec2_3200_encoder_golden_hash.rs` pins it) so `EncoderMbe` can share it and differ only in pitch and
 voicing.
 
 ```rust
@@ -2109,7 +2109,7 @@ pub const ANALYSIS_SPAN: core::ops::Range<usize> = 21..300; // M_PITCH/2 - NW/2 
 table) are exactly zero (tested), so every windowed sample there is zero and adds nothing to the autocorrelation:
 restricting `EncoderFixed::lpc_fields` and `floating_reference::Encoder::encode` to it is bit-exact (each skipped term
 is an exact zero; in `f32` adding a signed zero changes no sum) and saves about 13 percent of the multiply-accumulates.
-The golden hashes in `tests/codec2_3200_encoder_golden_hash.rs` were measured before the change and still hold.
+The golden hashes in `tests/integration/codec2_3200_encoder_golden_hash.rs` were measured before the change and still hold.
 Codec2-mod made the same change in September 2026 (`W_START`/`W_END`); this is our own implementation of the idea.
 Used by: `EncoderFixed::lpc_fields`, `floating_reference::Encoder::encode`.
 

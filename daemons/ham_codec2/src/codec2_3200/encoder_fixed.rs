@@ -125,7 +125,7 @@ impl EncoderFixed {
         //
         // Only the window's non-zero span is windowed and correlated (`window::ANALYSIS_SPAN`):
         // outside it every windowed sample is an exact zero, so this is bit-exact with the whole
-        // buffer (`tests/codec2_3200_encoder_golden_hash.rs` pins it) and skips about 13 percent of
+        // buffer (`tests/integration/codec2_3200_encoder_golden_hash.rs` pins it) and skips about 13 percent of
         // the multiply-accumulates.
         let span = window::ANALYSIS_SPAN;
         let mut wn_q = [0i32; M_PITCH];
