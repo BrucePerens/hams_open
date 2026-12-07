@@ -18,6 +18,7 @@ TENANT_PATH_ALLOW = re.compile(
     r"|/web/(?:assets|static)/"
     r"|/web/(?:image|content)(?:/|\Z)"
     r"|/website/(?:static|image)(?:/|\Z)"
+    r"|/website/translations\Z"
     r"|/[a-z0-9_]+/static/"
     r"|/robots\.txt\Z"
     r"|/feed\Z"
