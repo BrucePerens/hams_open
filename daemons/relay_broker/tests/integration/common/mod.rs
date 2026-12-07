@@ -255,7 +255,7 @@ pub fn broker_with(cfg: &Config, os: FakeOs, audit: Option<&Path>) -> Broker {
     Broker::new(cfg, AuditLog::open(audit).expect("audit"), Box::new(os))
 }
 
-#[path = "../../src/testdir.rs"]
+#[path = "../../../src/testdir.rs"]
 mod testdir;
 
 pub fn temp_dir(tag: &str) -> testdir::TestDir {

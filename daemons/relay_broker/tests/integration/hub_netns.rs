@@ -5,11 +5,11 @@
 //! (it fails on the missing interface, never on a configuration line). `sudo` is used for `ip netns` only.
 //!
 //! Skipped unless `HAMS_HUB_NETNS=1` (it needs passwordless `sudo ip`, `/usr/sbin/dnsmasq` and `/usr/sbin/hostapd`). Run it as a bounded job:
-//! `agent_procs.py run --tag NAME hubns -- timeout 120 env HAMS_HUB_NETNS=1 cargo test -p relay_broker --test hub_netns`.
+//! `agent_procs.py run --tag NAME hubns -- timeout 120 env HAMS_HUB_NETNS=1 cargo test -p relay_broker --test integration hub_netns::`.
 #![allow(clippy::expect_used, clippy::unwrap_used)]
 #![cfg(unix)]
 
-mod common;
+use crate::common;
 
 use std::net::Ipv4Addr;
 use std::process::{Child, Command, Stdio};

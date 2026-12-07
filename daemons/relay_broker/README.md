@@ -30,7 +30,7 @@ Length-prefixed frames (`u32` big-endian, 1..=4096 bytes) over a Unix stream soc
 a version byte (1), a tag byte and typed fields; strings are `u16` length + UTF-8, at most 255
 bytes, no NUL. The schema is closed: four request variants, four response payloads, six status
 codes. Unknown tags, short buffers, trailing bytes and over-long strings are errors, never
-panics (`tests/fuzz_parser.rs`, proptest, 2,000 cases per property; the same three functions are
+panics (`tests/integration/fuzz_parser.rs`, proptest, 2,000 cases per property; the same three functions are
 what a cargo-fuzz harness would call). A passed descriptor rides in SCM_RIGHTS alongside the
 `Opened` response; descriptors a *client* sends are closed unread.
 
@@ -88,11 +88,11 @@ exercised with the test's own UID), and the systemd units (examples under `packa
 never installed; `CapabilityBoundingSet=` empty by default, one capability to be added per
 action only when measured necessary).
 
-The emergency hub's generated configuration has one more test, `tests/hub_netns.rs`, skipped unless `HAMS_HUB_NETNS=1`. It runs the real `dnsmasq`
+The emergency hub's generated configuration has one more test, `tests/integration/hub_netns.rs`, skipped unless `HAMS_HUB_NETNS=1`. It runs the real `dnsmasq`
 from `hub::dnsmasq_conf` in a network namespace joined to a client namespace by a veth pair (no Wi-Fi), takes a DHCP (automatic network address assignment) lease (router, DNS server and NTP
 server options, pool, lease time) and resolves the relay name and the captive-portal probe names against it; `hostapd` cannot run without a radio, so
 `hub::hostapd_conf` is only parsed by the real `hostapd` (a deliberately broken file must be rejected). It needs passwordless `sudo ip`, and runs as a
-bounded job: `agent_procs.py run --tag NAME hubns -- timeout 120 env HAMS_HUB_NETNS=1 cargo test --test hub_netns`.
+bounded job: `agent_procs.py run --tag NAME hubns -- timeout 120 env HAMS_HUB_NETNS=1 cargo test --test integration hub_netns::`.
 
 ## Build and test
 
@@ -135,7 +135,7 @@ and decoders with the latency measurement gate; (6) per-worker systemd restricti
 
 - Anchors (ADR 0090): a function carries an anchor comment with its id in source, its test carries
   a `Tests` anchor comment with the same id, and this README cites it in the heading of its entry
-  (`### name`, then the id prefixed with `relay_broker:`; older one-line bullets do the same). `tests/conventions.rs` fails when source, tests and README disagree
+  (`### name`, then the id prefixed with `relay_broker:`; older one-line bullets do the same). `tests/integration/conventions.rs` fails when source, tests and README disagree
   or a file lacks its SPDX header.
 - Tests use the production code paths; the only test seam is the `Os` trait.
 
@@ -208,7 +208,7 @@ and decoders with the latency measurement gate; (6) per-worker systemd restricti
 | `source` | `TimeSource` | The relay's claim of origin (`Gps` is proof alone). |
 | `agreeing` | `u8` | Count of agreeing independent sources. |
 
-**Returns.** `TimeSet { before_unix_secs, after_unix_secs }`. **Errors.** `Denied` ("clock steps not enabled", or the `TimeDenial::reason`), `Failed` when `clock_settime` fails (needs `CAP_SYS_TIME`). **Side effects.** Changes `CLOCK_REALTIME`; records the step in the guard only after success. **Security.** The broker applies its own limits and does not trust the relay. **Tests.** `the_clock_is_stepped_only_when_enabled_and_inside_the_ceilings` (tests/broker.rs).
+**Returns.** `TimeSet { before_unix_secs, after_unix_secs }`. **Errors.** `Denied` ("clock steps not enabled", or the `TimeDenial::reason`), `Failed` when `clock_settime` fails (needs `CAP_SYS_TIME`). **Side effects.** Changes `CLOCK_REALTIME`; records the step in the guard only after success. **Security.** The broker applies its own limits and does not trust the relay. **Tests.** `the_clock_is_stepped_only_when_enabled_and_inside_the_ceilings` (tests/integration/broker.rs).
 
 ### `Broker::time_status` (broker.rs) [@ANCHOR: relay_broker:relay_broker_broker_time_status]
 
@@ -221,7 +221,7 @@ and decoders with the latency measurement gate; (6) per-worker systemd restricti
 | `peer` | `Peer` | Caller, audit only. |
 | `now` | `Instant` | Passed to `TimeGuard::status`. |
 
-**Returns.** `Response::TimeStatus { now_unix_secs, steps_last_hour, breaker_open, min_target_unix_secs }`, the last being `BUILD_DATE_UNIX_SECS`. **Errors.** None. **Side effects.** Reads the clock; expires guard state; one audit line. **Tests.** `the_clock_is_stepped_only_when_enabled_and_inside_the_ceilings` (tests/broker.rs).
+**Returns.** `Response::TimeStatus { now_unix_secs, steps_last_hour, breaker_open, min_target_unix_secs }`, the last being `BUILD_DATE_UNIX_SECS`. **Errors.** None. **Side effects.** Reads the clock; expires guard state; one audit line. **Tests.** `the_clock_is_stepped_only_when_enabled_and_inside_the_ceilings` (tests/integration/broker.rs).
 
 ### `LinuxOs::wall_clock_secs` (os.rs) [@ANCHOR: relay_broker:relay_broker_os_system_time]
 
@@ -229,7 +229,7 @@ and decoders with the latency measurement gate; (6) per-worker systemd restricti
 
 **Signature.** `fn wall_clock_secs() -> u64` (private, associated function)
 
-**Arguments.** None. **Returns.** Seconds since 1970-01-01 UTC, or 0 when the clock reads before 1970. **Errors.** None; the failure case is mapped to 0 rather than a panic. **Side effects.** Reads `CLOCK_REALTIME` only. **Concurrency.** None; pure read. **Tests.** `the_clock_is_stepped_only_when_enabled_and_inside_the_ceilings` (tests/broker.rs) cites it (the broker tests drive the clock through a fake `Os`; whether the real wall clock is read there is unknown, to-do: a direct test of `LinuxOs::wall_clock_secs`).
+**Arguments.** None. **Returns.** Seconds since 1970-01-01 UTC, or 0 when the clock reads before 1970. **Errors.** None; the failure case is mapped to 0 rather than a panic. **Side effects.** Reads `CLOCK_REALTIME` only. **Concurrency.** None; pure read. **Tests.** `the_clock_is_stepped_only_when_enabled_and_inside_the_ceilings` (tests/integration/broker.rs) cites it (the broker tests drive the clock through a fake `Os`; whether the real wall clock is read there is unknown, to-do: a direct test of `LinuxOs::wall_clock_secs`).
 
 ### `json_escape` (audit.rs) [@ANCHOR: relay_broker:relay_broker_json_escape]
 
@@ -303,7 +303,7 @@ and decoders with the latency measurement gate; (6) per-worker systemd restricti
 | `audit` | `AuditLog` | The opened log; moved in and owned by the broker. |
 | `os` | `Box<dyn Os + Send>` | The OS layer: `LinuxOs` in production, a fake in tests (the only test seam). Owned. |
 
-**Returns.** The broker. **Errors.** None. **Side effects.** None; builds `TimeGuard::new(max_unproven_step_secs, max_time_steps_per_hour)` and `RateLimiter::new(rate_per_minute)`. **Concurrency.** The value is used from one thread, one connection at a time. **Tests.** `an_unlisted_peer_is_closed_before_any_byte_is_read` and the other builders in tests/broker.rs.
+**Returns.** The broker. **Errors.** None. **Side effects.** None; builds `TimeGuard::new(max_unproven_step_secs, max_time_steps_per_hour)` and `RateLimiter::new(rate_per_minute)`. **Concurrency.** The value is used from one thread, one connection at a time. **Tests.** `an_unlisted_peer_is_closed_before_any_byte_is_read` and the other builders in tests/integration/broker.rs.
 
 ### `Broker::os` (broker.rs) [@ANCHOR: relay_broker:relay_broker_broker_os]
 
@@ -311,7 +311,7 @@ and decoders with the latency measurement gate; (6) per-worker systemd restricti
 
 **Signature.** `pub fn os(&self) -> &dyn Os`
 
-**Arguments.** None besides `&self`. **Returns.** A shared borrow of the `Os` trait object, valid while the broker is borrowed. **Errors.** None. **Side effects.** None; callers can only call the `&self` methods of the trait. **Concurrency.** No locking. **Tests.** `an_unlisted_peer_is_closed_before_any_byte_is_read` (tests/broker.rs) goes through it.
+**Arguments.** None besides `&self`. **Returns.** A shared borrow of the `Os` trait object, valid while the broker is borrowed. **Errors.** None. **Side effects.** None; callers can only call the `&self` methods of the trait. **Concurrency.** No locking. **Tests.** `an_unlisted_peer_is_closed_before_any_byte_is_read` (tests/integration/broker.rs) goes through it.
 
 ### `Broker::log` (broker.rs) [@ANCHOR: relay_broker:relay_broker_broker_log]
 
@@ -326,7 +326,7 @@ and decoders with the latency measurement gate; (6) per-worker systemd restricti
 | `outcome` | `&'static str` | `allowed`, `denied`, `failed`, `dry_run`, `applied`, `rate_limited`. |
 | `detail` | `String` | Free text (path, reason); moved in, escaped on output. |
 
-**Returns.** Nothing. **Errors.** A failed write is ignored here: the log is best effort once it has been opened (opening it is mandatory, `AuditLog::open`). **Side effects.** Appends to `events.jsonl` through `AuditLog::record`. **Tests.** `provisioning_reports_by_default_and_applies_only_when_configured` (tests/broker.rs) reads the lines back.
+**Returns.** Nothing. **Errors.** A failed write is ignored here: the log is best effort once it has been opened (opening it is mandatory, `AuditLog::open`). **Side effects.** Appends to `events.jsonl` through `AuditLog::record`. **Tests.** `provisioning_reports_by_default_and_applies_only_when_configured` (tests/integration/broker.rs) reads the lines back.
 
 ### `Broker::handle` (broker.rs) [@ANCHOR: relay_broker:relay_broker_broker_handle]
 
@@ -340,7 +340,7 @@ and decoders with the latency measurement gate; (6) per-worker systemd restricti
 | `req` | `&Request` | One of `ListDevices`, `OpenDevice`, `GrantGroup`, `ProvisionGroups`, `BindUdp`, `HubStart`, `HubStop`, `HubStatus`, `UpdatePackage`, `SetSystemTime`, `TimeStatus`. |
 | `now` | `Instant` | Monotonic time, used for the rate limit and the clock guard. |
 
-**Returns.** The response and, for a successful open or bind, the descriptor to pass (owned; the server sends it with SCM_RIGHTS and drops it). `ListDevices` filters by class and removes any device whose USB id is on `deny_usb`. **Errors.** Reported as `Response::Error` with a `Status` (`RateLimited`, `Denied`, `Failed`); nothing panics. **Side effects.** Audit record per request; the action's own effects. **Tests.** `policy_refuses_disks_protected_devices_traversal_and_symlink_games` and `a_peer_over_its_rate_is_refused_and_logged` (tests/broker.rs).
+**Returns.** The response and, for a successful open or bind, the descriptor to pass (owned; the server sends it with SCM_RIGHTS and drops it). `ListDevices` filters by class and removes any device whose USB id is on `deny_usb`. **Errors.** Reported as `Response::Error` with a `Status` (`RateLimited`, `Denied`, `Failed`); nothing panics. **Side effects.** Audit record per request; the action's own effects. **Tests.** `policy_refuses_disks_protected_devices_traversal_and_symlink_games` and `a_peer_over_its_rate_is_refused_and_logged` (tests/integration/broker.rs).
 
 ### `Broker::open_device` (broker.rs) [@ANCHOR: relay_broker:relay_broker_broker_open_device]
 
@@ -355,7 +355,7 @@ and decoders with the latency measurement gate; (6) per-worker systemd restricti
 | `read_only` | `bool` | Open read-only when true, read-write otherwise. |
 | `path` | `&str` | The requested device path; peer-supplied, untrusted. |
 
-**Returns.** `(Response::Opened, Some(fd))` on success; otherwise `Denied` (policy refusal, with the stable reason) or `Failed` (the open failed) and no descriptor. Any failure closes the descriptor by drop. **Side effects.** Opens the node `O_NOFOLLOW`, `O_CLOEXEC`, `O_NOCTTY`; audit record per outcome. **Security.** The post-open check re-examines the descriptor itself, closing the race between walk and open. **Tests.** `policy_refuses_disks_protected_devices_traversal_and_symlink_games` and `an_unreadable_usb_identity_is_refused_unless_the_config_allows_it` (tests/broker.rs).
+**Returns.** `(Response::Opened, Some(fd))` on success; otherwise `Denied` (policy refusal, with the stable reason) or `Failed` (the open failed) and no descriptor. Any failure closes the descriptor by drop. **Side effects.** Opens the node `O_NOFOLLOW`, `O_CLOEXEC`, `O_NOCTTY`; audit record per outcome. **Security.** The post-open check re-examines the descriptor itself, closing the race between walk and open. **Tests.** `policy_refuses_disks_protected_devices_traversal_and_symlink_games` and `an_unreadable_usb_identity_is_refused_unless_the_config_allows_it` (tests/integration/broker.rs).
 
 ### `Broker::grant` (broker.rs) [@ANCHOR: relay_broker:relay_broker_broker_grant]
 
@@ -369,7 +369,7 @@ and decoders with the latency measurement gate; (6) per-worker systemd restricti
 | `action` | `&'static str` | `grant_group` or `provision_groups`, for the audit record. |
 | `groups` | `&[Group]` | The groups asked about; `Group` is a closed enum, so no arbitrary group name exists. |
 
-**Returns.** `Response::GroupReport { applied, user, groups }`: `applied` is true only when the change was made, `groups` lists those that were (or would be) added, empty when nothing is missing; no descriptor. **Errors.** `Failed` for "unknown uid" or when `add_to_group` fails (it stops at the first failure). **Side effects.** With `apply_groups` set, runs `gpasswd -a USER GROUP` with a fixed argv through the OS layer; audit outcome `allowed` (nothing missing), `applied`, or `dry_run`. **Tests.** `provisioning_reports_by_default_and_applies_only_when_configured` (tests/broker.rs).
+**Returns.** `Response::GroupReport { applied, user, groups }`: `applied` is true only when the change was made, `groups` lists those that were (or would be) added, empty when nothing is missing; no descriptor. **Errors.** `Failed` for "unknown uid" or when `add_to_group` fails (it stops at the first failure). **Side effects.** With `apply_groups` set, runs `gpasswd -a USER GROUP` with a fixed argv through the OS layer; audit outcome `allowed` (nothing missing), `applied`, or `dry_run`. **Tests.** `provisioning_reports_by_default_and_applies_only_when_configured` (tests/integration/broker.rs).
 
 ### `call` (client.rs) [@ANCHOR: relay_broker:relay_broker_client_call]
 
@@ -382,29 +382,29 @@ and decoders with the latency measurement gate; (6) per-worker systemd restricti
 | `stream` | `&UnixStream` | A connected, verified socket; borrowed. |
 | `req` | `&Request` | The request; encoded by `Request::encode`. |
 
-**Returns.** The decoded `Response` and the passed descriptor. **Errors.** Any `io::Error` from the framing (`send_frame`, `recv_frame`), and `InvalidData` carrying the `WireError` when the body does not decode. **Side effects.** Sets the socket timeouts (`IO_TIMEOUT`, failure ignored), so it blocks no longer than that per read or write. **Tests.** `an_allowed_open_passes_a_working_descriptor_and_never_the_path` (tests/broker.rs).
+**Returns.** The decoded `Response` and the passed descriptor. **Errors.** Any `io::Error` from the framing (`send_frame`, `recv_frame`), and `InvalidData` carrying the `WireError` when the body does not decode. **Side effects.** Sets the socket timeouts (`IO_TIMEOUT`, failure ignored), so it blocks no longer than that per read or write. **Tests.** `an_allowed_open_passes_a_working_descriptor_and_never_the_path` (tests/integration/broker.rs).
 
 ### `DEFAULT_SERVER_UIDS` (client.rs) [@ANCHOR: relay_broker:relay_broker_client_default_server_uids]
 
 **Definition.** `pub const DEFAULT_SERVER_UIDS: &[u32] = &[0];` the accounts a broker socket may be served by when the caller names none: root only. Used by `connect_and_call`; read-only constant, no runtime state.
 
-**Why root.** A socket-activated broker has its listener made by systemd, so a client reads root's credentials from `SO_PEERCRED` even though the service runs as `hams-relay-broker`. A broker started directly by a service account must be named to `connect_and_call_as`. **Security.** The list is the client's trust anchor: a process that took over the socket path under another uid is refused by `verify_server`. **Tests.** `the_client_refuses_a_server_that_is_not_an_expected_account_and_sends_it_nothing` (tests/broker.rs). **Related.** `verify_server`, `connect_and_call`.
+**Why root.** A socket-activated broker has its listener made by systemd, so a client reads root's credentials from `SO_PEERCRED` even though the service runs as `hams-relay-broker`. A broker started directly by a service account must be named to `connect_and_call_as`. **Security.** The list is the client's trust anchor: a process that took over the socket path under another uid is refused by `verify_server`. **Tests.** `the_client_refuses_a_server_that_is_not_an_expected_account_and_sends_it_nothing` (tests/integration/broker.rs). **Related.** `verify_server`, `connect_and_call`.
 
 ### `unmapped_root_serves` (client.rs) [@ANCHOR: relay_broker:relay_broker_client_unmapped_root_serves]
 
-**Purpose.** Lets the relay reach a root-served broker from a `systemd --user` unit whose sandbox directives put it in a user namespace mapping only its own uid, where root reads as uid 65534 and `verify_server` would refuse it (found on jet-1 and pi5-1, 2026-11-29). **Behavior.** Accepts only if root is expected and not mapped in this namespace (`/proc/self/uid_map`), the peer reads as the overflow uid, and the socket and its directory are owned by an unmapped account with the directory not writable by group or others. **Security.** In the initial namespace the check never applies (root is mapped, so 65534 is just `nobody`); another local account cannot own that directory. **Tests.** `root_unmapped_in_a_user_namespace_is_accepted_only_by_where_the_socket_lives` (tests/broker.rs). **Related.** `verify_server`, `connect_and_call_as`. Its caller `unmapped_root_at` reads `uid_map`, `overflowuid` and the socket's ownership and passes them in.
+**Purpose.** Lets the relay reach a root-served broker from a `systemd --user` unit whose sandbox directives put it in a user namespace mapping only its own uid, where root reads as uid 65534 and `verify_server` would refuse it (found on jet-1 and pi5-1, 2026-11-29). **Behavior.** Accepts only if root is expected and not mapped in this namespace (`/proc/self/uid_map`), the peer reads as the overflow uid, and the socket and its directory are owned by an unmapped account with the directory not writable by group or others. **Security.** In the initial namespace the check never applies (root is mapped, so 65534 is just `nobody`); another local account cannot own that directory. **Tests.** `root_unmapped_in_a_user_namespace_is_accepted_only_by_where_the_socket_lives` (tests/integration/broker.rs). **Related.** `verify_server`, `connect_and_call_as`. Its caller `unmapped_root_at` reads `uid_map`, `overflowuid` and the socket's ownership and passes them in.
 
 ### `unmapped_root_at` (client.rs) [@ANCHOR: relay_broker:relay_broker_client_unmapped_root_at]
 
-**Purpose.** Gathers the namespace map and the socket's ownership for `unmapped_root_serves`. **Signature.** `fn unmapped_root_at(path: &Path, stream: &UnixStream, expected_uids: &[u32]) -> bool` (private, Linux only). **Returns.** The result of `unmapped_root_serves` for what it read, false when the peer credentials cannot be read. **Tests.** `root_unmapped_in_a_user_namespace_is_accepted_only_by_where_the_socket_lives` (tests/broker.rs).
+**Purpose.** Gathers the namespace map and the socket's ownership for `unmapped_root_serves`. **Signature.** `fn unmapped_root_at(path: &Path, stream: &UnixStream, expected_uids: &[u32]) -> bool` (private, Linux only). **Returns.** The result of `unmapped_root_serves` for what it read, false when the peer credentials cannot be read. **Tests.** `root_unmapped_in_a_user_namespace_is_accepted_only_by_where_the_socket_lives` (tests/integration/broker.rs).
 
 ### `NativeOs` on Linux (os.rs) [@ANCHOR: relay_broker:relay_broker_native_os_linux_type]
 
-**Purpose.** The type alias that selects the OS layer of the build target: `LinuxOs` when `target_os = "linux"`. **Tests.** Cited in tests/broker.rs, where the broker is built over `NativeOs`.
+**Purpose.** The type alias that selects the OS layer of the build target: `LinuxOs` when `target_os = "linux"`. **Tests.** Cited in tests/integration/broker.rs, where the broker is built over `NativeOs`.
 
 ### `NativeOs` on macOS (os.rs) [@ANCHOR: relay_broker:relay_broker_native_os_macos_type]
 
-**Purpose.** The same alias for `target_os = "macos"`: `MacOs` (os_macos.rs). **Tests.** Cited in tests/broker.rs.
+**Purpose.** The same alias for `target_os = "macos"`: `MacOs` (os_macos.rs). **Tests.** Cited in tests/integration/broker.rs.
 
 ### `Frame` in `parse_ioreg` (os_macos.rs) [@ANCHOR: relay_broker:os_macos_ioreg_frame_struct]
 
@@ -421,7 +421,7 @@ and decoders with the latency measurement gate; (6) per-worker systemd restricti
 | `stream` | `&UnixStream` | The connected socket; borrowed. |
 | `expected_uids` | `&[u32]` | The uids accepted as the server. An empty list permits no one. |
 
-**Returns.** `Ok(())` when the server's `SO_PEERCRED` uid is in the list. **Errors.** `Err(PermissionDenied)` naming the uid found; any other `io::Error` is the failure to read the credentials. **Side effects.** None; blocking in theory but a `getsockopt` returns at once. Nothing has been sent when it runs, so an impostor learns nothing. **Tests.** `the_client_refuses_a_server_that_is_not_an_expected_account_and_sends_it_nothing` (tests/broker.rs).
+**Returns.** `Ok(())` when the server's `SO_PEERCRED` uid is in the list. **Errors.** `Err(PermissionDenied)` naming the uid found; any other `io::Error` is the failure to read the credentials. **Side effects.** None; blocking in theory but a `getsockopt` returns at once. Nothing has been sent when it runs, so an impostor learns nothing. **Tests.** `the_client_refuses_a_server_that_is_not_an_expected_account_and_sends_it_nothing` (tests/integration/broker.rs).
 
 ### `connect_and_call` (client.rs) [@ANCHOR: relay_broker:relay_broker_client_connect_and_call]
 
@@ -434,7 +434,7 @@ and decoders with the latency measurement gate; (6) per-worker systemd restricti
 | `path` | `&Path` | The broker's Unix socket path. |
 | `req` | `&Request` | The typed request to send. |
 
-**Returns.** The decoded `Response` and, for an `Opened` response, the passed descriptor (`Some(OwnedFd)` owned by the caller, who must close or use it). **Errors.** Connect failure, `PermissionDenied` from the server check, then those of `call` (timeouts, `InvalidData` for a malformed response). **Concurrency.** Blocking; one connection per call, closed on return. **Security.** The request is sent only after the server's uid is verified. **Tests.** `the_client_refuses_a_server_that_is_not_an_expected_account_and_sends_it_nothing` (tests/broker.rs).
+**Returns.** The decoded `Response` and, for an `Opened` response, the passed descriptor (`Some(OwnedFd)` owned by the caller, who must close or use it). **Errors.** Connect failure, `PermissionDenied` from the server check, then those of `call` (timeouts, `InvalidData` for a malformed response). **Concurrency.** Blocking; one connection per call, closed on return. **Security.** The request is sent only after the server's uid is verified. **Tests.** `the_client_refuses_a_server_that_is_not_an_expected_account_and_sends_it_nothing` (tests/integration/broker.rs).
 
 ### `connect_and_call_as` (client.rs) [@ANCHOR: relay_broker:relay_broker_client_connect_and_call_as]
 
@@ -448,7 +448,7 @@ and decoders with the latency measurement gate; (6) per-worker systemd restricti
 | `req` | `&Request` | The request to send. |
 | `expected_uids` | `&[u32]` | Accounts accepted as the server (root, or the service account of a broker started directly). |
 
-**Returns.** `(Response, Option<OwnedFd>)`; the descriptor is present only for an `Opened` response and is owned by the caller. **Errors.** Connect failure, `PermissionDenied`, `InvalidData`, timeouts. **Concurrency.** Blocking, one connection per call. **Tests.** `the_accept_loop_serves_a_real_listener_filters_protected_devices_and_exits_when_idle` and `the_client_refuses_a_server_that_is_not_an_expected_account_and_sends_it_nothing` (tests/broker.rs).
+**Returns.** `(Response, Option<OwnedFd>)`; the descriptor is present only for an `Opened` response and is owned by the caller. **Errors.** Connect failure, `PermissionDenied`, `InvalidData`, timeouts. **Concurrency.** Blocking, one connection per call. **Tests.** `the_accept_loop_serves_a_real_listener_filters_protected_devices_and_exits_when_idle` and `the_client_refuses_a_server_that_is_not_an_expected_account_and_sends_it_nothing` (tests/integration/broker.rs).
 
 ### `parse_usb_pair` (config.rs) [@ANCHOR: relay_broker:relay_broker_parse_usb_pair]
 
@@ -526,7 +526,7 @@ and decoders with the latency measurement gate; (6) per-worker systemd restricti
 
 **Signature.** `pub fn run_main() -> ExitCode`
 
-**Arguments.** Read from the process argv (see `parse_args`). **Returns.** `ExitCode::SUCCESS` after an idle exit; exit 2 for a bad option, config, audit log or listener (message to stderr: `hams-relay-broker: ...`); `FAILURE` when the accept loop errors. **Concurrency.** Single-threaded, one connection at a time; blocking in `run`. **Side effects.** Creates the log and the socket; may delete a stale socket. **Security.** The broker refuses to start unauditable or with an unsafe config. **Tests.** `the_program_exits_2_on_bad_options_or_config_and_0_after_an_idle_run` (tests/cli.rs).
+**Arguments.** Read from the process argv (see `parse_args`). **Returns.** `ExitCode::SUCCESS` after an idle exit; exit 2 for a bad option, config, audit log or listener (message to stderr: `hams-relay-broker: ...`); `FAILURE` when the accept loop errors. **Concurrency.** Single-threaded, one connection at a time; blocking in `run`. **Side effects.** Creates the log and the socket; may delete a stale socket. **Security.** The broker refuses to start unauditable or with an unsafe config. **Tests.** `the_program_exits_2_on_bad_options_or_config_and_0_after_an_idle_run` (tests/integration/cli.rs).
 
 ### `kind_of_mode` (os.rs) [@ANCHOR: relay_broker:relay_broker_kind_of_mode]
 
@@ -647,7 +647,7 @@ and decoders with the latency measurement gate; (6) per-worker systemd restricti
 |---|---|---|
 | `fd` | `BorrowedFd` | The descriptor just opened; borrowed. |
 
-**Returns.** The `NodeKind`, `Missing` when `fstat` fails. **Errors.** None. **Side effects.** One `fstat`. **Tests.** `real_nodes_are_classified_and_dev_null_opens_without_root` (os.rs); `an_allowed_open_passes_a_working_descriptor_and_never_the_path` (tests/broker.rs).
+**Returns.** The `NodeKind`, `Missing` when `fstat` fails. **Errors.** None. **Side effects.** One `fstat`. **Tests.** `real_nodes_are_classified_and_dev_null_opens_without_root` (os.rs); `an_allowed_open_passes_a_working_descriptor_and_never_the_path` (tests/integration/broker.rs).
 
 ### `LinuxOs::usb_identity` (os.rs) [@ANCHOR: relay_broker:relay_broker_linux_usb_identity]
 
@@ -659,7 +659,7 @@ and decoders with the latency measurement gate; (6) per-worker systemd restricti
 |---|---|---|
 | `path` | `&Path` | The checked device path. |
 
-**Returns.** `NotUsb` when `sysfs_dir_for` recognises no sysfs home or no USB ancestor exists; `Unreadable` when the node has a sysfs name but its directory is absent (sysfs not mounted or hidden from a container); otherwise `Usb(..)`. **Errors.** None. **Security.** `Policy::check_node` fails closed on `Unreadable` unless `allow_unreadable_usb`. **Side effects.** sysfs reads. **Tests.** `sysfs_enumeration_reads_usb_ids_through_the_device_link` (os.rs); `an_unreadable_usb_identity_is_refused_unless_the_config_allows_it` (tests/broker.rs).
+**Returns.** `NotUsb` when `sysfs_dir_for` recognises no sysfs home or no USB ancestor exists; `Unreadable` when the node has a sysfs name but its directory is absent (sysfs not mounted or hidden from a container); otherwise `Usb(..)`. **Errors.** None. **Security.** `Policy::check_node` fails closed on `Unreadable` unless `allow_unreadable_usb`. **Side effects.** sysfs reads. **Tests.** `sysfs_enumeration_reads_usb_ids_through_the_device_link` (os.rs); `an_unreadable_usb_identity_is_refused_unless_the_config_allows_it` (tests/integration/broker.rs).
 
 ### `LinuxOs::list_devices` (os.rs) [@ANCHOR: relay_broker:relay_broker_linux_list_devices]
 
@@ -667,7 +667,7 @@ and decoders with the latency measurement gate; (6) per-worker systemd restricti
 
 **Signature.** `fn list_devices(&self) -> Vec<DeviceDescriptor>`
 
-**Arguments.** None. **Returns.** Serial entries followed by audio entries (two `scan_class` calls, each sorted and capped at 64). **Errors.** None; a missing sysfs gives an empty list. **Side effects.** sysfs reads only; no device is opened. **Tests.** `sysfs_enumeration_reads_usb_ids_through_the_device_link` (os.rs); `the_accept_loop_serves_a_real_listener_filters_protected_devices_and_exits_when_idle` (tests/broker.rs).
+**Arguments.** None. **Returns.** Serial entries followed by audio entries (two `scan_class` calls, each sorted and capped at 64). **Errors.** None; a missing sysfs gives an empty list. **Side effects.** sysfs reads only; no device is opened. **Tests.** `sysfs_enumeration_reads_usb_ids_through_the_device_link` (os.rs); `the_accept_loop_serves_a_real_listener_filters_protected_devices_and_exits_when_idle` (tests/integration/broker.rs).
 
 ### `LinuxOs::username` (os.rs) [@ANCHOR: relay_broker:relay_broker_linux_username]
 
@@ -767,7 +767,7 @@ and decoders with the latency measurement gate; (6) per-worker systemd restricti
 | `clean` | `&Path` | The path returned by `check_path`; must be under `device_root`. |
 | `class` | `DeviceClass` | The class requested. |
 
-**Returns.** `Ok(())`. **Errors.** `OutsideRoot` (also for the root itself), `Symlink` (any component), `NotCharDevice` (a non-directory intermediate or missing node), `WrongClass`, `ProtectedUsb` (vendor:product on `deny_usb`), `UsbUnreadable` (sysfs unreadable and `allow_unreadable_usb` false: the check fails closed so hiding sysfs cannot bypass `deny_usb`). **Side effects.** `lstat` and sysfs reads through the OS layer. **Concurrency.** The node can change between this check and the open, which is why `check_fd` follows. **Tests.** `node_walk_uses_the_real_dev_null_without_root` (policy.rs); `an_unreadable_usb_identity_is_refused_unless_the_config_allows_it` (tests/broker.rs).
+**Returns.** `Ok(())`. **Errors.** `OutsideRoot` (also for the root itself), `Symlink` (any component), `NotCharDevice` (a non-directory intermediate or missing node), `WrongClass`, `ProtectedUsb` (vendor:product on `deny_usb`), `UsbUnreadable` (sysfs unreadable and `allow_unreadable_usb` false: the check fails closed so hiding sysfs cannot bypass `deny_usb`). **Side effects.** `lstat` and sysfs reads through the OS layer. **Concurrency.** The node can change between this check and the open, which is why `check_fd` follows. **Tests.** `node_walk_uses_the_real_dev_null_without_root` (policy.rs); `an_unreadable_usb_identity_is_refused_unless_the_config_allows_it` (tests/integration/broker.rs).
 
 ### `Policy::check_fd` (policy.rs) [@ANCHOR: relay_broker:relay_broker_policy_check_fd]
 
@@ -780,7 +780,7 @@ and decoders with the latency measurement gate; (6) per-worker systemd restricti
 | `kind` | `NodeKind` | From `Os::fd_kind` of the descriptor just opened. |
 | `class` | `DeviceClass` | The class requested. |
 
-**Returns.** `Ok(())` when it is a character device of the class. **Errors.** As `check_kind`. **Side effects.** None; the caller closes the descriptor (by drop) on error. **Tests.** `an_allowed_open_passes_a_working_descriptor_and_never_the_path` (tests/broker.rs) and the `check_kind` tests in policy.rs.
+**Returns.** `Ok(())` when it is a character device of the class. **Errors.** As `check_kind`. **Side effects.** None; the caller closes the descriptor (by drop) on error. **Tests.** `an_allowed_open_passes_a_working_descriptor_and_never_the_path` (tests/integration/broker.rs) and the `check_kind` tests in policy.rs.
 
 ### `RateLimiter::new` (ratelimit.rs) [@ANCHOR: relay_broker:relay_broker_rate_limiter_new]
 
@@ -805,7 +805,7 @@ and decoders with the latency measurement gate; (6) per-worker systemd restricti
 | `uid` | `u32` | The peer's UID; each UID has its own bucket, so one noisy peer does not starve another. |
 | `now` | `Instant` | Monotonic time; refills are whole tokens, keeping the fractional remainder. |
 
-**Returns.** `true` if a token was taken, `false` when empty. **Errors.** None; time going backwards is saturated. **Memory bound.** At most 256 peers are tracked; beyond that the peer that asked longest ago is dropped (not the one refilled longest ago). **Tests.** `a_burst_is_allowed_then_refused_until_time_passes_per_uid`, `the_peer_evicted_is_the_one_that_asked_longest_ago` (ratelimit.rs); `a_peer_over_its_rate_is_refused_and_logged` (tests/broker.rs).
+**Returns.** `true` if a token was taken, `false` when empty. **Errors.** None; time going backwards is saturated. **Memory bound.** At most 256 peers are tracked; beyond that the peer that asked longest ago is dropped (not the one refilled longest ago). **Tests.** `a_burst_is_allowed_then_refused_until_time_passes_per_uid`, `the_peer_evicted_is_the_one_that_asked_longest_ago` (ratelimit.rs); `a_peer_over_its_rate_is_refused_and_logged` (tests/integration/broker.rs).
 
 ### `serve_connection` (server.rs) [@ANCHOR: relay_broker:relay_broker_serve_connection]
 
@@ -818,7 +818,7 @@ and decoders with the latency measurement gate; (6) per-worker systemd restricti
 | `broker` | `&mut Broker` | The shared state. |
 | `stream` | `&UnixStream` | The accepted connection; borrowed, closed by the caller. |
 
-**Returns.** The `Outcome`. A peer not on the allow-list (or whose credentials cannot be read) gets no response and no byte is read; a rejected peer is audited. A descriptor sent by the client is closed unread. A bad version gets `UnsupportedVersion`, any other parse error `Malformed`. **Errors.** Read or write failures (timeouts after 5 s, peer gone, oversize frame) give `IoError`. **Concurrency.** Blocking; single-threaded. **Tests.** `an_unlisted_peer_is_closed_before_any_byte_is_read` and `oversize_and_malformed_frames_are_refused_without_a_panic` (tests/broker.rs).
+**Returns.** The `Outcome`. A peer not on the allow-list (or whose credentials cannot be read) gets no response and no byte is read; a rejected peer is audited. A descriptor sent by the client is closed unread. A bad version gets `UnsupportedVersion`, any other parse error `Malformed`. **Errors.** Read or write failures (timeouts after 5 s, peer gone, oversize frame) give `IoError`. **Concurrency.** Blocking; single-threaded. **Tests.** `an_unlisted_peer_is_closed_before_any_byte_is_read` and `oversize_and_malformed_frames_are_refused_without_a_panic` (tests/integration/broker.rs).
 
 ### `run` (server.rs) [@ANCHOR: relay_broker:relay_broker_run]
 
@@ -833,7 +833,7 @@ and decoders with the latency measurement gate; (6) per-worker systemd restricti
 | `idle` | `Duration` | How long to wait for a connection (`poll`); config `idle_exit_secs`. |
 | `max_connections` | `Option<usize>` | Stop after this many, or never. |
 
-**Returns.** The number of connections served. **Errors.** `io::Error` from `poll` or a hard `accept` failure; `EINTR`, `WouldBlock` and `Interrupted` are retried. **Concurrency.** Blocking, strictly one connection at a time, each bounded by the 5 s frame deadline, so a slow peer delays others for at most that. **Tests.** `the_accept_loop_serves_a_real_listener_filters_protected_devices_and_exits_when_idle` (tests/broker.rs).
+**Returns.** The number of connections served. **Errors.** `io::Error` from `poll` or a hard `accept` failure; `EINTR`, `WouldBlock` and `Interrupted` are retried. **Concurrency.** Blocking, strictly one connection at a time, each bounded by the 5 s frame deadline, so a slow peer delays others for at most that. **Tests.** `the_accept_loop_serves_a_real_listener_filters_protected_devices_and_exits_when_idle` (tests/integration/broker.rs).
 
 ### `activated_listener` (server.rs) [@ANCHOR: relay_broker:relay_broker_activated_listener]
 
@@ -841,7 +841,7 @@ and decoders with the latency measurement gate; (6) per-worker systemd restricti
 
 **Signature.** `pub fn activated_listener() -> Option<UnixListener>`
 
-**Arguments.** None; reads the environment variables `LISTEN_PID` and `LISTEN_FDS`. **Returns.** `Some(listener)` set to blocking mode, or `None` when the variables are missing, malformed, name another pid, or `LISTEN_FDS` is not 1. **Errors.** None; every failure is `None`. **Side effects.** Takes ownership of fd 3, so call it at most once per process. **Tests.** `the_accept_loop_serves_a_real_listener_filters_protected_devices_and_exits_when_idle` (tests/broker.rs) runs the loop on a listener the test made itself; whether it also exercises the environment-variable path is unknown (to-do: add a direct test of `activated_listener` with `LISTEN_PID`/`LISTEN_FDS` set).
+**Arguments.** None; reads the environment variables `LISTEN_PID` and `LISTEN_FDS`. **Returns.** `Some(listener)` set to blocking mode, or `None` when the variables are missing, malformed, name another pid, or `LISTEN_FDS` is not 1. **Errors.** None; every failure is `None`. **Side effects.** Takes ownership of fd 3, so call it at most once per process. **Tests.** `the_accept_loop_serves_a_real_listener_filters_protected_devices_and_exits_when_idle` (tests/integration/broker.rs) runs the loop on a listener the test made itself; whether it also exercises the environment-variable path is unknown (to-do: add a direct test of `activated_listener` with `LISTEN_PID`/`LISTEN_FDS` set).
 
 ### `launchd_listener` (server.rs) [@ANCHOR: relay_broker:relay_broker_launchd_listener]
 
@@ -849,7 +849,7 @@ and decoders with the latency measurement gate; (6) per-worker systemd restricti
 
 **Signature.** `fn launchd_listener() -> Option<UnixListener>` (`#[cfg(target_os = "macos")]`, `#[allow(unsafe_code)]`)
 
-**Arguments.** None. **Returns.** `Some(listener)` in blocking mode when launchd returns exactly one descriptor; `None` when the process was not started by launchd, the call fails, or the count is not 1. **Errors.** None; every failure is `None`. **Side effects.** Takes ownership of the descriptor and frees launchd's array; call it at most once per process. **Tests.** `a_process_not_started_by_a_service_manager_has_no_activated_listener` (tests/broker.rs); the real launchd path is run by hams_com `packaging/macos/test_broker_launchd.sh` on a Mac.
+**Arguments.** None. **Returns.** `Some(listener)` in blocking mode when launchd returns exactly one descriptor; `None` when the process was not started by launchd, the call fails, or the count is not 1. **Errors.** None; every failure is `None`. **Side effects.** Takes ownership of the descriptor and frees launchd's array; call it at most once per process. **Tests.** `a_process_not_started_by_a_service_manager_has_no_activated_listener` (tests/integration/broker.rs); the real launchd path is run by hams_com `packaging/macos/test_broker_launchd.sh` on a Mac.
 
 ### `set_timeouts` (transport.rs) [@ANCHOR: relay_broker:relay_broker_set_timeouts]
 
@@ -914,7 +914,7 @@ and decoders with the latency measurement gate; (6) per-worker systemd restricti
 |---|---|---|
 | `socket` | `BorrowedFd` | A connected Unix stream socket. |
 
-**Returns.** `(body, descriptors)`; the descriptors (at most four) are owned by the caller; the server drops them, the client keeps the one that comes with `Opened`. **Errors.** `InvalidData` for a length of 0 or above 4096, `TimedOut`, `UnexpectedEof`, other `io::Error`. **Side effects.** Blocks up to 5 s and changes the receive timeout. **Tests.** `oversize_and_malformed_frames_are_refused_without_a_panic` (tests/broker.rs); the two transport tests in transport.rs.
+**Returns.** `(body, descriptors)`; the descriptors (at most four) are owned by the caller; the server drops them, the client keeps the one that comes with `Opened`. **Errors.** `InvalidData` for a length of 0 or above 4096, `TimedOut`, `UnexpectedEof`, other `io::Error`. **Side effects.** Blocks up to 5 s and changes the receive timeout. **Tests.** `oversize_and_malformed_frames_are_refused_without_a_panic` (tests/integration/broker.rs); the two transport tests in transport.rs.
 
 ### `Group::name` (wire.rs) [@ANCHOR: relay_broker:relay_broker_group_name]
 
@@ -934,7 +934,7 @@ and decoders with the latency measurement gate; (6) per-worker systemd restricti
 |---|---|---|
 | `n` | `usize` | Bytes wanted; `pos + n` is computed with `checked_add`. |
 
-**Returns.** The next `n` bytes (borrowed from the body) and advances `pos`. **Errors.** `WireError::Truncated` when fewer than `n` remain or the sum overflows; `pos` is unchanged then. **Side effects.** Advances the cursor only. **Tests.** `strings_are_bounded_utf8_and_nul_free` (wire.rs) and the parser property test in tests/fuzz_parser.rs.
+**Returns.** The next `n` bytes (borrowed from the body) and advances `pos`. **Errors.** `WireError::Truncated` when fewer than `n` remain or the sum overflows; `pos` is unchanged then. **Side effects.** Advances the cursor only. **Tests.** `strings_are_bounded_utf8_and_nul_free` (wire.rs) and the parser property test in tests/integration/fuzz_parser.rs.
 
 ### `Reader::u8` (wire.rs) [@ANCHOR: relay_broker:relay_broker_reader_u8]
 
@@ -944,7 +944,7 @@ and decoders with the latency measurement gate; (6) per-worker systemd restricti
 |---|---|---|
 | (none) | | Reads from the cursor. |
 
-**Returns.** The byte and advances one. **Errors.** `Truncated` when the body is exhausted. **Side effects.** Advances the cursor. **Tests.** `strings_are_bounded_utf8_and_nul_free` (wire.rs); the round-trip properties in tests/fuzz_parser.rs.
+**Returns.** The byte and advances one. **Errors.** `Truncated` when the body is exhausted. **Side effects.** Advances the cursor. **Tests.** `strings_are_bounded_utf8_and_nul_free` (wire.rs); the round-trip properties in tests/integration/fuzz_parser.rs.
 
 ### `Reader::u16` (wire.rs) [@ANCHOR: relay_broker:relay_broker_reader_u16]
 
@@ -954,7 +954,7 @@ and decoders with the latency measurement gate; (6) per-worker systemd restricti
 |---|---|---|
 | (none) | | Reads from the cursor. |
 
-**Returns.** The value, most significant byte first, and advances two. **Errors.** `Truncated` when fewer than two bytes remain. **Side effects.** Advances the cursor. **Tests.** `strings_are_bounded_utf8_and_nul_free` (wire.rs); tests/fuzz_parser.rs.
+**Returns.** The value, most significant byte first, and advances two. **Errors.** `Truncated` when fewer than two bytes remain. **Side effects.** Advances the cursor. **Tests.** `strings_are_bounded_utf8_and_nul_free` (wire.rs); tests/integration/fuzz_parser.rs.
 
 ### `Reader::string` (wire.rs) [@ANCHOR: relay_broker:relay_broker_reader_string]
 
@@ -1007,7 +1007,7 @@ and decoders with the latency measurement gate; (6) per-worker systemd restricti
 
 **Signature.** `pub fn encode(&self) -> Vec<u8>`
 
-**Arguments.** `&self`, the request. **Returns.** A fresh body, which `send_frame` frames. **Errors.** None; over-long strings are cut by `put_string`. **Side effects.** None. **Concurrency.** Pure. **Tests.** `every_request_round_trips_and_trailing_bytes_are_rejected` (wire.rs); `every_request_round_trips` (tests/fuzz_parser.rs).
+**Arguments.** `&self`, the request. **Returns.** A fresh body, which `send_frame` frames. **Errors.** None; over-long strings are cut by `put_string`. **Side effects.** None. **Concurrency.** Pure. **Tests.** `every_request_round_trips_and_trailing_bytes_are_rejected` (wire.rs); `every_request_round_trips` (tests/integration/fuzz_parser.rs).
 
 ### `Request::decode` (wire.rs) [@ANCHOR: relay_broker:relay_broker_request_decode]
 
@@ -1019,7 +1019,7 @@ and decoders with the latency measurement gate; (6) per-worker systemd restricti
 |---|---|---|
 | `body` | `&[u8]` | One frame body of 1 to 4096 bytes; borrowed, strings are copied. |
 
-**Returns.** The typed `Request`. **Errors.** `Version(v)` for a version other than 1 (checked first, nothing else parsed), `BadTag(b)` for an unknown tag, class, group, source or a flag byte other than 0 or 1, `Truncated`, `BadString`, `Trailing`. **Side effects.** None; pure. **Tests.** `every_request_round_trips_and_trailing_bytes_are_rejected` (wire.rs); `arbitrary_bytes_never_panic_the_parsers` (tests/fuzz_parser.rs).
+**Returns.** The typed `Request`. **Errors.** `Version(v)` for a version other than 1 (checked first, nothing else parsed), `BadTag(b)` for an unknown tag, class, group, source or a flag byte other than 0 or 1, `Truncated`, `BadString`, `Trailing`. **Side effects.** None; pure. **Tests.** `every_request_round_trips_and_trailing_bytes_are_rejected` (wire.rs); `arbitrary_bytes_never_panic_the_parsers` (tests/integration/fuzz_parser.rs).
 
 ### `Response::error` (wire.rs) [@ANCHOR: relay_broker:relay_broker_response_error]
 
@@ -1040,7 +1040,7 @@ and decoders with the latency measurement gate; (6) per-worker systemd restricti
 
 **Signature.** `pub fn encode(&self) -> Vec<u8>`
 
-**Arguments.** `&self`. **Returns.** The body. Device lists are cut at `MAX_DEVICES` (64) and at whole entries that fit within `MAX_FRAME`, so an oversized list loses its tail and not the whole list; a group report lists at most eight groups. **Errors.** None. **Side effects.** None. **Tests.** `every_response_round_trips` and `a_device_list_too_big_for_one_frame_loses_its_tail_not_the_whole_list` (wire.rs); `every_response_round_trips_modulo_truncation` (tests/fuzz_parser.rs).
+**Arguments.** `&self`. **Returns.** The body. Device lists are cut at `MAX_DEVICES` (64) and at whole entries that fit within `MAX_FRAME`, so an oversized list loses its tail and not the whole list; a group report lists at most eight groups. **Errors.** None. **Side effects.** None. **Tests.** `every_response_round_trips` and `a_device_list_too_big_for_one_frame_loses_its_tail_not_the_whole_list` (wire.rs); `every_response_round_trips_modulo_truncation` (tests/integration/fuzz_parser.rs).
 
 ### `Response::decode` (wire.rs) [@ANCHOR: relay_broker:relay_broker_response_decode]
 
@@ -1052,7 +1052,7 @@ and decoders with the latency measurement gate; (6) per-worker systemd restricti
 |---|---|---|
 | `body` | `&[u8]` | One frame body; borrowed. |
 
-**Returns.** The `Response`. **Errors.** `Version`, `BadTag` (status, payload tag, class or boolean), `TooMany` (more than 64 devices or 8 groups), `Truncated`, `BadString`, `Trailing`. **Side effects.** None; pure. **Tests.** `every_response_round_trips` (wire.rs); `arbitrary_bytes_never_panic_the_parsers` (tests/fuzz_parser.rs).
+**Returns.** The `Response`. **Errors.** `Version`, `BadTag` (status, payload tag, class or boolean), `TooMany` (more than 64 devices or 8 groups), `Truncated`, `BadString`, `Trailing`. **Side effects.** None; pure. **Tests.** `every_response_round_trips` (wire.rs); `arbitrary_bytes_never_panic_the_parsers` (tests/integration/fuzz_parser.rs).
 
 ### `frame_encode` (wire.rs) [@ANCHOR: relay_broker:relay_broker_frame_encode]
 
@@ -1076,7 +1076,7 @@ and decoders with the latency measurement gate; (6) per-worker systemd restricti
 |---|---|---|
 | `header` | `[u8; 4]` | The big-endian length prefix. |
 
-**Returns.** The length, 1 to `MAX_FRAME` (4096). **Errors.** `WireError::BadLength(n)` for 0 or above 4096. **Side effects.** None. **Tests.** `frames_are_bounded_and_tags_closed` (wire.rs); `no_header_above_the_bound_is_accepted` (tests/fuzz_parser.rs).
+**Returns.** The length, 1 to `MAX_FRAME` (4096). **Errors.** `WireError::BadLength(n)` for 0 or above 4096. **Side effects.** None. **Tests.** `frames_are_bounded_and_tags_closed` (wire.rs); `no_header_above_the_bound_is_accepted` (tests/integration/fuzz_parser.rs).
 
 ### `Reader::bool` (wire.rs) [@ANCHOR: relay_broker:relay_broker_reader_bool]
 
@@ -1260,7 +1260,7 @@ and decoders with the latency measurement gate; (6) per-worker systemd restricti
 |---|---|---|
 | `peer` | `Peer` | Caller, audit only; the request carries no parameters. |
 
-**Returns.** `Response::Updated`. **Errors.** `Denied` "updates not enabled" unless `update_package = true`; `Failed` when the request file cannot be created. **Side effects.** `Os::update_package` (see `LinuxOs::update_package`); audited. **Tests.** `update_package_runs_only_when_the_config_enables_it` (tests/broker.rs).
+**Returns.** `Response::Updated`. **Errors.** `Denied` "updates not enabled" unless `update_package = true`; `Failed` when the request file cannot be created. **Side effects.** `Os::update_package` (see `LinuxOs::update_package`); audited. **Tests.** `update_package_runs_only_when_the_config_enables_it` (tests/integration/broker.rs).
 
 ### `Broker::bind_udp` (broker.rs) [@ANCHOR: relay_broker:relay_broker_broker_bind_udp]
 
@@ -1273,7 +1273,7 @@ and decoders with the latency measurement gate; (6) per-worker systemd restricti
 | `peer` | `Peer` | Caller, audit only. |
 | `port` | `u16` | Requested port; must be in `bind_udp_ports`. |
 
-**Returns.** `(Response::Opened, Some(fd))`, the descriptor owned by the caller. **Errors.** `Denied` "port not allowed"; `Failed` when the bind fails (port in use, no privilege). **Side effects.** Binds a socket in the broker's process via `Os::bind_udp`; the descriptor is closed in the broker after sending. **Tests.** `bind_udp_serves_only_listed_ports_and_passes_a_descriptor` (tests/broker.rs).
+**Returns.** `(Response::Opened, Some(fd))`, the descriptor owned by the caller. **Errors.** `Denied` "port not allowed"; `Failed` when the bind fails (port in use, no privilege). **Side effects.** Binds a socket in the broker's process via `Os::bind_udp`; the descriptor is closed in the broker after sending. **Tests.** `bind_udp_serves_only_listed_ports_and_passes_a_descriptor` (tests/integration/broker.rs).
 
 ### `Broker::hub_start` (broker.rs) [@ANCHOR: relay_broker:relay_broker_broker_hub_start]
 
@@ -1286,7 +1286,7 @@ and decoders with the latency measurement gate; (6) per-worker systemd restricti
 | `peer` | `Peer` | Caller, audit only. |
 | `settings` | `&HubSettings` | Typed settings (interface, address, SSID and the rest); validated by `hub::hostapd_conf` and `hub::dnsmasq_conf`; no free text reaches a command. |
 
-**Returns.** `Response::Hub { access_point, dhcp }` with the status after the start. **Errors.** `Denied` "hub not enabled" unless `hub = true`, or the validation message; `Failed` when the start fails. **Side effects.** Writes the files (mode 0600), configures the interface, starts `hostapd` and `dnsmasq`; audited with the interface name. **Tests.** `the_hub_is_refused_unless_enabled_and_then_written_from_the_templates` (tests/broker.rs).
+**Returns.** `Response::Hub { access_point, dhcp }` with the status after the start. **Errors.** `Denied` "hub not enabled" unless `hub = true`, or the validation message; `Failed` when the start fails. **Side effects.** Writes the files (mode 0600), configures the interface, starts `hostapd` and `dnsmasq`; audited with the interface name. **Tests.** `the_hub_is_refused_unless_enabled_and_then_written_from_the_templates` (tests/integration/broker.rs).
 
 ### `Broker::hub_stop` (broker.rs) [@ANCHOR: relay_broker:relay_broker_broker_hub_stop]
 
@@ -1298,7 +1298,7 @@ and decoders with the latency measurement gate; (6) per-worker systemd restricti
 |---|---|---|
 | `peer` | `Peer` | Caller, audit only. |
 
-**Returns.** `Response::Hub { access_point, dhcp }`, both normally false. **Errors.** `Denied` "hub not enabled"; `Failed` when stopping fails. **Side effects.** Signals only the processes named in the broker's own pid files (see `HubRunner::stop`); audited. **Tests.** `the_hub_is_refused_unless_enabled_and_then_written_from_the_templates` (tests/broker.rs).
+**Returns.** `Response::Hub { access_point, dhcp }`, both normally false. **Errors.** `Denied` "hub not enabled"; `Failed` when stopping fails. **Side effects.** Signals only the processes named in the broker's own pid files (see `HubRunner::stop`); audited. **Tests.** `the_hub_is_refused_unless_enabled_and_then_written_from_the_templates` (tests/integration/broker.rs).
 
 ### `Broker::hub_takeover_start` (broker.rs) [@ANCHOR: relay_broker:relay_broker_broker_hub_takeover_start]
 
@@ -1311,7 +1311,7 @@ and decoders with the latency measurement gate; (6) per-worker systemd restricti
 | `peer` | `Peer` | Caller, audit only. |
 | `settings` | `&TakeoverSettings` | Interface, hub address, gateway (same /24, outside .200 to .250), relay name, optional uplink DNS. |
 
-**Returns.** `Response::Hub { access_point, dhcp }`. **Errors.** `Denied` "hub not enabled" unless `hub = true`, or the validation message; `Failed` when the start fails. **Side effects.** Writes `takeover.conf` (mode 0600) and starts `dnsmasq`; audited. **Tests.** `a_takeover_is_refused_unless_enabled_and_valid_then_written_from_its_template` (tests/broker.rs).
+**Returns.** `Response::Hub { access_point, dhcp }`. **Errors.** `Denied` "hub not enabled" unless `hub = true`, or the validation message; `Failed` when the start fails. **Side effects.** Writes `takeover.conf` (mode 0600) and starts `dnsmasq`; audited. **Tests.** `a_takeover_is_refused_unless_enabled_and_valid_then_written_from_its_template` (tests/integration/broker.rs).
 
 ### `Broker::hub_takeover_stop` (broker.rs) [@ANCHOR: relay_broker:relay_broker_broker_hub_takeover_stop]
 
@@ -1339,7 +1339,7 @@ and decoders with the latency measurement gate; (6) per-worker systemd restricti
 
 ### `Broker::bridged_ap_start` (broker.rs) [@ANCHOR: relay_broker:relay_broker_broker_bridged_ap_start]
 
-**Purpose.** The bridged access point start action. **Signature.** `fn bridged_ap_start(&mut self, peer: Peer, settings: &BridgedApSettings) -> (Response, Option<OwnedFd>)` (private). **Returns.** `Response::Hub`. **Errors.** `Denied` "hub not enabled" or the validation message; `Failed`. **Side effects.** `Os::hub_bridged_ap_start`; audited. **Tests.** `a_bridged_access_point_is_refused_unless_enabled_and_valid_then_written_from_its_template` (tests/broker.rs).
+**Purpose.** The bridged access point start action. **Signature.** `fn bridged_ap_start(&mut self, peer: Peer, settings: &BridgedApSettings) -> (Response, Option<OwnedFd>)` (private). **Returns.** `Response::Hub`. **Errors.** `Denied` "hub not enabled" or the validation message; `Failed`. **Side effects.** `Os::hub_bridged_ap_start`; audited. **Tests.** `a_bridged_access_point_is_refused_unless_enabled_and_valid_then_written_from_its_template` (tests/integration/broker.rs).
 
 ### `HubRunner::takeover_stop` (hub_runner.rs) [@ANCHOR: relay_broker:relay_broker_hub_runner_takeover_stop]
 
@@ -1347,14 +1347,14 @@ and decoders with the latency measurement gate; (6) per-worker systemd restricti
 
 ### `Broker::poweroff` (broker.rs) [@ANCHOR: relay_broker:relay_broker_broker_poweroff]
 
-**Purpose.** Lets the relay power the machine off cleanly when the hub's battery is nearly flat, without a polkit rule or a privilege of its own. **Signature.** `fn poweroff(&mut self, peer: Peer) -> (Response, Option<OwnedFd>)` (private). **Returns.** `Response::PoweroffRequested`. **Errors.** `Denied` "hub not enabled"; `Failed` when the request file cannot be created. **Side effects.** `Os::poweroff` (see `LinuxOs::poweroff`); audited. **Tests.** `poweroff_is_refused_unless_the_hub_is_enabled` (tests/broker.rs).
+**Purpose.** Lets the relay power the machine off cleanly when the hub's battery is nearly flat, without a polkit rule or a privilege of its own. **Signature.** `fn poweroff(&mut self, peer: Peer) -> (Response, Option<OwnedFd>)` (private). **Returns.** `Response::PoweroffRequested`. **Errors.** `Denied` "hub not enabled"; `Failed` when the request file cannot be created. **Side effects.** `Os::poweroff` (see `LinuxOs::poweroff`); audited. **Tests.** `poweroff_is_refused_unless_the_hub_is_enabled` (tests/integration/broker.rs).
 
 ### `LinuxOs::poweroff` (os.rs) [@ANCHOR: relay_broker:relay_broker_linux_poweroff]
 
 **Purpose.** Writes the empty request file `/var/lib/hams-relay-broker/poweroff-requested`; the package's root-owned path unit then runs `systemctl poweroff`. **Signature.** `fn poweroff(&self) -> io::Result<()>`. **Returns.** `Ok(())` when the file was written. **Errors.** The `io::Error` of the write. **Side effects.** One empty file; success means "requested". **Tests.** `poweroff_leaves_a_request_file_and_runs_no_program` (os.rs).
 ### `Broker::bind_dhcp_client` (broker.rs) [@ANCHOR: relay_broker:relay_broker_broker_bind_dhcp_client]
 
-**Purpose.** Lets the unprivileged relay listen on the DHCP client port (68) of the hub interface only, to detect a router's DHCP offer. **Signature.** `fn bind_dhcp_client(&mut self, peer: Peer, interface: &str) -> (Response, Option<OwnedFd>)` (private). `interface`: plain name (1 to 15 bytes, no leading `-`). **Returns.** `(Response::Opened, Some(fd))`. **Errors.** `Denied` "hub not enabled" or "bad interface name"; `Failed` when the bind fails. **Side effects.** Takes UDP 68 on that interface until the descriptor is closed; audited. **Tests.** `the_dhcp_client_port_is_bound_only_when_the_hub_is_enabled_and_for_a_plain_interface` (tests/broker.rs).
+**Purpose.** Lets the unprivileged relay listen on the DHCP client port (68) of the hub interface only, to detect a router's DHCP offer. **Signature.** `fn bind_dhcp_client(&mut self, peer: Peer, interface: &str) -> (Response, Option<OwnedFd>)` (private). `interface`: plain name (1 to 15 bytes, no leading `-`). **Returns.** `(Response::Opened, Some(fd))`. **Errors.** `Denied` "hub not enabled" or "bad interface name"; `Failed` when the bind fails. **Side effects.** Takes UDP 68 on that interface until the descriptor is closed; audited. **Tests.** `the_dhcp_client_port_is_bound_only_when_the_hub_is_enabled_and_for_a_plain_interface` (tests/integration/broker.rs).
 
 ### `LinuxOs::bind_dhcp_client` (os.rs) [@ANCHOR: relay_broker:relay_broker_linux_bind_dhcp_client]
 
@@ -1496,7 +1496,7 @@ The Windows broker serves the clock requests over the named pipe `\\.\pipe\hams-
 |---|---|---|
 | (see signature) | | None. |
 
-**Returns.** The SID text. **Errors.** `io::Error` from the token calls. **Side effects.** Opens and closes the process token. **Tests.** `a_listed_user_is_identified_over_the_real_pipe_and_served` (windows.rs, tests/windows_service.rs).
+**Returns.** The SID text. **Errors.** `io::Error` from the token calls. **Side effects.** Opens and closes the process token. **Tests.** `a_listed_user_is_identified_over_the_real_pipe_and_served` (windows.rs, tests/integration/windows_service.rs).
 
 ### `token_user_sid` (windows.rs) [@ANCHOR: relay_broker:relay_broker_windows_token_user_sid]
 
@@ -1508,7 +1508,7 @@ The Windows broker serves the clock requests over the named pipe `\\.\pipe\hams-
 |---|---|---|
 | (see signature) | | `token`: a token handle opened with `TOKEN_QUERY`. |
 
-**Returns.** The SID text. **Errors.** `io::Error` from either call. **Side effects.** Allocates and frees (`LocalFree`) the Windows string; does not close `token`. **Tests.** `a_listed_user_is_identified_over_the_real_pipe_and_served` (windows.rs, tests/windows_service.rs).
+**Returns.** The SID text. **Errors.** `io::Error` from either call. **Side effects.** Allocates and frees (`LocalFree`) the Windows string; does not close `token`. **Tests.** `a_listed_user_is_identified_over_the_real_pipe_and_served` (windows.rs, tests/integration/windows_service.rs).
 
 ### `enable_privilege` (windows.rs) [@ANCHOR: relay_broker:relay_broker_windows_enable_privilege]
 
@@ -1520,7 +1520,7 @@ The Windows broker serves the clock requests over the named pipe `\\.\pipe\hams-
 |---|---|---|
 | (see signature) | | `name`: a privilege name such as `SeSystemtimePrivilege`. |
 
-**Returns.** `Ok(())`. **Errors.** `io::Error` when the token cannot be opened, the privilege name is unknown, or the token does not hold it. **Side effects.** Changes the process token. **Tests.** `the_real_clock_can_be_set_to_the_time_it_already_has` (windows.rs, tests/windows_service.rs).
+**Returns.** `Ok(())`. **Errors.** `io::Error` when the token cannot be opened, the privilege name is unknown, or the token does not hold it. **Side effects.** Changes the process token. **Tests.** `the_real_clock_can_be_set_to_the_time_it_already_has` (windows.rs, tests/integration/windows_service.rs).
 
 ### `instance_create` (windows.rs) [@ANCHOR: relay_broker:relay_broker_windows_instance_create]
 
@@ -1532,7 +1532,7 @@ The Windows broker serves the clock requests over the named pipe `\\.\pipe\hams-
 |---|---|---|
 | (see signature) | | `name`: pipe name; `sddl`: the DACL; `first`: refuse to create the pipe if another process already has the name. |
 
-**Returns.** The `Instance` (closed on drop). **Errors.** `io::Error` from the SDDL conversion or `CreateNamedPipeW`. **Side effects.** Creates a kernel pipe object. **Tests.** `a_listed_user_is_identified_over_the_real_pipe_and_served and started_by_hand_the_broker_serves_the_pipe_and_a_second_copy_cannot_take_it` (windows.rs, tests/windows_service.rs).
+**Returns.** The `Instance` (closed on drop). **Errors.** `io::Error` from the SDDL conversion or `CreateNamedPipeW`. **Side effects.** Creates a kernel pipe object. **Tests.** `a_listed_user_is_identified_over_the_real_pipe_and_served and started_by_hand_the_broker_serves_the_pipe_and_a_second_copy_cannot_take_it` (windows.rs, tests/integration/windows_service.rs).
 
 ### `instance_connect` (windows.rs) [@ANCHOR: relay_broker:relay_broker_windows_instance_connect]
 
@@ -1544,7 +1544,7 @@ The Windows broker serves the clock requests over the named pipe `\\.\pipe\hams-
 |---|---|---|
 | (see signature) | | None (a method on the instance). |
 
-**Returns.** `Ok(())`. **Errors.** `io::Error` from `ConnectNamedPipe`. **Side effects.** Blocks the calling thread. **Tests.** `a_listed_user_is_identified_over_the_real_pipe_and_served` (windows.rs, tests/windows_service.rs).
+**Returns.** `Ok(())`. **Errors.** `io::Error` from `ConnectNamedPipe`. **Side effects.** Blocks the calling thread. **Tests.** `a_listed_user_is_identified_over_the_real_pipe_and_served` (windows.rs, tests/integration/windows_service.rs).
 
 ### `call` (windows.rs) [@ANCHOR: relay_broker:relay_broker_windows_call]
 
@@ -1556,7 +1556,7 @@ The Windows broker serves the clock requests over the named pipe `\\.\pipe\hams-
 |---|---|---|
 | (see signature) | | `name`: the pipe; `request`: what to ask. |
 
-**Returns.** The decoded `Response`. **Errors.** `io::Error` (not found, access denied by the ACL, a broken or malformed answer). **Side effects.** One pipe connection. **Tests.** `a_listed_user_is_identified_over_the_real_pipe_and_served` (windows.rs, tests/windows_service.rs).
+**Returns.** The decoded `Response`. **Errors.** `io::Error` (not found, access denied by the ACL, a broken or malformed answer). **Side effects.** One pipe connection. **Tests.** `a_listed_user_is_identified_over_the_real_pipe_and_served` (windows.rs, tests/integration/windows_service.rs).
 
 ### `parse_args` (windows.rs) [@ANCHOR: relay_broker:relay_broker_windows_parse_args]
 
@@ -1568,7 +1568,7 @@ The Windows broker serves the clock requests over the named pipe `\\.\pipe\hams-
 |---|---|---|
 | (see signature) | | `argv`: the command line. |
 
-**Returns.** The `Args`. **Errors.** A `String` for an unknown option or a missing value. **Side effects.** None. **Tests.** `the_command_line_takes_only_a_config_path` (windows.rs, tests/windows_service.rs).
+**Returns.** The `Args`. **Errors.** A `String` for an unknown option or a missing value. **Side effects.** None. **Tests.** `the_command_line_takes_only_a_config_path` (windows.rs, tests/integration/windows_service.rs).
 
 ### `serve_instance` (windows.rs) [@ANCHOR: relay_broker:relay_broker_windows_serve_instance]
 
@@ -1580,7 +1580,7 @@ The Windows broker serves the clock requests over the named pipe `\\.\pipe\hams-
 |---|---|---|
 | (see signature) | | `instance`: the pipe instance; `state`: the broker state; `clock`: the time source. |
 
-**Returns.** The caller's SID. **Errors.** `io::Error` when the client disconnects or sends a short frame. **Side effects.** May step the clock. **Tests.** `a_listed_user_is_identified_over_the_real_pipe_and_served` (windows.rs), `a_client_that_connects_and_hangs_up_does_not_end_the_broker` (tests/windows_service.rs).
+**Returns.** The caller's SID. **Errors.** `io::Error` when the client disconnects or sends a short frame. **Side effects.** May step the clock. **Tests.** `a_listed_user_is_identified_over_the_real_pipe_and_served` (windows.rs), `a_client_that_connects_and_hangs_up_does_not_end_the_broker` (tests/integration/windows_service.rs).
 
 ### `serve_forever` (windows.rs) [@ANCHOR: relay_broker:relay_broker_windows_serve_forever]
 
@@ -1592,7 +1592,7 @@ The Windows broker serves the clock requests over the named pipe `\\.\pipe\hams-
 |---|---|---|
 | (see signature) | | `path`: the config file. |
 
-**Returns.** Does not return normally. **Errors.** `io::Error` from the config or the first pipe. **Side effects.** Serves the pipe; may step the clock. **Tests.** `started_by_hand_the_broker_serves_the_pipe_and_a_second_copy_cannot_take_it` (windows.rs, tests/windows_service.rs).
+**Returns.** Does not return normally. **Errors.** `io::Error` from the config or the first pipe. **Side effects.** Serves the pipe; may step the clock. **Tests.** `started_by_hand_the_broker_serves_the_pipe_and_a_second_copy_cannot_take_it` (windows.rs, tests/integration/windows_service.rs).
 
 ### `report` (windows.rs) [@ANCHOR: relay_broker:relay_broker_windows_report]
 
@@ -1604,7 +1604,7 @@ The Windows broker serves the clock requests over the named pipe `\\.\pipe\hams-
 |---|---|---|
 | (see signature) | | `state`: `SERVICE_RUNNING` or `SERVICE_STOPPED`; `accept`: the controls accepted (stop, or none). |
 
-**Returns.** None. **Errors.** None (a failed report is ignored). **Side effects.** Calls `SetServiceStatus`. **Tests.** `started_and_stopped_by_the_service_control_manager_it_answers_and_stops_cleanly` (windows.rs, tests/windows_service.rs).
+**Returns.** None. **Errors.** None (a failed report is ignored). **Side effects.** Calls `SetServiceStatus`. **Tests.** `started_and_stopped_by_the_service_control_manager_it_answers_and_stops_cleanly` (windows.rs, tests/integration/windows_service.rs).
 
 ### `control_handler` (windows.rs) [@ANCHOR: relay_broker:relay_broker_windows_control_handler]
 
@@ -1616,7 +1616,7 @@ The Windows broker serves the clock requests over the named pipe `\\.\pipe\hams-
 |---|---|---|
 | (see signature) | | `control`: the control code from the manager. |
 
-**Returns.** None. **Errors.** None. **Side effects.** Ends the process. **Tests.** `started_and_stopped_by_the_service_control_manager_it_answers_and_stops_cleanly` (windows.rs, tests/windows_service.rs).
+**Returns.** None. **Errors.** None. **Side effects.** Ends the process. **Tests.** `started_and_stopped_by_the_service_control_manager_it_answers_and_stops_cleanly` (windows.rs, tests/integration/windows_service.rs).
 
 ### `service_main` (windows.rs) [@ANCHOR: relay_broker:relay_broker_windows_service_main]
 
@@ -1628,7 +1628,7 @@ The Windows broker serves the clock requests over the named pipe `\\.\pipe\hams-
 |---|---|---|
 | (see signature) | | The control manager's arguments, unused (the config path comes from the command line the process started with). |
 
-**Returns.** None. **Errors.** A serve error is printed to stderr. **Side effects.** Runs the broker. **Tests.** `started_and_stopped_by_the_service_control_manager_it_answers_and_stops_cleanly` (windows.rs, tests/windows_service.rs).
+**Returns.** None. **Errors.** A serve error is printed to stderr. **Side effects.** Runs the broker. **Tests.** `started_and_stopped_by_the_service_control_manager_it_answers_and_stops_cleanly` (windows.rs, tests/integration/windows_service.rs).
 
 ### `run_as_service` (windows.rs) [@ANCHOR: relay_broker:relay_broker_windows_run_as_service]
 
@@ -1640,7 +1640,7 @@ The Windows broker serves the clock requests over the named pipe `\\.\pipe\hams-
 |---|---|---|
 | (see signature) | | None. |
 
-**Returns.** `0` after a service run, or the Win32 error code. **Errors.** The returned code. **Side effects.** Blocks for the life of the service. **Tests.** `started_by_hand_the_broker_serves_the_pipe_and_a_second_copy_cannot_take_it` (windows.rs, tests/windows_service.rs).
+**Returns.** `0` after a service run, or the Win32 error code. **Errors.** The returned code. **Side effects.** Blocks for the life of the service. **Tests.** `started_by_hand_the_broker_serves_the_pipe_and_a_second_copy_cannot_take_it` (windows.rs, tests/integration/windows_service.rs).
 
 ### `run_main` (windows.rs) [@ANCHOR: relay_broker:relay_broker_windows_run_main]
 
@@ -1652,7 +1652,7 @@ The Windows broker serves the clock requests over the named pipe `\\.\pipe\hams-
 |---|---|---|
 | (see signature) | | None. |
 
-**Returns.** Exit code 0 after a service run, 2 for a bad command line, 1 when serving fails. **Errors.** Printed to stderr. **Side effects.** Runs the broker. **Tests.** `started_by_hand_the_broker_serves_the_pipe_and_a_second_copy_cannot_take_it` (windows.rs, tests/windows_service.rs).
+**Returns.** Exit code 0 after a service run, 2 for a bad command line, 1 when serving fails. **Errors.** Printed to stderr. **Side effects.** Runs the broker. **Tests.** `started_by_hand_the_broker_serves_the_pipe_and_a_second_copy_cannot_take_it` (windows.rs, tests/integration/windows_service.rs).
 
 
 ## macOS functions (src/os_macos.rs, and the macOS branches in src/os.rs)
