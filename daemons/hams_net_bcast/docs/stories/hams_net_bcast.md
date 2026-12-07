@@ -25,7 +25,7 @@ The part of the reliable-broadcast design (`docs/design/hams-net-reliable-broadc
 - [@ANCHOR: hams_net_bcast_cursor_u16] `Cur::u16`: a big-endian 2-byte length.
 - [@ANCHOR: hams_net_bcast_cursor_string] `Cur::string`: a length-prefixed UTF-8 string.
 
-The zstd command line (`--patch-from`) and the Rust `zstd` crate are tested against each other in both directions (`tests/bcast.rs`).
+The zstd command line (`--patch-from`) and the Rust `zstd` crate are tested against each other in both directions (`tests/integration/bcast.rs`).
 
 ## Host tables (`src/hosts.rs`, design note `docs/design/hams-net-host-tables.md`, sections 1 and 2)
 

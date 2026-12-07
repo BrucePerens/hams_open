@@ -1,0 +1,13 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+//! All integration tests of this crate in one test binary (one link step instead of 10); each old test file is a module.
+
+mod bcast;
+mod bcast_errors;
+mod bcast_overflow;
+mod fuzz_inputs;
+mod hosts;
+mod kernel;
+mod node_hosts;
+mod rank;
+mod store;
+mod vectors;

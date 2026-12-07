@@ -3,7 +3,7 @@
 //! Property tests standing in for fuzzing the untrusted-byte entry points of the broadcast crate: the wire decoder, the zstd
 //! delta applier (also a decompression bomb), the hosts-file parser, the merge of channels and both route readers. Random and
 //! truncated input must never panic and never allocate beyond the documented caps. Bounded for CI (64 cases);
-//! a long run: `PROPTEST_CASES=200000 cargo test --test fuzz_inputs`.
+//! a long run: `PROPTEST_CASES=200000 cargo test --test integration fuzz_inputs::`.
 use hams_net_bcast::*;
 use proptest::prelude::*;
 
