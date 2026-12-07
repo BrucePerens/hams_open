@@ -525,7 +525,7 @@ fn deprecation_gossip_fuzz_and_chain_bounds() {
 #[test]
 fn dns_answers_fuzz_never_panic_or_loop() {
     let mut r = Rng(0xD45);
-    let q = tlsa_query("site.ham", 443, 7);
+    let q = tlsa_query("site.ham", 443, 7).unwrap();
     // A response: header (1 question, 1 answer), the question, a compressed-name answer with a TLSA rdata.
     let mut resp = vec![0, 7, 0x81, 0x80, 0, 1, 0, 1, 0, 0, 0, 0];
     resp.extend_from_slice(&q[12..]);
