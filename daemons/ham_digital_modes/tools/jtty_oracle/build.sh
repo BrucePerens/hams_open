@@ -1,6 +1,6 @@
 #!/bin/bash
 # Build the WSJT-X JTTY command-line tools (sjtty, rjtty) plus our jtty_frames harness from the
-# official WSJT-X source, for use ONLY as a test oracle (tests/jtty_oracle.rs). Nothing here is
+# official WSJT-X source, for use ONLY as a test oracle (tests/integration/jtty_oracle.rs). Nothing here is
 # linked into or shipped with product code.
 #
 #   build.sh <wsjtx-source-dir> <out-dir>

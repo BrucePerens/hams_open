@@ -15,7 +15,7 @@
 //! (not merely the float one). The tables are the existing Q16.16 tables (`fixed::dstar::tables_q16`,
 //! `fixed::ambe_plus_2::tables_q16`); the voicing patterns and `LMPRBL` are shared integer/bool tables.
 //!
-//! **Measured against the float encoder**: see `tests/ambe_fixed_mbe_encode.rs` (its module doc records the
+//! **Measured against the float encoder**: see `tests/integration/ambe_fixed_mbe_encode.rs` (its module doc records the
 //! measured agreement numbers and the characterization of disagreements as near-ties). Sources of disagreement:
 //! Q16.16 rounding of the table rows (half an LSB, `7.6e-6`), the table-interpolated `log2`, and `f64` vs. integer
 //! floor at V/UV slot boundaries.

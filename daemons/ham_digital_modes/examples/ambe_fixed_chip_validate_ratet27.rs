@@ -30,7 +30,7 @@
 //! comment): 8 orders of magnitude rules out any single linear Q16.16 rescale. Also feeds each real
 //! decoded frame's own reconstructed amplitudes and `omega0_tilde` through
 //! `enhancement::enhance_spectral_amplitudes_q16`, checked against the float sibling on real chip
-//! amplitude *shapes* the synthetic sweep in `tests/ambe_fixed_tia_102_baba_enhancement.rs` can't fully
+//! amplitude *shapes* the synthetic sweep in `tests/integration/ambe_fixed_tia_102_baba_enhancement.rs` can't fully
 //! stand in for -- worst harmonic relative error observed 0.69% across all 3293 checked frames in
 //! one representative run, zero over the 1% tolerance.
 //!
@@ -178,7 +178,7 @@ fn main() {
     // The fixed side tracks its own parallel (l_hat_prev, previous_m_q16) history -- there is no
     // fixed-point DecoderState type yet (only reconstruct/prediction are ported so far, not the
     // full bit_prioritization-to-reconstruct pipeline as one struct), so this validator drives it
-    // directly, the same pattern tests/ambe_fixed_tia_102_baba_reconstruct.rs already established.
+    // directly, the same pattern tests/integration/ambe_fixed_tia_102_baba_reconstruct.rs already established.
     let mut fixed_l_hat_prev = FIXED_INITIAL_L_HAT_PREV;
     let mut fixed_prev_m_q16: Vec<i32> = vec![65536; FIXED_INITIAL_L_HAT_PREV as usize];
 
@@ -278,7 +278,7 @@ fn main() {
                             // each side already reconstructed above -- the float side's own
                             // `params.reconstructed_amplitudes`, the fixed side's own
                             // `fixed_amplitudes` -- rather than a synthetic sweep, since this is the
-                            // stage `tests/ambe_fixed_tia_102_baba_enhancement.rs`'s own realistic-but-
+                            // stage `tests/integration/ambe_fixed_tia_102_baba_enhancement.rs`'s own realistic-but-
                             // synthetic sweep can't fully stand in for (it can't reproduce the exact
                             // amplitude *shapes* a real predictive decode stream produces).
                             let omega0_q32 = (params.omega0_tilde * 4294967296.0).round() as i64;

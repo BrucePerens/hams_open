@@ -41,3 +41,10 @@ windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_Securit
 
 [dev-dependencies]
 proptest = { version = "1.12", default-features = false, features = ["std"] }
+
+# Smaller dev/test builds: panics keep file:line, no full debug info. Full info: see docs (CARGO_PROFILE_DEV_DEBUG=full).
+[profile.dev]
+debug = "line-tables-only"
+
+[profile.dev.package."*"]
+debug = false

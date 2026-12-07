@@ -1536,7 +1536,7 @@ speech spectrum, a harmonic-sum pitch refinement and a harmonic-fit voicing deci
 come from `EncoderFixed::lpc_fields`. It is an independent implementation from the method, not a translation of the
 LGPL-2.1-only C (see `LICENSING.md`). On the four Open Speech Repository sentences it agrees with the Codec2-mod C
 encoder on both voicing bits in 93 to 98 percent of frames (`EncoderFixed`: 6 to 15 percent) and on the pitch index
-in 62 to 65 percent (`EncoderFixed`: 25 to 31), `tests/codec2_3200_encoder_vs_reference.rs`. Cost: 47 s of speech in
+in 62 to 65 percent (`EncoderFixed`: 25 to 31), `tests/integration/codec2_3200_encoder_vs_reference.rs`. Cost: 47 s of speech in
 62 ms on one x86-64 core (`EncoderFixed`: 29 ms; the C reference: 45 ms). Only with the `std` feature.
 
 ## Spectral envelope (decoder)
@@ -1590,7 +1590,7 @@ The remaining 5 dB shortfall is not tuned away here (it would be fitted on the s
 The integer port of the above, so the 16 kHz decode needs no floating point either (`no_std` with feature
 `codec2_16k_bridge`). Same method in base-2 logarithms. Against the float decode of the same bitstreams (the four
 OSR sentences encoded with `EncoderMbe`), the energy above 4.5 kHz differs by -0.06 to +0.02 dB on average and 0.16
-to 0.32 dB frame by frame (`tests/codec2_3200_16k_fixed_vs_float.rs`); the unvoiced noise phases come from different
+to 0.32 dB frame by frame (`tests/integration/codec2_3200_16k_fixed_vs_float.rs`); the unvoiced noise phases come from different
 generators, so the waveforms are not compared. The 1600 bit/s fixed decoder keeps `synthesize_subframe_sb_fixed`.
 
 ## Synthesis internals
@@ -1610,7 +1610,7 @@ These are the integer-only building blocks of the fixed-point AMBE chain. **Q16.
 fractional (`real = value / 65536`). A **phase** is a wrapping `u32` where a full turn is `1 << 32`, so a quarter turn is `1 << 30`
 and wrap-around is the modulo-2*pi reduction. Wide values are an `i64` with the same 16 fractional bits. None of these functions
 blocks, allocates, takes a lock or panics for any input; they are pure and safe on any thread. Their tests live in
-`tests/ambe_fixed_general.rs` (an integration test, so the `f64` reference values never appear inside `src/ambe/fixed`).
+`tests/integration/ambe_fixed_general.rs` (an integration test, so the `f64` reference values never appear inside `src/ambe/fixed`).
 
 | Function | Anchor | One line |
 |---|---|---|
@@ -1984,7 +1984,7 @@ pub fn detect_tone(frame: &[i16]) -> Option<Detection> // Detection { tone: Dete
 
 **Returns.** The same decisions as the float detector (see its entry): `None` for a wrong length, total energy below 800000, or anything that is not a tone; `Dtmf { row, col }` with `amplitude_q16` the mean of the two; `Single { index, hz_q16 }` (the measured frequency, Q16.16 Hz) with the 99 percent, and 99.9 percent at 200 Hz, explained-energy tests. Ties for the strongest row or column resolve to the last, like the float's `max_by`.
 
-**Special concerns.** Pure, no panic, no state; same cost as the float version. Tests: `detects_every_dtmf_digit_with_the_chip_index_and_level`, `single_tone_index_and_levels_match_the_chip`, `chip_non_detections_are_reproduced_and_speech_like_frames_are_rejected`; the cross-check against the float detector is `tests/ambe_fixed_tone_detect.rs`.
+**Special concerns.** Pure, no panic, no state; same cost as the float version. Tests: `detects_every_dtmf_digit_with_the_chip_index_and_level`, `single_tone_index_and_levels_match_the_chip`, `chip_non_detections_are_reproduced_and_speech_like_frames_are_rejected`; the cross-check against the float detector is `tests/integration/ambe_fixed_tone_detect.rs`.
 
 ### `ambe_float_tone_synthesize` [@ANCHOR: ambe_float_tone_synthesize]
 

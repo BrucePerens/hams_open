@@ -29,5 +29,9 @@ unsafe_op_in_unsafe_fn = "deny"
 debug = "line-tables-only"
 
 [profile.test]
+debug = "line-tables-only"
 opt-level = 2
 incremental = false
+
+[profile.dev.package."*"]
+debug = false

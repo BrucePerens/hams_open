@@ -20,7 +20,7 @@
 //!    the demodulation and use the DVSI chip's Hamming labelling, because the codec was assumed to be
 //!    what the chip's `RATET(27)` setting produces. Live chip data (`docs/references/
 //!    AMBE_CHIP_VALIDATION_FINDINGS.md` section 23: the wire blocks are plain FEC codewords with a
-//!    different Hamming labelling; `tests/ambe_tia_102_baba_chip_hamming_labeling.rs`) showed that
+//!    different Hamming labelling; `tests/integration/ambe_tia_102_baba_chip_hamming_labeling.rs`) showed that
 //!    setting is a different, proprietary codec, so those adaptations no longer belong in the
 //!    standard's decoder. [`DecoderState::new_chip_wire`] and [`DecoderState::new_chip`] keep the chip
 //!    framing for the chip-comparison tools.

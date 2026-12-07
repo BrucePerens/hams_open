@@ -23,3 +23,10 @@ missing_docs = "warn"
 unwrap_used = "deny"
 expect_used = "deny"
 panic = "deny"
+
+# Smaller dev/test builds: panics keep file:line, no full debug info. Full info: see docs (CARGO_PROFILE_DEV_DEBUG=full).
+[profile.dev]
+debug = "line-tables-only"
+
+[profile.dev.package."*"]
+debug = false

@@ -110,4 +110,4 @@ bit-exactness claim for its September refactor. SHA-256:
 | `osr_0031_codec2mod_c_encoded_bits.bin` | `202a6f4acbdca839d43aaacb433a51941c3fbba6ce3b951078e00f09d366466d` |
 
 They are the output of a program, not its code, and carry the same OSR attribution as the speech
-(`../osr_speech/README.md`). Used by `tests/codec2_3200_encoder_vs_reference.rs`.
+(`../osr_speech/README.md`). Used by `tests/integration/codec2_3200_encoder_vs_reference.rs`.

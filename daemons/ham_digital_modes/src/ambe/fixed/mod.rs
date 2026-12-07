@@ -25,7 +25,7 @@
 //! whatsoever," so this is checked, not merely written carefully. `#![deny(clippy::float_arithmetic)]`
 //! below fails the build on any `f32`/`f64` arithmetic expression anywhere in this module tree
 //! (confirmed to actually fire, `cargo clippy -- -D clippy::float_arithmetic`), and
-//! `tests/ambe_fixed_no_float_tokens.rs` independently greps every `src/ambe/fixed/**/*.rs` file
+//! `tests/integration/ambe_fixed_no_float_tokens.rs` independently greps every `src/ambe/fixed/**/*.rs` file
 //! for the literal tokens `f32`/`f64`/a bare float literal on a non-comment, non-doc-comment line,
 //! so a future refactor that routes around the lint (e.g. via a type alias) still gets caught.
 //!

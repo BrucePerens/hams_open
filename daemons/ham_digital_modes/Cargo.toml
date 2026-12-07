@@ -53,9 +53,11 @@ proptest = "1"
 # DSP simulation tests take over 25 minutes unoptimised; opt-level 2 keeps debug assertions and
 # overflow checks on and brings the whole suite under a few minutes.
 [profile.dev]
+debug = "line-tables-only"
 opt-level = 2
 
 [profile.test]
+debug = "line-tables-only"
 opt-level = 2
 
 [features]
@@ -169,3 +171,6 @@ name = "mercury_arq_tool"
 
 [[example]]
 name = "mercury_mfsk_tool"
+
+[profile.dev.package."*"]
+debug = false
