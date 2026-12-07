@@ -260,7 +260,7 @@ async fn a_network_radio_keeps_its_actor_across_a_network_drop_and_is_unkeyed_by
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_ts890_is_logged_in_and_unkeyed_through_the_manager() {
-    let desc = rigfile::parse(include_str!("../../../rigs/kenwood-ts-890s.toml"))
+    let desc = rigfile::parse(include_str!("../../../../rigs/kenwood-ts-890s.toml"))
         .unwrap()
         .description;
     let mut radio = Radio::start(&desc, true).await;

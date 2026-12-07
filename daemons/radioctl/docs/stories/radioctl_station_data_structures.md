@@ -13,9 +13,9 @@
 
 **Serialized form.** No serde derive; it is an in-memory type, and any byte layout is written by hand in the functions that use it.
 
-**Functions that touch it.** `spawn` (src/actor_link.rs:53), `spawn` (src/spawner.rs:122), `spawn` (tests/actor_link.rs:133), `spawn` (tests/actor_link.rs:160), `spawn` (tests/actor_link.rs:377).
+**Functions that touch it.** `spawn` (src/actor_link.rs:53), `spawn` (src/spawner.rs:122), `spawn` (tests/integration/actor_link.rs:133), `spawn` (tests/integration/actor_link.rs:160), `spawn` (tests/integration/actor_link.rs:377).
 
-**See also:** test `a_failed_unkey_pass_is_a_failed_connection (tests/actor_link.rs)`.
+**See also:** test `a_failed_unkey_pass_is_a_failed_connection (tests/integration/actor_link.rs)`.
 
 ### `Slot` [@ANCHOR: radioctl:radioctl_station_actor_link_slot]
 
@@ -69,7 +69,7 @@
 
 **Functions that touch it.** `new` (src/actor_link.rs:93), `with_unkey_timeout` (src/actor_link.rs:104).
 
-**See also:** test `a_failed_unkey_pass_is_a_failed_connection (tests/actor_link.rs)`.
+**See also:** test `a_failed_unkey_pass_is_a_failed_connection (tests/integration/actor_link.rs)`.
 
 ### `SlotState` [@ANCHOR: radioctl:radioctl_station_actor_link_slot_state]
 
@@ -105,7 +105,7 @@
 
 **Functions that touch it.** none by signature (it is built or read inline).
 
-**See also:** test `a_failed_unkey_pass_is_a_failed_connection (tests/actor_link.rs)`.
+**See also:** test `a_failed_unkey_pass_is_a_failed_connection (tests/integration/actor_link.rs)`.
 
 ### `BandRoute` [@ANCHOR: radioctl:radioctl_station_band_follow_band_route]
 
@@ -122,9 +122,9 @@
 
 **Serialized form.** No serde derive; it is an in-memory type, and any byte layout is written by hand in the functions that use it.
 
-**Functions that touch it.** `route_for` (src/band_follow.rs:36), `band_routes_for` (src/model.rs:455), `routes` (tests/band_follow.rs:23).
+**Functions that touch it.** `route_for` (src/band_follow.rs:36), `band_routes_for` (src/model.rs:455), `routes` (tests/integration/band_follow.rs:23).
 
-**See also:** test `a_route_is_found_by_band_and_outside_every_band_there_is_none (tests/band_follow.rs)`.
+**See also:** test `a_route_is_found_by_band_and_outside_every_band_there_is_none (tests/integration/band_follow.rs)`.
 
 ### `BoxFuture` [@ANCHOR: radioctl:radioctl_station_channel_box_future]
 
@@ -379,7 +379,7 @@
 
 **Serialized form.** No serde derive; it is an in-memory type, and any byte layout is written by hand in the functions that use it.
 
-**Functions that touch it.** `default` (src/channel.rs:408), `new` (src/channel.rs:416), `board` (src/channel.rs:905), `board` (src/station.rs:183), `board` (tests/homeassistant.rs:403).
+**Functions that touch it.** `default` (src/channel.rs:408), `new` (src/channel.rs:416), `board` (src/channel.rs:905), `board` (src/station.rs:183), `board` (tests/integration/homeassistant.rs:403).
 
 **See also:** test `an_input_is_debounced_and_fails_closed (src/channel.rs)`.
 
@@ -707,9 +707,9 @@
 
 **Serialized form.** No serde derive; it is an in-memory type, and any byte layout is written by hand in the functions that use it.
 
-**Functions that touch it.** `new` (src/homeassistant.rs:108), `secrets` (tests/homeassistant.rs:325).
+**Functions that touch it.** `new` (src/homeassistant.rs:108), `secrets` (tests/integration/homeassistant.rs:325).
 
-**See also:** test `a_wrong_token_never_syncs_and_is_never_logged (tests/homeassistant.rs)`.
+**See also:** test `a_wrong_token_never_syncs_and_is_never_logged (tests/integration/homeassistant.rs)`.
 
 ### `FileSecrets` [@ANCHOR: radioctl:radioctl_station_homeassistant_file_secrets]
 
@@ -725,7 +725,7 @@
 
 **Functions that touch it.** `new` (src/homeassistant.rs:138).
 
-**See also:** test `start_refuses_what_it_should_before_touching_the_network (tests/homeassistant.rs)`.
+**See also:** test `start_refuses_what_it_should_before_touching_the_network (tests/integration/homeassistant.rs)`.
 
 ### `AuditEntry` [@ANCHOR: radioctl:radioctl_station_homeassistant_audit_entry]
 
@@ -744,7 +744,7 @@
 
 **Functions that touch it.** `record` (src/homeassistant.rs:208), `entries` (src/homeassistant.rs:226), `record` (src/homeassistant.rs:234).
 
-**See also:** test `a_rejected_service_call_is_an_error_and_an_audit_entry (tests/homeassistant.rs)`.
+**See also:** test `a_rejected_service_call_is_an_error_and_an_audit_entry (tests/integration/homeassistant.rs)`.
 
 ### `MemoryAudit` [@ANCHOR: radioctl:radioctl_station_homeassistant_memory_audit]
 
@@ -758,9 +758,9 @@
 
 **Serialized form.** No serde derive; it is an in-memory type, and any byte layout is written by hand in the functions that use it.
 
-**Functions that touch it.** `new` (src/homeassistant.rs:220), `driver` (tests/homeassistant.rs:362).
+**Functions that touch it.** `new` (src/homeassistant.rs:220), `driver` (tests/integration/homeassistant.rs:362).
 
-**See also:** test `discovery_switching_and_confirmation_by_event (tests/homeassistant.rs)`.
+**See also:** test `discovery_switching_and_confirmation_by_event (tests/integration/homeassistant.rs)`.
 
 ### `HaConfig` [@ANCHOR: radioctl:radioctl_station_homeassistant_ha_config]
 
@@ -781,9 +781,9 @@
 
 **Serialized form.** No serde derive; it is an in-memory type, and any byte layout is written by hand in the functions that use it.
 
-**Functions that touch it.** `config` (tests/homeassistant.rs:331).
+**Functions that touch it.** `config` (tests/integration/homeassistant.rs:331).
 
-**See also:** test `start_refuses_what_it_should_before_touching_the_network (tests/homeassistant.rs)`.
+**See also:** test `start_refuses_what_it_should_before_touching_the_network (tests/integration/homeassistant.rs)`.
 
 ### `Discovered` [@ANCHOR: radioctl:radioctl_station_homeassistant_discovered]
 
@@ -803,7 +803,7 @@
 
 **Functions that touch it.** `discover` (src/homeassistant.rs:443).
 
-**See also:** test `discovery_switching_and_confirmation_by_event (tests/homeassistant.rs)`.
+**See also:** test `discovery_switching_and_confirmation_by_event (tests/integration/homeassistant.rs)`.
 
 ### `Cache` [@ANCHOR: radioctl:radioctl_station_homeassistant_cache]
 
@@ -820,7 +820,7 @@
 
 **Functions that touch it.** none by signature (it is built or read inline).
 
-**See also:** test `discovery_switching_and_confirmation_by_event (tests/homeassistant.rs)`.
+**See also:** test `discovery_switching_and_confirmation_by_event (tests/integration/homeassistant.rs)`.
 
 ### `Inner` [@ANCHOR: radioctl:radioctl_station_homeassistant_inner]
 
@@ -843,7 +843,7 @@
 
 **Functions that touch it.** `run_sessions` (src/homeassistant.rs:710), `session` (src/homeassistant.rs:790).
 
-**See also:** test `discovery_switching_and_confirmation_by_event (tests/homeassistant.rs)`.
+**See also:** test `discovery_switching_and_confirmation_by_event (tests/integration/homeassistant.rs)`.
 
 ### `HomeAssistant` [@ANCHOR: radioctl:radioctl_station_homeassistant_home_assistant]
 
@@ -858,9 +858,9 @@
 
 **Serialized form.** No serde derive; it is an in-memory type, and any byte layout is written by hand in the functions that use it.
 
-**Functions that touch it.** `driver` (tests/homeassistant.rs:362), `board` (tests/homeassistant.rs:403).
+**Functions that touch it.** `driver` (tests/integration/homeassistant.rs:362), `board` (tests/integration/homeassistant.rs:403).
 
-**See also:** test `a_wrong_token_never_syncs_and_is_never_logged (tests/homeassistant.rs)`.
+**See also:** test `a_wrong_token_never_syncs_and_is_never_logged (tests/integration/homeassistant.rs)`.
 
 ### `Family` [@ANCHOR: radioctl:radioctl_station_http_relay_family]
 
@@ -1547,7 +1547,7 @@
 
 **Functions that touch it.** none by signature (it is built or read inline).
 
-**See also:** test `a_band_route_must_name_a_selector_way_and_a_sane_band (tests/band_follow.rs)`.
+**See also:** test `a_band_route_must_name_a_selector_way_and_a_sane_band (tests/integration/band_follow.rs)`.
 
 ### `MeterDriver` [@ANCHOR: radioctl:radioctl_station_power_meter_meter_driver]
 
@@ -1955,7 +1955,7 @@
 
 **Functions that touch it.** none by signature (it is built or read inline).
 
-**See also:** test `a_stuck_rotator_is_reported_with_where_it_was_seen (tests/rotator.rs)`.
+**See also:** test `a_stuck_rotator_is_reported_with_where_it_was_seen (tests/integration/rotator.rs)`.
 
 ### `RotOp` [@ANCHOR: radioctl:radioctl_station_rotator_rot_op]
 
@@ -2122,9 +2122,9 @@
 
 **Serialized form.** No serde derive; it is an in-memory type, and any byte layout is written by hand in the functions that use it.
 
-**Functions that touch it.** `open` (tests/rotator_pty.rs:64).
+**Functions that touch it.** `open` (tests/integration/rotator_pty.rs:64).
 
-**See also:** test `a_down_link_fails_at_once_without_writing_and_recovers (tests/rotator.rs)`.
+**See also:** test `a_down_link_fails_at_once_without_writing_and_recovers (tests/integration/rotator.rs)`.
 
 ### `SharedRotator` [@ANCHOR: radioctl:radioctl_station_rotator_shared_rotator]
 
@@ -2138,7 +2138,7 @@
 
 **Functions that touch it.** none by signature (it is built or read inline).
 
-**See also:** test `a_stuck_rotator_is_reported_with_where_it_was_seen (tests/rotator.rs)`.
+**See also:** test `a_stuck_rotator_is_reported_with_where_it_was_seen (tests/integration/rotator.rs)`.
 
 ### `FramingFactory` [@ANCHOR: radioctl:radioctl_station_spawner_framing_factory]
 
@@ -2152,7 +2152,7 @@
 
 **Functions that touch it.** none by signature (it is built or read inline).
 
-**See also:** test `an_unknown_radio_and_an_unreachable_one_are_clean_errors (tests/spawner.rs)`.
+**See also:** test `an_unknown_radio_and_an_unreachable_one_are_clean_errors (tests/integration/spawner.rs)`.
 
 ### `RigEndpoint` [@ANCHOR: radioctl:radioctl_station_spawner_rig_endpoint]
 
@@ -2169,7 +2169,7 @@
 
 **Functions that touch it.** none by signature (it is built or read inline).
 
-**See also:** test `a_network_radio_keeps_its_actor_across_a_network_drop_and_is_unkeyed_by_it (tests/spawner.rs)`.
+**See also:** test `a_network_radio_keeps_its_actor_across_a_network_drop_and_is_unkeyed_by_it (tests/integration/spawner.rs)`.
 
 ### `RigSpec` [@ANCHOR: radioctl:radioctl_station_spawner_rig_spec]
 
@@ -2187,7 +2187,7 @@
 
 **Functions that touch it.** `tcp` (src/spawner.rs:65), `serial` (src/spawner.rs:80), `add` (src/spawner.rs:107).
 
-**See also:** test `a_network_radio_keeps_its_actor_across_a_network_drop_and_is_unkeyed_by_it (tests/spawner.rs)`.
+**See also:** test `a_network_radio_keeps_its_actor_across_a_network_drop_and_is_unkeyed_by_it (tests/integration/spawner.rs)`.
 
 ### `DescriptionSpawner` [@ANCHOR: radioctl:radioctl_station_spawner_description_spawner]
 
@@ -2203,7 +2203,7 @@
 
 **Functions that touch it.** `new` (src/spawner.rs:101).
 
-**See also:** test `a_network_radio_keeps_its_actor_across_a_network_drop_and_is_unkeyed_by_it (tests/spawner.rs)`.
+**See also:** test `a_network_radio_keeps_its_actor_across_a_network_drop_and_is_unkeyed_by_it (tests/integration/spawner.rs)`.
 
 ### `KeyState` [@ANCHOR: radioctl:radioctl_station_station_key_state]
 
@@ -2273,7 +2273,7 @@
 
 **Serialized form.** No serde derive; it is an in-memory type, and any byte layout is written by hand in the functions that use it.
 
-**Functions that touch it.** `rig` (src/station.rs:727), `rig_modbus` (src/station.rs:739), `world` (tests/amplifier.rs:88), `powered` (tests/amplifier.rs:101), `rig_and_station` (tests/band_follow.rs:41), `rig_and_station_from` (tests/band_follow.rs:47), `way` (tests/band_follow.rs:75), `wait_for_way` (tests/band_follow.rs:82).
+**Functions that touch it.** `rig` (src/station.rs:727), `rig_modbus` (src/station.rs:739), `world` (tests/amplifier.rs:88), `powered` (tests/amplifier.rs:101), `rig_and_station` (tests/integration/band_follow.rs:41), `rig_and_station_from` (tests/integration/band_follow.rs:47), `way` (tests/integration/band_follow.rs:75), `wait_for_way` (tests/integration/band_follow.rs:82).
 
 **See also:** test `the_shared_supply_protection_is_opt_in_and_makes_radio_power_on_an_rf_path_change (src/station.rs)`.
 
@@ -2350,9 +2350,9 @@
 
 **Serialized form.** No serde derive; it is an in-memory type, and any byte layout is written by hand in the functions that use it.
 
-**Functions that touch it.** `new` (src/virtual_rotator.rs:66), `rot` (src/virtual_rotator.rs:459), `pty_rotator` (tests/rotator_pty.rs:31).
+**Functions that touch it.** `new` (src/virtual_rotator.rs:66), `rot` (src/virtual_rotator.rs:459), `pty_rotator` (tests/integration/rotator_pty.rs:31).
 
-**See also:** test `hamlibs_rotctl_drives_the_virtual_easycomm_rotators (tests/rotator_pty.rs)`.
+**See also:** test `hamlibs_rotctl_drives_the_virtual_easycomm_rotators (tests/integration/rotator_pty.rs)`.
 
 ### `VirtualRotatorControl` [@ANCHOR: radioctl:radioctl_station_virtual_rotator_virtual_rotator_control]
 
@@ -2371,7 +2371,7 @@
 
 **Functions that touch it.** none by signature (it is built or read inline).
 
-**See also:** test `hamlibs_rotctl_drives_the_virtual_easycomm_rotators (tests/rotator_pty.rs)`.
+**See also:** test `hamlibs_rotctl_drives_the_virtual_easycomm_rotators (tests/integration/rotator_pty.rs)`.
 
 ### `Opcode` [@ANCHOR: radioctl:radioctl_station_ws_opcode]
 

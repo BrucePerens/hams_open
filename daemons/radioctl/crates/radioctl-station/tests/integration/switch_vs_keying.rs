@@ -23,8 +23,7 @@ use radioctl_station::station::{KeyState, KeyedSource, Station};
 use tokio::runtime::Handle;
 
 // One test at a time holds the process-wide switch lock (see the module).
-#[path = "../src/test_serial.rs"]
-mod test_serial;
+use crate::test_serial;
 
 const DEF: &str =
     "[[channels]]\nid = \"ant\"\ntype = \"selector\"\nways = 2\ndriver = \"bank\"\nline = 0\n";
