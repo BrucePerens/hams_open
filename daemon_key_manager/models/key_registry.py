@@ -332,6 +332,10 @@ class DaemonKeyRegistry(models.Model):
         # refactor that adds an intermediate commit could silently turn this into a real
         # privilege-grant-survives-rejection gap. Rely on the single, correctly-ordered call
         # inside _rotate_key_and_write_file() instead.
+        if registry.remote_self_rotation:
+            # A remote self-rotating daemon holds its own key; registering it again (a module
+            # reinstall) must not revoke that key, and the row has just been updated above.
+            return True
         registry._rotate_key_and_write_file()
         return True
 
