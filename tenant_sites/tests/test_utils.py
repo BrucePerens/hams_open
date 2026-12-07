@@ -81,6 +81,18 @@ class TestTenantSitesUtils(HamsTransactionCase):
                      "/website/searchx", "/google123.html", "/googleabcdefghijklmnop.html\n", "/website/lang/fr\n"):
             self.assertFalse(utils.tenant_path_allowed(path), path)
 
+    # [@ANCHOR: tenant_sites:COMM_test_strip_lang_prefix]
+    def test_strip_lang_prefix(self):
+        # Tests [@ANCHOR: tenant_sites:COMM_strip_lang_prefix]
+        codes = {"en", "fr", "pt_BR"}
+        for path, expected in (("/fr/blog", "/blog"), ("/fr", "/"), ("/fr/", "/"), ("/pt_BR/blog/a/b", "/blog/a/b"),
+                               ("/blog", "/blog"), ("/frx/blog", "/frx/blog"), ("/de/blog", "/de/blog"), ("/", "/"), ("", "")):
+            self.assertEqual(utils.strip_lang_prefix(path, codes), expected, path)
+        for path in ("/fr/blog", "/fr", "/fr/", "/pt_BR/blog/a"):
+            self.assertTrue(utils.tenant_path_allowed(utils.strip_lang_prefix(path, codes)), path)
+        for path in ("/fr/odoo", "/fr/my/home", "/fr/jsonrpc"):
+            self.assertFalse(utils.tenant_path_allowed(utils.strip_lang_prefix(path, codes)), path)
+
     # [@ANCHOR: tenant_sites:COMM_test_tenant_module_allowed]
     def test_tenant_module_allow_list(self):
         # Tests [@ANCHOR: tenant_sites:COMM_tenant_module_allowed]

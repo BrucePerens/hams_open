@@ -98,6 +98,15 @@ class TestTenantSitesHttp(HamsHttpCase):
         self.assertEqual(self.get("/main-only", MAIN).status_code, 200)
         self.assertEqual(self.get("/shared-page", MAIN).status_code, 200)
 
+    def test_tenant_language_prefix_is_judged_like_the_plain_path(self):
+        # Tests [@ANCHOR: tenant_sites:COMM_tenant_match]
+        # Odoo redirects the default language's prefix (/en) to the plain path; the allow-list used to refuse it first.
+        for host in (TENANT, MAIN):
+            response = self.get("/en", host)
+            self.assertIn(response.status_code, (301, 302, 303), host)
+            self.assertTrue(response.headers["Location"].endswith("/"), response.headers["Location"])
+        self.assertEqual(self.get("/en/odoo", TENANT).status_code, 404)
+
     # [@ANCHOR: tenant_sites:COMM_test_scoped_page_info]
     # [@ANCHOR: tenant_sites:COMM_test_serve_redirect]
     def test_tenant_redirects_are_its_own(self):
