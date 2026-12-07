@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //! Hardware-in-the-loop check of the Glasgow module: the OWNER runs it, on the real device. Read tools only, unless the owner sets `ARE_YOU_SURE_GLASGOW_WIRED=1` for a run with the jumper wire of the bench-session page (manual instruments/glasgow/bench-session) on A0 and A1.
 //! Ignored by default. Run with
-//! `BENCH_MCP_CONFIG=<your config with a "glasgow" instrument at tier full> cargo test --test hil_glasgow -- --ignored --nocapture`.
+//! `BENCH_MCP_CONFIG=<your config with a "glasgow" instrument at tier full> cargo test --test integration hil_glasgow:: -- --ignored --nocapture`.
 //!
 //! Rules: read-only calls first (identity, status); never call a tool that radiates,
 //! drives or actuates without an `ARE_YOU_SURE_*` environment variable set by the owner for that one run; leave the

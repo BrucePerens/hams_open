@@ -108,7 +108,7 @@
 
 **Serialized form.** No serde derive; it is an in-memory type, and any byte layout is written by hand in the functions that use it.
 
-**Functions that touch it.** `new` (src/nanovna.rs:704), `start` (src/nanovna.rs:903), `shell` (src/nanovna.rs:978), `fake` (src/gla/tests.rs:1077), `start` (tests/proc_e2e.rs:25).
+**Functions that touch it.** `new` (src/nanovna.rs:704), `start` (src/nanovna.rs:903), `shell` (src/nanovna.rs:978), `fake` (src/gla/tests.rs:1077), `start` (tests/integration/proc_e2e.rs:25).
 
 **See also:** test `two_vnas_are_driven_at_once_by_device_name_each_with_its_own_tier (src/main.rs)`.
 

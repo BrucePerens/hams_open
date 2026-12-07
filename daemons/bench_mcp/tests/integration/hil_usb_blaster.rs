@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //! Hardware-in-the-loop check for an instrument module: the OWNER runs it, on the real instrument, and only the READ tools.
 //! Ignored by default. Run with
-//! `BENCH_MCP_CONFIG=<your config with an "example" instrument> cargo test --test hil_example -- --ignored --nocapture`.
+//! `BENCH_MCP_CONFIG=<your config with a "usb_blaster" instrument> cargo test --test integration hil_usb_blaster:: -- --ignored --nocapture`.
 //!
-//! Rules for this file in a real module: read-only calls first (identity, status); never call a tool that radiates,
+//! Rules for this file in a real module: read-only calls first (the scan); never call a tool that radiates,
 //! drives or actuates without an `ARE_YOU_SURE_*` environment variable set by the owner for that one run; leave the
 //! instrument in the state it was found in; print what was observed so the owner can paste it into the pull request.
 
@@ -55,21 +55,9 @@ fn calls(requests: &[(&str, &str)]) -> Vec<String> {
 
 #[test]
 #[ignore]
-fn identity_and_state_are_read_without_changing_anything() {
-    let r = calls(&[
-        ("bench_example_status", "{}"),
-        ("bench_example_measure", r#"{"count":3}"#),
-        ("bench_example_status", "{}"),
-    ]);
-    println!("observed for the pull request:\n{}\n{}", r[0], r[1]);
-    let before: serde_json::Value = serde_json::from_str(&r[0]).unwrap();
-    let after: serde_json::Value = serde_json::from_str(&r[2]).unwrap();
-    assert_eq!(
-        before["output"], after["output"],
-        "the read tools changed the output"
-    );
-    assert_eq!(
-        before["level_v"], after["level_v"],
-        "the read tools changed the level"
-    );
+fn the_scan_reads_the_chain_and_loads_nothing() {
+    let r = calls(&[("bench_jtag_scan", "{}")]);
+    println!("observed for the pull request:\n{}", r[0]);
+    let v: serde_json::Value = serde_json::from_str(&r[0]).unwrap();
+    assert!(v["devices"].as_array().is_some_and(|d| !d.is_empty()));
 }

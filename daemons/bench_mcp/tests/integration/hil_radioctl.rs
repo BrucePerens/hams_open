@@ -3,7 +3,7 @@
 //! strength and prints them. It never sets anything and never keys the transmitter.
 //!
 //! Run, with `radioctld` already running for the rig you want to check (a `radioctld --config FILE` whose `[[rig]]` has `listen = "127.0.0.1:4540"`):
-//! `RADIOCTL_HIL_PORT=4540 cargo test --test hil_radioctl -- --ignored --nocapture`
+//! `RADIOCTL_HIL_PORT=4540 cargo test --test integration hil_radioctl:: -- --ignored --nocapture`
 
 use std::io::{BufRead, BufReader, Write};
 use std::net::TcpStream;

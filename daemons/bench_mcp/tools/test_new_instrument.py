@@ -23,7 +23,7 @@ def skeleton(root):
         "manual/instruments/example/overview.md": "The example instrument.\n",
         "tests/example_fixtures/session.txt": "example fixture\n",
         "manual/tools/bench_example_measure.md": "bench_example_measure page\n",
-        "tests/hil_example.rs": "// example hil\n",
+        "tests/integration/hil_example.rs": "// example hil\n",
     }
     for rel, text in files.items():
         path = Path(root, rel)

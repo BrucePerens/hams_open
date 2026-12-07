@@ -12,11 +12,9 @@ use std::path::{Path, PathBuf};
 use std::process::{Child, ChildStdin, ChildStdout, Command, Stdio};
 use std::time::{Duration, Instant};
 
-#[path = "support/radioctld_binary.rs"]
-mod radioctld_binary;
+use crate::radioctld_binary;
 #[allow(dead_code)]
-#[path = "../src/testdir.rs"]
-mod testdir;
+use crate::testdir;
 
 struct Bench {
     dir: PathBuf,

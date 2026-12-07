@@ -2,7 +2,7 @@
 //! Hardware-in-the-loop check for the CH347 adapter: the OWNER runs it. The status call only reads sysfs; the UART loopback runs
 //! only with `ARE_YOU_SURE_CH347_LOOPBACK=1` and TXD jumpered to RXD on the first header.
 //! Ignored by default. Run with
-//! `BENCH_MCP_CONFIG=<your config with an "ch347" instrument> cargo test --test hil_ch347 -- --ignored --nocapture`.
+//! `BENCH_MCP_CONFIG=<your config with an "ch347" instrument> cargo test --test integration hil_ch347:: -- --ignored --nocapture`.
 //!
 //! Rules for this file in a real module: read-only calls first (identity, status); never call a tool that radiates,
 //! drives or actuates without an `ARE_YOU_SURE_*` environment variable set by the owner for that one run; leave the

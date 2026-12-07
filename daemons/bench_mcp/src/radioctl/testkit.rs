@@ -431,7 +431,7 @@ pub fn serve_sim(sim: Sim) -> (FakeRadioctld, Arc<Mutex<Sim>>) {
 }
 
 /// Starts the watchdog as a thread running the production `guard::run`; a test binary is not `bench_mcp`, so the process itself is
-/// tried in `tests/radioctl_guard.rs`. The events say what the watchdog did.
+/// tried in `tests/integration/radioctl_guard.rs`. The events say what the watchdog did.
 #[cfg(test)]
 pub struct ThreadSpawner {
     pub events: Arc<Mutex<Vec<String>>>,
