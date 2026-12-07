@@ -381,6 +381,7 @@
                 <div class="card shadow-sm mt-3">
                     <div class="card-body">
                         <div t-if="(error or request.params.get('error')) == 'missing_fields'" class="alert alert-danger" role="alert">Please give the post a title of at most 120 characters before saving.</div>
+                        <div t-if="(error or request.params.get('error')) == 'title_taken'" class="alert alert-danger" role="alert">You already have a post with that title. Choose a different title and save again.</div>
                         <div t-if="(error or request.params.get('error')) == 'thumbnail'" class="alert alert-danger" role="alert">That thumbnail could not be used. Use a JPEG, PNG, GIF or WebP picture of at most 2 MB.</div>
                         <div t-if="(error or request.params.get('error')) == 'too_long'" class="alert alert-danger" role="alert">That post is too long. Shorten it and save again.</div>
                         <form t-attf-action="/blog_post/edit/submit/#{post.id}" method="post" enctype="multipart/form-data" id="blog_post_edit_form" class="uw-editor-form">

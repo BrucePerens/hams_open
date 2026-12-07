@@ -1164,6 +1164,19 @@ class UserWebsitesController(http.Controller):
         if not name or len(name) > BLOG_TITLE_MAX_CHARS:
             return self._render_blog_post_editor(post, "missing_fields", name, content, is_published, name_html)
 
+        # A live title is unique per owner: say so in the editor, with what the member typed, not as a bare database error.
+        same_owner = (
+            [("owner_user_id", "=", post.owner_user_id.id)]
+            if post.owner_user_id
+            else [("user_websites_group_id", "=", post.user_websites_group_id.id)]
+        )
+        if request.env["zero_sudo.security.utils"]._get_service_env("user_websites.user_websites_service_account")[
+            "blog.post"
+        ].with_context(active_test=False).search_count(
+            same_owner + [("id", "!=", post.id), ("name", "=", name), ("deleted_by_owner", "=", False)]
+        ):
+            return self._render_blog_post_editor(post, "title_taken", name, content, is_published, name_html)
+
         thumbnail, thumbnail_ok = self._thumbnail_from_form(post, request.httprequest.files.get("thumbnail"), thumb_choice)
         if not thumbnail_ok:
             return self._render_blog_post_editor(post, "thumbnail", name, content, is_published, name_html)
