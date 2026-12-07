@@ -603,7 +603,7 @@ pub fn wspr_encode_wav_bytes_with_noise(
 #[cfg(test)]
 mod tests {
 
-    /// [@ANCHOR: wspr_modulate] rejects a sample rate that would size the output without bound.
+    // Tests [@ANCHOR: wspr_modulate]
     #[test]
     fn wspr_modulation_rejects_out_of_range_sample_rates() {
         for rate in [0, 1, 7_999, 200_001, u32::MAX] {
