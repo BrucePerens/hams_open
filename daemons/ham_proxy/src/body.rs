@@ -1,6 +1,6 @@
 //! Request bodies (forms, POST): read from the ham or browser with a size cap and sent on with a plain `Content-Length`.
 
-use crate::{indicator, ProxyError};
+use crate::ProxyError;
 use std::io::{Read, Write};
 
 /// Most request body bytes accepted (a ham link is slow; this is a form, not an upload service).
@@ -46,6 +46,54 @@ fn headers<'a>(head: &'a str, name: &'a str) -> impl Iterator<Item = &'a str> {
     })
 }
 
+/// A chunked body being decoded as it arrives: each read decodes only the chunks that are new, so the work is the size of the body, not
+/// its size times the number of reads.
+#[derive(Default)]
+struct Chunks {
+    /// How much of the buffer is decoded already.
+    pos: usize,
+    out: Vec<u8>,
+}
+
+/// Longest chunk-size line (size and extensions) accepted; a longer one is not looked for again on every read.
+const MAX_CHUNK_LINE: usize = 4096;
+
+impl Chunks {
+    // [@ANCHOR: ham_proxy_chunks_feed]
+    /// Decode every complete chunk now in `b`. `Ok(true)`: the last chunk (size 0) is in and `out` is the body; `Ok(false)`: wait for more
+    /// bytes. Malformed sizes and a body past [`MAX_BODY`] are errors.
+    fn feed(&mut self, b: &[u8]) -> Result<bool, ProxyError> {
+        loop {
+            let rest = &b[self.pos..];
+            let Some(nl) = rest.windows(2).position(|w| w == b"\r\n") else {
+                return if rest.len() > MAX_CHUNK_LINE {
+                    Err(ProxyError::BadRequest)
+                } else {
+                    Ok(false)
+                };
+            };
+            let size = std::str::from_utf8(&rest[..nl])
+                .ok()
+                .and_then(|l| l.split(';').next())
+                .and_then(|s| usize::from_str_radix(s.trim(), 16).ok())
+                .ok_or(ProxyError::BadRequest)?;
+            if size == 0 {
+                self.pos += nl + 2;
+                return Ok(true);
+            }
+            if self.out.len().saturating_add(size) > MAX_BODY {
+                return Err(ProxyError::BadRequest);
+            }
+            let end = nl + 2 + size + 2;
+            if rest.len() < end {
+                return Ok(false);
+            }
+            self.out.extend_from_slice(&rest[nl + 2..nl + 2 + size]);
+            self.pos += end;
+        }
+    }
+}
+
 // [@ANCHOR: ham_proxy_body_read]
 /// The request's body, framed by `Content-Length` or `Transfer-Encoding: chunked` (never both, never more than [`MAX_BODY`]);
 /// `start` is what [`read_request`] already read past the head. `None` when the request has no body framing. Answers
@@ -82,18 +130,15 @@ pub(crate) fn read_body<S: Read + Write>(
     let mut buf = start;
     let mut tmp = [0u8; 4096];
     let mut asked = false;
+    let mut chunks = Chunks::default();
     loop {
         if let Some(n) = want {
             if buf.len() >= n {
                 buf.truncate(n);
                 return Ok(Some(buf));
             }
-        } else if let Some(b) = indicator::dechunk(&buf) {
-            return if b.len() > MAX_BODY {
-                Err(ProxyError::BadRequest)
-            } else {
-                Ok(Some(b))
-            };
+        } else if chunks.feed(&buf)? {
+            return Ok(Some(chunks.out));
         }
         if buf.len() > MAX_BODY + crate::MAX_HEAD {
             return Err(ProxyError::BadRequest);
@@ -203,6 +248,14 @@ mod tests {
             Ok(1)
         }
     }
+    impl Write for OneByte {
+        fn write(&mut self, b: &[u8]) -> std::io::Result<usize> {
+            Ok(b.len())
+        }
+        fn flush(&mut self) -> std::io::Result<()> {
+            Ok(())
+        }
+    }
 
     #[test]
     fn a_head_sent_one_byte_at_a_time_costs_work_in_proportion_to_its_size() {
@@ -220,6 +273,27 @@ mod tests {
         let ok = b"GET / HTTP/1.1\r\nHost: a\r\n\r\nrest".to_vec();
         let (h, rest) = read_request(&mut OneByte(ok, 0)).unwrap();
         assert!(h.ends_with(b"\r\n\r\n") && rest.is_empty());
+    }
+
+    #[test]
+    fn a_chunked_body_sent_a_byte_at_a_time_is_decoded_once_not_on_every_read() {
+        // Tests [@ANCHOR: ham_proxy_body_read]
+        // Tests [@ANCHOR: ham_proxy_chunks_feed]
+        // Decoding the whole buffer again after each read made this quadratic: a 1 MiB body of one-byte chunks never finished.
+        let mut body = b"1\r\na\r\n".repeat(10_000);
+        body.extend_from_slice(b"0\r\n\r\n");
+        let head = format!("{H}Transfer-Encoding: chunked\r\n\r\n");
+        let t = std::time::Instant::now();
+        let got = read_body(&mut OneByte(body, 0), &head, vec![]).unwrap();
+        assert_eq!(got.unwrap(), vec![b'a'; 10_000]);
+        assert!(
+            t.elapsed() < std::time::Duration::from_secs(2),
+            "{:?}",
+            t.elapsed()
+        );
+        // The same stream cut off before its last chunk is an error, not a wait.
+        let cut = b"1\r\na\r\n".repeat(1000);
+        assert!(read_body(&mut OneByte(cut, 0), &head, vec![]).is_err());
     }
 
     #[test]
