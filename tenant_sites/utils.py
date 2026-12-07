@@ -124,6 +124,17 @@ def normalize_host_pattern(raw):
     return normalize_host(text)
 
 
+# [@ANCHOR: tenant_sites:COMM_strip_lang_prefix]
+# Verified by [@ANCHOR: tenant_sites:COMM_test_strip_lang_prefix]
+def strip_lang_prefix(path, url_codes):
+    """`path` without a leading installed-language segment ("/fr/blog" -> "/blog", "/fr" -> "/"), as Odoo's
+    routing reads it; any other path is returned unchanged."""
+    head, _sep, rest = (path or "").partition("/")[2].partition("/")
+    if head and head in url_codes:
+        return "/" + rest
+    return path
+
+
 # [@ANCHOR: tenant_sites:COMM_tenant_path_allowed]
 # Verified by [@ANCHOR: tenant_sites:COMM_test_tenant_path_allowed]
 def tenant_path_allowed(path):
