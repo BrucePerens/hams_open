@@ -1202,9 +1202,7 @@ class ResUsersApikeys(models.Model):
         actor = self.env.user
         for key in self:
             owner = key.user_id
-            if self.env.context.get("apikey_revoke_source"):
-                source = self.env.context["apikey_revoke_source"]
-            elif actor == owner:
+            if actor == owner:
                 source = "user"
             elif actor.id == 1:
                 source = "automatic"
