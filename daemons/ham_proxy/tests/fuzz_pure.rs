@@ -453,7 +453,7 @@ fn dns_answers_are_total_at_every_truncation_and_under_mutation() {
         let _ = parse_tlsa(&good[..n]);
     }
     let mut r = Rng(0xD25);
-    let query = tlsa_query("a.ham", 443, 0x4841);
+    let query = tlsa_query("a.ham", 443, 0x4841).unwrap();
     for i in 0..ROUNDS * 4 {
         let p = mutate(&mut r, &good, &good);
         let found = parse_aaaa(&p);

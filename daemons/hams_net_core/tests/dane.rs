@@ -26,7 +26,7 @@ fn only_dane_ee_full_cert_records_pin() {
 // Tests [@ANCHOR: hams_net_core_dane_skip_name]
 #[test]
 fn query_round_trips_through_a_compressed_response() {
-    let q = tlsa_query("w1aw.ham.", 443, 0x4841);
+    let q = tlsa_query("w1aw.ham.", 443, 0x4841).unwrap();
     assert_eq!(&q[..2], &[0x48, 0x41]);
     assert_eq!(&q[q.len() - 4..], &[0, 52, 0, 1]);
     let mut r = q.clone();
@@ -38,4 +38,17 @@ fn query_round_trips_through_a_compressed_response() {
     r[3] = 0x83; // NXDOMAIN
     assert!(parse_tlsa(&r).is_empty());
     assert!(parse_tlsa(&[1, 2, 3]).is_empty());
+}
+
+// Tests [@ANCHOR: hams_net_core_dane_tlsa_query]
+#[test]
+fn invalid_host_names_are_refused_not_truncated() {
+    for h in ["", ".", "a..ham", ".ham", "..", "a.ham..", &"x".repeat(64)] {
+        assert!(tlsa_query(h, 443, 1).is_err(), "{h:?}");
+    }
+    let long = format!("{}.ham", "y".repeat(63));
+    assert!(tlsa_query(&long, 443, 1).is_ok());
+    let too_long = vec!["z".repeat(63); 4].join(".");
+    assert!(tlsa_query(&too_long, 443, 1).is_err());
+    assert!(tlsa_query("w1aw.ham.", 443, 1).is_ok());
 }
