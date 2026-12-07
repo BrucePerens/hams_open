@@ -464,11 +464,11 @@ fn decode_pass(
                 // Ordered-statistics fallback for what belief propagation cannot reach. A strong signal
                 // leaks into candidates a few tones and symbols away, and those can produce a chance
                 // CRC match, so it needs a strong sync match, a small discrepancy, and no decoded
-                // signal within 8 tones that is more than 6 dB stronger.
+                // signal within 8 tones that is stronger (a lookalike 5.7 dB under a clean FT4 signal got past a 6 dB margin).
                 let (min_sync, max_frac) = m.osd?;
                 let shadowed = out
                     .iter()
-                    .any(|d| (d.freq - best.2).abs() < 8.0 * m.df() && d.snr_db - snr > 6.0);
+                    .any(|d| (d.freq - best.2).abs() < 8.0 * m.df() && d.snr_db > snr);
                 if best.0 .0 < min_sync || shadowed {
                     return None;
                 }
