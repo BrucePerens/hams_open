@@ -40,7 +40,7 @@ Run `tools/cross_build.sh` (optional target list) to build a small probe binary 
 - [@ANCHOR: hams_net_core_login_issue] `GET /.ham/login` hands out a fresh random 128-bit nonce, remembered for 120 seconds.
 - [@ANCHOR: hams_net_core_login_take] A nonce can be answered once; a replayed or expired answer is refused.
 - [@ANCHOR: hams_net_core_login_audience] The member's key signs `ham-login:<site>` plus the nonce, so a signature made for one site is useless at another.
-- [@ANCHOR: hams_net_core_login_respond] `GET /.ham/login?serial&nonce&sig` is answered 200 with the callsign when hams.com confirms the signature, else 403; any other path goes to the site.
+- [@ANCHOR: hams_net_core_login_respond] `GET /.ham/login?serial&nonce&sig` is answered 200 with the callsign when hams.com confirms the signature, else 403 (and only for a callsign of 1 to 3 `/` parts of 1 to 8 letters or digits, with a letter and a digit); any other path goes to the site.
 - [@ANCHOR: hams_net_core_dane_tlsa_matches] `tlsa_matches(cert_der, records)`: true only if a usage 3, selector 0 record with matching type 0, 1 or 2 pins the certificate; no records means refuse.
 - [@ANCHOR: hams_net_core_dane_tlsa_query] `tlsa_query(host, port, id)`: the DNS packet asking for the TLSA records of `_port._tcp.host`.
 - [@ANCHOR: hams_net_core_dane_parse_tlsa] `parse_tlsa(packet)`: the TLSA records of a DNS response; empty for an error response or garbage.
