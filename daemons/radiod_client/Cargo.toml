@@ -30,3 +30,10 @@ panic = "deny"
 
 [dev-dependencies]
 tokio = { version = "1", default-features = false, features = ["rt", "net", "time", "macros", "test-util"] }
+
+# Smaller dev/test builds: panics keep file:line, no full debug info. Full info: see docs (CARGO_PROFILE_DEV_DEBUG=full).
+[profile.dev]
+debug = "line-tables-only"
+
+[profile.dev.package."*"]
+debug = false

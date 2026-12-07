@@ -18,3 +18,10 @@ std = ["dep:rustfft", "dep:microfft", "codec2_16k_bridge"]
 codec2_16k_bridge = []
 # Instruction-count hooks for the bare-metal bench (ham_digital_modes/tools/codec2_riscv32_bench).
 codec2_profile = []
+
+# Smaller dev/test builds: panics keep file:line, no full debug info. Full info: see docs (CARGO_PROFILE_DEV_DEBUG=full).
+[profile.dev]
+debug = "line-tables-only"
+
+[profile.dev.package."*"]
+debug = false
