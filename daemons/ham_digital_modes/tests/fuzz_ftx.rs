@@ -96,13 +96,11 @@ proptest! {
     ) {
         // Rates that are whole multiples of 12 kHz size a decimation filter by the rate, so
         // keep the decode itself to rates a sound card could have.
-        for d in [Ft8Decoder::new(rate, f_min, f_max), Ft8Decoder::new_ft4(rate, f_min, f_max)] {
-            if let Some(mut d) = d {
-                if rate <= 200_000 {
-                    d.feed(&x);
-                    let _ = d.decode_timed();
-                    d.reset();
-                }
+        for mut d in [Ft8Decoder::new(rate, f_min, f_max), Ft8Decoder::new_ft4(rate, f_min, f_max)].into_iter().flatten() {
+            if rate <= 200_000 {
+                d.feed(&x);
+                let _ = d.decode_timed();
+                d.reset();
             }
         }
     }
