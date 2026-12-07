@@ -103,6 +103,11 @@ fn is_hex(s: &str) -> bool {
     !s.is_empty() && s.len() <= 1024 && s.bytes().all(|c| c.is_ascii_hexdigit())
 }
 
+/// A callsign that is safe to put in a header and a JSON string: letters, digits and `/`, at least one.
+fn plain_callsign(c: &str) -> bool {
+    !c.is_empty() && c.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'/')
+}
+
 fn json(status: &str, body: &str) -> Vec<u8> {
     format!(
         "HTTP/1.1 {status}\r\nContent-Type: application/json\r\nCache-Control: no-store\r\n\
@@ -172,8 +177,7 @@ pub fn respond(
         .collect();
     Some(
         match v.verify(serial, nonce, &aud, &crypto.base64_encode(&raw)) {
-            Some(call) if call.bytes().all(|c| c.is_ascii_alphanumeric() || c == b'/') => match epk
-            {
+            Some(call) if plain_callsign(&call) => match epk {
                 None => json("200 OK", &format!("{{\"callsign\":\"{call}\"}}")),
                 Some(e) => match sessions.open(&call, e, nonce, now) {
                     Ok((sid, ours)) => json(
