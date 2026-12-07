@@ -15,3 +15,8 @@ config ssh_none 'main'
 	option intermediates '/etc/hams-ssh/intermediates.pem'
 	option crl '/etc/hams-ssh/crl.pem'
 	option certs '/etc/hams-ssh/certs'
+	# Fetched by hams-ssh-fetch before each refresh: the pinned CA bundle (self-signed entries become anchors), the base URL (default http://www.ham, the hams.com
+	# network, never the internet) and the URLs of the certificates the node may trust (members allowed to log in).
+	option ca_bundle '/etc/hams-node/member-ca.pem'
+	# option url 'http://www.ham'
+	# list cert_url 'http://www.ham/ssh-certs/W1AW.pem'

@@ -1,0 +1,54 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-2.0-or-later
+# hams-ssh-fetch: fills the certificate cache that hams-ssh-certs reads, from www.ham over the hams.com network (hams_shared docs/design/hams-ssh-unencrypted.md).
+#   hams-ssh-fetch [-m BUNDLE] [-u BASE_URL] -a ANCHORS -i INTERMEDIATES -r CRL -c CACHE_DIR [CERT_URL ...]
+#   -m  the pinned hams.com CA bundle (PEM): its self-signed certificates become ANCHORS, the others INTERMEDIATES
+#   -u  base URL (default http://www.ham): BASE/identity-ca/crl and BASE/relay-ca/crl (DER) are fetched and kept together as CRL
+#   CERT_URL  each certificate (PEM) is stored in CACHE_DIR under its file name
+# Every file is downloaded to a temporary name and replaces the old one only when it parses, so an unreachable server, an empty file or an error page keeps
+# the last good cache. Always exits 0 on a failed download (it is run from cron). HAMS_SSH_FETCH overrides the download command (default uclient-fetch).
+set -u
+bundle= base=http://www.ham anchors= inter= crl= cache=
+while getopts m:u:a:i:r:c: opt; do
+	case $opt in
+	m) bundle=$OPTARG ;; u) base=$OPTARG ;; a) anchors=$OPTARG ;; i) inter=$OPTARG ;; r) crl=$OPTARG ;; c) cache=$OPTARG ;;
+	*) exit 2 ;;
+	esac
+done
+shift $((OPTIND - 1))
+[ -n "$anchors" ] && [ -n "$inter" ] && [ -n "$crl" ] && [ -n "$cache" ] || { echo "usage: hams-ssh-fetch [-m BUNDLE] [-u URL] -a ANCHORS -i INTERMEDIATES -r CRL -c CACHE_DIR [CERT_URL ...]" >&2; exit 2; }
+tmp=$(mktemp -d "${TMPDIR:-/tmp}/hams-ssh-fetch.XXXXXX") || exit 1
+trap 'rm -rf "$tmp"' EXIT
+get() { ${HAMS_SSH_FETCH:-uclient-fetch} -q -O "$2" "$1" 2>/dev/null && [ -s "$2" ]; }
+keep() { chmod 644 "$1" && mv -f "$1" "$2"; } # keep NEW DEST
+
+# anchors and intermediates: split the pinned bundle
+if [ -n "$bundle" ] && [ -r "$bundle" ]; then
+	awk -v d="$tmp" '/BEGIN CERTIFICATE/ { n++ } n { print > (d "/c." n ".pem") }' "$bundle"
+	: > "$tmp/anchors"; : > "$tmp/inter"
+	for c in "$tmp"/c.*.pem; do
+		[ -f "$c" ] && openssl x509 -in "$c" -noout 2>/dev/null || continue
+		if [ "$(openssl x509 -in "$c" -noout -subject_hash)" = "$(openssl x509 -in "$c" -noout -issuer_hash)" ]; then cat "$c" >> "$tmp/anchors"; else cat "$c" >> "$tmp/inter"; fi
+	done
+	[ -s "$tmp/anchors" ] && keep "$tmp/anchors" "$anchors"
+	[ -s "$tmp/inter" ] && keep "$tmp/inter" "$inter"
+fi
+
+# CRLs: one kept copy per source (CRL.identity, CRL.relay), CRL is their concatenation
+for name in identity relay; do
+	get "$base/$name-ca/crl" "$tmp/$name.der" || { echo "hams-ssh-fetch: $name CRL not fetched; keeping the last one" >&2; continue; }
+	openssl crl -inform DER -in "$tmp/$name.der" -out "$tmp/$name.pem" 2>/dev/null || cp "$tmp/$name.der" "$tmp/$name.pem"
+	openssl crl -in "$tmp/$name.pem" -noout 2>/dev/null && keep "$tmp/$name.pem" "$crl.$name" || echo "hams-ssh-fetch: $name CRL unreadable; keeping the last one" >&2
+done
+cat "$crl.identity" "$crl.relay" 2>/dev/null > "$tmp/crl.all"
+[ -s "$tmp/crl.all" ] && keep "$tmp/crl.all" "$crl"
+
+# certificates
+mkdir -p "$cache"
+for url in "$@"; do
+	name=${url##*/}
+	case $name in '' | .* | *[!A-Za-z0-9._-]*) echo "hams-ssh-fetch: skipped $url (bad file name)" >&2; continue ;; esac
+	case $name in *.pem) ;; *) name=$name.pem ;; esac
+	get "$url" "$tmp/cert" && openssl x509 -in "$tmp/cert" -noout 2>/dev/null && keep "$tmp/cert" "$cache/$name" || echo "hams-ssh-fetch: $url not fetched; keeping the last copy" >&2
+done
+exit 0

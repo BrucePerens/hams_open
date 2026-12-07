@@ -22,8 +22,11 @@ rf_addresses() {
 }
 
 refresh() {
-	local certs
+	local certs url
+	url=$(opt url)
 	certs=$(opt certs); [ -n "$certs" ] || certs=$STATE/certs
+	# fill the cache from www.ham first; a failed download keeps the last good files
+	hams-ssh-fetch ${url:+-u "$url"} -m "$(opt ca_bundle)" -a "$(opt anchors)" -i "$(opt intermediates)" -r "$(opt crl)" -c "$certs" $(uci -q get hams_node_ssh_none.main.cert_url)
 	hams-ssh-certs -a "$(opt anchors)" -i "$(opt intermediates)" -r "$(opt crl)" -c "$certs" -u /usr/libexec/hams-ssh-adduser server
 }
 
