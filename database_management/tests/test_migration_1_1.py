@@ -4,6 +4,7 @@ import importlib.util
 import os
 
 from odoo.addons.zero_sudo.tests.common import HamsTransactionCase
+from odoo.tools import convert_file
 from odoo.tests.common import tagged
 
 MIGRATION = os.path.join(os.path.dirname(__file__), "..", "migrations", "1.1", "pre-migration.py")
@@ -44,3 +45,20 @@ class TestMigration11(HamsTransactionCase):
         )
         _load_migration().migrate(self.env.cr, None)
         self.assertTrue(self._flag())
+
+
+@tagged("post_install", "-at_install")
+class TestServiceUserUpgrade(HamsTransactionCase):
+    """The service user record is create-only (noupdate). An upgrade of an existing database must not write the account, which
+    would send Odoo's security-setting notification mail (and raised "Base URL must be a string" without a base URL)."""
+
+    def test_upgrade_leaves_existing_service_user_alone_and_queues_no_mail(self):
+        user = self.env.ref("database_management.user_database_management_service")
+        user.with_context(no_reset_password=True, mail_notrack=True).name = "Renamed by an admin"
+        mails = self.env["mail.mail"].search_count([])
+        messages = self.env["mail.message"].search_count([])
+        convert_file(self.env, "database_management", "security/security.xml", {}, mode="update")
+        user.invalidate_recordset()
+        self.assertEqual(user.name, "Renamed by an admin")
+        self.assertEqual(self.env["mail.mail"].search_count([]), mails)
+        self.assertEqual(self.env["mail.message"].search_count([]), messages)
