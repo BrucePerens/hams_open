@@ -45,7 +45,7 @@ class Base(unittest.TestCase):
         self.root = pathlib.Path(tmp.name)
         self.bin = self.root / "bin"
         self.bin.mkdir()
-        for name, text in (("uci", UCI), ("ip", IP), ("hams-ssh-certs", LOGGER), ("hams-dbclient", LOGGER), ("hams-dropbearconvert", CONVERT)):
+        for name, text in (("uci", UCI), ("ip", IP), ("hams-ssh-certs", LOGGER), ("hams-ssh-fetch", LOGGER), ("hams-dbclient", LOGGER), ("hams-dropbearconvert", CONVERT)):
             (self.bin / name).write_text(text)
             (self.bin / name).chmod(0o755)
         self.env = dict(os.environ, PATH="%s:%s" % (self.bin, os.environ["PATH"]), FAKE=str(self.root), SCRIPT=str(INITD), HAMS_SSH_STATE=str(self.root / "state"),
@@ -103,6 +103,12 @@ class InitTests(Base):
         self.assertEqual(len(certs), 1)
         self.assertEqual(log[certs[0]], "hams-ssh-certs -a /a.pem -i /i.pem -r /c.pem -c /certs -u /usr/libexec/hams-ssh-adduser server")
         self.assertLess(certs[0], log.index("procd_open_instance"))
+
+    def test_the_cache_is_fetched_before_the_logins_are_built(self):
+        self.run_fn("refresh", **{"hams_node_ssh_none.main.ca_bundle": "/ca.pem", "hams_node_ssh_none.main.url": "http://www.ham", "hams_node_ssh_none.main.cert_url": "http://www.ham/a.pem"})
+        fetch, certs = self.log()
+        self.assertEqual(fetch, "hams-ssh-fetch -u http://www.ham -m /ca.pem -a /a.pem -i /i.pem -r /c.pem -c /certs http://www.ham/a.pem")
+        self.assertTrue(certs.startswith("hams-ssh-certs "))
 
     def test_the_host_key_is_the_node_certificate_key_converted_once(self):
         self.run_fn("start_service")
@@ -184,7 +190,8 @@ class ClientWrapper(Base):
     def test_refresh_rebuilds_known_hosts_from_the_cache(self):
         self.run_wrapper("refresh")
         cfg = self.root / "cfg"
-        self.assertEqual(self.log(), ["hams-ssh-certs -a %s/anchors.pem -i %s/intermediates.pem -r %s/crl.pem -c %s/certs -k %s/home/.ssh/known_hosts client" % ((cfg,) * 5)])
+        self.assertEqual(self.log(), ["hams-ssh-fetch -m %s/member-ca.pem -a %s/anchors.pem -i %s/intermediates.pem -r %s/crl.pem -c %s/certs" % ((cfg,) * 5),
+                                      "hams-ssh-certs -a %s/anchors.pem -i %s/intermediates.pem -r %s/crl.pem -c %s/certs -k %s/home/.ssh/known_hosts client" % ((cfg,) * 5)])
 
 
 if __name__ == "__main__":

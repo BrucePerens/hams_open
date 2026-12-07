@@ -55,6 +55,7 @@ define Package/hams-dropbear/install
 	$(INSTALL_BIN) $(PKG_BUILD_DIR)/dropbearkey $(1)/usr/bin/hams-dropbearkey
 	$(INSTALL_BIN) $(PKG_BUILD_DIR)/dropbearconvert $(1)/usr/bin/hams-dropbearconvert
 	$(INSTALL_BIN) ./hams-ssh-certs $(1)/usr/sbin/
+	$(INSTALL_BIN) ./hams-ssh-fetch $(1)/usr/sbin/
 	$(INSTALL_BIN) ./files/usr/bin/hams-ssh $(1)/usr/bin/
 	$(INSTALL_BIN) ./files/usr/libexec/hams-ssh-adduser $(1)/usr/libexec/
 endef
