@@ -93,12 +93,22 @@ impl Verifier for Says {
 }
 
 #[test]
-fn only_a_callsign_made_of_letters_digits_and_slashes_signs_in() {
+fn only_a_callsign_of_the_relay_ca_shape_signs_in() {
     // Tests [@ANCHOR: hams_net_core_login_respond]
     for (call, signs_in) in [
         ("W1AW", true),
         ("VE3/W1AW", true),
         ("", false),
+        ("/", false),
+        ("//", false),
+        ("/W1AW", false),
+        ("W1AW/", false),
+        ("VE3//W1AW", false),
+        ("1234", false),
+        ("ABCD", false),
+        ("W1AW/1/2/3", false),
+        ("W1AWABCDE", false),
+        ("W1AW/P/QRP", true),
         (" ", false),
         ("W1AW\r\nX-Ham-Callsign: K1", false),
         ("W1AW\"}", false),
