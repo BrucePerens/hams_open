@@ -8,6 +8,8 @@ import logging
 import urllib.error
 import uuid
 
+from odoo import fields
+
 _logger = logging.getLogger(__name__)
 
 
@@ -282,6 +284,27 @@ class TestBlogPostOwnership(odoo.tests.common.HttpCase):
             original_name,
             "User B must not be able to edit User A's blog post.",
         )
+
+    def test_08a_a_deleted_post_cannot_be_edited_or_published(self):
+        # Tests [@ANCHOR: user_websites:COMM_get_own_blog_post_for_edit]
+        self.post_a.write({"is_published": False, "active": False, "deleted_by_owner": fields.Datetime.now()})
+        self.env.flush_all()
+        name = self.post_a.name
+        self.authenticate(self.user_a.login, self.user_a.login)
+        self.url_open(
+            f"/blog_post/edit/submit/{self.post_a.id}",
+            data={
+                "csrf_token": odoo.http.Request.csrf_token(self),
+                "name": "Edited While Deleted",
+                "content": "x",
+                "is_published": "on",
+            },
+            method="POST",
+        )
+        post = self.env["blog.post"].with_context(active_test=False).browse(self.post_a.id)
+        post.invalidate_recordset()
+        self.assertEqual(post.name, name)
+        self.assertFalse(post.is_published)
 
     def test_09_group_member_can_edit_group_owned_blog_post(self):
         # [@ANCHOR: test_blog_post_edit_denied_for_non_member]
