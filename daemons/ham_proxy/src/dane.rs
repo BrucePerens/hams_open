@@ -37,6 +37,8 @@ pub fn authenticated_tlsa(query: &[u8], reply: &[u8]) -> Vec<Tlsa> {
 /// Ask `resolver` (`ip:port` or `[v6]:port`, UDP) for the TLSA records of `_port._tcp.host` with a random ID and the AD bit
 /// requested; empty if none, no answer, or the answer is not DNSSEC-authenticated (see [`authenticated_tlsa`]).
 pub fn resolve_tlsa(resolver: &str, host: &str, port: u16) -> Result<Vec<Tlsa>, ProxyError> {
+    let mut q =
+        tlsa_query(host, port, 0).map_err(|e| ProxyError::NotPinned(format!("{host}: {e}")))?;
     let sock = UdpSocket::bind(if resolver.starts_with('[') {
         "[::]:0"
     } else {
@@ -46,7 +48,7 @@ pub fn resolve_tlsa(resolver: &str, host: &str, port: u16) -> Result<Vec<Tlsa>, 
     sock.connect(resolver)?;
     let mut id = [0u8; 2];
     openssl::rand::rand_bytes(&mut id)?;
-    let mut q = tlsa_query(host, port, u16::from_be_bytes(id));
+    q[..2].copy_from_slice(&id);
     q[3] |= 0x20; // AD: ask the resolver to report validation
     sock.send(&q)?;
     let mut buf = [0u8; 4096];
