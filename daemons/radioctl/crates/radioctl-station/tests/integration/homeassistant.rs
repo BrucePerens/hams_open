@@ -8,8 +8,7 @@
 
 use std::collections::BTreeMap;
 
-#[path = "../../../testdir.rs"]
-mod testdir;
+use crate::testdir;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
@@ -40,8 +39,8 @@ use tokio::task::JoinHandle;
 use tokio::time::{sleep, timeout};
 
 const TOKEN: &str = "llat-SECRET-0123456789";
-const TEST_CERT: &str = include_str!("data/ha_test_cert.pem");
-const TEST_KEY: &str = include_str!("data/ha_test_key.pem");
+const TEST_CERT: &str = include_str!("../data/ha_test_cert.pem");
+const TEST_KEY: &str = include_str!("../data/ha_test_key.pem");
 /// SHA-256 of the test certificate's DER (`openssl x509 -outform der | sha256sum`).
 const TEST_PIN: &str = "bef7f838506b223a1686563afc78ec732a6e3940a01b262d8c562b003e3b0651";
 
@@ -881,7 +880,7 @@ async fn start_refuses_what_it_should_before_touching_the_network() {
 async fn home_assistant_over_tls_with_the_owners_ca_or_a_pinned_fingerprint() {
     for tls in [
         HaTls {
-            ca_pem: Some(include_str!("data/ha_test_ca.pem").to_string()),
+            ca_pem: Some(include_str!("../data/ha_test_ca.pem").to_string()),
             pin_sha256: None,
         },
         HaTls {
@@ -932,7 +931,7 @@ async fn a_certificate_the_owner_did_not_choose_is_refused_and_plain_http_is_not
             pin_sha256: Some("00".repeat(32)),
         },
         HaTls {
-            ca_pem: Some(include_str!("data/other_cert.pem").to_string()),
+            ca_pem: Some(include_str!("../data/other_cert.pem").to_string()),
             pin_sha256: None,
         },
     ] {
@@ -975,7 +974,7 @@ async fn a_certificate_the_owner_did_not_choose_is_refused_and_plain_http_is_not
 async fn discovery_of_a_real_instances_entity_list() {
     let mut ha = Ha::start().await;
     let list: Vec<Json> =
-        serde_json::from_str(include_str!("data/ha_get_states_real_shape.json")).unwrap();
+        serde_json::from_str(include_str!("../data/ha_get_states_real_shape.json")).unwrap();
     assert_eq!(list.len(), 307);
     ha.state.lock().unwrap().raw_states = Some(list);
     let audit = Arc::new(MemoryAudit::new());
