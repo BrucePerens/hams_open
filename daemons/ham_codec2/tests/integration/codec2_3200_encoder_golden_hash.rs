@@ -16,7 +16,7 @@
 //! the model the transmitted line spectral pairs come from (`EncoderFixed::lpc_fields`). Before, the
 //! corrected predictor was applied to the uncorrected autocorrelation, which reads 0.3 to 0.5 dB
 //! quieter when decoded. Only energy indexes changed; decoded loudness is checked in
-//! `tests/codec2_3200_encoder_vs_reference.rs`.
+//! `tests/integration/codec2_3200_encoder_vs_reference.rs`.
 
 use ham_codec2::codec2_3200::{EncoderFixed, BYTES_PER_FRAME, SAMPLES_PER_FRAME};
 
@@ -108,7 +108,7 @@ fn floating_reference_encoder_bitstream_on_real_speech_and_noise_is_unchanged() 
 }
 
 /// `EncoderMbe` (the relay's M17 voice encoder since 2026-11-06), pinned the same way when it was
-/// added; `tests/codec2_3200_encoder_vs_reference.rs` holds its comparison with the C reference.
+/// added; `tests/integration/codec2_3200_encoder_vs_reference.rs` holds its comparison with the C reference.
 #[cfg(feature = "std")]
 #[test]
 fn encoder_mbe_bitstream_on_real_speech_and_noise_is_unchanged() {

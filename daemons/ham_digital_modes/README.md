@@ -1536,7 +1536,7 @@ speech spectrum, a harmonic-sum pitch refinement and a harmonic-fit voicing deci
 come from `EncoderFixed::lpc_fields`. It is an independent implementation from the method, not a translation of the
 LGPL-2.1-only C (see `LICENSING.md`). On the four Open Speech Repository sentences it agrees with the Codec2-mod C
 encoder on both voicing bits in 93 to 98 percent of frames (`EncoderFixed`: 6 to 15 percent) and on the pitch index
-in 62 to 65 percent (`EncoderFixed`: 25 to 31), `tests/codec2_3200_encoder_vs_reference.rs`. Cost: 47 s of speech in
+in 62 to 65 percent (`EncoderFixed`: 25 to 31), `tests/integration/codec2_3200_encoder_vs_reference.rs`. Cost: 47 s of speech in
 62 ms on one x86-64 core (`EncoderFixed`: 29 ms; the C reference: 45 ms). Only with the `std` feature.
 
 ## Spectral envelope (decoder)
@@ -1590,7 +1590,7 @@ The remaining 5 dB shortfall is not tuned away here (it would be fitted on the s
 The integer port of the above, so the 16 kHz decode needs no floating point either (`no_std` with feature
 `codec2_16k_bridge`). Same method in base-2 logarithms. Against the float decode of the same bitstreams (the four
 OSR sentences encoded with `EncoderMbe`), the energy above 4.5 kHz differs by -0.06 to +0.02 dB on average and 0.16
-to 0.32 dB frame by frame (`tests/codec2_3200_16k_fixed_vs_float.rs`); the unvoiced noise phases come from different
+to 0.32 dB frame by frame (`tests/integration/codec2_3200_16k_fixed_vs_float.rs`); the unvoiced noise phases come from different
 generators, so the waveforms are not compared. The 1600 bit/s fixed decoder keeps `synthesize_subframe_sb_fixed`.
 
 ## Synthesis internals
