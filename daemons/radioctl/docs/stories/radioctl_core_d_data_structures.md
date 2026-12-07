@@ -95,7 +95,7 @@
 
 **Serialized form.** No serde derive; it is an in-memory type, and any byte layout is written by hand in the functions that use it.
 
-**Functions that touch it.** `execute_from` (src/rig.rs:567), `alarm` (src/rig.rs:1286), `unkey_fail_closed` (src/rig.rs:1305), `apply_set` (src/rig.rs:1889), `observe` (src/rig.rs:1948), `next_change` (src/rig/easy.rs:136), `alarms` (tests/actor.rs:516).
+**Functions that touch it.** `execute_from` (src/rig.rs:567), `alarm` (src/rig.rs:1286), `unkey_fail_closed` (src/rig.rs:1305), `apply_set` (src/rig.rs:1889), `observe` (src/rig.rs:1948), `next_change` (src/rig/easy.rs:136), `alarms` (tests/integration/actor.rs:516).
 
 **See also:** test `merge_keeps_earliest_old_and_latest_new (src/event.rs)`.
 
@@ -131,7 +131,7 @@
 
 **Serialized form.** No serde derive; it is an in-memory type, and any byte layout is written by hand in the functions that use it.
 
-**Functions that touch it.** `merge` (src/event.rs:48), `poll_event` (src/rig.rs:923), `next` (src/rig.rs:971), `poll_next` (src/rig.rs:987), `emit` (src/rig.rs:2002), `alarms` (tests/actor.rs:516), `drain` (tests/actor.rs:528), `stream_next` (tests/actor.rs:652).
+**Functions that touch it.** `merge` (src/event.rs:48), `poll_event` (src/rig.rs:923), `next` (src/rig.rs:971), `poll_next` (src/rig.rs:987), `emit` (src/rig.rs:2002), `alarms` (tests/integration/actor.rs:516), `drain` (tests/integration/actor.rs:528), `stream_next` (tests/integration/actor.rs:652).
 
 **See also:** test `merge_keeps_earliest_old_and_latest_new (src/event.rs)`.
 
@@ -271,7 +271,7 @@
 
 **Serialized form.** No serde derive; it is an in-memory type, and any byte layout is written by hand in the functions that use it.
 
-**Functions that touch it.** `alarm` (src/rig.rs:1286), `alarms` (tests/actor.rs:516).
+**Functions that touch it.** `alarm` (src/rig.rs:1286), `alarms` (tests/integration/actor.rs:516).
 
 **See also:** test `observation_maps_to_its_field (src/op.rs)`.
 
@@ -449,7 +449,7 @@
 
 **Functions that touch it.** `default` (src/tcp.rs:27).
 
-**See also:** test `tcp_connects_moves_bytes_and_fails_in_bounded_time (tests/transports.rs)`.
+**See also:** test `tcp_connects_moves_bytes_and_fails_in_bounded_time (tests/integration/transports.rs)`.
 
 ### `TxState` [@ANCHOR: radioctl:radioctl_core_txstate_tx_state]
 
@@ -510,7 +510,7 @@
 
 **Functions that touch it.** `list_sysfs` (src/usb.rs:147), `list_ports` (src/usb.rs:191), `port` (src/usb.rs:223).
 
-**See also:** test `sysfs_lists_usb_ports_and_skips_the_rest (tests/transports.rs)`.
+**See also:** test `sysfs_lists_usb_ports_and_skips_the_rest (tests/integration/transports.rs)`.
 
 ### `UsbMatcher` [@ANCHOR: radioctl:radioctl_core_usb_usb_matcher]
 
@@ -548,7 +548,7 @@
 
 **Functions that touch it.** `from_code` (src/usb_wire.rs:61), `status_of` (src/usb_wire.rs:359).
 
-**See also:** test `every_frame_round_trips_and_partial_or_bad_frames_are_told_apart (tests/usb_link.rs)`.
+**See also:** test `every_frame_round_trips_and_partial_or_bad_frames_are_told_apart (tests/integration/usb_link.rs)`.
 
 ### `UsbTransfer` [@ANCHOR: radioctl:radioctl_core_usb_wire_usb_transfer]
 
@@ -570,7 +570,7 @@
 
 **Functions that touch it.** `decode` (src/usb_wire.rs:243), `execute` (src/usb_wire.rs:371).
 
-**See also:** test `every_frame_round_trips_and_partial_or_bad_frames_are_told_apart (tests/usb_link.rs)`.
+**See also:** test `every_frame_round_trips_and_partial_or_bad_frames_are_told_apart (tests/integration/usb_link.rs)`.
 
 ### `FrameError` [@ANCHOR: radioctl:radioctl_core_usb_wire_frame_error]
 
@@ -587,7 +587,7 @@
 
 **Functions that touch it.** `decode` (src/usb_wire.rs:243), `decode` (src/usb_wire.rs:335).
 
-**See also:** test `every_frame_round_trips_and_partial_or_bad_frames_are_told_apart (tests/usb_link.rs)`.
+**See also:** test `every_frame_round_trips_and_partial_or_bad_frames_are_told_apart (tests/integration/usb_link.rs)`.
 
 ### `UsbReply` [@ANCHOR: radioctl:radioctl_core_usb_wire_usb_reply]
 
@@ -605,4 +605,4 @@
 
 **Functions that touch it.** `decode` (src/usb_wire.rs:335), `execute` (src/usb_wire.rs:371).
 
-**See also:** test `every_frame_round_trips_and_partial_or_bad_frames_are_told_apart (tests/usb_link.rs)`.
+**See also:** test `every_frame_round_trips_and_partial_or_bad_frames_are_told_apart (tests/integration/usb_link.rs)`.

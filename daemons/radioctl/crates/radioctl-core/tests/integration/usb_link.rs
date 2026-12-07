@@ -22,7 +22,7 @@ use radioctl_protocols::si570_usb::{Si570Twin, Si570UsbEngine};
 use tokio::runtime::Handle;
 use tokio::time::{sleep, timeout};
 
-const SOFTROCK: &str = include_str!("../../../rigs/softrock-si570-avr-usb.toml");
+const SOFTROCK: &str = include_str!("../../../../rigs/softrock-si570-avr-usb.toml");
 const T: Duration = Duration::from_millis(200);
 
 fn target() -> UsbTarget {

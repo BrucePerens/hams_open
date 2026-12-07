@@ -1715,7 +1715,7 @@ async fn sending_cw_is_refused_while_the_transmit_frequency_is_unknown() {
 // Tests [@ANCHOR: radioctl_core_actor_run_command]
 #[tokio::test(start_paused = true)]
 async fn the_antenna_changes_not_while_the_rig_is_known_keyed() {
-    let desc = radioctl_core::rigfile::parse(include_str!("../../../rigs/kenwood-ts-890s.toml"))
+    let desc = radioctl_core::rigfile::parse(include_str!("../../../../rigs/kenwood-ts-890s.toml"))
         .expect("loads")
         .description;
     let rig = VirtualRig::from_description(&desc).expect("rig");
@@ -1747,7 +1747,7 @@ async fn the_antenna_changes_not_while_the_rig_is_known_keyed() {
 /// say keyed: the antenna is not changed while the message may be on the air either.
 #[tokio::test(start_paused = true)]
 async fn the_antenna_changes_not_while_a_cw_message_may_be_on_the_air() {
-    let desc = radioctl_core::rigfile::parse(include_str!("../../../rigs/kenwood-ts-890s.toml"))
+    let desc = radioctl_core::rigfile::parse(include_str!("../../../../rigs/kenwood-ts-890s.toml"))
         .expect("loads")
         .description;
     let rig = VirtualRig::from_description(&desc).expect("rig");

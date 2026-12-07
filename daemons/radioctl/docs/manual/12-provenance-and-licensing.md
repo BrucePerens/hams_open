@@ -8,7 +8,7 @@ from, and it is careful about what it may copy. This chapter is the project's pr
 **AGPL-3.0-or-later** (Bruce Perens's decision of 2026-10-30, decision 1 of the proposal's section 11, taken
 over the alternative of LGPL for easier linking by GPL tools). Every Rust file carries an
 `SPDX-License-Identifier: AGPL-3.0-or-later` header and the manifests inherit the licence from the
-workspace (`license = "AGPL-3.0-or-later"`). `crates/radioctl-core/tests/conventions.rs` fails if a file lacks
+workspace (`license = "AGPL-3.0-or-later"`). `crates/radioctl-core/tests/integration/conventions.rs` fails if a file lacks
 its header or a manifest does not inherit. `ham_digital_modes` in the same repository is LGPL, so mixed
 licensing exists in `hams_open`; this crate does not link that code.
 

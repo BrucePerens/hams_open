@@ -33,7 +33,7 @@ use tokio::runtime::Handle;
 use tokio::time::{sleep, timeout};
 
 fn kx3() -> RigDescription {
-    rigfile::parse(include_str!("../../../rigs/elecraft-kx3.toml"))
+    rigfile::parse(include_str!("../../../../rigs/elecraft-kx3.toml"))
         .expect("kx3 file")
         .description
 }
@@ -539,7 +539,7 @@ async fn a_split_link_keeps_status_and_counters_on_the_monitor() {
 async fn a_vendor_descriptions_seven_even_two_line_reaches_the_port() {
     // The RFT EKD-500 states 7 data bits, even parity, 2 stop bits and RTS/CTS flow control in its
     // `[vendor]` section; a bad parity letter is refused at load.
-    let text = include_str!("../../../rigs/rft-ekd-500.toml");
+    let text = include_str!("../../../../rigs/rft-ekd-500.toml");
     let description = rigfile::parse(text).expect("file").description;
     let (master, path) = pty();
     let config = fast_config(&path).with_description_line(&description);
@@ -574,17 +574,17 @@ async fn a_descriptions_line_settings_reach_the_port() {
     // Elecraft one states none and keeps 8N1.
     let cases = [
         (
-            include_str!("../../../rigs/aor-ar8000.toml"),
+            include_str!("../../../../rigs/aor-ar8000.toml"),
             serialport::StopBits::Two,
             serialport::FlowControl::Software,
         ),
         (
-            include_str!("../../../rigs/yaesu-ft-817.toml"),
+            include_str!("../../../../rigs/yaesu-ft-817.toml"),
             serialport::StopBits::Two,
             serialport::FlowControl::None,
         ),
         (
-            include_str!("../../../rigs/elecraft-kx3.toml"),
+            include_str!("../../../../rigs/elecraft-kx3.toml"),
             serialport::StopBits::One,
             serialport::FlowControl::None,
         ),
