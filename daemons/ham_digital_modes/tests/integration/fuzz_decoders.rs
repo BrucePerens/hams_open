@@ -2,7 +2,7 @@
 //! Property tests standing in for fuzzing: no input may panic or hang a decoder. Random Codec2
 //! frames in long sequences (decoder state carries over), AMBE code vectors outside their bit
 //! widths, FEC words, D-STAR headers, and arbitrary audio into the PSK31 and RTTY decoders.
-//! Bounded for CI (16 cases); a long run: `PROPTEST_CASES=20000 cargo test --test fuzz_decoders`.
+//! Bounded for CI (16 cases); a long run: `PROPTEST_CASES=20000 cargo test --test integration fuzz_decoders::`.
 #![allow(clippy::expect_used)]
 
 use ham_digital_modes::ambe::dvsi_p25fec::{fec, frame};

@@ -28,7 +28,7 @@
 //! -accumulates) rather than re-summed per candidate as the float sibling does, so the whole
 //! 203-entry error table costs a small constant on top.
 //!
-//! # Verification (see `tests/ambe_fixed_tia_102_baba_pitch.rs`)
+//! # Verification (see `tests/integration/ambe_fixed_tia_102_baba_pitch.rs`)
 //!
 //! Measured against the float sibling on real speech (all four `tests/fixtures/osr_speech` files,
 //! 7748 frames at a 160-sample stride): `E(P)` over all 203 candidates has maximum absolute error

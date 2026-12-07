@@ -8,7 +8,7 @@
 //! set `MAX_SECONDS` to widen. The measured numbers for a full run are stated in the module doc of
 //! `src/ambe/fixed/tia_102_baba/encoder.rs`.
 
-mod common;
+use crate::common;
 
 use ham_digital_modes::ambe::fixed::mbe_encode as fx_mbe;
 use ham_digital_modes::ambe::fixed::tia_102_baba::encoder as fx;

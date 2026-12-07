@@ -2,7 +2,7 @@
 //! Property tests standing in for fuzzing the WSPR and Mercury entry points that take caller
 //! input: arbitrary decoded words, messages, sample buffers, rates, search ranges, and byte
 //! frames must return Some/None/Err/empty without panicking or hanging. Bounded for CI (8 cases);
-//! a long run: `PROPTEST_CASES=2000 cargo test --test fuzz_wspr_mercury`.
+//! a long run: `PROPTEST_CASES=2000 cargo test --test integration fuzz_wspr_mercury::`.
 #![allow(clippy::expect_used)]
 
 use ham_digital_modes::mercury::{connect, mfsk};

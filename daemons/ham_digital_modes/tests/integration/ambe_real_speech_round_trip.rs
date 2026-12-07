@@ -141,7 +141,7 @@ fn run_one_file(path: &str) {
 // release mode, multiples of that in the default `cargo test` debug profile -- ignored by default
 // per this crate's own established convention (see e.g. `src/wspr_decode.rs`'s `#[ignore]`d tests)
 // so the routine test suite stays fast. Run explicitly with
-// `cargo test --release --test ambe_real_speech_round_trip -- --ignored --nocapture`.
+// `cargo test --release --test integration ambe_real_speech_round_trip:: -- --ignored --nocapture`.
 #[test]
 #[ignore]
 fn full_pipeline_survives_real_speech_from_the_open_speech_repository() {

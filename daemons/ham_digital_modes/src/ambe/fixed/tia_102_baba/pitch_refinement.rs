@@ -31,7 +31,7 @@
 //!   `den = sum W_R^2` in Q44, both `i128`).
 //! * Error/energy sums: `i128`, Q60 (`|diff|^2` of Q30 differences).
 //!
-//! # Verification (see `tests/ambe_fixed_tia_102_baba_pitch_refinement.rs`)
+//! # Verification (see `tests/integration/ambe_fixed_tia_102_baba_pitch_refinement.rs`)
 //!
 //! On real speech (all 7748 frames of the four `osr_speech` files, the same initial pitch handed to
 //! both implementations) the refined period `P8` equals the float sibling's refined period, to the

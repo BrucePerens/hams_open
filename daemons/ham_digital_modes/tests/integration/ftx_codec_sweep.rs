@@ -10,7 +10,7 @@ use ham_digital_modes::ftx::{pack77, unpack77};
 const BAD: &str = "*** bad message ***";
 
 fn lines() -> Vec<Vec<&'static str>> {
-    include_str!("ftx_data/oracle_sweep.txt")
+    include_str!("../ftx_data/oracle_sweep.txt")
         .lines()
         .map(|l| l.split('|').collect())
         .collect()

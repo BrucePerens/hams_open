@@ -5,7 +5,7 @@ use ham_digital_modes::ftx::ft4;
 use std::process::Command;
 
 fn golden() -> Vec<(String, Vec<u8>)> {
-    include_str!("ftx_data/oracle_golden.txt")
+    include_str!("../ftx_data/oracle_golden.txt")
         .lines()
         .filter(|l| !l.contains("*** bad message ***"))
         // WSJT-X's FT4 generator refuses some message types (all-zero tones); FT4 carries the rest.

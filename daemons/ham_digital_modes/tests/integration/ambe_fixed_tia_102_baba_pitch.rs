@@ -11,7 +11,7 @@
 //!
 //! `E(P)` itself is compared over all 203 candidates of every frame.
 
-mod common;
+use crate::common;
 
 use ham_digital_modes::ambe::fixed::tia_102_baba::pitch as fx;
 use ham_digital_modes::ambe::float::tia_102_baba::pitch as fl;

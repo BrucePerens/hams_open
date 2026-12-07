@@ -8,7 +8,7 @@
 //! to the eighth of a sample on 99.99% (one frame in 7748 differs, by one eighth), worst relative
 //! `E_R` error at the chosen period 7.0e-5.
 
-mod common;
+use crate::common;
 
 use ham_digital_modes::ambe::fixed::tia_102_baba::pitch as fx_pitch;
 use ham_digital_modes::ambe::fixed::tia_102_baba::pitch_refinement as fx;

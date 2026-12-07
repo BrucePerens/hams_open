@@ -186,7 +186,7 @@ pub fn radians_from_phase_q16(phase: u32) -> i32 {
 // `src/ambe/fixed` and defeat the whole-tree "zero floating point" check this crate enforces (see
 // `super::super`'s own doc comment) -- `cargo clippy`'s `#![deny(clippy::float_arithmetic)]` lints
 // `#[cfg(test)]` code too, so such a test would also fail the build, not just the intent. Those
-// tests live in `tests/ambe_fixed_general.rs` instead, as ordinary integration tests calling this
+// tests live in `tests/integration/ambe_fixed_general.rs` instead, as ordinary integration tests calling this
 // module's public API from outside the crate. Fixed-point-only self-checks (the Pythagorean
 // identity, exact cardinal angles, magnitude bounds) could in principle live here since they touch
 // no float at all, but are kept alongside the f64-comparison tests in the same integration test

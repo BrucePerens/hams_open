@@ -2,7 +2,7 @@
 //! Real speech must never be reported as a tone: a false detection makes the encoder emit a tone frame that decoders
 //! synthesize at tone level (24000 rms for AMBE+2), which once inflated a speech stream's decoded level 2.4x.
 
-mod common;
+use crate::common;
 
 use ham_digital_modes::ambe::float::tone_detect::detect_tone;
 

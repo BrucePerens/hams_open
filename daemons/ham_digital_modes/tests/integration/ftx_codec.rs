@@ -17,7 +17,7 @@ struct Golden {
 const BAD: &str = "*** bad message ***";
 
 fn golden() -> Vec<Golden> {
-    include_str!("ftx_data/oracle_golden.txt")
+    include_str!("../ftx_data/oracle_golden.txt")
         .lines()
         .filter(|l| !l.contains(BAD))
         .map(|l| {
@@ -101,7 +101,7 @@ fn unpacking_returns_the_message_wsjtx_would_send() {
 #[test]
 // Tests [@ANCHOR: ftx_unpack77_with]
 fn messages_wsjtx_refuses_do_not_round_trip() {
-    let bad: Vec<&str> = include_str!("ftx_data/oracle_golden.txt")
+    let bad: Vec<&str> = include_str!("../ftx_data/oracle_golden.txt")
         .lines()
         .filter(|l| l.contains(BAD))
         .map(|l| l.split('|').next().unwrap())

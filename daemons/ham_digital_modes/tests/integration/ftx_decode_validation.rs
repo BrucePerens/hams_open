@@ -2,14 +2,13 @@
 //! End-to-end FT8/FT4 decode validation against the installed WSJT-X `jt9`, run only as a test
 //! oracle. Per message type and SNR: several signals (own audio, frequency and time offsets)
 //! plus noise in one slot; both decoders get the identical WAV. `#[ignore]`d (it takes minutes):
-//! `FTX_VALIDATE_TRIALS=10 cargo test --release --test ftx_decode_validation -- --ignored --nocapture`
+//! `FTX_VALIDATE_TRIALS=10 cargo test --release --test integration ftx_decode_validation:: -- --ignored --nocapture`
 //! (`FTX_VALIDATE_MODE=FT8` or `FT4` runs one mode) prints one CSV row per mode/type/SNR. The always-on test checks the harness itself.
 use ham_digital_modes::ft8::{encode_message, synthesize_waveform};
 use ham_digital_modes::ftx::{ft4, ft4_rx, ft8_rx, message::unpack77, pack77};
 use std::process::Command;
 
-#[path = "common/testdir.rs"]
-mod testdir_helper;
+use crate::testdir_helper;
 
 const TYPES: &[(&str, &[&str])] = &[
     (

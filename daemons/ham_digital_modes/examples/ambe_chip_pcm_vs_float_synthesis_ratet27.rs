@@ -2,7 +2,7 @@
 //! The first real chip-PCM-vs-synthesized-PCM comparison for RATET(27) -- a gap in the fixed-point
 //! port's validation: no example or test in this
 //! codebase had ever compared this crate's own synthesized PCM against the *chip's own* decoded PCM,
-//! only against the *input* recording (`tests/ambe_real_speech_round_trip.rs`'s own sanity check).
+//! only against the *input* recording (`tests/integration/ambe_real_speech_round_trip.rs`'s own sanity check).
 //!
 //! **A previously-unknown chip capability, confirmed by `examples/p25_ratet27_probe_decode_
 //! direction.rs`**: every existing RATET(27) example only ever drives the chip's *encode* direction

@@ -4,7 +4,7 @@
 //! mid-speech window, both streams decoded with the float decoder. `--nocapture` prints the measured numbers; the
 //! thresholds sit just below them. See the measurement notes next to each assertion.
 
-mod common;
+use crate::common;
 
 use common::{compare_streams, FrameView, Parity};
 use ham_digital_modes::ambe::fixed::tia_102_baba::encoder::Encoder as FixedEncoder;

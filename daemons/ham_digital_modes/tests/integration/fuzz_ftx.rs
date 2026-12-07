@@ -2,7 +2,7 @@
 //! Property tests standing in for fuzzing the FT8/FT4 entry points: arbitrary sample buffers
 //! (NaN/inf included), sample rates, frequency ranges, message strings, bit frames and LLRs must
 //! return Ok/None/empty without panicking, hanging or allocating in proportion to an untrusted
-//! number. Bounded for CI (8 cases); a long run: `PROPTEST_CASES=2000 cargo test --test fuzz_ftx`.
+//! number. Bounded for CI (8 cases); a long run: `PROPTEST_CASES=2000 cargo test --test integration fuzz_ftx::`.
 #![allow(clippy::expect_used)]
 
 use ham_digital_modes::ft8::{encode_message, synthesize_waveform, Ft8Decoder};

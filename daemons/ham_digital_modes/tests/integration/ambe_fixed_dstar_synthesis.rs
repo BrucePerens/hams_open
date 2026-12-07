@@ -5,7 +5,7 @@
 //! the float encoder from the Open Speech Repository fixture), tone frames, and the mbelib bad-frame
 //! policy.
 
-mod fixed_synthesis_common;
+use crate::fixed_synthesis_common;
 use fixed_synthesis_common::*;
 
 use ham_digital_modes::ambe::fixed::dstar::synthesis::DStarSynthesisDecoder as FixedDecoder;

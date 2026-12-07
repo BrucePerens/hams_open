@@ -55,12 +55,12 @@ amplitudes within 2.2e-4. It agrees with `imbe.rs` everywhere except the voicing
 
 ## Tests added
 
-* `tests/ambe_tia_102_baba_cross_validation.rs`: Annex F L = 23 guard, Eq. 50/51 voicing guard for L above 36,
+* `tests/integration/ambe_tia_102_baba_cross_validation.rs`: Annex F L = 23 guard, Eq. 50/51 voicing guard for L above 36,
   and six golden frames (three chains: L changing 54, 9, 23, 21; L = 56 with saturated indices; L = 40) whose
   expected parameters were measured from mbelib. Golden numbers are this project's own measurements.
 * Unit tests in `mod.rs` for the standard wire layer (modulated textbook FEC, correction up to capacity in every
   block including `c_hat_0`) and for the retained chip layer.
-* `tests/ambe_tia_102_baba_chip_hamming_labeling.rs` and the fixed mute test were updated to use the chip
+* `tests/integration/ambe_tia_102_baba_chip_hamming_labeling.rs` and the fixed mute test were updated to use the chip
   framing or standard-conformant worst-case frames respectively; no assertion was weakened.
 
 ## Second pass: encoder oracle (2026-09-19)
@@ -168,8 +168,8 @@ analysis went from about 19 ms per 20 ms frame to 0.33 ms (release).
   per-harmonic amplitude cache (`SyntheticSpectrum`).
 * `float` `mod.rs`: spectral amplitudes floored at 1.0 before the logarithm; the amplitude quantization split out as
   `quantize_spectral_amplitudes` (so a fixed set of amplitudes can be driven through it); `fixed::encode` floors too.
-* Tests: `tests/ambe_tia_102_baba_oracle_encoder_validation.rs` (8 tests, numbers measured from the oracle); the
-  float/fixed encoder parity thresholds in `tests/ambe_fixed_tia_102_baba_encode.rs` re-based on the new measurements
+* Tests: `tests/integration/ambe_tia_102_baba_oracle_encoder_validation.rs` (8 tests, numbers measured from the oracle); the
+  float/fixed encoder parity thresholds in `tests/integration/ambe_fixed_tia_102_baba_encode.rs` re-based on the new measurements
   (91.5% and 93.3% identical code vectors; the reasons are next to the assertions); a unit test pinning the exact
   limit cycle of a stationary tone now accepts any short exact cycle (10 frames, previously 2) because flooring the
   amplitudes changed the length but not the property.

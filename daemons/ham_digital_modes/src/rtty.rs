@@ -362,7 +362,7 @@ impl TrigTables {
 /// implicitly, to `space_hz` too, since real off-air mistuning shifts a receiver's whole
 /// passband -- both tones together -- not the transmitting station's own FSK shift width).
 /// Real off-air mistuning is the single largest weak point this module's own sensitivity
-/// harness (`tests/rtty_processing_gain_harness.rs`) measured: at +10dB SNR, a fixed-frequency
+/// harness (`tests/integration/rtty_processing_gain_harness.rs`) measured: at +10dB SNR, a fixed-frequency
 /// correlator decodes cleanly through 20Hz of offset and collapses by 30Hz (`sinc`-shaped
 /// correlator loss, roughly half the 170Hz shift) -- exactly the range no amount of the
 /// amplitude-domain processing gain elsewhere in this module (the frame-matched detector,
@@ -506,7 +506,7 @@ impl FrameGeometry {
 /// near `7 * PER_WINDOW_CLIP_DB` (126); 80 sits well below that but requires the equivalent of
 /// roughly 4-5 of the 7 windows reading strongly, more than any one or two fat-tailed noise
 /// window spikes can fake even after `pre_is_persistently_mark` and clipping already remove the
-/// easy false positives. Tuned directly against `tests/rtty_processing_gain_harness.rs`'s own
+/// easy false positives. Tuned directly against `tests/integration/rtty_processing_gain_harness.rs`'s own
 /// `amplitude_invariance_false_alarm_sweep` (Gaussian noise across the full i16 RMS range,
 /// 500-30000) and this crate's pre-existing regression tests (a different, uniform-xorshift
 /// noise texture, at fixed amplitudes) -- both must independently stay at the same "0-2 stray
@@ -549,7 +549,7 @@ const PERSIST_SUBWINDOWS: usize = 2;
 /// Per-sub-window MARK-ratio threshold for `pre_is_persistently_mark`. Deliberately much lower
 /// than `mark_space_ratio_separates_signal_from_noise_across_a_full_amplitude_sweep`'s own 15dB
 /// figure (an isolated, unclipped-magnitude measurement of that one statistic alone) -- tuned
-/// down from an initial 15dB via `tests/rtty_processing_gain_harness.rs`'s own SNR sweep, which
+/// down from an initial 15dB via `tests/integration/rtty_processing_gain_harness.rs`'s own SNR sweep, which
 /// found the stricter value rejecting real, moderately-noisy signal far more often than it
 /// rejected noise, since `accept_score`'s own clipped 7-window sum (see `FRAME_SCORE_
 /// THRESHOLD_DB`'s own doc comment) already carries most of the real discriminating power here;
@@ -1507,7 +1507,7 @@ mod tests {
     /// `rtty_scan`'s for the real mechanism): synthesizes a signal at a real off-air-mistuned
     /// mark frequency (`RTTY_DEFAULT_MARK_HZ + 25.0`, comfortably inside the +/-40Hz search
     /// range but well past the ~20Hz point a fixed-frequency correlator was measured
-    /// (`tests/rtty_processing_gain_harness.rs`) losing real signal at) and confirms
+    /// (`tests/integration/rtty_processing_gain_harness.rs`) losing real signal at) and confirms
     /// `RttyDecoder`, still configured for the *nominal* `RTTY_DEFAULT_MARK_HZ`, decodes it
     /// correctly and reports a locked offset in the right direction and roughly the right
     /// magnitude -- not just "still decodes" but "the frequency estimate itself is real."

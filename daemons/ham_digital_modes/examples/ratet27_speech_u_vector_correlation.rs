@@ -6,7 +6,7 @@
 //! chip and this crate's own pitch estimator the same effective pitch to compare. This tool instead
 //! runs real recorded speech through **both** paths in lock-step, frame by frame: this crate's own
 //! full encode pipeline (`estimate_omega0` -- the same per-frame grid-search technique as
-//! `tests/ambe_real_speech_round_trip.rs` -- feeding `encode_prioritized_bits` with properly
+//! `tests/integration/ambe_real_speech_round_trip.rs` -- feeding `encode_prioritized_bits` with properly
 //! chained `FrameState` history) and the real chip (same PCM, same frame order), decoding the
 //! chip's response through `dvsi_p25fec::fec::decode_block`. Dumps one TSV row per successfully-encoded
 //! frame with every block's value from both sides, for offline correlation analysis (e.g. does the

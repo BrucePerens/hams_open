@@ -592,7 +592,7 @@ D-STAR `dequantize` over representative frame sequences.
 **Errors:** none; out-of-range `b0` is clamped to the last table entry.
 **Special concerns:** pure apart from the state update; no erasure variant (D-STAR damage is handled elsewhere).
 **Signature:** `pub fn dequantize(d: u64, state: &mut MbeDecoderState) -> DequantizedFrame`
-**See also:** test `fixed_dequantize_matches_float_across_representative_sequences` in `tests/ambe_fixed_dstar.rs`; `float_dstar_decode_classify_b0`.
+**See also:** test `fixed_dequantize_matches_float_across_representative_sequences` in `tests/integration/ambe_fixed_dstar.rs`; `float_dstar_decode_classify_b0`.
 
 ### `classify_tone_index` (fixed D-STAR) [@ANCHOR: ham_digital_modes:fixed_dstar_decode_classify_tone_index]
 
@@ -882,7 +882,7 @@ Q30 cosine table (rounding each bin); negative bins are the conjugates of the po
 **Errors:** panics on an out-of-range index if the window is not inside `raw`.
 **Special concerns:** pure; about 29 thousand multiply-accumulates per frame.
 **Signature:** `pub fn new(raw: &[i32], center: usize) -> Self`
-**See also:** test in `tests/ambe_fixed_tia_102_baba_pitch_refinement.rs`; `sw_at`.
+**See also:** test in `tests/integration/ambe_fixed_tia_102_baba_pitch_refinement.rs`; `sw_at`.
 
 ### `RefinementFrame::sw_at` [@ANCHOR: ham_digital_modes:fixed_tia_102_baba_pitch_refinement_RefinementFrame_sw_at]
 
@@ -896,7 +896,7 @@ Reads bin `S_w(m)` (Q10 complex) from the frame's DFT, returning zero outside `-
 **Errors:** none.
 **Special concerns:** pure, constant time.
 **Signature:** `pub fn sw_at(&self, m: i32) -> Cplx`
-**See also:** test in `tests/ambe_fixed_tia_102_baba_pitch_refinement.rs`; `RefinementFrame::new`.
+**See also:** test in `tests/integration/ambe_fixed_tia_102_baba_pitch_refinement.rs`; `RefinementFrame::new`.
 
 ### `window_dft_16384_q22` [@ANCHOR: ham_digital_modes:fixed_tia_102_baba_pitch_refinement_window_dft_16384_q22]
 
@@ -911,7 +911,7 @@ treated as zero. The reachable range for pitches of at least 19.875 is about 476
 **Errors:** none.
 **Special concerns:** pure; the float sibling's `window_dft_16384_direct` computes the same function directly.
 **Signature:** `pub fn window_dft_16384_q22(m: i32) -> i64`
-**See also:** test in `tests/ambe_fixed_tia_102_baba_pitch_refinement.rs`; `harmonic_amplitude_q16`.
+**See also:** test in `tests/integration/ambe_fixed_tia_102_baba_pitch_refinement.rs`; `harmonic_amplitude_q16`.
 
 ### `harmonic_amplitude_q16` [@ANCHOR: ham_digital_modes:fixed_tia_102_baba_pitch_refinement_harmonic_amplitude_q16]
 
@@ -1167,7 +1167,7 @@ state, packs `b0..b8` with `pack_raw_parameters`, advances the mirror with `dequ
 **Errors:** none returned.
 **Special concerns:** stateful: frames must be pulled in order, and calling it also advances the mirror, so it is not idempotent.
 **Signature:** `pub fn next_frame(&mut self) -> Option<u128>`
-**See also:** test in `tests/ambe_fixed_dstar_encoder.rs` (`speech_parity_with_the_float_encoder_first_150_frames`); `fixed_dstar_encoder_Encoder_finish`.
+**See also:** test in `tests/integration/ambe_fixed_dstar_encoder.rs` (`speech_parity_with_the_float_encoder_first_150_frames`); `fixed_dstar_encoder_Encoder_finish`.
 
 ### `Encoder::finish` (fixed D-STAR) [@ANCHOR: ham_digital_modes:fixed_dstar_encoder_Encoder_finish]
 
@@ -1197,7 +1197,7 @@ else `quantize_pitch_p8` for `b0`, `analyze_and_quantize` against the mirror, `d
 **Errors:** none.
 **Special concerns:** stateful, in order; no interleaving into wire bytes (see the AMBE+2 interleave helpers).
 **Signature:** `pub fn next_frame(&mut self) -> Option<u128>`
-**See also:** test `speech_parity_with_the_float_encoder_first_150_frames` in `tests/ambe_fixed_ambe_plus_2_encoder.rs`; `float_ambe_plus_2_encoder_Encoder_next_frame`.
+**See also:** test `speech_parity_with_the_float_encoder_first_150_frames` in `tests/integration/ambe_fixed_ambe_plus_2_encoder.rs`; `float_ambe_plus_2_encoder_Encoder_next_frame`.
 
 ### `Encoder::finish` (fixed AMBE+2) [@ANCHOR: ham_digital_modes:fixed_ambe_plus_2_encoder_Encoder_finish]
 
@@ -1362,7 +1362,7 @@ Float AMBE+2 step: tone frame via `build_tone_frame` (tone index from `dtmf_tone
 **Errors:** none.
 **Special concerns:** stateful, in order.
 **Signature:** `pub fn next_frame(&mut self) -> Option<u128>`
-**See also:** test `speech_parity_with_the_float_encoder_first_150_frames` in `tests/ambe_fixed_ambe_plus_2_encoder.rs`; `fixed_ambe_plus_2_encoder_Encoder_next_frame`.
+**See also:** test `speech_parity_with_the_float_encoder_first_150_frames` in `tests/integration/ambe_fixed_ambe_plus_2_encoder.rs`; `fixed_ambe_plus_2_encoder_Encoder_next_frame`.
 
 ### `Encoder::finish` (float AMBE+2) [@ANCHOR: ham_digital_modes:float_ambe_plus_2_encoder_Encoder_finish]
 
@@ -1480,7 +1480,7 @@ dequantized and synthesized, and tone frames go to the fixed `ToneSynthesizer` (
 **Errors:** none returned.
 **Special concerns:** stateful (decoder state, synthesizer, repeat counter); one decoder per stream; the policy is set with `with_error_policy`.
 **Signature:** `pub fn decode_frame(&mut self, logical_frame: u128) -> Option<[i64; N]>`
-**See also:** test in `tests/ambe_error_policy.rs`; `ham_digital_modes_mbe:ErrorPolicy_is_bad`.
+**See also:** test in `tests/integration/ambe_error_policy.rs`; `ham_digital_modes_mbe:ErrorPolicy_is_bad`.
 
 ### `decode_concealing` (fixed D-STAR synthesis) [@ANCHOR: ham_digital_modes:fixed_dstar_synthesis_DStarSynthesisDecoder_decode_concealing]
 
@@ -1496,7 +1496,7 @@ returns silence when the scale is zero, or replays the previous frame faded by t
 **Errors:** none returned.
 **Special concerns:** private; only for speech frames; the default policy, so the decoder fades instead of muting abruptly.
 **Signature:** `fn decode_concealing(&mut self, parsed: &ParsedFrame) -> Option<[i64; N]>`
-**See also:** test in `tests/ambe_error_policy.rs`; `fixed_general_concealment_Concealer_decide`.
+**See also:** test in `tests/integration/ambe_error_policy.rs`; `fixed_general_concealment_Concealer_decide`.
 
 ### `decode_frame` (fixed AMBE+2 synthesis) [@ANCHOR: ham_digital_modes:fixed_ambe_plus_2_synthesis_AmbePlus2SynthesisDecoder_decode_frame]
 
@@ -1511,7 +1511,7 @@ reinitializes. Erasure frames repeat the previous frame, silence frames give zer
 **Errors:** none returned.
 **Special concerns:** stateful; one decoder per stream.
 **Signature:** `pub fn decode_frame(&mut self, logical_frame: u128) -> Option<[i64; N]>`
-**See also:** test in `tests/ambe_error_policy.rs`; `fixed_ambe_plus_2_decode_dequantize`.
+**See also:** test in `tests/integration/ambe_error_policy.rs`; `fixed_ambe_plus_2_decode_dequantize`.
 
 ### `decode_concealing` (fixed AMBE+2 synthesis) [@ANCHOR: ham_digital_modes:fixed_ambe_plus_2_synthesis_AmbePlus2SynthesisDecoder_decode_concealing]
 
@@ -1526,7 +1526,7 @@ The concealing path for AMBE+2 speech frames, as for D-STAR but with 9 correctab
 **Errors:** none.
 **Special concerns:** private; speech frames only.
 **Signature:** `fn decode_concealing(&mut self, parsed: &ParsedFrame) -> Option<[i64; N]>`
-**See also:** test in `tests/ambe_error_policy.rs`; `fixed_general_concealment_Concealer_decide`.
+**See also:** test in `tests/integration/ambe_error_policy.rs`; `fixed_general_concealment_Concealer_decide`.
 
 ### `decode_frame` (float D-STAR synthesis) [@ANCHOR: ham_digital_modes:float_dstar_synthesis_DStarSynthesisDecoder_decode_frame]
 
@@ -1541,7 +1541,7 @@ without touching the predictor state, after 3 in a row it mutes and reinitialize
 **Errors:** none returned.
 **Special concerns:** stateful.
 **Signature:** `pub fn decode_frame(&mut self, logical_frame: u128) -> Option<[f64; N]>`
-**See also:** test in `tests/ambe_error_policy.rs`; `fixed_dstar_synthesis_DStarSynthesisDecoder_decode_frame`.
+**See also:** test in `tests/integration/ambe_error_policy.rs`; `fixed_dstar_synthesis_DStarSynthesisDecoder_decode_frame`.
 
 ### `decode_concealing` (float D-STAR synthesis) [@ANCHOR: ham_digital_modes:float_dstar_synthesis_DStarSynthesisDecoder_decode_concealing]
 
@@ -1555,7 +1555,7 @@ Float concealing decoder for D-STAR speech frames: candidate readings from the 1
 **Errors:** none.
 **Special concerns:** private.
 **Signature:** `fn decode_concealing(&mut self, parsed: &ParsedFrame) -> Option<[f64; N]>`
-**See also:** test in `tests/ambe_error_policy.rs`; `float_concealment_Concealer_decide`.
+**See also:** test in `tests/integration/ambe_error_policy.rs`; `float_concealment_Concealer_decide`.
 
 ### `decode_frame` (float AMBE+2 synthesis) [@ANCHOR: ham_digital_modes:float_ambe_plus_2_synthesis_AmbePlus2SynthesisDecoder_decode_frame]
 
@@ -1569,7 +1569,7 @@ The float AMBE+2 decoder for one logical frame (20 ms of `f64` PCM): parse, clas
 **Errors:** none returned.
 **Special concerns:** stateful.
 **Signature:** `pub fn decode_frame(&mut self, logical_frame: u128) -> Option<[f64; N]>`
-**See also:** test in `tests/ambe_error_policy.rs`; `fixed_ambe_plus_2_synthesis_AmbePlus2SynthesisDecoder_decode_frame`.
+**See also:** test in `tests/integration/ambe_error_policy.rs`; `fixed_ambe_plus_2_synthesis_AmbePlus2SynthesisDecoder_decode_frame`.
 
 ### `decode_concealing` (float AMBE+2 synthesis) [@ANCHOR: ham_digital_modes:float_ambe_plus_2_synthesis_AmbePlus2SynthesisDecoder_decode_concealing]
 
@@ -1583,7 +1583,7 @@ Float concealing decoder for AMBE+2 speech frames: readings for the received fra
 **Errors:** none.
 **Special concerns:** private.
 **Signature:** `fn decode_concealing(&mut self, parsed: &ParsedFrame) -> Option<[f64; N]>`
-**See also:** test in `tests/ambe_error_policy.rs`; `float_concealment_Concealer_decide`.
+**See also:** test in `tests/integration/ambe_error_policy.rs`; `float_concealment_Concealer_decide`.
 
 ### `Concealer::decide` (fixed) [@ANCHOR: ham_digital_modes:fixed_general_concealment_Concealer_decide]
 
@@ -1600,7 +1600,7 @@ speech). It updates the bit-error-rate estimate (Q32) from `epsilon / 47`; with 
 **Errors:** none.
 **Special concerns:** stateful (previous descriptor, BER, repeat count); all Q16.16 or Q32 integer arithmetic, with `ConcealParams::default()` equal to the float defaults.
 **Signature:** `pub fn decide(&mut self, candidates: &[(u32, Option<Descriptor>)], epsilon: u32) -> Decision`
-**See also:** test in `tests/ambe_error_policy.rs`; `float_concealment_Concealer_decide`.
+**See also:** test in `tests/integration/ambe_error_policy.rs`; `float_concealment_Concealer_decide`.
 
 ### `Descriptor::new` (fixed concealment) [@ANCHOR: ham_digital_modes:fixed_general_concealment_Descriptor_new]
 
@@ -1617,7 +1617,7 @@ the harmonics, and an 8-band voicing pattern. `voiced` and `ml_q16` are indexed 
 **Errors:** divides by the harmonic count; `ml_q16` must have at least two entries (one harmonic) or it panics.
 **Special concerns:** pure.
 **Signature:** `pub fn new(w0_q16: i32, voiced: &[bool], ml_q16: &[i32]) -> Self`
-**See also:** test in `tests/ambe_error_policy.rs`; `fixed_general_concealment_Concealer_decide`.
+**See also:** test in `tests/integration/ambe_error_policy.rs`; `fixed_general_concealment_Concealer_decide`.
 
 ### `Concealer::decide` (float) [@ANCHOR: ham_digital_modes:float_concealment_Concealer_decide]
 
@@ -1633,7 +1633,7 @@ total corrected-error count. It estimates the bit error rate from the 47 protect
 **Errors:** none.
 **Special concerns:** stateful, f64.
 **Signature:** `pub fn decide(&mut self, candidates: &[(u32, Option<Descriptor>)], epsilon: u32) -> Decision`
-**See also:** test in `tests/ambe_error_policy.rs`; `fixed_general_concealment_Concealer_decide`.
+**See also:** test in `tests/integration/ambe_error_policy.rs`; `fixed_general_concealment_Concealer_decide`.
 
 ### `DecoderState::decode_parameters` (fixed TIA-102) [@ANCHOR: ham_digital_modes:fixed_tia_102_baba_decode_DecoderState_decode_parameters]
 
@@ -1650,7 +1650,7 @@ derives `L_hat` and `K_hat`, de-prioritizes the bits, decodes the per-harmonic v
 **Errors:** none raised; `None` is the failure signal.
 **Special concerns:** it updates the error-rate state but not the amplitude history, which `decode_frame` or `advance_history` commits; pure integer.
 **Signature:** `pub fn decode_parameters(&mut self, c: [u32; 8]) -> Option<FrameOutcome>`
-**See also:** test in `tests/ambe_fixed_tia_102_baba_decode.rs` (matches float exactly); `fixed_tia_102_baba_decode_DecoderState_decode_frame`.
+**See also:** test in `tests/integration/ambe_fixed_tia_102_baba_decode.rs` (matches float exactly); `fixed_tia_102_baba_decode_DecoderState_decode_frame`.
 
 ### `DecoderState::decode_frame` (fixed TIA-102) [@ANCHOR: ham_digital_modes:fixed_tia_102_baba_decode_DecoderState_decode_frame]
 
@@ -1665,7 +1665,7 @@ decoded frame is synthesized with `synthesize_frame`, after which `l_hat_prev` a
 **Errors:** none raised.
 **Special concerns:** stateful; one decoder per stream.
 **Signature:** `pub fn decode_frame(&mut self, c: [u32; 8]) -> Option<[i64; N]>`
-**See also:** test in `tests/ambe_fixed_tia_102_baba_decode.rs`; `fixed_tia_102_baba_decode_DecoderState_decode_parameters`.
+**See also:** test in `tests/integration/ambe_fixed_tia_102_baba_decode.rs`; `fixed_tia_102_baba_decode_DecoderState_decode_parameters`.
 
 ### `MbeSynthesizer::new` (fixed) [@ANCHOR: ham_digital_modes:fixed_general_mbe_synthesis_MbeSynthesizer_new]
 
@@ -1680,7 +1680,7 @@ previous error rate and the two-sample lift history at zero.
 **Errors:** none.
 **Special concerns:** one synthesizer per stream; a decoder mute re-creates it.
 **Signature:** `pub fn new() -> Self`
-**See also:** test in `tests/ambe_fixed_dstar_synthesis.rs`; `float_mbe_synthesis_MbeSynthesizer_synthesize_speech`.
+**See also:** test in `tests/integration/ambe_fixed_dstar_synthesis.rs`; `float_mbe_synthesis_MbeSynthesizer_synthesize_speech`.
 
 ### `MbeSynthesizer::lift` (fixed) [@ANCHOR: ham_digital_modes:fixed_general_mbe_synthesis_MbeSynthesizer_lift]
 
@@ -1695,7 +1695,7 @@ decoder's long-term band levels closer to the chip's. The two-sample history car
 **Errors:** none.
 **Special concerns:** private; stateful (`lift_history`), so frames must be lifted in order and exactly once; repeats are lifted too.
 **Signature:** `fn lift(&mut self, frame: [i64; N]) -> [i64; N]`
-**See also:** test in `tests/ambe_fixed_dstar_synthesis.rs`; `float_mbe_synthesis_MbeSynthesizer_lift`.
+**See also:** test in `tests/integration/ambe_fixed_dstar_synthesis.rs`; `float_mbe_synthesis_MbeSynthesizer_lift`.
 
 ### `MbeSynthesizer::synthesize_speech` (fixed) [@ANCHOR: ham_digital_modes:fixed_general_mbe_synthesis_MbeSynthesizer_synthesize_speech]
 
@@ -1713,7 +1713,7 @@ runs `SynthesisState::synthesize_frame` (enhancement, smoothing, voiced and unvo
 **Errors:** none raised.
 **Special concerns:** stateful (error rate, synthesis history, lift history).
 **Signature:** `pub fn synthesize_speech(&mut self, w0_q32, voiced, ml_q16, epsilon_c0, epsilon_c1) -> Option<[i64; N]>`
-**See also:** test in `tests/ambe_fixed_dstar_synthesis.rs` (speech-SNR decline test); `float_mbe_synthesis_MbeSynthesizer_synthesize_speech`.
+**See also:** test in `tests/integration/ambe_fixed_dstar_synthesis.rs` (speech-SNR decline test); `float_mbe_synthesis_MbeSynthesizer_synthesize_speech`.
 
 ### `MbeSynthesizer::lift` (float) [@ANCHOR: ham_digital_modes:float_mbe_synthesis_MbeSynthesizer_lift]
 
@@ -1727,7 +1727,7 @@ The float form of the output high-frequency lift: `x + HIGH_LIFT_WEIGHT * (x - 2
 **Errors:** none.
 **Special concerns:** private; stateful, in-order.
 **Signature:** `fn lift(&mut self, frame: [f64; N]) -> [f64; N]`
-**See also:** test in `tests/ambe_fixed_dstar_synthesis.rs`; `fixed_general_mbe_synthesis_MbeSynthesizer_lift`.
+**See also:** test in `tests/integration/ambe_fixed_dstar_synthesis.rs`; `fixed_general_mbe_synthesis_MbeSynthesizer_lift`.
 
 ### `MbeSynthesizer::errors_for` (float) [@ANCHOR: ham_digital_modes:float_mbe_synthesis_MbeSynthesizer_errors_for]
 
@@ -1742,7 +1742,7 @@ rate for the next frame and returns the `FrameErrors`.
 **Errors:** none.
 **Special concerns:** private; mutates `error_rate_prev`.
 **Signature:** `fn errors_for(&mut self, epsilon_c0: u32, epsilon_c1: u32) -> FrameErrors`
-**See also:** test in `tests/ambe_fixed_dstar_synthesis.rs`; `float_mbe_synthesis_MbeSynthesizer_synthesize_speech`.
+**See also:** test in `tests/integration/ambe_fixed_dstar_synthesis.rs`; `float_mbe_synthesis_MbeSynthesizer_synthesize_speech`.
 
 ### `MbeSynthesizer::synthesize_speech` (float) [@ANCHOR: ham_digital_modes:float_mbe_synthesis_MbeSynthesizer_synthesize_speech]
 
@@ -1760,7 +1760,7 @@ runs the shared `SynthesisState::synthesize_frame` on harmonics 1 and up, and ap
 **Errors:** none raised.
 **Special concerns:** stateful.
 **Signature:** `pub fn synthesize_speech(&mut self, w0, voiced, ml, epsilon_c0, epsilon_c1) -> Option<[f64; N]>`
-**See also:** test in `tests/ambe_fixed_dstar_synthesis.rs`; `fixed_general_mbe_synthesis_MbeSynthesizer_synthesize_speech`.
+**See also:** test in `tests/integration/ambe_fixed_dstar_synthesis.rs`; `fixed_general_mbe_synthesis_MbeSynthesizer_synthesize_speech`.
 
 ### `UnvoicedState::synthesize` (fixed) [@ANCHOR: ham_digital_modes:fixed_general_unvoiced_synthesis_UnvoicedState_synthesize]
 
@@ -1778,7 +1778,7 @@ inverse-transforms it (`unvoiced_time_domain_q16`), and blends the previous and 
 **Errors:** none raised.
 **Special concerns:** stateful (previous time-domain signal, 256 values); the noise state is owned by the caller and shared with voiced synthesis.
 **Signature:** `pub fn synthesize(&mut self, noise, omega0_tilde_q32, voiced, spectral_amplitudes_q16) -> Option<[i32; N]>`
-**See also:** test in `tests/ambe_fixed_unvoiced_synthesis.rs`; `fixed_general_unvoiced_synthesis_unvoiced_spectrum_q16`.
+**See also:** test in `tests/integration/ambe_fixed_unvoiced_synthesis.rs`; `fixed_general_unvoiced_synthesis_unvoiced_spectrum_q16`.
 
 ### `unvoiced_spectrum_q16` [@ANCHOR: ham_digital_modes:fixed_general_unvoiced_synthesis_unvoiced_spectrum_q16]
 
@@ -1797,7 +1797,7 @@ Builds `U~_w(m)` (Eq. 119, 120 and 124): zero for voiced harmonics and outside e
 **Errors:** none raised; bands of zero width or zero noise power stay zero.
 **Special concerns:** private; `i64` Q16.16 throughout (a loud harmonic exceeds `i32` Q16.16 range).
 **Signature:** `fn unvoiced_spectrum_q16(noise, omega0_tilde_q32, voiced, spectral_amplitudes_q16, gamma_w_q16) -> Option<[ComplexQ16; 256]>`
-**See also:** test in `tests/ambe_fixed_unvoiced_synthesis.rs`; `unvoiced_dft_q16`.
+**See also:** test in `tests/integration/ambe_fixed_unvoiced_synthesis.rs`; `unvoiced_dft_q16`.
 
 ### `unvoiced_dft_q16` [@ANCHOR: ham_digital_modes:fixed_general_unvoiced_synthesis_unvoiced_dft_q16]
 
@@ -1812,7 +1812,7 @@ Computes `U_w(m)` (Eq. 118): the 256-point DFT of the current frame's windowed n
 **Errors:** panics via `expect` if the noise window does not cover the range (cannot happen with a `NoiseState` built by `new`).
 **Special concerns:** private; a direct O(256 x 209) transform, run once per frame.
 **Signature:** `fn unvoiced_dft_q16(noise: &NoiseState) -> [ComplexQ16; 256]`
-**See also:** test in `tests/ambe_fixed_unvoiced_synthesis.rs`; `float_tia_102_baba_unvoiced_synthesis_unvoiced_dft`.
+**See also:** test in `tests/integration/ambe_fixed_unvoiced_synthesis.rs`; `float_tia_102_baba_unvoiced_synthesis_unvoiced_dft`.
 
 ### `unvoiced_time_domain_q16` [@ANCHOR: ham_digital_modes:fixed_general_unvoiced_synthesis_unvoiced_time_domain_q16]
 
@@ -1827,7 +1827,7 @@ the spectrum is conjugate-symmetric.
 **Errors:** none.
 **Special concerns:** private; direct O(256 x 256) transform per frame.
 **Signature:** `fn unvoiced_time_domain_q16(spectrum: &[ComplexQ16; 256]) -> [i64; 256]`
-**See also:** test in `tests/ambe_fixed_unvoiced_synthesis.rs`; `time_domain_at_q16`.
+**See also:** test in `tests/integration/ambe_fixed_unvoiced_synthesis.rs`; `time_domain_at_q16`.
 
 ### `time_domain_at_q16` [@ANCHOR: ham_digital_modes:fixed_general_unvoiced_synthesis_time_domain_at_q16]
 
@@ -1843,7 +1843,7 @@ across the frame boundary without bounds checks.
 **Errors:** none.
 **Special concerns:** private; pure.
 **Signature:** `fn time_domain_at_q16(samples: &[i64; 256], n: i32) -> i64`
-**See also:** test in `tests/ambe_fixed_unvoiced_synthesis.rs`; `unvoiced_time_domain_q16`.
+**See also:** test in `tests/integration/ambe_fixed_unvoiced_synthesis.rs`; `unvoiced_time_domain_q16`.
 
 ### `unvoiced_dft` (float TIA-102) [@ANCHOR: ham_digital_modes:float_tia_102_baba_unvoiced_synthesis_unvoiced_dft]
 
@@ -1858,7 +1858,7 @@ standard's Eq. 29 and Eq. 118, not a slip.
 **Errors:** none.
 **Special concerns:** private; the reference for `unvoiced_dft_q16`.
 **Signature:** `fn unvoiced_dft(noise: &NoiseState) -> [Complex; 256]`
-**See also:** test in `tests/ambe_fixed_unvoiced_synthesis.rs`; `fixed_general_unvoiced_synthesis_unvoiced_dft_q16`.
+**See also:** test in `tests/integration/ambe_fixed_unvoiced_synthesis.rs`; `fixed_general_unvoiced_synthesis_unvoiced_dft_q16`.
 
 ### `unvoiced_scaling_coefficient_uncached` [@ANCHOR: ham_digital_modes:float_tia_102_baba_unvoiced_synthesis_unvoiced_scaling_coefficient_uncached]
 
@@ -1871,9 +1871,9 @@ Computes the constant scaling coefficient of Eq. 120 from the two windows: `sum(
 
 **Returns:** `f64`, about 146.64.
 **Errors:** none.
-**Special concerns:** private; a test in `tests/ambe_fixed_unvoiced_synthesis.rs` cites it (the cached public function is its cached form).
+**Special concerns:** private; a test in `tests/integration/ambe_fixed_unvoiced_synthesis.rs` cites it (the cached public function is its cached form).
 **Signature:** `fn unvoiced_scaling_coefficient_uncached() -> f64`
-**See also:** test in `tests/ambe_fixed_unvoiced_synthesis.rs`; `unvoiced_scaling_coefficient`.
+**See also:** test in `tests/integration/ambe_fixed_unvoiced_synthesis.rs`; `unvoiced_scaling_coefficient`.
 
 ### `VoicedState::synthesize` (fixed) [@ANCHOR: ham_digital_modes:fixed_general_voiced_synthesis_VoicedState_synthesize]
 
@@ -1892,7 +1892,7 @@ previous and current frame's contributions, depending on whether each was voiced
 **Errors:** none raised.
 **Special concerns:** stateful (phases, previous parameters); call once per frame in order.
 **Signature:** `pub fn synthesize(&mut self, noise, omega0_curr_q32, voiced, spectral_amplitudes_q16) -> Option<[i32; N]>`
-**See also:** test in `tests/ambe_fixed_voiced_synthesis.rs`; `fixed_tia_102_baba_synthesis_SynthesisState_synthesize_core`.
+**See also:** test in `tests/integration/ambe_fixed_voiced_synthesis.rs`; `fixed_tia_102_baba_synthesis_SynthesisState_synthesize_core`.
 
 ### `SynthesisState::finalize_parameters` (fixed TIA-102) [@ANCHOR: ham_digital_modes:fixed_tia_102_baba_synthesis_SynthesisState_finalize_parameters]
 
@@ -1910,7 +1910,7 @@ decisions, updates the amplitude threshold `tau_M`, computes the smoothing scale
 **Errors:** none raised.
 **Special concerns:** private; mutates `s_e`, `tau_m` and `last_final_amplitudes`.
 **Signature:** `fn finalize_parameters(&mut self, reconstructed_amplitudes_q16, omega0_tilde_q32, decoded_voiced, errors) -> Option<(Vec<bool>, Vec<i32>)>`
-**See also:** test in `tests/ambe_fixed_tia_102_baba_synthesis.rs` (includes the case where `gamma_M` engages); `synthesize_core`.
+**See also:** test in `tests/integration/ambe_fixed_tia_102_baba_synthesis.rs` (includes the case where `gamma_M` engages); `synthesize_core`.
 
 ### `SynthesisState::synthesize_core` (fixed TIA-102) [@ANCHOR: ham_digital_modes:fixed_tia_102_baba_synthesis_SynthesisState_synthesize_core]
 
@@ -1927,7 +1927,7 @@ the two halves into `i64` Q16.16 (Eq. 142). The sum stays `i64` rather than bein
 **Errors:** none raised.
 **Special concerns:** private; stateful (noise window, phase and overlap history). Used by `synthesize_frame` and the repeated-frame paths.
 **Signature:** `fn synthesize_core(&mut self, omega0_tilde_q32, voiced, final_amplitudes_q16) -> Option<[i64; N]>`
-**See also:** test in `tests/ambe_fixed_tia_102_baba_synthesis.rs`; `finalize_parameters`.
+**See also:** test in `tests/integration/ambe_fixed_tia_102_baba_synthesis.rs`; `finalize_parameters`.
 
 ## Fixed and float AMBE quantizers, reconstruction and wire decode anchored in slice 8
 
@@ -1964,7 +1964,7 @@ over `shape_scale`, a fixed cost per differing voicing band, and (when both fram
 **Errors:** none.
 **Special concerns:** private; reads the stored previous descriptor and repeat count; pure otherwise.
 **Signature:** `fn continuity_cost_q16(&self, c: &Descriptor) -> i64`
-**See also:** test in `tests/ambe_error_policy.rs` (the concealment policy test); `fixed_general_concealment_Concealer_decide`.
+**See also:** test in `tests/integration/ambe_error_policy.rs` (the concealment policy test); `fixed_general_concealment_Concealer_decide`.
 
 ### `quantize_speech` (fixed) [@ANCHOR: ham_digital_modes:fixed_general_mbe_encode_quantize_speech]
 
@@ -1979,9 +1979,9 @@ The fixed-point mode-independent quantizer of one frame's MBE speech parameters 
 
 **Returns:** `QuantizedSpeech` (`b1` to `b8`).
 **Errors:** none raised; `target` slices must have length `l + 1`.
-**Special concerns:** pure; O(table sizes); the agreement with the float quantizer is measured in `tests/ambe_fixed_mbe_encode.rs`.
+**Special concerns:** pure; O(table sizes); the agreement with the float quantizer is measured in `tests/integration/ambe_fixed_mbe_encode.rs`.
 **Signature:** `pub fn quantize_speech(target: &SpeechTarget, prev: &PrevState, tables: &ModeTables) -> QuantizedSpeech`
-**See also:** tests in `tests/ambe_fixed_mbe_encode.rs`; `fixed_general_mbe_encode_nearest`, `fixed_mbe_encode_analyze_and_quantize`.
+**See also:** tests in `tests/integration/ambe_fixed_mbe_encode.rs`; `fixed_general_mbe_encode_nearest`, `fixed_mbe_encode_analyze_and_quantize`.
 
 ### `nearest` (fixed) [@ANCHOR: ham_digital_modes:fixed_general_mbe_encode_nearest]
 
@@ -1999,7 +1999,7 @@ Finds the row of a Q16.16 codebook closest to a target vector: the index of the 
 **Errors:** none.
 **Special concerns:** private; pure.
 **Signature:** `fn nearest<const N: usize>(table: &[[i32; N]], target: &[i32; N], used: usize, only_even: bool) -> u32`
-**See also:** tests in `tests/ambe_fixed_mbe_encode.rs`; `float_mbe_encode_nearest`.
+**See also:** tests in `tests/integration/ambe_fixed_mbe_encode.rs`; `float_mbe_encode_nearest`.
 
 ### `prev_at` (fixed encoder) [@ANCHOR: ham_digital_modes:fixed_general_mbe_encode_prev_at]
 
@@ -2015,7 +2015,7 @@ from this frame's. An empty slice gives 0. The result is widened to `i64`.
 **Errors:** none.
 **Special concerns:** private; pure.
 **Signature:** `fn prev_at(log2_ml_q16: &[i32], idx: usize) -> i64`
-**See also:** tests in `tests/ambe_fixed_mbe_encode.rs`; `fixed_general_mbe_speech_prev_at`.
+**See also:** tests in `tests/integration/ambe_fixed_mbe_encode.rs`; `fixed_general_mbe_speech_prev_at`.
 
 ### `quantize_speech` (float) [@ANCHOR: ham_digital_modes:float_mbe_encode_quantize_speech]
 
@@ -2031,7 +2031,7 @@ The float reference quantizer: the same structure as the fixed one, taking linea
 **Errors:** panics on a non-finite amplitude.
 **Special concerns:** pure.
 **Signature:** `pub fn quantize_speech(target: &SpeechTarget, prev: &PrevState, tables: &ModeTables) -> QuantizedSpeech`
-**See also:** test in `tests/ambe_float_quantizer_round_trip.rs` (inverts the decoder over random indices); `fixed_general_mbe_encode_quantize_speech`.
+**See also:** test in `tests/integration/ambe_float_quantizer_round_trip.rs` (inverts the decoder over random indices); `fixed_general_mbe_encode_quantize_speech`.
 
 ### `nearest` (float) [@ANCHOR: ham_digital_modes:float_mbe_encode_nearest]
 
@@ -2048,7 +2048,7 @@ Row of an `f64` codebook nearest a target vector by squared distance over the fi
 **Errors:** none.
 **Special concerns:** private; pure.
 **Signature:** `fn nearest<const N: usize>(table: &[[f64; N]], target: &[f64; N], used: usize, only_even: bool) -> u32`
-**See also:** test in `tests/ambe_float_quantizer_round_trip.rs`; `fixed_general_mbe_encode_nearest`.
+**See also:** test in `tests/integration/ambe_float_quantizer_round_trip.rs`; `fixed_general_mbe_encode_nearest`.
 
 ### `prev_at` (float encoder) [@ANCHOR: ham_digital_modes:float_mbe_encode_prev_at]
 
@@ -2063,7 +2063,7 @@ The previous frame's `log2Ml` at a harmonic index for the prediction, with index
 **Errors:** none.
 **Special concerns:** private; pure.
 **Signature:** `fn prev_at(prev: &PrevState, idx: usize) -> f64`
-**See also:** test in `tests/ambe_float_quantizer_round_trip.rs`; `fixed_general_mbe_encode_prev_at`.
+**See also:** test in `tests/integration/ambe_float_quantizer_round_trip.rs`; `fixed_general_mbe_encode_prev_at`.
 
 ### `analyze_at_pitch` (float) [@ANCHOR: ham_digital_modes:float_mbe_encode_analyze_at_pitch]
 
@@ -2116,7 +2116,7 @@ Reads `log2_ml_q16[idx]` from the previous frame for the decoder's resampling: i
 **Errors:** none.
 **Special concerns:** private; pure.
 **Signature:** `fn prev_at(log2_ml_q16: &[i32], idx: usize) -> i32`
-**See also:** test in `tests/ambe_fixed_dstar.rs`; `fixed_general_mbe_encode_prev_at`.
+**See also:** test in `tests/integration/ambe_fixed_dstar.rs`; `fixed_general_mbe_encode_prev_at`.
 
 ### `analyze_and_quantize` (fixed) [@ANCHOR: ham_digital_modes:fixed_mbe_encode_analyze_and_quantize]
 
@@ -2137,7 +2137,7 @@ quantizes against `prev`, the mirror of the decoder state. `w0` and the V/UV pit
 **Errors:** none.
 **Special concerns:** mutates `state` only (the mirror is advanced separately by the encoder's `dequantize`).
 **Signature:** `pub fn analyze_and_quantize(frame, l, f0_q16, w0_q32, tables, prev, state) -> QuantizedSpeech`
-**See also:** test in `tests/ambe_fixed_dstar_encoder.rs`; `fixed_dstar_encoder_Encoder_next_frame`.
+**See also:** test in `tests/integration/ambe_fixed_dstar_encoder.rs`; `fixed_dstar_encoder_Encoder_next_frame`.
 
 ### `encode_prioritized_bits` (fixed TIA-102) [@ANCHOR: ham_digital_modes:fixed_tia_102_baba_encode_encode_prioritized_bits]
 
@@ -2156,7 +2156,7 @@ quantizes the gain vector and higher-order coefficients and prioritizes the bits
 **Errors:** none raised.
 **Special concerns:** pure; the caller commits the returned state.
 **Signature:** `pub fn encode_prioritized_bits(frame, pitch, initial_pitch_error_q16, previous_state, sync_bit) -> Option<([u32; 8], FrameState)>`
-**See also:** test in `tests/ambe_fixed_tia_102_baba_encode.rs`; `fixed_tia_102_baba_encoder_Encoder_next_frame`.
+**See also:** test in `tests/integration/ambe_fixed_tia_102_baba_encode.rs`; `fixed_tia_102_baba_encoder_Encoder_next_frame`.
 
 ### `encode_prioritized_bits` (float TIA-102) [@ANCHOR: ham_digital_modes:float_tia_102_baba_mod_encode_prioritized_bits]
 
@@ -2175,7 +2175,7 @@ interleave is confirmed not to match the real RATET(27) chip's wire format, so c
 **Errors:** none raised.
 **Special concerns:** pure.
 **Signature:** `pub fn encode_prioritized_bits(frame, omega0_hat, initial_pitch_error, previous_state, sync_bit) -> Option<([u32; 8], FrameState)>`
-**See also:** test in `tests/ambe_fixed_tia_102_baba_encode.rs`; `fixed_tia_102_baba_encode_encode_prioritized_bits`.
+**See also:** test in `tests/integration/ambe_fixed_tia_102_baba_encode.rs`; `fixed_tia_102_baba_encode_encode_prioritized_bits`.
 
 ### `quantize_gain_vector_q16` [@ANCHOR: ham_digital_modes:fixed_tia_102_baba_quantize_quantize_gain_vector_q16]
 
@@ -2191,7 +2191,7 @@ Eq. 62: quantizes `G_hat_2..G_hat_6` into `(value, bits)` pairs, using the bit w
 **Errors:** none raised.
 **Special concerns:** pure.
 **Signature:** `pub fn quantize_gain_vector_q16(g_hat_q16: &[i32; 6], l: u32) -> Option<[(u32, u8); 5]>`
-**See also:** test in `tests/ambe_fixed_tia_102_baba_encode.rs`; `fixed_tia_102_baba_reconstruct_reconstruct_gain_vector_q16`.
+**See also:** test in `tests/integration/ambe_fixed_tia_102_baba_encode.rs`; `fixed_tia_102_baba_reconstruct_reconstruct_gain_vector_q16`.
 
 ### `quantize_higher_order_coefficients_q16` [@ANCHOR: ham_digital_modes:fixed_tia_102_baba_quantize_quantize_higher_order_coefficients_q16]
 
@@ -2206,7 +2206,7 @@ Eq. 63: quantizes every transmitted higher-order DCT coefficient in the flat `[C
 **Errors:** none raised.
 **Special concerns:** pure.
 **Signature:** `pub fn quantize_higher_order_coefficients_q16(dct_blocks_q16: &[Vec<i32>; 6], l: u32) -> Option<Vec<(u32, u8)>>`
-**See also:** test in `tests/ambe_fixed_tia_102_baba_encode.rs`; `fixed_tia_102_baba_reconstruct_reconstruct_higher_order_coefficients_q16`.
+**See also:** test in `tests/integration/ambe_fixed_tia_102_baba_encode.rs`; `fixed_tia_102_baba_reconstruct_reconstruct_higher_order_coefficients_q16`.
 
 ### `reconstruct_gain_vector_q16` [@ANCHOR: ham_digital_modes:fixed_tia_102_baba_reconstruct_reconstruct_gain_vector_q16]
 
@@ -2222,7 +2222,7 @@ The fixed Eq. 68: reconstructs `G_hat_1..G_hat_6`. `G_hat_1` comes from the gain
 **Errors:** none raised.
 **Special concerns:** pure.
 **Signature:** `pub fn reconstruct_gain_vector_q16(b2: u8, gain_values: [u32; 5], l: u32) -> Option<[i32; 6]>`
-**See also:** test in `tests/ambe_fixed_tia_102_baba_reconstruct.rs`; `quantize_gain_vector_q16`.
+**See also:** test in `tests/integration/ambe_fixed_tia_102_baba_reconstruct.rs`; `quantize_gain_vector_q16`.
 
 ### `inverse_gain_vector_dct_q16` [@ANCHOR: ham_digital_modes:fixed_tia_102_baba_reconstruct_inverse_gain_vector_dct_q16]
 
@@ -2237,7 +2237,7 @@ Each `R_hat_i` becomes the first coefficient of block `i`.
 **Errors:** none.
 **Special concerns:** pure.
 **Signature:** `pub fn inverse_gain_vector_dct_q16(g_hat: &[i32; 6]) -> [i32; 6]`
-**See also:** test in `tests/ambe_fixed_tia_102_baba_reconstruct.rs`; `reconstruct_spectral_amplitudes_q16`.
+**See also:** test in `tests/integration/ambe_fixed_tia_102_baba_reconstruct.rs`; `reconstruct_spectral_amplitudes_q16`.
 
 ### `reconstruct_higher_order_coefficients_q16` [@ANCHOR: ham_digital_modes:fixed_tia_102_baba_reconstruct_reconstruct_higher_order_coefficients_q16]
 
@@ -2253,7 +2253,7 @@ Index 0 of each block is left for the gain-vector coefficient.
 **Errors:** none raised.
 **Special concerns:** pure.
 **Signature:** `pub fn reconstruct_higher_order_coefficients_q16(quantized_values: &[u32], l: u32) -> Option<[Vec<i32>; 6]>`
-**See also:** test in `tests/ambe_fixed_tia_102_baba_reconstruct.rs`; `quantize_higher_order_coefficients_q16`.
+**See also:** test in `tests/integration/ambe_fixed_tia_102_baba_reconstruct.rs`; `quantize_higher_order_coefficients_q16`.
 
 ### `inverse_block_dct_q16` [@ANCHOR: ham_digital_modes:fixed_tia_102_baba_reconstruct_inverse_block_dct_q16]
 
@@ -2268,7 +2268,7 @@ log-amplitude residuals.
 **Errors:** none.
 **Special concerns:** pure; O(J^2).
 **Signature:** `pub fn inverse_block_dct_q16(dct_coeffs: &[i32]) -> Vec<i32>`
-**See also:** test in `tests/ambe_fixed_tia_102_baba_reconstruct.rs`; `reconstruct_spectral_amplitudes_q16`.
+**See also:** test in `tests/integration/ambe_fixed_tia_102_baba_reconstruct.rs`; `reconstruct_spectral_amplitudes_q16`.
 
 ### `predicted_and_bias_correction_q16` [@ANCHOR: ham_digital_modes:fixed_tia_102_baba_prediction_predicted_and_bias_correction_q16]
 
@@ -2285,7 +2285,7 @@ harmonics of the current frame, times `rho`, divided by `L_hat`. The prediction 
 **Errors:** none.
 **Special concerns:** private; pure.
 **Signature:** `fn predicted_and_bias_correction_q16(l: u32, l_hat_curr: u32, l_hat_prev: u32, previous_m_q16: &[i32]) -> (i32, i32)`
-**See also:** test in `tests/ambe_fixed_tia_102_baba_reconstruct.rs`; `reconstruct_log2_amplitude_q16`.
+**See also:** test in `tests/integration/ambe_fixed_tia_102_baba_reconstruct.rs`; `reconstruct_log2_amplitude_q16`.
 
 ### `weight_q16` [@ANCHOR: ham_digital_modes:fixed_tia_102_baba_enhancement_weight_q16]
 
@@ -2303,7 +2303,7 @@ The enhancement weight of Eq. 107 in the log domain, returning the raw weight (n
 **Errors:** none.
 **Special concerns:** private; pure.
 **Signature:** `fn weight_q16(m_l_q16: i32, l: i32, omega0_q32: i64, r_m0: i64, r_m1: i64) -> i32`
-**See also:** test in `tests/ambe_fixed_tia_102_baba_enhancement.rs`; `enhance_spectral_amplitudes_q16`.
+**See also:** test in `tests/integration/ambe_fixed_tia_102_baba_enhancement.rs`; `enhance_spectral_amplitudes_q16`.
 
 ### `frequency_bands_count` (fixed TIA-102) [@ANCHOR: ham_digital_modes:fixed_tia_102_baba_vuv_frequency_bands_count]
 
@@ -2317,7 +2317,7 @@ The enhancement weight of Eq. 107 in the log domain, returning the raw weight (n
 **Errors:** none.
 **Special concerns:** pure.
 **Signature:** `pub fn frequency_bands_count(l_hat: u32) -> u32`
-**See also:** test in `tests/ambe_fixed_tia_102_baba_vuv_amplitude.rs`; `fixed_tia_102_baba_vuv_determine_voicing`.
+**See also:** test in `tests/integration/ambe_fixed_tia_102_baba_vuv_amplitude.rs`; `fixed_tia_102_baba_vuv_determine_voicing`.
 
 ### `SyntheticSpectrum::at` (float) [@ANCHOR: ham_digital_modes:float_tia_102_baba_pitch_refinement_SyntheticSpectrum_at]
 
@@ -2331,7 +2331,7 @@ Returns the synthetic spectrum `S_w(m, omega0)` at bin `m` for the float refiner
 **Errors:** none.
 **Special concerns:** `pub(crate)`; needs `&mut self` for the amplitude cache.
 **Signature:** `pub(crate) fn at(&mut self, m: i32) -> Complex`
-**See also:** test in `tests/ambe_fixed_tia_102_baba_pitch_refinement.rs`; `fixed_tia_102_baba_pitch_refinement_spectrum_error_and_energy`.
+**See also:** test in `tests/integration/ambe_fixed_tia_102_baba_pitch_refinement.rs`; `fixed_tia_102_baba_pitch_refinement_spectrum_error_and_energy`.
 
 ### `window_dft_16384_direct` (float) [@ANCHOR: ham_digital_modes:float_tia_102_baba_pitch_refinement_window_dft_16384_direct]
 
@@ -2345,7 +2345,7 @@ Computes `W_R(m)` (Eq. 30) directly: the 16384-point DFT of the refinement windo
 **Errors:** none.
 **Special concerns:** private; 221 cosines per call, which is why the table exists.
 **Signature:** `fn window_dft_16384_direct(m: i32) -> f64`
-**See also:** test in `tests/ambe_fixed_tia_102_baba_pitch_refinement.rs`; `fixed_tia_102_baba_pitch_refinement_window_dft_16384_q22`.
+**See also:** test in `tests/integration/ambe_fixed_tia_102_baba_pitch_refinement.rs`; `fixed_tia_102_baba_pitch_refinement_window_dft_16384_q22`.
 
 ### `synthesize_repeated_frame_scaled` (fixed TIA-102) [@ANCHOR: ham_digital_modes:fixed_tia_102_baba_synthesis_SynthesisState_synthesize_repeated_frame_scaled]
 
@@ -2359,7 +2359,7 @@ Repeats the previous frame with every final amplitude multiplied by `scale_q16` 
 **Errors:** none raised.
 **Special concerns:** advances the noise window and synthesis history like any frame.
 **Signature:** `pub fn synthesize_repeated_frame_scaled(&mut self, scale_q16: i32) -> Option<[i64; N]>`
-**See also:** test in `tests/ambe_error_policy.rs`; `fixed_general_concealment_Concealer_decide`.
+**See also:** test in `tests/integration/ambe_error_policy.rs`; `fixed_general_concealment_Concealer_decide`.
 
 ### `synthesize_repeated_frame_scaled` (float TIA-102) [@ANCHOR: ham_digital_modes:float_tia_102_baba_synthesis_SynthesisState_synthesize_repeated_frame_scaled]
 
@@ -2373,7 +2373,7 @@ The float twin: a repeated frame with every amplitude multiplied by `scale` (a f
 **Errors:** none raised.
 **Special concerns:** advances the synthesis state.
 **Signature:** `pub fn synthesize_repeated_frame_scaled(&mut self, scale: f64) -> Option<[f64; N]>`
-**See also:** test in `tests/ambe_error_policy.rs`; `fixed_tia_102_baba_synthesis_SynthesisState_synthesize_repeated_frame_scaled`.
+**See also:** test in `tests/integration/ambe_error_policy.rs`; `fixed_tia_102_baba_synthesis_SynthesisState_synthesize_repeated_frame_scaled`.
 
 ## Codec2 fixed-point internals anchored in slice 9 (LPC, envelope phase, overlap-add, LSP table) and the timing autocorrelation profile
 

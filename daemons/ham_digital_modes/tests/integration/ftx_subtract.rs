@@ -121,7 +121,7 @@ fn ft4_weak_signal_beside_a_strong_one_is_found() {
 }
 
 /// Decode rate of the weak signal against a +10 dB neighbour, per weak SNR and spacing. Slow:
-/// `FTX_SWEEP_TRIALS=10 cargo test --release --test ftx_subtract -- --ignored --nocapture`.
+/// `FTX_SWEEP_TRIALS=10 cargo test --release --test integration ftx_subtract:: -- --ignored --nocapture`.
 #[test]
 #[ignore]
 fn weak_beside_strong_sweep() {

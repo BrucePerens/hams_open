@@ -59,7 +59,7 @@ struct Golden {
     log2_sum: f64,
 }
 
-include!("ambe_tia_102_baba_cross_validation_golden.in");
+include!("../ambe_tia_102_baba_cross_validation_golden.in");
 
 #[test]
 fn decoder_matches_mbelib_on_golden_frames() {
