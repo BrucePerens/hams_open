@@ -61,6 +61,30 @@ class RenderTests(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(files, {})
 
+    def test_retired_mesh_file_is_removed_on_the_next_render(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        root = pathlib.Path(tmp.name)
+        env = dict(os.environ, PATH="%s:%s" % (HERE, os.environ["PATH"]))
+        out = root / "siit"
+        for domains in ([row("sfmesh", 1), row("old", 2)], [row("sfmesh", 1)]):
+            (root / "export.json").write_text(json.dumps(export(domains)))
+            result = subprocess.run(["sh", str(SCRIPT), "render", str(root / "export.json"), str(out)], env=env, capture_output=True, text=True)
+            self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(sorted(p.name for p in out.glob("*.json")), ["sfmesh.json"], "apply loads every *.json: a retired mesh's file must go")
+
+    def test_unreadable_garbage_export_keeps_the_files(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        root = pathlib.Path(tmp.name)
+        env = dict(os.environ, PATH="%s:%s" % (HERE, os.environ["PATH"]))
+        out = root / "siit"
+        out.mkdir()
+        (out / "sfmesh.json").write_text("{}")
+        (root / "export.json").write_text("<html>502 Bad Gateway")
+        subprocess.run(["sh", str(SCRIPT), "render", str(root / "export.json"), str(out)], env=env, capture_output=True, text=True)
+        self.assertTrue((out / "sfmesh.json").exists(), "a bad download must not remove the running meshes")
+
     def test_missing_export_file_fails(self):
         result = subprocess.run(["sh", str(SCRIPT), "render", "/nonexistent/x.json", "unused-out"], capture_output=True, text=True)
         self.assertNotEqual(result.returncode, 0)
