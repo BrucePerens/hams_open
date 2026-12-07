@@ -10,7 +10,7 @@ use std::collections::BTreeMap;
 
 /// Where neighbours ask for the list (tcp).
 pub const GOSSIP_PORT: u16 = 5710;
-/// A reply is at most this many lines and bytes (the stored chain is short; anything longer is cut).
+/// A reply is at most this many lines and bytes; the stored chain is kept to this many lines (anything longer is cut).
 const MAX_LINES: usize = 60;
 const MAX_BYTES: usize = 262_144;
 
@@ -187,6 +187,11 @@ impl DeprecationList {
             body: body.to_string(),
             sig: sig.to_string(),
         });
+        // a reply is read only up to `MAX_LINES`, so the oldest document goes when the chain is longer; a neighbour that far
+        // behind needs a new full list from hams.com
+        if self.chain.len() > MAX_LINES {
+            self.chain.remove(0);
+        }
         Some(change)
     }
 
