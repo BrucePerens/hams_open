@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: LGPL-3.0-or-later
+// SPDX-License-Identifier: AGPL-3.0-or-later
 //! Streaming fixed-point PCM-to-frame encoder for D-STAR's AMBE: fixed-point sibling of
 //! [`crate::ambe::float::dstar::encoder::Encoder`], with the same public surface (`new`, `set_center_offset`,
 //! `push_samples`, `next_frame`, `finish`) and the same u128 logical 72-bit frames. Pipeline: the fixed streaming

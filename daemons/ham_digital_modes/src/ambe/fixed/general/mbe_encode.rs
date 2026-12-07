@@ -1,4 +1,5 @@
-// SPDX-License-Identifier: LGPL-3.0-or-later
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Derived in part from mbelib (ISC, Copyright (C) 2010 mbelib Author); notice in NOTICE-mbelib.md.
 //! Fixed-point port of `ambe::float::mbe_encode::quantize_speech`: the mode-independent quantization of one
 //! frame's MBE speech parameters (D-STAR and AMBE+2 half-rate), the inverse of
 //! [`super::mbe_speech::dequantize_speech`]. Same structure and API shape as the float sibling; everything is

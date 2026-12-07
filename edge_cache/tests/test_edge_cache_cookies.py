@@ -70,6 +70,7 @@ class TestEdgeCacheCookies(HamsHttpCase):
 
     def test_edge_cacheable_page_has_no_set_cookie(self):
         # [@ANCHOR: COMM_test_edge_cacheable_page_has_no_set_cookie]
+        # Tests [@ANCHOR: edge_cache:request_has_cookie]
         # Tests [@ANCHOR: COMM_cloudflare_edge_cacheable]
         # Tests [@ANCHOR: COMM_website_page_edge_cache_opt_in]
         """A first anonymous visit to a plain website page is edge-cacheable and sets no cookie."""

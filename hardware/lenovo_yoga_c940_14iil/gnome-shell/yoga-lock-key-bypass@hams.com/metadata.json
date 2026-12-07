@@ -1,0 +1,7 @@
+{
+  "uuid": "yoga-lock-key-bypass@hams.com",
+  "name": "Lock keys bypass the input method",
+  "description": "Caps Lock, Num Lock and Scroll Lock key events skip the IBus round trip, so a lost reply cannot leave Wayland clients with an inverted Caps Lock after resume. Part of lenovo-yoga-c940-14iil-support.",
+  "shell-version": ["48"],
+  "version": 1
+}

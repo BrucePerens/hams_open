@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: LGPL-3.0-or-later
+// SPDX-License-Identifier: AGPL-3.0-or-later
 //! Empirically checks DVSI's real RATET(27) bit-to-parameter assignment against this crate's own
 //! TIA Fig. 22 layout, using the chip itself as the oracle -- the follow-up
 //! `ratet27_diagnose_gain_scale_mismatch.rs` flagged: `b0`'s own within-codeword bit order is

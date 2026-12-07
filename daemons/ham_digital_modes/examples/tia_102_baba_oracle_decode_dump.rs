@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: LGPL-3.0-or-later
+// SPDX-License-Identifier: AGPL-3.0-or-later
 //! Decoder cross-validation helper: reads the `U <u0..u7 hex>` lines that `tia_102_baba_oracle_encode_dump` (or the
 //! scratch driver around the OP25 `imbe_vocoder` encoder) prints, applies this crate's standard wire layer (FEC and
 //! modulation, so the frames pass through the same code path a real receiver uses), decodes them with this crate's

@@ -336,7 +336,9 @@ class TestPlaceholderSwap(SafePatchMixin, BaseCase):
         self.assertEqual(dict(stash[0][0].attrib), {"stroke": "blue"})
 
     def test_reattach_puts_blocks_back_and_removes_every_placeholder(self):
-        doc = self.doc("<div>a<svg><rect/></svg>tail<p><svg/>t2</p><textarea><svg/>t3</textarea></div>")
+        doc = self.doc("<div>a<svg><rect/></svg>tail<p><svg/>t2</p><textarea/></div>")
+        # added by hand: lxml 6 (libxml2 2.14) reads a textarea's content as text, so it never parses an svg element there
+        etree.SubElement(doc.find("textarea"), "svg").tail = "t3"
         stash = svg._detach_svgs(doc, "N", ())
         svg._reattach_svgs(doc, stash, "N")
         self.assertEqual(len(doc.findall(".//svg")), 2)
@@ -380,7 +382,9 @@ class TestPlaceholderSwap(SafePatchMixin, BaseCase):
         self.assertIsNone(parent.text)
 
     def test_blocked_contexts(self):
-        doc = self.doc("<div><p><svg/></p><textarea><b id='t'/></textarea><TITLE/></div>")
+        # lxml 6 (libxml2 2.14) reads a textarea's content as text, so the child is added by hand: the walk up the tree is what is tested
+        doc = self.doc("<div><p><svg/></p><textarea/><TITLE/></div>")
+        etree.SubElement(doc.find("textarea"), "b", id="t")
         self.assertFalse(svg._in_blocked_context(doc.find("p")))
         self.assertTrue(svg._in_blocked_context(doc.find("textarea/b")))
         self.assertTrue(svg._in_blocked_context(doc.find("textarea")))

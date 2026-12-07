@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: LGPL-3.0-or-later
+// SPDX-License-Identifier: AGPL-3.0-or-later
 //! Live chip validation for `ambe::fixed::tia_102_baba::reconstruct`/`prediction`: feeds real recorded
 //! speech through the real DVSI chip (RATET(27), P25 full-rate FEC), decodes each real frame's real
 //! quantizer values via the already-chip-validated float `DecoderState::decode_parameters`, and

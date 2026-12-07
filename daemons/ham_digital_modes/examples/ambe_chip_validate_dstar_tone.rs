@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: LGPL-3.0-or-later
+// SPDX-License-Identifier: AGPL-3.0-or-later
 //! Live chip validation for `ambe_dstar::decode`'s tone/DTMF path: feeds all 16 real ITU-T Q.23
 //! DTMF digit tones to the chip under D-STAR with `TD_ENABLE` set, and confirms that
 //! `classify_b0` reports `Tone`, `ECMODE_OUT`'s `TONE_FRAME` ground-truth bit reads 1, and

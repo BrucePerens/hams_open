@@ -16,7 +16,25 @@ from odoo.addons.zero_sudo import public_rpc
 from odoo.addons.zero_sudo.models.module_secrets import backup_key_from_store
 
 
+# [@ANCHOR: backup_management:kopia_start_time_utc]
+def _kopia_start_time_utc(value):
+    """kopia's RFC 3339 startTime (host offset, nanoseconds) as a naive UTC 'YYYY-MM-DD HH:MM:SS', or None."""
+    if not value:
+        return None
+    match = re.match(r"^(\d{4}-\d\d-\d\d[T ]\d\d:\d\d:\d\d)(?:\.\d+)?(Z|[+-]\d\d:?\d\d)?$", value)
+    if not match:
+        return None
+    parsed = datetime.datetime.fromisoformat(match.group(1))
+    zone = match.group(2)
+    if zone and zone != "Z":
+        sign = -1 if zone[0] == "-" else 1
+        digits = zone[1:].replace(":", "")
+        parsed -= sign * datetime.timedelta(hours=int(digits[:2]), minutes=int(digits[2:]))
+    return parsed.strftime("%Y-%m-%d %H:%M:%S")
+
+
 # [@ANCHOR: backup_management_backup_config_backup_config]
+
 class BackupConfig(models.Model):
     _name = "backup.config"
     _description = "Backup Configuration"
@@ -651,9 +669,7 @@ class BackupConfig(models.Model):
                     snapshot_list.append(
                         {
                             "snapshot_id": sid,
-                            "start_time": snap.get("startTime", "")[:19].replace(
-                                "T", " "
-                            ) or None,
+                            "start_time": _kopia_start_time_utc(snap.get("startTime")),
                             "size_bytes": summ.get("size", 0),
                             "status": "partial" if summ.get("numFailed", 0) else "completed",
                         }

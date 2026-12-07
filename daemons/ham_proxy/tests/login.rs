@@ -303,3 +303,63 @@ fn the_http_verifier_asks_hams_com_and_trusts_only_a_success_result() {
     );
     drop(dir);
 }
+
+#[test]
+fn a_hams_com_that_stalls_ends_the_check_as_unreachable_not_a_hung_thread() {
+    // Tests [@ANCHOR: ham_proxy_login_http_ask]
+    // Tests [@ANCHOR: ham_proxy_login_http_try_ask]
+    ham_proxy::set_idle_timeout(1);
+    let (dir, c, k) = make_cert();
+    let mut b =
+        openssl::ssl::SslAcceptor::mozilla_intermediate_v5(openssl::ssl::SslMethod::tls_server())
+            .unwrap();
+    b.set_certificate_chain_file(&c).unwrap();
+    b.set_private_key_file(&k, openssl::ssl::SslFiletype::PEM)
+        .unwrap();
+    let acc = b.build();
+    // One server that accepts the TCP connection and never speaks, one that completes TLS, reads the request and never answers.
+    let silent = TcpListener::bind("127.0.0.1:0").unwrap();
+    let half = TcpListener::bind("127.0.0.1:0").unwrap();
+    let addrs = [
+        silent.local_addr().unwrap().to_string(),
+        half.local_addr().unwrap().to_string(),
+    ];
+    let hold = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(true));
+    let (h1, h2) = (hold.clone(), hold.clone());
+    thread::spawn(move || {
+        let held: Vec<_> = silent.incoming().flatten().collect();
+        while h1.load(std::sync::atomic::Ordering::SeqCst) {
+            thread::sleep(std::time::Duration::from_millis(50));
+        }
+        drop(held);
+    });
+    thread::spawn(move || {
+        for t in half.incoming().flatten() {
+            if let Ok(mut s) = acc.accept(t) {
+                let mut buf = [0u8; 4096];
+                let _ = s.read(&mut buf);
+                while h2.load(std::sync::atomic::Ordering::SeqCst) {
+                    thread::sleep(std::time::Duration::from_millis(50));
+                }
+            }
+        }
+    });
+    for addr in addrs {
+        let v = ham_proxy::login::HttpVerifier {
+            connector: site_connector(Some(&c)).unwrap(),
+            addr: addr.clone(),
+            host: "localhost".into(),
+        };
+        let (tx, rx) = std::sync::mpsc::channel();
+        thread::spawn(move || {
+            let _ = tx.send(v.ask("ab12", "00ff", "ham-login:s", "c2ln"));
+        });
+        let answer = rx.recv_timeout(std::time::Duration::from_secs(10));
+        assert!(
+            matches!(answer, Ok(ham_proxy::login::HttpAnswer::Unreachable)),
+            "{addr}: a stalled hams.com must end the check as Unreachable within the idle timeout"
+        );
+    }
+    hold.store(false, std::sync::atomic::Ordering::SeqCst);
+    drop(dir);
+}

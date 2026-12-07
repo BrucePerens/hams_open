@@ -1,0 +1,4 @@
+This crate is licensed under the GNU Lesser General Public License, version 2.1 only
+(LGPL-2.1-only), the same license as the Codec2 project the port follows. The full text is in
+../../licenses/LGPL-2.1.txt. `vendor/codec2-mod/` is the upstream C code kept for testing only; it
+keeps its own licenses (see its LICENSE and VENDORED_FROM.md).

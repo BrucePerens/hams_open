@@ -1,5 +1,5 @@
 // Copyright © Bruce Perens K6BP.
-// SPDX-License-Identifier: LGPL-3.0-or-later
+// SPDX-License-Identifier: AGPL-3.0-or-later
 #![allow(dead_code)]
 
 //! WSPR sequential decode for the K=32, rate-1/2 "Layland-Lushbaugh"

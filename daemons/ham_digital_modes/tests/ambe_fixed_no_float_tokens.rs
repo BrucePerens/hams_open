@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: LGPL-3.0-or-later
+// SPDX-License-Identifier: AGPL-3.0-or-later
 //! Independent enforcement of `ambe::fixed`'s own "no floating point whatsoever" rule, on top of
 //! `#![deny(clippy::float_arithmetic)]` in `src/ambe/fixed/mod.rs`. The clippy lint only fires on an
 //! actual arithmetic *expression* and only when clippy itself runs (`cargo clippy`, not a plain

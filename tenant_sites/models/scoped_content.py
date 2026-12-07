@@ -82,3 +82,43 @@ class BlogBlog(models.Model):
 class BlogPost(models.Model):
     _name = "blog.post"
     _inherit = ["blog.post", "tenant.site.scoped.mixin"]
+
+
+# [@ANCHOR: tenant_sites_scoped_content_blog_tag]
+class BlogTag(models.Model):
+    _name = "blog.tag"
+    _inherit = ["blog.tag"]
+
+    # [@ANCHOR: tenant_sites:COMM_scoped_tags]
+    # Verified by [@ANCHOR: tenant_sites:COMM_test_scoped_tags]
+    @api.model
+    def _tenant_tag_ids(self, website_id):
+        """Ids of the tags used by a post of the website. A tag has no website of its own, and Odoo answers
+        /blog/tag/<anything>-<id> with a redirect to the tag's real name, so any id would give away the name of a
+        tag that only another website uses."""
+        self.env.cr.execute(
+            "SELECT DISTINCT rel.blog_tag_id FROM blog_post_blog_tag_rel rel"
+            " JOIN blog_post post ON post.id = rel.blog_post_id"
+            " JOIN blog_blog blog ON blog.id = post.blog_id WHERE blog.website_id = %s",
+            [website_id],
+        )
+        return [row[0] for row in self.env.cr.fetchall()]
+
+    # [@ANCHOR: tenant_sites:COMM_scoped_tag_exists]
+    # Verified by [@ANCHOR: tenant_sites:COMM_test_scoped_tags]
+    def exists(self):
+        existing = super().exists()
+        website_id = self.env["tenant.site.host"]._tenant_request_website_id()
+        if not website_id or not existing:
+            return existing
+        own = set(self._tenant_tag_ids(website_id))
+        return existing.filtered(lambda tag: tag.id in own)
+
+    # [@ANCHOR: tenant_sites:COMM_scoped_tag_search]
+    # Verified by [@ANCHOR: tenant_sites:COMM_test_scoped_tags]
+    @api.model
+    def _search(self, domain, offset=0, limit=None, order=None, **kwargs):
+        website_id = self.env["tenant.site.host"]._tenant_request_website_id()
+        if website_id:
+            domain = Domain(domain) & Domain("id", "in", self._tenant_tag_ids(website_id))
+        return super()._search(domain, offset=offset, limit=limit, order=order, **kwargs)

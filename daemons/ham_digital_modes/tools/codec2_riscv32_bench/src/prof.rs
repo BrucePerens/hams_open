@@ -18,7 +18,9 @@ pub fn mark(i: usize) {
     // [@ANCHOR: codec2_riscv32_bench_mark]
     let now = instret();
     unsafe {
-        if i != 15 { ACC[i] += now.wrapping_sub(LAST) as u64; }
+        if i != 15 {
+            ACC[i] += now.wrapping_sub(LAST) as u64;
+        }
         LAST = instret();
     }
 }

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: LGPL-3.0-or-later
+// SPDX-License-Identifier: AGPL-3.0-or-later
 //! Section 40 left one real, unexplained cross-mode asymmetry: under `TD_ENABLE`, D-STAR reaches
 //! its own real `Tone` code (`b0=126`) for a detected tone/DTMF stimulus, but AMBE+2 half-rate
 //! reaches `Erasure` (`b0=120`) instead of its own spec-defined `Tone` code (`b0=126/127`) for the

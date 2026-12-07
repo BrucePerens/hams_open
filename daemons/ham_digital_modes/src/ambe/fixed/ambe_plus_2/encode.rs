@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: LGPL-3.0-or-later
+// SPDX-License-Identifier: AGPL-3.0-or-later
 //! Fixed-point AMBE+2 encode side. `pack_raw_parameters`, `build_frame`, `pack_tone_parameters`, `build_tone_frame`
 //! and `dtmf_tone_idx` are pure integer in the float sibling and are re-exported unchanged. Added here: the fixed
 //! speech-quantizer table set and [`amplitude_field_q16`], the integer version of the float encoder's 12-bit tone

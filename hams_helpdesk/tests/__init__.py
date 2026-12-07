@@ -8,6 +8,7 @@ from . import test_helpdesk_ai_triage_external
 from . import test_helpdesk_core
 from . import test_helpdesk_multi_website
 from . import test_helpdesk_personas
+from . import test_public_post_fuzz
 from . import test_inbound_spam_filter
 from . import test_mail_ingest
 from . import test_inbound_mail_inspection
@@ -46,3 +47,6 @@ from . import test_exception_reporter_refusals
 from . import test_untrusted_text_branches
 from . import test_portal_xss
 from . import test_triage_related_exceptions
+from . import test_portal_close_website
+from . import test_public_post_fuzz_extra
+from . import test_portal_anonymous_routes

@@ -4,11 +4,14 @@
 # RF-first routing on the node: routes to the prefixes in PREFIXES_FILE (one per line; '#' comments) over an "rf" link get metric 100,
 # over an "internet" (WireGuard) link metric 200, so the RF route wins while it exists and the tunnel is the automatic backup.
 # Part 97: traffic that is encrypted end to end must never be steered onto RF. ham_boundary marks it (fwmark 151, 0x97); a rule at priority 89
-# sends marked packets to table 197, which holds the tunnel routes only, so a marked packet never takes the RF route. Nothing is done
-# for an empty prefix list (inert while the /40 is unset: the registry then lists no prefixes).
+# sends marked packets to table 197, which holds the tunnel routes and, behind each of them (metric 4096), an unreachable route for the same prefix, so a marked packet for
+# our network never takes the RF route. There is no unreachable default: marked traffic is every TLS/SSH/QUIC flow (the node's own and forwarded), and one to a
+# non-ham destination must miss table 197 and fall through to the main table's internet route. Nothing is done
+# for an empty prefix list (inert while the /40 is unset: the registry then lists no prefixes). An rf route needs hams-node-fw (it puts the radio into
+# zone hamrf and the boundary's set of RF interfaces) and is refused without it.
 set -u
 
-RF_METRIC=100 TUNNEL_METRIC=200 TUNNEL_TABLE=197 MARK=151
+RF_METRIC=100 TUNNEL_METRIC=200 TUNNEL_TABLE=197 MARK=151 REFUSE_METRIC=4096
 
 if [ $# -ne 4 ] || { [ "$1" != apply ] && [ "$1" != down ]; }; then
 	echo "usage: hams-node-rf-route apply|down INTERFACE LINK_TYPE PREFIXES_FILE" >&2; exit 2
@@ -22,8 +25,11 @@ case $iface in '' | *[!A-Za-z0-9_-]*) echo "hams-node-rf-route: bad interface na
 deplist=${HAMS_NODE_DEPRECATION_LIST:-/etc/hams-node/deprecation_list}
 status=0
 seen=0
-# a radio interface goes into firewall zone hamrf
-if [ "$action" = apply ] && [ "$type" = rf ] && command -v hams-node-fw >/dev/null 2>&1; then hams-node-fw ensure -r "$iface" || exit 1; fi
+# a radio interface goes into firewall zone hamrf and the Part 97 boundary's set of RF interfaces; without hams-node-fw it could not, so no RF route
+if [ "$action" = apply ] && [ "$type" = rf ]; then
+	command -v hams-node-fw >/dev/null 2>&1 || { echo "hams-node-rf-route: hams-node-fw is not installed, so $iface cannot join the RF boundary; no RF route" >&2; exit 1; }
+	hams-node-fw ensure -r "$iface" || exit 1
+fi
 while read -r prefix extra; do
 	case $prefix in '' | '#'*) continue ;; esac
 	case $prefix$extra in *[!A-Fa-f0-9:./]*) echo "hams-node-rf-route: bad prefix, skipped" >&2; status=1; continue ;; esac
@@ -37,6 +43,7 @@ while read -r prefix extra; do
 		else
 			ip -6 route replace "$prefix" dev "$iface" metric $TUNNEL_METRIC || status=1
 			ip -6 route replace "$prefix" dev "$iface" table $TUNNEL_TABLE || status=1
+			ip -6 route replace unreachable "$prefix" table $TUNNEL_TABLE metric $REFUSE_METRIC || status=1
 		fi
 	else
 		if [ "$type" = rf ]; then
@@ -44,10 +51,12 @@ while read -r prefix extra; do
 		else
 			ip -6 route del "$prefix" dev "$iface" metric $TUNNEL_METRIC 2>/dev/null
 			ip -6 route del "$prefix" dev "$iface" table $TUNNEL_TABLE 2>/dev/null
+			# the refusal in table 197 stays: with the tunnel down, marked (encrypted) traffic is refused, never sent over the RF route
 		fi
 	fi
 done < "$file"
-[ $seen = 1 ] && [ "$type" = internet ] && {
+# the mark rule is only (re)installed on apply and kept on down, for the same reason
+[ $seen = 1 ] && [ "$type" = internet ] && [ "$action" = apply ] && {
 	ip -6 rule del fwmark $MARK lookup $TUNNEL_TABLE priority 89 2>/dev/null
 	[ "$action" = apply ] && { ip -6 rule add fwmark $MARK lookup $TUNNEL_TABLE priority 89 || status=1; }
 }

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: LGPL-3.0-or-later
+// SPDX-License-Identifier: AGPL-3.0-or-later
 //! The real DVSI chip's own 144-bit frame layout for the `RATEP` "P25 FEC" rate control words / `RATET(27)` setting
 //! (7200 bps: 4400 speech + 2800 FEC): the proprietary wire permutation, the chip's Golay/Hamming block structure
 //! (`c0..c3` Golay, `c4..c6` chip-labelled Hamming, `c7` raw), and its DTMF and DTX-silence signalling. Reverse

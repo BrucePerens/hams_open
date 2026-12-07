@@ -11,3 +11,4 @@ from . import test_layout_seo
 
 from . import test_config_parameter_allowlist
 from . import test_hostile_input
+from . import test_manifest_route

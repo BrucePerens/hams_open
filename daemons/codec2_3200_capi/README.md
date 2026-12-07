@@ -1,7 +1,7 @@
 # codec2_3200_capi
 
 A C ABI (application binary interface, the calling convention compiled code agrees on) drop-in layer over `ham_digital_modes`'s independent Codec2
-3200bps port (`daemons/ham_digital_modes/src/codec2_3200/`), so it can
+3200bps port (`daemons/ham_codec2/src/codec2_3200/`), so it can
 replace real Codec2's own `libcodec2` at link time for a C/C++ caller
 that only needs `CODEC2_MODE_3200`.
 
@@ -209,8 +209,8 @@ cc tests/c_link_reference_bitstream_test.c -Iinclude -Ltarget/release \
 
 | Field | Type | Meaning |
 |---|---|---|
-| `encoder` | `ham_digital_modes::codec2_3200::EncoderFixed` | The integer-only 3200 bit/s encoder with its history window and pitch and voicing state, advanced by `codec2_encode` (one 20 ms frame of 160 samples in, 8 bytes out). |
-| `decoder` | `ham_digital_modes::codec2_3200::Decoder` | The decoder with its overlap-add and spectral state, advanced by `codec2_decode` and `codec2_decode_ber`. |
+| `encoder` | `ham_codec2::codec2_3200::EncoderFixed` | The integer-only 3200 bit/s encoder with its history window and pitch and voicing state, advanced by `codec2_encode` (one 20 ms frame of 160 samples in, 8 bytes out). |
+| `decoder` | `ham_codec2::codec2_3200::Decoder` | The decoder with its overlap-add and spectral state, advanced by `codec2_decode` and `codec2_decode_ber`. |
 
 **Ownership and lifetime.** Created by `codec2_create(CODEC2_MODE_3200)` with `Box::into_raw` (any other mode returns NULL, as the real library does for a mode compiled out); the caller owns the pointer until `codec2_destroy`, which asserts it is not NULL and drops the box. Using a handle after `codec2_destroy`, destroying it twice, or passing NULL is a contract violation: the entry points abort cleanly (a Rust `assert`, not undefined behaviour from a NULL read).
 

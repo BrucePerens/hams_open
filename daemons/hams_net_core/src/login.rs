@@ -103,6 +103,18 @@ fn is_hex(s: &str) -> bool {
     !s.is_empty() && s.len() <= 1024 && s.bytes().all(|c| c.is_ascii_hexdigit())
 }
 
+/// A callsign that is safe to put in a header and a JSON string, in the shape of a relay CA certificate callsign: one to three
+/// `/` parts of 1 to 8 letters or digits, with at least one letter and one digit in all.
+fn plain_callsign(c: &str) -> bool {
+    let parts: Vec<&str> = c.split('/').collect();
+    parts.len() <= 3
+        && parts
+            .iter()
+            .all(|p| (1..=8).contains(&p.len()) && p.bytes().all(|b| b.is_ascii_alphanumeric()))
+        && c.bytes().any(|b| b.is_ascii_digit())
+        && c.bytes().any(|b| b.is_ascii_alphabetic())
+}
+
 fn json(status: &str, body: &str) -> Vec<u8> {
     format!(
         "HTTP/1.1 {status}\r\nContent-Type: application/json\r\nCache-Control: no-store\r\n\
@@ -172,8 +184,7 @@ pub fn respond(
         .collect();
     Some(
         match v.verify(serial, nonce, &aud, &crypto.base64_encode(&raw)) {
-            Some(call) if call.bytes().all(|c| c.is_ascii_alphanumeric() || c == b'/') => match epk
-            {
+            Some(call) if plain_callsign(&call) => match epk {
                 None => json("200 OK", &format!("{{\"callsign\":\"{call}\"}}")),
                 Some(e) => match sessions.open(&call, e, nonce, now) {
                     Ok((sid, ours)) => json(

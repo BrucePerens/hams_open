@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: LGPL-3.0-or-later
+// SPDX-License-Identifier: AGPL-3.0-or-later
 //! Re-test of `p25_ratet27_capture_rms_normalized_pitch_sweep.rs`'s 60-frame-settling pitch sweep,
 //! at 300 frames of settling per frequency (matching section 33's proven-sufficient protocol), to
 //! resolve whether `u4`'s dither-step-vs-frequency picture (section 34) is a genuine frequency effect

@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: LGPL-3.0-or-later
+/* SPDX-License-Identifier: LGPL-2.1-only
  *
  * The real interop proof the loopback smoke test (c_link_smoke_test.c)
  * doesn't give: decodes a real bitstream -- captured directly from the

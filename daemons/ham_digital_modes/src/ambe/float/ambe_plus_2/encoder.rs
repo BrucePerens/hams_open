@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: LGPL-3.0-or-later
+// SPDX-License-Identifier: AGPL-3.0-or-later
 //! Streaming PCM-to-frame encoder for AMBE+2 half-rate, the sibling of [`crate::ambe::float::dstar::encoder`]:
 //! shared pitch analysis, analysis at the quantized pitch, then the inverse of this mode's dequantization chain,
 //! with a mirror of the decoder state advanced by dequantizing each emitted frame. Emits logical 72-bit frames

@@ -2,18 +2,30 @@
 define Package/hams-node-dns
   SECTION:=net
   CATEGORY:=Network
-  TITLE:=hams.com Net .ham name forwarding for hams-node
+  TITLE:=Hamlink .ham name forwarding for hams-node
   URL:=https://hams.com
   DEPENDS:=+hams-node +uci
   PKGARCH:=all
 endef
 
 define Package/hams-node-dns/description
-  Writes a dnsmasq snippet that forwards only .ham and the member /40 reverse zone to the hams.com Net resolvers.
+  Writes a dnsmasq snippet that forwards only .ham and the member /40 reverse zone to the Hamlink resolvers.
 endef
 
 define Package/hams-node-dns/conffiles
 /etc/config/hams_node_dns
+endef
+
+define Package/hams-node-dns/prerm
+#!/bin/sh
+# take back what the init script added to dnsmasq's uci section (the .ham rebind exemption, and the conf-dir if we set it)
+[ -n "$$IPKG_INSTROOT" ] || [ "$$1" != remove ] || {
+	uci -q del_list 'dhcp.@dnsmasq[0].rebind_domain=ham'
+	[ "$$(uci -q get 'dhcp.@dnsmasq[0].confdir')" != /tmp/dnsmasq.d ] || uci -q delete 'dhcp.@dnsmasq[0].confdir'
+	uci -q commit dhcp
+	[ ! -x /etc/init.d/dnsmasq ] || /etc/init.d/dnsmasq restart
+}
+exit 0
 endef
 
 define Package/hams-node-dns/install

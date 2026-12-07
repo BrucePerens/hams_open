@@ -1,4 +1,5 @@
-// SPDX-License-Identifier: LGPL-3.0-or-later
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Derived in part from mbelib (ISC, Copyright (C) 2010 mbelib Author); notice in NOTICE-mbelib.md.
 //! Fixed-point port of [`crate::ambe::float::dstar::synthesis`]: D-STAR bits-to-PCM decoding.
 //! `parse_frame` (FEC + de-whitening, pure integer, reused from the float tree) -> fixed
 //! `dequantize` -> the shared fixed [`MbeSynthesizer`]; tone frames (DTMF / single tone) go through

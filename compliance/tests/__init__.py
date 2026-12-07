@@ -12,4 +12,7 @@ from . import test_ui_tours
 from . import test_layout_seo
 from . import test_footer_legal_link
 from . import test_post_migration_privacy_description
+from . import test_post_migration_ip_description
 from . import glossary_text_check
+from . import test_hostile_input
+from . import test_controller_access

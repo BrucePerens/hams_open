@@ -5,6 +5,7 @@
 from . import test_canary_registration
 from . import test_multi_website
 from . import test_cache_rule_push
+from . import test_cache_rules_seed
 from . import test_cache_plan
 from . import test_cloudflare_apis
 from . import test_settings_view_block

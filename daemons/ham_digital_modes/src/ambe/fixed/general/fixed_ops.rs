@@ -1,4 +1,5 @@
-// SPDX-License-Identifier: LGPL-3.0-or-later
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Derived in part from mbelib (ISC, Copyright (C) 2010 mbelib Author); notice in NOTICE-mbelib.md.
 //! General Q16.16 arithmetic helpers -- multiplication, division, square root, and a couple of
 //! constants -- needed throughout the MBE dequantize/synthesis chain (`super::mbe_speech`) on top of
 //! the transcendental primitives in [`super::trig`]/[`super::explog`].

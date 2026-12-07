@@ -20,8 +20,8 @@ class TestExplainAndHaRefusals(HamsTransactionCase):
         cursor = MagicMock()
         cursor.fetchone.return_value = ["plan"]
         self.safe_patch(
-            "odoo.addons.zero_sudo.models.security_utils.ZeroSudoSecurityUtils._get_service_env",
-            return_value=MagicMock(cr=cursor),
+            "odoo.addons.database_management.models.db_stats._dba_cursor",
+            return_value=cursor,
         )
         return stat, cursor
 

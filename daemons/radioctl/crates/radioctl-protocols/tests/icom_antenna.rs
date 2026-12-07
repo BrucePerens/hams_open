@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-//! Antenna select on the IC-7610 (ANT1..2), IC-7760 and IC-7850/7851 (ANT1..4): CI-V command 12, sub-command
+//! Antenna select on the IC-7610, IC-7760, IC-7850/7851, IC-7600 and IC-7800 (ANT1..N): CI-V command 12, sub-command
 //! `00..03` for ANT1..4, data `00` = RX ANT off (IC-7610_ENG_CI-V_4.pdf and IC-7760_ENG_CI-V_2.pdf,
 //! command table, command 12). The read form `12` answering `12 aa [rr]` is Hamlib 4.6.2's. No
 //! radio is involved.
@@ -32,6 +32,8 @@ fn the_ic_7610_and_ic_7760_select_and_read_their_antennas_with_command_12() {
         ("icom-ic-7610", 2u16),
         ("icom-ic-7760", 4),
         ("icom-ic-7851", 4),
+        ("icom-ic-7600", 2),
+        ("icom-ic-7800", 4),
     ] {
         let desc = shipped(id);
         assert_eq!(u16::from(desc.levels.antenna_ports), ports, "{id}");

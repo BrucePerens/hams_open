@@ -53,3 +53,17 @@ class TestMailBlacklist(HamsTransactionCase):
         self.assertFalse(mail.email_to)
         self.assertEqual(mail.email_cc, "cc@example.com")
         self.assertEqual(mail.recipient_ids, good)
+
+    # Tests [@ANCHOR: hams_base:mail_drop_blacklisted_recipients]
+    def test_drop_touches_only_mails_with_a_blocked_recipient(self):
+        self.env["mail.blacklist"]._add("bounced@example.com")
+        Mail = self.env["mail.mail"]
+        clean = Mail.create({"subject": "A", "body_html": "<p>x</p>", "email_to": "Bruce <b@example.com>"})
+        garbled = Mail.create({"subject": "B", "body_html": "<p>x</p>", "email_to": "not an address"})
+        hit = Mail.create({"subject": "C", "body_html": "<p>x</p>", "email_to": "Bounced <bounced@example.com>, Ann <ann@example.com>"})
+        (clean | garbled | hit)._drop_blacklisted_recipients()
+        self.assertEqual(clean.email_to, "Bruce <b@example.com>")
+        self.assertEqual(garbled.email_to, "not an address")
+        self.assertEqual(garbled.state, "outgoing")
+        self.assertEqual(clean.state, "outgoing")
+        self.assertEqual(hit.email_to, '"Ann" <ann@example.com>')

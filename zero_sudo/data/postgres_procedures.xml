@@ -18,9 +18,9 @@
 # zero_sudo_resolve_
 # service_xmlid() is the pure ir_model_data lookup -- genuinely immutable once a noupdate="1"
 # data record installs, safe to cache in-process -- and zero_sudo_verify_service_uid() is the
-# LIVE safety verdict (active / is_service_account / no privilege-escalation), which must never
-# be cached since any of those three can change at runtime (an admin disabling a compromised
-# account, a group grant changing). zero_sudo_get_service_uid() itself is kept as a thin
+# safety verdict (active / is_service_account / no privilege-escalation). security_utils.py caches
+# a PASSED verdict per worker process and drops it in every worker when res.users / res.groups change
+# (service_check_dirty.py); a failure is never cached. zero_sudo_get_service_uid() itself is kept as a thin
 # combination of both, byte-for-byte behaviorally identical to a single combined function, so
 # every existing direct SQL caller (and every existing test asserting its exact exception
 # messages) keeps working unchanged. security_utils.py's own _get_service_uid() is what actually

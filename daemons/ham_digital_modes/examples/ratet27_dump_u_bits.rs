@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: LGPL-3.0-or-later
+// SPDX-License-Identifier: AGPL-3.0-or-later
 #![allow(dead_code)]
 //! Dumps the chip's RATET(27) encoder output for an entire speech file as FEC-decoded data bits, one frame per line
 //! (`u0..u7` as binary strings of widths 12,12,12,12,11,11,11,7, space separated), for offline statistical analysis of

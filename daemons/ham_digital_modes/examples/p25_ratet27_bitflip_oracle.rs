@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: LGPL-3.0-or-later
+// SPDX-License-Identifier: AGPL-3.0-or-later
 //! Uses the real chip's own P25 full-rate (RATET 27 family) DECODER as an oracle to empirically
 //! discover which of the 144 wire bits are FEC-protected, without assuming any interleave table,
 //! byte order, bit direction, or PN-demodulation convention -- all of which the sliding Golay-window

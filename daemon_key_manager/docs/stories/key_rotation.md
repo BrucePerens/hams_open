@@ -90,7 +90,7 @@ The "Rotate Key" button on the registry form: manually rotates one daemon's key 
 
 ### `DaemonKeyRegistry._assert_account_may_hold_key(self)` [@ANCHOR: COMM_rotation_safety_archived_user]
 
-Refuses to mint a key for the wrong kind of account. An archived service account raises a `UserError` ("Cannot rotate key for archived service account") so a rotation can never quietly give a disabled account working credentials again; the `__system__` user and any member of `base.group_system` are also refused, because such an account must never have an RPC key. Exactly one record; no side effects other than the error. It runs at the start of every rotation, after the Remote Self-Rotation check. Tests: `test_rotation_safety_archived_user`.
+Refuses to mint a key for the wrong kind of account. An archived service account raises a `UserError` ("Cannot rotate key for archived service account") so a rotation can never quietly give a disabled account working credentials again; the `__system__` user and any member of `base.group_system` or `base.group_erp_manager` (the two groups `zero_sudo_verify_service_uid` refuses) are also refused, because such an account must never have an RPC key. Exactly one record; no side effects other than the error. It runs at the start of every rotation, after the Remote Self-Rotation check. Tests: `test_rotation_safety_archived_user`.
 
 ### `_rotate_key_and_write_file`: remote self-rotating registries are refused [@ANCHOR: COMM_remote_self_rotation_excluded_from_local_rotation]
 

@@ -155,6 +155,32 @@ class TestTriageNotifyHold(HamsTransactionCase):
         self.assertEqual(self.Ticket._cron_release_held_notifications(), 1)
         self.assertEqual((bad.notify_state, good.notify_state), ("held", "sent"))
 
+    def test_06d_tickets_that_keep_failing_do_not_hide_later_held_tickets(self):
+        # Tests [@ANCHOR: hams_helpdesk:cron_release_held_notifications]
+        self._hold(20)
+        bad = self.Ticket
+        for index in range(2):
+            bad |= self._new_ticket("Ticket that keeps failing %d" % index)
+        good = self._new_ticket("Last ticket that releases")
+        (bad | good).write({"notify_release_at": fields.Datetime.now() - timedelta(seconds=1)})
+        real = type(self.Ticket)._triage_release_notification
+        real_search = type(self.Ticket).search
+
+        def release(tickets):
+            if tickets & bad:
+                raise ValueError("boom")
+            return real(tickets)
+
+        def small_search(record, domain, offset=0, limit=None, order=None):
+            # Stand in for "more failing tickets than one batch holds" without creating five hundred of them.
+            return real_search(record, domain, offset=offset, limit=min(limit, 2) if limit else limit,
+                               order=order or "id")
+
+        self.safe_patch_object(type(self.Ticket), "_triage_release_notification", release)
+        self.safe_patch_object(type(self.Ticket), "search", small_search)
+        self.assertEqual(self.Ticket._cron_release_held_notifications(), 1)
+        self.assertEqual((set(bad.mapped("notify_state")), good.notify_state), ({"held"}, "sent"))
+
     def test_06c_a_failing_stale_sweep_does_not_keep_every_held_ticket_held(self):
         # Tests [@ANCHOR: hams_helpdesk:cron_release_held_notifications]
         self._hold(20)

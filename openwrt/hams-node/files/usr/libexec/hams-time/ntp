@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 # hams-node-time source: a one-shot SNTP query. Prints "EPOCH ERROR_SECONDS" or fails. Installed as `ntp` (servers from uci
 # hams_node_time.main list ntp_server) and `hamnet-ntp` (list hamnet_ntp_server: nodes on the ham network with a good clock; reached over
-# the Hams.com Net, so it works with no internet). A server is HOST or HOST:PORT. The first server that gives a sane answer wins.
+# Hamlink, so it works with no internet). A server is HOST or HOST:PORT. The first server that gives a sane answer wins.
 # It only reads the time; hams-node-time decides whether to use it. Plain NTP over UDP: no encryption (Part 97 on RF links).
 set -u
 name=$(basename "$0")

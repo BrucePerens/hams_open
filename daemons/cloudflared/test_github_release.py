@@ -254,6 +254,38 @@ class UploadAssetTest(InTempDir):
         release.upload_asset.assert_called_once()
 
 
+class TgzEscapeTest(InTempDir):
+    # Tests [@ANCHOR: github_release:upload_asset]
+    # Tests [@ANCHOR: github_release:assert_asset_version]
+    def _evil(self):
+        tgz = os.path.join(os.getcwd(), "evil.tgz")
+        src = self.write("payload", b"x")
+        with tarfile.open(tgz, "w:gz") as tar:
+            tar.add(src, arcname="../../escaped")
+            tar.add(src, arcname="cloudflared")
+        return tgz
+
+    def test_upload_asset_does_not_extract_outside_the_destination(self):
+        tgz = self._evil()
+        release = mock.Mock()
+        release.get_assets.return_value = []
+        with mock.patch.object(gr, "send_hash"):
+            try:
+                gr.upload_asset(release, tgz, "evil.tgz", "1", "a", "ns", "t")
+            except tarfile.TarError:
+                pass
+        self.assertFalse(os.path.exists(os.path.join(os.getcwd(), "..", "escaped")))
+
+    def test_assert_asset_version_does_not_extract_outside_the_destination(self):
+        tgz = self._evil()
+        with mock.patch.object(gr, "get_binary_version", return_value="1"):
+            try:
+                gr.assert_asset_version(tgz, "1")
+            except tarfile.TarError:
+                pass
+        self.assertFalse(os.path.exists(os.path.join(os.getcwd(), "..", "escaped")))
+
+
 class MoveAssetTest(InTempDir):
     # Tests [@ANCHOR: github_release:move_asset]
     def test_the_file_is_copied_into_a_new_artifacts_directory(self):

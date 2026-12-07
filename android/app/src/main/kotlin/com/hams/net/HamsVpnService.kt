@@ -63,7 +63,7 @@ class HamsVpnService : VpnService() {
         proxy = localProxy
         proxyPort = localProxy.port
 
-        val builder = Builder().setSession("Hams.com Net").addAddress(own.host(2), 128)
+        val builder = Builder().setSession("Hamlink").addAddress(own.host(2), 128)
         for (route in routing.vpnRoutes()) {
             val (address, length) = route.split("/")
             builder.addRoute(address, length.toInt())

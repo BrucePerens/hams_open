@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: LGPL-3.0-or-later
+// SPDX-License-Identifier: AGPL-3.0-or-later
 //! Integer square root -- Newton's method on `u64`, exact (not an approximation): for every `n`,
 //! `isqrt_u64(n)` returns `floor(sqrt(n))`. Needed wherever a floating-point sibling calls `f64::sqrt`
 //! (e.g. `rconst = 1.0 / (2.0 * SQRT_2)` in `ambe_plus_2::decode::dequantize`) -- the fixed-point

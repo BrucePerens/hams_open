@@ -3,7 +3,11 @@
 set -e
 case "$1" in
     remove|purge)
-        rm -f /etc/tlp.d/20-lenovo-yoga-c940-14iil.conf /etc/dconf/db/local.d/50-lenovo-yoga-c940-14iil
+        rm -f /etc/tlp.d/20-lenovo-yoga-c940-14iil.conf /etc/dconf/db/local.d/50-lenovo-yoga-c940-14iil \
+            /etc/systemd/logind.conf.d/50-lenovo-yoga-c940-14iil.conf
+        if [ -d /run/systemd/system ]; then
+            systemctl kill -s HUP systemd-logind >/dev/null 2>&1 || true
+        fi
         if command -v dconf >/dev/null 2>&1; then
             dconf update >/dev/null 2>&1 || true
         fi

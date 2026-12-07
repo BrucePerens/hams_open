@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Engine-independent ham-side policy for the hams.com Net proxy: which sites may be reached, and the
+"""Engine-independent ham-side policy for the Hamlink proxy: which sites may be reached, and the
 station-identification log Part 97 requires. Any proxy engine calls these two functions."""
 
 import time

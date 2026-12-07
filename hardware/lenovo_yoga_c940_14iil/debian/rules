@@ -10,8 +10,13 @@ V = windows-vm
 override_dh_auto_install:
 	install -D -m 0644 tlp.d/20-lenovo-yoga-c940-14iil.conf $(P)/usr/share/lenovo-yoga-c940-14iil-support/20-lenovo-yoga-c940-14iil.conf
 	install -D -m 0755 scripts/check-features $(P)/usr/lib/lenovo-yoga-c940-14iil-support/check-features
+	install -D -m 0644 gnome-shell/yoga-lock-key-bypass@hams.com/metadata.json $(P)/usr/share/gnome-shell/extensions/yoga-lock-key-bypass@hams.com/metadata.json
+	install -D -m 0644 gnome-shell/yoga-lock-key-bypass@hams.com/extension.js $(P)/usr/share/gnome-shell/extensions/yoga-lock-key-bypass@hams.com/extension.js
+	install -D -m 0644 gnome-shell/yoga-lock-key-bypass@hams.com/bypass.js $(P)/usr/share/gnome-shell/extensions/yoga-lock-key-bypass@hams.com/bypass.js
+	install -D -m 0755 scripts/yoga-keyboard-state $(P)/usr/bin/yoga-keyboard-state
 	install -D -m 0755 scripts/camera-shutter-watch $(P)/usr/lib/lenovo-yoga-c940-14iil-support/camera-shutter-watch
 	install -D -m 0644 systemd/camera-shutter-watch.service $(P)/usr/lib/systemd/system/camera-shutter-watch.service
+	install -D -m 0644 logind.conf.d/50-lenovo-yoga-c940-14iil.conf $(P)/usr/share/lenovo-yoga-c940-14iil-support/logind-50-lenovo-yoga-c940-14iil.conf
 	install -D -m 0644 dconf.d/50-lenovo-yoga-c940-14iil $(P)/usr/share/lenovo-yoga-c940-14iil-support/dconf-50-lenovo-yoga-c940-14iil
 	install -D -m 0755 $(V)/bin/yoga-windows-vm $(W)/usr/bin/yoga-windows-vm
 	install -D -m 0644 $(V)/lib/common.sh $(W)/usr/lib/yoga-windows-vm/common.sh

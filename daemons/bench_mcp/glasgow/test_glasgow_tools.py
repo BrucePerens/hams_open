@@ -8,6 +8,7 @@ import io
 import json
 import os
 import subprocess
+import tarfile
 import sys
 import tempfile
 import unittest
@@ -60,6 +61,43 @@ class InstallerTests(unittest.TestCase):
                 self.assertIn("larger than", str(e.exception))
                 install_glasgow.copy_bounded(io.BytesIO(b"ok"), out)
             self.assertEqual(out.read_bytes(), b"ok")
+
+    # Tests [@ANCHOR: glasgow_install_main]
+    def test_a_failed_download_removes_the_destination_so_a_rerun_is_possible(self):
+        # Red before the fix: a URLError left DEST behind and the next run said "exists; remove it first".
+        import urllib.error
+
+        with tempfile.TemporaryDirectory() as d:
+            dest = Path(d) / "install"
+            with mock.patch.object(install_glasgow.urllib.request, "urlopen", side_effect=urllib.error.URLError("offline")):
+                with self.assertRaises(urllib.error.URLError):
+                    install_glasgow.main(["--dest", str(dest)])
+            self.assertFalse(dest.exists())
+
+    # Tests [@ANCHOR: glasgow_install_main]
+    def test_the_install_runs_in_order_and_writes_installed_json(self):
+        with tempfile.TemporaryDirectory() as d:
+            archive = Path(d) / "a.tar.gz"
+            with tarfile.open(archive, "w:gz") as t:
+                member = tarfile.TarInfo(f"glasgow-{install_glasgow.COMMIT}/software/x")
+                member.size = 0
+                t.addfile(member, io.BytesIO(b""))
+            dest = Path(d) / "install"
+            commands = []
+
+            def fake_run(cmd, **kw):
+                commands.append([str(c) for c in cmd])
+
+            fake_out = mock.Mock(stdout="glasgow 0.1\n")
+            with mock.patch.object(install_glasgow, "run", fake_run), mock.patch.object(install_glasgow, "ARCHIVE_SHA256", install_glasgow.sha256(archive)), \
+                    mock.patch.object(install_glasgow.subprocess, "run", return_value=fake_out):
+                install_glasgow.main(["--dest", str(dest), "--archive", str(archive)])
+            self.assertIn("venv", commands[0])
+            self.assertIn("--require-hashes", commands[1])
+            self.assertIn("--no-deps", commands[2])
+            info = json.loads((dest / "INSTALLED.json").read_text())
+            self.assertEqual(info["glasgow_commit"], install_glasgow.COMMIT)
+            self.assertTrue((dest / "cache").is_dir())
 
     # Tests [@ANCHOR: glasgow_install_main]
     def test_an_archive_with_the_wrong_hash_is_refused_before_anything_is_installed(self):

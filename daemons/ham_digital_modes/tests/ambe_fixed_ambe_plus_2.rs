@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: LGPL-3.0-or-later
+// SPDX-License-Identifier: AGPL-3.0-or-later
 //! Cross-checks `ambe::fixed::ambe_plus_2::decode::dequantize` against its floating-point sibling
 //! across a representative sweep of real parameter combinations, run as short multi-frame sequences
 //! (not isolated single calls) so the `log2_ml`/`gamma` recursion -- which depends on the *previous*

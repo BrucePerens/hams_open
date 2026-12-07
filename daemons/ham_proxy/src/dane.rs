@@ -2,6 +2,7 @@
 //! given (the node's validating resolver for the signed `.ham` zone) and accepts the server only if a record
 //! pins its certificate.
 
+use crate::callsign_cert::{dane_builder, Station};
 use crate::crypto::OpensslCrypto;
 use crate::{ham_client_builder, require_integrity_only, ProxyError};
 use openssl::ssl::{SslStream, SslVerifyMode};
@@ -36,6 +37,8 @@ pub fn authenticated_tlsa(query: &[u8], reply: &[u8]) -> Vec<Tlsa> {
 /// Ask `resolver` (`ip:port` or `[v6]:port`, UDP) for the TLSA records of `_port._tcp.host` with a random ID and the AD bit
 /// requested; empty if none, no answer, or the answer is not DNSSEC-authenticated (see [`authenticated_tlsa`]).
 pub fn resolve_tlsa(resolver: &str, host: &str, port: u16) -> Result<Vec<Tlsa>, ProxyError> {
+    let mut q =
+        tlsa_query(host, port, 0).map_err(|e| ProxyError::NotPinned(format!("{host}: {e}")))?;
     let sock = UdpSocket::bind(if resolver.starts_with('[') {
         "[::]:0"
     } else {
@@ -45,7 +48,7 @@ pub fn resolve_tlsa(resolver: &str, host: &str, port: u16) -> Result<Vec<Tlsa>, 
     sock.connect(resolver)?;
     let mut id = [0u8; 2];
     openssl::rand::rand_bytes(&mut id)?;
-    let mut q = tlsa_query(host, port, u16::from_be_bytes(id));
+    q[..2].copy_from_slice(&id);
     q[3] |= 0x20; // AD: ask the resolver to report validation
     sock.send(&q)?;
     let mut buf = [0u8; 4096];
@@ -64,6 +67,30 @@ pub fn connect_ham_server(
 ) -> Result<SslStream<TcpStream>, ProxyError> {
     let mut b = ham_client_builder()?;
     b.set_verify(SslVerifyMode::NONE); // identity comes from DANE, not from a CA
+    pinned(b, tcp, host, port, resolver)
+}
+
+// [@ANCHOR: ham_proxy_connect_ham_server_station]
+/// [`connect_ham_server`] on the ham-only network: the server's certificate must also carry a callsign (a listener or callsign-less one fails
+/// the handshake) and `station` is presented as the client certificate.
+pub fn connect_ham_server_station(
+    tcp: TcpStream,
+    host: &str,
+    port: u16,
+    resolver: &str,
+    station: &Station,
+) -> Result<SslStream<TcpStream>, ProxyError> {
+    pinned(dane_builder(station)?, tcp, host, port, resolver)
+}
+
+// [@ANCHOR: ham_proxy_dane_pinned]
+fn pinned(
+    b: openssl::ssl::SslConnectorBuilder,
+    tcp: TcpStream,
+    host: &str,
+    port: u16,
+    resolver: &str,
+) -> Result<SslStream<TcpStream>, ProxyError> {
     let mut cfg = b.build().configure()?;
     cfg.set_verify_hostname(false);
     let s = cfg.connect(host, tcp)?;

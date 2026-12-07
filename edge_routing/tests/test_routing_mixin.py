@@ -8,7 +8,7 @@ import logging
 from odoo import SUPERUSER_ID  # burn-ignore-superuser-rejection-test: see usage sites below
 from odoo.tests import tagged
 from odoo.addons.zero_sudo.tests.common import HamsTransactionCase
-from odoo.exceptions import UserError, ValidationError
+from odoo.exceptions import AccessError, UserError, ValidationError
 
 _logger = logging.getLogger(__name__)
 
@@ -248,3 +248,183 @@ class TestEdgeRoutingMixin(HamsTransactionCase):
         self.env.cr.postcommit.run()  # the invalidation is deferred to the commit
         self.assertEqual(self.User.get_record_by_slug('batch-miss-new'), user1.id)
         self.assertEqual(self.User.get_record_by_slug('batch-miss-new-1'), user2.id)
+
+    def test_generate_unique_slug_of_nothing_is_empty(self):
+        # Tests [@ANCHOR: edge_routing:COMM_mixin_generate_unique_slug]
+        self.assertEqual(self.User._generate_unique_slug(''), '')
+        self.assertEqual(self.User._generate_unique_slug(False), '')
+
+    def test_generate_unique_slug_avoids_forbidden_and_reserved_words(self):
+        # Tests [@ANCHOR: edge_routing:COMM_mixin_generate_unique_slug]
+        self.assertEqual(self.User._generate_unique_slug('gu-free'), 'gu-free')
+        self.assertEqual(self.User._generate_unique_slug('gu-free', forbidden_slugs={'gu-free'}), 'gu-free-1')
+        self.assertEqual(self.User._generate_unique_slug('gu-free', forbidden_slugs={'gu-free', 'gu-free-1'}), 'gu-free-2')
+        # A reserved word as the base is never handed out as is: it gets a suffix.
+        self.assertEqual(self.User._generate_unique_slug('Shack'), 'shack-1')
+
+    def test_generate_unique_slug_gives_up_when_every_candidate_collides(self):
+        # Tests [@ANCHOR: edge_routing:COMM_mixin_generate_unique_slug]
+        # Tests [@ANCHOR: edge_routing:COMM_check_slug_collision]
+        self.safe_patch_object(type(self.User), '_check_slug_collision', return_value=True)
+        with self.assertRaises(ValidationError):
+            self.User._generate_unique_slug('never-free')
+
+    def test_generate_unique_slug_survives_a_failing_service_env(self):
+        # Tests [@ANCHOR: edge_routing:COMM_mixin_generate_unique_slug]
+        # Falls back to the caller's env (and logs) when the service account cannot be resolved.
+        utils_cls = type(self.env['zero_sudo.security.utils'])
+        self.safe_patch_object(utils_cls, '_get_service_env', side_effect=AccessError('no service account'))
+        with self.assertLogs('odoo.addons.edge_routing.models.routing_mixin', level='WARNING'):
+            slug = self.User._generate_unique_slug('Service Env Fallback')
+        self.assertEqual(slug, 'service-env-fallback')
+
+    def test_batch_create_with_the_same_slug_gets_distinct_slugs(self):
+        # Tests [@ANCHOR: edge_routing:COMM_mixin_create]
+        users = self.User.create([
+            {'name': 'Dup A', 'login': 'dup_a@example.com', 'website_slug': 'dup-batch-slug'},
+            {'name': 'Dup B', 'login': 'dup_b@example.com', 'website_slug': 'dup-batch-slug'},
+        ])
+        self.assertEqual(users.mapped('website_slug'), ['dup-batch-slug', 'dup-batch-slug-1'])
+
+    def test_create_normalises_and_rejects_reserved_slugs_in_any_spelling(self):
+        # Tests [@ANCHOR: edge_routing:COMM_mixin_create]
+        for i, spelling in enumerate(('ARRL', '  Shack  ', 'Email Policy')):
+            with self.subTest(spelling=spelling), self.assertRaises(ValidationError):
+                self.User.create({
+                    'name': 'Reserved Spelling %d' % i,
+                    'login': 'reserved_spelling_%d@example.com' % i,
+                    'website_slug': spelling,
+                })
+                self.env.flush_all()
+        user = self.User.create({
+            'name': 'Normalised Slug User',
+            'login': 'normalised_slug_user@example.com',
+            'website_slug': 'My  Odd_Slug!!',
+        })
+        self.assertEqual(user.website_slug, 'my-odd-slug')
+
+    def test_write_normalises_a_new_slug(self):
+        # Tests [@ANCHOR: edge_routing:COMM_mixin_write]
+        user = self.User.create({'name': 'Write Slug User', 'login': 'write_slug_user@example.com'})
+        user.write({'website_slug': 'Fresh  Slug_Name'})
+        self.assertEqual(user.website_slug, 'fresh-slug-name')
+
+    def test_write_keeps_the_records_own_slug_and_suffixes_a_taken_one(self):
+        # Tests [@ANCHOR: edge_routing:COMM_mixin_write]
+        user1 = self.User.create({'name': 'Own Slug A', 'login': 'own_slug_a@example.com', 'website_slug': 'own-slug-a'})
+        user2 = self.User.create({'name': 'Own Slug B', 'login': 'own_slug_b@example.com', 'website_slug': 'own-slug-b'})
+        user1.write({'website_slug': 'own-slug-a'})
+        self.assertEqual(user1.website_slug, 'own-slug-a')
+        user2.write({'website_slug': 'own-slug-a'})
+        self.assertEqual(user2.website_slug, 'own-slug-a-1')
+
+    def test_write_rejects_reserved_slug_in_any_spelling(self):
+        # Tests [@ANCHOR: edge_routing:COMM_mixin_write]
+        user = self.User.create({'name': 'Write Reserved', 'login': 'write_reserved@example.com'})
+        old = user.website_slug
+        for spelling in ('Shack', ' ARRL ', 'Email Policy'):
+            with self.subTest(spelling=spelling), self.assertRaises(ValidationError):
+                user.write({'website_slug': spelling})
+                self.env.flush_all()
+        self.assertEqual(user.website_slug, old)
+
+    def test_write_name_gives_a_slugless_single_record_a_slug(self):
+        # Tests [@ANCHOR: edge_routing:COMM_mixin_write]
+        user = self.User.create({'name': 'Slugless Single', 'login': 'slugless_single@example.com'})
+        user.website_slug = False
+        user.write({'name': 'Slugless Renamed'})
+        self.assertEqual(user.website_slug, 'slugless-renamed')
+
+    def test_write_name_leaves_an_existing_slug_alone(self):
+        # Tests [@ANCHOR: edge_routing:COMM_mixin_write]
+        user = self.User.create({'name': 'Keeps Slug', 'login': 'keeps_slug@example.com'})
+        slug = user.website_slug
+        user.write({'name': 'Renamed Keeps Slug'})
+        self.assertEqual(user.website_slug, slug)
+
+    def test_write_name_does_not_make_a_slug_when_the_context_forbids_it(self):
+        # Tests [@ANCHOR: edge_routing:COMM_mixin_write]
+        user = self.User.create({'name': 'Ctx Slugless', 'login': 'ctx_slugless@example.com'})
+        user.website_slug = False
+        user.with_context(edge_routing_no_name_slug=True).write({'name': 'Ctx Renamed'})
+        self.assertFalse(user.website_slug)
+
+    def test_check_reserved_slugs_catches_a_slug_set_around_write(self):
+        # Tests [@ANCHOR: edge_routing:COMM_check_reserved_slugs]
+        # write() and create() refuse reserved words up front; the constraint is the net under a slug that got into the column some other way.
+        user = self.User.create({'name': 'Raw Reserved', 'login': 'raw_reserved@example.com'})
+        self.env.flush_all()
+        self.env.cr.execute("UPDATE res_users SET website_slug = 'shack' WHERE id = %s", (user.id,))
+        user.invalidate_recordset(['website_slug'])
+        with self.assertRaises(ValidationError):
+            user._check_reserved_slugs()
+        self.env.cr.execute("UPDATE res_users SET website_slug = 'not-reserved-raw' WHERE id = %s", (user.id,))
+        user.invalidate_recordset(['website_slug'])
+        user._check_reserved_slugs()
+
+    def test_slug_format_constraint_refuses_bad_characters_in_the_column(self):
+        # Tests [@ANCHOR: edge_routing:COMM_mixin_write]
+        # The SQL CHECK is the last line: slugify() never produces these, so go straight to the column.
+        user = self.User.create({'name': 'Raw Format', 'login': 'raw_format@example.com'})
+        self.env.flush_all()
+        for bad in ('Upper', 'has_underscore', 'with space', 'pct%'):
+            with self.subTest(bad=bad), self.assertRaises(Exception), self.env.cr.savepoint():
+                self.env.cr.execute("UPDATE res_users SET website_slug = %s WHERE id = %s", (bad, user.id))
+
+    def test_slug_unique_constraint_refuses_a_duplicate_in_the_column(self):
+        # Tests [@ANCHOR: edge_routing:COMM_mixin_write]
+        user1 = self.User.create({'name': 'Raw Dup A', 'login': 'raw_dup_a@example.com', 'website_slug': 'raw-dup-a'})
+        user2 = self.User.create({'name': 'Raw Dup B', 'login': 'raw_dup_b@example.com', 'website_slug': 'raw-dup-b'})
+        self.env.flush_all()
+        with self.assertRaises(Exception), self.env.cr.savepoint():
+            self.env.cr.execute("UPDATE res_users SET website_slug = %s WHERE id = %s", (user1.website_slug, user2.id))
+
+    def test_get_record_by_slug_edge_inputs(self):
+        # Tests [@ANCHOR: edge_routing:COMM_mixin_get_record_by_slug]
+        user = self.User.create({'name': 'Lookup Edge', 'login': 'lookup_edge@example.com', 'website_slug': 'lookup-edge'})
+        self.assertFalse(self.User.get_record_by_slug(''))
+        self.assertFalse(self.User.get_record_by_slug(None))
+        self.assertEqual(self.User.get_record_by_slug('LOOKUP-EDGE'), user.id)
+        # `%` and `_` are plain characters, not wildcards.
+        self.assertFalse(self.User.get_record_by_slug('lookup-edg%'))
+        self.assertFalse(self.User.get_record_by_slug('lookup_edge'))
+
+    def test_get_record_by_slug_survives_a_failing_service_env(self):
+        # Tests [@ANCHOR: edge_routing:COMM_mixin_get_record_by_slug]
+        user = self.User.create({'name': 'Lookup Fallback', 'login': 'lookup_fallback@example.com', 'website_slug': 'lookup-fallback'})
+        utils_cls = type(self.env['zero_sudo.security.utils'])
+        self.safe_patch_object(utils_cls, '_get_service_env', side_effect=AccessError('no service account'))
+        with self.assertLogs('odoo.addons.edge_routing.models.routing_mixin', level='WARNING'):
+            self.assertEqual(self.User.get_record_by_slug('lookup-fallback'), user.id)
+
+    def test_write_survives_a_failed_cache_notify(self):
+        # Tests [@ANCHOR: edge_routing:COMM_mixin_write]
+        user = self.User.create({'name': 'Write Notify', 'login': 'write_notify@example.com'})
+        utils_cls = type(self.env['zero_sudo.security.utils'])
+        self.safe_patch_object(utils_cls, '_notify_cache_invalidation', side_effect=RuntimeError('notify down'))
+        with self.assertLogs('odoo.addons.edge_routing.models.routing_mixin', level='WARNING'):
+            user.write({'website_slug': 'write-notify-new'})
+        self.assertEqual(user.website_slug, 'write-notify-new')
+
+    def test_batch_write_survives_a_failed_cache_notify(self):
+        # Tests [@ANCHOR: edge_routing:COMM_mixin_write]
+        user1 = self.User.create({'name': 'Batch Notify A', 'login': 'batch_notify_a@example.com'})
+        user2 = self.User.create({'name': 'Batch Notify B', 'login': 'batch_notify_b@example.com'})
+        user1.website_slug = False
+        user2.website_slug = False
+        utils_cls = type(self.env['zero_sudo.security.utils'])
+        self.safe_patch_object(utils_cls, '_notify_cache_invalidation', side_effect=RuntimeError('notify down'))
+        with self.assertLogs('odoo.addons.edge_routing.models.routing_mixin', level='WARNING'):
+            (user1 | user2).write({'name': 'Batch Notify New'})
+        self.assertEqual(user1.website_slug, 'batch-notify-new')
+        self.assertEqual(user2.website_slug, 'batch-notify-new-1')
+
+    def test_unlink_survives_a_failed_cache_notify(self):
+        # Tests [@ANCHOR: edge_routing:COMM_mixin_unlink]
+        user = self.User.create({'name': 'Unlink Notify', 'login': 'unlink_notify@example.com'})
+        user_id = user.id
+        utils_cls = type(self.env['zero_sudo.security.utils'])
+        self.safe_patch_object(utils_cls, '_notify_cache_invalidation', side_effect=RuntimeError('notify down'))
+        with self.assertLogs('odoo.addons.edge_routing.models.routing_mixin', level='WARNING'):
+            user.unlink()
+        self.assertFalse(self.User.browse(user_id).exists())

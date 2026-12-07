@@ -10,7 +10,7 @@ use std::collections::BTreeMap;
 
 /// Where neighbours ask for the list (tcp).
 pub const GOSSIP_PORT: u16 = 5710;
-/// A reply is at most this many lines and bytes (the stored chain is short; anything longer is cut).
+/// A reply is at most this many lines and bytes; the stored chain is kept to this many lines (anything longer is cut).
 const MAX_LINES: usize = 60;
 const MAX_BYTES: usize = 262_144;
 
@@ -141,7 +141,7 @@ impl DeprecationList {
             "full" if seq >= self.seq => (true, 0, entries_of(doc.get("entries"))),
             "delta" => {
                 let from = doc.get("from")?.as_u64()?;
-                if from != self.seq || seq < from {
+                if from != self.seq || seq <= from {
                     return None;
                 }
                 let removes: Vec<&str> = doc
@@ -187,6 +187,11 @@ impl DeprecationList {
             body: body.to_string(),
             sig: sig.to_string(),
         });
+        // a reply is read only up to `MAX_LINES`, so the oldest document goes when the chain is longer; a neighbour that far
+        // behind needs a new full list from hams.com
+        if self.chain.len() > MAX_LINES {
+            self.chain.remove(0);
+        }
         Some(change)
     }
 
@@ -199,7 +204,7 @@ impl DeprecationList {
     // [@ANCHOR: hams_net_core_deprecation_gossip_reply]
     /// The answer to a neighbour's request line: the stored chain of signed documents (the last full list and the deltas after it,
     /// `full|delta FROM BODY SIG` per line) when the held list is newer than theirs, else nothing. Anything that is not a request is
-    /// answered with nothing. Only documents hams.com signed are ever sent.
+    /// answered with nothing. A neighbour whose number is in the chain is sent only the deltas after it. Only documents hams.com signed are ever sent.
     pub fn gossip_reply(&self, request: &str) -> String {
         let mut words = request.split_whitespace();
         let theirs = match (
@@ -213,7 +218,14 @@ impl DeprecationList {
         if self.seq <= theirs {
             return String::new();
         }
-        self.chain
+        // A neighbour holding a number the chain passes through gets only what follows it; a reply is cut at `MAX_LINES`
+        // on the other side, so the whole chain would never get a long one past its start.
+        let start = self
+            .chain
+            .iter()
+            .position(|l| !l.full && l.from == theirs)
+            .unwrap_or(0);
+        self.chain[start..]
             .iter()
             .map(|l| {
                 let kind = if l.full { "full" } else { "delta" };

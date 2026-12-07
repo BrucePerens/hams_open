@@ -1,0 +1,23 @@
+--- a/src/common-algo.c
++++ b/src/common-algo.c
+@@ -126,6 +126,10 @@
+  * that is also supported by the server will get used. */
+ 
+ algo_type sshciphers[] = {
++#ifdef HAMS_SSH_NONE
++	/* hams.com unencrypted build: the only cipher is "none" (RFC 4253 6.3); the negotiated MAC still protects every packet */
++	{"none", 0, &dropbear_nocipher, 1, &dropbear_mode_none},
++#else
+ #if DROPBEAR_CHACHA20POLY1305
+ 	{"chacha20-poly1305@openssh.com", 0, &dropbear_chachapoly, 1, &dropbear_mode_chachapoly},
+ #endif
+@@ -166,8 +170,7 @@
+ #endif
+ #endif /* DROPBEAR_3DES */
+ 
+-#if DROPBEAR_ENABLE_CBC_MODE
+-#endif /* DROPBEAR_ENABLE_CBC_MODE */
++#endif /* HAMS_SSH_NONE */
+ 	{NULL, 0, NULL, 0, NULL}
+ };
+ 

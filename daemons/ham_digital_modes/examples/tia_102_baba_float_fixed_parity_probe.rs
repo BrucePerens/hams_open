@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: LGPL-3.0-or-later
+// SPDX-License-Identifier: AGPL-3.0-or-later
 //! Diagnostic for the float/fixed TIA-102.BABA encoder parity tests: encodes a WAV window with both encoders and
 //! lists the frames whose code vectors differ, with each frame's RMS input level, so parity loss can be attributed
 //! (quiet noise-floor frames versus speech).

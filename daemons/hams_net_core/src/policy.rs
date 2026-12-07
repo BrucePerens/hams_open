@@ -122,15 +122,20 @@ pub fn format_utc(secs: u64) -> String {
 }
 
 // [@ANCHOR: hams_net_core_policy_log_line]
-/// One station-identification line; a callsign is required.
+/// One station-identification line; a callsign without control characters is required, and the host and suite cannot span lines.
 pub fn log_line(secs: u64, callsign: &str, host: &str, suite: &str) -> Option<String> {
     let cs = callsign.trim();
-    if cs.is_empty() {
+    let breaks = |c: char| c.is_control() || c == '\u{2028}' || c == '\u{2029}';
+    if cs.is_empty() || cs.chars().any(breaks) {
         return None;
     }
+    // One record per line: control characters in the host or suite (peer-supplied) become `?`.
+    let plain = |s: &str| s.replace(breaks, "?");
     Some(format!(
-        "{} {} -> {host} {suite}\n",
+        "{} {} -> {} {}\n",
         format_utc(secs),
-        cs.to_uppercase()
+        cs.to_uppercase(),
+        plain(host),
+        plain(suite)
     ))
 }

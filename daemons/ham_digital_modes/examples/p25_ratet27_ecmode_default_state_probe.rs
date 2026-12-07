@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: LGPL-3.0-or-later
+// SPDX-License-Identifier: AGPL-3.0-or-later
 //! Investigates a real discrepancy caught by direct comparison, not assumed away: `examples/
 //! p25_ratet27_ecmode_bit8_amplitude_probe.rs`'s explicit `ECMODE_IN=0x0000` baseline reads `g0` far
 //! LOWER at low-to-mid amplitudes (e.g. `1049` at amplitude 138.2) than the already-committed

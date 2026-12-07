@@ -2,7 +2,7 @@
 define Package/hams-node-lan
   SECTION:=net
   CATEGORY:=Network
-  TITLE:=hams.com Net /60 delegation to LAN interfaces for hams-node
+  TITLE:=Hamlink /60 delegation to LAN interfaces for hams-node
   URL:=https://hams.com
   DEPENDS:=+hams-node-enroll +odhcpd +uci
   PKGARCH:=all

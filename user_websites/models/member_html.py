@@ -19,11 +19,59 @@ http, https, mailto and same-site paths; images keep only same-site /web/image/ 
 paths, so a member cannot hot-link a tracking pixel from a visitor's browser.
 """
 import re
+from html import unescape
 from urllib.parse import urlsplit
 
 from lxml import etree, html as lxml_html
 
+from markupsafe import escape as html_escape
+
 from odoo.tools import html_sanitize
+
+
+HEADLINE_MAX_HTML = 1000
+_HEADLINE_TAGS = {"strong": "strong", "b": "strong", "em": "em", "i": "em"}
+
+
+def _headline_pieces(node, out):
+    # [@ANCHOR: user_websites:fn_headline_pieces]
+    # Verified by [@ANCHOR: test_sanitize_headline]
+    for child in node:
+        tag = child.tag.lower() if isinstance(child.tag, str) else ""
+        if tag in DROP_WITH_CONTENT:
+            pass
+        else:
+            mapped = _HEADLINE_TAGS.get(tag)
+            if mapped:
+                out.append(f"<{mapped}>")
+            if child.text:
+                out.append(html_escape(child.text))
+            _headline_pieces(child, out)
+            if mapped:
+                out.append(f"</{mapped}>")
+        if child.tail:
+            out.append(html_escape(child.tail))
+
+
+# [@ANCHOR: user_websites:sanitize_headline]
+# Verified by [@ANCHOR: test_sanitize_headline]
+def sanitize_headline(source):
+    """(html, plain) for a headline a member typed in the one-line editor. Only bold and italic survive (as <strong> and
+    <em>); every other tag is unwrapped, every attribute dropped. `html` is False when there is no formatting (the plain
+    text is the headline), `plain` is the text with its white space collapsed."""
+    source = source if isinstance(source, str) else ""
+    try:
+        root = lxml_html.fragment_fromstring(source, create_parent="div")
+    except (etree.ParserError, ValueError):
+        return False, ""
+    out = [html_escape(root.text)] if root.text else []
+    _headline_pieces(root, out)
+    rich = "".join(out)
+    rich = " ".join(rich.split())
+    plain = " ".join(unescape(re.sub(r"<[^>]+>", "", rich)).split())
+    if "<" not in rich.replace("&lt;", "") or len(rich) > HEADLINE_MAX_HTML:
+        return False, plain
+    return rich, plain
 
 # [@ANCHOR: user_websites:member_html_sanitize]
 # Verified by [@ANCHOR: test_member_html_sanitize_strips_hostile_markup]

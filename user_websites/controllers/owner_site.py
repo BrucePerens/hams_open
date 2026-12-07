@@ -33,14 +33,13 @@ Security model, all of it enforced here and again by the models:
 """
 import base64
 import functools
-import io
 import json
 import logging
 import re
 from urllib.parse import quote
 
 import redis
-from PIL import Image, ImageOps, UnidentifiedImageError, WebPImagePlugin
+from PIL import WebPImagePlugin
 from lxml import etree, html as lxml_html
 from markupsafe import Markup
 from werkzeug.exceptions import TooManyRequests
@@ -50,6 +49,8 @@ from odoo.http import request
 from odoo.addons.edge_routing.utils import slugify
 from odoo.addons.distributed_redis_cache.redis_pool import expiring_counter
 from odoo.addons.user_websites.controllers.main import redis_client, UserWebsitesController
+from odoo.addons.user_websites.models import member_image
+from odoo.addons.user_websites.models.member_image import MAX_IMAGE_BYTES, _image_mimetype, clean_member_image
 from odoo.addons.user_websites.models.site_slug import legacy_slug_target
 from odoo.addons.user_websites.models.member_html import (
     MAX_BODY_CHARS,
@@ -60,10 +61,9 @@ from odoo.addons.user_websites.models.member_html import (
 
 _logger = logging.getLogger(__name__)
 
+MAX_IMAGE_PIXELS = member_image.MAX_IMAGE_PIXELS  # ham_classifieds reads it here
 SVC = "user_websites.user_websites_service_account"
 MAX_TITLE_CHARS = 120
-MAX_IMAGE_BYTES = 2 * 1024 * 1024
-MAX_IMAGE_PIXELS = 16_000_000
 # Characters XML 1.0 cannot hold; in a title they end up in the page arch attribute and the page write fails.
 XML_INVALID_CHARS = re.compile("[\x00-\x08\x0b\x0c\x0e-\x1f\ud800-\udfff\ufffe\uffff]")
 # odoo.tools.image turns off Pillow's lazy plugin loading, so WebP is unknown unless its plugin is imported.
@@ -71,12 +71,6 @@ WEBP_READER = WebPImagePlugin.WebPImageFile
 MAX_IMAGES_PER_SITE = 100
 WRITES_PER_MINUTE = 30
 UPLOADS_PER_MINUTE = 10
-IMAGE_MAGIC = (
-    (b"\xff\xd8\xff", "image/jpeg"),
-    (b"\x89PNG\r\n\x1a\n", "image/png"),
-    (b"GIF87a", "image/gif"),
-    (b"GIF89a", "image/gif"),
-)
 IMAGE_DESCRIPTION = "user_websites site image"
 WRAP_CLASS = "uw-member-page"
 
@@ -102,52 +96,6 @@ def _create_image_within_cap(attachments, res_model, res_id, vals):
     ):
         return None
     return attachments.create(vals)
-
-
-def _image_mimetype(data):
-    # [@ANCHOR: user_websites:owner_image_mimetype]
-    # Verified by [@ANCHOR: test_owner_image_upload_rules]
-    for magic, mimetype in IMAGE_MAGIC:
-        if data.startswith(magic):
-            return mimetype
-    if data[:4] == b"RIFF" and data[8:12] == b"WEBP":
-        return "image/webp"
-    return None
-
-
-def clean_member_image(data, mimetype):
-    # [@ANCHOR: user_websites:owner_image_reencode]
-    # Verified by [@ANCHOR: test_owner_image_reencode]
-    """Bytes of the picture without its metadata, or None when it cannot be read or is too many pixels.
-
-    A phone photo carries the GPS position of the place it was taken, often a member's home, and the
-    image is served publicly. JPEG, PNG and WebP are decoded and written out again, which drops EXIF,
-    comments and anything appended after the picture. GIF has no location metadata and is kept as sent,
-    but its declared size is checked against the same pixel cap.
-    """
-    if mimetype == "image/gif":
-        try:
-            width, height = Image.open(io.BytesIO(data)).size
-        except (UnidentifiedImageError, OSError, ValueError, SyntaxError, Image.DecompressionBombError):
-            return None
-        return data if width * height <= MAX_IMAGE_PIXELS else None
-    try:
-        picture = Image.open(io.BytesIO(data))
-        width, height = picture.size
-        if width * height > MAX_IMAGE_PIXELS:
-            return None
-        picture = ImageOps.exif_transpose(picture)
-        picture.load()
-        out = io.BytesIO()
-        if mimetype == "image/jpeg":
-            picture.convert("RGB").save(out, "JPEG", quality=90)
-        elif mimetype == "image/png":
-            picture.save(out, "PNG")
-        else:
-            picture.save(out, "WEBP", quality=90)
-    except (UnidentifiedImageError, OSError, ValueError, SyntaxError, Image.DecompressionBombError):
-        return None
-    return out.getvalue()
 
 
 def _page_arch(site_slug, page_key, title, body_html):

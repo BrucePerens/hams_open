@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: LGPL-3.0-or-later
+// SPDX-License-Identifier: AGPL-3.0-or-later
 //! Compares `ambe::fixed::general::mbe_encode::quantize_speech` with the float
 //! `ambe::float::mbe_encode::quantize_speech` on thousands of random target frames (L in 9..=56, random previous
 //! decoder states, random voicing patterns, smooth random log-amplitude spectra), for D-STAR and (feature-gated)

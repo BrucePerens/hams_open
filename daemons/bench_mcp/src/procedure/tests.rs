@@ -288,6 +288,7 @@ fn tier_names_round_trip() {
 // Tests [@ANCHOR: proc_py_wire_send]
 // Tests [@ANCHOR: proc_py_wire_request]
 // Tests [@ANCHOR: proc_py_wire_reader]
+// Tests [@ANCHOR: proc_py_host_input]
 // Tests [@ANCHOR: proc_py_call]
 // Tests [@ANCHOR: proc_py_emit]
 // Tests [@ANCHOR: proc_py_log]

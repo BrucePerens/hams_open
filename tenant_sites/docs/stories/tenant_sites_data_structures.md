@@ -212,3 +212,17 @@
 **Functions that touch it.** `TenantSiteAccessMixin.can_access_from_current_website` (inherited), which applies the same rule when Odoo asks whether a rewrite record may be used on the current website, and `IrHttp._serve_redirect`, which filters the rules found for a request down to the tenant's own (`record.website_id.id == website_id`) before one is served.
 
 **See also:** test `test_tenant_redirects_are_its_own` in `tenant_sites/tests/test_http.py`: the tenant's own rule answers 301 with its target in `Location`, and a rule with no website answers 404 on the tenant host.
+
+### `BlogTag` [@ANCHOR: tenant_sites:tenant_sites_scoped_content_blog_tag]
+
+**Purpose and location.** Extends the Odoo model `blog.tag` with no new fields, so a tenant request sees only the tags of its own website's posts. Defined in `tenant_sites/models/scoped_content.py` as an Odoo model; bases: `models.Model`. (model `blog.tag`; inherits ["blog.tag"].)
+
+**Fields.** none declared by this class.
+
+**Class attributes.** `_name = "blog.tag"`; `_inherit = ["blog.tag"]`.
+
+**Invariants, ownership and concurrency.** Odoo runs each request in one database transaction; rows are created, read and changed through the ORM with the caller's access rights, and nothing here is shared between threads except through the database. Only searches and `exists()` during a tenant request are narrowed.
+
+**Methods.** `_tenant_tag_ids`, `exists`, `_search`.
+
+**See also:** test `test_a_blog_tag_of_another_website_is_not_known_on_a_tenant_host (tests/test_http.py)`.

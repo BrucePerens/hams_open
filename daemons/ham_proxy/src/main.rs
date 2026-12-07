@@ -1,11 +1,12 @@
-//! `ham_proxy --listen ADDR --cert PEM --key PEM --site HOST:PORT [--ca PEM] [--verify HOST:PORT [--member-certs DIR --member-ca PEM [--deprecation FILE] [--crl PEM]]]
+//! `ham_proxy --listen ADDR --cert PEM --key PEM --client-ca PEM --site HOST:PORT [--ca PEM] [--verify HOST:PORT [--member-certs DIR --member-ca PEM [--deprecation FILE] [--crl PEM]]]
 //! [--sign-key ED25519.pem] [--whitelist FILE | --signed-whitelist FILE --whitelist-key HEXFILE] [--gateway] [--ham-resolver IP:PORT] [--allow-private-upstream]
 //! [--callsign CALL --log FILE]`: thread per connection. `--lan` instead runs the browser-facing listener (`run_lan`).
+use ham_proxy::callsign_cert::{ham_acceptor_mutual, Station};
 use ham_proxy::lan::{serve_lan, Ca, Upstream};
 use ham_proxy::login::{Challenges, HttpVerifier};
 use ham_proxy::member_local::{local_from, FallbackVerifier};
 use ham_proxy::policy::{Policy, Whitelist};
-use ham_proxy::{ham_acceptor, serve_one_policed, site_connector, ProxyError};
+use ham_proxy::{serve_one_policed, site_connector, ProxyError};
 use openssl::pkey::{PKey, Private};
 use std::net::TcpListener;
 use std::path::PathBuf;
@@ -80,16 +81,21 @@ fn load_policy(args: &[String], signed: bool) -> Result<Option<Arc<Policy>>, Pro
 
 // [@ANCHOR: ham_proxy_run_lan]
 /// `--lan`: the browser-facing listener for the member's LAN (see `ham_proxy::lan`). Needs `--proxy-ca`, `--proxy-ca-key`, a whitelist,
-/// `--callsign`, `--log`, `--resolver IP:PORT` (the node's `.ham` resolver) and, for whitelisted Internet sites, `--upstream-gateway HOST:PORT --upstream-ca PEM`.
+/// `--callsign`, `--log`, `--resolver IP:PORT` (the node's `.ham` resolver) and, for whitelisted Internet sites, `--upstream-gateway HOST:PORT --upstream-ca PEM`, and `--node-cert PEM --node-key PEM` (the node's station certificate, presented to the gateway and `.ham` servers).
 fn run_lan(args: &[String]) -> Result<(), ProxyError> {
     let need = |n: &str| arg(args, n).ok_or_else(|| ProxyError::Tls(format!("missing {n}")));
     let ca = Arc::new(Ca::load(
         &PathBuf::from(need("--proxy-ca")?),
         &PathBuf::from(need("--proxy-ca-key")?),
     )?);
-    let up = Arc::new(Upstream::gateway(
+    let station = Station::load(
+        &PathBuf::from(need("--node-cert")?),
+        &PathBuf::from(need("--node-key")?),
+    )?;
+    let up = Arc::new(Upstream::gateway_station(
         &need("--upstream-gateway")?,
         &PathBuf::from(need("--upstream-ca")?),
+        station,
     )?);
     let resolver = need("--resolver")?;
     let signed = load_signed(args)?;
@@ -148,9 +154,10 @@ fn run() -> Result<(), ProxyError> {
     } else {
         need("--site")?
     };
-    let acceptor = Arc::new(ham_acceptor(
+    let acceptor = Arc::new(ham_acceptor_mutual(
         &PathBuf::from(need("--cert")?),
         &PathBuf::from(need("--key")?),
+        &PathBuf::from(need("--client-ca")?),
     )?);
     let ca = arg(&args, "--ca").map(PathBuf::from);
     let connector = Arc::new(site_connector(ca.as_deref())?);

@@ -37,10 +37,19 @@ source paths and line numbers.
    code) and the legacy `/xmlrpc/` form (string fault code). Odoo still logs the real error in full.
 3. In developer mode the stock reply is kept, so a developer still sees the traceback. (Entries `scrubbed_fault_int` and `scrubbed_fault_string` below.)
 
+## A path the database cannot look up
+
+When no route matches, core looks the path up among the stored attachments and pages. A NUL in the path
+(`/x/%00`) or a backslash that ends it (`/%5c`) made PostgreSQL refuse the query, which was a 500 and an
+exception ticket for a request that is simply a missing page. Such a path is answered with the plain 404
+without looking it up. (Entry `_serve_fallback` below.)
+
 ## Verification
 
 `hams_base/tests/test_canonical_url_dot_segments.py` sends hostile and double-encoded paths with the
 dot segments left in the request and requires a 404 with nothing logged at error level.
+`hams_base/tests/test_fallback_unstorable_path.py` requests paths with a NUL or a trailing backslash and
+requires a 400 for the NUL (refused while the URL is matched) and a 404 for the backslash, with no SQL or HTTP error logged.
 `hams_base/tests/test_database_lockdown.py` posts a malformed XML-RPC body and requires a reply with no
 traceback or path.
 
@@ -66,6 +75,14 @@ locks, one extra join on the error path only. Security: a scanner can no longer 
 and a traceback with library paths by probing with dot segments. Test:
 `tests/test_canonical_url_dot_segments.py`.
 
+### `ir.http._serve_fallback()` [@ANCHOR: hams_base:fallback_unstorable_path]
+
+Classmethod override in `hams_base/models/ir_http.py`; no arguments. Core calls it when no controller matches the path.
+It returns `None` (so the caller answers the clean 404) when `request.httprequest.path` holds a NUL or a lone surrogate
+(judged by `_has_nul`) or ends in a backslash; otherwise it returns the parent's answer. No database access, no side
+effects. Security: a scanner can no longer produce a 500 and an exception ticket with `/%00` or `/%5c`. Test:
+`tests/test_fallback_unstorable_path.py`.
+
 ### `ir.http._url_for(url_from, lang_code=None)` [@ANCHOR: hams_base:url_for_survives_dot_segments]
 
 Classmethod override for the OpenGraph `og:url`, which `website.seo.metadata._default_website_meta` builds from
@@ -89,6 +106,14 @@ as in `<int(max=9999999999):timestamp>`. Test: `tests/test_bounded_int_converter
 ### `BoundedIntConverter.__init__(map, fixed_digits, min, max, signed)` [@ANCHOR: hams_base:bounded_int_converter_init]
 
 The constructor of the `<int:x>` route converter. Arguments: the URL `map` and core's own `fixed_digits`, `min`, `max` and `signed`, with the defaults changed so that the range is -2147483647 to 2147483647 (the largest database id) instead of unbounded. It passes them straight to core's signed integer converter and returns nothing. A route that needs a bigger number overrides `max`, as in `<int(max=9999999999):timestamp>`. Test: `test_03_a_route_can_raise_the_limit`.
+
+### `BoundedIntConverter.to_python(value)` [@ANCHOR: hams_base:bounded_int_converter_to_python]
+
+Core's conversion, except that a number with more digits than Python's `int()` accepts (4300; `ValueError` there answered 500 on every `<int:x>` route) does not match the route: a plain 404. Test: `test_04_a_number_past_the_python_digit_limit_is_a_404_not_an_error`.
+
+### `ir.http._unslug(value)` [@ANCHOR: hams_base:unslug_digit_limit]
+
+Core's split of `name-123` into slug and id, except that a trailing number of more than 4300 digits answers `(None, None)` instead of raising `ValueError`. The website menu runs it on the last segment of the requested URL while rendering the 404 page, so a 5000-digit id in a URL (`/my/site/x/page/99...9`) turned the 404 into a 500. Test: `test_05_unslug_of_thousands_of_digits_is_not_an_error`.
 
 ### `_has_dot_segment(path)` [@ANCHOR: hams_base:has_dot_segment]
 
@@ -243,3 +268,9 @@ character. Test: `tests/test_nul_in_request_params.py`.
 ### `mask_email(address)` [@ANCHOR: hams_base:log_mask_email]
 
 Masks an email address before it is written to a log line, so a log never holds a member's full address. Argument: `address`, an address or a `Name <address>` string (or nothing). It returns `j***@example.com` (the first character of the local part, three asterisks, then the domain), and `***` for an empty value or anything that is not an address. Pure, no database, never raises. Tests: `test_mask_email_keeps_first_letter_and_domain`.
+
+### `ir.http._pre_dispatch(rule, args)` [@ANCHOR: hams_base:slug_of_missing_record_is_404]
+
+A URL such as `/event/0` makes the model converter return an empty record, and http_routing's canonical-URL redirect then raises
+`ValueError: Cannot slug non-existent record`, a 500. That one error is answered as a 404, like any other missing id; every other
+`ValueError` still propagates. Test: `tests/test_slug_missing_record.py`.

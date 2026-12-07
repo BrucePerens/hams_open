@@ -2,7 +2,7 @@
 define Package/hams-node-report
   SECTION:=net
   CATEGORY:=Network
-  TITLE:=hams.com Net AREDN host and service reporter for hams-node
+  TITLE:=Hamlink AREDN host and service reporter for hams-node
   URL:=https://hams.com
   DEPENDS:=+hams-node-enroll +jsonfilter +uclient-fetch
   PKGARCH:=all

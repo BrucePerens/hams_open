@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Derived in part from mbelib (ISC, Copyright (C) 2010 mbelib Author); notice in NOTICE-mbelib.md.
 //! D-STAR's own AMBE variant: a 72-bit, 9-byte frame every 20ms (3600 total / 2400 speech / 1200
 //! FEC bps), an older and structurally different generation from the P25 half/full-rate codec in
 //! `super::tia_102_baba` (built from the published TIA-102.BABA text). DVSI has never published a spec for

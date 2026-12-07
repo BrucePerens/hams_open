@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: LGPL-3.0-or-later
+// SPDX-License-Identifier: AGPL-3.0-or-later
 //! Streaming fixed-point analysis front end: fixed-point sibling of
 //! [`crate::ambe::float::tia_102_baba::encoder::FrameAnalyzer`]. It buffers PCM, keeps the per-frame
 //! `E(P)` tables and the two-frame look-ahead, runs look-back/look-ahead tracking, the initial-pitch
@@ -300,10 +300,10 @@ impl Default for Encoder {
 mod tests {
     use super::*;
 
-    fn tone(period: f64, n: usize) -> Vec<i16> {
-        (0..n)
-            .map(|i| (3000.0 * (2.0 * std::f64::consts::PI * i as f64 / period).sin()) as i16)
-            .collect()
+    /// A periodic integer sawtooth (period 60 samples); the test only needs a pitched signal, and this module
+    /// carries no floating point even in tests.
+    fn tone(n: usize) -> Vec<i16> {
+        (0..n).map(|i| ((i % 60) as i16 - 30) * 100).collect()
     }
 
     /// Changing the centre offset after the analyzer has dropped old samples must not make a frame's centre fall
@@ -315,11 +315,11 @@ mod tests {
         for frames_before in 20..=70 {
             let mut analyzer = FrameAnalyzer::new();
             analyzer.set_center_offset(160);
-            analyzer.push_samples(&tone(60.0, 160 * frames_before));
+            analyzer.push_samples(&tone(160 * frames_before));
             while analyzer.next_analysis().is_some() {}
             trimmed_somewhere |= analyzer.trimmed > 0;
             analyzer.set_center_offset(-160);
-            analyzer.push_samples(&tone(60.0, 160 * 5));
+            analyzer.push_samples(&tone(160 * 5));
             analyzer.finish_input();
             while analyzer.next_analysis().is_some() {}
         }

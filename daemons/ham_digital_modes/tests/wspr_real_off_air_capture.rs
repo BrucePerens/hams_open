@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: LGPL-3.0-or-later
+// SPDX-License-Identifier: AGPL-3.0-or-later
 //! `WSPR_DECODE_IMPLEMENTATION_PLAN.md` step 6's real remaining half: not
 //! synthetic AWGN on a clean signal (already closed by `wspr_sync.rs`'s
 //! own `own_decoder_noise_ladder_matches_the_recorded_wsprd_reference_

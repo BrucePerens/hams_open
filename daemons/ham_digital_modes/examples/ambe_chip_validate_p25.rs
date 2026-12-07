@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: LGPL-3.0-or-later
+// SPDX-License-Identifier: AGPL-3.0-or-later
 //! Validates this crate's from-spec AMBE (P25 CAI, TIA-102.BABA-derived) encoder against a real
 //! DVSI AMBE3003 chip reachable over the LAN via AMBEServer3003 (see
 //! `docs/AMBE_CHIP_VALIDATION_FINDINGS.md` for the full writeup and how this harness is used).

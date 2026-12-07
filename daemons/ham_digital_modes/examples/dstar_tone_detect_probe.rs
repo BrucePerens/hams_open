@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: LGPL-3.0-or-later
+// SPDX-License-Identifier: AGPL-3.0-or-later
 #![allow(dead_code)]
 //! Chip tone-detection calibration for D-STAR (encode direction): feeds synthetic DTMF digits and single tones at
 //! several levels to the chip's encoder (whose `TD_ENABLE` tone detector is on by default) and prints, per stimulus,

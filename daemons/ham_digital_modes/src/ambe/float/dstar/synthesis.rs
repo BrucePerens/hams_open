@@ -1,4 +1,5 @@
-// SPDX-License-Identifier: LGPL-3.0-or-later
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Derived in part from mbelib (ISC, Copyright (C) 2010 mbelib Author); notice in NOTICE-mbelib.md.
 //! D-STAR bits-to-PCM decoding: `parse_frame` (FEC + de-whitening) -> `dequantize` -> the shared
 //! [`super::super::mbe_synthesis::MbeSynthesizer`]. Tone frames (DTMF / single tone) are recognized
 //! by `dequantize` and synthesized as sinusoids via [`ToneSynthesizer`].

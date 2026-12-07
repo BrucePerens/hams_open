@@ -131,6 +131,13 @@ class UserWebsitesOwnedMixin(models.AbstractModel):
             )
         )
 
+        # A context default_owner_user_id / default_user_websites_group_id fills what the values leave out after this check:
+        # count it as sent, so it is checked like any other value.
+        for vals in vals_list:
+            for field in ("owner_user_id", "user_websites_group_id"):
+                if field not in vals and f"default_{field}" in self.env.context:
+                    vals[field] = self.env.context[f"default_{field}"]
+
         # ADR 0078: O(1) Memory Mapping - Pre-fetch all group memberships to prevent N+1 lazy loading queries in the loop
         group_ids = {
             int(vals.get("user_websites_group_id"))

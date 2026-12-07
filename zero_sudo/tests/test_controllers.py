@@ -389,3 +389,16 @@ class TestZeroSudoControllers(RealTransactionCase):
                 [("user_id", "=", user.id), ("reason", "=", "service_account_blocked")], limit=1
             )
         )
+
+    def test_07_json_session_authenticate_refuses_non_text_and_nul_params_as_a_bad_request(self):
+        # Tests [@ANCHOR: zero_sudo:COMM_json_session_authenticate_interceptor]
+        """Public-endpoint fuzz 2026-12-03: a JSON list as `login` reached the SQL lookup as an ARRAY and failed inside
+        PostgreSQL (psycopg2 IndeterminateDatatype), a NUL byte in `login` was refused by the driver. Both are a
+        malformed request: a BadRequest answer naming no database error, never a server exception."""
+        for login in (["a", None, [[]]], {"a": 1}, 5, True, "a\x00b"):
+            with self.assertRaises(JsonRpcException, msg=repr(login)) as caught:
+                self.make_jsonrpc_request(
+                    "/web/session/authenticate",
+                    {"db": self.env.cr.dbname, "login": login, "password": "x"},
+                )
+            self.assertIn("BadRequest", str(caught.exception), repr(login))

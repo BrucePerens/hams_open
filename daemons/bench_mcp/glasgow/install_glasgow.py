@@ -87,7 +87,7 @@ def main(argv=None):
         else:
             with open(a.archive, "rb") as r:
                 copy_bounded(r, archive)
-    except SystemExit:
+    except (SystemExit, OSError):  # too large, or the network or the archive file failed: leave nothing half-made
         shutil.rmtree(dest, ignore_errors=True)
         raise
     got = sha256(archive)

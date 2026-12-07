@@ -1,6 +1,8 @@
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 //! End to end: ham client (integrity-only) -> ham_proxy -> TLS site. Also checks the wire is readable and an
 //! encrypting ham client is refused.
+mod common;
+use ham_proxy::callsign_cert::{station_connector, Station};
 use ham_proxy::{ham_acceptor, ham_connector, serve_one, site_connector};
 use openssl::ssl::{SslConnector, SslMethod, SslVersion};
 use std::io::{Read, Write};
@@ -196,6 +198,8 @@ fn binary_serves_a_request() {
     // Tests [@ANCHOR: ham_proxy_arg]
     let d = tmpdir("bin");
     let (c, k) = make_cert(d.path());
+    let srv = common::station_cert(d.path(), "srv", "W1GW");
+    let node = common::station_cert(d.path(), "node", "W1NODE");
     let site = start_site(&c, &k);
     let port = TcpListener::bind("127.0.0.1:0")
         .unwrap()
@@ -211,14 +215,16 @@ fn binary_serves_a_request() {
             &site.replace("127.0.0.1", "localhost"),
         ])
         .arg("--cert")
-        .arg(&c)
+        .arg(&srv.0)
         .arg("--key")
-        .arg(&k)
+        .arg(&srv.1)
+        .arg("--client-ca")
+        .arg(&node.0)
         .arg("--ca")
         .arg(&c)
         .spawn()
         .unwrap();
-    let cli = ham_connector(&c).unwrap();
+    let cli = station_connector(&srv.0, &Station::load(&node.0, &node.1).unwrap()).unwrap();
     let mut tcp = None;
     for _ in 0..50 {
         if let Ok(t) = TcpStream::connect(("127.0.0.1", port)) {

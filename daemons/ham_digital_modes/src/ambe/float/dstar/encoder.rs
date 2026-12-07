@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: LGPL-3.0-or-later
+// SPDX-License-Identifier: AGPL-3.0-or-later
 //! Streaming PCM-to-frame encoder for D-STAR's AMBE: shared pitch analysis
 //! ([`crate::ambe::float::tia_102_baba::encoder::FrameAnalyzer`]), voicing/amplitude analysis at the quantized pitch
 //! ([`crate::ambe::float::mbe_encode::analyze_at_pitch`]), then the inverse of this mode's dequantization chain

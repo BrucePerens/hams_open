@@ -107,6 +107,15 @@ class TestMissingRequiredParams(HamsHttpCase):
             response = self.url_open(route, allow_redirects=False)
             self.assertEqual(response.status_code, 400, route)
 
+    def test_a_number_of_more_than_4300_digits_in_the_path_is_a_400_not_a_500(self):
+        # Tests [@ANCHOR: hams_helpdesk:nul_byte_in_path]
+        self.authenticate("admin", "admin")
+        for route in ("/web/image/" + "9" * 5000, "/my/prompt/" + "9" * 5000, "/my/prompt/" + "1" * 4301):
+            response = self.url_open(route, allow_redirects=False)
+            self.assertEqual(response.status_code, 400, route[:30])
+        response = self.url_open("/web/image/" + "9" * 4300, allow_redirects=False)
+        self.assertLess(response.status_code, 500)
+
     def test_a_nul_inside_nested_values_is_found_and_clean_values_are_not(self):
         # Tests [@ANCHOR: hams_helpdesk:http_contains_nul]
         self.assertTrue(_contains_nul("a\x00b"))

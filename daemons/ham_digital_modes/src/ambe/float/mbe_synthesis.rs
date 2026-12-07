@@ -1,4 +1,5 @@
-// SPDX-License-Identifier: LGPL-3.0-or-later
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Derived in part from mbelib (ISC, Copyright (C) 2010 mbelib Author); notice in NOTICE-mbelib.md.
 //! Mode-independent MBE frame synthesis shared by D-STAR and AMBE+2 half-rate: turns one frame's
 //! already-dequantized `(w0, per-harmonic voicing, Ml)` into 20 ms of PCM by reusing
 //! [`super::tia_102_baba::synthesis::SynthesisState`] (spectral enhancement, V/UV and amplitude

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: LGPL-3.0-or-later
+// SPDX-License-Identifier: AGPL-3.0-or-later
 //! Falsification test for the Hamming-block hypothesis found by
 //! `p25_ratet27_hamming_block_convention_search.rs`: under convention (dibit_swap=true,
 //! reverse_bytes=true, lsb_first=false), wire bits {68, 92, 103, 127} all land in TIA_BLOCK 6 (a

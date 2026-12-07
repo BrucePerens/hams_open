@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: LGPL-3.0-or-later
+// SPDX-License-Identifier: AGPL-3.0-or-later
 //! Cross-validation helper for the TIA-102.BABA (P25 Phase 1 IMBE) float codec against an external decoder
 //! (mbelib, ISC licence; see `docs/references/tia_102_baba_cross_validation.md`).
 //!

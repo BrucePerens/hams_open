@@ -10,6 +10,8 @@ use std::net::Ipv6Addr;
 pub const IDLE_SECONDS: f64 = 600.0;
 /// A destination the directory did not know is not asked about again for this long.
 pub const REFUSED_SECONDS: f64 = 60.0;
+/// At most this many refusals are remembered; the oldest is forgotten first, so a flood of distinct addresses cannot grow the table.
+const MAX_REFUSED: usize = 4096;
 
 /// Kind of link the table works on.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -81,7 +83,11 @@ impl<W: Wg, L: FnMut(Ipv6Addr) -> Option<Record>> PeerTable<W, L> {
         let record = match (self.lookup)(destination) {
             Some(r) if r.prefix60.contains(destination) => r,
             _ => {
-                self.refused.retain(|r| r.0 != destination);
+                self.refused
+                    .retain(|r| r.0 != destination && now - r.1 < REFUSED_SECONDS);
+                if self.refused.len() >= MAX_REFUSED {
+                    self.refused.remove(0);
+                }
                 self.refused.push((destination, now));
                 return Ok(None);
             }
