@@ -184,6 +184,37 @@ mod tests {
         assert!(!String::from_utf8_lossy(&crate::request_identity(&head)).contains("secret"));
     }
 
+    /// A peer that sends one byte per read, as a ham-side client can with one byte per TLS record.
+    struct OneByte(Vec<u8>, usize);
+    impl Read for OneByte {
+        fn read(&mut self, b: &mut [u8]) -> std::io::Result<usize> {
+            let Some(&c) = self.0.get(self.1) else {
+                return Ok(0);
+            };
+            b[0] = c;
+            self.1 += 1;
+            Ok(1)
+        }
+    }
+
+    #[test]
+    fn a_head_sent_one_byte_at_a_time_costs_work_in_proportion_to_its_size() {
+        // Tests [@ANCHOR: ham_proxy_read_head]
+        // Looking for the blank line again from the start of the head on every read made this quadratic: about ten seconds of CPU
+        // for one 64 KiB head sent a byte at a time.
+        let head = vec![b'A'; crate::MAX_HEAD + 10];
+        let t = std::time::Instant::now();
+        assert!(read_request(&mut OneByte(head, 0)).is_err());
+        assert!(
+            t.elapsed() < std::time::Duration::from_secs(2),
+            "{:?}",
+            t.elapsed()
+        );
+        let ok = b"GET / HTTP/1.1\r\nHost: a\r\n\r\nrest".to_vec();
+        let (h, rest) = read_request(&mut OneByte(ok, 0)).unwrap();
+        assert!(h.ends_with(b"\r\n\r\n") && rest.is_empty());
+    }
+
     #[test]
     fn content_length_and_chunked_bodies_are_read_and_the_cap_holds() {
         // Tests [@ANCHOR: ham_proxy_body_read]
