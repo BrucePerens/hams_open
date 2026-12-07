@@ -616,8 +616,8 @@ class DaemonKeyRegistry(models.Model):
                 # database changes (the old key is restored) without touching the daemons that already succeeded.
                 with self.env.cr.savepoint():
                     reg.with_company(reg.company_id.id)._rotate_key_and_write_file(pre_fetched_keys=pre_fetched_keys)
-            except (UserError, ValidationError, AccessError, OSError) as e:
-                _logger.error("Failed to provision key for daemon %s: %s", reg.name, e)
+            except Exception as e:  # audit-ignore-catch-all: every registry is attempted, whatever one of them raises
+                _logger.exception("Failed to provision key for daemon %s: %s", reg.name, e)
                 failures.append(reg.name)
 
         if failures:
