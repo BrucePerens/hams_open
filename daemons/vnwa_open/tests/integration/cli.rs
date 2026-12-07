@@ -2,8 +2,7 @@
 //! The `vnwa_open` command line, run as the built binary: exit codes and output of its commands that need no unit.
 use std::process::Command;
 
-#[path = "../src/testdir.rs"]
-mod testdir;
+use crate::testdir;
 
 fn run(args: &[&str]) -> std::process::Output {
     Command::new(env!("CARGO_BIN_EXE_vnwa_open"))

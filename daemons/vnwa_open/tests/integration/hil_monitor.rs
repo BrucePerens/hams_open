@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-//! Hardware test (dev box, unit on the bus): `cargo test --test hil_monitor -- --ignored`.
+//! Hardware test (dev box, unit on the bus): `cargo test --test integration hil_monitor:: -- --ignored`.
 use vnwa_open::usb::Vnwa;
 
 // Tests [@ANCHOR: vnwa_open_temperature]
