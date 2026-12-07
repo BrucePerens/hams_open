@@ -542,6 +542,17 @@ publish checkbox. It posts to `/my/site/<slug>/page/save`. It shows the messages
 `too_long` and `not_editable`; a page built with the website builder's advanced blocks cannot be edited here and the form is
 replaced by a notice. The blog post form is the same pattern (`UX_BLOG_POST_EDIT_FORM`). Tested in `tests/test_owner_site.py`.
 
+### Blog post thumbnail: `UX_BLOG_THUMBNAIL` [@ANCHOR: user_websites:UX_BLOG_THUMBNAIL]
+
+The post edit form has a Thumbnail section: leave as it is, no thumbnail, one of the pictures already in the saved post (a radio per
+`/web/image/<id>` picture of the stored body), or an uploaded picture. `_thumbnail_from_form` [@ANCHOR: user_websites:blog_post_thumbnail_from_form]
+takes the uploaded file and the radio value and returns `(value, ok)`: an upload (at most 2 MB, JPEG, PNG, GIF or WebP, re-encoded and
+stripped of metadata like every member picture) wins; `none` removes the thumbnail; a picture address is used only when it is one of the
+pictures of the post's stored, sanitized body (anything else changes nothing); a picture that cannot be read gives `ok` False and the
+form comes back with the reason, nothing saved. The result is stored in `blog.post.thumbnail` (an Image field, at most 320 by 320). A post
+with no thumbnail shows none: lists look as before. The member blog index and the website blog index show a small thumbnail beside a
+post that has one. Tested in `tests/test_blog_thumbnail.py`.
+
 ### Headline editor: `UX_HEADLINE_EDITOR` [@ANCHOR: user_websites:UX_HEADLINE_EDITOR]
 
 A blog post's title, and a news story's headline, can carry bold and italic. The template `user_websites.headline_editor` takes

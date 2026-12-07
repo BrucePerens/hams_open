@@ -8,6 +8,7 @@ from . import test_audit_edge_cases
 from . import test_blog_limits
 from . import test_blog_name_unique
 from . import test_blog_no_cover
+from . import test_blog_thumbnail
 from . import test_blog_rich_headline
 from . import test_blog_post_no_website_request
 from . import test_cache_coherence

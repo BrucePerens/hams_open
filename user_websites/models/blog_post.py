@@ -21,6 +21,11 @@ class BlogPost(models.Model):
     name = fields.Char(string="Name", default=lambda self: self._description)
     _inherit = ["blog.post", "user_websites.owned.mixin"]
 
+    thumbnail = fields.Image(
+        string="Thumbnail", max_width=320, max_height=320, copy=False,
+        help="The small picture the author chose for the post's place in lists. Unset: lists show none (news posts fall back to their automatic link thumbnail).",
+    )
+
     name_html = fields.Html(
         string="Headline with bold and italic", sanitize=False, copy=False,
         help="The title with bold and italic, written only through _headline_vals. Unset when the title is plain.",
@@ -316,6 +321,7 @@ class BlogPost(models.Model):
         ):
             allowed = {
                 "name",
+                "thumbnail",
                 "name_html",
                 "content",
                 "is_published",
@@ -416,6 +422,7 @@ class BlogPost(models.Model):
         ):
             allowed = {
                 "name",
+                "thumbnail",
                 "name_html",
                 "content",
                 "is_published",
