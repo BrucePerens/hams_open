@@ -184,6 +184,47 @@ mod tests {
         assert!(!String::from_utf8_lossy(&crate::request_identity(&head)).contains("secret"));
     }
 
+    /// A peer that sends one byte per read, as a ham-side client can with one byte per TLS record.
+    struct OneByte(Vec<u8>, usize);
+    impl Read for OneByte {
+        fn read(&mut self, b: &mut [u8]) -> std::io::Result<usize> {
+            let Some(&c) = self.0.get(self.1) else {
+                return Ok(0);
+            };
+            b[0] = c;
+            self.1 += 1;
+            Ok(1)
+        }
+    }
+    impl Write for OneByte {
+        fn write(&mut self, b: &[u8]) -> std::io::Result<usize> {
+            Ok(b.len())
+        }
+        fn flush(&mut self) -> std::io::Result<()> {
+            Ok(())
+        }
+    }
+
+    #[test]
+    fn a_chunked_body_sent_a_byte_at_a_time_is_decoded_once_not_on_every_read() {
+        // Tests [@ANCHOR: ham_proxy_body_read]
+        // Decoding the whole buffer again after each read made this quadratic: a 1 MiB body of one-byte chunks never finished.
+        let mut body = b"1\r\na\r\n".repeat(10_000);
+        body.extend_from_slice(b"0\r\n\r\n");
+        let head = format!("{H}Transfer-Encoding: chunked\r\n\r\n");
+        let t = std::time::Instant::now();
+        let got = read_body(&mut OneByte(body, 0), &head, vec![]).unwrap();
+        assert_eq!(got.unwrap(), vec![b'a'; 10_000]);
+        assert!(
+            t.elapsed() < std::time::Duration::from_secs(2),
+            "{:?}",
+            t.elapsed()
+        );
+        // The same stream cut off before its last chunk is an error, not a wait.
+        let cut = b"1\r\na\r\n".repeat(1000);
+        assert!(read_body(&mut OneByte(cut, 0), &head, vec![]).is_err());
+    }
+
     #[test]
     fn content_length_and_chunked_bodies_are_read_and_the_cap_holds() {
         // Tests [@ANCHOR: ham_proxy_body_read]
