@@ -141,7 +141,7 @@ impl DeprecationList {
             "full" if seq >= self.seq => (true, 0, entries_of(doc.get("entries"))),
             "delta" => {
                 let from = doc.get("from")?.as_u64()?;
-                if from != self.seq || seq < from {
+                if from != self.seq || seq <= from {
                     return None;
                 }
                 let removes: Vec<&str> = doc
