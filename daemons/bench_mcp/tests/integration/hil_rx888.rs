@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //! Hardware-in-the-loop check for the rx888 module: the OWNER runs it, on the real instrument, and only the READ tools.
 //! Ignored by default. Run with
-//! `BENCH_MCP_CONFIG=<your config with an "rx888" instrument> cargo test --test hil_rx888 -- --ignored --nocapture`.
+//! `BENCH_MCP_CONFIG=<your config with an "rx888" instrument> cargo test --test integration hil_rx888:: -- --ignored --nocapture`.
 //!
 //! The RX-888 must be booted (bench_rx888_boot) and no other radiod may use the configured groups.
 //! Everything here is receive only. The radiod this test starts is stopped at the end.

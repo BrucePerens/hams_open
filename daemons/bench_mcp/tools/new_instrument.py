@@ -73,7 +73,7 @@ def main(argv):
         )
     table = names(word)
     pages = ROOT / "manual/tools"
-    hil = ROOT / "tests/hil_example.rs"
+    hil = ROOT / "tests/integration/hil_example.rs"
     new_pages = [pages / renamed(p.name, table) for p in sorted(pages.glob("bench_example_*.md"))]
     for dst in [d for _, d in plan(word)] + new_pages + [ROOT / f"tests/hil_{word}.rs"]:
         if dst.exists():

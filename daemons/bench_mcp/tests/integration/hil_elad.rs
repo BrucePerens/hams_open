@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //! Hardware-in-the-loop check for an instrument module: the OWNER runs it, on the real instrument, and only the READ tools.
 //! Ignored by default. Run with
-//! `BENCH_MCP_CONFIG=<your config with an "elad" instrument> cargo test --test hil_elad -- --ignored --nocapture`.
+//! `BENCH_MCP_CONFIG=<your config with an "elad" instrument> cargo test --test integration hil_elad:: -- --ignored --nocapture`.
 //!
 //! Rules for this file in a real module: read-only calls first (identity, status); never call a tool that radiates,
 //! drives or actuates without an `ARE_YOU_SURE_*` environment variable set by the owner for that one run; leave the

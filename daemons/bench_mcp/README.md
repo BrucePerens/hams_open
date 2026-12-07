@@ -278,7 +278,7 @@ Checks this crate makes for the manual (anchors):
 
 ## Tests
 
-`BENCH_MCP_RTLSDR_CONFIG=<file> cargo test --test hil -- --ignored rtlsdr` opens the RTL-SDR dongle (an `rtlsdr` entry named "rtl"), captures the NOAA (National Oceanic and Atmospheric Administration) weather radio channels at 162.4 to 162.55 MHz and checks for a carrier over the noise floor (FM broadcast as the fallback); nothing is transmitted.
+`BENCH_MCP_RTLSDR_CONFIG=<file> cargo test --test integration hil:: -- --ignored rtlsdr` opens the RTL-SDR dongle (an `rtlsdr` entry named "rtl"), captures the NOAA (National Oceanic and Atmospheric Administration) weather radio channels at 162.4 to 162.55 MHz and checks for a carrier over the noise floor (FM broadcast as the fallback); nothing is transmitted.
 
 `cargo test` runs the pure checks. `BENCH_MCP_CONFIG=<file> cargo test -- --ignored` needs the real
 instruments: it starts the server binary, does the MCP handshake and calls tools; it never switches
@@ -355,7 +355,7 @@ Registration, tiers, the volume cap, quiet hours and the reserved VNWA codecs ar
 * `wpctl get-volume` output parses.
 * WAV, tones, level statistics and the tone-heard decision are tested on synthetic recordings.
 * The volume limits, the restoring volume guard and the managed capture directory.
-* `tests/hil_audio.rs` (ignored by default) runs record, play, loopback and volume tools against the real PipeWire through a silent virtual sink and source.
+* `tests/integration/hil_audio.rs` (ignored by default) runs record, play, loopback and volume tools against the real PipeWire through a silent virtual sink and source.
 * Sound events (beeps, clicks, quiet rooms), Morse decoding, the verification judgment, and the verify and events tools end to end on a virtual sink.
 * A stream aimed at a missing node fails instead of falling back to the default device (which could be a reserved one).
 * Speech: engine choice, voice list from a recording of `espeak-ng --voices`, command lines with the text on stdin; speaking to a WAV file and to a virtual output.
@@ -402,7 +402,7 @@ Registration, tiers, the volume cap, quiet hours and the reserved VNWA codecs ar
 
 ## Template instrument (`example` driver)
 
-`src/example/` is a working skeleton for adding an instrument: an imaginary SCPI signal source with four tools (`bench_example_status`, `bench_example_measure`, `bench_example_safe_state`, `bench_example_pulse`), its manual pages, a recorded-session fixture, a fake device for the tests and an ignored hardware check (`tests/hil_example.rs`). It is listed only when the config has an entry such as `{"driver": "example", "tier": "read_config", "host": "192.0.2.10", "port": 5025, "max_level_v": 1.0, "max_pulse_s": 2.0}`; no real instrument answers to it. `python3 tools/new_instrument.py <name>` copies it as the start of a new driver. The checks in `src/checklist.rs` (a page for every tool, the standard instrument pages, `dry_run` on every new `full` tool, anchors that pair up, no addresses or credentials in fixtures and pages) run with `cargo test`.
+`src/example/` is a working skeleton for adding an instrument: an imaginary SCPI signal source with four tools (`bench_example_status`, `bench_example_measure`, `bench_example_safe_state`, `bench_example_pulse`), its manual pages, a recorded-session fixture, a fake device for the tests and an ignored hardware check (`tests/integration/hil_example.rs`). It is listed only when the config has an entry such as `{"driver": "example", "tier": "read_config", "host": "192.0.2.10", "port": 5025, "max_level_v": 1.0, "max_pulse_s": 2.0}`; no real instrument answers to it. `python3 tools/new_instrument.py <name>` copies it as the start of a new driver. The checks in `src/checklist.rs` (a page for every tool, the standard instrument pages, `dry_run` on every new `full` tool, anchors that pair up, no addresses or credentials in fixtures and pages) run with `cargo test`.
 
 Checks this crate makes for the template instrument (anchors):
 
@@ -415,7 +415,7 @@ Checks this crate makes for the template instrument (anchors):
 * A pulse needs `confirm`, honours `dry_run`, and ends with the output off and verified off.
 * The safe state is verified by reading it back, and a failure says what to do by hand.
 * The VNWA power-cycle hook is the hub module's one implementation, installed on the VNA.
-* `bench_vna_spectrum` captures a spectrum and `bench_vna_generator_off` stops a running modulation (anchor `bench_vna_modulation_stop`); both are exercised on real hardware by `tests/hil.rs` (ignored by default).
+* `bench_vna_spectrum` captures a spectrum and `bench_vna_generator_off` stops a running modulation (anchor `bench_vna_modulation_stop`); both are exercised on real hardware by `tests/integration/hil.rs` (ignored by default).
 * `bench_vna_time_domain` transforms a stored sweep CSV (impulse or step, windows, optional time gate) on the host, without the unit, and reads only a `.csv` in the output directory.
 * The scope's channel math and cursors are computed on the host from the waveform memory (one frozen frame for the two channels), its acquisition, channel and display settings are read back after being set, and `bench_measure` can repeat a reading for statistics.
 * A sound node reserved by its USB topology (the VNWA codecs, found by bus path as well as by id) is refused as a target.
@@ -436,7 +436,7 @@ A Siglent **SSA3000X** spectrum analyzer (written against an SSA3021X, firmware 
 | `bench_sa_tg_normalize` | read_config | the through: TG cabled to the RF input, sweep with the TG on, store as the 0 dB reference (memory and a CSV with its settings) |
 | `bench_sa_tg_s21` | read_config | scalar S21 sweep between the TG output and the RF input, relative to a stored or file reference, else to the TG level |
 
-Every setting a tool asks for is read back from the unit and compared; a value the unit changed (a clamped range, a reference level moved by the coupled attenuator) is an error, not a silent substitute. An address that does not answer `*IDN?` as an `SSA3...` is sent nothing else. Queries are repeated (3 tries, 5 s); commands that change the instrument are never repeated blind. Fixtures: `tests/sa_fixtures/status.txt` (a scrubbed recorded session) and the simulator in `src/sa/testkit.rs`, both served on a local TCP socket so the production `Link::tcp` path is the one tested. `tests/hil_sa.rs` (`--ignored`) talks to the real unit and leaves the generator off.
+Every setting a tool asks for is read back from the unit and compared; a value the unit changed (a clamped range, a reference level moved by the coupled attenuator) is an error, not a silent substitute. An address that does not answer `*IDN?` as an `SSA3...` is sent nothing else. Queries are repeated (3 tries, 5 s); commands that change the instrument are never repeated blind. Fixtures: `tests/sa_fixtures/status.txt` (a scrubbed recorded session) and the simulator in `src/sa/testkit.rs`, both served on a local TCP socket so the production `Link::tcp` path is the one tested. `tests/integration/hil_sa.rs` (`--ignored`) talks to the real unit and leaves the generator off.
 
 ### Anchor reference (ADR 0113)
 
@@ -805,7 +805,7 @@ The RX-888 MkII (Cypress FX3, 16-bit direct-sampling ADC, 0 to 30 MHz at 64.8 Ms
 - an 8192-bin spectrum with the floor at -122.7 dB per 5.9 kHz noise bandwidth;
 - I/Q and audio captures with 0 lost.
 
-The hardware check is `tests/hil_rx888.rs` (`--ignored`). A real-signal check is still owed.
+The hardware check is `tests/integration/hil_rx888.rs` (`--ignored`). A real-signal check is still owed.
 
 ### RX-888 anchor reference (ADR 0113)
 
@@ -1171,7 +1171,7 @@ Link::scope_state(host: &str, ports: &[u16]) -> String
 
 ## ELAD receivers (`elad` driver)
 
-`src/elad/` drives an ELAD FDM-S2, FDM-DUO or FDM-S1 directly over USB through the `elad_usb` crate (`daemons/elad_usb`, AGPL, no vendor library). It is receive only, so none of its five tools is tier `full`. Manual: `instruments/elad`. An example entry: `{"driver": "elad", "tier": "read_config", "capture_dir": "/var/tmp/bench_elad", "fpga_loaded": false, "max_capture_s": 5}`. Verified on an FDM-S2 (USB firmware 3.0, hardware 1.3) on 2026-11-08 for discovery, descriptors, firmware, hardware version and EEPROM calibration; I/Q streamed from the real unit on 2026-11-10 at 768 kS/s (capture, level and spectrum tools: exact requested sample count, no bulk timeouts, non-zero data, no antenna known to be attached), after ELAD's own loader (`elad-firmware-2.0-intel + 3`, run by the owner; the loader is neither included nor run by this project) programmed the FPGA for that rate; set `"fpga_loaded": true` only after loading it yourself, and ask for the rate the loader was given. The printed `measured_rate_hz` includes start-up time and reads 10 to 15 % low. The streaming tools are tested against a fake unit that replays the recorded control replies and serves a synthetic tone; the hardware check is `tests/hil_elad.rs` (`--ignored`).
+`src/elad/` drives an ELAD FDM-S2, FDM-DUO or FDM-S1 directly over USB through the `elad_usb` crate (`daemons/elad_usb`, AGPL, no vendor library). It is receive only, so none of its five tools is tier `full`. Manual: `instruments/elad`. An example entry: `{"driver": "elad", "tier": "read_config", "capture_dir": "/var/tmp/bench_elad", "fpga_loaded": false, "max_capture_s": 5}`. Verified on an FDM-S2 (USB firmware 3.0, hardware 1.3) on 2026-11-08 for discovery, descriptors, firmware, hardware version and EEPROM calibration; I/Q streamed from the real unit on 2026-11-10 at 768 kS/s (capture, level and spectrum tools: exact requested sample count, no bulk timeouts, non-zero data, no antenna known to be attached), after ELAD's own loader (`elad-firmware-2.0-intel + 3`, run by the owner; the loader is neither included nor run by this project) programmed the FPGA for that rate; set `"fpga_loaded": true` only after loading it yourself, and ask for the rate the loader was given. The printed `measured_rate_hz` includes start-up time and reads 10 to 15 % low. The streaming tools are tested against a fake unit that replays the recorded control replies and serves a synthetic tone; the hardware check is `tests/integration/hil_elad.rs` (`--ignored`).
 
 * The config takes `capture_dir`, `fpga_loaded` and `max_capture_s` and refuses bad values.
 * Tools are dispatched by tier and instrument name.
@@ -1197,7 +1197,7 @@ Link::scope_state(host: &str, ports: &[u16]) -> String
 * Starting the stream refuses an undeclared FPGA image before anything is sent.
 * Reading a started stream until a sample count or a deadline.
 * Taking the single-owner lock for a receiver; a refusal names the holder (the relay or another call).
-* The real bus opens a receiver only after taking its lock; exercised by the hardware run in `tests/hil_elad.rs`, not by `cargo test`.
+* The real bus opens a receiver only after taking its lock; exercised by the hardware run in `tests/integration/hil_elad.rs`, not by `cargo test`.
 * A radio over a transport that holds the lock until the radio is dropped.
 * The common summary of every streaming tool: samples, measured rate, timeouts, RMS, peak, DC and clipping.
 * An acquisition refuses an undeclared FPGA image before streaming, always stops the stream, and reports silence as a missing FPGA image.

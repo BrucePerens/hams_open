@@ -1,15 +1,14 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //! Audio tools against the real PipeWire, without a sound in the room: a `pw-loopback` process makes a virtual sink whose output
 //! is a virtual source, and the tools play into the sink and record from the source. Ignored by default (needs PipeWire for the
-//! current user); run with `cargo test --test hil_audio -- --ignored --test-threads=1`.
+//! current user); run with `cargo test --test integration hil_audio:: -- --ignored --test-threads=1`.
 
 use std::io::{BufRead, BufReader, Write};
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
 
 #[allow(dead_code)]
-#[path = "../src/testdir.rs"]
-mod testdir;
+use crate::testdir;
 
 const INIT: &str = r#"{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"hil","version":"1"}}}"#;
 const INITIALIZED: &str = r#"{"jsonrpc":"2.0","method":"notifications/initialized"}"#;

@@ -9,7 +9,7 @@ verified: code only, 2026-10-29
 
 ## The scope (SCPI over the LAN): the simplest real pattern
 
-`src/scope.rs` (functions that take a `&mut Link`), `src/link.rs` (line link with timeouts and `#9` blocks), the `siglent_sds` arm of `config::parse`, tool specs in the `TOOLS` table of `src/main.rs`. Tests: `fake_scope` in `src/scope.rs` serves SCPI on a local socket. Pages: `manual/instruments/scope/*` and `manual/tools/bench_screenshot.md` and friends. Hardware test: `tests/hil.rs`. Newer modules own their tool list instead of using `TOOLS` (copy that).
+`src/scope.rs` (functions that take a `&mut Link`), `src/link.rs` (line link with timeouts and `#9` blocks), the `siglent_sds` arm of `config::parse`, tool specs in the `TOOLS` table of `src/main.rs`. Tests: `fake_scope` in `src/scope.rs` serves SCPI on a local socket. Pages: `manual/instruments/scope/*` and `manual/tools/bench_screenshot.md` and friends. Hardware test: `tests/integration/hil.rs`. Newer modules own their tool list instead of using `TOOLS` (copy that).
 
 ## The VNA (clean-room protocol work)
 
