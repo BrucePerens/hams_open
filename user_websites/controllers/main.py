@@ -978,8 +978,16 @@ class UserWebsitesController(http.Controller):
                 blog_vals["user_websites_group_id"] = profile_group.id
             blog = env_svc["blog.blog"].create(blog_vals)
 
+        # A live title is unique per owner, and a fresh post keeps this placeholder until it is edited: a second
+        # click (or a second tab) must get "New Post (2)", not a database error.
+        title, number = "New Post", 1
+        while env_svc["blog.post"].with_context(active_test=False).search_count(
+            blog_domain + [("name", "=", title), ("deleted_by_owner", "=", False)]
+        ):
+            number += 1
+            title = f"New Post ({number})"
         create_vals = {
-            "name": "New Post",
+            "name": title,
             "blog_id": blog.id,
             "website_id": blog.website_id.id,
         }
