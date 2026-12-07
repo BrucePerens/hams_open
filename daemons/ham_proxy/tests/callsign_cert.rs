@@ -234,3 +234,34 @@ fn a_pinned_ham_server_must_also_carry_a_callsign() {
         assert_eq!(r.is_ok(), accepted, "{name}");
     }
 }
+
+/// The vectors both copies of the ham-only callsign rule are held to: (name, policy .2.N, callsign, admitted).
+/// The same table is in hams_com `daemons/hams_local_relay/src/member_identity_tests.rs`
+/// (`the_callsign_rule_vectors_match_the_proxy`); keep the two identical. Only the licensed profile is listed: this check also
+/// admits a station (.2.1) certificate, the relay check is for member identities.
+const HAM_ONLY_VECTORS: [(&str, Option<u8>, Option<&str>, bool); 8] = [
+    ("licensed", Some(2), Some("K6BP"), true),
+    ("listener", Some(3), None, false),
+    ("listener_with_call", Some(3), Some("K6BP"), false),
+    ("licensed_no_call", Some(2), None, false),
+    ("no_policy", None, Some("K6BP"), false),
+    ("not_a_call", Some(2), Some("not a call"), false),
+    ("digits_only", Some(2), Some("12345"), false),
+    ("letters_only", Some(2), Some("ABCDE"), false),
+];
+
+#[test]
+fn the_callsign_rule_vectors_match_the_relay() {
+    // Tests [@ANCHOR: ham_proxy_require_callsign_cert]
+    let d = scratch("vectors");
+    let ca = make_ca(&d.0);
+    for (name, policy, call, admitted) in HAM_ONLY_VECTORS {
+        let oid = policy.map(|n| format!("1.3.6.1.4.1.66926.2.{n}"));
+        let c = make_leaf(&d.0, &ca, name, oid.as_deref(), call);
+        assert_eq!(
+            require_callsign_cert(&cert(&c.0)).is_ok(),
+            admitted,
+            "{name}"
+        );
+    }
+}
