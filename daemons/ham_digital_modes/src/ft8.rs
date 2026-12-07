@@ -215,6 +215,7 @@ fn gfsk_pulse(t_over_symbol_period: f64, symbol_period_s: f64) -> f64 {
 ///
 /// `None` unless `sample_rate` is within `WAVEFORM_RATE_RANGE` (the output is
 /// allocated in proportion to it).
+// [@ANCHOR: synthesize_waveform]
 pub fn synthesize_waveform(
     tones: &[u8; FT8_NN],
     sample_rate: u32,
@@ -341,7 +342,7 @@ fn polar_with_pulse(
 #[cfg(test)]
 mod tests {
 
-    /// [@ANCHOR: synthesize_waveform] rejects a sample rate that would size the output without bound.
+    // Tests [@ANCHOR: synthesize_waveform]
     #[test]
     fn waveform_synthesis_rejects_out_of_range_sample_rates() {
         let tones = encode_message("CQ K1ABC FN42").unwrap();
