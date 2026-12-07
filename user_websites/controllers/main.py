@@ -1103,7 +1103,7 @@ class UserWebsitesController(http.Controller):
         if match and f'src="{choice}"' in sanitize_member_html(post.content)[0]:
             env_svc = request.env["zero_sudo.security.utils"]._get_service_env("user_websites.user_websites_service_account")
             attachment = env_svc["ir.attachment"].browse(int(match.group(1))).exists()
-            if attachment and attachment.datas and (attachment.mimetype or "").startswith("image/") and attachment.mimetype != "image/svg+xml":
+            if attachment and attachment.public and attachment.datas and (attachment.mimetype or "").startswith("image/") and attachment.mimetype != "image/svg+xml":
                 return attachment.datas, True
             return None, False
         return None, True

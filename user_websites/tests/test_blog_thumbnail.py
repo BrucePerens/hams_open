@@ -55,6 +55,18 @@ class TestBlogThumbnail(HamsHttpCase):
         save(thumb_choice="/web/image/999999999")  # not in the post: ignored
         post.invalidate_recordset()
         self.assertEqual(post.thumbnail, first)
+        # A private attachment named in the body is not copied into the public thumbnail.
+        private = self.env["ir.attachment"].create(
+            {"name": "private.png", "datas": base64.b64encode(_png("black")), "mimetype": "image/png", "public": False, "res_model": "res.users", "res_id": owner.id}
+        )
+        private_src = f"/web/image/{private.id}"
+        post.content = f'<p>x</p><p><img src="{src}"/><img src="{private_src}"/></p>'
+        self.env.flush_all()
+        save(thumb_choice=private_src)
+        post.invalidate_recordset()
+        self.assertEqual(post.thumbnail, first, "a private attachment is never copied")
+        post.content = f'<p>x</p><p><img src="{src}"/></p>'
+        self.env.flush_all()
         save(files={"thumbnail": ("t.png", _png("green"), "image/png")})
         post.invalidate_recordset()
         self.assertNotEqual(post.thumbnail, first)
