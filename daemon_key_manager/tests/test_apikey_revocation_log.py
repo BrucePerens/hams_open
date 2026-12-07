@@ -52,6 +52,26 @@ class TestApikeyRevocationLog(RealTransactionCase):
             row.write({"key_name": "x"})
         self.assertTrue(row.exists())
 
+    # Tests [@ANCHOR: daemon_key_manager:apikey_revocation_log_hook]
+    def test_source_ignores_caller_context(self):
+        manager = self.env.ref("daemon_key_manager.user_daemon_key_manager_service")
+        service = self.env["res.users"].create(
+            {"name": "Revoke Ctx Service", "login": "revoke_ctx_service", "is_service_account": True}
+        )
+        registry = self.env["daemon.key.registry"].with_user(manager)
+        registry.register_daemon(DAEMON_NAME, service.login, KEY_FILE)
+        self.addCleanup(self._rm_key_file)
+        self.env.cr.execute(
+            "SELECT id FROM res_users_apikeys WHERE user_id = %s AND name = %s",
+            (service.id, f"{DAEMON_NAME}_key"),
+        )
+        key_id = self.env.cr.fetchone()[0]
+
+        registry.with_context(apikey_revoke_source="automatic").unregister_daemon(DAEMON_NAME)
+
+        row = self.env["apikey.revocation.log"].with_user(manager).search([("key_id", "=", key_id)])
+        self.assertEqual(row.source, "admin")
+
     def _rm_key_file(self):
         if os.path.lexists(KEY_FILE):
             os.remove(KEY_FILE)
