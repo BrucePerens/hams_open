@@ -72,6 +72,10 @@ In containerized/orchestrated environments:
 * **Behavior**: Deletes the row, which revokes the API keys named `<daemon_name>_key` of its service account (the name `_rotate_key_and_write_file` gives them; see `unlink` below), in the caller's transaction (nothing commits). Idempotent. It leaves the service account and the key file on disk: the registry never deletes a file once its row is gone, so an operator removes it. Runs as the key manager's service account (`user_daemon_key_manager_service`), not as the superuser. Not asynchronous, takes no lock, and does not rotate any other row.
 * **Tests**: `tests/test_unregister_daemon.py` (a manager removes the row and the key, a second call removes nothing, a service account is refused).
 
+#### `write()` [@ANCHOR: daemon_key_manager:registry_rename_keeps_keys]
+* **Behavior**: Renaming a row renames the API keys it minted (`<old name>_key` of its service account) to `<new name>_key`, because rotation, `unregister_daemon` and deletion find a row's keys by that name. Without it the old key kept its old name, was never found again and stayed valid until it expired. The key itself is unchanged, so the daemon keeps working.
+* **Tests**: `tests/test_registry_rename.py`.
+
 #### `unlink()` [@ANCHOR: daemon_key_manager:registry_unlink_revokes_keys]
 * **Behavior**: Deleting a registry row (from the list or form view, or `unregister_daemon`) first revokes the `<name>_key` keys of its service account, so a key never outlives the row that would rotate it. Each revocation is logged like any other. A row deleted by raw SQL or by deleting its service account is not covered.
 * **Tests**: `tests/test_unregister_daemon.py` (`test_deleting_the_row_directly_revokes_its_key`).
