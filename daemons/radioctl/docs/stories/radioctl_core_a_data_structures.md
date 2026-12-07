@@ -711,7 +711,7 @@ The power meter points of one band of a rig rated differently per band: `max_hz`
 
 **Functions that touch it.** `note_written` (src/rig.rs:1669).
 
-**See also:** test `the_request_is_the_engines_own_civ_frequency_read (tests/baud_probe.rs)`.
+**See also:** test `the_request_is_the_engines_own_civ_frequency_read (tests/integration/baud_probe.rs)`.
 
 ### `Request` [@ANCHOR: radioctl:radioctl_core_engine_request]
 
@@ -728,7 +728,7 @@ The power meter points of one band of a rig rated differently per band: `max_hz`
 
 **Functions that touch it.** `read_request` (src/baud_probe.rs:66), `encode` (src/engine.rs:77), `link_restored` (src/engine.rs:99), `open_requests` (src/engine.rs:108), `encode` (src/engine.rs:122), `link_restored` (src/engine.rs:140), `open_requests` (src/engine.rs:146), `encode` (src/engine.rs:162).
 
-**See also:** test `the_request_is_the_engines_own_civ_frequency_read (tests/baud_probe.rs)`.
+**See also:** test `the_request_is_the_engines_own_civ_frequency_read (tests/integration/baud_probe.rs)`.
 
 ### `LineStep` [@ANCHOR: radioctl:radioctl_core_engine_line_step]
 
@@ -746,7 +746,7 @@ The power meter points of one band of a rig rated differently per band: `max_hz`
 
 **Functions that touch it.** `encode_lines` (src/engine.rs:88), `encode_lines` (src/engine.rs:134).
 
-**See also:** test `a_vendor_descriptions_seven_even_two_line_reaches_the_port (tests/transports.rs)`.
+**See also:** test `a_vendor_descriptions_seven_even_two_line_reaches_the_port (tests/integration/transports.rs)`.
 
 ### `Inbound` [@ANCHOR: radioctl:radioctl_core_engine_inbound]
 
@@ -765,7 +765,7 @@ The power meter points of one band of a rig rated differently per band: `max_hz`
 
 **Serialized form.** No serde derive; it is an in-memory type, and any byte layout is written by hand in the functions that use it.
 
-**Functions that touch it.** `feed` (src/engine.rs:80), `feed` (src/engine.rs:128), `feed` (src/engine.rs:168), `claim_reply` (src/rig.rs:1693), `feed` (tests/baud_probe.rs:188).
+**Functions that touch it.** `feed` (src/engine.rs:80), `feed` (src/engine.rs:128), `feed` (src/engine.rs:168), `claim_reply` (src/rig.rs:1693), `feed` (tests/integration/baud_probe.rs:188).
 
 **See also:** test `a_boxed_engine_is_an_engine (src/engine.rs)`.
 ### `Capability` [@ANCHOR: radioctl:radioctl_core_capability_capability]
@@ -832,7 +832,7 @@ The power meter points of one band of a rig rated differently per band: `max_hz`
 
 **Serialized form.** No serde derive; it is an in-memory type, and any byte layout is written by hand in the functions that use it.
 
-**Functions that touch it.** `set_line` (src/keyer.rs:36), `new` (src/keyer.rs:63), `set_line` (src/keyer.rs:111), `set_line` (src/serial.rs:296), `set_line` (tests/transports.rs:364).
+**Functions that touch it.** `set_line` (src/keyer.rs:36), `new` (src/keyer.rs:63), `set_line` (src/keyer.rs:111), `set_line` (src/serial.rs:296), `set_line` (tests/integration/transports.rs:364).
 
 **See also:** test `a_new_keyer_makes_its_line_inactive_and_release_and_drop_do_too (src/keyer.rs)`.
 
@@ -1051,7 +1051,7 @@ The power meter points of one band of a rig rated differently per band: `max_hz`
 
 **Functions that touch it.** none by signature (it is built or read inline).
 
-**See also:** test `an_open_error_ends_the_probe_with_that_error_not_with_no_answer (tests/baud_probe.rs)`.
+**See also:** test `an_open_error_ends_the_probe_with_that_error_not_with_no_answer (tests/integration/baud_probe.rs)`.
 
 ### `SerialProbePort` [@ANCHOR: radioctl:radioctl_core_baud_probe_serial_probe_port]
 
@@ -1069,7 +1069,7 @@ The power meter points of one band of a rig rated differently per band: `max_hz`
 
 **Functions that touch it.** `new` (src/baud_probe.rs:178).
 
-**See also:** test `the_serial_probe_port_reports_a_missing_device_and_closes_idempotently (tests/baud_probe.rs)`.
+**See also:** test `the_serial_probe_port_reports_a_missing_device_and_closes_idempotently (tests/integration/baud_probe.rs)`.
 ### `Hz` [@ANCHOR: radioctl:radioctl_core_units_hz]
 
 **Purpose and location.** A frequency in hertz. Defined in `daemons/radioctl/crates/radioctl-core/src/units.rs:6` as a pub `struct`. It derives Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash.

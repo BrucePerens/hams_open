@@ -141,7 +141,7 @@ nice -n 10 cargo test -p radioctld --features hamlib-oracle
 
 - Property tests (`proptest`): `radioctl-protocols/tests/robustness.rs` (Yaesu, Flex, scope, HPSDR engines and `hpsdr` packet parsers; a virtual-rig panic found this way was fixed) and `radioctld/tests/integration/parser_props.rs`.
 - Hand-written transcripts for the FLEX-6400 and ANAN-100 are replayed through a per-family stand-in.
-- Convention test: `crates/radioctl-core/tests/conventions.rs` (see "Conventions").
+- Convention test: `crates/radioctl-core/tests/integration/conventions.rs` (see "Conventions").
 - Manual test: `crates/radioctld/tests/integration/manual.rs`.
 - Virtual-rig fault injection: jitter, echo, chunked and truncated replies, dropped replies (manual chapter 11).
 
@@ -607,7 +607,7 @@ Own README: [`crates/radioctl-station/README.md`](crates/radioctl-station/README
   - A function carries `// [@ANCHOR: <id>]` in source.
   - Its test carries `// Tests [@ANCHOR: <id>]`.
   - This README, or a story under `docs/stories/`, cites it as `[@ANCHOR: radioctl:<id>]`. ADR 0113 requires a full entry for every function anchor (purpose, signature, every argument, return, error and special concern, written from the code): the entries are one `###` heading per anchor in `docs/stories/radioctl_function_anchors_NN.md`, and the data structures are explained in the README next to the functions that use them.
-  - `crates/radioctl-core/tests/conventions.rs` fails when source, tests and README disagree, and when a Rust file lacks its SPDX header. A crate may keep its own anchor list in its own README (`radioctl-station` does); the test reads every crate README.
+  - `crates/radioctl-core/tests/integration/conventions.rs` fails when source, tests and README disagree, and when a Rust file lacks its SPDX header. A crate may keep its own anchor list in its own README (`radioctl-station` does); the test reads every crate README.
 - Protocol engines are sans-IO (see `docs/DESIGN.md`).
 - Tests use the same code paths as production; no test-only features.
 

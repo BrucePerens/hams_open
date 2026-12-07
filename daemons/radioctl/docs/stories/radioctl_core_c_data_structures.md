@@ -20,9 +20,9 @@
 
 **Serialized form.** No serde derive; it is an in-memory type, and any byte layout is written by hand in the functions that use it.
 
-**Functions that touch it.** `default` (src/rig.rs:102), `quiet` (tests/actor.rs:31), `civ` (tests/actor.rs:41), `kenwood` (tests/actor.rs:52), `quiet` (tests/easy.rs:17).
+**Functions that touch it.** `default` (src/rig.rs:102), `quiet` (tests/integration/actor.rs:31), `civ` (tests/integration/actor.rs:41), `kenwood` (tests/integration/actor.rs:52), `quiet` (tests/integration/easy.rs:17).
 
-**See also:** test `the_transmit_state_is_still_polled_under_a_flood_of_client_commands (tests/actor.rs)`.
+**See also:** test `the_transmit_state_is_still_polled_under_a_flood_of_client_commands (tests/integration/actor.rs)`.
 
 ### `TransmitPermit` [@ANCHOR: radioctl:radioctl_core_rig_transmit_permit]
 
@@ -36,9 +36,9 @@
 
 **Serialized form.** No serde derive; it is an in-memory type, and any byte layout is written by hand in the functions that use it.
 
-**Functions that touch it.** `new` (src/rig.rs:126), `open_transmit_gate` (src/rig.rs:421), `transmit_permit` (src/rig.rs:435), `permit` (tests/actor.rs:61), `permit` (tests/easy.rs:42).
+**Functions that touch it.** `new` (src/rig.rs:126), `open_transmit_gate` (src/rig.rs:421), `transmit_permit` (src/rig.rs:435), `permit` (tests/integration/actor.rs:61), `permit` (tests/integration/easy.rs:42).
 
-**See also:** test `a_cut_connection_is_reconnected_and_the_rig_is_unkeyed_first (tests/net.rs)`.
+**See also:** test `a_cut_connection_is_reconnected_and_the_rig_is_unkeyed_first (tests/integration/net.rs)`.
 
 ### `Freshness` [@ANCHOR: radioctl:radioctl_core_rig_freshness]
 
@@ -56,7 +56,7 @@
 
 **Functions that touch it.** `frequency` (src/rig.rs:670), `split` (src/rig.rs:688), `tx_state` (src/rig.rs:706), `tx_vfo` (src/rig.rs:720), `rx_frequency` (src/rig.rs:726), `tx_frequency` (src/rig.rs:736), `active_tx_frequency` (src/rig.rs:747), `mode` (src/rig.rs:762).
 
-**See also:** test `commands_round_trip_and_the_cache_reports_age (tests/actor.rs)`.
+**See also:** test `commands_round_trip_and_the_cache_reports_age (tests/integration/actor.rs)`.
 
 ### `Cached` [@ANCHOR: radioctl:radioctl_core_rig_cached]
 
@@ -107,7 +107,7 @@
 
 **Functions that touch it.** `stats` (src/rig.rs:445).
 
-**See also:** test `a_late_reply_on_a_polled_rig_is_not_taken_for_transceive (tests/actor.rs)`.
+**See also:** test `a_late_reply_on_a_polled_rig_is_not_taken_for_transceive (tests/integration/actor.rs)`.
 
 ### `Counters` [@ANCHOR: radioctl:radioctl_core_rig_counters]
 
@@ -158,7 +158,7 @@
 
 **Functions that touch it.** none by signature (it is built or read inline).
 
-**See also:** test `two_rigs_on_two_runtimes_work_and_a_handle_works_with_no_runtime_at_all (tests/actor.rs)`.
+**See also:** test `two_rigs_on_two_runtimes_work_and_a_handle_works_with_no_runtime_at_all (tests/integration/actor.rs)`.
 
 ### `Shared` [@ANCHOR: radioctl:radioctl_core_rig_shared]
 
@@ -190,7 +190,7 @@
 
 **Functions that touch it.** none by signature (it is built or read inline).
 
-**See also:** test `two_rigs_on_two_runtimes_work_and_a_handle_works_with_no_runtime_at_all (tests/actor.rs)`.
+**See also:** test `two_rigs_on_two_runtimes_work_and_a_handle_works_with_no_runtime_at_all (tests/integration/actor.rs)`.
 
 ### `Reply` [@ANCHOR: radioctl:radioctl_core_rig_reply]
 
@@ -204,7 +204,7 @@
 
 **Functions that touch it.** `execute` (src/rig.rs:536), `execute_within` (src/rig.rs:543), `execute_from` (src/rig.rs:554).
 
-**See also:** test `two_rigs_on_two_runtimes_work_and_a_handle_works_with_no_runtime_at_all (tests/actor.rs)`.
+**See also:** test `two_rigs_on_two_runtimes_work_and_a_handle_works_with_no_runtime_at_all (tests/integration/actor.rs)`.
 
 ### `Command` [@ANCHOR: radioctl:radioctl_core_rig_command]
 
@@ -240,7 +240,7 @@
 
 **Functions that touch it.** none by signature (it is built or read inline).
 
-**See also:** test `two_rigs_on_two_runtimes_work_and_a_handle_works_with_no_runtime_at_all (tests/actor.rs)`.
+**See also:** test `two_rigs_on_two_runtimes_work_and_a_handle_works_with_no_runtime_at_all (tests/integration/actor.rs)`.
 
 ### `RigHandle` [@ANCHOR: radioctl:radioctl_core_rig_rig_handle]
 
@@ -255,9 +255,9 @@
 
 **Serialized form.** No serde derive; it is an in-memory type, and any byte layout is written by hand in the functions that use it.
 
-**Functions that touch it.** `key` (src/keyer.rs:79), `civ` (tests/actor.rs:41), `kenwood` (tests/actor.rs:52), `civ_with_timing` (tests/actor.rs:1102), `ic7300` (tests/easy.rs:27).
+**Functions that touch it.** `key` (src/keyer.rs:79), `civ` (tests/integration/actor.rs:41), `kenwood` (tests/integration/actor.rs:52), `civ_with_timing` (tests/integration/actor.rs:1102), `ic7300` (tests/integration/easy.rs:27).
 
-**See also:** test `dropping_the_last_handle_unkeys_a_keyed_rig (tests/actor.rs)`.
+**See also:** test `dropping_the_last_handle_unkeys_a_keyed_rig (tests/integration/actor.rs)`.
 
 ### `OwnedRig` [@ANCHOR: radioctl:radioctl_core_rig_owned_rig]
 
@@ -274,7 +274,7 @@
 
 **Functions that touch it.** none by signature (it is built or read inline).
 
-**See also:** test `two_rigs_on_two_runtimes_work_and_a_handle_works_with_no_runtime_at_all (tests/actor.rs)`.
+**See also:** test `two_rigs_on_two_runtimes_work_and_a_handle_works_with_no_runtime_at_all (tests/integration/actor.rs)`.
 
 ### `ScopeStream` [@ANCHOR: radioctl:radioctl_core_rig_scope_stream]
 
@@ -291,7 +291,7 @@
 
 **Functions that touch it.** `scope_frames` (src/rig.rs:506), `start_scope` (src/rig/easy.rs:68).
 
-**See also:** test `a_scope_stream_starts_subscribed_and_stops (tests/easy.rs)`.
+**See also:** test `a_scope_stream_starts_subscribed_and_stops (tests/integration/easy.rs)`.
 
 ### `FilterScopeStream` [@ANCHOR: radioctl:radioctl_core_rig_filter_scope_stream]
 
@@ -308,7 +308,7 @@
 
 **Functions that touch it.** `filter_scope_frames` (src/rig.rs:517).
 
-**See also:** test `a_scope_stream_starts_subscribed_and_stops (tests/easy.rs)`.
+**See also:** test `a_scope_stream_starts_subscribed_and_stops (tests/integration/easy.rs)`.
 
 ### `EventRecv` [@ANCHOR: radioctl:radioctl_core_rig_event_recv]
 
@@ -322,7 +322,7 @@
 
 **Functions that touch it.** none by signature (it is built or read inline).
 
-**See also:** test `stream_trait_delivers_events_in_order_with_old_and_new (tests/actor.rs)`.
+**See also:** test `stream_trait_delivers_events_in_order_with_old_and_new (tests/integration/actor.rs)`.
 
 ### `EventStream` [@ANCHOR: radioctl:radioctl_core_rig_event_stream]
 
@@ -340,9 +340,9 @@
 
 **Serialized form.** No serde derive; it is an in-memory type, and any byte layout is written by hand in the functions that use it.
 
-**Functions that touch it.** `events` (src/rig.rs:492), `drain` (tests/actor.rs:526), `stream_next` (tests/actor.rs:649).
+**Functions that touch it.** `events` (src/rig.rs:492), `drain` (tests/integration/actor.rs:526), `stream_next` (tests/integration/actor.rs:649).
 
-**See also:** test `stream_trait_delivers_events_in_order_with_old_and_new (tests/actor.rs)`.
+**See also:** test `stream_trait_delivers_events_in_order_with_old_and_new (tests/integration/actor.rs)`.
 
 ### `Wait` [@ANCHOR: radioctl:radioctl_core_rig_wait]
 
@@ -361,7 +361,7 @@
 
 **Functions that touch it.** `drain_stale` (src/rig.rs:1713).
 
-**See also:** test `two_rigs_on_two_runtimes_work_and_a_handle_works_with_no_runtime_at_all (tests/actor.rs)`.
+**See also:** test `two_rigs_on_two_runtimes_work_and_a_handle_works_with_no_runtime_at_all (tests/integration/actor.rs)`.
 
 ### `Actor` [@ANCHOR: radioctl:radioctl_core_rig_actor]
 
@@ -396,7 +396,7 @@
 
 **Functions that touch it.** none by signature (it is built or read inline).
 
-**See also:** test `the_rig_actor_reads_a_virtual_kx3_through_a_pty (tests/transports.rs)`.
+**See also:** test `the_rig_actor_reads_a_virtual_kx3_through_a_pty (tests/integration/transports.rs)`.
 
 ### `Outstanding` [@ANCHOR: radioctl:radioctl_core_rig_outstanding]
 
@@ -414,7 +414,7 @@
 
 **Functions that touch it.** none by signature (it is built or read inline).
 
-**See also:** test `two_rigs_on_two_runtimes_work_and_a_handle_works_with_no_runtime_at_all (tests/actor.rs)`.
+**See also:** test `two_rigs_on_two_runtimes_work_and_a_handle_works_with_no_runtime_at_all (tests/integration/actor.rs)`.
 ### `ProvenanceKind` [@ANCHOR: radioctl:radioctl_core_rigfile_provenance_kind]
 
 **Purpose and location.** Where a datum came from. Defined in `daemons/radioctl/crates/radioctl-core/src/rigfile.rs:45` as a pub `enum`. It derives Debug, Clone, Copy, PartialEq, Eq, Deserialize.

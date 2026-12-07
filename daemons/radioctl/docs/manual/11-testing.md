@@ -32,15 +32,15 @@ that must use `expect` say so with an `allow` at the top.
 | Virtual rigs | `radioctl-protocols/src/virtual_rig.rs`, `io.rs` | an engine and a simulated radio generated from the same description agree on every operation |
 | Transcript replay | `rigs/transcripts/`, `tests/rig_files.rs`, `conformance::replay` | a description, its engine and its virtual rig agree on the bytes of a recorded or hand-written session |
 | FlexRadio over TCP | `radioctl-protocols/tests/flex_actor.rs` | the Flex engine, the actor and the TCP transport against a virtual radio on a loopback listener; no keying line reaches the wire while the gate is closed |
-| The actor | `radioctl-core/tests/actor.rs` | priorities, deadlines, preemption, the cache, polling, the event stream, the fail-closed unkeys and the transmit watchdog, two runtimes; time is paused with `start_paused` so the tests are fast and deterministic |
-| Transports | `radioctl-core/tests/transports.rs` | real pseudo-terminals, a vanished and reopened port, control lines, TCP, a fake sysfs tree |
+| The actor | `radioctl-core/tests/integration/actor.rs` | priorities, deadlines, preemption, the cache, polling, the event stream, the fail-closed unkeys and the transmit watchdog, two runtimes; time is paused with `start_paused` so the tests are fast and deterministic |
+| Transports | `radioctl-core/tests/integration/transports.rs` | real pseudo-terminals, a vanished and reopened port, control lines, TCP, a fake sysfs tree |
 | OpenHPSDR over a loopback emulator | `radioctl-protocols/tests/hpsdr_actor.rs` | the HPSDR engine, the bridge and the actor against the `hpsdr` crate's Protocol 1 and 2 emulators |
 | Transmit frequency | `radioctl-protocols/tests/tx_frequency.rs` | on virtual Kenwood, Elecraft, Yaesu newcat and CI-V radios in split, `active_tx_frequency` equals the transmit VFO's frequency and the callback reports it |
 | The splitter | `radioctl-splitter/tests/splitter.rs` | shared reads, CI-V echo, unsolicited frames, PTT ownership, real ptys, TCP clients |
 | radioctld | `radioctld/tests/*.rs` | recorded protocol transcripts, several clients, arbitration, the closed gate leaving no byte on the transport, the bounds |
 | Property tests | `radioctl-protocols/tests/robustness.rs`, `radioctld/tests/integration/parser_props.rs` | no byte sequence panics a parser; chunking does not change what a parser finds; whole-pipeline lines never transmit through a closed gate |
 | Hamlib oracle | `radioctl-protocols/tests/rigctld_oracle.rs`, `radioctld/tests/integration/rigctl_oracle.rs` | agreement with Hamlib 4.6.2 (below) |
-| Conventions | `radioctl-core/tests/conventions.rs` | SPDX headers, AGPL manifests, anchor parity |
+| Conventions | `radioctl-core/tests/integration/conventions.rs` | SPDX headers, AGPL manifests, anchor parity |
 | This manual | `radioctld/tests/integration/manual.rs` | the pages match the code and the examples run |
 
 ## Virtual rigs
@@ -135,7 +135,7 @@ to have a test anchor. In this crate:
   id. The ids here look like `radioctl_core_rig_spawn`: the crate, then the thing.
 - Its test carries a comment with the same id and the word `Tests` before the marker.
 - `README.md` documents the id in its function reference, written with the prefix `radioctl:`.
-- `crates/radioctl-core/tests/conventions.rs` fails when source, tests and README disagree, and when a Rust
+- `crates/radioctl-core/tests/integration/conventions.rs` fails when source, tests and README disagree, and when a Rust
   file lacks its SPDX header. `hams_shared/tools/check_rust_function_test_anchors.py` is the repository
   ratchet; it does not scan `examples/`, `tests/`, `benches/`, `fuzz/` or `build.rs`, which is why the
   examples and this manual's test carry no anchors.
@@ -169,7 +169,7 @@ worktree and branch at once after the merge.
 controller's own bytes come back first, as on a single-wire CI-V bus), `set_reply_chunk` (an answer
 arrives in pieces across several reads), `truncate_replies` (an answer loses its last byte: a frame that
 never ends) and `drop_replies` (an answer is lost altogether). `front_panel` while an answer is pending
-interleaves a transceive frame with it. The tests at the end of `crates/radioctl-core/tests/actor.rs` pin
+interleaves a transceive frame with it. The tests at the end of `crates/radioctl-core/tests/integration/actor.rs` pin
 what the actor does under each: jitter inside the timeout costs nothing, an echo is neither junk nor a
 report, a split answer is one answer, a cut frame is a timeout and a clean retry, a silent radio fails
 within `timeout × (1 + retries)` with one frame per attempt, and a knob turned during a read is an event

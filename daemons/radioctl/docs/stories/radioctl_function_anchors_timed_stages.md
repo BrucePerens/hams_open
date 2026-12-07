@@ -1,6 +1,6 @@
 # radioctl function anchors, timed stages
 
-Function anchors for the timed multi-stage sequence in `radioctl-core` (`ProtocolEngine::encode_stages`): a rig engine says "write A, wait N ms, write B, wait M ms, write C" and the actor carries it out. Each anchor is exercised by `tests/stages.rs`, which cites it with `Tests [@ANCHOR: ...]`. The transmit gate is checked by `run_command` before the first key-on stage (a gate-closed rig gets nothing on the wire); an unkey needs no gate and always runs every stage.
+Function anchors for the timed multi-stage sequence in `radioctl-core` (`ProtocolEngine::encode_stages`): a rig engine says "write A, wait N ms, write B, wait M ms, write C" and the actor carries it out. Each anchor is exercised by `tests/integration/stages.rs`, which cites it with `Tests [@ANCHOR: ...]`. The transmit gate is checked by `run_command` before the first key-on stage (a gate-closed rig gets nothing on the wire); an unkey needs no gate and always runs every stage.
 
 ## `crates/radioctl-core/src/engine.rs`
 

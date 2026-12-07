@@ -12,7 +12,7 @@
 
 **Functions that touch it.** `snapshot` (src/net.rs:273), `stats` (src/net.rs:305), `stats` (src/net.rs:344).
 
-**See also:** test `a_virtual_flexradio_is_read_through_the_network_link (tests/net.rs)`.
+**See also:** test `a_virtual_flexradio_is_read_through_the_network_link (tests/integration/net.rs)`.
 
 ### `NetProtocol` [@ANCHOR: radioctl:radioctl_core_net_net_protocol]
 
@@ -50,7 +50,7 @@
 
 **Serialized form.** No serde derive; it is an in-memory type, and any byte layout is written by hand in the functions that use it.
 
-**Functions that touch it.** `new` (src/net.rs:91), `open` (src/net.rs:363), `fast` (tests/net.rs:34).
+**Functions that touch it.** `new` (src/net.rs:91), `open` (src/net.rs:363), `fast` (tests/integration/net.rs:34).
 
 **See also:** test `config_defaults_are_bounded (src/net.rs)`.
 
@@ -69,9 +69,9 @@
 
 **Serialized form.** No serde derive; it is an in-memory type, and any byte layout is written by hand in the functions that use it.
 
-**Functions that touch it.** `decode` (src/net.rs:130), `decode` (src/net.rs:163), `decode` (src/net.rs:226), `decode` (tests/net.rs:336).
+**Functions that touch it.** `decode` (src/net.rs:130), `decode` (src/net.rs:163), `decode` (src/net.rs:226), `decode` (tests/integration/net.rs:336).
 
-**See also:** test `a_login_handshake_gates_the_link_and_a_refusal_fails_it (tests/net.rs)`.
+**See also:** test `a_login_handshake_gates_the_link_and_a_refusal_fails_it (tests/integration/net.rs)`.
 
 ### `RawFraming` [@ANCHOR: radioctl:radioctl_core_net_raw_framing]
 
@@ -139,7 +139,7 @@
 
 **Functions that touch it.** none by signature (it is built or read inline).
 
-**See also:** test `a_virtual_flexradio_is_read_through_the_network_link (tests/net.rs)`.
+**See also:** test `a_virtual_flexradio_is_read_through_the_network_link (tests/integration/net.rs)`.
 
 ### `NetMonitor` [@ANCHOR: radioctl:radioctl_core_net_net_monitor]
 
@@ -156,7 +156,7 @@
 
 **Functions that touch it.** `into_parts` (src/net.rs:312).
 
-**See also:** test `keepalive_is_sent_and_silence_drops_the_link (tests/net.rs)`.
+**See also:** test `keepalive_is_sent_and_silence_drops_the_link (tests/integration/net.rs)`.
 
 ### `Wire` [@ANCHOR: radioctl:radioctl_core_net_wire]
 
@@ -173,7 +173,7 @@
 
 **Functions that touch it.** `open` (src/net.rs:363), `open_and_handshake` (src/net.rs:568), `send` (src/net.rs:603).
 
-**See also:** test `udp_carries_one_datagram_per_write_and_detects_silence (tests/net.rs)`.
+**See also:** test `udp_carries_one_datagram_per_write_and_detects_silence (tests/integration/net.rs)`.
 
 ### `SessionEnd` [@ANCHOR: radioctl:radioctl_core_net_session_end]
 
@@ -190,7 +190,7 @@
 
 **Functions that touch it.** `session` (src/serial.rs:616), `session` (src/usb_link.rs:277).
 
-**See also:** test `keepalive_is_sent_and_silence_drops_the_link (tests/net.rs)`.
+**See also:** test `keepalive_is_sent_and_silence_drops_the_link (tests/integration/net.rs)`.
 
 ### `Supervisor` [@ANCHOR: radioctl:radioctl_core_net_supervisor]
 
@@ -209,7 +209,7 @@
 
 **Functions that touch it.** none by signature (it is built or read inline).
 
-**See also:** test `the_first_connection_gives_up_after_its_attempts (tests/net.rs)`.
+**See also:** test `the_first_connection_gives_up_after_its_attempts (tests/integration/net.rs)`.
 
 ### `AttemptEnd` [@ANCHOR: radioctl:radioctl_core_net_attempt_end]
 
@@ -226,7 +226,7 @@
 
 **Functions that touch it.** none by signature (it is built or read inline).
 
-**See also:** test `the_first_connection_gives_up_after_its_attempts (tests/net.rs)`.
+**See also:** test `the_first_connection_gives_up_after_its_attempts (tests/integration/net.rs)`.
 ### `DataBits` [@ANCHOR: radioctl:radioctl_core_serial_data_bits]
 
 **Purpose and location.** Data bits per character. Defined in `daemons/radioctl/crates/radioctl-core/src/serial.rs:54` as a pub `enum`. It derives Debug, Clone, Copy, PartialEq, Eq.
@@ -242,7 +242,7 @@
 
 **Functions that touch it.** none by signature (it is built or read inline).
 
-**See also:** test `a_vendor_descriptions_seven_even_two_line_reaches_the_port (tests/transports.rs)`.
+**See also:** test `a_vendor_descriptions_seven_even_two_line_reaches_the_port (tests/integration/transports.rs)`.
 
 ### `Parity` [@ANCHOR: radioctl:radioctl_core_serial_parity]
 
@@ -260,7 +260,7 @@
 
 **Functions that touch it.** none by signature (it is built or read inline).
 
-**See also:** test `a_vendor_descriptions_seven_even_two_line_reaches_the_port (tests/transports.rs)`.
+**See also:** test `a_vendor_descriptions_seven_even_two_line_reaches_the_port (tests/integration/transports.rs)`.
 
 ### `StopBits` [@ANCHOR: radioctl:radioctl_core_serial_stop_bits]
 
@@ -277,7 +277,7 @@
 
 **Functions that touch it.** none by signature (it is built or read inline).
 
-**See also:** test `a_vendor_descriptions_seven_even_two_line_reaches_the_port (tests/transports.rs)`.
+**See also:** test `a_vendor_descriptions_seven_even_two_line_reaches_the_port (tests/integration/transports.rs)`.
 
 ### `Flow` [@ANCHOR: radioctl:radioctl_core_serial_flow]
 
@@ -295,7 +295,7 @@
 
 **Functions that touch it.** none by signature (it is built or read inline).
 
-**See also:** test `rts_cannot_key_or_carry_data_on_a_port_whose_rts_is_flow_control (tests/transports.rs)`.
+**See also:** test `rts_cannot_key_or_carry_data_on_a_port_whose_rts_is_flow_control (tests/integration/transports.rs)`.
 
 ### `LineControl` [@ANCHOR: radioctl:radioctl_core_serial_line_control]
 
@@ -312,7 +312,7 @@
 
 **Functions that touch it.** none by signature (it is built or read inline).
 
-**See also:** test `a_port_without_modem_lines_cannot_be_opened_as_managed_and_is_honest_when_unmanaged (tests/transports.rs)`.
+**See also:** test `a_port_without_modem_lines_cannot_be_opened_as_managed_and_is_honest_when_unmanaged (tests/integration/transports.rs)`.
 
 ### `PortTarget` [@ANCHOR: radioctl:radioctl_core_serial_port_target]
 
@@ -329,7 +329,7 @@
 
 **Functions that touch it.** `new` (src/serial.rs:144), `resolve` (src/serial.rs:438).
 
-**See also:** test `the_serial_probe_port_reports_a_missing_device_and_closes_idempotently (tests/baud_probe.rs)`.
+**See also:** test `the_serial_probe_port_reports_a_missing_device_and_closes_idempotently (tests/integration/baud_probe.rs)`.
 
 ### `SerialConfig` [@ANCHOR: radioctl:radioctl_core_serial_serial_config]
 
@@ -353,9 +353,9 @@
 
 **Serialized form.** No serde derive; it is an in-memory type, and any byte layout is written by hand in the functions that use it.
 
-**Functions that touch it.** `new` (src/baud_probe.rs:180), `new` (src/serial.rs:144), `with_description_line` (src/serial.rs:165), `open_port` (src/serial.rs:449), `open_serial` (src/serial.rs:699), `fast_config` (tests/transports.rs:48).
+**Functions that touch it.** `new` (src/baud_probe.rs:180), `new` (src/serial.rs:144), `with_description_line` (src/serial.rs:165), `open_port` (src/serial.rs:449), `open_serial` (src/serial.rs:699), `fast_config` (tests/integration/transports.rs:48).
 
-**See also:** test `the_serial_probe_port_reports_a_missing_device_and_closes_idempotently (tests/baud_probe.rs)`.
+**See also:** test `the_serial_probe_port_reports_a_missing_device_and_closes_idempotently (tests/integration/baud_probe.rs)`.
 
 ### `LinkStatus` [@ANCHOR: radioctl:radioctl_core_serial_link_status_type]
 
@@ -373,7 +373,7 @@
 
 **Functions that touch it.** `status` (src/net.rs:301), `watch` (src/net.rs:307), `status` (src/net.rs:341), `watch` (src/net.rs:347), `link_changed` (src/rig.rs:2069), `status` (src/serial.rs:357), `watch` (src/serial.rs:363), `status` (src/serial.rs:401).
 
-**See also:** test `a_port_loss_takes_the_link_down_and_a_reopen_unkeys_before_serving_the_queue (tests/actor.rs)`.
+**See also:** test `a_port_loss_takes_the_link_down_and_a_reopen_unkeys_before_serving_the_queue (tests/integration/actor.rs)`.
 
 ### `SerialStats` [@ANCHOR: radioctl:radioctl_core_serial_serial_stats]
 
@@ -392,7 +392,7 @@
 
 **Functions that touch it.** `stats` (src/serial.rs:369), `stats` (src/serial.rs:413), `snapshot` (src/serial.rs:418).
 
-**See also:** test `a_split_link_keeps_status_and_counters_on_the_monitor (tests/transports.rs)`.
+**See also:** test `a_split_link_keeps_status_and_counters_on_the_monitor (tests/integration/transports.rs)`.
 
 ### `Counters` [@ANCHOR: radioctl:radioctl_core_serial_counters]
 
@@ -425,7 +425,7 @@
 
 **Functions that touch it.** none by signature (it is built or read inline).
 
-**See also:** test `a_split_link_keeps_status_and_counters_on_the_monitor (tests/transports.rs)`.
+**See also:** test `a_split_link_keeps_status_and_counters_on_the_monitor (tests/integration/transports.rs)`.
 
 ### `SerialControl` [@ANCHOR: radioctl:radioctl_core_serial_serial_control]
 
@@ -443,7 +443,7 @@
 
 **Functions that touch it.** none by signature (it is built or read inline).
 
-**See also:** test `rts_cannot_key_or_carry_data_on_a_port_whose_rts_is_flow_control (tests/transports.rs)`.
+**See also:** test `rts_cannot_key_or_carry_data_on_a_port_whose_rts_is_flow_control (tests/integration/transports.rs)`.
 
 ### `SerialLink` [@ANCHOR: radioctl:radioctl_core_serial_serial_link]
 
@@ -462,7 +462,7 @@
 
 **Functions that touch it.** `open_serial` (src/serial.rs:699).
 
-**See also:** test `a_split_link_keeps_status_and_counters_on_the_monitor (tests/transports.rs)`.
+**See also:** test `a_split_link_keeps_status_and_counters_on_the_monitor (tests/integration/transports.rs)`.
 
 ### `SerialMonitor` [@ANCHOR: radioctl:radioctl_core_serial_serial_monitor]
 
@@ -480,7 +480,7 @@
 
 **Functions that touch it.** `into_parts` (src/serial.rs:377).
 
-**See also:** test `a_split_link_keeps_status_and_counters_on_the_monitor (tests/transports.rs)`.
+**See also:** test `a_split_link_keeps_status_and_counters_on_the_monitor (tests/integration/transports.rs)`.
 
 ### `Command` [@ANCHOR: radioctl:radioctl_core_serial_command]
 
@@ -497,7 +497,7 @@
 
 **Functions that touch it.** `serve` (src/rig.rs:1391).
 
-**See also:** test `a_split_link_keeps_status_and_counters_on_the_monitor (tests/transports.rs)`.
+**See also:** test `a_split_link_keeps_status_and_counters_on_the_monitor (tests/integration/transports.rs)`.
 
 ### `Supervisor` [@ANCHOR: radioctl:radioctl_core_serial_supervisor]
 
@@ -518,7 +518,7 @@
 
 **Functions that touch it.** none by signature (it is built or read inline).
 
-**See also:** test `a_split_link_keeps_status_and_counters_on_the_monitor (tests/transports.rs)`.
+**See also:** test `a_split_link_keeps_status_and_counters_on_the_monitor (tests/integration/transports.rs)`.
 
 ### `SessionEnd` [@ANCHOR: radioctl:radioctl_core_serial_session_end]
 
@@ -535,7 +535,7 @@
 
 **Functions that touch it.** `session` (src/serial.rs:616), `session` (src/usb_link.rs:277).
 
-**See also:** test `a_split_link_keeps_status_and_counters_on_the_monitor (tests/transports.rs)`.
+**See also:** test `a_split_link_keeps_status_and_counters_on_the_monitor (tests/integration/transports.rs)`.
 ### `UsbTarget` [@ANCHOR: radioctl:radioctl_core_usb_device_usb_target]
 
 **Purpose and location.** How to find one USB device. Defined in `daemons/radioctl/crates/radioctl-core/src/usb_device.rs:27` as a pub `struct`. It derives Debug, Clone, PartialEq, Eq.
@@ -553,9 +553,9 @@
 
 **Serialized form.** No serde derive; it is an in-memory type, and any byte layout is written by hand in the functions that use it.
 
-**Functions that touch it.** `open` (src/usb_device.rs:150), `open` (src/usb_device.rs:232), `open` (src/usb_libusb.rs:61), `new` (src/usb_link.rs:67), `target` (tests/usb_link.rs:28), `fast` (tests/usb_link.rs:39).
+**Functions that touch it.** `open` (src/usb_device.rs:150), `open` (src/usb_device.rs:232), `open` (src/usb_libusb.rs:61), `new` (src/usb_link.rs:67), `target` (tests/integration/usb_link.rs:28), `fast` (tests/integration/usb_link.rs:39).
 
-**See also:** test `an_absent_device_is_reported_as_not_plugged_in (tests/usb_libusb.rs)`.
+**See also:** test `an_absent_device_is_reported_as_not_plugged_in (tests/integration/usb_libusb.rs)`.
 
 ### `UsbFailure` [@ANCHOR: radioctl:radioctl_core_usb_device_usb_failure]
 
@@ -572,9 +572,9 @@
 
 **Serialized form.** No serde derive; it is an in-memory type, and any byte layout is written by hand in the functions that use it.
 
-**Functions that touch it.** `failure` (src/usb_libusb.rs:38), `status_of` (src/usb_wire.rs:359), `bulk_write` (tests/usb_link.rs:92), `bulk_read` (tests/usb_link.rs:95), `interrupt_write` (tests/usb_link.rs:98), `interrupt_read` (tests/usb_link.rs:101).
+**Functions that touch it.** `failure` (src/usb_libusb.rs:38), `status_of` (src/usb_wire.rs:359), `bulk_write` (tests/integration/usb_link.rs:92), `bulk_read` (tests/integration/usb_link.rs:95), `interrupt_write` (tests/integration/usb_link.rs:98), `interrupt_read` (tests/integration/usb_link.rs:101).
 
-**See also:** test `libusb_errors_map_to_what_the_link_does_about_them (tests/usb_libusb.rs)`.
+**See also:** test `libusb_errors_map_to_what_the_link_does_about_them (tests/integration/usb_libusb.rs)`.
 
 ### `FakeTransfer` [@ANCHOR: radioctl:radioctl_core_usb_device_fake_transfer]
 
@@ -595,7 +595,7 @@
 
 **Functions that touch it.** `log` (src/usb_device.rs:225).
 
-**See also:** test `the_fake_bus_logs_transfers_and_fails_when_unplugged (tests/usb_link.rs)`.
+**See also:** test `the_fake_bus_logs_transfers_and_fails_when_unplugged (tests/integration/usb_link.rs)`.
 
 ### `FakeShared` [@ANCHOR: radioctl:radioctl_core_usb_device_fake_shared]
 
@@ -614,7 +614,7 @@
 
 **Functions that touch it.** none by signature (it is built or read inline).
 
-**See also:** test `the_fake_bus_logs_transfers_and_fails_when_unplugged (tests/usb_link.rs)`.
+**See also:** test `the_fake_bus_logs_transfers_and_fails_when_unplugged (tests/integration/usb_link.rs)`.
 
 ### `FakeUsbBackend` [@ANCHOR: radioctl:radioctl_core_usb_device_fake_usb_backend]
 
@@ -628,9 +628,9 @@
 
 **Serialized form.** No serde derive; it is an in-memory type, and any byte layout is written by hand in the functions that use it.
 
-**Functions that touch it.** `new` (src/usb_device.rs:194), `softrock` (tests/usb_link.rs:50).
+**Functions that touch it.** `new` (src/usb_device.rs:194), `softrock` (tests/integration/usb_link.rs:50).
 
-**See also:** test `the_fake_bus_logs_transfers_and_fails_when_unplugged (tests/usb_link.rs)`.
+**See also:** test `the_fake_bus_logs_transfers_and_fails_when_unplugged (tests/integration/usb_link.rs)`.
 
 ### `FakeHandle` [@ANCHOR: radioctl:radioctl_core_usb_device_fake_handle]
 
@@ -646,7 +646,7 @@
 
 **Functions that touch it.** none by signature (it is built or read inline).
 
-**See also:** test `the_fake_bus_logs_transfers_and_fails_when_unplugged (tests/usb_link.rs)`.
+**See also:** test `the_fake_bus_logs_transfers_and_fails_when_unplugged (tests/integration/usb_link.rs)`.
 ### `LibusbBackend` [@ANCHOR: radioctl:radioctl_core_usb_libusb_libusb_backend]
 
 **Purpose and location.** Opens devices through libusb. Defined in `daemons/radioctl/crates/radioctl-core/src/usb_libusb.rs:21` as a pub `struct`. It derives no traits.
@@ -661,7 +661,7 @@
 
 **Functions that touch it.** `new` (src/usb_libusb.rs:28).
 
-**See also:** test `an_absent_device_is_reported_as_not_plugged_in (tests/usb_libusb.rs)`.
+**See also:** test `an_absent_device_is_reported_as_not_plugged_in (tests/integration/usb_libusb.rs)`.
 
 ### `LibusbDevice` [@ANCHOR: radioctl:radioctl_core_usb_libusb_libusb_device]
 
@@ -677,7 +677,7 @@
 
 **Functions that touch it.** none by signature (it is built or read inline).
 
-**See also:** test `a_read_returns_only_the_bytes_that_arrived (tests/usb_libusb.rs)`.
+**See also:** test `a_read_returns_only_the_bytes_that_arrived (tests/integration/usb_libusb.rs)`.
 ### `UsbStats` [@ANCHOR: radioctl:radioctl_core_usb_link_usb_stats]
 
 **Purpose and location.** Counters of a USB link (the same shape as a serial link's: bytes are frame bytes). Defined in `daemons/radioctl/crates/radioctl-core/src/usb_link.rs:49` as a pub `type`. It derives no traits.
@@ -690,7 +690,7 @@
 
 **Functions that touch it.** `snapshot` (src/usb_link.rs:85), `stats` (src/usb_link.rs:117), `stats` (src/usb_link.rs:157).
 
-**See also:** test `a_rig_tunes_over_the_usb_link_and_garbage_does_not_wedge_it (tests/usb_link.rs)`.
+**See also:** test `a_rig_tunes_over_the_usb_link_and_garbage_does_not_wedge_it (tests/integration/usb_link.rs)`.
 
 ### `UsbConfig` [@ANCHOR: radioctl:radioctl_core_usb_link_usb_config_type]
 
@@ -707,7 +707,7 @@
 
 **Serialized form.** No serde derive; it is an in-memory type, and any byte layout is written by hand in the functions that use it.
 
-**Functions that touch it.** `new` (src/usb_link.rs:67), `fast` (tests/usb_link.rs:39).
+**Functions that touch it.** `new` (src/usb_link.rs:67), `fast` (tests/integration/usb_link.rs:39).
 
 **See also:** test `a_rig_over_the_link_and_the_fake_bus_sets_up_and_tunes (../radioctl-protocols/tests/elektor507.rs)`.
 
@@ -746,7 +746,7 @@
 
 **Functions that touch it.** none by signature (it is built or read inline).
 
-**See also:** test `a_rig_tunes_over_the_usb_link_and_garbage_does_not_wedge_it (tests/usb_link.rs)`.
+**See also:** test `a_rig_tunes_over_the_usb_link_and_garbage_does_not_wedge_it (tests/integration/usb_link.rs)`.
 
 ### `UsbMonitor` [@ANCHOR: radioctl:radioctl_core_usb_link_usb_monitor]
 
@@ -763,7 +763,7 @@
 
 **Functions that touch it.** `into_parts` (src/usb_link.rs:125).
 
-**See also:** test `the_first_open_fails_cleanly_when_the_device_is_not_there (tests/usb_link.rs)`.
+**See also:** test `the_first_open_fails_cleanly_when_the_device_is_not_there (tests/integration/usb_link.rs)`.
 
 ### `Command` [@ANCHOR: radioctl:radioctl_core_usb_link_command_type]
 
@@ -780,7 +780,7 @@
 
 **Functions that touch it.** `serve` (src/rig.rs:1391).
 
-**See also:** test `a_rig_tunes_over_the_usb_link_and_garbage_does_not_wedge_it (tests/usb_link.rs)`.
+**See also:** test `a_rig_tunes_over_the_usb_link_and_garbage_does_not_wedge_it (tests/integration/usb_link.rs)`.
 
 ### `SessionEnd` [@ANCHOR: radioctl:radioctl_core_usb_link_session_end]
 
@@ -797,7 +797,7 @@
 
 **Functions that touch it.** `session` (src/serial.rs:633), `session` (src/usb_link.rs:277).
 
-**See also:** test `the_fake_bus_logs_transfers_and_fails_when_unplugged (tests/usb_link.rs)`.
+**See also:** test `the_fake_bus_logs_transfers_and_fails_when_unplugged (tests/integration/usb_link.rs)`.
 
 ### `Supervisor` [@ANCHOR: radioctl:radioctl_core_usb_link_supervisor]
 
@@ -818,7 +818,7 @@
 
 **Functions that touch it.** none by signature (it is built or read inline).
 
-**See also:** test `the_first_open_fails_cleanly_when_the_device_is_not_there (tests/usb_link.rs)`.
+**See also:** test `the_first_open_fails_cleanly_when_the_device_is_not_there (tests/integration/usb_link.rs)`.
 ### `TransmitLease` [@ANCHOR: radioctl:radioctl_core_rig_easy_transmit_lease]
 
 **Purpose and location.** The transmit gate held open for a bounded time. Created by [`RigHandle::transmit_lease`]. Dropping it ends the lease: the gate closes and the rig is unkeyed. Defined in `daemons/radioctl/crates/radioctl-core/src/rig/easy.rs:148` as a pub `struct`. It derives no traits.
@@ -836,7 +836,7 @@
 
 **Functions that touch it.** none by signature (it is built or read inline).
 
-**See also:** test `transmit_for_is_cut_short_by_the_lease (tests/easy.rs)`.
+**See also:** test `transmit_for_is_cut_short_by_the_lease (tests/integration/easy.rs)`.
 ### `Expect` [@ANCHOR: radioctl:radioctl_core_transcript_expect]
 
 **Purpose and location.** What the engine must report for the rig's answer. Defined in `daemons/radioctl/crates/radioctl-core/src/transcript.rs:14` as a pub `enum`. It derives Debug, Clone, Copy, PartialEq, Eq.
