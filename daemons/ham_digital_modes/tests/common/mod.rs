@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: LGPL-3.0-or-later
+// SPDX-License-Identifier: AGPL-3.0-or-later
 //! Shared helpers for the fixed-point-versus-float MBE analysis comparison tests.
 #![allow(dead_code)]
 

@@ -48,9 +48,18 @@ registry.category("web_tour.tours").add("owner_site_tour", {
         },
         TourUtils.dismissCookiesBar(),
         {
-            content: "Give the post a title",
-            trigger: "#name",
-            run: "edit Tour Post Title",
+            content: "Give the post a title in the headline editor",
+            trigger: ".uw-headline-editor [data-uw-he-area]",
+            run() {
+                const area = this.anchor;
+                area.focus();
+                const range = document.createRange();
+                range.selectNodeContents(area);
+                const selection = window.getSelection();
+                selection.removeAllRanges();
+                selection.addRange(range);
+                document.execCommand("insertText", false, "Tour Post Title");
+            },
         },
         {
             content: "Write the body in the editor",
@@ -86,8 +95,8 @@ registry.category("web_tour.tours").add("owner_site_tour", {
             run: "click",
         },
         {
-            content: "The title is still there",
-            trigger: "#name",
+            content: "The title is still there (the plain field is hidden and kept in step)",
+            trigger: "#name:not(:visible)",
             run() {
                 if (!this.anchor.value) {
                     throw new Error("Undo emptied the title");

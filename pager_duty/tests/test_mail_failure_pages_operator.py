@@ -20,9 +20,10 @@ class TestMailFailurePagesOperator(HamsTransactionCase):
         self.addCleanup(mode.__exit__, None, None, None)
         # report_incident throttles a source for 60 s in Redis; an earlier test in the run may have used it up.
         if incident_module.redis and incident_module.redis_pool:
-            incident_module.redis.Redis(connection_pool=incident_module.redis_pool).delete(f"pager_rate_limit:{SOURCE}:global")
             website = self.env["website"].get_current_website()
-            incident_module.redis.Redis(connection_pool=incident_module.redis_pool).delete(f"pager_rate_limit:{SOURCE}:{website.id}")
+            for severity in ("low", "medium", "high", "critical"):
+                for where in ("global", website.id):
+                    incident_module.redis.Redis(connection_pool=incident_module.redis_pool).delete(f"pager_rate_limit:{SOURCE}:{where}:{severity}")
         self.mail = self.env["mail.mail"].create(
             {"subject": "Secret subject", "body_html": "<p>token=abc123</p>", "email_to": VICTIM,
              "email_from": "noreply@example.org"}

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: LGPL-3.0-or-later
+// SPDX-License-Identifier: AGPL-3.0-or-later
 //! Precisely locates the chip's own `VOICE_ACTIVE` (DTX/VAD) classification threshold, previously
 //! only bounded to "somewhere between peak 50 and peak 75" (section 28). Uses the ground-truth
 //! `ECMODE_OUT` status flag (via `PKT_CHANFMT`, section 27) directly rather than inferring the

@@ -20,21 +20,30 @@
         <field name="model">pg.optimize.wizard</field>
         <field name="arch" type="xml">
             <form string="Database Optimization Wizard">
-                <div class="alert alert-info" role="alert">
-                    This wizard will automatically calculate and apply optimal PostgreSQL settings (work_mem, shared_buffers, parallel workers) based on your hardware. Values are written safely to <strong>postgresql.auto.conf</strong> via ALTER SYSTEM.
+                <field name="state" invisible="1"/>
+                <div class="alert alert-info" role="alert" invisible="state == 'manual'">
+                    This wizard calculates PostgreSQL settings (work_mem, shared_buffers, parallel workers) from your hardware and writes them to <strong>postgresql.auto.conf</strong> via ALTER SYSTEM. If the database role Odoo connects as may not do that (the usual case), it shows you the exact SQL to run as a PostgreSQL superuser instead.
                 </div>
-                <group>
+                <div class="alert alert-warning" role="alert" invisible="state == 'input'">
+                    The Odoo database role may not change these settings. Run the SQL below as a PostgreSQL superuser (then restart PostgreSQL if <code>shared_buffers</code>, <code>max_connections</code> or the worker settings changed), or put the lines into <strong>postgresql.conf</strong>.
+                </div>
+                <group invisible="state == 'manual'">
                     <group>
                         <field name="ram_gb"/>
                         <field name="cpu_cores"/>
+                        <field name="hardware_note"/>
                     </group>
                     <group>
                         <field name="storage_type"/>
                         <field name="max_connections"/>
                     </group>
                 </group>
+                <group invisible="state == 'input'">
+                    <field name="manual_sql" widget="CopyClipboardText"/>
+                    <field name="manual_conf" widget="CopyClipboardText"/>
+                </group>
                 <footer>
-                    <button name="action_apply_optimizations" type="object" string="Calculate &amp; Apply Optimizations" class="btn-danger" confirm="This will modify your core database configuration. You must manually restart the PostgreSQL service afterward for shared memory changes to take effect. Proceed?" invisible="not id"/>
+                    <button name="action_apply_optimizations" type="object" string="Calculate &amp; Apply Optimizations" class="btn-danger" confirm="This will modify your core database configuration. You must manually restart the PostgreSQL service afterward for shared memory changes to take effect. Proceed?" invisible="not id or state == 'manual'"/>
                     <button special="cancel" string="Cancel" class="btn-secondary o_tour_cancel_btn"/>
                 </footer>
             </form>
@@ -47,7 +56,7 @@
         <field name="arch" type="xml">
             <form string="High Availability Failover Wizard">
                 <div class="alert alert-warning" role="alert" invisible="state == 'generated'">
-                    To achieve enterprise High Availability, Hams.com utilizes <strong>Patroni</strong> (for automated failover and etcd leader election) and <strong>PgBouncer</strong> (for connection pooling). Enter your bare-metal topology below to generate the exact YAML configuration files required for your system administrators.
+                    For high availability this wizard writes configuration for <strong>Patroni</strong> (for automated failover and etcd leader election) and <strong>PgBouncer</strong> (for connection pooling). Enter your bare-metal topology below to generate the exact YAML configuration files required for your system administrators.
                 </div>
                 <sheet>
                     <field name="state" invisible="1"/>
@@ -62,6 +71,8 @@
                             <field name="replication_user"/>
                             <field name="replication_pass" password="True"/>
                             <field name="superuser_user"/>
+                            <field name="superuser_pass" password="True"/>
+                            <field name="local_trust"/>
                         </group>
                     </group>
                     <notebook invisible="state == 'input'">

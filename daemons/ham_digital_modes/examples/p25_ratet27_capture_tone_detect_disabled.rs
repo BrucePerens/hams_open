@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: LGPL-3.0-or-later
+// SPDX-License-Identifier: AGPL-3.0-or-later
 //! A previously untested, primary-source-motivated hypothesis for `g3`'s stubborn GF(2) rank-8
 //! plateau (see `AMBE_CHIP_VALIDATION_FINDINGS.md` section 23): DVSI's own AMBE-3000R manual
 //! documents `TD_ENABLE` (Tone Detect Enable, `ECMODE_IN` bit 12) as **enabled by default at

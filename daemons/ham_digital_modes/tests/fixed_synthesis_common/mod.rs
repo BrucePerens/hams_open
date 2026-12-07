@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: LGPL-3.0-or-later
+// SPDX-License-Identifier: AGPL-3.0-or-later
 //! Shared helpers for the fixed-vs-float D-STAR / AMBE+2 synthesis tests.
 #![allow(dead_code)]
 

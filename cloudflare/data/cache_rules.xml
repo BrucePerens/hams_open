@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Copyright © HAMS project. AGPL-3.0-or-later. -->
+<!--
+    The two HTML-caching rows of decision 112, created once (noupdate) and never pushed by the
+    install: nothing reaches Cloudflare until an admin presses "Push cache rules to Cloudflare".
+    The bypass row comes first; the push always puts bypass rules ahead of cache rules anyway.
+-->
+<odoo noupdate="1">
+    <!-- [@ANCHOR: cloudflare:COMM_seed_html_cache_rules] -->
+    <record id="cache_rule_bypass_session" model="cloudflare.cache.rule">
+        <field name="name">Bypass cache when session_id cookie present</field>
+        <field name="action">bypass</field>
+        <field name="sequence">10</field>
+        <field name="expression">(http.cookie contains "session_id")</field>
+        <field name="edge_cache_ttl">0</field>
+    </record>
+    <record id="cache_rule_public_html" model="cloudflare.cache.rule">
+        <field name="name">Cache public HTML, honour Cloudflare-CDN-Cache-Control</field>
+        <field name="action">cache</field>
+        <field name="sequence">20</field>
+        <field name="expression">true</field>
+        <field name="edge_cache_ttl">0</field>
+    </record>
+</odoo>

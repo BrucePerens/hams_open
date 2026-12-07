@@ -120,6 +120,19 @@ Errors: none for a `str` (a non-string raises `AttributeError`). **Special conce
 
 **See also.** `test_set_cookie_parsing` in `tests/test_edge_cache_cookies.py`.
 
+### `[@ANCHOR: edge_cache:request_has_cookie]` `_request_has_cookie(name)`
+
+**Purpose.** Tells whether the current request carries a non-empty cookie `name`, for `ir.http._cloudflare_edge_cacheable`'s stateful-cookie check. It reads `request.httprequest.cookies` first, then the raw `Cookie` header, because werkzeug 3.1.9's `parse_cookie` drops a cookie whose value contains a double quote, and Odoo's cookie bar writes `website_cookies_bar={"required":true,"optional":true}` unencoded.
+
+| Argument | Type | Meaning |
+| --- | --- | --- |
+| `name` | `str` | Cookie name. |
+| returns | `bool` | `True` when the parsed cookies or the raw header hold a non-empty value for `name`. |
+
+**Special concerns.** Needs an active `request`. Works the same on werkzeug 3.1.4 to 3.1.8 and 3.1.9. Odoo's own `_is_allowed_cookie` still reads `{}` on 3.1.9 (optional cookies treated as declined); that is core and not changed here.
+
+**See also.** `test_edge_cacheable_page_has_no_set_cookie` in `tests/test_edge_cache_cookies.py`.
+
 ### `[@ANCHOR: edge_cache:set_cookie_value]` `_set_cookie_value(header_value)`
 
 **Purpose.** The twin of `_set_cookie_name`: the cookie value of one raw `Set-Cookie` header value. `_cloudflare_strip_redundant_cookies` uses it to tell a language cookie that only repeats the website's default language (dropped from the response) from one that changes it.

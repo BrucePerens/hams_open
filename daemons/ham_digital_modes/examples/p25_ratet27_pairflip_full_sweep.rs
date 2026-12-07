@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: LGPL-3.0-or-later
+// SPDX-License-Identifier: AGPL-3.0-or-later
 //! The full, exhaustive version of `p25_ratet27_pairflip_anchor_sweep.rs`'s 8-anchor sample: every
 //! one of the C(142,2) = 10011 pairs among the 142 wire positions that showed no single-bit effect
 //! (all except the two confirmed-unprotected bits, 131 and 143), tested against the real chip.

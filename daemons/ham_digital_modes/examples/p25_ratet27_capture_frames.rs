@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: LGPL-3.0-or-later
+// SPDX-License-Identifier: AGPL-3.0-or-later
 //! Captures real DVSI-chip RATET(27) channel frames (raw 144-bit CHAND payloads) across a variety
 //! of stimulus signals, for offline analysis: deinterleave via the validated 12x12 transform
 //! (`ambe::dvsi_p25fec::wire_format::natural_position`), split into the 8 FEC sub-blocks, and compute

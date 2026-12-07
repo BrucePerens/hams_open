@@ -1,4 +1,5 @@
 # -*- coding: utf-8 -*-
+import logging
 from types import SimpleNamespace
 from unittest.mock import MagicMock
 
@@ -109,6 +110,15 @@ class TestVisitorUpsertConflict(HamsTransactionCase):
         # The transaction is still usable and the half-done upsert was rolled back.
         self.env.cr.execute("SELECT count(*) FROM website_visitor WHERE access_token = %s", ["e" * 32])
         self.assertEqual(self.env.cr.fetchone()[0], 0)
+
+    def test_a_handled_serialization_failure_logs_no_sql_db_error(self):
+        def core(model, force_create=False, force_track_values=None):
+            # What odoo.sql_db does for a failed statement, then the error itself.
+            logging.getLogger("odoo.sql_db").error("bad query: INSERT INTO website_visitor ...")
+            raise errors.SerializationFailure("could not serialize access due to concurrent update")
+        self.safe_patch_object(type(self.visitors), "_get_visitor_from_request", core)
+        with self.assertNoLogs("odoo.sql_db", level="ERROR"):
+            self.assertIsNone(self.visitors._handle_webpage_dispatch(False))
 
     def test_other_database_errors_still_raise(self):
         self._core_write_then_raise(errors.UniqueViolation("duplicate key"))

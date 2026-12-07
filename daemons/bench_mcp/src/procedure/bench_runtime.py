@@ -165,11 +165,18 @@ class PolicyError(RuntimeError):
     """The audit hook refused an operation."""
 
 
+def host_input(fd: int) -> IO[bytes]:
+    # [@ANCHOR: proc_py_host_input]
+    """The host's lines as bytes: json.loads rejects a line that is
+    not UTF-8 and the reader skips it."""
+    return open(fd, "rb", closefd=False)
+
+
 # [@ANCHOR: proc_py_wire_class]
 class Wire:
     """The newline-delimited JSON pipe to the host."""
 
-    def __init__(self, out_fd: int, in_file: IO[str]):
+    def __init__(self, out_fd: int, in_file: IO[bytes]):
         # [@ANCHOR: proc_py_wire_init]
         self.out_fd = out_fd
         self.in_file = in_file
@@ -222,10 +229,13 @@ class Wire:
                 message = json.loads(line)
             except ValueError:
                 continue
+            if not isinstance(message, dict):
+                continue
             op = message.get("op")
             if op == "reply":
+                ident = message.get("id")
                 with self.lock:
-                    slot = self.pending.get(message.get("id"))
+                    slot = self.pending.get(ident) if isinstance(ident, int) else None
                 if slot is not None:
                     slot["reply"] = message
                     slot["event"].set()
@@ -422,6 +432,8 @@ def bench_series(
     series stops with an error past ``max_failed``. Progress is
     emitted as ``<name>.progress``."""
     # [@ANCHOR: proc_py_series]
+    if retries < 0:
+        raise ValueError("series needs retries of 0 or more")
     values, failed, cycles, streak = [], [], 0, 0
     limit = count if max_failed is None else max_failed
     for index in range(count):
@@ -862,7 +874,7 @@ def main(argv):
     os.close(devnull)
     scratch = os.path.realpath(config["scratch"])
     WIRES.append(
-        Wire(out_fd, open(0, encoding="utf-8", closefd=False))
+        Wire(out_fd, host_input(0))
     )
     sys.stdin = open(os.devnull, encoding="utf-8")
     sys.stdout = Output("stdout")

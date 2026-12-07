@@ -15,6 +15,7 @@ from . import test_incident_edge_cases
 from . import test_journeys_stories
 from . import test_log_analyzer
 from . import test_log_monitoring_seed_data
+from . import test_log_routes_isolation
 from . import test_log_search_job_security
 from . import test_mail_ingest_incident
 from . import test_pager_check_edge_cases
@@ -44,5 +45,10 @@ from . import test_menu_visibility
 from . import test_lets_encrypt_race
 from . import test_autodiscovery_race
 from . import test_report_incident_race
+from . import test_hostile_input
 from . import test_log_viewer_form_labels
 from . import test_refusal_branches
+from . import test_coverage_gaps
+from . import test_domain_push_names
+from . import test_ping_route
+from . import test_controller_gaps

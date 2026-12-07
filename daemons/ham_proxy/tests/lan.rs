@@ -3,6 +3,8 @@
 //! connection, and the upstream leg only ever integrity-only TLS.
 use ham_proxy::lan::{parse_target, serve_lan, upstream_head, Ca, Target, Upstream};
 use ham_proxy::policy::{Policy, Whitelist};
+mod common;
+use ham_proxy::callsign_cert::ham_acceptor_mutual;
 use ham_proxy::{ham_acceptor, ProxyError};
 use openssl::ssl::{SslConnector, SslMethod};
 use std::io::{Read, Write};
@@ -381,11 +383,13 @@ impl Drop for Killed {
 // Tests [@ANCHOR: ham_proxy_run_lan]
 // Tests [@ANCHOR: ham_proxy_load_policy]
 // Tests [@ANCHOR: ham_proxy_load_signed]
+// Tests [@ANCHOR: ham_proxy_lan_upstream_gateway_station]
 fn the_binary_runs_the_lan_listener_from_its_flags() {
     let dir = tempfile::tempdir().unwrap();
     let (ca_pem, ca_key) = node_ca(dir.path());
-    let (gc, gk) = gateway_cert(dir.path());
-    let (gw, seen) = start_gateway(ham_acceptor(&gc, &gk).unwrap());
+    let (gc, gk) = common::station_cert(dir.path(), "gws", "W1GW");
+    let node = common::station_cert(dir.path(), "node", "W1NODE");
+    let (gw, seen) = start_gateway(ham_acceptor_mutual(&gc, &gk, &node.0).unwrap());
     let wl = dir.path().join("whitelist");
     std::fs::write(&wl, "example.org\n").unwrap();
     let log = dir.path().join("station.log");
@@ -419,6 +423,7 @@ fn the_binary_runs_the_lan_listener_from_its_flags() {
             &gw,
         ])
         .args(["--upstream-ca", &s(&gc), "--allow-private-upstream"])
+        .args(["--node-cert", &s(&node.0), "--node-key", &s(&node.1)])
         .spawn()
         .unwrap();
     let _guard = Killed(child);
@@ -521,4 +526,11 @@ fn upstream_head_drops_disguised_and_body_headers() {
         out.contains("User-Agent: t") && out.contains("Host: ok.example"),
         "{out}"
     );
+}
+
+// Tests [@ANCHOR: ham_proxy_asn1_unix]
+#[test]
+fn asn1_unix_checks_time_t_range() {
+    assert!(ham_proxy::asn1_unix(1_700_000_000).is_some());
+    assert!(ham_proxy::asn1_unix(i64::MAX).is_none());
 }

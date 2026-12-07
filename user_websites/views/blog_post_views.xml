@@ -25,4 +25,60 @@
             </xpath>
         </field>
     </record>
+
+    <!-- No cover graphics on blog pages of any website: the post page opens with the title and the story,
+         the next-post teaser is a text link, and index cards carry no cover image.
+         [@ANCHOR: blog_no_cover_templates] Verified by [@ANCHOR: test_blog_no_cover_templates] -->
+    <template id="blog_post_no_cover" inherit_id="website_blog.blog_post_complete" priority="20" name="Blog post without cover">
+        <!-- audit-ignore-view: Tested by [@ANCHOR: test_blog_no_cover_templates] -->
+        <!-- audit-ignore-xpath: Tested by [@ANCHOR: test_blog_no_cover_templates] -->
+        <xpath expr="//div[@id='title']" position="replace">
+            <div id="title" class="blog_header container pt-4" t-ignore="True">
+                <div class="o_wblog_post_title">
+                    <h1 t-field="blog_post.name" t-options="{'widget': 'headline'}" class="o_wblog_post_name" data-oe-expression="blog_post.name" t-att-data-blog-id="blog_post.id" placeholder="Blog Post Title"/>
+                    <div t-field="blog_post.subtitle" class="o_wblog_post_subtitle" placeholder="Subtitle"/>
+                </div>
+            </div>
+        </xpath>
+        <!-- audit-ignore-xpath: Tested by [@ANCHOR: test_blog_no_cover_templates] -->
+        <xpath expr="//div[@t-if='next_post']" position="replace">
+            <p t-if="next_post" class="container mt-5" id="o_wblog_next_text">
+                Next post:
+                <a t-att-href="next_post.website_url" t-out="next_post.name"/>
+            </p>
+        </xpath>
+    </template>
+
+    <!-- Index cards show the headline with its bold and italic (page, title tag, feeds and search keep the plain name). -->
+    <template id="blog_index_rich_headline" inherit_id="website_blog.post_heading" priority="20" name="Blog index headline with bold and italic">
+        <!-- audit-ignore-view: Tested by [@ANCHOR: test_headline_widget_renders_rich_title] -->
+        <!-- audit-ignore-xpath: Tested by [@ANCHOR: test_headline_widget_renders_rich_title] -->
+        <xpath expr="//a[@t-field='blog_post.name']" position="attributes">
+            <attribute name="t-options">{'widget': 'headline'}</attribute>
+        </xpath>
+    </template>
+
+    <template id="blog_index_no_cover" inherit_id="website_blog.post_cover_image" priority="20" name="Blog index cards without cover">
+        <!-- audit-ignore-view: Tested by [@ANCHOR: test_blog_no_cover_templates] -->
+        <!-- audit-ignore-xpath: Tested by [@ANCHOR: test_blog_no_cover_templates] -->
+        <xpath expr="//a" position="replace">
+            <a t-if="blog_post.thumbnail" t-att-href="blog_post.website_url" class="d-block mb-2">
+                <img t-attf-src="/web/image/blog.post/#{blog_post.id}/thumbnail" alt="" width="120" loading="lazy" class="img-thumbnail"/>
+            </a>
+        </xpath>
+    </template>
+
+    <template id="blog_index_no_top_cover" inherit_id="website_blog.blog_post_short" priority="20" name="Blog index without top cover">
+        <!-- audit-ignore-view: Tested by [@ANCHOR: test_blog_no_cover_templates] -->
+        <!-- audit-ignore-xpath: Tested by [@ANCHOR: test_blog_no_cover_templates] -->
+        <xpath expr="//div[@id='o_wblog_blog_top']" position="replace">
+            <div id="o_wblog_blog_top" class="container pt-4">
+                <t t-if="blog">
+                    <h1 t-field="blog.name" placeholder="Blog's Title"/>
+                    <div t-field="blog.subtitle" class="h4" placeholder="Subtitle"/>
+                </t>
+                <h1 t-else="" class="o_not_editable">Our Latest Posts</h1>
+            </div>
+        </xpath>
+    </template>
 </odoo>

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: LGPL-3.0-or-later
+// SPDX-License-Identifier: AGPL-3.0-or-later
 //! Closes two gaps the advisor flagged in `dvsi_p25fec::dtx`'s own module doc: (1) the module's
 //! validation so far only infers correctness from "we sent silence" / "we sent a loud tone", the
 //! same stimulus-inference weakness DTMF had before `PKT_CHANFMT`'s `ECMODE_OUT` gave it real

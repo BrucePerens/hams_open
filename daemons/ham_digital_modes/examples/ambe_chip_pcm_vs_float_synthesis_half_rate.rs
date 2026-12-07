@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: LGPL-3.0-or-later
+// SPDX-License-Identifier: AGPL-3.0-or-later
 //! Chip-PCM-vs-float-synthesis comparison for D-STAR and AMBE+2 half-rate, the sibling of
 //! `ambe_chip_pcm_vs_float_synthesis_ratet27.rs`. Captures real channel frames from the chip's
 //! encoder, sends the same bits back to get the chip's own decoded PCM (two separate passes, so the

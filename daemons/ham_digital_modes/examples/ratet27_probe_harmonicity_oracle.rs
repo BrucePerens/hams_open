@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: LGPL-3.0-or-later
+// SPDX-License-Identifier: AGPL-3.0-or-later
 #![allow(clippy::needless_range_loop, clippy::type_complexity)]
 //! Uses the *input speech itself* and the *chip's own output PCM* as independent oracles for which
 //! harmonics are truly periodic (voiced), to test whether this crate's decoded per-harmonic voicing

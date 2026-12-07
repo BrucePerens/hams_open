@@ -2,7 +2,7 @@
 define Package/hams-node-update
   SECTION:=net
   CATEGORY:=Network
-  TITLE:=hams.com Net signed-feed automatic update for hams-node
+  TITLE:=Hamlink signed-feed automatic update for hams-node
   URL:=https://hams.com
   DEPENDS:=+hams-node +uci
   PKGARCH:=all

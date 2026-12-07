@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: LGPL-3.0-or-later
+// SPDX-License-Identifier: AGPL-3.0-or-later
 //! Cross-checks the streaming fixed-point `FrameAnalyzer` (`ambe::fixed::tia_102_baba::encoder`) against the
 //! float `FrameAnalyzer` on real speech: same input pushed in odd-sized chunks, same frame count and
 //! timing, refined period, initial-pitch error, the frame's own samples, and (via

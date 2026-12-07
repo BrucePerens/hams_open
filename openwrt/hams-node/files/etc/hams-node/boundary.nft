@@ -1,0 +1,92 @@
+table inet hams_boundary {
+	counter refused_encrypted { }
+	counter refused_other { }
+	counter forwarded_to_mesh { }
+
+	# every RF-facing interface; the first rules of each chain apply to exactly these (hams-node-fw ensure -r adds a radio when it is found)
+	set rf_ifaces {
+		type ifname;
+		elements = { "br-dtdlink" }
+	}
+
+	# source prefixes of our network; the node's own mesh traffic (AREDN routing and services, from the mesh addresses) is not ours and is not held to the allow-list
+	set ham_src {
+		type ipv6_addr;
+		flags interval;
+	}
+
+	chain input {
+		type filter hook input priority 0; policy accept;
+		# the WireGuard overlay terminates here, from the internet side only; and no encrypted service answers an RF client (administer the node over the
+		# Hamlink or its own address off it, never over RF; no exemption)
+		iifname @rf_ifaces udp dport 51820 drop
+		iifname @rf_ifaces udp dport { 443, 500, 853, 1194, 4500, 5525, 51820 } counter name refused_encrypted drop
+		iifname @rf_ifaces tcp dport { 22, 443, 465, 853, 993, 995, 1194, 8883 } counter name refused_encrypted drop
+	}
+
+	chain steer {
+		# RF-first routing prefers RF routes, so traffic that is encrypted end to end is marked here and routed through the tunnel-only
+		# table instead; it is never steered onto RF. Traffic from the mesh side is not marked.
+		type filter hook prerouting priority -150; policy accept;
+		iifname @rf_ifaces return
+		meta l4proto { esp } meta mark set 151
+		udp dport { 443, 500, 853, 1194, 4500, 5525, 51820 } meta mark set 151
+		tcp dport { 22, 443, 465, 853, 993, 995, 1194, 8883 } meta mark set 151
+	}
+
+	chain steer_out {
+		# the node's own encrypted traffic (config fetch, reports, updates, ham_proxy TLS, WireGuard) gets the same mark, so it is re-routed
+		# through the tunnel-only table and never leaves over an RF route
+		type route hook output priority -150; policy accept;
+		meta l4proto { esp } meta mark set 151
+		udp dport { 443, 500, 853, 1194, 4500, 5525, 51820 } meta mark set 151
+		tcp dport { 22, 443, 465, 853, 993, 995, 1194, 8883 } meta mark set 151
+	}
+
+	chain output {
+		# whatever routing decided, encrypted traffic never leaves on an RF interface, from anyone
+		type filter hook output priority 0; policy accept;
+		oifname != @rf_ifaces accept
+		oifname @rf_ifaces meta l4proto { esp } counter name refused_encrypted drop
+		oifname @rf_ifaces udp dport { 443, 500, 853, 1194, 4500, 5525, 51820 } counter name refused_encrypted drop
+		oifname @rf_ifaces tcp dport { 22, 443, 465, 853, 993, 995, 1194, 8883 } counter name refused_encrypted drop
+		# replies from the node's own listeners on those ports carry them as the source port
+		oifname @rf_ifaces udp sport { 443, 500, 853, 1194, 4500, 5525, 51820 } counter name refused_encrypted drop
+		oifname @rf_ifaces tcp sport { 22, 443, 465, 853, 993, 995, 1194, 8883 } counter name refused_encrypted drop
+		# the node's own mesh traffic (OLSR, Babel, DHCP, NTP, AREDN services) comes from mesh addresses and is plaintext by design: it passes;
+		# traffic from our network's addresses is default-deny beyond the readable allow-list
+		oifname @rf_ifaces ip6 saddr @ham_src goto ham_output
+	}
+
+	chain ham_output {
+		tcp dport { 80, 2022, 8443 } accept
+		udp dport { 53, 8444 } accept
+		ct state established,related accept
+		# integrity-only IPsec AH, neighbour discovery and ping, and BGP (authenticated by AH)
+		meta l4proto { ah, icmp, icmpv6 } accept
+		tcp dport 179 accept
+		counter name refused_other drop
+	}
+
+	chain forward {
+		type filter hook forward priority -10; policy accept;
+		oifname != @rf_ifaces accept
+		# AREDN mesh transit (in on RF, out on RF, neither from nor to our /60) is other people's traffic and passes untouched
+		iifname @rf_ifaces oifname @rf_ifaces meta nfproto ipv4 accept
+		iifname @rf_ifaces oifname @rf_ifaces meta nfproto ipv6 ip6 saddr != @ham_src ip6 daddr != @ham_src accept
+		# encrypted traffic never leaves toward RF
+		oifname @rf_ifaces meta l4proto { esp } counter name refused_encrypted drop
+		oifname @rf_ifaces udp dport { 443, 500, 853, 1194, 4500, 5525, 51820 } counter name refused_encrypted drop
+		oifname @rf_ifaces tcp dport { 22, 443, 465, 853, 993, 995, 1194, 8883 } counter name refused_encrypted drop
+		# replies from the node's own listeners on those ports carry them as the source port
+		oifname @rf_ifaces udp sport { 443, 500, 853, 1194, 4500, 5525, 51820 } counter name refused_encrypted drop
+		oifname @rf_ifaces tcp sport { 22, 443, 465, 853, 993, 995, 1194, 8883 } counter name refused_encrypted drop
+		# only listed readable or integrity-only services are forwarded; each new flow is logged for station ID
+		oifname @rf_ifaces tcp dport { 80, 2022, 8443 } ct state new log prefix "hams-station-id " counter name forwarded_to_mesh accept
+		oifname @rf_ifaces udp dport { 53, 8444 } ct state new log prefix "hams-station-id " counter name forwarded_to_mesh accept
+		oifname @rf_ifaces ct state established,related counter name forwarded_to_mesh accept
+		oifname @rf_ifaces icmp type echo-request accept
+		oifname @rf_ifaces icmpv6 type echo-request accept
+		oifname @rf_ifaces counter name refused_other drop
+	}
+}

@@ -1,7 +1,7 @@
 # Fetches the signed whitelist. The gateway verifies the signature and expiry itself on every connection, so a bad download only means
 # the old file is replaced by a file the gateway refuses (nothing permitted until the next good fetch); keep the last good copy.
 [Unit]
-Description=Fetch the Hams.com Net signed site whitelist
+Description=Fetch the Hamlink signed site whitelist
 
 [Service]
 Type=oneshot

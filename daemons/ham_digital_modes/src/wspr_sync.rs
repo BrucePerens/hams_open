@@ -1,5 +1,5 @@
 // Copyright © Bruce Perens K6BP.
-// SPDX-License-Identifier: LGPL-3.0-or-later
+// SPDX-License-Identifier: AGPL-3.0-or-later
 #![allow(dead_code)]
 
 //! WSPR sync search + tone detection: finds a real WSPR transmission's
@@ -1137,7 +1137,7 @@ mod tests {
         // trivial (0) -- isolates the mapping itself from interpolation.
         let base_bin = (1500.0 / bin_hz).round() as usize;
         let base_hz = (base_bin as f64) * bin_hz;
-        let audio = wspr_modulate(&symbols, base_hz, sample_rate);
+        let audio = wspr_modulate(&symbols, base_hz, sample_rate).unwrap();
 
         let evidence = extract_symbol_evidence(&audio, sample_rate, base_hz, 0)
             .expect("clean fixture must be long enough for a full window at offset 0");
@@ -1185,7 +1185,7 @@ mod tests {
         let symbols = wspr_encode_symbols("W1AW", "FN31", 37).unwrap();
         let sample_rate = 12000u32;
         let base_hz = 1500.37; // deliberately off the ~1.4648Hz bin grid.
-        let audio = wspr_modulate(&symbols, base_hz, sample_rate);
+        let audio = wspr_modulate(&symbols, base_hz, sample_rate).unwrap();
 
         let evidence = extract_symbol_evidence(&audio, sample_rate, base_hz, 0).unwrap();
         for i in 0..WSPR_NUM_SYMBOLS {
@@ -1381,7 +1381,7 @@ mod tests {
 
         let symbols = wspr_encode_symbols("K1ABC", "EM10", 23).unwrap();
         let mut signal = vec![0i16; 2 * time_step + 300];
-        signal.extend(wspr_modulate(&symbols, 1502.7, sample_rate));
+        signal.extend(wspr_modulate(&symbols, 1502.7, sample_rate).unwrap());
         signal.extend(vec![0i16; 5 * time_step]);
         let noisy_signal = add_awgn(&signal, -8.0, 7);
         let noise_only = add_awgn(&vec![1000i16; signal.len()], -30.0, 11);
@@ -1449,7 +1449,7 @@ mod tests {
         let true_start_symbols_padding = 3; // symbols of silence before the real transmission
         let spsym = samples_per_symbol(sample_rate);
 
-        let tx = wspr_modulate(&symbols, true_hz, sample_rate);
+        let tx = wspr_modulate(&symbols, true_hz, sample_rate).unwrap();
         let mut audio = vec![0i16; true_start_symbols_padding * spsym];
         audio.extend_from_slice(&tx);
         audio.extend_from_slice(&[0i16; 4]); // trailing pad so a slightly-over-shot search window still fits.
@@ -1536,7 +1536,7 @@ mod tests {
         let true_hz = 1503.2;
         let spsym = samples_per_symbol(sample_rate);
 
-        let tx = wspr_modulate(&symbols, true_hz, sample_rate);
+        let tx = wspr_modulate(&symbols, true_hz, sample_rate).unwrap();
         let mut clean_audio = vec![0i16; 3 * spsym];
         clean_audio.extend_from_slice(&tx);
         clean_audio.extend_from_slice(&[0i16; 4]);
@@ -1684,7 +1684,7 @@ mod tests {
         let sample_rate = 12000u32;
         let true_hz = 1497.6;
         let spsym = samples_per_symbol(sample_rate);
-        let audio = wspr_modulate(&symbols, true_hz, sample_rate);
+        let audio = wspr_modulate(&symbols, true_hz, sample_rate).unwrap();
         let mut padded = vec![0i16; 2 * spsym];
         padded.extend_from_slice(&audio);
         padded.extend_from_slice(&[0i16; 4]);
@@ -1725,7 +1725,7 @@ mod tests {
         let sample_rate = 12000u32;
         let true_hz = 1501.1;
         let spsym = samples_per_symbol(sample_rate);
-        let clean = wspr_modulate(&symbols, true_hz, sample_rate);
+        let clean = wspr_modulate(&symbols, true_hz, sample_rate).unwrap();
         let mut padded = vec![0i16; 2 * spsym];
         padded.extend_from_slice(&clean);
         padded.extend_from_slice(&[0i16; 4]);
@@ -1763,7 +1763,7 @@ mod tests {
         let sample_rate = 12000u32;
         let true_hz = 1501.1;
         let spsym = samples_per_symbol(sample_rate);
-        let clean = wspr_modulate(&symbols, true_hz, sample_rate);
+        let clean = wspr_modulate(&symbols, true_hz, sample_rate).unwrap();
         let mut padded = vec![0i16; 2 * spsym];
         padded.extend_from_slice(&clean);
         padded.extend_from_slice(&[0i16; 4]);
@@ -1805,7 +1805,7 @@ mod tests {
         let symbols = wspr_encode_symbols("K6BP", "CM87", 30).unwrap();
         let sample_rate_48k = 48000u32;
         let true_hz = 1501.1;
-        let audio_48k = wspr_modulate(&symbols, true_hz, sample_rate_48k);
+        let audio_48k = wspr_modulate(&symbols, true_hz, sample_rate_48k).unwrap();
 
         // Pad in the 48kHz domain, in multiples of 4, so decimation
         // lands on clean 12kHz-domain boundaries.
@@ -2968,7 +2968,7 @@ mod tests {
         let sample_rate = 12000u32;
         let base_bin = (1500.0 / WSPR_SYMBOL_RATE_HZ).round() as usize;
         let base_hz = (base_bin as f64) * WSPR_SYMBOL_RATE_HZ;
-        let audio = wspr_modulate(&symbols, base_hz, sample_rate);
+        let audio = wspr_modulate(&symbols, base_hz, sample_rate).unwrap();
 
         let evidence = extract_symbol_evidence(&audio, sample_rate, base_hz, 0).unwrap();
         let impossible = extract_impossible_tone_evidence(&audio, sample_rate, base_hz, 0)
@@ -3007,7 +3007,7 @@ mod tests {
         let sample_rate = 12000u32;
         let symbols = wspr_encode_symbols("K6BP", "CM87", 30).unwrap();
         let base_hz = 1500.0;
-        let audio = wspr_modulate(&symbols, base_hz, sample_rate);
+        let audio = wspr_modulate(&symbols, base_hz, sample_rate).unwrap();
         assert!(
             extract_symbol_evidence(&audio, sample_rate, base_hz, 0).is_some(),
             "an ordinary, well-in-range base_hz must still work after the fix"

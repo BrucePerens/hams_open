@@ -10,3 +10,4 @@ from . import test_sw_unit
 from . import test_layout_seo
 
 from . import test_config_parameter_allowlist
+from . import test_manifest_route

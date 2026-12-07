@@ -39,6 +39,18 @@ def make_leaf(ca, callsign, serial="0x1f", eku=None):
     return (ca / ("leaf-%s.pem" % callsign.replace("/", "_"))).read_text()
 
 
+def make_crl(ca, revoked_serials=(), days="30"):
+    """The CA's CRL (PEM) listing `revoked_serials`, written to ca/crl.pem; each call takes the next CRL number."""
+    if not (ca / "index.txt").exists():
+        (ca / "index.txt").write_text("")
+        (ca / "crlnumber").write_text("01\n")
+        (ca / "ca.cnf").write_text((ca / "ca.cnf").read_text() + "[ca]\ndefault_ca=c\n[c]\ndatabase=index.txt\ncrlnumber=crlnumber\ndefault_md=sha256\n"
+                                   "certificate=ca.pem\nprivate_key=ca.key\nnew_certs_dir=.\n")
+    (ca / "index.txt").write_text("".join("R\t300101000000Z\t260101000000Z\t%02X\tunknown\t/CN=revoked\n" % n for n in revoked_serials))
+    ssl("ca", "-config", "ca.cnf", "-gencrl", "-crldays", days, "-out", "crl.pem", cwd=ca)
+    return (ca / "crl.pem").read_text()
+
+
 class VerifyTests(unittest.TestCase):
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()
@@ -82,6 +94,35 @@ class VerifyTests(unittest.TestCase):
         self.assertEqual(self.verify(self.leaf), ALLOWED, "another issuer's entry and another serial do not match")
         (self.state / "deprecation_list").write_text("")
         self.assertEqual(self.verify(self.leaf), ALLOWED, "a removal lifts the block")
+
+    def hold_crl(self, pem):
+        """What `hams-node-mtls crl` and `apply` leave behind: the identity CRL and the list the verifier reads."""
+        (self.state / "mtls" / "identity.crl").write_text(pem)
+        (self.state / "mtls" / "crls.pem").write_text(pem)
+
+    def test_a_revoked_certificate_is_refused_while_the_crl_is_current(self):
+        self.hold_crl(make_crl(self.root / "ca", [0x1F]))
+        self.assertEqual(self.verify(self.leaf), "Status: 403 Forbidden")
+
+    def test_a_revoked_certificate_is_refused_after_the_held_crl_passed_its_next_update(self):
+        # Bruce 2026-12-04: a node that cannot get a current list keeps using the old one
+        self.hold_crl(make_crl(self.root / "ca", [0x1F]))
+        self.assertEqual(self.verify(self.leaf, 40), "Status: 403 Forbidden")
+
+    def test_a_certificate_not_on_the_expired_held_crl_still_passes(self):
+        self.hold_crl(make_crl(self.root / "ca", [0x77]))
+        self.assertEqual(self.verify(self.leaf, 40), ALLOWED)
+
+    def test_the_age_of_the_held_crl_is_logged(self):
+        self.hold_crl(make_crl(self.root / "ca", [0x77]))
+        env = dict(os.environ, PATH="%s:%s" % (self.root / "bin", os.environ["PATH"]), NOW=str(int(time.time()) + 40 * DAY),
+                   HAMS_NODE_STATE=str(self.state), QUERY_STRING="app:" + urllib.parse.quote(self.leaf, safe=""))
+        err = subprocess.run(["sh", str(VERIFY)], env=env, capture_output=True, text=True, timeout=60).stderr
+        self.assertIn("revocation list is 40 days old", err)
+
+    def test_no_crl_ever_held_accepts_a_certificate_that_chains_to_the_roots(self):
+        self.assertFalse((self.state / "mtls" / "identity.crl").exists())
+        self.assertEqual(self.verify(self.leaf), ALLOWED)
 
     def test_a_certificate_from_another_chain_is_refused(self):
         self.assertEqual(self.verify(make_leaf(self.root / "other", "N0CALL")), "Status: 403 Forbidden")

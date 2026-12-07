@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: LGPL-3.0-or-later
+// SPDX-License-Identifier: AGPL-3.0-or-later
 //! Offline (no chip access): decodes captured chip frames (`ratet27_dump_frames_for_mbelib`'s
 //! `ratet27_frames.txt`) with the TIA linear pitch map and the chip's measured log pitch map, and compares each
 //! against the chip's own decoded PCM (`ratet27_chip.raw`): decoded/repeat frame counts, frame-RMS envelope

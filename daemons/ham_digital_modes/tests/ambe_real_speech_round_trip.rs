@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: LGPL-3.0-or-later
+// SPDX-License-Identifier: AGPL-3.0-or-later
 //! Real-speech sanity test for this crate's own from-spec P25 AMBE codec (`src/ambe/`): every other
 //! test and live-chip-validation harness in this crate to date has driven `encode_frame` with a
 //! synthetic pure tone or synthetic harmonic signal at an analytically-known pitch (deliberately, to

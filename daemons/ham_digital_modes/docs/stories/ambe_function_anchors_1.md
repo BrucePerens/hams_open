@@ -110,12 +110,3 @@ Each entry restates the function's own doc comment and names the existing test t
 - `quantize_spectral_amplitudes` (mod.rs): The amplitude half of the encoder, from the (positive) spectral amplitude estimates `M_hat_l`, `1 <= l <= L`, and the previous frame's reconstructed amplitudes: prediction residual (Eq. 54-56), partition into the six blocks of Annex J, per-block DCT (Eq. 58-60), gain-vector DCT (Eq. 61) and quantization (Eq. 62-64). Split out of [`encode_prioritized_bits`] so the quantization can be driven with given amplitudes (the encoder cross-validation feeds the same amplitudes to this and to an external encoder's quantizer). `None` if `l_hat` is outside `9..=56`.
   Verified by `amplitude_quantization_equals_the_oracles_except_that_it_floors_where_the_oracle_rounds` in `daemons/ham_digital_modes/tests/ambe_tia_102_baba_oracle_encoder_validation.rs`.
   *(Reference: `src/ambe/float/tia_102_baba/mod.rs` -> `[@ANCHOR: ham_digital_modes:mod_quantize_spectral_amplitudes]`)*
-- `log2_q23_native` (fixed_point.rs): [`log2_q23`] for a 64-bit core: the straightforward 64-bit form, with the hardware leading-zero count and 64-bit shifts and products.
-  Verified by `log2_and_exp2_q23_match_their_64_bit_reference_bit_for_bit` in `daemons/ham_digital_modes/src/codec2_3200/fixed_point.rs`.
-  *(Reference: `src/codec2_3200/fixed_point.rs` -> `[@ANCHOR: ham_digital_modes:fixed_point_log2_q23_native]`)*
-- `log2_q23_split32` (fixed_point.rs): [`log2_q23`] for a 32-bit core: normalisation in 32-bit halves with a table-based leading-zero count.
-  Verified by `log2_and_exp2_q23_match_their_64_bit_reference_bit_for_bit` in `daemons/ham_digital_modes/src/codec2_3200/fixed_point.rs`.
-  *(Reference: `src/codec2_3200/fixed_point.rs` -> `[@ANCHOR: ham_digital_modes:fixed_point_log2_q23_split32]`)*
-- `power_bin_split` (nlp.rs): [`power_bin`] for a 32-bit core: squares from 32-bit limbs.
-  Verified by `power_bin_kernels_agree_bit_for_bit` in `daemons/ham_digital_modes/src/codec2_3200/nlp.rs`.
-  *(Reference: `src/codec2_3200/nlp.rs` -> `[@ANCHOR: ham_digital_modes:nlp_power_bin_split]`)*

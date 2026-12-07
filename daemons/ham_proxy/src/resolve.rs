@@ -1,4 +1,4 @@
-//! Upstream address choice for the site gateway: `.ham` names are looked up (AAAA) at the Hams.com Net resolver given with
+//! Upstream address choice for the site gateway: `.ham` names are looked up (AAAA) at the Hamlink resolver given with
 //! `--ham-resolver`, because an AREDN node's own dnsmasq drops every AAAA answer and answers `.ham` A queries with the gateway
 //! itself. Whatever the lookup gives, the gateway never connects to a loopback, private, link-local or unspecified address,
 //! so a name can never lead it to the operator's home LAN.

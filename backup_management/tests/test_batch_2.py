@@ -54,6 +54,18 @@ class TestBatch2Fixes(HamsTransactionCase):
                 })
                 self.env.flush_all()
 
+    def test_kopia_start_time_offset_stored_as_utc(self):
+        # Tests [@ANCHOR: backup_management:kopia_start_time_utc]
+        # explain 11 G04: kopia writes the host's UTC offset; the stored time must be UTC.
+        data_kopia = [
+            {"id": "snap_off", "startTime": "2026-12-04T22:00:00.123456789-08:00", "rootEntry": {"summ": {"size": 1}}},
+            {"id": "snap_z", "startTime": "2026-12-05T06:00:00Z", "rootEntry": {"summ": {"size": 1}}},
+        ]
+        self.config1._process_snapshot_data(data_kopia, "kopia")
+        snaps = self.env["backup.snapshot"].search([("snapshot_id", "in", ["snap_off", "snap_z"])])
+        self.assertEqual(len(snaps), 2)
+        self.assertEqual({str(t) for t in snaps.mapped("start_time")}, {"2026-12-05 06:00:00"})
+
     def test_upsert_crash_empty_string(self):
         # Mock payload with empty start time
         data_kopia = [{

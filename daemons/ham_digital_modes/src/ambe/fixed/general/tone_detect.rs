@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: LGPL-3.0-or-later
+// SPDX-License-Identifier: AGPL-3.0-or-later
 //! Fixed-point port of `ambe::float::tone_detect`: recognizes a DTMF digit or a single sustained tone in one 20 ms
 //! (160-sample) frame of 16-bit PCM, with the chip-matched rules of the float sibling (DTMF index
 //! `128 + row + 4*col`; single tones at 200 Hz and 400-3800 Hz with index `round(f/31.25)`; none at 100/300/3900 Hz;

@@ -11,6 +11,7 @@ broken report cannot change the response.
 import inspect
 import logging
 import math
+import re
 import traceback
 
 import werkzeug.exceptions
@@ -22,6 +23,9 @@ from .exception_fingerprint import report_exception
 from .request_input_errors import CAUGHT_ERROR_TYPES, classify_request_input_error
 
 _logger = logging.getLogger("hams_helpdesk.exception_reporter")
+
+# More digits than Python's int string limit (4300): no id has them, and int() of them is a ValueError.
+_OVERSIZE_NUMBER = re.compile(r"[0-9]{4301}")
 
 # Where _pre_dispatch leaves werkzeug's pattern for the matched route ("/community/<string:slug>").
 # The raw path of a profile page contains a callsign, the pattern never does.
@@ -202,10 +206,12 @@ class IrHttpExceptionReport(models.AbstractModel):
     # [@ANCHOR: hams_helpdesk:nul_byte_in_path]
     @classmethod
     def _match(cls, path_info):
-        """A NUL byte in the path is a 400 before any converter looks anything up (the member-site converters
-        search the database while the URL is matched, and the fall-back page lookup that follows a 404 does too,
-        so a NUL raised ValueError there, a 500). It is a 400, not a 404, so that fall-back is not tried."""
-        if "\x00" in (path_info or ""):
+        """A NUL byte in the path is a 400 before any converter looks anything up: zero_sudo's own _match refuses it
+        (zero_sudo:nul_byte_in_path), so it holds in every module set.
+
+        A run of more than 4300 digits in the path is a 400 for the same reason: an `<int:...>` converter gives the digits to
+        int(), which refuses that many (Python's int string limit) with a ValueError, a 500, on every route that takes an id."""
+        if _OVERSIZE_NUMBER.search(path_info or ""):
             raise werkzeug.exceptions.BadRequest("The address holds an invalid character.")
         return super()._match(path_info)
 

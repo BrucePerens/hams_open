@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: LGPL-3.0-or-later
+// SPDX-License-Identifier: AGPL-3.0-or-later
 #![allow(dead_code)]
 //! Is the chip's RATET(27)/P25 DECODER TIA-102.BABA compatible? Encodes harmonic signals of known period with this
 //! crate's TIA IMBE encoder (linear pitch index, TIA bit layout), sends the frames to the chip's decoder, and measures

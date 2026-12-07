@@ -2,7 +2,7 @@
 define Package/hams-node-traffic
   SECTION:=net
   CATEGORY:=Network
-  TITLE:=hams.com Net per-peer traffic totals for hams-node
+  TITLE:=Hamlink per-peer traffic totals for hams-node
   URL:=https://hams.com
   DEPENDS:=+hams-node-enroll +jsonfilter +uclient-fetch +wireguard-tools
   PKGARCH:=all

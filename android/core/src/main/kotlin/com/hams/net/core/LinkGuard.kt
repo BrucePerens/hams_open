@@ -19,7 +19,7 @@ class KeyHolder(private val privateKey: String, val publicKey: String) {
 
 object CaGuidance {
     fun text(): String = """
-        Hams.com Net uses its own certificate authority for .ham sites. To use them in a browser, install the Hams.com Net CA as a user certificate: Settings, Security, Encryption and credentials, Install a certificate, CA certificate.
+        Hamlink uses its own certificate authority for .ham sites. To use them in a browser, install the Hamlink CA as a user certificate: Settings, Security, Encryption and credentials, Install a certificate, CA certificate.
 
         Chrome and Firefox on Android trust user-installed CAs, so .ham sites open there without warnings.
         Most other apps (banking, messaging, many in-app browsers) will not trust a user CA; they cannot open .ham sites over HTTPS. That is expected: only .ham, ham-network and whitelisted traffic is sent through the proxy, and everything else on your phone is untouched.

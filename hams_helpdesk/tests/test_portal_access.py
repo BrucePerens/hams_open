@@ -135,6 +135,31 @@ class TestPortalTicketAccess(HamsHttpCase):
         self.assertEqual(spam.stage, "spam")
         self.assertFalse(spam.with_user(self.member).search_count([("id", "=", spam.id)]), "the portal rule hides it")
 
+    # Tests [@ANCHOR: hams_helpdesk:COMM_prepare_home_portal_values]
+    def test_the_portal_home_ticket_count_is_only_the_members_own_visible_tickets(self):
+        Ticket = self.env["hams_helpdesk.ticket"]
+        Ticket.create({"name": "Count Report", "description": "<p>x</p>", "partner_id": self.member.partner_id.id,
+                       "ticket_type": "csam_enticement_trafficking"})
+        Ticket.create({"name": "Count Spam", "description": "<p>x</p>", "partner_id": self.member.partner_id.id, "stage": "spam"})
+        result = self.make_jsonrpc_request("/my/counters", {"counters": ["ticket_count"]})
+        self.assertEqual(result["ticket_count"], 1, "only 'Access Mine': not the other member's, the report or the spam ticket")
+
+    # Tests [@ANCHOR: hams_helpdesk:COMM_portal_ticket_detail]
+    # Tests [@ANCHOR: hams_helpdesk:COMM_portal_ticket_close]
+    def test_a_ticket_that_does_not_exist_or_belongs_to_another_website_redirects_home(self):
+        other_site = self.env["website"].create({"name": "Other Ticket Site"})
+        elsewhere = self.env["hams_helpdesk.ticket"].create(
+            {"name": "Elsewhere Subject", "description": "<p>x</p>", "partner_id": self.member.partner_id.id,
+             "website_id": other_site.id})
+        missing_id = elsewhere.id + 100000
+        for ticket_id in (elsewhere.id, missing_id):
+            detail = self.url_open("/my/ticket/%s" % ticket_id, allow_redirects=False)
+            self.assertEqual(detail.status_code, 303, ticket_id)
+            self.assertTrue(detail.headers["Location"].endswith("/my"), detail.headers["Location"])
+            self.assertNotIn("Elsewhere Subject", detail.text)
+        closed = self._post("/my/ticket/%s/close" % missing_id)
+        self.assertTrue(closed.headers["Location"].endswith("/my"), closed.headers["Location"])
+
     # Tests [@ANCHOR: hams_helpdesk:portal_my_tickets]
     def test_tickets_created_together_page_without_repeats_or_gaps(self):
         # Tickets made in one transaction share a create_date: the page order must still be total (newest id first).

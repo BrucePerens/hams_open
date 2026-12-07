@@ -5,6 +5,7 @@ START=95
 USE_PROCD=1
 
 start_service() {
+	/usr/sbin/hams-node-wgif  # the wg-hams interface after a reboot (no-op until enrolled)
 	. /lib/functions.sh
 	config_load hams_node
 	config_get url main export_url

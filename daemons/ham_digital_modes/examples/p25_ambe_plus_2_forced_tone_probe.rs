@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: LGPL-3.0-or-later
+// SPDX-License-Identifier: AGPL-3.0-or-later
 //! Decisive discriminator for the `b0=120` (`Erasure`, this rate's real `TD_ENABLE`-detected tone
 //! serialization) vs. `b0=126/127` (`Tone`, the spec-defined range this document has never actually
 //! observed the chip emit) question: DVSI's own manual documents a *forced*-tone-generation path,

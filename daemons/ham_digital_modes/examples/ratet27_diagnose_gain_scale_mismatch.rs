@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: LGPL-3.0-or-later
+// SPDX-License-Identifier: AGPL-3.0-or-later
 //! Follow-up to `ambe_chip_pcm_vs_float_synthesis_ratet27.rs`'s post-demodulation-fix residual gap
 //! (whole-buffer raw-sample correlation ~0.10, envelope correlation ~0.63, frame-to-frame RMS ratio
 //! swinging both louder and quieter than the chip -- not a constant gain factor).

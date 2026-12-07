@@ -87,6 +87,12 @@ new snapshots only and does not re-alert. Runs inside the caller's transaction; 
 snapshot whose size changes later is not refreshed (known limit). Raw SQL: all values are bound parameters or JSON, so
 the snapshot text cannot inject SQL. Test: `tests/test_backup.py::test_01b_sync_kopia_triggered`.
 
+### Kopia start time stored as UTC [@ANCHOR: backup_management:kopia_start_time_utc]
+
+kopia writes `startTime` as RFC 3339 with the host's UTC offset and nanoseconds. `_kopia_start_time_utc(value)` converts it
+to a naive UTC `YYYY-MM-DD HH:MM:SS` (None when empty or unparseable), so the staleness and abandoned-job checks compare
+real times on any host timezone. Test: `tests/test_batch_2.py::test_kopia_start_time_offset_stored_as_utc`.
+
 ### Single round-trip bulk ingest [@ANCHOR: backup_management:COMM_upsert_snapshots_roundtrip_optimization]
 
 The Python half of the previous entry: the comment marks `backup.config._process_snapshot_data(self, data, engine)`.

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: LGPL-3.0-or-later
+// SPDX-License-Identifier: AGPL-3.0-or-later
 //! Cross-checks the fixed-point voicing decision and spectral amplitude estimation
 //! (`ambe::fixed::tia_102_baba::{vuv, spectral_amplitude}`, `ambe::fixed::mbe_encode::analyze_at_pitch`)
 //! against the float `ambe::float::mbe_encode::analyze_at_pitch` on real speech.

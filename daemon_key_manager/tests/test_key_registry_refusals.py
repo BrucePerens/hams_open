@@ -89,6 +89,15 @@ class TestKeyRegistryRefusals(RealTransactionCase):
         with self.assertRaisesRegex(UserError, "__system__ user ID cannot be used"):
             self.row.with_user(self.manager.id)._assert_account_may_hold_key()
 
+    def test_an_account_in_the_access_rights_group_cannot_hold_a_daemon_key(self):
+        # Tests [@ANCHOR: COMM_rotation_safety_archived_user]
+        # base.group_erp_manager (Administration: Access Rights) is not implied by group_system's absence: an account in it can
+        # change users and groups, so zero_sudo's own verdict (zero_sudo_verify_service_uid) refuses it, and so must the key.
+        self.service.group_ids = [(4, self.env.ref("base.group_erp_manager").id)]
+        self.assertFalse(self.service._has_group("base.group_system"))
+        with self.assertRaisesRegex(UserError, "cannot be used to provision a key"):
+            self.row.with_user(self.manager.id)._assert_account_may_hold_key()
+
     def test_the_system_group_check_never_asks_has_group_about_another_user(self):
         # Tests [@ANCHOR: COMM_rotation_safety_archived_user]
         # Odoo 18 refuses user.has_group() on another user for a caller that is not an internal user (the upgrade rehearsal's

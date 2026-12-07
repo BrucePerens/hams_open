@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: LGPL-3.0-or-later
+// SPDX-License-Identifier: AGPL-3.0-or-later
 //! Fixed-point port of [`crate::ambe::float::concealment`] (`ErrorPolicy::Concealing`): graded, continuity-aware repair of the
 //! unprotected bits and a fading repeat instead of a hard mute. See the float module for the design and the measurements behind it.
 //!

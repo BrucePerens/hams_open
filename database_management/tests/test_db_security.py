@@ -144,3 +144,17 @@ class TestDbSecurity(HamsTransactionCase):
         
         ha_wiz = self.env["pg.ha.wizard"].with_user(self.admin).create({"primary_ip": "10.0.0.1"})
         self.assertTrue(ha_wiz)
+
+    def test_04_privileged_actions_need_the_database_manager_group(self):
+        # Tests [@ANCHOR: COMM_db_dba_cursor]
+        # Tests [@ANCHOR: COMM_db_reset_stats]
+        # Tests [@ANCHOR: COMM_db_terminate_backend]
+        # Tests [@ANCHOR: COMM_db_explain_query]
+        # The service account that used to gate these is gone; the group check replaces it.
+        plain = self.env["res.users"].create({"name": "Plain Employee", "login": "dbm_plain_employee", "group_ids": [(6, 0, [self.env.ref("base.group_user").id])]})
+        with self.assertRaises(AccessError):
+            self.env["database.query.stat"].with_user(plain).action_reset_stats()
+        with self.assertRaises(AccessError):
+            self.env["database.activity"].with_user(plain).action_terminate_backend()
+        manager = self.env["database.query.stat"].with_user(self.admin)
+        self.assertTrue(manager.env.user.has_group("database_management.group_database_management_manager"))

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: LGPL-3.0-or-later
+// SPDX-License-Identifier: AGPL-3.0-or-later
 //! The root-cause diagnostic behind the fix in `ambe::float::tia_102_baba::decode::DecoderState::
 //! decode_parameters`/`encode_code_vectors` (removing a spurious demodulation/modulation step --
 //! see those functions' own doc comments for the full story). Kept as a permanent regression/

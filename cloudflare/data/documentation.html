@@ -58,8 +58,8 @@
     <h2 id="ADVANCED_TRAFFIC">7. Advanced Traffic &amp; Security Controls</h2>
     <ul>
         <li><strong>Analytics Dashboard:</strong> A dashboard intended to show Cloudflare traffic, security events, and performance metrics within Odoo. It is currently a placeholder that displays fixed sample numbers, not your real Cloudflare data.</li>
-        <li><strong>Rate Limits &amp; Cache Rules:</strong> Record rate limiting policies and custom cache rules in Odoo. They are stored in Odoo only and are not sent to Cloudflare, so they take effect only once you configure them in Cloudflare itself.</li>
-        <li><strong>Zero Trust Policies:</strong> Record Cloudflare Zero Trust policies for specific routes and internal applications. Like rate limits, they are stored in Odoo only and are not deployed to Cloudflare.</li>
+        <li><strong>Rate Limits &amp; Cache Rules:</strong> Record rate limiting policies and cache rules in Odoo. Cache rules are sent to Cloudflare by the "Push cache rules to Cloudflare" button on a cache rule (bypass rules go first, and rules you made in Cloudflare yourself are kept). Rate limits are stored in Odoo only and take effect only once you configure them in Cloudflare itself.</li>
+        <li><strong>Zero Trust Policies:</strong> Record Cloudflare Zero Trust policies for specific routes and internal applications. They are stored in Odoo only and are not deployed to Cloudflare.</li>
         <li><strong>Configuration Backups:</strong> When the module is installed, it saves a read-only "Pre-Odoo Backup" of each website's existing Cloudflare custom firewall rules (the rules as they were before Odoo took them over) and then imports those rules into Odoo. Backups are listed under <strong>Cloudflare Edge > Configuration Backups</strong>. No backup is made before later pushes, and there is no restore button; a backup shows the raw rules for reference.</li>
     </ul>
 

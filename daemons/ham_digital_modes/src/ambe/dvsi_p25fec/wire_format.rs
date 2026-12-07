@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: LGPL-3.0-or-later
+// SPDX-License-Identifier: AGPL-3.0-or-later
 //! The real DVSI chip's P25 full-rate (`RATET` Rate Index 27, "APCO Project 25 with FEC") 144-bit
 //! wire format, reverse-engineered by direct chip experiment against a real AMBE3003 -- this is a
 //! **different, proprietary format from TIA-102.BABA_2003 Annex H** ([`super::interleave`], which

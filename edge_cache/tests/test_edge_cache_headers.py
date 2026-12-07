@@ -149,7 +149,7 @@ class TestEdgeCacheHeaders(HamsHttpCase):
             httprequest = type(
                 "MockHttpRequest",
                 (object,),
-                {"path": "/some-public-route", "method": "GET", "cookies": {}},
+                {"path": "/some-public-route", "method": "GET", "cookies": {}, "headers": {}},
             )()
 
             # Simulate Werkzeug's LocalProxy hiding __dict__ properties when accessed directly via __dict__
@@ -205,7 +205,7 @@ class TestEdgeCacheHeaders(HamsHttpCase):
             httprequest = type(
                 "MockHttpRequest",
                 (object,),
-                {"path": "/some-public-route", "method": "GET", "cookies": {}},
+                {"path": "/some-public-route", "method": "GET", "cookies": {}, "headers": {}},
             )()
 
             @property
@@ -267,7 +267,7 @@ class TestEdgeCacheHeaders(HamsHttpCase):
             httprequest = type(
                 "MockHttpRequest",
                 (object,),
-                {"path": "/some-public-route", "method": "GET", "cookies": {}},
+                {"path": "/some-public-route", "method": "GET", "cookies": {}, "headers": {}},
             )()
 
             @property

@@ -29,6 +29,7 @@ main_sub = "full"
 attenuator_db = [6, 12, 18]
 attenuator_any_up_to_db = 0
 preamp_steps = 2
+antenna_ports = 2
 
 [timing]
 timeout_ms = 1000
@@ -146,4 +147,9 @@ verified = { state = "manual-checked", reference = "Icom IC-7600 Instruction Man
 [[facts]]
 key = "capability.repeater"
 provenance = { kind = "hamlib-source", reference = "Hamlib 4.6.2 (released source tarball, sha256 b2ac73f44dd1161e95fdee6c95276144757647bf92d7fdb369ee2fe41ed47ae8): rigs/icom/ic7600.c rig_caps (the model's .set_rptr_shift, .set_rptr_offs, .set_ctcss_tone and .set_dcs_code entries); rigs/icom/icom.c icom_set_rptr_shift (command 0F, 10 simplex, 11 minus, 12 plus), icom_set_rptr_offs (0D, three BCD bytes of 100 Hz units), icom_set_ctcss_tone (1B 00, tenths of a hertz), icom_set_dcs_code (1B 02), icom_set_func (16 42 tone, 16 43 tone squelch, 16 4B DCS); rigs/icom/icom_defs.h", note = "Facts only, no code or table copied. Icom's CI-V guide was not used (see the file header). The capability covers all five repeater ops; a model Hamlib lists without one of them (some have no offset or no tone) answers it with NG. No radio has been connected." }
+verified = { state = "unverified" }
+
+[[facts]]
+key = "levels.antenna_ports"
+provenance = { kind = "manual", reference = "Icom IC-7600 Instruction Manual (IC-7600_ENG_4.pdf), CI-V command table, command 12: data 0000 = ANT1 and 0100 = ANT2 with RX ANT off, 0001 and 0101 with RX ANT on (sub-command 00 to 01, data 00/01)", note = "The manual does not show the read reply. The engine reads with a bare 12 and takes the answer as 12 aa [rr] with aa zero-based, as Hamlib 4.6.2 rigs/icom/icom.c icom_get_ant does (facts only). Selecting sends RX ANT off. Not measured on a radio." }
 verified = { state = "unverified" }

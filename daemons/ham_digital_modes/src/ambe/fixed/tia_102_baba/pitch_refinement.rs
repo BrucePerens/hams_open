@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: LGPL-3.0-or-later
+// SPDX-License-Identifier: AGPL-3.0-or-later
 //! Fixed-point quarter-sample pitch refinement (TIA-102.BABA_2003.pdf section 5.1.5): the 256-point
 //! windowed DFT `S_w(m)`, the harmonic amplitude `A_l` (Eq. 26-28), the synthetic spectrum (Eq. 25), the
 //! refinement error `E_R` (Eq. 24) and [`refine_pitch`]. Fixed-point sibling of

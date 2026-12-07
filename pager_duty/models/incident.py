@@ -489,7 +489,10 @@ class PagerIncident(models.Model):
                 website_id = current_website.id
 
         # [@ANCHOR: pd_redis_rate_limit]
-        redis_key = f"pager_rate_limit:{source}:{website_id or 'global'}"
+        # The severity is part of the key: a worse report of the same source is a different report, not a repeat to throttle.
+        # Only a known severity names the key: report_incident is public, and a made-up severity per call must not give each call its own key.
+        severity_key = vals["severity"] if isinstance(vals.get("severity"), str) and vals["severity"] in SEVERITY_RANK else "default"
+        redis_key = f"pager_rate_limit:{source}:{website_id or 'global'}:{severity_key}"
 
         if redis and redis_pool:
             try:

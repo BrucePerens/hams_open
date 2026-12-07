@@ -1,5 +1,5 @@
-// SPDX-License-Identifier: LGPL-3.0-or-later
-//! C ABI layer exposing `ham_digital_modes::codec2_3200`'s independent
+// SPDX-License-Identifier: LGPL-2.1-only
+//! C ABI layer exposing `ham_codec2::codec2_3200`'s independent
 //! Codec2 3200bps port through the real upstream `codec2.h` function
 //! surface (see `include/codec2.h`'s own doc comment for the exact
 //! scope: create/destroy/encode/decode/decode_ber plus the three
@@ -42,7 +42,7 @@
 //! point a C caller actually links against still aborts cleanly on a
 //! contract violation, exactly as intended.
 
-use ham_digital_modes::codec2_3200::{Decoder, EncoderFixed, BYTES_PER_FRAME, SAMPLES_PER_FRAME};
+use ham_codec2::codec2_3200::{Decoder, EncoderFixed, BYTES_PER_FRAME, SAMPLES_PER_FRAME};
 use std::os::raw::c_int;
 
 const CODEC2_MODE_3200: c_int = 0;

@@ -68,7 +68,10 @@ pub fn hubs_request() -> (&'static str, String) {
 // [@ANCHOR: hams_net_core_directory_text]
 fn text(v: &Value, key: &str) -> Result<String, String> {
     match v.get(key).and_then(Value::as_str) {
-        Some(s) if !s.is_empty() => Ok(s.to_string()),
+        // No whitespace or control characters: the key and endpoint reach `wg set`, the callsign the logs.
+        Some(s) if !s.is_empty() && !s.chars().any(|c| c.is_control() || c.is_whitespace()) => {
+            Ok(s.to_string())
+        }
         _ => Err(format!("record lacks {key}")),
     }
 }

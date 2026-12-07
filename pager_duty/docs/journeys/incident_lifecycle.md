@@ -5,7 +5,7 @@ This journey tracks the technical state transitions of an incident from initial 
 ## 1. Detection & Rate Limiting
 - **Trigger:** The `generalized_monitor.py` daemon detects a failure.
 - **RPC Call:** The daemon calls `report_incident(vals)`.
-- **Throttling:** The method checks Redis for a `pager_rate_limit:<source>` key [@ANCHOR: report_incident_rate_limit]. If found, the incident is suppressed to prevent alert storms.
+- **Throttling:** The method checks Redis for a `pager_rate_limit:<source>:<website>:<severity>` key [@ANCHOR: report_incident_rate_limit]. If found, the incident is suppressed to prevent alert storms.
 - **De-duplication:** If no rate limit exists, it searches for existing open or acknowledged incidents with the same `source`.
 
 ## 1a. Inbound Email (info@/postmaster@hams.com) is not an incident

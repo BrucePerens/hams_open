@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: LGPL-3.0-or-later
+// SPDX-License-Identifier: AGPL-3.0-or-later
 //! One-shot diagnostic: reproduces a single pair-flip "hit" from the full sweep and dumps the full
 //! PCM and RMS energy of both the baseline and flipped decode, to check whether a "hit" reflects a
 //! genuine different-but-tone-like decode (consistent with real codeword miscorrection) or a muted/

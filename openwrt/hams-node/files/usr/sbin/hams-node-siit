@@ -11,7 +11,7 @@ render() {
 	export_file=$1 outdir=$2
 	[ -r "$export_file" ] || { echo "hams-node-siit: cannot read $export_file" >&2; return 1; }
 	mkdir -p "$outdir" || return 1
-	i=0
+	i=0 keep=' '
 	while mesh=$(jsonfilter -i "$export_file" -e "@.domains[$i].mesh"); do
 		prefix=$(jsonfilter -i "$export_file" -e "@.domains[$i].prefix96")
 		i=$((i + 1))
@@ -25,6 +25,14 @@ render() {
 		printf '{\n  "instance": "%s",\n  "framework": "netfilter",\n  "global": {\n    "pool6": "%s"\n  }\n}\n' \
 			"$mesh" "$prefix" > "$outdir/$mesh.json.new" || return 1
 		mv "$outdir/$mesh.json.new" "$outdir/$mesh.json" || return 1
+		keep="$keep$mesh "
+	done
+	# apply loads every *.json here, so a retired mesh's file must go (only when the export looked like one, not a failed download)
+	grep -q '"domains"' "$export_file" || return 0
+	for f in "$outdir"/*.json; do
+		[ -e "$f" ] || continue
+		name=${f##*/} name=${name%.json}
+		case $keep in *" $name "*) ;; *) rm -f "$f" ;; esac
 	done
 }
 

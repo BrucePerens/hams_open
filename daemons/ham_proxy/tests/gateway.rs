@@ -1,5 +1,7 @@
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 //! Central site gateway: signed whitelist (host and paths), real-site certificate verification, integrity-only ham side.
+mod common;
+use ham_proxy::callsign_cert::{station_connector, Station};
 use ham_proxy::policy::{Policy, Whitelist};
 use ham_proxy::signed_list::{parse_utc, unhex, verify_list, ListError};
 use ham_proxy::{
@@ -291,8 +293,14 @@ fn policy_replace_swaps_the_whitelist() {
     assert!(!p.permits("a.example.org", "/") && p.permits("b.example.org", "/"));
 }
 
-fn binary_get(port: u16, c: &std::path::Path, host: &str, site_port: u16) -> String {
-    let cli = ham_connector(c).unwrap();
+fn binary_get(
+    port: u16,
+    srv: &std::path::Path,
+    node: &(PathBuf, PathBuf),
+    host: &str,
+    site_port: u16,
+) -> String {
+    let cli = station_connector(srv, &Station::load(&node.0, &node.1).unwrap()).unwrap();
     let mut tcp = None;
     for _ in 0..50 {
         if let Ok(t) = TcpStream::connect(("127.0.0.1", port)) {
@@ -314,6 +322,8 @@ fn binary_gateway_reads_the_signed_file_each_connection() {
     // Tests [@ANCHOR: ham_proxy_load_list]
     let (c, k) = cert("bin");
     let d = c.parent().unwrap().to_path_buf();
+    let srv = common::station_cert(&d, "srv", "W1GW");
+    let node = common::station_cert(&d, "node", "W1NODE");
     let mut b = SslAcceptor::mozilla_intermediate_v5(SslMethod::tls_server()).unwrap();
     b.set_certificate_chain_file(&c).unwrap();
     b.set_private_key_file(&k, openssl::ssl::SslFiletype::PEM)
@@ -354,9 +364,11 @@ fn binary_gateway_reads_the_signed_file_each_connection() {
             "w1aw",
         ])
         .arg("--cert")
-        .arg(&c)
+        .arg(&srv.0)
         .arg("--key")
-        .arg(&k)
+        .arg(&srv.1)
+        .arg("--client-ca")
+        .arg(&node.0)
         .arg("--ca")
         .arg(&c)
         .arg("--signed-whitelist")
@@ -367,7 +379,7 @@ fn binary_gateway_reads_the_signed_file_each_connection() {
         .arg(d.join("id.log"))
         .spawn()
         .unwrap();
-    let good = binary_get(port, &c, "localhost", site_port);
+    let good = binary_get(port, &srv.0, &node, "localhost", site_port);
     // the file is replaced by one signed with another key: the next connection gets nothing
     std::fs::write(
         &list,
@@ -378,7 +390,7 @@ fn binary_gateway_reads_the_signed_file_each_connection() {
         ),
     )
     .unwrap();
-    let bad = binary_get(port, &c, "localhost", site_port);
+    let bad = binary_get(port, &srv.0, &node, "localhost", site_port);
     child.kill().unwrap();
     child.wait().unwrap();
     assert!(good.ends_with("site-body-xyz"), "{good}");

@@ -2,9 +2,9 @@
 define Package/hams-node-fw
   SECTION:=net
   CATEGORY:=Network
-  TITLE:=hams.com Net firewall zones and rf interface registry for hams-node
+  TITLE:=Hamlink firewall zones and rf interface registry for hams-node
   URL:=https://hams.com
-  DEPENDS:=+hams-node +uci
+  DEPENDS:=+hams-node +hams-node-boundary +uci
   PKGARCH:=all
 endef
 

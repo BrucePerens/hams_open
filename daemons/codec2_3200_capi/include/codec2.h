@@ -28,7 +28,7 @@
 \*---------------------------------------------------------------------------*/
 
 /*
-  Implementation: SPDX-License-Identifier: LGPL-3.0-or-later
+  Implementation: SPDX-License-Identifier: LGPL-2.1-only
   (ham_digital_modes's own independent Codec2 3200bps port -- see
   src/codec2_3200/mod.rs's own module doc comment for how it was built
   and verified; not a derivative of Codec2-mod's LGPL-2.1-only source.)

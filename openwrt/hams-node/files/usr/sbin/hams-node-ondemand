@@ -8,12 +8,14 @@
 # Traffic is seen by the nft set "inet hams_ondemand seen" (keyed on the /60, timeout = idle time, refreshed by every
 # packet), so a peer is idle exactly when its /60 has left that set. WireGuard encrypts, so it is never put on a radio link
 # (47 CFR 97.113(a)(4)): the link type must be "internet".
-# OPTIONS: -i INTERFACE -t LINK_TYPE -u LOOKUP_URL -s STATE_DIR [-m MAX_PEERS (256)] [-c CERT -k KEY]
+# OPTIONS: -i INTERFACE -t LINK_TYPE -u LOOKUP_URL -s STATE_DIR [-m MAX_PEERS (256)] [-c CERT -k KEY] [-T TOKEN_FILE]
+# -T: a file holding the device token (hams-node-enroll's); it goes into each lookup so the router needs no member certificate
+# (the portal's directory/device_lookup answers for the token's member).
 set -u
-max=256 cert='' key=''
-while getopts i:t:u:s:m:c:k: opt; do
+max=256 cert='' key='' tokenfile=''
+while getopts i:t:u:s:m:c:k:T: opt; do
 	case $opt in
-	i) iface=$OPTARG ;; t) type=$OPTARG ;; u) url=$OPTARG ;; s) state=$OPTARG ;; m) max=$OPTARG ;; c) cert=$OPTARG ;; k) key=$OPTARG ;;
+	i) iface=$OPTARG ;; t) type=$OPTARG ;; u) url=$OPTARG ;; s) state=$OPTARG ;; m) max=$OPTARG ;; c) cert=$OPTARG ;; k) key=$OPTARG ;; T) tokenfile=$OPTARG ;;
 	*) exit 2 ;;
 	esac
 done
@@ -80,10 +82,15 @@ lookup() {
 	# With a pinned key list (hams-node-verify, docs/proposals/IPV6_CONFIG_SIGNING.md in hams_com) the reply must be signed for this request's
 	# nonce; anything else counts as "no information" (like an unreachable portal). Without a key list the old behaviour stays and a warning is logged.
 	nonce='' extra=''
+	if [ -n "$tokenfile" ]; then
+		tok=$(head -n 1 "$tokenfile" 2>/dev/null)
+		case $tok in '' | *[!A-Za-z0-9_=/+-]*) rst=''; rpk=''; return 0 ;; esac
+		extra=",\"token\":\"$tok\""
+	fi
 	if grep -qE '^[A-Za-z0-9+/=]+$' "${HAMS_NODE_PINNED_KEYS:-/etc/hams-node/pinned_keys}" 2>/dev/null; then
 		nonce=$(head -c 16 /dev/urandom 2>/dev/null | hexdump -v -e '1/1 "%02x"')
 		[ ${#nonce} -eq 32 ] || { rst=''; rpk=''; return 0; }
-		extra=",\"nonce\":\"$nonce\""
+		extra="$extra,\"nonce\":\"$nonce\""
 	else
 		echo "hams-node-ondemand: no pinned key list: the directory reply is trusted on TLS alone" >&2
 	fi

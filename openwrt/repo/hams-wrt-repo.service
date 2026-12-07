@@ -1,0 +1,7 @@
+[Unit]
+Description=Build the hams.com OpenWrt and AREDN package repository
+
+[Service]
+Type=oneshot
+ExecStart=%h/agent_work/wrt-repo/src/openwrt/repo/run_build_repo.sh
+TimeoutStartSec=6h

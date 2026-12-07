@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: LGPL-3.0-or-later
+// SPDX-License-Identifier: AGPL-3.0-or-later
 //! The real DVSI chip's DTMF encoding within RATET(27) full-rate frames, determined by feeding all
 //! 16 real ITU-T Q.23 DTMF digit tone pairs to the live chip and decoding the response through
 //! [`crate::ambe::dvsi_p25fec::fec::decode_block`] -- see `AMBE_CHIP_VALIDATION_FINDINGS.md` section 25 for

@@ -1,0 +1,20 @@
+[package]
+name = "ham_codec2"
+version = "0.1.0"
+edition = "2021"
+description = "Independent Rust port of Codec2 3200 and 1600 (floating-point reference and integer-only no_std paths)"
+license = "LGPL-2.1-only"
+
+[dependencies]
+rustfft = { version = "6", optional = true }
+microfft = { version = "0.6", features = ["size-512", "size-1024"], optional = true }
+
+[features]
+# Default-on: the floating-point reference, the adapters and the 16 kHz bridge. `--no-default-features`
+# builds only the fixed-point Codec2 3200/1600 path as `no_std` (see docs/CODEC2_NO_STD.md).
+default = ["std"]
+std = ["dep:rustfft", "dep:microfft", "codec2_16k_bridge"]
+# The 16 kHz output spectral bridge (about 19 KB extra decoder state).
+codec2_16k_bridge = []
+# Instruction-count hooks for the bare-metal bench (ham_digital_modes/tools/codec2_riscv32_bench).
+codec2_profile = []
