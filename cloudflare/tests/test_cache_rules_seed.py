@@ -7,7 +7,7 @@ from odoo.addons.zero_sudo.tests.common import HamsTransactionCase
 
 @tagged("post_install", "-at_install")
 class TestCacheRulesSeed(HamsTransactionCase):
-    # [@ANCHOR: cloudflare:COMM_seed_html_cache_rules]
+    # Tests [@ANCHOR: cloudflare:COMM_seed_html_cache_rules]
     def test_seeded_rows_bypass_session_cookie_then_cache_honouring_origin(self):
         bypass = self.env.ref("cloudflare.cache_rule_bypass_session")
         cache = self.env.ref("cloudflare.cache_rule_public_html")
