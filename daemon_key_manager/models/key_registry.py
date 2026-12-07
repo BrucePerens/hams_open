@@ -332,6 +332,10 @@ class DaemonKeyRegistry(models.Model):
         # refactor that adds an intermediate commit could silently turn this into a real
         # privilege-grant-survives-rejection gap. Rely on the single, correctly-ordered call
         # inside _rotate_key_and_write_file() instead.
+        if registry.remote_self_rotation:
+            # A remote self-rotating daemon holds its own key; registering it again (a module
+            # reinstall) must not revoke that key, and the row has just been updated above.
+            return True
         registry._rotate_key_and_write_file()
         return True
 
@@ -364,18 +368,46 @@ class DaemonKeyRegistry(models.Model):
         registries = manager.search([("name", "=", daemon_name)])
         if not registries:
             return 0
-        # The same key name _rotate_key_and_write_file() gives every key of a registry.
-        revoked = manager.env["res.users.apikeys"].search(
-            [
-                ("user_id", "in", registries.user_id.ids),
-                ("name", "=", f"{daemon_name}_key"),
-            ]
-        )
-        revoked.unlink()
         count = len(registries)
         registries.unlink()
         _logger.info("Unregistered daemon %s and revoked its API key.", daemon_name)
         return count
+
+    def write(self, vals):
+        """Renaming a row renames its API keys, which rotation, unregister and deletion find by `<name>_key`."""
+        # [@ANCHOR: daemon_key_manager:registry_rename_keeps_keys]
+        new_names = {}
+        if "name" in vals:
+            new_names = {
+                (r.user_id.id, f"{r.name}_key"): f"{vals['name']}_key" for r in self if r.name != vals["name"]
+            }
+        result = super().write(vals)
+        if new_names:
+            keys = self.env["res.users.apikeys"].search(
+                [
+                    ("user_id", "in", [uid for uid, _name in new_names]),
+                    ("name", "in", [name for _uid, name in new_names]),
+                ]
+            )
+            for key in keys:
+                new_name = new_names.get((key.user_id.id, key.name))
+                if new_name:
+                    key.name = new_name
+        return result
+
+    def unlink(self):
+        """Deleting a registry row revokes the API keys it minted (the same `<name>_key` keys of its account).
+
+        Without this a row deleted from the list or form view left its key valid until it expired, with no
+        registry row left to rotate or revoke it."""
+        # [@ANCHOR: daemon_key_manager:registry_unlink_revokes_keys]
+        # Verified by [@ANCHOR: daemon_key_manager:test_unregister_daemon]
+        wanted = {(registry.user_id.id, f"{registry.name}_key") for registry in self}
+        revoked = self.env["res.users.apikeys"].search(
+            [("user_id", "in", [uid for uid, _name in wanted]), ("name", "in", [name for _uid, name in wanted])]
+        ).filtered(lambda key: (key.user_id.id, key.name) in wanted)
+        revoked.unlink()
+        return super().unlink()
 
     @api.constrains("key_lifetime_days", "remote_self_rotation")
     # [@ANCHOR: daemon_key_manager:check_key_lifetime_days]

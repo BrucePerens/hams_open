@@ -21,6 +21,20 @@ class Website(models.Model):
             return tenant_website_id
         return super()._get_current_website_id(domain_name, fallback=fallback)
 
+    # [@ANCHOR: tenant_sites:COMM_search_own_content]
+    # Verified by [@ANCHOR: tenant_sites:COMM_test_search_own_content]
+    def _search_get_details(self, search_type, order, options):
+        """The site search of a tenant website finds only that website's own pages and blog posts. Odoo's
+        "all" search also asks every installed module (events, forum, products) and takes records that belong
+        to no website, which would list main-site content on the tenant host."""
+        details = super()._search_get_details(search_type, order, options)
+        if not self.env["tenant.site"]._is_tenant_website(self.id):
+            return details
+        own = [detail for detail in details if detail["model"] in ("website.page", "blog.post")]
+        for detail in own:
+            detail["base_domain"] = list(detail["base_domain"]) + [[("website_id", "=", self.id)]]
+        return own
+
     # [@ANCHOR: tenant_sites:tenant_sitemap_own_urls]
     # Verified by [@ANCHOR: tenant_sites:test_tenant_sitemap_lists_only_own_urls]
     def _enumerate_pages(self, query_string=None, force=False):

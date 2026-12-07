@@ -98,6 +98,15 @@ class TestTenantSitesHttp(HamsHttpCase):
         self.assertEqual(self.get("/main-only", MAIN).status_code, 200)
         self.assertEqual(self.get("/shared-page", MAIN).status_code, 200)
 
+    def test_tenant_language_prefix_is_judged_like_the_plain_path(self):
+        # Tests [@ANCHOR: tenant_sites:COMM_tenant_match]
+        # Odoo redirects the default language's prefix (/en) to the plain path; the allow-list used to refuse it first.
+        for host in (TENANT, MAIN):
+            response = self.get("/en", host)
+            self.assertIn(response.status_code, (301, 302, 303), host)
+            self.assertTrue(response.headers["Location"].endswith("/"), response.headers["Location"])
+        self.assertEqual(self.get("/en/odoo", TENANT).status_code, 404)
+
     # [@ANCHOR: tenant_sites:COMM_test_scoped_page_info]
     # [@ANCHOR: tenant_sites:COMM_test_serve_redirect]
     def test_tenant_redirects_are_its_own(self):
@@ -319,6 +328,24 @@ class TestTenantSitesHttp(HamsHttpCase):
         self.assertEqual(self.get("/sitemap.xml", TENANT).status_code, 200)
         self.assertEqual(self.get("/", TENANT).status_code, 200)
         self.assertEqual(self.get("/web/static/img/odoo-icon-ios.png", TENANT).status_code, 200)
+
+    # [@ANCHOR: tenant_sites:COMM_test_search_own_content]
+    def test_tenant_site_search_lists_only_its_own_pages_and_posts(self):
+        # Tests [@ANCHOR: tenant_sites:COMM_search_own_content]
+        # Odoo's "all" search also asks other modules (events, forum, products) whose records have no website.
+        self.env["product.template"].create({"name": "Zzqxoutsider", "website_id": False, "is_published": True, "sale_ok": True})
+        main = self.get("/website/search?search=Zzqx", MAIN)
+        self.assertIn("outsider", main.text)  # the product is searchable where nothing is clamped (the match itself is highlighted)
+        for term, own, foreign in (("Zzqx", None, "outsider"),
+                                   ("only", "tenant-only", "main-only"),
+                                   ("page", None, "shared-page"),
+                                   ("Post", self.tenant_post.website_url, self.shared_post.website_url)):
+            response = self.get(f"/website/search?search={term}", TENANT)
+            self.assertEqual(response.status_code, 200, term)
+            if own:
+                self.assertIn(own, response.text, term)
+            self.assertNotIn(foreign, response.text, term)
+        self.assertNotIn(self.main_post.website_url, self.get("/website/search?search=Post", TENANT).text)
 
     # [@ANCHOR: tenant_sites:test_tenant_sitemap_lists_only_own_urls]
     def test_tenant_sitemap_lists_only_own_urls(self):
