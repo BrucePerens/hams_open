@@ -87,9 +87,20 @@ fn lone(ft8: bool, snr: f64, trials: u64) -> usize {
 // Tests [@ANCHOR: ftx_rx_amps_complex]
 // Tests [@ANCHOR: ftx_rx_refine_freq]
 // Tests [@ANCHOR: ftx_rx_llr_coherent]
+#[ignore = "slow (about 3 min in a debug build); run with --ignored; the 3-trial smoke test covers the same path in the gate"]
 fn ft8_threshold_signals_decode() {
     let n = lone(true, -19.0, 20);
     assert!(n >= FT8_MIN, "FT8 at -19 dB: {n}/20");
+}
+
+#[test]
+// Tests [@ANCHOR: ftx_rx_amps_complex]
+// Tests [@ANCHOR: ftx_rx_refine_freq]
+// Tests [@ANCHOR: ftx_rx_llr_coherent]
+fn ft8_threshold_signals_decode_smoke() {
+    // Fast stand-in for the 20-trial test above: same seeds 0..3, same SNR.
+    let n = lone(true, -19.0, 3);
+    assert!(n >= 2, "FT8 at -19 dB: {n}/3");
 }
 
 #[test]

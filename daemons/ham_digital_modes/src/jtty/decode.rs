@@ -195,7 +195,7 @@ fn coarse_candidates(x: &[f32], f_lo: f64, f_hi: f64) -> Vec<(i64, f64, f64)> {
     let nfft = 2 * NSPS;
     let bin_hz = SAMPLE_RATE as f64 / nfft as f64;
     let b_lo = (f_lo / bin_hz).floor() as usize;
-    let b_hi = ((f_hi + 3.0 * TONE_HZ) / bin_hz).ceil() as usize + 1;
+    let b_hi = (((f_hi + 3.0 * TONE_HZ) / bin_hz).ceil() as usize).saturating_add(1);
     let b_hi = b_hi.min(nfft / 2 - 1);
     let steps = (x.len() - NSPS) / HOP + 1;
     let fft = FftPlanner::<f32>::new().plan_fft_forward(nfft);
