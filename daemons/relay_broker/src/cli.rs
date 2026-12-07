@@ -161,7 +161,7 @@ mod tests {
         assert!(parse_args(&s(&["b", "--bogus"])).is_err());
         assert!(parse_args(&s(&["b", "--socket"])).is_err());
         // main's own exit paths: no config file means exit 2, exercised through the binary in
-        // tests/cli.rs; here the argument parser is the unit.
+        // tests/integration/cli.rs; here the argument parser is the unit.
     }
 
     // Tests [@ANCHOR: relay_broker_remove_stale_socket]
