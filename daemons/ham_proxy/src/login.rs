@@ -7,7 +7,7 @@ use crate::ProxyError;
 use hams_net_core::login::{IssueError, SessionOpener, SessionRefused};
 use openssl::ssl::SslConnector;
 use std::io::{Read, Write};
-use std::net::TcpStream;
+use std::net::{TcpStream, ToSocketAddrs};
 
 pub use hams_net_core::login::{audience, Verifier, PATH, TTL_SECS};
 
@@ -106,7 +106,10 @@ impl HttpVerifier {
         let body = serde_json::json!({"jsonrpc": "2.0", "params": {
             "serial": serial, "nonce": nonce, "audience": audience, "signature_b64": sig_b64}})
         .to_string();
-        let tcp = TcpStream::connect(&self.addr).ok()?;
+        let addr = self.addr.to_socket_addrs().ok()?.next()?;
+        let tcp = TcpStream::connect_timeout(&addr, std::time::Duration::from_secs(10)).ok()?;
+        // A hams.com that accepts and then stalls must end the check (Unreachable), not hold the login thread forever.
+        crate::limit_idle(&tcp).ok()?;
         let mut s = self.connector.connect(&self.host, tcp).ok()?;
         let req = format!(
             "POST /ham/login/verify HTTP/1.1\r\nHost: {}\r\nContent-Type: application/json\r\n\
