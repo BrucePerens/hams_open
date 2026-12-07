@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-//! Hardware tests (dev box with the unit on hub 3-2 port 2): `cargo test --test hil_overrun -- --ignored`.
+//! Hardware tests (dev box with the unit on hub 3-2 port 2): `cargo test --test integration hil_overrun:: -- --ignored`.
 use std::time::Duration;
 
 use vnwa_open::capture::Capture;

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-//! Hardware tests (dev box, unit on hub 3-2 port 2 with its TX output looped back to RX): `cargo test --test hil_sweep -- --ignored`.
+//! Hardware tests (dev box, unit on hub 3-2 port 2 with its TX output looped back to RX): `cargo test --test integration hil_sweep:: -- --ignored`.
 //! The second test power cycles the unit.
 use vnwa_open::power::HubPort;
 use vnwa_open::sweep::{Config, Recoverable, Vna};

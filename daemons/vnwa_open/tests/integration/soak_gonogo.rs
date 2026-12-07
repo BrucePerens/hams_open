@@ -2,8 +2,7 @@
 //! `tools/soak_gonogo.sh` judging a recorded soak log (GONOGO_VERDICT_ONLY), without a unit or a scope.
 use std::process::Command;
 
-#[path = "../src/testdir.rs"]
-mod testdir;
+use crate::testdir;
 
 fn verdict(name: &str, log: &str, events: &str) -> (i32, String) {
     let dir = testdir::TestDir::new(&format!("gonogo_{name}"));
