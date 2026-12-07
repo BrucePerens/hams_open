@@ -114,10 +114,12 @@ class IrHttp(models.AbstractModel):
         backend routes exist)."""
         if request.httprequest.method not in utils.SAFE_METHODS:
             return cls._tenant_refuse()
-        if not utils.tenant_path_allowed(path_info):
+        # Odoo strips an installed language's prefix (/fr/blog) after this check, so judge the path without it.
+        plain = utils.strip_lang_prefix(path_info, request.env["res.lang"]._get_active_by("url_code"))
+        if not utils.tenant_path_allowed(plain):
             return cls._tenant_refuse()
-        module_name = cls._tenant_route_module(path_info)
-        if module_name is not None and not utils.tenant_module_allowed(path_info, module_name):
+        module_name = cls._tenant_route_module(plain)
+        if module_name is not None and not utils.tenant_module_allowed(plain, module_name):
             return cls._tenant_refuse()
         return super()._match(path_info)
 

@@ -18,6 +18,7 @@ TENANT_PATH_ALLOW = re.compile(
     r"|/web/(?:assets|static)/"
     r"|/web/(?:image|content)(?:/|\Z)"
     r"|/website/(?:static|image)(?:/|\Z)"
+    r"|/website/translations\Z"
     r"|/[a-z0-9_]+/static/"
     r"|/robots\.txt\Z"
     r"|/feed\Z"
@@ -122,6 +123,17 @@ def normalize_host_pattern(raw):
         base = normalize_host(text[2:])
         return "*." + base if base else ""
     return normalize_host(text)
+
+
+# [@ANCHOR: tenant_sites:COMM_strip_lang_prefix]
+# Verified by [@ANCHOR: tenant_sites:COMM_test_strip_lang_prefix]
+def strip_lang_prefix(path, url_codes):
+    """`path` without a leading installed-language segment ("/fr/blog" -> "/blog", "/fr" -> "/"), as Odoo's
+    routing reads it; any other path is returned unchanged."""
+    head, _sep, rest = (path or "").partition("/")[2].partition("/")
+    if head and head in url_codes:
+        return "/" + rest
+    return path
 
 
 # [@ANCHOR: tenant_sites:COMM_tenant_path_allowed]
