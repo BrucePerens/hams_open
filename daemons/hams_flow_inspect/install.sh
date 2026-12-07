@@ -29,24 +29,7 @@ install)
 	cp "$HERE/hams_inspect.nft" "$NFT" && chmod 0644 "$NFT"
 	if [ $OPENWRT = 1 ]; then
 		mkdir -p "$D/etc/init.d"
-		cat > "$D/etc/init.d/hams-flow-inspect" <<'UNIT'
-#!/bin/sh /etc/rc.common
-START=19
-STOP=90
-USE_PROCD=1
-start_service() {
-	nft delete table inet hams_inspect 2>/dev/null
-	nft -f /etc/hams-flow-inspect/hams_inspect.nft || return 1
-	procd_open_instance
-	procd_set_param command /usr/sbin/hams_flow_inspect --queue 97 --counts /var/run/hams-flow-inspect.counts
-	procd_set_param respawn
-	procd_set_param stderr 1
-	procd_close_instance
-}
-stop_service() {
-	nft delete table inet hams_inspect 2>/dev/null
-}
-UNIT
+		cp "$HERE/../../openwrt/hams-node/files/etc/init.d/hams-flow-inspect" "$D/etc/init.d/hams-flow-inspect"
 		chmod 0755 "$D/etc/init.d/hams-flow-inspect"
 		[ -n "$D" ] || { /etc/init.d/hams-flow-inspect enable; /etc/init.d/hams-flow-inspect restart; }
 	else
