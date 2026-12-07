@@ -251,6 +251,8 @@ fn request_target(head: &str) -> Option<(String, String, String)> {
 }
 
 #[cfg(test)]
+mod fuzz_props;
+#[cfg(test)]
 mod head_tests;
 
 // [@ANCHOR: ham_proxy_serve_one]
