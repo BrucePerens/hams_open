@@ -9,6 +9,7 @@ warn() { logger -t seplos_rs-hook -p daemon.warning "probe_end: $*"; echo "probe
 [ -r "$conf" ] || warn "$conf missing; doing nothing"
 . "$conf"
 [ -n "${NETWORK_CHANNELS:-}" ] && [ "$NETWORK_CHANNELS" != TBD ] || warn "NETWORK_CHANNELS is TBD in $conf; doing nothing"
-rc=0
-for ch in $NETWORK_CHANNELS; do "$relay" off "$ch" || rc=1; done
-exit $rc
+for ch in $NETWORK_CHANNELS; do
+  "$relay" off "$ch" || logger -t seplos_rs-hook -p daemon.warning "probe_end: waveshare-relay off $ch failed (board absent or unreachable)"
+done
+exit 0
