@@ -6,7 +6,7 @@ import redis
 
 from odoo import fields
 from odoo.exceptions import AccessError
-from odoo.addons.distributed_redis_cache.redis_pool import get_redis_connection
+from odoo.addons.distributed_redis_cache.redis_pool import get_redis_connection, redis_pool
 from odoo.addons.zero_sudo.tests.common import HamsTransactionCase
 from odoo.tests import tagged
 
@@ -28,6 +28,15 @@ class TestFormShield(HamsTransactionCase):
         self.visitor_address = GUEST
         self.safe_patch_object(
             type(self.shield), "_client_address", lambda model: self.visitor_address
+        )
+        # The production pool times out a Redis reply after 1 s, which a loaded full-shard run exceeds; the tests
+        # use the same Redis through a client that waits longer (as distributed_redis_cache's counter test does).
+        patient_pool = redis.ConnectionPool(
+            **dict(redis_pool.connection_kwargs, socket_timeout=30.0, socket_connect_timeout=30.0)
+        )
+        self.addCleanup(patient_pool.disconnect)
+        self.safe_patch_object(
+            type(self.shield), "_redis", lambda model: redis.Redis(connection_pool=patient_pool)
         )
 
     def counters(self, form_id="contact"):
@@ -80,9 +89,9 @@ class TestFormShield(HamsTransactionCase):
             ("non-ASCII signature", token[:-1] + "\u00e9~" + counter, (S, "bad_signature")),
             ("expired", shield_response(self.env, "contact", GUEST, age=ttl + 5), (R, "expired")),
             ("another network", shield_response(self.env, "contact", "198.51.100.7"), (R, "ip_changed")),
-            # Difficulty 0: solving the default proof of work takes seconds on a loaded box, which would
-            # itself age the challenge past the minimum time to submit.
-            ("too fast", shield_response(self.env, "contact", GUEST, age=0, difficulty=0), (R, "too_fast")),
+            # Difficulty 0: solving the default proof of work takes seconds on a loaded box. Issued an hour from now,
+            # so that however long the run takes the challenge is still younger than the minimum time to submit.
+            ("too fast", shield_response(self.env, "contact", GUEST, age=-3600, difficulty=0), (R, "too_fast")),
         ]
         for label, response, expected in cases:
             verdict = self.shield.check("contact", response)
