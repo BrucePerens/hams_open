@@ -69,8 +69,12 @@ In containerized/orchestrated environments:
 * **Use Case**: A module stops using a daemon key (the cache manager's was never used by its daemon). Call it from the module's migration instead of leaving a live credential that is rotated for nobody.
 * **Arguments**: `daemon_name` (`str`): the registry row's name, exactly as given to `register_daemon`. No value is special; a name with no row is not an error.
 * **Returns**: `int`, the number of registry rows removed (0 or 1: names are unique per company). **Raises**: `AccessError` unless the caller is a Daemon Key Manager, an administrator or the superuser (`distributed_redis_cache`'s migration runs as the Daemon Key Manager service account).
-* **Behavior**: Revokes the API keys named `<daemon_name>_key` of the row's service account (the name `_rotate_key_and_write_file` gives them), then deletes the row, in the caller's transaction (nothing commits). Idempotent. It leaves the service account and the key file on disk: the registry never deletes a file once its row is gone, so an operator removes it. Runs as the key manager's service account (`user_daemon_key_manager_service`), not as the superuser. Not asynchronous, takes no lock, and does not rotate any other row.
+* **Behavior**: Deletes the row, which revokes the API keys named `<daemon_name>_key` of its service account (the name `_rotate_key_and_write_file` gives them; see `unlink` below), in the caller's transaction (nothing commits). Idempotent. It leaves the service account and the key file on disk: the registry never deletes a file once its row is gone, so an operator removes it. Runs as the key manager's service account (`user_daemon_key_manager_service`), not as the superuser. Not asynchronous, takes no lock, and does not rotate any other row.
 * **Tests**: `tests/test_unregister_daemon.py` (a manager removes the row and the key, a second call removes nothing, a service account is refused).
+
+#### `unlink()` [@ANCHOR: daemon_key_manager:registry_unlink_revokes_keys]
+* **Behavior**: Deleting a registry row (from the list or form view, or `unregister_daemon`) first revokes the `<name>_key` keys of its service account, so a key never outlives the row that would rotate it. Each revocation is logged like any other. A row deleted by raw SQL or by deleting its service account is not covered.
+* **Tests**: `tests/test_unregister_daemon.py` (`test_deleting_the_row_directly_revokes_its_key`).
 
 #### `action_rotate_key()`
 * **Use Case**: Manually rotate the key for a specific daemon via UI or code.
