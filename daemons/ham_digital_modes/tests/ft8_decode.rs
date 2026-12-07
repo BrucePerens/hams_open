@@ -51,7 +51,7 @@ fn noise(n: usize, seed: &mut u64) -> Vec<f32> {
 fn slot(sigs: &[(&str, f32, f32, f64)], seed: u64) -> Vec<f32> {
     let mut x = vec![0.0f32; 15 * 12000];
     for &(m, f0, t0, snr) in sigs {
-        let w = synthesize_waveform(&encode_message(m).unwrap(), 12000, f0);
+        let w = synthesize_waveform(&encode_message(m).unwrap(), 12000, f0).unwrap();
         let amp = (2.0 * 2500.0 / 6000.0f64).sqrt() * 10f64.powf(snr / 20.0);
         let s = (t0 * 12000.0) as usize;
         for (i, v) in w.iter().enumerate() {
@@ -246,7 +246,7 @@ fn lone_signals_at_minus_20_db_decode_beyond_belief_propagation() {
     for t in 0..30u64 {
         let f0 = 800.0 + t as f32 * 13.7;
         let mut sd = t * 7919 + 3;
-        let w = synthesize_waveform(&encode_message(m).unwrap(), 12000, f0);
+        let w = synthesize_waveform(&encode_message(m).unwrap(), 12000, f0).unwrap();
         let mut x = noise(15 * 12000, &mut sd);
         let amp = (2.0 * 2500.0 / 6000.0f64).sqrt() * 10f64.powf(-20.0 / 20.0);
         let s0 = 6000 + (t as usize * 37) % 3000;

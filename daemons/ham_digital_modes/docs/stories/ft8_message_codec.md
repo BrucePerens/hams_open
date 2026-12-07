@@ -20,7 +20,7 @@ each it builds continuous-phase FSK: the frequency offset is the sum of one puls
 current and the two adjacent symbols can contribute), the phase is that offset integrated sample by sample,
 and the carrier is `cos(2*pi*base_freq*t + phase)`. The first and last 20 ms ramp the amplitude with a raised
 cosine so the signal does not key with a hard edge. The result is f32 samples between -1 and 1, about 12.64 s
-long. The pulse shape is a parameter so a test can compare the Gaussian pulse with an unfiltered one.
+long. [@ANCHOR: synthesize_waveform] returns `None` for a sample rate outside 8000 to 200000 Hz, since the output size follows it. The pulse shape is a parameter so a test can compare the Gaussian pulse with an unfiltered one.
 *(Reference: `src/ft8.rs`)*
 
 ## Receiving
