@@ -4,7 +4,7 @@ use hams_net_core::directory::*;
 use serde_json::Value;
 
 fn v(key: &str) -> Value {
-    let all: Value = serde_json::from_str(include_str!("vectors/directory.json")).unwrap();
+    let all: Value = serde_json::from_str(include_str!("../vectors/directory.json")).unwrap();
     all[key].clone()
 }
 

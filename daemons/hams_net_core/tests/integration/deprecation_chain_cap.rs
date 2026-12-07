@@ -1,6 +1,6 @@
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 //! The signed chain kept for gossip stays within one reply.
-mod common;
+use crate::common;
 use common::Fake;
 use hams_net_core::crypto::{BadKey, Crypto};
 use hams_net_core::deprecation::DeprecationList;

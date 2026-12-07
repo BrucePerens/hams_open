@@ -4,7 +4,7 @@ use hams_net_core::siit::Block;
 use serde_json::Value;
 
 fn vectors() -> Value {
-    serde_json::from_str(include_str!("vectors/siit.json")).unwrap()
+    serde_json::from_str(include_str!("../vectors/siit.json")).unwrap()
 }
 
 // Tests [@ANCHOR: hams_net_core_siit_embed]

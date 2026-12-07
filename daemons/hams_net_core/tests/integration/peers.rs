@@ -58,7 +58,7 @@ fn records(v: &Value) -> Vec<(Record, Option<Ipv6Addr>)> {
 // Tests [@ANCHOR: hams_net_core_peers_link_type_enum]
 #[test]
 fn scenario_matches_the_python_peer_table() {
-    let v: Value = serde_json::from_str(include_str!("vectors/peers.json")).unwrap();
+    let v: Value = serde_json::from_str(include_str!("../vectors/peers.json")).unwrap();
     let dir = records(&v);
     let asked = Rc::new(RefCell::new(0));
     let calls = Rc::new(RefCell::new(vec![]));

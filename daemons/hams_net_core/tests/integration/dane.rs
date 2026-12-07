@@ -1,6 +1,6 @@
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 //! DANE-EE logic that ham_proxy used to own: matching, query packet, response parser.
-mod common;
+use crate::common;
 use common::Fake;
 use hams_net_core::dane::{parse_tlsa, tlsa_matches, tlsa_query, Tlsa};
 

@@ -1,6 +1,6 @@
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 //! Signed whitelist verification that ham_proxy used to own (fake crypto: signature == payload).
-mod common;
+use crate::common;
 use common::Fake;
 use hams_net_core::signed_list::{parse_utc, unhex, verify_list, ListError};
 
