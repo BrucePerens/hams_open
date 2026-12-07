@@ -19,4 +19,4 @@ config ssh_none 'main'
 	# network, never the internet) and the URLs of the certificates the node may trust (members allowed to log in).
 	option ca_bundle '/etc/hams-node/member-ca.pem'
 	# option url 'http://www.ham'
-	# list cert_url 'http://www.ham/ssh-certs/W1AW.pem'
+	# list cert_url 'W1AW'   (a bare callsign is fetched from BASE/ssh-certs/W1AW.pem; a full URL is also accepted)

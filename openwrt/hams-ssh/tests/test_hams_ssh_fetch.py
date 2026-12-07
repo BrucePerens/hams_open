@@ -49,7 +49,7 @@ class Fetch(unittest.TestCase):
         self.assertEqual((self.state / "anchors.pem").read_text(), self.ca.anchors.read_text())
         self.assertEqual((self.state / "intermediates.pem").read_text(), self.ca.intermediates.read_text())
         self.assertEqual((self.state / "crl.pem").read_text().count("BEGIN X509 CRL"), 2)
-        self.assertTrue((self.cache / "node.pem").is_file())
+        self.assertTrue((self.cache / "node.1.pem").is_file())
         known = self.root / "known_hosts"
         done = subprocess.run(["sh", str(CERTS), "-a", str(self.state / "anchors.pem"), "-i", str(self.state / "intermediates.pem"), "-r", str(self.state / "crl.pem"), "-c", str(self.cache), "-k", str(known), "client"], capture_output=True, text=True)
         self.assertEqual(done.returncode, 0, done.stderr)
@@ -85,6 +85,22 @@ class Fetch(unittest.TestCase):
         subprocess.run(["openssl", "crl", "-in", str(fresh), "-outform", "DER", "-out", str(self.server / "identity-ca_crl")], check=True)
         self.fetch()
         self.assertEqual((self.state / "crl.pem").read_text().count("BEGIN X509 CRL"), 2)
+
+    def test_a_bare_callsign_is_fetched_from_the_ssh_certs_route_and_a_file_of_several_certificates_is_split(self):
+        phone, _ = self.ca.issue("phone", callsign="K6BP")
+        laptop, _ = self.ca.issue("laptop", callsign="K6BP")
+        (self.server / "ssh-certs_K6BP.pem").write_text(phone.read_text() + laptop.read_text())
+        done = self.fetch("K6BP")
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertEqual(sorted(p.name for p in self.cache.iterdir()), ["K6BP.1.pem", "K6BP.2.pem"])
+        self.assertEqual((self.cache / "K6BP.2.pem").read_text(), laptop.read_text())
+        # the callsign now has one certificate: the old second file goes, a failed download keeps what is there
+        (self.server / "ssh-certs_K6BP.pem").write_text(phone.read_text())
+        self.fetch("K6BP")
+        self.assertEqual(sorted(p.name for p in self.cache.iterdir()), ["K6BP.1.pem"])
+        (self.server / "ssh-certs_K6BP.pem").unlink()
+        self.fetch("K6BP")
+        self.assertEqual(sorted(p.name for p in self.cache.iterdir()), ["K6BP.1.pem"])
 
 
 if __name__ == "__main__":
