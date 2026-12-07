@@ -1,6 +1,6 @@
 //! Request bodies (forms, POST): read from the ham or browser with a size cap and sent on with a plain `Content-Length`.
 
-use crate::{indicator, ProxyError};
+use crate::ProxyError;
 use std::io::{Read, Write};
 
 /// Most request body bytes accepted (a ham link is slow; this is a form, not an upload service).
@@ -39,6 +39,53 @@ fn headers<'a>(head: &'a str, name: &'a str) -> impl Iterator<Item = &'a str> {
     })
 }
 
+/// A chunked body being decoded as it arrives: each read decodes only the chunks that are new, so the work is the size of the body, not
+/// its size times the number of reads.
+#[derive(Default)]
+struct Chunks {
+    /// How much of the buffer is decoded already.
+    pos: usize,
+    out: Vec<u8>,
+}
+
+/// Longest chunk-size line (size and extensions) accepted; a longer one is not looked for again on every read.
+const MAX_CHUNK_LINE: usize = 4096;
+
+impl Chunks {
+    /// Decode every complete chunk now in `b`. `Ok(true)`: the last chunk (size 0) is in and `out` is the body; `Ok(false)`: wait for more
+    /// bytes. Malformed sizes and a body past [`MAX_BODY`] are errors.
+    fn feed(&mut self, b: &[u8]) -> Result<bool, ProxyError> {
+        loop {
+            let rest = &b[self.pos..];
+            let Some(nl) = rest.windows(2).position(|w| w == b"\r\n") else {
+                return if rest.len() > MAX_CHUNK_LINE {
+                    Err(ProxyError::BadRequest)
+                } else {
+                    Ok(false)
+                };
+            };
+            let size = std::str::from_utf8(&rest[..nl])
+                .ok()
+                .and_then(|l| l.split(';').next())
+                .and_then(|s| usize::from_str_radix(s.trim(), 16).ok())
+                .ok_or(ProxyError::BadRequest)?;
+            if size == 0 {
+                self.pos += nl + 2;
+                return Ok(true);
+            }
+            if self.out.len().saturating_add(size) > MAX_BODY {
+                return Err(ProxyError::BadRequest);
+            }
+            let end = nl + 2 + size + 2;
+            if rest.len() < end {
+                return Ok(false);
+            }
+            self.out.extend_from_slice(&rest[nl + 2..nl + 2 + size]);
+            self.pos += end;
+        }
+    }
+}
+
 // [@ANCHOR: ham_proxy_body_read]
 /// The request's body, framed by `Content-Length` or `Transfer-Encoding: chunked` (never both, never more than [`MAX_BODY`]);
 /// `start` is what [`read_request`] already read past the head. `None` when the request has no body framing. Answers
@@ -75,18 +122,15 @@ pub(crate) fn read_body<S: Read + Write>(
     let mut buf = start;
     let mut tmp = [0u8; 4096];
     let mut asked = false;
+    let mut chunks = Chunks::default();
     loop {
         if let Some(n) = want {
             if buf.len() >= n {
                 buf.truncate(n);
                 return Ok(Some(buf));
             }
-        } else if let Some(b) = indicator::dechunk(&buf) {
-            return if b.len() > MAX_BODY {
-                Err(ProxyError::BadRequest)
-            } else {
-                Ok(Some(b))
-            };
+        } else if chunks.feed(&buf)? {
+            return Ok(Some(chunks.out));
         }
         if buf.len() > MAX_BODY + crate::MAX_HEAD {
             return Err(ProxyError::BadRequest);
