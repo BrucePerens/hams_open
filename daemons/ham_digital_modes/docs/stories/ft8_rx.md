@@ -26,9 +26,6 @@ Each entry restates the function's doc comment and names the test that calls it 
 - `grid_sync` (rx.rs): Sync score of a candidate on the spectrogram: sync-tone power over all-tone power.
   Verified by `several_signals_in_one_slot` in `daemons/ham_digital_modes/tests/ft8_decode.rs`.
   *(Reference: `src/ftx/rx.rs` -> `[@ANCHOR: ham_digital_modes:ftx_rx_grid_sync]`)*
-- `amps` (rx.rs): The tone amplitudes of each channel symbol for a candidate start (samples) and tone-0 frequency.
-  Verified by `several_signals_in_one_slot` in `daemons/ham_digital_modes/tests/ft8_decode.rs`.
-  *(Reference: `src/ftx/rx.rs` -> `[@ANCHOR: ham_digital_modes:ftx_rx_amps]`)*
 - `amp_sync` (rx.rs): Sync power fraction and mean signal / noise tone power, from exact amplitudes of the sync symbols only.
   Verified by `several_signals_in_one_slot` in `daemons/ham_digital_modes/tests/ft8_decode.rs`.
   *(Reference: `src/ftx/rx.rs` -> `[@ANCHOR: ham_digital_modes:ftx_rx_amp_sync]`)*

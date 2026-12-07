@@ -162,22 +162,6 @@ fn grid_sync(m: &Mode, p: &[Vec<f32>], t: usize, b: usize) -> f32 {
     }
 }
 
-/// The tone amplitudes of each channel symbol for a candidate start (samples) and tone-0 frequency.
-// [@ANCHOR: ftx_rx_amps]
-fn amps(m: &Mode, x: &[f32], start: i64, f0: f64) -> Vec<Vec<f64>> {
-    (0..m.nn)
-        .map(|k| {
-            (0..m.ntones)
-                .map(|t| {
-                    let (re, im) =
-                        tone_amp(m, x, start + (k * m.nsps) as i64, f0 + t as f64 * m.df());
-                    (re * re + im * im).sqrt()
-                })
-                .collect()
-        })
-        .collect()
-}
-
 /// Sync power fraction and mean signal / noise tone power, from exact amplitudes of the sync
 /// symbols only.
 // [@ANCHOR: ftx_rx_amp_sync]
