@@ -464,7 +464,7 @@ fn the_vna_spectrum_agrees_with_the_scope_fft_on_the_generator_tone() {
 // read_config (`{"instruments":{"rtl":{"driver":"rtlsdr","tier":"read_config"}}}`), the dongle plugged in. One capture centred
 // on 162.475 MHz covers all seven NOAA weather radio channels (162.400 to 162.550 MHz); the test wants a carrier on one of them
 // well above the noise floor and falls back to a survey of the FM broadcast band. This driver cannot transmit.
-// Run: `cargo test --test hil -- --ignored rtlsdr`.
+// Run: `cargo test --test integration hil:: -- --ignored rtlsdr`.
 #[test]
 #[ignore]
 fn rtlsdr_identifies_and_captures_a_weather_channel() {

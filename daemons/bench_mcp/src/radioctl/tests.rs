@@ -2603,7 +2603,7 @@ fn the_watchdog_entry_point_refuses_bad_arguments_before_it_reads_anything() {
 #[test]
 fn a_watchdog_that_does_not_report_armed_stops_the_keying_before_it_starts() {
     // In a test binary the program that is started again is the test harness, which does not know the flag and never says armed;
-    // the real process is tried in tests/radioctl_guard.rs and tests/radioctl_e2e.rs.
+    // the real process is tried in tests/integration/radioctl_guard.rs and tests/integration/radioctl_e2e.rs.
     let dir = Dir::new("spawn");
     let log = dir.0.join("guard.log");
     let e = guard::Spawner::spawn(

@@ -108,7 +108,7 @@ Returns JSON: `input`, `alias`, `monitor_of_output`, `sample_rate_hz`, `seconds`
 be heard; the file stays in the capture directory and nothing uploads it), `file`; `warning` when every sample is exactly zero (muted, unplugged or dead).
 If a threshold was set and not reached: `triggered: false`, `result` text and no file; if reached, `triggered: true` and `trigger_after_s`. Errors: a bad argument, a device that is
 reserved or not found, the recorder failing to start or timing out, a file write failure. Side effects: one `pw-record` subprocess for the duration, one WAV file (new name,
-owner-only directory), The recording is kept; the server never deletes captured audio. It never makes sound and never touches the volume. Test: `tests/hil_audio.rs`, unit tests in `tools.rs`.
+owner-only directory), The recording is kept; the server never deletes captured audio. It never makes sound and never touches the volume. Test: `tests/integration/hil_audio.rs`, unit tests in `tools.rs`.
 
 ### `bench_mcp_audio_tools_meter` [@ANCHOR: bench_mcp_audio_tools_meter]
 
@@ -155,7 +155,7 @@ error too (the sound was made but the state could not be put back). Returns what
 
 Returns: `output`, `alias`, `played`, `seconds`, `took_s`, `volume_used`, `volume_limit`, `quiet_hours`, `volume_restored`, `mute_restored`; `warning` if the output is muted so nothing was audible. Errors: bad
 arguments, reserved or unknown device, file problems, `pw-play` failing, restore failing. The stream is started with fallback and reconnect disabled, so a missing node fails instead of playing on the default
-device. Side effects: a `pw-play` subprocess (waited up to the length plus 5 s, killed when dropped), a temporary WAV removed afterwards, volume and mute changed and restored. Test: `tests/hil_audio.rs`, `audio_play_tool` in `tools.rs`.
+device. Side effects: a `pw-play` subprocess (waited up to the length plus 5 s, killed when dropped), a temporary WAV removed afterwards, volume and mute changed and restored. Test: `tests/integration/hil_audio.rs`, `audio_play_tool` in `tools.rs`.
 
 ### `audio_loopback_tool` [@ANCHOR: audio_loopback_tool]
 
@@ -173,7 +173,7 @@ device. Side effects: a `pw-play` subprocess (waited up to the length plus 5 s, 
 
 It starts the recorder, waits 0.5 s of lead (the noise before), starts the playback, waits for it and 0.4 s of tail, stops, and judges with `heard::hear_tone` (a 12 dB margin). Returns `result`
 (heard or not, level, reason), `noise_before`, `verdict`, `tone_hz`, volume figures and `latency_ms_indicative` with a note that it includes process start-up and buffering and is not the device latency; `input_state` "dead: exact
-zeros" for an all-zero input. Errors: bad arguments, devices, recorder or playback failure, restore failure. Side effects: the output is unmuted and restored (the guard); a temporary WAV; two subprocesses. Test: `tests/hil_audio.rs`.
+zeros" for an all-zero input. Errors: bad arguments, devices, recorder or playback failure, restore failure. Side effects: the output is unmuted and restored (the guard); a temporary WAV; two subprocesses. Test: `tests/integration/hil_audio.rs`.
 
 ### `bench_mcp_audio_tools_levels_get` [@ANCHOR: bench_mcp_audio_tools_levels_get]
 
@@ -201,7 +201,7 @@ lower it by hand and tell the owner; or a level read/set failed. No `transmit` o
 `tools::set_volume(ctx, args)` is `bench_audio_set_volume` (`full`): the volume and mute of one device, and an output never above its cap. Arguments: `device` (required), `direction` (`input`, else output), `volume` (0 to the cap for an output, 0 to 1 for
 an input), `mute` (bool), `dry_run`. At least one of volume and mute must be given. Returns `before` and `after` (volume, muted) and the name and alias; with `dry_run` the `set_volume_plan`. Errors: `device is required`, `give
 volume, mute, or both`, a volume outside 0 to the cap (the message names the cap), reserved or unknown device, `wpctl` failure. Unlike play this is a lasting change: nothing restores it. Side effects: `wpctl set-volume` and
-`set-mute` on the device. Test: `tests/hil_audio.rs`, `audio_set_volume_tool` in `tools.rs`.
+`set-mute` on the device. Test: `tests/integration/hil_audio.rs`, `audio_set_volume_tool` in `tools.rs`.
 
 ## Verification and events (`verify.rs`)
 
@@ -259,13 +259,13 @@ Pure, no I/O. Test: `audio_verify_judge` (many cases in `verify.rs`).
 The noise floor is the 90th percentile of the calibration frame levels (skipping the first 0.1 s start-up transient, or half of the calibration if shorter); with an expected pitch the events are tracked at that frequency, which hears a tone under broadband noise. Events are detected in the window; the dominant
 frequency and the spectrum peaks are taken from the active samples only (at least 256 samples, else no spectrum); similarity with the reference is the spectral similarity 100 Hz to 0.9 x Nyquist, 0 when the bin widths differ or there is nothing to compare.
 Returns `pass`, `reason`, `checks`, `evidence` (noise floor, threshold, calibration and window statistics, events, dominant frequency, median spectrum, peaks, reference similarity), `action` (the `run_action` result), `delay_s`, the note, and `file` (the whole recording, kept) or
-`saved_reference`. An all-zero input is reported by `judge`. Errors: bad arguments, no such action, reference unreadable or outside the managed directory, recorder failure, `reference:` spectrum failure, file write failure. Makes no sound itself; the action may. Test: `tests/hil_audio.rs`, `audio_verify_judge`.
+`saved_reference`. An all-zero input is reported by `judge`. Errors: bad arguments, no such action, reference unreadable or outside the managed directory, recorder failure, `reference:` spectrum failure, file write failure. Makes no sound itself; the action may. Test: `tests/integration/hil_audio.rs`, `audio_verify_judge`.
 
 ### `audio_events_tool` [@ANCHOR: audio_events_tool]
 
 `verify::events(ctx, args)` is `bench_audio_events` (`read_config`): listen for N seconds and list the sound events (beeps, clicks). Arguments: `input`, `seconds` 0.5 to `max_record_s` (default 5), `sample_rate_hz` 8000 to 96000, `min_over_noise_db` 3 to 80 (10), `threshold_dbfs` (a fixed frame RMS instead of floor plus margin),
 `merge_gap_ms` 0 to 2000 (40), `min_event_ms` 1 to 5000 (5), `track_hz` (follow one tone), `decode_morse` (bool). The first 0.1 s is skipped for the start-up transient and event times are corrected by that offset. Returns `event_count`, `noise_floor_dbfs`, `threshold_dbfs`, `events` (onset, offset, levels, pitch), `levels` of the whole recording, the room note, `mean_interval_s` for two or more events,
-`morse` (text, symbols, dot length, wpm, or null when nothing decodes) and a `warning` for an all-zero input. Errors: bad arguments, device or recorder failure. Nothing is saved and no sound is made. Test: `audio_events_tool` end to end in `tests/hil_audio.rs`.
+`morse` (text, symbols, dot length, wpm, or null when nothing decodes) and a `warning` for an all-zero input. Errors: bad arguments, device or recorder failure. Nothing is saved and no sound is made. Test: `audio_events_tool` end to end in `tests/integration/hil_audio.rs`.
 
 ## Speech (`speak.rs`)
 
@@ -342,4 +342,4 @@ Errors: `text is required`, `text must be 1 to 600 characters`, a bad code, `rat
 | `wav_file` | a label: write the speech to a WAV in the capture directory instead of playing | none |
 | `dry_run` | the plan: engine, voice, language, rate, character count, volume, nothing spoken | false |
 
-With `wav_file` nothing is played and no volume is touched: the file is made (`synthesize`), and the answer has `engine`, `voice`, `wav_file`, `seconds` and `audible: false`; speech-dispatcher gives an error here. Otherwise the speech runs inside `play_guarded`: the volume is applied and restored. Returns `output`, `alias`, `engine`, `voice`, `language`, `rate_wpm`, `seconds`, `volume_used`, `volume_limit`, `quiet_hours`, `volume_restored`, `mute_restored`, and a `warning` when muted. Errors: all of `pick`, `request`, volume outside 0 to 1, reserved device, synthesis or playback failure, restore failure. The quiet-hours and cap limits are never urgent here. Test: `audio_speak_tool` (speaking to a WAV and to a virtual output), `tests/hil_audio.rs`.
+With `wav_file` nothing is played and no volume is touched: the file is made (`synthesize`), and the answer has `engine`, `voice`, `wav_file`, `seconds` and `audible: false`; speech-dispatcher gives an error here. Otherwise the speech runs inside `play_guarded`: the volume is applied and restored. Returns `output`, `alias`, `engine`, `voice`, `language`, `rate_wpm`, `seconds`, `volume_used`, `volume_limit`, `quiet_hours`, `volume_restored`, `mute_restored`, and a `warning` when muted. Errors: all of `pick`, `request`, volume outside 0 to 1, reserved device, synthesis or playback failure, restore failure. The quiet-hours and cap limits are never urgent here. Test: `audio_speak_tool` (speaking to a WAV and to a virtual output), `tests/integration/hil_audio.rs`.

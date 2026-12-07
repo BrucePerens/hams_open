@@ -13,8 +13,7 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 #[allow(dead_code)]
-#[path = "../src/testdir.rs"]
-mod testdir;
+use crate::testdir;
 
 struct Fake {
     port: u16,

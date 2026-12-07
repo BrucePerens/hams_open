@@ -196,7 +196,7 @@ pub trait Watch {
 }
 
 /// Starts watchdogs. Production starts a process; the tests of this module start the same `run` in a thread, because a test binary
-/// is not `bench_mcp`. `tests/radioctl_guard.rs` runs the real process.
+/// is not `bench_mcp`. `tests/integration/radioctl_guard.rs` runs the real process.
 pub trait Spawner {
     fn spawn(
         &self,

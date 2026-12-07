@@ -21,8 +21,7 @@ use radioctl_station::station::{KeyedSource, Station};
 use tokio::runtime::Handle;
 
 // One test at a time holds the process-wide switch lock (see the module).
-#[path = "../src/test_serial.rs"]
-mod test_serial;
+use crate::test_serial;
 
 fn routes() -> Vec<BandRoute> {
     let ant = ChannelId("ant".into());

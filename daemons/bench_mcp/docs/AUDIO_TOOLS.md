@@ -92,8 +92,8 @@ espeak-ng and Piper write a WAV file that is played on the chosen output node, s
 ## Tests
 
 Tests read a recording of this development machine's PipeWire graph in `tests/audio_fixtures/devbox` (made by `tests/audio_fixtures/capture.py`).
-`tests/hil_audio.rs` (ignored by default) runs the tools through the MCP protocol against the real PipeWire with a virtual sink and source made by `pw-loopback`, so nothing is audible:
-`cargo test --test hil_audio -- --ignored --test-threads=1`.
+`tests/integration/hil_audio.rs` (ignored by default) runs the tools through the MCP protocol against the real PipeWire with a virtual sink and source made by `pw-loopback`, so nothing is audible:
+`cargo test --test integration hil_audio:: -- --ignored --test-threads=1`.
 
 * The `audio` config entry parses, defaults, and refuses bad entries; the VNWA codec is always reserved.
 * `pw-dump` output becomes the device list: defaults from the active metadata, USB path, route availability, formats; the VNWA codecs are reserved by usb id.

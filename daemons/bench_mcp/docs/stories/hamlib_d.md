@@ -26,7 +26,7 @@ This is the transmit path, so each entry says how the four controls apply to it.
 
 **Tests never transmit.** The standing rule (`manual/concepts/extending/standing-rules.md`, rule 4) is that no test keys a real transmitter or drives a real
 speaker. The tests that cite the anchors below talk to a simulated rig (`Sim` in `testkit.rs`, served by `FakeRadioctld`), whose "PTT" is a boolean in memory,
-and run the watchdog (`guard::run`) as a thread (`ThreadSpawner`) because a test binary is not `bench_mcp`. `tests/radioctl_guard.rs` runs the real watchdog
+and run the watchdog (`guard::run`) as a thread (`ThreadSpawner`) because a test binary is not `bench_mcp`. `tests/integration/radioctl_guard.rs` runs the real watchdog
 process against a virtual `radioctld` rig started on a free localhost port. The operator alert is recorded by `RecordingAlert`, not played. A test that needed
 real RF (radio frequency) or sound would have to be `#[ignore]` and run by the owner; none of the entries below has one.
 
