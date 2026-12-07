@@ -55,6 +55,13 @@ and calls `BuildPackage` for each, so parallel subpackage changes never touch th
 
 `hams-gateway` (`pkg/hams-gateway.mk`) is a files-free meta package that depends on hams-node, -fw, -boundary, -dns and -enroll: `apk add hams-gateway` (or the one-line installer `wget -qO- https://hams.com/wrt.sh | sh`) installs the whole gateway.
 
+`hams-flow-inspect` (`pkg/hams-flow-inspect.mk`, HAM-0023) is the one architecture-dependent subpackage and is not part of `hams-gateway`: it ships the static
+RF packet inspector (`daemons/hams_flow_inspect`), the nft table `hams_inspect`, and a procd service (respawn, `START=19`, before the boundary's 20) with
+`kmod-nfnetlink-queue`, `kmod-nft-queue` and `hams-node-boundary` as dependencies. Build the binaries first with `daemons/hams_flow_inspect/tools/cross_build.sh`
+(mips and mipsel are tier 3: nightly `-Z build-std`, linked with the SDK gcc against the router musl), then `HAMS_FLOW_INSPECT_DIST=<its target/dist> make -C package/feeds/hams/hams-node compile`; the package
+picks `<rust-target>/hams_flow_inspect` by the SDK's ARCH and the compile fails naming the missing file. `hams-node-fw ensure -r` and the boundary init add each
+radio to the `rf_ifaces` set of both tables (a test pins them); installing the package starts it.
+
 ## RF detection (hams-node-rf)
 
 `hams-node-rf scan` runs at boot and on every interface up/down. An interface is RF when listed in `hams_node_fw.main.rf_iface` (the one
