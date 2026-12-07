@@ -119,6 +119,21 @@ class LogTailEncoding(unittest.TestCase):
         self.assertTrue(gm.read_log_line(io.StringIO(line), re.compile("^a{10}"))[1])  # a real line start still matches
         self.assertTrue(gm.read_log_line(io.StringIO(line), re.compile("a{%d}b" % gm.LOG_LINE_OVERLAP_CHARS))[1])  # unanchored seam match still found
 
+    def test_a_half_written_last_line_is_held_until_its_newline(self):
+        # Tests [@ANCHOR: pager_duty:read_log_line]
+        handle, path = tempfile.mkstemp(suffix=".log")
+        os.close(handle)
+        self.addCleanup(os.remove, path)
+        pattern = re.compile("boom now")
+        with open(path, "w") as log:
+            log.write("boom ")
+        with open(path, "r") as f:
+            self.assertEqual(gm.read_log_line(f, pattern), ("", False))
+            with open(path, "a") as log:
+                log.write("now\n")
+            self.assertEqual(gm.read_log_line(f, pattern), ("boom now\n", True))
+            self.assertEqual(gm.read_log_line(f, pattern), ("", False))
+
 
 if __name__ == "__main__":
     unittest.main()

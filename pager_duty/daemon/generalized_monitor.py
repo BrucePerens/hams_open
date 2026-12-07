@@ -245,11 +245,17 @@ LOG_LINE_OVERLAP_CHARS = 4096
 def read_log_line(f, pattern):
     """Reads one whole line from `f` in pieces of MAX_LOG_LINE_CHARS, so a line with no newline never sits in memory whole.
     Returns (head, matched): the first MAX_LOG_LINE_CHARS of the line, and whether `pattern` (may be None) matches anywhere in it,
-    also across a piece boundary. head is "" at end of file. A line is one alert, however long it is."""
+    also across a piece boundary. head is "" at end of file. A line is one alert, however long it is.
+    A last line with no newline yet is still being written: the file goes back to its start and ("", False) is returned,
+    so the whole line is read once its newline arrives."""
     head, tail, matched = "", "", False
+    start = f.tell()
     while True:
         piece = f.readline(MAX_LOG_LINE_CHARS)
         if not piece:
+            if head:
+                f.seek(start)
+                return "", False
             break
         if not head:
             head = piece
