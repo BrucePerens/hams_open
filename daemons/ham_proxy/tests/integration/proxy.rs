@@ -1,7 +1,7 @@
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 //! End to end: ham client (integrity-only) -> ham_proxy -> TLS site. Also checks the wire is readable and an
 //! encrypting ham client is refused.
-mod common;
+use crate::common;
 use ham_proxy::callsign_cert::{station_connector, Station};
 use ham_proxy::{ham_acceptor, ham_connector, serve_one, site_connector};
 use openssl::ssl::{SslConnector, SslMethod, SslVersion};

@@ -15,7 +15,7 @@ use std::path::{Path, PathBuf};
 use std::sync::mpsc;
 use std::thread;
 
-mod common;
+use crate::common;
 use common::{make_ca, make_leaf, LICENSED, LISTENER, STATION};
 
 /// Scratch directory removed when dropped.

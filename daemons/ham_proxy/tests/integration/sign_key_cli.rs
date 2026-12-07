@@ -1,6 +1,6 @@
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 //! The `ham_proxy` binary with `--sign-key`: an HTML page comes back with a verifiable `X-Ham-Integrity` header.
-mod common;
+use crate::common;
 use ham_proxy::callsign_cert::{station_connector, Station};
 use ham_proxy::indicator::{header, verify_header, HEADER};
 use openssl::pkey::PKey;

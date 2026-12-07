@@ -1,6 +1,6 @@
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 //! Central site gateway: signed whitelist (host and paths), real-site certificate verification, integrity-only ham side.
-mod common;
+use crate::common;
 use ham_proxy::callsign_cert::{station_connector, Station};
 use ham_proxy::policy::{Policy, Whitelist};
 use ham_proxy::signed_list::{parse_utc, unhex, verify_list, ListError};
