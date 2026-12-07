@@ -1155,17 +1155,22 @@ class HelpdeskTicket(models.Model):
                 self._triage_sweep_stale()
         except Exception:  # audit-ignore-catch-all: housekeeping must not keep real requests held; logged every minute until fixed; Tested by [@ANCHOR: hams_helpdesk:cron_release_held_notifications]
             _logger.exception("The stale-ticket sweep failed; releasing the held notifications anyway.")
-        held = self.search(
-            [("notify_state", "=", "held"), ("notify_release_at", "<=", fields.Datetime.now())], limit=500
-        )
-        in_spam = held.filtered(lambda t: t.stage in _NO_ANNOUNCE_STAGES)
-        in_spam.write({"notify_state": "suppressed", "notify_release_at": False})
-        due = held - in_spam
-        if due:
-            _logger.warning(
-                "Triage review window ended without a verdict for tickets %s: sending their notifications anyway.", due.ids
-            )
-            released = 0
+        domain = [("notify_state", "=", "held"), ("notify_release_at", "<=", fields.Datetime.now())]
+        released = 0
+        last_id = 0
+        while True:
+            # Every held ticket in id batches: tickets whose release keeps failing stay held and must not hide the ones after them.
+            held = self.search(domain + [("id", ">", last_id)], order="id", limit=500)
+            if not held:
+                break
+            last_id = held[-1].id
+            in_spam = held.filtered(lambda t: t.stage in _NO_ANNOUNCE_STAGES)
+            in_spam.write({"notify_state": "suppressed", "notify_release_at": False})
+            due = held - in_spam
+            if due:
+                _logger.warning(
+                    "Triage review window ended without a verdict for tickets %s: sending their notifications anyway.", due.ids
+                )
             for ticket in due:
                 # One ticket that raises must not roll back the others: they stay held and the cron fails open every minute.
                 try:
@@ -1174,8 +1179,7 @@ class HelpdeskTicket(models.Model):
                     released += 1
                 except Exception:  # audit-ignore-catch-all: one failing ticket must not hold back the rest; logged, stays held; Tested by [@ANCHOR: hams_helpdesk:cron_release_held_notifications]
                     _logger.exception("Releasing the held notification of helpdesk ticket %s failed; it stays held.", ticket.id)
-            return released
-        return 0
+        return released
 
     # [@ANCHOR: hams_helpdesk:triage_cleared]
     def _triage_cleared(self):
