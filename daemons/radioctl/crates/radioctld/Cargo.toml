@@ -24,7 +24,7 @@ name = "radioctl-selftest"
 path = "src/bin/radioctl_selftest.rs"
 
 [features]
-# Differential tests against Hamlib's own `rigctl` client (tests/rigctl_oracle.rs). Needs the
+# Differential tests against Hamlib's own `rigctl` client (tests/integration/rigctl_oracle.rs). Needs the
 # `rigctl` binary (or RIGCTL=/path) and fails loudly without it; off by default so a machine
 # without Hamlib can still run the rest. Run: cargo test -p radioctld --features hamlib-oracle
 hamlib-oracle = []

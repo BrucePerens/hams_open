@@ -6,7 +6,7 @@
 //! the test sets from the "front panel"; no serial port and no transmitter is involved.
 #![allow(clippy::expect_used, clippy::panic)]
 
-mod common;
+use crate::common;
 
 use common::{config_text, start, Client};
 use radioctl_protocols::virtual_rig::PanelChange;

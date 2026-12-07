@@ -7,9 +7,8 @@
 //! machine; nothing is keyed; no real radio is involved.
 #![allow(clippy::expect_used, clippy::panic, clippy::unwrap_used)]
 
-mod common;
-#[path = "../../../testdir.rs"]
-mod testdir;
+use crate::common;
+use crate::testdir;
 
 use std::path::Path;
 use std::sync::atomic::{AtomicU32, Ordering};

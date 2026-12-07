@@ -8,7 +8,7 @@
 //! A virtual rig only; the transmit gate is opened in the configuration for a rig in memory.
 #![allow(clippy::expect_used, clippy::panic)]
 
-mod common;
+use crate::common;
 
 use common::{config_text, eventually, start, Client};
 

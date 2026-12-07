@@ -4,7 +4,7 @@
 //! the rig: not a byte on its transport, not a state change.
 #![allow(clippy::expect_used, clippy::panic)]
 
-mod common;
+use crate::common;
 
 use std::time::Duration;
 

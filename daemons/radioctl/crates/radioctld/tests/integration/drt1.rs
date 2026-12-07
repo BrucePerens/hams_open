@@ -4,7 +4,7 @@
 //! byte stream, so a tune is a control-line sequence. No hardware is touched.
 #![allow(clippy::expect_used, clippy::panic, clippy::unwrap_used)]
 
-mod common;
+use crate::common;
 
 use common::{config_text, start, Client};
 

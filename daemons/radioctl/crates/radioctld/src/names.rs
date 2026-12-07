@@ -2,7 +2,7 @@
 //! The names and bit positions of the `rigctld` text protocol: modes, VFOs, levels and functions.
 //!
 //! The names and the bit positions come from the `rigctl` man page and from what Hamlib 4.6.2's
-//! `rigctld` and `rigctl` print (`\dump_state`, `--dump-caps`); the tests/rigctl_oracle.rs
+//! `rigctld` and `rigctl` print (`\dump_state`, `--dump-caps`); the tests/integration/rigctl_oracle.rs
 //! differential test reads the bits back through Hamlib's own client. Nothing here is copied from
 //! Hamlib source.
 

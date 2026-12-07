@@ -13,8 +13,7 @@ use std::path::PathBuf;
 use std::process::{Command, Stdio};
 use std::time::{Duration, Instant};
 
-#[path = "../../../testdir.rs"]
-mod testdir;
+use crate::testdir;
 
 fn free_port() -> u16 {
     TcpListener::bind("127.0.0.1:0")

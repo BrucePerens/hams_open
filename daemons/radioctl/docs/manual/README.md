@@ -60,7 +60,7 @@ A feature is called implemented only if this manual's author found it in the cod
 
 ## Code in this manual is checked
 
-Every Rust block in these pages is one of three things, and the test `crates/radioctld/tests/manual.rs`
+Every Rust block in these pages is one of three things, and the test `crates/radioctld/tests/integration/manual.rs`
 fails when a page disagrees with the code:
 
 - `rust example=NAME`: a verbatim copy of `crates/radioctld/examples/NAME.rs`. Cargo builds every
@@ -78,7 +78,7 @@ own depends on `radioctl-core` (and `radioctl-protocols` for the engines) direct
 ```sh
 cd daemons/radioctl
 cargo run -p radioctld --example quickstart
-cargo test -p radioctld --test manual
+cargo test -p radioctld --test integration manual::
 ```
 
 ## Editing this manual

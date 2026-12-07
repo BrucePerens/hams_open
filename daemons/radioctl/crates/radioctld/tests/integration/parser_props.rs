@@ -5,7 +5,7 @@
 //! transmission.
 #![allow(clippy::expect_used, clippy::panic)]
 
-mod common;
+use crate::common;
 
 use common::{config_text, start};
 use proptest::prelude::*;

@@ -6,7 +6,7 @@
 //! libusb support. No test opens a USB device; nothing here keys anything.
 #![allow(clippy::expect_used, clippy::panic, clippy::unwrap_used)]
 
-mod common;
+use crate::common;
 
 use std::path::Path;
 
