@@ -199,7 +199,7 @@ impl DeprecationList {
     // [@ANCHOR: hams_net_core_deprecation_gossip_reply]
     /// The answer to a neighbour's request line: the stored chain of signed documents (the last full list and the deltas after it,
     /// `full|delta FROM BODY SIG` per line) when the held list is newer than theirs, else nothing. Anything that is not a request is
-    /// answered with nothing. Only documents hams.com signed are ever sent.
+    /// answered with nothing. A neighbour whose number is in the chain is sent only the deltas after it. Only documents hams.com signed are ever sent.
     pub fn gossip_reply(&self, request: &str) -> String {
         let mut words = request.split_whitespace();
         let theirs = match (
@@ -213,7 +213,14 @@ impl DeprecationList {
         if self.seq <= theirs {
             return String::new();
         }
-        self.chain
+        // A neighbour holding a number the chain passes through gets only what follows it; a reply is cut at `MAX_LINES`
+        // on the other side, so the whole chain would never get a long one past its start.
+        let start = self
+            .chain
+            .iter()
+            .position(|l| !l.full && l.from == theirs)
+            .unwrap_or(0);
+        self.chain[start..]
             .iter()
             .map(|l| {
                 let kind = if l.full { "full" } else { "delta" };
