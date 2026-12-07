@@ -96,6 +96,12 @@ class TestUserBlogUrls(HamsHttpCase):
         self.assertEqual(upper.status_code, 301)
         self.assertEqual(self._location(upper), self.post.website_url)
 
+    def test_03a_the_redirect_keeps_the_query_string(self):
+        # Tests [@ANCHOR: user_websites:COMM_user_blog_post]
+        response = self.url_open(f"/burlowner/blog/old-title-{self.post.id}?utm_source=x&a=1", allow_redirects=False)
+        self.assertEqual(response.status_code, 301)
+        self.assertEqual(self._location(response), f"{self.post.website_url}?utm_source=x&a=1")
+
     # Tests [@ANCHOR: user_websites_blog_urls_user_blog_pages]
     def test_04_a_post_is_only_found_under_its_own_site(self):
         # Tests [@ANCHOR: user_websites:COMM_user_blog_owner]
