@@ -212,9 +212,28 @@ fn gfsk_pulse(t_over_symbol_period: f64, symbol_period_s: f64) -> f64 {
 /// integral of that deviation, and a raised-cosine amplitude ramp over
 /// the first/last T/8 = 20ms so the signal doesn't key on/off with a
 /// hard edge.
-pub fn synthesize_waveform(tones: &[u8; FT8_NN], sample_rate: u32, base_freq_hz: f32) -> Vec<f32> {
-    synthesize_waveform_with_pulse(tones, sample_rate, base_freq_hz, gfsk_pulse)
+///
+/// `None` unless `sample_rate` is within `WAVEFORM_RATE_RANGE` (the output is
+/// allocated in proportion to it).
+// [@ANCHOR: synthesize_waveform]
+pub fn synthesize_waveform(
+    tones: &[u8; FT8_NN],
+    sample_rate: u32,
+    base_freq_hz: f32,
+) -> Option<Vec<f32>> {
+    if !WAVEFORM_RATE_RANGE.contains(&sample_rate) {
+        return None;
+    }
+    Some(synthesize_waveform_with_pulse(
+        tones,
+        sample_rate,
+        base_freq_hz,
+        gfsk_pulse,
+    ))
 }
+
+/// Audio sample rates (Hz) `synthesize_waveform` accepts.
+pub const WAVEFORM_RATE_RANGE: std::ops::RangeInclusive<u32> = 8_000..=200_000;
 
 /// `synthesize_waveform()`'s actual implementation, parameterized on the
 /// pulse-shape function -- factored out so a test can swap in an
@@ -322,6 +341,19 @@ fn polar_with_pulse(
 
 #[cfg(test)]
 mod tests {
+
+    // Tests [@ANCHOR: synthesize_waveform]
+    #[test]
+    fn waveform_synthesis_rejects_out_of_range_sample_rates() {
+        let tones = encode_message("CQ K1ABC FN42").unwrap();
+        for rate in [0, 1, 7_999, 200_001, u32::MAX] {
+            assert!(
+                synthesize_waveform(&tones, rate, 1500.0).is_none(),
+                "rate {rate}"
+            );
+        }
+        assert!(synthesize_waveform(&tones, 12_000, 1500.0).is_some());
+    }
     // Tests [@ANCHOR: ft8_ft8_decoder_struct]
     // Tests [@ANCHOR: ft8_to_12k]
     use super::*;
@@ -336,7 +368,7 @@ mod tests {
     #[test]
     fn decode_timed_reports_the_signal_start_with_the_right_sign() {
         let tones = encode_message("K1ABC W9XYZ EN37").unwrap();
-        let wave = synthesize_waveform(&tones, 12000, 1500.0);
+        let wave = synthesize_waveform(&tones, 12000, 1500.0).unwrap();
         for lead_s in [0.3f32, 0.8] {
             let mut samples = vec![0.0f32; (lead_s * 12000.0) as usize];
             samples.extend_from_slice(&wave);
@@ -425,7 +457,7 @@ mod tests {
         let message = "K1ABC W9XYZ EN37";
         let tones = encode_message(message).expect("a valid standard-format message must encode");
 
-        let samples = synthesize_waveform(&tones, 12000, 1500.0);
+        let samples = synthesize_waveform(&tones, 12000, 1500.0).unwrap();
         // 79 symbols * 0.160s = 12.64s, at 12000 Hz.
         assert_eq!(samples.len(), (79.0_f64 * 0.160 * 12000.0).round() as usize);
         assert!(
@@ -454,7 +486,7 @@ mod tests {
         let message = "CQ K6BP CM87";
         let tones = encode_message(message).expect("a valid standard-format message must encode");
 
-        let samples = synthesize_waveform(&tones, 48000, 1500.0);
+        let samples = synthesize_waveform(&tones, 48000, 1500.0).unwrap();
         let mut decoder = Ft8Decoder::new(48000, 200.0, 3000.0).unwrap();
         decoder.feed(&samples);
         let decoded = decoder.decode();
@@ -480,7 +512,7 @@ mod tests {
         let tones = encode_message(message).expect("a valid standard-format message must encode");
         let base_freq_hz = 1500.0f32;
 
-        let samples = synthesize_waveform(&tones, 12000, base_freq_hz);
+        let samples = synthesize_waveform(&tones, 12000, base_freq_hz).unwrap();
         let mut decoder = Ft8Decoder::new(12000, 200.0, 3000.0).unwrap();
         decoder.feed(&samples);
         let decoded = decoder.decode();
@@ -504,7 +536,7 @@ mod tests {
         let tones = encode_message(message).expect("a valid standard-format message must encode");
         let base_freq_hz = 2200.0f32;
 
-        let samples = synthesize_waveform(&tones, 48000, base_freq_hz);
+        let samples = synthesize_waveform(&tones, 48000, base_freq_hz).unwrap();
         let mut decoder = Ft8Decoder::new(48000, 200.0, 3000.0).unwrap();
         decoder.feed(&samples);
         let decoded = decoder.decode();
@@ -528,7 +560,7 @@ mod tests {
     fn synthesis_ramps_up_smoothly_instead_of_keying_on_instantly() {
         let tones = encode_message("K1ABC W9XYZ EN37").unwrap();
         let sample_rate = 12000u32;
-        let samples = synthesize_waveform(&tones, sample_rate, 1500.0);
+        let samples = synthesize_waveform(&tones, sample_rate, 1500.0).unwrap();
 
         // First sample (t=0): A(t) = 0.5*(1-cos(0)) = 0.
         assert!(
@@ -616,7 +648,7 @@ mod tests {
         let sr = 12000usize;
         let f_base = 1500.0f64;
         let f0 = f_base + 3.5 / FT8_SYMBOL_PERIOD_S; // mid-band, so every tone is within +-25 Hz
-        let wave = synthesize_waveform(&tones, sr as u32, f_base as f32);
+        let wave = synthesize_waveform(&tones, sr as u32, f_base as f32).unwrap();
         let spsym = (FT8_SYMBOL_PERIOD_S * sr as f64) as usize; // 1920
         let w = 240; // 20 ms boxcar, a whole number of 3 kHz cycles
         let (mut i_s, mut q_s) = (vec![0.0f64; wave.len()], vec![0.0f64; wave.len()]);

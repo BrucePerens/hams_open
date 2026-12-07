@@ -28,7 +28,7 @@ fn amp(snr: f64) -> f64 {
 fn ft8_slot(sigs: &[(&str, f64, f64, f64)], seed: u64) -> Vec<f32> {
     let mut x = vec![0.0f32; 15 * 12000];
     for &(m, f0, t0, snr) in sigs {
-        let w = synthesize_waveform(&encode_message(m).unwrap(), 12000, f0 as f32);
+        let w = synthesize_waveform(&encode_message(m).unwrap(), 12000, f0 as f32).unwrap();
         let s = (t0 * 12000.0) as usize;
         for (i, v) in w.iter().enumerate() {
             x[s + i] += (*v as f64 * amp(snr)) as f32;

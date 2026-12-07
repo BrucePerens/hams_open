@@ -137,7 +137,7 @@ fn make_slot(ft8: bool, msgs: &[&str], snr: f64, seed: u64) -> Slot {
         let (w, start) = if ft8 {
             let t = encode_message(m).unwrap();
             (
-                synthesize_waveform(&t, 12000, f0 as f32),
+                synthesize_waveform(&t, 12000, f0 as f32).unwrap(),
                 ((0.5 + dt) * 12000.0) as usize,
             )
         } else {
