@@ -377,6 +377,28 @@ class DaemonKeyRegistry(models.Model):
         _logger.info("Unregistered daemon %s and revoked its API key.", daemon_name)
         return count
 
+    def write(self, vals):
+        """Renaming a row renames its API keys, which rotation, unregister and deletion find by `<name>_key`."""
+        # [@ANCHOR: daemon_key_manager:registry_rename_keeps_keys]
+        new_names = {}
+        if "name" in vals:
+            new_names = {
+                (r.user_id.id, f"{r.name}_key"): f"{vals['name']}_key" for r in self if r.name != vals["name"]
+            }
+        result = super().write(vals)
+        if new_names:
+            keys = self.env["res.users.apikeys"].search(
+                [
+                    ("user_id", "in", [uid for uid, _name in new_names]),
+                    ("name", "in", [name for _uid, name in new_names]),
+                ]
+            )
+            for key in keys:
+                new_name = new_names.get((key.user_id.id, key.name))
+                if new_name:
+                    key.name = new_name
+        return result
+
     @api.constrains("key_lifetime_days", "remote_self_rotation")
     # [@ANCHOR: daemon_key_manager:check_key_lifetime_days]
     def _check_key_lifetime_days(self):
