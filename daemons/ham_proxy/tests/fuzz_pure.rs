@@ -568,7 +568,6 @@ fn signed(k: &PKey<openssl::pkey::Private>, payload: &[u8]) -> String {
 
 #[test]
 fn signed_whitelist_text_is_refused_cleanly_however_it_is_broken() {
-    // Tests [@ANCHOR: hams_net_core_signed_list_verify_list]
     let k = PKey::generate_ed25519().unwrap();
     let raw = k.raw_public_key().unwrap();
     let payload = br#"{"version":1,"expires":"2999-01-01T00:00:00Z","entries":[{"host":"example.org","paths":["/a"]},{"host":"b.example"}]}"#;
