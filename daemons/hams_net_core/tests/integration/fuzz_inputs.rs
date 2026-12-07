@@ -180,9 +180,7 @@ fn login_query_fuzz_never_signs_in_without_an_issued_nonce() {
         let q = mutate_text(&mut r, &LOGIN_SEEDS);
         let now = *r.pick(&LIMITS);
         // Nothing was issued: even a verifier that vouches for everyone must not sign anybody in.
-        let out = within(|| {
-            respond(&q, "site.example", &ch, &Anyone("W1AW"), &Opens, &c, now)
-        });
+        let out = within(|| respond(&q, "site.example", &ch, &Anyone("W1AW"), &Opens, &c, now));
         if let Some(o) = out {
             let issued = q.split_once('?').is_none_or(|x| x.1.is_empty());
             assert!(
@@ -322,9 +320,7 @@ fn signed_list_fuzz_ends_in_a_whitelist_or_an_error() {
     for _ in 0..ROUNDS {
         let text = mutate_text(&mut r, &refs);
         let now = *r.pick(&LIMITS);
-        let out = within(|| {
-            verify_list(&c, &text, &key, now)
-        });
+        let out = within(|| verify_list(&c, &text, &key, now));
         if let Ok(w) = out {
             // The mutation can only be accepted if the payload and signature still agree (both are hex of the same bytes).
             let _ = w.permits_path("a.example", "/x/../y");
@@ -502,16 +498,12 @@ fn deprecation_gossip_fuzz_and_chain_bounds() {
     for _ in 0..ROUNDS {
         let t = mutate_text(&mut r, &refs);
         let mut d = dep_list(&c);
-        let _ = within(|| {
-            d.accept_gossip(&c, &t)
-        });
+        let _ = within(|| d.accept_gossip(&c, &t));
         assert!(d.seq() <= src.seq());
     }
     let huge = "x".repeat(10_000_000);
     let mut d = dep_list(&c);
-    within(|| {
-        d.accept_gossip(&c, &huge)
-    });
+    within(|| d.accept_gossip(&c, &huge));
     let multibyte = "é".repeat(200_000);
     d.accept_gossip(&c, &multibyte);
 }
