@@ -294,6 +294,22 @@ class EnrollTests(unittest.TestCase):
         self.queue("config", config_reply)
         return self.run_script("enroll")
 
+    def test_enrolment_starts_the_station_id_log_and_schedules_the_ten_minute_reminder(self):
+        #
+        initd = self.root / "initd"
+        initd.mkdir()
+        (initd / "hams-node-station-id").write_text('#!/bin/sh\necho "$1" >> "$FAKE/station_id"\n')
+        (initd / "hams-node-station-id").chmod(0o755)
+        self.env["HAMS_NODE_INITD"] = str(initd)
+        result = self.enroll()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual((self.state / "owner").read_text().strip(), "N0CALL")
+        self.assertEqual((self.fake / "station_id").read_text().split(), ["restart"])
+        self.assertRegex(self.cron.read_text(), r"\*/10 \* \* \* \* .*hams-node-rf scan")
+        self.queue("unenroll", reply(status="success"))
+        self.run_script("unenroll")
+        self.assertNotIn("hams-node-rf scan", self.cron.read_text())
+
     def test_without_a_pinned_key_list_the_old_behaviour_stays_and_a_warning_is_logged(self):
         result = self.enroll()
         self.assertEqual(result.returncode, 0, result.stderr)

@@ -19,7 +19,7 @@ endef
 
 define Package/hams-node-enroll/prerm
 #!/bin/sh
-[ -n "$$IPKG_INSTROOT" ] || [ ! -f /etc/crontabs/root ] || { grep -vF /usr/sbin/hams-node-enroll /etc/crontabs/root > /etc/crontabs/root.new; mv /etc/crontabs/root.new /etc/crontabs/root; }
+[ -n "$$IPKG_INSTROOT" ] || [ ! -f /etc/crontabs/root ] || { grep -vF -e /usr/sbin/hams-node-enroll -e "hams-node-rf scan" /etc/crontabs/root > /etc/crontabs/root.new; mv /etc/crontabs/root.new /etc/crontabs/root; }
 exit 0
 endef
 

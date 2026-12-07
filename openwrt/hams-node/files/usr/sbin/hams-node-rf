@@ -47,8 +47,11 @@ fi
 if [ $live = 1 ]; then
 	call=$(head -n 1 "$OWNER" 2>/dev/null)
 	msg="Part 97: RF is enabled. Identify with your callsign${call:+ ($call)} at least every 10 minutes and at the end of a communication; no encryption over RF."
-	if [ ! -f "$STATE/station_id_reminder" ]; then logger -t hams-node-rf "$msg" 2>/dev/null; fi
-	echo "$msg" > "$STATE/station_id_reminder"
+	# logged when RF first goes live and again once the marker is ten minutes old (hams-node-enroll schedules a scan every 10 minutes)
+	if [ ! -f "$STATE/station_id_reminder" ] || [ -n "$(find "$STATE/station_id_reminder" -mmin +9 2>/dev/null)" ]; then
+		logger -t hams-node-rf "$msg" 2>/dev/null
+		echo "$msg" > "$STATE/station_id_reminder"
+	fi
 else
 	rm -f "$STATE/station_id_reminder"
 fi
