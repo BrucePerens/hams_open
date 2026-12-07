@@ -5,9 +5,8 @@
 #![allow(clippy::expect_used, clippy::panic)]
 #![cfg(unix)]
 
-mod common;
-#[path = "../../../testdir.rs"]
-mod testdir;
+use crate::common;
+use crate::testdir;
 
 use std::io::{Cursor, Read, Write};
 use std::path::PathBuf;

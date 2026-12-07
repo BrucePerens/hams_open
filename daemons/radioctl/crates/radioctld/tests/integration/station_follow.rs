@@ -5,9 +5,8 @@
 //! virtual rig's own PTT, nothing real keys).
 #![allow(clippy::expect_used, clippy::panic)]
 
-mod common;
-#[path = "../../../testdir.rs"]
-mod testdir;
+use crate::common;
+use crate::testdir;
 
 use std::path::Path;
 use std::time::Duration;

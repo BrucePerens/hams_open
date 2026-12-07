@@ -4,7 +4,7 @@
 //! observed from Hamlib 4.6.2's `rigctld`: `>` lines are requests, `<` lines the exact reply.
 #![allow(clippy::expect_used, clippy::panic)]
 
-mod common;
+use crate::common;
 
 use common::{config_text, start, start_with, Client};
 use radioctl_core::description::RigDescription;
@@ -75,7 +75,7 @@ async fn replay(daemon_text: &str, descriptions: Option<Vec<RigDescription>>, tr
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn the_virtual_kx3_transcript() {
     let text = config_text("", "kx3", "elecraft-kx3.toml", false, false);
-    replay(&text, None, include_str!("transcripts/kx3.txt")).await;
+    replay(&text, None, include_str!("../transcripts/kx3.txt")).await;
 }
 
 // Tests [@ANCHOR: radioctld_service_get_func]
@@ -86,7 +86,7 @@ async fn the_virtual_ic7610_noise_functions() {
     replay(
         &text,
         None,
-        include_str!("transcripts/ic7610_functions.txt"),
+        include_str!("../transcripts/ic7610_functions.txt"),
     )
     .await;
 }
@@ -95,7 +95,12 @@ async fn the_virtual_ic7610_noise_functions() {
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn the_virtual_ic7610_memory_channel_recall() {
     let text = config_text("", "ic7610", "icom-ic-7610.toml", false, false);
-    replay(&text, None, include_str!("transcripts/ic7610_memory.txt")).await;
+    replay(
+        &text,
+        None,
+        include_str!("../transcripts/ic7610_memory.txt"),
+    )
+    .await;
 }
 
 // Tests [@ANCHOR: radioctld_service_execute]
@@ -107,7 +112,7 @@ async fn the_virtual_ic7610_memory_channel_recall() {
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn the_virtual_ic7300_transcript() {
     let text = config_text("", "ic7300", "icom-ic-7300.toml", false, false);
-    replay(&text, None, include_str!("transcripts/ic7300.txt")).await;
+    replay(&text, None, include_str!("../transcripts/ic7300.txt")).await;
 }
 
 // Tests [@ANCHOR: radioctld_service_execute]
@@ -123,7 +128,7 @@ async fn a_rig_without_a_second_vfo_split_filter_or_levels_says_so() {
     replay(
         &text,
         Some(descriptions),
-        include_str!("transcripts/ic7300_basic.txt"),
+        include_str!("../transcripts/ic7300_basic.txt"),
     )
     .await;
 }
@@ -134,7 +139,7 @@ async fn a_rig_without_a_second_vfo_split_filter_or_levels_says_so() {
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn vfo_mode_transcript() {
     let text = config_text("", "kx3", "elecraft-kx3.toml", false, true);
-    replay(&text, None, include_str!("transcripts/kx3_vfo_mode.txt")).await;
+    replay(&text, None, include_str!("../transcripts/kx3_vfo_mode.txt")).await;
 }
 
 // Tests [@ANCHOR: radioctld_service_get_level]
@@ -143,7 +148,12 @@ async fn vfo_mode_transcript() {
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn the_virtual_kx3_attenuator_and_preamplifier() {
     let text = config_text("", "kx3", "elecraft-kx3.toml", false, false);
-    replay(&text, None, include_str!("transcripts/front_end_kx3.txt")).await;
+    replay(
+        &text,
+        None,
+        include_str!("../transcripts/front_end_kx3.txt"),
+    )
+    .await;
 }
 
 // Tests [@ANCHOR: radioctld_service_set_level]
@@ -152,5 +162,5 @@ async fn the_virtual_kx3_attenuator_and_preamplifier() {
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn the_virtual_kx2_power_is_a_fraction_of_12_watts_rounded_down() {
     let text = config_text("", "kx2", "elecraft-kx2.toml", false, false);
-    replay(&text, None, include_str!("transcripts/power_kx2.txt")).await;
+    replay(&text, None, include_str!("../transcripts/power_kx2.txt")).await;
 }
