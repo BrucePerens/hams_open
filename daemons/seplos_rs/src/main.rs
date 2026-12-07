@@ -10,8 +10,8 @@ use seplos_rs::probe::{Probe, ProbeAction};
 use seplos_rs::{sun, telemetry};
 use std::net::TcpListener;
 use std::path::Path;
-use std::sync::{Arc, Mutex};
 use std::process::Command;
+use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 /// Run a command when a SEPLOS battery enters or leaves an emergency state.
@@ -89,19 +89,28 @@ fn check_hook(dir: &Path, path: &Path) -> Result<(), String> {
     use std::os::unix::fs::PermissionsExt;
     let dm = std::fs::metadata(dir).map_err(|e| format!("{}: {e}", dir.display()))?;
     if !dm.is_dir() || dm.permissions().mode() & 0o022 != 0 {
-        return Err(format!("{} must be a directory not writable by group or others", dir.display()));
+        return Err(format!(
+            "{} must be a directory not writable by group or others",
+            dir.display()
+        ));
     }
     let m = std::fs::metadata(path).map_err(|e| format!("{}: {e}", path.display()))?;
     let mode = m.permissions().mode();
     if !m.is_file() || mode & 0o111 == 0 || mode & 0o022 != 0 {
-        return Err(format!("{} must be an executable file not writable by group or others", path.display()));
+        return Err(format!(
+            "{} must be an executable file not writable by group or others",
+            path.display()
+        ));
     }
     Ok(())
 }
 
 /// Run the hook program `name` from `dir`, with `env` added to its environment.
 fn save_history(history: &Mutex<History>, path: &Path) {
-    let text = history.lock().unwrap_or_else(std::sync::PoisonError::into_inner).to_text();
+    let text = history
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+        .to_text();
     if let Some(dir) = path.parent() {
         let _ = std::fs::create_dir_all(dir);
     }
@@ -145,11 +154,15 @@ fn observation_env(reason: &str, o: &Observation) -> Vec<(&'static str, String)>
 }
 
 fn open(args: &Args) -> Result<Box<dyn serialport::SerialPort>, serialport::Error> {
-    serialport::new(&args.device, args.baud).timeout(Duration::from_secs(3)).open()
+    serialport::new(&args.device, args.baud)
+        .timeout(Duration::from_secs(3))
+        .open()
 }
 
 fn now_unix_f64() -> f64 {
-    SystemTime::now().duration_since(UNIX_EPOCH).map_or(0.0, |d| d.as_secs_f64())
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map_or(0.0, |d| d.as_secs_f64())
 }
 
 fn ntp_synchronized() -> bool {
@@ -174,7 +187,10 @@ fn save_last_trusted(path: &str, now: u64) {
 
 fn main() {
     let args = Args::parse();
-    if args.address > 15 || !(-90.0..=90.0).contains(&args.latitude) || !(-180.0..=180.0).contains(&args.longitude) {
+    if args.address > 15
+        || !(-90.0..=90.0).contains(&args.latitude)
+        || !(-180.0..=180.0).contains(&args.longitude)
+    {
         eprintln!("seplos_rs: address must be 0-15, latitude -90..90, longitude -180..180");
         std::process::exit(2);
     }
@@ -183,7 +199,8 @@ fn main() {
     let offset = (args.longitude / 15.0).round() as i64 * 3600;
     let history_path = Path::new(&args.history_dir).join("history.txt");
     let history = Arc::new(Mutex::new(
-        std::fs::read_to_string(&history_path).map_or_else(|_| History::new(offset), |t| History::from_text(&t, offset)),
+        std::fs::read_to_string(&history_path)
+            .map_or_else(|_| History::new(offset), |t| History::from_text(&t, offset)),
     ));
     if args.web_listen != "off" {
         match TcpListener::bind(&args.web_listen) {
@@ -248,18 +265,32 @@ fn main() {
                             voltage: t.voltage,
                             emergency: monitor.in_emergency(),
                         };
-                        let mut h = history.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
-                        h.set_status(Status { unix: now, sample, clock_trusted: trusted });
+                        let mut h = history
+                            .lock()
+                            .unwrap_or_else(std::sync::PoisonError::into_inner);
+                        h.set_status(Status {
+                            unix: now,
+                            sample,
+                            clock_trusted: trusted,
+                        });
                         if trusted {
                             h.record(sample);
                         }
                     }
                     match transition {
                         Some(Transition::Entered(reason)) => {
-                            run_hook(&args.command_dir, "emergency_start", &observation_env(&reason.as_string(), &o));
+                            run_hook(
+                                &args.command_dir,
+                                "emergency_start",
+                                &observation_env(&reason.as_string(), &o),
+                            );
                         }
                         Some(Transition::Exited) => {
-                            run_hook(&args.command_dir, "emergency_end", &observation_env("recovered", &o));
+                            run_hook(
+                                &args.command_dir,
+                                "emergency_end",
+                                &observation_env("recovered", &o),
+                            );
                         }
                         None => {}
                     }

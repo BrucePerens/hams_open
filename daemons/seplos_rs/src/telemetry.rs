@@ -23,7 +23,10 @@ struct Reader<'a> {
 
 impl Reader<'_> {
     fn take(&mut self, n: usize) -> Result<&[u8], ProtocolError> {
-        let s = self.data.get(self.pos..self.pos + n).ok_or(ProtocolError::Truncated)?;
+        let s = self
+            .data
+            .get(self.pos..self.pos + n)
+            .ok_or(ProtocolError::Truncated)?;
         self.pos += n;
         Ok(s)
     }
@@ -54,11 +57,19 @@ pub fn parse(info: &[u8]) -> Result<Telemetry, ProtocolError> {
     r.u8()?; // number of custom fields
     r.u16()?; // battery capacity
     let soc = f32::from(r.u16()?) / 10.0;
-    Ok(Telemetry { current_amps: current, voltage, state_of_charge: soc })
+    Ok(Telemetry {
+        current_amps: current,
+        voltage,
+        state_of_charge: soc,
+    })
 }
 
 /// Ask the BMS at `address` for pack `pack` and decode the answer.
-pub fn read<P: Read + Write>(port: &mut P, address: u8, pack: u8) -> Result<Telemetry, ProtocolError> {
+pub fn read<P: Read + Write>(
+    port: &mut P,
+    address: u8,
+    pack: u8,
+) -> Result<Telemetry, ProtocolError> {
     let mut pack_info = Vec::with_capacity(2);
     const HEX: &[u8; 16] = b"0123456789ABCDEF";
     pack_info.push(HEX[usize::from(pack >> 4)]);

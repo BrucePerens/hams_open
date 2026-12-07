@@ -143,8 +143,13 @@ pub fn decode_reply(frame: &[u8]) -> Result<Vec<u8>, ProtocolError> {
         return Err(ProtocolError::BadLengthChecksum);
     }
     let info_len = usize::from(length & 0x0fff);
-    let info = body.get(12..12 + info_len).ok_or(ProtocolError::Truncated)?;
-    let sent = hex4(body.get(12 + info_len..16 + info_len).ok_or(ProtocolError::Truncated)?)?;
+    let info = body
+        .get(12..12 + info_len)
+        .ok_or(ProtocolError::Truncated)?;
+    let sent = hex4(
+        body.get(12 + info_len..16 + info_len)
+            .ok_or(ProtocolError::Truncated)?,
+    )?;
     if sent != frame_checksum(body.get(..12 + info_len).ok_or(ProtocolError::Truncated)?) {
         return Err(ProtocolError::BadChecksum);
     }
@@ -205,11 +210,17 @@ mod tests {
         assert_eq!(decode_reply(&f).ok().as_deref(), Some(&b"ABCD"[..]));
         let mut bad = f.clone();
         bad[14] = b'0';
-        assert!(matches!(decode_reply(&bad), Err(ProtocolError::BadChecksum)));
+        assert!(matches!(
+            decode_reply(&bad),
+            Err(ProtocolError::BadChecksum)
+        ));
         let mut bad = f.clone();
         bad[9] = b'0';
         assert!(decode_reply(&bad).is_err());
-        assert!(matches!(decode_reply(&f[..10]), Err(ProtocolError::Truncated)));
+        assert!(matches!(
+            decode_reply(&f[..10]),
+            Err(ProtocolError::Truncated)
+        ));
     }
 
     #[test]
@@ -236,7 +247,42 @@ mod tests {
                 Ok(())
             }
         }
-        let mut p = Fake { reply: std::io::Cursor::new(encode_request(1, 0, b"00FF")) };
+        let mut p = Fake {
+            reply: std::io::Cursor::new(encode_request(1, 0, b"00FF")),
+        };
         assert_eq!(exchange(&mut p, b"x").ok().as_deref(), Some(&b"00FF"[..]));
+    }
+
+    /// Regression for the seplos_c reply-read offset bug: a reply whose INFO is shorter than the
+    /// 5 bytes seplos_c had already consumed (here 0 and 2 bytes) must still decode.
+    #[test]
+    fn short_info_replies_decode() {
+        for info in [&b""[..], &b"0A"[..]] {
+            let mut p = std::io::Cursor::new(encode_request(1, 0, info));
+            let mut port = Duplex(&mut p);
+            assert_eq!(exchange(&mut port, b"x").ok().as_deref(), Some(info));
+        }
+    }
+
+    /// The manual's example request: INFO length 2 gives LENGTH "E002" (see `length_checksum`).
+    #[test]
+    fn manual_length_field_example() {
+        let f = encode_request(0, CMD_TELEMETRY_GET, b"00");
+        assert_eq!(&f[..13], b"~20004642E002".as_slice());
+    }
+
+    struct Duplex<'a>(&'a mut std::io::Cursor<Vec<u8>>);
+    impl Read for Duplex<'_> {
+        fn read(&mut self, b: &mut [u8]) -> std::io::Result<usize> {
+            self.0.read(b)
+        }
+    }
+    impl Write for Duplex<'_> {
+        fn write(&mut self, b: &[u8]) -> std::io::Result<usize> {
+            Ok(b.len())
+        }
+        fn flush(&mut self) -> std::io::Result<()> {
+            Ok(())
+        }
     }
 }

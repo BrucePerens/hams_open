@@ -53,7 +53,11 @@ fn periods_json(h: &History, key: impl Fn(&Date) -> String) -> String {
 
 /// Build the response for a request path. Pure, so it can be tested without a socket.
 pub fn respond(path: &str, h: &History) -> Response {
-    let json = |body: String| Response { status: 200, content_type: "application/json", body };
+    let json = |body: String| Response {
+        status: 200,
+        content_type: "application/json",
+        body,
+    };
     match path.split('?').next().unwrap_or("") {
         "/" | "/index.html" => Response { status: 200, content_type: "text/html; charset=utf-8", body: PAGE.to_string() },
         "/healthz" => Response { status: 200, content_type: "text/plain", body: "ok\n".into() },
@@ -101,7 +105,9 @@ pub fn respond(path: &str, h: &History) -> Response {
 /// Parse `GET /path HTTP/1.1` into (is_head, path). Only GET and HEAD are accepted.
 pub fn parse_request_line(buf: &[u8]) -> Result<(bool, String), u16> {
     let end = buf.iter().position(|&b| b == b'\n').ok_or(400u16)?;
-    let line = std::str::from_utf8(&buf[..end]).map_err(|_| 400u16)?.trim_end();
+    let line = std::str::from_utf8(&buf[..end])
+        .map_err(|_| 400u16)?
+        .trim_end();
     let mut parts = line.split(' ');
     let method = parts.next().ok_or(400u16)?;
     let path = parts.next().ok_or(400u16)?;
@@ -157,10 +163,19 @@ fn handle(mut stream: TcpStream, history: &Mutex<History>) {
     }
     let (head_only, response) = match parse_request_line(&buf[..n]) {
         Ok((head, path)) => {
-            let h = history.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+            let h = history
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner);
             (head, respond(&path, &h))
         }
-        Err(code) => (false, Response { status: code, content_type: "text/plain", body: format!("{}\n", status_text(code)) }),
+        Err(code) => (
+            false,
+            Response {
+                status: code,
+                content_type: "text/plain",
+                body: format!("{}\n", status_text(code)),
+            },
+        ),
     };
     write_response(&mut stream, &response, head_only);
 }
@@ -172,7 +187,15 @@ pub fn serve(listener: &TcpListener, history: &Arc<Mutex<History>>) {
         if active.fetch_add(1, Ordering::SeqCst) >= MAX_CONNECTIONS {
             active.fetch_sub(1, Ordering::SeqCst);
             let mut s = stream;
-            write_response(&mut s, &Response { status: 503, content_type: "text/plain", body: "busy\n".into() }, false);
+            write_response(
+                &mut s,
+                &Response {
+                    status: 503,
+                    content_type: "text/plain",
+                    body: "busy\n".into(),
+                },
+                false,
+            );
             continue;
         }
         let history = Arc::clone(history);
@@ -190,10 +213,19 @@ mod tests {
 
     #[test]
     fn request_line_parsing() {
-        assert_eq!(parse_request_line(b"GET /api/daily HTTP/1.1\r\nHost: x\r\n"), Ok((false, "/api/daily".into())));
-        assert_eq!(parse_request_line(b"HEAD / HTTP/1.0\r\n"), Ok((true, "/".into())));
+        assert_eq!(
+            parse_request_line(b"GET /api/daily HTTP/1.1\r\nHost: x\r\n"),
+            Ok((false, "/api/daily".into()))
+        );
+        assert_eq!(
+            parse_request_line(b"HEAD / HTTP/1.0\r\n"),
+            Ok((true, "/".into()))
+        );
         assert_eq!(parse_request_line(b"POST / HTTP/1.1\r\n"), Err(405));
-        assert_eq!(parse_request_line(b"GET http://evil/ HTTP/1.1\r\n"), Err(400));
+        assert_eq!(
+            parse_request_line(b"GET http://evil/ HTTP/1.1\r\n"),
+            Err(400)
+        );
         assert_eq!(parse_request_line(b"GET /"), Err(400));
         assert_eq!(parse_request_line(b"\xff\xfe\n"), Err(400));
     }
@@ -204,8 +236,12 @@ mod tests {
         assert_eq!(respond("/healthz", &h).status, 200);
         assert_eq!(respond("/nope", &h).status, 404);
         assert_eq!(respond("/", &h).content_type, "text/html; charset=utf-8");
-        assert!(respond("/api/daily", &h).body.contains("\"emergency_hours\":2.00"));
-        assert!(respond("/api/monthly?x=1", &h).body.contains("\"label\":\"2026-01\""));
+        assert!(respond("/api/daily", &h)
+            .body
+            .contains("\"emergency_hours\":2.00"));
+        assert!(respond("/api/monthly?x=1", &h)
+            .body
+            .contains("\"label\":\"2026-01\""));
         assert_eq!(respond("/api/status", &h).body, "null");
         assert_eq!(respond("/api/recent", &h).body, "[]");
     }

@@ -149,13 +149,19 @@ mod tests {
     #[test]
     fn daylight_without_charging_is_an_emergency() {
         let mut m = Monitor::new();
-        assert_eq!(reason(m.update(&obs(80.0, true, false))).as_deref(), Some("not-charging-in-daylight"));
+        assert_eq!(
+            reason(m.update(&obs(80.0, true, false))).as_deref(),
+            Some("not-charging-in-daylight")
+        );
     }
 
     #[test]
     fn twenty_percent_is_an_emergency_at_night() {
         let mut m = Monitor::new();
-        assert_eq!(reason(m.update(&obs(20.0, false, false))).as_deref(), Some("low-charge"));
+        assert_eq!(
+            reason(m.update(&obs(20.0, false, false))).as_deref(),
+            Some("low-charge")
+        );
         let mut m = Monitor::new();
         assert_eq!(m.update(&obs(20.1, false, false)), None);
     }
@@ -200,9 +206,21 @@ mod tests {
     fn exit_needs_sun_charging_and_thirty_percent() {
         let mut m = Monitor::new();
         m.update(&obs(15.0, false, false));
-        assert_eq!(m.update(&obs(35.0, false, true)), None, "charging at night is not enough");
-        assert_eq!(m.update(&obs(35.0, true, false)), None, "sun without charging is not enough");
-        assert_eq!(m.update(&obs(29.9, true, true)), None, "below 30% is not enough");
+        assert_eq!(
+            m.update(&obs(35.0, false, true)),
+            None,
+            "charging at night is not enough"
+        );
+        assert_eq!(
+            m.update(&obs(35.0, true, false)),
+            None,
+            "sun without charging is not enough"
+        );
+        assert_eq!(
+            m.update(&obs(29.9, true, true)),
+            None,
+            "below 30% is not enough"
+        );
         assert_eq!(m.update(&obs(30.0, true, true)), Some(Transition::Exited));
         assert!(!m.in_emergency());
     }

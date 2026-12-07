@@ -32,7 +32,11 @@ pub struct Probe {
 impl Probe {
     /// A schedule that probes every `interval_secs` for `duration_secs`.
     pub fn new(interval_secs: u64, duration_secs: u64) -> Self {
-        Self { interval: interval_secs, duration: duration_secs, state: None }
+        Self {
+            interval: interval_secs,
+            duration: duration_secs,
+            state: None,
+        }
     }
 
     /// True while a probe window is open.

@@ -44,7 +44,8 @@ pub fn trusted(e: &Evidence) -> bool {
     }
     e.ntp_synchronized
         || (e.rtc_backed && e.last_trusted_unix.is_some())
-        || e.secs_since_ntp_in_process.is_some_and(|s| s <= e.max_free_run_secs)
+        || e.secs_since_ntp_in_process
+            .is_some_and(|s| s <= e.max_free_run_secs)
 }
 
 #[cfg(test)]
@@ -69,26 +70,50 @@ mod tests {
 
     #[test]
     fn ntp_makes_it_trusted() {
-        assert!(trusted(&Evidence { ntp_synchronized: true, ..base() }));
+        assert!(trusted(&Evidence {
+            ntp_synchronized: true,
+            ..base()
+        }));
     }
 
     #[test]
     fn rtc_counts_only_when_asserted_and_a_trusted_time_is_on_file() {
-        assert!(trusted(&Evidence { rtc_backed: true, ..base() }));
-        assert!(!trusted(&Evidence { rtc_backed: true, last_trusted_unix: None, ..base() }));
+        assert!(trusted(&Evidence {
+            rtc_backed: true,
+            ..base()
+        }));
+        assert!(!trusted(&Evidence {
+            rtc_backed: true,
+            last_trusted_unix: None,
+            ..base()
+        }));
     }
 
     #[test]
     fn free_run_after_ntp_expires() {
-        assert!(trusted(&Evidence { secs_since_ntp_in_process: Some(86_400), ..base() }));
-        assert!(!trusted(&Evidence { secs_since_ntp_in_process: Some(8 * 86_400), ..base() }));
+        assert!(trusted(&Evidence {
+            secs_since_ntp_in_process: Some(86_400),
+            ..base()
+        }));
+        assert!(!trusted(&Evidence {
+            secs_since_ntp_in_process: Some(8 * 86_400),
+            ..base()
+        }));
     }
 
     #[test]
     fn a_clock_before_the_floor_or_behind_the_saved_time_is_never_trusted() {
-        assert!(!trusted(&Evidence { now_unix: 1_000, ntp_synchronized: true, ..base() }));
+        assert!(!trusted(&Evidence {
+            now_unix: 1_000,
+            ntp_synchronized: true,
+            ..base()
+        }));
         let b = base();
-        let behind = Evidence { now_unix: b.last_trusted_unix.unwrap_or(0) - 1, ntp_synchronized: true, ..b };
+        let behind = Evidence {
+            now_unix: b.last_trusted_unix.unwrap_or(0) - 1,
+            ntp_synchronized: true,
+            ..b
+        };
         assert!(!trusted(&behind));
     }
 }

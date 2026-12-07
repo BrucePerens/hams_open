@@ -17,7 +17,8 @@ pub fn elevation_deg(unix_secs: f64, latitude: f64, longitude: f64) -> f64 {
     let true_long = l0 + c;
     let omega = 125.04 - 1934.136 * t;
     let app_long = (true_long - 0.00569 - 0.00478 * omega.to_radians().sin()).to_radians();
-    let mean_obliq = 23.0 + (26.0 + (21.448 - t * (46.815 + t * (0.00059 - t * 0.001_813))) / 60.0) / 60.0;
+    let mean_obliq =
+        23.0 + (26.0 + (21.448 - t * (46.815 + t * (0.00059 - t * 0.001_813))) / 60.0) / 60.0;
     let obliq = (mean_obliq + 0.00256 * omega.to_radians().cos()).to_radians();
     let decl = (obliq.sin() * app_long.sin()).asin();
     let y = (obliq / 2.0).tan().powi(2);
@@ -32,7 +33,9 @@ pub fn elevation_deg(unix_secs: f64, latitude: f64, longitude: f64) -> f64 {
     let true_solar_minutes = (utc_minutes + eq_time + 4.0 * longitude).rem_euclid(1440.0);
     let hour_angle = (true_solar_minutes / 4.0 - 180.0).to_radians();
     let lat = latitude.to_radians();
-    (lat.sin() * decl.sin() + lat.cos() * decl.cos() * hour_angle.cos()).asin().to_degrees()
+    (lat.sin() * decl.sin() + lat.cos() * decl.cos() * hour_angle.cos())
+        .asin()
+        .to_degrees()
 }
 
 /// The sun is "up" once its centre is above this elevation: the conventional sunrise/sunset

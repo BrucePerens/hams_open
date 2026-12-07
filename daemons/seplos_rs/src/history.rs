@@ -43,7 +43,11 @@ impl Date {
 
     fn parse(s: &str) -> Option<Self> {
         let mut p = s.split('-');
-        let d = Self { year: p.next()?.parse().ok()?, month: p.next()?.parse().ok()?, day: p.next()?.parse().ok()? };
+        let d = Self {
+            year: p.next()?.parse().ok()?,
+            month: p.next()?.parse().ok()?,
+            day: p.next()?.parse().ok()?,
+        };
         ((1..=12).contains(&d.month) && (1..=31).contains(&d.day)).then_some(d)
     }
 }
@@ -131,7 +135,10 @@ pub struct History {
 impl History {
     /// Empty history for a site whose local date is UTC plus `utc_offset_secs`.
     pub fn new(utc_offset_secs: i64) -> Self {
-        Self { utc_offset_secs, ..Self::default() }
+        Self {
+            utc_offset_secs,
+            ..Self::default()
+        }
     }
 
     /// The latest reading, if any.
@@ -165,7 +172,15 @@ impl History {
         let idx = match self.days.iter().position(|d| d.date == date) {
             Some(i) => i,
             None => {
-                self.days.push(Day { date, min_soc: s.soc, max_soc: s.soc, ah_in: 0.0, ah_out: 0.0, emergency_secs: 0, samples: 0 });
+                self.days.push(Day {
+                    date,
+                    min_soc: s.soc,
+                    max_soc: s.soc,
+                    ah_in: 0.0,
+                    ah_out: 0.0,
+                    emergency_secs: 0,
+                    samples: 0,
+                });
                 self.days.sort_by_key(|d| d.date);
                 if self.days.len() > DAYS_KEEP {
                     self.days.remove(0);
@@ -184,7 +199,10 @@ impl History {
             }
             d.samples += 1;
         }
-        let due = self.recent.back().is_none_or(|l| s.unix >= l.unix + SAMPLE_SPACING_SECS);
+        let due = self
+            .recent
+            .back()
+            .is_none_or(|l| s.unix >= l.unix + SAMPLE_SPACING_SECS);
         if due {
             self.recent.push_back(s);
             while self.recent.len() > RECENT_KEEP {
@@ -208,7 +226,8 @@ impl History {
                     avg_min_soc: ds.iter().map(|d| d.min_soc).sum::<f32>() / n,
                     avg_ah_in: ds.iter().map(|d| d.ah_in).sum::<f32>() / n,
                     avg_ah_out: ds.iter().map(|d| d.ah_out).sum::<f32>() / n,
-                    emergency_hours: ds.iter().map(|d| d.emergency_secs as f32).sum::<f32>() / 3600.0,
+                    emergency_hours: ds.iter().map(|d| d.emergency_secs as f32).sum::<f32>()
+                        / 3600.0,
                     label,
                 }
             })
@@ -219,10 +238,22 @@ impl History {
     pub fn to_text(&self) -> String {
         let mut s = String::from("# seplos_rs history v1\n");
         for d in &self.days {
-            let _ = writeln!(s, "D,{},{:.1},{:.1},{:.3},{:.3},{},{}", d.date, d.min_soc, d.max_soc, d.ah_in, d.ah_out, d.emergency_secs, d.samples);
+            let _ = writeln!(
+                s,
+                "D,{},{:.1},{:.1},{:.3},{:.3},{},{}",
+                d.date, d.min_soc, d.max_soc, d.ah_in, d.ah_out, d.emergency_secs, d.samples
+            );
         }
         for r in &self.recent {
-            let _ = writeln!(s, "S,{},{:.1},{:.2},{:.2},{}", r.unix, r.soc, r.current, r.voltage, u8::from(r.emergency));
+            let _ = writeln!(
+                s,
+                "S,{},{:.1},{:.2},{:.2},{}",
+                r.unix,
+                r.soc,
+                r.current,
+                r.voltage,
+                u8::from(r.emergency)
+            );
         }
         s
     }
@@ -234,15 +265,45 @@ impl History {
             let f: Vec<&str> = line.split(',').collect();
             match f.as_slice() {
                 ["D", date, a, b, c, d, e, g] => {
-                    if let (Some(date), Ok(min_soc), Ok(max_soc), Ok(ah_in), Ok(ah_out), Ok(emergency_secs), Ok(samples)) =
-                        (Date::parse(date), a.parse(), b.parse(), c.parse(), d.parse(), e.parse(), g.parse())
-                    {
-                        h.days.push(Day { date, min_soc, max_soc, ah_in, ah_out, emergency_secs, samples });
+                    if let (
+                        Some(date),
+                        Ok(min_soc),
+                        Ok(max_soc),
+                        Ok(ah_in),
+                        Ok(ah_out),
+                        Ok(emergency_secs),
+                        Ok(samples),
+                    ) = (
+                        Date::parse(date),
+                        a.parse(),
+                        b.parse(),
+                        c.parse(),
+                        d.parse(),
+                        e.parse(),
+                        g.parse(),
+                    ) {
+                        h.days.push(Day {
+                            date,
+                            min_soc,
+                            max_soc,
+                            ah_in,
+                            ah_out,
+                            emergency_secs,
+                            samples,
+                        });
                     }
                 }
                 ["S", unix, soc, cur, volt, em] => {
-                    if let (Ok(unix), Ok(soc), Ok(current), Ok(voltage)) = (unix.parse(), soc.parse(), cur.parse(), volt.parse()) {
-                        h.recent.push_back(Sample { unix, soc, current, voltage, emergency: *em == "1" });
+                    if let (Ok(unix), Ok(soc), Ok(current), Ok(voltage)) =
+                        (unix.parse(), soc.parse(), cur.parse(), volt.parse())
+                    {
+                        h.recent.push_back(Sample {
+                            unix,
+                            soc,
+                            current,
+                            voltage,
+                            emergency: *em == "1",
+                        });
                     }
                 }
                 _ => {}
@@ -259,7 +320,13 @@ mod tests {
     use super::*;
 
     fn s(unix: u64, soc: f32, current: f32, emergency: bool) -> Sample {
-        Sample { unix, soc, current, voltage: 52.0, emergency }
+        Sample {
+            unix,
+            soc,
+            current,
+            voltage: 52.0,
+            emergency,
+        }
     }
 
     #[test]
