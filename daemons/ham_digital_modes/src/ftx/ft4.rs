@@ -74,6 +74,10 @@ pub fn modulate(tones: &[u8; NN], f0: f64) -> Vec<f32> {
 /// `modulate` at another sample rate, a whole multiple of 12 kHz (the relay's sound card runs at 48 kHz).
 // [@ANCHOR: ftx_ft4_modulate_at]
 pub fn modulate_at(tones: &[u8; NN], f0: f64, rate: u32) -> Vec<f32> {
+    // Any other rate would give a wrong symbol length (not a whole multiple) or none at all (below 12 kHz).
+    if rate == 0 || rate % SAMPLE_RATE != 0 {
+        return Vec::new();
+    }
     let nsps = NSPS * (rate / SAMPLE_RATE) as usize;
     let dw = 2.0 * std::f64::consts::PI * f0 / rate as f64;
     let mut out: Vec<f32> = phases(tones, nsps, dw)
@@ -146,5 +150,8 @@ pub fn synthesize(text: &str, f0: f64) -> Option<Vec<f32>> {
 /// Audio at `rate` (a whole multiple of 12 kHz) for message text with tone 0 at `f0` Hz.
 // [@ANCHOR: ftx_ft4_synthesize_at]
 pub fn synthesize_at(text: &str, f0: f64, rate: u32) -> Option<Vec<f32>> {
+    if rate == 0 || rate % SAMPLE_RATE != 0 {
+        return None;
+    }
     Some(modulate_at(&tones(text)?, f0, rate))
 }
