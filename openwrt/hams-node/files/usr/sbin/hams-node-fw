@@ -97,7 +97,7 @@ render() {
 		[ -n "$list" ] || continue
 		echo "set firewall.$sec=zone"
 		echo "set firewall.$sec.name=$zone"
-		for i in $list; do echo "add_list firewall.$sec.network=$i"; done
+		for i in $list; do echo "add_list firewall.$sec.network=$i"; echo "add_list firewall.$sec.device=$i"; done
 		echo "set firewall.$sec.input=DROP"; echo "set firewall.$sec.forward=DROP"; echo "set firewall.$sec.output=ACCEPT"
 		echo "set firewall.hams_drop_${zone}_lan=rule"; echo "set firewall.hams_drop_${zone}_lan.name=hams-no-$zone-to-lan"
 		echo "set firewall.hams_drop_${zone}_lan.src=$zone"; echo "set firewall.hams_drop_${zone}_lan.dest=lan"; echo "set firewall.hams_drop_${zone}_lan.target=DROP"
