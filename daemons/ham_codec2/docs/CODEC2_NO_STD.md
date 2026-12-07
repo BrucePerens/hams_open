@@ -13,7 +13,7 @@ cargo build --release --lib --no-default-features --target riscv32imc-unknown-no
 cargo build --release --lib --no-default-features --target thumbv7m-none-eabi
 # add --features codec2_16k_bridge for 16 kHz decoder output
 tools/check_codec2_no_std.sh              # all of the above, plus link, symbol and QEMU checks
-cargo test --release --test codec2_3200_no_std_build   # the library builds, run from the test suite
+cargo test --release --test integration codec2_3200_no_std_build::   # the library builds, run from the test suite
 ```
 
 `riscv32imc-unknown-none-elf` is the ESP32-C3 core (32-bit RISC-V with integer multiply/divide and
@@ -74,7 +74,7 @@ the Rust functions directly. `src/codec2_3200/floating_reference/` is the floati
 (`rustfft`, `microfft`, `libm`) and stays behind `std` for the same reason as the 1600 float code.
 
 Every item that contains floating point (there were 77 in the old inventory) is gated
-`#[cfg(feature = "std")]`. `tests/codec2_3200_fixed_no_float_tokens.rs` enforces that no ungated
+`#[cfg(feature = "std")]`. `tests/integration/codec2_3200_fixed_no_float_tokens.rs` enforces that no ungated
 item outside `#[cfg(test)]` contains an `f32`/`f64` token; the bare-metal build catches float
 method calls such as `.sqrt()` because `core` does not have them.
 

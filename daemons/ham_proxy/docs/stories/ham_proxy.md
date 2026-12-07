@@ -75,13 +75,13 @@ A `.ham` server is identified by a DANE-EE TLSA record in the signed `.ham` zone
 - [@ANCHOR: ham_proxy_policy_record] `Policy::record(...)`: appends the station-ID line for one permitted flow.
 - [@ANCHOR: ham_proxy_serve_one_policed] `serve_one_policed(...)`: like `serve_one_login` plus an optional `Policy`: a site not on the whitelist is refused before any upstream connection (`NotWhitelisted`), and each permitted flow is logged with callsign, host and suite.
 
-Site gateway (`--gateway`, tests `tests/gateway.rs`):
+Site gateway (`--gateway`, tests `tests/integration/gateway.rs`):
 
 - [@ANCHOR: ham_proxy_policy_permits] and [@ANCHOR: ham_proxy_policy_replace] are the policy's host-and-path check and the swap-in of a freshly verified list; [@ANCHOR: ham_proxy_request_target] reads host, port and path from the request head in gateway mode, where `serve_one_policed` takes the site from the request and refuses (before any upstream connection) a site or path that is not permitted.
 - [@ANCHOR: ham_proxy_unambiguous_head] Gateway mode accepts only `METHOD /path HTTP/1.x` with CRLF line ends, token header names and exactly one `Host`; absolute-form and `CONNECT` targets, duplicate or folded `Host` headers get `BadRequest`.
 - [@ANCHOR: ham_proxy_load_key] and [@ANCHOR: ham_proxy_load_list] are the binary's key file and per-connection list loading (a bad list gives the empty whitelist).
 
-Upstream lookup for the AREDN gateway (`--ham-resolver`, `--allow-private-upstream`, tests `tests/resolve.rs`):
+Upstream lookup for the AREDN gateway (`--ham-resolver`, `--allow-private-upstream`, tests `tests/integration/resolve.rs`):
 
 - [@ANCHOR: ham_proxy_connect_upstream] opens the connection to the site: a `.ham` host through the Hamlink resolver ([@ANCHOR: ham_proxy_set_ham_resolver]; [@ANCHOR: ham_proxy_aaaa_query] builds the query, [@ANCHOR: ham_proxy_resolve_lookup] sends it, [@ANCHOR: ham_proxy_parse_aaaa] and [@ANCHOR: ham_proxy_resolve_skip_name] read the answer), anything else through the system resolver. Only addresses [@ANCHOR: ham_proxy_address_allowed] accepts are tried (no loopback, private, link-local, unique-local, multicast or IPv4-mapped address), so no name leads the gateway to its operator's home LAN; [@ANCHOR: ham_proxy_allow_private_upstream] lifts that for a lab.
 
@@ -118,7 +118,7 @@ For the browsers on the member's own LAN (never RF). Needs the node's proxy CA (
 
 ## Member login with hams.com unreachable
 
-With `--verify HOST:PORT` the proxy checks `/.ham/login` with hams.com first; with `--member-certs DIR --member-ca PEM [--deprecation FILE]` it falls back to a local check when hams.com cannot be reached, so an internet outage never locks a member out of a ham-hosted site. Code in `src/member_local.rs` and `src/login.rs`, tests in `tests/member_local.rs`.
+With `--verify HOST:PORT` the proxy checks `/.ham/login` with hams.com first; with `--member-certs DIR --member-ca PEM [--deprecation FILE]` it falls back to a local check when hams.com cannot be reached, so an internet outage never locks a member out of a ham-hosted site. Code in `src/member_local.rs` and `src/login.rs`, tests in `tests/integration/member_local.rs`.
 
 - [@ANCHOR: ham_proxy_login_http_ask] `HttpVerifier::ask` asks hams.com and tells an answer (`Member` with callsign and public certificate, or `Refused`) from no answer (`Unreachable`).
 - [@ANCHOR: ham_proxy_login_http_try_ask] The fallible body of `ask`: connect, send the JSON-RPC request, parse the reply; any failure is `None`, treated as unreachable.

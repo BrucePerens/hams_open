@@ -227,7 +227,7 @@
 
 **Functions that touch it.** `open` (src/capture.rs:132), `open_with` (src/capture.rs:136), `with_parts` (src/sweep.rs:465).
 
-**See also:** test `closing_the_streams_before_a_power_cycle_reports_no_overruns_and_idle_capture_reports_none (tests/hil_overrun.rs)`.
+**See also:** test `closing_the_streams_before_a_power_cycle_reports_no_overruns_and_idle_capture_reports_none (tests/integration/hil_overrun.rs)`.
 
 ### `Options` [@ANCHOR: vnwa_open:vnwa_open_capture_options]
 
@@ -831,7 +831,7 @@
 
 **Functions that touch it.** `temp` (examples/soak.rs:365), `drain` (examples/soak.rs:381), `open` (src/sweep.rs:457), `with_parts` (src/sweep.rs:465), `with_session` (src/sweep.rs:469).
 
-**See also:** test `a_session_opens_a_point_is_traced_and_a_loopback_tone_is_metered (tests/hil_sweep.rs)`.
+**See also:** test `a_session_opens_a_point_is_traced_and_a_loopback_tone_is_metered (tests/integration/hil_sweep.rs)`.
 
 ### `FailureRecord` [@ANCHOR: vnwa_open:vnwa_open_sweep_failure_record]
 

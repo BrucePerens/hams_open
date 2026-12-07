@@ -552,7 +552,7 @@ pub type ScopeStream = (BufReader<TcpStream>, TcpStream); // reader and writer o
 
 **Special concerns.** Blocking, up to the sum of `waits` plus 5 s connect and 5 s read per attempt. Each failed attempt drops its socket. Sends only `*IDN?`. In the soak the error becomes a `generator_step_failed` event, which `soak_gonogo.sh` prints in full (up to 600 characters) as the NO-GO reason.
 
-**See also.** `vnwa_open_soak_scope_state`. Tests: the unit tests in `src/soak_scope.rs` (fake scope on loopback that resets the first connections) and `tests/soak_gonogo.rs` (the verdict script on a recorded log).
+**See also.** `vnwa_open_soak_scope_state`. Tests: the unit tests in `src/soak_scope.rs` (fake scope on loopback that resets the first connections) and `tests/integration/soak_gonogo.rs` (the verdict script on a recorded log).
 
 ### `vnwa_open_soak_scope_state` [@ANCHOR: vnwa_open_soak_scope_state]
 

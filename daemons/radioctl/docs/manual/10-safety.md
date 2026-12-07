@@ -212,7 +212,7 @@ transmitter to the first client that keys it. Another client's key or Morse requ
 owner unkeys, or disconnects, which unkeys the rig. Morse claims the transmitter the same way a key does,
 so a Morse sender that disconnects unkeys the rig too. A claim is made before the rig is asked and given
 back if the rig refuses. Stopping `radioctld` always sends each rig an unkey. These behaviours are
-tested (`radioctld/tests/arbitration.rs`, `radioctl-splitter/tests/splitter.rs`), including a refused
+tested (`radioctld/tests/integration/arbitration.rs`, `radioctl-splitter/tests/splitter.rs`), including a refused
 transmit command leaving no byte on the rig's transport. The library API itself has no owner concept:
 two tasks holding handles can both key; ownership is the service's job.
 

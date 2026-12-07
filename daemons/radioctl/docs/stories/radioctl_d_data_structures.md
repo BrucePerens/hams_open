@@ -527,7 +527,7 @@
 
 **Serialized form.** No serde derive; it is an in-memory type, and any byte layout is written by hand in the functions that use it.
 
-**Functions that touch it.** `parse` (src/config.rs:919), `parse` (src/config.rs:985), `load` (src/main.rs:63), `config_for` (tests/serial_pty.rs:64).
+**Functions that touch it.** `parse` (src/config.rs:919), `parse` (src/config.rs:985), `load` (src/main.rs:63), `config_for` (tests/integration/serial_pty.rs:64).
 
 **See also:** test `a_usb_transport_takes_optional_ids_a_serial_and_a_bounded_timeout (src/config.rs)`.
 
@@ -549,7 +549,7 @@
 
 **Functions that touch it.** none by signature (it is built or read inline).
 
-**See also:** test `a_rig_and_a_rotator_are_served_from_one_file (tests/rotator.rs)`.
+**See also:** test `a_rig_and_a_rotator_are_served_from_one_file (tests/integration/rotator.rs)`.
 
 ### `Served` [@ANCHOR: radioctl:radioctl_d_daemon_served]
 
@@ -573,7 +573,7 @@
 
 **Functions that touch it.** none by signature (it is built or read inline).
 
-**See also:** test `a_rig_and_a_rotator_are_served_from_one_file (tests/rotator.rs)`.
+**See also:** test `a_rig_and_a_rotator_are_served_from_one_file (tests/integration/rotator.rs)`.
 
 ### `Daemon` [@ANCHOR: radioctl:radioctl_d_daemon_daemon]
 
@@ -588,9 +588,9 @@
 
 **Serialized form.** No serde derive; it is an in-memory type, and any byte layout is written by hand in the functions that use it.
 
-**Functions that touch it.** `bytes` (tests/arbitration.rs:16), `ptt` (tests/arbitration.rs:24), `rigctl` (tests/rigctl_oracle.rs:37), `control` (tests/rigctl_oracle.rs:85), `rotator_client` (tests/rotator.rs:28), `start` (tests/ts890_lan.rs:200), `start` (tests/common/mod.rs:41), `start_with` (tests/common/mod.rs:67).
+**Functions that touch it.** `bytes` (tests/integration/arbitration.rs:16), `ptt` (tests/integration/arbitration.rs:24), `rigctl` (tests/integration/rigctl_oracle.rs:37), `control` (tests/integration/rigctl_oracle.rs:85), `rotator_client` (tests/integration/rotator.rs:28), `start` (tests/integration/ts890_lan.rs:200), `start` (tests/common/mod.rs:41), `start_with` (tests/common/mod.rs:67).
 
-**See also:** test `stopping_the_daemon_stops_the_virtual_rotators_listener (tests/rotator.rs)`.
+**See also:** test `stopping_the_daemon_stops_the_virtual_rotators_listener (tests/integration/rotator.rs)`.
 
 ### `Outcome` [@ANCHOR: radioctl:radioctl_d_discovery_outcome]
 
@@ -763,7 +763,7 @@
 
 **Functions that touch it.** none by signature (it is built or read inline).
 
-**See also:** test `level_ranges_match_what_each_engine_accepts (tests/levels.rs)`.
+**See also:** test `level_ranges_match_what_each_engine_accepts (tests/integration/levels.rs)`.
 
 ### `LevelInfo` [@ANCHOR: radioctl:radioctl_d_names_level_info]
 
@@ -873,7 +873,7 @@
 
 **Functions that touch it.** `header_line` (src/reply.rs:90), `render` (src/reply.rs:105), `header` (src/reply.rs:145).
 
-**See also:** test `rendered_replies_hold_no_control_characters_whatever_the_client_sent (tests/parser_props.rs)`.
+**See also:** test `rendered_replies_hold_no_control_characters_whatever_the_client_sent (tests/integration/parser_props.rs)`.
 
 ### `BoxedEngine` [@ANCHOR: radioctl:radioctl_d_rigs_boxed_engine]
 
@@ -930,7 +930,7 @@
 
 **Functions that touch it.** none by signature (it is built or read inline).
 
-**See also:** test `a_rig_and_a_rotator_are_served_from_one_file (tests/rotator.rs)`.
+**See also:** test `a_rig_and_a_rotator_are_served_from_one_file (tests/integration/rotator.rs)`.
 
 ### `RotCommand` [@ANCHOR: radioctl:radioctl_d_rotctl_rot_command]
 
@@ -987,7 +987,7 @@
 
 **Functions that touch it.** `new` (src/rotctl.rs:209), `rot_answer` (src/rotctl.rs:272).
 
-**See also:** test `a_rotctld_rotator_moves_stops_and_refuses_what_is_out_of_travel (tests/rotator.rs)`.
+**See also:** test `a_rotctld_rotator_moves_stops_and_refuses_what_is_out_of_travel (tests/integration/rotator.rs)`.
 
 ### `SharedRotatorService` [@ANCHOR: radioctl:radioctl_d_rotctl_shared_rotator_service]
 
@@ -1001,7 +1001,7 @@
 
 **Functions that touch it.** none by signature (it is built or read inline).
 
-**See also:** test `a_rotctld_rotator_moves_stops_and_refuses_what_is_out_of_travel (tests/rotator.rs)`.
+**See also:** test `a_rotctld_rotator_moves_stops_and_refuses_what_is_out_of_travel (tests/integration/rotator.rs)`.
 
 ### `Verdict` [@ANCHOR: radioctl:radioctl_d_selftest_verdict]
 
@@ -1148,7 +1148,7 @@
 
 **Serialized form.** No serde derive; it is an in-memory type, and any byte layout is written by hand in the functions that use it.
 
-**Functions that touch it.** `run` (src/selftest_cli.rs:571), `host` (tests/selftest_cli.rs:100), `host` (tests/selftest_update.rs:95), `flow` (tests/selftest_update.rs:124).
+**Functions that touch it.** `run` (src/selftest_cli.rs:571), `host` (tests/integration/selftest_cli.rs:100), `host` (tests/integration/selftest_update.rs:95), `flow` (tests/integration/selftest_update.rs:124).
 
 **See also:** test `version_list_and_usage_errors_need_no_radio (src/selftest_cli.rs)`.
 
@@ -1233,7 +1233,7 @@
 
 **Functions that touch it.** `answer` (src/rotctl.rs:297), `disconnect` (src/rotctl.rs:303), `answer` (src/server.rs:44), `disconnect` (src/server.rs:46), `answer` (src/server.rs:52), `disconnect` (src/server.rs:58).
 
-**See also:** test `a_peer_outside_the_allow_list_is_dropped_before_any_byte_is_read (tests/limits.rs)`.
+**See also:** test `a_peer_outside_the_allow_list_is_dropped_before_any_byte_is_read (tests/integration/limits.rs)`.
 
 ### `Limits` [@ANCHOR: radioctl:radioctl_d_server_limits]
 
@@ -1273,7 +1273,7 @@
 
 **Functions that touch it.** `stats` (src/server.rs:170).
 
-**See also:** test `the_client_limit_is_enforced_and_slots_are_freed (tests/limits.rs)`.
+**See also:** test `the_client_limit_is_enforced_and_slots_are_freed (tests/integration/limits.rs)`.
 
 ### `Counters` [@ANCHOR: radioctl:radioctl_d_server_counters]
 
@@ -1295,7 +1295,7 @@
 
 **Functions that touch it.** none by signature (it is built or read inline).
 
-**See also:** test `the_client_limit_is_enforced_and_slots_are_freed (tests/limits.rs)`.
+**See also:** test `the_client_limit_is_enforced_and_slots_are_freed (tests/integration/limits.rs)`.
 
 ### `Shared` [@ANCHOR: radioctl:radioctl_d_server_shared]
 
@@ -1315,7 +1315,7 @@
 
 **Functions that touch it.** `accept_loop` (src/server.rs:198).
 
-**See also:** test `silent_and_stalled_clients_are_dropped (tests/limits.rs)`.
+**See also:** test `silent_and_stalled_clients_are_dropped (tests/integration/limits.rs)`.
 
 ### `ServerHandle` [@ANCHOR: radioctl:radioctl_d_server_server_handle]
 
@@ -1334,7 +1334,7 @@
 
 **Functions that touch it.** none by signature (it is built or read inline).
 
-**See also:** test `the_default_listener_is_on_loopback (tests/limits.rs)`.
+**See also:** test `the_default_listener_is_on_loopback (tests/integration/limits.rs)`.
 
 ### `ServiceConfig` [@ANCHOR: radioctl:radioctl_d_service_service_config]
 
@@ -1356,7 +1356,7 @@
 
 **Functions that touch it.** `service_config` (src/rigs.rs:156), `new` (src/service.rs:102), `config` (src/service.rs:121).
 
-**See also:** test `the_virtual_ic7300_transcript (tests/protocol.rs)`.
+**See also:** test `the_virtual_ic7300_transcript (tests/integration/protocol.rs)`.
 
 ### `ServiceStats` [@ANCHOR: radioctl:radioctl_d_service_service_stats]
 
@@ -1375,7 +1375,7 @@
 
 **Functions that touch it.** `stats` (src/service.rs:127).
 
-**See also:** test `a_second_client_reads_what_the_first_set_from_the_cache (tests/arbitration.rs)`.
+**See also:** test `a_second_client_reads_what_the_first_set_from_the_cache (tests/integration/arbitration.rs)`.
 
 ### `Counters` [@ANCHOR: radioctl:radioctl_d_service_counters]
 
@@ -1394,7 +1394,7 @@
 
 **Functions that touch it.** none by signature (it is built or read inline).
 
-**See also:** test `a_second_client_reads_what_the_first_set_from_the_cache (tests/arbitration.rs)`.
+**See also:** test `a_second_client_reads_what_the_first_set_from_the_cache (tests/integration/arbitration.rs)`.
 
 ### `RigService` [@ANCHOR: radioctl:radioctl_d_service_rig_service]
 
@@ -1415,7 +1415,7 @@
 
 **Functions that touch it.** `answer` (src/server.rs:229), `new` (src/service.rs:102).
 
-**See also:** test `one_transmitter_one_owner_and_a_departing_owner_unkeys (tests/arbitration.rs)`.
+**See also:** test `one_transmitter_one_owner_and_a_departing_owner_unkeys (tests/integration/arbitration.rs)`.
 
 ### `UpdateConfig` [@ANCHOR: radioctl:radioctl_d_update_update_config]
 

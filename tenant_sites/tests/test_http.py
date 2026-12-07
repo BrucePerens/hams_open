@@ -358,7 +358,12 @@ class TestTenantSitesHttp(HamsHttpCase):
     def test_tenant_site_search_lists_only_its_own_pages_and_posts(self):
         # Tests [@ANCHOR: tenant_sites:COMM_search_own_content]
         # Odoo's "all" search also asks other modules (events, forum, products) whose records have no website.
-        self.env["product.template"].create({"name": "Zzqxoutsider", "website_id": False, "is_published": True, "sale_ok": True})
+        values = {"name": "Zzqxoutsider", "website_id": False, "is_published": True, "sale_ok": True}
+        products = self.env["product.template"]
+        if "is_ham_classified" in products._fields:  # with ham_classifieds installed the public sees only classifieds (the service user may create one unverified)
+            values["is_ham_classified"] = True
+            products = products.with_user(self.env["zero_sudo.security.utils"]._get_service_uid("ham_classifieds.user_classifieds_service"))
+        products.create(values)
         main = self.get("/website/search?search=Zzqx", MAIN)
         self.assertIn("outsider", main.text)  # the product is searchable where nothing is clamped (the match itself is highlighted)
         for term, own, foreign in (("Zzqx", None, "outsider"),

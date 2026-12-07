@@ -38,10 +38,10 @@ that must use `expect` say so with an `allow` at the top.
 | Transmit frequency | `radioctl-protocols/tests/tx_frequency.rs` | on virtual Kenwood, Elecraft, Yaesu newcat and CI-V radios in split, `active_tx_frequency` equals the transmit VFO's frequency and the callback reports it |
 | The splitter | `radioctl-splitter/tests/splitter.rs` | shared reads, CI-V echo, unsolicited frames, PTT ownership, real ptys, TCP clients |
 | radioctld | `radioctld/tests/*.rs` | recorded protocol transcripts, several clients, arbitration, the closed gate leaving no byte on the transport, the bounds |
-| Property tests | `radioctl-protocols/tests/robustness.rs`, `radioctld/tests/parser_props.rs` | no byte sequence panics a parser; chunking does not change what a parser finds; whole-pipeline lines never transmit through a closed gate |
-| Hamlib oracle | `radioctl-protocols/tests/rigctld_oracle.rs`, `radioctld/tests/rigctl_oracle.rs` | agreement with Hamlib 4.6.2 (below) |
+| Property tests | `radioctl-protocols/tests/robustness.rs`, `radioctld/tests/integration/parser_props.rs` | no byte sequence panics a parser; chunking does not change what a parser finds; whole-pipeline lines never transmit through a closed gate |
+| Hamlib oracle | `radioctl-protocols/tests/rigctld_oracle.rs`, `radioctld/tests/integration/rigctl_oracle.rs` | agreement with Hamlib 4.6.2 (below) |
 | Conventions | `radioctl-core/tests/integration/conventions.rs` | SPDX headers, AGPL manifests, anchor parity |
-| This manual | `radioctld/tests/manual.rs` | the pages match the code and the examples run |
+| This manual | `radioctld/tests/integration/manual.rs` | the pages match the code and the examples run |
 
 ## Virtual rigs
 
@@ -59,12 +59,12 @@ The raw CI-V meters are checked against Hamlib in two halves that share literals
 batch (`rigctld_oracle.rs`, `hamlib_converts_the_virtual_ic7300s_keyed_meters_...`) keys the virtual
 IC-7300 and asserts the floats Hamlib's own `rigctld -m 3073` answers for `SWR`, `ALC`,
 `COMP_METER`, `VD_METER` and `ID_METER` (deflections 12, 80, 0, 130, 90); `radioctld`'s
-`tests/meters.rs` asserts the same numbers from `radioctld` through its `rigctl` protocol. They agree
+`tests/integration/meters.rs` asserts the same numbers from `radioctld` through its `rigctl` protocol. They agree
 because both use the same published scale points, which says nothing about a real radio: the
 points stay unverified until a bench measurement.
 
 `Daemon::stop` stops every task the daemon started, including the listener of a virtual rotator
-(`VirtualRotatorControl::stop`); `radioctld`'s `tests/rotator.rs` checks the port is closed after it.
+(`VirtualRotatorControl::stop`); `radioctld`'s `tests/integration/rotator.rs` checks the port is closed after it.
 `ProtocolEngine::open_requests` and `link_restored` are tested with the virtual rigs and their fault
 knobs (drop the link, reconnect, check the set-up frames precede traffic and that none transmits;
 chapter [3](03-architecture.md)).

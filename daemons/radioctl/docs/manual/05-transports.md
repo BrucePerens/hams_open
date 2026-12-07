@@ -353,7 +353,7 @@ that says which; the bandscope output (`##DD2`, `##DD3`) is decoded by the engin
 `lan_administrator` and `lan_password_secret` (the name of a file in `server.secrets_dir`; chapter
 [9](09-radioctld.md#configuration-reference)). The password is read at start from that file, which
 must be the owner's alone, and appears in no message. Tested against a fake radio on loopback only
-(`crates/radioctld/tests/ts890_lan.rs`: login, CAT, the keep-alive, a second login after the radio
+(`crates/radioctld/tests/integration/ts890_lan.rs`: login, CAT, the keep-alive, a second login after the radio
 drops the connection, a refused password, a missing secret); **unverified on a radio**. After a
 reconnect the actor unkeys the rig but the engine's session state is not re-sent (`AI2;`): chapter
 [13](13-roadmap.md).
