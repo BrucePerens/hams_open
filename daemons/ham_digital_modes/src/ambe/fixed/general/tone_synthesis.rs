@@ -11,8 +11,8 @@
 //! `24000*sqrt(2)`, neither of which fits an `i32` Q16.16), and the output is `[i64; N]` Q16.16 like
 //! [`crate::ambe::fixed::tia_102_baba::synthesis::SynthesisState`].
 //!
-//! **Accuracy against the float sibling** (`tests/ambe_fixed_dstar_synthesis.rs`,
-//! `tests/ambe_fixed_ambe_plus_2_synthesis.rs`): the sine comes from the 256-entry interpolated
+//! **Accuracy against the float sibling** (`tests/integration/ambe_fixed_dstar_synthesis.rs`,
+//! `tests/integration/ambe_fixed_ambe_plus_2_synthesis.rs`): the sine comes from the 256-entry interpolated
 //! quarter-wave table (error about 2e-5 of the peak) and the per-sample phase step is rounded to one
 //! part in `2^32` of a turn, so a tone frame agrees with the float output at better than 80 dB SNR
 //! and stays that close over long runs (the phase error grows at most a few `1e-6` of a turn per

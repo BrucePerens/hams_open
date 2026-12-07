@@ -4,7 +4,7 @@
 //! quarter-sample refinement) with [`super::encode_frame`]'s own analysis/quantization/FEC pipeline.
 //!
 //! Before this module every caller of [`super::encode_frame`] either passed a known pitch or used a
-//! per-frame grid search that ignored frame-to-frame continuity (`tests/ambe_real_speech_round_trip.rs`).
+//! per-frame grid search that ignored frame-to-frame continuity (`tests/integration/ambe_real_speech_round_trip.rs`).
 //! Here the two-frame lookahead is real, so the encoder has an algorithmic delay of two frames plus the
 //! analysis margin; [`Encoder::finish`] pads with silence to flush the tail.
 //!

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-//! Parity of the fixed-point D-STAR `Encoder` (`ambe::fixed::dstar::encoder`) with the float one
-//! (`ambe::float::dstar::encoder`) on the first 150 frames of each of the four OSR speech files, plus tone round trips
+//! Parity of the fixed-point AMBE+2 `Encoder` (`ambe::fixed::ambe_plus_2::encoder`) with the float one
+//! (`ambe::float::ambe_plus_2::encoder`) on the first 150 frames of each of the four OSR speech files, plus tone round trips
 //! and a check that no speech frame is emitted as a tone frame. Both streams are decoded with the float decoder.
 //! `--nocapture` prints the measured numbers; the thresholds below sit just under them. Measured: the first 150 frames
 //! of all four files are bit-identical (600/604 frames, decoded SNR above 200 dB); in a mid-speech window (frames
@@ -8,16 +8,18 @@
 //! identical, b0 equal 99.95%, b1 equal 99.97%, envelope correlation above 0.999. Teacher-forced (the fixed quantizer
 //! fed the float encoder's own decoder state each frame) only 18 of 6004 frames differ, all codebook near-ties, so the
 //! whole-file differences are the closed loop amplifying those near-ties, not arithmetic error in a single frame.
+#![cfg(feature = "ambe_plus_2")]
 
-mod common;
+use crate::common;
 
 use common::{compare_streams, FrameView, Parity};
-use ham_digital_modes::ambe::fixed::dstar::encoder::Encoder as FixedEncoder;
-use ham_digital_modes::ambe::float::dstar::decode::{
-    classify_b0, decode_tone, extract_raw_parameters, parse_frame, FrameKind,
+use ham_digital_modes::ambe::fixed::ambe_plus_2::encoder::Encoder as FixedEncoder;
+use ham_digital_modes::ambe::float::ambe_plus_2::decode::{
+    classify_b0, extract_raw_parameters, FrameKind,
 };
-use ham_digital_modes::ambe::float::dstar::encoder::Encoder as FloatEncoder;
-use ham_digital_modes::ambe::float::dstar::synthesis::DStarSynthesisDecoder;
+use ham_digital_modes::ambe::float::ambe_plus_2::encoder::Encoder as FloatEncoder;
+use ham_digital_modes::ambe::float::ambe_plus_2::parse_frame;
+use ham_digital_modes::ambe::float::ambe_plus_2::synthesis::AmbePlus2SynthesisDecoder;
 
 fn view(frame: u128) -> FrameView {
     let raw = extract_raw_parameters(parse_frame(frame).d);
@@ -73,7 +75,7 @@ fn parity(name: &str, start: usize, frames: usize) -> Parity {
         let pcm = speech_pcm(path, start, frames);
         let (fx, fl) = (encode_fixed(&pcm, true), encode_float(&pcm, true));
         compare_streams(&mut p, &fx, &fl, view, || {
-            let mut d = DStarSynthesisDecoder::new();
+            let mut d = AmbePlus2SynthesisDecoder::new();
             Box::new(move |f| d.decode_frame(f))
         });
     }
@@ -82,15 +84,12 @@ fn parity(name: &str, start: usize, frames: usize) -> Parity {
 }
 
 #[test]
-// Tests [@ANCHOR: ham_digital_modes:fixed_mbe_encode_analyze_and_quantize]
-// Tests [@ANCHOR: ham_digital_modes:fixed_dstar_encoder_Encoder_next_frame]
-// Tests [@ANCHOR: ham_digital_modes:fixed_dstar_encoder_Encoder_finish]
-// Tests [@ANCHOR: ham_digital_modes:fixed_dstar_encoder_Encoder_new]
-// Tests [@ANCHOR: ham_digital_modes:float_dstar_encoder_Encoder_next_frame]
-// Tests [@ANCHOR: ham_digital_modes:float_dstar_encoder_Encoder_finish]
-// Tests [@ANCHOR: ham_digital_modes:float_dstar_encoder_Encoder_new]
+// Tests [@ANCHOR: ham_digital_modes:fixed_ambe_plus_2_encoder_Encoder_next_frame]
+// Tests [@ANCHOR: ham_digital_modes:fixed_ambe_plus_2_encoder_Encoder_finish]
+// Tests [@ANCHOR: ham_digital_modes:float_ambe_plus_2_encoder_Encoder_next_frame]
+// Tests [@ANCHOR: ham_digital_modes:float_ambe_plus_2_encoder_Encoder_finish]
 fn speech_parity_with_the_float_encoder_first_150_frames() {
-    let p = parity("D-STAR first 150 frames", 0, common::parity_frames());
+    let p = parity("AMBE+2 first 150 frames", 0, common::parity_frames());
     assert_eq!(p.count_mismatch, 0);
     assert!(p.frames >= 4 * (common::parity_frames().min(1000) - 2));
     assert_eq!(
@@ -101,21 +100,15 @@ fn speech_parity_with_the_float_encoder_first_150_frames() {
         p.tone_frames_float, 0,
         "no speech frame may be emitted as a tone frame"
     );
-    // Measured after the encoders gained the standard's input high-pass filter and the amplitude floor of 1.0 (found by the
-    // OP25 cross-validation): 91.6% identical frames, b0 and b1 100% equal, envelope correlation above 0.9997. The opening
-    // frames are near-silent, so many harmonic targets sit exactly at the floor, and the resulting exact ties in the
-    // amplitude codebook searches are broken differently by the float and fixed arithmetic.
     assert!(
-        p.frac(p.identical) >= 0.90,
+        p.frac(p.identical) >= 0.99,
         "identical frames {}",
         p.frac(p.identical)
     );
     assert!(p.frac(p.b0_within_1) >= 0.999 && p.frac(p.b0_equal) >= 0.99);
     assert!(p.frac(p.b1_equal) >= 0.99);
-    // One near-tie codebook decision out of ~600 frames differs (99.83% identical); that alone limits the decoded SNR to
-    // about 69 dB, still far above audibility.
-    assert!(p.snr_db() >= 25.0, "decoded SNR {} dB", p.snr_db());
-    assert!(p.min_envelope_corr() >= 0.9995);
+    assert!(p.snr_db() >= 100.0, "decoded SNR {} dB", p.snr_db());
+    assert!(p.min_envelope_corr() >= 0.9999);
 }
 
 /// Mid-speech window (frames 600..750): the closed loop (each frame's prediction comes from the previous decoded frame)
@@ -123,18 +116,23 @@ fn speech_parity_with_the_float_encoder_first_150_frames() {
 /// quiet opening frames.
 #[test]
 fn speech_parity_with_the_float_encoder_mid_file_window() {
-    let p = parity("D-STAR frames 600..750", 600, 150);
+    let p = parity("AMBE+2 frames 600..750", 600, 150);
     assert_eq!(p.count_mismatch, 0);
     assert_eq!(p.tone_frames_fixed, 0);
     assert_eq!(p.tone_frames_float, 0);
+    // Measured with the input high-pass filter (Eq. 3) in both encoders: 91.3% identical, b0 equal 99.8%, b1 equal 100%,
+    // decoded SNR 15.7 dB, envelope correlation above 0.9995. The float filter keeps its state in `f64` and the fixed one
+    // in Q16, so a rare 1-LSB rounding difference in the filtered input flips one near-tie codebook decision and the
+    // closed loop carries it forward; the pitch and voicing decisions and the envelope still agree.
     assert!(
-        p.frac(p.identical) >= 0.95,
+        p.frac(p.identical) >= 0.88,
         "identical frames {}",
         p.frac(p.identical)
     );
-    assert!(p.frac(p.b0_within_1) >= 0.999 && p.frac(p.b0_equal) >= 0.99);
+    // One frame in 600 lands on a different pitch index (a tie between two candidate periods).
+    assert!(p.frac(p.b0_within_1) >= 0.995 && p.frac(p.b0_equal) >= 0.99);
     assert!(p.frac(p.b1_equal) >= 0.99);
-    assert!(p.snr_db() >= 25.0, "decoded SNR {} dB", p.snr_db());
+    assert!(p.snr_db() >= 12.0, "decoded SNR {} dB", p.snr_db());
     assert!(p.min_envelope_corr() >= 0.999);
 }
 
@@ -151,52 +149,47 @@ fn sine(freqs: &[f64], amp: f64, frames: usize) -> Vec<i16> {
 }
 
 #[test]
-// Tests [@ANCHOR: ham_digital_modes:float_dstar_decode_classify_b0]
 fn tone_round_trip_dtmf_and_one_kilohertz() {
-    // The float encoder's chip-measured cases: DTMF '5' at 4000 -> index 133, volume 186; 1 kHz at 12000 -> index 32,
-    // volume 213.
-    for (pcm, index, volume) in [
-        (sine(&[770.0, 1336.0], 4000.0, 12), 133u32, 186u32),
-        (sine(&[1000.0], 12000.0, 12), 32, 213),
-    ] {
-        // Frames before the flush only: the padded tail frames are partly silence, not tone.
-        let frames = encode_fixed(&pcm, false);
-        assert!(frames.len() >= 8);
-        assert_eq!(
-            frames,
-            encode_float(&pcm, false),
-            "tone frames should be identical to the float encoder's"
-        );
-        for &f in &frames {
-            let d = parse_frame(f).d;
-            assert_eq!(classify_b0(extract_raw_parameters(d).b0), FrameKind::Tone);
-            let t = decode_tone(d);
-            assert_eq!(t.index, index);
-            assert!(
-                (t.volume as i32 - volume as i32).abs() <= 1,
-                "volume {} vs {}",
-                t.volume,
-                volume
-            );
-        }
-        let mut dec = DStarSynthesisDecoder::new();
-        let last = frames
-            .iter()
-            .map(|&f| dec.decode_frame(f).unwrap())
-            .last()
-            .unwrap();
-        assert!(last.iter().any(|&s| s.abs() > 100.0));
+    use ham_digital_modes::ambe::float::ambe_plus_2::decode::{
+        classify_tone_idx, decode_tone_idx, dtmf_digit_from_tone_idx, ToneIdentity,
+    };
+    // Frames before the flush only: the padded tail frames are partly silence, not tone.
+    let dtmf = encode_fixed(&sine(&[770.0, 1336.0], 4000.0, 12), false);
+    assert!(dtmf.len() >= 8);
+    assert_eq!(
+        dtmf,
+        encode_float(&sine(&[770.0, 1336.0], 4000.0, 12), false),
+        "tone frames should equal the float encoder's"
+    );
+    for &f in &dtmf {
+        let idx = decode_tone_idx(parse_frame(f).d).expect("tone frame");
+        assert_eq!(dtmf_digit_from_tone_idx(idx), Some((1, 1))); // digit 5
     }
+    let single = encode_fixed(&sine(&[1000.0], 4000.0, 12), false);
+    assert!(single.len() >= 8);
+    assert_eq!(single, encode_float(&sine(&[1000.0], 4000.0, 12), false));
+    for &f in &single {
+        let idx = decode_tone_idx(parse_frame(f).d).expect("tone frame");
+        assert!(
+            matches!(classify_tone_idx(idx), ToneIdentity::SingleTone { hz } if (hz - 1000.0).abs() < 16.0)
+        );
+    }
+    let mut dec = AmbePlus2SynthesisDecoder::new();
+    let last = single
+        .iter()
+        .map(|&f| dec.decode_frame(f).unwrap())
+        .last()
+        .unwrap();
+    assert!(last.iter().any(|&s| s.abs() > 100.0));
 }
 
 /// The integer pitch quantizer agrees with the float one on every refined period the analyzer can produce
 /// (`P = p8 / 8` samples, `21 <= P <= 122`, exact eighths).
 #[test]
-// Tests [@ANCHOR: ham_digital_modes:fixed_dstar_encode_quantize_pitch_p8]
-// Tests [@ANCHOR: ham_digital_modes:float_dstar_quantize_quantize_pitch]
+// Tests [@ANCHOR: ham_digital_modes:fixed_ambe_plus_2_encode_quantize_pitch_p8]
 fn pitch_quantizer_matches_the_float_one_for_every_period() {
-    use ham_digital_modes::ambe::fixed::dstar::encode::quantize_pitch_p8;
-    use ham_digital_modes::ambe::float::dstar::quantize::quantize_pitch;
+    use ham_digital_modes::ambe::fixed::ambe_plus_2::encode::quantize_pitch_p8;
+    use ham_digital_modes::ambe::float::ambe_plus_2::quantize::quantize_pitch;
     let mut differ = 0;
     for p8 in 21 * 8..=122 * 8 {
         let w0 = 2.0 * std::f64::consts::PI / (p8 as f64 / 8.0);
@@ -206,4 +199,4 @@ fn pitch_quantizer_matches_the_float_one_for_every_period() {
 }
 
 // Data-structure anchors (ADR 0113) exercised by the tests above.
-// Tests [@ANCHOR: dstar_encoder_encoder_struct]
+// Tests [@ANCHOR: encoder_encoder_struct]

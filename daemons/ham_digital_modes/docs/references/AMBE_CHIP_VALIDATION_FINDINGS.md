@@ -1924,7 +1924,7 @@ converge to a fixed steady state on a pure tone (`examples/ambe_chip_validate_ds
 comment), the single-frequency `u0=g0` test above may simply have compared mismatched effective
 pitches. `examples/ratet27_speech_u_vector_correlation.rs` runs real recorded speech through both
 paths in lock-step, frame by frame -- this crate's own full encode pipeline (the same per-frame
-pitch grid-search as `tests/ambe_real_speech_round_trip.rs`, with `FrameState` history properly
+pitch grid-search as `tests/integration/ambe_real_speech_round_trip.rs`, with `FrameState` history properly
 chained across frames) and the real chip on the identical PCM -- dumping each successfully-encoded
 frame's `u_hat_0..u_hat_7` alongside the chip's own decoded `g0`/`g1`/`g2`/`u4`/`u5`/`u6`/`c7` for
 600 real frames. Pearson correlation across all `(this crate's field, chip's field)` pairs found

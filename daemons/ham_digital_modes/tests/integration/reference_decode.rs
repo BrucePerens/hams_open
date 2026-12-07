@@ -21,8 +21,7 @@ use std::io::Read;
 use std::path::Path;
 use std::process::Command;
 
-#[path = "common/testdir.rs"]
-mod testdir_helper;
+use crate::testdir_helper;
 
 fn binary_exists(name: &str) -> bool {
     Command::new("which")

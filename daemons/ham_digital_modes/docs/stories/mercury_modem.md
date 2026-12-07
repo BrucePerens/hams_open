@@ -23,7 +23,7 @@ relay wraps it with the VARA-compatible TCP interface, the audio path and its tr
 (`examples/mercury_mfsk_tool.rs`, `examples/mercury_arq_tool.rs`) run it from files and a line protocol, so it can be
 compared with a real Mercury binary side by side.
 
-Tests: unit tests beside each module (`src/mercury/*_tests.rs`), and `tests/mercury_mfsk_tool.rs` for the tool. The
+Tests: unit tests beside each module (`src/mercury/*_tests.rs`), and `tests/integration/mercury_mfsk_tool.rs` for the tool. The
 per-function stories are `mercury_mfsk_connect_patterns.md`, `mercury_ofdm.md`, `mercury_carousel_arq.md` and
 `mercury_session.md`; structure descriptions are in the README's Mercury section.
 
@@ -48,9 +48,9 @@ Fixed data tables (`src/mercury/data/`) are parameters of coding schemes and fil
 
 No file in this module is a copy of Mercury source code; the two tables from Mercury (above) are data, with the statement given there.
 
-Every `docs/*/MERCURY_*.md` path named in the sources, tables and stories resolves to a file (the specs are in `docs/references/`); `tests/mercury_doc_refs.rs` checks it. [@ANCHOR: mercury_doc_refs_resolve]
+Every `docs/*/MERCURY_*.md` path named in the sources, tables and stories resolves to a file (the specs are in `docs/references/`); `tests/integration/mercury_doc_refs.rs` checks it. [@ANCHOR: mercury_doc_refs_resolve]
 
-Each table file starts with its SPDX line: the seven OFDM tables and three filters that come from codec2 (checked entry for entry against codec2's `src/H_*.c` and `src/filter_coef.h`) are LGPL-2.1-only; the two `H_IRA_3072_*` tables and the two `mercury_psk_*` tables are not in codec2 and are AGPL-3.0-or-later with the 17 U.S.C. 102(b) note. `tests/mercury_data_headers.rs` checks it. [@ANCHOR: mercury_data_headers]
+Each table file starts with its SPDX line: the seven OFDM tables and three filters that come from codec2 (checked entry for entry against codec2's `src/H_*.c` and `src/filter_coef.h`) are LGPL-2.1-only; the two `H_IRA_3072_*` tables and the two `mercury_psk_*` tables are not in codec2 and are AGPL-3.0-or-later with the 17 U.S.C. 102(b) note. `tests/integration/mercury_data_headers.rs` checks it. [@ANCHOR: mercury_data_headers]
 
 ## `parse_any_minor` [@ANCHOR: mercury_connect_parse_any_minor]
 

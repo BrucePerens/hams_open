@@ -2,7 +2,7 @@
 //! Property tests standing in for fuzzing the Mercury ARQ entry points that take bytes off the air: the session's frame
 //! handler (seeded and plain frames, every mode, hostile SNR) in the idle, calling and connected states, and the Reed-Solomon
 //! piece decoder. Random and truncated input must not panic, hang, or queue unbounded work. Bounded for CI (32 cases);
-//! a long run: `PROPTEST_CASES=100000 cargo test --release --test fuzz_mercury_session`.
+//! a long run: `PROPTEST_CASES=100000 cargo test --release --test integration fuzz_mercury_session::`.
 #![allow(clippy::expect_used)]
 
 use ham_digital_modes::mercury::arq::{rs_decode, rs_piece, Mode};

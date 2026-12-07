@@ -87,7 +87,7 @@ pub struct ConcealParams {
 }
 
 impl Default for ConcealParams {
-    /// Equals the float `ConcealParams::default()` in fixed point (checked by `tests/ambe_error_concealment.rs`).
+    /// Equals the float `ConcealParams::default()` in fixed point (checked by `tests/integration/ambe_error_concealment.rs`).
     fn default() -> Self {
         Self {
             level_scale_db_q16: 229_376,

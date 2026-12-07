@@ -18,7 +18,7 @@ OSR's own stated conditions of use: "The material on this site is freely availab
 testing, research, development, marketing and any other reasonable application. The material may be
 copied, downloaded, broadcast, modified, incorporated into web sites or test equipment," with the
 requirement that the source be identified as "Open Speech Repository" -- satisfied by this README and
-the citation in `tests/ambe_real_speech_round_trip.rs`'s own module doc comment. Unlike this crate's
+the citation in `tests/integration/ambe_real_speech_round_trip.rs`'s own module doc comment. Unlike this crate's
 `codec2_3200`/`codec2_1600` fixtures (which keep real donated speech *out* of git even though cleared,
 on the reasoning that hams_open is a public repository and redistribution wasn't the original donors'
 own explicit grant), OSR's own terms explicitly authorize exactly this use, so the real WAV files are

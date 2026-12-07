@@ -8,7 +8,7 @@
 //! ([`crate::ambe::fixed::mbe_encode`]) and the fixed quantizer ([`crate::ambe::fixed::general::mbe_encode`]). A
 //! mirror of the fixed decoder state is advanced by dequantizing each emitted frame.
 //!
-//! Input is 16-bit PCM (`&[i16]`). Everything is integer arithmetic; see `tests/ambe_fixed_dstar_encoder.rs` for
+//! Input is 16-bit PCM (`&[i16]`). Everything is integer arithmetic; see `tests/integration/ambe_fixed_dstar_encoder.rs` for
 //! the measured agreement with the float encoder on real speech.
 
 use super::decode::dequantize;

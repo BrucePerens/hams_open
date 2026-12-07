@@ -19,7 +19,7 @@
 //! 0.0007 dB (mean 0.00003 dB) where voicing agrees, and to 0.0001 absolute below 1.0.
 //! By default the first 500 frames of each file are used; set `MAX_FRAMES_PER_FILE` to widen.
 
-mod common;
+use crate::common;
 
 use ham_digital_modes::ambe::fixed::mbe_encode as fx_mbe;
 use ham_digital_modes::ambe::fixed::tia_102_baba::pitch as fx_pitch;

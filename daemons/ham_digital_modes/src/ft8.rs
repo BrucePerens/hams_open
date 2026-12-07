@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //! FT8 decode and encode, our own implementation on the shared FTx codec (`src/ftx`): 77-bit
 //! message, CRC-14, LDPC(174,91), and the receive engine `ftx::rx` (docs/references/FT8_RX_SPEC.md).
-//! WSJT-X and ft8_lib are test oracles only (tools/ft8_lib_oracle, tests/reference_decode.rs) and
+//! WSJT-X and ft8_lib are test oracles only (tools/ft8_lib_oracle, tests/integration/reference_decode.rs) and
 //! are never built into or linked with this crate.
 //!
 //! FT8 is a slotted protocol (~15s transmit windows): `feed` accumulates audio; call `decode()`
@@ -444,7 +444,7 @@ mod tests {
     /// The real correctness proof for synthesize_waveform(): if the GFSK
     /// pulse shape, symbol timing, or phase integration were wrong, this
     /// decoder (already reference-verified against the real jt9 decoder
-    /// in tests/reference_decode.rs) would not lock onto the Costas sync
+    /// in tests/integration/reference_decode.rs) would not lock onto the Costas sync
     /// pattern and would not recover the original message -- a much
     /// stronger check than "the math matches the paper's equations on
     /// paper," which this test makes unnecessary to trust blindly.

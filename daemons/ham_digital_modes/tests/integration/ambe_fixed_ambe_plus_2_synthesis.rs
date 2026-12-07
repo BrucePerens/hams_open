@@ -6,7 +6,7 @@
 //! DTMF, call progress), erasure/silence frames, and the mbelib bad-frame policy.
 #![cfg(feature = "ambe_plus_2")]
 
-mod fixed_synthesis_common;
+use crate::fixed_synthesis_common;
 use fixed_synthesis_common::*;
 
 use ham_digital_modes::ambe::fixed::ambe_plus_2::synthesis::AmbePlus2SynthesisDecoder as FixedDecoder;

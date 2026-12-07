@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //! Cross-checks `ambe::fixed::tia_102_baba::parameter_encoding` against its floating-point sibling --
 //! kept as an integration test (outside `src/ambe/fixed`) for the same reason as
-//! `tests/ambe_fixed_general.rs`: no `f64` token may appear inside `src/ambe/fixed` itself.
+//! `tests/integration/ambe_fixed_general.rs`: no `f64` token may appear inside `src/ambe/fixed` itself.
 
 use ham_digital_modes::ambe::fixed::tia_102_baba::parameter_encoding::{
     dequantize_fundamental_frequency_q16, harmonics_count_from_b0,

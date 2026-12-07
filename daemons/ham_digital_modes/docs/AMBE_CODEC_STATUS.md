@@ -13,7 +13,7 @@ Last updated 2026-09-19. Everything below was measured; the commands that reprod
 
 Common to all: streaming encoders (`push_samples`, `next_frame`, `finish`) that emit tone frames for detected tones and never
 report voiced speech as a tone; decoders with damaged-frame handling; float and fixed-point trees with the same behaviour
-(fixed-point uses no floating point at all: `tests/ambe_fixed_no_float_tokens.rs`).
+(fixed-point uses no floating point at all: `tests/integration/ambe_fixed_no_float_tokens.rs`).
 
 ## What is gated, and why (2026-10-04)
 

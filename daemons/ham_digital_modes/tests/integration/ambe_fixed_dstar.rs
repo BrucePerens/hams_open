@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //! Cross-checks `ambe::fixed::dstar::decode::dequantize` against its floating-point sibling across a
 //! representative sweep of real parameter combinations, run as short multi-frame sequences (same
-//! reasoning as `tests/ambe_fixed_ambe_plus_2.rs`: the `log2_ml`/`gamma` recursion depends on
+//! reasoning as `tests/integration/ambe_fixed_ambe_plus_2.rs`: the `log2_ml`/`gamma` recursion depends on
 //! previous-frame state, including when `L` changes between frames).
 
 use ham_digital_modes::ambe::fixed::dstar::decode as fixed_decode;
@@ -13,7 +13,7 @@ use ham_digital_modes::ambe::float::dstar::decode::{
 use ham_digital_modes::ambe::float::dstar::encode::pack_raw_parameters;
 
 const ML_RELATIVE_TOLERANCE: f64 = 0.01;
-const W0_RELATIVE_TOLERANCE: f64 = 3e-3; // see tests/ambe_fixed_ambe_plus_2.rs's own comment on why.
+const W0_RELATIVE_TOLERANCE: f64 = 3e-3; // see tests/integration/ambe_fixed_ambe_plus_2.rs's own comment on why.
 
 #[allow(clippy::too_many_arguments)]
 fn raw_d(b0: u32, b1: u32, b2: u32, b3: u32, b4: u32, b5: u32, b6: u32, b7: u32, b8: u32) -> u64 {

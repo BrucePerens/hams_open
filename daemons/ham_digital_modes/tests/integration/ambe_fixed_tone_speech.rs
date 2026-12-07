@@ -2,7 +2,7 @@
 //! No frame of the four OSR speech files is a tone: the fixed tone detector (which the fixed D-STAR and AMBE+2
 //! encoders consult for every 20 ms slot, `k*160..(k+1)*160`) rejects every slot of every file, like the float one.
 
-mod common;
+use crate::common;
 
 use ham_digital_modes::ambe::fixed::general::tone_detect as fx;
 use ham_digital_modes::ambe::float::tone_detect as fl;

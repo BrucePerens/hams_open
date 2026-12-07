@@ -110,7 +110,7 @@ fn ft4_threshold_signals_decode() {
     assert!(n >= FT4_MIN, "FT4 at -17 dB: {n}/20");
 }
 
-/// Decode counts per SNR: `FTX_SWEEP_TRIALS=20 cargo test --release --test ftx_coherent -- --ignored --nocapture`.
+/// Decode counts per SNR: `FTX_SWEEP_TRIALS=20 cargo test --release --test integration ftx_coherent:: -- --ignored --nocapture`.
 #[test]
 #[ignore]
 fn lone_signal_sweep() {
