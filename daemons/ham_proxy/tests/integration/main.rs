@@ -11,7 +11,6 @@ mod fuzz_certs;
 mod fuzz_peers;
 mod fuzz_pure;
 mod gateway;
-mod gateway_port;
 mod idle;
 mod indicator;
 mod lan;
