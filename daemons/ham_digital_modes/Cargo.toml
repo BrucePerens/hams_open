@@ -50,6 +50,14 @@ microfft = { version = "0.6", features = ["size-512", "size-1024"], optional = t
 [dev-dependencies]
 proptest = "1"
 
+# DSP simulation tests take over 25 minutes unoptimised; opt-level 2 keeps debug assertions and
+# overflow checks on and brings the whole suite under a few minutes.
+[profile.dev]
+opt-level = 2
+
+[profile.test]
+opt-level = 2
+
 [features]
 # Default-on: everything in the crate (FT8, WSPR, PSK31, RTTY, D-STAR, the whole AMBE tree,
 # Codec2 1600, the floating-point Codec2 3200 reference and adapters). Turning it off

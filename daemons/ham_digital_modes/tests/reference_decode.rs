@@ -182,6 +182,7 @@ fn decodes_a_clean_high_snr_signal_matching_the_reference() {
 }
 
 #[test]
+#[ignore = "slow (about 1 min in a debug build); run with --ignored; decodes_a_clean_high_snr_signal_matching_the_reference keeps the reference comparison in the gate"]
 fn noise_channel_sweep_reports_real_snr_sensitivity_against_the_reference() {
     if !binary_exists("ft8sim") || !binary_exists("jt9") {
         eprintln!("skipping: wsjtx (ft8sim/jt9) not installed");

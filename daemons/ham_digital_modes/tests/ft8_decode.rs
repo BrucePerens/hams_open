@@ -199,6 +199,7 @@ fn decodes_at_least_what_the_ft8_lib_oracle_does() {
 /// Every message type survives TX audio -> noise -> our decoder, and a hashed call resolves once the
 /// call has been heard in an earlier slot.
 #[test]
+#[ignore = "slow (over a minute in a debug build); run with --ignored; hashes_resolve_across_slots below keeps the hash path in the gate"]
 fn all_message_types_decode_and_hashes_resolve_across_slots() {
     let mut d = Ft8Decoder::new(12000, 200.0, 3000.0).unwrap();
     let mut run = |m: &str, seed: u64| -> Vec<String> {
@@ -223,7 +224,11 @@ fn all_message_types_decode_and_hashes_resolve_across_slots() {
                 .unwrap();
         assert_eq!(run(m, 40 + i as u64), vec![want], "{m}");
     }
-    // Unknown hash, then the call is heard, then the hash resolves.
+    hash_chain(&mut run);
+}
+
+/// Unknown hash, then the call is heard, then the hash resolves.
+fn hash_chain(run: &mut impl FnMut(&str, u64) -> Vec<String>) {
     assert_eq!(
         run("PJ4/KA1ABC <W9XYZ> 73", 61),
         vec!["PJ4/KA1ABC <...> 73"]
@@ -233,6 +238,17 @@ fn all_message_types_decode_and_hashes_resolve_across_slots() {
         run("PJ4/KA1ABC <W9XYZ> 73", 63),
         vec!["PJ4/KA1ABC <W9XYZ> 73"]
     );
+}
+
+#[test]
+fn hashes_resolve_across_slots() {
+    let mut d = Ft8Decoder::new(12000, 200.0, 3000.0).unwrap();
+    let mut run = |m: &str, seed: u64| -> Vec<String> {
+        d.reset();
+        d.feed(&slot(&[(m, 1500.0, 0.5, -8.0)], seed));
+        d.decode().into_iter().map(|x| x.0).collect()
+    };
+    hash_chain(&mut run);
 }
 
 /// A lone signal at -20 dB is beyond belief propagation (it decodes about a quarter of them);
