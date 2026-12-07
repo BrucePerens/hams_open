@@ -96,7 +96,15 @@ pub struct Encoded {
     pub end_state: usize,
 }
 
-pub fn compress(data: &[u8], cap: usize, state: usize) -> Encoded {
+/// `None` when `cap` bytes cannot be counted in bits (`cap_bits` overflows).
+pub fn compress(data: &[u8], cap: usize, state: usize) -> Option<Encoded> {
+    cap.checked_mul(8)?;
+    Some(encode(data, cap, state))
+}
+
+/// `compress` for callers whose `cap` is a frame size, always in range.
+fn encode(data: &[u8], cap: usize, state: usize) -> Encoded {
+    let cap_bits = cap * 8;
     let t = tables();
     let mut state = if (1..=t.len()).contains(&state) { state } else { START_STATE };
     let mut out = t[state - 1].start.clone();
@@ -118,7 +126,7 @@ pub fn compress(data: &[u8], cap: usize, state: usize) -> Encoded {
                 }
             },
         };
-        let full = out.len() + code.len() > cap * 8;
+        let full = out.len() + code.len() > cap_bits;
         if !full {
             consumed += m;
             out.extend(code);
@@ -133,7 +141,7 @@ pub fn compress(data: &[u8], cap: usize, state: usize) -> Encoded {
         pos += m;
     }
     pad(&mut out);
-    if out.len() > cap * 8 {
+    if out.len() > cap_bits {
         if let Some((len, m, st)) = last {
             out.truncate(out.len() - 8 - len);
             consumed -= m;
@@ -146,7 +154,7 @@ pub fn compress(data: &[u8], cap: usize, state: usize) -> Encoded {
 
 pub fn turn_compresses(queued: &[u8]) -> bool {
     let n = queued.len().min(TRIAL_BYTES);
-    let c = compress(&queued[..n], n, START_STATE);
+    let c = encode(&queued[..n], n, START_STATE);
     c.bytes.len() < c.consumed
 }
 
@@ -155,19 +163,19 @@ pub fn input_window(room: usize) -> usize {
 }
 
 pub fn fill_frame(queued: &[u8], room: usize, state: usize) -> Encoded {
-    compress(&queued[..queued.len().min(input_window(room))], room, state)
+    encode(&queued[..queued.len().min(input_window(room))], room, state)
 }
 
 pub fn fits_frames(queued: &[u8], frames: usize, room: usize, last_room: usize, state: usize) -> bool {
     let q = queued.len();
     q <= (frames - 1) * room + last_room
         || match frames {
-            1 => q <= input_window(room) && compress(queued, last_room, state).consumed == q,
+            1 => q <= input_window(room) && encode(queued, last_room, state).consumed == q,
             _ => {
                 q <= input_window(2 * room) && {
-                    let c = compress(queued, room, state);
+                    let c = encode(queued, room, state);
                     let r = q - c.consumed;
-                    r == 0 || compress(&queued[c.consumed..], r.min(last_room), c.end_state).consumed == r
+                    r == 0 || encode(&queued[c.consumed..], r.min(last_room), c.end_state).consumed == r
                 }
             }
         }

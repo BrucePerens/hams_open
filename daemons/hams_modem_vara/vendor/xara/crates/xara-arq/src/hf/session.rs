@@ -674,7 +674,7 @@ impl Session {
             self.host_kind = if data.len() >= 6 && data.ends_with(b">\r") {
                 TurnKind::Prompt
             } else if acc.len() > room - 1
-                || self.link.text() && compress(acc, room - 1, START_STATE).consumed < acc.len()
+                || self.link.text() && compress(acc, room - 1, START_STATE).is_some_and(|c| c.consumed < acc.len())
             {
                 TurnKind::Overflow
             } else {

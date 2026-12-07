@@ -49,7 +49,7 @@ fn start_frame(data: &[u8]) -> fm::DataIn {
 #[test]
 fn compressed_frame_is_expanded_and_acked() {
     let (mut s, now) = text_receiver();
-    let e = compress(b"the message ", 10, 1);
+    let e = compress(b"the message ", 10, 1).unwrap();
     s.on_data(now, start_frame(&e.bytes));
     let out = drain(&mut s);
     assert_eq!(delivered(&out), &b"the message "[..e.consumed]);
@@ -68,7 +68,7 @@ fn compressed_frame_that_does_not_expand_is_nacked() {
 #[test]
 fn compressed_frame_with_a_lost_frame_2_is_still_expanded() {
     let (mut s, now) = text_receiver();
-    let e = compress(b"[WL2K-5.0-B2FWIHJM$]\r", 30, 1);
+    let e = compress(b"[WL2K-5.0-B2FWIHJM$]\r", 30, 1).unwrap();
     let mut d = start_frame(&e.bytes);
     d.frames.push(fm::FrameIn { ok: false, bytes: Vec::new(), snr_db: 0.0 });
     s.on_data(now, d);

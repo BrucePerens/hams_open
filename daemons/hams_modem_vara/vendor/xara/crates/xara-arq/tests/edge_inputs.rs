@@ -22,11 +22,11 @@ fn parse_rejects_frames_too_short_for_their_trailer() {
 #[test]
 fn compress_treats_unknown_states_as_the_start_state() {
     let text = b"the message from the station";
-    let want = compress(text, 12, 1);
+    let want = compress(text, 12, 1).unwrap();
     for state in [0, 9, 200, usize::MAX] {
-        assert_eq!(compress(text, 12, state), want, "state {state}");
+        assert_eq!(compress(text, 12, state).unwrap(), want, "state {state}");
     }
-    assert_eq!(compress(b"", 4, 0), compress(b"", 4, 1));
+    assert_eq!(compress(b"", 4, 0).unwrap(), compress(b"", 4, 1).unwrap());
 }
 
 #[test]
@@ -45,4 +45,11 @@ fn sessions_without_a_callsign_do_not_panic() {
     let mut s = fm::Session::new(cfg);
     s.connect(0, None, "N1CALL", &[]);
     while s.pop().is_some() {}
+}
+
+#[test]
+fn compress_rejects_a_cap_whose_bit_count_overflows() {
+    assert!(compress(b"abc", usize::MAX / 8 + 1, 1).is_none());
+    assert!(compress(b"abc", usize::MAX, 1).is_none());
+    assert!(compress(b"abc", 12, 1).is_some());
 }

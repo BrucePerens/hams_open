@@ -59,7 +59,7 @@ fn encodes_like_vara() {
             }
             let start = usize::from(data[0] >> 5) + 1;
             let end = text.len().min(pos + 3 * 89 + 39);
-            let c = compress(&text[pos..end], 89, start);
+            let c = compress(&text[pos..end], 89, start).unwrap();
             assert_eq!(c.bytes, data, "text at {pos}");
             assert_eq!(decompress(&c.bytes).unwrap().0, text[pos..pos + c.consumed]);
             pos += c.consumed;
@@ -77,7 +77,7 @@ fn round_trip() {
         let text = hex(e["text"].as_str().unwrap());
         for start in 1..=8 {
             for cap in [8, 20, 47, 88, 89, 400] {
-                let c = compress(&text, cap, start);
+                let c = compress(&text, cap, start).unwrap();
                 assert!(c.bytes.len() <= cap, "cap {cap}");
                 let (back, _) = decompress(&c.bytes).unwrap();
                 assert_eq!(back, text[..c.consumed], "start {start} cap {cap}");
