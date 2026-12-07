@@ -78,7 +78,6 @@ fn decode(x: &[f32]) -> Vec<(String, i32, f32, f32)> {
 // Tests [@ANCHOR: ftx_rx_tone_amp]
 // Tests [@ANCHOR: ftx_rx_spectrogram]
 // Tests [@ANCHOR: ftx_rx_grid_sync]
-// Tests [@ANCHOR: ftx_rx_amps]
 // Tests [@ANCHOR: ftx_rx_amp_sync]
 // Tests [@ANCHOR: ftx_rx_llr]
 // Tests [@ANCHOR: ftx_df]

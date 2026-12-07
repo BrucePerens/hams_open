@@ -72,7 +72,6 @@ fn slot(text: &str, f0: f64, dt: f64, snr: f64, seed: u64) -> Vec<f32> {
 // Tests [@ANCHOR: ftx_rx_tone_amp]
 // Tests [@ANCHOR: ftx_rx_spectrogram]
 // Tests [@ANCHOR: ftx_rx_grid_sync]
-// Tests [@ANCHOR: ftx_rx_amps]
 // Tests [@ANCHOR: ftx_rx_amp_sync]
 // Tests [@ANCHOR: ftx_rx_llr]
 // Tests [@ANCHOR: ftx_df]
@@ -199,6 +198,15 @@ fn a_reversed_or_non_finite_frequency_range_finds_nothing() {
     ] {
         assert!(ft4_rx::decode(&x, lo, hi).is_empty(), "{lo} {hi}");
     }
+}
+
+// Tests [@ANCHOR: ftx_ft4_decode]
+#[test]
+fn a_range_far_past_nyquist_is_clamped_not_allocated() {
+    // 1e9 Hz used to size a spectrogram of hundreds of millions of bins (out-of-memory abort).
+    let x = vec![0.1f32; 12_000 * 8];
+    assert!(ft4_rx::decode(&x, 300.0, 1e9).is_empty());
+    assert!(ft4_rx::decode(&x, 1e8, 1e9).is_empty());
 }
 
 /// A lone signal at -15 dB is at the edge of belief propagation (about 4 in 10 decode); the

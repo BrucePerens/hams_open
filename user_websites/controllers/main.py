@@ -5,7 +5,7 @@ from odoo import http
 from odoo.http import request
 from markupsafe import Markup
 from odoo.addons.user_websites.models.member_image import MAX_IMAGE_BYTES, _image_mimetype, clean_member_image
-from odoo.addons.user_websites.models.member_html import MAX_BODY_CHARS, sanitize_member_html
+from odoo.addons.user_websites.models.member_html import MAX_BODY_CHARS, sanitize_headline, sanitize_member_html
 from odoo.addons.user_websites.models.site_slug import legacy_slug_target
 import base64
 import json
@@ -1098,7 +1098,7 @@ class UserWebsitesController(http.Controller):
             return None, False
         return None, True
 
-    def _render_blog_post_editor(self, post, error=None, name=None, content=None, is_published=None):
+    def _render_blog_post_editor(self, post, error=None, name=None, content=None, is_published=None, name_html=None):
         # [@ANCHOR: user_websites:fn_main_render_blog_post_editor]
         # Verified by [@ANCHOR: test_blog_post_save_error_keeps_what_was_typed]
         """The blog post form. After a refused save, `name`, `content` and `is_published` are what the member typed, so
@@ -1120,6 +1120,7 @@ class UserWebsitesController(http.Controller):
                 "editor_initial": Markup(clean_html),
                 "body_images": list(dict.fromkeys(re.findall(r'<img[^>]*?src="(/web/image/\d+[^"]*)"', sanitize_member_html(post.content)[0]))),
                 "form_name": name,
+                "form_html": (sanitize_headline(name_html)[0] or "") if name_html is not None else None,
                 "form_published": is_published,
                 "error": error,
                 "site_slug": owner_svc.website_slug,
@@ -1143,7 +1144,7 @@ class UserWebsitesController(http.Controller):
     )
     # [@ANCHOR: user_websites:COMM_blog_post_edit_submit]
     def blog_post_edit_submit(
-        self, post_id, name="", content="", is_published="", thumb_choice="", **kwargs
+        self, post_id, name="", content="", is_published="", name_html="", thumb_choice="", **kwargs
     ):
         # Verified by [@ANCHOR: test_owner_can_edit_own_blog_post]
 
@@ -1157,12 +1158,15 @@ class UserWebsitesController(http.Controller):
             return request.redirect("/my/home")
 
         name = (name or "").strip()
+        rich, plain = sanitize_headline(name_html)
+        if rich:
+            name = plain  # the editor's own text: the plain field is only its fallback
         if not name or len(name) > BLOG_TITLE_MAX_CHARS:
-            return self._render_blog_post_editor(post, "missing_fields", name, content, is_published)
+            return self._render_blog_post_editor(post, "missing_fields", name, content, is_published, name_html)
 
         thumbnail, thumbnail_ok = self._thumbnail_from_form(post, request.httprequest.files.get("thumbnail"), thumb_choice)
         if not thumbnail_ok:
-            return self._render_blog_post_editor(post, "thumbnail", name, content, is_published)
+            return self._render_blog_post_editor(post, "thumbnail", name, content, is_published, name_html)
 
         # [!] SECURITY: blog.post's own "content" field is declared sanitize=False (stock
         # website_blog), so the ORM does not sanitize a write to it. The post body is written
@@ -1172,7 +1176,7 @@ class UserWebsitesController(http.Controller):
         # Hostile markup (script, frames, event handlers, QWeb directives) is stripped and also
         # filed as an automated content violation, as a hostile page body is.
         if len(content or "") > MAX_BODY_CHARS:
-            return self._render_blog_post_editor(post, "too_long", name, content, is_published)
+            return self._render_blog_post_editor(post, "too_long", name, content, is_published, name_html)
         sanitized_content, hostile = sanitize_member_html(content)
         if hostile:
             hostile_vals = {"url": f"/blog_post/edit/{post_id}"}
@@ -1188,7 +1192,7 @@ class UserWebsitesController(http.Controller):
         # field set regardless of what's passed here, and applies the service-account
         # escalation, cache-invalidation and Cloudflare-purge side effects every other
         # blog.post write in this module already relies on.
-        vals = {"name": name, "content": sanitized_content, "is_published": bool(is_published)}
+        vals = {"name": name, "name_html": rich, "content": sanitized_content, "is_published": bool(is_published)}
         if thumbnail is not None:
             vals["thumbnail"] = thumbnail
         post.write(vals)

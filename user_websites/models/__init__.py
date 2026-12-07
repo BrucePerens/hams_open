@@ -19,4 +19,5 @@ from . import user_websites_groups
 from . import website_page
 from . import member_html
 from . import member_image
+from . import qweb_headline
 from . import sql_views

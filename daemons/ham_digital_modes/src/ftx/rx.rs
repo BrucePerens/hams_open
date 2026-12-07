@@ -162,22 +162,6 @@ fn grid_sync(m: &Mode, p: &[Vec<f32>], t: usize, b: usize) -> f32 {
     }
 }
 
-/// The tone amplitudes of each channel symbol for a candidate start (samples) and tone-0 frequency.
-// [@ANCHOR: ftx_rx_amps]
-fn amps(m: &Mode, x: &[f32], start: i64, f0: f64) -> Vec<Vec<f64>> {
-    (0..m.nn)
-        .map(|k| {
-            (0..m.ntones)
-                .map(|t| {
-                    let (re, im) =
-                        tone_amp(m, x, start + (k * m.nsps) as i64, f0 + t as f64 * m.df());
-                    (re * re + im * im).sqrt()
-                })
-                .collect()
-        })
-        .collect()
-}
-
 /// Sync power fraction and mean signal / noise tone power, from exact amplitudes of the sync
 /// symbols only.
 // [@ANCHOR: ftx_rx_amp_sync]
@@ -388,6 +372,11 @@ fn decode_pass(
 ) {
     // A reversed or non-finite range finds nothing (the old FT4 decoder underflowed `nbins - width` and panicked on it).
     if x.len() < m.nn * m.nsps || !(f_lo.is_finite() && f_hi.is_finite() && f_hi > f_lo) {
+        return;
+    }
+    // Nothing above Nyquist exists in 12 kHz audio; an absurd `f_hi` must not size the spectrogram.
+    let f_hi = f_hi.min(FS / 2.0);
+    if f_hi <= f_lo {
         return;
     }
     let span = (m.ntones - 1) as f64 * m.df() + m.df();
