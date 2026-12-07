@@ -53,6 +53,15 @@ class ZoneTests(unittest.TestCase):
         self.assertIn("mail-web.bay.k6bp 300 IN CNAME relay2.bay.k6bp.ham.", lines)
         self.assertFalse([x for x in lines if x.startswith("lost.")])
 
+    def test_service_never_shares_an_owner_name(self):
+        # Tests [@ANCHOR: aredn_names:zone_text]
+        gateway = dict(GATEWAY, hosts={"cam": "10.1.2.5", "web": "10.1.2.6"},
+                       services=[("cam", "web"), ("web", "web"), ("Mail", "web"), ("mail", "cam")])
+        lines = aredn_names.zone_text(EXPORT, [gateway]).splitlines()
+        owners = [x.split()[0] for x in lines]
+        self.assertEqual(len(owners), len(set(owners)))
+        self.assertIn("mail.bay.k6bp 300 IN CNAME web.bay.k6bp.ham.", lines)
+
     def test_inert_without_a_block(self):
         # Tests [@ANCHOR: aredn_names:zone_text]
         self.assertEqual(aredn_names.zone_text({"block": None, "domains": []}, [GATEWAY]), "")
