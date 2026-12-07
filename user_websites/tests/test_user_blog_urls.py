@@ -13,6 +13,7 @@ import odoo.http
 from odoo.tests import tagged
 
 from odoo.addons.user_websites.controllers import blog_urls, main as site_main
+from odoo.addons.user_websites.models import website as website_model
 from odoo.addons.zero_sudo.tests.common import HamsHttpCase
 
 
@@ -213,6 +214,28 @@ class TestUserBlogUrls(HamsHttpCase):
         website = self.env["website"].search([], limit=1)
         locs = [page["loc"] for page in website._enumerate_pages()]
         self.assertEqual(len(locs), len(set(locs)))
+
+    def test_10c_a_capped_sitemap_keeps_the_most_recently_updated_posts(self):
+        # Tests [@ANCHOR: user_websites:website_enumerate_user_blogs]
+        stale = self.env["blog.post"].create(
+            {
+                "name": "Older Update",
+                "blog_id": self.blog.id,
+                "owner_user_id": self.owner.id,
+                "is_published": True,
+                "content": "<p>Older</p>",
+            }
+        )
+        self.env.flush_all()
+        # The stock order is newest id first: make the update order the opposite.
+        self.env.cr.execute("UPDATE blog_post SET write_date = '2030-01-01' WHERE id = %s", [self.post.id])
+        self.env.cr.execute("UPDATE blog_post SET write_date = '2001-01-01' WHERE id = %s", [stale.id])
+        self.env.invalidate_all()
+        website = self.env["website"].search([], limit=1)
+        self.safe_patch_object(website_model, "SITEMAP_POSTS_MAX", new=1)
+        locs = [page["loc"] for page in website._enumerate_pages()]
+        self.assertIn(self.post.website_url, locs)
+        self.assertNotIn(stale.website_url, locs)
 
     def test_11_a_new_blog_is_named_without_a_possessive(self):
         # Tests [@ANCHOR: user_websites:fn_main_new_blog_name]
