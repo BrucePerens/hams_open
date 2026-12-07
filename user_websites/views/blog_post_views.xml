@@ -44,7 +44,7 @@
         <xpath expr="//div[@t-if='next_post']" position="replace">
             <p t-if="next_post" class="container mt-5" id="o_wblog_next_text">
                 Next post:
-                <a t-att-href="'/blog/' + slug(next_post.blog_id) + '/' + slug(next_post)" t-out="next_post.name"/>
+                <a t-att-href="next_post.website_url" t-out="next_post.name"/>
             </p>
         </xpath>
     </template>
