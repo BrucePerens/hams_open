@@ -73,11 +73,11 @@ class TestTenantSitesUtils(HamsTransactionCase):
 
     def test_tenant_path_allow_list_frontend_get_routes(self):
         # Tests [@ANCHOR: tenant_sites:COMM_tenant_path_allowed]
-        for path in ("/web/bundle/web.assets_frontend", "/website/lang/fr_FR", "/website/social/facebook",
+        for path in ("/web/bundle/web.assets_frontend", "/website/lang/fr_FR", "/website/social/facebook",  # burn-ignore-route: allow-list test data
                      "/website/search", "/website/search/page/2", "/website/search/pages",
                      "/googleabcdefghijklmnop.html"):
             self.assertTrue(utils.tenant_path_allowed(path), path)
-        for path in ("/web/bundle", "/web/bundle/a/b", "/website/lang", "/website/lang/fr/x", "/website/social/a/b",
+        for path in ("/web/bundle", "/web/bundle/a/b", "/website/lang", "/website/lang/fr/x", "/website/social/a/b",  # burn-ignore-route: allow-list test data
                      "/website/searchx", "/google123.html", "/googleabcdefghijklmnop.html\n", "/website/lang/fr\n"):
             self.assertFalse(utils.tenant_path_allowed(path), path)
 
