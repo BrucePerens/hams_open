@@ -390,6 +390,11 @@ fn decode_pass(
     if x.len() < m.nn * m.nsps || !(f_lo.is_finite() && f_hi.is_finite() && f_hi > f_lo) {
         return;
     }
+    // Nothing above Nyquist exists in 12 kHz audio; an absurd `f_hi` must not size the spectrogram.
+    let f_hi = f_hi.min(FS / 2.0);
+    if f_hi <= f_lo {
+        return;
+    }
     let span = (m.ntones - 1) as f64 * m.df() + m.df();
     let nbins = ((f_hi - f_lo + span) / m.bin()).ceil() as usize + 1;
     let p = spectrogram(m, x, f_lo, nbins);
