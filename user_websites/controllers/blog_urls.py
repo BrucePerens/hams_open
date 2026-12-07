@@ -126,7 +126,10 @@ class UserBlogPages(http.Controller):
             raise request.not_found()
         canonical_slug, _blog, canonical_post = post.website_url.strip("/").split("/")
         if website_slug != canonical_slug or post_slug != canonical_post:
-            return request.redirect(post.website_url, code=301, local=True)
+            query = request.httprequest.query_string.decode("utf-8", "replace")
+            return request.redirect(
+                f"{post.website_url}?{query}" if query else post.website_url, code=301, local=True
+            )
         response = WebsiteBlog().blog_post(post.blog_id, post, **kwargs)
         if isinstance(response, Response) and response.qcontext is not None:
             qcontext = response.qcontext
