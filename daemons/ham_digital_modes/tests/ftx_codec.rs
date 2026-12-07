@@ -372,3 +372,15 @@ fn unpacking_random_bits_matches_wsjtx() {
         bad
     );
 }
+
+#[test]
+// Tests [@ANCHOR: ftx_hash_call]
+fn hash_call_refuses_widths_outside_one_to_32_bits() {
+    use ham_digital_modes::ftx::hash::hash_call;
+    // A width of 0 or over 64 used to overflow the shift and panic; over 32 does not fit the u32 result.
+    for m in [0u32, 33, 64, 65, u32::MAX] {
+        assert_eq!(hash_call("K1ABC", m), None, "m = {m}");
+    }
+    assert!(hash_call("K1ABC", 22).is_some_and(|h| h < 1 << 22));
+    assert!(hash_call("K1ABC", 32).is_some());
+}
