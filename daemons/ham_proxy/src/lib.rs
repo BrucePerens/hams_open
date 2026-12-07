@@ -4,6 +4,7 @@
 //! response is streamed back until the site closes. A prototype for measuring, not a finished proxy.
 
 mod body;
+pub mod callsign_cert;
 pub mod crypto;
 pub mod dane;
 pub mod indicator;
@@ -33,21 +34,31 @@ const TLS12_CIPHERS: &str = "NULL-SHA256:@SECLEVEL=0";
 pub(crate) const MAX_HEAD: usize = 65536;
 /// Most connections served at once; the listeners drop the rest (a thread each is the cost).
 pub const MAX_CONNECTIONS: usize = 256;
-static IDLE_SECS: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(60);
+static IDLE_SECS: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(60);
 static OPEN: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+
+// [@ANCHOR: ham_proxy_asn1_unix]
+/// An `Asn1Time` for unix time `t`; `None` when `t` does not fit the platform's `time_t` (i32 on 32-bit targets).
+#[allow(clippy::useless_conversion)] // time_t is i64 on 64-bit targets
+pub fn asn1_unix(t: i64) -> Option<openssl::asn1::Asn1Time> {
+    openssl::asn1::Asn1Time::from_unix(t.try_into().ok()?).ok()
+}
 
 // [@ANCHOR: ham_proxy_set_idle_timeout]
 /// Seconds a connection may sit without a byte arriving or leaving before it is dropped (default 60).
 pub fn set_idle_timeout(secs: u64) {
-    IDLE_SECS.store(secs.max(1), std::sync::atomic::Ordering::Relaxed);
+    IDLE_SECS.store(
+        u32::try_from(secs).unwrap_or(u32::MAX).max(1),
+        std::sync::atomic::Ordering::Relaxed,
+    );
 }
 
 // [@ANCHOR: ham_proxy_limit_idle]
 /// Put the idle timeout on both directions of `tcp`, so a client or site that stalls cannot hold a thread forever.
 pub(crate) fn limit_idle(tcp: &TcpStream) -> io::Result<()> {
-    let d = Some(std::time::Duration::from_secs(
+    let d = Some(std::time::Duration::from_secs(u64::from(
         IDLE_SECS.load(std::sync::atomic::Ordering::Relaxed),
-    ));
+    )));
     tcp.set_read_timeout(d)?;
     tcp.set_write_timeout(d)
 }
@@ -507,10 +518,10 @@ pub(crate) fn relay_response<U: Read, H: Write>(
             break Some(i + 4);
         }
         let n = up.read(&mut tmp)?;
+        buf.extend_from_slice(&tmp[..n]);
         if n == 0 || buf.len() > MAX_HEAD {
             break None;
         }
-        buf.extend_from_slice(&tmp[..n]);
     };
     let head_txt = end.map(|e| String::from_utf8_lossy(&buf[..e - 4]).to_string());
     let Some((end, head_txt)) = end.zip(head_txt).filter(|(_, h)| is_html(h)) else {

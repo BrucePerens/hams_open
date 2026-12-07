@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: LGPL-3.0-or-later
+// SPDX-License-Identifier: AGPL-3.0-or-later
 //! Fixed-point TIA-102.BABA frame encoder: fixed-point sibling of `ambe::float::tia_102_baba::{encode_frame,
 //! encode_prioritized_bits, FrameState}`. One 20 ms frame goes from the streaming analysis (a
 //! [`RefinementFrame`], the refined [`Pitch`] and the initial-pitch error, see

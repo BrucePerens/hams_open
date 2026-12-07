@@ -23,7 +23,8 @@ class TestTouchpadDefaults(unittest.TestCase):
     def test_dconf_keyfile_turns_tapping_off_and_dwt_on(self):
         cp = configparser.ConfigParser(comment_prefixes=("#",))
         cp.read_string(read(DCONF))
-        self.assertEqual(cp.sections(), ["org/gnome/desktop/peripherals/touchpad"])
+        self.assertEqual(cp.sections(), ["org/gnome/desktop/peripherals/touchpad", "org/gnome/shell"])
+        self.assertEqual(cp["org/gnome/shell"]["enabled-extensions"], "['yoga-lock-key-bypass@hams.com']")
         tp = cp["org/gnome/desktop/peripherals/touchpad"]
         self.assertEqual(tp["tap-to-click"], "false")
         self.assertEqual(tp["disable-while-typing"], "true")

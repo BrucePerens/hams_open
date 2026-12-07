@@ -182,7 +182,9 @@ def one_iteration(a, power, n):
             break
     rec["checks"] = runs
     rec["ok"] = bool(runs) and all(r.get("ok") for r in runs)
-    if not rec["ok"]:
+    if not runs:
+        rec["error"] = "no coldcheck run (--hammer must be at least 1)"
+    elif not rec["ok"]:
         bad = [r for r in runs if not r.get("ok")]
         rec["error"] = "coldcheck failed: " + str(bad[0].get("error", bad[0]))[:300]
     return rec
@@ -218,6 +220,11 @@ def main():
         ap.error("--backend sysfs needs --sysfs-disable")
     if a.backend == "cmd" and not (a.cmd_off and a.cmd_on):
         ap.error("--backend cmd needs --cmd-off and --cmd-on")
+    for option in (a.cmd_off, a.cmd_on):
+        try:
+            shlex.split(option or "")
+        except ValueError as e:
+            ap.error(f"cannot split {option!r}: {e}")
     power = Power(a)
     passed = failed = 0
     with open(a.log, "a") as log:

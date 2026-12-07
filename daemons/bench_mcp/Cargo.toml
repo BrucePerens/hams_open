@@ -12,6 +12,8 @@ vnwa_open = { path = "../vnwa_open" }
 elad_usb = { path = "../elad_usb" }
 # ka9q-radio radiod client (closed command schema, loopback multicast, RTP) for the RX-888 tools; no Opus.
 radiod_client = { path = "../radiod_client", default-features = false }
+# CH347 SPI and I2C on the vendor USB interface (libusb); the real transport only, tests use a fake.
+rusb = "0.9"
 rmcp = { version = "3.7", features = ["server", "transport-io"] }
 tokio = { version = "1", features = ["rt-multi-thread", "macros", "signal"] }
 

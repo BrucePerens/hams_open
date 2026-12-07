@@ -1,6 +1,6 @@
 # luci-app-hams-node
 
-LuCI page (Services > hams.com Net) for the `hams-node` package, OpenWrt 25.12, client-side JS view.
+LuCI page (Services > Hamlink) for the `hams-node` package, OpenWrt 25.12, client-side JS view.
 
 - Status (read-only, polled every 5 s through the rpcd exec plugin `hams-node`): enrolment state, delegated /60, `.ham` name
   (`uci hams_node.main.ham_name`), active WireGuard peers (`/tmp/hams-node-ondemand/peers`), Part 97 boundary counters
@@ -12,5 +12,5 @@ LuCI page (Services > hams.com Net) for the `hams-node` package, OpenWrt 25.12, 
 
 Tests: `python3 -m unittest discover -s tests` (backend with uci/nft stand-ins, and the ACL and menu files).
 
-The view is stored as `status.js.in` and installed as `status.js` (Makefile): a LuCI view file ends in a top-level `return`, which the
+The view is stored as `status.js.in` and installed as status.js (Makefile): a LuCI view file ends in a top-level `return`, which the
 repository's ES-module JS linters reject.

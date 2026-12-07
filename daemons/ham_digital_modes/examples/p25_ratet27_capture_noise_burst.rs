@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: LGPL-3.0-or-later
+// SPDX-License-Identifier: AGPL-3.0-or-later
 //! Companion to `p25_ratet27_capture_frames.rs`: a larger, amplitude-varied pseudo-random noise
 //! burst only, for topping up GF(2) rank coverage on whichever FEC sub-block needs more distinct
 //! samples (see that file's own module doc for the rank-analysis this feeds).

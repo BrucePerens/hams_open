@@ -20,8 +20,8 @@ impl Default for Config {
         Config {
             wg_port: 51820,
             ham_tls_port: 8443,
-            plain_tcp_ports: vec![80],
-            plain_udp_ports: vec![53],
+            plain_tcp_ports: vec![80, 2022],
+            plain_udp_ports: vec![53, 8444],
         }
     }
 }

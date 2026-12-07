@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: LGPL-3.0-or-later
+// SPDX-License-Identifier: AGPL-3.0-or-later
 //! Follow-up to `p25_ratet27_capture_tone_detect_disabled.rs`: that tool found `TD_ENABLE`
 //! (`ECMODE_IN` bit 12, on by default at reset) has no detectable effect on RATET(27)'s wire
 //! format. DVSI's manual separately documents `TS_ENABLE` (bit 14, **off** by default): "If

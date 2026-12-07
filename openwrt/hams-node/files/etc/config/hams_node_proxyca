@@ -11,13 +11,16 @@ config proxyca 'main'
 	# option net_cidr '2001:db8:ab00::/40'
 	# the operator's callsign, written to the station-ID log with every flow (Part 97); required to enable
 	option callsign ''
-	# the Hams.com Net resolver (ip:port, UDP) for the TLSA records of .ham servers; required to enable
+	# the Hamlink resolver (ip:port, UDP) for the TLSA records of .ham servers; required to enable
 	option resolver ''
 	# optional: where .ham names are looked up (AAAA), as for hams-node-web
 	# option ham_resolver ''
 	# the site gateway for whitelisted Internet sites (host:port, integrity-only TLS) and the CA file that signs its certificate; required to enable
 	option gateway ''
 	option gateway_ca ''
+	# this station's certificate and key: the certificate carries the callsign (HAM-0008 section 9); the gateway and `.ham` servers must show one too, and a listener certificate is refused; required to enable
+	option node_cert ''
+	option node_key ''
 	option log '/var/log/hams-node-proxyca/stationid.log'
 	# optional Ed25519 key: HTML gets the signed integrity indicator
 	# option sign_key ''

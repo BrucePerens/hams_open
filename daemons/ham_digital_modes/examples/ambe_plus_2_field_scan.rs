@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: LGPL-3.0-or-later
+// SPDX-License-Identifier: AGPL-3.0-or-later
 #![allow(dead_code)]
 //! Field-by-field oracle scan of the chip's AMBE+2 half-rate decoder against this crate's decoder (the mbelib-derived model).
 //! Starting from a base frame with every harmonic voiced, it sweeps ONE quantizer field at a time through all its

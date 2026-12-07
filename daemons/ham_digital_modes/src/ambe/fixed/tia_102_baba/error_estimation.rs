@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: LGPL-3.0-or-later
+// SPDX-License-Identifier: AGPL-3.0-or-later
 //! Fixed-point port of `ambe::float::tia_102_baba::error_estimation` (Eq. 95-98) -- a simple linear
 //! recursion plus two threshold comparisons, needing only `mul_q16`.
 

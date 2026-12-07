@@ -1,0 +1,26 @@
+[package]
+name = "hams_flow_inspect"
+version = "0.1.0"
+edition = "2021"
+description = "RF packet inspector (HAM-0023): reads the start of each flow toward RF from nftables NFQUEUE and drops what is not RFC 9150 TLS, ssh with cipher none, or plain HTTP/DNS"
+license = "AGPL-3.0-or-later"
+publish = false
+rust-version = "1.98"
+
+[dependencies]
+libc = "0.2"
+
+[lints.rust]
+unsafe_code = "deny"
+missing_docs = "warn"
+
+[lints.clippy]
+unwrap_used = "deny"
+expect_used = "deny"
+panic = "deny"
+
+[profile.release]
+opt-level = "s"
+lto = true
+strip = true
+panic = "abort"

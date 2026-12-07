@@ -28,6 +28,22 @@ LANG_COOKIE = "frontend_lang"
 STATEFUL_REQUEST_COOKIES = (SESSION_COOKIE, "website_cookies_bar")
 
 
+# [@ANCHOR: edge_cache:request_has_cookie]
+def _request_has_cookie(name):
+    """Whether the request carries cookie `name`, read from the parsed cookies or the raw header.
+
+    werkzeug 3.1.9's parse_cookie drops a cookie whose value holds a double quote, and Odoo's cookie
+    bar writes website_cookies_bar as raw JSON (`{"required":true,...}`), so request.cookies misses
+    it. The raw Cookie header still names it.
+    """
+    httprequest = request.httprequest
+    if httprequest.cookies.get(name):
+        return True
+    raw = httprequest.headers.get("Cookie", "")
+    return any(part.partition("=")[0].strip() == name and part.partition("=")[2].strip()
+               for part in raw.split(";"))
+
+
 # [@ANCHOR: edge_cache:set_cookie_name]
 def _set_cookie_name(header_value):
     """Pure: the cookie name of one raw Set-Cookie header value."""
@@ -229,7 +245,7 @@ class IrHttp(models.AbstractModel):
             return False
         if not (request.env and request.env.user and request.env.user._is_public()):
             return False
-        if any(request.httprequest.cookies.get(name) for name in STATEFUL_REQUEST_COOKIES):
+        if any(_request_has_cookie(name) for name in STATEFUL_REQUEST_COOKIES):
             return False
         cls._cloudflare_strip_redundant_cookies(response)
         return not response.headers.getlist("Set-Cookie")

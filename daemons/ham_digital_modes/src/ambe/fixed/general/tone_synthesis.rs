@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: LGPL-3.0-or-later
+// SPDX-License-Identifier: AGPL-3.0-or-later
 //! Fixed-point port of [`crate::ambe::float::tone_synthesis`]: turns a decoded D-STAR / AMBE+2
 //! half-rate tone frame (single tone, DTMF digit, call-progress tone) into 20 ms of PCM
 //! sinusoids, with the phase carried across frames so a held tone is continuous.

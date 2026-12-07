@@ -6,7 +6,15 @@
 
 from odoo.tests.common import BaseCase
 from odoo.tests import tagged
-from odoo.addons.edge_routing.utils import RESERVED_SLUGS, slugify
+from odoo.addons.edge_routing.utils import (
+    RESERVED_SLUGS,
+    language_slugs,
+    reserved_slug_words,
+    routed_first_segments,
+    slugify,
+)
+from odoo.addons.zero_sudo.tests.common import HamsTransactionCase
+from odoo.exceptions import ValidationError
 
 
 @tagged("post_install", "-at_install")
@@ -57,3 +65,80 @@ class TestDirectoryPathsAreReserved(BaseCase):
         """/training is the Training area (courses, glossary, Morse Academy); /auxcomm is its old address and still redirects."""
         self.assertLessEqual({"training", "auxcomm"}, RESERVED_SLUGS)
         self.assertIn(slugify("Training"), RESERVED_SLUGS)
+
+
+@tagged("post_install", "-at_install")
+class TestReservedWordsFromTheLiveSystem(HamsTransactionCase):
+    """Slug words that come from installed languages and the routing map, not the fixed list."""
+
+    def _activate(self, *codes):
+        for code in codes:
+            self.env["res.lang"]._activate_lang(code)
+        self.env.registry.clear_cache()
+
+    def test_language_codes_are_not_slugs(self):
+        # [@ANCHOR: test_language_codes_are_not_slugs]
+        # Tests [@ANCHOR: edge_routing:language_slugs]
+        self._activate("pt_BR", "fr_FR")
+        words = language_slugs(self.env)
+        # The full code, lower-cased, and the bare language prefix.
+        self.assertLessEqual({"pt_br", "pt", "fr_fr", "fr", "en_us", "en"}, words)
+        self.assertEqual(words, {w.lower() for w in words})
+        # The URL code Odoo really routes with is reserved too.
+        for code in ("pt_BR", "fr_FR"):
+            url_code = self.env["res.lang"]._get_data(code=code).url_code
+            self.assertIn(url_code.lower(), words)
+
+    def test_language_prefix_cannot_be_claimed_as_a_site_slug(self):
+        # Tests [@ANCHOR: edge_routing:language_slugs]
+        # Tests [@ANCHOR: edge_routing:COMM_mixin_create]
+        self._activate("pt_BR")
+        words = reserved_slug_words(self.env)
+        self.assertLessEqual({"pt", "en"}, words)
+        users = self.env["res.users"]
+        for i, slug in enumerate(("pt", "PT", "en")):
+            with self.subTest(slug=slug), self.assertRaises(ValidationError):
+                users.create({
+                    "name": "Lang Prefix %d" % i,
+                    "login": "lang_prefix_%d@example.com" % i,
+                    "website_slug": slug,
+                })
+                self.env.flush_all()
+
+    def test_a_generated_slug_that_is_a_language_prefix_gets_a_suffix(self):
+        # Tests [@ANCHOR: edge_routing:language_slugs]
+        self._activate("pt_BR")
+        self.assertEqual(self.env["res.users"]._generate_unique_slug("PT"), "pt-1")
+
+    def test_pt_br_is_reserved_by_its_url_code_and_its_code_but_not_its_hyphenated_spelling(self):
+        # Tests [@ANCHOR: edge_routing:language_slugs]
+        # Odoo routes /pt/ (url code, with pt_BR the only Portuguese) and redirects the alias /pt_BR/; it does not
+        # treat /pt-br/ as a language, so a site named pt-br does not shadow anything and stays claimable.
+        self._activate("pt_BR")
+        self.assertEqual(self.env["res.lang"]._get_data(code="pt_BR").url_code, "pt")
+        words = reserved_slug_words(self.env)
+        self.assertLessEqual({"pt", "pt_br"}, words)
+        self.assertNotIn(slugify("pt_BR"), words)
+        self.assertEqual(self.env["res.users"]._generate_unique_slug("pt_BR"), "pt-br")
+
+    def test_routed_first_segments_are_reserved(self):
+        # [@ANCHOR: test_routed_first_segments_are_reserved]
+        # Tests [@ANCHOR: edge_routing:routed_first_segments]
+        # Tests [@ANCHOR: edge_routing:reserved_slug_words]
+        words = routed_first_segments(self.env)
+        self.assertIn("web", words)
+        self.assertNotIn("static", words)
+        self.assertEqual(words, {w.lower() for w in words})
+        self.assertLessEqual(words, reserved_slug_words(self.env))
+        self.assertLessEqual(RESERVED_SLUGS, reserved_slug_words(self.env))
+        # Same routing map, same cached answer.
+        self.assertIs(routed_first_segments(self.env), words)
+
+    def test_routed_first_segments_is_empty_while_modules_are_loading(self):
+        # Tests [@ANCHOR: edge_routing:routed_first_segments]
+        registry = self.env.registry
+        registry.loaded = False
+        try:
+            self.assertEqual(routed_first_segments(self.env), frozenset())
+        finally:
+            registry.loaded = True

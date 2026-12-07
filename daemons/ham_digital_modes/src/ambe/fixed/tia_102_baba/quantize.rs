@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: LGPL-3.0-or-later
+// SPDX-License-Identifier: AGPL-3.0-or-later
 //! Fixed-point port of `ambe::float::tia_102_baba::quantize` and the quantizer half of the float `tia_102_baba` module:
 //! block partitioning, the per-block and gain-vector DCTs (Eq. 60-61), and the saturating uniform quantizers for the
 //! gain vector and the higher-order coefficients (Eq. 62-63), plus the nearest-level search for `b_hat_2`.

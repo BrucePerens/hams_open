@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: LGPL-3.0-or-later
+// SPDX-License-Identifier: AGPL-3.0-or-later
 //! TIA-102.BABA version: audio quality of the decoder's damaged-frame handling under channel errors (no chip needed). Real speech is encoded, random bit errors
 //! are injected into the 72-bit wire frames at several bit error rates (uniform and in bursts), and each policy's decode is
 //! compared with the error-free decode: mean log-envelope distance over active frames (dB, lower is better), mean "excess

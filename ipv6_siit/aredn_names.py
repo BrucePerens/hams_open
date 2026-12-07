@@ -52,7 +52,7 @@ def local_mesh_name(name, mesh, callsign):
 def zone_text(export, gateways, ttl=300):
     """Records (owners relative to the ham. zone) for every gateway whose mesh is an active domain in the registry export
     (JSON text or dict, as siit_map.gateway_configs reads it). A gateway is {"mesh", "callsign", "hosts": {node: ipv4},
-    "services": [(service name, node)]}. A service naming an unknown node is skipped. Empty text without a translation block."""
+    "services": [(service name, node)]}. A service naming an unknown node, or a name already used by a host or an earlier service, is skipped. Empty text without a translation block."""
     data = json.loads(export) if isinstance(export, (str, bytes)) else export
     block = data.get("block")
     if block is None:
@@ -65,12 +65,17 @@ def zone_text(export, gateways, ttl=300):
             continue
         mesh, call = _label(gateway["mesh"], "mesh"), _label(gateway["callsign"], "callsign")
         known = set()
+        taken = set()
         for host, ipv4 in sorted(gateway.get("hosts", {}).items()):
             label = _label(host, "host")
             known.add(label)
+            taken.add(label)
             out.append("%s.%s.%s %d IN AAAA %s" % (label, mesh, call, ttl, siit_map.embed(block, domain, ipv4)))
         for service, host in gateway.get("services", ()):
             target = _label(host, "host")
             if target in known:
-                out.append("%s.%s.%s %d IN CNAME %s.%s.%s.ham." % (_label(service, "service"), mesh, call, ttl, target, mesh, call))
+                name = _label(service, "service")
+                if name not in taken:
+                    taken.add(name)
+                    out.append("%s.%s.%s %d IN CNAME %s.%s.%s.ham." % (name, mesh, call, ttl, target, mesh, call))
     return "".join(line + "\n" for line in out)

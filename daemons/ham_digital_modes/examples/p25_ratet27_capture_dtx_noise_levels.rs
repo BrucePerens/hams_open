@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: LGPL-3.0-or-later
+// SPDX-License-Identifier: AGPL-3.0-or-later
 //! Direct follow-up to `p25_ratet27_capture_dtx_silence.rs`'s confirmed finding: with `DTX_ENABLE`
 //! on, silence-frame encoding shifts to clean constants in `g0`/`g2`/`c7`, consistent with DVSI's
 //! manual describing DTX silence frames as carrying "information regarding the level of background

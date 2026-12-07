@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: LGPL-3.0-or-later
+// SPDX-License-Identifier: AGPL-3.0-or-later
 #![allow(dead_code)]
 //! Captures the chip's muted-noise path (an invalid pitch code after PKT_INIT, decoder flag) for about 900 frames into raw 16-bit files, the input
 //! of `tools/chip_noise/csearch.py`; see `docs/references/AMBE_CHIP_NOISE_GENERATOR.md`.

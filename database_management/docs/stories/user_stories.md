@@ -98,10 +98,6 @@ Tests: `test_04_views`, `COMM_test_dba_cron`.
 
 `DatabaseReplicationStat.init(self)`. Drops and recreates the view `database_replication_stat` selecting from `pg_stat_replication`: `id` from `row_number() OVER ()`, constant name `'SQL View'`, user, application, client address, state, the four LSN columns and three lag columns cast to `text` (so the Odoo model can hold them in Char fields), `sync_priority` and `sync_state`. No arguments, no return value, read-only on the catalog; runs at install and upgrade. Test: `test_04_views`.
 
-### `COMM_db_table_stat_get_executable` [@ANCHOR: COMM_db_table_stat_get_executable]
-
-`DatabaseTableStat._get_executable(self, cmd_name)` resolves the full path of a command-line tool for the vacuum action. It calls `zero_sudo.security.utils._ensure_executable(cmd_name, svc_xml_id="database_management.user_database_management_service", pkg_name=...)`. The package name is `postgresql-client` when `cmd_name` is `vacuumdb`, otherwise the command name itself. The helper uses the binary found on `PATH` or, if none, asks `binary_downloader` to install it as the module's service account. Returns the path as a string; errors from the helper (the binary cannot be found or installed) propagate to the caller. No `.sudo()` is used. Test: `test_01_vacuum_analyze` patches it.
-
 ### `COMM_db_slow_queries` [@ANCHOR: COMM_db_slow_queries]
 
 The model `database.query.stat`, the slow-query list (APM). Read-only, backed by the view of `COMM_db_query_stat_init` over `pg_stat_statements` for the current database; global across companies. Default order `total_time desc`.
@@ -121,19 +117,19 @@ Without the extension the view holds one placeholder row whose `query` explains 
 
 ### `COMM_db_install_extension` [@ANCHOR: COMM_db_install_extension]
 
-`DatabaseQueryStat.action_install_extension(self)` (`@public_rpc`), the "Install pg_stat_statements" button. Executes `CREATE EXTENSION IF NOT EXISTS pg_stat_statements` with the caller's cursor, then calls `init()` again to rebuild the view. **Returns** a client action showing the notification "Installation Attempted" asking the user to refresh. **Errors:** any exception is logged and re-raised as `UserError` with three numbered steps (set `shared_preload_libraries = 'pg_stat_statements'`, restart PostgreSQL, make sure the database user may `CREATE EXTENSION`) and the technical detail. It cannot make PostgreSQL preload the library: that needs a server restart outside this module. Idempotent. Test: `test_05_action_install_extension_happy_path`.
+`DatabaseQueryStat.action_install_extension(self)`, the "Install pg_stat_statements" button. Executes `CREATE EXTENSION IF NOT EXISTS pg_stat_statements` with the caller's cursor, then calls `init()` again to rebuild the view. **Returns** a client action showing the notification "Installation Attempted" asking the user to refresh. **Errors:** any exception is logged and re-raised as `UserError` with three numbered steps (set `shared_preload_libraries = 'pg_stat_statements'`, restart PostgreSQL, make sure the database user may `CREATE EXTENSION`) and the technical detail. It cannot make PostgreSQL preload the library: that needs a server restart outside this module. Idempotent. Test: `test_05_action_install_extension_happy_path`.
 
 ### `COMM_db_reset_stats` [@ANCHOR: COMM_db_reset_stats]
 
-`DatabaseQueryStat.action_reset_stats(self)` (`@api.private`), clears the recorded query statistics. It switches to the `database_management.user_database_management_service` environment and runs `SELECT pg_stat_statements_reset()` on that cursor. **Returns** a "Stats Reset" notification action. **Errors:** any exception is logged and raised as `UserError("Could not reset statistics: ...")`, for example when the extension is missing. The reset is global to the server's statistics (not only this database's rows) and cannot be undone. Test: `test_06_query_stats_ops`.
+`DatabaseQueryStat.action_reset_stats(self)` (`@api.private`), clears the recorded query statistics. It checks the Database Manager group (`_dba_cursor`) and uses the caller's cursor. **Returns** a "Stats Reset" notification action. **Errors:** any exception is logged and raised as `UserError("Could not reset statistics: ...")`, for example when the extension is missing. The reset is global to the server's statistics (not only this database's rows) and cannot be undone. Test: `test_06_query_stats_ops`.
 
 ### `COMM_db_explain_query` [@ANCHOR: COMM_db_explain_query]
 
-`DatabaseQueryStat.action_explain_query(self)` (`@public_rpc`), the Explain button on one slow-query row (`ensure_one`). It strips the stored query text and refuses anything that does not start with `SELECT` or `WITH` (case-insensitive), so a data-changing statement is never run. It then calls `SELECT dba_explain_query(%s)` as the module service account with the text as a bound parameter. The SQL function turns on read-only transactions before executing `EXPLAIN (ANALYZE, BUFFERS)`, so the query is really executed once but cannot write. The plan is stored in a new `pg.explain.wizard` record and the method returns an `ir.actions.act_window` opening it as a dialog titled "Query Explain Plan". **Errors:** every failure (including the refusal) is logged and raised as `UserError("Could not generate explain plan: ...")`. The query can be expensive. Tests: `test_07_explain_query_security`, `test_tdd_db_stats_transaction`, `test_tdd_db_stats_semicolon`.
+`DatabaseQueryStat.action_explain_query(self)`, the Explain button on one slow-query row (`ensure_one`). It strips the stored query text and refuses anything that does not start with `SELECT` or `WITH` (case-insensitive), so a data-changing statement is never run. It then calls `SELECT dba_explain_query(%s)` on the caller's cursor with the text as a bound parameter. The SQL function turns on read-only transactions before executing `EXPLAIN (ANALYZE, BUFFERS)`, so the query is really executed once but cannot write. The plan is stored in a new `pg.explain.wizard` record and the method returns an `ir.actions.act_window` opening it as a dialog titled "Query Explain Plan". **Errors:** every failure (including the refusal) is logged and raised as `UserError("Could not generate explain plan: ...")`. The query can be expensive. Tests: `test_07_explain_query_security`, `test_tdd_db_stats_transaction`, `test_tdd_db_stats_semicolon`.
 
 ### `COMM_pg_explain_wizard_close` [@ANCHOR: COMM_pg_explain_wizard_close]
 
-`PgExplainWizard.action_close(self)` (`@public_rpc`) on the transient model `pg.explain.wizard`, which shows a query and its plan (read-only fields `query` and `explain_plan`, both Text, created by `COMM_db_explain_query`). The method takes no arguments and returns `{"type": "ir.actions.act_window_close"}`, which closes the dialog and returns the user to the list. No side effects; the wizard record is discarded later by Odoo's transient-model vacuum. Access rows give the Database Manager group full rights on the wizard. Test: `test_07b_explain_wizard_close`.
+`PgExplainWizard.action_close(self)` on the transient model `pg.explain.wizard`, which shows a query and its plan (read-only fields `query` and `explain_plan`, both Text, created by `COMM_db_explain_query`). The method takes no arguments and returns `{"type": "ir.actions.act_window_close"}`, which closes the dialog and returns the user to the list. No side effects; the wizard record is discarded later by Odoo's transient-model vacuum. Access rows give the Database Manager group full rights on the wizard. Test: `test_07b_explain_wizard_close`.
 
 ### `COMM_db_index_advisor` [@ANCHOR: COMM_db_index_advisor]
 
@@ -155,14 +151,13 @@ Access: Database Manager group, read only. Tests: `test_04_views` and `COMM_test
 
 ### `COMM_vacuum_analyze` [@ANCHOR: COMM_vacuum_analyze]
 
-`DatabaseTableStat.action_vacuum_analyze(self)` (`@public_rpc`), the "Vacuum Analyze" button on the table-statistics list. It runs `vacuumdb -z -t <table> ... <dbname>` once for all selected rows that have a `table_name`, in a subprocess so the vacuum is outside the ORM transaction (a vacuum cannot run inside one).
+`DatabaseTableStat.action_vacuum_analyze(self)`, the "Vacuum Analyze" button on the table-statistics list. It runs `VACUUM (ANALYZE) <table>` for each selected row that has a `table_name`, on a connection of its own taken out of transaction mode (a vacuum cannot run inside a transaction block). It uses Odoo's own database connection: no `vacuumdb` binary, no password, no `PG*` environment.
 
 | Input | Detail |
 |---|---|
 | `self` | One or more `database.table.stat` records; rows without a table name are ignored. |
-| environment | Built minimally (ADR 0044): `PATH`, `PGPORT` (default 5432), `PGUSER` (default `odoo`) and `PGHOST` only if set. No password is passed: with `PGHOST` unset `vacuumdb` uses the local socket and peer authentication. |
 
-**Returns:** `True` (also when nothing was selected). **Errors:** `UserError` with the stderr text when `vacuumdb` exits non-zero, "timed out" after 600 seconds, or on `OSError`. **Safety:** `shell=False`, table names go as separate argv items, the binary comes from `COMM_db_table_stat_get_executable`. Blocking for up to ten minutes, so it holds a web worker. Idempotent and safe to repeat. Tests: `test_01_vacuum_analyze`, `test_01a_vacuum_uses_the_local_socket_and_never_a_password`, `test_01b_vacuum_analyze_failures`.
+**Returns:** `True` (also when nothing was selected). **Errors:** `UserError` with the database message when a statement fails (for example the role does not own the table). **Safety:** table names are quoted with `psycopg2.sql.Identifier`. Idempotent and safe to repeat. Tests: `test_01_vacuum_analyze`, `test_01c_vacuum_analyze_failure_is_a_user_error`.
 
 ### `COMM_db_active_sessions` [@ANCHOR: COMM_db_active_sessions]
 
@@ -184,20 +179,21 @@ The Odoo session itself is excluded. Its button `action_terminate_backend` is `C
 
 ### `COMM_db_terminate_backend` [@ANCHOR: COMM_db_terminate_backend]
 
-`DatabaseActivity.action_terminate_backend(self)` (`@public_rpc`), the "Terminate Session" button. It collects the `pid` of every selected row, switches to the `user_database_management_service` environment and runs one statement, `SELECT pg_terminate_backend(pid) FROM unnest(%s) AS pid`, with the pid list as a bound array (one round trip for any number of sessions). **Returns** `True`, also when the list is empty. Errors from the database propagate. The service account is a PostgreSQL role with enough privilege to signal the target backends; a pid that no longer exists or belongs to a superuser is simply not terminated (`pg_terminate_backend` returns false and the result is not inspected). A terminated client loses its transaction. Not undoable. Tests: `test_03_terminate_backend`.
+`DatabaseActivity.action_terminate_backend(self)`, the "Terminate Session" button. It collects the `pid` of every selected row, checks the Database Manager group (`_dba_cursor`) and, on the caller's cursor, runs one statement, `SELECT pg_terminate_backend(pid) FROM unnest(%s) AS pid`, with the pid list as a bound array (one round trip for any number of sessions). **Returns** `True`, also when the list is empty. Errors from the database propagate. The statement runs with the PostgreSQL rights of Odoo's database role. A terminated client loses its transaction. Not undoable. Tests: `test_03_terminate_backend`.
 
 ### `COMM_pg_optimize_wizard` [@ANCHOR: COMM_pg_optimize_wizard]
 
-`PgOptimizeWizard.action_apply_optimizations(self)` (`@public_rpc`) on the transient model `pg.optimize.wizard`, which computes PostgreSQL tuning values from the hardware and writes them with `ALTER SYSTEM`.
+`PgOptimizeWizard.action_apply_optimizations(self)` on the transient model `pg.optimize.wizard`, which computes PostgreSQL tuning values from the hardware and writes them with `ALTER SYSTEM` when the database role may, and otherwise shows the SQL.
 
 | Field | Type | Meaning |
 |---|---|---|
-| `ram_gb` | Integer | Server RAM in GB, default 8, must be above 0. |
-| `cpu_cores` | Integer | Cores, default 4, above 0. |
+| `ram_gb` | Integer | Server RAM in GB, above 0. Pre-filled from `/proc/meminfo` when PostgreSQL runs on the same machine as Odoo (Unix socket or loopback connection); otherwise a placeholder of 8 that the administrator replaces (see `hardware_note`). |
+| `cpu_cores` | Integer | Cores, above 0. Pre-filled from `os.cpu_count()` in the same case; otherwise a placeholder of 4. |
 | `storage_type` | Selection | `ssd` (default) or `hdd`. |
-| `max_connections` | Integer | Default 200, above 0. |
+| `max_connections` | Integer | Above 0. Pre-filled with the server's current `max_connections`. |
+| `state`, `manual_sql`, `manual_conf` | Selection, Text, Text | `manual` once the wizard has shown SQL instead of applying. |
 
-**Formulas:** `shared_buffers` 25% of RAM; `effective_cache_size` 75%; `maintenance_work_mem` 5% capped at 1024 MB; `work_mem` = 25% of RAM / `max_connections`, at least 4 MB; `random_page_cost` 1.1 (ssd) or 4.0; `max_worker_processes` and `max_parallel_workers` = cores; `max_parallel_workers_per_gather` = max(2, cores/2). **Behaviour:** values go through `psycopg2.sql` (`Identifier` and `Literal`) on a separate registry cursor, followed by `pg_reload_conf()`. **Returns** a sticky warning notification that `shared_buffers` and `max_connections` need a PostgreSQL restart. **Errors:** `UserError` for a non-positive input. Writes `postgresql.auto.conf`, a persistent server-wide change; the database user must be a superuser. Tests: `test_01_optimization_wizard`, `test_01b_optimization_wizard_errors`.
+**Formulas:** `shared_buffers` 25% of RAM; `effective_cache_size` 75%; `maintenance_work_mem` 5% capped at 1024 MB; `work_mem` = 25% of RAM / `max_connections`, at least 4 MB; `random_page_cost` 1.1 (ssd) or 4.0; `max_worker_processes` and `max_parallel_workers` = cores; `max_parallel_workers_per_gather` = max(2, cores/2). **Behaviour:** values go through `psycopg2.sql` (`Identifier` and `Literal`) on a separate registry cursor, followed by `pg_reload_conf()`. Before writing, it asks PostgreSQL whether the role may `ALTER SYSTEM` each parameter (`has_parameter_privilege` on PostgreSQL 15 and later, `rolsuper` before) and may call `pg_reload_conf()`. **Returns** a sticky warning notification that `shared_buffers` and `max_connections` need a PostgreSQL restart, or, for every setting the role may not change, re-opens the wizard in the `manual` state with the exact `ALTER SYSTEM SET ...;` statements and the same values as `postgresql.conf` lines (the settings it could change are applied). **Errors:** `UserError` for a non-positive input. Writes `postgresql.auto.conf`, a persistent server-wide change; no superuser is needed, but without the right the wizard only shows the SQL. Tests: `test_01_optimization_wizard`, `test_01b_optimization_wizard_errors`.
 
 ### `COMM_db_settings_audit` [@ANCHOR: COMM_db_settings_audit]
 
@@ -223,37 +219,59 @@ It lets an administrator audit values before and after running the optimization 
 
 Test id for the PostgreSQL configuration views. `test_03_views` in `tests/test_pg_config.py` calls `get_view` for the `database.pg.setting` list (expects the field `setting`), the `pg.optimize.wizard` form (`ram_gb`) and the `pg.ha.wizard` form (`primary_ip`), proving they compile. The settings list and the two wizard forms in `views/pg_config_views.xml` cite this anchor as their audit-ignore reason. The same test also cites `COMM_db_settings_audit` and `COMM_db_pg_setting_init`. Failure means a view or a field name changed.
 
+### `COMM_pg_optimize_wizard_server_is_local` [@ANCHOR: COMM_pg_optimize_wizard_server_is_local]
+
+`PgOptimizeWizard._server_is_local(self)` is true when PostgreSQL runs on the Odoo machine: `inet_server_addr()` is NULL (Unix socket) or a loopback address. It is the only test of whether the RAM and cores of this machine describe the database server. Tests: `test_01e_optimization_wizard_reads_hardware_of_a_local_server`, `test_01f_optimization_wizard_asks_for_the_hardware_of_a_remote_server`.
+
+### `COMM_pg_optimize_wizard_hardware` [@ANCHOR: COMM_pg_optimize_wizard_hardware]
+
+`PgOptimizeWizard._hardware(self)` returns `(ram_gb, cpu_cores, note)`: the RAM (from `/proc/meminfo`) and `os.cpu_count()` of this machine when `_server_is_local`, else the placeholders 8 and 4 with a note asking for the real values. It fills the form defaults. Tests: `test_01e_optimization_wizard_reads_hardware_of_a_local_server`, `test_01f_optimization_wizard_asks_for_the_hardware_of_a_remote_server`.
+
+### `COMM_pg_optimize_wizard_default_max_connections` [@ANCHOR: COMM_pg_optimize_wizard_default_max_connections]
+
+`PgOptimizeWizard._default_max_connections(self)` returns the server's current `max_connections` as the form default. Test: `test_01e_optimization_wizard_reads_hardware_of_a_local_server`.
+
+### `COMM_pg_optimize_wizard_compute_settings` [@ANCHOR: COMM_pg_optimize_wizard_compute_settings]
+
+`PgOptimizeWizard._compute_settings(self)` returns the nine setting names with their values (text) for the entered hardware, by the formulas under `COMM_pg_optimize_wizard`. No side effects. Tests: `test_01_optimization_wizard`, `test_01c_optimization_wizard_without_rights_shows_the_sql`.
+
+### `COMM_pg_optimize_wizard_can_alter_system` [@ANCHOR: COMM_pg_optimize_wizard_can_alter_system]
+
+`PgOptimizeWizard._can_alter_system(self, param)` asks PostgreSQL whether the database role may run `ALTER SYSTEM SET` for `param`: `has_parameter_privilege(..., 'ALTER SYSTEM')` on PostgreSQL 15 and later, `rolsuper` before. Tests: `test_01c_optimization_wizard_without_rights_shows_the_sql`, `test_01d_optimization_wizard_applies_what_the_role_may_and_shows_the_rest`.
+
+### `COMM_pg_optimize_wizard_can_reload` [@ANCHOR: COMM_pg_optimize_wizard_can_reload]
+
+`PgOptimizeWizard._can_reload(self)` asks PostgreSQL whether the role may execute `pg_reload_conf()`. Tests: `test_01c_optimization_wizard_without_rights_shows_the_sql`, `test_01d_optimization_wizard_applies_what_the_role_may_and_shows_the_rest`.
+
 ### `COMM_pg_ha_wizard` [@ANCHOR: COMM_pg_ha_wizard]
 
-`PgHaWizard.action_generate(self)` (`@public_rpc`) on the transient model `pg.ha.wizard`, the High Availability orchestrator. It only produces text for the operator to copy; it deploys nothing.
+`PgHaWizard.action_generate(self)` on the transient model `pg.ha.wizard`, the High Availability orchestrator. It only produces text for the operator to copy; it deploys nothing. Every generated login method is `scram-sha-256` (initdb `auth-host` and `auth-local`, `pg_hba`, PgBouncer `auth_type`), valid for every PostgreSQL version Odoo supports; the local socket uses `trust` only when the administrator ticks `local_trust`. The superuser and the replication role have different passwords.
 
 | Field | Type | Meaning |
 |---|---|---|
-| `cluster_name` | Char | Patroni scope, default `hams_cluster`. |
+| `cluster_name` | Char | Patroni scope, default `pg_cluster`. |
 | `primary_ip`, `secondary_ip` | Char | Node addresses, defaults 10.0.0.1 and 10.0.0.2. |
 | `etcd_hosts` | Char | Comma-separated `host:port`, default `etcd:2379`. |
 | `replication_user`, `superuser_user` | Char | Defaults `replicator`, `postgres`. |
-| `replication_pass` | Char | Default `secrets.token_urlsafe(24)`; also used for the superuser entry. |
+| `replication_pass` | Char | Default `secrets.token_urlsafe(24)`; the password of the replication role only. |
+| `superuser_pass` | Char | Default `secrets.token_urlsafe(24)`, separate from `replication_pass` (the wizard refuses equal values). |
+| `local_trust` | Boolean | Default off. Off: initdb and `pg_hba` use `scram-sha-256` for the local socket as well. On: `trust` for the local socket only; network logins stay `scram-sha-256`. |
 | `state` | Selection | `input` then `generated`. |
 | `patroni_primary`, `patroni_secondary`, `pgbouncer_ini` | Text | Outputs, read-only. |
 
-**Steps:** `_validate_inputs()` (`COMM_pg_ha_wizard_validate_inputs`), then `_get_executable` for `patroni`, `pgbouncer` and `etcd`, then it fills the three outputs (node1 includes an `initdb` bootstrap section; PgBouncer listens on 6432 in transaction pool mode) and sets `state = generated`. **Returns** an `ir.actions.act_window` reopening the wizard. **Errors:** `UserError` from validation or a missing binary. The outputs contain the replication password in clear text, so they are shown only to Database Managers. Tests: `test_02_ha_wizard`, `test_02a_ha_wizard_password_not_predictable`, the `test_tdd_pg_config_yaml_injection*` set.
+**Steps:** `_validate_inputs()` (`COMM_pg_ha_wizard_validate_inputs`), then it fills the three outputs (node1 includes an `initdb` bootstrap section; PgBouncer listens on 6432 in transaction pool mode) and sets `state = generated`. **Returns** an `ir.actions.act_window` reopening the wizard. **Errors:** `UserError` from validation. The outputs contain the replication password in clear text, so they are shown only to Database Managers. Tests: `test_02_ha_wizard`, `test_02a_ha_wizard_password_not_predictable`, the `test_tdd_pg_config_yaml_injection*` set.
 
 ### `COMM_pg_ha_wizard_validate_inputs` [@ANCHOR: COMM_pg_ha_wizard_validate_inputs]
 
-`PgHaWizard._validate_inputs(self)`, called first by `COMM_pg_ha_wizard`. It raises `UserError` unless: the primary and secondary IPs parse with `ipaddress.ip_address`; the replication password has at least 8 characters and is free of YAML-breaking content (control characters, `:` followed by whitespace or the end, whitespace followed by `#`, trailing whitespace, or a leading character from `` `@%&*!|>'",[{]}# ``); `cluster_name`, `superuser_user` and `replication_user` match `^[a-zA-Z0-9_]+\Z` (so a trailing newline is refused); and `etcd_hosts` is comma-separated `host:port` pairs matching `^[a-zA-Z0-9_.-]+:[0-9]+(,...)*\Z`. The checks exist because these values are put unescaped into generated YAML. Returns nothing; no side effects. Tests: `test_02d_ha_wizard_validation_errors`, `test_tdd_pg_config_*` including the trailing-newline and password cases.
-
-### `COMM_pg_ha_wizard_get_executable` [@ANCHOR: COMM_pg_ha_wizard_get_executable]
-
-`PgHaWizard._get_executable(self, cmd_name)` resolves the full path of `patroni`, `pgbouncer` or `etcd` for the High Availability wizard. It calls `zero_sudo.security.utils._ensure_executable(cmd_name, svc_xml_id="database_management.user_database_management_service", pkg_name=...)` where the package name is the command name. A binary found on `PATH` is used; otherwise `binary_downloader` is asked to install it, as the service account (the test `test_02c_etcd_auto_download` covers etcd). Returns the path string. Errors from the helper propagate, so generating the configuration fails when a tool is neither present nor installable. The wizard only checks presence; it does not run these tools. Tests: `test_02c_etcd_auto_download`, `test_02b_ha_wizard_missing_binaries`.
+`PgHaWizard._validate_inputs(self)`, called first by `COMM_pg_ha_wizard`. It raises `UserError` unless: the primary and secondary IPs parse with `ipaddress.ip_address`; the replication and superuser passwords differ, each has at least 8 characters and is free of YAML-breaking content (control characters, `:` followed by whitespace or the end, whitespace followed by `#`, trailing whitespace, or a leading character from `` `@%&*!|>'",[{]}# ``); `cluster_name`, `superuser_user` and `replication_user` match `^[a-zA-Z0-9_]+\Z` (so a trailing newline is refused); and `etcd_hosts` is comma-separated `host:port` pairs matching `^[a-zA-Z0-9_.-]+:[0-9]+(,...)*\Z`. The checks exist because these values are put unescaped into generated YAML. Returns nothing; no side effects. Tests: `test_02d_ha_wizard_validation_errors`, `test_tdd_pg_config_*` including the trailing-newline and password cases.
 
 ### `COMM_bloat_alert_synergy` [@ANCHOR: COMM_bloat_alert_synergy]
 
-`DatabaseTableStat.cron_check_bloat(self)` (`@api.private`, `@api.model`), run once a day by the cron "DBA: Check Autovacuum Bloat" as the service account. It searches `database.table.stat` for tables with `dead_percent > 20` and `dead_tuples > 10000` (at most 1000 rows). If any exist it opens one incident through `pager.incident.report_incident` (the project's own `pager_duty` module) with source "DBA Autovacuum Monitor", severity `medium` and a description listing each table with its dead percentage and asking for a manual Vacuum Analyze. **Returns** nothing. **Errors:** `AccessError` and `UserError` from the pager service are logged as warnings and swallowed, so a misconfigured pager never fails the cron. Elevation uses `_get_service_env("pager_duty.user_pager_service_internal")`. Repeated runs open a new incident each day while the bloat persists. Tests: `test_02b_bloat_alert_synergy` and `COMM_test_dba_cron`.
+`DatabaseTableStat.cron_check_bloat(self)` (`@api.private`, `@api.model`), run once a day by the cron "DBA: Check Autovacuum Bloat". It searches `database.table.stat` for tables with `dead_percent > 20` and `dead_tuples > 10000` (at most 1000 rows). If any exist it opens one incident through `pager.incident.report_incident` (the project's own `pager_duty` module) with source "DBA Autovacuum Monitor", severity `medium` and a description listing each table with its dead percentage and asking for a manual Vacuum Analyze. **Returns** nothing. **Errors:** `AccessError` and `UserError` from the pager service are logged as warnings and swallowed, so a misconfigured pager never fails the cron. Where the optional `zero_sudo` module exists, the incident is opened through its `pager_duty` service account; otherwise through the current environment. Repeated runs open a new incident each day while the bloat persists. The incident is opened only when a `pager.incident` model exists (the optional `pager_duty` module, which is no longer a dependency); otherwise the same description is logged as a warning, which is the alert. Test: `test_02c_bloat_without_a_pager_module_is_logged_not_reported`, `test_02d_pager_env_is_none_when_no_incident_model_exists`. Tests: `test_02b_bloat_alert_synergy` and `COMM_test_dba_cron`.
 
 ### `COMM_test_dba_cron` [@ANCHOR: COMM_test_dba_cron]
 
-Test id for the scheduled bloat check and the stat models. `test_02_bloat_cron` patches `_get_service_env` with a mock and triggers the cron record `database_management.cron_check_bloat` (job "DBA: Check Autovacuum Bloat", model `database.table.stat`, run as `user_database_management_service`, daily, code `model.cron_check_bloat()`, with the manager group named on the job so Odoo allows the action). The same anchor is cited by `data/cron.xml` as the audit-ignore justification and on the replication and index-advisor models. Failure means the cron record or `cron_check_bloat` no longer runs. See `COMM_bloat_alert_synergy`.
+Test id for the scheduled bloat check and the stat models. `test_02_bloat_cron` checks the job runs as the superuser (no service account) and triggers the cron record `database_management.cron_check_bloat` (job "DBA: Check Autovacuum Bloat", model `database.table.stat`, run as `user_database_management_service`, daily, code `model.cron_check_bloat()`, with the manager group named on the job so Odoo allows the action). The same anchor is cited by `data/cron.xml` as the audit-ignore justification and on the replication and index-advisor models. Failure means the cron record or `cron_check_bloat` no longer runs. See `COMM_bloat_alert_synergy`.
 
 ### `COMM_test_dba_view` [@ANCHOR: COMM_test_dba_view]
 
@@ -273,6 +291,14 @@ The model `database.table.stat` (`models/db_stats.py`), the table-statistics mod
 
 **Security:** only `group_database_management_manager` holds an access row, read-only (`perm_write`, `perm_create` and `perm_unlink` are 0); every other persona, including portal and public, gets `AccessError`. **Methods:** `action_vacuum_analyze` and `cron_check_bloat`. **Tests:** `test_01_security` in `tests/test_db_security.py` and `COMM_test_dba_view`.
 
+### `COMM_bloat_alert_pager_env` [@ANCHOR: COMM_bloat_alert_pager_env]
+
+`DatabaseTableStat._pager_env(self)` returns the environment to open the bloat incident with, or `None` when no `pager.incident` model is installed (then `cron_check_bloat` only logs). Where `zero_sudo` is installed it returns the `pager_duty` service account's environment, otherwise the current one. Tests: `test_02c_bloat_without_a_pager_module_is_logged_not_reported`, `test_02d_pager_env_is_none_when_no_incident_model_exists`.
+
+### `COMM_db_dba_cursor` [@ANCHOR: COMM_db_dba_cursor]
+
+`_dba_cursor(model)` (module function) is the one gate of the actions that change server state (`action_terminate_backend`, `action_reset_stats`, `action_explain_query`). It raises `AccessError` unless the caller is in `group_database_management_manager` (or the environment is the superuser), and returns the caller's cursor. It replaces the service-account environment of earlier versions. Test: `test_04_privileged_actions_need_the_database_manager_group`.
+
 ### `COMM_db_doc_injection` [@ANCHOR: COMM_db_doc_injection]
 
-Documentation bootstrap. `__manifest__.py` lists `knowledge_docs` with one entry, "Database Management Guide" (`data/documentation.html`, icon, category `workspace`). When the Knowledge module is installed, `zero_sudo`'s knowledge-doc bootstrap reads that key and creates or updates the article, so this module has no code of its own for it and uses no elevated privilege. The HTML file itself carries the other anchors of the module as comments, one section per feature (bloat alerts, vacuum, index advisor, index stats, slow queries and explain, active sessions, replication, tuning, high availability). Test: `test_08_doc_injection`, which only checks that the file opens (to-do: assert the article exists once Knowledge is present).
+Documentation bootstrap. `__manifest__.py` lists `knowledge_docs` with one entry, "Database Management Guide" (`data/documentation.html`, icon, category `workspace`). When the Knowledge module is installed, a loader such as hams.com's `zero_sudo` knowledge-doc bootstrap reads that key (stock Odoo ignores it) and creates or updates the article, so this module has no code of its own for it and uses no elevated privilege. The HTML file itself carries the other anchors of the module as comments, one section per feature (bloat alerts, vacuum, index advisor, index stats, slow queries and explain, active sessions, replication, tuning, high availability). Test: `test_08_doc_injection`, which only checks that the file opens (to-do: assert the article exists once Knowledge is present).

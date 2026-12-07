@@ -3,13 +3,11 @@ name: Python Dependency Audit
 on:
   push:
     paths:
-      - 'requirements.txt'
       - 'daemons/cloudflared/component-tests/requirements.txt'
       - 'daemons/bench_mcp/glasgow/requirements.txt'
       - '.github/workflows/pip-audit.yml'
   pull_request:
     paths:
-      - 'requirements.txt'
       - 'daemons/cloudflared/component-tests/requirements.txt'
       - 'daemons/bench_mcp/glasgow/requirements.txt'
       - '.github/workflows/pip-audit.yml'
@@ -36,14 +34,14 @@ on:
 # need a cross-repo checkout (a second private repo under the same owner
 # needs a PAT/deploy-key secret beyond the default repo-scoped
 # GITHUB_TOKEN -- Bruce's call, not a code change). A direct pip-audit
-# invocation against this repo's own single root requirements.txt needs
+# invocation against this repo's own requirements files needs
 # neither and closes what CI was actually missing for this repo.
 # hams_com's own two requirements.txt files got the equivalent workflow
 # there instead (hams_com/.github/workflows/pip-audit.yml) -- same
 # pattern, same reasoning, opposite side of the symlink.
 #
 # Real gap found and closed 2026-09-03: this workflow only ever scanned
-# the root requirements.txt -- daemons/cloudflared/component-tests/
+# the root requirements.txt (removed 2026-12-06: its one pin, google-antigravity, was imported nowhere) -- daemons/cloudflared/component-tests/
 # requirements.txt (a real, separate pinned dependency set: cloudflare,
 # pytest, websockets, etc.) existed in this repo the whole time and was
 # never covered by anything automated, the same shape of gap this whole
@@ -61,7 +59,6 @@ jobs:
       fail-fast: false
       matrix:
         requirements_file:
-          - requirements.txt
           - daemons/cloudflared/component-tests/requirements.txt
           - daemons/bench_mcp/glasgow/requirements.txt
     runs-on: ubuntu-latest

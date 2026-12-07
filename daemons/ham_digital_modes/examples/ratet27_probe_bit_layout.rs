@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: LGPL-3.0-or-later
+// SPDX-License-Identifier: AGPL-3.0-or-later
 //! Bit-flip probe of the chip's real RATET(27) data-bit layout, using the chip's *decode* direction as an
 //! oracle. For a real captured base frame, flips each of the 88 data bits (12 in each of `u0..u3`, 11 in each
 //! of `u4..u6`, 7 in `u7`), re-encodes the FEC (`golay_encode`, `hamming_encode_chip`, `u7` raw), sends the

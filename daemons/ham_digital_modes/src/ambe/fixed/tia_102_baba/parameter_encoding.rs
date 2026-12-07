@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: LGPL-3.0-or-later
+// SPDX-License-Identifier: AGPL-3.0-or-later
 //! Fixed-point fundamental-frequency dequantization and voicing-decision decoding -- the decoder's
 //! own first stage (`tia_102_baba::decode`'s step 6), matching
 //! [`crate::ambe::float::tia_102_baba::parameter_encoding`]'s own real-numbered functions bit for bit

@@ -1,0 +1,27 @@
+#!/bin/sh /etc/rc.common
+# SPDX-License-Identifier: GPL-2.0-or-later
+# Part 97: loads the nftables table hams_boundary (no encrypted traffic toward RF, each new flow logged "hams-station-id " for hams-node-station-id).
+# The file is ham_tls/ham_boundary.py's render_ruleset({"log_backend": "syslog"}), the image having no nfnetlink_log; a test keeps them equal.
+START=20
+STOP=90
+RULES=${HAMS_NODE_BOUNDARY_RULES:-/etc/hams-node/boundary.nft}
+
+start() {
+	nft delete table inet hams_boundary 2>/dev/null
+	nft -f "$RULES" || return 1
+	# every radio hams-node-fw knows (a member's rf_iface list, found by hams-node-rf) joins the set of RF interfaces the rules apply to
+	# (and the RF packet inspector's set, when hams-node-inspect is installed: the two sets always hold the same radios)
+	for i in $(uci -q get hams_node_fw.main.rf_iface 2>/dev/null); do
+		nft add element inet hams_boundary rf_ifaces "{ \"$i\" }"
+		nft add element inet hams_inspect rf_ifaces "{ \"$i\" }" 2>/dev/null
+	done
+	# the node's own /60: traffic from it toward RF is held to the allow-list (AREDN's own mesh traffic is not)
+	p=$(uci -q get hams_node.main.prefix60 2>/dev/null)
+	[ -z "$p" ] || nft add element inet hams_boundary ham_src "{ $p }" || return 1
+	return 0
+}
+
+stop() {
+	nft delete table inet hams_boundary 2>/dev/null
+	return 0
+}

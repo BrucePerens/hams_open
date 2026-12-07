@@ -1,5 +1,5 @@
 // Copyright © Bruce Perens K6BP.
-// SPDX-License-Identifier: LGPL-3.0-or-later
+// SPDX-License-Identifier: AGPL-3.0-or-later
 #![allow(dead_code)]
 
 //! WSPR (Weak Signal Propagation Reporter, K1JT) message encode and
@@ -404,7 +404,10 @@ pub fn wspr_encode_symbols(
 /// what "continuous-phase" FSK means, and what keeps WSPR's own
 /// emission narrow and clean rather than clicking at every tone change).
 // [@ANCHOR: wspr_modulate]
-pub fn wspr_modulate(symbols: &[u8], base_hz: f64, sample_rate: u32) -> Vec<i16> {
+pub fn wspr_modulate(symbols: &[u8], base_hz: f64, sample_rate: u32) -> Option<Vec<i16>> {
+    if !(8_000..=200_000).contains(&sample_rate) {
+        return None;
+    }
     let samples_per_symbol = (sample_rate as f64 / WSPR_SYMBOL_RATE_HZ).round() as usize;
     let mut out = Vec::with_capacity(symbols.len() * samples_per_symbol);
     let mut phase = 0.0f64;
@@ -424,7 +427,7 @@ pub fn wspr_modulate(symbols: &[u8], base_hz: f64, sample_rate: u32) -> Vec<i16>
             }
         }
     }
-    out
+    Some(out)
 }
 
 /// High-level: message fields in, PCM audio out. `None` if the message
@@ -437,7 +440,7 @@ pub fn wspr_encode_audio(
     sample_rate: u32,
 ) -> Option<Vec<i16>> {
     let symbols = wspr_encode_symbols(callsign, grid4, power_dbm)?;
-    Some(wspr_modulate(&symbols, base_hz, sample_rate))
+    wspr_modulate(&symbols, base_hz, sample_rate)
 }
 
 /// Wraps mono 16-bit PCM samples in a standard 44-byte-header WAV file
@@ -599,6 +602,18 @@ pub fn wspr_encode_wav_bytes_with_noise(
 
 #[cfg(test)]
 mod tests {
+
+    // Tests [@ANCHOR: wspr_modulate]
+    #[test]
+    fn wspr_modulation_rejects_out_of_range_sample_rates() {
+        for rate in [0, 1, 7_999, 200_001, u32::MAX] {
+            assert!(
+                wspr_modulate(&[0, 1, 2, 3], 1500.0, rate).is_none(),
+                "rate {rate}"
+            );
+        }
+        assert!(wspr_modulate(&[0, 1, 2, 3], 1500.0, 12_000).is_some());
+    }
     // Tests [@ANCHOR: wspr_split_mix64_struct]
     use super::*;
 
@@ -896,7 +911,7 @@ mod tests {
     fn wav_fixture_round_trips_to_the_exact_same_pcm_samples_modulate_produced() {
         let symbols = wspr_encode_symbols("K6BP", "CM87", 30).unwrap();
         let sample_rate = 12000u32;
-        let expected_samples = wspr_modulate(&symbols, 1500.0, sample_rate);
+        let expected_samples = wspr_modulate(&symbols, 1500.0, sample_rate).unwrap();
 
         let wav_bytes = wspr_encode_wav_bytes("K6BP", "CM87", 30, 1500.0, sample_rate)
             .expect("K6BP/CM87/30 is a valid Type 1 message");
@@ -997,7 +1012,7 @@ mod tests {
     // Tests [@ANCHOR: SplitMix64::next_gaussian]
     fn add_awgn_is_deterministic_given_the_same_seed() {
         let symbols = wspr_encode_symbols("K6BP", "CM87", 30).unwrap();
-        let clean = wspr_modulate(&symbols, 1500.0, 12000);
+        let clean = wspr_modulate(&symbols, 1500.0, 12000).unwrap();
         let noisy1 = add_awgn(&clean, -20.0, 42);
         let noisy2 = add_awgn(&clean, -20.0, 42);
         assert_eq!(
@@ -1009,7 +1024,7 @@ mod tests {
     #[test]
     fn add_awgn_different_seeds_produce_different_noise() {
         let symbols = wspr_encode_symbols("K6BP", "CM87", 30).unwrap();
-        let clean = wspr_modulate(&symbols, 1500.0, 12000);
+        let clean = wspr_modulate(&symbols, 1500.0, 12000).unwrap();
         let noisy_a = add_awgn(&clean, -20.0, 1);
         let noisy_b = add_awgn(&clean, -20.0, 2);
         assert_ne!(
@@ -1027,7 +1042,7 @@ mod tests {
         // different SNR targets and asserts the direction, not an exact
         // value (the exact noise realization is seed-dependent by design).
         let symbols = wspr_encode_symbols("K6BP", "CM87", 30).unwrap();
-        let clean = wspr_modulate(&symbols, 1500.0, 12000);
+        let clean = wspr_modulate(&symbols, 1500.0, 12000).unwrap();
 
         let mean_abs_deviation = |noisy: &[i16]| -> f64 {
             clean
@@ -1082,7 +1097,7 @@ mod tests {
     fn modulate_produces_the_documented_audio_length_and_stays_in_range() {
         let symbols = wspr_encode_symbols("K6BP", "CM87", 30).unwrap();
         let sample_rate = 12000u32;
-        let audio = wspr_modulate(&symbols, 1500.0, sample_rate);
+        let audio = wspr_modulate(&symbols, 1500.0, sample_rate).unwrap();
         let expected_samples =
             WSPR_NUM_SYMBOLS * (sample_rate as f64 / WSPR_SYMBOL_RATE_HZ).round() as usize;
         assert_eq!(audio.len(), expected_samples);

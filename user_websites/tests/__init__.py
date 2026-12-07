@@ -7,6 +7,9 @@ from . import test_appeals_and_views
 from . import test_audit_edge_cases
 from . import test_blog_limits
 from . import test_blog_name_unique
+from . import test_blog_no_cover
+from . import test_blog_thumbnail
+from . import test_blog_rich_headline
 from . import test_blog_post_no_website_request
 from . import test_cache_coherence
 from . import test_config_settings
@@ -18,6 +21,7 @@ from . import test_exhaustive_isolation
 from . import test_gdpr_base
 from . import test_group_moderation
 from . import test_lifecycle_and_groups
+from . import test_member_route_fuzz
 from . import test_moderation
 from . import test_orm_security
 from . import test_ownership_bypass_group
@@ -30,6 +34,7 @@ from . import test_sdk_extensibility
 from . import test_security_edge_cases
 from . import test_simulation
 from . import test_slug_resolution_cache_and_filters
+from . import test_subscribe_route
 from . import test_subscriptions
 from . import test_tdd_fixes
 from . import test_ui_personas
@@ -55,8 +60,11 @@ from . import test_create_site_existing_home
 from . import test_owner_delete
 from . import test_user_blog_urls
 from . import test_owner_site
+from . import test_hostile_input
 from . import test_owner_ownership_refusals
 from . import test_report_shield
+from . import test_stock_blog_negative_page
+from . import test_public_routes_hostile
 from . import test_mail_sender_fallback
 from . import test_rpc_exposure
 from . import test_open_source_defaults
@@ -77,6 +85,9 @@ from . import test_template_literals_translatable
 
 from . import test_report_form_autocomplete
 
+from . import test_privacy_routes_access
+from . import test_owned_mixin_context_default
+from . import test_create_blog_post_twice
 from .open_source_defaults import pin_package
 
 pin_package(__name__)

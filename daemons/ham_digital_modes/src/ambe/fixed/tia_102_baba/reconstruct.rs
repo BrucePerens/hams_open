@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: LGPL-3.0-or-later
+// SPDX-License-Identifier: AGPL-3.0-or-later
 //! Fixed-point port of `ambe::float::tia_102_baba::reconstruct` -- spectral amplitude reconstruction
 //! (TIA-102.BABA_2003.pdf section 6.4, Eq. 67-79). `block_lengths_for_l`,
 //! `higher_order_bit_allocation`, and `higher_order_coefficient_positions` are already pure integer

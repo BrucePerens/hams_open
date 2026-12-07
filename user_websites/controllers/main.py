@@ -4,8 +4,10 @@
 from odoo import http
 from odoo.http import request
 from markupsafe import Markup
-from odoo.addons.user_websites.models.member_html import MAX_BODY_CHARS, sanitize_member_html
+from odoo.addons.user_websites.models.member_image import MAX_IMAGE_BYTES, _image_mimetype, clean_member_image
+from odoo.addons.user_websites.models.member_html import MAX_BODY_CHARS, sanitize_headline, sanitize_member_html
 from odoo.addons.user_websites.models.site_slug import legacy_slug_target
+import base64
 import json
 import logging
 import os
@@ -976,8 +978,16 @@ class UserWebsitesController(http.Controller):
                 blog_vals["user_websites_group_id"] = profile_group.id
             blog = env_svc["blog.blog"].create(blog_vals)
 
+        # A live title is unique per owner, and a fresh post keeps this placeholder until it is edited: a second
+        # click (or a second tab) must get "New Post (2)", not a database error.
+        title, number = "New Post", 1
+        while env_svc["blog.post"].with_context(active_test=False).search_count(
+            blog_domain + [("name", "=", title), ("deleted_by_owner", "=", False)]
+        ):
+            number += 1
+            title = f"New Post ({number})"
         create_vals = {
-            "name": "New Post",
+            "name": title,
             "blog_id": blog.id,
             "website_id": blog.website_id.id,
         }
@@ -1073,7 +1083,30 @@ class UserWebsitesController(http.Controller):
             return request.redirect("/my/home")
         return self._render_blog_post_editor(post)
 
-    def _render_blog_post_editor(self, post, error=None, name=None, content=None, is_published=None):
+    # [@ANCHOR: user_websites:blog_post_thumbnail_from_form]
+    # Verified by [@ANCHOR: test_blog_post_thumbnail]
+    def _thumbnail_from_form(self, post, upload, choice):
+        """(value, ok) for the post's thumbnail from the edit form: an uploaded picture (JPEG, PNG, GIF, WebP, re-encoded like
+        every member picture), else `choice`: "none" removes it, a /web/image/<id> address that is one of the pictures in the
+        post's stored body uses that picture, anything else leaves it as it is. `value` is None to leave it, False to remove
+        it, else base64 picture data; `ok` is False when the picture could not be used."""
+        if upload is not None and upload.filename:
+            data = upload.read(MAX_IMAGE_BYTES + 1)
+            mimetype = data and len(data) <= MAX_IMAGE_BYTES and _image_mimetype(data)
+            data = mimetype and clean_member_image(data, mimetype)
+            return (base64.b64encode(data), True) if data else (None, False)
+        if choice == "none":
+            return False, True
+        match = re.match(r"/web/image/(\d+)(?:[/?]|\Z)", choice or "")
+        if match and f'src="{choice}"' in sanitize_member_html(post.content)[0]:
+            env_svc = request.env["zero_sudo.security.utils"]._get_service_env("user_websites.user_websites_service_account")
+            attachment = env_svc["ir.attachment"].browse(int(match.group(1))).exists()
+            if attachment and attachment.datas and (attachment.mimetype or "").startswith("image/") and attachment.mimetype != "image/svg+xml":
+                return attachment.datas, True
+            return None, False
+        return None, True
+
+    def _render_blog_post_editor(self, post, error=None, name=None, content=None, is_published=None, name_html=None):
         # [@ANCHOR: user_websites:fn_main_render_blog_post_editor]
         # Verified by [@ANCHOR: test_blog_post_save_error_keeps_what_was_typed]
         """The blog post form. After a refused save, `name`, `content` and `is_published` are what the member typed, so
@@ -1093,7 +1126,9 @@ class UserWebsitesController(http.Controller):
                 "post": post,
                 "default_title": "Edit Blog Post",
                 "editor_initial": Markup(clean_html),
+                "body_images": list(dict.fromkeys(re.findall(r'<img[^>]*?src="(/web/image/\d+[^"]*)"', sanitize_member_html(post.content)[0]))),
                 "form_name": name,
+                "form_html": (sanitize_headline(name_html)[0] or "") if name_html is not None else None,
                 "form_published": is_published,
                 "error": error,
                 "site_slug": owner_svc.website_slug,
@@ -1117,7 +1152,7 @@ class UserWebsitesController(http.Controller):
     )
     # [@ANCHOR: user_websites:COMM_blog_post_edit_submit]
     def blog_post_edit_submit(
-        self, post_id, name="", content="", is_published="", **kwargs
+        self, post_id, name="", content="", is_published="", name_html="", thumb_choice="", **kwargs
     ):
         # Verified by [@ANCHOR: test_owner_can_edit_own_blog_post]
 
@@ -1131,8 +1166,15 @@ class UserWebsitesController(http.Controller):
             return request.redirect("/my/home")
 
         name = (name or "").strip()
+        rich, plain = sanitize_headline(name_html)
+        if rich:
+            name = plain  # the editor's own text: the plain field is only its fallback
         if not name or len(name) > BLOG_TITLE_MAX_CHARS:
-            return self._render_blog_post_editor(post, "missing_fields", name, content, is_published)
+            return self._render_blog_post_editor(post, "missing_fields", name, content, is_published, name_html)
+
+        thumbnail, thumbnail_ok = self._thumbnail_from_form(post, request.httprequest.files.get("thumbnail"), thumb_choice)
+        if not thumbnail_ok:
+            return self._render_blog_post_editor(post, "thumbnail", name, content, is_published, name_html)
 
         # [!] SECURITY: blog.post's own "content" field is declared sanitize=False (stock
         # website_blog), so the ORM does not sanitize a write to it. The post body is written
@@ -1142,7 +1184,7 @@ class UserWebsitesController(http.Controller):
         # Hostile markup (script, frames, event handlers, QWeb directives) is stripped and also
         # filed as an automated content violation, as a hostile page body is.
         if len(content or "") > MAX_BODY_CHARS:
-            return self._render_blog_post_editor(post, "too_long", name, content, is_published)
+            return self._render_blog_post_editor(post, "too_long", name, content, is_published, name_html)
         sanitized_content, hostile = sanitize_member_html(content)
         if hostile:
             hostile_vals = {"url": f"/blog_post/edit/{post_id}"}
@@ -1158,13 +1200,10 @@ class UserWebsitesController(http.Controller):
         # field set regardless of what's passed here, and applies the service-account
         # escalation, cache-invalidation and Cloudflare-purge side effects every other
         # blog.post write in this module already relies on.
-        post.write(
-            {
-                "name": name,
-                "content": sanitized_content,
-                "is_published": bool(is_published),
-            }
-        )
+        vals = {"name": name, "name_html": rich, "content": sanitized_content, "is_published": bool(is_published)}
+        if thumbnail is not None:
+            vals["thumbnail"] = thumbnail
+        post.write(vals)
         return request.redirect(post.website_url)
 
     @http.route("/user-websites/documentation", type="http", auth="user", website=True)

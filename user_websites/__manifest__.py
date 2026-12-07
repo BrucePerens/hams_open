@@ -92,6 +92,7 @@ This module enables:
             "user_websites/static/src/js/owner_delete_dialog.js",
             "user_websites/static/src/js/toast_notifications.js",
             "user_websites/static/src/js/rich_editor.js",
+            "user_websites/static/src/js/headline_editor.js",
             "user_websites/static/src/css/member_site.css",
         ],
         "web.assets_tests": [
@@ -121,6 +122,8 @@ This module enables:
             "user_websites/static/tests/owner_delete_dialog.test.js",
             "user_websites/static/src/js/rich_editor.js",
             "user_websites/static/tests/rich_editor.test.js",
+            "user_websites/static/src/js/headline_editor.js",
+            "user_websites/static/tests/headline_editor.test.js",
         ],
     },
     "demo": [],

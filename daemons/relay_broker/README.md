@@ -392,7 +392,23 @@ and decoders with the latency measurement gate; (6) per-worker systemd restricti
 
 ### `unmapped_root_serves` (client.rs) [@ANCHOR: relay_broker:relay_broker_client_unmapped_root_serves]
 
-**Purpose.** Lets the relay reach a root-served broker from a `systemd --user` unit whose sandbox directives put it in a user namespace mapping only its own uid, where root reads as uid 65534 and `verify_server` would refuse it (found on jet-1 and pi5-1, 2026-11-29). **Behavior.** Accepts only if root is expected and not mapped in this namespace (`/proc/self/uid_map`), the peer reads as the overflow uid, and the socket and its directory are owned by an unmapped account with the directory not writable by group or others. **Security.** In the initial namespace the check never applies (root is mapped, so 65534 is just `nobody`); another local account cannot own that directory. **Tests.** `root_unmapped_in_a_user_namespace_is_accepted_only_by_where_the_socket_lives` (tests/broker.rs). **Related.** `verify_server`, `connect_and_call_as`. Its caller `unmapped_root_at` [@ANCHOR: relay_broker:relay_broker_client_unmapped_root_at] reads `uid_map`, `overflowuid` and the socket's ownership and passes them in.
+**Purpose.** Lets the relay reach a root-served broker from a `systemd --user` unit whose sandbox directives put it in a user namespace mapping only its own uid, where root reads as uid 65534 and `verify_server` would refuse it (found on jet-1 and pi5-1, 2026-11-29). **Behavior.** Accepts only if root is expected and not mapped in this namespace (`/proc/self/uid_map`), the peer reads as the overflow uid, and the socket and its directory are owned by an unmapped account with the directory not writable by group or others. **Security.** In the initial namespace the check never applies (root is mapped, so 65534 is just `nobody`); another local account cannot own that directory. **Tests.** `root_unmapped_in_a_user_namespace_is_accepted_only_by_where_the_socket_lives` (tests/broker.rs). **Related.** `verify_server`, `connect_and_call_as`. Its caller `unmapped_root_at` reads `uid_map`, `overflowuid` and the socket's ownership and passes them in.
+
+### `unmapped_root_at` (client.rs) [@ANCHOR: relay_broker:relay_broker_client_unmapped_root_at]
+
+**Purpose.** Gathers the namespace map and the socket's ownership for `unmapped_root_serves`. **Signature.** `fn unmapped_root_at(path: &Path, stream: &UnixStream, expected_uids: &[u32]) -> bool` (private, Linux only). **Returns.** The result of `unmapped_root_serves` for what it read, false when the peer credentials cannot be read. **Tests.** `root_unmapped_in_a_user_namespace_is_accepted_only_by_where_the_socket_lives` (tests/broker.rs).
+
+### `NativeOs` on Linux (os.rs) [@ANCHOR: relay_broker:relay_broker_native_os_linux_type]
+
+**Purpose.** The type alias that selects the OS layer of the build target: `LinuxOs` when `target_os = "linux"`. **Tests.** Cited in tests/broker.rs, where the broker is built over `NativeOs`.
+
+### `NativeOs` on macOS (os.rs) [@ANCHOR: relay_broker:relay_broker_native_os_macos_type]
+
+**Purpose.** The same alias for `target_os = "macos"`: `MacOs` (os_macos.rs). **Tests.** Cited in tests/broker.rs.
+
+### `Frame` in `parse_ioreg` (os_macos.rs) [@ANCHOR: relay_broker:os_macos_ioreg_frame_struct]
+
+**Purpose.** One open node of the `ioreg` tree while `parse_ioreg` walks it: its column, whether it is an `IOUSBHostDevice`, the ids and names read from its properties, and the callout and dial-in paths of a serial node. **Tests.** Cited in os_macos.rs's own `parse_ioreg` tests.
 
 ### `verify_server` (client.rs) [@ANCHOR: relay_broker:relay_broker_client_verify_server]
 

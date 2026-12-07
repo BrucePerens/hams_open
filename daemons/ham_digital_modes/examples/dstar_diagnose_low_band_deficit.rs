@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: LGPL-3.0-or-later
+// SPDX-License-Identifier: AGPL-3.0-or-later
 //! Offline diagnosis of D-STAR float synthesis being ~13 dB too quiet below 700 Hz vs the chip
 //! (see `ambe_chip_pcm_vs_float_synthesis_half_rate.rs`). Replays the channel frames it dumped to
 //! `/tmp/dstar_channel_payloads.hex` and the chip audio in `/tmp/dstar_chip_decoded.wav`, prints

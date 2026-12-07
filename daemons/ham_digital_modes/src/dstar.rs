@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: LGPL-3.0-or-later
+// SPDX-License-Identifier: AGPL-3.0-or-later
 
 //! D-STAR protocol-level framing (header/checksum) -- a separate concern from the vocoder itself.
 //!

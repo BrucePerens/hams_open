@@ -1,10 +1,11 @@
-// SPDX-License-Identifier: LGPL-3.0-or-later
+// SPDX-License-Identifier: AGPL-3.0-or-later
 //! Amateur radio digital mode encode/decode. Moved here from hams_com's
 //! proprietary hams_local_relay daemon specifically so decode
 //! implementations can depend on GPL-3.0 reference code (e.g. an FT8/WSPR
 //! decoder derived from or bound to the WSJT-X lineage) without a
-//! license conflict -- an LGPL-3.0 project can incorporate GPL-3.0
-//! dependencies; a proprietary/trade-secret one cannot.
+//! license conflict -- an AGPL-3.0 project can incorporate GPL-3.0
+//! dependencies; a proprietary/trade-secret one cannot. Licensing: AGPL-3.0-or-later. The Codec2 port is the
+//! separate LGPL-2.1-only crate `ham_codec2`, re-exported here as `codec2_3200` / `codec2_1600`.
 
 // `no_std` support: with `--no-default-features` only the fixed-point Codec2 3200 path is built
 // (core only, no heap, no floating point). Everything else needs `std`. See docs/CODEC2_NO_STD.md.
@@ -18,12 +19,17 @@
 // Build/test with `cargo build/test --features ambe_plus_2`.
 #[cfg(feature = "std")]
 pub mod ambe;
-pub mod codec2_1600;
-pub mod codec2_3200;
+pub use ham_codec2::{codec2_1600, codec2_3200};
 #[cfg(feature = "std")]
 pub mod dstar;
 #[cfg(feature = "std")]
 pub mod ft8;
+#[cfg(feature = "std")]
+pub mod ftx;
+#[cfg(feature = "std")]
+pub mod jtty;
+#[cfg(feature = "std")]
+pub mod mercury;
 #[cfg(feature = "std")]
 pub mod psk31;
 #[cfg(feature = "std")]

@@ -16,7 +16,7 @@ case $1 in
 commit) exit 0 ;;
 set) k=${2%%=*}; v=${2#*=}; grep -v "^$k=" "$f" > "$f.n"; echo "$k=$v" >> "$f.n"; mv "$f.n" "$f"; exit 0 ;;
 add_list) k=${2%%=*}; v=${2#*=}; echo "$k=$(grep "^$k=" "$f" | cut -d= -f2- | sed 's/$/ /')$v" > "$f.a"; grep -v "^$k=" "$f" >> "$f.a"; mv "$f.a" "$f"; exit 0 ;;
--q) [ "$2" = get ] && { grep "^$3=" "$f" | head -n 1 | cut -d= -f2-; exit 0; } ;;
+-q) [ "$2" = get ] && { v=$(grep -m 1 "^$3=" "$f") || exit 1; echo "${v#*=}"; exit 0; } ;;
 esac
 exit 0
 """
@@ -43,7 +43,7 @@ class RfTests(unittest.TestCase):
             (self.root / "bin" / name).chmod(0o755)
         for n in ("hams-node-fw", "hams-node-wg"):
             (self.root / "bin" / n).symlink_to(SBIN / n)
-        (self.root / "uci").write_text("hams_node_fw.main.enabled=1\nhams_node_bird.main.rf_live=0\n")
+        (self.root / "uci").write_text("hams_node_fw.main.enabled=1\nhams_node_bird.main=bird\nhams_node_bird.main.rf_live=0\n")
         (self.root / "owner").write_text("W1AW\n")
         self.env = dict(os.environ, PATH="%s:%s" % (self.root / "bin", os.environ["PATH"]), FAKE=str(self.root),
                         HAMS_NODE_RF_STATE=str(self.root / "state"), HAMS_NODE_OWNER=str(self.root / "owner"),
@@ -69,6 +69,14 @@ class RfTests(unittest.TestCase):
         self.assertEqual(wg.returncode, 1)
         self.assertIn("refusing WireGuard", wg.stderr)
 
+    def test_without_the_bird_config_nothing_is_set_and_nothing_is_printed(self):
+        (self.root / "uci").write_text("hams_node_fw.main.enabled=1\nhams_node_fw.main.rf_iface=rf0\n")
+        (self.root / "link_rf0").write_text(UP % "rf0")
+        result = self.sh(SBIN / "hams-node-rf", "scan")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertNotIn("rf_live", self.uci())
+        self.assertEqual(result.stderr, "")
+
     def test_mesh_point_by_type_joins_the_rf_zone_and_neighbours_are_listed(self):
         (self.root / "iw").write_text("phy#0\n\tInterface wlan0\n\t\tifindex 4\n\t\ttype mesh point\n\tInterface wlan1\n\t\ttype managed\n")
         (self.root / "link_wlan0").write_text(UP % "wlan0")
@@ -86,6 +94,19 @@ class RfTests(unittest.TestCase):
         self.assertIn("hams_node_fw.main.rf_iface=rf0", self.uci())
         self.assertNotIn("wg0", self.uci())
         self.assertIn("hams_node_bird.main.rf_live=1", self.uci())
+
+    def test_the_reminder_is_logged_again_after_ten_minutes_while_rf_is_live(self):
+        #
+        (self.root / "uci").write_text(self.uci() + "hams_node_fw.main.rf_iface=rf0\n")
+        (self.root / "link_rf0").write_text(UP % "rf0")
+        marker = self.root / "state" / "station_id_reminder"
+        self.sh(SBIN / "hams-node-rf", "scan")
+        self.sh(SBIN / "hams-node-rf", "scan")
+        self.assertEqual((self.root / "log").read_text().count("Part 97"), 1, "a scan within ten minutes does not repeat it")
+        old = marker.stat().st_mtime - 11 * 60
+        os.utime(marker, (old, old))
+        self.sh(SBIN / "hams-node-rf", "scan")
+        self.assertEqual((self.root / "log").read_text().count("Part 97"), 2)
 
     def test_no_rf_means_no_flag_reminder_or_neighbours(self):
         (self.root / "uci").write_text(self.uci() + "hams_node_fw.main.rf_iface=rf0\n")

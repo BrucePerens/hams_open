@@ -2,7 +2,7 @@
 define Package/hams-node-web
   SECTION:=net
   CATEGORY:=Network
-  TITLE:=hams.com Net web gateway for AREDN users (.ham pages over integrity-only TLS)
+  TITLE:=Hamlink web gateway for AREDN users (.ham pages over integrity-only TLS)
   URL:=https://hams.com
   DEPENDS:=+hams-node +ham-proxy +uci
   PKGARCH:=all

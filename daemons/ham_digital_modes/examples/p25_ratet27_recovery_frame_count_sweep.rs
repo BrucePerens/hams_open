@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: LGPL-3.0-or-later
+// SPDX-License-Identifier: AGPL-3.0-or-later
 //! **SUPERSEDED** by `p25_ratet27_recovery_n_single_trial.rs`: this tool's design (multiple
 //! (busy-history, recovery, measure) trials run back-to-back within ONE continuous connection) was
 //! found to be methodologically confounded -- it produced high variance *within* a single N's own

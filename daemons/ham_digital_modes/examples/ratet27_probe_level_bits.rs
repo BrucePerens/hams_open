@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: LGPL-3.0-or-later
+// SPDX-License-Identifier: AGPL-3.0-or-later
 #![allow(dead_code)]
 //! Encoder-side structure probe for the chip's RATET(27) mode: feeds a harmonic signal of fixed period whose overall
 //! level (or spectral tilt) is swept, and prints the eight `u` vectors (FEC-decoded data bits: Golay data for `u0..u3`,

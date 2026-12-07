@@ -2,14 +2,14 @@
 define Package/hams-node
   SECTION:=net
   CATEGORY:=Network
-  TITLE:=hams.com Net gateway (Jool SIIT and WireGuard peers) for AREDN
+  TITLE:=Hamlink gateway (Jool SIIT and WireGuard peers) for AREDN
   URL:=https://hams.com
   DEPENDS:=+jool-tools-netfilter +kmod-jool-netfilter +wireguard-tools +kmod-wireguard +jsonfilter +uclient-fetch +usign
   PKGARCH:=all
 endef
 
 define Package/hams-node/description
-  Translates one AREDN mesh into the hams.com Net IPv4 translation block (stateless SIIT, one /96 per
+  Translates one AREDN mesh into the Hamlink IPv4 translation block (stateless SIIT, one /96 per
   domain from the registry export) and adds WireGuard peers to hams.com route servers over Internet
   links only. It does not change AREDN's own services, routing or firewall zones.
 endef
@@ -23,6 +23,7 @@ define Package/hams-node/install
 	$(INSTALL_DIR) $(1)/usr/sbin $(1)/etc/init.d $(1)/etc/config $(1)/etc/hams-node
 	$(INSTALL_BIN) ./files/usr/sbin/hams-node-siit $(1)/usr/sbin/
 	$(INSTALL_BIN) ./files/usr/sbin/hams-node-wg $(1)/usr/sbin/
+	$(INSTALL_BIN) ./files/usr/sbin/hams-node-wgif $(1)/usr/sbin/
 	$(INSTALL_BIN) ./files/usr/sbin/hams-node-rf-route $(1)/usr/sbin/
 	$(INSTALL_BIN) ./files/usr/sbin/hams-node-ondemand $(1)/usr/sbin/
 	$(INSTALL_BIN) ./files/usr/sbin/hams-node-verify $(1)/usr/sbin/

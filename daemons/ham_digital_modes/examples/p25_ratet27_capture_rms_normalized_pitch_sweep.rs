@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: LGPL-3.0-or-later
+// SPDX-License-Identifier: AGPL-3.0-or-later
 //! Critical methodological correction to `p25_ratet27_capture_dense_pitch_sweep.rs`: that sweep
 //! held the sawtooth's *peak* amplitude fixed across frequencies, but a discretely-sampled
 //! sawtooth's actual RMS/energy is NOT frequency-independent when the period is a large fraction of

@@ -28,6 +28,7 @@ Internals:
 - [@ANCHOR: ham_proxy_ham_connector] `ham_connector(ca)` is the matching ham-side client (used by tests and the benchmark): same suites, verifies the proxy certificate against `ca`.
 - [@ANCHOR: ham_proxy_read_head] Reads from the ham until the blank line that ends a request head, returning the bytes that followed it (the start of a body) separately; fails with `BadRequest` after 64 KiB or an early close.
 - [@ANCHOR: ham_proxy_body_read] A request body framed by `Content-Length` or `Transfer-Encoding: chunked` (not both, not several lengths) is read up to 1 MiB, `Expect: 100-continue` is answered, and it is sent to the site with one `Content-Length`; anything else is refused with `BadRequest`.
+- [@ANCHOR: ham_proxy_chunks_feed] A chunked request body is decoded incrementally as it arrives: each read decodes only the new chunks, so a client sending one byte per record costs work in proportion to the body, and a chunk-size line over 4 KiB or a body over the cap is refused at once.
 - [@ANCHOR: ham_proxy_body_with_body] The head sent upstream has its client framing and `Expect` headers replaced by the proxy's own `Content-Length`.
 - [@ANCHOR: ham_proxy_body_matches_mac] For a verified session the body must match the `X-Ham-Body-Sha256` the MAC covered (empty when the header is absent), else the request is refused.
 - [@ANCHOR: ham_proxy_main] The `ham_proxy` binary entry point: runs the proxy and exits 1 with the error printed if setup fails.
@@ -82,7 +83,7 @@ Site gateway (`--gateway`, tests `tests/gateway.rs`):
 
 Upstream lookup for the AREDN gateway (`--ham-resolver`, `--allow-private-upstream`, tests `tests/resolve.rs`):
 
-- [@ANCHOR: ham_proxy_connect_upstream] opens the connection to the site: a `.ham` host through the Hams.com Net resolver ([@ANCHOR: ham_proxy_set_ham_resolver]; [@ANCHOR: ham_proxy_aaaa_query] builds the query, [@ANCHOR: ham_proxy_resolve_lookup] sends it, [@ANCHOR: ham_proxy_parse_aaaa] and [@ANCHOR: ham_proxy_resolve_skip_name] read the answer), anything else through the system resolver. Only addresses [@ANCHOR: ham_proxy_address_allowed] accepts are tried (no loopback, private, link-local, unique-local, multicast or IPv4-mapped address), so no name leads the gateway to its operator's home LAN; [@ANCHOR: ham_proxy_allow_private_upstream] lifts that for a lab.
+- [@ANCHOR: ham_proxy_connect_upstream] opens the connection to the site: a `.ham` host through the Hamlink resolver ([@ANCHOR: ham_proxy_set_ham_resolver]; [@ANCHOR: ham_proxy_aaaa_query] builds the query, [@ANCHOR: ham_proxy_resolve_lookup] sends it, [@ANCHOR: ham_proxy_parse_aaaa] and [@ANCHOR: ham_proxy_resolve_skip_name] read the answer), anything else through the system resolver. Only addresses [@ANCHOR: ham_proxy_address_allowed] accepts are tried (no loopback, private, link-local, unique-local, multicast or IPv4-mapped address), so no name leads the gateway to its operator's home LAN; [@ANCHOR: ham_proxy_allow_private_upstream] lifts that for a lab.
 
 ## Binding to hams_net_core
 
@@ -99,6 +100,7 @@ For the browsers on the member's own LAN (never RF). Needs the node's proxy CA (
 
 - [@ANCHOR: ham_proxy_lan_parse_target] The target is read from `CONNECT host:port`, `GET http://host[:port]/path` or origin form plus `Host`; only DNS names are accepted, and plain http (port 80 or none) is upgraded to port 443.
 - [@ANCHOR: ham_proxy_lan_leaf] A leaf certificate for the requested host (EC P-256, valid a day) is minted from the node CA; the CA's name constraints make a certificate for any other name fail in the browser.
+- [@ANCHOR: ham_proxy_asn1_unix] Certificate times go through one checked i64 to `time_t` conversion, so the proxy builds on 32-bit targets (OpenWrt mipsel, ARM); a time past the 2038 limit there is refused instead of wrapping.
 - [@ANCHOR: ham_proxy_lan_upstream_head] The upstream request is origin form with the real `Host`, proxy, connection and client `X-Ham-*` headers dropped and `Connection: close`.
 - [@ANCHOR: ham_proxy_lan_serve] A name off the whitelist gets 403 before any upstream connection; a permitted flow is written to the station-ID log with the upstream suite; CONNECT is answered 200 and the browser's TLS terminated with the leaf; the request leaves only as integrity-only TLS (a `.ham` server directly, verified by DANE; a whitelisted Internet site through the site gateway), and an upstream that would encrypt is refused.
 - [@ANCHOR: ham_proxy_relay_response] The response goes back through the same HTML indicator handling as the ham-side proxy (shared by both paths).
@@ -128,7 +130,8 @@ With `--verify HOST:PORT` the proxy checks `/.ham/login` with hams.com first; wi
 - [@ANCHOR: ham_proxy_local_remember] A certificate hams.com vouched for is cached as `SERIAL.pem` only when its serial matches and it chains to the pinned CA (temp file, then rename).
 - [@ANCHOR: ham_proxy_local_forget] A certificate hams.com refuses is deleted from the cache so it cannot log in later while offline.
 - [@ANCHOR: ham_proxy_login_answer_from_reply] `answer_from_reply` turns hams.com's HTTP reply into an answer: only no reply or a 502/503/504 is `Unreachable` (the offline check may run); every other reply that is not a clean success, including errors and garbage, is `Refused`, so a client cannot reach the offline check by making hams.com answer badly.
-- [@ANCHOR: ham_proxy_local_crl_revoked] With `--crl PEM` (the identity CRL the node's mTLS gate keeps), a cached certificate listed on the CRL is refused offline; checked with `openssl verify -crl_check_all`, and only while the CRL's nextUpdate is in the future (a stale or missing CRL is ignored so nobody is locked out by an old file).
+- [@ANCHOR: ham_proxy_local_crl_revoked] With `--crl PEM` (the identity CRL the node's mTLS gate keeps), a cached certificate listed on the CRL is refused offline; checked with `openssl verify -crl_check_all`, and whatever the CRL's nextUpdate (a node that cannot get a current list keeps using the old one; its age is logged); a missing CRL file revokes nothing.
+- [@ANCHOR: ham_proxy_local_crl_age_days] `crl_age_days` is the whole days since a CRL's thisUpdate, `None` when the file cannot be read.
 
 ### `OpensslCrypto` [@ANCHOR: ham_proxy_openssl_crypto_struct]
 
@@ -190,7 +193,7 @@ It has no fields.
 | `dir` | `PathBuf` | Directory of `SERIAL.pem` member certificates (lower-case hex serial). |
 | `ca_pem` | `PathBuf` | The pinned member CA certificates (PEM, one or more). |
 | `deprecation` | `Option<PathBuf>` | The signed deprecation list (`cert:ISSUER_SHA256:SERIAL` lines), if the node has one. |
-| `crl` | `Option<PathBuf>` | The identity CA's CRL (PEM) as the node's mTLS gate keeps it; used only while its nextUpdate is in the future. |
+| `crl` | `Option<PathBuf>` | The identity CA's CRL (PEM) as the node's mTLS gate keeps it; enforced whatever its nextUpdate. |
 
 **Notes.** Plain configuration with paths only; nothing is cached in memory, so each check re-reads the files. A serial that is not hex of 40 digits or less is refused before any file is opened.
 
@@ -263,3 +266,23 @@ It has no fields.
 | `0` | `Mutex<HashMap<String, Session>>` | The sessions by id behind one mutex; at most 4096 are held and expired ones are dropped first. |
 
 **Notes.** `Default` is empty. Shared by all connection threads, the lock held only for a lookup or an insert.
+
+## Callsign certificates on the RF leg (HAM-0008 section 9)
+
+Both peers of an integrity-only link on the ham-only network present a certificate that carries a callsign. The check runs inside the handshake (a verify callback), so a refused peer never reads or writes a request byte.
+
+- [@ANCHOR: ham_proxy_cert_policies] `policies(cert)` lists the policy OIDs of the certificatePolicies extension (read from the DER; empty when there is none).
+- [@ANCHOR: ham_proxy_require_callsign_cert] `require_callsign_cert(cert)` returns the callsign (Subject `1.3.6.1.4.1.66926.1.1`, capital letters and digits) of a certificate with the station (`.2.1`) or licensed-member (`.2.2`) policy; the listener policy (`.2.3`), no callsign, a malformed or a doubled callsign, or neither policy is refused.
+- [@ANCHOR: ham_proxy_station] `Station::load(cert, key)` is the node's own certificate and key, presented as the client certificate; it must itself pass the rule.
+- [@ANCHOR: ham_proxy_ham_acceptor_mutual] `ham_acceptor_mutual(cert, key, client_ca)` is the binary's ham-side acceptor (`--client-ca PEM`): a client certificate chaining to `client_ca` is required and must pass the rule.
+- [@ANCHOR: ham_proxy_station_connector] `station_connector(ca, station)` is the connector toward a gateway: its certificate must chain to `ca` and pass the rule, and the node presents `station` (`--node-cert`, `--node-key`).
+- [@ANCHOR: ham_proxy_connect_ham_server_station] `connect_ham_server_station` is `connect_ham_server` with the same rule on the DANE-pinned server's certificate and the node's certificate presented.
+- [@ANCHOR: ham_proxy_lan_upstream_gateway_station] `Upstream::gateway_station(addr, ca, station)` builds the node's upstream with both; the `--lan` binary always uses it. `Upstream::gateway`, `ham_acceptor` and `ham_connector` (no callsign rule) remain for tests and the benchmark and are not used by the binary.
+- [@ANCHOR: ham_proxy_cert_tlv] Internal: one DER element (tag, content, rest), used to walk a certificate for its policies.
+- [@ANCHOR: ham_proxy_cert_oid_text] Internal: dotted text of a DER object identifier.
+- [@ANCHOR: ham_proxy_cert_enforce] Internal: installs the callsign rule as the TLS verify callback, so the handshake itself fails; with `chain` the usual chain result must also be good, for DANE it is ignored.
+- [@ANCHOR: ham_proxy_station_load] `Station::load` reads the node's certificate and key and refuses a certificate that fails the rule.
+- [@ANCHOR: ham_proxy_station_present] Internal: sets the station certificate as the client certificate of a connector.
+- [@ANCHOR: ham_proxy_dane_builder] Internal: the DANE client builder with the callsign rule and the station certificate.
+- [@ANCHOR: ham_proxy_dane_pinned] Internal: the TLSA pin check shared by `connect_ham_server` and `connect_ham_server_station`.
+

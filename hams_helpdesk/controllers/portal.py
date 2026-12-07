@@ -184,6 +184,9 @@ class HelpdeskPortal(CustomerPortal):
         ):
             return request.redirect("/my")
 
+        if req_website and ticket_sudo.website_id and ticket_sudo.website_id != req_website:
+            return request.redirect("/my")  # the ticket page refuses a ticket of another website; closing it must too
+
         ticket_sudo.with_user(request.env.user).action_portal_close()
         return request.redirect("/my/ticket/%s" % ticket_id)
 

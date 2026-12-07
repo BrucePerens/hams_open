@@ -20,6 +20,7 @@ import socket
 import ssl
 import subprocess
 import sys
+import threading
 import time
 import http.client
 import urllib.request
@@ -235,6 +236,38 @@ MAX_CHECK_BODY_BYTES = 1 << 20
 # A log-tail check reads one line at a time; a log that writes megabytes with no newline is read in pieces of this size
 # instead of being held in memory (and scrubbed, and sent to Odoo) whole.
 MAX_LOG_LINE_CHARS = 64 * 1024
+# How much of the end of one piece is searched again with the next, so a pattern that straddles two pieces is found.
+LOG_LINE_OVERLAP_CHARS = 4096
+
+
+# [@ANCHOR: pager_duty:read_log_line]
+# Verified by [@ANCHOR: pager_duty:test_log_tail_long_line]
+def read_log_line(f, pattern):
+    """Reads one whole line from `f` in pieces of MAX_LOG_LINE_CHARS, so a line with no newline never sits in memory whole.
+    Returns (head, matched): the first MAX_LOG_LINE_CHARS of the line, and whether `pattern` (may be None) matches anywhere in it,
+    also across a piece boundary. head is "" at end of file. A line is one alert, however long it is.
+    A last line with no newline yet is still being written: the file goes back to its start and ("", False) is returned,
+    so the whole line is read once its newline arrives."""
+    head, tail, matched = "", "", False
+    start = f.tell()
+    while True:
+        piece = f.readline(MAX_LOG_LINE_CHARS)
+        if not piece:
+            if head:
+                f.seek(start)
+                return "", False
+            break
+        if not head:
+            head = piece
+        elif len(head) < MAX_LOG_LINE_CHARS:
+            head = (head + piece)[:MAX_LOG_LINE_CHARS]
+        if pattern and not matched:
+            # "\0" stands in for the earlier text of a later piece, so a "^" cannot match at the seam, only at the real line start.
+            matched = bool(pattern.search(("\0" + tail if tail else "") + piece))
+        tail = piece[-LOG_LINE_OVERLAP_CHARS:]
+        if piece.endswith("\n"):
+            break
+    return head, matched
 
 
 # [@ANCHOR: pager_duty:proxy_retry_delay]
@@ -2290,7 +2323,7 @@ def record_check_status(client, check, success):
         except RuntimeError as e:
             # Only a server that has not been upgraded yet (HTTP 404: no such method) gets the old generic write; deploy this
             # daemon first, then Odoo. A refusal (403) or any other error goes to the handler below.
-            if "JSON-2 API Error 404" not in str(e):
+            if not str(e).startswith("JSON-2 API Error 404:"):
                 raise
             legacy_method = "write"  # a name held in a variable: the old method is not part of this daemon's allowlist
             client.execute(
@@ -2310,7 +2343,7 @@ def record_check_status(client, check, success):
 
 
 # [@ANCHOR: pager_duty:polling_thread]
-def polling_thread(client, check):
+def polling_thread(client, check, stop=None):
     name = check.get("name", "Unknown")
     key = check_key(check)
     THREAD_NAMES[key] = name
@@ -2408,7 +2441,7 @@ def polling_thread(client, check):
     logger.info(f"[{name}] Applying startup jitter: sleeping for {jitter:.1f}s")
     time.sleep(jitter)  # audit-ignore-sleep
 
-    while True:
+    while not (stop and stop.is_set()):
         THREAD_HEARTBEATS[key] = time.time()
         parent = check.get("parent")
 
@@ -2423,6 +2456,8 @@ def polling_thread(client, check):
 
         wait = one_pass()
         time.sleep(wait)  # audit-ignore-sleep
+    # Stopped by a configuration reload; the reload already removed this thread's heartbeat.
+    THREAD_HEARTBEATS.pop(key, None)
 
 
 # [@ANCHOR: pager_duty:log_tail_thread]
@@ -2474,11 +2509,11 @@ def log_tail_thread(client, check):
                 if stat_obj.st_size < f.tell():
                     # Truncated in place (copytruncate rotation): same inode, so read again from the start.
                     f.seek(0, 0)
-                line = f.readline(MAX_LOG_LINE_CHARS)
+                line, matched = read_log_line(f, pattern)
                 if not line:
                     time.sleep(0.5)  # audit-ignore-sleep
                     continue
-                if pattern and pattern.search(line):
+                if matched:
                     if time.time() - thread_start_time < grace:
                         logger.info(
                             f"[{name}] Suppressed log alert during grace period."
@@ -2523,6 +2558,48 @@ def check_once(checks):
         failed += 0 if success else 1
     print(f"{len(checks) - failed} of {len(checks)} checks passed")
     return 1 if failed else 0
+
+
+# [@ANCHOR: pager_duty:check_identity]
+def check_identity(check):
+    """What makes a check the same check across a configuration reload: its name and its website."""
+    return (check.get("name", "Unknown"), check.get("website_id"))
+
+
+# [@ANCHOR: pager_duty:reload_checks]
+# Verified by [@ANCHOR: pager_duty:test_reload_checks_starts_new_stops_removed_and_keeps_unchanged]
+# Verified by [@ANCHOR: pager_duty:test_reload_checks_keeps_the_old_list_when_the_file_does_not_parse]
+def reload_checks(config_path, running, last_mtime, start, stop):
+    """Re-reads the configuration file when its modification time differs from last_mtime and brings `running` (identity ->
+    check dict) in line with it: start(check) for a new check, stop(check) for one that is gone. A check whose identity is
+    unchanged keeps its thread and its counters; its dict is updated in place, so a changed target or regex applies at the
+    next run (a changed interval or threshold applies after a daemon restart). A file that does not parse changes nothing.
+    Returns the mtime to pass next time."""
+    try:
+        mtime = os.stat(config_path).st_mtime
+    except OSError:
+        return last_mtime
+    if mtime == last_mtime:
+        return last_mtime
+    try:
+        with open(config_path, "r", encoding="utf-8") as f:
+            new_checks = json.load(f).get("checks", [])
+        new = {check_identity(c): c for c in new_checks}
+    except Exception as e:  # audit-ignore-catch-all
+        logger.error("Configuration reload of %s failed, keeping the %d checks already running: %s", config_path, len(running), e)
+        return mtime
+    for identity in [i for i in running if i not in new]:
+        logger.info("Configuration reload: stopping check %s", identity[0])
+        stop(running.pop(identity))
+    for identity, check in new.items():
+        if identity in running:
+            running[identity].clear()
+            running[identity].update(check)
+        else:
+            logger.info("Configuration reload: starting check %s", identity[0])
+            running[identity] = check
+            start(check)
+    return mtime
 
 
 # [@ANCHOR: pager_duty:daemon_resolve_config_path]
@@ -2598,7 +2675,7 @@ if __name__ == "__main__":
     # documented and fixed for the 2 proxy threads themselves, one layer
     # up.
     executor = concurrent.futures.ThreadPoolExecutor(
-        max_workers=max(1, len(checks) + 2)
+        max_workers=max(1, len(checks) + 2) + 200  # headroom for checks added by a configuration reload
     )
     futures = []
 
@@ -2689,15 +2766,36 @@ if __name__ == "__main__":
     futures.append(executor.submit(log_anomaly_proxy, client))
     futures.append(executor.submit(log_search_proxy, client))
 
-    for check in checks:
+    stop_events = {}
+
+    def start_check(check):
         if check.get("type") == "log":
             futures.append(executor.submit(log_tail_thread, client, check))
         else:
-            futures.append(executor.submit(polling_thread, client, check))
+            stop_events[check_identity(check)] = threading.Event()
+            futures.append(executor.submit(polling_thread, client, check, stop_events[check_identity(check)]))
+
+    def stop_check(check):
+        event = stop_events.pop(check_identity(check), None)
+        if event:
+            event.set()
+            THREAD_HEARTBEATS.pop(check_key(check), None)
+        else:
+            logger.warning("Check %s was removed from the configuration; its log-tail thread keeps running until a restart.", check.get("name"))
+
+    running_checks = {check_identity(c): c for c in checks}
+    for check in checks:
+        start_check(check)
+    config_mtime = os.stat(config_path).st_mtime
+
+    def add_check(check):
+        verify_and_install_dependencies(client, [check])
+        start_check(check)
 
     try:
         while True:
             time.sleep(10)  # audit-ignore-sleep
+            config_mtime = reload_checks(config_path, running_checks, config_mtime, add_check, stop_check)
             now = time.time()
             for t_name, last_beat in list(THREAD_HEARTBEATS.items()):
                 timeout = THREAD_TIMEOUTS.get(t_name, 300)

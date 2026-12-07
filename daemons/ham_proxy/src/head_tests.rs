@@ -28,3 +28,16 @@ fn only_an_unambiguous_origin_form_head_gets_a_target() {
         assert_eq!(request_target(bad), None, "{bad:?}");
     }
 }
+
+#[test]
+fn a_reply_whose_head_passes_the_cap_is_streamed_without_losing_a_byte() {
+    // Tests [@ANCHOR: ham_proxy_relay_response]
+    // No blank line within MAX_HEAD: not HTML as far as the relay can tell, so every byte the site sent goes on.
+    let reply: Vec<u8> = (0..MAX_HEAD + 100_000)
+        .map(|i| b'a' + (i % 23) as u8)
+        .collect();
+    let mut ham = Vec::new();
+    relay_response(&mut &reply[..], &mut ham, "site.example", None).unwrap();
+    assert_eq!(ham.len(), reply.len());
+    assert!(ham == reply);
+}

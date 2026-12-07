@@ -124,7 +124,7 @@ fn tlsa_matches_pins_only_the_certificate() {
 
 #[test]
 fn query_and_response_round_trip() {
-    let q = tlsa_query("node.ham", 443, 7);
+    let q = tlsa_query("node.ham", 443, 7).unwrap();
     assert_eq!(&q[..2], &[0, 7]);
     let want = b"\x04_443\x04_tcp\x04node\x03ham\x00";
     assert!(q.windows(want.len()).any(|w| w == want));
@@ -185,7 +185,7 @@ fn an_answer_without_the_ad_bit_or_with_another_id_pins_nothing() {
         try_connect(port, &start_dns_flags(good.clone(), 0x80)),
         Err(ProxyError::NotPinned(_))
     ));
-    let q = tlsa_query("node.ham", 443, 7);
+    let q = tlsa_query("node.ham", 443, 7).unwrap();
     let mut r = q.clone();
     r[2] = 0x81;
     r[3] = 0xA0;
@@ -219,4 +219,13 @@ fn an_ipv6_resolver_is_asked_over_ipv6() {
         }
     });
     assert_eq!(resolve_tlsa(&addr, "node.ham", 443).unwrap().len(), 1);
+}
+
+// Tests [@ANCHOR: ham_proxy_resolve_tlsa]
+#[test]
+fn resolve_tlsa_refuses_an_invalid_host_without_asking() {
+    assert!(matches!(
+        resolve_tlsa("127.0.0.1:9", "a..ham", 443),
+        Err(ProxyError::NotPinned(_))
+    ));
 }

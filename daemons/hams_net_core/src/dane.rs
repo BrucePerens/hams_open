@@ -28,19 +28,23 @@ pub fn tlsa_matches(crypto: &dyn Crypto, cert_der: &[u8], records: &[Tlsa]) -> b
 }
 
 // [@ANCHOR: hams_net_core_dane_tlsa_query]
-/// A DNS query packet for the TLSA records of `_port._tcp.host`.
-pub fn tlsa_query(host: &str, port: u16, id: u16) -> Vec<u8> {
+/// A DNS query packet for the TLSA records of `_port._tcp.host`. A host with an empty label, a label over 63 bytes or a name over
+/// 253 bytes is not a DNS name: it is refused (`Err`) rather than queried as something else.
+pub fn tlsa_query(host: &str, port: u16, id: u16) -> Result<Vec<u8>, &'static str> {
+    let name = format!("_{port}._tcp.{}", host.strip_suffix('.').unwrap_or(host));
+    if name.len() > 253 || name.split('.').any(|l| l.is_empty() || l.len() > 63) {
+        return Err("not a valid DNS host name");
+    }
     let mut q = id.to_be_bytes().to_vec();
     q.extend_from_slice(&[1, 0, 0, 1, 0, 0, 0, 0, 0, 0]); // RD, one question
-    let name = format!("_{port}._tcp.{}", host.trim_end_matches('.'));
     for label in name.split('.') {
-        q.push(label.len().min(63) as u8);
-        q.extend_from_slice(&label.as_bytes()[..label.len().min(63)]);
+        q.push(label.len() as u8);
+        q.extend_from_slice(label.as_bytes());
     }
     q.push(0);
     q.extend_from_slice(&TYPE_TLSA.to_be_bytes());
     q.extend_from_slice(&[0, 1]); // class IN
-    q
+    Ok(q)
 }
 
 // [@ANCHOR: hams_net_core_dane_skip_name]

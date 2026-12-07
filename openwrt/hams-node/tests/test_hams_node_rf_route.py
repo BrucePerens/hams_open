@@ -18,7 +18,7 @@ P1, P2 = "2001:db8:ab40::/60", "2001:db8:ab50::/60"
 
 
 class RfRouteTests(unittest.TestCase):
-    def run_script(self, link_type, prefixes, iface="br-rf0", action="apply", deplist=None):
+    def run_script(self, link_type, prefixes, iface="br-rf0", action="apply", deplist=None, fw=True):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         root = pathlib.Path(tmp.name)
@@ -27,6 +27,9 @@ class RfRouteTests(unittest.TestCase):
         fake.parent.mkdir()
         fake.write_text('#!/bin/sh\necho "$*" >> "%s"\n' % log)
         fake.chmod(0o755)
+        if fw:  # hams-node-fw, the registry that puts a radio into zone hamrf and the boundary's set of RF interfaces
+            (fake.parent / "hams-node-fw").write_text("#!/bin/sh\nexit 0\n")
+            (fake.parent / "hams-node-fw").chmod(0o755)
         src = root / "prefixes"
         src.write_text(prefixes)
         env = dict(os.environ, PATH="%s:%s" % (fake.parent, os.environ["PATH"]), HAMS_NODE_DEPRECATION_LIST=str(root / "deprecation_list"))
@@ -52,9 +55,25 @@ class RfRouteTests(unittest.TestCase):
         self.assertEqual(calls, [
             "-6 route replace %s dev wg-hams metric 200" % P1,
             "-6 route replace %s dev wg-hams table 197" % P1,
+            "-6 route replace unreachable %s table 197 metric 4096" % P1,
             "-6 rule del fwmark 151 lookup 197 priority 89",
             "-6 rule add fwmark 151 lookup 197 priority 89",
         ])
+
+    def test_the_tunnel_only_table_refuses_our_prefixes_but_has_no_unreachable_default(self):
+        # a marked packet for our network with no tunnel route must not fall through to the main table's RF route, but marked traffic is every
+        # TLS/SSH/QUIC flow: one to the public internet must miss table 197 and use the main table. An `unreachable default` in 197 refused all of it
+        # (verified in a netns: `ip -6 route get 2001:4860::1 mark 151` answered "No route to host").
+        result, calls = self.run_script("internet", P1 + "\n", iface="wg-hams")
+        self.assertFalse([c for c in calls if "default" in c], calls)
+        self.assertIn("-6 route replace unreachable %s table 197 metric 4096" % P1, calls)
+
+    def test_tunnel_down_fails_closed_marked_traffic_stays_refused(self):
+        # with the tunnel down the tunnel route goes, but the refusal and the mark rule stay: encrypted traffic never falls back to the RF route
+        result, calls = self.run_script("internet", P1 + "\n", iface="wg-hams", action="down")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("-6 route del %s dev wg-hams table 197" % P1, calls)
+        self.assertFalse([c for c in calls if "unreachable" in c or c.startswith("-6 rule")], calls)
 
     def test_the_boundary_mark_is_the_one_the_rule_matches(self):
         mark = ham_boundary.DEFAULTS["tunnel_mark"]
@@ -69,6 +88,17 @@ class RfRouteTests(unittest.TestCase):
         for kind in ("rf", "internet"):
             result, calls = self.run_script(kind, "# none yet\n\n")
             self.assertEqual((result.returncode, calls), (0, []))
+
+    def test_an_rf_route_is_refused_when_the_radio_cannot_join_the_boundary(self):
+        # without hams-node-fw the interface would reach RF outside zone hamrf and the Part 97 boundary's set of RF interfaces
+        result, calls = self.run_script("rf", P1 + "\n", fw=False)
+        self.assertEqual((result.returncode, calls), (1, []))
+        self.assertIn("hams-node-fw", result.stderr)
+        result, calls = self.run_script("rf", P1 + "\n")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        # tunnel routes and taking a route down do not need it
+        self.assertEqual(self.run_script("internet", P1 + "\n", fw=False)[0].returncode, 0)
+        self.assertEqual(self.run_script("rf", P1 + "\n", action="down", fw=False)[0].returncode, 0)
 
     def test_unknown_link_type_and_bad_input_are_refused(self):
         result, calls = self.run_script("gre", P1 + "\n")

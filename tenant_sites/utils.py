@@ -18,8 +18,17 @@ TENANT_PATH_ALLOW = re.compile(
     r"|/web/(?:assets|static)/"
     r"|/web/(?:image|content)(?:/|\Z)"
     r"|/website/(?:static|image)(?:/|\Z)"
+    r"|/website/translations\Z"
     r"|/[a-z0-9_]+/static/"
     r"|/robots\.txt\Z"
+    r"|/feed\Z"
+    # GET routes the website's frontend reaches: lazy-loaded asset bundles (assets.js loadBundle), the language
+    # switcher, footer social-media links, the site search and the Search Console verification file.
+    r"|/web/bundle/[A-Za-z0-9_.@-]+\Z"
+    r"|/website/lang/[A-Za-z0-9_.@-]+\Z"
+    r"|/website/social/[A-Za-z0-9_.@-]+\Z"
+    r"|/website/search(?:/|\Z)"
+    r"|/google[A-Za-z0-9]{16}\.html\Z"
     r"|/sitemap[^/]*\.xml\Z"
     r"|/favicon\.ico\Z)"
 )
@@ -32,11 +41,21 @@ TENANT_MODULE_ALLOW = (
     # (perens.com, 2026-10-29). The module's other routes live under /<slug>/..., which
     # TENANT_PATH_ALLOW refuses on a tenant host.
     "odoo.addons.user_websites.controllers.blog_urls",
+    # ham_init's /feed: where feed readers subscribed to a tenant's old WordPress address land; it redirects to the tenant's
+    # blog feed (postopen.org /feed answered 404 on every poll, about 300 a day, because neither the path nor this module was allowed).
+    "odoo.addons.ham_init.controllers.site_feed",
     "odoo.addons.web.",
     "odoo.addons.http_routing.",
     "odoo.addons.edge_cache.",
 )
-# These two paths exist in both web and website; only the website controller may answer them.
+# These two paths exist in both web and website; only the website controller may answer them, and the two ham_init
+# controllers that extend the website's `/` (they answer only their own hosts and call super() for every other, a tenant
+# host included). Without them a tenant's home page was refused whenever ham_init was installed, because the routing
+# map's endpoint for `/` is then ham_init's override, not the website's.
+WEBSITE_ROOT_EXTENSIONS = (
+    "odoo.addons.ham_init.controllers.ham_net_site",
+    "odoo.addons.ham_init.controllers.crawler_host",
+)
 WEBSITE_ONLY_PATHS = ("/", "/robots.txt")
 
 
@@ -106,6 +125,17 @@ def normalize_host_pattern(raw):
     return normalize_host(text)
 
 
+# [@ANCHOR: tenant_sites:COMM_strip_lang_prefix]
+# Verified by [@ANCHOR: tenant_sites:COMM_test_strip_lang_prefix]
+def strip_lang_prefix(path, url_codes):
+    """`path` without a leading installed-language segment ("/fr/blog" -> "/blog", "/fr" -> "/"), as Odoo's
+    routing reads it; any other path is returned unchanged."""
+    head, _sep, rest = (path or "").partition("/")[2].partition("/")
+    if head and head in url_codes:
+        return "/" + rest
+    return path
+
+
 # [@ANCHOR: tenant_sites:COMM_tenant_path_allowed]
 # Verified by [@ANCHOR: tenant_sites:COMM_test_tenant_path_allowed]
 def tenant_path_allowed(path):
@@ -118,5 +148,5 @@ def tenant_module_allowed(path, module_name):
     """Whether the controller module that matched `path` may answer on a tenant host."""
     name = module_name or ""
     if path in WEBSITE_ONLY_PATHS:
-        return name.startswith("odoo.addons.website.")
+        return name.startswith(("odoo.addons.website.",) + (WEBSITE_ROOT_EXTENSIONS if path == "/" else ()))
     return name.startswith(TENANT_MODULE_ALLOW)

@@ -6,13 +6,13 @@
 //! operator, which verifies the real site. Nothing here ever offers an encrypting suite on the ham side.
 
 use crate::body::{read_body, read_request, with_body};
-use crate::dane::connect_ham_server;
+use crate::callsign_cert::{station_connector, Station};
+use crate::dane::{connect_ham_server, connect_ham_server_station};
 use crate::policy::Policy;
 use crate::resolve;
 use crate::{
     ham_connector, now, relay_response, request_identity, require_integrity_only, ProxyError,
 };
-use openssl::asn1::Asn1Time;
 use openssl::bn::{BigNum, MsbOption};
 use openssl::ec::{EcGroup, EcKey};
 use openssl::hash::MessageDigest;
@@ -59,10 +59,10 @@ impl Ca {
         b.set_issuer_name(self.cert.subject_name())?;
         b.set_pubkey(&key)?;
         let t = i64::try_from(now()).unwrap_or(0);
-        let (from, to) = (
-            Asn1Time::from_unix(t - 3600)?,
-            Asn1Time::from_unix(t + 86400)?,
-        );
+        let (Some(from), Some(to)) = (crate::asn1_unix(t - 3600), crate::asn1_unix(t + 86400))
+        else {
+            return Err(ProxyError::Tls("certificate time out of range".into()));
+        };
         b.set_not_before(&from)?;
         b.set_not_after(&to)?;
         b.append_extension(BasicConstraints::new().build()?)?;
@@ -87,6 +87,9 @@ pub enum Upstream {
         name: String,
         /// Integrity-only client that trusts the gateway's CA.
         connector: SslConnector,
+        /// The node's own station certificate; with it the gateway's and every `.ham` server's certificate must carry a callsign
+        /// and the node presents this one (the ham-only network rule, [`crate::callsign_cert`]). The binary always sets it.
+        station: Option<Station>,
     },
 }
 
@@ -98,6 +101,19 @@ impl Upstream {
             addr: addr.to_string(),
             name,
             connector: ham_connector(ca)?,
+            station: None,
+        })
+    }
+
+    // [@ANCHOR: ham_proxy_lan_upstream_gateway_station]
+    /// A gateway upstream for the ham-only network: both certificates carry callsigns (see [`station_connector`]).
+    pub fn gateway_station(addr: &str, ca: &Path, station: Station) -> Result<Self, ProxyError> {
+        let name = addr.rsplit_once(':').map_or(addr, |(h, _)| h).to_string();
+        Ok(Upstream::Gateway {
+            addr: addr.to_string(),
+            name,
+            connector: station_connector(ca, &station)?,
+            station: Some(station),
         })
     }
 }
@@ -212,7 +228,7 @@ pub fn upstream_head(head: &str, t: &Target, path: &str) -> Vec<u8> {
 // [@ANCHOR: ham_proxy_lan_refuse]
 /// Answer a browser with `status` and a short plain-text body.
 fn refuse<W: Write>(w: &mut W, status: &str) -> Result<(), ProxyError> {
-    let body = b"hams.com Net: this site is not available through the ham proxy\n";
+    let body = b"Hamlink: this site is not available through the ham proxy\n";
     write!(
         w,
         "HTTP/1.1 {status}\r\nContent-Type: text/plain\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
@@ -229,15 +245,19 @@ fn connect_upstream(
     up: &Upstream,
     resolver: &str,
 ) -> Result<SslStream<TcpStream>, ProxyError> {
-    if t.host == "ham" || t.host.ends_with(".ham") {
-        let tcp = resolve::connect_upstream(&format!("{}:{}", t.host, t.port))?;
-        return connect_ham_server(tcp, &t.host, t.port, resolver);
-    }
     let Upstream::Gateway {
         addr,
         name,
         connector,
+        station,
     } = up;
+    if t.host == "ham" || t.host.ends_with(".ham") {
+        let tcp = resolve::connect_upstream(&format!("{}:{}", t.host, t.port))?;
+        return match station {
+            Some(st) => connect_ham_server_station(tcp, &t.host, t.port, resolver, st),
+            None => connect_ham_server(tcp, &t.host, t.port, resolver),
+        };
+    }
     let s = connector.connect(name, resolve::connect_upstream(addr)?)?;
     require_integrity_only(&s)?;
     Ok(s)

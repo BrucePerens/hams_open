@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: LGPL-3.0-or-later
+// SPDX-License-Identifier: AGPL-3.0-or-later
 //! The two damaged-frame policies (`ErrorPolicy`) in the float and fixed-point D-STAR and AMBE+2 decoders.
 //!
 //! `Clean` (the default) is mbelib's: more than 3 corrected errors in total repeats the previous frame, and the fourth

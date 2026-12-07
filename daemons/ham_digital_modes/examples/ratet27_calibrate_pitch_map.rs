@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: LGPL-3.0-or-later
+// SPDX-License-Identifier: AGPL-3.0-or-later
 #![allow(dead_code)]
 //! Calibrates the real chip's RATET(27) pitch index: feeds harmonic-rich periodic signals of known period to the
 //! chip's encoder and reports the `b0` it emits (median over steady-state frames) next to what the TIA-102

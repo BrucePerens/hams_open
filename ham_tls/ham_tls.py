@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Integrity-only TLS for the ham side of the hams.com Net proxy
+"""Integrity-only TLS for the ham side of the Hamlink proxy
 (docs/proposals/IPV6_MEMBER_NETWORK.md, 'The ham-legal SSL proxy'). Part 97 forbids obscuring the meaning of
 traffic over RF, so ham links use TLS with a NULL cipher: the peer is authenticated by its certificate and every
 record carries a MAC (tamper and replay are detected), but the payload stays readable. No custom crypto: this

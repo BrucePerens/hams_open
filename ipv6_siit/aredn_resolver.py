@@ -2,7 +2,7 @@
 """Gateway-side resolver config for AREDN (docs/proposals/IPV6_MEMBER_NETWORK.md, 'AREDN interconnect', item 4).
 
 An AREDN node's dnsmasq keeps answering its own mesh names; the gateway adds one drop-in that forwards only the private
-.ham root to the hams.com Net resolvers. Nothing here touches the mesh's own domain. No resolvers (the /40 is unset)
+.ham root to the Hamlink resolvers. Nothing here touches the mesh's own domain. No resolvers (the /40 is unset)
 gives an empty file, so the node's resolver is unchanged.
 """
 
@@ -22,4 +22,4 @@ def dnsmasq_conf(resolvers):
         lines.append("server=/ham/%s" % address)
     if not lines:
         return ""
-    return "# hams.com Net: forward the private .ham root; AREDN's own names stay with the node\n" + "\n".join(lines) + "\n"
+    return "# Hamlink: forward the private .ham root; AREDN's own names stay with the node\n" + "\n".join(lines) + "\n"

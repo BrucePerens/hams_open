@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: LGPL-3.0-or-later
+/* SPDX-License-Identifier: LGPL-2.1-only
  *
  * Real link-level proof the C ABI in ../src/lib.rs is actually usable
  * from C, not just from the Rust-side FFI unit tests in that same

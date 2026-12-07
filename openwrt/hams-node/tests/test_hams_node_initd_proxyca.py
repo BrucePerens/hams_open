@@ -21,7 +21,8 @@ procd_add_reload_trigger() { echo "trigger $*" >> "$FAKE/log"; }
 """
 UCI = '#!/bin/sh\n[ "$1" = -q ] && shift\nkey=${2#hams_node_proxyca.main.}\ngrep "^$key=" "$FAKE/uci" | head -n 1 | cut -d= -f2-\n'
 GOOD = {"enabled": "1", "proxy": "192.168.1.1:8443", "callsign": "W1AW", "resolver": "10.1.1.53:53", "gateway": "gw.example.net:8443",
-        "gateway_ca": "/etc/hams-node/gw.pem", "net_prefix": "2001:db8:ab00:"}
+        "gateway_ca": "/etc/hams-node/gw.pem", "node_cert": "/etc/hams-node/station.pem",
+        "node_key": "/etc/hams-node/station.key", "net_prefix": "2001:db8:ab00:"}
 
 
 @unittest.skipUnless(shutil.which("openssl"), "needs the openssl command line tool")
@@ -86,7 +87,7 @@ class InitTests(unittest.TestCase):
             self.assertIn("procd_open_instance", log)
 
     def test_incomplete_configuration_refuses_to_start(self):
-        for key in ("callsign", "resolver", "gateway", "gateway_ca"):
+        for key in ("callsign", "resolver", "gateway", "gateway_ca", "node_cert", "node_key"):
             result, log = self.run_fn("start_service", **{key: ""})
             self.assertNotEqual(result.returncode, 0, key)
             self.assertEqual(log, [], key)

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: LGPL-3.0-or-later
+// SPDX-License-Identifier: AGPL-3.0-or-later
 //! Section 40 found AMBE+2 half-rate's `Erasure` frames (`b0=120`, produced by `TD_ENABLE` on a
 //! detected tone/DTMF stimulus) are **not** byte-identical across the 16 DTMF digits, even though
 //! the two fields `classify_b0`'s `Erasure` branch defines (`b1`/`b2` in the ordinary speech scatter)

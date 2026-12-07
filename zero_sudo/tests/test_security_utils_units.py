@@ -181,7 +181,7 @@ def _utils(cursor=None, user=None, registry=None, context=None, models=None):
     env = Env(models or {})
     env.cr = cursor or FakeCursor()
     env.user = user or SimpleNamespace(id=42, has_group=lambda group: False)
-    env.registry = registry
+    env.registry = registry or SimpleNamespace(cache_sequences={"default": 1}, _init_modules=set())
     env.uid = 42
     env.lang = 'en_US'
     env.context = context or {}
@@ -197,6 +197,10 @@ class TestSecurityUtilsUnits(SafePatchMixin, BaseCase):
     def _stub(self, name, function):
         """Replace a method of the model class for this test; `function` takes the call's arguments without self."""
         self.safe_patch_object(su.ZeroSudoSecurityUtils, name, new=lambda _self, *args, **kwargs: function(*args, **kwargs))
+
+    def setUp(self):
+        super().setUp()
+        self.safe_patch_object(su, "_VERIFIED_UIDS", new={})
 
     def _cache(self, content):
         self.safe_patch_object(su, "_SERVICE_UID_CACHE", new=dict(content))
@@ -260,7 +264,7 @@ class TestSecurityUtilsUnits(SafePatchMixin, BaseCase):
         self.assertEqual(cursor.executed, [("SELECT zero_sudo_verify_service_uid(%s, %s)", (11, "m.x"))])
         self.assertEqual(cursor.savepoints, [False])
 
-    def test_service_uid_hit_is_verified_once_per_transaction_until_a_write_or_the_transaction_ends(self):
+    def test_service_uid_hit_is_verified_once_per_process_until_a_write_in_the_transaction(self):
         self._cache({("db1", "m.x"): 11})
         cursor = FakeCursor(dbname="db1")
         util = _utils(cursor)
@@ -271,7 +275,10 @@ class TestSecurityUtilsUnits(SafePatchMixin, BaseCase):
         for _ in range(3):
             util._get_service_uid("m.x")
         self.assertEqual(len(cursor.executed), 4)  # live every time, nothing memoised after the write
-        cursor.postrollback.run()  # the transaction ended
+        cursor.postrollback.run()  # the transaction ended; the process cache answers again
+        util._get_service_uid("m.x")
+        self.assertEqual(len(cursor.executed), 4)
+        util.env.registry.cache_sequences["default"] += 1  # another worker signalled a user or group change
         util._get_service_uid("m.x")
         util._get_service_uid("m.x")
         self.assertEqual(len(cursor.executed), 5)
@@ -662,10 +669,14 @@ class TestSecurityUtilsUnits(SafePatchMixin, BaseCase):
 
     def test_set_system_param(self):
         util, log, asked = self._param()
+        dropped = []
+        self.safe_patch_object(su, "invalidate_model_cache", new=lambda env, model: dropped.append(("local", model)))
+        self.safe_patch_object(su, "notify_model_invalidation", new=lambda env, model: dropped.append(("workers", model)))
         self.assertEqual(util._set_system_param(WRITE_WHITELIST[0], "v"), "set-result")
         self.assertEqual(log.set_calls, [(WRITE_WHITELIST[0], "v")])
         self.assertEqual(asked, [CONFIG])
         self.assertEqual(log.created, [])
+        self.assertEqual(dropped, [("local", "zero_sudo.security.utils"), ("workers", "zero_sudo.security.utils")])
         util, log, asked = self._param()
         with self.assertRaises(AccessError) as caught:
             util._set_system_param("x.plain", "v")

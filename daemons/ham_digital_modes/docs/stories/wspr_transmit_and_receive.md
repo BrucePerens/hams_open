@@ -35,7 +35,7 @@ refuse.
 `base_hz + symbol * 1.4648 Hz`, held for one symbol period (8192 samples at 12 kHz, 0.6827 s), with the carrier phase
 carried across symbol boundaries so the transmission has no clicks. At 12 kHz a full transmission is 1,327,104
 samples, about 110.6 seconds, at full scale amplitude. The symbols are not validated, so a value above 3 simply
-produces a higher tone.
+produces a higher tone. A sample rate outside 8000 to 200000 Hz returns `None`, since the output size follows it.
 
 **Test recordings.** To exercise a receiver without a radio, the crate can build a WAV file of a transmission with a
 known amount of noise added. [@ANCHOR: add_awgn] adds white Gaussian noise to PCM (pulse-code modulation) samples at a requested

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: LGPL-3.0-or-later
+// SPDX-License-Identifier: AGPL-3.0-or-later
 //! Bit-prioritization cross-validation helper (see `docs/references/tia_102_baba_cross_validation.md`): for every
 //! harmonic count `L = 9..=56` draws random quantizer values within their allocated widths, prioritizes them with
 //! this crate ([`prioritize_bits`], Fig. 22) and writes

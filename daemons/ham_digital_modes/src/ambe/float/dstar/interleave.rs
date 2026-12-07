@@ -1,4 +1,5 @@
-// SPDX-License-Identifier: LGPL-3.0-or-later
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Derived in part from mbelib (ISC, Copyright (C) 2010 mbelib Author); notice in NOTICE-mbelib.md.
 //! D-STAR's real wire-format bit interleave, confirmed empirically against the live DVSI chip (see
 //! `AMBE_CHIP_VALIDATION_FINDINGS.md`'s D-STAR section): the 9 raw CHAND bytes exchanged with the
 //! chip are **not** a simple contiguous `C0||C1||C2||C3` bitstream -- they carry the same

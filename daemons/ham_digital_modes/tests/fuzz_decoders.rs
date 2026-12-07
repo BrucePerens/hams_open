@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: LGPL-3.0-or-later
+// SPDX-License-Identifier: AGPL-3.0-or-later
 //! Property tests standing in for fuzzing: no input may panic or hang a decoder. Random Codec2
 //! frames in long sequences (decoder state carries over), AMBE code vectors outside their bit
 //! widths, FEC words, D-STAR headers, and arbitrary audio into the PSK31 and RTTY decoders.

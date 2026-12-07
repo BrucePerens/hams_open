@@ -74,3 +74,13 @@ class TestUnregisterDaemon(RealTransactionCase):
         with self.assertRaises(AccessError):
             outsider.unregister_daemon(DAEMON_NAME)
         self.assertEqual(len(self._rows()), 1, "the refused call removed nothing")
+
+    def test_deleting_the_row_directly_revokes_its_key(self):
+        # Tests [@ANCHOR: daemon_key_manager:registry_unlink_revokes_keys]
+        # A manager may delete the row from the form or list view; the key must not outlive it.
+        self.assertEqual(self._key_count(), 1)
+
+        self._rows().unlink()
+
+        self.assertFalse(self._rows())
+        self.assertEqual(self._key_count(), 0)

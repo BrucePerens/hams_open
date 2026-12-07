@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: LGPL-3.0-or-later
+// SPDX-License-Identifier: AGPL-3.0-or-later
 //! Section 35 states `VOICE_ACTIVE` "isn't recoverable from the ordinary 144 wire bits without"
 //! `PKT_CHANFMT`'s `ECMODE_OUT` field. Checks that claim directly against `g1` (zero extra chip
 //! time, using the already-committed `dtx_silence_sweep.tsv`): `g1` is bimodal in every other
