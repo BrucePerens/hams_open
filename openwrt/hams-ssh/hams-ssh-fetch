@@ -4,7 +4,9 @@
 #   hams-ssh-fetch [-m BUNDLE] [-u BASE_URL] -a ANCHORS -i INTERMEDIATES -r CRL -c CACHE_DIR [CERT_URL ...]
 #   -m  the pinned hams.com CA bundle (PEM): its self-signed certificates become ANCHORS, the others INTERMEDIATES
 #   -u  base URL (default http://www.ham): BASE/identity-ca/crl and BASE/relay-ca/crl (DER) are fetched and kept together as CRL
-#   CERT_URL  each certificate (PEM) is stored in CACHE_DIR under its file name
+#   CERT_URL  a certificate file (PEM) to download, or a bare callsign: K6BP means BASE/ssh-certs/K6BP.pem (the route hams.com publishes, every current certificate
+#             of that call). The certificates in a download are stored in CACHE_DIR as NAME.1.pem, NAME.2.pem, ... (NAME is the file name without .pem); a
+#             successful download replaces the earlier NAME files, so a revoked or replaced certificate drops out.
 # Every file is downloaded to a temporary name and replaces the old one only when it parses, so an unreachable server, an empty file or an error page keeps
 # the last good cache. Always exits 0 on a failed download (it is run from cron). HAMS_SSH_FETCH overrides the download command (default uclient-fetch).
 set -u
@@ -46,9 +48,17 @@ cat "$crl.identity" "$crl.relay" 2>/dev/null > "$tmp/crl.all"
 # certificates
 mkdir -p "$cache"
 for url in "$@"; do
+	case $url in *://*) ;; *) case $url in '' | *[!A-Za-z0-9]*) echo "hams-ssh-fetch: skipped $url (bad callsign)" >&2; continue ;; esac; url=$base/ssh-certs/$url.pem ;; esac
 	name=${url##*/}
 	case $name in '' | .* | *[!A-Za-z0-9._-]*) echo "hams-ssh-fetch: skipped $url (bad file name)" >&2; continue ;; esac
-	case $name in *.pem) ;; *) name=$name.pem ;; esac
-	get "$url" "$tmp/cert" && openssl x509 -in "$tmp/cert" -noout 2>/dev/null && keep "$tmp/cert" "$cache/$name" || echo "hams-ssh-fetch: $url not fetched; keeping the last copy" >&2
+	name=${name%.pem}
+	get "$url" "$tmp/cert" && openssl x509 -in "$tmp/cert" -noout 2>/dev/null || { echo "hams-ssh-fetch: $url not fetched; keeping the last copy" >&2; continue; }
+	rm -f "$tmp"/part.*.pem
+	awk -v d="$tmp" '/BEGIN CERTIFICATE/ { n++ } n { print > (d "/part." n ".pem") }' "$tmp/cert"
+	rm -f "$cache/$name.pem" "$cache/$name".[0-9]*.pem
+	for part in "$tmp"/part.*.pem; do
+		n=${part##*/part.}; n=${n%.pem}
+		openssl x509 -in "$part" -noout 2>/dev/null && keep "$part" "$cache/$name.$n.pem"
+	done
 done
 exit 0
