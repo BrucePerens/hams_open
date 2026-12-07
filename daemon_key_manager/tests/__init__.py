@@ -11,3 +11,4 @@ from . import test_os_group_key_file
 from . import test_apikey_revocation_log
 from . import test_unregister_daemon
 from . import test_register_daemon_race
+from . import test_provision_all_any_exception
