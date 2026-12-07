@@ -1,7 +1,7 @@
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 //! Property tests for every parser of untrusted input in the core: random, truncated and bit-flipped bytes must never panic
 //! and never allocate more than the input justifies.
-mod common;
+use crate::common;
 use common::Fake;
 use hams_net_core::dane::{parse_tlsa, tlsa_query};
 use hams_net_core::deprecation::DeprecationList;

@@ -3,7 +3,7 @@
 //! whitelist, the signed deprecation list and its gossip, DNS answers, directory answers, prefixes and the policy text. Each case must
 //! end in a value or a clean refusal: no panic, no hang, no unauthenticated sign-in, no unbounded growth. The generator is a seeded
 //! xorshift, so a failure replays exactly (the seed is in the message). Same shape as `ham_proxy/tests/fuzz_*.rs`.
-mod common;
+use crate::common;
 use common::Fake;
 use hams_net_core::crypto::{BadKey, Crypto};
 use hams_net_core::dane::{parse_tlsa, tlsa_matches, tlsa_query};

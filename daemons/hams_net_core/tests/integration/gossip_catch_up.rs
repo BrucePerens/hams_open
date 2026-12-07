@@ -1,6 +1,6 @@
 #![allow(clippy::unwrap_used, clippy::expect_used)]
-//! A signed document must move the sequence forward; one that does not is a replay, not a change.
-mod common;
+//! A neighbour that is far behind catches up from a long chain over repeated requests.
+use crate::common;
 use common::Fake;
 use hams_net_core::crypto::{BadKey, Crypto};
 use hams_net_core::deprecation::DeprecationList;
@@ -55,24 +55,23 @@ fn delta(from: u64, seq: u64) -> String {
     )
 }
 
-// Tests [@ANCHOR: hams_net_core_deprecation_apply]
+// Tests [@ANCHOR: hams_net_core_deprecation_gossip_reply]
+// Tests [@ANCHOR: hams_net_core_deprecation_accept_gossip]
 #[test]
-fn a_delta_that_does_not_advance_the_sequence_is_refused_and_never_grows_the_chain() {
+fn a_neighbour_behind_by_more_than_one_reply_still_catches_up() {
     let c = Sig(Fake::default());
-    let mut l = list(&c);
+    let (mut src, mut dst) = (list(&c), list(&c));
     let ap = |l: &mut DeprecationList, j: &str| {
         let (b, s) = signed(j);
         l.apply(&c, &b, &s)
     };
-    assert!(ap(&mut l, &full(2)).is_some());
-    for _ in 0..1000 {
-        assert!(
-            ap(&mut l, &delta(2, 2)).is_none(),
-            "a delta from 2 to 2 applied"
-        );
+    ap(&mut src, &full(1));
+    for n in 1..150 {
+        ap(&mut src, &delta(n, n + 1));
     }
-    assert!(ap(&mut l, &delta(2, 1)).is_none());
-    assert_eq!(l.seq(), 2);
-    // Nothing was chained: a neighbour at 1 is sent the full list alone (one line).
-    assert_eq!(l.gossip_reply("HAMS-GOSSIP 1").lines().count(), 1);
+    for _ in 0..10 {
+        let reply = src.gossip_reply(&dst.gossip_request());
+        dst.accept_gossip(&c, &reply);
+    }
+    assert_eq!(dst.seq(), src.seq());
 }

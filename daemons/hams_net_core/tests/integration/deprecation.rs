@@ -1,6 +1,6 @@
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 //! Signed deprecation list and its gossip (fake crypto: signature == payload, base64 is hex).
-mod common;
+use crate::common;
 use common::Fake;
 use hams_net_core::crypto::{BadKey, Crypto};
 use hams_net_core::deprecation::DeprecationList;

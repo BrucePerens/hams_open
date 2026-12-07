@@ -1,6 +1,6 @@
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 //! `/.ham/login` challenge logic that ham_proxy used to own.
-mod common;
+use crate::common;
 use common::Fake;
 use hams_net_core::login::{
     audience, respond, Challenges, SessionOpener, SessionRefused, Verifier, TTL_SECS,

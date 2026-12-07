@@ -4,7 +4,7 @@ use hams_net_core::boundary::{Config, Proto, Verdict};
 use serde_json::Value;
 
 fn vectors() -> Value {
-    serde_json::from_str(include_str!("vectors/boundary.json")).unwrap()
+    serde_json::from_str(include_str!("../vectors/boundary.json")).unwrap()
 }
 
 fn config(v: &Value) -> Config {
