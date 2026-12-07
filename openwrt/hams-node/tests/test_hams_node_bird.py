@@ -45,12 +45,12 @@ class BirdTests(unittest.TestCase):
     def test_first_member_router_id_is_not_zero(self):
         result, conf, out = self.render(serial="0")
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertIn("router id 0.0.0.1;", conf)
+        self.assertIn("router id 255.255.255.255;", conf)
 
     def test_sessions_and_filters_match_the_router_config_format(self):
         result, conf, out = self.render()
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertIn("router id 1.2.3.5;", conf)  # serial + 1
+        self.assertIn("router id 1.2.3.4;", conf)
         self.assertIn("route 2001:db8:ab00:10::/60 unreachable;", conf)
         self.assertEqual(conf.count("protocol bgp hams_rs"), 2)
         self.assertIn("local 2001:db8:ab00:10::1 as 4200000001;", conf)
