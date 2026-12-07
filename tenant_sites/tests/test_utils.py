@@ -71,6 +71,28 @@ class TestTenantSitesUtils(HamsTransactionCase):
         for path in refused:
             self.assertFalse(utils.tenant_path_allowed(path), path)
 
+    def test_tenant_path_allow_list_frontend_get_routes(self):
+        # Tests [@ANCHOR: tenant_sites:COMM_tenant_path_allowed]
+        for path in ("/web/bundle/web.assets_frontend", "/website/lang/fr_FR", "/website/social/facebook",  # burn-ignore-route: allow-list test data
+                     "/website/search", "/website/search/page/2", "/website/search/pages",
+                     "/googleabcdefghijklmnop.html"):
+            self.assertTrue(utils.tenant_path_allowed(path), path)
+        for path in ("/web/bundle", "/web/bundle/a/b", "/website/lang", "/website/lang/fr/x", "/website/social/a/b",  # burn-ignore-route: allow-list test data
+                     "/website/searchx", "/google123.html", "/googleabcdefghijklmnop.html\n", "/website/lang/fr\n"):
+            self.assertFalse(utils.tenant_path_allowed(path), path)
+
+    # [@ANCHOR: tenant_sites:COMM_test_strip_lang_prefix]
+    def test_strip_lang_prefix(self):
+        # Tests [@ANCHOR: tenant_sites:COMM_strip_lang_prefix]
+        codes = {"en", "fr", "pt_BR"}
+        for path, expected in (("/fr/blog", "/blog"), ("/fr", "/"), ("/fr/", "/"), ("/pt_BR/blog/a/b", "/blog/a/b"),
+                               ("/blog", "/blog"), ("/frx/blog", "/frx/blog"), ("/de/blog", "/de/blog"), ("/", "/"), ("", "")):
+            self.assertEqual(utils.strip_lang_prefix(path, codes), expected, path)
+        for path in ("/fr/blog", "/fr", "/fr/", "/pt_BR/blog/a"):
+            self.assertTrue(utils.tenant_path_allowed(utils.strip_lang_prefix(path, codes)), path)
+        for path in ("/fr/odoo", "/fr/my/home", "/fr/jsonrpc"):
+            self.assertFalse(utils.tenant_path_allowed(utils.strip_lang_prefix(path, codes)), path)
+
     # [@ANCHOR: tenant_sites:COMM_test_tenant_module_allowed]
     def test_tenant_module_allow_list(self):
         # Tests [@ANCHOR: tenant_sites:COMM_tenant_module_allowed]

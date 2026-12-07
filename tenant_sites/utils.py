@@ -21,6 +21,13 @@ TENANT_PATH_ALLOW = re.compile(
     r"|/[a-z0-9_]+/static/"
     r"|/robots\.txt\Z"
     r"|/feed\Z"
+    # GET routes the website's frontend reaches: lazy-loaded asset bundles (assets.js loadBundle), the language
+    # switcher, footer social-media links, the site search and the Search Console verification file.
+    r"|/web/bundle/[A-Za-z0-9_.@-]+\Z"
+    r"|/website/lang/[A-Za-z0-9_.@-]+\Z"
+    r"|/website/social/[A-Za-z0-9_.@-]+\Z"
+    r"|/website/search(?:/|\Z)"
+    r"|/google[A-Za-z0-9]{16}\.html\Z"
     r"|/sitemap[^/]*\.xml\Z"
     r"|/favicon\.ico\Z)"
 )
@@ -115,6 +122,17 @@ def normalize_host_pattern(raw):
         base = normalize_host(text[2:])
         return "*." + base if base else ""
     return normalize_host(text)
+
+
+# [@ANCHOR: tenant_sites:COMM_strip_lang_prefix]
+# Verified by [@ANCHOR: tenant_sites:COMM_test_strip_lang_prefix]
+def strip_lang_prefix(path, url_codes):
+    """`path` without a leading installed-language segment ("/fr/blog" -> "/blog", "/fr" -> "/"), as Odoo's
+    routing reads it; any other path is returned unchanged."""
+    head, _sep, rest = (path or "").partition("/")[2].partition("/")
+    if head and head in url_codes:
+        return "/" + rest
+    return path
 
 
 # [@ANCHOR: tenant_sites:COMM_tenant_path_allowed]

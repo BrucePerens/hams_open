@@ -332,6 +332,10 @@ class DaemonKeyRegistry(models.Model):
         # refactor that adds an intermediate commit could silently turn this into a real
         # privilege-grant-survives-rejection gap. Rely on the single, correctly-ordered call
         # inside _rotate_key_and_write_file() instead.
+        if registry.remote_self_rotation:
+            # A remote self-rotating daemon holds its own key; registering it again (a module
+            # reinstall) must not revoke that key, and the row has just been updated above.
+            return True
         registry._rotate_key_and_write_file()
         return True
 
@@ -1224,9 +1228,7 @@ class ResUsersApikeys(models.Model):
         actor = self.env.user
         for key in self:
             owner = key.user_id
-            if self.env.context.get("apikey_revoke_source"):
-                source = self.env.context["apikey_revoke_source"]
-            elif actor == owner:
+            if actor == owner:
                 source = "user"
             elif actor.id == 1:
                 source = "automatic"
