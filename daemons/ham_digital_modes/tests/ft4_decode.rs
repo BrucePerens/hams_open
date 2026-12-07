@@ -209,6 +209,15 @@ fn a_range_far_past_nyquist_is_clamped_not_allocated() {
     assert!(ft4_rx::decode(&x, 1e8, 1e9).is_empty());
 }
 
+// Tests [@ANCHOR: ftx_ft4_decode]
+#[test]
+fn a_range_far_below_zero_is_clamped_not_allocated() {
+    // A -1e9 Hz low edge sized a spectrogram of hundreds of millions of bins just like a 1e9 high edge.
+    let x = vec![0.1f32; 12_000 * 8];
+    assert!(ft4_rx::decode(&x, -1e9, 3000.0).is_empty());
+    assert!(ft4_rx::decode(&x, f64::MIN, 3000.0).is_empty());
+}
+
 /// A lone signal at -15 dB is at the edge of belief propagation (about 4 in 10 decode); the
 /// ordered-statistics fallback decodes about 6 in 10, and noise alone still gives nothing.
 #[test]

@@ -375,7 +375,8 @@ fn decode_pass(
         return;
     }
     // Nothing above Nyquist exists in 12 kHz audio; an absurd `f_hi` must not size the spectrogram.
-    let f_hi = f_hi.min(FS / 2.0);
+    // Likewise below 0 Hz: a -1e9 Hz low edge sized the same gigabin spectrogram.
+    let (f_lo, f_hi) = (f_lo.max(0.0), f_hi.min(FS / 2.0));
     if f_hi <= f_lo {
         return;
     }
