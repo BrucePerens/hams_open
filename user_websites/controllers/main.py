@@ -1045,7 +1045,9 @@ class UserWebsitesController(http.Controller):
         env_svc = utils._get_service_env("user_websites.user_websites_service_account")
 
         post_svc = env_svc["blog.post"].browse(post_id)
-        if not post_svc.exists():
+        # A post the owner deleted (inactive) is restored from /my/site, which returns it unpublished;
+        # editing it here could publish it while deleted.
+        if not post_svc.exists() or not post_svc.active:
             return False
 
         is_owner = post_svc.owner_user_id.id == user.id
