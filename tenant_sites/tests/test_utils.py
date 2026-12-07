@@ -71,6 +71,16 @@ class TestTenantSitesUtils(HamsTransactionCase):
         for path in refused:
             self.assertFalse(utils.tenant_path_allowed(path), path)
 
+    def test_tenant_path_allow_list_frontend_get_routes(self):
+        # Tests [@ANCHOR: tenant_sites:COMM_tenant_path_allowed]
+        for path in ("/web/bundle/web.assets_frontend", "/website/lang/fr_FR", "/website/social/facebook",
+                     "/website/search", "/website/search/page/2", "/website/search/pages",
+                     "/googleabcdefghijklmnop.html"):
+            self.assertTrue(utils.tenant_path_allowed(path), path)
+        for path in ("/web/bundle", "/web/bundle/a/b", "/website/lang", "/website/lang/fr/x", "/website/social/a/b",
+                     "/website/searchx", "/google123.html", "/googleabcdefghijklmnop.html\n", "/website/lang/fr\n"):
+            self.assertFalse(utils.tenant_path_allowed(path), path)
+
     # [@ANCHOR: tenant_sites:COMM_test_tenant_module_allowed]
     def test_tenant_module_allow_list(self):
         # Tests [@ANCHOR: tenant_sites:COMM_tenant_module_allowed]

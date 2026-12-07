@@ -21,6 +21,13 @@ TENANT_PATH_ALLOW = re.compile(
     r"|/[a-z0-9_]+/static/"
     r"|/robots\.txt\Z"
     r"|/feed\Z"
+    # GET routes the website's frontend reaches: lazy-loaded asset bundles (assets.js loadBundle), the language
+    # switcher, footer social-media links, the site search and the Search Console verification file.
+    r"|/web/bundle/[A-Za-z0-9_.@-]+\Z"
+    r"|/website/lang/[A-Za-z0-9_.@-]+\Z"
+    r"|/website/social/[A-Za-z0-9_.@-]+\Z"
+    r"|/website/search(?:/|\Z)"
+    r"|/google[A-Za-z0-9]{16}\.html\Z"
     r"|/sitemap[^/]*\.xml\Z"
     r"|/favicon\.ico\Z)"
 )
