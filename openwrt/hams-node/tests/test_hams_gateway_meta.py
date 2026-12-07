@@ -13,6 +13,8 @@ class GatewayMeta(unittest.TestCase):
         text = (PKG / "hams-gateway.mk").read_text()
         deps = re.search(r"DEPENDS:=(.*)", text).group(1).split()
         self.assertIn("+hams-node-boundary", deps)
+        # HAM-0003: gateways run the RF packet inspector
+        self.assertIn("+hams-flow-inspect", deps)
         for d in deps:
             self.assertTrue((PKG / (d.lstrip("+") + ".mk")).exists(), d)
         self.assertIn("PKGARCH:=all", text)

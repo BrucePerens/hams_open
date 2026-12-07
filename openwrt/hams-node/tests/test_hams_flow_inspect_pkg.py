@@ -44,8 +44,8 @@ class FlowInspectPackageTests(unittest.TestCase):
             self.assertIn(part, mk)
         self.assertNotIn("PKGARCH:=all", mk)
 
-    def test_the_package_is_not_part_of_the_default_gateway(self):
-        self.assertNotIn("hams-flow-inspect", (NODE / "pkg" / "hams-gateway.mk").read_text())
+    def test_the_package_is_part_of_the_default_gateway(self):
+        self.assertIn("+hams-flow-inspect", (NODE / "pkg" / "hams-gateway.mk").read_text())
 
 
 if __name__ == "__main__":
