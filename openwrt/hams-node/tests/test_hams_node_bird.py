@@ -42,10 +42,15 @@ class BirdTests(unittest.TestCase):
         self.assertEqual(conf.count("import limit 20000 action restart;"), 2)  # the two route servers
         self.assertEqual(conf.count("import limit 64 action restart;"), 1)  # the RF neighbour: one /60 (31 prefixes) and a /96
 
+    def test_first_member_router_id_is_not_zero(self):
+        result, conf, out = self.render(serial="0")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("router id 0.0.0.1;", conf)
+
     def test_sessions_and_filters_match_the_router_config_format(self):
         result, conf, out = self.render()
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertIn("router id 1.2.3.4;", conf)
+        self.assertIn("router id 1.2.3.5;", conf)  # serial + 1
         self.assertIn("route 2001:db8:ab00:10::/60 unreachable;", conf)
         self.assertEqual(conf.count("protocol bgp hams_rs"), 2)
         self.assertIn("local 2001:db8:ab00:10::1 as 4200000001;", conf)

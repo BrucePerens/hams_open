@@ -84,7 +84,8 @@ fi
 for v in "$prefix" "$p60" $servers; do case $v in '' | *[!A-Fa-f0-9:./]*) echo "hams-node-bird: bad address or prefix" >&2; exit 1 ;; esac; done
 local=${p60%%/*}1   # the node's router-id address ...:XXX0::1 (the prefix ends in "::")
 case $p60 in *::/60) ;; *) echo "hams-node-bird: prefix60 must end in ::/60" >&2; exit 1 ;; esac
-rid="$(( (serial >> 24) & 255 )).$(( (serial >> 16) & 255 )).$(( (serial >> 8) & 255 )).$(( serial & 255 ))"
+rid=$((serial + 1)) # +1: serial 0 (the first member) must not get 0.0.0.0, which BGP forbids as an identifier (same as router_config._router_id)
+rid="$(( (rid >> 24) & 255 )).$(( (rid >> 16) & 255 )).$(( (rid >> 8) & 255 )).$(( rid & 255 ))"
 RF="4200000000, 1, 1"
 tag=
 [ "$rf" = 1 ] && tag="    bgp_large_community.add(($RF));
