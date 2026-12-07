@@ -1,0 +1,17 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Formal models of radioctl's transmit protocol (manual chapter 17). A standalone crate: it is not a member of the
+# radioctl workspace, depends on no radioctl or hams.com code, and is never shipped in a binary. Run it with
+#   cargo test --release --manifest-path daemons/radioctl/models/tx_protocol/Cargo.toml
+[package]
+name = "tx_protocol_models"
+version = "0.1.0"
+edition = "2021"
+license = "AGPL-3.0-or-later"
+publish = false
+
+# An empty workspace table keeps this crate out of the radioctl workspace above it.
+[workspace]
+
+[dependencies]
+stateright = "0.31"
+loom = "0.7"
