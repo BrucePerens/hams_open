@@ -424,7 +424,7 @@ fn compressed_frame_with_a_lost_frame_2_is_still_expanded() {
     assert_eq!(sim.s.state(), State::Receiving);
     let lv = sim.s.level();
     let len = Bandwidth::Hz2300.level(lv).frame_bytes() as usize;
-    let e = xara_arq::textcomp::compress(b"[WL2K-5.0-B2FWIHJM$]\r", len - 8, 1);
+    let e = xara_arq::textcomp::compress(b"[WL2K-5.0-B2FWIHJM$]\r", len - 8, 1).unwrap();
     let ctrl = xara_phy::hf::frame::Control { reply: 2, compressed: true, hint: 6 };
     let bytes = xara_phy::hf::frame::build_frame(len, &e.bytes, ctrl, None, term_marker(b"N0CALL"));
     let lost = FrameIn { ok: false, bytes: Vec::new(), snr_db: 0.0 };
