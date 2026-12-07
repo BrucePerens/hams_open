@@ -92,6 +92,8 @@ apply_config() { # the reply in $tmp -> the package's own settings
 	uci commit hams_node
 	uci commit hams_node_ondemand
 	[ -n "$owner" ] && echo "$owner" > "$state/owner"  # the member whose certificate may manage this router
+	# the Part 97 station-ID log starts now that the owner callsign exists, not at the next boot
+	[ -n "$owner" ] && [ -x "${HAMS_NODE_INITD:-/etc/init.d}/hams-node-station-id" ] && "${HAMS_NODE_INITD:-/etc/init.d}/hams-node-station-id" restart
 	[ -x /usr/sbin/hams-node-mtls ] && /usr/sbin/hams-node-mtls -s "$state" -u "$base" apply  # hams-node-mtls package: management only with that member certificate
 	: > "$state/ssh_keys.new"  # the owner's exported member-certificate keys: "SERIAL KEYLINE" per line (hams-node-ssh keeps them in the authorized keys)
 	i=0
@@ -114,8 +116,12 @@ apply_config() { # the reply in $tmp -> the package's own settings
 	return 0
 }
 
-add_cron() { grep -qF "$job" "$cron" 2>/dev/null || echo "17 */6 * * * $job" >> "$cron"; }
-drop_cron() { [ -f "$cron" ] || return 0; grep -vF "$job" "$cron" > "$cron.new"; mv "$cron.new" "$cron"; }
+rfjob="[ -x /usr/sbin/hams-node-rf ] && /usr/sbin/hams-node-rf scan"  # every 10 minutes: repeats the station-ID reminder while RF is live
+add_cron() {
+	grep -qF "$job" "$cron" 2>/dev/null || echo "17 */6 * * * $job" >> "$cron"
+	grep -qF "$rfjob" "$cron" 2>/dev/null || echo "*/10 * * * * $rfjob" >> "$cron"
+}
+drop_cron() { [ -f "$cron" ] || return 0; grep -vF -e "$job" -e "$rfjob" "$cron" > "$cron.new"; mv "$cron.new" "$cron"; }
 
 do_enroll() {
 	[ ! -s "$keyfile" ] && { wg genkey > "$keyfile" || exit 1; }

@@ -95,6 +95,19 @@ class RfTests(unittest.TestCase):
         self.assertNotIn("wg0", self.uci())
         self.assertIn("hams_node_bird.main.rf_live=1", self.uci())
 
+    def test_the_reminder_is_logged_again_after_ten_minutes_while_rf_is_live(self):
+        #
+        (self.root / "uci").write_text(self.uci() + "hams_node_fw.main.rf_iface=rf0\n")
+        (self.root / "link_rf0").write_text(UP % "rf0")
+        marker = self.root / "state" / "station_id_reminder"
+        self.sh(SBIN / "hams-node-rf", "scan")
+        self.sh(SBIN / "hams-node-rf", "scan")
+        self.assertEqual((self.root / "log").read_text().count("Part 97"), 1, "a scan within ten minutes does not repeat it")
+        old = marker.stat().st_mtime - 11 * 60
+        os.utime(marker, (old, old))
+        self.sh(SBIN / "hams-node-rf", "scan")
+        self.assertEqual((self.root / "log").read_text().count("Part 97"), 2)
+
     def test_no_rf_means_no_flag_reminder_or_neighbours(self):
         (self.root / "uci").write_text(self.uci() + "hams_node_fw.main.rf_iface=rf0\n")
         (self.root / "link_rf0").write_text(UP % "rf0")
