@@ -11,8 +11,14 @@ pub const MAX_BODY: usize = 1024 * 1024;
 pub(crate) fn read_request<R: Read>(r: &mut R) -> Result<(Vec<u8>, Vec<u8>), ProxyError> {
     let mut all = Vec::new();
     let mut buf = [0u8; 4096];
+    // Where to look for the blank line next: what came before was searched already (a blank line may straddle the join).
+    let mut from = 0;
     loop {
-        if let Some(i) = all.windows(4).position(|w| w == b"\r\n\r\n") {
+        if let Some(i) = all[from..]
+            .windows(4)
+            .position(|w| w == b"\r\n\r\n")
+            .map(|i| i + from)
+        {
             let rest = all.split_off(i + 4);
             // A bare CR or LF inside the head: a lenient site would read it as a line end, so a header the X-Ham-* filter never saw
             // (`X-Ham-Callsign`) could ride inside another header's value.
@@ -28,6 +34,7 @@ pub(crate) fn read_request<R: Read>(r: &mut R) -> Result<(Vec<u8>, Vec<u8>), Pro
         if n == 0 || all.len() + n > crate::MAX_HEAD {
             return Err(ProxyError::BadRequest);
         }
+        from = all.len().saturating_sub(3);
         all.extend_from_slice(&buf[..n]);
     }
 }
@@ -247,6 +254,24 @@ mod tests {
         fn flush(&mut self) -> std::io::Result<()> {
             Ok(())
         }
+    }
+
+    #[test]
+    fn a_head_sent_one_byte_at_a_time_costs_work_in_proportion_to_its_size() {
+        // Tests [@ANCHOR: ham_proxy_read_head]
+        // Looking for the blank line again from the start of the head on every read made this quadratic: about ten seconds of CPU
+        // for one 64 KiB head sent a byte at a time.
+        let head = vec![b'A'; crate::MAX_HEAD + 10];
+        let t = std::time::Instant::now();
+        assert!(read_request(&mut OneByte(head, 0)).is_err());
+        assert!(
+            t.elapsed() < std::time::Duration::from_secs(2),
+            "{:?}",
+            t.elapsed()
+        );
+        let ok = b"GET / HTTP/1.1\r\nHost: a\r\n\r\nrest".to_vec();
+        let (h, rest) = read_request(&mut OneByte(ok, 0)).unwrap();
+        assert!(h.ends_with(b"\r\n\r\n") && rest.is_empty());
     }
 
     #[test]

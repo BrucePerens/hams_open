@@ -572,7 +572,7 @@ class DaemonKeyRegistry(models.Model):
         # every hams.daemon.keys.service start, so it is not a rare path.
         # Verified by [@ANCHOR: COMM_test_force_provisioning_partial_failure]
         registries = self.env["daemon.key.registry"].search(
-            [("remote_self_rotation", "=", False)], limit=1000
+            [("remote_self_rotation", "=", False)]
         )
         # [@ANCHOR: COMM_force_provision_skips_archived]
         # A row whose service account is archived belongs to a daemon that was removed (the wildcard certificate
@@ -590,7 +590,7 @@ class DaemonKeyRegistry(models.Model):
         pre_fetched_keys = self.env["res.users.apikeys"].search([
             ("user_id", "in", user_ids),
             ("name", "in", key_names)
-        ], limit=1000)
+        ])
         # Real fix, found by an adversarial security review: this used to
         # re-raise (UserError/ValidationError/AccessError) or convert-and-
         # raise (OSError) on the FIRST failing registry, aborting the
@@ -616,8 +616,8 @@ class DaemonKeyRegistry(models.Model):
                 # database changes (the old key is restored) without touching the daemons that already succeeded.
                 with self.env.cr.savepoint():
                     reg.with_company(reg.company_id.id)._rotate_key_and_write_file(pre_fetched_keys=pre_fetched_keys)
-            except (UserError, ValidationError, AccessError, OSError) as e:
-                _logger.error("Failed to provision key for daemon %s: %s", reg.name, e)
+            except Exception as e:  # audit-ignore-catch-all: every registry is attempted, whatever one of them raises
+                _logger.exception("Failed to provision key for daemon %s: %s", reg.name, e)
                 failures.append(reg.name)
 
         if failures:
@@ -890,7 +890,7 @@ class DaemonKeyRegistry(models.Model):
             )
         else:
             old_keys = self.env["res.users.apikeys"].search(
-                [("user_id", "=", self.user_id.id), ("name", "=", key_name)], limit=100
+                [("user_id", "=", self.user_id.id), ("name", "=", key_name)]
             )
         if old_keys:
             old_keys.unlink()
@@ -1170,7 +1170,7 @@ class DaemonKeyRegistry(models.Model):
         pre_fetched_keys = self.env["res.users.apikeys"].search([
             ("user_id", "in", user_ids),
             ("name", "in", key_names)
-        ], limit=1000)
+        ])
 
         rotated = 0
         for reg in registries:

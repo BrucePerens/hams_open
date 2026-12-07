@@ -518,10 +518,10 @@ pub(crate) fn relay_response<U: Read, H: Write>(
             break Some(i + 4);
         }
         let n = up.read(&mut tmp)?;
+        buf.extend_from_slice(&tmp[..n]);
         if n == 0 || buf.len() > MAX_HEAD {
             break None;
         }
-        buf.extend_from_slice(&tmp[..n]);
     };
     let head_txt = end.map(|e| String::from_utf8_lossy(&buf[..e - 4]).to_string());
     let Some((end, head_txt)) = end.zip(head_txt).filter(|(_, h)| is_html(h)) else {
