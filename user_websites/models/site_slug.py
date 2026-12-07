@@ -170,6 +170,10 @@ def rehome_site(env, owner_field, owner_id, old, new):
             while (target, website) in taken:
                 target, n = f"{base}-{n}", n + 1
             vals = {"url": target, "website_published": False}
+        original = page.deleted_original_url
+        if original and (original == f"/{old}" or original.startswith(f"/{old}/")):
+            # A page the owner deleted keeps the address it had; restoring it must land under the new slug.
+            vals["deleted_original_url"] = f"/{new}" + original[len(old) + 1:]
         taken.add((target, website))
         log.append(("move_page", page.id, page.url, target, clash))
         page.write(vals)

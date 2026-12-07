@@ -89,6 +89,7 @@ from . import test_privacy_routes_access
 from . import test_owned_mixin_context_default
 from . import test_blog_post_edit_duplicate_title
 from . import test_create_blog_post_twice
+from . import test_rehome_deleted_page_address
 from .open_source_defaults import pin_package
 
 pin_package(__name__)
