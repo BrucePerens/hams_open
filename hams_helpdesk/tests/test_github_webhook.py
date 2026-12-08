@@ -388,6 +388,21 @@ class TestGithubWebhookHttp(HamsHttpCase):
         self.assertEqual(response.status_code, 400)
         self.assertFalse(self.Ticket.search([]))
 
+    def test_github_webhook_json_nested_past_the_recursion_limit_is_rejected(self):
+        self._configure_secret()
+        raw_body = b"[" * 100000
+        response = self.url_open(
+            "/webhook/github",
+            data=raw_body,
+            headers={
+                "Content-Type": "application/json",
+                "X-GitHub-Event": "dependabot_alert",
+                "X-Hub-Signature-256": _sign_github_payload(raw_body),
+            },
+        )
+        self.assertEqual(response.status_code, 400)
+        self.assertFalse(self.Ticket.search([]))
+
     def test_github_webhook_json_array_payload_is_rejected(self):
         self._configure_secret()
         raw_body = b"[1, 2, 3]"

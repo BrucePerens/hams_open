@@ -134,7 +134,7 @@ class GithubWebhookController(http.Controller):
 
         try:
             payload = json.loads(raw_body.decode("utf-8"))
-        except (json.JSONDecodeError, UnicodeDecodeError):
+        except (ValueError, RecursionError):  # JSONDecodeError and UnicodeDecodeError are ValueErrors; deep nesting is a RecursionError
             _logger.warning("GitHub webhook: invalid JSON payload for event %r.", event_type)
             return request.make_response("Bad Request", status=400)
 
