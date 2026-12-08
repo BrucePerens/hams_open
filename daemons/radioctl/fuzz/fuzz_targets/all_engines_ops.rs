@@ -22,27 +22,67 @@ use radioctl_protocols::conformance::engine_for;
 static RIGS: OnceLock<Vec<RigDescription>> = OnceLock::new();
 
 const MODES: [Mode; 17] = [
-    Mode::Lsb, Mode::Usb, Mode::Am, Mode::Cw, Mode::CwR, Mode::Rtty, Mode::RttyR, Mode::Fm,
-    Mode::Wfm, Mode::Data, Mode::DataR, Mode::DStar, Mode::Sam, Mode::SamL, Mode::SamU,
-    Mode::Psk, Mode::PskR,
+    Mode::Lsb,
+    Mode::Usb,
+    Mode::Am,
+    Mode::Cw,
+    Mode::CwR,
+    Mode::Rtty,
+    Mode::RttyR,
+    Mode::Fm,
+    Mode::Wfm,
+    Mode::Data,
+    Mode::DataR,
+    Mode::DStar,
+    Mode::Sam,
+    Mode::SamL,
+    Mode::SamU,
+    Mode::Psk,
+    Mode::PskR,
 ];
 const LEVELS: [Level; 12] = [
-    Level::AfGain, Level::RfGain, Level::MicGain, Level::MonitorLevel, Level::KeyerSpeed,
-    Level::RfPower, Level::Attenuator, Level::Preamp, Level::Dither, Level::Preselector,
-    Level::Antenna, Level::AfGain,
+    Level::AfGain,
+    Level::RfGain,
+    Level::MicGain,
+    Level::MonitorLevel,
+    Level::KeyerSpeed,
+    Level::RfPower,
+    Level::Attenuator,
+    Level::Preamp,
+    Level::Dither,
+    Level::Preselector,
+    Level::Antenna,
+    Level::AfGain,
 ];
 const SETTINGS: [ScopeSetting; 13] = [
-    ScopeSetting::Display, ScopeSetting::Layout, ScopeSetting::Range, ScopeSetting::Pause,
-    ScopeSetting::Marker, ScopeSetting::Attenuator, ScopeSetting::MaxHold,
-    ScopeSetting::Averaging, ScopeSetting::WaterfallSpeed, ScopeSetting::Expand,
-    ScopeSetting::AudioAttenuator, ScopeSetting::AudioSpan, ScopeSetting::Display,
+    ScopeSetting::Display,
+    ScopeSetting::Layout,
+    ScopeSetting::Range,
+    ScopeSetting::Pause,
+    ScopeSetting::Marker,
+    ScopeSetting::Attenuator,
+    ScopeSetting::MaxHold,
+    ScopeSetting::Averaging,
+    ScopeSetting::WaterfallSpeed,
+    ScopeSetting::Expand,
+    ScopeSetting::AudioAttenuator,
+    ScopeSetting::AudioSpan,
+    ScopeSetting::Display,
 ];
 
 fn vfo(b: u8) -> Vfo {
-    if b & 1 == 0 { Vfo::A } else { Vfo::B }
+    if b & 1 == 0 {
+        Vfo::A
+    } else {
+        Vfo::B
+    }
 }
 fn rx(b: u8) -> Receiver {
-    if b & 1 == 0 { Receiver::Main } else { Receiver::Sub }
+    if b & 1 == 0 {
+        Receiver::Main
+    } else {
+        Receiver::Sub
+    }
 }
 
 /// Builds op number `kind` from the argument bytes.
@@ -52,7 +92,11 @@ fn make_op(kind: u8, a: &[u8; 8]) -> Op {
     let flag = a[0] & 1 == 1;
     let level = LEVELS[usize::from(a[3]) % LEVELS.len()];
     let meter = Meter::ALL[usize::from(a[3]) % Meter::ALL.len()];
-    let function = if a[3] & 1 == 0 { Function::NoiseBlanker } else { Function::NoiseReduction };
+    let function = if a[3] & 1 == 0 {
+        Function::NoiseBlanker
+    } else {
+        Function::NoiseReduction
+    };
     let setting = SETTINGS[usize::from(a[4]) % SETTINGS.len()];
     match kind % 62 {
         0 => Op::GetFrequency(vfo(a[0])),
@@ -91,16 +135,36 @@ fn make_op(kind: u8, a: &[u8; 8]) -> Op {
         33 => Op::GetPowerAmplifier,
         34 => Op::SetScopeOutput(flag),
         35 => Op::GetScopeOutput,
-        36 => Op::SetScopeAxis(a[0], [ScopeAxis::Center, ScopeAxis::Fixed, ScopeAxis::ScrollCenter, ScopeAxis::ScrollFixed][usize::from(a[1]) % 4]),
+        36 => Op::SetScopeAxis(
+            a[0],
+            [
+                ScopeAxis::Center,
+                ScopeAxis::Fixed,
+                ScopeAxis::ScrollCenter,
+                ScopeAxis::ScrollFixed,
+            ][usize::from(a[1]) % 4],
+        ),
         37 => Op::GetScopeAxis(a[0]),
         38 => Op::SetScopeSpan(a[0], hz),
         39 => Op::GetScopeSpan(a[0]),
-        40 => Op::SetScopeEdges(a[0], a[1], Hz(u64::from(u32::from_le_bytes([a[2], a[3], a[4], a[5]]))), Hz(u64::from(u16::from_le_bytes([a[6], a[7]])))),
+        40 => Op::SetScopeEdges(
+            a[0],
+            a[1],
+            Hz(u64::from(u32::from_le_bytes([a[2], a[3], a[4], a[5]]))),
+            Hz(u64::from(u16::from_le_bytes([a[6], a[7]]))),
+        ),
         41 => Op::SetScopeReference(a[0], small as i16),
         42 => Op::GetScopeReference(a[0]),
         43 => Op::SetScopeSetting(a[0], setting, a[5]),
         44 => Op::GetScopeSetting(a[0], setting),
-        45 => Op::ScopeAction(a[0], if flag { ScopeAction::ClearWaterfall } else { ScopeAction::MarkerShift }),
+        45 => Op::ScopeAction(
+            a[0],
+            if flag {
+                ScopeAction::ClearWaterfall
+            } else {
+                ScopeAction::MarkerShift
+            },
+        ),
         46 => Op::SelectReceiver(rx(a[0])),
         47 => Op::GetReceiver,
         48 => Op::GetReceiverFrequency(rx(a[0])),
@@ -110,13 +174,27 @@ fn make_op(kind: u8, a: &[u8; 8]) -> Op {
         52 => Op::SetDualWatch(flag),
         53 => Op::GetDualWatch,
         54 => Op::GetRepeaterShift,
-        55 => Op::SetRepeaterShift([RepeaterShift::Simplex, RepeaterShift::Minus, RepeaterShift::Plus][usize::from(a[0]) % 3]),
+        55 => Op::SetRepeaterShift(
+            [
+                RepeaterShift::Simplex,
+                RepeaterShift::Minus,
+                RepeaterShift::Plus,
+            ][usize::from(a[0]) % 3],
+        ),
         56 => Op::GetRepeaterOffset,
         57 => Op::SetRepeaterOffset(hz),
         58 => Op::GetToneMode,
-        59 => Op::SetToneMode([ToneMode::Off, ToneMode::Tone, ToneMode::Tsql, ToneMode::Dcs][usize::from(a[0]) % 4]),
+        59 => Op::SetToneMode(
+            [ToneMode::Off, ToneMode::Tone, ToneMode::Tsql, ToneMode::Dcs][usize::from(a[0]) % 4],
+        ),
         60 => Op::GetCtcssTone,
-        _ => if flag { Op::SetCtcssTone(small) } else { Op::SetDcsCode(small) },
+        _ => {
+            if flag {
+                Op::SetCtcssTone(small)
+            } else {
+                Op::SetDcsCode(small)
+            }
+        }
     }
 }
 
