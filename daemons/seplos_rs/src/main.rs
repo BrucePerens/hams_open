@@ -84,6 +84,7 @@ struct Args {
     state_file: String,
 }
 
+// [@ANCHOR: seplos_rs_check_hook]
 /// Why a hook program may not be run.
 fn check_hook(dir: &Path, path: &Path) -> Result<(), String> {
     use std::os::unix::fs::PermissionsExt;
@@ -105,6 +106,7 @@ fn check_hook(dir: &Path, path: &Path) -> Result<(), String> {
     Ok(())
 }
 
+// [@ANCHOR: seplos_rs_save_history]
 /// Run the hook program `name` from `dir`, with `env` added to its environment.
 fn save_history(history: &Mutex<History>, path: &Path) {
     let text = history
@@ -120,6 +122,7 @@ fn save_history(history: &Mutex<History>, path: &Path) {
     }
 }
 
+// [@ANCHOR: seplos_rs_run_hook]
 fn run_hook(dir: &str, name: &str, env: &[(&str, String)]) {
     let dir = Path::new(dir);
     let path = dir.join(name);
@@ -140,6 +143,7 @@ fn run_hook(dir: &str, name: &str, env: &[(&str, String)]) {
     }
 }
 
+// [@ANCHOR: seplos_rs_observation_env]
 fn observation_env(reason: &str, o: &Observation) -> Vec<(&'static str, String)> {
     let flag = |b: bool| (if b { "1" } else { "0" }).to_string();
     vec![
@@ -176,6 +180,7 @@ fn load_last_trusted(path: &str) -> Option<u64> {
     std::fs::read_to_string(path).ok()?.trim().parse().ok()
 }
 
+// [@ANCHOR: seplos_rs_save_last_trusted]
 fn save_last_trusted(path: &str, now: u64) {
     if let Some(dir) = Path::new(path).parent() {
         let _ = std::fs::create_dir_all(dir);
@@ -185,6 +190,7 @@ fn save_last_trusted(path: &str, now: u64) {
     }
 }
 
+// [@ANCHOR: seplos_rs_main]
 fn main() {
     let args = Args::parse();
     if args.address > 15
@@ -313,5 +319,115 @@ fn main() {
             None => {}
         }
         std::thread::sleep(Duration::from_secs(args.interval.max(1)));
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    use std::os::unix::fs::PermissionsExt;
+
+    /// A fresh directory under the system temp dir, named by test and process id.
+    fn scratch(name: &str) -> std::path::PathBuf {
+        let d = std::env::temp_dir().join(format!("seplos_rs_{name}_{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        std::fs::create_dir_all(&d).expect("mkdir");
+        std::fs::set_permissions(&d, std::fs::Permissions::from_mode(0o755)).expect("chmod");
+        d
+    }
+
+    fn script(dir: &Path, name: &str, body: &str, mode: u32) -> std::path::PathBuf {
+        let p = dir.join(name);
+        std::fs::write(&p, body).expect("write");
+        std::fs::set_permissions(&p, std::fs::Permissions::from_mode(mode)).expect("chmod");
+        p
+    }
+
+    // Tests [@ANCHOR: seplos_rs_check_hook]
+    #[test]
+    fn hook_permissions() {
+        let d = scratch("perm");
+        let ok = script(&d, "ok", "#!/bin/sh\n", 0o755);
+        assert!(check_hook(&d, &ok).is_ok());
+        assert!(check_hook(&d, &script(&d, "w", "#!/bin/sh\n", 0o775)).is_err());
+        assert!(check_hook(&d, &script(&d, "x", "#!/bin/sh\n", 0o644)).is_err());
+        assert!(check_hook(&d, &d.join("missing")).is_err());
+        std::fs::set_permissions(&d, std::fs::Permissions::from_mode(0o775)).expect("chmod");
+        assert!(check_hook(&d, &ok).is_err());
+        let _ = std::fs::remove_dir_all(&d);
+    }
+
+    fn observation() -> Observation {
+        Observation {
+            telemetry: seplos_rs::telemetry::Telemetry {
+                current_amps: -3.0,
+                voltage: 52.8,
+                state_of_charge: 65.5,
+            },
+            sun_up: true,
+            charging: false,
+            clock_trusted: true,
+        }
+    }
+
+    // Tests [@ANCHOR: seplos_rs_observation_env]
+    #[test]
+    fn hook_environment() {
+        let env = observation_env("why", &observation());
+        let get = |k: &str| env.iter().find(|(n, _)| *n == k).map(|(_, v)| v.as_str());
+        assert_eq!(get("SEPLOS_REASON"), Some("why"));
+        assert_eq!(get("SEPLOS_SOC"), Some("65.5"));
+        assert_eq!(get("SEPLOS_CURRENT"), Some("-3.00"));
+        assert_eq!(get("SEPLOS_SUN_UP"), Some("1"));
+        assert_eq!(get("SEPLOS_CHARGING"), Some("0"));
+    }
+
+    // Tests [@ANCHOR: seplos_rs_run_hook]
+    #[test]
+    fn hook_runs_with_environment() {
+        let d = scratch("run");
+        let out = d.join("out");
+        script(
+            &d,
+            "emergency_start",
+            &format!(
+                "#!/bin/sh\necho \"$SEPLOS_EVENT $SEPLOS_SOC\" > {}\n",
+                out.display()
+            ),
+            0o755,
+        );
+        run_hook(
+            d.to_str().expect("utf8"),
+            "emergency_start",
+            &observation_env("r", &observation()),
+        );
+        assert_eq!(
+            std::fs::read_to_string(&out).ok().as_deref(),
+            Some("emergency_start 65.5\n")
+        );
+        // A refused hook (not executable) does nothing and does not panic.
+        script(&d, "probe_start", "#!/bin/sh\ntouch x\n", 0o644);
+        run_hook(d.to_str().expect("utf8"), "probe_start", &[]);
+        assert!(!d.join("x").exists());
+        let _ = std::fs::remove_dir_all(&d);
+    }
+
+    // Tests [@ANCHOR: seplos_rs_save_history]
+    // Tests [@ANCHOR: seplos_rs_save_last_trusted]
+    #[test]
+    fn history_and_state_files_are_saved() {
+        let d = scratch("save");
+        let h = Mutex::new(History::new(0));
+        save_history(&h, &d.join("sub").join("history.txt"));
+        assert!(d.join("sub").join("history.txt").exists());
+        assert!(!d.join("sub").join("history.tmp").exists());
+        let p = d.join("last").join("trusted");
+        save_last_trusted(p.to_str().expect("utf8"), 1_800_000_000);
+        assert_eq!(
+            load_last_trusted(p.to_str().expect("utf8")),
+            Some(1_800_000_000)
+        );
+        let _ = std::fs::remove_dir_all(&d);
     }
 }

@@ -42,6 +42,7 @@ pub struct Reason {
 }
 
 impl Reason {
+    // [@ANCHOR: seplos_rs_reason_as_string]
     /// Stable names joined with `+`, passed to the actions in `SEPLOS_REASON`.
     pub fn as_string(self) -> String {
         let mut parts = Vec::new();
@@ -100,6 +101,7 @@ impl Monitor {
         self.in_emergency
     }
 
+    // [@ANCHOR: seplos_rs_monitor_update]
     /// Feed one observation; returns the transition it caused, if any.
     pub fn update(&mut self, o: &Observation) -> Option<Transition> {
         if self.in_emergency {
@@ -166,6 +168,7 @@ mod tests {
         assert_eq!(m.update(&obs(20.1, false, false)), None);
     }
 
+    // Tests [@ANCHOR: seplos_rs_reason_as_string]
     #[test]
     fn reasons_are_reported_together() {
         let mut m = Monitor::new();
@@ -194,6 +197,7 @@ mod tests {
         assert_eq!(m.update(&o), Some(Transition::Exited));
     }
 
+    // Tests [@ANCHOR: seplos_rs_monitor_update]
     #[test]
     fn action_fires_once_not_on_every_observation() {
         let mut m = Monitor::new();

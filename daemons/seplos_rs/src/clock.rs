@@ -33,6 +33,7 @@ pub struct Evidence {
     pub max_free_run_secs: u64,
 }
 
+// [@ANCHOR: seplos_rs_trusted]
 /// Decide whether the clock can be trusted.
 pub fn trusted(e: &Evidence) -> bool {
     if e.now_unix < BUILD_FLOOR_UNIX {
@@ -68,6 +69,7 @@ mod tests {
         assert!(!trusted(&base()));
     }
 
+    // Tests [@ANCHOR: seplos_rs_trusted]
     #[test]
     fn ntp_makes_it_trusted() {
         assert!(trusted(&Evidence {

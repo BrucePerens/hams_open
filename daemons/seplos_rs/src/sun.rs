@@ -2,6 +2,7 @@
 //! Is the sun up? Solar elevation from the NOAA low-precision algorithm, accurate to about a
 //! hundredth of a degree, far finer than this monitor needs.
 
+// [@ANCHOR: seplos_rs_sun_elevation]
 /// Solar elevation in degrees (no refraction) at `unix_secs`, for latitude/longitude in degrees
 /// (north and east positive).
 pub fn elevation_deg(unix_secs: f64, latitude: f64, longitude: f64) -> f64 {
@@ -54,6 +55,7 @@ mod tests {
     // 2024-03-20 12:07 UTC, near the March equinox, sun overhead at (0, 0).
     const EQUINOX_NOON: f64 = 1_710_936_420.0;
 
+    // Tests [@ANCHOR: seplos_rs_sun_elevation]
     #[test]
     fn overhead_at_equinox_noon_on_the_equator() {
         assert!(elevation_deg(EQUINOX_NOON, 0.0, 0.0) > 88.0);

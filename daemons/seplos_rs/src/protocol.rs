@@ -38,6 +38,7 @@ pub enum ProtocolError {
 }
 
 impl std::fmt::Display for ProtocolError {
+    // [@ANCHOR: seplos_rs_protocol_error_display]
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
             Self::Io(e) => write!(f, "serial I/O: {e}"),
@@ -72,6 +73,7 @@ fn push_hex4(out: &mut Vec<u8>, v: u16) {
     push_hex2(out, (v & 0xff) as u8);
 }
 
+// [@ANCHOR: seplos_rs_hex_digit]
 fn hex_digit(c: u8) -> Result<u8, ProtocolError> {
     match c {
         b'0'..=b'9' => Ok(c - b'0'),
@@ -89,6 +91,7 @@ pub fn hex2(s: &[u8]) -> Result<u8, ProtocolError> {
     Ok((hex_digit(a)? << 4) | hex_digit(b)?)
 }
 
+// [@ANCHOR: seplos_rs_hex4]
 /// Decode four ASCII-hex characters.
 pub fn hex4(s: &[u8]) -> Result<u16, ProtocolError> {
     let hi = hex2(s.get(..2).ok_or(ProtocolError::Truncated)?)?;
@@ -108,6 +111,7 @@ pub fn frame_checksum(data: &[u8]) -> u16 {
     ((!sum) & 0xffff).wrapping_add(1) as u16
 }
 
+// [@ANCHOR: seplos_rs_encode_request]
 /// Build a request frame. `info` must already be ASCII.
 pub fn encode_request(address: u8, command: u8, info: &[u8]) -> Vec<u8> {
     let len = (info.len() as u16) & 0x0fff;
@@ -127,6 +131,7 @@ pub fn encode_request(address: u8, command: u8, info: &[u8]) -> Vec<u8> {
     frame
 }
 
+// [@ANCHOR: seplos_rs_decode_reply]
 /// Validate a complete reply frame (including `~` and `\r`) and return its INFO bytes.
 pub fn decode_reply(frame: &[u8]) -> Result<Vec<u8>, ProtocolError> {
     if frame.first() != Some(&b'~') {
@@ -162,6 +167,7 @@ pub fn decode_reply(frame: &[u8]) -> Result<Vec<u8>, ProtocolError> {
     Ok(info.to_vec())
 }
 
+// [@ANCHOR: seplos_rs_exchange]
 /// Send `request` and read one reply frame from `port`, returning its validated INFO bytes.
 ///
 /// The reply is read as the 13-byte header, then exactly the advertised INFO length, then the
@@ -194,6 +200,7 @@ mod tests {
         assert_eq!(length_checksum(0), 0);
     }
 
+    // Tests [@ANCHOR: seplos_rs_encode_request]
     #[test]
     fn request_frame_is_well_formed() {
         let f = encode_request(1, CMD_TELEMETRY_GET, b"01");
@@ -203,6 +210,7 @@ mod tests {
         assert_eq!(&f[15..19], b"FD35");
     }
 
+    // Tests [@ANCHOR: seplos_rs_decode_reply]
     #[test]
     fn reply_round_trip_and_corruption() {
         // Build a "reply" with the same framing; a reply has the response code in the CID2 slot.
@@ -255,6 +263,7 @@ mod tests {
 
     /// Regression for the seplos_c reply-read offset bug: a reply whose INFO is shorter than the
     /// 5 bytes seplos_c had already consumed (here 0 and 2 bytes) must still decode.
+    // Tests [@ANCHOR: seplos_rs_exchange]
     #[test]
     fn short_info_replies_decode() {
         for info in [&b""[..], &b"0A"[..]] {
@@ -284,5 +293,23 @@ mod tests {
         fn flush(&mut self) -> std::io::Result<()> {
             Ok(())
         }
+    }
+
+    // Tests [@ANCHOR: seplos_rs_protocol_error_display]
+    #[test]
+    fn protocol_errors_display() {
+        assert!(ProtocolError::BadChecksum.to_string().contains("checksum"));
+        assert!(ProtocolError::Response(2).to_string().contains("0x02"));
+        assert!(ProtocolError::Truncated.to_string().contains("short"));
+    }
+
+    // Tests [@ANCHOR: seplos_rs_hex4]
+    // Tests [@ANCHOR: seplos_rs_hex_digit]
+    #[test]
+    fn hex_decoding() {
+        assert_eq!(hex4(b"E002").ok(), Some(0xE002));
+        assert!(hex4(b"fe d4").is_err());
+        assert!(matches!(hex4(b"E0G2"), Err(ProtocolError::NotHex)));
+        assert!(matches!(hex4(b"E0"), Err(ProtocolError::Truncated)));
     }
 }

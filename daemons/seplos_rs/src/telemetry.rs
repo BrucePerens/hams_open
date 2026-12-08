@@ -22,6 +22,7 @@ struct Reader<'a> {
 }
 
 impl Reader<'_> {
+    // [@ANCHOR: seplos_rs_telemetry_reader_take]
     fn take(&mut self, n: usize) -> Result<&[u8], ProtocolError> {
         let s = self
             .data
@@ -38,6 +39,7 @@ impl Reader<'_> {
     }
 }
 
+// [@ANCHOR: seplos_rs_telemetry_parse]
 /// Parse the INFO field of a telemetry reply.
 ///
 /// Layout (ASCII hex): data flag(2) command group(2) cell count(2) cells(4 each) temperature count(2)
@@ -64,6 +66,7 @@ pub fn parse(info: &[u8]) -> Result<Telemetry, ProtocolError> {
     })
 }
 
+// [@ANCHOR: seplos_rs_telemetry_read]
 /// Ask the BMS at `address` for pack `pack` and decode the answer.
 pub fn read<P: Read + Write>(
     port: &mut P,
@@ -113,6 +116,7 @@ mod tests {
         assert_eq!(t, Some((12.5, 52.8, 65.5)));
     }
 
+    // Tests [@ANCHOR: seplos_rs_telemetry_parse]
     #[test]
     fn discharging_current_is_negative_twos_complement() {
         // -3.00 A is 0xFED4 as a 16-bit two's-complement count of 10 mA.
@@ -120,8 +124,43 @@ mod tests {
         assert_eq!(t.map(|t| t.current_amps), Some(-3.0));
     }
 
+    // Tests [@ANCHOR: seplos_rs_telemetry_reader_take]
     #[test]
     fn short_info_is_rejected() {
         assert!(matches!(parse(b"0001"), Err(ProtocolError::Truncated)));
+    }
+
+    // Tests [@ANCHOR: seplos_rs_telemetry_read]
+    #[test]
+    fn read_asks_for_the_pack_and_decodes() {
+        struct Port {
+            reply: std::io::Cursor<Vec<u8>>,
+            sent: Vec<u8>,
+        }
+        impl Read for Port {
+            fn read(&mut self, b: &mut [u8]) -> std::io::Result<usize> {
+                self.reply.read(b)
+            }
+        }
+        impl Write for Port {
+            fn write(&mut self, b: &[u8]) -> std::io::Result<usize> {
+                self.sent.extend_from_slice(b);
+                Ok(b.len())
+            }
+            fn flush(&mut self) -> std::io::Result<()> {
+                Ok(())
+            }
+        }
+        let reply = protocol::encode_request(0, 0, &sample(1250, 655));
+        let mut port = Port {
+            reply: std::io::Cursor::new(reply),
+            sent: Vec::new(),
+        };
+        let t = read(&mut port, 0, 1).ok();
+        assert_eq!(t.map(|t| t.state_of_charge), Some(65.5));
+        assert_eq!(
+            port.sent,
+            protocol::encode_request(0, protocol::CMD_TELEMETRY_GET, b"01")
+        );
     }
 }

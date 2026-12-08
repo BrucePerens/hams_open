@@ -27,6 +27,7 @@ pub struct Response {
     pub body: String,
 }
 
+// [@ANCHOR: seplos_rs_web_num]
 fn num(x: f32) -> f32 {
     if x.is_finite() {
         x
@@ -35,6 +36,7 @@ fn num(x: f32) -> f32 {
     }
 }
 
+// [@ANCHOR: seplos_rs_web_periods_json]
 fn periods_json(h: &History, key: impl Fn(&Date) -> String) -> String {
     let mut s = String::from("[");
     for (i, p) in h.periods(key).iter().enumerate() {
@@ -51,6 +53,7 @@ fn periods_json(h: &History, key: impl Fn(&Date) -> String) -> String {
     s
 }
 
+// [@ANCHOR: seplos_rs_web_respond]
 /// Build the response for a request path. Pure, so it can be tested without a socket.
 pub fn respond(path: &str, h: &History) -> Response {
     let json = |body: String| Response {
@@ -102,6 +105,7 @@ pub fn respond(path: &str, h: &History) -> Response {
     }
 }
 
+// [@ANCHOR: seplos_rs_web_parse_request_line]
 /// Parse `GET /path HTTP/1.1` into (is_head, path). Only GET and HEAD are accepted.
 pub fn parse_request_line(buf: &[u8]) -> Result<(bool, String), u16> {
     let end = buf.iter().position(|&b| b == b'\n').ok_or(400u16)?;
@@ -124,6 +128,7 @@ pub fn parse_request_line(buf: &[u8]) -> Result<(bool, String), u16> {
     }
 }
 
+// [@ANCHOR: seplos_rs_web_status_text]
 fn status_text(code: u16) -> &'static str {
     match code {
         200 => "OK",
@@ -134,6 +139,7 @@ fn status_text(code: u16) -> &'static str {
     }
 }
 
+// [@ANCHOR: seplos_rs_web_write_response]
 fn write_response(stream: &mut TcpStream, r: &Response, head_only: bool) {
     let header = format!(
         "HTTP/1.1 {} {}\r\nContent-Type: {}\r\nContent-Length: {}\r\nCache-Control: no-store\r\nX-Content-Type-Options: nosniff\r\nContent-Security-Policy: default-src 'self'; style-src 'unsafe-inline'; script-src 'unsafe-inline'\r\nConnection: close\r\n\r\n",
@@ -145,6 +151,7 @@ fn write_response(stream: &mut TcpStream, r: &Response, head_only: bool) {
     }
 }
 
+// [@ANCHOR: seplos_rs_web_handle]
 fn handle(mut stream: TcpStream, history: &Mutex<History>) {
     let _ = stream.set_read_timeout(Some(Duration::from_secs(5)));
     let _ = stream.set_write_timeout(Some(Duration::from_secs(5)));
@@ -180,6 +187,7 @@ fn handle(mut stream: TcpStream, history: &Mutex<History>) {
     write_response(&mut stream, &response, head_only);
 }
 
+// [@ANCHOR: seplos_rs_web_serve]
 /// Accept connections forever, one short-lived thread each, at most [`MAX_CONNECTIONS`] at a time.
 pub fn serve(listener: &TcpListener, history: &Arc<Mutex<History>>) {
     let active = Arc::new(AtomicUsize::new(0));
@@ -211,6 +219,7 @@ pub fn serve(listener: &TcpListener, history: &Arc<Mutex<History>>) {
 mod tests {
     use super::*;
 
+    // Tests [@ANCHOR: seplos_rs_web_parse_request_line]
     #[test]
     fn request_line_parsing() {
         assert_eq!(
@@ -230,6 +239,9 @@ mod tests {
         assert_eq!(parse_request_line(b"\xff\xfe\n"), Err(400));
     }
 
+    // Tests [@ANCHOR: seplos_rs_web_num]
+    // Tests [@ANCHOR: seplos_rs_web_periods_json]
+    // Tests [@ANCHOR: seplos_rs_web_respond]
     #[test]
     fn routes() {
         let h = History::from_text("D,2026-01-02,20.0,90.0,10.0,12.0,7200,50\n", 0);
@@ -244,5 +256,32 @@ mod tests {
             .contains("\"label\":\"2026-01\""));
         assert_eq!(respond("/api/status", &h).body, "null");
         assert_eq!(respond("/api/recent", &h).body, "[]");
+    }
+
+    // Tests [@ANCHOR: seplos_rs_web_handle]
+    // Tests [@ANCHOR: seplos_rs_web_serve]
+    // Tests [@ANCHOR: seplos_rs_web_status_text]
+    // Tests [@ANCHOR: seplos_rs_web_write_response]
+    #[test]
+    fn server_answers_requests() {
+        let listener = TcpListener::bind("127.0.0.1:0").expect("bind");
+        let addr = listener.local_addr().expect("addr");
+        let history = Arc::new(Mutex::new(History::new(0)));
+        std::thread::spawn(move || serve(&listener, &history));
+        let ask = |req: &str| {
+            let mut s = TcpStream::connect(addr).expect("connect");
+            s.write_all(req.as_bytes()).expect("write");
+            let mut out = String::new();
+            s.read_to_string(&mut out).expect("read");
+            out
+        };
+        let ok = ask("GET /healthz HTTP/1.1\r\n\r\n");
+        assert!(ok.starts_with("HTTP/1.1 200 OK\r\n"));
+        assert!(ok.contains("Cache-Control: no-store"));
+        let head = ask("HEAD /healthz HTTP/1.1\r\n\r\n");
+        assert!(head.ends_with("\r\n\r\n"));
+        assert!(ask("POST / HTTP/1.1\r\n\r\n").starts_with("HTTP/1.1 405 Method Not Allowed"));
+        assert!(ask("GET /nope HTTP/1.1\r\n\r\n").starts_with("HTTP/1.1 404 Not Found"));
+        assert_eq!(status_text(400), "Bad Request");
     }
 }

@@ -27,6 +27,7 @@ pub struct Date {
 }
 
 impl Date {
+    // [@ANCHOR: seplos_rs_date_from_days]
     /// The date of a day count since 1970-01-01 (proleptic Gregorian).
     pub fn from_days(days: i64) -> Self {
         let z = days + 719_468;
@@ -41,6 +42,7 @@ impl Date {
         Self { year, month, day }
     }
 
+    // [@ANCHOR: seplos_rs_date_parse]
     fn parse(s: &str) -> Option<Self> {
         let mut p = s.split('-');
         let d = Self {
@@ -161,6 +163,7 @@ impl History {
         self.recent.iter()
     }
 
+    // [@ANCHOR: seplos_rs_history_record]
     /// Fold one reading taken at `s.unix` into the history.
     pub fn record(&mut self, s: Sample) {
         let dt = match self.last_unix {
@@ -211,6 +214,7 @@ impl History {
         }
     }
 
+    // [@ANCHOR: seplos_rs_history_periods]
     /// Summaries grouped by `key(date)`, in key order.
     pub fn periods(&self, key: impl Fn(&Date) -> String) -> Vec<Period> {
         let mut keys: Vec<String> = self.days.iter().map(|d| key(&d.date)).collect();
@@ -234,6 +238,7 @@ impl History {
             .collect()
     }
 
+    // [@ANCHOR: seplos_rs_history_to_text]
     /// Serialise for storage.
     pub fn to_text(&self) -> String {
         let mut s = String::from("# seplos_rs history v1\n");
@@ -258,6 +263,7 @@ impl History {
         s
     }
 
+    // [@ANCHOR: seplos_rs_history_from_text]
     /// Parse stored text. Lines that do not parse are skipped, so a damaged file loses only those lines.
     pub fn from_text(text: &str, utc_offset_secs: i64) -> Self {
         let mut h = Self::new(utc_offset_secs);
@@ -329,6 +335,7 @@ mod tests {
         }
     }
 
+    // Tests [@ANCHOR: seplos_rs_date_from_days]
     #[test]
     fn dates_from_days_match_known_values() {
         assert_eq!(Date::from_days(0).to_string(), "1970-01-01");
@@ -337,6 +344,7 @@ mod tests {
         assert_eq!(Date::from_days(20_794).to_string(), "2026-12-07");
     }
 
+    // Tests [@ANCHOR: seplos_rs_history_record]
     #[test]
     fn current_integrates_into_amp_hours_by_direction() {
         let mut h = History::new(0);
@@ -380,6 +388,9 @@ mod tests {
         assert!(v.windows(2).all(|w| w[1] - w[0] >= SAMPLE_SPACING_SECS));
     }
 
+    // Tests [@ANCHOR: seplos_rs_date_parse]
+    // Tests [@ANCHOR: seplos_rs_history_to_text]
+    // Tests [@ANCHOR: seplos_rs_history_from_text]
     #[test]
     fn text_round_trip_and_damage_tolerance() {
         let mut h = History::new(0);
@@ -393,6 +404,7 @@ mod tests {
         assert_eq!(back.recent().count(), h.recent().count());
     }
 
+    // Tests [@ANCHOR: seplos_rs_history_periods]
     #[test]
     fn months_and_years_group_days() {
         let text = "D,2025-12-30,20.0,80.0,40.0,50.0,3600,100\nD,2026-06-30,60.0,100.0,120.0,60.0,0,100\nD,2026-07-01,70.0,100.0,130.0,60.0,0,100\n";

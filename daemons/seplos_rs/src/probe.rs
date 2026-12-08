@@ -44,6 +44,7 @@ impl Probe {
         matches!(self.state, Some(State::Probing { .. }))
     }
 
+    // [@ANCHOR: seplos_rs_probe_tick]
     /// Advance the schedule. Leaving the emergency closes any open window silently: the exit
     /// action is responsible for restoring the network.
     pub fn tick(&mut self, now: u64, in_emergency: bool) -> Option<ProbeAction> {
@@ -73,6 +74,7 @@ impl Probe {
 mod tests {
     use super::*;
 
+    // Tests [@ANCHOR: seplos_rs_probe_tick]
     #[test]
     fn first_probe_comes_one_interval_after_the_emergency_begins() {
         let mut p = Probe::new(3600, 600);
