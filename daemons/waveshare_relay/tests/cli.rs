@@ -20,11 +20,8 @@ fn text(out: &Output) -> String {
     String::from_utf8_lossy(&out.stdout).trim().to_string()
 }
 
-fn config_file(name: &str, body: &str) -> String {
-    let path = std::env::temp_dir().join(format!(
-        "waveshare-relay-test-{}-{name}.conf",
-        std::process::id()
-    ));
+fn config_file(dir: &tempfile::TempDir, name: &str, body: &str) -> String {
+    let path = dir.path().join(format!("{name}.conf"));
     std::fs::write(&path, body).unwrap();
     path.to_string_lossy().into_owned()
 }
@@ -72,7 +69,9 @@ fn switching_commands_use_the_config_file_and_flags_override_it() {
     // Tests [@ANCHOR: waveshare_cli_parse]
     // Tests [@ANCHOR: waveshare_cli_number]
     let fake = FakeBoard::start(Mode::Tcp, Fault::None);
+    let dir = tempfile::tempdir().unwrap();
     let conf = config_file(
+        &dir,
         "tcp",
         &format!(
             "# test board\nhost = 127.0.0.1\nmode = tcp\nport = {}\n",
