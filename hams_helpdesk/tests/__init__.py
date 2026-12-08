@@ -47,6 +47,7 @@ from . import test_exception_reporter_refusals
 from . import test_untrusted_text_branches
 from . import test_portal_xss
 from . import test_triage_related_exceptions
+from . import test_portal_hostile_input
 from . import test_portal_close_website
 from . import test_public_post_fuzz_extra
 from . import test_portal_anonymous_routes
