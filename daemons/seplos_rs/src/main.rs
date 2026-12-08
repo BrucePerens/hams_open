@@ -328,13 +328,11 @@ mod tests {
 
     use std::os::unix::fs::PermissionsExt;
 
-    /// A fresh directory under the system temp dir, named by test and process id.
-    fn scratch(name: &str) -> std::path::PathBuf {
-        let d = std::env::temp_dir().join(format!("seplos_rs_{name}_{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&d);
-        std::fs::create_dir_all(&d).expect("mkdir");
-        std::fs::set_permissions(&d, std::fs::Permissions::from_mode(0o755)).expect("chmod");
-        d
+    /// A fresh 0755 directory, removed when dropped.
+    fn scratch() -> tempfile::TempDir {
+        let t = tempfile::tempdir().expect("tempdir");
+        std::fs::set_permissions(t.path(), std::fs::Permissions::from_mode(0o755)).expect("chmod");
+        t
     }
 
     fn script(dir: &Path, name: &str, body: &str, mode: u32) -> std::path::PathBuf {
@@ -347,7 +345,8 @@ mod tests {
     // Tests [@ANCHOR: seplos_rs_check_hook]
     #[test]
     fn hook_permissions() {
-        let d = scratch("perm");
+        let t = scratch();
+        let d = t.path().to_path_buf();
         let ok = script(&d, "ok", "#!/bin/sh\n", 0o755);
         assert!(check_hook(&d, &ok).is_ok());
         assert!(check_hook(&d, &script(&d, "w", "#!/bin/sh\n", 0o775)).is_err());
@@ -355,7 +354,6 @@ mod tests {
         assert!(check_hook(&d, &d.join("missing")).is_err());
         std::fs::set_permissions(&d, std::fs::Permissions::from_mode(0o775)).expect("chmod");
         assert!(check_hook(&d, &ok).is_err());
-        let _ = std::fs::remove_dir_all(&d);
     }
 
     fn observation() -> Observation {
@@ -386,7 +384,8 @@ mod tests {
     // Tests [@ANCHOR: seplos_rs_run_hook]
     #[test]
     fn hook_runs_with_environment() {
-        let d = scratch("run");
+        let t = scratch();
+        let d = t.path().to_path_buf();
         let out = d.join("out");
         script(
             &d,
@@ -410,14 +409,14 @@ mod tests {
         script(&d, "probe_start", "#!/bin/sh\ntouch x\n", 0o644);
         run_hook(d.to_str().expect("utf8"), "probe_start", &[]);
         assert!(!d.join("x").exists());
-        let _ = std::fs::remove_dir_all(&d);
     }
 
     // Tests [@ANCHOR: seplos_rs_save_history]
     // Tests [@ANCHOR: seplos_rs_save_last_trusted]
     #[test]
     fn history_and_state_files_are_saved() {
-        let d = scratch("save");
+        let t = scratch();
+        let d = t.path().to_path_buf();
         let h = Mutex::new(History::new(0));
         save_history(&h, &d.join("sub").join("history.txt"));
         assert!(d.join("sub").join("history.txt").exists());
@@ -428,6 +427,5 @@ mod tests {
             load_last_trusted(p.to_str().expect("utf8")),
             Some(1_800_000_000)
         );
-        let _ = std::fs::remove_dir_all(&d);
     }
 }
