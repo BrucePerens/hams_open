@@ -311,6 +311,18 @@ class TestPrivacyGDPR(HamsHttpCase):
         self.assertFalse(old.exists(), "Every old token must be deleted, across all pages.")
         self.assertTrue(recent.exists(), "A recent token must be kept.")
 
+        Token._cron_vacuum_tokens()  # a second run finds nothing old and changes nothing
+        self.assertTrue(recent.exists(), "A second run must keep the recent token.")
+
+    def test_01g2_vacuum_with_no_old_tokens_deletes_nothing(self):
+        # Tests [@ANCHOR: user_websites:gdpr_token_vacuum]
+        svc_uid = self.env["zero_sudo.security.utils"]._get_service_uid("user_websites.user_gdpr_export_service")
+        Token = self.env["ham.gdpr.export.token"].with_user(svc_uid)
+        Token._cron_vacuum_tokens()  # empty (or only recent): raises nothing
+        recent = Token.create({"user_id": self.user_privacy.id, "token_hash": Token_hash("vacuum-only-recent")})
+        Token._cron_vacuum_tokens()
+        self.assertTrue(recent.exists())
+
     def test_01d2_every_token_rejection_is_the_distinct_error_the_daemon_matches(self):
         # Tests [@ANCHOR: user_websites:COMM_gdpr_token_rejected]
         """The export daemon answers "expired link" only for this class (Odoo's JSON-2 error answer names it), never for the
