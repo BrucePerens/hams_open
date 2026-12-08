@@ -73,6 +73,14 @@ class TestSnsRefusals(HamsHttpCase):
             self.assertEqual(response.status_code, 400, body)
         self.assertEqual(self.env['ses.webhook.log'].search_count([]), before)
 
+    def test_json_nested_past_the_recursion_limit_is_a_400_and_logs_nothing(self):
+        # Tests [@ANCHOR: ses_webhook:COMM_receive_sns_webhook]
+        before = self.env['ses.webhook.log'].search_count([])
+        for body in (b'[' * 100000, b'{"a":' * 50000):
+            response = self.url_open('/mail/webhook/sns?token=refusals_secret', data=body)
+            self.assertEqual(response.status_code, 400, body[:10])
+        self.assertEqual(self.env['ses.webhook.log'].search_count([]), before)
+
     def test_an_attacker_chosen_type_is_logged_as_unknown_and_refused(self):
         # Tests [@ANCHOR: ses_webhook:COMM_receive_sns_webhook]
         payload = {'Type': 'Bogus', 'MessageId': 'msg-bogus-type', 'Message': 'x', 'SigningCertURL': _TEST_SIGNING_CERT_URL}

@@ -380,7 +380,7 @@ class SesWebhookController(http.Controller):
             
         try:
             payload = json.loads(raw_data)
-        except json.JSONDecodeError:
+        except (ValueError, RecursionError):  # deep nesting raises RecursionError, not a ValueError
             return request.make_response("Invalid JSON", status=400)
 
         if not isinstance(payload, dict):
