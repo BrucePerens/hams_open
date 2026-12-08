@@ -1,5 +1,5 @@
 #![allow(clippy::unwrap_used, clippy::expect_used)]
-//! The signed chain kept for gossip stays within one reply.
+//! A gossip reply stays within 60 lines while the signed chain is kept whole.
 use crate::common;
 use common::Fake;
 use hams_net_core::crypto::{BadKey, Crypto};
@@ -58,9 +58,9 @@ fn delta(from: u64, seq: u64) -> String {
 // Tests [@ANCHOR: hams_net_core_deprecation_apply]
 // Tests [@ANCHOR: hams_net_core_deprecation_gossip_reply]
 #[test]
-fn the_chain_never_holds_more_than_one_reply() {
+fn a_reply_never_holds_more_than_sixty_lines_and_the_chain_stays_whole() {
     let c = Sig(Fake::default());
-    let mut l = list(&c);
+    let (mut l, mut fresh) = (list(&c), list(&c));
     let ap = |l: &mut DeprecationList, j: &str| {
         let (b, s) = signed(j);
         l.apply(&c, &b, &s)
@@ -70,10 +70,16 @@ fn the_chain_never_holds_more_than_one_reply() {
         assert!(ap(&mut l, &delta(n, n + 1)).is_some());
         assert!(l.gossip_reply("HAMS-GOSSIP 0").lines().count() <= 60, "{n}");
     }
-    // the newest deltas are the ones kept
+    // the reply starts with the full list, so a node at 0 can apply it
     let reply = l.gossip_reply("HAMS-GOSSIP 0");
     assert_eq!(reply.lines().count(), 60);
-    assert!(reply.lines().last().unwrap().starts_with("delta 499 "));
+    assert!(reply.lines().next().unwrap().starts_with("full 0 "));
+    // and repeated requests bring it to the end
+    for _ in 0..10 {
+        let reply = l.gossip_reply(&fresh.gossip_request());
+        fresh.accept_gossip(&c, &reply);
+    }
+    assert_eq!(fresh.seq(), 500);
     // a full list starts a new chain
     assert!(ap(&mut l, &full(900)).is_some());
     assert_eq!(l.gossip_reply("HAMS-GOSSIP 0").lines().count(), 1);

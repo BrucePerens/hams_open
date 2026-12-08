@@ -10,7 +10,7 @@ use std::collections::BTreeMap;
 
 /// Where neighbours ask for the list (tcp).
 pub const GOSSIP_PORT: u16 = 5710;
-/// A reply is at most this many lines and bytes; the stored chain is kept to this many lines (anything longer is cut).
+/// A reply is at most this many lines and bytes (sent and read alike); a longer chain goes out over repeated requests.
 const MAX_LINES: usize = 60;
 const MAX_BYTES: usize = 262_144;
 
@@ -133,7 +133,7 @@ impl DeprecationList {
     // [@ANCHOR: hams_net_core_deprecation_apply]
     /// Apply the signed envelope (`body` and `sig` as base64), from hams.com or a neighbour. `None` when the signature is wrong or it does
     /// not line up (a full list older than the held one, a delta whose `from` is not the held number: replay, gap, out of order); the
-    /// platform then asks hams.com for the full list.
+    /// platform may ask hams.com for the full list, but a router behind only by deltas catches up from any neighbour.
     pub fn apply(&mut self, crypto: &dyn Crypto, body: &str, sig: &str) -> Option<Change> {
         let doc = self.verified(crypto, body, sig)?;
         let seq = doc.get("seq")?.as_u64()?;
@@ -187,11 +187,6 @@ impl DeprecationList {
             body: body.to_string(),
             sig: sig.to_string(),
         });
-        // a reply is read only up to `MAX_LINES`, so the oldest document goes when the chain is longer; a neighbour that far
-        // behind needs a new full list from hams.com
-        if self.chain.len() > MAX_LINES {
-            self.chain.remove(0);
-        }
         Some(change)
     }
 
@@ -218,8 +213,11 @@ impl DeprecationList {
         if self.seq <= theirs {
             return String::new();
         }
-        // A neighbour holding a number the chain passes through gets only what follows it; a reply is cut at `MAX_LINES`
-        // on the other side, so the whole chain would never get a long one past its start.
+        // The chain is the last full list and the deltas after it, all signed by hams.com (which issues a new full list when a
+        // router is far behind), so it cannot be trimmed here without breaking it: a delta cannot be applied without the one
+        // before it, and a node cannot sign a replacement full list. A neighbour holding a number the chain passes through gets
+        // only what follows it; any other neighbour (including one at 0) gets the chain from its full list. A reply is cut at
+        // `MAX_LINES`, and the neighbour's next request (its new number) continues from there.
         let start = self
             .chain
             .iter()
@@ -227,6 +225,7 @@ impl DeprecationList {
             .unwrap_or(0);
         self.chain[start..]
             .iter()
+            .take(MAX_LINES)
             .map(|l| {
                 let kind = if l.full { "full" } else { "delta" };
                 format!("{kind} {} {} {}\n", l.from, l.body, l.sig)
