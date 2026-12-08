@@ -51,7 +51,7 @@ fn shipped(name: &str) -> RigDescription {
 }
 
 fn kx3() -> RigDescription {
-    rigfile::parse(include_str!("../../../rigs/elecraft-kx3.toml"))
+    rigfile::parse(include_str!("../../../../rigs/elecraft-kx3.toml"))
         .expect("kx3 file")
         .description
 }

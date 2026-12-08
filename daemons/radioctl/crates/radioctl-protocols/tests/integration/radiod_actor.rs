@@ -222,7 +222,7 @@ async fn rig_on(
     link.mode = Mode::Usb;
     link.frequency_hz = 10_000_000;
     let (stream, control) = serve_radiod(&Handle::current(), link).expect("serve");
-    let desc = rigfile::parse(include_str!("../../../rigs/radiod-channel.toml"))
+    let desc = rigfile::parse(include_str!("../../../../rigs/radiod-channel.toml"))
         .expect("file")
         .description;
     let mut ro = RigOptions::default();
@@ -519,7 +519,7 @@ fn links_that_would_let_a_channel_lapse_or_misbehave_are_refused() {
 
 #[test]
 fn the_engine_refuses_transmit_before_the_bridge_sees_it() {
-    let desc = rigfile::parse(include_str!("../../../rigs/radiod-channel.toml"))
+    let desc = rigfile::parse(include_str!("../../../../rigs/radiod-channel.toml"))
         .expect("file")
         .description;
     let mut e = RadiodEngine::new(desc).expect("engine");

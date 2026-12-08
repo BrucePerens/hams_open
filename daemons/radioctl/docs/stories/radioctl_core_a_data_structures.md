@@ -498,7 +498,7 @@ The power meter points of one band of a rig rated differently per band: `max_hz`
 
 **Functions that touch it.** none by signature (it is built or read inline).
 
-**See also:** test `yaesu_legacy_in_split_refuses_a_key_on_because_vfo_b_is_unreadable (../radioctl-protocols/tests/tx_frequency.rs)`.
+**See also:** test `yaesu_legacy_in_split_refuses_a_key_on_because_vfo_b_is_unreadable (../radioctl-protocols/tests/integration/tx_frequency.rs)`.
 
 ### `LegacyFreqForm` [@ANCHOR: radioctl:radioctl_core_description_legacy_freq_form]
 
@@ -523,7 +523,7 @@ The power meter points of one band of a rig rated differently per band: `max_hz`
 
 **Functions that touch it.** `legacy_form` (src/rigfile.rs:1087).
 
-**See also:** test `yaesu_legacy_in_split_refuses_a_key_on_because_vfo_b_is_unreadable (../radioctl-protocols/tests/tx_frequency.rs)`.
+**See also:** test `yaesu_legacy_in_split_refuses_a_key_on_because_vfo_b_is_unreadable (../radioctl-protocols/tests/integration/tx_frequency.rs)`.
 
 ### `LegacyCommand` [@ANCHOR: radioctl:radioctl_core_description_legacy_command]
 
@@ -541,7 +541,7 @@ The power meter points of one band of a rig rated differently per band: `max_hz`
 
 **Functions that touch it.** none by signature (it is built or read inline).
 
-**See also:** test `yaesu_legacy_in_split_refuses_a_key_on_because_vfo_b_is_unreadable (../radioctl-protocols/tests/tx_frequency.rs)`.
+**See also:** test `yaesu_legacy_in_split_refuses_a_key_on_because_vfo_b_is_unreadable (../radioctl-protocols/tests/integration/tx_frequency.rs)`.
 
 ### `LegacyFlag` [@ANCHOR: radioctl:radioctl_core_description_legacy_flag]
 
@@ -559,7 +559,7 @@ The power meter points of one band of a rig rated differently per band: `max_hz`
 
 **Functions that touch it.** none by signature (it is built or read inline).
 
-**See also:** test `yaesu_legacy_in_split_refuses_a_key_on_because_vfo_b_is_unreadable (../radioctl-protocols/tests/tx_frequency.rs)`.
+**See also:** test `yaesu_legacy_in_split_refuses_a_key_on_because_vfo_b_is_unreadable (../radioctl-protocols/tests/integration/tx_frequency.rs)`.
 
 ### `LegacyRead` [@ANCHOR: radioctl:radioctl_core_description_legacy_read]
 
@@ -581,7 +581,7 @@ The power meter points of one band of a rig rated differently per band: `max_hz`
 
 **Functions that touch it.** none by signature (it is built or read inline).
 
-**See also:** test `yaesu_legacy_in_split_refuses_a_key_on_because_vfo_b_is_unreadable (../radioctl-protocols/tests/tx_frequency.rs)`.
+**See also:** test `yaesu_legacy_in_split_refuses_a_key_on_because_vfo_b_is_unreadable (../radioctl-protocols/tests/integration/tx_frequency.rs)`.
 
 ### `LegacyBlock` [@ANCHOR: radioctl:radioctl_core_description_legacy_block]
 
@@ -603,7 +603,7 @@ The power meter points of one band of a rig rated differently per band: `max_hz`
 
 **Functions that touch it.** `build_legacy_block` (src/rigfile.rs:1104).
 
-**See also:** test `yaesu_legacy_in_split_refuses_a_key_on_because_vfo_b_is_unreadable (../radioctl-protocols/tests/tx_frequency.rs)`.
+**See also:** test `yaesu_legacy_in_split_refuses_a_key_on_because_vfo_b_is_unreadable (../radioctl-protocols/tests/integration/tx_frequency.rs)`.
 
 ### `FlexParams` [@ANCHOR: radioctl:radioctl_core_description_flex_params]
 
@@ -639,7 +639,7 @@ The power meter points of one band of a rig rated differently per band: `max_hz`
 
 **Functions that touch it.** none by signature (it is built or read inline).
 
-**See also:** test `protocol_1_virtual_anan_tunes_reports_power_and_keeps_the_gate_closed (../radioctl-protocols/tests/hpsdr_actor.rs)`.
+**See also:** test `protocol_1_virtual_anan_tunes_reports_power_and_keeps_the_gate_closed (../radioctl-protocols/tests/integration/hpsdr_actor.rs)`.
 
 ### `Timing` [@ANCHOR: radioctl:radioctl_core_description_timing]
 

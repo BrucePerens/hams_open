@@ -3,7 +3,7 @@
 # Hamlib lists: serial 4800..115200 baud, 8N1, no handshake (the guide says 4800 baud needs two stop bits and the RTS/CTS lines are used); receive 0.1 to 60 MHz in 2 ranges; transmit 1.8 to 52 MHz in 42 ranges; RIT range -9.990kHz/+9.990kHz; attenuator 12 dB; preamp 12 dB.
 # The description format has no field for frequency ranges, filter tables or function lists, so they are not repeated here.
 # Engine: the classic Kenwood engine (IF answer of 38 characters, MD mode digits, FA/FB 11 digits): all three agree with the guide.
-# Pinned disagreement: the guide gives RG (RF gain) as 000 to 100 for the TS-480; the classic engine accepts 0 to 255 (the TS-590 and TS-2000 range), so a value of 101 to 255 would be sent to a radio that, per the guide, does not take it. PC is 005 to 100 on the SAT and 005 to 200 on the HX; the engine uses 5 to 100. Both are pinned in tests/ascii_families.rs.
+# Pinned disagreement: the guide gives RG (RF gain) as 000 to 100 for the TS-480; the classic engine accepts 0 to 255 (the TS-590 and TS-2000 range), so a value of 101 to 255 would be sent to a radio that, per the guide, does not take it. PC is 005 to 100 on the SAT and 005 to 200 on the HX; the engine uses 5 to 100. Both are pinned in tests/integration/ascii_families.rs.
 schema = 1
 capabilities = ["read-frequency", "set-frequency", "second-vfo", "read-mode", "set-mode", "read-ptt", "set-ptt", "read-signal", "split", "rit-xit", "levels", "identify", "send-cw"]
 

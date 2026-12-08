@@ -26,7 +26,7 @@ use tokio::net::TcpListener;
 use tokio::runtime::Handle;
 use tokio::time::{sleep, timeout};
 
-const FILE: &str = include_str!("../../../rigs/kenwood-ts-890s.toml");
+const FILE: &str = include_str!("../../../../rigs/kenwood-ts-890s.toml");
 
 struct Counts {
     connections: AtomicU32,

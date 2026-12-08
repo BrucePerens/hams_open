@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //! Every protocol engine and virtual rig fed arbitrary bytes, split at an arbitrary point (a reply
 //! arrives in any chunking). The first input byte picks the engine, the second the split point.
-//! No input may panic. Stands behind the proptests in `radioctl-protocols/tests/robustness.rs`
+//! No input may panic. Stands behind the proptests in `radioctl-protocols/tests/integration/robustness.rs`
 //! and `parser_props.rs`.
 #![no_main]
 

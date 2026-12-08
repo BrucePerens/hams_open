@@ -1,0 +1,60 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+//! All integration tests of this crate in one test binary (one link step instead of 54); each old test file is a module.
+
+#[path = "../../../../testdir.rs"]
+mod testdir;
+
+mod all_rigs_fuzz;
+mod ascii_families;
+mod cat_semantic_props;
+mod civ_burst;
+mod drt1_actor;
+mod dsp10_ptt;
+mod easy;
+mod elektor507;
+mod engine_virtual_rig;
+mod flex_actor;
+mod flex_slices;
+mod front_end_levels;
+mod hh_fo_mode_byte;
+mod hpsdr_actor;
+mod icom_antenna;
+mod icom_civ_family;
+mod icom_data_modes;
+mod icom_ic_7610_modes;
+mod icom_ic_7760_modes;
+mod icom_main_sub_selector;
+mod icom_manual_attenuator;
+mod icom_psk_mode;
+mod icom_receive_ranges;
+mod k4;
+mod kenwood_ky;
+mod kenwood_older_models;
+mod kx3_actor;
+mod link_restored;
+mod parser_props;
+mod radiod_actor;
+mod receivers;
+mod repeater_icom;
+mod repeater_kenwood;
+mod repeater_ts890;
+mod repeater_yaesu;
+mod rig_files;
+mod rigctld_oracle;
+mod robustness;
+mod rx_buffer_bound;
+mod scope;
+mod tentec_range_argonaut;
+mod tentec_range_civ;
+mod tentec_range_jupiter;
+mod tentec_range_omnivii;
+mod tentec_range_paragon;
+mod tentec_range_rx320;
+mod ts440;
+mod ts890;
+mod ts890_lan;
+mod ts890_scope;
+mod ts990;
+mod ts990_lan;
+mod tx_frequency;
+mod usb_devices;

@@ -1,6 +1,6 @@
 # radioctl function anchors, DSP-10 PTT
 
-Function anchors for the TAPR DSP-10 keying sequence in `crates/radioctl-protocols/src/dsp10.rs`. Keying goes through the transmit gate (the actor refuses `SetPtt(true)` with the gate closed before any stage is written); the unkey needs no gate. The sequence follows the PC program's `t_r_toggle` (UHFA.C v3.96, hardware branch) and is unverified on a radio. Tests: `tests/dsp10_ptt.rs`.
+Function anchors for the TAPR DSP-10 keying sequence in `crates/radioctl-protocols/src/dsp10.rs`. Keying goes through the transmit gate (the actor refuses `SetPtt(true)` with the gate closed before any stage is written); the unkey needs no gate. The sequence follows the PC program's `t_r_toggle` (UHFA.C v3.96, hardware branch) and is unverified on a radio. Tests: `tests/integration/dsp10_ptt.rs`.
 
 ## `crates/radioctl-protocols/src/dsp10.rs`
 

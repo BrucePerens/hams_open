@@ -4,7 +4,7 @@
 A model with no `[frequency]` block accepts 0 Hz to 50 GHz.
 
 Done (range from the manual in /storage/manuals, `frequency.*` fact is manual-checked, test in
-`crates/radioctl-protocols/tests/rig_files.rs`): FT-450, FT-450D, FT-710, FT-817, FT-857D, FT-891, FT-897D,
+`crates/radioctl-protocols/tests/integration/rig_files.rs`): FT-450, FT-450D, FT-710, FT-817, FT-857D, FT-891, FT-897D,
 FT-991A, FTDX10, FTDX101D/MP, FTDX1200, FTDX3000, FTDX5000, FTDX9000 (and its Old model), IC-7300, IC-7610,
 IC-705, IC-9100, K3, K3S, KX2, KX3, K4, TS-590S/SG, TS-2000 (upper limit is a margin; see the file's note).
 

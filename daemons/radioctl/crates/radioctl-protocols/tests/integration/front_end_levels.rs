@@ -121,7 +121,7 @@ fn a_model_without_a_levels_block_refuses_both_levels() {
         if desc.levels.max_attenuation_db().is_some() || desc.levels.preamp_steps > 0 {
             continue;
         }
-        // The Elektor SDR-USB and the Digital World Traveller have no engine (tests/usb_devices.rs
+        // The Elektor SDR-USB and the Digital World Traveller have no engine (tests/integration/usb_devices.rs
         // pins why); every other USB board refuses levels like any other model.
         if desc.family == radioctl_core::description::Family::UsbDevice
             && engine_for(&desc).is_err()

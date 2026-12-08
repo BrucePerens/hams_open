@@ -40,7 +40,7 @@ proptest! {
         bytes in proptest::collection::vec(any::<u8>(), 0..600),
         text in "(IF|FA|RO|RV|SM|PC)[ -~]{0,40};",
     ) {
-        let desc = radioctl_core::rigfile::parse(include_str!("../../../rigs/elecraft-kx3.toml"))
+        let desc = radioctl_core::rigfile::parse(include_str!("../../../../rigs/elecraft-kx3.toml"))
             .expect("kx3 file")
             .description;
         let mut engine = ElecraftEngine::new(desc.clone()).expect("engine");

@@ -19,7 +19,7 @@ use radioctl_protocols::drt1::{Drt1Engine, Drt1Twin};
 use tokio::io::AsyncReadExt;
 
 fn description() -> RigDescription {
-    rigfile::parse(include_str!("../../../rigs/sat-schneider-drt1.toml"))
+    rigfile::parse(include_str!("../../../../rigs/sat-schneider-drt1.toml"))
         .expect("DRT1 file")
         .description
 }

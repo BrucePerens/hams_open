@@ -5,7 +5,7 @@
 # layer radioctl has, replayed against a stand-in for the bridge (conformance.rs, BridgeStandIn).
 # ORIGIN: written by hand from the engine and the bridge, both our own code. This is NOT a recording
 # of a radio and says nothing about an ANAN-100; the radio side is tested through the hpsdr crate's
-# emulators (tests/hpsdr_actor.rs). The stand-in reads forward power 0 and SWR 1.0 (10 tenths), as
+# emulators (tests/integration/hpsdr_actor.rs). The stand-in reads forward power 0 and SWR 1.0 (10 tenths), as
 # the bridge reports with no forward power.
 schema = 1
 rig = "anan-100"

@@ -60,7 +60,7 @@ and anything that unplugs or switches a radio. A hand stays on the radio's power
   unless the TX-PROC ran and was good.
 - **`rigs/reports/verified.toml`**: one `[[report]]` per radio and test day (rig, radio, firmware, date, reporter, issue, transmit_tested). The runner writes
   `verified.toml.proposed` and a list of facts to flip; a maintainer edits the real files, then `python3 tools/rig_support_matrix.py` (the test fails if facts
-  and `verified.toml` disagree) and `cargo test -p radioctl-protocols --test rig_files` for transcripts.
+  and `verified.toml` disagree) and `cargo test -p radioctl-protocols --test integration rig_files::` for transcripts.
 - **Transcripts:** `wire_to_transcript.py --rig ID --wire WIRE --log LOG [--redact HEX]...` then copy to `rigs/transcripts/`, which gives `transcript-checked`.
 - **Disagreements** are to-do files, not edits to expectations.
 

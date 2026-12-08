@@ -18,7 +18,7 @@ use tokio::runtime::Handle;
 use tokio::time::sleep;
 
 fn kx3_description() -> RigDescription {
-    rigfile::parse(include_str!("../../../rigs/elecraft-kx3.toml"))
+    rigfile::parse(include_str!("../../../../rigs/elecraft-kx3.toml"))
         .expect("kx3 file")
         .description
 }
@@ -214,7 +214,7 @@ async fn the_unkey_updates_the_cached_ptt_at_once() {
 // Tests [@ANCHOR: radioctl_elecraft_engine_feed]
 #[tokio::test(start_paused = true)]
 async fn a_k3_antenna_jack_is_set_and_read_through_the_actor() {
-    let desc = rigfile::parse(include_str!("../../../rigs/elecraft-k3.toml"))
+    let desc = rigfile::parse(include_str!("../../../../rigs/elecraft-k3.toml"))
         .expect("k3 file")
         .description;
     let rig = VirtualRig::from_description(&desc).expect("virtual rig");

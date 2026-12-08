@@ -48,7 +48,7 @@ async fn rig_for(
     link: radioctl_protocols::hpsdr_io::HpsdrLink,
     gate: hpsdr::gate::TxGate,
 ) -> (RigHandle, HpsdrControl) {
-    let desc = rigfile::parse(include_str!("../../../rigs/anan-100.toml"))
+    let desc = rigfile::parse(include_str!("../../../../rigs/anan-100.toml"))
         .expect("file")
         .description;
     let opts = HpsdrOptions {

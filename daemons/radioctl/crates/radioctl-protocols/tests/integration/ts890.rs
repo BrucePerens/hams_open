@@ -17,7 +17,7 @@ use radioctl_protocols::virtual_rig::VirtualRig;
 const NOW: Duration = Duration::from_secs(3);
 
 fn description() -> radioctl_core::description::RigDescription {
-    rigfile::parse(include_str!("../../../rigs/kenwood-ts-890s.toml"))
+    rigfile::parse(include_str!("../../../../rigs/kenwood-ts-890s.toml"))
         .expect("loads")
         .description
 }
@@ -198,7 +198,7 @@ fn refusals_never_reach_the_wire_and_the_rig_refuses_what_it_does_not_know() {
 #[test]
 fn the_classic_engine_refuses_the_ts890_and_the_ts890_engine_refuses_the_rest() {
     assert!(KenwoodEngine::new(description()).is_err());
-    let classic = rigfile::parse(include_str!("../../../rigs/kenwood-ts-590sg.toml"))
+    let classic = rigfile::parse(include_str!("../../../../rigs/kenwood-ts-590sg.toml"))
         .expect("loads")
         .description;
     assert!(Ts890Engine::new(classic).is_err());

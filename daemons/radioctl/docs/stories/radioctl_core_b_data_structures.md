@@ -709,7 +709,7 @@
 
 **Functions that touch it.** `new` (src/usb_link.rs:67), `fast` (tests/integration/usb_link.rs:39).
 
-**See also:** test `a_rig_over_the_link_and_the_fake_bus_sets_up_and_tunes (../radioctl-protocols/tests/elektor507.rs)`.
+**See also:** test `a_rig_over_the_link_and_the_fake_bus_sets_up_and_tunes (../radioctl-protocols/tests/integration/elektor507.rs)`.
 
 ### `Counters` [@ANCHOR: radioctl:radioctl_core_usb_link_counters]
 
