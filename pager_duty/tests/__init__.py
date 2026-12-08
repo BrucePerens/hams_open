@@ -52,3 +52,4 @@ from . import test_coverage_gaps
 from . import test_domain_push_names
 from . import test_ping_route
 from . import test_controller_gaps
+from . import test_pager_check_branches
