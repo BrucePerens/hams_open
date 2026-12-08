@@ -115,7 +115,7 @@ Coverage-guided fuzzing is `daemons/radioctl/fuzz/` (cargo-fuzz, libFuzzer), **o
 (its own `[workspace]` table), so `cargo build --workspace`, `cargo test --workspace` and CI never compile
 it. It needs a nightly compiler new enough for the workspace (`rust-version` 1.98 or later; a dated one
 such as `nightly-2026-10-25` installed with `rustup toolchain install nightly-2026-10-25 --profile
-minimal`, which leaves the default toolchain alone). Targets: `all_engines_reply` (every shipped rig's engine through `engine_for`, after a read request; 9.8 million runs in 10 minutes, 2026-12-06, no crash), `engine_feed` (the Icom, Kenwood, Elecraft,
+minimal`, which leaves the default toolchain alone). Targets: `all_engines_ops` (every shipped rig's engine driven with a sequence of every op kind, reads and sets, each followed by an arbitrary reply; 1.2 million runs in 4 minutes, 2026-12-07, no crash), `all_engines_reply` (every shipped rig's engine through `engine_for`, after a read request; 9.8 million runs in 10 minutes, 2026-12-06, no crash), `engine_feed` (the Icom, Kenwood, Elecraft,
 Yaesu newcat and legacy, Flex and HPSDR engines and the virtual rigs), `flex_lines`, `scope_frames`,
 `rigfile_parse`, `radioctld_lines`, `hpsdr_packets` and `splitter_personalities`. Run one with
 `cd daemons/radioctl/fuzz && cargo +nightly-2026-10-25 fuzz run -s none <target> -- -max_total_time=60`

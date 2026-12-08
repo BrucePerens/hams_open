@@ -78,3 +78,10 @@ doc = false
 bench = false
 
 [workspace]
+
+[[bin]]
+name = "all_engines_ops"
+path = "fuzz_targets/all_engines_ops.rs"
+test = false
+doc = false
+bench = false
