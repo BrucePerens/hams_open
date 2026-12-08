@@ -1,0 +1,15 @@
+#!/bin/sh
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# seplos_rs hook: probe_start. Powers only the network (Starlink) via the Waveshare relay board.
+# Channels come from /etc/seplos_rs/loads.conf (NETWORK_CHANNELS). No-op with a journal warning if not configured yet.
+conf=/etc/seplos_rs/loads.conf
+relay=/usr/local/bin/waveshare-relay
+warn() { logger -t seplos_rs-hook -p daemon.warning "probe_start: $*"; echo "probe_start: $*" >&2; exit 0; }
+[ -x "$relay" ] || warn "$relay not installed yet; doing nothing"
+[ -r "$conf" ] || warn "$conf missing; doing nothing"
+. "$conf"
+[ -n "${NETWORK_CHANNELS:-}" ] && [ "$NETWORK_CHANNELS" != TBD ] || warn "NETWORK_CHANNELS is TBD in $conf; doing nothing"
+for ch in $NETWORK_CHANNELS; do
+  "$relay" on "$ch" || logger -t seplos_rs-hook -p daemon.warning "probe_start: waveshare-relay on $ch failed (board absent or unreachable)"
+done
+exit 0

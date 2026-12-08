@@ -1,0 +1,6 @@
+#!/bin/sh
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# seplos_rs hook: emergency_start. Silences the pager (intentional outage; the flag lasts at most 120 minutes), then enters emergency mode.
+# The opt-in --test revert timer is not used: the emergency must persist. A pager failure never stops the hook.
+/usr/local/bin/pager-duty maintenance begin --minutes 120 --reason "seplos_rs emergency" || logger -t seplos_rs-hook -p daemon.warning "emergency_start: pager-duty maintenance begin failed"
+exec /usr/local/sbin/hams-emergency-start

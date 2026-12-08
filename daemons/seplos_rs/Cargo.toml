@@ -1,0 +1,21 @@
+[package]
+name = "seplos_rs"
+version = "0.1.0"
+edition = "2021"
+description = "SEPLOS BMS (protocol 2.0) emergency-state monitor: runs an action when the battery is in an emergency"
+license = "AGPL-3.0-or-later"
+publish = false
+rust-version = "1.85"
+
+[dependencies]
+clap = { version = "4", features = ["derive"] }
+serialport = { version = "4", default-features = false }
+
+[lints.rust]
+unsafe_code = "forbid"
+missing_docs = "warn"
+
+[lints.clippy]
+unwrap_used = "deny"
+expect_used = "deny"
+panic = "deny"

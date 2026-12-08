@@ -1,0 +1,14 @@
+[Unit]
+Description=SEPLOS BMS emergency-state monitor
+After=network.target
+# The emergency isolates hams-emergency.target; this monitor must survive it to end the emergency.
+IgnoreOnIsolate=yes
+
+[Service]
+ExecStart=/usr/local/bin/seplos_rs --device /dev/ttyUSB0 --latitude 41.83 --longitude -121.92 --command-dir /usr/libexec/seplos_rs --web-listen 127.0.0.1:8080 --history-dir /var/lib/seplos_rs --state-file /var/lib/seplos_rs/last_trusted
+Restart=on-failure
+RestartSec=10
+StateDirectory=seplos_rs
+
+[Install]
+WantedBy=multi-user.target
