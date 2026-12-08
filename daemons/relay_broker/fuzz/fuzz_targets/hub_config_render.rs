@@ -8,7 +8,9 @@ use relay_broker::hub::{bridged_hostapd_conf, dnsmasq_conf, hostapd_conf, takeov
 use relay_broker::wire::Request;
 
 fn clean(text: &str) {
-    assert!(text.bytes().all(|b| b == b'\n' || (0x20..0x7F).contains(&b)));
+    assert!(text
+        .bytes()
+        .all(|b| b == b'\n' || (0x20..0x7F).contains(&b)));
 }
 
 fuzz_target!(|data: &[u8]| {
