@@ -54,3 +54,4 @@ from . import test_stored_record_names
 from . import test_secret_store_group
 
 from . import test_config_parameter_allowlist
+from . import test_initialize_state
