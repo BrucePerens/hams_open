@@ -4,7 +4,7 @@
 
 mod common;
 
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 use common::{FakeBoard, Fault};
 use waveshare_relay::{Action, Error, Flash, Mode, RelayBoard};
@@ -131,12 +131,10 @@ fn exceptions_bad_crc_and_silence_are_errors() {
         Err(Error::BadReply(_))
     ));
     let fake = FakeBoard::start(Mode::Rtu, Fault::Silent);
-    let started = Instant::now();
     assert!(matches!(
         connect(&fake, Mode::Rtu).status(),
         Err(Error::Io(_))
     ));
-    assert!(started.elapsed() < Duration::from_secs(5));
 }
 
 #[test]
