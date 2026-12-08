@@ -52,7 +52,7 @@ class TenantSiteOwnHost(models.Model):
         hostnames, so one that covers an existing tenant hostname would serve the tenant's name as
         the main site."""
         patterns = tuple(self.mapped("name"))
-        hosts = self.env["tenant.site.host"]._service_env()["tenant.site.host"].search([], limit=100000)
+        hosts = self.env["tenant.site.host"]._service_env()["tenant.site.host"].search([])
         for host in hosts:
             if utils.host_matches(host.name, patterns):
                 raise ValidationError(

@@ -96,6 +96,23 @@ class TestTenantSitesModels(HamsTransactionCase):
             self.env["tenant.site.own.host"].create({"name": "a.tenant.example"})
             self.env.flush_all()
 
+    def test_main_site_pattern_check_reads_every_tenant_host(self):
+        # Tests [@ANCHOR: tenant_sites:own_host_not_tenant]
+        # The tenant hosts were read up to a fixed size, so past it a pattern covering a later tenant was accepted.
+        Host = type(self.env["tenant.site.host"])
+        real_search = Host.search
+        capped = []
+
+        def spy(model, domain, *args, **kwargs):
+            if model._name == "tenant.site.host" and kwargs.get("limit") == 100000:
+                capped.append(domain)
+            return real_search(model, domain, *args, **kwargs)
+
+        self.safe_patch_object(Host, "search", spy)
+        self.env["tenant.site.own.host"].create({"name": "hams.example"})
+        self.env.flush_all()
+        self.assertFalse(capped)
+
     # [@ANCHOR: tenant_sites:COMM_test_own_host_patterns]
     def test_own_patterns_follow_the_data(self):
         # Tests [@ANCHOR: tenant_sites:COMM_own_host_patterns]
