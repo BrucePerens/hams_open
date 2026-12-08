@@ -1,5 +1,5 @@
 #![allow(clippy::unwrap_used, clippy::expect_used)]
-//! A neighbour that is far behind catches up from a long chain over repeated requests.
+//! A neighbour behind by part of a long chain catches up from the deltas after its number.
 use crate::common;
 use common::Fake;
 use hams_net_core::crypto::{BadKey, Crypto};
@@ -58,7 +58,7 @@ fn delta(from: u64, seq: u64) -> String {
 // Tests [@ANCHOR: hams_net_core_deprecation_gossip_reply]
 // Tests [@ANCHOR: hams_net_core_deprecation_accept_gossip]
 #[test]
-fn a_neighbour_behind_by_more_than_one_reply_still_catches_up() {
+fn a_neighbour_inside_the_kept_chain_catches_up_from_its_own_number() {
     let c = Sig(Fake::default());
     let (mut src, mut dst) = (list(&c), list(&c));
     let ap = |l: &mut DeprecationList, j: &str| {
@@ -69,7 +69,13 @@ fn a_neighbour_behind_by_more_than_one_reply_still_catches_up() {
     for n in 1..150 {
         ap(&mut src, &delta(n, n + 1));
     }
-    for _ in 0..10 {
+    // the source keeps only the last 60 documents (seq 91..150); the neighbour holds seq 100, inside that chain
+    ap(&mut dst, &full(1));
+    for n in 1..100 {
+        ap(&mut dst, &delta(n, n + 1));
+    }
+    assert_eq!(dst.seq(), 100);
+    for _ in 0..2 {
         let reply = src.gossip_reply(&dst.gossip_request());
         dst.accept_gossip(&c, &reply);
     }
