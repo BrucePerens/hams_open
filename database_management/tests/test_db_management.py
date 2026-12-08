@@ -102,6 +102,31 @@ class TestDatabaseManagement(HamsTransactionCase):
             self.env["database.table.stat"].cron_check_bloat()
         self.assertIn("test_table (50.0%)", logs.output[0])
 
+    def test_02c2_a_database_without_bloat_logs_nothing_and_reports_nothing(self):
+        # Tests [@ANCHOR: COMM_bloat_alert_synergy]
+        Stat = type(self.env["database.table.stat"])
+        self.safe_patch_object(Stat, "search", return_value=self.env["database.table.stat"].browse())
+        pager_env = self.safe_patch_object(Stat, "_pager_env", return_value=MagicMock())
+        for _ in range(2):  # an empty result stays empty on every run
+            with self.assertNoLogs("odoo.addons.database_management.models.db_stats", "WARNING"):
+                self.env["database.table.stat"].cron_check_bloat()
+        pager_env.assert_not_called()
+
+    def test_02c3_each_run_reports_every_bloated_table_again(self):
+        # Tests [@ANCHOR: COMM_bloat_alert_synergy]
+        # The cron keeps no state: a table still bloated on the next run is reported again, in one line per run.
+        Stat = type(self.env["database.table.stat"])
+        stats = [MagicMock(table_name=n, dead_percent=40.0) for n in ("t_one", "t_two")]
+        self.safe_patch_object(Stat, "search", return_value=stats)
+        pager = MagicMock()
+        self.safe_patch_object(Stat, "_pager_env", return_value=pager)
+        for _ in range(2):
+            with self.assertLogs("odoo.addons.database_management.models.db_stats", "WARNING") as logs:
+                self.env["database.table.stat"].cron_check_bloat()
+            self.assertEqual(len(logs.output), 1)
+            self.assertIn("t_one (40.0%), t_two (40.0%)", logs.output[0])
+        self.assertEqual(pager["pager.incident"].report_incident.call_count, 2)
+
     def test_02d_pager_env_is_none_when_no_incident_model_exists(self):
         # Tests [@ANCHOR: COMM_bloat_alert_pager_env]
         # Tests [@ANCHOR: COMM_bloat_alert_synergy]
