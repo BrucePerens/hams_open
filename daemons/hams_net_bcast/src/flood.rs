@@ -230,15 +230,19 @@ impl Node {
     }
 
     // [@ANCHOR: hams_net_flood_set_hubs]
-    /// Replace the followed hubs (a new hub list); the two hams.com lists are always followed. Channels no longer listed are dropped from the store, and their `seq` records with them.
+    /// Replace the followed hubs (a new hub list); the two hams.com lists are always followed. Channels no longer listed are dropped from the store, and their `seq` records with them (also for a hub whose file aged out).
     pub fn set_hubs(&mut self, hubs: &[&str]) {
+        let old_route = std::mem::replace(
+            &mut self.route,
+            hubs.iter().map(|h| route_channel(h)).collect(),
+        );
         self.allowed = followed(hubs);
-        self.route = hubs.iter().map(|h| route_channel(h)).collect();
         let (allowed, seqs) = (&self.allowed, &mut self.seqs);
         for c in self
             .held
             .keys()
             .chain(self.pending.keys())
+            .chain(old_route.iter())
             .filter(|c| !allowed.contains(*c))
         {
             seqs.forget(c);
