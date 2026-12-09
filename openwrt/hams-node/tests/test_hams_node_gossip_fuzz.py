@@ -10,7 +10,7 @@
 import base64
 import json
 import os
-import random
+import random  # audit-ignore-weak-random: a seeded fuzzer must reproduce from its seed
 import shutil
 import socket
 import subprocess
@@ -175,8 +175,7 @@ class GossipFuzz(unittest.TestCase):
             self.assertEqual((self.state / "deprecation_chain").read_text(), before)
 
     def test_listen_bounds_child_processes_under_a_datagram_flood(self):
-        if not shutil.which("socat"):
-            self.skipTest("socat is not installed")
+        self.assertTrue(shutil.which("socat"), "socat is needed for the listener test")
         (self.root / "bin" / "socat").unlink()
         self.hold(self.state, self.chain())
         s = socket.socket(socket.AF_INET6, socket.SOCK_DGRAM)
