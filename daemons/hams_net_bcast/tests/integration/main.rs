@@ -12,6 +12,8 @@ mod flood;
 mod fuzz_inputs;
 mod hosts;
 mod hub_cert;
+#[cfg(feature = "x509")]
+mod hub_issue;
 mod kernel;
 mod linkconf;
 mod lsdb;

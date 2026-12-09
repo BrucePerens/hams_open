@@ -4,8 +4,11 @@
 //! results in; this module decides.
 
 use crate::routing::{attach_covered, lines, valid_call, Grants, HubList, ParseError, Prefix};
-use crate::Message;
+use crate::{channel_id, sha256, signing_bytes, Message, FORMAT_WHOLE};
+use p256::ecdsa::signature::Signer as _;
+use p256::ecdsa::{Signature, SigningKey};
 use std::collections::BTreeSet;
+use std::net::IpAddr;
 
 /// The first line of a hub revocation list.
 pub const HUB_REVOKED_HEADER: &str = "hamlink-hub-revoked 1";
@@ -163,4 +166,55 @@ pub fn accept_hub_issued(c: &Context, r: &HubIssued) -> Result<(), Refusal> {
         return Err(Refusal::RouterRevoked);
     }
     Ok(())
+}
+
+/// The channel name of a hub's revocation list, under the hub operator's callsign (HAM-0026 section 3).
+pub const HUB_REVOKED_CHANNEL: &str = "hamlink-hub-revoked";
+
+// [@ANCHOR: hams_net_hub_cert_sign_revoked_head]
+/// The signed head (empty payload) that publishes a hub's revocation list on `(hub, "hamlink-hub-revoked")`, signed with the hub
+/// operator's member certificate key like the grant list; `fingerprint` is that certificate's.
+pub fn sign_revoked_head(
+    key: &SigningKey,
+    fingerprint: [u8; 32],
+    hub: &str,
+    seq: u64,
+    issued_at: u64,
+    list: &[u8],
+) -> Message {
+    let mut m = Message {
+        channel: channel_id(hub, HUB_REVOKED_CHANNEL),
+        namespace: hub.into(),
+        name: HUB_REVOKED_CHANNEL.into(),
+        seq,
+        issued_at,
+        pub_call: hub.into(),
+        file_sha256: sha256(list),
+        delta_format: FORMAT_WHOLE,
+        cert_fingerprint: fingerprint,
+        payload: vec![],
+        signature: vec![],
+        chain: Vec::new(),
+    };
+    let sig: Signature = key.sign(&signing_bytes(&m));
+    m.signature = sig.to_der().as_bytes().to_vec();
+    m
+}
+
+// [@ANCHOR: hams_net_hub_cert_allocate_60]
+/// The lowest /60 inside the hub's own `block` (an IPv6 /48 to /60) that no grant on the list holds; `None` when the block is full.
+pub fn allocate_60(granted: &BTreeSet<(String, Prefix, u64)>, block: &Prefix) -> Option<Prefix> {
+    let IpAddr::V6(base) = block.addr else {
+        return None;
+    };
+    if !(48..=60).contains(&block.len) {
+        return None;
+    }
+    (0..1u128 << (60 - block.len)).find_map(|n| {
+        let p = Prefix {
+            addr: IpAddr::V6((u128::from(base) + (n << 68)).into()),
+            len: 60,
+        };
+        (!granted.iter().any(|(_, g, _)| *g == p)).then_some(p)
+    })
 }
