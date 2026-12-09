@@ -102,6 +102,10 @@ The zstd command line (`--patch-from`) and the Rust `zstd` crate are tested agai
 - [@ANCHOR: hams_net_routing_grant_remove] Removing a grant is revoking it: the next published list no longer holds the /60.
 - [@ANCHOR: hams_net_hub_grants_run] `hams_hub_grants FILE add --block PREFIX CALL PREFIX60 | remove PREFIX60 | list` edits the hub operator's canonical grant file; a bad file or a refused grant exits 2 and leaves the file as it was.
 - [@ANCHOR: hams_net_hub_grants_main] The tool prints what it did and exits 2 with a message on any error.
+- [@ANCHOR: hams_net_hub_grants_publish] `hams_hub_grants FILE publish --call HUB --key KEY.pem --chain CHAIN.pem --server HOST:PORT` signs the list with the operator's member certificate key and posts it with the certificate chain to `POST /bcast/<channel>` of (HUB, `hamlink-grants`), using the server's current head seq plus one (1 for a new channel); the server's refusal is printed and exits 2, and a missing list file is refused.
+- [@ANCHOR: hams_net_hub_grants_http] The tool speaks plain HTTP/1.0 to the server (no chunked replies) with no client library.
+- [@ANCHOR: hams_net_routing_sign_grant] Both messages share one builder: the channel, hash and envelope are the same, only the payload differs.
+- [@ANCHOR: hams_net_routing_sign_grant_head] The post carries a head signed over an empty payload beside the whole file, as the server's `POST /bcast` requires.
 - [@ANCHOR: hams_net_routing_statement_bytes] The member signs the /60, the hub callsign and a counter.
 - [@ANCHOR: hams_net_routing_statement_ok] A statement verifies only for its own /60, hub and counter under the member certificate key.
 - [@ANCHOR: hams_net_routing_claim] A hub's claim on a /60: certificate `notBefore` and statement counter.

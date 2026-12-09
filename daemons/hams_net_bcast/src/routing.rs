@@ -516,6 +516,33 @@ pub fn sign_grant_list(
     issued_at: u64,
     list: &[u8],
 ) -> Message {
+    sign_grant(key, fingerprint, hub, seq, issued_at, list, list.to_vec())
+}
+
+// [@ANCHOR: hams_net_routing_sign_grant_head]
+/// The same message as [`sign_grant_list`] with an empty payload (a head), the form `POST /bcast/<channel>` takes beside the
+/// whole file; it is signed over the empty payload, so it is not [`sign_grant_list`]'s message with the payload removed.
+pub fn sign_grant_head(
+    key: &SigningKey,
+    fingerprint: [u8; 32],
+    hub: &str,
+    seq: u64,
+    issued_at: u64,
+    list: &[u8],
+) -> Message {
+    sign_grant(key, fingerprint, hub, seq, issued_at, list, vec![])
+}
+
+// [@ANCHOR: hams_net_routing_sign_grant]
+fn sign_grant(
+    key: &SigningKey,
+    fingerprint: [u8; 32],
+    hub: &str,
+    seq: u64,
+    issued_at: u64,
+    list: &[u8],
+    payload: Vec<u8>,
+) -> Message {
     let mut m = Message {
         channel: channel_id(hub, GRANTS_CHANNEL),
         namespace: hub.into(),
@@ -526,7 +553,7 @@ pub fn sign_grant_list(
         file_sha256: sha256(list),
         delta_format: FORMAT_WHOLE,
         cert_fingerprint: fingerprint,
-        payload: list.to_vec(),
+        payload,
         signature: vec![],
     };
     let sig: Signature = key.sign(&signing_bytes(&m));
