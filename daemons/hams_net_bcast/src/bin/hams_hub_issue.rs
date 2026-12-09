@@ -1,7 +1,7 @@
 //! `hams_hub_issue admit --hub-key KEY.pem --hub-cert CERT.pem (--csr REQ.pem | --pubkey PUB.pem) --call CALL --block PREFIX --grants FILE --out ROUTER.pem [--prefix PREFIX60] [--now UNIX] [PUBLISH]`
 //! `hams_hub_issue revoke --revoked FILE --serial HEX [PUBLISH]`
 //! The hub operator's tool (HAM-0026), run offline on the hub: `admit` vouches for an operator (any callsign the operator gives, even one never
-//! online with hams.com), signs a 90-day router certificate with the hub certificate key, grants the operator a /60 from the hub's own block
+//! online with hams.com), signs a 90-day router certificate with the hub certificate key, grants the operator a /60 from the hub's own block (an operator who already holds one keeps it: admitting again renews the certificate only)
 //! (the next free one unless `--prefix`) in the hub's grant list file, and prints the serial. `revoke` adds a router certificate serial to the
 //! hub's `hamlink-hub-revoked` file. PUBLISH is `--hub HUB --key MEMBER_KEY.pem --chain MEMBER_CHAIN.pem --server HOST:PORT`: the list is signed with
 //! the hub operator's member certificate key as the next seq of the hub's channel (`hamlink-grants` or `hamlink-hub-revoked`), as `hams_hub_grants publish` does.
@@ -119,11 +119,23 @@ fn admit(args: &[String]) -> Result<String, String> {
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => BTreeSet::new(),
         Err(e) => return Err(format!("{grants}: {e}")),
     };
-    let member = match f.get("--prefix") {
-        Some(p) => Prefix::parse(p).ok_or(format!("{p}: not a prefix"))?,
-        None => allocate_60(&g, &block).ok_or("no free /60 left in the hub's block")?,
+    // A callsign that already has a /60 in this block keeps it: admitting it again renews the certificate only.
+    let held = g
+        .iter()
+        .find(|(c, p, _)| c == operator && block.covers(p))
+        .map(|(_, p, n)| (*p, *n));
+    let (member, serial) = match (held, f.get("--prefix")) {
+        (Some((p, n)), None) => (p, n),
+        (Some((p, n)), Some(want)) if Prefix::parse(want) == Some(p) => (p, n),
+        (Some((p, _)), Some(_)) => return Err(format!("{operator} already holds {p}")),
+        (None, prefix) => {
+            let member = match prefix {
+                Some(p) => Prefix::parse(p).ok_or(format!("{p}: not a prefix"))?,
+                None => allocate_60(&g, &block).ok_or("no free /60 left in the hub's block")?,
+            };
+            (member, grant_add(&mut g, &block, operator, &member)?)
+        }
     };
-    let serial = grant_add(&mut g, &block, operator, &member)?;
     let (cert, cert_serial) = issue_router_cert(&hub_cert, &hub_key, &router_key, operator, now)?;
     let list = canonical_grant_list(&g);
     // both files or neither: the certificate goes first, the grant list second; a failed second write removes the certificate

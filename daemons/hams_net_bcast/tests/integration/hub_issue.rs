@@ -391,6 +391,9 @@ fn a_grant_outside_the_hubs_block_or_a_full_block_refuses_and_writes_nothing() {
         let o = format!("r{i}.pem");
         let at = a.iter().position(|x| *x == "r.pem").unwrap();
         a[at] = &o;
+        let call = format!("KJ6A{}", (b'A' + i as u8) as char);
+        let at = a.iter().position(|x| *x == "KJ6NEW").unwrap();
+        a[at] = &call;
         tool(d, &a).unwrap();
     }
     assert!(tool(d, &base).unwrap_err().contains("no free"));
@@ -448,6 +451,48 @@ fn hub_end(c: &X509) -> u64 {
     let epoch = openssl::asn1::Asn1Time::from_unix(0).unwrap();
     let d = epoch.diff(c.not_after()).unwrap();
     (i64::from(d.days) * 86_400 + i64::from(d.secs)) as u64
+}
+
+// Tests [@ANCHOR: hams_net_hub_issue_admit]
+#[test]
+fn admitting_a_callsign_that_already_has_a_60_renews_the_certificate_on_the_same_prefix() {
+    let s = scratch("readmit");
+    let d = &s.0;
+    make_hub(d, "K6BP", "5");
+    make_router(d, "router");
+    let args = |now: &'static str| {
+        [
+            "admit",
+            "--hub-key",
+            "K6BP.key",
+            "--hub-cert",
+            "K6BP.pem",
+            "--csr",
+            "router.csr",
+            "--call",
+            "KJ6NEW",
+            "--block",
+            BLOCK,
+            "--grants",
+            "grants",
+            "--out",
+            "router.pem",
+            "--now",
+            now,
+        ]
+    };
+    let first = tool(d, &args("1800000000")).unwrap();
+    assert!(first.contains("2001:db8:ab00:4000::/60"), "{first}");
+    let grants = std::fs::read(d.join("grants")).unwrap();
+    let again = tool(d, &args("1807000000")).unwrap();
+    assert!(again.contains("2001:db8:ab00:4000::/60"), "{again}");
+    assert_eq!(
+        std::fs::read(d.join("grants")).unwrap(),
+        grants,
+        "no second /60"
+    );
+    let router = pem(d, "router.pem");
+    assert_eq!(hub_end(&router), 1_807_000_000 + 90 * 86_400);
 }
 
 // Tests [@ANCHOR: hams_net_hub_issue_revoke]
