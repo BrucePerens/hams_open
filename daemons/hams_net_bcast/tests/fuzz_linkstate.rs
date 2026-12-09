@@ -34,7 +34,11 @@ fn signer() -> Signer {
         serial: vec![1],
         not_before: 0,
         not_after: u64::MAX,
-        public_key: key().verifying_key().to_sec1_point(false).as_bytes().to_vec(),
+        public_key: key()
+            .verifying_key()
+            .to_sec1_point(false)
+            .as_bytes()
+            .to_vec(),
     }
 }
 
@@ -74,19 +78,35 @@ fn p60() -> impl Strategy<Value = String> {
 
 fn routing_file() -> impl Strategy<Value = Vec<u8>> {
     let hub = (call(), prop_oneof![v6(56), v6(52)]).prop_map(|(c, p)| format!("hub {c} {p}"));
-    let link = (call(), prop_oneof![Just("rf"), Just("tunnel")], 0u32..1_000_000)
+    let link = (
+        call(),
+        prop_oneof![Just("rf"), Just("tunnel")],
+        0u32..1_000_000,
+    )
         .prop_map(|(c, k, n)| format!("link {c} {k} {n}"));
     let bare = p60().prop_map(|p| format!("attach {p}"));
-    let stmt = (p60(), 0u64..10_000_000_000_000_000_000, "([0-9a-f]{2}){1,40}", "([0-9a-f]{2}){32}")
+    let stmt = (
+        p60(),
+        0u64..10_000_000_000_000_000_000,
+        "([0-9a-f]{2}){1,40}",
+        "([0-9a-f]{2}){32}",
+    )
         .prop_map(|(p, g, s, f)| format!("attach {p} {g}:{s} {f}"));
-    proptest::collection::vec(prop_oneof![hub, link, bare, stmt], 0..12)
-        .prop_map(|l| l.iter().map(|x| format!("{x}\n")).collect::<String>().into_bytes())
+    proptest::collection::vec(prop_oneof![hub, link, bare, stmt], 0..12).prop_map(|l| {
+        l.iter()
+            .map(|x| format!("{x}\n"))
+            .collect::<String>()
+            .into_bytes()
+    })
 }
 
 fn hub_list() -> impl Strategy<Value = Vec<u8>> {
     let hub = (call(), prop_oneof![v6(56), v6(52)]).prop_map(|(c, p)| format!("hub {c} {p}"));
-    let gw = (call(), v6(48), proptest::collection::vec(v6(96), 0..3))
-        .prop_map(|(c, p, d)| format!("gateway {c} {p} {}", d.join(" ")).trim_end().to_string());
+    let gw = (call(), v6(48), proptest::collection::vec(v6(96), 0..3)).prop_map(|(c, p, d)| {
+        format!("gateway {c} {p} {}", d.join(" "))
+            .trim_end()
+            .to_string()
+    });
     proptest::collection::vec(prop_oneof![hub, gw], 0..12).prop_map(|l| {
         let mut s = format!("{HUB_LIST_HEADER}\n");
         l.iter().for_each(|x| s.push_str(&format!("{x}\n")));
