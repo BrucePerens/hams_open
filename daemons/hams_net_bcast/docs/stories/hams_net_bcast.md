@@ -187,5 +187,6 @@ The zstd command line (`--patch-from`) and the Rust `zstd` crate are tested agai
 - [@ANCHOR: hams_net_iproute_new] The real installer runs the system `ip`.
 - [@ANCHOR: hams_net_iproute_with_runner] A test gives the installer its own way to run the arguments.
 - [@ANCHOR: hams_net_iproute_run_ip] A failed `ip` command returns its message.
+- [@ANCHOR: hams_net_iproute_family] A prefix's family is the `ip` flag `-4` or `-6`.
 - [@ANCHOR: hams_net_iproute_install] `ip route replace PREFIX [via GW] dev DEV metric M proto 201`; an IPv4 prefix goes through the IPv6 gateway (`via inet6`); an unknown neighbour is an error.
 - [@ANCHOR: hams_net_iproute_remove] `ip route del PREFIX proto 201`.

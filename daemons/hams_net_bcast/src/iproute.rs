@@ -62,6 +62,7 @@ fn run_ip(args: &[String]) -> Result<(), String> {
         .ok_or_else(|| String::from_utf8_lossy(&o.stderr).trim().to_string())
 }
 
+// [@ANCHOR: hams_net_iproute_family]
 /// `-4` or `-6` for the prefix's family.
 fn family(p: &Prefix) -> &'static str {
     match p.addr {
