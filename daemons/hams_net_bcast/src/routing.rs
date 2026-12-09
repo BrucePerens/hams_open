@@ -37,6 +37,7 @@ impl Prefix {
         (len <= bits && p.network() == addr).then_some(p)
     }
 
+    // [@ANCHOR: hams_net_routing_prefix_network]
     /// The address with every bit past `len` cleared.
     fn network(&self) -> IpAddr {
         match self.addr {
@@ -95,6 +96,7 @@ fn member60(s: &str) -> Option<Prefix> {
     Prefix::parse(s).filter(|p| p.addr.is_ipv6() && p.len == 60)
 }
 
+// [@ANCHOR: hams_net_routing_lines]
 /// Lines of a file: every line ends in LF and is non-empty, so a file has no blank or unterminated line.
 fn lines(bytes: &[u8]) -> Result<Vec<(usize, &str)>, ParseError> {
     let err = |line, reason| ParseError { line, reason };
@@ -115,6 +117,7 @@ fn lines(bytes: &[u8]) -> Result<Vec<(usize, &str)>, ParseError> {
         .collect())
 }
 
+// [@ANCHOR: hams_net_routing_join_sorted]
 /// One sorted, de-duplicated file from its lines.
 fn join_sorted(mut v: Vec<String>) -> Vec<u8> {
     v.sort();
@@ -358,6 +361,8 @@ pub fn statement_ok(
         .is_ok_and(|s| key.verify(&statement_bytes(member, hub, gen), &s).is_ok())
 }
 
+// [@ANCHOR: hams_net_routing_unhex]
+/// Hex text to bytes, `None` unless it is lower-case hex of even length.
 fn unhex(s: &str) -> Option<Vec<u8>> {
     if !is_hex(s, None) {
         return None;

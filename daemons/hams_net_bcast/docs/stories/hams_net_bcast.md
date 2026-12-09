@@ -100,3 +100,7 @@ The zstd command line (`--patch-from`) and the Rust `zstd` crate are tested agai
 - [@ANCHOR: hams_net_routing_statement_ok] A statement verifies only for its own /60, hub and counter under the member certificate key.
 - [@ANCHOR: hams_net_routing_claim] A hub's claim on a /60: certificate `notBefore` and statement counter.
 - [@ANCHOR: hams_net_routing_winning_claim] Of two hubs claiming one hams.com-granted /60 the newer statement wins; an exact tie refuses both.
+- [@ANCHOR: hams_net_routing_prefix_network] A prefix's network address has every bit past its length cleared.
+- [@ANCHOR: hams_net_routing_lines] A file is read as LF-ended lines; an empty file has none, a missing final LF or non-UTF-8 text refuses it.
+- [@ANCHOR: hams_net_routing_join_sorted] A canonical file is its lines sorted, de-duplicated and LF-ended.
+- [@ANCHOR: hams_net_routing_unhex] Hex text is read only as lower-case hex of even length.

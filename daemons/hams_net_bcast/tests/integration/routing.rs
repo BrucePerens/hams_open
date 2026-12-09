@@ -15,6 +15,8 @@ const FP: &str = "aabbccddeeff00112233445566778899aabbccddeeff001122334455667788
 // Tests [@ANCHOR: hams_net_routing_file]
 // Tests [@ANCHOR: hams_net_routing_attach]
 // Tests [@ANCHOR: hams_net_routing_link_kind]
+// Tests [@ANCHOR: hams_net_routing_lines]
+// Tests [@ANCHOR: hams_net_routing_join_sorted]
 #[test]
 fn a_routing_file_round_trips_and_is_sorted() {
     let src = format!(
@@ -68,6 +70,7 @@ fn an_endpoint_address_or_any_stray_text_refuses_the_file() {
 // Tests [@ANCHOR: hams_net_routing_prefix_parse]
 // Tests [@ANCHOR: hams_net_routing_prefix_covers]
 // Tests [@ANCHOR: hams_net_routing_prefix]
+// Tests [@ANCHOR: hams_net_routing_prefix_network]
 #[test]
 fn a_prefix_needs_a_length_no_host_bits_and_covers_its_own_range() {
     assert!(Prefix::parse("2001:db8::").is_none());
@@ -109,6 +112,11 @@ fn a_hub_list_round_trips_and_keeps_the_canonical_bytes() {
     assert!(out.starts_with(
         "gateway W1AW 2001:db8:ab10::/48 2001:db8:ab01::2:0:0/96 2001:db8:ab01::5:0:0/96\n"
     ));
+    // the same bytes as the hams_com test `test_the_hub_list_text_is_canonical_and_a_change_is_a_small_delta`
+    assert_eq!(
+        out,
+        "gateway W1AW 2001:db8:ab10::/48 2001:db8:ab01::2:0:0/96 2001:db8:ab01::5:0:0/96\ngateway W2XX 2001:db8:ab11::/48\nhub K6BP 2001:db8:ab00:4000::/56\nhub N0CALL 2001:db8:ab00:5000::/52\n"
+    );
     assert_eq!(parse_hub_list(out.as_bytes()).unwrap(), l);
     assert_eq!(
         canonical_hub_list(&parse_hub_list(out.as_bytes()).unwrap()),
@@ -205,6 +213,7 @@ fn an_attached_60_needs_a_grant_on_one_of_the_lists() {
 
 // Tests [@ANCHOR: hams_net_routing_statement_bytes]
 // Tests [@ANCHOR: hams_net_routing_statement_ok]
+// Tests [@ANCHOR: hams_net_routing_unhex]
 #[test]
 fn a_statement_verifies_only_for_its_own_member_hub_and_gen() {
     let sk = SigningKey::from_slice(&[7; 32]).unwrap();
