@@ -4,6 +4,7 @@
 //! certificate serial) `seq` rule. No networking, no certificate-chain or CRL checking: the caller resolves the
 //! signing certificate into a [`Signer`] (chain, CRL and fingerprint lookup are the relay's job) and supplies the clock.
 
+pub mod flood;
 pub mod hosts;
 pub mod kernel;
 pub mod rank;
@@ -244,6 +245,11 @@ struct Seen {
 pub struct SeqTable(HashMap<ChannelId, Seen>);
 
 impl SeqTable {
+    /// The highest `seq` accepted for a channel, if any.
+    pub fn highest(&self, channel: &ChannelId) -> Option<u64> {
+        self.0.get(channel).map(|s| s.seq)
+    }
+
     // [@ANCHOR: hams_net_bcast_seq_accept]
     /// The seq rule: the same certificate serial needs a `seq` above the stored one; a different serial is accepted when its
     /// `notBefore` is later than the stored certificate's (a rotated certificate restarts `seq`), and refused when older.
