@@ -127,3 +127,20 @@ The zstd command line (`--patch-from`) and the Rust `zstd` crate are tested agai
 - [@ANCHOR: hams_net_flood_push] A message on a channel not in the hub list is dropped; routing channels skip the future-issued_at check.
 - [@ANCHOR: hams_net_flood_tick] Each tick drops hubs silent for 3 days (local monotonic clock), says hello, and retries every pending fetch from the next neighbour that showed that seq.
 - [@ANCHOR: hams_net_flood_refresh_due] A hub re-issues its file at least every 24 hours.
+
+## Link-state database and route computation (`src/lsdb.rs`, HAM-0024 sections 6, 7 and 9)
+
+- [@ANCHOR: hams_net_lsdb_route] A route is a prefix, the hub that announces it, the neighbour to send through and the path cost.
+- [@ANCHOR: hams_net_lsdb_member_key] A member certificate resolved by fingerprint is its key and `notBefore`.
+- [@ANCHOR: hams_net_lsdb] The database holds hub files, the hub list, both kinds of grant list and the deprecation list.
+- [@ANCHOR: hams_net_lsdb_set_hub_list] A new hub list drops the files of hubs no longer listed.
+- [@ANCHOR: hams_net_lsdb_set_grants] The grant lists are replaced as a whole.
+- [@ANCHOR: hams_net_lsdb_set_deprecated] Deprecated /60s and hub callsigns are dropped from every result.
+- [@ANCHOR: hams_net_lsdb_set_file] A routing file that does not parse is refused whole and the last good one stays.
+- [@ANCHOR: hams_net_lsdb_remove_file] A hub whose file aged out of the flood node is forgotten.
+- [@ANCHOR: hams_net_lsdb_usable] Only hubs in the hub list, not deprecated, with a file held, take part.
+- [@ANCHOR: hams_net_lsdb_paths] Dijkstra over links both ends list; an edge costs what its tail lists, the cheaper of rf and tunnel; ties go to the lower callsign.
+- [@ANCHOR: hams_net_lsdb_attachments] A member /60 counts when a grant covers it and it is not deprecated; among several hubs the highest signed `(notBefore, gen)` wins, equal or unsigned claims lose, and a lone claim needs no statement.
+- [@ANCHOR: hams_net_lsdb_compute] Routes are the block of every reachable hub plus the entitled /60s in the interest set that a hub block with the same path does not already cover; no path, no route.
+- [@ANCHOR: hams_net_lsdb_installer] The kernel table, or a fake, sits behind a two-call trait.
+- [@ANCHOR: hams_net_lsdb_reconcile] New and changed routes are installed, stale ones removed, and a failed change is retried by the next call.
