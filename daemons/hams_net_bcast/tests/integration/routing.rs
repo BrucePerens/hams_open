@@ -361,3 +361,146 @@ fn the_hub_grant_tool_adds_lists_and_removes() {
     );
     std::fs::remove_dir_all(&dir).unwrap();
 }
+
+fn hub_signer(k: &SigningKey, serial: u8) -> hams_net_bcast::Signer {
+    hams_net_bcast::Signer {
+        serial: vec![serial],
+        not_before: 1_000,
+        not_after: 4_000_000_000,
+        public_key: k.verifying_key().to_sec1_point(false).as_bytes().to_vec(),
+    }
+}
+
+// Tests [@ANCHOR: hams_net_routing_sign_grant_list]
+// Tests [@ANCHOR: hams_net_routing_accept_hub_grants]
+// Tests [@ANCHOR: hams_net_routing_grant_update]
+#[test]
+fn a_hub_grant_list_is_published_signed_and_a_router_loads_it_only_for_a_listed_hub() {
+    let l = parse_hub_list(HUBS.as_bytes()).unwrap();
+    let k = SigningKey::from_slice(&[7; 32]).unwrap();
+    let s = hub_signer(&k, 1);
+    let now = Some(2_000_000_000);
+    let mut file = std::collections::BTreeSet::new();
+    grant_add(
+        &mut file,
+        &p("2001:db8:ab00:4000::/56"),
+        "W1AW",
+        &p("2001:db8:ab00:4010::/60"),
+    )
+    .unwrap();
+    let v1 = canonical_grant_list(&file);
+    let mut g = Grants::default();
+    let mut seqs = hams_net_bcast::SeqTable::default();
+    let m1 = sign_grant_list(&k, [3; 32], "K6BP", 1, 2_000_000_000, &v1);
+    assert_eq!(
+        accept_hub_grants(&l, &mut g, &m1, &s, now, &mut seqs, None),
+        GrantUpdate::Loaded
+    );
+    assert!(attach_covered(
+        &l,
+        &g,
+        "K6BP",
+        &p("2001:db8:ab00:4010::/60")
+    ));
+    // revoking publishes a new list; the removed /60 stops being covered
+    assert!(grant_remove(&mut file, &p("2001:db8:ab00:4010::/60")));
+    let m2 = sign_grant_list(
+        &k,
+        [3; 32],
+        "K6BP",
+        2,
+        2_000_000_000,
+        &canonical_grant_list(&file),
+    );
+    assert_eq!(
+        accept_hub_grants(&l, &mut g, &m2, &s, now, &mut seqs, None),
+        GrantUpdate::Loaded
+    );
+    assert!(!attach_covered(
+        &l,
+        &g,
+        "K6BP",
+        &p("2001:db8:ab00:4010::/60")
+    ));
+    // a replay of the old list is dropped and changes nothing
+    assert_eq!(
+        accept_hub_grants(&l, &mut g, &m1, &s, now, &mut seqs, None),
+        GrantUpdate::Dropped(hams_net_bcast::Reject::Replay)
+    );
+}
+
+// Tests [@ANCHOR: hams_net_routing_accept_hub_grants]
+#[test]
+fn a_grant_message_from_a_callsign_that_is_not_a_hub_or_with_a_wrong_key_or_list_is_refused() {
+    let l = parse_hub_list(HUBS.as_bytes()).unwrap();
+    let k = SigningKey::from_slice(&[7; 32]).unwrap();
+    let other = SigningKey::from_slice(&[8; 32]).unwrap();
+    let s = hub_signer(&k, 1);
+    let now = Some(2_000_000_000);
+    let list = b"hamlink-grants 1\ngrant W1AW 2001:db8:ab00:4010::/60 1\n";
+    let mut g = Grants::default();
+    let mut seqs = hams_net_bcast::SeqTable::default();
+    // KB1XYZ is not in the hub list
+    let m = sign_grant_list(&k, [3; 32], "KB1XYZ", 1, 2_000_000_000, list);
+    assert_eq!(
+        accept_hub_grants(&l, &mut g, &m, &s, now, &mut seqs, None),
+        GrantUpdate::NotAHubChannel
+    );
+    // another channel name, and a channel not under the publisher's own callsign
+    let mut m = sign_grant_list(&k, [3; 32], "K6BP", 1, 2_000_000_000, list);
+    m.name = "hosts".into();
+    assert_eq!(
+        accept_hub_grants(&l, &mut g, &m, &s, now, &mut seqs, None),
+        GrantUpdate::NotAHubChannel
+    );
+    let mut m = sign_grant_list(&k, [3; 32], "K6BP", 1, 2_000_000_000, list);
+    m.pub_call = "N0CALL".into();
+    assert_eq!(
+        accept_hub_grants(&l, &mut g, &m, &s, now, &mut seqs, None),
+        GrantUpdate::NotAHubChannel
+    );
+    // signed with a key that is not the certificate's
+    let m = sign_grant_list(&other, [3; 32], "K6BP", 1, 2_000_000_000, list);
+    assert_eq!(
+        accept_hub_grants(&l, &mut g, &m, &s, now, &mut seqs, None),
+        GrantUpdate::Dropped(hams_net_bcast::Reject::BadSignature)
+    );
+    // a signed but unparsable list leaves the last good one
+    let good = sign_grant_list(&k, [3; 32], "K6BP", 1, 2_000_000_000, list);
+    assert_eq!(
+        accept_hub_grants(&l, &mut g, &good, &s, now, &mut seqs, None),
+        GrantUpdate::Loaded
+    );
+    let bad = sign_grant_list(
+        &k,
+        [3; 32],
+        "K6BP",
+        2,
+        2_000_000_000,
+        b"hamlink-grants 1\nrubbish\n",
+    );
+    assert_eq!(
+        accept_hub_grants(&l, &mut g, &bad, &s, now, &mut seqs, None),
+        GrantUpdate::BadList
+    );
+    assert!(attach_covered(
+        &l,
+        &g,
+        "K6BP",
+        &p("2001:db8:ab00:4010::/60")
+    ));
+    // a head (empty payload) asks for the whole file
+    let mut head = sign_grant_list(&k, [3; 32], "K6BP", 3, 2_000_000_000, list);
+    head.payload.clear();
+    let head = {
+        use p256::ecdsa::signature::Signer as _;
+        let mut h = head;
+        let sig: Signature = k.sign(&hams_net_bcast::signing_bytes(&h));
+        h.signature = sig.to_der().as_bytes().to_vec();
+        h
+    };
+    assert_eq!(
+        accept_hub_grants(&l, &mut g, &head, &s, now, &mut seqs, None),
+        GrantUpdate::Fetch
+    );
+}
