@@ -8,6 +8,7 @@ mod flood;
 mod fuzz_inputs;
 mod hosts;
 mod kernel;
+mod lsdb;
 mod node_hosts;
 mod rank;
 mod routing;

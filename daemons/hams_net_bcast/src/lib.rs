@@ -7,6 +7,7 @@
 pub mod flood;
 pub mod hosts;
 pub mod kernel;
+pub mod lsdb;
 pub mod rank;
 pub mod routing;
 pub mod store;
