@@ -128,3 +128,31 @@ pub fn station_cert(dir: &Path, name: &str, call: &str) -> (PathBuf, PathBuf) {
         .arg(&c));
     (c, k)
 }
+
+/// As [`station_cert`] but as the relay operating CA issues a station certificate: no subjectAltName, and a CN that is not a host
+/// name. Peers on the RF leg are identified by callsign, not by address.
+pub fn station_cert_without_san(dir: &Path, name: &str, call: &str) -> (PathBuf, PathBuf) {
+    let (c, k) = (
+        dir.join(format!("{name}.pem")),
+        dir.join(format!("{name}.key")),
+    );
+    let cf = dir.join(format!("{name}.cnf"));
+    std::fs::write(
+        &cf,
+        format!(
+            "oid_section=oids\n[oids]\ncallsign=1.3.6.1.4.1.66926.1.1\n[req]\ndistinguished_name=dn\nprompt=no\nx509_extensions=ext\n[dn]\ncallsign={call}\nCN={call} station\n[ext]\ncertificatePolicies={STATION}\n"
+        ),
+    )
+    .unwrap();
+    run(Command::new("openssl")
+        .args([
+            "req", "-x509", "-newkey", "rsa:2048", "-nodes", "-days", "2",
+        ])
+        .arg("-config")
+        .arg(&cf)
+        .arg("-keyout")
+        .arg(&k)
+        .arg("-out")
+        .arg(&c));
+    (c, k)
+}

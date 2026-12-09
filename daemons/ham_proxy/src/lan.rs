@@ -273,7 +273,13 @@ fn connect_upstream(
             None => connect_ham_server(tcp, &t.host, port, resolver),
         };
     }
-    let s = connector.connect(name, resolve::connect_upstream(addr)?)?;
+    let mut cfg = connector.configure()?;
+    if station.is_some() {
+        // A relay-issued station certificate has no subjectAltName: the gateway is identified by its callsign, which the
+        // connector's verify callback has already required.
+        cfg.set_verify_hostname(false);
+    }
+    let s = cfg.connect(name, resolve::connect_upstream(addr)?)?;
     require_integrity_only(&s)?;
     Ok(s)
 }

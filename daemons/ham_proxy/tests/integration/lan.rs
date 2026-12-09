@@ -449,6 +449,73 @@ fn the_binary_runs_the_lan_listener_from_its_flags() {
     assert!(read_all(&mut tcp).starts_with("HTTP/1.1 403"));
 }
 
+/// Runs the binary against a gateway holding `gateway` (certificate, key); returns the answer to a whitelisted request.
+fn binary_through_gateway(gateway_cert: fn(&Path, &str, &str) -> (PathBuf, PathBuf)) -> String {
+    let dir = tempfile::tempdir().unwrap();
+    let (ca_pem, ca_key) = node_ca(dir.path());
+    let (gc, gk) = gateway_cert(dir.path(), "gws", "W1GW");
+    let node = common::station_cert(dir.path(), "node", "W1NODE");
+    let (gw, _seen) = start_gateway(ham_acceptor_mutual(&gc, &gk, &node.0).unwrap());
+    let wl = dir.path().join("whitelist");
+    std::fs::write(&wl, "example.org\n").unwrap();
+    let log = dir.path().join("station.log");
+    let port = TcpListener::bind("127.0.0.1:0")
+        .unwrap()
+        .local_addr()
+        .unwrap()
+        .port();
+    let listen = format!("127.0.0.1:{port}");
+    let s = |p: &Path| p.to_str().unwrap().to_string();
+    let child = Command::new(env!("CARGO_BIN_EXE_ham_proxy"))
+        .args([
+            "--lan",
+            "--listen",
+            &listen,
+            "--proxy-ca",
+            &s(&ca_pem),
+            "--proxy-ca-key",
+            &s(&ca_key),
+            "--whitelist",
+            &s(&wl),
+        ])
+        .args([
+            "--callsign",
+            "W1AW",
+            "--log",
+            &s(&log),
+            "--resolver",
+            "127.0.0.1:1",
+            "--upstream-gateway",
+            &gw,
+        ])
+        .args(["--upstream-ca", &s(&gc), "--allow-private-upstream"])
+        .args(["--node-cert", &s(&node.0), "--node-key", &s(&node.1)])
+        .spawn()
+        .unwrap();
+    let _guard = Killed(child);
+    let mut tcp = None;
+    for _ in 0..50 {
+        if let Ok(t) = TcpStream::connect(&listen) {
+            tcp = Some(t);
+            break;
+        }
+        thread::sleep(std::time::Duration::from_millis(100));
+    }
+    let mut tcp = tcp.expect("the listener started");
+    tcp.write_all(b"GET http://example.org/q HTTP/1.1\r\nHost: example.org\r\n\r\n")
+        .unwrap();
+    read_all(&mut tcp)
+}
+
+#[test]
+// Tests [@ANCHOR: ham_proxy_lan_upstream_gateway_station]
+fn a_gateway_with_a_relay_issued_station_certificate_has_no_san_and_still_answers() {
+    // The relay operating CA's station certificate carries no subjectAltName (peers are identified by callsign), so the gateway name
+    // cannot be matched against it; the callsign and policy rule decides.
+    let answer = binary_through_gateway(common::station_cert_without_san);
+    assert!(answer.contains("site-body-xyz"), "{answer}");
+}
+
 #[test]
 // Tests [@ANCHOR: ham_proxy_lan_serve]
 // Tests [@ANCHOR: ham_proxy_body_read]
