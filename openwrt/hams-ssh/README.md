@@ -20,3 +20,5 @@ Design: `hams_shared/docs/design/hams-ssh-unencrypted.md`. Built in steps, one P
   `checkpubkey`, and the client the host key in `checkhostkey`, by running `HAMS_SSH_CERT_CHECK` (`hams-ssh-certs peer ...`) with the peer's PEM on its standard
   input; there is no `authorized_keys` and no `known_hosts`. Only roots, intermediates and CRLs are fetched (`hams-ssh-fetch`). A node needs `HAMS_SSH_ANCHORS`,
   `HAMS_SSH_INTERMEDIATES`, `HAMS_SSH_CRL` and `HAMS_SSH_ADDUSER`; the first login of a never-before-seen callsign creates its account.
+  Fuzzing: `fuzz/run_fuzz.sh [SECONDS]` (needs clang with libFuzzer) builds the patched source and fuzzes the chain collector, own-chain writer and checker call with
+  ASan/UBSan; the collector code is copied unchanged out of the patched `common-session.c`.
