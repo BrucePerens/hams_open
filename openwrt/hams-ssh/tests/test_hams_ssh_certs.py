@@ -139,6 +139,23 @@ class CertScript(unittest.TestCase):
         self.assertEqual(self.keys("k6bp"), [])
         self.assertEqual(len(self.keys("w1aw")), 1)
 
+    def test_no_crl_held_for_the_issuer_is_not_revoked_but_a_listed_serial_still_is(self):
+        """HAM-0007 rule 15 (Bruce 2026-12-09): a certificate whose issuer has no CRL in the file passes; a held CRL that lists it still refuses it."""
+        other = throwaway_ca.ThrowawayCA(self.root / "other", name="Other")
+        anchors = self.root / "both-anchors.pem"
+        anchors.write_text(self.ca.anchors.read_text() + other.anchors.read_text())
+        inter = self.root / "both-inter.pem"
+        inter.write_text(self.ca.intermediates.read_text() + other.intermediates.read_text())
+        nocrl, _ = other.issue("nocrl", callsign="W1AW")
+        listed, _ = self.ca.issue("listed", callsign="K6BP")
+        self.ca.revoke(listed)
+        for cert in (nocrl, listed):
+            self.cache_cert(cert)
+        args = ["sh", str(SCRIPT), "-a", str(anchors), "-i", str(inter), "-r", str(self.ca.crl("only-first.pem")), "-c", str(self.cache), "-p", str(self.passwd), "server"]
+        result = subprocess.run(args, capture_output=True, text=True)
+        self.assertEqual(len(self.keys("w1aw")), 1, result.stderr)
+        self.assertEqual(self.keys("k6bp"), [], result.stderr)
+
     def test_next_run_removes_what_no_longer_passes(self):
         cert, _ = self.ca.issue("k6bp", callsign="K6BP")
         self.cache_cert(cert)

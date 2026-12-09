@@ -19,14 +19,14 @@ def openssl(*args, cwd=None):
 class ThrowawayCA:
     """Root plus operating CA in `directory`; `anchors` is the root PEM, `intermediates` the operating CA PEM."""
 
-    def __init__(self, directory):
+    def __init__(self, directory, name="Throwaway"):
         self.dir = pathlib.Path(directory)
         self.dir.mkdir(parents=True, exist_ok=True)
         self.anchors = self.dir / "root.pem"
         self.intermediates = self.dir / "operating.pem"
         self.serial = 0
         openssl("ecparam", "-name", "prime256v1", "-genkey", "-noout", "-out", str(self.dir / "root.key"))
-        openssl("req", "-x509", "-new", "-key", str(self.dir / "root.key"), "-subj", "/CN=Throwaway Root", "-days", "30", "-out", str(self.anchors),
+        openssl("req", "-x509", "-new", "-key", str(self.dir / "root.key"), "-subj", f"/CN={name} Root", "-days", "30", "-out", str(self.anchors),
                 "-addext", "basicConstraints=critical,CA:TRUE", "-addext", "keyUsage=keyCertSign,cRLSign")
         (self.dir / "index.txt").write_text("")
         (self.dir / "crlnumber").write_text("01\n")
@@ -37,7 +37,7 @@ class ThrowawayCA:
         self.op_key = self.dir / "operating.key"
         openssl("ecparam", "-name", "prime256v1", "-genkey", "-noout", "-out", str(self.op_key))
         csr = self.dir / "operating.csr"
-        openssl("req", "-new", "-key", str(self.op_key), "-subj", "/CN=Throwaway Operating CA", "-out", str(csr))
+        openssl("req", "-new", "-key", str(self.op_key), "-subj", f"/CN={name} Operating CA", "-out", str(csr))
         ext = self.dir / "operating.ext"
         ext.write_text("basicConstraints=critical,CA:TRUE,pathlen:0\nkeyUsage=keyCertSign,cRLSign\n")
         (self.dir / "serial.txt").write_text("1000\n")
@@ -58,7 +58,7 @@ class ThrowawayCA:
             f"[ca]\ndefault_ca=op\n[op]\ndatabase=index.txt\nserial=serial.txt\nnew_certs_dir=.\ncertificate={cert}\nprivate_key={key}\n"
             "default_md=sha256\ndefault_days=20\npolicy=any\nunique_subject=no\n[any]\n"
         )
-        openssl("ca", "-batch", "-notext", "-config", str(self.dir / "root.cnf"), "-in", str(csr), "-extfile", str(ext), "-days", str(days), "-out", str(out), cwd=self.dir)
+        openssl("ca", "-batch", "-notext", "-preserveDN", "-config", str(self.dir / "root.cnf"), "-in", str(csr), "-extfile", str(ext), "-days", str(days), "-out", str(out), cwd=self.dir)
 
     def issue(self, name, callsign="K6BP", policy=POLICY_LICENSED, eku="clientAuth", san=None, key_type="prime256v1", days=3, start=None, end=None, own_ca=None):
         """Issues certificate `name`; returns (cert path, key path). callsign None: no callsign attribute. start/end are datetimes (UTC)."""
