@@ -217,6 +217,8 @@ pub struct VirtualRig {
     kenwood_sub_selected: bool,
     /// TS-890S: the bandscope settings and the sweep counter.
     ts890_scope: virtual_ts890::Ts890Scope,
+    /// While powered off over CAT: a dummy `;` has been seen, which `PS1;` needs (Kenwood, Yaesu).
+    ps_dummy_seen: bool,
 }
 
 impl VirtualRig {
@@ -329,6 +331,7 @@ impl VirtualRig {
             yaesu_tx_band: 0,
             kenwood_tx_vfo: 0,
             ts890_scope: virtual_ts890::Ts890Scope::default(),
+            ps_dummy_seen: false,
         })
     }
 
@@ -433,27 +436,84 @@ impl VirtualRig {
     /// bytes as its table gives for the slowest speed (the run, not the frame, is what wakes the
     /// receiver); it then answers `FB` as a rig that has started. Everything else is ignored.
     fn feed_while_off(&mut self, bytes: &[u8]) -> Vec<u8> {
-        let Wire::Civ { params, .. } = &self.wire else {
-            return Vec::new();
-        };
-        let params = params.clone();
-        let need = params.wake_table.fe_count(4800);
-        let wake = [params.address, params.controller, 0x18, 0x01, civ::END];
-        let woke = bytes
-            .windows(need + wake.len())
-            .any(|w| w[..need].iter().all(|b| *b == civ::PREAMBLE) && w[need..] == wake)
-            && self.desc.capabilities.has(Capability::PowerControl);
-        if !woke {
-            return Vec::new();
+        let can = self.desc.capabilities.has(Capability::PowerControl);
+        match &self.wire {
+            Wire::Civ { params, .. } => {
+                let params = params.clone();
+                let need = params.wake_table.fe_count(4800);
+                let wake = [params.address, params.controller, 0x18, 0x01, civ::END];
+                let woke = can
+                    && bytes.windows(need + wake.len()).any(|w| {
+                        w[..need].iter().all(|b| *b == civ::PREAMBLE) && w[need..] == wake
+                    });
+                if !woke {
+                    return Vec::new();
+                }
+                self.state.powered = true;
+                Frame {
+                    to: params.controller,
+                    from: params.address,
+                    cmd: civ::OK,
+                    data: Vec::new(),
+                }
+                .to_bytes()
+            }
+            // Kenwood and Yaesu: a dummy `;` first, then `PS1;`; the radio answers `PS1;` once it is
+            // up (the TS-890S first `PS3;`, activating). Anything else is ignored.
+            Wire::Kenwood { .. } | Wire::Yaesu { .. } => {
+                if !can {
+                    return Vec::new();
+                }
+                let text = String::from_utf8_lossy(bytes);
+                let (before, after) = match text.find("PS1;") {
+                    Some(at) => (&text[..at], true),
+                    None => (&text[..], false),
+                };
+                if before.contains(';') {
+                    self.ps_dummy_seen = true;
+                }
+                if !(after && self.ps_dummy_seen) {
+                    return Vec::new();
+                }
+                self.state.powered = true;
+                self.ps_dummy_seen = false;
+                if self.is_ts890() {
+                    b"PS3;PS1;".to_vec()
+                } else {
+                    b"PS1;".to_vec()
+                }
+            }
+            // The FT-817 family: a dummy block first, then opcode `0F`. The radio answers nothing.
+            Wire::YaesuLegacy { .. } => {
+                for block in bytes.as_chunks::<5>().0 {
+                    if block[4] == legacy::OP_POWER_ON && self.ps_dummy_seen && can {
+                        self.state.powered = true;
+                        self.ps_dummy_seen = false;
+                    } else if block[4] != legacy::OP_POWER_ON {
+                        self.ps_dummy_seen = true;
+                    }
+                }
+                Vec::new()
+            }
+            _ => Vec::new(),
         }
-        self.state.powered = true;
-        Frame {
-            to: params.controller,
-            from: params.address,
-            cmd: civ::OK,
-            data: Vec::new(),
+    }
+
+    // [@ANCHOR: radioctl_virtual_ps_command]
+    /// `PS;` reads the power state; `PS0;` switches a radio with the `power-control` capability off
+    /// (its transmitter too: it goes dark); `PS1;` to a radio that is on does nothing. The answer
+    /// of `PS;` is `PS1;` while on.
+    fn ps_command(&mut self, arg: &str) -> Option<String> {
+        match arg {
+            "" => Some(format!("PS{};", u8::from(self.state.powered))),
+            "0" if self.desc.capabilities.has(Capability::PowerControl) => {
+                self.state.powered = false;
+                self.state.ptt = false;
+                self.ps_dummy_seen = false;
+                None
+            }
+            _ => None,
         }
-        .to_bytes()
     }
 
     // [@ANCHOR: radioctl_virtual_front_panel]
@@ -1125,8 +1185,8 @@ impl VirtualRig {
             // TS-870S (manual PDF p. 100): `SM;` answers `SMnnnn`, no P1.
             ("SM", "") if self.kenwood_nnn_forms() => Some(format!("SM{:04};", self.state.signal)),
             ("SM", "" | "0") => Some(format!("SM0{:04};", self.state.signal)),
-            ("PS", "") => Some("PS1;".to_string()),
-            ("PS" | "VX", _) => None,
+            ("PS", arg) => self.ps_command(arg),
+            ("VX", _) => None,
             // TS-590 firmware string and DATA mode (guide pages 12 and 6); our own values.
             ("FV", "") => Some("FV1.08;".to_string()),
             ("DA", "") => Some("DA0;".to_string()),
@@ -1278,6 +1338,13 @@ impl VirtualRig {
                 }
                 Vec::new()
             }
+            legacy::OP_POWER_OFF if self.desc.capabilities.has(Capability::PowerControl) => {
+                self.state.powered = false;
+                self.state.ptt = false;
+                self.ps_dummy_seen = false;
+                Vec::new()
+            }
+            legacy::OP_POWER_ON => Vec::new(),
             legacy::OP_PTT_ON => {
                 self.state.ptt = true;
                 Vec::new()
@@ -1589,7 +1656,7 @@ impl VirtualRig {
             }
             // Read by Hamlib with every mode read; fixed answers (guide: PS, SH width code 00 =
             // default, NA narrow off), settings accepted and not modelled.
-            ("PS", "") => Some("PS1;".to_string()),
+            ("PS", arg) => self.ps_command(arg),
             ("SH", "0") if id == 670 => Some("SH000;".to_string()),
             ("SH", "0") => Some("SH0000;".to_string()),
             ("SH", rest)

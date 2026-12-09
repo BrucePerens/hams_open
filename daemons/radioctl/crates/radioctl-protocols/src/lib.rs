@@ -53,6 +53,7 @@ pub mod perseus;
 pub mod perseus_engine;
 pub mod prelude;
 pub mod prm80;
+pub mod ps_power;
 pub mod racal;
 pub mod radiod_net;
 pub mod receiver;

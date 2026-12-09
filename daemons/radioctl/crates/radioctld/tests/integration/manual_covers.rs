@@ -164,6 +164,7 @@ fn samples() -> Vec<(String, Vec<Op>)> {
     add("GetDcsCode", vec![Op::GetDcsCode]);
     add("SetDcsCode", vec![Op::SetDcsCode(23)]);
     add("SetPowerState", vec![Op::SetPowerState(false)]);
+    add("GetPowerState", vec![Op::GetPowerState]);
     all
 }
 

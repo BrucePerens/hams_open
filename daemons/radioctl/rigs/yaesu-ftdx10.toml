@@ -2,7 +2,7 @@
 # Written from Yaesu's published CAT Operation Reference Manual (document, PDF page and sha256 in each fact).
 # No radio has been connected, so every `verified` is unverified. Gaps: crates/radioctl-protocols/src/yaesu.rs.
 schema = 1
-capabilities = ["read-frequency", "set-frequency", "second-vfo", "read-mode", "set-mode", "read-ptt", "set-ptt", "read-signal", "read-power", "transceive", "split", "rit-xit", "levels", "identify"]
+capabilities = ["read-frequency", "set-frequency", "second-vfo", "read-mode", "set-mode", "read-ptt", "set-ptt", "read-signal", "read-power", "transceive", "split", "rit-xit", "levels", "identify", "power-control"]
 
 [rig]
 id = "yaesu-ftdx10"
@@ -115,3 +115,8 @@ verified = { state = "unverified" }
 key = "frequency.*"
 provenance = { kind = "manual", reference = "Yaesu FTDX10 CAT Operation Reference Manual 2308-F: FA, P1 range 000030000 - 075000000 Hz", note = "The range is the manual's, not measured on a radio." }
 verified = { state = "manual-checked", reference = "FA, P1 range 000030000 - 075000000 Hz" }
+
+[[facts]]
+key = "capability.power-control"
+provenance = { kind = "manual", reference = "Yaesu FTDX10 CAT operation reference manual (FTDX10_CAT_OM_ENG_2308-F.pdf), command PS: P1 0 power off, 1 power on; the book says dummy data is sent first and the command follows after one second and before two (not stated by every book of the family). The book also says the PS command is not available over the RS-232C cable, so the radio cannot be turned on that way (USB only).", note = "Power-off is PS0;. Power-on sends a dummy ; waits 1.1 s, then PS1; twice a second apart (a second PS1; to a radio that is already on is harmless). The wait after power-on is our own conservative choice (the books give no boot time). Not verified on a radio. A radio whose USB port loses power with the radio cannot be woken over it." }
+verified = { state = "unverified" }

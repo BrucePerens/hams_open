@@ -5,7 +5,7 @@
 # from the FT-817ND are listed in crates/radioctl-protocols/src/yaesu_legacy.rs. No radio has been
 # connected, so every `verified` is unverified. Gaps: crates/radioctl-protocols/src/yaesu_legacy.rs.
 schema = 1
-capabilities = ["read-frequency", "set-frequency", "read-mode", "set-mode", "read-ptt", "set-ptt", "read-signal", "read-power", "split", "rit-xit"]
+capabilities = ["read-frequency", "set-frequency", "read-mode", "set-mode", "read-ptt", "set-ptt", "read-signal", "read-power", "split", "rit-xit", "power-control"]
 
 [rig]
 id = "yaesu-ft-818"
@@ -85,4 +85,9 @@ verified = { state = "unverified" }
 [[facts]]
 key = "mode.*"
 provenance = { kind = "manual", reference = "Yaesu FT-818ND Operating Manual, CAT System Programming (file FT-818ND_OM_ENG_E13772004_2003u-ES-1.pdf from yaesu.com, sha256 e723eab91774d62bfcc525681a60f66a4a801d014d368d64c88a534a8d9df802): Operating Mode opcode 07, PDF pages 67-69 (printed 65-67): 00 LSB, 01 USB, 02 CW, 03 CWR, 04 AM, 08 FM, 0A DIG", note = "DIG is mapped to radioctl's data mode. PKT (0C) and WFM (06, which this manual lists only among the codes a read can return, not among the codes the mode command sets) are not mapped." }
+verified = { state = "unverified" }
+
+[[facts]]
+key = "capability.power-control"
+provenance = { kind = "manual", reference = "Yaesu FT-818ND operating manual (FT-818ND_OM_ENG_E13772004_2003u-ES-1.pdf), CAT opcode chart: CMD 0F power on, 8F power off, with the FT-817ND's note 6 (the battery pack named is the SBR-32MH); send a 5-byte dummy block first", note = "Both commands are sent behind a dummy block. The dummy is FF FF FF FF FF, not the manual's example 00 00 00 00 00, which on an awake radio is the LOCK ON command. The wait after power-on is our own conservative choice (the books give no boot time). Not verified on a radio. A radio whose USB port loses power with the radio cannot be woken over it." }
 verified = { state = "unverified" }

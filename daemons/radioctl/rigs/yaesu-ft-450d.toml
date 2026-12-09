@@ -6,7 +6,7 @@
 # Frequency fields are 8 digits (`yaesu.frequency_digits`); the IF answer is 27 characters with the semicolon.
 # Gaps and open questions: No split (FT here selects the displayed or opposite band, not VFO A or B), the clarifier is RT with RC/RU/RD and no XIT (the guide has no XT), no read-power (RM 5 is not PO here), levels (MG is 000-255 in L/M/H sub-ranges, not 0-100; the other four match the engine's ranges). Details: crates/radioctl-protocols/src/yaesu.rs.
 schema = 1
-capabilities = ["read-frequency", "set-frequency", "second-vfo", "read-mode", "set-mode", "read-ptt", "set-ptt", "read-signal", "transceive", "rit-xit", "levels", "identify"]
+capabilities = ["read-frequency", "set-frequency", "second-vfo", "read-mode", "set-mode", "read-ptt", "set-ptt", "read-signal", "transceive", "rit-xit", "levels", "identify", "power-control"]
 
 [rig]
 id = "yaesu-ft-450d"
@@ -126,3 +126,8 @@ verified = { state = "unverified" }
 key = "frequency.*"
 provenance = { kind = "manual", reference = "Yaesu FT-450D CAT Operation Reference Manual 1710-B (FT-450D_CAT_OM_ENG_1710-B.pdf): FA, P1 range 300000 - 60000000 Hz", note = "The range is the manual's, not measured on a radio." }
 verified = { state = "manual-checked", reference = "FA, P1 range 300000 - 60000000 Hz" }
+
+[[facts]]
+key = "capability.power-control"
+provenance = { kind = "manual", reference = "Yaesu FT-450D CAT operation reference manual (FT-450D_CAT_OM_ENG_1710-B.pdf), command PS: P1 0 power off, 1 power on; the book says dummy data is sent first and the command follows after one second and before two (not stated by every book of the family).", note = "Power-off is PS0;. Power-on sends a dummy ; waits 1.1 s, then PS1; twice a second apart (a second PS1; to a radio that is already on is harmless). The wait after power-on is our own conservative choice (the books give no boot time). Not verified on a radio. A radio whose USB port loses power with the radio cannot be woken over it." }
+verified = { state = "unverified" }

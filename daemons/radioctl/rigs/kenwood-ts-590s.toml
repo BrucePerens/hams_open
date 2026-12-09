@@ -2,7 +2,7 @@
 # Written from Kenwood's published PC command reference (document and page in each fact). No radio has
 # been connected, so every `verified` is unverified. Known gaps: crates/radioctl-protocols/src/kenwood.rs.
 schema = 1
-capabilities = ["read-frequency", "set-frequency", "second-vfo", "read-mode", "set-mode", "read-ptt", "set-ptt", "read-signal", "transceive", "split", "rit-xit", "levels", "identify", "send-cw", "repeater"]
+capabilities = ["read-frequency", "set-frequency", "second-vfo", "read-mode", "set-mode", "read-ptt", "set-ptt", "read-signal", "transceive", "split", "rit-xit", "levels", "identify", "send-cw", "repeater", "power-control"]
 
 [rig]
 id = "kenwood-ts-590s"
@@ -137,4 +137,9 @@ verified = { state = "manual-checked", reference = "Introduction: general covera
 [[facts]]
 key = "capability.repeater"
 provenance = { kind = "manual", reference = "Kenwood 'TS-590S PC Command Reference' (file TS-590S_PC_Command_Reference.pdf, sha256 7858741e02a4880560f3468baad755c5d3a47f2e55eb4d18daecbe5b6359b878): CN PDF p. 6 (CTCSS tone number 00-41), CT PDF p. 7 (CTCSS function 0 off, 1 on), TN and TO PDF p. 23 (tone number 00-42 with the chart, tone function 0 off, 1 on)", note = "Tone only: the TS-590S has no DCS and no repeater shift or offset command in this guide, so those ops are refused. A tone-mode set sends TO and CT together, a read asks both. The chart in kenwood.rs is the guide's. Unverified: no radio has been connected." }
+verified = { state = "unverified" }
+
+[[facts]]
+key = "capability.power-control"
+provenance = { kind = "manual", reference = "Kenwood TS-590S and TS-590SG PC command reference (ts590_g_pc_command_en_rev3.pdf; TS-590S_PC_Command_Reference.pdf), command PS: 0 power off, 1 power on, 9 power off (low current); to turn on after P1=9: send dummy data (;), wait over 200 ms, send PS1; within 2 seconds", note = "Power-off is PS0; (not the low-current PS9;, which needs the wake). Power-on sends a dummy ; then PS1;. The wait after power-on is our own conservative choice (the books give no boot time). Not verified on a radio. A radio whose USB port loses power with the radio cannot be woken over it." }
 verified = { state = "unverified" }

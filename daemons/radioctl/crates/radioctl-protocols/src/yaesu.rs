@@ -36,7 +36,7 @@
 use std::time::Duration;
 
 use radioctl_core::description::{Family, RigDescription, YaesuClarifier};
-use radioctl_core::engine::{Inbound, ProtocolEngine, ReplyKind, Request};
+use radioctl_core::engine::{Inbound, ProtocolEngine, ReplyKind, Request, Stage};
 use radioctl_core::error::{ErrorKind, RigError};
 use radioctl_core::op::{Field, Observation, Op};
 use radioctl_core::units::{Hz, Level, Receiver, RepeaterShift, ToneMode, Vfo};
@@ -302,6 +302,9 @@ impl YaesuEngine {
         if text == "?" {
             return vec![Inbound::Nak];
         }
+        if let Some(power) = crate::ps_power::decode(text) {
+            return vec![Inbound::Observation(power)];
+        }
         if let Some(body) = text.strip_prefix("IF") {
             return self
                 .decode_if(body)
@@ -502,6 +505,8 @@ impl ProtocolEngine for YaesuEngine {
             Op::GetSignal => Self::command("SM0;".into(), observe(Field::Signal)),
             Op::GetPower => Self::command("RM5;".into(), observe(Field::Power)),
             Op::SetTransceive(on) => Self::command(format!("AI{};", u8::from(*on)), none),
+            Op::SetPowerState(on) => crate::ps_power::set(*on),
+            Op::GetPowerState => crate::ps_power::read(),
             Op::GetSplit => Self::command(self.split_read(), observe(Field::Split)),
             Op::GetTxVfo => Self::command(self.split_read(), observe(Field::TxVfo)),
             Op::GetTxReceiver if self.tx_band() => {
@@ -680,6 +685,21 @@ impl ProtocolEngine for YaesuEngine {
             _ => return Err(Self::unsupported("not implemented for the Yaesu engine")),
         };
         Ok(request)
+    }
+
+    // [@ANCHOR: radioctl_yaesu_engine_encode_stages]
+    fn encode_stages(&mut self, op: &Op) -> Result<Option<Vec<Stage>>, RigError> {
+        if !matches!(op, Op::SetPowerState(true)) {
+            return Ok(None);
+        }
+        if !self.desc.capabilities.has(op.required_capability()) {
+            return Err(Self::unsupported("capability not in the rig description"));
+        }
+        Ok(Some(crate::ps_power::on_stages(
+            Duration::from_millis(1100),
+            2,
+            Duration::from_secs(1),
+        )))
     }
 
     // [@ANCHOR: radioctl_yaesu_engine_feed]

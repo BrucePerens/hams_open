@@ -55,7 +55,7 @@
 use std::time::Duration;
 
 use radioctl_core::description::{Family, KenwoodDialect, RigDescription};
-use radioctl_core::engine::{Inbound, ProtocolEngine, ReplyKind, Request};
+use radioctl_core::engine::{Inbound, ProtocolEngine, ReplyKind, Request, Stage};
 use radioctl_core::error::{ErrorKind, RigError};
 use radioctl_core::op::{Field, Observation, Op};
 use radioctl_core::scope::{FilterScopeFrame, ScopeAction, ScopeAxis, ScopeFrame, ScopeSetting};
@@ -349,6 +349,9 @@ impl Ts890Engine {
     fn decode(&self, text: &str) -> Inbound {
         if text == "?" {
             return Inbound::Nak;
+        }
+        if let Some(power) = crate::ps_power::decode(text) {
+            return Inbound::Observation(power);
         }
         let observation = match (text.get(..2), text.get(2..)) {
             (Some("FA"), Some(d)) if d.len() == 11 => {
@@ -854,6 +857,8 @@ impl ProtocolEngine for Ts890Engine {
                 self.transceive = *on;
                 Self::command(format!("AI{};", if *on { 2 } else { 0 }), none)
             }
+            Op::SetPowerState(on) => crate::ps_power::set(*on),
+            Op::GetPowerState => crate::ps_power::read(),
             Op::GetSplit => Self::command("TB;".into(), observe(Field::Split)),
             Op::SetSplit(on) => Self::command(format!("TB{};", u8::from(*on)), none),
             Op::GetTxVfo => Self::command("FT;".into(), observe(Field::TxVfo)),
@@ -1040,6 +1045,21 @@ impl ProtocolEngine for Ts890Engine {
             _ => return Err(Self::unsupported("not implemented for the TS-890S engine")),
         };
         Ok(request)
+    }
+
+    // [@ANCHOR: radioctl_ts890_engine_encode_stages]
+    fn encode_stages(&mut self, op: &Op) -> Result<Option<Vec<Stage>>, RigError> {
+        if !matches!(op, Op::SetPowerState(true)) {
+            return Ok(None);
+        }
+        if !self.desc.capabilities.has(op.required_capability()) {
+            return Err(Self::unsupported("capability not in the rig description"));
+        }
+        Ok(Some(crate::ps_power::on_stages(
+            Duration::from_millis(150),
+            1,
+            Duration::ZERO,
+        )))
     }
 
     // [@ANCHOR: radioctl_ts890_engine_feed]

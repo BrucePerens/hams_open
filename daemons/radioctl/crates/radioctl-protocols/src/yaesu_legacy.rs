@@ -41,7 +41,8 @@
 //! text of the two CAT chapters differs.
 //!
 //! Not implemented: the VFO A/B toggle (`81`, so no second VFO), lock, repeater offset, CTCSS and
-//! DCS, power on and off, the clarifier frequency read (there is none), FM-N and PKT modes.
+//! DCS, the clarifier frequency read (there is none), FM-N and PKT modes. Power on and off (`0F`/`8F`) is
+//! implemented for the FT-817 and FT-818, the two whose books list it (see `encode_stages`).
 
 // Split and the transmit VFO (radioctl tx frequency). The status read reports the split flag but not which
 // VFO is selected, and this engine has no second VFO (no `81` toggle, so VFO B's frequency is never read), so it
@@ -55,7 +56,9 @@ use std::time::Duration;
 use radioctl_core::description::{
     Family, LegacyBlock, LegacyCommand, LegacyFlag, LegacyRead, RigDescription,
 };
-use radioctl_core::engine::{Inbound, ProtocolEngine, ReplyKind, Request, PARTIAL_FRAME_TIMEOUT};
+use radioctl_core::engine::{
+    Inbound, ProtocolEngine, ReplyKind, Request, Stage, PARTIAL_FRAME_TIMEOUT,
+};
 use radioctl_core::error::{ErrorKind, RigError};
 use radioctl_core::op::{Field, Observation, Op};
 use radioctl_core::units::{Hz, Vfo};
@@ -82,6 +85,20 @@ pub const OP_PTT_OFF: u8 = 0x88;
 pub const OP_READ_RX: u8 = 0xE7;
 /// Opcode: read TX status.
 pub const OP_READ_TX: u8 = 0xF7;
+/// Opcode: power on (FT-817ND and FT-818ND operating manuals, CAT opcode chart, note 6).
+pub const OP_POWER_ON: u8 = 0x0F;
+/// Opcode: power off (same chart).
+pub const OP_POWER_OFF: u8 = 0x8F;
+/// The five dummy bytes sent before a power command (note 6: "send a 5-byte dummy data first", any
+/// value). All `FF`, not the manual's example `00`: on a radio that is awake the block `00 00 00 00
+/// 00` is the LOCK ON command.
+pub const POWER_DUMMY: [u8; 5] = [0xFF; 5];
+/// The pause after the dummy block, and the time a radio is given to start after the power-on
+/// block. The manuals give no figures; these are conservative and a command sent into a radio that
+/// is still starting is only lost.
+pub const POWER_DUMMY_WAIT: Duration = Duration::from_millis(250);
+/// See [`POWER_DUMMY_WAIT`].
+pub const POWER_ON_WAIT: Duration = Duration::from_secs(5);
 /// Opcode: clarifier frequency.
 pub const OP_CLAR_FREQUENCY: u8 = 0xF5;
 /// Largest frequency eight BCD digits of 10 Hz hold.
@@ -366,6 +383,36 @@ impl ProtocolEngine for YaesuLegacyEngine {
         &self.desc
     }
 
+    // [@ANCHOR: radioctl_ylegacy_engine_encode_stages]
+    fn encode_stages(&mut self, op: &Op) -> Result<Option<Vec<Stage>>, RigError> {
+        let Op::SetPowerState(on) = op else {
+            return Ok(None);
+        };
+        if !self.desc.capabilities.has(op.required_capability()) {
+            return Err(Self::unsupported("capability not in the rig description"));
+        }
+        if self.spec().is_some() {
+            return Err(Self::unsupported("no CAT power command on this model"));
+        }
+        // The dummy block first (note 6), then the opcode; only the power-on waits for the radio
+        // to start.
+        let command = Self::block(
+            [0; 4],
+            if *on { OP_POWER_ON } else { OP_POWER_OFF },
+            ReplyKind::None,
+        );
+        Ok(Some(vec![
+            Stage {
+                bytes: POWER_DUMMY.to_vec(),
+                wait: POWER_DUMMY_WAIT,
+            },
+            Stage {
+                bytes: command.bytes,
+                wait: if *on { POWER_ON_WAIT } else { Duration::ZERO },
+            },
+        ]))
+    }
+
     // [@ANCHOR: radioctl_ylegacy_engine_encode]
     fn encode(&mut self, op: &Op) -> Result<Request, RigError> {
         if !self.desc.capabilities.has(op.required_capability()) {
@@ -419,6 +466,10 @@ impl ProtocolEngine for YaesuLegacyEngine {
             }
             Op::SetPtt(on) => (
                 Self::block(zero, if *on { OP_PTT_ON } else { OP_PTT_OFF }, none),
+                Pending::Nothing,
+            ),
+            Op::SetPowerState(on) => (
+                Self::block(zero, if *on { OP_POWER_ON } else { OP_POWER_OFF }, none),
                 Pending::Nothing,
             ),
             Op::GetPtt => (

@@ -5,7 +5,7 @@
 # Frequency fields are 8 digits (`yaesu.frequency_digits`); the IF answer is 27 characters with the semicolon.
 # Gaps and open questions: The FT-2000D answers ID 0252 and is not told apart. No split (FT here selects the main or sub band transmitter), no read-power; levels (MG and PC are 000-255 here, the engine's ranges are 0-100 and 5-100). Details: crates/radioctl-protocols/src/yaesu.rs.
 schema = 1
-capabilities = ["read-frequency", "set-frequency", "second-vfo", "read-mode", "set-mode", "read-ptt", "set-ptt", "read-signal", "transceive", "rit-xit", "levels", "identify", "receivers"]
+capabilities = ["read-frequency", "set-frequency", "second-vfo", "read-mode", "set-mode", "read-ptt", "set-ptt", "read-signal", "transceive", "rit-xit", "levels", "identify", "receivers", "power-control"]
 
 [rig]
 id = "yaesu-ft-2000"
@@ -126,4 +126,9 @@ verified = { state = "unverified" }
 [[facts]]
 key = "yaesu.levels"
 provenance = { kind = "manual", reference = "Yaesu 'FT-2000 Series CAT Operation Reference Book' (Copyright 2008), file FT-2000_CAT_MANUAL_ENG_EH025H124.pdf, https://www.yaesu.com/Files/4CB893D7-1018-01AF-FA97E9E9AD48B50C/FT-2000_CAT_MANUAL_ENG_EH025H124.pdf, sha256 06c2e20aa285ca30a51f2607b09b6acc204b564cde26280250ec720712eb2655: AG p. 5, KS p. 11, MG p. 12, PC p. 14, RG p. 15", note = "AG and RG 000-255 (P1 0 Main, 1 Sub), MG 000-255, PC 000-255, KS 004-060 WPM; MG and PC differ from the engine's default ranges. Where this block is silent the engine's default range applies." }
+verified = { state = "unverified" }
+
+[[facts]]
+key = "capability.power-control"
+provenance = { kind = "manual", reference = "Yaesu FT-2000 CAT manual (FT-2000_CAT_MANUAL_ENG_EH025H124.pdf), command PS: P1 0 power off, 1 power on; the book says dummy data is sent first and the command follows after one second and before two (not stated by every book of the family).", note = "Power-off is PS0;. Power-on sends a dummy ; waits 1.1 s, then PS1; twice a second apart (a second PS1; to a radio that is already on is harmless). The wait after power-on is our own conservative choice (the books give no boot time). Not verified on a radio. A radio whose USB port loses power with the radio cannot be woken over it." }
 verified = { state = "unverified" }

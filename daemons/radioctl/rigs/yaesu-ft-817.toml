@@ -3,7 +3,7 @@
 # Written from Yaesu's published operating manual (document, page and sha256 in each fact). No radio has been
 # connected, so every `verified` is unverified. Gaps: crates/radioctl-protocols/src/yaesu_legacy.rs.
 schema = 1
-capabilities = ["read-frequency", "set-frequency", "read-mode", "set-mode", "read-ptt", "set-ptt", "read-signal", "read-power", "split", "rit-xit"]
+capabilities = ["read-frequency", "set-frequency", "read-mode", "set-mode", "read-ptt", "set-ptt", "read-signal", "read-power", "split", "rit-xit", "power-control"]
 
 [rig]
 id = "yaesu-ft-817"
@@ -93,3 +93,8 @@ verified = { state = "unverified" }
 key = "frequency.*"
 provenance = { kind = "manual", reference = "Yaesu FT-817ND Operating Manual E13771011: Specifications, Frequency Range, receive 100 kHz-30 MHz, 50-54 MHz, 76-154 MHz, 420-470 MHz", note = "Hull of the receive ranges, so the gaps between them are accepted. The range is the manual's, not measured on a radio." }
 verified = { state = "manual-checked", reference = "Specifications, Frequency Range, receive 100 kHz-30 MHz, 50-54 MHz, 76-154 MHz, 420-470 MHz" }
+
+[[facts]]
+key = "capability.power-control"
+provenance = { kind = "manual", reference = "Yaesu FT-817ND operating manual (FT-817ND_OM_ENG_E13771011.pdf), CAT opcode chart: CMD 0F power on, 8F power off, note 6: do not use with alkaline batteries or the supplied FNB-85 pack; send a 5-byte dummy block first", note = "Both commands are sent behind a dummy block. The dummy is FF FF FF FF FF, not the manual's example 00 00 00 00 00, which on an awake radio is the LOCK ON command. The wait after power-on is our own conservative choice (the books give no boot time). Not verified on a radio. A radio whose USB port loses power with the radio cannot be woken over it." }
+verified = { state = "unverified" }
