@@ -294,6 +294,18 @@ class TestBatch2Fixes(HamsTransactionCase):
         # longer says where the data actually went.
         self.assertIn(expected_dest, job.output_log)
 
+    def test_kopia_restore_needs_no_path(self):
+        # Tests [@ANCHOR: COMM_backup_trigger_restore]
+        # explain 11 G05: no path is asked for; the destination is restore_<job id>.
+        snap = self.env["backup.snapshot"].create({"config_id": self.config1.id, "snapshot_id": "snap_no_path"})
+        wizard = self.env["backup.restore.wizard"].create({"snapshot_id": snap.id})
+        mock_pub = self.safe_patch("odoo.addons.backup_management.models.restore_wizard.publish_to_rabbitmq")
+        res = wizard.action_restore()
+        self.env.cr.postcommit.run()
+        payload = json.loads(mock_pub.call_args[0][1])
+        job = self.env["backup.job"].browse(res.get("res_id"))
+        self.assertEqual(payload["cmd_args"][-1], f"/var/lib/odoo/backups/restore_{job.id}")
+
     def test_restore_payload_carries_the_s3_b2_storage_routing_fields(self):
         # Producer/consumer payload-schema contract. daemon/main.py's kopia branch is keyed on cmd[0] == "kopia" AND
         # config.get("storage_type") in ("s3", "b2") -- that is what sets

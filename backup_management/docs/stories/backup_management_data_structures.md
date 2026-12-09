@@ -129,7 +129,7 @@
 |---|---|---|
 | `name` | `Char` | Name (default=`lambda self: self._description`) |
 | `snapshot_id` | `Many2one` | Snapshot (comodel `backup.snapshot`; required=`True`; readonly=`True`) |
-| `restore_target_path` | `Char` | Restore Directory / Stanza Target: Path where the backup should be restored, or stanza to target. (required=`True`) |
+| `restore_target_path` | `Char` | Restore Directory / Stanza Target: Not used for the destination; not shown in the form. |
 | `engine` | `Selection` | Backup Engine (related=`"snapshot_id.config_id.engine"`; readonly=`True`) |
 
 **Class attributes.** `_name = "backup.restore.wizard"`; `_description = "Backup Restore Wizard"`.

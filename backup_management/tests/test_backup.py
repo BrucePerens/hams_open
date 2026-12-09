@@ -398,7 +398,7 @@ class TestBackupManagement(RealTransactionCase):
         self.assertIn("state", v3["arch"])
 
         v4 = self.env["backup.restore.wizard"].get_view(view_type="form")
-        self.assertIn("restore_target_path", v4["arch"])
+        self.assertNotIn("restore_target_path", v4["arch"])
 
     def test_11_trigger_kopia_and_pgbackrest(self):
         # Tests [@ANCHOR: test_trigger_kopia_and_pgbackrest]
