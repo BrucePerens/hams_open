@@ -7,8 +7,11 @@ import os
 import pathlib
 import re
 import shutil
+import socket
 import subprocess
 import tempfile
+import threading
+import time
 import unittest
 
 HERE = pathlib.Path(__file__).resolve().parents[1]
@@ -96,9 +99,6 @@ class NoneDropbear(unittest.TestCase):
     # keep serving, hand the checker at most HAMS_CERT_MAX (8192) bytes and never let a connection that sends too much (or too slowly) hold a login.
     def raw(self, chunks, pause=0.0, read_for=5.0):
         """Connect, send each chunk, return what the server sent back (until it closes, or read_for seconds)."""
-        import socket
-        import time
-
         got = b""
         with socket.create_connection((LOOPBACK, int(PORT)), timeout=10) as sock:
             sock.settimeout(0.2)
@@ -108,7 +108,7 @@ class NoneDropbear(unittest.TestCase):
                     if pause:
                         time.sleep(pause)
             except OSError:
-                pass  # the server hung up on us, as it should
+                got = b""  # the server hung up on us, as it should
             end = time.monotonic() + read_for
             while time.monotonic() < end:
                 try:
@@ -148,8 +148,6 @@ class NoneDropbear(unittest.TestCase):
             self.assertLessEqual(f.stat().st_size, 8192, f.name)
 
     def test_a_slow_drip_peer_does_not_stop_other_logins(self):
-        import threading
-
         drip = threading.Thread(target=self.raw, args=([b"-----BEGIN CERTIFICATE-----\n"] + [b"E"] * 40,), kwargs={"pause": 0.1, "read_for": 6.0})
         drip.start()
         try:

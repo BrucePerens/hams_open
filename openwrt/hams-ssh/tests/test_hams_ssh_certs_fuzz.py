@@ -6,16 +6,18 @@ first presented certificate really is a valid certificate whose key is the one o
 import base64
 import os
 import pathlib
-import random
+import random  # audit-ignore-weak-random: seeded, reproducible test mutations, nothing secret
 import re
 import subprocess
 import sys
+import tempfile
 import time
 import unittest
 
 HERE = pathlib.Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import test_hams_ssh_certs as base  # noqa: E402
+import test_throwaway_ca as throwaway_ca  # noqa: E402
 
 CASES = int(os.environ.get("HAMS_FUZZ_CASES", "40"))
 SEED = int(os.environ.get("HAMS_FUZZ_SEED", "4165"))
@@ -26,10 +28,15 @@ def der_of(pem):
     return base64.b64decode("".join(l for l in pem.splitlines() if not l.startswith("-----")))
 
 
-class ChainFuzz(base.PeerCheck):
-    # inherits only the CA setup; the inherited tests are skipped below
+class ChainFuzz(unittest.TestCase):
     def setUp(self):
-        super().setUp()
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.root = pathlib.Path(self.tmp.name)
+        self.ca = throwaway_ca.ThrowawayCA(self.root / "ca")
+        self.crl = self.ca.crl()
+        self.passwd = self.root / "passwd"
+        self.passwd.write_text("k6bp:x:1000:1000::/home/k6bp:/bin/sh\n")
         self.good, _ = self.ca.issue("good", callsign="K6BP")
         self.good_pem = self.good.read_text()
         self.other, _ = self.ca.issue("other", callsign="K6BP")
@@ -124,9 +131,6 @@ class ChainFuzz(base.PeerCheck):
                 proc.wait(timeout=20)
         self.assertNotEqual(proc.returncode, 0)
 
-
-for _name in [n for n in dir(base.PeerCheck) if n.startswith("test_")]:
-    setattr(ChainFuzz, _name, None)  # the base class's tests run in their own file
 
 if __name__ == "__main__":
     unittest.main()
