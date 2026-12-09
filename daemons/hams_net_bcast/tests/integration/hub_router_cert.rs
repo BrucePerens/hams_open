@@ -356,3 +356,201 @@ fn a_router_with_no_clock_judges_validity_by_the_hubs_latest_message() {
         Err(Refusal::NotValidAtHubTime)
     );
 }
+
+struct NoRoutes;
+impl hams_net_bcast::lsdb::Installer for NoRoutes {
+    fn install(&mut self, _: &hams_net_bcast::lsdb::Route) -> Result<(), String> {
+        Ok(())
+    }
+    fn remove(&mut self, _: &Prefix) -> Result<(), String> {
+        Ok(())
+    }
+}
+
+fn test_key() -> p256::ecdsa::SigningKey {
+    p256::ecdsa::SigningKey::from_slice(&[7; 32]).unwrap()
+}
+
+fn any_signer(_: &Message) -> Option<Signer> {
+    Some(Signer {
+        serial: vec![1],
+        not_before: 0,
+        not_after: u64::MAX,
+        public_key: test_key()
+            .verifying_key()
+            .to_sec1_point(false)
+            .as_bytes()
+            .to_vec(),
+        callsign: String::new(),
+    })
+}
+
+/// A signed message of the hub's channel `name` (the signer is the test key, which `any_signer` accepts).
+fn channel_msg(hub: &str, name: &str, file: &[u8]) -> Message {
+    use p256::ecdsa::signature::Signer as _;
+    let mut m = Message {
+        channel: channel_id(hub, name),
+        namespace: hub.into(),
+        name: name.into(),
+        seq: 1,
+        issued_at: now(),
+        pub_call: hub.into(),
+        file_sha256: sha256(file),
+        delta_format: FORMAT_WHOLE,
+        cert_fingerprint: [9; 32],
+        payload: file.to_vec(),
+        signature: vec![],
+        chain: vec![],
+    };
+    let sig: p256::ecdsa::Signature = test_key().sign(&signing_bytes(&m));
+    m.signature = sig.to_der().as_bytes().to_vec();
+    m
+}
+
+/// A fresh router (hub N0CALL's) attached to `attached` that holds K6BP's grant list (KJ6NEW's /60) and, when given, its revocation
+/// list, meets a neighbour KJ6NEW that presents `chain`. True when the neighbour is admitted (the router greets it).
+fn admits(w: &World, attached: &str, revoked: Option<&str>, chain: Vec<Vec<u8>>) -> bool {
+    use hams_net_bcast::daemon::*;
+    use hams_net_bcast::router::Router;
+    let (sr, sp) = (
+        std::net::UdpSocket::bind("127.0.0.1:0").unwrap(),
+        std::net::UdpSocket::bind("127.0.0.1:0").unwrap(),
+    );
+    sp.set_read_timeout(Some(std::time::Duration::from_millis(300)))
+        .unwrap();
+    let (ar, ap) = (sr.local_addr().unwrap(), sp.local_addr().unwrap());
+    let router = Router::new("N0CALL", w.list.clone(), NoRoutes);
+    let mut d = Daemon::new(
+        "N0CALL",
+        sr,
+        vec![Neighbour {
+            call: "KJ6NEW".into(),
+            addr: ap,
+        }],
+        router,
+        Box::new(any_signer),
+        Box::new(|_| None),
+        0,
+    )
+    .unwrap();
+    let t = now();
+    let grants = format!("hamlink-grants 1\ngrant KJ6NEW {} 1\n", w.member);
+    let mut pushes = vec![channel_msg("K6BP", "hamlink-grants", grants.as_bytes())];
+    if let Some(r) = revoked {
+        pushes.push(channel_msg("K6BP", "hamlink-hub-revoked", r.as_bytes()));
+    }
+    for m in pushes {
+        d.router().handle(
+            hams_net_bcast::flood::LOCAL,
+            hams_net_bcast::flood::Wire::Push(m),
+            &any_signer,
+            &|_| None,
+            t,
+        );
+    }
+    let root = std::fs::read(w.d.join("root.pem")).unwrap();
+    let store = std::rc::Rc::new(CertStore::new(&root, b"", b"", &[]).unwrap());
+    let (s, hub) = (store.clone(), attached.to_string());
+    // the router has no clock: the hub's time comes from its messages
+    d.require_admission(
+        &[0],
+        Box::new(move |r, c| r.admit_hub_issued(&s, c, &hub, None).is_ok()),
+    );
+    // what the greeting at start-up put on the wire is not the admission
+    let mut buf = [0u8; 2048];
+    while sp.recv_from(&mut buf).is_ok() {}
+    let frame =
+        hams_net_bcast::flood::encode_frame("KJ6NEW", &hams_net_bcast::flood::Wire::Cert { chain });
+    sp.send_to(&frame, ar).unwrap();
+    std::thread::sleep(std::time::Duration::from_millis(100));
+    d.step(1).unwrap();
+    sp.recv_from(&mut buf).is_ok()
+}
+
+// Tests [@ANCHOR: hams_net_router_admit_hub_issued]
+// Tests [@ANCHOR: hams_net_daemon_require_admission]
+// Tests [@ANCHOR: hams_net_daemon_admit]
+// Tests [@ANCHOR: hams_net_daemon_present]
+// Tests [@ANCHOR: hams_net_flood_hub_revoked_channel]
+// Tests [@ANCHOR: hams_net_certs_cert_callsign]
+#[test]
+fn a_fresh_router_admits_a_peer_of_its_own_hub_refuses_another_hubs_and_a_revoked_one() {
+    let w = world("admit");
+    let own = vec![der(&w.d, "r"), der(&w.d, "hub")];
+    assert!(admits(&w, "K6BP", None, own.clone()));
+    // the router is attached to N0CALL; the certificate names K6BP
+    assert!(!admits(&w, "N0CALL", None, own.clone()));
+    // a certificate N0CALL issued, shown to a router attached to K6BP
+    assert!(!admits(
+        &w,
+        "K6BP",
+        None,
+        vec![der(&w.d, "r_other"), der(&w.d, "hub2")]
+    ));
+    // revoked on the hub's channel (serial 0x0abc) and not
+    assert!(!admits(
+        &w,
+        "K6BP",
+        Some("hamlink-hub-revoked 1\nrevoked 0abc\n"),
+        own.clone()
+    ));
+    assert!(admits(
+        &w,
+        "K6BP",
+        Some("hamlink-hub-revoked 1\nrevoked 0abd\n"),
+        own.clone()
+    ));
+    // a chain without the hub certificate
+    assert!(!admits(&w, "K6BP", None, vec![der(&w.d, "r")]));
+}
+
+// Tests [@ANCHOR: hams_net_flood_encode_frame]
+// Tests [@ANCHOR: hams_net_flood_decode_frame]
+#[test]
+fn a_cert_frame_round_trips() {
+    let f = hams_net_bcast::flood::Wire::Cert {
+        chain: vec![vec![1, 2, 3], vec![4; 300]],
+    };
+    let b = hams_net_bcast::flood::encode_frame("K6BP", &f);
+    assert_eq!(
+        hams_net_bcast::flood::decode_frame(&b),
+        Some(("K6BP".to_string(), f))
+    );
+}
+
+#[test]
+fn a_router_presents_its_chain_to_its_neighbours() {
+    use hams_net_bcast::daemon::*;
+    use hams_net_bcast::flood::{decode_frame, Wire};
+    let w = world("present");
+    let (sr, sp) = (
+        std::net::UdpSocket::bind("127.0.0.1:0").unwrap(),
+        std::net::UdpSocket::bind("127.0.0.1:0").unwrap(),
+    );
+    sp.set_read_timeout(Some(std::time::Duration::from_millis(500)))
+        .unwrap();
+    let ap = sp.local_addr().unwrap();
+    let mut d = Daemon::new(
+        "KJ6NEW",
+        sr,
+        vec![Neighbour {
+            call: "N0CALL".into(),
+            addr: ap,
+        }],
+        hams_net_bcast::router::Router::new("N0CALL", w.list.clone(), NoRoutes),
+        Box::new(any_signer),
+        Box::new(|_| None),
+        0,
+    )
+    .unwrap();
+    let chain = vec![der(&w.d, "r"), der(&w.d, "hub")];
+    d.present(chain.clone());
+    let mut buf = [0u8; 4096];
+    let mut seen = false;
+    while let Ok((n, _)) = sp.recv_from(&mut buf) {
+        if let Some((_, Wire::Cert { chain: c })) = decode_frame(&buf[..n]) {
+            seen = c == chain;
+        }
+    }
+    assert!(seen);
+}

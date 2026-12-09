@@ -3,9 +3,10 @@
 //! timer, the certificate lookup and the clock.
 
 use crate::flood::{
-    hub_grants_channel, hub_list_channel, member_grants_channel, route_channel, Node, Out, Peer,
-    Wire,
+    hub_grants_channel, hub_list_channel, hub_revoked_channel, member_grants_channel,
+    route_channel, Node, Out, Peer, Wire,
 };
+use crate::hub_cert::parse_hub_revoked;
 use crate::lsdb::{reconcile, Installer, Lsdb, MemberKey, Route};
 use crate::routing::{
     canonical, grant_owners, grant_prefixes, parse_grant_list, parse_hub_list, Attach, Grants,
@@ -27,6 +28,12 @@ pub struct Router<I: Installer> {
     /// Who each /60 of the hams.com grant list and of each hub's list went to; merged into `grants.owners` (hams.com's list wins).
     com_owners: BTreeMap<Prefix, String>,
     hub_owners: BTreeMap<String, BTreeMap<Prefix, String>>,
+    /// Each hub's grant list with the callsigns, as last loaded.
+    grant_calls: HashMap<String, BTreeSet<(String, Prefix, u64)>>,
+    /// Each hub's `hamlink-hub-revoked` file, as last loaded (a bad file keeps the last good one); none held means nothing revoked.
+    hub_revoked: HashMap<String, Vec<u8>>,
+    /// The hub list in force.
+    list: HubList,
     /// The `seq` of each channel as last loaded into the database, so a file is parsed once.
     loaded: HashMap<ChannelId, u64>,
     errors: Vec<String>,
@@ -46,6 +53,9 @@ impl<I: Installer> Router<I> {
             grants: Grants::default(),
             com_owners: BTreeMap::new(),
             hub_owners: BTreeMap::new(),
+            grant_calls: HashMap::new(),
+            hub_revoked: HashMap::new(),
+            list: HubList::default(),
             loaded: HashMap::new(),
             errors: Vec::new(),
         };
@@ -60,14 +70,18 @@ impl<I: Installer> Router<I> {
         self.node.set_hubs(&calls);
         self.grants.hub.retain(|h, _| calls.contains(&h.as_str()));
         self.hub_owners.retain(|h, _| calls.contains(&h.as_str()));
+        self.grant_calls.retain(|h, _| calls.contains(&h.as_str()));
+        self.hub_revoked.retain(|h, _| calls.contains(&h.as_str()));
         self.loaded.retain(|c, _| {
-            calls
-                .iter()
-                .any(|h| route_channel(h) == *c || hub_grants_channel(h) == *c)
-                || *c == hub_list_channel()
+            calls.iter().any(|h| {
+                route_channel(h) == *c
+                    || hub_grants_channel(h) == *c
+                    || hub_revoked_channel(h) == *c
+            }) || *c == hub_list_channel()
                 || *c == member_grants_channel()
         });
-        self.db.set_hub_list(list);
+        self.db.set_hub_list(list.clone());
+        self.list = list;
     }
 
     /// The flood node, for serving heads and files to neighbours and for the caller's own publishing.
@@ -188,10 +202,21 @@ impl<I: Installer> Router<I> {
                         self.grants.hub.insert(h.clone(), grant_prefixes(&g));
                         self.hub_owners
                             .insert(h.clone(), grant_owners(&g).collect());
+                        self.grant_calls.insert(h.clone(), g);
                     }
                     Err(e) => self
                         .errors
                         .push(format!("{h} grants: line {}: {}", e.line, e.reason)),
+                }
+            }
+            if let Some(b) = self.changed(&hub_revoked_channel(h)) {
+                match parse_hub_revoked(&b) {
+                    Ok(_) => {
+                        self.hub_revoked.insert(h.clone(), b);
+                    }
+                    Err(e) => self
+                        .errors
+                        .push(format!("{h} revoked: line {}: {}", e.line, e.reason)),
                 }
             }
             let ch = route_channel(h);
@@ -217,6 +242,61 @@ impl<I: Installer> Router<I> {
         let wanted = self.db.compute(&self.me, &self.interest, keys);
         let errs = reconcile(&mut self.installed, &wanted, &mut self.inst);
         self.errors.extend(errs);
+    }
+
+    // [@ANCHOR: hams_net_router_admit_hub_issued]
+    /// Whether a peer presenting `chain` (its router certificate, then the hub certificate) is admitted as a router of `attached_hub`
+    /// (HAM-0026 section 4): the lists this router holds are the context, the operator's /60 is the one `attached_hub`'s grant list gives its
+    /// callsign, and the hub's time comes from the latest message held of the hub's channels when `now` (the router's reliable clock) is none.
+    /// A list not held refuses nothing.
+    #[cfg(feature = "x509")]
+    pub fn admit_hub_issued(
+        &self,
+        store: &crate::certs::CertStore,
+        chain: &[Vec<u8>],
+        attached_hub: &str,
+        now: Option<u64>,
+    ) -> Result<(), crate::hub_cert::Refusal> {
+        use crate::hub_cert::Refusal;
+        let [router, hub] = chain else {
+            return Err(Refusal::ChainFailed);
+        };
+        let msgs: Vec<Message> = [
+            route_channel(attached_hub),
+            hub_grants_channel(attached_hub),
+            hub_revoked_channel(attached_hub),
+        ]
+        .iter()
+        .filter_map(|c| self.node.serve_head(c).cloned())
+        .collect();
+        let operator = store.cert_callsign(router).ok_or(Refusal::ChainFailed)?;
+        let mut last = Err(Refusal::NoGrant);
+        // the grants of the operator's own callsign on the hub's list: a /60 granted to another callsign says nothing about this certificate
+        for (_, member, _) in self
+            .grant_calls
+            .get(attached_hub)
+            .into_iter()
+            .flatten()
+            .filter(|(c, _, _)| *c == operator)
+        {
+            last = store.accept_hub_router(
+                router,
+                hub,
+                &crate::certs::HubAdmission {
+                    attached_hub,
+                    list: &self.list,
+                    grants: &self.grants,
+                    member: *member,
+                    hub_revoked: self.hub_revoked.get(attached_hub).map(Vec::as_slice),
+                    messages: &msgs,
+                    now,
+                },
+            );
+            if last.is_ok() {
+                break;
+            }
+        }
+        last
     }
 
     /// The callsigns of the hub list in force.

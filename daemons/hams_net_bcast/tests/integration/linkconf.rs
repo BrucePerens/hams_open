@@ -17,6 +17,11 @@ fn a_configuration_is_read_and_a_bad_line_is_named() {
     assert_eq!(c.hops["K7XYZ"].via.unwrap().to_string(), "fe80::2");
     assert!(c.hops["W1AW"].via.is_none() && c.interest.is_none());
     assert_eq!(parse(&GOOD.replace("metric 40\n", "")).unwrap().metric, 50);
+    // hub-issued admission settings (HAM-0026)
+    let c = parse(&format!("{GOOD}attached k6bp\npresent /p\n")).unwrap();
+    assert_eq!(c.attached.as_deref(), Some("K6BP"));
+    assert_eq!(c.present, Some("/p".into()));
+    assert!(parse(GOOD).unwrap().attached.is_none());
     for (bad, why) in [
         (
             GOOD.replace("bind 0.0.0.0:7374", "bind nowhere"),

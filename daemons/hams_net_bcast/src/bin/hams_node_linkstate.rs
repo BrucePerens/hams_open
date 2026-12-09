@@ -69,7 +69,7 @@ fn run(path: &str) -> Result<(), String> {
         parse_hub_list(&hubs).map_err(|e| format!("hub list line {}: {}", e.line, e.reason))?;
     let store = Rc::new(RefCell::new(load_store(&c)?));
     let (s1, s2) = (store.clone(), store.clone());
-    let router = Router::new(&c.me, list, IpRoute::new(c.hops.clone(), c.metric));
+    let router = Router::new(&c.me, list.clone(), IpRoute::new(c.hops.clone(), c.metric));
     let sock = UdpSocket::bind(c.bind).map_err(|e| format!("bind {}: {e}", c.bind))?;
     let t0 = Instant::now();
     let mut d = Daemon::new(
@@ -82,6 +82,31 @@ fn run(path: &str) -> Result<(), String> {
         0,
     )
     .map_err(|e| e.to_string())?;
+    if let Some(hub) = c.attached.clone() {
+        // every neighbour that is not a hub of the list presents a hub-issued router certificate (HAM-0026)
+        let gated: Vec<usize> = c
+            .neighbours
+            .iter()
+            .enumerate()
+            .filter(|(_, n)| !list.hubs.iter().any(|(h, _)| *h == n.call))
+            .map(|(i, _)| i)
+            .collect();
+        let s3 = store.clone();
+        // the router has no wall clock: the hub's time comes from its signed messages
+        d.require_admission(
+            &gated,
+            Box::new(move |r, chain| r.admit_hub_issued(&s3.borrow(), chain, &hub, None).is_ok()),
+        );
+    }
+    if let Some(p) = &c.present {
+        let pem = std::fs::read(p).map_err(|e| format!("{}: {e}", p.display()))?;
+        let chain = openssl::x509::X509::stack_from_pem(&pem)
+            .map_err(|e| format!("{}: {e}", p.display()))?
+            .iter()
+            .map(|x| x.to_der().map_err(|e| e.to_string()))
+            .collect::<Result<Vec<_>, _>>()?;
+        d.present(chain);
+    }
     let mut last_reload = 0u64;
     loop {
         let now = t0.elapsed().as_secs();

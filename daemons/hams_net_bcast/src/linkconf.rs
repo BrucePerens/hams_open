@@ -10,6 +10,8 @@
 //! issuer_keys /etc/hams-node/relay_issuer_keys   # relay issuer public keys, 130 hex digits per line
 //! interest /var/lib/hams-node/linkstate/interest # member /60s to install, one per line (optional)
 //! metric 50
+//! attached K6BP                                # the hub this router peers with: neighbours that are not hubs must present a hub-issued router certificate (optional)
+//! present /etc/hams-node/router-chain.pem      # this router's own hub-issued certificate, then its hub certificate (optional)
 //! neighbour K7XYZ 192.0.2.1:7374 wg0 fe80::2
 //! ```
 
@@ -39,6 +41,10 @@ pub struct Config {
     pub issuer_keys: PathBuf,
     /// File of member /60s to install, if any.
     pub interest: Option<PathBuf>,
+    /// The hub this router peers with; set, every neighbour that is not a hub of the list must present a hub-issued router certificate.
+    pub attached: Option<String>,
+    /// PEM file: this router's own hub-issued certificate, then its hub certificate; presented to the neighbours.
+    pub present: Option<PathBuf>,
     /// Route metric.
     pub metric: u32,
     /// Neighbours in file order (their number is their peer id).
@@ -80,7 +86,8 @@ pub fn parse(text: &str) -> Result<Config, String> {
             }
             ["roots", v] => roots.push((*v).into()),
             ["certs", v] => certs.push((*v).into()),
-            [k @ ("me" | "bind" | "hubs" | "crls" | "issuer_keys" | "interest" | "metric"), v] => {
+            [k @ ("me" | "bind" | "hubs" | "crls" | "issuer_keys" | "interest" | "metric"
+            | "attached" | "present"), v] => {
                 if kv.insert(k, v).is_some() {
                     return Err(bad("setting given twice"));
                 }
@@ -109,6 +116,8 @@ pub fn parse(text: &str) -> Result<Config, String> {
         certs,
         issuer_keys: need("issuer_keys")?.into(),
         interest: kv.get("interest").map(|v| (*v).into()),
+        attached: kv.get("attached").map(|v| v.to_ascii_uppercase()),
+        present: kv.get("present").map(|v| (*v).into()),
         metric: match kv.get("metric") {
             Some(m) => m.parse().map_err(|_| "bad metric".to_string())?,
             None => METRIC,

@@ -46,6 +46,12 @@ pub fn hub_grants_channel(callsign: &str) -> ChannelId {
     channel_id(callsign, "hamlink-grants")
 }
 
+// [@ANCHOR: hams_net_flood_hub_revoked_channel]
+/// A hub's revocation channel `(callsign, "hamlink-hub-revoked")` (HAM-0026 section 6).
+pub fn hub_revoked_channel(callsign: &str) -> ChannelId {
+    channel_id(callsign, "hamlink-hub-revoked")
+}
+
 // [@ANCHOR: hams_net_flood_followed]
 /// Every channel a router follows for these hubs: the two hams.com lists, and per hub its routing and grant channels.
 fn followed(hubs: &[&str]) -> HashSet<ChannelId> {
@@ -53,6 +59,7 @@ fn followed(hubs: &[&str]) -> HashSet<ChannelId> {
     for h in hubs {
         v.insert(route_channel(h));
         v.insert(hub_grants_channel(h));
+        v.insert(hub_revoked_channel(h));
     }
     v
 }
@@ -93,6 +100,11 @@ pub enum Wire {
         seq: u64,
         /// The whole file.
         bytes: Vec<u8>,
+    },
+    /// The certificates a peer presents to be admitted as a hub-issued router: its own, then the hub certificate (DER).
+    Cert {
+        /// Leaf first.
+        chain: Vec<Vec<u8>>,
     },
 }
 
@@ -136,6 +148,13 @@ pub fn encode_frame(station: &str, w: &Wire) -> Vec<u8> {
             b.extend_from_slice(&seq.to_be_bytes());
             b.extend_from_slice(bytes);
         }
+        Wire::Cert { chain } => {
+            b.push(6);
+            for c in chain {
+                b.extend_from_slice(&(c.len() as u16).to_be_bytes());
+                b.extend_from_slice(c);
+            }
+        }
     }
     b
 }
@@ -176,6 +195,19 @@ pub fn decode_frame(b: &[u8]) -> Option<(String, Wire)> {
             seq: u64at(body)?,
             bytes: body[24..].to_vec(),
         },
+        6 => {
+            let mut chain = Vec::new();
+            let mut rest = body;
+            while !rest.is_empty() {
+                let n = usize::from(u16::from_be_bytes(rest.get(..2)?.try_into().ok()?));
+                chain.push(rest.get(2..2 + n)?.to_vec());
+                rest = &rest[2 + n..];
+            }
+            if chain.len() > 4 {
+                return None;
+            }
+            Wire::Cert { chain }
+        }
         _ => return None,
     };
     Some((station, w))
@@ -395,6 +427,8 @@ impl Node {
                 }
                 vec![]
             }
+            // admission of the peer is the daemon's, not the flood's
+            Wire::Cert { .. } => vec![],
         }
     }
 
