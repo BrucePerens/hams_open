@@ -229,3 +229,78 @@ async fn a_down_link_fails_at_once_without_writing_and_recovers() {
         "the command on the down link was never written"
     );
 }
+
+// Tests [@ANCHOR: radioctl_station_rotator_stop_epoch]
+// Tests [@ANCHOR: radioctl_station_rotator_set_position_at]
+// Tests [@ANCHOR: radioctl_station_rotator_park_at]
+// Tests [@ANCHOR: radioctl_station_rotator_stop]
+// Tests [@ANCHOR: radioctl_station_rotator_transact]
+/// A read holds the port; a move (and a park) is asked for, then a Stop; the read's reply is released. The move was decided before the
+/// Stop, so it must not be written after it: the far end sees the read, the Stop, and nothing else. A move asked for after the Stop works.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_move_decided_before_a_stop_is_not_written_after_it() {
+    let d = desc("generic-rotctld", 100.0, 3000);
+    let (near, mut far) = duplex(4096);
+    let rot = Arc::new(Rotator::new(d.engine().unwrap(), near, None));
+    let seen = Arc::new(std::sync::Mutex::new(Vec::<String>::new()));
+    let (seen2, hold) = (seen.clone(), Arc::new(tokio::sync::Notify::new()));
+    let hold2 = hold.clone();
+    let far_end = tokio::spawn(async move {
+        let mut buf = [0u8; 128];
+        let mut first = true;
+        while let Ok(n) = far.read(&mut buf).await {
+            if n == 0 {
+                break;
+            }
+            let line = String::from_utf8_lossy(&buf[..n]).to_string();
+            let is_read = line.starts_with('p');
+            seen2.lock().unwrap().push(line);
+            if first && is_read {
+                first = false;
+                hold2.notified().await;
+                let _ = far.write_all(b"10.0\n20.0\n").await;
+            } else {
+                let _ = far.write_all(b"RPRT 0\n").await;
+            }
+        }
+    });
+    let reader = {
+        let r = rot.clone();
+        tokio::spawn(async move { r.position().await })
+    };
+    while seen.lock().unwrap().is_empty() {
+        sleep(Duration::from_millis(5)).await;
+    }
+    let (mover, parker) = {
+        let (r, e) = (rot.clone(), rot.stop_epoch());
+        let (p, e2) = (rot.clone(), rot.stop_epoch());
+        (
+            tokio::spawn(async move { r.set_position_at(90.0, 10.0, e).await }),
+            tokio::spawn(async move { p.park_at(e2).await }),
+        )
+    };
+    sleep(Duration::from_millis(100)).await;
+    let stopper = {
+        let r = rot.clone();
+        tokio::spawn(async move { r.stop().await })
+    };
+    sleep(Duration::from_millis(100)).await;
+    hold.notify_one();
+    reader.await.unwrap().unwrap();
+    assert_eq!(
+        mover.await.unwrap().unwrap_err().kind,
+        StationErrorKind::Refused
+    );
+    assert_eq!(
+        parker.await.unwrap().unwrap_err().kind,
+        StationErrorKind::Refused
+    );
+    stopper.await.unwrap().unwrap();
+    rot.set_position(45.0, 5.0).await.unwrap();
+    drop(rot);
+    far_end.abort();
+    let seen = seen.lock().unwrap().clone();
+    assert_eq!(seen.len(), 3, "read, Stop, the later move only: {seen:?}");
+    assert!(seen[1].starts_with('S'), "{seen:?}");
+    assert!(seen[2].starts_with('P'), "{seen:?}");
+}
