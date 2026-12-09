@@ -16,7 +16,7 @@ use std::sync::mpsc;
 use std::thread;
 
 use crate::common;
-use common::{make_ca, make_leaf, LICENSED, LISTENER, STATION};
+use common::{make_ca, make_leaf, make_server_only_ca, LICENSED, LISTENER, STATION};
 
 /// Scratch directory removed when dropped.
 struct Scratch(PathBuf);
@@ -108,6 +108,22 @@ fn two_callsign_certificates_complete_the_handshake() {
     // Tests [@ANCHOR: ham_proxy_station_present]
     let d = scratch("ok");
     let ca = make_ca(&d.0);
+    let srv = make_leaf(&d.0, &ca, "srv", Some(STATION), Some("W1GW"));
+    let cli = make_leaf(&d.0, &ca, "cli", Some(STATION), Some("W1NODE"));
+    let (port, rx) = serve(ham_acceptor_mutual(&srv.0, &srv.1, &ca.0).unwrap());
+    let station = Station::load(&cli.0, &cli.1).unwrap();
+    let conn = station_connector(&ca.0, &station).unwrap();
+    assert_eq!(ask(port, &conn).as_deref(), Some("ok"));
+    assert_eq!(rx.recv().unwrap().unwrap(), "GET /\r\n\r\n");
+}
+
+#[test]
+fn station_certificates_under_a_server_only_ca_complete_the_handshake_in_both_directions() {
+    // Tests [@ANCHOR: ham_proxy_cert_enforce]
+    // The relay operating CA that issues station certificates has EKU serverAuth only, so a client-purpose chain check
+    // refuses it; the callsign and policy rule, not the EKU of the CA, decide on the RF leg.
+    let d = scratch("srvonly");
+    let ca = make_server_only_ca(&d.0);
     let srv = make_leaf(&d.0, &ca, "srv", Some(STATION), Some("W1GW"));
     let cli = make_leaf(&d.0, &ca, "cli", Some(STATION), Some("W1NODE"));
     let (port, rx) = serve(ham_acceptor_mutual(&srv.0, &srv.1, &ca.0).unwrap());

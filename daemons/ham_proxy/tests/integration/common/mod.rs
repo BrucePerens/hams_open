@@ -31,6 +31,22 @@ pub fn make_ca(d: &Path) -> (PathBuf, PathBuf) {
     (c, k)
 }
 
+/// A test certificate authority whose extended key usage is serverAuth only, as the relay operating CA's is: (certificate, key).
+pub fn make_server_only_ca(d: &Path) -> (PathBuf, PathBuf) {
+    let (c, k) = (d.join("ca.pem"), d.join("ca.key"));
+    run(Command::new("openssl")
+        .args([
+            "req", "-x509", "-newkey", "rsa:2048", "-nodes", "-days", "2",
+        ])
+        .args(["-subj", "/CN=server only ca"])
+        .args(["-addext", "extendedKeyUsage=serverAuth"])
+        .arg("-keyout")
+        .arg(&k)
+        .arg("-out")
+        .arg(&c));
+    (c, k)
+}
+
 /// A leaf signed by `ca` for `localhost` with the given policy and callsign (either may be absent).
 pub fn make_leaf(
     d: &Path,
@@ -64,7 +80,8 @@ pub fn make_leaf(
         .arg(&k)
         .arg("-out")
         .arg(&r));
-    let mut ext = "subjectAltName=DNS:localhost\n".to_string();
+    let mut ext =
+        "subjectAltName=DNS:localhost\nextendedKeyUsage=serverAuth,clientAuth\n".to_string();
     if let Some(p) = policy {
         ext.push_str(&format!("certificatePolicies={p}\n"));
     }
