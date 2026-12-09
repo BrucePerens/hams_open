@@ -47,13 +47,25 @@ pub fn make_server_only_ca(d: &Path) -> (PathBuf, PathBuf) {
     (c, k)
 }
 
-/// A leaf signed by `ca` for `localhost` with the given policy and callsign (either may be absent).
+/// A leaf signed by `ca` for `localhost` with the given policy and callsign (either may be absent); usage serverAuth and clientAuth.
 pub fn make_leaf(
     d: &Path,
     ca: &(PathBuf, PathBuf),
     name: &str,
     policy: Option<&str>,
     callsign: Option<&str>,
+) -> (PathBuf, PathBuf) {
+    make_leaf_eku(d, ca, name, policy, callsign, "serverAuth,clientAuth")
+}
+
+/// [`make_leaf`] with the given extendedKeyUsage list (for example `serverAuth` as the relay issues, `clientAuth` as a member identity has).
+pub fn make_leaf_eku(
+    d: &Path,
+    ca: &(PathBuf, PathBuf),
+    name: &str,
+    policy: Option<&str>,
+    callsign: Option<&str>,
+    eku: &str,
 ) -> (PathBuf, PathBuf) {
     let (c, k, r) = (
         d.join(format!("{name}.pem")),
@@ -80,8 +92,7 @@ pub fn make_leaf(
         .arg(&k)
         .arg("-out")
         .arg(&r));
-    let mut ext =
-        "subjectAltName=DNS:localhost\nextendedKeyUsage=serverAuth,clientAuth\n".to_string();
+    let mut ext = format!("subjectAltName=DNS:localhost\nextendedKeyUsage={eku}\n");
     if let Some(p) = policy {
         ext.push_str(&format!("certificatePolicies={p}\n"));
     }

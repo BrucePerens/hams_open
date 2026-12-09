@@ -64,54 +64,82 @@ fn oid_text(b: &[u8]) -> String {
         .join(".")
 }
 
-// [@ANCHOR: ham_proxy_cert_policies]
-/// The certificate policy OIDs (dotted) of a certificate, read from its certificatePolicies extension; empty when it has none.
-pub fn policies(cert: &X509Ref) -> Vec<String> {
-    let mut out = Vec::new();
-    let Ok(der) = cert.to_der() else { return out };
+// [@ANCHOR: ham_proxy_cert_extension_value]
+/// The content of the extension `want` (dotted OID) of a certificate: the bytes inside its OCTET STRING.
+fn extension_value(cert: &X509Ref, want: &str) -> Option<Vec<u8>> {
+    let der = cert.to_der().ok()?;
     // Certificate ::= SEQ { tbs SEQ { [0] version, serial, sigalg, issuer, validity, subject, spki, ... [3] extensions }, ... }
-    let Some((_, cert_body, _)) = tlv(&der) else {
-        return out;
-    };
-    let Some((_, mut tbs, _)) = tlv(cert_body) else {
-        return out;
-    };
+    let (_, cert_body, _) = tlv(&der)?;
+    let (_, mut tbs, _) = tlv(cert_body)?;
     while let Some((tag, body, rest)) = tlv(tbs) {
         tbs = rest;
         if tag != 0xA3 {
             continue;
         }
-        let Some((_, mut exts, _)) = tlv(body) else {
-            return out;
-        };
+        let (_, mut exts, _) = tlv(body)?;
         while let Some((_, ext, more)) = tlv(exts) {
             exts = more;
             let Some((6, id, after)) = tlv(ext) else {
                 continue;
             };
-            if oid_text(id) != "2.5.29.32" {
+            if oid_text(id) != want {
                 continue;
             }
-            // [critical BOOLEAN] OCTET STRING { SEQ OF PolicyInformation { OID, ... } }
+            // [critical BOOLEAN] OCTET STRING
             let value = match tlv(after) {
                 Some((1, _, r)) => tlv(r),
                 other => other,
             };
-            let Some((4, octets, _)) = value else {
-                continue;
-            };
-            let Some((_, mut infos, _)) = tlv(octets) else {
-                continue;
-            };
-            while let Some((_, info, next)) = tlv(infos) {
-                infos = next;
-                if let Some((6, p, _)) = tlv(info) {
-                    out.push(oid_text(p));
-                }
+            if let Some((4, octets, _)) = value {
+                return Some(octets.to_vec());
             }
         }
     }
+    None
+}
+
+// [@ANCHOR: ham_proxy_cert_policies]
+/// The certificate policy OIDs (dotted) of a certificate, read from its certificatePolicies extension; empty when it has none.
+pub fn policies(cert: &X509Ref) -> Vec<String> {
+    let mut out = Vec::new();
+    // SEQ OF PolicyInformation { OID, ... }
+    let Some(octets) = extension_value(cert, "2.5.29.32") else {
+        return out;
+    };
+    let Some((_, mut infos, _)) = tlv(&octets) else {
+        return out;
+    };
+    while let Some((_, info, next)) = tlv(infos) {
+        infos = next;
+        if let Some((6, p, _)) = tlv(info) {
+            out.push(oid_text(p));
+        }
+    }
     out
+}
+
+// [@ANCHOR: ham_proxy_cert_client_usage]
+/// Whether the extended key usage of a peer's own certificate fits the client leg: none at all, or serverAuth (a station certificate,
+/// which the serverAuth-only relay issuing CA signs) or clientAuth (a member identity certificate). Any other usage (codeSigning, ...) fails.
+fn client_leg_usage_ok(cert: &X509Ref) -> bool {
+    let Some(octets) = extension_value(cert, "2.5.29.37") else {
+        return true;
+    };
+    let Some((_, mut usages, _)) = tlv(&octets) else {
+        return false;
+    };
+    while let Some((tag, oid, rest)) = tlv(usages) {
+        usages = rest;
+        if tag == 6
+            && matches!(
+                oid_text(oid).as_str(),
+                "1.3.6.1.5.5.7.3.1" | "1.3.6.1.5.5.7.3.2"
+            )
+        {
+            return true;
+        }
+    }
+    false
 }
 
 /// Capital letters and digits, at least one of each, up to three parts joined by `/`, each 1 to 8 characters.
@@ -163,15 +191,19 @@ pub fn require_callsign_cert(cert: &X509Ref) -> Result<String, ProxyError> {
 // [@ANCHOR: ham_proxy_cert_enforce]
 /// Make the handshake itself fail on the peer's certificate: at depth 0 the callsign rule above decides; with `chain` the usual chain
 /// result must also be good, without it (DANE-EE, where a TLSA record pins the certificate) the chain result is ignored.
-fn enforce(b: &mut SslContextBuilder, mode: SslVerifyMode, chain: bool) {
-    // Station certificates come from the relay operating CA, whose extended key usage is serverAuth only; a chain check for
-    // the client purpose would refuse every node. The callsign and policy rule below is what admits a peer.
-    b.verify_param_mut().set_purpose(X509PurposeId::ANY).ok();
+/// The server leg (the connector checking a gateway or `.ham` server) keeps OpenSSL's default server purpose: serverAuth in the leaf and
+/// every CA. The client leg (`client_leg`, the acceptor checking a node or member) cannot use the client purpose, because station
+/// certificates come from the serverAuth-only relay issuing CA; its chain is checked with purpose any and the leaf must carry serverAuth
+/// (station) or clientAuth (member identity) under [`client_leg_usage_ok`].
+fn enforce(b: &mut SslContextBuilder, mode: SslVerifyMode, chain: bool, client_leg: bool) {
+    if client_leg {
+        b.verify_param_mut().set_purpose(X509PurposeId::ANY).ok();
+    }
     b.set_verify_callback(mode, move |pre, ctx| {
         if ctx.error_depth() == 0
-            && ctx
-                .current_cert()
-                .is_none_or(|c| require_callsign_cert(c).is_err())
+            && ctx.current_cert().is_none_or(|c| {
+                require_callsign_cert(c).is_err() || (client_leg && !client_leg_usage_ok(c))
+            })
         {
             return false;
         }
@@ -226,6 +258,7 @@ pub fn ham_acceptor_mutual(
         &mut b,
         SslVerifyMode::PEER | SslVerifyMode::FAIL_IF_NO_PEER_CERT,
         true,
+        true,
     );
     Ok(b.build())
 }
@@ -237,7 +270,7 @@ pub fn station_connector(ca: &Path, station: &Station) -> Result<SslConnector, P
     let mut b = crate::ham_client_builder()?;
     b.set_ca_file(ca)?;
     station.present(&mut b)?;
-    enforce(&mut b, SslVerifyMode::PEER, true);
+    enforce(&mut b, SslVerifyMode::PEER, true, false);
     Ok(b.build())
 }
 
@@ -248,6 +281,6 @@ pub(crate) fn dane_builder(
 ) -> Result<openssl::ssl::SslConnectorBuilder, ProxyError> {
     let mut b = crate::ham_client_builder()?;
     station.present(&mut b)?;
-    enforce(&mut b, SslVerifyMode::PEER, false);
+    enforce(&mut b, SslVerifyMode::PEER, false, false);
     Ok(b)
 }
