@@ -13,6 +13,7 @@ use std::net::UdpSocket;
 use std::rc::Rc;
 use std::time::{Duration, Instant};
 
+// [@ANCHOR: hams_node_linkstate_read_pem]
 /// The bytes of the PEM files named: a directory stands for its `*.pem` files in name order.
 fn read_pem(paths: &[std::path::PathBuf]) -> Result<Vec<u8>, String> {
     let one = |p: &std::path::Path| std::fs::read(p).map_err(|e| format!("{}: {e}", p.display()));

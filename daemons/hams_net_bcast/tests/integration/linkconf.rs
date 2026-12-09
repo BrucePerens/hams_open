@@ -86,6 +86,7 @@ impl Drop for Scratch {
 // Tests [@ANCHOR: hams_node_linkstate_main]
 // Tests [@ANCHOR: hams_node_linkstate_run]
 // Tests [@ANCHOR: hams_node_linkstate_store]
+// Tests [@ANCHOR: hams_node_linkstate_read_pem]
 #[test]
 fn the_binary_refuses_a_bad_configuration_and_otherwise_keeps_running() {
     let bin = env!("CARGO_BIN_EXE_hams_node_linkstate");

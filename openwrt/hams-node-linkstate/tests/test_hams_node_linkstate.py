@@ -84,7 +84,10 @@ class LinkstateTests(unittest.TestCase):
         self.assertFalse(any(p.suffix == ".pem" or p.name == "relay_issuer_keys" for p in (PKG / "files").rglob("*")))
         pin = PKG.parent / "hams-node/files/etc/hams-node/relay_issuer_keys"
         keys = [l for l in pin.read_text().splitlines() if l and not l.startswith("#")]
-        self.assertTrue(keys and all(len(k) == 130 and k.startswith("04") and int(k, 16) >= 0 for k in keys))
+        self.assertTrue(keys)
+        for k in keys:
+            self.assertEqual((len(k), k[:2]), (130, "04"))
+            int(k, 16)
         self.assertIn("relay_issuer_keys", (PKG.parent / "hams-node/pkg/hams-node.mk").read_text())
         self.assertIn("+hams-node-ssh-none", (PKG / "Makefile").read_text())
 
