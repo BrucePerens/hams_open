@@ -3,10 +3,13 @@
 # hams-ssh-fetch: fills the certificate cache that hams-ssh-certs reads, from www.ham over the hams.com network (hams_shared docs/design/hams-ssh-unencrypted.md).
 #   hams-ssh-fetch [-m BUNDLE] [-u BASE_URL] -a ANCHORS -i INTERMEDIATES -r CRL -c CACHE_DIR [CERT_URL ...]
 #   -m  the pinned hams.com CA bundle (PEM): its self-signed certificates become ANCHORS, the others INTERMEDIATES
-#   -u  base URL (default http://www.ham): BASE/identity-ca/crl and BASE/relay-ca/crl (DER) are fetched and kept together as CRL
+#   -u  base URL (default http://www.ham): the CRLs are fetched and kept together as CRL (see below)
 #   CERT_URL  a certificate file (PEM) to download, or a bare callsign: K6BP means BASE/ssh-certs/K6BP.pem (the route hams.com publishes, every current certificate
 #             of that call). The certificates in a download are stored in CACHE_DIR as NAME.1.pem, NAME.2.pem, ... (NAME is the file name without .pem); a
 #             successful download replaces the earlier NAME files, so a revoked or replaced certificate drops out.
+# The CRLs are the files of the hams.com broadcast channels crl-identity and crl-relay, the only form www.ham serves (it answers only /bcast/...): the channel id
+#   is the first 16 bytes of SHA-256("hams-bcast-v1\0hams.com\0" NAME) in hex, BASE/bcast/ID/head is the newest signed head (its version number is a big-endian u64
+#   after the channel id and two length-prefixed strings), and BASE/bcast/ID/N is the DER CRL of version N. hams-ssh-certs checks the CRL against the CA itself.
 # Every file is downloaded to a temporary name and replaces the old one only when it parses, so an unreachable server, an empty file or an error page keeps
 # the last good cache. Always exits 0 on a failed download (it is run from cron). HAMS_SSH_FETCH overrides the download command (default uclient-fetch).
 set -u
@@ -38,7 +41,15 @@ fi
 
 # CRLs: one kept copy per source (CRL.identity, CRL.relay), CRL is their concatenation
 for name in identity relay; do
-	get "$base/$name-ca/crl" "$tmp/$name.der" || { echo "hams-ssh-fetch: $name CRL not fetched; keeping the last one" >&2; continue; }
+	chan=crl-$name
+	id=$(printf 'hams-bcast-v1\0hams.com\0%s' "$chan" | openssl dgst -sha256 -hex | sed 's/.*= //' | cut -c1-32)
+	# version: 8 bytes at 16 + (2 + len("hams.com")) + (2 + len(chan))
+	ver=
+	if get "$base/bcast/$id/head" "$tmp/$name.head"; then
+		hex=$(od -An -tx1 -j $((16 + 2 + 8 + 2 + ${#chan})) -N 8 "$tmp/$name.head" | tr -d ' \n')
+		[ ${#hex} -eq 16 ] && ver=$(printf '%d' "0x$hex")
+	fi
+	{ [ -n "$ver" ] && get "$base/bcast/$id/$ver" "$tmp/$name.der"; } || { echo "hams-ssh-fetch: $name CRL not fetched; keeping the last one" >&2; continue; }
 	openssl crl -inform DER -in "$tmp/$name.der" -out "$tmp/$name.pem" 2>/dev/null || cp "$tmp/$name.der" "$tmp/$name.pem"
 	openssl crl -in "$tmp/$name.pem" -noout 2>/dev/null && keep "$tmp/$name.pem" "$crl.$name" || echo "hams-ssh-fetch: $name CRL unreadable; keeping the last one" >&2
 done

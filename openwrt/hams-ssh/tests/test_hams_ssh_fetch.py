@@ -1,7 +1,9 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 """hams-ssh-fetch: fills the certificate cache (anchors, intermediates, CRLs, certificates) from www.ham; a failed or garbled fetch keeps the last good files."""
 
+import hashlib
 import pathlib
+import struct
 import subprocess
 import sys
 import tempfile
@@ -15,6 +17,16 @@ SCRIPT = HERE.parent / "hams-ssh-fetch"
 CERTS = HERE.parent / "hams-ssh-certs"
 # fake uclient-fetch: `fetch -q -O OUT URL` copies $SERVER/<url path with / as _> to OUT, fails when there is no such file
 FAKE_FETCH = '#!/bin/sh\nf="$SERVER/$(echo "$4" | sed "s|^[a-z]*://[^/]*/||; s|/|_|g")"\n[ -f "$f" ] && cp "$f" "$3"\n'
+
+
+def channel_id(name):
+    return hashlib.sha256(b"hams-bcast-v1\0hams.com\0" + name.encode()).digest()[:16].hex()
+
+
+def head(name, seq):
+    """The wire head of hams.com/<name> version <seq> as ham_net_bcast bcast_lib.encode writes it (the fields after the version are not read by the fetch)."""
+    s = lambda t: struct.pack(">H", len(t)) + t.encode()  # noqa: E731
+    return bytes.fromhex(channel_id(name)) + s("hams.com") + s(name) + struct.pack(">QQ", seq, 1) + s("hams.com") + bytes(32) + b"\0" + bytes(32) + s("sig") + struct.pack(">I", 0)
 
 
 class Fetch(unittest.TestCase):
@@ -34,10 +46,15 @@ class Fetch(unittest.TestCase):
         self.state = self.root / "state"
         self.cache = self.state / "certs"
         self.cache.mkdir(parents=True)
-        for ca, name in ((self.ca, "identity-ca_crl"), (self.relay_ca, "relay-ca_crl")):
-            subprocess.run(["openssl", "crl", "-in", str(ca.crl()), "-outform", "DER", "-out", str(self.server / name)], check=True)
+        self.publish("crl-identity", self.ca.crl())
+        self.publish("crl-relay", self.relay_ca.crl())
         self.node, _ = self.ca.issue("node", callsign="K6BP", eku="serverAuth", san="DNS:node.ham")
         (self.server / "node.pem").write_bytes(self.node.read_bytes())
+
+    def publish(self, name, crl_pem, seq=7):
+        """The files www.ham serves for the channel: /bcast/ID/head and /bcast/ID/N (the only paths its allow-list passes)."""
+        (self.server / f"bcast_{channel_id(name)}_head").write_bytes(head(name, seq))
+        subprocess.run(["openssl", "crl", "-in", str(crl_pem), "-outform", "DER", "-out", str(self.server / f"bcast_{channel_id(name)}_{seq}")], check=True)
 
     def fetch(self, *urls):
         args = ["sh", str(SCRIPT), "-m", str(self.bundle), "-u", "http://www.ham", "-a", str(self.state / "anchors.pem"), "-i", str(self.state / "intermediates.pem"),
@@ -80,9 +97,8 @@ class Fetch(unittest.TestCase):
 
     def test_one_crl_failing_keeps_its_old_copy_and_updates_the_other(self):
         self.fetch()
-        (self.server / "relay-ca_crl").unlink()
-        fresh = self.ca.crl("crl2.pem")
-        subprocess.run(["openssl", "crl", "-in", str(fresh), "-outform", "DER", "-out", str(self.server / "identity-ca_crl")], check=True)
+        (self.server / f"bcast_{channel_id('crl-relay')}_head").unlink()
+        self.publish("crl-identity", self.ca.crl("crl2.pem"), seq=8)
         self.fetch()
         self.assertEqual((self.state / "crl.pem").read_text().count("BEGIN X509 CRL"), 2)
 
