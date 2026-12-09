@@ -53,3 +53,19 @@ Lists every step that may happen: the CAT hold's claim, key-on, confirm and rele
 ### `Keying::next_state` [@ANCHOR: radioctl:radioctl_models_keying_next_state]
 
 Applies one step. Each `Cfg` fix switch changes only this function (and the start mutex changes `actions`), and sets the sticky property bit at the step where main's rule cuts another transmission's carrier, moves the switch under a carrier or writes a move after a Stop.
+
+### `Keying::sink_unkey` [@ANCHOR: radioctl:radioctl_models_keying_sink_unkey]
+
+The SDR sink is unkeyed on behalf of one start (or the arbiter for a safety revoke). If the sink was raised by another start's grant that is still pumping and was not revoked, that transmission has been cut: the S1 bit is set.
+
+### `Keying::handle_unkey` [@ANCHOR: radioctl:radioctl_models_keying_handle_unkey]
+
+`SdrKeyHandle::unkey` of one start: its grant becomes invalid; on main it always unkeys the shared sink, with `grant_scoped_unkey` only when it flipped its own grant from valid to invalid.
+
+### `Keying::end_active` [@ANCHOR: radioctl:radioctl_models_keying_end_active]
+
+The arbiter's `end_active`: revokes whatever grant is active and unkeys the sink if that grant raised it, on behalf of the start that asked.
+
+### `Keying::give_back` [@ANCHOR: radioctl:radioctl_models_keying_give_back]
+
+A start gives back the exclusive claim: on main `release_exclusive` by owner (ends any active grant); with `unclaim_by_claim` only if the claim is still this start's own, ending only its own grant.

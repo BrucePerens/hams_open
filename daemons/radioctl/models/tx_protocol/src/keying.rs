@@ -329,6 +329,7 @@ impl Keying {
         Keying { cfg }
     }
 
+    // [@ANCHOR: radioctl_models_keying_sink_unkey]
     /// The sink is unkeyed on behalf of start `by` (0: the arbiter for a safety revoke). A live grant of another start that
     /// loses its carrier this way is cut (S1).
     fn sink_unkey(s: &mut St, by: u8) {
@@ -344,6 +345,7 @@ impl Keying {
         s.sink = 0;
     }
 
+    // [@ANCHOR: radioctl_models_keying_handle_unkey]
     /// `SdrKeyHandle::unkey` of start `t`.
     fn handle_unkey(&self, s: &mut St, t: u8) {
         let i = (t - 1) as usize;
@@ -357,6 +359,7 @@ impl Keying {
         }
     }
 
+    // [@ANCHOR: radioctl_models_keying_end_active]
     /// The arbiter's `end_active`, on behalf of start `by`.
     fn end_active(s: &mut St, by: u8) {
         let u = s.active;
@@ -369,6 +372,7 @@ impl Keying {
         }
     }
 
+    // [@ANCHOR: radioctl_models_keying_give_back]
     /// A start gives back the exclusive claim (`release_exclusive` today; by claim with the fix).
     fn give_back(&self, s: &mut St, t: u8) {
         if self.cfg.unclaim_by_claim {

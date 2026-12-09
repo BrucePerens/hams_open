@@ -44,6 +44,10 @@ fn holds(cfg: Cfg, props: &[&'static str]) {
 // Tests [@ANCHOR: radioctl_models_keying_init_states]
 // Tests [@ANCHOR: radioctl_models_keying_actions]
 // Tests [@ANCHOR: radioctl_models_keying_next_state]
+// Tests [@ANCHOR: radioctl_models_keying_sink_unkey]
+// Tests [@ANCHOR: radioctl_models_keying_handle_unkey]
+// Tests [@ANCHOR: radioctl_models_keying_end_active]
+// Tests [@ANCHOR: radioctl_models_keying_give_back]
 fn the_token_design_holds() {
     let c = run(Cfg::fixed());
     eprintln!("fixed: {} unique states", c.unique_state_count());
