@@ -508,6 +508,7 @@ fn a_grant_message_from_a_callsign_that_is_not_a_hub_or_with_a_wrong_key_or_list
 // Tests [@ANCHOR: hams_net_hub_grants_http]
 // Tests [@ANCHOR: hams_net_hub_grants_publish]
 // Tests [@ANCHOR: hams_net_routing_sign_grant_head]
+// Tests [@ANCHOR: hams_net_routing_sign_grant]
 #[test]
 fn the_hub_grant_tool_publishes_the_signed_list_with_the_next_seq_to_the_servers_post() {
     use std::io::{Read, Write};

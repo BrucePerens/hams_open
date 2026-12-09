@@ -533,6 +533,7 @@ pub fn sign_grant_head(
     sign_grant(key, fingerprint, hub, seq, issued_at, list, vec![])
 }
 
+// [@ANCHOR: hams_net_routing_sign_grant]
 fn sign_grant(
     key: &SigningKey,
     fingerprint: [u8; 32],
