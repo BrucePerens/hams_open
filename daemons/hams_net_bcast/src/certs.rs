@@ -31,7 +31,8 @@ const SPKI_PREFIX: [u8; 26] = [
 /// Roots, CRLs, the intermediate certificates on hand, the pinned relay issuer keys and the signer certificates presented so far.
 pub struct CertStore {
     roots: Vec<X509>,
-    revoked: HashSet<Vec<u8>>,
+    /// (DER of the issuer name, serial): a CRL revokes only certificates its own issuer issued.
+    revoked: HashSet<(Vec<u8>, Vec<u8>)>,
     certs: Vec<X509>,
     issuers: Vec<([u8; 32], Signer)>,
     /// DER of every certificate that arrived in a message chain and passed the check, by fingerprint (memory only, for `member_key`).
@@ -87,16 +88,21 @@ impl CertStore {
                 continue;
             };
             // an operating CA signs its CRL: the pinned roots and the intermediates on hand may; only the roots anchor a chain
+            let Ok(issuer) = crl.issuer_name().to_der() else {
+                continue;
+            };
+            // the signer must be the CA the list names as its issuer (RFC 5280)
             let signed = roots.iter().chain(certs.iter()).any(|r| {
-                r.public_key()
-                    .is_ok_and(|k| crl.verify(&k).unwrap_or(false))
+                r.subject_name().to_der().is_ok_and(|n| n == issuer)
+                    && r.public_key()
+                        .is_ok_and(|k| crl.verify(&k).unwrap_or(false))
             });
             if !signed {
                 continue;
             }
             for r in crl.get_revoked().into_iter().flatten() {
                 if let Some(s) = r.serial_number().to_bn().ok().map(|b| b.to_vec()) {
-                    revoked.insert(s);
+                    revoked.insert((issuer.clone(), s));
                 }
             }
         }
@@ -161,10 +167,12 @@ impl CertStore {
                 let good = c.verify_cert()?;
                 let clean = c.chain().is_none_or(|ch| {
                     ch.iter().all(|x| {
-                        x.serial_number()
-                            .to_bn()
+                        let key = x
+                            .issuer_name()
+                            .to_der()
                             .ok()
-                            .is_none_or(|n| !self.revoked.contains(&n.to_vec()))
+                            .zip(x.serial_number().to_bn().ok().map(|n| n.to_vec()));
+                        !key.is_some_and(|k| self.revoked.contains(&k))
                     })
                 });
                 Ok(good && clean)

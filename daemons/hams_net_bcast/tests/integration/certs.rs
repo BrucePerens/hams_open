@@ -489,3 +489,44 @@ fn a_node_holding_only_the_packaged_anchors_accepts_a_signed_routing_message() {
         .expect("only anchors present: still accepted");
     assert_eq!(verify_envelope(&m, &signer, None), Ok(()));
 }
+
+// Tests [@ANCHOR: hams_net_certs_new]
+// Tests [@ANCHOR: hams_net_certs_trusted]
+#[test]
+fn a_crl_revokes_only_certificates_of_its_own_issuer_even_with_the_same_serial() {
+    let s = scratch("sameserial");
+    let d = &s.0;
+    make_root(d, "root");
+    make_root(d, "other");
+    // both CAs hand out serial 0x11 to their second certificate
+    make_leaf(d, "root", "r1", "K6BP");
+    make_leaf(d, "root", "gone", "K6BP");
+    make_leaf(d, "other", "o1", "K6BP");
+    make_leaf(d, "other", "fine", "K6BP");
+    run(
+        d,
+        &[
+            "ca", "-config", "root.cnf", "-cert", "root.pem", "-keyfile", "root.key", "-revoke",
+            "gone.pem",
+        ],
+    );
+    run(
+        d,
+        &[
+            "ca", "-config", "root.cnf", "-cert", "root.pem", "-keyfile", "root.key", "-gencrl",
+            "-out", "crl.pem",
+        ],
+    );
+    let mut roots = read(d, "root.pem");
+    roots.extend(read(d, "other.pem"));
+    // both roots are pinned; only root's CRL is held, other has none (not revoked)
+    let store = CertStore::new(&roots, &read(d, "crl.pem"), &[], &[pub65(&issuer_key())]).unwrap();
+    assert!(
+        store.signer(&signed(d, "gone", "K6BP")).is_none(),
+        "revoked by its own issuer's CRL"
+    );
+    assert!(
+        store.signer(&signed(d, "fine", "K6BP")).is_some(),
+        "same serial, other issuer: the root's CRL does not revoke it"
+    );
+}
