@@ -39,8 +39,7 @@ class VendoredEnginesTest(unittest.TestCase):
 
     def _tracked(self):
         out = subprocess.run(["git", "ls-files", "-z", "--", "engines"], cwd=HERE.parent, capture_output=True)
-        if out.returncode != 0:
-            self.skipTest("not a git checkout")
+        self.assertEqual(out.returncode, 0, out.stderr.decode())
         return {p for p in out.stdout.decode().split("\0") if p}
 
     def test_every_makefile_am_has_a_tracked_makefile_in(self):
@@ -49,8 +48,8 @@ class VendoredEnginesTest(unittest.TestCase):
         self.assertEqual(missing, [], "commit the autoreconf output; the build has no autotools")
 
     def test_clean_checkout_builds_both_engines(self):
-        if not (shutil.which("gfortran") and shutil.which("gcc") and shutil.which("make")):
-            self.skipTest("needs gfortran, gcc and make")
+        for tool in ("gfortran", "gcc", "make"):
+            self.assertIsNotNone(shutil.which(tool), tool + " is needed to build the engines")
         tracked = self._tracked()
         with tempfile.TemporaryDirectory() as tmp:
             for rel in tracked:  # only git-tracked files, as a deploy copies them
