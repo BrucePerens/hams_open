@@ -4,7 +4,6 @@ import org.json.JSONArray
 import org.json.JSONObject
 import uniffi.hams_net_ffi.DeprecationList
 import uniffi.hams_net_ffi.PlatformCrypto
-import java.net.Socket
 import java.security.KeyFactory
 import java.security.KeyPairGenerator
 import java.security.Signature
@@ -12,9 +11,10 @@ import java.security.spec.X509EncodedKeySpec
 import java.util.Base64
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertTrue
 
-/** Two lists on loopback, no hams.com: the neighbour with the newer signed chain hands it over. */
+/** Two lists on loopback, no hams.com: the neighbour with the newer signed chain hands it over, over UDP only. */
 class DeprecationGossipTest {
     private val pair = KeyPairGenerator.getInstance("Ed25519").generateKeyPair()
     private val keynum = ByteArray(8) { it.toByte() }
@@ -77,8 +77,13 @@ class DeprecationGossipTest {
         val rogue = KeyPairGenerator.getInstance("Ed25519").generateKeyPair()
         val forged = sign(JSONObject().put("kind", "full").put("seq", 9).put("entries", JSONArray().put(entry("GOOD"))), rogue.private)
         // The rogue neighbour serves a forged chain by hand.
-        val rogueSocket = java.net.ServerSocket(0, 1, java.net.InetAddress.getByName("127.0.0.1"))
-        val t = Thread { rogueSocket.accept().use { it.getOutputStream().write("full 0 ${forged.first} ${forged.second}\n".toByteArray()) } }
+        val rogueSocket = java.net.DatagramSocket(0, java.net.InetAddress.getByName("127.0.0.1"))
+        val t = Thread {
+            val p = java.net.DatagramPacket(ByteArray(64), 64)
+            rogueSocket.receive(p)
+            val out = "full 0 ${forged.first} ${forged.second}\n".toByteArray()
+            rogueSocket.send(java.net.DatagramPacket(out, out.size, p.socketAddress))
+        }
         t.start()
         val victim = DeprecationList(crypto, keyLine)
         assertTrue(DeprecationGossip.ask(victim, "127.0.0.1", rogueSocket.localPort).isEmpty())
@@ -93,7 +98,12 @@ class DeprecationGossipTest {
         val server = GossipServer(holder(), 0, "127.0.0.1")
         server.start()
         try {
-            Socket("127.0.0.1", server.port).use { it.getOutputStream().write("garbage\n".toByteArray()); assertEquals(-1, it.getInputStream().read()) }
+            java.net.DatagramSocket().use {
+                it.soTimeout = 500
+                val g = "garbage\n".toByteArray()
+                it.send(java.net.DatagramPacket(g, g.size, java.net.InetSocketAddress("127.0.0.1", server.port)))
+                assertFailsWith<java.net.SocketTimeoutException> { it.receive(java.net.DatagramPacket(ByteArray(64), 64)) }
+            }
         } finally {
             server.stop()
         }

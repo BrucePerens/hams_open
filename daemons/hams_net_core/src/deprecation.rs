@@ -1,18 +1,20 @@
 //! The signed deprecation list (rogue routers' keys and prefixes, revoked member certificates) and its gossip between neighbouring
 //! routers; mirrors `hams-node-status` and `docs/proposals/IPV6_DEPRECATION_LIST.md` in hams_com. Documents are self-contained and
 //! signed (Ed25519, usign layout), so one received from a neighbour is verified exactly like one from hams.com and ordered by
-//! sequence number only, never by clock. The platform supplies [`Crypto`], the transport (tcp 5710, one line each way) and the
+//! sequence number only, never by clock. The platform supplies [`Crypto`], the transport (UDP 8444, the Hamlink broadcast port: one request datagram, one reply datagram) and the
 //! enforcement (evict a peer, add an unreachable route) from the [`Change`]s returned.
 
 use crate::crypto::Crypto;
 use serde_json::Value;
 use std::collections::BTreeMap;
 
-/// Where neighbours ask for the list (tcp).
-pub const GOSSIP_PORT: u16 = 5710;
+/// Where neighbours ask for the list (UDP, the same port as the reliable broadcast, on the Internet and on RF alike).
+pub const GOSSIP_PORT: u16 = 8444;
 /// A reply is at most this many lines and bytes (sent and read alike); a longer chain goes out over repeated requests.
 const MAX_LINES: usize = 60;
 const MAX_BYTES: usize = 262_144;
+/// A reply goes out as one UDP datagram, so it is cut at a whole line under this many bytes (the first line is always sent).
+const REPLY_BYTES: usize = 60_000;
 /// Refusals kept for `take_log` (the newest): a platform that never drains it (gossip replays) must not grow without bound.
 const MAX_LOG_LINES: usize = 32;
 
@@ -243,14 +245,16 @@ impl DeprecationList {
             .iter()
             .position(|l| !l.full && l.from == theirs)
             .unwrap_or(0);
-        self.chain[start..]
-            .iter()
-            .take(MAX_LINES)
-            .map(|l| {
-                let kind = if l.full { "full" } else { "delta" };
-                format!("{kind} {} {} {}\n", l.from, l.body, l.sig)
-            })
-            .collect()
+        let mut out = String::new();
+        for l in self.chain[start..].iter().take(MAX_LINES) {
+            let kind = if l.full { "full" } else { "delta" };
+            let line = format!("{kind} {} {} {}\n", l.from, l.body, l.sig);
+            if !out.is_empty() && out.len() + line.len() > REPLY_BYTES {
+                break;
+            }
+            out.push_str(&line);
+        }
+        out
     }
 
     // [@ANCHOR: hams_net_core_deprecation_accept_gossip]

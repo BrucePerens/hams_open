@@ -10,25 +10,25 @@
 # list held here, the delta since the held number is fetched (the full list when the delta does not line up); documents are ordered by
 # sequence number only, never by clock. Each listed peer is evicted and each listed prefix gets an unreachable route.
 #   hams-node-status OPTIONS run | gossip | serve | listen | start | stop
-# OPTIONS: -u BASE_URL (https://hams.com) -s STATE_DIR (/etc/hams-node) [-c CRONTAB] [-i WG_INTERFACE (uci hams_node_ondemand.main.interface, else wg-hams)] [-d INIT_DIR (/etc/init.d)]
-# Gossip (works with hams.com unreachable): `serve` answers one neighbour on stdin/stdout (run by `listen`, nc on tcp 5710, from the init script):
+# OPTIONS: -u BASE_URL (https://hams.com) -s STATE_DIR (/etc/hams-node) [-p GOSSIP_UDP_PORT (8444)] [-c CRONTAB] [-i WG_INTERFACE (uci hams_node_ondemand.main.interface, else wg-hams)] [-d INIT_DIR (/etc/init.d)]
+# Gossip (works with hams.com unreachable): `serve` answers one neighbour on stdin/stdout (run by `listen`, socat on UDP 8444, the Hamlink broadcast port, from the init script):
 # the neighbour sends "HAMS-GOSSIP SEQ"; when the held list is newer, the stored chain of signed documents (the last full list and the deltas after it,
-# exactly as hams.com signed them) is sent, one per line. `gossip` asks each neighbour (the on-demand WireGuard peers' routers, ADDRESS::1 of their /60,
+# exactly as hams.com signed them) is sent, one per line, in one reply of at most 60 lines and 60000 bytes. `gossip` asks each neighbour (the on-demand WireGuard peers' routers, ADDRESS::1 of their /60,
 # and the addresses in gossip_neighbours, one per line, e.g. RF-link neighbours) and verifies and applies what comes back with the same rules as a
 # document from hams.com. Nothing but already signed documents is relayed; a neighbour is asked at most once per run.
 # State files: device_token, deprecation.pub (usign public key line, written by hams-node-enroll), disabled (the reason; present while off),
 # deprecation_seq, deprecation_list ("KEY prefix,prefix" per line), deprecation_chain ("full|delta FROM BODY SIG" per line), status_seq.
 # Exit: 0 handled; 4 no information (nothing changed).
 set -u
-base=https://hams.com state=/etc/hams-node cron=/etc/crontabs/root iface='' initdir=/etc/init.d
-while getopts u:s:c:i:d: opt; do
+base=https://hams.com gossip_port=8444 state=/etc/hams-node cron=/etc/crontabs/root iface='' initdir=/etc/init.d
+while getopts u:s:c:i:d:p: opt; do
 	case $opt in
-	u) base=$OPTARG ;; s) state=$OPTARG ;; c) cron=$OPTARG ;; i) iface=$OPTARG ;; d) initdir=$OPTARG ;;
+	u) base=$OPTARG ;; s) state=$OPTARG ;; c) cron=$OPTARG ;; i) iface=$OPTARG ;; d) initdir=$OPTARG ;; p) gossip_port=$OPTARG ;;
 	*) exit 2 ;;
 	esac
 done
 shift $((OPTIND - 1))
-[ $# -ge 1 ] || { echo "usage: hams-node-status [-u URL] [-s DIR] [-c CRONTAB] [-i IFACE] [-d INITDIR] run | gossip | serve | listen | start | stop" >&2; exit 2; }
+[ $# -ge 1 ] || { echo "usage: hams-node-status [-u URL] [-s DIR] [-c CRONTAB] [-i IFACE] [-d INITDIR] [-p PORT] run | gossip | serve | listen | start | stop" >&2; exit 2; }
 [ -n "$iface" ] || iface=$(uci -q get hams_node_ondemand.main.interface 2>/dev/null)
 : "${iface:=wg-hams}"
 case $iface in '' | *[!A-Za-z0-9_-]*) echo "hams-node-status: bad interface name" >&2; exit 1 ;; esac
@@ -36,7 +36,7 @@ umask 077
 mkdir -p "$state" || exit 1
 tokenfile=$state/device_token pubfile=$state/deprecation.pub disabledfile=$state/disabled
 seqfile=$state/deprecation_seq listfile=$state/deprecation_list statusseq=$state/status_seq chainfile=$state/deprecation_chain
-nbrfile=$state/gossip_neighbours peersfile=$state/peers gossip_port=5710
+nbrfile=$state/gossip_neighbours peersfile=$state/peers
 reply=$state/status_reply.json payload=$state/status_payload.json
 job="/usr/sbin/hams-node-status run"
 job_gossip="/usr/sbin/hams-node-status gossip"
@@ -181,7 +181,8 @@ do_serve() { # one neighbour on stdin/stdout
 	[ "$(number "$(cat "$seqfile" 2>/dev/null)")" -gt "$(number "$theirs")" ] && [ -s "$chainfile" ] || return 0
 	# from the delta that follows the asker's number when the chain passes through it, else from its start; a reply is at most 60 lines
 	# (a neighbour reads no more), and the asker's next request continues from there
-	awk -v t="$(number "$theirs")" '{ l[NR] = $0 } $1 == "delta" && $2 == t && !s { s = NR } END { for (i = s ? s : 1; i <= NR && i < (s ? s : 1) + 60; i++) print l[i] }' "$chainfile"
+	# and the reply must fit one UDP answer, at most 60000 bytes (the first line is always sent)
+	awk -v t="$(number "$theirs")" '{ l[NR] = $0 } $1 == "delta" && $2 == t && !s { s = NR } END { for (i = s ? s : 1; i <= NR && i < (s ? s : 1) + 60; i++) { n += length(l[i]) + 1; if (n > 60000 && i > (s ? s : 1)) break; print l[i] } }' "$chainfile"
 }
 
 do_gossip() {
@@ -190,7 +191,7 @@ do_gossip() {
 	  while read -r _ _ pfx _; do base6=${pfx%%/*}; case $base6 in *::) echo "${base6}1" ;; esac; done < "$peersfile" 2>/dev/null
 	} | sort -u | head -n 8 | while read -r addr; do
 		case $addr in '' | *[!0-9a-fA-F:]*) continue ;; esac
-		echo "HAMS-GOSSIP $(number "$(cat "$seqfile" 2>/dev/null)")" | timeout 10 nc -w 5 "$addr" "$gossip_port" 2>/dev/null | head -n 60 | head -c 262144 > "$state/gossip_in"
+		echo "HAMS-GOSSIP $(number "$(cat "$seqfile" 2>/dev/null)")" | timeout 10 socat -T5 -b 65536 - "UDP6:[$addr]:$gossip_port" 2>/dev/null | head -n 60 | head -c 262144 > "$state/gossip_in"
 		while read -r kind from b s; do
 			case $kind in full | delta) ;; *) continue ;; esac
 			case $b$s in '' | *[!A-Za-z0-9+/=]*) continue ;; esac
@@ -230,8 +231,8 @@ case $1 in
 run) do_run ;;
 gossip) do_gossip ;;
 serve) do_serve ;;
-# busybox nc runs the words after -e (not one quoted string); timeout ends a neighbour that connects and never sends its line
-listen) exec nc -ll -p "$gossip_port" -e timeout 10 /usr/sbin/hams-node-status -s "$state" serve ;;
+# one forked child per request datagram, its output goes back to the sender; -T10 ends a child that never finishes
+listen) exec socat -T10 -b 65536 "UDP6-RECVFROM:$gossip_port,fork,reuseaddr" "EXEC:$0 -s $state serve" ;;
 start) grep -qF "$job" "$cron" 2>/dev/null || echo "*/2 * * * * $job" >> "$cron"
 	grep -qF "$job_gossip" "$cron" 2>/dev/null || echo "*/2 * * * * $job_gossip" >> "$cron" ;;
 stop) [ -f "$cron" ] && { grep -vF "hams-node-status " "$cron" > "$cron.new"; mv "$cron.new" "$cron"; } ;;

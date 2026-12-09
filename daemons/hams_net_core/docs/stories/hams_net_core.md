@@ -51,7 +51,7 @@ Run `tools/cross_build.sh` (optional target list) to build a small probe binary 
 - [@ANCHOR: hams_net_core_deprecation_seq] `seq()`: the held sequence number.
 - [@ANCHOR: hams_net_core_deprecation_take_log] `take_log()`: the log lines `apply` produced since the last call; a signed full list with a lower seq than the held one is refused, the held list stays, and one line says so.
 - [@ANCHOR: hams_net_core_deprecation_apply] `apply(crypto, body, sig)`: verifies a signed full list or delta (Ed25519, usign layout, key number must match) and applies it by sequence number only (full: not older; delta: `from` equals the held number and `seq` is greater); returns the changes to enforce, or none for a wrong signature, replay or gap. The stored chain is the last full list and the deltas after it (hams.com issues a new full list when a router is far behind), never trimmed; a reply carries at most 60 of them, so a neighbour far behind, or at 0, catches up from gossip alone over repeated requests.
-- [@ANCHOR: hams_net_core_deprecation_gossip_request] `gossip_request()`: the line `HAMS-GOSSIP <seq>` a router sends a neighbour on tcp 5710.
+- [@ANCHOR: hams_net_core_deprecation_gossip_request] `gossip_request()`: the line `HAMS-GOSSIP <seq>` a router sends a neighbour on UDP 8444.
 - [@ANCHOR: hams_net_core_deprecation_gossip_reply] `gossip_reply(request)`: the stored chain of signed documents (only the deltas after the requester's number when it lies in the chain, so a long chain is caught up over several requests) (exactly as hams.com signed them) when the held list is newer than the neighbour's, else nothing; only signed documents are ever relayed.
 - [@ANCHOR: hams_net_core_deprecation_accept_gossip] `accept_gossip(crypto, reply)`: applies a neighbour's reply line by line with the same checks as a document from hams.com; bad or non-fitting lines are skipped.
 - [@ANCHOR: hams_net_core_deprecation_verified] The payload of a signed document only when its key number matches the enrolled key and the Ed25519 signature verifies.
@@ -156,7 +156,7 @@ It has no fields.
 
 ### `DeprecationList` [@ANCHOR: hams_net_core_deprecation_list_struct]
 
-**Purpose.** The held deprecation list of one node: the trusted signing key, the sequence number reached, the entries now listed and the chain of signed documents that produced them (for gossip on tcp 5710).
+**Purpose.** The held deprecation list of one node: the trusted signing key, the sequence number reached, the entries now listed and the chain of signed documents that produced them (for gossip on UDP 8444).
 
 **Definition.** `struct DeprecationList` in `daemons/hams_net_core/src/deprecation.rs`.
 

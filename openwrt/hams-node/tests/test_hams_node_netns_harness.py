@@ -218,28 +218,28 @@ def inner(work):
         return r.stdout.strip()
 
     listeners = []
-    for port in (5710, 8080, 9999):
+    for port in (7000, 8080, 9999):
         ls = socket.socket(socket.AF_INET6)
         ls.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
         ls.bind(("::", port))
         ls.listen(8)
         listeners.append(ls)
         threading.Thread(target=lambda s=ls: [s.accept() for _ in iter(int, 1)], daemon=True).start()
-    fw = {"hams_node.main.prefix60": "2001:db8:ab00:10::/60", "hams_node_fw.main.iface": "vn", "hams_node_fw.main.open": "tcp:5710"}
+    fw = {"hams_node.main.prefix60": "2001:db8:ab00:10::/60", "hams_node_fw.main.iface": "vn", "hams_node_fw.main.open": "tcp:7000"}
     r = render("hams-node-fw", work, "fw1", fw)
     res["fw_render_rc"] = r.returncode
     (work / "fw1.nft").write_text(nft_ruleset(r.stdout))
     sh([NFT, "-f", str(work / "fw1.nft")])
-    res["fw_open_port"] = attempt(5710)
+    res["fw_open_port"] = attempt(7000)
     res["fw_closed_port"] = attempt(8080)
     res["fw_closed_port2"] = attempt(9999)
-    r = render("hams-node-fw", work, "fw2", dict(fw, **{"hams_node_fw.main.open": "tcp:5710 tcp:8080"}))
+    r = render("hams-node-fw", work, "fw2", dict(fw, **{"hams_node_fw.main.open": "tcp:7000 tcp:8080"}))
     sh([NFT, "delete", "table", "inet", "hamstest"])
     (work / "fw2.nft").write_text(nft_ruleset(r.stdout))
     sh([NFT, "-f", str(work / "fw2.nft")])
     res["fw_opened_in_uci"] = attempt(8080)
     res["fw_still_closed"] = attempt(9999)
-    r = render("hams-node-fw", work, "fw3", dict(fw, **{"hams_node_fw.main.open": "tcp:5710 tcp:22", "hams_node_fw.main.rf_iface": "vr0"}))
+    r = render("hams-node-fw", work, "fw3", dict(fw, **{"hams_node_fw.main.open": "tcp:7000 tcp:22", "hams_node_fw.main.rf_iface": "vr0"}))
     res["fw_rf_ssh"] = {"stderr": r.stderr, "batch": r.stdout}
     sh([NFT, "delete", "table", "inet", "hamstest"])
     res["fw_removed_all_open"] = attempt(9999)

@@ -84,3 +84,32 @@ fn a_reply_never_holds_more_than_sixty_lines_and_the_chain_stays_whole() {
     assert!(ap(&mut l, &full(900)).is_some());
     assert_eq!(l.gossip_reply("HAMS-GOSSIP 0").lines().count(), 1);
 }
+
+// Tests [@ANCHOR: hams_net_core_deprecation_gossip_reply]
+#[test]
+fn a_reply_fits_one_udp_datagram_and_long_documents_continue_over_repeated_requests() {
+    let c = Sig(Fake::default());
+    let (mut l, mut fresh) = (list(&c), list(&c));
+    let pad = "p".repeat(2000);
+    let ap = |l: &mut DeprecationList, j: &str| {
+        let (b, s) = signed(j);
+        l.apply(&c, &b, &s)
+    };
+    assert!(ap(&mut l, &full(1)).is_some());
+    for n in 1..50 {
+        let j = format!(
+            r#"{{"add":[{{"key":"K{}","reason":"{pad}"}}],"from":{n},"kind":"delta","remove":["K{n}"],"seq":{}}}"#,
+            n + 1,
+            n + 1
+        );
+        assert!(ap(&mut l, &j).is_some());
+    }
+    let reply = l.gossip_reply("HAMS-GOSSIP 0");
+    assert!(reply.len() <= 60_000, "{}", reply.len());
+    assert!(reply.lines().count() < 50, "cut at a whole line");
+    for _ in 0..10 {
+        let reply = l.gossip_reply(&fresh.gossip_request());
+        fresh.accept_gossip(&c, &reply);
+    }
+    assert_eq!(fresh.seq(), 50);
+}

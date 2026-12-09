@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
-"""hams-node-status listen: the gossip listener on tcp 5710 hands each neighbour to a bounded `serve`, as separate words after nc -e."""
+"""hams-node-status listen: the gossip listener on UDP 8444 (socat) hands each request datagram to `serve`."""
 
 import os
 import pathlib
@@ -11,17 +11,17 @@ SCRIPT = pathlib.Path(__file__).resolve().parent.parent / "files" / "usr" / "sbi
 
 
 class ListenTests(unittest.TestCase):
-    def test_nc_gets_the_serve_command_as_words_under_a_timeout(self):
+    def test_socat_listens_on_udp_8444_and_runs_serve(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = pathlib.Path(tmp)
-            (root / "nc").write_text('#!/bin/sh\nfor a in "$@"; do echo "$a"; done > "%s/args"\n' % root)
-            (root / "nc").chmod(0o755)
+            (root / "socat").write_text('#!/bin/sh\nfor a in "$@"; do echo "$a"; done > "%s/args"\n' % root)
+            (root / "socat").chmod(0o755)
             env = dict(os.environ, PATH="%s:%s" % (root, os.environ["PATH"]))
             subprocess.run(["sh", str(SCRIPT), "-s", str(root / "state"), "listen"], env=env, check=True, capture_output=True, timeout=30)
             args = (root / "args").read_text().splitlines()
-            self.assertEqual(args[:4], ["-ll", "-p", "5710", "-e"])
-            self.assertEqual(args[4:6], ["timeout", "10"], "a connection that never sends its line must not hold the process forever")
-            self.assertEqual(args[6:], ["/usr/sbin/hams-node-status", "-s", str(root / "state"), "serve"])
+            self.assertEqual(args[:3], ["-T10", "-b", "65536"])
+            self.assertEqual(args[3], "UDP6-RECVFROM:8444,fork,reuseaddr", "the broadcast port, UDP only; nothing listens on tcp 5710")
+            self.assertEqual(args[4], "EXEC:%s -s %s serve" % (SCRIPT, root / "state"))
 
 
 if __name__ == "__main__":

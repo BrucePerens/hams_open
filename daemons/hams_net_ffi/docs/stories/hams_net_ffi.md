@@ -12,7 +12,7 @@ UniFFI bindings over `hams_net_core` for the Android app (Kotlin) and iOS (Swift
 - [@ANCHOR: hams_net_ffi_deprecation_seq] `seq()`: the held sequence number.
 - [@ANCHOR: hams_net_ffi_deprecation_take_log] `take_log()`: the log lines the core produced since the last call (a refused lower full list), for the platform's log.
 - [@ANCHOR: hams_net_ffi_deprecation_apply] `apply(payload, signature)`: a signed full list or delta from hams.com; the changes to enforce (evict and block added, lift removed), or null when refused.
-- [@ANCHOR: hams_net_ffi_deprecation_gossip_request] `gossip_request()`: the line to send a neighbour on tcp 5710.
+- [@ANCHOR: hams_net_ffi_deprecation_gossip_request] `gossip_request()`: the line to send a neighbour on UDP 8444.
 - [@ANCHOR: hams_net_ffi_deprecation_gossip_reply] `gossip_reply(request)`: the stored signed chain for a neighbour that is behind, else nothing.
 - [@ANCHOR: hams_net_ffi_deprecation_accept_gossip] `accept_gossip(reply)`: apply a neighbour's reply with the same checks as a document from hams.com.
 - [@ANCHOR: hams_net_ffi_wg_public_key] `wg_public_key(private_key)`: the WireGuard public key of a 32-byte private key.
@@ -146,7 +146,7 @@ It has no fields.
 | `crypto` | `ForeignCrypto` | The platform's crypto adapter, used to decode the base64 and verify each signature. |
 | `list` | `Mutex<CoreList>` | The core list behind a mutex, because the platform may call from several threads. |
 
-**Notes.** A `uniffi::Object`. Documents come from hams.com or a neighbour over tcp 5710; one that does not verify changes nothing.
+**Notes.** A `uniffi::Object`. Documents come from hams.com or a neighbour over UDP 8444; one that does not verify changes nothing.
 
 ### `WgReceived` [@ANCHOR: hams_net_ffi_wg_received_struct]
 
