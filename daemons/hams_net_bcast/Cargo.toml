@@ -12,6 +12,18 @@ p256 = { version = "0.14", default-features = false, features = ["ecdsa", "std",
 sha2 = "0.10"
 base64 = "0.22"
 zstd = "0.13"
+openssl = { version = "0.10", optional = true }
+
+[features]
+# The certificate store of the node daemon: chain and CRL checks with openssl. On by default so `cargo test` covers it; the relay
+# (which has no use for it) depends on this crate with default-features = false.
+default = ["x509"]
+x509 = ["dep:openssl"]
+
+[[bin]]
+name = "hams_node_linkstate"
+path = "src/bin/hams_node_linkstate.rs"
+required-features = ["x509"]
 
 [lints.rust]
 unsafe_code = "forbid"

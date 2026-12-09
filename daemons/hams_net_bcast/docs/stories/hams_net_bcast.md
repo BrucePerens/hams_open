@@ -196,3 +196,24 @@ The zstd command line (`--patch-from`) and the Rust `zstd` crate are tested agai
 - [@ANCHOR: hams_net_iproute_family] A prefix's family is the `ip` flag `-4` or `-6`.
 - [@ANCHOR: hams_net_iproute_install] `ip route replace PREFIX [via GW] dev DEV metric M proto 201`; an IPv4 prefix goes through the IPv6 gateway (`via inet6`); an unknown neighbour is an error.
 - [@ANCHOR: hams_net_iproute_remove] `ip route del PREFIX proto 201`.
+
+## Certificate store (`src/certs.rs`, feature `x509`, on by default; the relay turns it off)
+
+- [@ANCHOR: hams_net_certs_store] The store holds pinned roots, the revoked serials of the CRLs a root signed, the certificates on hand and the pinned relay issuer keys.
+- [@ANCHOR: hams_net_certs_unix] A certificate time is read as unix seconds, 0 before 1970.
+- [@ANCHOR: hams_net_certs_sec1] A certificate's P-256 key is read as 65 uncompressed SEC1 bytes, anything else is refused.
+- [@ANCHOR: hams_net_certs_callsign] The callsign is the one Subject attribute under the HAM-0008 OID.
+- [@ANCHOR: hams_net_certs_new] The store is built from PEM bundles; a CRL no root signed is ignored.
+- [@ANCHOR: hams_net_certs_trusted] A certificate counts when it chains to a root through the certificates on hand, ignoring dates (the envelope check dates it at `issued_at`), and neither it nor a certificate above it is revoked.
+- [@ANCHOR: hams_net_certs_signer] A `hams.com` channel is signed by a pinned issuer key named by its SPKI fingerprint; any other channel by a trusted certificate whose callsign is the channel's namespace.
+- [@ANCHOR: hams_net_certs_member_key] A member certificate named by its hex fingerprint gives its key and `notBefore` when trusted.
+
+## The node binary (`src/linkconf.rs`, `src/bin/hams_node_linkstate.rs`)
+
+- [@ANCHOR: hams_net_linkconf] The configuration names the callsign, the UDP bind, the hub list, roots, CRLs, certificates, issuer keys, the optional interest file, the metric and the neighbours.
+- [@ANCHOR: hams_net_linkconf_parse] A setting given twice, an unknown line, a missing required setting or no neighbour is refused, naming the line.
+- [@ANCHOR: hams_net_linkconf_issuer_keys] A relay issuer key is 130 hex digits on a line.
+- [@ANCHOR: hams_net_linkconf_interest] The interest file is one member /60 per line.
+- [@ANCHOR: hams_node_linkstate_main] The binary takes the configuration path and exits 1 with the error on failure.
+- [@ANCHOR: hams_node_linkstate_store] The certificate files are read into a store; a failed re-read keeps the old store.
+- [@ANCHOR: hams_node_linkstate_run] The binary starts from the package hub list, steps the daemon every 200 ms and re-reads certificates and interest every minute.
