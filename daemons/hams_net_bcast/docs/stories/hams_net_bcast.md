@@ -98,7 +98,7 @@ The zstd command line (`--patch-from`) and the Rust `zstd` crate are tested agai
 - [@ANCHOR: hams_net_routing_attach_covered] A hub may carry a member /60 only when the hub is in the hub list and hams.com granted the /60, or the hub's own block covers it and the hub's grant list holds it.
 - [@ANCHOR: hams_net_routing_grant_list_parse] A grant list starts with the format line `hamlink-grants 1`; each line is `grant <CALL> <member /60> <serial>`, and any other line refuses the whole list (a router keeps the last good one).
 - [@ANCHOR: hams_net_routing_grant_list_canonical] The canonical grant list is the format line and the sorted, de-duplicated lines, LF; a list with no grant is still a file.
-- [@ANCHOR: hams_net_routing_grant_add] A hub operator grants a /60 that lies inside the hub's own block and is not yet granted; it takes the next serial of the list.
+- [@ANCHOR: hams_net_routing_grant_add] A hub operator grants a /60 that lies inside the hub's own block and is not yet granted; it takes the next serial of the list, and is refused when the list already holds the largest serial.
 - [@ANCHOR: hams_net_routing_grant_remove] Removing a grant is revoking it: the next published list no longer holds the /60.
 - [@ANCHOR: hams_net_hub_grants_run] `hams_hub_grants FILE add --block PREFIX CALL PREFIX60 | remove PREFIX60 | list` edits the hub operator's canonical grant file; a bad file or a refused grant exits 2 and leaves the file as it was.
 - [@ANCHOR: hams_net_hub_grants_main] The tool prints what it did and exits 2 with a message on any error.
