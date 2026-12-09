@@ -388,3 +388,88 @@ fn a_never_before_seen_hub_certificate_in_the_message_chain_is_accepted_or_refus
     fresh.inherit(&store);
     assert!(fresh.member_key(&hex).is_some());
 }
+
+// Tests [@ANCHOR: hams_net_certs_new]
+// Tests [@ANCHOR: hams_net_certs_trusted]
+// Tests [@ANCHOR: hams_net_certs_signer]
+#[test]
+fn a_crl_signed_by_an_intermediate_on_hand_revokes_and_a_signer_chain_through_it_is_trusted() {
+    let s = scratch("intermediate");
+    let d = &s.0;
+    make_root(d, "root");
+    make_root(d, "ops");
+    // `ops` becomes an operating CA below the root (make_root made it self-signed)
+    run(
+        d,
+        &[
+            "req", "-new", "-key", "ops.key", "-subj", "/CN=ops", "-out", "ops.csr",
+        ],
+    );
+    std::fs::write(d.join("ext.cnf"), "basicConstraints=critical,CA:TRUE\n").unwrap();
+    run(
+        d,
+        &[
+            "x509",
+            "-req",
+            "-in",
+            "ops.csr",
+            "-CA",
+            "root.pem",
+            "-CAkey",
+            "root.key",
+            "-CAcreateserial",
+            "-days",
+            "30",
+            "-extfile",
+            "ext.cnf",
+            "-out",
+            "ops.pem",
+        ],
+    );
+    make_leaf(d, "ops", "hub", "K6BP");
+    make_leaf(d, "ops", "gone", "K6BP");
+    run(
+        d,
+        &[
+            "ca", "-config", "ops.cnf", "-cert", "ops.pem", "-keyfile", "ops.key", "-revoke",
+            "gone.pem",
+        ],
+    );
+    run(
+        d,
+        &[
+            "ca", "-config", "ops.cnf", "-cert", "ops.pem", "-keyfile", "ops.key", "-gencrl",
+            "-out", "crl.pem",
+        ],
+    );
+    let (root, crl, ops) = (read(d, "root.pem"), read(d, "crl.pem"), read(d, "ops.pem"));
+    let issuer = [pub65(&issuer_key())];
+    // the intermediate on hand: its CRL counts, and a signer certificate under it is trusted
+    let store = CertStore::new(&root, &crl, &ops, &issuer).unwrap();
+    let mut hub = signed(d, "hub", "K6BP");
+    let sg = store
+        .signer(&hub)
+        .expect("a signer under an intermediate on hand");
+    assert_eq!(verify_envelope(&hub, &sg, None), Ok(()));
+    let mut gone = signed(d, "gone", "K6BP");
+    gone.chain.push(der(d, "ops"));
+    assert!(
+        store.signer(&gone).is_none(),
+        "revoked by the intermediate's CRL"
+    );
+    // the intermediate not on hand: its CRL is not one a root signed, so it is ignored (nothing held counts as not revoked)
+    let bare = CertStore::new(&root, &crl, &[], &issuer).unwrap();
+    assert!(
+        bare.signer(&hub).is_none(),
+        "the intermediate is neither on hand nor presented"
+    );
+    hub.chain.push(der(d, "ops"));
+    assert!(
+        bare.signer(&hub).is_some(),
+        "presented intermediate, trusted"
+    );
+    assert!(
+        bare.signer(&gone).is_some(),
+        "an intermediate's CRL is ignored unless the intermediate is on hand"
+    );
+}
