@@ -129,7 +129,12 @@ impl RigHandle {
         self.close_transmit_gate();
         // The answer is not awaited: the radio is unkeyed by the actor either way, and a rig
         // without a PTT command has nothing to unkey.
-        drop(self.submit(Op::SetPtt(false), self.shared.default_timeout, Source::Api));
+        drop(self.submit(
+            Op::SetPtt(false),
+            self.shared.default_timeout,
+            Source::Api,
+            None,
+        ));
     }
 }
 

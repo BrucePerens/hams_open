@@ -69,7 +69,8 @@ pub fn error_code(error: &RigError) -> i32 {
         ErrorKind::Timeout => ETIMEOUT,
         ErrorKind::Rejected
         | ErrorKind::TransmitGateClosed
-        | ErrorKind::TransmitFrequencyUnknown => ERJCTED,
+        | ErrorKind::TransmitFrequencyUnknown
+        | ErrorKind::Superseded => ERJCTED,
         ErrorKind::Unsupported => ENAVAIL,
         ErrorKind::LinkDown | ErrorKind::Cancelled => EIO,
         ErrorKind::Malformed => EPROTO,

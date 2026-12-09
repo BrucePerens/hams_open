@@ -137,6 +137,22 @@ Reads the transmit state: true when the rig is transmitting. `freshness` follows
 
 Keys (`on` true) or unkeys (`on` false) the transmitter. Keying is refused with `TransmitGateClosed` unless the gate was opened with a permit, needs a known transmit frequency (`TransmitFrequencyUnknown` otherwise), and arms the transmit watchdog; the actor will unkey after `max_transmit` or a lapsed heartbeat. Unkeying is always allowed, goes through the emergency queue ahead of other commands, preempts a command waiting for a reply and is retried if it fails; an unkey that finally fails raises `Alarm::UnkeyFailed`. Returns `Ok(())` or the error.
 
+### `pub fn off_epoch(&self) -> u64` [@ANCHOR: radioctl:radioctl_core_handle_off_epoch]
+
+The off epoch: how many unkeys and stop-Morse commands have been requested of this rig. It is counted when the off is submitted, before it jumps the emergency queue, and when the actor unkeys on its own (fail closed, watchdog). A caller that means to transmit reads it before it waits on anything and passes it to `execute_if_epoch`, `set_ptt_on_if` or `send_cw_if`. No rig traffic; a plain atomic read.
+
+### `pub async fn execute_if_epoch(&self, op: Op, timeout: Duration, source: Source, epoch: u64) -> Reply` [@ANCHOR: radioctl:radioctl_core_handle_execute_if_epoch]
+
+Runs a transmit command only if no unkey or stop-Morse was requested since `epoch` was read from `off_epoch`. The check is made by the actor right before it writes, so a command that sat in the queue or waited on spacing behind an unkey is dropped with `ErrorKind::Superseded` and nothing is written. Otherwise it behaves as `execute_from` (same queue, gates and keying lock). A refused command never held the rig, so it is not a timeout and needs no unkey.
+
+### `pub async fn set_ptt_on_if(&self, epoch: u64) -> Result<(), RigError>` [@ANCHOR: radioctl:radioctl_core_handle_set_ptt_on_if]
+
+Keys the transmitter unless an off was requested since `epoch` (see `execute_if_epoch`), with the default deadline. `Superseded` means an unkey came after the caller's snapshot; the caller should treat it as a cancelled key, not retry it.
+
+### `pub async fn send_cw_if(&self, epoch: u64, text: &str) -> Result<(), RigError>` [@ANCHOR: radioctl:radioctl_core_handle_send_cw_if]
+
+Sends Morse text unless an off was requested since `epoch` (see `execute_if_epoch`), with the default deadline. A stop-Morse counts as an off.
+
 ### `pub async fn signal(&self, freshness: Freshness) -> Result<Cached<u16>, RigError>` [@ANCHOR: radioctl:radioctl_core_handle_signal]
 
 Reads the S-meter in the rig's raw units (a `u16`; the scale is the radio's own, so convert before showing it as S-units; the scale per rig is `unknown` here, check the rig's description). `freshness` selects cached, bounded-age or fresh. Returns the value and age; errors as for `execute`; `Malformed` for a wrong observation. Read-only, never transmits.

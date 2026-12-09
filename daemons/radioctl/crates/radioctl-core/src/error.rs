@@ -28,6 +28,9 @@ pub enum ErrorKind {
     Malformed,
     /// The rig's command queue is full.
     QueueFull,
+    /// A transmit command was refused because an unkey or stop-Morse was requested after the caller
+    /// took its off-epoch snapshot ([`crate::rig::RigHandle::off_epoch`]). Nothing was written.
+    Superseded,
 }
 
 // [@ANCHOR: radioctl_core_error_retry_hint]
@@ -69,6 +72,7 @@ impl RigError {
             ErrorKind::Rejected
             | ErrorKind::Unsupported
             | ErrorKind::TransmitGateClosed
+            | ErrorKind::Superseded
             | ErrorKind::Malformed => RetryHint::Never,
         };
         RigError {

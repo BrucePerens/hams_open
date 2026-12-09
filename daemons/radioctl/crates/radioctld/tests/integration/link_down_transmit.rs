@@ -110,3 +110,55 @@ async fn a_key_or_morse_with_the_link_down_is_refused_unclaimed_and_works_again_
     assert!(!control.state().ptt, "the departing owner unkeys the rig");
     assert_eq!(service.ptt_owner(), None);
 }
+
+// Tests [@ANCHOR: radioctld_service_set_if_epoch]
+// Tests [@ANCHOR: radioctld_service_key]
+// Tests [@ANCHOR: radioctld_service_unkey]
+// Tests [@ANCHOR: radioctl_core_handle_off_epoch]
+#[tokio::test(start_paused = true)]
+async fn an_unkey_from_another_client_beats_a_key_that_was_already_on_its_way() {
+    let (service, control, _status) = service();
+    let service = std::sync::Arc::new(service);
+    service
+        .rig()
+        .open_transmit_gate(TransmitPermit::new("test: virtual rig only"));
+    // Warm up so the transmit frequency is known, then leave the rig unkeyed.
+    service
+        .execute(1, &Command::SetPtt(1), None)
+        .await
+        .expect("warm-up key");
+    service
+        .execute(1, &Command::SetPtt(0), None)
+        .await
+        .expect("warm-up unkey");
+    control.set_reply_delay(Duration::from_secs(2));
+    // A slow read keeps the actor busy, so client 1's key waits in the normal queue.
+    let read = {
+        let service = service.clone();
+        tokio::spawn(async move {
+            service
+                .rig()
+                .execute_within(radioctl_core::op::Op::GetMode, Duration::from_secs(30))
+                .await
+        })
+    };
+    sleep(Duration::from_millis(10)).await;
+    // Client 1's key starts (it reads the off epoch first, then waits on the slow rig); client 2's
+    // unkey is requested before that key's command reaches the actor's queue.
+    let key = {
+        let service = service.clone();
+        tokio::spawn(async move { service.execute(1, &Command::SetPtt(1), None).await })
+    };
+    sleep(Duration::from_millis(10)).await;
+    let unkey = {
+        let service = service.clone();
+        tokio::spawn(async move { service.execute(2, &Command::SetPtt(0), None).await })
+    };
+    let _ = read.await;
+    let _ = unkey.await.expect("join");
+    let key = key.await.expect("join");
+    control.set_reply_delay(Duration::ZERO);
+    sleep(Duration::from_secs(10)).await;
+    assert!(!control.state().ptt, "the rig ends unkeyed: {key:?}");
+    assert_eq!(service.ptt_owner(), None, "and nobody owns it");
+}

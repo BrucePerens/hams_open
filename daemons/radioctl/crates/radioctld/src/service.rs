@@ -184,6 +184,17 @@ impl RigService {
             .map_err(|e| error_code(&e))
     }
 
+    // [@ANCHOR: radioctld_service_set_if_epoch]
+    /// A transmit command that the rig's actor refuses if an unkey was requested after `epoch` was
+    /// read, so a key that was queued or in flight cannot land after another client's unkey.
+    async fn set_if_epoch(&self, op: Op, epoch: u64) -> Result<Body, i32> {
+        self.rig
+            .execute_if_epoch(op, self.config.request_timeout, Source::Api, epoch)
+            .await
+            .map(|_| Body::Done)
+            .map_err(|e| error_code(&e))
+    }
+
     // [@ANCHOR: radioctld_service_read]
     /// A read: the cached value if fresh enough, else asks the rig.
     async fn read(&self, field: Field, op: Op) -> Result<Observation, i32> {
@@ -350,6 +361,7 @@ impl RigService {
     /// Keys the transmitter for `client` if the gate is open and no other client owns it. The
     /// claim is made before the rig is asked and given back if the rig refuses.
     async fn key(&self, client: ClientId) -> Result<Body, i32> {
+        let epoch = self.rig.off_epoch();
         self.check_transmit()?;
         let (claim, held_before) = {
             let mut owner = locked(&self.owner);
@@ -360,7 +372,7 @@ impl RigService {
             self.counters.ptt_conflicts.fetch_add(1, Ordering::Relaxed);
             return self.refuse(ERJCTED);
         }
-        let outcome = self.set(Op::SetPtt(true)).await;
+        let outcome = self.set_if_epoch(Op::SetPtt(true), epoch).await;
         // A claim the client already held stays: the rig may still be keyed from the earlier command.
         if outcome.is_err() && !held_before {
             locked(&self.owner).release(client);
@@ -383,6 +395,7 @@ impl RigService {
     /// puts RF on the air, so the sender claims the transmitter like a key does: the claim is
     /// given back if the rig refuses, and a sender that disconnects unkeys the rig.
     async fn send_morse(&self, client: ClientId, text: &str) -> Result<Body, i32> {
+        let epoch = self.rig.off_epoch();
         self.check_transmit()?;
         let (claim, held_before) = {
             let mut owner = locked(&self.owner);
@@ -393,7 +406,7 @@ impl RigService {
             self.counters.ptt_conflicts.fetch_add(1, Ordering::Relaxed);
             return self.refuse(ERJCTED);
         }
-        let outcome = self.set(Op::SendCw(text.to_string())).await;
+        let outcome = self.set_if_epoch(Op::SendCw(text.to_string()), epoch).await;
         // A claim the client already held stays: the rig may still be keyed from the earlier command.
         if outcome.is_err() && !held_before {
             locked(&self.owner).release(client);

@@ -2016,3 +2016,116 @@ async fn an_unkey_whose_write_fails_is_an_alarm_and_takes_the_link_down() {
     assert!(alarms.contains(&Alarm::LinkDown));
     assert!(alarms.contains(&Alarm::UnkeyFailed));
 }
+
+// Tests [@ANCHOR: radioctl_core_handle_off_epoch]
+// Tests [@ANCHOR: radioctl_core_handle_set_ptt_on_if]
+// Tests [@ANCHOR: radioctl_core_handle_send_cw_if]
+// Tests [@ANCHOR: radioctl_core_handle_execute_if_epoch]
+// Tests [@ANCHOR: radioctl_core_actor_check_epoch]
+// Tests [@ANCHOR: radioctl_core_handle_submit]
+/// The race the off epoch closes: a PTT-on sits in the normal queue behind a slow command, an
+/// unkey jumps the emergency queue and runs first, and the PTT-on then ran last and left the rig
+/// keyed. `plain` is the old behaviour (the control); the epoch form refuses the stale PTT-on.
+async fn queued_key_on_behind_an_unkey(guarded: bool) -> (bool, Option<ErrorKind>) {
+    let (rig, control) = civ(quiet(), Duration::ZERO);
+    rig.open_transmit_gate(permit());
+    // Warm up: the transmit frequency must be known before the rig will key.
+    rig.set_ptt(true).await.expect("warm-up key");
+    rig.set_ptt(false).await.expect("warm-up unkey");
+    control.set_reply_delay(Duration::from_secs(3));
+    let epoch = rig.off_epoch();
+    let read = {
+        let rig = rig.clone();
+        tokio::spawn(async move {
+            rig.execute_within(Op::GetFrequency(Vfo::A), Duration::from_secs(30))
+                .await
+        })
+    };
+    sleep(Duration::from_millis(10)).await;
+    let key = {
+        let rig = rig.clone();
+        tokio::spawn(async move {
+            let long = Duration::from_secs(30);
+            if guarded {
+                rig.execute_if_epoch(Op::SetPtt(true), long, Source::Api, epoch)
+                    .await
+            } else {
+                rig.execute_within(Op::SetPtt(true), long).await
+            }
+        })
+    };
+    sleep(Duration::from_millis(10)).await;
+    let unkey = {
+        let rig = rig.clone();
+        tokio::spawn(async move { rig.set_ptt(false).await })
+    };
+    let _ = read.await;
+    let _ = unkey.await;
+    let keyed = key.await.expect("join");
+    control.set_reply_delay(Duration::ZERO);
+    // Let anything still queued finish.
+    sleep(Duration::from_secs(10)).await;
+    (control.state().ptt, keyed.err().map(|e| e.kind))
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_queued_key_on_without_the_epoch_lands_after_the_unkey() {
+    let (ptt, err) = queued_key_on_behind_an_unkey(false).await;
+    assert_eq!(err, None, "key result");
+    assert!(
+        ptt,
+        "the control: the old path leaves the rig keyed behind the unkey"
+    );
+    assert_eq!(err, None);
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_queued_key_on_with_the_epoch_is_dropped_by_the_unkey_that_jumped_it() {
+    let (ptt, err) = queued_key_on_behind_an_unkey(true).await;
+    assert!(!ptt, "the PTT-on was never written");
+    assert_eq!(err, Some(ErrorKind::Superseded));
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_snapshot_older_than_an_unkey_is_refused_even_when_submitted_later() {
+    let (rig, control) = civ(quiet(), Duration::ZERO);
+    rig.open_transmit_gate(permit());
+    let epoch = rig.off_epoch();
+    rig.set_ptt(false).await.expect("unkey");
+    assert_eq!(rig.off_epoch(), epoch + 1);
+    let err = rig.set_ptt_on_if(epoch).await.expect_err("stale");
+    assert_eq!(err.kind, ErrorKind::Superseded);
+    assert!(!control.state().ptt);
+    // The same for Morse, and a stop-Morse is an off too.
+    let err = rig.send_cw_if(epoch, "CQ").await.expect_err("stale cw");
+    assert_eq!(err.kind, ErrorKind::Superseded);
+    assert!(control.state().cw_sent.is_empty());
+    // A fresh snapshot goes through.
+    let fresh = rig.off_epoch();
+    rig.set_ptt_on_if(fresh).await.expect("keyed");
+    assert!(control.state().ptt);
+    rig.execute(Op::StopCw).await.expect("stop");
+    assert_eq!(rig.off_epoch(), fresh + 1);
+    let err = rig
+        .send_cw_if(fresh, "CQ")
+        .await
+        .expect_err("stale after stop");
+    assert_eq!(err.kind, ErrorKind::Superseded);
+}
+
+#[tokio::test(start_paused = true)]
+async fn the_actors_own_fail_closed_unkey_is_an_off() {
+    let (rig, control) = civ(quiet(), Duration::ZERO);
+    rig.open_transmit_gate(permit());
+    rig.set_ptt(true).await.expect("warm-up key");
+    rig.set_ptt(false).await.expect("warm-up unkey");
+    // A transmit command that is never answered makes the actor unkey fail closed.
+    control.set_reply_delay(Duration::from_secs(60));
+    let epoch = rig.off_epoch();
+    let first = rig.set_ptt_on_if(epoch).await;
+    assert!(first.is_err());
+    control.set_reply_delay(Duration::ZERO);
+    assert!(rig.off_epoch() > epoch, "the fail-closed unkey counted");
+    let err = rig.set_ptt_on_if(epoch).await.expect_err("stale");
+    assert_eq!(err.kind, ErrorKind::Superseded);
+}
