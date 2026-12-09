@@ -172,6 +172,17 @@ class IrHttp(models.AbstractModel):
             return tools.urls.urljoin(canonical_domain, "/")
 
     @classmethod
+    def _is_multilang_url(cls, local_url, lang_url_codes=None):
+        """False for a URL with no ``/`` (a dot-segment path such as ``/%2e%2e`` joins to ``""``).
+
+        Odoo's ``http_routing`` does ``local_url.split("/")[1]`` unguarded; with two or more frontend languages every
+        ``url_for`` of such a path raised IndexError, a 500 on any route. Fixed here once for all callers.
+        """
+        if "/" not in (local_url or ""):
+            return False
+        return super()._is_multilang_url(local_url, lang_url_codes)
+
+    @classmethod
     def _url_for(cls, url_from, lang_code=None):
         # [@ANCHOR: hams_base:url_for_survives_dot_segments]
         # Verified by [@ANCHOR: hams_base:test_url_for_survives_dot_segments]
