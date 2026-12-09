@@ -143,6 +143,8 @@ class ResUsers(models.Model):
                                     html.escape(new_email or ''),
                                 ),
                                 'email_to': old_email,
+                                # Counted in ham_base's separate security-mail pool, not the shared hourly cap.
+                                'headers': repr({'X-Hams-Security-Mail': '1'}),
                                 'email_from': self.env.company.catchall_formatted or self.env.company.email_formatted or 'admin@hams.com',
                             }
                             # The mail service account holds the mail.mail create ACL (the facility account does not)
