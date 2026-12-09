@@ -31,6 +31,7 @@ endef
 
 define Package/hams-node-ssh-none/install
 	$(INSTALL_DIR) $(1)/etc/init.d $(1)/etc/config
+	$(INSTALL_DATA) ./files/etc/hams_node_ssh_none.banner $(1)/etc/
 	$(INSTALL_BIN) ./files/etc/init.d/hams-node-ssh-none $(1)/etc/init.d/
 	$(INSTALL_CONF) ./files/etc/config/hams_node_ssh_none $(1)/etc/config/
 endef

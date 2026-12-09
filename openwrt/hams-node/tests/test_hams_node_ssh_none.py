@@ -84,6 +84,14 @@ class InitTests(Base):
         self.assertEqual(command[command.index("-r") + 1], str(self.root / "state" / "host_key"))
         self.assertIn("procd_set_param respawn", self.log())
 
+    def test_the_daemon_sends_the_clear_text_login_banner(self):
+        self.run_fn("start_service")
+        command = self.command()
+        banner = NODE / "files" / "etc" / "hams_node_ssh_none.banner"
+        self.assertEqual(command[command.index("-b") + 1], "/etc/hams_node_ssh_none.banner")
+        self.assertIn("NOTHING in this session is encrypted", banner.read_text())
+        self.assertIn("$(1)/etc/", (NODE / "pkg" / "hams-node-ssh-none.mk").read_text())
+
     def test_the_daemon_identifies_with_the_configured_call(self):
         self.run_fn("start_service", **{"hams_node_ssh_none.main.call": "K6CLUB"})
         self.assertIn("procd_set_param env HAMS_SSH_CALL=K6CLUB", self.log())

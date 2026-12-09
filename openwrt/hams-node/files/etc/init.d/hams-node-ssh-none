@@ -87,8 +87,8 @@ start_service() {
 	open_port "$port"
 	for a in $addrs; do args="$args -p $a:$port"; done
 	procd_open_instance
-	# -s -w: no password, no root login; -F -E: foreground, log to stderr (procd logs it); forwarding is compiled out
-	procd_set_param command /usr/sbin/hams-dropbear -F -E -s -w -r "$STATE/host_key" $args
+	# -b: the login banner (nothing is encrypted); -s -w: no password, no root login; -F -E: foreground, log to stderr (procd logs it); forwarding is compiled out
+	procd_set_param command /usr/sbin/hams-dropbear -F -E -s -w -r "$STATE/host_key" -b "${HAMS_SSH_BANNER:-/etc/hams_node_ssh_none.banner}" $args
 	procd_set_param env HAMS_SSH_CALL="$call"
 	procd_set_param respawn
 	procd_close_instance
