@@ -46,6 +46,7 @@ pub fn hub_grants_channel(callsign: &str) -> ChannelId {
     channel_id(callsign, "hamlink-grants")
 }
 
+// [@ANCHOR: hams_net_flood_followed]
 /// Every channel a router follows for these hubs: the two hams.com lists, and per hub its routing and grant channels.
 fn followed(hubs: &[&str]) -> HashSet<ChannelId> {
     let mut v: HashSet<ChannelId> = [hub_list_channel(), member_grants_channel()].into();

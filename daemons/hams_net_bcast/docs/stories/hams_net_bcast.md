@@ -147,6 +147,7 @@ The zstd command line (`--patch-from`) and the Rust `zstd` crate are tested agai
 - [@ANCHOR: hams_net_lsdb_hub_calls] The callsigns of the hub list in force.
 - [@ANCHOR: hams_net_flood_hub_list_channel] The hub list channel is `(hams.com, "hamlink-hubs")`.
 - [@ANCHOR: hams_net_flood_member_grants_channel] The member-grant channel is `(hams.com, "hamlink-grants")`.
+- [@ANCHOR: hams_net_flood_followed] A router follows the two hams.com lists and each listed hub's routing and grant channels.
 - [@ANCHOR: hams_net_flood_hub_grants_channel] A hub's own grant channel is `(callsign, "hamlink-grants")`; the two hams.com lists and every listed hub's routing and grant channels are followed, and only routing files age out.
 
 ## Router: flood node, database and route install joined (`src/router.rs`)

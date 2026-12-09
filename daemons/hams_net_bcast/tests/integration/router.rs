@@ -190,6 +190,7 @@ fn three_hubs_converge_and_a_failed_link_reroutes_within_one_flood() {
 // Tests [@ANCHOR: hams_net_router_set_interest]
 // Tests [@ANCHOR: hams_net_router_set_deprecated]
 // Tests [@ANCHOR: hams_net_router_errors]
+// Tests [@ANCHOR: hams_net_flood_followed]
 // Tests [@ANCHOR: hams_net_flood_hub_list_channel]
 // Tests [@ANCHOR: hams_net_flood_member_grants_channel]
 // Tests [@ANCHOR: hams_net_flood_hub_grants_channel]
