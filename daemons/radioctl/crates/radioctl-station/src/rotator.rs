@@ -21,6 +21,7 @@ use crate::error::{StationError, StationErrorKind};
 use radioctl_core::serial::LinkStatus;
 use radioctl_core::transport::Transport;
 use serde::Deserialize;
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::Arc;
 use std::time::Duration;
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
@@ -888,6 +889,9 @@ impl RotatorEngine for DcuEngine {
 pub struct Rotator {
     engine: Box<dyn RotatorEngine>,
     io: Mutex<Box<dyn Transport>>,
+    /// Counts Stops. [`Rotator::stop`] bumps it before it waits for `io`; a move carries the count its caller read and is refused inside `io`
+    /// if the count has moved, so no move goes out after a Stop that was asked for first.
+    stops: AtomicU64,
     link: Option<watch::Receiver<LinkStatus>>,
 }
 
@@ -903,6 +907,7 @@ impl Rotator {
         Rotator {
             engine,
             io: Mutex::new(Box::new(transport)),
+            stops: AtomicU64::new(0),
             link,
         }
     }
@@ -913,11 +918,26 @@ impl Rotator {
         self.engine.description()
     }
 
+    // [@ANCHOR: radioctl_station_rotator_stop_epoch]
+    /// The number of Stops asked for so far. Read it when a move is first wanted and hand it to
+    /// [`Rotator::set_position_at`] or [`Rotator::park_at`].
+    pub fn stop_epoch(&self) -> u64 {
+        self.stops.load(Ordering::SeqCst)
+    }
+
     // [@ANCHOR: radioctl_station_rotator_set_position]
     /// Moves to a position inside the travel. Returns when the rotator has accepted the command,
-    /// not when it arrives (see [`Rotator::wait_for`]).
+    /// not when it arrives (see [`Rotator::wait_for`]). A Stop asked for after this call began
+    /// refuses it.
     pub async fn set_position(&self, az: f32, el: f32) -> Result<(), StationError> {
-        self.transact(RotOp::SetPosition { az, el })
+        self.set_position_at(az, el, self.stop_epoch()).await
+    }
+
+    // [@ANCHOR: radioctl_station_rotator_set_position_at]
+    /// [`Rotator::set_position`] for a caller that decided on the move earlier, at stop epoch `epoch`: refused,
+    /// with nothing written, if a Stop has been asked for since.
+    pub async fn set_position_at(&self, az: f32, el: f32, epoch: u64) -> Result<(), StationError> {
+        self.transact(RotOp::SetPosition { az, el }, Some(epoch))
             .await
             .map(|_| ())
     }
@@ -925,7 +945,7 @@ impl Rotator {
     // [@ANCHOR: radioctl_station_rotator_position]
     /// Reads the position.
     pub async fn position(&self) -> Result<(f32, f32), StationError> {
-        match self.transact(RotOp::GetPosition).await? {
+        match self.transact(RotOp::GetPosition, None).await? {
             RotReply::Position { az, el } => Ok((az, el)),
             RotReply::Done => Err(rot_err(
                 StationErrorKind::Driver,
@@ -938,13 +958,20 @@ impl Rotator {
     /// Stops the rotator. No interlock applies; only a dead link or a rotator that does not
     /// answer can make it fail.
     pub async fn stop(&self) -> Result<(), StationError> {
-        self.transact(RotOp::Stop).await.map(|_| ())
+        self.stops.fetch_add(1, Ordering::SeqCst);
+        self.transact(RotOp::Stop, None).await.map(|_| ())
     }
 
     // [@ANCHOR: radioctl_station_rotator_park]
     /// Goes to the park position, if the description has one.
     pub async fn park(&self) -> Result<(), StationError> {
-        self.transact(RotOp::Park).await.map(|_| ())
+        self.park_at(self.stop_epoch()).await
+    }
+
+    // [@ANCHOR: radioctl_station_rotator_park_at]
+    /// [`Rotator::park`] at stop epoch `epoch` (see [`Rotator::set_position_at`]).
+    pub async fn park_at(&self, epoch: u64) -> Result<(), StationError> {
+        self.transact(RotOp::Park, Some(epoch)).await.map(|_| ())
     }
 
     // [@ANCHOR: radioctl_station_rotator_wait_for]
@@ -991,9 +1018,10 @@ impl Rotator {
     }
 
     // [@ANCHOR: radioctl_station_rotator_transact]
-    /// One command and its reply, bounded by the description's reply timeout. Stale bytes are
+    /// One command and its reply, bounded by the description's reply timeout. A command with an `epoch` is refused, before anything is written,
+    /// if a Stop has been asked for since that epoch was read; the check is made holding `io`, the port itself. Stale bytes are
     /// drained first, and after a failure, so a late reply cannot be taken for the next one.
-    async fn transact(&self, op: RotOp) -> Result<RotReply, StationError> {
+    async fn transact(&self, op: RotOp, epoch: Option<u64>) -> Result<RotReply, StationError> {
         let encoded = self.engine.encode(&op)?;
         if !self.link_ok() {
             return Err(rot_err(
@@ -1008,6 +1036,12 @@ impl Rotator {
                 "the rotator is busy with another command",
             )
         })?;
+        if epoch.is_some_and(|e| e != self.stop_epoch()) {
+            return Err(rot_err(
+                StationErrorKind::Refused,
+                "A Stop came in before this move could be sent, so it was not sent",
+            ));
+        }
         drain(&mut io).await;
         let result = timeout(limit, async {
             io.write_all(&encoded.bytes).await.map_err(|e| {

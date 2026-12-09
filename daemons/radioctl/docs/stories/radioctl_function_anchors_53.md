@@ -86,6 +86,18 @@ Builds a `Rotator` that drives `engine` over `transport`. The engine is owned; t
 
 Returns a borrow of the description of the rotator's engine: id, travel, protocol, reply timeout and so on. No other arguments, no I/O, no lock taken, cannot fail, and the borrow lives as long as the rotator itself, so callers read it freely.
 
+### `pub fn stop_epoch(&self) -> u64` [@ANCHOR: radioctl:radioctl_station_rotator_stop_epoch]
+
+The number of Stops asked for so far (`Rotator::stop` bumps it before it waits for the port). Read it when a move is first wanted and hand it to `set_position_at` or `park_at`. No I/O, cannot fail.
+
+### `pub async fn set_position_at(&self, az: f32, el: f32, epoch: u64) -> Result<(), StationError>` [@ANCHOR: radioctl:radioctl_station_rotator_set_position_at]
+
+`set_position` for a caller that decided on the move earlier, when the stop epoch was `epoch`. Inside the port lock, before anything is written, the move is refused (`Refused`, nothing sent) if a Stop has been asked for since. `set_position` is this with the epoch read at its own entry, so a Stop asked for while it waits for the port also refuses it.
+
+### `pub async fn park_at(&self, epoch: u64) -> Result<(), StationError>` [@ANCHOR: radioctl:radioctl_station_rotator_park_at]
+
+`park` at a stop epoch the caller read earlier; refused at the port, as `set_position_at`, if a Stop has been asked for since.
+
 ### `pub async fn set_position(&self, az: f32, el: f32) -> Result<(), StationError>` [@ANCHOR: radioctl:radioctl_station_rotator_set_position]
 
 Commands the rotator to azimuth `az` and elevation `el`, in degrees, by sending a set-position command and waiting for its reply when the protocol has one. It returns when the rotator has accepted the command, not when it has arrived; `wait_for` waits for arrival. Errors: `Refused` if the position is outside the travel (never clamped; elevation is ignored for an azimuth-only rotator), `Driver` for a down link, a write or read failure, or an error status from the rotator, `Timeout` if it is busy with another command or does not answer within the reply timeout. Async; serial or network I/O under the transport mutex. Setting the same position again is harmless.
