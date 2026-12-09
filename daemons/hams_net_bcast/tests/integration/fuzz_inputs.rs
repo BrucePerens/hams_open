@@ -56,6 +56,51 @@ proptest! {
         }
     }
 
+    // Tests [@ANCHOR: hams_net_bcast_decode]
+    #[test]
+    fn decode_survives_any_chain_tail_and_keeps_the_caps(tail in proptest::collection::vec(any::<u8>(), 0..6000)) {
+        let mut wire = encode(&sample_message(b"p".to_vec(), vec![1, 2]));
+        wire.extend_from_slice(&tail);
+        if let Some(m) = decode(&wire) {
+            prop_assert!(!m.chain.is_empty() || tail.is_empty());
+            prop_assert!(m.chain.len() <= MAX_CHAIN);
+            prop_assert!(m.chain.iter().map(Vec::len).sum::<usize>() <= MAX_CHAIN_BYTES);
+            prop_assert!(m.chain.iter().all(|c| !c.is_empty()));
+            prop_assert_eq!(encode(&m), wire);
+        }
+    }
+
+    // Tests [@ANCHOR: hams_net_bcast_decode]
+    // Tests [@ANCHOR: hams_net_bcast_signer_certificate]
+    #[test]
+    fn a_chain_round_trips_truncates_to_nothing_and_only_the_matching_first_certificate_counts(
+        chain in proptest::collection::vec(proptest::collection::vec(any::<u8>(), 1..200), 1..=MAX_CHAIN),
+        other in proptest::collection::vec(any::<u8>(), 1..200),
+    ) {
+        let mut m = sample_message(Vec::new(), vec![1]);
+        m.chain = chain.clone();
+        m.cert_fingerprint = sha256(&chain[0]);
+        let wire = encode(&m);
+        let base = encode(&sample_message(Vec::new(), vec![1])).len();
+        prop_assert_eq!(decode(&wire), Some(m.clone()));
+        prop_assert_eq!(signer_certificate(&m), Some(chain[0].as_slice()));
+        for n in base + 1..wire.len() {
+            prop_assert!(decode(&wire[..n]).is_none());
+        }
+        // a first certificate that is not the signer's (or a signer sent later in the chain) is never returned
+        if other != chain[0] {
+            let mut wrong = m.clone();
+            wrong.chain[0] = other.clone();
+            prop_assert!(signer_certificate(&wrong).is_none());
+            let mut later = m.clone();
+            later.chain.insert(0, other.clone());
+            prop_assert!(signer_certificate(&later).is_none());
+        }
+        // a message with no chain presents nothing
+        m.chain.clear();
+        prop_assert!(signer_certificate(&m).is_none());
+    }
+
     #[test]
     fn decode_refuses_a_huge_declared_payload(tail in proptest::collection::vec(any::<u8>(), 0..64)) {
         let mut wire = encode(&sample_message(Vec::new(), Vec::new()));
