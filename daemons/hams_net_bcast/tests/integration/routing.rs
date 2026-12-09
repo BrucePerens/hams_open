@@ -97,7 +97,7 @@ fn a_link_counts_only_when_both_ends_list_each_other() {
     assert!(!two_way("K6BP", &a, "W1AW", &c));
 }
 
-const HUBS: &str = "gateway W1AW 2001:db8:ab10::/48 2001:db8:ab01:0:0:5::/96 2001:db8:ab01:0:0:2::/96\ngateway W2XX 2001:db8:ab11::/48\nhub K6BP 2001:db8:ab00:4000::/56\nhub N0CALL 2001:db8:ab00:5000::/52\n";
+const HUBS: &str = "hamlink-hubs 1\ngateway W1AW 2001:db8:ab10::/48 2001:db8:ab01:0:0:5::/96 2001:db8:ab01:0:0:2::/96\ngateway W2XX 2001:db8:ab11::/48\nhub K6BP 2001:db8:ab00:4000::/56\nhub N0CALL 2001:db8:ab00:5000::/52\n";
 
 // Tests [@ANCHOR: hams_net_routing_hub_list_parse]
 // Tests [@ANCHOR: hams_net_routing_hub_list_canonical]
@@ -108,26 +108,29 @@ fn a_hub_list_round_trips_and_keeps_the_canonical_bytes() {
     assert_eq!(l.hubs.len(), 2);
     assert_eq!(l.gateways.len(), 2);
     let out = String::from_utf8(canonical_hub_list(&l)).unwrap();
-    // the two /96s sort; gateways come before hubs as the lines sort
-    assert!(out.starts_with(
-        "gateway W1AW 2001:db8:ab10::/48 2001:db8:ab01::2:0:0/96 2001:db8:ab01::5:0:0/96\n"
-    ));
     // the same bytes as the hams_com test `test_the_hub_list_text_is_canonical_and_a_change_is_a_small_delta`
     assert_eq!(
         out,
-        "gateway W1AW 2001:db8:ab10::/48 2001:db8:ab01::2:0:0/96 2001:db8:ab01::5:0:0/96\ngateway W2XX 2001:db8:ab11::/48\nhub K6BP 2001:db8:ab00:4000::/56\nhub N0CALL 2001:db8:ab00:5000::/52\n"
+        "hamlink-hubs 1\ngateway W1AW 2001:db8:ab10::/48 2001:db8:ab01::2:0:0/96 2001:db8:ab01::5:0:0/96\ngateway W2XX 2001:db8:ab11::/48\nhub K6BP 2001:db8:ab00:4000::/56\nhub N0CALL 2001:db8:ab00:5000::/52\n"
     );
     assert_eq!(parse_hub_list(out.as_bytes()).unwrap(), l);
     assert_eq!(
         canonical_hub_list(&parse_hub_list(out.as_bytes()).unwrap()),
         out.as_bytes()
     );
+    // no hub left is still a file
+    let empty = canonical_hub_list(&HubList::default());
+    assert_eq!(empty, b"hamlink-hubs 1\n");
+    assert_eq!(parse_hub_list(&empty).unwrap(), HubList::default());
     for bad in [
-        "hub K6BP 2001:db8:ab00:4000::/60\n",
-        "hub K6BP 10.0.0.0/8\n",
-        "gateway W1AW 2001:db8:ab10::/56\n",
-        "gateway W1AW 2001:db8:ab10::/48 2001:db8:ab01::/64\n",
-        "link K6BP rf 10\n",
+        "",
+        "hub K6BP 2001:db8:ab00:4000::/56\n",
+        "hamlink-hubs 2\nhub K6BP 2001:db8:ab00:4000::/56\n",
+        "hamlink-hubs 1\nhub K6BP 2001:db8:ab00:4000::/60\n",
+        "hamlink-hubs 1\nhub K6BP 10.0.0.0/8\n",
+        "hamlink-hubs 1\ngateway W1AW 2001:db8:ab10::/56\n",
+        "hamlink-hubs 1\ngateway W1AW 2001:db8:ab10::/48 2001:db8:ab01::/64\n",
+        "hamlink-hubs 1\nlink K6BP rf 10\n",
     ] {
         assert!(parse_hub_list(bad.as_bytes()).is_err(), "accepted {bad:?}");
     }

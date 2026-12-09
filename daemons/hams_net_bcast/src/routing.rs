@@ -248,6 +248,9 @@ pub fn two_way(a_call: &str, a: &RoutingFile, b_call: &str, b: &RoutingFile) -> 
     a.links.iter().any(|(c, _, _)| c == b_call) && b.links.iter().any(|(c, _, _)| c == a_call)
 }
 
+/// The first line of a hub list.
+pub const HUB_LIST_HEADER: &str = "hamlink-hubs 1";
+
 // [@ANCHOR: hams_net_routing_hub_list]
 /// The `hams.com/hamlink-hubs` file: who may announce which block.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -259,10 +262,18 @@ pub struct HubList {
 }
 
 // [@ANCHOR: hams_net_routing_hub_list_parse]
-/// Read a hub list; a bad line refuses the whole list (a router keeps the last good one).
+/// Read a hub list; a bad line refuses the whole list (a router keeps the last good one). The first line is the format line
+/// [`HUB_LIST_HEADER`], so a list with no hub left is still a file.
 pub fn parse_hub_list(bytes: &[u8]) -> Result<HubList, ParseError> {
     let mut l = HubList::default();
-    for (n, line) in lines(bytes)? {
+    let all = lines(bytes)?;
+    if all.first().map(|(_, h)| *h) != Some(HUB_LIST_HEADER) {
+        return Err(ParseError {
+            line: 1,
+            reason: "first line is not the hub list format line",
+        });
+    }
+    for (n, line) in all.into_iter().skip(1) {
         let bad = |reason| ParseError { line: n, reason };
         let t: Vec<&str> = line.split(' ').collect();
         match t.as_slice() {
@@ -295,7 +306,7 @@ pub fn parse_hub_list(bytes: &[u8]) -> Result<HubList, ParseError> {
 }
 
 // [@ANCHOR: hams_net_routing_hub_list_canonical]
-/// The canonical hub list: sorted lines, LF.
+/// The canonical hub list: the format line, then the sorted lines, LF.
 pub fn canonical_hub_list(l: &HubList) -> Vec<u8> {
     let mut v = Vec::new();
     for (c, p) in &l.hubs {
@@ -308,7 +319,9 @@ pub fn canonical_hub_list(l: &HubList) -> Vec<u8> {
         }
         v.push(s);
     }
-    join_sorted(v)
+    let mut out = format!("{HUB_LIST_HEADER}\n").into_bytes();
+    out.extend(join_sorted(v));
+    out
 }
 
 // [@ANCHOR: hams_net_routing_grants]
