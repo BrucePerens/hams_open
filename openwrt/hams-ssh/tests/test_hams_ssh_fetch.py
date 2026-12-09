@@ -3,6 +3,7 @@
 
 import hashlib
 import pathlib
+import random
 import struct
 import subprocess
 import sys
@@ -119,6 +120,64 @@ class Fetch(unittest.TestCase):
         (self.server / "ssh-certs_K6BP.pem").unlink()
         self.fetch("K6BP")
         self.assertEqual(sorted(p.name for p in self.cache.iterdir()), ["K6BP.1.pem"])
+
+    def test_a_slash_callsign_is_fetched_and_cached_under_an_underscore_name(self):
+        portable, _ = self.ca.issue("portable", callsign="K6BP/7")
+        (self.server / "ssh-certs_K6BP_7.pem").write_bytes(portable.read_bytes())
+        done = self.fetch("K6BP/7", "K6BP//7", "../K6BP", "K6BP/7/8/9")
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertEqual(sorted(p.name for p in self.cache.iterdir()), ["K6BP_7.1.pem"])
+
+    def test_fuzzed_responses_never_change_the_cache(self):
+        """Random truncations, byte flips, wrong types and oversized bodies for every file keep the last good cache, nothing vanishes and nothing becomes empty."""
+        rng = random.Random(4113)
+        self.fetch("http://www.ham/node.pem", "K6BP")
+        originals = {f.name: f.read_bytes() for f in self.server.iterdir()}
+        bodies = [b"", b"\0" * 64, b"-----BEGIN CERTIFICATE-----\n", b"-----BEGIN X509 CRL-----\nAAAA\n-----END X509 CRL-----\n", b"x" * 1_000_000]
+        for _ in range(12):
+            good = self.snapshot()
+            for name, data in originals.items():
+                mode = rng.randrange(4)
+                if mode == 0:
+                    body = data[: rng.randrange(len(data))]
+                elif mode == 1:
+                    b = bytearray(data)
+                    for _ in range(rng.randrange(1, 8)):
+                        b[rng.randrange(len(b))] ^= 1 << rng.randrange(8)
+                    body = bytes(b)
+                elif mode == 2:
+                    body = rng.choice(bodies)
+                else:
+                    body = bytes(rng.randrange(256) for _ in range(rng.randrange(1, 400)))
+                (self.server / name).write_bytes(body)
+            done = self.fetch("http://www.ham/node.pem", "K6BP")
+            self.assertEqual(done.returncode, 0, done.stderr)
+            now = self.snapshot()
+            self.assertEqual(set(now), set(good))
+            for fname, body in now.items():
+                self.assertTrue(body, fname)
+
+    def test_head_with_a_huge_or_short_version_keeps_the_last_crl(self):
+        self.fetch()
+        good = self.snapshot()
+        name = "crl-identity"
+        for seq in (2**64 - 1, 2**63, 0):
+            (self.server / f"bcast_{channel_id(name)}_head").write_bytes(head(name, seq))
+            done = self.fetch()
+            self.assertEqual((done.returncode, self.snapshot()), (0, good))
+        (self.server / f"bcast_{channel_id(name)}_head").write_bytes(head(name, 7)[:-30])
+        self.fetch()
+        self.assertEqual(self.snapshot(), good)
+
+    def test_http_errors_with_a_body_keep_the_last_good_cache(self):
+        """A 404 or 500 page that a fetcher writes to the output file (HTML, JSON, a PEM-looking error) is not a certificate or a CRL."""
+        self.fetch("http://www.ham/node.pem", "K6BP")
+        good = self.snapshot()
+        for body in ("<html>404 Not Found</html>", '{"error": "not found"}', "-----BEGIN CERTIFICATE-----\nnot base64\n-----END CERTIFICATE-----\n"):
+            for f in self.server.iterdir():
+                f.write_text(body)
+            self.fetch("http://www.ham/node.pem", "K6BP")
+            self.assertEqual(self.snapshot(), good)
 
 
 if __name__ == "__main__":
