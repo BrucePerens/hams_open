@@ -1,0 +1,1 @@
+hams.com unencrypted ssh: NOTHING in this session is encrypted. Everything you type or print (passwords, sudo, keys, tokens, the output of cat) goes out over the air in clear text, and anyone can read it.
