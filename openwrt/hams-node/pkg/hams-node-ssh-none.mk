@@ -9,8 +9,8 @@ define Package/hams-node-ssh-none
 endef
 
 define Package/hams-node-ssh-none/description
-  Runs hams-dropbear (none cipher, public-key login only, one local account per callsign) on TCP 2022 of the RF interfaces' addresses. The login keys come
-  from the cached hams.com certificates (hams-ssh-certs), rebuilt daily. Separate from the stock dropbear, which stays the administration login.
+  Runs hams-dropbear (none cipher, public-key login only, one local account per callsign) on TCP 2022 of the RF interfaces' addresses. Each client presents its hams.com certificate
+  when it connects (hams-ssh-certs checks it against the roots and CRL, fetched daily); nothing is published or cached per member. Separate from the stock dropbear, which stays the administration login.
 endef
 
 define Package/hams-node-ssh-none/conffiles

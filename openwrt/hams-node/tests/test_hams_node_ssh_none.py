@@ -60,7 +60,7 @@ class InitTests(Base):
     def run_fn(self, fn, **over):
         cfg = {"hams_node_ssh_none.main.enabled": "1", "hams_node_ssh_none.main.port": "2022", "hams_node_ssh_none.main.node_key": str(self.root / "node.key"),
                "hams_node_ssh_none.main.anchors": "/a.pem", "hams_node_ssh_none.main.intermediates": "/i.pem", "hams_node_ssh_none.main.crl": "/c.pem",
-               "hams_node_ssh_none.main.certs": "/certs", "hams_node_ssh_none.main.call": "W1AW", "hams_node_fw.main.rf_iface": "rf0"}
+               "hams_node_ssh_none.main.node_cert": "/node.pem", "hams_node_ssh_none.main.call": "W1AW", "hams_node_fw.main.rf_iface": "rf0"}
         cfg.update(over)
         (self.root / "uci").write_text("".join("%s=%s\n" % kv for kv in cfg.items() if kv[1] is not None))
         if "nokey" not in over and not (self.root / "node.key").exists():
@@ -94,29 +94,28 @@ class InitTests(Base):
 
     def test_the_daemon_identifies_with_the_configured_call(self):
         self.run_fn("start_service", **{"hams_node_ssh_none.main.call": "K6CLUB"})
-        self.assertIn("procd_set_param env HAMS_SSH_CALL=K6CLUB", self.log())
+        self.assertTrue(any(e.startswith("procd_set_param env HAMS_SSH_CALL=K6CLUB ") for e in self.log()), self.log())
 
     def test_without_a_configured_call_the_node_certificate_call_is_used_and_no_call_means_no_start(self):
         cert, _ = throwaway_ca.ThrowawayCA(self.root / "ca").issue("node", callsign="N0ABC", eku="serverAuth")
         self.run_fn("start_service", **{"hams_node_ssh_none.main.call": None, "hams_node_ssh_none.main.node_cert": str(cert)})
-        self.assertIn("procd_set_param env HAMS_SSH_CALL=N0ABC", self.log())
+        self.assertTrue(any(e.startswith("procd_set_param env HAMS_SSH_CALL=N0ABC ") for e in self.log()), self.log())
         result = self.run_fn("start_service", **{"hams_node_ssh_none.main.call": None, "hams_node_ssh_none.main.node_cert": "/missing"})
         self.assertNotIn("procd_open_instance", self.log())
         self.assertIn("no call sign", result.stderr)
 
-    def test_logins_are_built_from_the_cache_before_the_daemon_starts(self):
+    def test_the_server_presents_its_certificate_and_checks_each_clients_with_the_roots_and_crl(self):
+        """No certificate is fetched or cached: the daemon gets the checker and the files it needs in its environment."""
         self.run_fn("start_service")
-        log = self.log()
-        certs = [i for i, entry in enumerate(log) if entry.startswith("hams-ssh-certs")]
-        self.assertEqual(len(certs), 1)
-        self.assertEqual(log[certs[0]], "hams-ssh-certs -a /a.pem -i /i.pem -r /c.pem -c /certs -u /usr/libexec/hams-ssh-adduser server")
-        self.assertLess(certs[0], log.index("procd_open_instance"))
+        (env,) = [entry for entry in self.log() if entry.startswith("procd_set_param env ")]
+        for part in ("HAMS_SSH_CERT_FILE=/node.pem", "HAMS_SSH_CERT_CHECK=/usr/sbin/hams-ssh-certs", "HAMS_SSH_ANCHORS=/a.pem", "HAMS_SSH_INTERMEDIATES=/i.pem",
+                     "HAMS_SSH_CRL=/c.pem", "HAMS_SSH_ADDUSER=/usr/libexec/hams-ssh-adduser"):
+            self.assertIn(part, env)
+        self.assertFalse(any(entry.startswith("hams-ssh-certs") for entry in self.log()), "the check runs per connection, not at start")
 
-    def test_the_cache_is_fetched_before_the_logins_are_built(self):
+    def test_refresh_fetches_only_the_roots_intermediates_and_crl(self):
         self.run_fn("refresh", **{"hams_node_ssh_none.main.ca_bundle": "/ca.pem", "hams_node_ssh_none.main.url": "http://www.ham", "hams_node_ssh_none.main.cert_url": "http://www.ham/a.pem"})
-        fetch, certs = self.log()
-        self.assertEqual(fetch, "hams-ssh-fetch -u http://www.ham -m /ca.pem -a /a.pem -i /i.pem -r /c.pem -c /certs http://www.ham/a.pem")
-        self.assertTrue(certs.startswith("hams-ssh-certs "))
+        self.assertEqual(self.log(), ["hams-ssh-fetch -u http://www.ham -m /ca.pem -a /a.pem -i /i.pem -r /c.pem"])
 
     def test_the_host_key_is_the_node_certificate_key_converted_once(self):
         self.run_fn("start_service")
@@ -143,7 +142,6 @@ class InitTests(Base):
         for over in ({"hams_node_ssh_none.main.enabled": "0"}, {"hams_node_fw.main.rf_iface": "eth9"}, {"nokey": 1, "hams_node_ssh_none.main.node_key": "/missing"}):
             result = self.run_fn("start_service", **over)
             self.assertNotIn("procd_open_instance", self.log(), over)
-            self.assertFalse(any(entry.startswith("hams-ssh-certs") for entry in self.log()), over)
             self.assertIn(result.returncode, (0, 1))
 
     def test_reload_trigger_is_the_config(self):
@@ -188,18 +186,28 @@ class ClientWrapper(Base):
         self.run_wrapper("w1aw@node.ham")
         self.assertEqual(self.log(), ["call=K6BP"])
 
-    def test_connect_uses_the_cert_key_port_2022_batch_mode_and_its_own_known_hosts_home(self):
+    def test_connect_uses_the_cert_key_port_2022_and_batch_mode(self):
         self.cert("K6BP")
         self.run_wrapper("w1aw@node.ham", "uptime")
         (line,) = self.log()
         self.assertEqual(line, "hams-dbclient -o BatchMode=yes -i %s -p 2022 w1aw@node.ham uptime" % (self.root / "cfg" / "key"))
         self.assertNotIn(" -y", line)
 
-    def test_refresh_rebuilds_known_hosts_from_the_cache(self):
+    def test_refresh_fetches_the_roots_and_crl_only(self):
         self.run_wrapper("refresh")
         cfg = self.root / "cfg"
-        self.assertEqual(self.log(), ["hams-ssh-fetch -m %s/member-ca.pem -a %s/anchors.pem -i %s/intermediates.pem -r %s/crl.pem -c %s/certs" % ((cfg,) * 5),
-                                      "hams-ssh-certs -a %s/anchors.pem -i %s/intermediates.pem -r %s/crl.pem -c %s/certs -k %s/home/.ssh/known_hosts client" % ((cfg,) * 5)])
+        self.assertEqual(self.log(), ["hams-ssh-fetch -m %s/member-ca.pem -a %s/anchors.pem -i %s/intermediates.pem -r %s/crl.pem" % ((cfg,) * 4)])
+
+    def test_the_client_presents_its_certificate_and_names_the_checker(self):
+        (self.bin / "hams-dbclient").write_text('#!/bin/sh\nenv | grep ^HAMS_SSH_ | sort >> "$FAKE/log"\n')
+        self.cert("K6BP")
+        self.run_wrapper("w1aw@node.ham")
+        cfg = self.root / "cfg"
+        log = self.log()
+        self.assertIn("HAMS_SSH_CERT_FILE=%s/cert.pem" % cfg, log)
+        self.assertIn("HAMS_SSH_ANCHORS=%s/anchors.pem" % cfg, log)
+        self.assertIn("HAMS_SSH_CRL=%s/crl.pem" % cfg, log)
+        self.assertTrue(any(e.startswith("HAMS_SSH_CERT_CHECK=") and e.endswith("hams-ssh-certs") for e in log), log)
 
 
 if __name__ == "__main__":

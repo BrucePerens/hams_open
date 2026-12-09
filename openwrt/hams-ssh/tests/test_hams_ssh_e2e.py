@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
-"""End to end: the none Dropbear server and client, the certificate-cache script and the hams-ssh wrapper, in a private user+mount+network namespace (no root, nothing
-on the real network) with a throwaway CA. Proves the refusals (listener, callsign-less, revoked, uncached or expired), that a flipped byte kills the session, and that
+"""End to end: the none Dropbear server and client, the certificate check and the hams-ssh wrapper, in a private user+mount+network namespace (no root, nothing
+on the real network) with a throwaway CA. Each end presents its certificate in the connection; nothing is published or cached beforehand. Proves the refusals
+(listener, callsign-less, revoked, unknown issuer, expired, a certificate with someone else's key), that a never-before-seen member gets in (and gets an account), that a flipped byte kills the session, and that
 the shell bytes cross the wire in the clear, and that each end identifies itself (97.119): "DE CALL" at the start and every interval, the call in the disconnect."""
 
 import datetime
@@ -61,7 +62,7 @@ class Namespace:
 
 
 class Scenario:
-    """One test's stations: node (server) certificate and key, member (user) certificate and key, both caches, and the daemon's accounts."""
+    """One test's stations: node (server) certificate and key, member (user) certificate and key, their roots and CRL, and the daemon's accounts."""
 
     def __init__(self, case, name, node_kw=None, member_kw=None, member_callsign="K6BP"):
         self.case = case
@@ -72,34 +73,28 @@ class Scenario:
         self.member_cert, self.member_key = self.ca.issue("member", **{"callsign": member_callsign, **(member_kw or {})})
         self.host_key = self.root / "host_key"
         subprocess.run([str(case.bin / "hams-dropbearconvert"), "openssh", "dropbear", str(node_key), str(self.host_key)], check=True, capture_output=True)
-        self.server_cache = self.root / "server_certs"
-        self.server_cache.mkdir()
         self.client = self.root / "client"
-        (self.client / "certs").mkdir(parents=True)
+        self.client.mkdir()
         self.crl = self.ca.crl()
 
-    def cache(self, *, member=True, node=True):
-        if member:
-            (self.server_cache / "member.pem").write_bytes(self.member_cert.read_bytes())
-        if node:
-            (self.client / "certs" / "node.pem").write_bytes(self.node_cert.read_bytes())
-
-    def build_files(self, crl=None):
-        """What the daily run does on each side: the cache -> authorized_keys on the server, known_hosts on the client."""
-        env = dict(os.environ, PATH=str(self.case.bin) + ":" + os.environ["PATH"])
+    def build_files(self, crl=None, member_key=None):
+        """What the node and the member hold before connecting: the pinned roots and the CRL (fetched), their own certificate chain and key. No other certificate."""
         crl = crl or self.crl
-        subprocess.run(["sh", str(SSH / "hams-ssh-certs"), "-a", str(self.ca.anchors), "-i", str(self.ca.intermediates), "-r", str(crl), "-c", str(self.server_cache),
-                        "-p", str(self.case.passwd), "server"], env=env, capture_output=True)
+        self.node_chain = self.root / "node-chain.pem"
+        self.node_chain.write_text(self.node_cert.read_text() + self.ca.intermediates.read_text())
         shutil_copy(self.ca.anchors, self.client / "anchors.pem")
-        shutil_copy(self.ca.intermediates, self.client / "intermediates.pem")
         shutil_copy(crl, self.client / "crl.pem")
-        shutil_copy(self.member_cert, self.client / "cert.pem")
-        subprocess.run([str(self.case.bin / "hams-dropbearconvert"), "openssh", "dropbear", str(self.member_key), str(self.client / "key")], check=True, capture_output=True)
-        return subprocess.run(["sh", str(SSH / "files" / "usr" / "bin" / "hams-ssh"), "refresh"], env=dict(env, HAMS_SSH_DIR=str(self.client)), capture_output=True, text=True)
+        shutil_copy(self.ca.anchors, self.root / "anchors.pem")
+        shutil_copy(crl, self.root / "crl.pem")
+        (self.client / "cert.pem").write_text(self.member_cert.read_text() + self.ca.intermediates.read_text())
+        subprocess.run([str(self.case.bin / "hams-dropbearconvert"), "openssh", "dropbear", str(member_key or self.member_key), str(self.client / "key")], check=True, capture_output=True)
 
-    def serve(self, call="W1AW"):
+    def serve(self, call="W1AW", cert=True):
         self.log = (self.root / "server.log").open("w")
-        env = dict(os.environ, LD_PRELOAD=str(self.case.shim), HAMS_SSH_ID_SECONDS=ID_SECONDS)
+        env = dict(os.environ, LD_PRELOAD=str(self.case.shim), HAMS_SSH_ID_SECONDS=ID_SECONDS, HAMS_SSH_CERT_CHECK=str(SSH / "hams-ssh-certs"),
+                   HAMS_SSH_ANCHORS=str(self.root / "anchors.pem"), HAMS_SSH_CRL=str(self.root / "crl.pem"), HAMS_SSH_ADDUSER=str(self.case.adduser), HAMS_TEST_PASSWD=str(self.case.passwd))
+        if cert:
+            env["HAMS_SSH_CERT_FILE"] = str(self.node_chain)
         if call:
             env["HAMS_SSH_CALL"] = call
         return self.case.ns.popen("timeout", "40", str(self.case.bin / "hams-dropbear"), "-F", "-E", "-s", "-r", str(self.host_key), "-p", LOOPBACK + ":" + PORT,
@@ -134,6 +129,9 @@ class HamsSshEndToEnd(unittest.TestCase):
         (cls.base / "shim.c").write_text(SHIM)
         cls.shim = cls.base / "shim.so"
         (cls.bin / "hams-ssh-certs").symlink_to(SSH / "hams-ssh-certs")  # on the PATH like the installed package
+        cls.adduser = cls.base / "adduser"  # what hams-ssh-adduser does, on the test's passwd file
+        cls.adduser.write_text(f'#!/bin/sh\nmkdir -m 700 "{cls.base}/home/$1" && echo "$1:x:0:0::{cls.base}/home/$1:/bin/sh" >> "$HAMS_TEST_PASSWD"\n')
+        cls.adduser.chmod(0o755)
         subprocess.run(["gcc", "-shared", "-fPIC", "-o", str(cls.shim), str(cls.base / "shim.c")], check=True)
         cls.passwd = cls.base / "passwd"
         lines = []
@@ -174,83 +172,102 @@ class HamsSshEndToEnd(unittest.TestCase):
 
     def test_a_licensed_member_and_node_log_in(self):
         world = self.scenario()
-        world.cache()
-        self.assertEqual(world.build_files().returncode, 0)
+        world.build_files()
         self.assert_logged_in(world, self.attempt(world))
 
     def test_refuse_swl_certificate(self):
         # as the client: the listener certificate gets no authorized_keys line, the server refuses the key; as the server: the client has no known_hosts line, refuses the host key
         member = self.scenario(member_kw={"policy": throwaway_ca.POLICY_SWL})
-        member.cache()
         member.build_files()
         self.assert_no_session(member, self.attempt(member))
         node = self.scenario(node_kw={"policy": throwaway_ca.POLICY_SWL})
-        node.cache()
         node.build_files()
         result = self.attempt(node)
         self.assert_no_session(node, result)
         self.assertIn("validate host key", result.stderr)
         # the same chain with a licensed certificate is accepted, so the refusals above are the rule and not the setup
         good = self.scenario()
-        good.cache()
         good.build_files()
         self.assert_logged_in(good, self.attempt(good))
 
     def test_refuse_callsignless_certificate(self):
         member = self.scenario(member_callsign=None)
-        member.cache()
         member.build_files()
         self.assert_no_session(member, self.attempt(member))
         node = self.scenario(node_kw={"callsign": None})
-        node.cache()
         node.build_files()
         result = self.attempt(node)
         self.assert_no_session(node, result)
         self.assertIn("validate host key", result.stderr)
         good = self.scenario()
-        good.cache()
         good.build_files()
         self.assert_logged_in(good, self.attempt(good))
 
     def test_refuse_revoked_certificate(self):
         stale = -2 * DAY  # a CRL past its nextUpdate still revokes, and never locks anybody else out
         member = self.scenario()
-        member.cache()
         member.ca.revoke(member.member_cert)
         member.build_files(crl=member.ca.crl("stale.pem", next_update_in=stale))
         self.assert_no_session(member, self.attempt(member))
         node = self.scenario()
-        node.cache()
         node.ca.revoke(node.node_cert)
         node.build_files(crl=node.ca.crl("stale.pem", next_update_in=stale))
         result = self.attempt(node)
         self.assert_no_session(node, result)
         self.assertIn("validate host key", result.stderr)
         unlisted = self.scenario()
-        unlisted.cache()
         other, _ = unlisted.ca.issue("other", callsign="N0ABC")
         unlisted.ca.revoke(other)
         unlisted.build_files(crl=unlisted.ca.crl("stale.pem", next_update_in=stale))
         self.assert_logged_in(unlisted, self.attempt(unlisted))
 
-    def test_refuse_uncached_or_expired_key(self):
-        uncached = self.scenario()
-        uncached.cache(member=False)
-        uncached.build_files()
-        self.assert_no_session(uncached, self.attempt(uncached))
+    def test_refuse_expired_foreign_and_stolen_certificates(self):
         expired = self.scenario(member_kw={"start": NOW - 5 * DAY, "end": NOW - DAY})
-        expired.cache()
         expired.build_files()
         self.assert_no_session(expired, self.attempt(expired))
-        no_node = self.scenario()
-        no_node.cache(node=False)
-        no_node.build_files()
-        result = self.attempt(no_node)
-        self.assert_no_session(no_node, result)
+        # an unknown issuer: the member's certificate chains to a CA this node does not trust, though it presents the whole chain
+        foreign = self.scenario()
+        other = throwaway_ca.ThrowawayCA(foreign.root / "other")
+        foreign.member_cert, foreign.member_key = other.issue("member", callsign="K6BP")
+        foreign.ca_member = other
+        foreign.build_files()
+        (foreign.client / "cert.pem").write_text(foreign.member_cert.read_text() + other.intermediates.read_text() + other.anchors.read_text())
+        self.assert_no_session(foreign, self.attempt(foreign))
+        # a node certificate of an unknown issuer: the client refuses the host
+        rogue = self.scenario()
+        rogue.node_cert, _ = throwaway_ca.ThrowawayCA(rogue.root / "rogue").issue("node", callsign="W1AW", eku="serverAuth", san="IP:" + LOOPBACK)
+        rogue.build_files()
+        result = self.attempt(rogue)
+        self.assert_no_session(rogue, result)
+        self.assertIn("validate host key", result.stderr)
+        # someone else's certificate without its key: the signature does not match the certificate's key
+        stolen = self.scenario()
+        _, other_key = stolen.ca.issue("thief", callsign="K6BP")
+        stolen.build_files(member_key=other_key)
+        self.assert_no_session(stolen, self.attempt(stolen))
+
+    def test_a_node_that_presents_no_certificate_is_refused(self):
+        world = self.scenario()
+        world.build_files()
+        server = world.serve(cert=False)
+        time.sleep(1)
+        try:
+            result = world.connect()
+        finally:
+            world.stop(server)
+        self.assert_no_session(world, result)
+        self.assertIn("validate host key", result.stderr)
+
+    def test_a_never_before_seen_member_gets_in_and_an_account_is_made(self):
+        world = self.scenario(member_callsign="N0NEW")
+        world.build_files()
+        result = self.attempt(world, user="n0new")
+        self.assertEqual(result.stdout.strip(), OUT, result.stderr)
+        self.assertIn("Pubkey auth succeeded for 'n0new'", world.server_log())
+        self.assertIn("n0new:", self.passwd.read_text())
 
     def test_shell_bytes_travel_in_the_clear(self):
         world = self.scenario()
-        world.cache()
         world.build_files()
         prefix = str(world.root / "wire")
         server, tap = world.serve(), self.ns.popen(sys.executable, str(HERE / "test_tap_proxy.py"), TAP, PORT, prefix)
@@ -270,7 +287,6 @@ class HamsSshEndToEnd(unittest.TestCase):
 
     def test_mac_tamper_kills_session(self):
         world = self.scenario()
-        world.cache()
         world.build_files()
         prefix = str(world.root / "wire")
         server, tap = world.serve(), self.ns.popen(sys.executable, str(HERE / "test_tap_proxy.py"), TAP, PORT, prefix, "--flip-s2c", OUT)
@@ -286,7 +302,6 @@ class HamsSshEndToEnd(unittest.TestCase):
 
     def test_both_stations_identify_at_the_start_every_interval_and_in_the_disconnect(self):
         world = self.scenario()
-        world.cache()
         world.build_files()
         prefix = str(world.root / "wire")
         server, tap = world.serve(), self.ns.popen(sys.executable, str(HERE / "test_tap_proxy.py"), TAP, PORT, prefix)
@@ -305,7 +320,6 @@ class HamsSshEndToEnd(unittest.TestCase):
 
     def test_a_station_with_no_call_sign_does_not_start(self):
         world = self.scenario()
-        world.cache()
         world.build_files()
         server = world.serve(call=None)
         time.sleep(1)

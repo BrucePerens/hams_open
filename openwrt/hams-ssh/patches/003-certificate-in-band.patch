@@ -1,0 +1,209 @@
+--- a/src/cli-kex.c
++++ b/src/cli-kex.c
+@@ -334,6 +334,14 @@
+ 	buffer * line = NULL;
+ 	int ret;
+ 
++#ifdef HAMS_SSH_NONE
++	/* hams.com: the host key must be the key of the certificate the server presented before its version string */
++	algoname = signkey_name_from_type(ses.newkeys->algo_hostkey, &algolen);
++	if (!hams_check_peer("client", cli_opts.remotehost, algoname, keyblob, keybloblen)) {
++		dropbear_exit("Failed to validate host key of %s: no certificate of this host that chains to the hams.com roots", cli_opts.remotehost);
++	}
++	return;
++#endif
+ 	if (cli_opts.no_hostkey_check) {
+ 		dropbear_log(LOG_INFO, "Caution, skipping hostkey check for %s\n", cli_opts.remotehost);
+ 		return;
+--- a/src/common-session.c
++++ b/src/common-session.c
+@@ -43,6 +43,9 @@
+ static long select_timeout(void);
+ static int ident_readln(int fd, char* buf, int count);
+ static void read_session_identification(void);
++#ifdef HAMS_SSH_NONE
++static void hams_collect_peer_line(const char *line, int len);
++#endif
+ 
+ struct sshsession ses; /* GLOBAL */
+ 
+@@ -380,8 +383,16 @@
+ 	TRACE(("leave session_cleanup"))
+ }
+ 
++#ifdef HAMS_SSH_NONE
++#define HAMS_CERT_BUF HAMS_CERT_MAX
++#else
++#define HAMS_CERT_BUF 0
++#endif
+ void send_session_identification() {
+-	buffer *writebuf = buf_new(strlen(LOCAL_IDENT "\r\n") + 1);
++	buffer *writebuf = buf_new(strlen(LOCAL_IDENT "\r\n") + 1 + HAMS_CERT_BUF);
++#ifdef HAMS_SSH_NONE
++	hams_put_own_cert(writebuf);
++#endif
+ 	buf_putbytes(writebuf, (const unsigned char *) LOCAL_IDENT "\r\n", strlen(LOCAL_IDENT "\r\n"));
+ 	writebuf_enqueue(writebuf);
+ }
+@@ -396,7 +407,12 @@
+ 	/* Servers may send other lines of data before sending the
+ 	 * version string, client must be able to process such lines.
+ 	 * If they send more than 50 lines, something is wrong */
++#ifdef HAMS_SSH_NONE
++	/* hams.com: the peer's certificate chain (PEM) arrives as lines before its version string */
++	for (i = 100; i > 0; i--) {
++#else
+ 	for (i = IS_DROPBEAR_CLIENT ? 50 : 1; i > 0; i--) {
++#endif
+ 		len = ident_readln(ses.sock_in, linebuf, sizeof(linebuf));
+ 
+ 		if (len < 0 && errno != EINTR) {
+@@ -409,6 +425,11 @@
+ 			done = 1;
+ 			break;
+ 		}
++#ifdef HAMS_SSH_NONE
++		if (len > 0) {
++			hams_collect_peer_line(linebuf, len);
++		}
++#endif
+ 	}
+ 
+ 	if (!done) {
+@@ -615,6 +636,96 @@
+ 		hams_last_id = now;
+ 	}
+ }
++
++/* In-band certificates (Bruce 2026-12-09: a certificate is presented, not published). Each side sends its certificate chain (PEM, the file named by
++ * HAMS_SSH_CERT_FILE) as lines before its version string (RFC 4253 4.2 lets either side send such lines) and collects the peer's. The server decides a
++ * login, and the client the host key, by running the program named by HAMS_SSH_CERT_CHECK with the peer's PEM on its standard input:
++ *   peer ROLE USER [ALGO HEX]   (ROLE is "server" on the login side; USER is the login name)
++ *   peer ROLE HOST ALGO HEX   (ROLE is "client"; HOST is the name the user typed)
++ * exit status 0 accepts. Without a certificate or a checker nothing is accepted. */
++static char hams_peer_pem[HAMS_CERT_MAX];
++static int hams_peer_len;
++
++static void hams_collect_peer_line(const char *line, int len) {
++	/* ident_readln counts the terminating NUL, and the line may end in CR */
++	while (len > 0 && (line[len - 1] == '\0' || line[len - 1] == '\r')) {
++		len--;
++	}
++	if (len == 0 || len >= 255 || hams_peer_len + len + 1 > HAMS_CERT_MAX) {
++		return;
++	}
++	memcpy(hams_peer_pem + hams_peer_len, line, len);
++	hams_peer_len += len;
++	hams_peer_pem[hams_peer_len++] = '\n';
++}
++
++void hams_put_own_cert(buffer *out) {
++	const char *name = getenv("HAMS_SSH_CERT_FILE");
++	char data[HAMS_CERT_MAX + 1];
++	FILE *f;
++	size_t n;
++	if (name == NULL || (f = fopen(name, "r")) == NULL) {
++		return;
++	}
++	n = fread(data, 1, HAMS_CERT_MAX, f);
++	fclose(f);
++	if (n == 0 || n >= HAMS_CERT_MAX || strncmp(data, "SSH-", 4) == 0) {
++		return;
++	}
++	if (data[n - 1] != '\n') {
++		data[n++] = '\n';
++	}
++	buf_putbytes(out, (const unsigned char *)data, n);
++}
++
++/* 1 when the checker accepts. The peer chain is fed through a pipe; SIGCHLD is held so Dropbear's own child reaper does not take the status. */
++int hams_check_peer(const char *role, const char *name, const char *algo, const unsigned char *blob, unsigned int bloblen) {
++	const char *checker = getenv("HAMS_SSH_CERT_CHECK");
++	char hex[2 * 1024 + 1];
++	int in[2], status = -1;
++	pid_t pid;
++	sigset_t block, old;
++	unsigned int i;
++	if (checker == NULL || hams_peer_len == 0 || bloblen > 1024) {
++		return 0;
++	}
++	for (i = 0; i < bloblen; i++) {
++		snprintf(hex + 2 * i, 3, "%02x", blob[i]);
++	}
++	hex[2 * bloblen] = 0;
++	if (pipe(in) < 0) {
++		return 0;
++	}
++	sigemptyset(&block);
++	sigaddset(&block, SIGCHLD);
++	sigprocmask(SIG_BLOCK, &block, &old);
++	pid = fork();
++	if (pid == 0) {
++		sigprocmask(SIG_SETMASK, &old, NULL);
++		dup2(in[0], 0);
++		close(in[0]);
++		close(in[1]);
++		if (algo != NULL) {
++			execl(checker, checker, "peer", role, name, algo, hex, (char *)NULL);
++		} else {
++			execl(checker, checker, "peer", role, name, (char *)NULL);
++		}
++		_exit(127);
++	}
++	close(in[0]);
++	if (pid > 0) {
++		if (write(in[1], hams_peer_pem, hams_peer_len) < 0) {
++			/* the checker went away; its status decides */
++		}
++		close(in[1]);
++		while (waitpid(pid, &status, 0) < 0 && errno == EINTR) {
++		}
++	} else {
++		close(in[1]);
++	}
++	sigprocmask(SIG_SETMASK, &old, NULL);
++	return pid > 0 && WIFEXITED(status) && WEXITSTATUS(status) == 0;
++}
+ #endif /* HAMS_SSH_NONE */
+ 
+ /* Check all timeouts which are required. Currently these are the time for
+--- a/src/session.h
++++ b/src/session.h
+@@ -50,6 +50,9 @@
+ #ifdef HAMS_SSH_NONE
+ const char *hams_call(void);
+ void hams_send_disconnect(void);
++#define HAMS_CERT_MAX 8192
++void hams_put_own_cert(buffer *out);
++int hams_check_peer(const char *role, const char *name, const char *algo, const unsigned char *blob, unsigned int bloblen);
+ #endif
+ void send_session_identification(void);
+ void send_msg_ignore(void);
+--- a/src/svr-auth.c
++++ b/src/svr-auth.c
+@@ -245,6 +245,10 @@
+ 
+ 	if (ses.authstate.username == NULL) {
+ 		/* first request */
++#ifdef HAMS_SSH_NONE
++		/* the checker makes the local account of a member whose certificate it accepts and who has none yet */
++		hams_check_peer("server", username, NULL, NULL, 0);
++#endif
+ 		fill_passwd(username);
+ 		ses.authstate.username = m_strdup(username);
+ 	} else {
+--- a/src/svr-authpubkey.c
++++ b/src/svr-authpubkey.c
+@@ -469,6 +469,12 @@
+ 
+ 	TRACE(("enter checkpubkey"))
+ 
++#ifdef HAMS_SSH_NONE
++	/* hams.com: the key is the one in the certificate the client presented before its version string; no authorized_keys file */
++	(void)keyalgolen; (void)authfile; (void)filename; (void)line; (void)line_num; (void)origuid; (void)origgid;
++	return hams_check_peer("server", ses.authstate.username, keyalgo, keyblob, keybloblen) ? DROPBEAR_SUCCESS : DROPBEAR_FAILURE;
++#endif
++
+ #if DROPBEAR_SVR_MULTIUSER
+ 	/* access the file as the authenticating user. */
+ 	origuid = getuid();

@@ -1,6 +1,6 @@
 # The unencrypted-but-authenticated ssh server (hams-dropbear) of this node. It listens only on the addresses of the radio interfaces
-# (hams_node_fw.main.rf_iface), never on the internet side. Sessions log in as the lower-case callsign of the certificate, with the key of a cached,
-# verified hams.com certificate and nothing else.
+# (hams_node_fw.main.rf_iface), never on the internet side. Sessions log in as the lower-case callsign of the certificate, with the key of the hams.com
+# certificate the client presents when it connects (checked against the roots and CRL below), and nothing else.
 config ssh_none 'main'
 	option enabled '1'
 	option port '2022'
@@ -8,15 +8,14 @@ config ssh_none 'main'
 	option node_key '/etc/hams-ssh/node.key'
 	# Station identification (97.119): the server sends "DE <call>" every 9 minutes and the call in its disconnect. The call is this node's certificate's
 	# call sign; set `call` to identify with the club call when the node is licensed under one.
+	# The node certificate, with its intermediate certificates after it (PEM): presented to every client, which checks it against its own roots.
 	option node_cert '/etc/hams-ssh/node.pem'
 	# option call 'W1AW'
-	# The certificate cache, filled from www.ham with the CRL: roots, operating CAs, CRL, and the certificates of the members allowed to log in.
+	# What is shared and signed, filled from www.ham: roots, operating CAs and CRL. Member certificates are not kept: each client presents its own.
 	option anchors '/etc/hams-ssh/anchors.pem'
 	option intermediates '/etc/hams-ssh/intermediates.pem'
 	option crl '/etc/hams-ssh/crl.pem'
-	option certs '/etc/hams-ssh/certs'
-	# Fetched by hams-ssh-fetch before each refresh: the pinned CA bundle (self-signed entries become anchors), the base URL (default http://www.ham, the hams.com
-	# network, never the internet) and the URLs of the certificates the node may trust (members allowed to log in).
+	# Fetched by hams-ssh-fetch before each refresh: the pinned CA bundle (self-signed entries become anchors) and the base URL (default http://www.ham, the hams.com
+	# network, never the internet).
 	option ca_bundle '/etc/hams-node/member-ca.pem'
 	# option url 'http://www.ham'
-	# list cert_url 'W1AW'   (a bare callsign is fetched from BASE/ssh-certs/W1AW.pem; a full URL is also accepted)

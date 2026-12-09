@@ -13,3 +13,10 @@ Design: `hams_shared/docs/design/hams-ssh-unencrypted.md`. Built in steps, one P
   every `HAMS_SSH_ID_SECONDS` (default 540, 9 minutes), idle or not, and `SSH_MSG_DISCONNECT` with `DE <call>` when the session ends (the client when it
   finishes, the server when the last channel closes). The call is `HAMS_SSH_CALL`; both binaries refuse to start without it. The `hams-ssh` wrapper takes it
   from `cert.pem` in `HAMS_SSH_DIR` (your member certificate), the node's init script from uci `call` (the club call) or else the node certificate.
+
+- `patches/003-certificate-in-band.patch`: certificates are presented, not published (Bruce 2026-12-09: "A user should be able to present their public
+  certificate, and the receiver should be able to determine that it is valid, without its previously being published."). Each end sends its certificate chain
+  (PEM, the file `HAMS_SSH_CERT_FILE`) as lines before its SSH version string, which RFC 4253 4.2 allows, and collects the peer's. The server decides a login in
+  `checkpubkey`, and the client the host key in `checkhostkey`, by running `HAMS_SSH_CERT_CHECK` (`hams-ssh-certs peer ...`) with the peer's PEM on its standard
+  input; there is no `authorized_keys` and no `known_hosts`. Only roots, intermediates and CRLs are fetched (`hams-ssh-fetch`). A node needs `HAMS_SSH_ANCHORS`,
+  `HAMS_SSH_INTERMEDIATES`, `HAMS_SSH_CRL` and `HAMS_SSH_ADDUSER`; the first login of a never-before-seen callsign creates its account.
