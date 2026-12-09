@@ -1,0 +1,320 @@
+# Translation of Odoo Server.
+# This file contains the translation of the following modules:
+# 	* parking
+#
+msgid ""
+msgstr ""
+"Project-Id-Version: Odoo Server 19.0-20261208\n"
+"Report-Msgid-Bugs-To: \n"
+"POT-Creation-Date: 2026-12-09 12:51+0000\n"
+"PO-Revision-Date: 2026-12-09 12:51+0000\n"
+"Last-Translator: \n"
+"Language-Team: \n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: \n"
+"Plural-Forms: \n"
+
+#. module: parking
+#. odoo-python
+#: code:addons/parking/models/parking_domain.py:0
+msgid "%s belongs to the main site or a tenant website."
+msgstr ""
+
+#. module: parking
+#. odoo-python
+#: code:addons/parking/models/parking_domain.py:0
+msgid "'%s' is not a valid domain name."
+msgstr ""
+
+#. module: parking
+#: model:ir.model.fields.selection,name:parking.selection__parking_domain__redirect_code__301
+msgid "301 Moved Permanently"
+msgstr ""
+
+#. module: parking
+#: model:ir.model.fields.selection,name:parking.selection__parking_domain__redirect_code__302
+msgid "302 Found"
+msgstr ""
+
+#. module: parking
+#: model:ir.model.fields.selection,name:parking.selection__parking_domain__behavior__gone
+msgid "410 Gone"
+msgstr ""
+
+#. module: parking
+#. odoo-python
+#: code:addons/parking/models/parking_domain.py:0
+msgid "A redirect needs a redirect code (301 or 302)."
+msgstr ""
+
+#. module: parking
+#: model:ir.model.fields,help:parking.field_parking_domain__redirect_url
+msgid "Absolute http(s) URL."
+msgstr ""
+
+#. module: parking
+#: model:ir.model.fields,field_description:parking.field_parking_domain__active
+msgid "Active"
+msgstr ""
+
+#. module: parking
+#: model:ir.model.fields,field_description:parking.field_parking_domain__include_www
+msgid "Also answer for www."
+msgstr ""
+
+#. module: parking
+#: model:ir.model.fields,help:parking.field_parking_domain__preserve_path
+msgid ""
+"Append the request path and query to the redirect target. The host always "
+"comes from the target, never from the request."
+msgstr ""
+
+#. module: parking
+#: model_terms:ir.ui.view,arch_db:parking.view_parking_domain_search
+msgid "Archived"
+msgstr ""
+
+#. module: parking
+#: model:ir.model.fields,field_description:parking.field_parking_domain__noindex
+msgid "Ask search engines not to index"
+msgstr ""
+
+#. module: parking
+#: model:ir.model.fields,field_description:parking.field_parking_domain__behavior
+msgid "Behavior"
+msgstr ""
+
+#. module: parking
+#: model:ir.model.fields,help:parking.field_parking_domain__cache_ttl
+msgid "Cache-Control s-maxage for this domain's responses."
+msgstr ""
+
+#. module: parking
+#: model:ir.model.fields,field_description:parking.field_parking_domain__create_uid
+#: model:ir.model.fields,field_description:parking.field_parking_inquiry__create_uid
+msgid "Created by"
+msgstr ""
+
+#. module: parking
+#: model:ir.model.fields,field_description:parking.field_parking_domain__create_date
+#: model:ir.model.fields,field_description:parking.field_parking_inquiry__create_date
+msgid "Created on"
+msgstr ""
+
+#. module: parking
+#: model:ir.model.fields,field_description:parking.field_ir_http__display_name
+#: model:ir.model.fields,field_description:parking.field_parking_domain__display_name
+#: model:ir.model.fields,field_description:parking.field_parking_inquiry__display_name
+#: model:ir.model.fields,field_description:parking.field_tenant_site_host__display_name
+msgid "Display Name"
+msgstr ""
+
+#. module: parking
+#: model:ir.model.fields,field_description:parking.field_parking_domain__name
+#: model:ir.model.fields,field_description:parking.field_parking_inquiry__domain_id
+msgid "Domain"
+msgstr ""
+
+#. module: parking
+#: model:ir.ui.menu,name:parking.menu_parking_domains
+msgid "Domains"
+msgstr ""
+
+#. module: parking
+#: model:ir.model.fields,field_description:parking.field_parking_domain__cache_ttl
+msgid "Edge cache seconds"
+msgstr ""
+
+#. module: parking
+#. odoo-python
+#: code:addons/parking/models/parking_domain.py:0
+msgid "Edge cache seconds must be between 0 and 31536000."
+msgstr ""
+
+#. module: parking
+#: model:ir.model.fields,field_description:parking.field_parking_inquiry__email
+msgid "Email"
+msgstr ""
+
+#. module: parking
+#: model_terms:ir.ui.view,arch_db:parking.view_parking_domain_search
+msgid "For sale"
+msgstr ""
+
+#. module: parking
+#: model:ir.model.fields.selection,name:parking.selection__parking_domain__behavior__for_sale
+msgid "For sale page with contact form"
+msgstr ""
+
+#. module: parking
+#: model:ir.model,name:parking.model_ir_http
+msgid "HTTP Routing"
+msgstr ""
+
+#. module: parking
+#: model:ir.model,name:parking.model_tenant_site_host
+msgid "Hostname of a tenant website"
+msgstr ""
+
+#. module: parking
+#: model:ir.model.fields,field_description:parking.field_ir_http__id
+#: model:ir.model.fields,field_description:parking.field_parking_domain__id
+#: model:ir.model.fields,field_description:parking.field_parking_inquiry__id
+#: model:ir.model.fields,field_description:parking.field_tenant_site_host__id
+msgid "ID"
+msgstr ""
+
+#. module: parking
+#: model:ir.actions.act_window,name:parking.action_parking_inquiry
+#: model:ir.ui.menu,name:parking.menu_parking_inquiries
+msgid "Inquiries"
+msgstr ""
+
+#. module: parking
+#: model:ir.model.fields,field_description:parking.field_parking_domain__inquiry_ids
+msgid "Inquiry"
+msgstr ""
+
+#. module: parking
+#: model:ir.model.fields,field_description:parking.field_parking_domain__inquiry_count
+msgid "Inquiry Count"
+msgstr ""
+
+#. module: parking
+#: model:ir.model,name:parking.model_parking_inquiry
+msgid "Inquiry about a for-sale domain"
+msgstr ""
+
+#. module: parking
+#. odoo-python
+#: code:addons/parking/models/parking_domain.py:0
+msgid "Invalid redirect target for %(name)s: %(reason)s"
+msgstr ""
+
+#. module: parking
+#: model:ir.model.fields,field_description:parking.field_parking_inquiry__ip_hash
+msgid "Ip Hash"
+msgstr ""
+
+#. module: parking
+#: model:ir.model.fields,field_description:parking.field_parking_domain__preserve_path
+msgid "Keep the path and query"
+msgstr ""
+
+#. module: parking
+#: model:ir.model.fields,help:parking.field_parking_inquiry__ip_hash
+msgid "Keyed hash of the visitor address, for rate limiting only."
+msgstr ""
+
+#. module: parking
+#: model:ir.model.fields,field_description:parking.field_parking_domain__write_uid
+#: model:ir.model.fields,field_description:parking.field_parking_inquiry__write_uid
+msgid "Last Updated by"
+msgstr ""
+
+#. module: parking
+#: model:ir.model.fields,field_description:parking.field_parking_domain__write_date
+#: model:ir.model.fields,field_description:parking.field_parking_inquiry__write_date
+msgid "Last Updated on"
+msgstr ""
+
+#. module: parking
+#: model:ir.model.fields,help:parking.field_parking_domain__name
+msgid ""
+"Lowercase hostname, for example example.com or xn--bcher-kva.example. "
+"Internationalized names are stored in punycode."
+msgstr ""
+
+#. module: parking
+#: model:ir.model.fields,field_description:parking.field_parking_domain__message
+#: model:ir.model.fields,field_description:parking.field_parking_inquiry__message
+msgid "Message"
+msgstr ""
+
+#. module: parking
+#: model:ir.model.fields,field_description:parking.field_parking_inquiry__name
+msgid "Name"
+msgstr ""
+
+#. module: parking
+#: model:ir.model.fields,field_description:parking.field_parking_domain__notes
+msgid "Notes"
+msgstr ""
+
+#. module: parking
+#: model:ir.model,name:parking.model_parking_domain
+msgid "Parked domain"
+msgstr ""
+
+#. module: parking
+#: model:ir.actions.act_window,name:parking.action_parking_domain
+msgid "Parked domains"
+msgstr ""
+
+#. module: parking
+#: model:ir.model.fields.selection,name:parking.selection__parking_domain__behavior__parked
+msgid "Parked page"
+msgstr ""
+
+#. module: parking
+#: model:ir.ui.menu,name:parking.menu_parking_root
+msgid "Parking"
+msgstr ""
+
+#. module: parking
+#: model:res.groups,name:parking.group_parking_manager
+msgid "Parking: manager"
+msgstr ""
+
+#. module: parking
+#: model:res.groups,name:parking.group_parking_service
+msgid "Parking: public handler service"
+msgstr ""
+
+#. module: parking
+#: model:ir.model.fields,field_description:parking.field_parking_domain__price_text
+msgid "Price or offer text"
+msgstr ""
+
+#. module: parking
+#: model:ir.model.fields.selection,name:parking.selection__parking_domain__behavior__redirect
+msgid "Redirect"
+msgstr ""
+
+#. module: parking
+#: model:ir.model.fields,field_description:parking.field_parking_domain__redirect_code
+msgid "Redirect Code"
+msgstr ""
+
+#. module: parking
+#: model:ir.model.fields,field_description:parking.field_parking_domain__redirect_url
+msgid "Redirect target"
+msgstr ""
+
+#. module: parking
+#: model_terms:ir.ui.view,arch_db:parking.view_parking_domain_search
+msgid "Redirects"
+msgstr ""
+
+#. module: parking
+#: model:ir.model.constraint,message:parking.constraint_parking_domain_name_uniq
+msgid "This domain is already configured."
+msgstr ""
+
+#. module: parking
+#: model:ir.model.fields,field_description:parking.field_parking_domain__title
+msgid "Title"
+msgstr ""
+
+#. module: parking
+#: model:ir.model.fields,help:parking.field_parking_domain__noindex
+msgid "robots.txt and X-Robots-Tag."
+msgstr ""
+
+#. module: parking
+#: model:ir.model.fields,help:parking.field_parking_domain__include_www
+msgid ""
+"www.<domain> is served with the same settings when it has no record of its "
+"own."
+msgstr ""

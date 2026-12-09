@@ -4,10 +4,10 @@
 #
 msgid ""
 msgstr ""
-"Project-Id-Version: Odoo Server 19.0\n"
+"Project-Id-Version: Odoo Server 19.0-20261208\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-02-19 20:25+0000\n"
-"PO-Revision-Date: 2026-02-19 20:25+0000\n"
+"POT-Creation-Date: 2026-12-09 12:51+0000\n"
+"PO-Revision-Date: 2026-12-09 12:51+0000\n"
 "Last-Translator: \n"
 "Language-Team: \n"
 "MIME-Version: 1.0\n"
@@ -16,43 +16,77 @@ msgstr ""
 "Plural-Forms: \n"
 
 #. module: knowledge
-#: model:ir.model,name:knowledge.model_knowledge_article
-msgid "Manual Article"
+#. odoo-python
+#: code:addons/knowledge/models/knowledge_article.py:0
+msgid "%s (copy)"
 msgstr ""
 
 #. module: knowledge
-#: model:ir.model.fields,field_description:knowledge.field_knowledge_article__name
-msgid "Title"
+#: model_terms:ir.ui.view,arch_db:knowledge.article_template
+#: model_terms:ir.ui.view,arch_db:knowledge.search_results_template
+msgid "<i class=\"fa fa-bars me-2\" aria-hidden=\"true\"/> Document Navigation"
 msgstr ""
 
 #. module: knowledge
-#: model:ir.model.fields,field_description:knowledge.field_knowledge_article__body
-msgid "Body"
+#: model_terms:ir.ui.view,arch_db:knowledge.article_template
+msgid ""
+"<i class=\"fa fa-calendar me-1\" aria-hidden=\"true\"/>\n"
+"                                            Last updated:"
 msgstr ""
 
 #. module: knowledge
-#: model:ir.model.fields,field_description:knowledge.field_knowledge_article__parent_id
-msgid "Parent Article"
+#: model_terms:ir.ui.view,arch_db:knowledge.article_template
+msgid ""
+"<i class=\"fa fa-lock me-1\" aria-hidden=\"true\"/>\n"
+"                                Internal documentation. Only Manual Administrators can see this page; it is not part of the Help."
 msgstr ""
 
 #. module: knowledge
-#: model:ir.model.fields,field_description:knowledge.field_knowledge_article__child_ids
-msgid "Child Articles"
+#: model_terms:ir.ui.view,arch_db:knowledge.internal_index_template
+msgid ""
+"<i class=\"fa fa-lock me-1\" aria-hidden=\"true\"/>\n"
+"                        <strong>Internal documentation: administrators only.</strong>\n"
+"                        Developer and engineering documents that Help does not show to members."
 msgstr ""
 
 #. module: knowledge
-#: model:ir.model.fields,field_description:knowledge.field_knowledge_article__sequence
-msgid "Sequence"
+#: model_terms:ir.ui.view,arch_db:knowledge.help_index_template
+#: model_terms:ir.ui.view,arch_db:knowledge.manual_sidebar
+msgid ""
+"<i class=\"fa fa-lock me-1\" aria-hidden=\"true\"/>Internal documentation "
+"(administrators only)"
 msgstr ""
 
 #. module: knowledge
-#: model:ir.model.fields,field_description:knowledge.field_knowledge_article__is_published
-msgid "Is Published"
+#: model_terms:ir.ui.view,arch_db:knowledge.help_index_template
+msgid "<i class=\"fa fa-search\" aria-hidden=\"true\"/> Search"
 msgstr ""
 
 #. module: knowledge
-#: model:ir.model.fields,field_description:knowledge.field_knowledge_article__icon
-msgid "Article Icon"
+#: model_terms:ir.ui.view,arch_db:knowledge.article_template
+msgid "<i class=\"fa fa-thumbs-down me-1\" aria-hidden=\"true\"/> No, it did not"
+msgstr ""
+
+#. module: knowledge
+#: model_terms:ir.ui.view,arch_db:knowledge.article_template
+msgid "<i class=\"fa fa-thumbs-up me-1\" aria-hidden=\"true\"/> Yes, it helped"
+msgstr ""
+
+#. module: knowledge
+#: model_terms:ir.ui.view,arch_db:knowledge.article_template
+msgid ""
+"<i class=\"fa fa-user me-1\" aria-hidden=\"true\"/>\n"
+"                                            By:"
+msgstr ""
+
+#. module: knowledge
+#: model:ir.module.category,description:knowledge.module_category_knowledge
+msgid "Access rights for the Knowledge."
+msgstr ""
+
+#. module: knowledge
+#: model:ir.model.fields,field_description:knowledge.field_knowledge_article__message_needaction
+msgid "Action Needed"
 msgstr ""
 
 #. module: knowledge
@@ -61,23 +95,238 @@ msgid "Active"
 msgstr ""
 
 #. module: knowledge
+#: model:ir.model.fields,field_description:knowledge.field_knowledge_article__activity_ids
+msgid "Activities"
+msgstr ""
+
+#. module: knowledge
+#: model:ir.model.fields,field_description:knowledge.field_knowledge_article__activity_exception_decoration
+msgid "Activity Exception Decoration"
+msgstr ""
+
+#. module: knowledge
+#: model:ir.model.fields,field_description:knowledge.field_knowledge_article__activity_state
+msgid "Activity State"
+msgstr ""
+
+#. module: knowledge
+#: model:ir.model.fields,field_description:knowledge.field_knowledge_article__activity_type_icon
+msgid "Activity Type Icon"
+msgstr ""
+
+#. module: knowledge
+#: model_terms:ir.ui.view,arch_db:knowledge.view_knowledge_article_form
+msgid "Article"
+msgstr ""
+
+#. module: knowledge
+#: model:ir.model.fields,field_description:knowledge.field_knowledge_article__icon
+msgid "Article Icon"
+msgstr ""
+
+#. module: knowledge
+#: model_terms:ir.ui.view,arch_db:knowledge.view_knowledge_article_form
+msgid "Article Title..."
+msgstr ""
+
+#. module: knowledge
+#: model:ir.actions.act_window,name:knowledge.action_knowledge_article
+#: model:ir.ui.menu,name:knowledge.menu_knowledge_articles
+#: model_terms:ir.ui.view,arch_db:knowledge.view_knowledge_article_list
+msgid "Articles"
+msgstr ""
+
+#. module: knowledge
+#: model:ir.model.fields,field_description:knowledge.field_knowledge_article__message_attachment_count
+msgid "Attachment Count"
+msgstr ""
+
+#. module: knowledge
+#: model:ir.model.fields,field_description:knowledge.field_knowledge_article__audience
+msgid "Audience"
+msgstr ""
+
+#. module: knowledge
+#: model:ir.model.fields,field_description:knowledge.field_knowledge_article__author_id
+msgid "Author"
+msgstr ""
+
+#. module: knowledge
+#: model_terms:ir.ui.view,arch_db:knowledge.internal_index_template
+msgid "Back to Help"
+msgstr ""
+
+#. module: knowledge
+#: model:ir.model.fields,field_description:knowledge.field_knowledge_article__body
+msgid "Body"
+msgstr ""
+
+#. module: knowledge
+#: model:ir.model.fields,field_description:knowledge.field_knowledge_article__body_snippet
+msgid "Body Snippet"
+msgstr ""
+
+#. module: knowledge
+#: model:ir.model.fields,field_description:knowledge.field_knowledge_article__breadcrumb_article_ids
+msgid "Breadcrumbs"
+msgstr ""
+
+#. module: knowledge
+#: model_terms:ir.actions.act_window,help:knowledge.action_knowledge_article
+msgid "Build a hierarchical knowledge base by nesting articles under parents."
+msgstr ""
+
+#. module: knowledge
+#: model:ir.model.fields,field_description:knowledge.field_knowledge_article__can_publish
+msgid "Can Publish"
+msgstr ""
+
+#. module: knowledge
 #: model:ir.model.fields,field_description:knowledge.field_knowledge_article__category
 msgid "Category"
 msgstr ""
 
 #. module: knowledge
-#: model:ir.model.fields.selection,name:knowledge.selection__knowledge_article__category__workspace
-msgid "Workspace"
+#: model:ir.model.fields,field_description:knowledge.field_knowledge_article__child_ids
+msgid "Child Articles"
 msgstr ""
 
 #. module: knowledge
-#: model:ir.model.fields.selection,name:knowledge.selection__knowledge_article__category__private
-msgid "Private"
+#: model:ir.model.fields,field_description:knowledge.field_knowledge_article__company_id
+msgid "Company"
 msgstr ""
 
 #. module: knowledge
-#: model:ir.model.fields.selection,name:knowledge.selection__knowledge_article__category__shared
-msgid "Shared"
+#: model_terms:ir.ui.view,arch_db:knowledge.view_knowledge_article_form
+msgid "Content"
+msgstr ""
+
+#. module: knowledge
+#: model_terms:ir.actions.act_window,help:knowledge.action_knowledge_article
+msgid "Create your first Manual Article!"
+msgstr ""
+
+#. module: knowledge
+#: model:ir.model.fields,field_description:knowledge.field_knowledge_article__create_uid
+msgid "Created by"
+msgstr ""
+
+#. module: knowledge
+#: model:ir.model.fields,field_description:knowledge.field_knowledge_article__create_date
+msgid "Created on"
+msgstr ""
+
+#. module: knowledge
+#: model:ir.model.fields,field_description:knowledge.field_ir_qweb__display_name
+#: model:ir.model.fields,field_description:knowledge.field_knowledge_article__display_name
+#: model:ir.model.fields,field_description:knowledge.field_knowledge_glossary__display_name
+#: model:ir.model.fields,field_description:knowledge.field_website__display_name
+msgid "Display Name"
+msgstr ""
+
+#. module: knowledge
+#: model:ir.model.fields,help:knowledge.field_knowledge_article__icon
+msgid "Emoji or icon class for UI representation."
+msgstr ""
+
+#. module: knowledge
+#: model_terms:ir.ui.view,arch_db:knowledge.internal_index_template
+msgid ""
+"Engineering and developer documents for hams.com administrators. Help does "
+"not show these to members. Search the list by title or text, or go back to "
+"Help."
+msgstr ""
+
+#. module: knowledge
+#: model:ir.model.fields,field_description:knowledge.field_knowledge_article__message_follower_ids
+msgid "Followers"
+msgstr ""
+
+#. module: knowledge
+#: model:ir.model.fields,field_description:knowledge.field_knowledge_article__message_partner_ids
+msgid "Followers (Partners)"
+msgstr ""
+
+#. module: knowledge
+#: model:ir.model.fields,help:knowledge.field_knowledge_article__activity_type_icon
+msgid "Font awesome icon e.g. fa-tasks"
+msgstr ""
+
+#. module: knowledge
+#: model:ir.model.fields,field_description:knowledge.field_knowledge_article__has_message
+msgid "Has Message"
+msgstr ""
+
+#. module: knowledge
+#: model:ir.model.fields,help:knowledge.field_knowledge_article__help_topic
+msgid "Heading the Help index files this member manual under."
+msgstr ""
+
+#. module: knowledge
+#: model:website.menu,name:knowledge.menu_knowledge_home
+#: model_terms:ir.ui.view,arch_db:knowledge.help_index_template
+msgid "Help"
+msgstr ""
+
+#. module: knowledge
+#: model:ir.model.fields,field_description:knowledge.field_knowledge_article__help_topic
+msgid "Help Topic"
+msgstr ""
+
+#. module: knowledge
+#: model_terms:ir.ui.view,arch_db:knowledge.help_index_template
+msgid "Help and user manuals"
+msgstr ""
+
+#. module: knowledge
+#: model:ir.model.fields,field_description:knowledge.field_knowledge_article__helpful_count
+msgid "Helpful Votes"
+msgstr ""
+
+#. module: knowledge
+#: model_terms:ir.ui.view,arch_db:knowledge.help_index_template
+msgid ""
+"How-to guides and user manuals for the features of hams.com. Browse by topic"
+" or use the search box to find the answer to your question about the site."
+msgstr ""
+
+#. module: knowledge
+#: model_terms:ir.ui.view,arch_db:knowledge.help_index_template
+msgid "How-to guides and user manuals for the features of this site."
+msgstr ""
+
+#. module: knowledge
+#: model:ir.model.fields,field_description:knowledge.field_ir_qweb__id
+#: model:ir.model.fields,field_description:knowledge.field_knowledge_article__id
+#: model:ir.model.fields,field_description:knowledge.field_knowledge_glossary__id
+#: model:ir.model.fields,field_description:knowledge.field_website__id
+msgid "ID"
+msgstr ""
+
+#. module: knowledge
+#: model:ir.model.fields,field_description:knowledge.field_knowledge_article__activity_exception_icon
+msgid "Icon"
+msgstr ""
+
+#. module: knowledge
+#: model:ir.model.fields,help:knowledge.field_knowledge_article__activity_exception_icon
+msgid "Icon to indicate an exception activity."
+msgstr ""
+
+#. module: knowledge
+#: model:ir.model.fields,help:knowledge.field_knowledge_article__message_needaction
+msgid "If checked, new messages require your attention."
+msgstr ""
+
+#. module: knowledge
+#: model:ir.model.fields,help:knowledge.field_knowledge_article__message_has_error
+#: model:ir.model.fields,help:knowledge.field_knowledge_article__message_has_sms_error
+msgid "If checked, some messages have a delivery error."
+msgstr ""
+
+#. module: knowledge
+#: model:ir.model.fields.selection,name:knowledge.selection__knowledge_article__audience__internal
+msgid "Internal (administrators only)"
 msgstr ""
 
 #. module: knowledge
@@ -86,13 +335,110 @@ msgid "Internal Permission"
 msgstr ""
 
 #. module: knowledge
-#: model:ir.model.fields.selection,name:knowledge.selection__knowledge_article__internal_permission__read
-msgid "Read Only"
+#: model_terms:ir.ui.view,arch_db:knowledge.internal_index_template
+msgid "Internal documentation"
 msgstr ""
 
 #. module: knowledge
-#: model:ir.model.fields.selection,name:knowledge.selection__knowledge_article__internal_permission__write
-msgid "Read & Write"
+#: model:ir.model.fields,field_description:knowledge.field_knowledge_article__message_is_follower
+msgid "Is Follower"
+msgstr ""
+
+#. module: knowledge
+#: model:ir.model.fields,field_description:knowledge.field_knowledge_article__is_published
+msgid "Is Published"
+msgstr ""
+
+#. module: knowledge
+#: model:ir.module.category,name:knowledge.module_category_knowledge
+msgid "Knowledge"
+msgstr ""
+
+#. module: knowledge
+#: model:ir.actions.server,name:knowledge.knowledge_procedures
+msgid "Knowledge: Install Postgres Procedures"
+msgstr ""
+
+#. module: knowledge
+#: model:ir.model.fields,field_description:knowledge.field_knowledge_article__write_uid
+msgid "Last Updated by"
+msgstr ""
+
+#. module: knowledge
+#: model:ir.model.fields,field_description:knowledge.field_knowledge_article__write_date
+msgid "Last Updated on"
+msgstr ""
+
+#. module: knowledge
+#: model:res.groups.privilege,name:knowledge.privilege_knowledge
+msgid "Manual Access"
+msgstr ""
+
+#. module: knowledge
+#: model:res.groups,name:knowledge.group_manual_manager
+msgid "Manual Administrator"
+msgstr ""
+
+#. module: knowledge
+#: model:ir.model,name:knowledge.model_knowledge_article
+msgid "Manual Article"
+msgstr ""
+
+#. module: knowledge
+#: model_terms:ir.ui.view,arch_db:knowledge.article_template
+#: model_terms:ir.ui.view,arch_db:knowledge.search_results_template
+msgid "Manual Navigation"
+msgstr ""
+
+#. module: knowledge
+#: model:ir.ui.menu,name:knowledge.menu_knowledge_root
+#: model_terms:ir.ui.view,arch_db:knowledge.article_template
+msgid "Manuals"
+msgstr ""
+
+#. module: knowledge
+#: model:ir.model.fields.selection,name:knowledge.selection__knowledge_article__audience__member
+msgid "Member user manual"
+msgstr ""
+
+#. module: knowledge
+#: model:ir.model.fields,field_description:knowledge.field_knowledge_article__message_has_error
+msgid "Message Delivery error"
+msgstr ""
+
+#. module: knowledge
+#: model:ir.model.fields,field_description:knowledge.field_knowledge_article__message_ids
+msgid "Messages"
+msgstr ""
+
+#. module: knowledge
+#: model:ir.model.fields,field_description:knowledge.field_knowledge_article__my_activity_date_deadline
+msgid "My Activity Deadline"
+msgstr ""
+
+#. module: knowledge
+#: model_terms:ir.ui.view,arch_db:knowledge.sidebar_article_recursive
+msgid "Navigate to Article"
+msgstr ""
+
+#. module: knowledge
+#: model:ir.model.fields,field_description:knowledge.field_knowledge_article__activity_calendar_event_id
+msgid "Next Activity Calendar Event"
+msgstr ""
+
+#. module: knowledge
+#: model:ir.model.fields,field_description:knowledge.field_knowledge_article__activity_date_deadline
+msgid "Next Activity Deadline"
+msgstr ""
+
+#. module: knowledge
+#: model:ir.model.fields,field_description:knowledge.field_knowledge_article__activity_summary
+msgid "Next Activity Summary"
+msgstr ""
+
+#. module: knowledge
+#: model:ir.model.fields,field_description:knowledge.field_knowledge_article__activity_type_id
+msgid "Next Activity Type"
 msgstr ""
 
 #. module: knowledge
@@ -101,28 +447,290 @@ msgid "No Access"
 msgstr ""
 
 #. module: knowledge
+#: model_terms:ir.ui.view,arch_db:knowledge.internal_index_template
+msgid "No internal documentation matches."
+msgstr ""
+
+#. module: knowledge
+#: model:ir.model.fields,field_description:knowledge.field_knowledge_article__message_needaction_counter
+msgid "Number of Actions"
+msgstr ""
+
+#. module: knowledge
+#: model:ir.model.fields,field_description:knowledge.field_knowledge_article__message_has_error_counter
+msgid "Number of errors"
+msgstr ""
+
+#. module: knowledge
+#: model:ir.model.fields,help:knowledge.field_knowledge_article__message_needaction_counter
+msgid "Number of messages requiring action"
+msgstr ""
+
+#. module: knowledge
+#: model:ir.model.fields,help:knowledge.field_knowledge_article__message_has_error_counter
+msgid "Number of messages with delivery error"
+msgstr ""
+
+#. module: knowledge
+#: model:ir.model.fields,help:knowledge.field_knowledge_article__sequence
+msgid "Order of presentation."
+msgstr ""
+
+#. module: knowledge
+#: model:ir.model.fields,field_description:knowledge.field_knowledge_article__parent_id
+msgid "Parent Article"
+msgstr ""
+
+#. module: knowledge
+#: model:ir.model.fields.selection,name:knowledge.selection__knowledge_article__category__private
+#: model_terms:ir.ui.view,arch_db:knowledge.manual_sidebar
+msgid "Private"
+msgstr ""
+
+#. module: knowledge
+#: model:ir.model,name:knowledge.model_ir_qweb
+msgid "Qweb"
+msgstr ""
+
+#. module: knowledge
+#: model:ir.model.fields,field_description:knowledge.field_knowledge_article__rating_ids
+msgid "Ratings"
+msgstr ""
+
+#. module: knowledge
+#: model:ir.model.fields.selection,name:knowledge.selection__knowledge_article__internal_permission__write
+msgid "Read & Write"
+msgstr ""
+
+#. module: knowledge
+#: model:ir.model.fields.selection,name:knowledge.selection__knowledge_article__internal_permission__read
+msgid "Read Only"
+msgstr ""
+
+#. module: knowledge
+#: model:ir.model.fields,field_description:knowledge.field_knowledge_article__reading_time
+msgid "Reading Time (min)"
+msgstr ""
+
+#. module: knowledge
+#: model:ir.model.fields,field_description:knowledge.field_knowledge_article__activity_user_id
+msgid "Responsible User"
+msgstr ""
+
+#. module: knowledge
+#: model:ir.model.fields,help:knowledge.field_knowledge_article__website_id
+msgid "Restrict to a specific website."
+msgstr ""
+
+#. module: knowledge
+#: model:ir.model.fields,field_description:knowledge.field_knowledge_article__message_has_sms_error
+msgid "SMS Delivery error"
+msgstr ""
+
+#. module: knowledge
+#: model_terms:ir.ui.view,arch_db:knowledge.search_results_template
+msgid "Search Results for:"
+msgstr ""
+
+#. module: knowledge
+#: model_terms:ir.ui.view,arch_db:knowledge.internal_index_template
+msgid "Search internal documentation"
+msgstr ""
+
+#. module: knowledge
+#: model_terms:ir.ui.view,arch_db:knowledge.internal_index_template
+msgid "Search internal documentation..."
+msgstr ""
+
+#. module: knowledge
+#: model_terms:ir.ui.view,arch_db:knowledge.manual_sidebar
+msgid "Search manuals"
+msgstr ""
+
+#. module: knowledge
+#: model_terms:ir.ui.view,arch_db:knowledge.manual_sidebar
+msgid "Search manuals..."
+msgstr ""
+
+#. module: knowledge
+#: model_terms:ir.ui.view,arch_db:knowledge.help_index_template
+msgid "Search the manuals"
+msgstr ""
+
+#. module: knowledge
+#: model_terms:ir.ui.view,arch_db:knowledge.help_index_template
+msgid "Search the manuals..."
+msgstr ""
+
+#. module: knowledge
+#: model:ir.model.fields,field_description:knowledge.field_knowledge_article__sequence
+msgid "Sequence"
+msgstr ""
+
+#. module: knowledge
+#: model:res.groups,name:knowledge.group_knowledge_service_account
+msgid "Service Account: Knowledge System"
+msgstr ""
+
+#. module: knowledge
+#: model:ir.model.fields.selection,name:knowledge.selection__knowledge_article__category__shared
+#: model_terms:ir.ui.view,arch_db:knowledge.manual_sidebar
+msgid "Shared"
+msgstr ""
+
+#. module: knowledge
+#: model:ir.model.fields,field_description:knowledge.field_knowledge_article__member_ids
+msgid "Shared Members"
+msgstr ""
+
+#. module: knowledge
+#: model:ir.model,name:knowledge.model_knowledge_glossary
+msgid "Site-wide glossary links"
+msgstr ""
+
+#. module: knowledge
+#: model:ir.model.fields,help:knowledge.field_knowledge_article__activity_state
+msgid ""
+"Status based on activities\n"
+"Overdue: Due date is already passed\n"
+"Today: Activity date is today\n"
+"Planned: Future activities."
+msgstr ""
+
+#. module: knowledge
+#: model_terms:ir.ui.view,arch_db:knowledge.view_knowledge_article_form
+msgid "Sub-Articles"
+msgstr ""
+
+#. module: knowledge
+#: model_terms:ir.ui.view,arch_db:knowledge.help_index_template
+#: model_terms:ir.ui.view,arch_db:knowledge.internal_index_template
+#: model_terms:ir.ui.view,arch_db:knowledge.manual_sidebar
+msgid "Submit search"
+msgstr ""
+
+#. module: knowledge
+#: model_terms:ir.ui.view,arch_db:knowledge.article_template
+msgid "Thank you for your feedback!"
+msgstr ""
+
+#. module: knowledge
+#: model:ir.model.fields,help:knowledge.field_knowledge_article__website_absolute_url
+msgid "The full absolute URL to access the document through the website."
+msgstr ""
+
+#. module: knowledge
+#: model:ir.model.fields,help:knowledge.field_knowledge_article__website_url
+msgid "The full relative URL to access the document through the website."
+msgstr ""
+
+#. module: knowledge
+#: model_terms:ir.ui.view,arch_db:knowledge.help_index_template
+msgid "There are no manuals to show yet."
+msgstr ""
+
+#. module: knowledge
+#: model:ir.model.fields,field_description:knowledge.field_knowledge_article__name
+msgid "Title"
+msgstr ""
+
+#. module: knowledge
+#: model_terms:ir.ui.view,arch_db:knowledge.article_template
+#: model_terms:ir.ui.view,arch_db:knowledge.search_results_template
+msgid "Toggle Manual Navigation"
+msgstr ""
+
+#. module: knowledge
+#: model:ir.model.fields,help:knowledge.field_knowledge_article__activity_exception_decoration
+msgid "Type of the exception activity on record."
+msgstr ""
+
+#. module: knowledge
+#: model:ir.model.fields,field_description:knowledge.field_knowledge_article__unhelpful_count
+msgid "Unhelpful Votes"
+msgstr ""
+
+#. module: knowledge
+#: model_terms:ir.ui.view,arch_db:knowledge.search_results_template
+msgid "View Search Result"
+msgstr ""
+
+#. module: knowledge
+#: model:ir.model.fields,field_description:knowledge.field_knowledge_article__website_published
+msgid "Visible on current website"
+msgstr ""
+
+#. module: knowledge
+#: model_terms:ir.ui.view,arch_db:knowledge.article_template
+msgid "Was this article helpful?"
+msgstr ""
+
+#. module: knowledge
+#: model_terms:ir.ui.view,arch_db:knowledge.search_results_template
+msgid ""
+"We couldn't find any articles matching your search query. Try adjusting your"
+" keywords."
+msgstr ""
+
+#. module: knowledge
+#: model:ir.model,name:knowledge.model_website
+#: model:ir.model.fields,field_description:knowledge.field_knowledge_article__website_id
+msgid "Website"
+msgstr ""
+
+#. module: knowledge
+#: model:ir.model.fields,field_description:knowledge.field_knowledge_article__website_absolute_url
+msgid "Website Absolute URL"
+msgstr ""
+
+#. module: knowledge
+#: model:ir.model.fields,field_description:knowledge.field_knowledge_article__website_message_ids
+msgid "Website Messages"
+msgstr ""
+
+#. module: knowledge
+#: model:ir.model.fields,field_description:knowledge.field_knowledge_article__website_url
+msgid "Website URL"
+msgstr ""
+
+#. module: knowledge
+#: model:ir.model.fields,help:knowledge.field_knowledge_article__website_message_ids
+msgid "Website communication history"
+msgstr ""
+
+#. module: knowledge
+#: model:ir.model.fields.selection,name:knowledge.selection__knowledge_article__category__workspace
+#: model_terms:ir.ui.view,arch_db:knowledge.manual_sidebar
+msgid "Workspace"
+msgstr ""
+
+#. module: knowledge
+#. odoo-python
 #: code:addons/knowledge/models/knowledge_article.py:0
-#, python-format
-msgid "Error! You cannot create recursive articles."
+msgid "You cannot create recursive articles."
 msgstr ""
 
 #. module: knowledge
-#: model:ir.actions.act_window,name:knowledge.action_knowledge_article
-#: model:ir.ui.menu,name:knowledge.menu_knowledge_articles
-msgid "Articles"
-msgstr ""
-
-#. module: knowledge
-#: model:ir.ui.menu,name:knowledge.menu_knowledge_root
-msgid "Manuals"
+#: model_terms:ir.ui.view,arch_db:knowledge.search_results_template
+msgid "articles found."
 msgstr ""
 
 #. module: knowledge
 #: model_terms:ir.ui.view,arch_db:knowledge.article_template
-msgid "Library"
+msgid "breadcrumb"
+msgstr ""
+
+#. module: knowledge
+#: model_terms:ir.ui.view,arch_db:knowledge.view_knowledge_article_form
+msgid "emoji"
 msgstr ""
 
 #. module: knowledge
 #: model_terms:ir.ui.view,arch_db:knowledge.article_template
-msgid "Document Navigation"
+msgid "min read"
+msgstr ""
+
+#. module: knowledge
+#: model_terms:ir.ui.view,arch_db:knowledge.internal_index_template
+msgid "unpublished"
 msgstr ""

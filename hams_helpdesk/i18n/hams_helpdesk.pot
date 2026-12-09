@@ -1,0 +1,2252 @@
+# Translation of Odoo Server.
+# This file contains the translation of the following modules:
+# 	* hams_helpdesk
+#
+msgid ""
+msgstr ""
+"Project-Id-Version: Odoo Server 19.0-20261208\n"
+"Report-Msgid-Bugs-To: \n"
+"POT-Creation-Date: 2026-12-09 12:51+0000\n"
+"PO-Revision-Date: 2026-12-09 12:51+0000\n"
+"Last-Translator: \n"
+"Language-Team: \n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: \n"
+"Plural-Forms: \n"
+
+#. module: hams_helpdesk
+#. odoo-python
+#: code:addons/hams_helpdesk/models/helpdesk_ticket.py:0
+msgid ""
+"%s other server exception tickets were opened without paging since the last "
+"page."
+msgstr ""
+
+#. module: hams_helpdesk
+#. odoo-python
+#: code:addons/hams_helpdesk/models/helpdesk_ticket.py:0
+msgid "(No hams.com account could be identified for this report.)"
+msgstr ""
+
+#. module: hams_helpdesk
+#. odoo-python
+#: code:addons/hams_helpdesk/models/helpdesk_ticket.py:0
+msgid "(none on file)"
+msgstr ""
+
+#. module: hams_helpdesk
+#. odoo-python
+#: code:addons/hams_helpdesk/models/helpdesk_ticket.py:0
+msgid "(none)"
+msgstr ""
+
+#. module: hams_helpdesk
+#: model_terms:ir.ui.view,arch_db:hams_helpdesk.view_hams_helpdesk_ticket_form
+msgid ""
+"). It is not shown to any AI\n"
+"                        and is never auto-triaged or auto-answered. See the Filter Findings page."
+msgstr ""
+
+#. module: hams_helpdesk
+#. odoo-python
+#: code:addons/hams_helpdesk/models/helpdesk_ticket.py:0
+msgid "-- QSO Recording --"
+msgstr ""
+
+#. module: hams_helpdesk
+#. odoo-python
+#: code:addons/hams_helpdesk/models/helpdesk_ticket.py:0
+msgid "-- Reported User --"
+msgstr ""
+
+#. module: hams_helpdesk
+#. odoo-python
+#: code:addons/hams_helpdesk/models/helpdesk_ticket.py:0
+msgid "-- hams.com Reporting Contact --"
+msgstr ""
+
+#. module: hams_helpdesk
+#. odoo-python
+#: code:addons/hams_helpdesk/models/helpdesk_ticket.py:0
+msgid ""
+"<p>No NCMEC API credentials are configured yet, so this report could not be "
+"filed automatically. It needs to be filed with NCMEC's CyberTipline "
+"(https://report.cybertip.org) as soon as possible.</p><pre>%(packet)s</pre>"
+msgstr ""
+
+#. module: hams_helpdesk
+#: model_terms:ir.ui.view,arch_db:hams_helpdesk.portal_my_tickets
+#: model_terms:ir.ui.view,arch_db:hams_helpdesk.portal_ticket_detail
+msgid "<span class=\"badge rounded-pill text-bg-danger\">Critical</span>"
+msgstr ""
+
+#. module: hams_helpdesk
+#: model_terms:ir.ui.view,arch_db:hams_helpdesk.portal_my_tickets
+#: model_terms:ir.ui.view,arch_db:hams_helpdesk.portal_ticket_detail
+msgid "<span class=\"badge rounded-pill text-bg-info\">Medium</span>"
+msgstr ""
+
+#. module: hams_helpdesk
+#: model_terms:ir.ui.view,arch_db:hams_helpdesk.portal_my_tickets
+#: model_terms:ir.ui.view,arch_db:hams_helpdesk.portal_ticket_detail
+msgid "<span class=\"badge rounded-pill text-bg-secondary\">Low</span>"
+msgstr ""
+
+#. module: hams_helpdesk
+#: model_terms:ir.ui.view,arch_db:hams_helpdesk.portal_my_tickets
+#: model_terms:ir.ui.view,arch_db:hams_helpdesk.portal_ticket_detail
+msgid "<span class=\"badge rounded-pill text-bg-warning\">High</span>"
+msgstr ""
+
+#. module: hams_helpdesk
+#: model_terms:ir.ui.view,arch_db:hams_helpdesk.portal_ticket_detail
+msgid "<strong>Callsign:</strong>"
+msgstr ""
+
+#. module: hams_helpdesk
+#: model_terms:ir.ui.view,arch_db:hams_helpdesk.view_hams_helpdesk_ticket_form
+msgid ""
+"<strong>Phishing warning:</strong> the triage verdict for this ticket is phishing. The links in its text\n"
+"                        are shown as plain text and cannot be clicked: hxxp and hxxps stand for http and https, and [.] stands\n"
+"                        for a dot. Do not open them. If you decide the ticket is genuine, move it out of the Spam stage and its\n"
+"                        links work again."
+msgstr ""
+
+#. module: hams_helpdesk
+#: model_terms:ir.ui.view,arch_db:hams_helpdesk.portal_ticket_detail
+msgid "<strong>Priority:</strong>"
+msgstr ""
+
+#. module: hams_helpdesk
+#: model_terms:ir.ui.view,arch_db:hams_helpdesk.portal_ticket_detail
+msgid "<strong>Status:</strong>"
+msgstr ""
+
+#. module: hams_helpdesk
+#: model_terms:ir.ui.view,arch_db:hams_helpdesk.view_hams_helpdesk_ticket_form
+msgid ""
+"<strong>Suspicious ticket:</strong> hidden or injected content was found\n"
+"                        (score"
+msgstr ""
+
+#. module: hams_helpdesk
+#: model_terms:ir.ui.view,arch_db:hams_helpdesk.view_hams_helpdesk_ticket_form
+msgid "<strong>Triage verdict:</strong>"
+msgstr ""
+
+#. module: hams_helpdesk
+#. odoo-python
+#: code:addons/hams_helpdesk/controllers/github_webhook_api.py:0
+msgid "A GitHub Actions workflow run failed."
+msgstr ""
+
+#. module: hams_helpdesk
+#: model:ir.model.constraint,message:hams_helpdesk.constraint_hams_helpdesk_github_delivery_delivery_once
+msgid "A delivery id is recorded once."
+msgstr ""
+
+#. module: hams_helpdesk
+#. odoo-python
+#: code:addons/hams_helpdesk/controllers/github_webhook_api.py:0
+msgid "A dependabot security alert (%s) was reported."
+msgstr ""
+
+#. module: hams_helpdesk
+#: model:ir.model.fields,help:hams_helpdesk.field_hams_helpdesk_exception_member__user_id
+msgid "A link to the account, never a copy of the name, callsign or email."
+msgstr ""
+
+#. module: hams_helpdesk
+#: model:ir.model.constraint,message:hams_helpdesk.constraint_hams_helpdesk_exception_member_member_once
+msgid "A member is listed once per exception fingerprint."
+msgstr ""
+
+#. module: hams_helpdesk
+#: model:ir.model.fields,help:hams_helpdesk.field_hams_helpdesk_exception_member__name
+msgid "A number only; the member's name is never part of it."
+msgstr ""
+
+#. module: hams_helpdesk
+#: model:ir.model.fields,help:hams_helpdesk.field_hams_helpdesk_ticket__triage_overridden
+msgid ""
+"A person moved the ticket out of the Spam stage after a spam or phishing "
+"verdict. The agent never judges the ticket again, and the verdict, its "
+"source and this flag together are the labelled example (a false positive) "
+"the rule weights and the agent's prompt are tuned from. No ticket text is "
+"kept."
+msgstr ""
+
+#. module: hams_helpdesk
+#. odoo-python
+#: code:addons/hams_helpdesk/models/helpdesk_ticket.py:0
+msgid ""
+"A person moved this ticket out of the Spam stage; the triage agent does not "
+"judge it again."
+msgstr ""
+
+#. module: hams_helpdesk
+#: model_terms:ir.ui.view,arch_db:hams_helpdesk.view_hams_helpdesk_ticket_form
+msgid "A person overrode this verdict on"
+msgstr ""
+
+#. module: hams_helpdesk
+#: model:ir.model.fields.selection,name:hams_helpdesk.selection__hams_helpdesk_ticket__triage_verdict__real
+msgid "A real request"
+msgstr ""
+
+#. module: hams_helpdesk
+#: model:res.groups,name:hams_helpdesk.group_ai_triage_external_service
+msgid "AI Ticket Triage External Service Account Group"
+msgstr ""
+
+#. module: hams_helpdesk
+#: model:ir.model.fields.selection,name:hams_helpdesk.selection__hams_helpdesk_ticket__triage_verdict_source__agent
+msgid "AI triage agent"
+msgstr ""
+
+#. module: hams_helpdesk
+#: model:ir.model.fields.selection,name:hams_helpdesk.selection__hams_helpdesk_exception_member__contact_kind__closed
+msgid "Account closed"
+msgstr ""
+
+#. module: hams_helpdesk
+#. odoo-python
+#: code:addons/hams_helpdesk/models/helpdesk_ticket.py:0
+msgid "Account created: %s"
+msgstr ""
+
+#. module: hams_helpdesk
+#: model:ir.model.fields,field_description:hams_helpdesk.field_hams_helpdesk_ticket__message_needaction
+msgid "Action Needed"
+msgstr ""
+
+#. module: hams_helpdesk
+#: model:ir.model.fields,field_description:hams_helpdesk.field_hams_helpdesk_ticket__active
+msgid "Active"
+msgstr ""
+
+#. module: hams_helpdesk
+#: model:ir.model.fields,field_description:hams_helpdesk.field_hams_helpdesk_ticket__activity_ids
+msgid "Activities"
+msgstr ""
+
+#. module: hams_helpdesk
+#: model:ir.model.fields,field_description:hams_helpdesk.field_hams_helpdesk_ticket__activity_exception_decoration
+msgid "Activity Exception Decoration"
+msgstr ""
+
+#. module: hams_helpdesk
+#: model:ir.model.fields,field_description:hams_helpdesk.field_hams_helpdesk_ticket__activity_state
+msgid "Activity State"
+msgstr ""
+
+#. module: hams_helpdesk
+#: model:ir.model.fields,field_description:hams_helpdesk.field_hams_helpdesk_ticket__activity_type_icon
+msgid "Activity Type Icon"
+msgstr ""
+
+#. module: hams_helpdesk
+#. odoo-python
+#: code:addons/hams_helpdesk/models/exception_member.py:0
+msgid "Affected member %(number)s"
+msgstr ""
+
+#. module: hams_helpdesk
+#: model:ir.model.fields,field_description:hams_helpdesk.field_hams_helpdesk_exception_fingerprint__member_ids
+msgid "Affected members"
+msgstr ""
+
+#. module: hams_helpdesk
+#: model_terms:ir.ui.view,arch_db:hams_helpdesk.view_hams_helpdesk_exception_fingerprint_form
+msgid "Affected members (staff only; live from the member's own records)"
+msgstr ""
+
+#. module: hams_helpdesk
+#. odoo-python
+#: code:addons/hams_helpdesk/controllers/github_webhook_api.py:0
+msgid "Alert: <a href=\"%(url)s\">%(url)s</a>"
+msgstr ""
+
+#. module: hams_helpdesk
+#. odoo-python
+#: code:addons/hams_helpdesk/models/helpdesk_ticket.py:0
+msgid ""
+"Another flag was received for this same recording (uuid %s) -- attached here"
+" rather than opening a duplicate ticket."
+msgstr ""
+
+#. module: hams_helpdesk
+#: model_terms:ir.ui.view,arch_db:hams_helpdesk.view_hams_helpdesk_ticket_form
+msgid "Apply Legal Hold Manually"
+msgstr ""
+
+#. module: hams_helpdesk
+#. odoo-python
+#: code:addons/hams_helpdesk/models/helpdesk_ticket.py:0
+msgid "Applying the legal hold failed for an unknown reason."
+msgstr ""
+
+#. module: hams_helpdesk
+#: model_terms:ir.ui.view,arch_db:hams_helpdesk.view_hams_helpdesk_ticket_form
+msgid "Archived"
+msgstr ""
+
+#. module: hams_helpdesk
+#: model:ir.model.fields,field_description:hams_helpdesk.field_hams_helpdesk_ticket__user_id
+msgid "Assigned To"
+msgstr ""
+
+#. module: hams_helpdesk
+#: model:ir.model.fields,field_description:hams_helpdesk.field_hams_helpdesk_ticket__message_attachment_count
+msgid "Attachment Count"
+msgstr ""
+
+#. module: hams_helpdesk
+#: model:ir.ui.menu,name:hams_helpdesk.menu_hams_helpdesk_audit
+msgid "Audit & Reporting"
+msgstr ""
+
+#. module: hams_helpdesk
+#: model:ir.model.fields.selection,name:hams_helpdesk.selection__hams_helpdesk_ticket__triage_verdict__automated
+msgid "Automated report"
+msgstr ""
+
+#. module: hams_helpdesk
+#. odoo-python
+#: code:addons/hams_helpdesk/models/helpdesk_ticket.py:0
+msgid ""
+"Automatic legal hold failed (%s) -- an administrator must apply it manually "
+"(see the Apply Legal Hold Manually button)."
+msgstr ""
+
+#. module: hams_helpdesk
+#: model:ir.model.fields.selection,name:hams_helpdesk.selection__hams_helpdesk_ticket__ticket_type__server_exception
+msgid "Automatic: server exception"
+msgstr ""
+
+#. module: hams_helpdesk
+#. odoo-python
+#: code:addons/hams_helpdesk/controllers/github_webhook_api.py:0
+msgid "Branch/commit: %(branch)s @ %(commit)s"
+msgstr ""
+
+#. module: hams_helpdesk
+#: model:ir.model.fields.selection,name:hams_helpdesk.selection__hams_helpdesk_exception_fingerprint__source__browser
+msgid "Browser"
+msgstr ""
+
+#. module: hams_helpdesk
+#: model:ir.model,name:hams_helpdesk.model_hams_helpdesk_browser_exception
+msgid "Browser JavaScript error reports"
+msgstr ""
+
+#. module: hams_helpdesk
+#. odoo-python
+#: code:addons/hams_helpdesk/controllers/github_webhook_api.py:0
+msgid "CI failure: %(workflow)s on %(repo)s"
+msgstr ""
+
+#. module: hams_helpdesk
+#: model:ir.model,name:hams_helpdesk.model_calendar_event
+msgid "Calendar Event"
+msgstr ""
+
+#. module: hams_helpdesk
+#: model:ir.model.fields,field_description:hams_helpdesk.field_hams_helpdesk_ticket__callsign
+#: model:ir.model.fields,field_description:hams_helpdesk.field_res_partner__callsign
+#: model_terms:ir.ui.view,arch_db:hams_helpdesk.portal_my_tickets
+#: model_terms:ir.ui.view,arch_db:hams_helpdesk.portal_ticket_new
+msgid "Callsign"
+msgstr ""
+
+#. module: hams_helpdesk
+#: model:ir.model.fields,field_description:hams_helpdesk.field_hams_helpdesk_exception_member__callsigns
+msgid "Callsign(s)"
+msgstr ""
+
+#. module: hams_helpdesk
+#. odoo-python
+#: code:addons/hams_helpdesk/models/helpdesk_ticket.py:0
+msgid "Callsign: %s"
+msgstr ""
+
+#. module: hams_helpdesk
+#: model_terms:ir.ui.view,arch_db:hams_helpdesk.view_hams_helpdesk_shift_handoff_form
+msgid "Cancel"
+msgstr ""
+
+#. module: hams_helpdesk
+#: model_terms:ir.ui.view,arch_db:hams_helpdesk.portal_ticket_new
+msgid "Category"
+msgstr ""
+
+#. module: hams_helpdesk
+#. odoo-python
+#: code:addons/hams_helpdesk/models/helpdesk_ticket.py:0
+msgid ""
+"Category: Apparent CSAM / Online Enticement / Child Sex Trafficking (18 "
+"U.S.C. Sec. 2258A, REPORT Act)"
+msgstr ""
+
+#. module: hams_helpdesk
+#: model:ir.model.fields.selection,name:hams_helpdesk.selection__hams_helpdesk_ticket__ticket_type__csam_enticement_trafficking
+msgid ""
+"Child Safety: Apparent CSAM / Enticement / Trafficking (NCMEC Mandatory "
+"Report)"
+msgstr ""
+
+#. module: hams_helpdesk
+#: model_terms:ir.ui.view,arch_db:hams_helpdesk.portal_ticket_detail
+#: model_terms:ir.ui.view,arch_db:hams_helpdesk.view_hams_helpdesk_ticket_form
+msgid "Close Ticket"
+msgstr ""
+
+#. module: hams_helpdesk
+#: model:ir.model.fields.selection,name:hams_helpdesk.selection__hams_helpdesk_ticket__stage__closed
+msgid "Closed"
+msgstr ""
+
+#. module: hams_helpdesk
+#: model_terms:ir.ui.view,arch_db:hams_helpdesk.view_hams_helpdesk_exception_fingerprint_search
+msgid "Closed tickets"
+msgstr ""
+
+#. module: hams_helpdesk
+#: model_terms:ir.ui.view,arch_db:hams_helpdesk.portal_ticket_detail
+msgid "Communication History"
+msgstr ""
+
+#. module: hams_helpdesk
+#: model:ir.model.fields,field_description:hams_helpdesk.field_hams_helpdesk_ticket__company_id
+msgid "Company"
+msgstr ""
+
+#. module: hams_helpdesk
+#: model_terms:ir.ui.view,arch_db:hams_helpdesk.view_hams_helpdesk_shift_handoff_form
+msgid "Confirm Handoff"
+msgstr ""
+
+#. module: hams_helpdesk
+#: model:ir.model,name:hams_helpdesk.model_res_partner
+msgid "Contact"
+msgstr ""
+
+#. module: hams_helpdesk
+#: model:ir.model.fields,field_description:hams_helpdesk.field_hams_helpdesk_exception_member__contact_kind
+msgid "Contact Kind"
+msgstr ""
+
+#. module: hams_helpdesk
+#: model:ir.model.fields,field_description:hams_helpdesk.field_hams_helpdesk_exception_member__contact_name
+msgid "Contact name"
+msgstr ""
+
+#. module: hams_helpdesk
+#. odoo-python
+#: code:addons/hams_helpdesk/models/helpdesk_ticket.py:0
+msgid "Could not reach NCMEC's reporting API: %s"
+msgstr ""
+
+#. module: hams_helpdesk
+#: model:ir.model,website_form_label:hams_helpdesk.model_res_partner
+msgid "Create a Customer"
+msgstr ""
+
+#. module: hams_helpdesk
+#: model:ir.model.fields,field_description:hams_helpdesk.field_hams_helpdesk_exception_fingerprint__create_uid
+#: model:ir.model.fields,field_description:hams_helpdesk.field_hams_helpdesk_exception_member__create_uid
+#: model:ir.model.fields,field_description:hams_helpdesk.field_hams_helpdesk_github_delivery__create_uid
+#: model:ir.model.fields,field_description:hams_helpdesk.field_hams_helpdesk_shift_handoff__create_uid
+#: model:ir.model.fields,field_description:hams_helpdesk.field_hams_helpdesk_ticket__create_uid
+#: model:ir.model.fields,field_description:hams_helpdesk.field_hams_helpdesk_ticket_suspicion__create_uid
+msgid "Created by"
+msgstr ""
+
+#. module: hams_helpdesk
+#: model:ir.model.fields,field_description:hams_helpdesk.field_hams_helpdesk_exception_fingerprint__create_date
+#: model:ir.model.fields,field_description:hams_helpdesk.field_hams_helpdesk_exception_member__create_date
+#: model:ir.model.fields,field_description:hams_helpdesk.field_hams_helpdesk_github_delivery__create_date
+#: model:ir.model.fields,field_description:hams_helpdesk.field_hams_helpdesk_shift_handoff__create_date
+#: model:ir.model.fields,field_description:hams_helpdesk.field_hams_helpdesk_ticket__create_date
+#: model:ir.model.fields,field_description:hams_helpdesk.field_hams_helpdesk_ticket_suspicion__create_date
+msgid "Created on"
+msgstr ""
+
+#. module: hams_helpdesk
+#: model:ir.model.fields.selection,name:hams_helpdesk.selection__hams_helpdesk_ticket__priority__3
+msgid "Critical"
+msgstr ""
+
+#. module: hams_helpdesk
+#: model:ir.model.fields,field_description:hams_helpdesk.field_hams_helpdesk_shift_handoff__old_user_id
+msgid "Current Assignee"
+msgstr ""
+
+#. module: hams_helpdesk
+#: model:ir.model.fields,field_description:hams_helpdesk.field_hams_helpdesk_ticket__partner_id
+msgid "Customer"
+msgstr ""
+
+#. module: hams_helpdesk
+#: model:ir.model.fields,field_description:hams_helpdesk.field_hams_helpdesk_github_delivery__name
+msgid "Delivery id"
+msgstr ""
+
+#. module: hams_helpdesk
+#. odoo-python
+#: code:addons/hams_helpdesk/controllers/github_webhook_api.py:0
+msgid "Dependabot alert (%(severity)s): %(package)s in %(repo)s"
+msgstr ""
+
+#. module: hams_helpdesk
+#: model:ir.model.fields,field_description:hams_helpdesk.field_hams_helpdesk_ticket__description
+#: model_terms:ir.ui.view,arch_db:hams_helpdesk.portal_ticket_new
+msgid "Description"
+msgstr ""
+
+#. module: hams_helpdesk
+#: model:ir.model.fields,field_description:hams_helpdesk.field_hams_helpdesk_ticket__description_defanged
+msgid "Description (links as text)"
+msgstr ""
+
+#. module: hams_helpdesk
+#: model_terms:ir.ui.view,arch_db:hams_helpdesk.view_hams_helpdesk_shift_handoff_form
+msgid ""
+"Detail the current status, pending actions, and any relevant context for the"
+" next operator."
+msgstr ""
+
+#. module: hams_helpdesk
+#: model:ir.model.fields,help:hams_helpdesk.field_hams_helpdesk_shift_handoff__handoff_notes
+msgid "Detailed context for the incoming operator."
+msgstr ""
+
+#. module: hams_helpdesk
+#: model_terms:ir.ui.view,arch_db:hams_helpdesk.portal_ticket_new
+msgid "Detailed steps to reproduce, error messages, or context..."
+msgstr ""
+
+#. module: hams_helpdesk
+#: model:ir.model.fields,field_description:hams_helpdesk.field_calendar_event__display_name
+#: model:ir.model.fields,field_description:hams_helpdesk.field_hams_helpdesk_browser_exception__display_name
+#: model:ir.model.fields,field_description:hams_helpdesk.field_hams_helpdesk_exception_fingerprint__display_name
+#: model:ir.model.fields,field_description:hams_helpdesk.field_hams_helpdesk_exception_member__display_name
+#: model:ir.model.fields,field_description:hams_helpdesk.field_hams_helpdesk_github_delivery__display_name
+#: model:ir.model.fields,field_description:hams_helpdesk.field_hams_helpdesk_relay_exception__display_name
+#: model:ir.model.fields,field_description:hams_helpdesk.field_hams_helpdesk_shift_handoff__display_name
+#: model:ir.model.fields,field_description:hams_helpdesk.field_hams_helpdesk_ticket__display_name
+#: model:ir.model.fields,field_description:hams_helpdesk.field_hams_helpdesk_ticket_suspicion__display_name
+#: model:ir.model.fields,field_description:hams_helpdesk.field_hams_helpdesk_untrusted_mixin__display_name
+#: model:ir.model.fields,field_description:hams_helpdesk.field_ir_cron__display_name
+#: model:ir.model.fields,field_description:hams_helpdesk.field_ir_http__display_name
+#: model:ir.model.fields,field_description:hams_helpdesk.field_mail_mail__display_name
+#: model:ir.model.fields,field_description:hams_helpdesk.field_mail_message__display_name
+#: model:ir.model.fields,field_description:hams_helpdesk.field_mail_thread__display_name
+#: model:ir.model.fields,field_description:hams_helpdesk.field_res_partner__display_name
+#: model:ir.model.fields,field_description:hams_helpdesk.field_res_users__display_name
+msgid "Display Name"
+msgstr ""
+
+#. module: hams_helpdesk
+#: model:ir.model.fields,field_description:hams_helpdesk.field_hams_helpdesk_exception_member__contact_email
+#: model_terms:ir.ui.view,arch_db:hams_helpdesk.view_hams_helpdesk_ticket_form
+msgid "Email"
+msgstr ""
+
+#. module: hams_helpdesk
+#: model:ir.model,name:hams_helpdesk.model_mail_thread
+msgid "Email Thread"
+msgstr ""
+
+#. module: hams_helpdesk
+#. odoo-python
+#: code:addons/hams_helpdesk/models/helpdesk_ticket.py:0
+msgid "Email: %s"
+msgstr ""
+
+#. module: hams_helpdesk
+#: model:ir.model.fields.selection,name:hams_helpdesk.selection__hams_helpdesk_ticket__ncmec_report_state__emailed_fallback
+msgid "Emailed To Reporting Contact (Not Yet Filed With NCMEC)"
+msgstr ""
+
+#. module: hams_helpdesk
+#. odoo-python
+#: code:addons/hams_helpdesk/models/helpdesk_ticket.py:0
+msgid ""
+"Emailed to %(email)s (no NCMEC API credentials configured) -- not yet filed "
+"with NCMEC itself."
+msgstr ""
+
+#. module: hams_helpdesk
+#: model:ir.model.fields,field_description:hams_helpdesk.field_hams_helpdesk_exception_fingerprint__exc_type
+#: model_terms:ir.ui.view,arch_db:hams_helpdesk.view_hams_helpdesk_exception_fingerprint_search
+msgid "Exception"
+msgstr ""
+
+#. module: hams_helpdesk
+#: model:res.groups,name:hams_helpdesk.group_exception_reporter_service
+msgid "Exception Reporter Service Account Group"
+msgstr ""
+
+#. module: hams_helpdesk
+#: model:ir.model.fields,field_description:hams_helpdesk.field_hams_helpdesk_ticket__exception_fingerprint_ids
+msgid "Exception fingerprints"
+msgstr ""
+
+#. module: hams_helpdesk
+#: model:ir.model.fields.selection,name:hams_helpdesk.selection__hams_helpdesk_exception_fingerprint__source__daemon
+msgid "External daemon"
+msgstr ""
+
+#. module: hams_helpdesk
+#: model:ir.model.fields,field_description:hams_helpdesk.field_hams_helpdesk_exception_fingerprint__name
+msgid "Failure"
+msgstr ""
+
+#. module: hams_helpdesk
+#: model_terms:ir.ui.view,arch_db:hams_helpdesk.view_hams_helpdesk_ticket_form
+msgid "Filter Findings"
+msgstr ""
+
+#. module: hams_helpdesk
+#: model:ir.model.fields,field_description:hams_helpdesk.field_hams_helpdesk_ticket__suspicion_log_ids
+msgid "Filter findings"
+msgstr ""
+
+#. module: hams_helpdesk
+#: model:ir.model.fields,field_description:hams_helpdesk.field_hams_helpdesk_ticket_suspicion__findings_json
+msgid "Findings Json"
+msgstr ""
+
+#. module: hams_helpdesk
+#: model:ir.model.fields,field_description:hams_helpdesk.field_hams_helpdesk_ticket_suspicion__findings_summary
+msgid "Findings Summary"
+msgstr ""
+
+#. module: hams_helpdesk
+#: model:ir.model.fields,field_description:hams_helpdesk.field_hams_helpdesk_exception_fingerprint__fingerprint
+#: model:ir.model.fields,field_description:hams_helpdesk.field_hams_helpdesk_exception_member__fingerprint_id
+msgid "Fingerprint"
+msgstr ""
+
+#. module: hams_helpdesk
+#: model:ir.model.fields,field_description:hams_helpdesk.field_hams_helpdesk_exception_fingerprint__first_seen
+#: model:ir.model.fields,field_description:hams_helpdesk.field_hams_helpdesk_exception_member__first_seen
+msgid "First Seen"
+msgstr ""
+
+#. module: hams_helpdesk
+#: model:ir.model.fields,field_description:hams_helpdesk.field_hams_helpdesk_ticket__message_follower_ids
+msgid "Followers"
+msgstr ""
+
+#. module: hams_helpdesk
+#: model:ir.model.fields,field_description:hams_helpdesk.field_hams_helpdesk_ticket__message_partner_ids
+msgid "Followers (Partners)"
+msgstr ""
+
+#. module: hams_helpdesk
+#: model:ir.model.fields,help:hams_helpdesk.field_hams_helpdesk_ticket__activity_type_icon
+msgid "Font awesome icon e.g. fa-tasks"
+msgstr ""
+
+#. module: hams_helpdesk
+#: model:ir.model.fields,field_description:hams_helpdesk.field_hams_helpdesk_exception_fingerprint__unlisted_member_count
+msgid "Further members (not listed)"
+msgstr ""
+
+#. module: hams_helpdesk
+#: model:ir.model.fields.selection,name:hams_helpdesk.selection__hams_helpdesk_ticket__ticket_type__general
+msgid "General Inquiry"
+msgstr ""
+
+#. module: hams_helpdesk
+#: model:ir.model.fields,field_description:hams_helpdesk.field_hams_helpdesk_ticket__github_source_url
+msgid "GitHub Source URL"
+msgstr ""
+
+#. module: hams_helpdesk
+#: model:res.groups,name:hams_helpdesk.group_github_webhook_service
+msgid "GitHub Webhook Service Account Group"
+msgstr ""
+
+#. module: hams_helpdesk
+#: model:ir.model,name:hams_helpdesk.model_hams_helpdesk_github_delivery
+msgid "GitHub webhook delivery already processed"
+msgstr ""
+
+#. module: hams_helpdesk
+#. odoo-python
+#: code:addons/hams_helpdesk/controllers/portal.py:0
+msgid "Give the ticket a subject."
+msgstr ""
+
+#. module: hams_helpdesk
+#: model:ir.model.fields.selection,name:hams_helpdesk.selection__hams_helpdesk_exception_member__contact_kind__guardian
+msgid "Guardian of a minor member"
+msgstr ""
+
+#. module: hams_helpdesk
+#. odoo-python
+#: code:addons/hams_helpdesk/models/exception_member.py:0
+msgid "Guardian of a minor member (the minor's own address is not shown)"
+msgstr ""
+
+#. module: hams_helpdesk
+#: model:ir.model,name:hams_helpdesk.model_ir_http
+msgid "HTTP Routing"
+msgstr ""
+
+#. module: hams_helpdesk
+#: model:ir.model.fields,field_description:hams_helpdesk.field_hams_helpdesk_shift_handoff__handoff_notes
+msgid "Handoff Notes"
+msgstr ""
+
+#. module: hams_helpdesk
+#: model:ir.model.fields,field_description:hams_helpdesk.field_hams_helpdesk_ticket__has_message
+msgid "Has Message"
+msgstr ""
+
+#. module: hams_helpdesk
+#: model:ir.model.fields.selection,name:hams_helpdesk.selection__hams_helpdesk_ticket__notify_state__held
+msgid "Held for triage review"
+msgstr ""
+
+#. module: hams_helpdesk
+#: model:ir.ui.menu,name:hams_helpdesk.menu_hams_helpdesk_root
+msgid "Helpdesk"
+msgstr ""
+
+#. module: hams_helpdesk
+#: model:res.groups.privilege,name:hams_helpdesk.privilege_helpdesk
+msgid "Helpdesk Access"
+msgstr ""
+
+#. module: hams_helpdesk
+#: model:res.groups,name:hams_helpdesk.group_helpdesk_manager
+msgid "Helpdesk Manager"
+msgstr ""
+
+#. module: hams_helpdesk
+#: model:ir.model,name:hams_helpdesk.model_hams_helpdesk_ticket
+#: model_terms:ir.ui.view,arch_db:hams_helpdesk.view_hams_helpdesk_ticket_form
+msgid "Helpdesk Ticket"
+msgstr ""
+
+#. module: hams_helpdesk
+#. odoo-python
+#: code:addons/hams_helpdesk/models/helpdesk_ticket.py:0
+msgid "Helpdesk Ticket #%s assigned to you."
+msgstr ""
+
+#. module: hams_helpdesk
+#: model:ir.actions.act_window,name:hams_helpdesk.action_hams_helpdesk_ticket
+#: model:ir.model.fields,field_description:hams_helpdesk.field_calendar_event__helpdesk_ticket_ids
+#: model:ir.model.fields,field_description:hams_helpdesk.field_res_partner__helpdesk_ticket_ids
+#: model:ir.model.fields,field_description:hams_helpdesk.field_res_users__helpdesk_ticket_ids
+#: model_terms:ir.ui.view,arch_db:hams_helpdesk.portal_my_home_helpdesk
+#: model_terms:ir.ui.view,arch_db:hams_helpdesk.view_hams_helpdesk_ticket_list
+msgid "Helpdesk Tickets"
+msgstr ""
+
+#. module: hams_helpdesk
+#: model:res.groups,name:hams_helpdesk.group_helpdesk_user
+msgid "Helpdesk User"
+msgstr ""
+
+#. module: hams_helpdesk
+#: model:ir.actions.server,name:hams_helpdesk.cron_triage_stall_alarm_ir_actions_server
+msgid "Helpdesk: Alarm when the triage agent has not judged a ticket in time"
+msgstr ""
+
+#. module: hams_helpdesk
+#: model:ir.actions.server,name:hams_helpdesk.cron_release_held_notifications_ir_actions_server
+msgid "Helpdesk: Send notifications held for the triage review"
+msgstr ""
+
+#. module: hams_helpdesk
+#: model:ir.model.fields,field_description:hams_helpdesk.field_hams_helpdesk_ticket__suspicion_removed
+msgid "Hidden characters removed"
+msgstr ""
+
+#. module: hams_helpdesk
+#: model:ir.model.fields,help:hams_helpdesk.field_hams_helpdesk_ticket__suspicious
+msgid ""
+"Hidden or injected content was found. Never auto-triaged, auto-answered or "
+"acted on by an AI."
+msgstr ""
+
+#. module: hams_helpdesk
+#: model:ir.model.fields.selection,name:hams_helpdesk.selection__hams_helpdesk_ticket__priority__2
+msgid "High"
+msgstr ""
+
+#. module: hams_helpdesk
+#: model:ir.model.fields,field_description:hams_helpdesk.field_hams_helpdesk_ticket__notify_release_at
+msgid "Hold ends"
+msgstr ""
+
+#. module: hams_helpdesk
+#: model:ir.model.fields,field_description:hams_helpdesk.field_calendar_event__id
+#: model:ir.model.fields,field_description:hams_helpdesk.field_hams_helpdesk_browser_exception__id
+#: model:ir.model.fields,field_description:hams_helpdesk.field_hams_helpdesk_exception_fingerprint__id
+#: model:ir.model.fields,field_description:hams_helpdesk.field_hams_helpdesk_exception_member__id
+#: model:ir.model.fields,field_description:hams_helpdesk.field_hams_helpdesk_github_delivery__id
+#: model:ir.model.fields,field_description:hams_helpdesk.field_hams_helpdesk_relay_exception__id
+#: model:ir.model.fields,field_description:hams_helpdesk.field_hams_helpdesk_shift_handoff__id
+#: model:ir.model.fields,field_description:hams_helpdesk.field_hams_helpdesk_ticket__id
+#: model:ir.model.fields,field_description:hams_helpdesk.field_hams_helpdesk_ticket_suspicion__id
+#: model:ir.model.fields,field_description:hams_helpdesk.field_hams_helpdesk_untrusted_mixin__id
+#: model:ir.model.fields,field_description:hams_helpdesk.field_ir_cron__id
+#: model:ir.model.fields,field_description:hams_helpdesk.field_ir_http__id
+#: model:ir.model.fields,field_description:hams_helpdesk.field_mail_mail__id
+#: model:ir.model.fields,field_description:hams_helpdesk.field_mail_message__id
+#: model:ir.model.fields,field_description:hams_helpdesk.field_mail_thread__id
+#: model:ir.model.fields,field_description:hams_helpdesk.field_res_partner__id
+#: model:ir.model.fields,field_description:hams_helpdesk.field_res_users__id
+msgid "ID"
+msgstr ""
+
+#. module: hams_helpdesk
+#: model:ir.model.fields,field_description:hams_helpdesk.field_hams_helpdesk_ticket__activity_exception_icon
+msgid "Icon"
+msgstr ""
+
+#. module: hams_helpdesk
+#: model:ir.model.fields,help:hams_helpdesk.field_hams_helpdesk_ticket__activity_exception_icon
+msgid "Icon to indicate an exception activity."
+msgstr ""
+
+#. module: hams_helpdesk
+#: model:ir.model.fields,help:hams_helpdesk.field_hams_helpdesk_ticket__message_needaction
+msgid "If checked, new messages require your attention."
+msgstr ""
+
+#. module: hams_helpdesk
+#: model:ir.model.fields,help:hams_helpdesk.field_hams_helpdesk_ticket__message_has_error
+#: model:ir.model.fields,help:hams_helpdesk.field_hams_helpdesk_ticket__message_has_sms_error
+msgid "If checked, some messages have a delivery error."
+msgstr ""
+
+#. module: hams_helpdesk
+#: model:ir.model.fields.selection,name:hams_helpdesk.selection__hams_helpdesk_ticket__stage__in_progress
+msgid "In Progress"
+msgstr ""
+
+#. module: hams_helpdesk
+#: model:res.groups,name:hams_helpdesk.group_mail_ingest_service
+msgid "Inbound Mail Ingest Service"
+msgstr ""
+
+#. module: hams_helpdesk
+#: model:ir.model.fields.selection,name:hams_helpdesk.selection__hams_helpdesk_ticket__triage_verdict_source__rules
+msgid "Inbound mail rules"
+msgstr ""
+
+#. module: hams_helpdesk
+#: model:ir.model.fields,field_description:hams_helpdesk.field_hams_helpdesk_exception_fingerprint__frame
+msgid "Innermost frame"
+msgstr ""
+
+#. module: hams_helpdesk
+#: model:res.groups,comment:hams_helpdesk.group_mail_ingest_service
+msgid ""
+"Internal system group for the SES-to-S3-to-Odoo inbound mail polling daemon."
+" See docs/proposals/EMAIL_SEND_RECEIVE.md."
+msgstr ""
+
+#. module: hams_helpdesk
+#: model:ir.model.fields,help:hams_helpdesk.field_hams_helpdesk_exception_fingerprint__last_user_id
+msgid ""
+"Internal user id of the last logged-in user affected. Never a name or an "
+"email."
+msgstr ""
+
+#. module: hams_helpdesk
+#: model:ir.model.fields,field_description:hams_helpdesk.field_hams_helpdesk_ticket__message_is_follower
+msgid "Is Follower"
+msgstr ""
+
+#. module: hams_helpdesk
+#: model:ir.model.fields,help:hams_helpdesk.field_hams_helpdesk_exception_fingerprint__reporters_json
+msgid ""
+"JSON list of everything that reported this failure: pager check names, the "
+"exception reporter, the daemon itself. Never message text."
+msgstr ""
+
+#. module: hams_helpdesk
+#: model:ir.model.fields,field_description:hams_helpdesk.field_hams_helpdesk_exception_fingerprint__last_seen
+#: model:ir.model.fields,field_description:hams_helpdesk.field_hams_helpdesk_exception_member__last_seen
+msgid "Last Seen"
+msgstr ""
+
+#. module: hams_helpdesk
+#: model:ir.model.fields,field_description:hams_helpdesk.field_hams_helpdesk_exception_fingerprint__write_uid
+#: model:ir.model.fields,field_description:hams_helpdesk.field_hams_helpdesk_exception_member__write_uid
+#: model:ir.model.fields,field_description:hams_helpdesk.field_hams_helpdesk_github_delivery__write_uid
+#: model:ir.model.fields,field_description:hams_helpdesk.field_hams_helpdesk_shift_handoff__write_uid
+#: model:ir.model.fields,field_description:hams_helpdesk.field_hams_helpdesk_ticket__write_uid
+#: model:ir.model.fields,field_description:hams_helpdesk.field_hams_helpdesk_ticket_suspicion__write_uid
+msgid "Last Updated by"
+msgstr ""
+
+#. module: hams_helpdesk
+#: model:ir.model.fields,field_description:hams_helpdesk.field_hams_helpdesk_exception_fingerprint__write_date
+#: model:ir.model.fields,field_description:hams_helpdesk.field_hams_helpdesk_exception_member__write_date
+#: model:ir.model.fields,field_description:hams_helpdesk.field_hams_helpdesk_github_delivery__write_date
+#: model:ir.model.fields,field_description:hams_helpdesk.field_hams_helpdesk_shift_handoff__write_date
+#: model:ir.model.fields,field_description:hams_helpdesk.field_hams_helpdesk_ticket__write_date
+#: model:ir.model.fields,field_description:hams_helpdesk.field_hams_helpdesk_ticket_suspicion__write_date
+msgid "Last Updated on"
+msgstr ""
+
+#. module: hams_helpdesk
+#: model:ir.model.fields,field_description:hams_helpdesk.field_hams_helpdesk_exception_fingerprint__last_written_at
+msgid "Last Written At"
+msgstr ""
+
+#. module: hams_helpdesk
+#: model:ir.model.fields,field_description:hams_helpdesk.field_hams_helpdesk_exception_fingerprint__last_member_id
+msgid "Last member"
+msgstr ""
+
+#. module: hams_helpdesk
+#: model:ir.model.fields,field_description:hams_helpdesk.field_hams_helpdesk_exception_fingerprint__samples_json
+msgid "Last sample traces"
+msgstr ""
+
+#. module: hams_helpdesk
+#: model_terms:ir.ui.view,arch_db:hams_helpdesk.view_hams_helpdesk_exception_fingerprint_form
+msgid "Last sample traces (scrubbed)"
+msgstr ""
+
+#. module: hams_helpdesk
+#: model:ir.model.fields,field_description:hams_helpdesk.field_hams_helpdesk_exception_fingerprint__last_user_id
+msgid "Last user id"
+msgstr ""
+
+#. module: hams_helpdesk
+#: model:ir.model.fields,field_description:hams_helpdesk.field_hams_helpdesk_ticket__latest_member_label
+msgid "Latest member"
+msgstr ""
+
+#. module: hams_helpdesk
+#: model_terms:ir.ui.view,arch_db:hams_helpdesk.view_hams_helpdesk_ticket_form
+msgid "Legal Hold"
+msgstr ""
+
+#. module: hams_helpdesk
+#: model:ir.model.fields,field_description:hams_helpdesk.field_hams_helpdesk_ticket__ncmec_legal_hold_applied
+msgid "Legal Hold Applied"
+msgstr ""
+
+#. module: hams_helpdesk
+#: model:ir.model.fields,field_description:hams_helpdesk.field_hams_helpdesk_ticket__ncmec_legal_hold_note
+msgid "Legal Hold Status"
+msgstr ""
+
+#. module: hams_helpdesk
+#: model:ir.model.fields,help:hams_helpdesk.field_hams_helpdesk_ticket__calendar_event_id
+msgid "Linked calendar event for incident response or scheduled assistance."
+msgstr ""
+
+#. module: hams_helpdesk
+#: model:ir.model.fields,field_description:hams_helpdesk.field_hams_helpdesk_ticket__links_defanged
+msgid "Links shown as text"
+msgstr ""
+
+#. module: hams_helpdesk
+#: model:ir.model.fields,help:hams_helpdesk.field_hams_helpdesk_ticket_suspicion__findings_json
+msgid ""
+"List of {vector, location, count, excerpt, weight}; excerpts are escaped."
+msgstr ""
+
+#. module: hams_helpdesk
+#: model:ir.model.fields.selection,name:hams_helpdesk.selection__hams_helpdesk_ticket__priority__0
+msgid "Low"
+msgstr ""
+
+#. module: hams_helpdesk
+#. odoo-python
+#: code:addons/hams_helpdesk/models/helpdesk_ticket.py:0
+msgid ""
+"MANDATORY CHILD-SAFETY REPORT -- helpdesk ticket #%(ticket_id)s needs filing"
+" with NCMEC"
+msgstr ""
+
+#. module: hams_helpdesk
+#: model:ir.actions.act_window,name:hams_helpdesk.action_helpdesk_management_audit
+msgid "Management Audit"
+msgstr ""
+
+#. module: hams_helpdesk
+#: model_terms:ir.ui.view,arch_db:hams_helpdesk.view_hams_helpdesk_ticket_form
+msgid "Mark Filed Manually"
+msgstr ""
+
+#. module: hams_helpdesk
+#: model:ir.model.fields.selection,name:hams_helpdesk.selection__hams_helpdesk_ticket__priority__1
+msgid "Medium"
+msgstr ""
+
+#. module: hams_helpdesk
+#: model:ir.model.fields,field_description:hams_helpdesk.field_hams_helpdesk_exception_member__member_name
+msgid "Member"
+msgstr ""
+
+#. module: hams_helpdesk
+#: model:ir.model.fields,field_description:hams_helpdesk.field_hams_helpdesk_exception_member__user_id
+msgid "Member account"
+msgstr ""
+
+#. module: hams_helpdesk
+#: model:ir.model,name:hams_helpdesk.model_hams_helpdesk_exception_member
+msgid "Member affected by an automatic exception ticket"
+msgstr ""
+
+#. module: hams_helpdesk
+#: model:ir.model.fields,field_description:hams_helpdesk.field_hams_helpdesk_ticket__affected_member_count
+msgid "Members"
+msgstr ""
+
+#. module: hams_helpdesk
+#: model:ir.model,name:hams_helpdesk.model_mail_message
+msgid "Message"
+msgstr ""
+
+#. module: hams_helpdesk
+#: model:ir.model.fields,field_description:hams_helpdesk.field_hams_helpdesk_ticket__message_has_error
+msgid "Message Delivery error"
+msgstr ""
+
+#. module: hams_helpdesk
+#: model:ir.model.fields,field_description:hams_helpdesk.field_hams_helpdesk_ticket__message_ids
+msgid "Messages"
+msgstr ""
+
+#. module: hams_helpdesk
+#. odoo-python
+#: code:addons/hams_helpdesk/models/exception_member.py:0
+msgid "Minor member with no guardian contact on file: do not write to them"
+msgstr ""
+
+#. module: hams_helpdesk
+#: model:ir.model.fields.selection,name:hams_helpdesk.selection__hams_helpdesk_exception_member__contact_kind__withheld
+msgid "Minor member, no guardian contact"
+msgstr ""
+
+#. module: hams_helpdesk
+#: model:ir.model.fields,field_description:hams_helpdesk.field_hams_helpdesk_exception_fingerprint__module
+#: model_terms:ir.ui.view,arch_db:hams_helpdesk.view_hams_helpdesk_exception_fingerprint_search
+msgid "Module"
+msgstr ""
+
+#. module: hams_helpdesk
+#: model:ir.actions.act_window,name:hams_helpdesk.action_helpdesk_my_shift
+msgid "My Active Shift"
+msgstr ""
+
+#. module: hams_helpdesk
+#: model:ir.model.fields,field_description:hams_helpdesk.field_hams_helpdesk_ticket__my_activity_date_deadline
+msgid "My Activity Deadline"
+msgstr ""
+
+#. module: hams_helpdesk
+#: model:ir.ui.menu,name:hams_helpdesk.menu_hams_helpdesk_my_shift
+msgid "My Shift"
+msgstr ""
+
+#. module: hams_helpdesk
+#. odoo-python
+#: code:addons/hams_helpdesk/models/helpdesk_ticket.py:0
+msgid "NCMEC CyberTipline Report Packet"
+msgstr ""
+
+#. module: hams_helpdesk
+#: model_terms:ir.ui.view,arch_db:hams_helpdesk.view_hams_helpdesk_ticket_form
+msgid "NCMEC Report"
+msgstr ""
+
+#. module: hams_helpdesk
+#: model:ir.model.fields,field_description:hams_helpdesk.field_hams_helpdesk_ticket__ncmec_report_packet
+msgid "NCMEC Report Packet"
+msgstr ""
+
+#. module: hams_helpdesk
+#: model:ir.model.fields,field_description:hams_helpdesk.field_hams_helpdesk_ticket__ncmec_report_reference
+msgid "NCMEC Report Reference"
+msgstr ""
+
+#. module: hams_helpdesk
+#: model:ir.model.fields,field_description:hams_helpdesk.field_hams_helpdesk_ticket__ncmec_report_state
+msgid "NCMEC Report Status"
+msgstr ""
+
+#. module: hams_helpdesk
+#. odoo-python
+#: code:addons/hams_helpdesk/models/helpdesk_ticket.py:0
+msgid "NCMEC mandatory-report ticket #%s"
+msgstr ""
+
+#. module: hams_helpdesk
+#. odoo-python
+#: code:addons/hams_helpdesk/models/helpdesk_ticket.py:0
+msgid ""
+"NCMEC's reply to the submission was not a confirmed success, so the report "
+"is NOT marked as filed and is still pending. See the server log, then retry "
+"or file it by hand."
+msgstr ""
+
+#. module: hams_helpdesk
+#. odoo-python
+#: code:addons/hams_helpdesk/models/helpdesk_ticket.py:0
+msgid ""
+"NCMEC's reporting API rejected the submission (HTTP %s). See the server log "
+"for the full response."
+msgstr ""
+
+#. module: hams_helpdesk
+#: model:ir.model.fields,field_description:hams_helpdesk.field_hams_helpdesk_exception_member__name
+#: model:ir.model.fields,field_description:hams_helpdesk.field_hams_helpdesk_shift_handoff__name
+#: model:ir.model.fields,field_description:hams_helpdesk.field_hams_helpdesk_ticket_suspicion__name
+msgid "Name"
+msgstr ""
+
+#. module: hams_helpdesk
+#: model:ir.model.fields.selection,name:hams_helpdesk.selection__hams_helpdesk_ticket__stage__new
+msgid "New"
+msgstr ""
+
+#. module: hams_helpdesk
+#. odoo-python
+#: code:addons/hams_helpdesk/models/helpdesk_ticket.py:0
+msgid "New Helpdesk Ticket"
+msgstr ""
+
+#. module: hams_helpdesk
+#: model_terms:ir.ui.view,arch_db:hams_helpdesk.portal_my_tickets
+msgid "New Ticket"
+msgstr ""
+
+#. module: hams_helpdesk
+#: model:ir.model.fields,help:hams_helpdesk.field_hams_helpdesk_exception_fingerprint__release_marker
+msgid ""
+"Newest module-install timestamp when this last happened. When a closed "
+"ticket recurs under a different marker, it is reopened."
+msgstr ""
+
+#. module: hams_helpdesk
+#: model:ir.model.fields,field_description:hams_helpdesk.field_hams_helpdesk_ticket__activity_calendar_event_id
+msgid "Next Activity Calendar Event"
+msgstr ""
+
+#. module: hams_helpdesk
+#: model:ir.model.fields,field_description:hams_helpdesk.field_hams_helpdesk_ticket__activity_date_deadline
+msgid "Next Activity Deadline"
+msgstr ""
+
+#. module: hams_helpdesk
+#: model:ir.model.fields,field_description:hams_helpdesk.field_hams_helpdesk_ticket__activity_summary
+msgid "Next Activity Summary"
+msgstr ""
+
+#. module: hams_helpdesk
+#: model:ir.model.fields,field_description:hams_helpdesk.field_hams_helpdesk_ticket__activity_type_id
+msgid "Next Activity Type"
+msgstr ""
+
+#. module: hams_helpdesk
+#: model:ir.model.fields,field_description:hams_helpdesk.field_hams_helpdesk_shift_handoff__new_user_id
+msgid "Next Shift Assignee"
+msgstr ""
+
+#. module: hams_helpdesk
+#. odoo-python
+#: code:addons/hams_helpdesk/models/helpdesk_ticket.py:0
+msgid ""
+"No QSO recording row found for uuid %s yet -- it may still be mid-ingest; "
+"retry once it appears."
+msgstr ""
+
+#. module: hams_helpdesk
+#: model_terms:ir.ui.view,arch_db:hams_helpdesk.view_hams_helpdesk_ticket_form
+msgid "No problem text was entered."
+msgstr ""
+
+#. module: hams_helpdesk
+#: model:ir.model.fields.selection,name:hams_helpdesk.selection__hams_helpdesk_ticket__ncmec_report_state__not_reported
+msgid "Not Reported"
+msgstr ""
+
+#. module: hams_helpdesk
+#: model:ir.model.fields,field_description:hams_helpdesk.field_hams_helpdesk_ticket__notify_state
+msgid "Notification"
+msgstr ""
+
+#. module: hams_helpdesk
+#: model:ir.model.fields.selection,name:hams_helpdesk.selection__hams_helpdesk_ticket__notify_state__sent
+msgid "Notification sent"
+msgstr ""
+
+#. module: hams_helpdesk
+#: model:ir.model.fields,field_description:hams_helpdesk.field_hams_helpdesk_exception_fingerprint__notified_at
+msgid "Notified At"
+msgstr ""
+
+#. module: hams_helpdesk
+#: model:ir.model.fields,field_description:hams_helpdesk.field_hams_helpdesk_ticket__message_needaction_counter
+msgid "Number of Actions"
+msgstr ""
+
+#. module: hams_helpdesk
+#: model:ir.model.fields,field_description:hams_helpdesk.field_hams_helpdesk_ticket__message_has_error_counter
+msgid "Number of errors"
+msgstr ""
+
+#. module: hams_helpdesk
+#: model:ir.model.fields,help:hams_helpdesk.field_hams_helpdesk_ticket__message_needaction_counter
+msgid "Number of messages requiring action"
+msgstr ""
+
+#. module: hams_helpdesk
+#: model:ir.model.fields,help:hams_helpdesk.field_hams_helpdesk_ticket__message_has_error_counter
+msgid "Number of messages with delivery error"
+msgstr ""
+
+#. module: hams_helpdesk
+#: model:ir.model.fields,field_description:hams_helpdesk.field_hams_helpdesk_exception_fingerprint__occurrence_count
+msgid "Occurrences"
+msgstr ""
+
+#. module: hams_helpdesk
+#: model:ir.model.constraint,message:hams_helpdesk.constraint_hams_helpdesk_exception_fingerprint_fingerprint_unique
+msgid "One row per exception fingerprint."
+msgstr ""
+
+#. module: hams_helpdesk
+#. odoo-python
+#: code:addons/hams_helpdesk/models/helpdesk_ticket.py:0
+msgid "Only a ticket in the New stage can be judged by the triage agent."
+msgstr ""
+
+#. module: hams_helpdesk
+#. odoo-python
+#: code:addons/hams_helpdesk/models/helpdesk_ticket.py:0
+msgid ""
+"Only a ticket in the New stage can be marked as spam by the triage agent."
+msgstr ""
+
+#. module: hams_helpdesk
+#. odoo-python
+#: code:addons/hams_helpdesk/models/helpdesk_ticket.py:0
+msgid "Only an administrator can apply a legal hold manually."
+msgstr ""
+
+#. module: hams_helpdesk
+#. odoo-python
+#: code:addons/hams_helpdesk/models/helpdesk_ticket.py:0
+msgid "Only an administrator can file an NCMEC report."
+msgstr ""
+
+#. module: hams_helpdesk
+#. odoo-python
+#: code:addons/hams_helpdesk/models/helpdesk_ticket.py:0
+msgid "Only an administrator can mark an NCMEC report as filed."
+msgstr ""
+
+#. module: hams_helpdesk
+#. odoo-python
+#: code:addons/hams_helpdesk/models/daemon_exception.py:0
+msgid ""
+"Only the exception reporter service account may report a daemon failure."
+msgstr ""
+
+#. module: hams_helpdesk
+#. odoo-python
+#: code:addons/hams_helpdesk/models/helpdesk_ticket.py:0
+msgid "Only the mail-ingest service account may call this method."
+msgstr ""
+
+#. module: hams_helpdesk
+#. odoo-python
+#: code:addons/hams_helpdesk/models/helpdesk_ticket.py:0
+msgid "Only the triage service and helpdesk staff can do this."
+msgstr ""
+
+#. module: hams_helpdesk
+#: model_terms:ir.ui.view,arch_db:hams_helpdesk.view_hams_helpdesk_ticket_form
+msgid ""
+"Only use this after you have actually pasted the report packet into NCMEC's "
+"own reporting portal. Continue?"
+msgstr ""
+
+#. module: hams_helpdesk
+#: model_terms:ir.ui.view,arch_db:hams_helpdesk.view_hams_helpdesk_exception_fingerprint_search
+msgid "Open tickets"
+msgstr ""
+
+#. module: hams_helpdesk
+#: model:ir.model.fields.selection,name:hams_helpdesk.selection__hams_helpdesk_exception_fingerprint__source__mail
+msgid "Outgoing / incoming mail"
+msgstr ""
+
+#. module: hams_helpdesk
+#: model:ir.model,name:hams_helpdesk.model_mail_mail
+msgid "Outgoing Mails"
+msgstr ""
+
+#. module: hams_helpdesk
+#: model:ir.model.fields,field_description:hams_helpdesk.field_hams_helpdesk_ticket__triage_overridden_at
+msgid "Overridden at"
+msgstr ""
+
+#. module: hams_helpdesk
+#: model:ir.model.fields.selection,name:hams_helpdesk.selection__hams_helpdesk_exception_fingerprint__source__http
+msgid "Page"
+msgstr ""
+
+#. module: hams_helpdesk
+#: model:ir.model.fields.selection,name:hams_helpdesk.selection__hams_helpdesk_ticket__triage_verdict__phishing
+msgid "Phishing"
+msgstr ""
+
+#. module: hams_helpdesk
+#. odoo-python
+#: code:addons/hams_helpdesk/models/helpdesk_ticket.py:0
+msgid "Phone: %s"
+msgstr ""
+
+#. module: hams_helpdesk
+#. odoo-python
+#: code:addons/hams_helpdesk/models/helpdesk_ticket.py:0
+msgid "Playback URL: %s"
+msgstr ""
+
+#. module: hams_helpdesk
+#: model_terms:ir.ui.view,arch_db:hams_helpdesk.portal_ticket_new
+msgid ""
+"Please provide a clear subject and detailed description of the issue you are experiencing.\n"
+"                                    An on-duty engineer will be assigned to assist you shortly."
+msgstr ""
+
+#. module: hams_helpdesk
+#. odoo-python
+#: code:addons/hams_helpdesk/models/helpdesk_ticket.py:0
+msgid "Portal users are not authorized to modify administrative fields."
+msgstr ""
+
+#. module: hams_helpdesk
+#: model:ir.model.fields,help:hams_helpdesk.field_hams_helpdesk_ticket__ncmec_report_state
+msgid ""
+"Prevents double-filing the same incident (section G's own requirement): once"
+" this is report_submitted or report_confirmed, action_ncmec_report refuses "
+"to submit again. emailed_fallback is deliberately NOT terminal -- see this "
+"field's own selection list."
+msgstr ""
+
+#. module: hams_helpdesk
+#: model:ir.model.fields,field_description:hams_helpdesk.field_hams_helpdesk_ticket__priority
+#: model_terms:ir.ui.view,arch_db:hams_helpdesk.portal_my_tickets
+msgid "Priority"
+msgstr ""
+
+#. module: hams_helpdesk
+#: model_terms:ir.ui.view,arch_db:hams_helpdesk.view_hams_helpdesk_ticket_form
+msgid "Problem"
+msgstr ""
+
+#. module: hams_helpdesk
+#: model:ir.model.fields,field_description:hams_helpdesk.field_hams_helpdesk_ticket__ncmec_recording_uuid
+msgid "QSO Recording UUID"
+msgstr ""
+
+#. module: hams_helpdesk
+#: model:ir.model.fields.selection,name:hams_helpdesk.selection__hams_helpdesk_exception_fingerprint__source__rpc
+msgid "RPC / ORM call"
+msgstr ""
+
+#. module: hams_helpdesk
+#: model:ir.model.fields,field_description:hams_helpdesk.field_hams_helpdesk_ticket__rating_ids
+msgid "Ratings"
+msgstr ""
+
+#. module: hams_helpdesk
+#: model:ir.model.fields,field_description:hams_helpdesk.field_hams_helpdesk_ticket_suspicion__raw_original
+msgid "Raw Original"
+msgstr ""
+
+#. module: hams_helpdesk
+#: model:ir.model.fields,field_description:hams_helpdesk.field_hams_helpdesk_ticket__ncmec_recording_playback_url
+msgid "Recording Playback URL"
+msgstr ""
+
+#. module: hams_helpdesk
+#. odoo-python
+#: code:addons/hams_helpdesk/models/helpdesk_ticket.py:0
+msgid "Recording UUID: %s"
+msgstr ""
+
+#. module: hams_helpdesk
+#. odoo-python
+#: code:addons/hams_helpdesk/models/exception_fingerprint.py:0
+msgid ""
+"Recurred (%(count)s occurrences in all; %(reason)s); reopened automatically."
+msgstr ""
+
+#. module: hams_helpdesk
+#: model_terms:ir.ui.view,arch_db:hams_helpdesk.view_hams_helpdesk_exception_fingerprint_search
+msgid "Recurring (10+)"
+msgstr ""
+
+#. module: hams_helpdesk
+#: model:ir.model.fields.selection,name:hams_helpdesk.selection__hams_helpdesk_exception_fingerprint__source__relay
+msgid "Relay"
+msgstr ""
+
+#. module: hams_helpdesk
+#: model:ir.model,name:hams_helpdesk.model_hams_helpdesk_relay_exception
+msgid "Relay exception and crash reports"
+msgstr ""
+
+#. module: hams_helpdesk
+#: model:ir.model.fields,field_description:hams_helpdesk.field_hams_helpdesk_exception_fingerprint__release_marker
+msgid "Release Marker"
+msgstr ""
+
+#. module: hams_helpdesk
+#: model:ir.model.fields,help:hams_helpdesk.field_hams_helpdesk_ticket__callsign
+#: model:ir.model.fields,help:hams_helpdesk.field_res_partner__callsign
+msgid "Relevant amateur radio callsign."
+msgstr ""
+
+#. module: hams_helpdesk
+#: model:ir.model.fields,field_description:hams_helpdesk.field_hams_helpdesk_ticket_suspicion__removed
+msgid "Removed"
+msgstr ""
+
+#. module: hams_helpdesk
+#. odoo-python
+#: code:addons/hams_helpdesk/models/exception_member.py:0
+#: model_terms:ir.ui.view,arch_db:hams_helpdesk.view_hams_helpdesk_ticket_form
+msgid "Reply to member"
+msgstr ""
+
+#. module: hams_helpdesk
+#: model:ir.model.fields.selection,name:hams_helpdesk.selection__hams_helpdesk_ticket__ncmec_report_state__report_confirmed
+msgid "Report Confirmed"
+msgstr ""
+
+#. module: hams_helpdesk
+#: model_terms:ir.ui.view,arch_db:hams_helpdesk.view_hams_helpdesk_ticket_form
+msgid ""
+"Report Packet (copy into NCMEC's portal if no API credentials are "
+"configured)"
+msgstr ""
+
+#. module: hams_helpdesk
+#: model_terms:ir.ui.view,arch_db:hams_helpdesk.view_hams_helpdesk_ticket_form
+msgid "Report Status"
+msgstr ""
+
+#. module: hams_helpdesk
+#: model:ir.model.fields.selection,name:hams_helpdesk.selection__hams_helpdesk_ticket__ncmec_report_state__report_submitted
+msgid "Report Submitted"
+msgstr ""
+
+#. module: hams_helpdesk
+#: model_terms:ir.ui.view,arch_db:hams_helpdesk.view_hams_helpdesk_ticket_form
+msgid "Report to NCMEC"
+msgstr ""
+
+#. module: hams_helpdesk
+#: model:ir.model.fields,field_description:hams_helpdesk.field_hams_helpdesk_ticket__ncmec_report_submitted_at
+msgid "Reported At"
+msgstr ""
+
+#. module: hams_helpdesk
+#: model:ir.model.fields,field_description:hams_helpdesk.field_hams_helpdesk_ticket__ncmec_report_submitted_by_id
+msgid "Reported By"
+msgstr ""
+
+#. module: hams_helpdesk
+#: model:ir.model.fields,field_description:hams_helpdesk.field_hams_helpdesk_ticket__ncmec_reported_user_id
+msgid "Reported User"
+msgstr ""
+
+#. module: hams_helpdesk
+#: model:ir.model.fields,field_description:hams_helpdesk.field_hams_helpdesk_exception_fingerprint__reporters_json
+msgid "Reported by"
+msgstr ""
+
+#. module: hams_helpdesk
+#: model:ir.model.fields,field_description:hams_helpdesk.field_hams_helpdesk_ticket__ncmec_contact_email
+msgid "Reporting Contact (Email)"
+msgstr ""
+
+#. module: hams_helpdesk
+#: model:ir.model.fields,field_description:hams_helpdesk.field_hams_helpdesk_ticket__ncmec_contact_phone
+msgid "Reporting Contact (Phone)"
+msgstr ""
+
+#. module: hams_helpdesk
+#: model:ir.model.fields,field_description:hams_helpdesk.field_hams_helpdesk_ticket__affected_member_ids
+#: model_terms:ir.ui.view,arch_db:hams_helpdesk.view_hams_helpdesk_ticket_form
+msgid "Reporting member(s)"
+msgstr ""
+
+#. module: hams_helpdesk
+#: model:ir.model.fields,field_description:hams_helpdesk.field_hams_helpdesk_exception_member__occurrence_count
+msgid "Reports"
+msgstr ""
+
+#. module: hams_helpdesk
+#: model:ir.model.fields,help:hams_helpdesk.field_hams_helpdesk_exception_fingerprint__unlisted_member_count
+msgid "Reports from members beyond the list's limit, counted only."
+msgstr ""
+
+#. module: hams_helpdesk
+#: model:ir.model.fields,help:hams_helpdesk.field_hams_helpdesk_exception_member__occurrence_count
+msgid ""
+"Reports this member was part of. A lower bound: repeats held back by the "
+"once-a-minute gate cannot be told apart by member and are only counted on "
+"the ticket."
+msgstr ""
+
+#. module: hams_helpdesk
+#. odoo-python
+#: code:addons/hams_helpdesk/controllers/github_webhook_api.py:0
+msgid "Repository: %s"
+msgstr ""
+
+#. module: hams_helpdesk
+#: model:ir.model.fields.selection,name:hams_helpdesk.selection__hams_helpdesk_ticket__stage__resolved
+msgid "Resolved"
+msgstr ""
+
+#. module: hams_helpdesk
+#. odoo-python
+#: code:addons/hams_helpdesk/models/helpdesk_ticket.py:0
+msgid "Resolved automatically before anyone was notified: %s"
+msgstr ""
+
+#. module: hams_helpdesk
+#: model:ir.model.fields,field_description:hams_helpdesk.field_hams_helpdesk_ticket__activity_user_id
+msgid "Responsible User"
+msgstr ""
+
+#. module: hams_helpdesk
+#: model:ir.model.fields,field_description:hams_helpdesk.field_hams_helpdesk_exception_fingerprint__route
+msgid "Route"
+msgstr ""
+
+#. module: hams_helpdesk
+#. odoo-python
+#: code:addons/hams_helpdesk/controllers/github_webhook_api.py:0
+msgid "Run: <a href=\"%(url)s\">%(url)s</a>"
+msgstr ""
+
+#. module: hams_helpdesk
+#: model:ir.model.fields,field_description:hams_helpdesk.field_hams_helpdesk_ticket__message_has_sms_error
+msgid "SMS Delivery error"
+msgstr ""
+
+#. module: hams_helpdesk
+#: model:ir.model,name:hams_helpdesk.model_ir_cron
+msgid "Scheduled Actions"
+msgstr ""
+
+#. module: hams_helpdesk
+#: model:ir.model.fields,field_description:hams_helpdesk.field_hams_helpdesk_ticket__calendar_event_id
+msgid "Scheduled Event"
+msgstr ""
+
+#. module: hams_helpdesk
+#: model:ir.model.fields.selection,name:hams_helpdesk.selection__hams_helpdesk_exception_fingerprint__source__cron
+msgid "Scheduled job"
+msgstr ""
+
+#. module: hams_helpdesk
+#: model:ir.model.fields,field_description:hams_helpdesk.field_hams_helpdesk_ticket_suspicion__score
+msgid "Score"
+msgstr ""
+
+#. module: hams_helpdesk
+#: model:ir.model.fields,field_description:hams_helpdesk.field_hams_helpdesk_ticket__triage_delay_seconds
+msgid "Seconds to verdict"
+msgstr ""
+
+#. module: hams_helpdesk
+#: model:ir.model,website_form_label:hams_helpdesk.model_mail_mail
+msgid "Send an E-mail"
+msgstr ""
+
+#. module: hams_helpdesk
+#: model_terms:ir.ui.view,arch_db:hams_helpdesk.view_hams_helpdesk_exception_fingerprint_form
+msgid "Server Exception"
+msgstr ""
+
+#. module: hams_helpdesk
+#: model:ir.actions.act_window,name:hams_helpdesk.action_hams_helpdesk_exception_fingerprint
+#: model:ir.ui.menu,name:hams_helpdesk.menu_hams_helpdesk_exceptions
+#: model_terms:ir.ui.view,arch_db:hams_helpdesk.view_hams_helpdesk_exception_fingerprint_list
+#: model_terms:ir.ui.view,arch_db:hams_helpdesk.view_hams_helpdesk_exception_fingerprint_search
+msgid "Server Exceptions"
+msgstr ""
+
+#. module: hams_helpdesk
+#: model:ir.model,name:hams_helpdesk.model_hams_helpdesk_exception_fingerprint
+msgid "Server exception fingerprint"
+msgstr ""
+
+#. module: hams_helpdesk
+#: model:ir.model.fields,help:hams_helpdesk.field_hams_helpdesk_ticket__ncmec_legal_hold_note
+msgid ""
+"Set whenever the automatic legal-hold attempt at ticket-creation time did "
+"not succeed (no matching recording, ham_communications_consent not "
+"installed, or an AccessError -- see "
+"_ncmec_apply_recording_legal_hold_best_effort's own docstring for why an "
+"AccessError is the realistic, expected outcome today). Cleared on success."
+msgstr ""
+
+#. module: hams_helpdesk
+#. odoo-python
+#: code:addons/hams_helpdesk/controllers/github_webhook_api.py:0
+msgid "Severity: %s"
+msgstr ""
+
+#. module: hams_helpdesk
+#. odoo-python
+#: code:addons/hams_helpdesk/models/helpdesk_ticket.py:0
+msgid "Shift CC: %s"
+msgstr ""
+
+#. module: hams_helpdesk
+#: model_terms:ir.ui.view,arch_db:hams_helpdesk.view_hams_helpdesk_shift_handoff_form
+#: model_terms:ir.ui.view,arch_db:hams_helpdesk.view_hams_helpdesk_ticket_form
+msgid "Shift Handoff"
+msgstr ""
+
+#. module: hams_helpdesk
+#: model:ir.model,name:hams_helpdesk.model_hams_helpdesk_shift_handoff
+msgid "Shift Handoff Wizard"
+msgstr ""
+
+#. module: hams_helpdesk
+#. odoo-python
+#: code:addons/hams_helpdesk/models/shift_handoff.py:0
+msgid "Shift Handoff: %s"
+msgstr ""
+
+#. module: hams_helpdesk
+#: model_terms:ir.ui.view,arch_db:hams_helpdesk.portal_ticket_new
+msgid "Short summary of the issue"
+msgstr ""
+
+#. module: hams_helpdesk
+#: model:ir.model.fields,field_description:hams_helpdesk.field_hams_helpdesk_exception_fingerprint__source
+#: model:ir.model.fields,field_description:hams_helpdesk.field_hams_helpdesk_ticket_suspicion__source
+#: model_terms:ir.ui.view,arch_db:hams_helpdesk.view_hams_helpdesk_exception_fingerprint_search
+msgid "Source"
+msgstr ""
+
+#. module: hams_helpdesk
+#: model:ir.model.fields.selection,name:hams_helpdesk.selection__hams_helpdesk_ticket__triage_verdict__spam
+msgid "Spam"
+msgstr ""
+
+#. module: hams_helpdesk
+#: model:ir.model.fields.selection,name:hams_helpdesk.selection__hams_helpdesk_ticket__stage__spam
+msgid "Spam / Phishing (Quarantined)"
+msgstr ""
+
+#. module: hams_helpdesk
+#: model:ir.ui.menu,name:hams_helpdesk.menu_hams_helpdesk_tickets_spam_review
+msgid "Spam / Phishing Review"
+msgstr ""
+
+#. module: hams_helpdesk
+#: model:ir.actions.act_window,name:hams_helpdesk.action_hams_helpdesk_ticket_spam_review
+msgid "Spam / Phishing Review Queue"
+msgstr ""
+
+#. module: hams_helpdesk
+#: model:ir.model.fields,field_description:hams_helpdesk.field_hams_helpdesk_ticket__stage
+#: model_terms:ir.ui.view,arch_db:hams_helpdesk.portal_my_tickets
+msgid "Stage"
+msgstr ""
+
+#. module: hams_helpdesk
+#: model:ir.model.fields,field_description:hams_helpdesk.field_hams_helpdesk_ticket__triage_stalled_at
+msgid "Stall alarm raised"
+msgstr ""
+
+#. module: hams_helpdesk
+#: model:ir.model.fields,help:hams_helpdesk.field_hams_helpdesk_ticket__activity_state
+msgid ""
+"Status based on activities\n"
+"Overdue: Due date is already passed\n"
+"Today: Activity date is today\n"
+"Planned: Future activities."
+msgstr ""
+
+#. module: hams_helpdesk
+#: model:ir.model.fields,field_description:hams_helpdesk.field_hams_helpdesk_ticket__name
+#: model_terms:ir.ui.view,arch_db:hams_helpdesk.portal_ticket_new
+msgid "Subject"
+msgstr ""
+
+#. module: hams_helpdesk
+#: model_terms:ir.ui.view,arch_db:hams_helpdesk.portal_ticket_new
+msgid "Submit New Ticket"
+msgstr ""
+
+#. module: hams_helpdesk
+#: model_terms:ir.ui.view,arch_db:hams_helpdesk.portal_ticket_new
+msgid "Submit Ticket"
+msgstr ""
+
+#. module: hams_helpdesk
+#: model:website.menu,name:hams_helpdesk.menu_hams_support
+msgid "Support"
+msgstr ""
+
+#. module: hams_helpdesk
+#: model:ir.model.fields.selection,name:hams_helpdesk.selection__hams_helpdesk_ticket__notify_state__suppressed
+msgid "Suppressed (spam)"
+msgstr ""
+
+#. module: hams_helpdesk
+#: model:ir.model.fields,field_description:hams_helpdesk.field_hams_helpdesk_ticket__suspicion_score
+msgid "Suspicion score"
+msgstr ""
+
+#. module: hams_helpdesk
+#: model:ir.model.fields,field_description:hams_helpdesk.field_hams_helpdesk_ticket__suspicious
+msgid "Suspicious"
+msgstr ""
+
+#. module: hams_helpdesk
+#. odoo-python
+#: code:addons/hams_helpdesk/models/exception_member.py:0
+msgid "The account is closed; nothing about the member is kept here"
+msgstr ""
+
+#. module: hams_helpdesk
+#. odoo-python
+#: code:addons/hams_helpdesk/models/exception_member.py:0
+msgid "The account no longer exists"
+msgstr ""
+
+#. module: hams_helpdesk
+#: model:ir.model.fields,help:hams_helpdesk.field_hams_helpdesk_ticket__description_defanged
+msgid ""
+"The description as the staff form shows it for a ticket whose links are "
+"defanged; the description itself otherwise."
+msgstr ""
+
+#. module: hams_helpdesk
+#: model:ir.model.fields,help:hams_helpdesk.field_hams_helpdesk_ticket__ncmec_report_packet
+msgid ""
+"The full assembled report packet (reported user info, recording playback "
+"URL, hams.com's own reporting-contact info) -- built once at ticket-creation"
+" time and shown read-only on the form so an admin can copy it into NCMEC's "
+"own portal if no API credentials are configured (see action_ncmec_report)."
+msgstr ""
+
+#. module: hams_helpdesk
+#: model:ir.model.fields,help:hams_helpdesk.field_hams_helpdesk_ticket__ncmec_reported_user_id
+msgid ""
+"The hams.com account apparently responsible for the flagged interaction, "
+"when known. Left empty is a normal, expected outcome for a human QSO leg -- "
+"see comm_consent_qso_recording.py's own operator_user_id field help text for"
+" why (the SFU's own /ws endpoint does not authenticate humans today)."
+msgstr ""
+
+#. module: hams_helpdesk
+#: model:ir.model.fields,help:hams_helpdesk.field_hams_helpdesk_exception_fingerprint__last_member_id
+msgid ""
+"The last signed-in member this failure was reported for: a link to the "
+"account, never a copy of the name, callsign or email."
+msgstr ""
+
+#. module: hams_helpdesk
+#. odoo-python
+#: code:addons/hams_helpdesk/models/exception_member.py:0
+#: model:ir.model.fields.selection,name:hams_helpdesk.selection__hams_helpdesk_exception_member__contact_kind__member
+msgid "The member"
+msgstr ""
+
+#. module: hams_helpdesk
+#: model:ir.model.fields,help:hams_helpdesk.field_hams_helpdesk_ticket__github_source_url
+msgid ""
+"The originating GitHub dependabot alert's or workflow run's own html_url -- "
+"this ticket's own dedup key (see _github_webhook_ticket_for below): GitHub "
+"retries a webhook delivery on any non-2xx response and can occasionally "
+"redeliver even an already-processed one, so a second delivery for the same "
+"alert/run must not open a second ticket."
+msgstr ""
+
+#. module: hams_helpdesk
+#: model:ir.model.fields,help:hams_helpdesk.field_hams_helpdesk_ticket__ncmec_recording_playback_url
+msgid ""
+"The public /simulated-band/recordings/<uuid> playback page "
+"(qso_recording_portal.py, ham_communications_consent) -- anyone, including "
+"an NCMEC reviewer with no hams.com account, can open it directly under the "
+"proposal's own sunshine policy. Built once, at packet-assembly time, from "
+"web.base.url -- not recomputed later, so a subsequent change to web.base.url"
+" can't retroactively alter what a filed report pointed at."
+msgstr ""
+
+#. module: hams_helpdesk
+#: model:ir.model.fields,help:hams_helpdesk.field_hams_helpdesk_ticket__ncmec_report_reference
+msgid ""
+"The report id NCMEC's own /submit response returns (real API path), or typed"
+" in by an admin after manually pasting the packet into NCMEC's own portal "
+"(fallback path)."
+msgstr ""
+
+#. module: hams_helpdesk
+#. odoo-python
+#: code:addons/hams_helpdesk/models/helpdesk_ticket.py:0
+msgid ""
+"The report packet could not be emailed to %(email)s (the outgoing mail "
+"server refused it), so the report is still pending. Fix the mail setup and "
+"press Report again, or file it by hand."
+msgstr ""
+
+#. module: hams_helpdesk
+#: model:ir.model.fields,help:hams_helpdesk.field_hams_helpdesk_ticket_suspicion__raw_original
+msgid ""
+"The text exactly as received, kept for evidence. Staff only. Never given to "
+"an AI."
+msgstr ""
+
+#. module: hams_helpdesk
+#. odoo-python
+#: code:addons/hams_helpdesk/models/daemon_exception.py:0
+msgid "The unit name is not a plain systemd unit name."
+msgstr ""
+
+#. module: hams_helpdesk
+#: model:ir.model.fields,help:hams_helpdesk.field_hams_helpdesk_ticket__website_id
+msgid "The website this ticket was created on."
+msgstr ""
+
+#. module: hams_helpdesk
+#: model_terms:ir.ui.view,arch_db:hams_helpdesk.portal_my_tickets
+msgid "There are currently no tickets for your account."
+msgstr ""
+
+#. module: hams_helpdesk
+#. odoo-python
+#: code:addons/hams_helpdesk/models/exception_member.py:0
+msgid "There is nobody to write to for this member."
+msgstr ""
+
+#. module: hams_helpdesk
+#: model_terms:ir.ui.view,arch_db:hams_helpdesk.view_hams_helpdesk_ticket_form
+msgid ""
+"This files a mandatory federal report with NCMEC's CyberTipline (or opens "
+"the manual-portal fallback if no API credentials are configured). Continue?"
+msgstr ""
+
+#. module: hams_helpdesk
+#. odoo-python
+#: code:addons/hams_helpdesk/models/helpdesk_ticket.py:0
+msgid "This incident was already reported to NCMEC (status: %s)."
+msgstr ""
+
+#. module: hams_helpdesk
+#. odoo-python
+#: code:addons/hams_helpdesk/models/helpdesk_ticket.py:0
+msgid "This incident was already reported to NCMEC."
+msgstr ""
+
+#. module: hams_helpdesk
+#. odoo-python
+#: code:addons/hams_helpdesk/models/helpdesk_ticket.py:0
+msgid ""
+"This incident's report is already being filed by another press of the "
+"button."
+msgstr ""
+
+#. module: hams_helpdesk
+#. odoo-python
+#: code:addons/hams_helpdesk/models/exception_member.py:0
+msgid "This report has no ticket to reply from."
+msgstr ""
+
+#. module: hams_helpdesk
+#. odoo-python
+#: code:addons/hams_helpdesk/models/helpdesk_ticket.py:0
+msgid "This server exception has not been seen for more than %s hours."
+msgstr ""
+
+#. module: hams_helpdesk
+#. odoo-python
+#: code:addons/hams_helpdesk/models/helpdesk_ticket.py:0
+msgid "This ticket is not a child-safety mandatory-report ticket."
+msgstr ""
+
+#. module: hams_helpdesk
+#: model:ir.model.fields,field_description:hams_helpdesk.field_hams_helpdesk_exception_fingerprint__ticket_id
+#: model:ir.model.fields,field_description:hams_helpdesk.field_hams_helpdesk_exception_member__ticket_id
+#: model:ir.model.fields,field_description:hams_helpdesk.field_hams_helpdesk_shift_handoff__ticket_id
+#: model:ir.model.fields,field_description:hams_helpdesk.field_hams_helpdesk_ticket_suspicion__ticket_id
+msgid "Ticket"
+msgstr ""
+
+#. module: hams_helpdesk
+#: model_terms:ir.ui.view,arch_db:hams_helpdesk.portal_my_tickets
+#: model_terms:ir.ui.view,arch_db:hams_helpdesk.view_hams_helpdesk_ticket_form
+msgid "Ticket #"
+msgstr ""
+
+#. module: hams_helpdesk
+#. odoo-python
+#: code:addons/hams_helpdesk/models/helpdesk_ticket.py:0
+msgid "Ticket %s requires immediate review (mandatory NCMEC report)."
+msgstr ""
+
+#. module: hams_helpdesk
+#. odoo-python
+#: code:addons/hams_helpdesk/models/helpdesk_ticket.py:0
+msgid "Ticket %s requires your attention."
+msgstr ""
+
+#. module: hams_helpdesk
+#: model_terms:ir.ui.view,arch_db:hams_helpdesk.view_hams_helpdesk_ticket_pivot
+msgid "Ticket Analysis"
+msgstr ""
+
+#. module: hams_helpdesk
+#. odoo-python
+#: code:addons/hams_helpdesk/models/helpdesk_ticket.py:0
+msgid "Ticket Assigned: %s"
+msgstr ""
+
+#. module: hams_helpdesk
+#: model:ir.model.fields,field_description:hams_helpdesk.field_hams_helpdesk_ticket__ticket_type
+msgid "Ticket Type"
+msgstr ""
+
+#. module: hams_helpdesk
+#. odoo-python
+#: code:addons/hams_helpdesk/models/helpdesk_ticket.py:0
+msgid "Ticket Update: %s"
+msgstr ""
+
+#. module: hams_helpdesk
+#. odoo-python
+#: code:addons/hams_helpdesk/models/helpdesk_ticket.py:0
+msgid "Ticket closed by customer."
+msgstr ""
+
+#. module: hams_helpdesk
+#: model:ir.model.fields,field_description:hams_helpdesk.field_hams_helpdesk_exception_fingerprint__ticket_stage
+msgid "Ticket stage"
+msgstr ""
+
+#. module: hams_helpdesk
+#: model_terms:ir.ui.view,arch_db:hams_helpdesk.view_hams_helpdesk_ticket_form
+msgid "Ticket title"
+msgstr ""
+
+#. module: hams_helpdesk
+#. odoo-python
+#: code:addons/hams_helpdesk/models/helpdesk_ticket.py:0
+msgid "Ticket: #%(id)s -- %(name)s"
+msgstr ""
+
+#. module: hams_helpdesk
+#: model:ir.ui.menu,name:hams_helpdesk.menu_hams_helpdesk_tickets
+#: model_terms:ir.ui.view,arch_db:hams_helpdesk.portal_my_home_menu_helpdesk
+#: model_terms:ir.ui.view,arch_db:hams_helpdesk.portal_my_tickets
+msgid "Tickets"
+msgstr ""
+
+#. module: hams_helpdesk
+#: model_terms:ir.ui.view,arch_db:hams_helpdesk.portal_my_tickets
+msgid "Title"
+msgstr ""
+
+#. module: hams_helpdesk
+#: model_terms:ir.ui.view,arch_db:hams_helpdesk.view_hams_helpdesk_exception_fingerprint_list
+msgid "Total occurrences"
+msgstr ""
+
+#. module: hams_helpdesk
+#: model:ir.model.fields,field_description:hams_helpdesk.field_hams_helpdesk_ticket__triage_verdict
+msgid "Triage verdict"
+msgstr ""
+
+#. module: hams_helpdesk
+#: model:ir.model.fields,help:hams_helpdesk.field_hams_helpdesk_ticket__ncmec_legal_hold_applied
+msgid ""
+"True once this ticket has successfully called "
+"ham.simulated.band.qso.recording.action_apply_legal_hold() on the linked "
+"recording (18 U.S.C. Sec. 2258A's one-year preservation duty, overriding the"
+" ordinary 30-day purge). See ncmec_legal_hold_note when this is False after "
+"creation -- it explains why, and whether an admin needs to apply the hold "
+"manually (action_ncmec_apply_legal_hold_manually below)."
+msgstr ""
+
+#. module: hams_helpdesk
+#: model:ir.model.fields,help:hams_helpdesk.field_hams_helpdesk_ticket__links_defanged
+msgid ""
+"True when the triage verdict is phishing and no person has moved the ticket "
+"out of Spam: the staff view and the notification email then show the "
+"ticket's links as plain text."
+msgstr ""
+
+#. module: hams_helpdesk
+#: model:ir.model.fields,help:hams_helpdesk.field_hams_helpdesk_ticket__activity_exception_decoration
+msgid "Type of the exception activity on record."
+msgstr ""
+
+#. module: hams_helpdesk
+#. odoo-python
+#: code:addons/hams_helpdesk/models/helpdesk_ticket.py:0
+msgid "URGENT Child Safety Report: %s"
+msgstr ""
+
+#. module: hams_helpdesk
+#. odoo-python
+#: code:addons/hams_helpdesk/models/helpdesk_ticket.py:0
+msgid "URGENT: Child Safety Report"
+msgstr ""
+
+#. module: hams_helpdesk
+#. odoo-python
+#: code:addons/hams_helpdesk/models/helpdesk_ticket.py:0
+msgid ""
+"URGENT: apparent CSAM / online enticement / child sex trafficking flagged. "
+"hams.com has an independent federal legal duty (18 U.S.C. Sec. 2258A) to "
+"report this to NCMEC's CyberTipline as soon as reasonably possible. Review "
+"immediately."
+msgstr ""
+
+#. module: hams_helpdesk
+#. odoo-python
+#: code:addons/hams_helpdesk/models/daemon_exception.py:0
+msgid "Unknown failure kind."
+msgstr ""
+
+#. module: hams_helpdesk
+#. odoo-python
+#: code:addons/hams_helpdesk/models/helpdesk_ticket.py:0
+msgid "Unknown triage verdict."
+msgstr ""
+
+#. module: hams_helpdesk
+#: model:ir.model.fields.selection,name:hams_helpdesk.selection__hams_helpdesk_ticket__triage_verdict__unsure
+msgid "Unsure"
+msgstr ""
+
+#. module: hams_helpdesk
+#: model:ir.model,name:hams_helpdesk.model_hams_helpdesk_untrusted_mixin
+msgid "Untrusted text filter for tickets"
+msgstr ""
+
+#. module: hams_helpdesk
+#. odoo-python
+#: code:addons/hams_helpdesk/models/helpdesk_ticket.py:0
+msgid ""
+"Upcoming shift awareness: A new ticket was created near your shift start."
+msgstr ""
+
+#. module: hams_helpdesk
+#: model:ir.model,name:hams_helpdesk.model_res_users
+msgid "User"
+msgstr ""
+
+#. module: hams_helpdesk
+#: model:ir.model.fields,field_description:hams_helpdesk.field_hams_helpdesk_ticket__triage_verdict_at
+msgid "Verdict at"
+msgstr ""
+
+#. module: hams_helpdesk
+#: model:ir.model.fields,field_description:hams_helpdesk.field_hams_helpdesk_ticket__triage_verdict_source
+msgid "Verdict by"
+msgstr ""
+
+#. module: hams_helpdesk
+#: model:ir.model.fields,field_description:hams_helpdesk.field_hams_helpdesk_ticket__triage_overridden
+msgid "Verdict overridden by a person"
+msgstr ""
+
+#. module: hams_helpdesk
+#: model:ir.model.fields,field_description:hams_helpdesk.field_hams_helpdesk_ticket__triage_reasons
+msgid "Verdict reasons"
+msgstr ""
+
+#. module: hams_helpdesk
+#: model:ir.model.fields,field_description:hams_helpdesk.field_hams_helpdesk_ticket__website_id
+msgid "Website"
+msgstr ""
+
+#. module: hams_helpdesk
+#: model:ir.model.fields,field_description:hams_helpdesk.field_hams_helpdesk_ticket__website_message_ids
+msgid "Website Messages"
+msgstr ""
+
+#. module: hams_helpdesk
+#: model:ir.model.fields,help:hams_helpdesk.field_hams_helpdesk_ticket__website_message_ids
+msgid "Website communication history"
+msgstr ""
+
+#. module: hams_helpdesk
+#: model:ir.model,name:hams_helpdesk.model_hams_helpdesk_ticket_suspicion
+msgid ""
+"What the untrusted-text filter removed or flagged on a ticket (staff "
+"evidence)"
+msgstr ""
+
+#. module: hams_helpdesk
+#: model:ir.model.fields,help:hams_helpdesk.field_hams_helpdesk_exception_fingerprint__notified_at
+msgid ""
+"When opening this row's ticket paged the on-duty admin. Empty when it was "
+"opened silently."
+msgstr ""
+
+#. module: hams_helpdesk
+#: model:ir.model.fields,help:hams_helpdesk.field_hams_helpdesk_ticket__triage_stalled_at
+msgid ""
+"When the stall alarm fired for this ticket (no verdict within the configured"
+" time). Set once."
+msgstr ""
+
+#. module: hams_helpdesk
+#: model:ir.model.fields,help:hams_helpdesk.field_hams_helpdesk_ticket__triage_delay_seconds
+msgid ""
+"Whole seconds from the ticket's creation to the AI triage agent's verdict: "
+"the review delay the stall alarm watches."
+msgstr ""
+
+#. module: hams_helpdesk
+#: model:ir.model.fields,field_description:hams_helpdesk.field_hams_helpdesk_exception_member__contact_label
+msgid "Write to"
+msgstr ""
+
+#. module: hams_helpdesk
+#. odoo-python
+#: code:addons/hams_helpdesk/models/helpdesk_ticket.py:0
+msgid "You are not authorized to close this ticket."
+msgstr ""
+
+#. module: hams_helpdesk
+#. odoo-python
+#: code:addons/hams_helpdesk/controllers/portal.py:0
+msgid "You are opening tickets too quickly. Please try again later."
+msgstr ""
+
+#. module: hams_helpdesk
+#. odoo-python
+#: code:addons/hams_helpdesk/models/helpdesk_ticket.py:0
+msgid "You can only follow a ticket yourself."
+msgstr ""
+
+#. module: hams_helpdesk
+#: model_terms:ir.actions.act_window,help:hams_helpdesk.action_helpdesk_my_shift
+msgid "You currently have no active tickets for this shift."
+msgstr ""
+
+#. module: hams_helpdesk
+#: model_terms:ir.ui.view,arch_db:hams_helpdesk.portal_ticket_new
+msgid "Your callsign (if applicable)"
+msgstr ""
+
+#. module: hams_helpdesk
+#. odoo-python
+#: code:addons/hams_helpdesk/models/helpdesk_ticket.py:0
+msgid "Your issue has been updated. New Status: %s"
+msgstr ""
+
+#. module: hams_helpdesk
+#. odoo-python
+#: code:addons/hams_helpdesk/models/helpdesk_ticket.py:0
+msgid ""
+"_github_webhook_ticket_for sets github_source_url itself; do not pass it in "
+"vals."
+msgstr ""
+
+#. module: hams_helpdesk
+#. odoo-python
+#: code:addons/hams_helpdesk/models/helpdesk_ticket.py:0
+msgid ""
+"_ncmec_report_ticket_for_recording sets ticket_type and priority itself; do "
+"not pass either in vals."
+msgstr ""
+
+#. module: hams_helpdesk
+#: model:ir.model.fields,help:hams_helpdesk.field_hams_helpdesk_ticket__ncmec_recording_uuid
+msgid ""
+"ham.simulated.band.qso.recording's own recording_uuid "
+"(ham_communications_consent, hams_com) -- a loose Char reference, not a "
+"Many2one, since that model may not be installed in every deployment of this "
+"module (see _QSO_RECORDING_MODEL's own comment). Also this ticket's own "
+"dedup key: _ncmec_report_ticket_for_recording attaches a second flag for the"
+" same recording to the existing ticket rather than opening a duplicate one."
+msgstr ""
+
+#. module: hams_helpdesk
+#. odoo-python
+#: code:addons/hams_helpdesk/models/helpdesk_ticket.py:0
+msgid ""
+"ham_communications_consent is not installed in this deployment -- apply the "
+"legal hold directly on the recording once it is."
+msgstr ""
+
+#. module: hams_helpdesk
+#. odoo-python
+#: code:addons/hams_helpdesk/models/helpdesk_ticket.py:0
+msgid "hams.com user id: %s"
+msgstr ""
+
+#. module: hams_helpdesk
+#: model:ir.model.fields,help:hams_helpdesk.field_hams_helpdesk_ticket__ncmec_contact_email
+msgid ""
+"hams.com's own designated NCMEC reporting contact, resolved from "
+"hams_helpdesk.ncmec_contact_email at packet-assembly time and stored here "
+"(not re-read live) so a later config change can't retroactively rewrite what"
+" a filed report said."
+msgstr ""
+
+#. module: hams_helpdesk
+#. odoo-python
+#: code:addons/hams_helpdesk/models/helpdesk_ticket.py:0
+msgid ""
+"hams_helpdesk.ncmec_api_base_url is configured but the username/password are"
+" not -- both are required for HTTP Basic Auth against NCMEC's API."
+msgstr ""
+
+#. module: hams_helpdesk
+#: model:ir.model.fields.selection,name:hams_helpdesk.selection__hams_helpdesk_ticket__ticket_type__hams_local_relay
+msgid "hams_local_relay: Bug / Security Report"
+msgstr ""
+
+#. module: hams_helpdesk
+#: model_terms:ir.ui.view,arch_db:hams_helpdesk.view_hams_helpdesk_ticket_form
+msgid ""
+"hidden characters were removed from\n"
+"                        this ticket. See the Filter Findings page."
+msgstr ""
+
+#. module: hams_helpdesk
+#. odoo-python
+#: code:addons/hams_helpdesk/tests/test_ncmec_report.py:0
+msgid "simulated"
+msgstr ""
+
+#. module: hams_helpdesk
+#. odoo-python
+#: code:addons/hams_helpdesk/tests/test_ncmec_report.py:0
+msgid "simulated: base.group_system required"
+msgstr ""
+
+#. module: hams_helpdesk
+#. odoo-python
+#: code:addons/hams_helpdesk/models/helpdesk_ticket.py:0
+msgid "unknown"
+msgstr ""

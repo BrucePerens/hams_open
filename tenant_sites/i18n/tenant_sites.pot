@@ -1,0 +1,330 @@
+# Translation of Odoo Server.
+# This file contains the translation of the following modules:
+# 	* tenant_sites
+#
+msgid ""
+msgstr ""
+"Project-Id-Version: Odoo Server 19.0-20261208\n"
+"Report-Msgid-Bugs-To: \n"
+"POT-Creation-Date: 2026-12-09 12:51+0000\n"
+"PO-Revision-Date: 2026-12-09 12:51+0000\n"
+"Last-Translator: \n"
+"Language-Team: \n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: \n"
+"Plural-Forms: \n"
+
+#. module: tenant_sites
+#. odoo-python
+#: code:addons/tenant_sites/models/tenant_site_own_host.py:0
+msgid ""
+"%s already belongs to a tenant site and cannot be a main site hostname."
+msgstr ""
+
+#. module: tenant_sites
+#. odoo-python
+#: code:addons/tenant_sites/models/tenant_site_host.py:0
+msgid "%s is a hostname of the main site and cannot belong to a tenant."
+msgstr ""
+
+#. module: tenant_sites
+#. odoo-python
+#: code:addons/tenant_sites/models/tenant_site_own_host.py:0
+msgid "'%s' is not a valid hostname or pattern."
+msgstr ""
+
+#. module: tenant_sites
+#. odoo-python
+#: code:addons/tenant_sites/models/tenant_site_host.py:0
+msgid "'%s' is not a valid hostname."
+msgstr ""
+
+#. module: tenant_sites
+#: model:ir.model.fields,help:tenant_sites.field_tenant_site_own_host__name
+msgid ""
+"A hostname (example.com) or a leading wildcard (*.example.com). Requests "
+"that come through Cloudflare for these names are served exactly as before; "
+"every other hostname that is not a tenant site or a parked domain gets a "
+"404."
+msgstr ""
+
+#. module: tenant_sites
+#: model:ir.model,name:tenant_sites.model_tenant_site_access_mixin
+msgid ""
+"A record named in a URL on a tenant website must belong to that website"
+msgstr ""
+
+#. module: tenant_sites
+#: model:ir.model.fields,field_description:tenant_sites.field_tenant_site__active
+msgid "Active"
+msgstr ""
+
+#. module: tenant_sites
+#: model:ir.model,name:tenant_sites.model_ir_asset
+msgid "Asset"
+msgstr ""
+
+#. module: tenant_sites
+#: model:ir.model,name:tenant_sites.model_blog_blog
+msgid "Blog"
+msgstr ""
+
+#. module: tenant_sites
+#: model:ir.model,name:tenant_sites.model_blog_post
+msgid "Blog Post"
+msgstr ""
+
+#. module: tenant_sites
+#: model:ir.model,name:tenant_sites.model_blog_tag
+msgid "Blog Tag"
+msgstr ""
+
+#. module: tenant_sites
+#: model:ir.model,name:tenant_sites.model_cloudflare_tunnel
+msgid "Cloudflare Tunnel"
+msgstr ""
+
+#. module: tenant_sites
+#: model:ir.model.fields,field_description:tenant_sites.field_tenant_site__create_uid
+#: model:ir.model.fields,field_description:tenant_sites.field_tenant_site_host__create_uid
+#: model:ir.model.fields,field_description:tenant_sites.field_tenant_site_kept_module__create_uid
+#: model:ir.model.fields,field_description:tenant_sites.field_tenant_site_own_host__create_uid
+msgid "Created by"
+msgstr ""
+
+#. module: tenant_sites
+#: model:ir.model.fields,field_description:tenant_sites.field_tenant_site__create_date
+#: model:ir.model.fields,field_description:tenant_sites.field_tenant_site_host__create_date
+#: model:ir.model.fields,field_description:tenant_sites.field_tenant_site_kept_module__create_date
+#: model:ir.model.fields,field_description:tenant_sites.field_tenant_site_own_host__create_date
+msgid "Created on"
+msgstr ""
+
+#. module: tenant_sites
+#: model:ir.model.fields,field_description:tenant_sites.field_blog_blog__display_name
+#: model:ir.model.fields,field_description:tenant_sites.field_blog_post__display_name
+#: model:ir.model.fields,field_description:tenant_sites.field_blog_tag__display_name
+#: model:ir.model.fields,field_description:tenant_sites.field_cloudflare_tunnel__display_name
+#: model:ir.model.fields,field_description:tenant_sites.field_ir_asset__display_name
+#: model:ir.model.fields,field_description:tenant_sites.field_ir_http__display_name
+#: model:ir.model.fields,field_description:tenant_sites.field_tenant_site__display_name
+#: model:ir.model.fields,field_description:tenant_sites.field_tenant_site_access_mixin__display_name
+#: model:ir.model.fields,field_description:tenant_sites.field_tenant_site_host__display_name
+#: model:ir.model.fields,field_description:tenant_sites.field_tenant_site_kept_module__display_name
+#: model:ir.model.fields,field_description:tenant_sites.field_tenant_site_own_host__display_name
+#: model:ir.model.fields,field_description:tenant_sites.field_tenant_site_scoped_mixin__display_name
+#: model:ir.model.fields,field_description:tenant_sites.field_website__display_name
+#: model:ir.model.fields,field_description:tenant_sites.field_website_page__display_name
+#: model:ir.model.fields,field_description:tenant_sites.field_website_rewrite__display_name
+msgid "Display Name"
+msgstr ""
+
+#. module: tenant_sites
+#: model:ir.model,name:tenant_sites.model_ir_http
+msgid "HTTP Routing"
+msgstr ""
+
+#. module: tenant_sites
+#: model:ir.model.fields,field_description:tenant_sites.field_tenant_site_host__name
+msgid "Hostname"
+msgstr ""
+
+#. module: tenant_sites
+#: model:ir.model,name:tenant_sites.model_tenant_site_host
+msgid "Hostname of a tenant website"
+msgstr ""
+
+#. module: tenant_sites
+#: model:ir.model.fields,field_description:tenant_sites.field_tenant_site_own_host__name
+msgid "Hostname or pattern"
+msgstr ""
+
+#. module: tenant_sites
+#: model:ir.model,name:tenant_sites.model_tenant_site_own_host
+msgid "Hostname pattern of the main site"
+msgstr ""
+
+#. module: tenant_sites
+#: model:ir.model.fields,field_description:tenant_sites.field_tenant_site__host_ids
+msgid "Hostnames"
+msgstr ""
+
+#. module: tenant_sites
+#: model:ir.model.fields,field_description:tenant_sites.field_blog_blog__id
+#: model:ir.model.fields,field_description:tenant_sites.field_blog_post__id
+#: model:ir.model.fields,field_description:tenant_sites.field_blog_tag__id
+#: model:ir.model.fields,field_description:tenant_sites.field_cloudflare_tunnel__id
+#: model:ir.model.fields,field_description:tenant_sites.field_ir_asset__id
+#: model:ir.model.fields,field_description:tenant_sites.field_ir_http__id
+#: model:ir.model.fields,field_description:tenant_sites.field_tenant_site__id
+#: model:ir.model.fields,field_description:tenant_sites.field_tenant_site_access_mixin__id
+#: model:ir.model.fields,field_description:tenant_sites.field_tenant_site_host__id
+#: model:ir.model.fields,field_description:tenant_sites.field_tenant_site_kept_module__id
+#: model:ir.model.fields,field_description:tenant_sites.field_tenant_site_own_host__id
+#: model:ir.model.fields,field_description:tenant_sites.field_tenant_site_scoped_mixin__id
+#: model:ir.model.fields,field_description:tenant_sites.field_website__id
+#: model:ir.model.fields,field_description:tenant_sites.field_website_page__id
+#: model:ir.model.fields,field_description:tenant_sites.field_website_rewrite__id
+msgid "ID"
+msgstr ""
+
+#. module: tenant_sites
+#: model:ir.ui.menu,name:tenant_sites.menu_tenant_sites_kept_modules
+msgid "Kept modules"
+msgstr ""
+
+#. module: tenant_sites
+#: model:ir.model.fields,field_description:tenant_sites.field_tenant_site__write_uid
+#: model:ir.model.fields,field_description:tenant_sites.field_tenant_site_host__write_uid
+#: model:ir.model.fields,field_description:tenant_sites.field_tenant_site_kept_module__write_uid
+#: model:ir.model.fields,field_description:tenant_sites.field_tenant_site_own_host__write_uid
+msgid "Last Updated by"
+msgstr ""
+
+#. module: tenant_sites
+#: model:ir.model.fields,field_description:tenant_sites.field_tenant_site__write_date
+#: model:ir.model.fields,field_description:tenant_sites.field_tenant_site_host__write_date
+#: model:ir.model.fields,field_description:tenant_sites.field_tenant_site_kept_module__write_date
+#: model:ir.model.fields,field_description:tenant_sites.field_tenant_site_own_host__write_date
+msgid "Last Updated on"
+msgstr ""
+
+#. module: tenant_sites
+#: model:ir.actions.act_window,name:tenant_sites.tenant_site_own_host_action
+#: model:ir.ui.menu,name:tenant_sites.menu_tenant_sites_own_hosts
+msgid "Main site hostnames"
+msgstr ""
+
+#. module: tenant_sites
+#: model:ir.model.fields,field_description:tenant_sites.field_tenant_site_kept_module__name
+msgid "Module"
+msgstr ""
+
+#. module: tenant_sites
+#: model:ir.model,name:tenant_sites.model_tenant_site_kept_module
+msgid "Module of another author whose layout and assets tenant sites keep"
+msgstr ""
+
+#. module: tenant_sites
+#: model:ir.actions.act_window,name:tenant_sites.tenant_site_kept_module_action
+msgid "Modules kept on every tenant site"
+msgstr ""
+
+#. module: tenant_sites
+#: model:ir.model.fields,field_description:tenant_sites.field_tenant_site__name
+msgid "Name"
+msgstr ""
+
+#. module: tenant_sites
+#: model:ir.model.fields,field_description:tenant_sites.field_tenant_site__notes
+#: model_terms:ir.ui.view,arch_db:tenant_sites.tenant_site_view_form
+msgid "Notes"
+msgstr ""
+
+#. module: tenant_sites
+#: model:ir.model,name:tenant_sites.model_website_page
+msgid "Page"
+msgstr ""
+
+#. module: tenant_sites
+#: model:ir.model,name:tenant_sites.model_tenant_site_scoped_mixin
+msgid ""
+"Search only the tenant website's own records while serving a tenant request"
+msgstr ""
+
+#. module: tenant_sites
+#: model:res.groups,name:tenant_sites.group_tenant_sites_service
+msgid "Service Account: Tenant sites request router"
+msgstr ""
+
+#. module: tenant_sites
+#: model:ir.model.fields,field_description:tenant_sites.field_tenant_site_host__site_id
+msgid "Site"
+msgstr ""
+
+#. module: tenant_sites
+#: model:ir.ui.menu,name:tenant_sites.menu_tenant_sites
+msgid "Sites"
+msgstr ""
+
+#. module: tenant_sites
+#: model:ir.model.fields,field_description:tenant_sites.field_tenant_site__static_service
+msgid "Static file service"
+msgstr ""
+
+#. module: tenant_sites
+#: model:ir.model.fields,help:tenant_sites.field_tenant_site_kept_module__name
+msgid ""
+"Technical name. A tenant site normally shows only Odoo's own layout and "
+"assets; a module listed here (for example one that applies a content "
+"security policy to every page) is kept."
+msgstr ""
+
+#. module: tenant_sites
+#: model:ir.actions.act_window,name:tenant_sites.tenant_site_action
+#: model:ir.model.fields,field_description:tenant_sites.field_website__tenant_site_ids
+#: model:ir.ui.menu,name:tenant_sites.menu_tenant_sites_root
+msgid "Tenant sites"
+msgstr ""
+
+#. module: tenant_sites
+#: model:res.groups,name:tenant_sites.group_tenant_sites_manager
+msgid "Tenant sites: manager"
+msgstr ""
+
+#. module: tenant_sites
+#: model:ir.model,name:tenant_sites.model_tenant_site
+msgid "Tenant website"
+msgstr ""
+
+#. module: tenant_sites
+#: model:ir.model.fields,help:tenant_sites.field_tenant_site__website_id
+#: model:ir.model.fields,help:tenant_sites.field_tenant_site_host__website_id
+msgid ""
+"The website that answers for this tenant's hostnames. Pages, blogs, menus "
+"and redirects of other websites, and records shared by every website, are "
+"never shown."
+msgstr ""
+
+#. module: tenant_sites
+#: model:ir.model.constraint,message:tenant_sites.constraint_tenant_site_host_name_uniq
+msgid "This hostname already belongs to a tenant site."
+msgstr ""
+
+#. module: tenant_sites
+#: model:ir.model.constraint,message:tenant_sites.constraint_tenant_site_kept_module_name_uniq
+msgid "This module is already listed."
+msgstr ""
+
+#. module: tenant_sites
+#: model:ir.model.constraint,message:tenant_sites.constraint_tenant_site_own_host_name_uniq
+msgid "This pattern is already listed."
+msgstr ""
+
+#. module: tenant_sites
+#: model:ir.model.constraint,message:tenant_sites.constraint_tenant_site_website_uniq
+msgid "This website already belongs to a tenant site."
+msgstr ""
+
+#. module: tenant_sites
+#: model:ir.model,name:tenant_sites.model_website
+#: model:ir.model.fields,field_description:tenant_sites.field_tenant_site__website_id
+#: model:ir.model.fields,field_description:tenant_sites.field_tenant_site_host__website_id
+msgid "Website"
+msgstr ""
+
+#. module: tenant_sites
+#: model:ir.model,name:tenant_sites.model_website_rewrite
+msgid "Website rewrite"
+msgstr ""
+
+#. module: tenant_sites
+#: model:ir.model.fields,help:tenant_sites.field_tenant_site__static_service
+msgid ""
+"Where this site's /static/ is served from when it is not Odoo, for example "
+"http://localhost:18201 (the read-only static file server). Every hostname of"
+" the site must then have a tunnel route for ^/static/ to this service, and a"
+" tunnel push that lacks one is refused (it would silently send the site's "
+"files to Odoo, which answers 404). Leave empty when Odoo serves it."
+msgstr ""

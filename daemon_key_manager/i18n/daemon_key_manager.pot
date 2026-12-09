@@ -1,0 +1,600 @@
+# Translation of Odoo Server.
+# This file contains the translation of the following modules:
+# 	* daemon_key_manager
+#
+msgid ""
+msgstr ""
+"Project-Id-Version: Odoo Server 19.0-20261208\n"
+"Report-Msgid-Bugs-To: \n"
+"POT-Creation-Date: 2026-12-09 12:51+0000\n"
+"PO-Revision-Date: 2026-12-09 12:51+0000\n"
+"Last-Translator: \n"
+"Language-Team: \n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: \n"
+"Plural-Forms: \n"
+
+#. module: daemon_key_manager
+#: model:ir.model.fields,help:daemon_key_manager.field_daemon_key_registry__key_lifetime_days
+msgid ""
+"\n"
+"        0 uses the module's 90-day lifetime. A remote self-rotating daemon whose operator does not\n"
+"        want it to depend on a rotation window can ask for longer, from 90 up to 400 days (Bruce's\n"
+"        decision for the pi500-1 FCC ULS key: at least one year). It applies to keys this registry\n"
+"        mints from now on, and \"Apply Key Lifetime\" extends the key the daemon holds today. The\n"
+"        daemon is due to rotate 31 days before its key expires, the same margin as the 59-day\n"
+"        rotation of a 90-day key. Only a remote self-rotating row may set it: an Odoo-rotated\n"
+"        key keeps the module's schedule.\n"
+"        "
+msgstr ""
+
+#. module: daemon_key_manager
+#: model:ir.model.fields,help:daemon_key_manager.field_daemon_key_registry__env_file_path
+msgid ""
+"\n"
+"        Absolute path to the protected output directory for this daemon's .env file.\n"
+"        Must start with /opt/hams/etc/keys/.\n"
+"        "
+msgstr ""
+
+#. module: daemon_key_manager
+#: model:ir.model.fields,help:daemon_key_manager.field_daemon_key_registry__os_group
+msgid ""
+"\n"
+"        Operating-system group of the account the daemon runs as (hamsd_<family>). When set,\n"
+"        the key file is written 0640 with that group, so that account and no other daemon\n"
+"        can read it. When empty the file is 0600 and readable only by the Odoo user, as\n"
+"        before. The Odoo user must be a member of the group (provisioning adds it) and\n"
+"        the server must have been restarted since; otherwise the write fails and the old\n"
+"        key file is left untouched.\n"
+"        "
+msgstr ""
+
+#. module: daemon_key_manager
+#: model:ir.model.fields,help:daemon_key_manager.field_daemon_key_registry__remote_self_rotation
+msgid ""
+"\n"
+"        Set for a daemon that runs on a different machine than Odoo. Odoo\n"
+"        cannot write that machine's key file, so the Odoo-side rotation\n"
+"        paths (the daily cron, Force Provision All, Rotate Key) skip this\n"
+"        registry, and the daemon rotates its own key through\n"
+"        rotate_own_key() over JSON-2 instead.\n"
+"        "
+msgstr ""
+
+#. module: daemon_key_manager
+#. odoo-python
+#: code:addons/daemon_key_manager/models/key_registry.py:0
+msgid ""
+"A key file for the OS group %(group)s must be in its own key directory "
+"%(expected)s, not in %(actual)s."
+msgstr ""
+
+#. module: daemon_key_manager
+#: model:ir.model,name:daemon_key_manager.model_apikey_revocation_log
+msgid "API Key Revocation Log (append-only, permanent)"
+msgstr ""
+
+#. module: daemon_key_manager
+#: model:ir.model.fields.selection,name:daemon_key_manager.selection__apikey_revocation_log__source__admin
+msgid "Administrator"
+msgstr ""
+
+#. module: daemon_key_manager
+#. odoo-python
+#: code:addons/daemon_key_manager/models/key_registry.py:0
+msgid "All keys provisioned successfully."
+msgstr ""
+
+#. module: daemon_key_manager
+#: model_terms:ir.ui.view,arch_db:daemon_key_manager.view_daemon_key_registry_form
+msgid "Apply Key Lifetime"
+msgstr ""
+
+#. module: daemon_key_manager
+#: model:ir.model.fields.selection,name:daemon_key_manager.selection__apikey_revocation_log__source__automatic
+msgid "Automatic"
+msgstr ""
+
+#. module: daemon_key_manager
+#. odoo-python
+#: code:addons/daemon_key_manager/models/key_registry.py:0
+msgid "Cannot rotate key for archived service account: %s"
+msgstr ""
+
+#. module: daemon_key_manager
+#: model:ir.model,name:daemon_key_manager.model_res_company
+msgid "Companies"
+msgstr ""
+
+#. module: daemon_key_manager
+#: model:ir.model.fields,field_description:daemon_key_manager.field_daemon_key_registry__company_id
+msgid "Company"
+msgstr ""
+
+#. module: daemon_key_manager
+#: model:ir.model.fields,field_description:daemon_key_manager.field_apikey_revocation_log__create_uid
+#: model:ir.model.fields,field_description:daemon_key_manager.field_daemon_key_registry__create_uid
+msgid "Created by"
+msgstr ""
+
+#. module: daemon_key_manager
+#: model:ir.model.fields,field_description:daemon_key_manager.field_apikey_revocation_log__create_date
+#: model:ir.model.fields,field_description:daemon_key_manager.field_daemon_key_registry__create_date
+msgid "Created on"
+msgstr ""
+
+#. module: daemon_key_manager
+#. odoo-python
+#: code:addons/daemon_key_manager/models/key_registry.py:0
+msgid ""
+"Daemon '%s' rotates its own key remotely (Remote Self-Rotation). Rotating it"
+" here would revoke the key the remote daemon holds. Clear Remote Self-"
+"Rotation first if you really mean to."
+msgstr ""
+
+#. module: daemon_key_manager
+#: model:ir.model,name:daemon_key_manager.model_daemon_key_registry
+msgid "Daemon API Key Registry"
+msgstr ""
+
+#. module: daemon_key_manager
+#: model:res.groups.privilege,name:daemon_key_manager.res_groups_privilege_daemon_key_manager
+msgid "Daemon Key Management"
+msgstr ""
+
+#. module: daemon_key_manager
+#: model:ir.actions.act_window,name:daemon_key_manager.action_daemon_key_registry
+#: model:ir.ui.menu,name:daemon_key_manager.menu_daemon_key_registry
+#: model_terms:ir.ui.view,arch_db:daemon_key_manager.view_daemon_key_registry_form
+#: model_terms:ir.ui.view,arch_db:daemon_key_manager.view_daemon_key_registry_tree
+msgid "Daemon Key Registry"
+msgstr ""
+
+#. module: daemon_key_manager
+#: model:res.groups,name:daemon_key_manager.group_daemon_key_usage
+msgid "Daemon Key Usage"
+msgstr ""
+
+#. module: daemon_key_manager
+#: model:res.groups,name:daemon_key_manager.group_daemon_key_usage_long
+msgid "Daemon Key Usage (long-lived keys)"
+msgstr ""
+
+#. module: daemon_key_manager
+#: model:ir.model.fields,field_description:daemon_key_manager.field_daemon_key_registry__name
+msgid "Daemon Name"
+msgstr ""
+
+#. module: daemon_key_manager
+#: model:ir.model.fields,field_description:daemon_key_manager.field_res_company__daemon_registry_ids
+#: model:ir.model.fields,field_description:daemon_key_manager.field_res_users__daemon_registry_ids
+msgid "Daemon Registries"
+msgstr ""
+
+#. module: daemon_key_manager
+#: model:ir.actions.server,name:daemon_key_manager.ir_cron_rotate_daemon_keys_ir_actions_server
+msgid "Daemon Vault: Rotate API Keys"
+msgstr ""
+
+#. module: daemon_key_manager
+#: model:ir.model.fields,field_description:daemon_key_manager.field_apikey_revocation_log__display_name
+#: model:ir.model.fields,field_description:daemon_key_manager.field_daemon_key_registry__display_name
+#: model:ir.model.fields,field_description:daemon_key_manager.field_res_company__display_name
+#: model:ir.model.fields,field_description:daemon_key_manager.field_res_users__display_name
+#: model:ir.model.fields,field_description:daemon_key_manager.field_res_users_apikeys__display_name
+msgid "Display Name"
+msgstr ""
+
+#. module: daemon_key_manager
+#: model:ir.model.fields,field_description:daemon_key_manager.field_daemon_key_registry__env_file_path
+msgid "Environment File Path"
+msgstr ""
+
+#. module: daemon_key_manager
+#: model_terms:ir.ui.view,arch_db:daemon_key_manager.view_daemon_key_registry_form
+msgid "Force Provision All"
+msgstr ""
+
+#. module: daemon_key_manager
+#: model:ir.actions.server,name:daemon_key_manager.action_server_force_provision_all
+msgid "Force Provision All Keys"
+msgstr ""
+
+#. module: daemon_key_manager
+#: model:ir.model.fields,field_description:daemon_key_manager.field_apikey_revocation_log__id
+#: model:ir.model.fields,field_description:daemon_key_manager.field_daemon_key_registry__id
+#: model:ir.model.fields,field_description:daemon_key_manager.field_res_company__id
+#: model:ir.model.fields,field_description:daemon_key_manager.field_res_users__id
+#: model:ir.model.fields,field_description:daemon_key_manager.field_res_users_apikeys__id
+msgid "ID"
+msgstr ""
+
+#. module: daemon_key_manager
+#: model:ir.model.fields,field_description:daemon_key_manager.field_apikey_revocation_log__key_id
+msgid "Key"
+msgstr ""
+
+#. module: daemon_key_manager
+#: model:ir.model.fields,field_description:daemon_key_manager.field_apikey_revocation_log__key_fingerprint
+msgid "Key Fingerprint"
+msgstr ""
+
+#. module: daemon_key_manager
+#: model:ir.model.fields,field_description:daemon_key_manager.field_daemon_key_registry__key_lifetime_days
+msgid "Key Lifetime (days)"
+msgstr ""
+
+#. module: daemon_key_manager
+#. odoo-python
+#: code:addons/daemon_key_manager/models/key_registry.py:0
+msgid "Key Lifetime can only be set on a Remote Self-Rotation registry."
+msgstr ""
+
+#. module: daemon_key_manager
+#. odoo-python
+#: code:addons/daemon_key_manager/models/key_registry.py:0
+msgid ""
+"Key Lifetime must be 0 (the default) or between %(low)d and %(high)d days."
+msgstr ""
+
+#. module: daemon_key_manager
+#: model:ir.model.fields,field_description:daemon_key_manager.field_apikey_revocation_log__key_name
+msgid "Key Name"
+msgstr ""
+
+#. module: daemon_key_manager
+#: model:ir.model.fields,field_description:daemon_key_manager.field_apikey_revocation_log__key_scope
+msgid "Key Scope"
+msgstr ""
+
+#. module: daemon_key_manager
+#. odoo-python
+#: code:addons/daemon_key_manager/models/key_registry.py:0
+msgid "Key for '%s' rotated successfully."
+msgstr ""
+
+#. module: daemon_key_manager
+#: model:ir.model.fields,field_description:daemon_key_manager.field_apikey_revocation_log__owner_id
+msgid "Key owner"
+msgstr ""
+
+#. module: daemon_key_manager
+#: model:ir.model.fields,field_description:daemon_key_manager.field_daemon_key_registry__last_rotated
+msgid "Last Rotated"
+msgstr ""
+
+#. module: daemon_key_manager
+#: model:ir.model.fields,field_description:daemon_key_manager.field_daemon_key_registry__last_rotation_failed_at
+msgid "Last Rotation Failure"
+msgstr ""
+
+#. module: daemon_key_manager
+#: model:ir.model.fields,field_description:daemon_key_manager.field_apikey_revocation_log__write_uid
+#: model:ir.model.fields,field_description:daemon_key_manager.field_daemon_key_registry__write_uid
+msgid "Last Updated by"
+msgstr ""
+
+#. module: daemon_key_manager
+#: model:ir.model.fields,field_description:daemon_key_manager.field_apikey_revocation_log__write_date
+#: model:ir.model.fields,field_description:daemon_key_manager.field_daemon_key_registry__write_date
+msgid "Last Updated on"
+msgstr ""
+
+#. module: daemon_key_manager
+#: model:res.groups,name:daemon_key_manager.group_daemon_key_manager
+msgid "Manager"
+msgstr ""
+
+#. module: daemon_key_manager
+#: model:ir.model.fields,field_description:daemon_key_manager.field_apikey_revocation_log__name
+msgid "Name"
+msgstr ""
+
+#. module: daemon_key_manager
+#: model:ir.model.fields,field_description:daemon_key_manager.field_daemon_key_registry__os_group
+msgid "OS Group"
+msgstr ""
+
+#. module: daemon_key_manager
+#. odoo-python
+#: code:addons/daemon_key_manager/models/key_registry.py:0
+msgid "Only Daemon Key Managers can change a key's lifetime."
+msgstr ""
+
+#. module: daemon_key_manager
+#. odoo-python
+#: code:addons/daemon_key_manager/models/key_registry.py:0
+msgid "Only Daemon Key Managers can provision keys."
+msgstr ""
+
+#. module: daemon_key_manager
+#. odoo-python
+#: code:addons/daemon_key_manager/models/key_registry.py:0
+msgid "Only Daemon Key Managers can rotate keys."
+msgstr ""
+
+#. module: daemon_key_manager
+#. odoo-python
+#: code:addons/daemon_key_manager/models/key_registry.py:0
+msgid "Only Daemon Key Managers can set a key file's OS group."
+msgstr ""
+
+#. module: daemon_key_manager
+#. odoo-python
+#: code:addons/daemon_key_manager/models/key_registry.py:0
+msgid "Only Daemon Key Managers can unregister a daemon."
+msgstr ""
+
+#. module: daemon_key_manager
+#: model:ir.model.fields.selection,name:daemon_key_manager.selection__apikey_revocation_log__source__user
+msgid "Owner"
+msgstr ""
+
+#. module: daemon_key_manager
+#: model:ir.model.fields,field_description:daemon_key_manager.field_apikey_revocation_log__owner_login
+msgid "Owner Login"
+msgstr ""
+
+#. module: daemon_key_manager
+#: model:ir.model.fields,field_description:daemon_key_manager.field_daemon_key_registry__pending_key_id
+msgid "Pending Key"
+msgstr ""
+
+#. module: daemon_key_manager
+#: model:ir.model.fields,help:daemon_key_manager.field_apikey_revocation_log__key_fingerprint
+msgid "Prefix of SHA-256 of the stored key hash; never the secret."
+msgstr ""
+
+#. module: daemon_key_manager
+#. odoo-python
+#: code:addons/daemon_key_manager/models/key_registry.py:0
+msgid ""
+"Provisioned keys for %(ok)d daemon(s); FAILED for: %(failed)s. Check the "
+"server log for each failure's own real error."
+msgstr ""
+
+#. module: daemon_key_manager
+#: model:ir.model.fields,field_description:daemon_key_manager.field_daemon_key_registry__remote_self_rotation
+msgid "Remote Self-Rotation"
+msgstr ""
+
+#. module: daemon_key_manager
+#. odoo-python
+#: code:addons/daemon_key_manager/models/key_registry.py:0
+msgid "Remote self-rotation is not available for daemon '%s'."
+msgstr ""
+
+#. module: daemon_key_manager
+#: model:ir.model.fields,field_description:daemon_key_manager.field_apikey_revocation_log__revoked_at
+msgid "Revoked At"
+msgstr ""
+
+#. module: daemon_key_manager
+#: model:ir.model.fields,field_description:daemon_key_manager.field_apikey_revocation_log__revoked_by_login
+msgid "Revoked By Login"
+msgstr ""
+
+#. module: daemon_key_manager
+#: model:ir.model.fields,field_description:daemon_key_manager.field_apikey_revocation_log__revoked_by_id
+msgid "Revoked by"
+msgstr ""
+
+#. module: daemon_key_manager
+#: model_terms:ir.ui.view,arch_db:daemon_key_manager.view_daemon_key_registry_form
+msgid "Rotate Key"
+msgstr ""
+
+#. module: daemon_key_manager
+#. odoo-python
+#: code:addons/daemon_key_manager/models/key_registry.py:0
+msgid "Security Alert: Could not enforce secure permissions on %s."
+msgstr ""
+
+#. module: daemon_key_manager
+#. odoo-python
+#: code:addons/daemon_key_manager/models/key_registry.py:0
+msgid "Security Alert: Directory traversal detected in path."
+msgstr ""
+
+#. module: daemon_key_manager
+#. odoo-python
+#: code:addons/daemon_key_manager/models/key_registry.py:0
+msgid ""
+"Security Alert: The __system__ user ID cannot be used to provision a key. "
+"This account is forbidden from RPC calls."
+msgstr ""
+
+#. module: daemon_key_manager
+#. odoo-python
+#: code:addons/daemon_key_manager/models/key_registry.py:0
+msgid ""
+"Security Alert: The environment file path must start with '%s'. (Resolved "
+"path: %s)"
+msgstr ""
+
+#. module: daemon_key_manager
+#: model:ir.model.fields,field_description:daemon_key_manager.field_daemon_key_registry__user_id
+msgid "Service Account"
+msgstr ""
+
+#. module: daemon_key_manager
+#. odoo-python
+#: code:addons/daemon_key_manager/models/key_registry.py:0
+msgid "Service account with login '%s' not found."
+msgstr ""
+
+#. module: daemon_key_manager
+#. odoo-python
+#: code:addons/daemon_key_manager/models/key_registry.py:0
+msgid "Service accounts can only provision keys for themselves."
+msgstr ""
+
+#. module: daemon_key_manager
+#. odoo-python
+#: code:addons/daemon_key_manager/models/key_registry.py:0
+msgid "Some keys were not provisioned"
+msgstr ""
+
+#. module: daemon_key_manager
+#: model:ir.model.fields,field_description:daemon_key_manager.field_apikey_revocation_log__source
+msgid "Source"
+msgstr ""
+
+#. module: daemon_key_manager
+#. odoo-python
+#: code:addons/daemon_key_manager/models/key_registry.py:0
+msgid "Success"
+msgstr ""
+
+#. module: daemon_key_manager
+#. odoo-python
+#: code:addons/daemon_key_manager/models/apikey_revocation_log.py:0
+msgid "The API key revocation log is append-only."
+msgstr ""
+
+#. module: daemon_key_manager
+#. odoo-python
+#: code:addons/daemon_key_manager/models/apikey_revocation_log.py:0
+msgid "The API key revocation log is permanent and cannot be deleted."
+msgstr ""
+
+#. module: daemon_key_manager
+#. odoo-python
+#: code:addons/daemon_key_manager/models/key_registry.py:0
+msgid ""
+"The OS group %s does not exist on this host. Run the provisioning "
+"(provision.py) that creates the daemon account, then retry."
+msgstr ""
+
+#. module: daemon_key_manager
+#. odoo-python
+#: code:addons/daemon_key_manager/models/key_registry.py:0
+msgid ""
+"The OS group must be a daemon-family group named hamsd_<family> (lower-case "
+"letters, digits, underscore). Got: %s"
+msgstr ""
+
+#. module: daemon_key_manager
+#. odoo-python
+#: code:addons/daemon_key_manager/models/key_registry.py:0
+msgid "The OS group must be named hamsd_<family>. Got: %s"
+msgstr ""
+
+#. module: daemon_key_manager
+#. odoo-python
+#: code:addons/daemon_key_manager/models/key_registry.py:0
+msgid ""
+"The Odoo server user cannot hand the key directory %(directory)s to the OS "
+"group %(group)s (it is not a member of the group, or does not own the "
+"directory). Provisioning adds it to the group and creates the directory; "
+"restart odoo.service and hams.daemon.keys.service afterwards."
+msgstr ""
+
+#. module: daemon_key_manager
+#. odoo-python
+#: code:addons/daemon_key_manager/models/key_registry.py:0
+msgid ""
+"The Odoo server user is not a member of the OS group %s, so it cannot hand "
+"it the key file. Provisioning adds it to the group; restart odoo.service and"
+" hams.daemon.keys.service afterwards."
+msgstr ""
+
+#. module: daemon_key_manager
+#: model:ir.model.fields,help:daemon_key_manager.field_daemon_key_registry__company_id
+msgid ""
+"The company that owns this daemon registry. Service accounts are company-"
+"specific."
+msgstr ""
+
+#. module: daemon_key_manager
+#. odoo-python
+#: code:addons/daemon_key_manager/models/key_registry.py:0
+msgid "The daemon '%s' is registered to another account."
+msgstr ""
+
+#. module: daemon_key_manager
+#: model:ir.model.constraint,message:daemon_key_manager.constraint_daemon_key_registry_name_not_empty
+msgid "The daemon name cannot be empty."
+msgstr ""
+
+#. module: daemon_key_manager
+#: model:ir.model.constraint,message:daemon_key_manager.constraint_daemon_key_registry_name_company_uniq
+msgid "The daemon name must be unique per company!"
+msgstr ""
+
+#. module: daemon_key_manager
+#: model:ir.model.constraint,message:daemon_key_manager.constraint_daemon_key_registry_path_not_empty
+msgid "The environment file path cannot be empty."
+msgstr ""
+
+#. module: daemon_key_manager
+#. odoo-python
+#: code:addons/daemon_key_manager/models/key_registry.py:0
+msgid "The selected user must be a service account."
+msgstr ""
+
+#. module: daemon_key_manager
+#: model:ir.model.constraint,message:daemon_key_manager.constraint_daemon_key_registry_path_uniq
+msgid "This environment file path is already registered to another daemon."
+msgstr ""
+
+#. module: daemon_key_manager
+#: model:res.groups,comment:daemon_key_manager.group_daemon_key_usage_long
+msgid ""
+"This group allows a service account to hold an API key of up to 400 days. "
+"Granted only to the account of a remote self-rotating registry row whose Key"
+" Lifetime is above 90 days."
+msgstr ""
+
+#. module: daemon_key_manager
+#: model:res.groups,comment:daemon_key_manager.group_daemon_key_usage
+msgid ""
+"This group allows service accounts to have API keys with a 90-day duration."
+msgstr ""
+
+#. module: daemon_key_manager
+#. odoo-python
+#: code:addons/daemon_key_manager/models/key_registry.py:0
+msgid "Unauthorized attempt to register daemon: %s"
+msgstr ""
+
+#. module: daemon_key_manager
+#: model:ir.model,name:daemon_key_manager.model_res_users
+msgid "User"
+msgstr ""
+
+#. module: daemon_key_manager
+#: model:ir.model,name:daemon_key_manager.model_res_users_apikeys
+msgid "Users API Keys"
+msgstr ""
+
+#. module: daemon_key_manager
+#: model:res.groups,comment:daemon_key_manager.group_daemon_key_manager
+msgid "Users with this privilege can manage API keys for background daemons."
+msgstr ""
+
+#. module: daemon_key_manager
+#: model:ir.model.fields,help:daemon_key_manager.field_daemon_key_registry__last_rotation_failed_at
+msgid ""
+"When the cron last failed to rotate this registry. The cron tries registries"
+" that have not just failed first, so registries that fail on every run "
+"cannot keep the others out of its batch of 10."
+msgstr ""
+
+#. module: daemon_key_manager
+#. odoo-python
+#: code:addons/daemon_key_manager/tests/test_key_registry_refusals.py:0
+msgid "You can ony call user.has_group() with your current user."
+msgstr ""
+
+#. module: daemon_key_manager
+#: model_terms:ir.ui.view,arch_db:daemon_key_manager.view_daemon_key_registry_form
+msgid "hamsd_<family>"
+msgstr ""
+
+#. module: daemon_key_manager
+#: model:ir.model.fields,help:daemon_key_manager.field_apikey_revocation_log__name
+msgid "key name and id"
+msgstr ""

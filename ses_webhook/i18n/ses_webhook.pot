@@ -1,0 +1,394 @@
+# Translation of Odoo Server.
+# This file contains the translation of the following modules:
+# 	* ses_webhook
+#
+msgid ""
+msgstr ""
+"Project-Id-Version: Odoo Server 19.0-20261208\n"
+"Report-Msgid-Bugs-To: \n"
+"POT-Creation-Date: 2026-12-09 12:51+0000\n"
+"PO-Revision-Date: 2026-12-09 12:51+0000\n"
+"Last-Translator: \n"
+"Language-Team: \n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: \n"
+"Plural-Forms: \n"
+
+#. module: ses_webhook
+#. odoo-python
+#: code:addons/ses_webhook/models/ses_webhook_pending_submission.py:0
+msgid ""
+"<p>Hello,</p><p>We received your email to <strong>%(domain)s</strong>, but "
+"couldn't match it to a registered account, so no ticket was filed "
+"yet.</p><p>To file this as a real user, please <a "
+"href=\"%(signup_url)s\">create an account</a> using this same email address,"
+" then resend your original message.</p>"
+msgstr ""
+
+#. module: ses_webhook
+#: model_terms:ir.ui.view,arch_db:ses_webhook.view_ses_webhook_domain_form
+msgid ""
+"<strong>Step 1: Amazon SNS</strong><br/>\n"
+"                                1. In your AWS Console, navigate to Amazon SNS and create a new Standard Topic.<br/>\n"
+"                                2. Create a Subscription for that topic, select 'HTTPS' as the protocol, and click <b>Create webhook URL</b> above, copy the URL it shows (once; a new click replaces it), and paste it.<br/>\n"
+"                                3. AWS will immediately send a confirmation request. This module will automatically intercept it and confirm the subscription (Check the Webhook Logs to verify).<br/>\n"
+"                                <br/>\n"
+"                                <strong>Step 2: Amazon SES</strong><br/>\n"
+"                                1. Navigate to Amazon SES -&gt; Email Receiving -&gt; Rule Sets.<br/>\n"
+"                                2. Create a receipt rule to match this domain.<br/>\n"
+"                                3. Add an action to <b>Publish to Amazon SNS topic</b> and select the topic you created in Step 1.<br/>\n"
+"                                4. Ensure the Message encoding is set to 'Base64' or 'Raw'.<br/>"
+msgstr ""
+
+#. module: ses_webhook
+#: model_terms:ir.ui.view,arch_db:ses_webhook.view_ses_webhook_domain_form
+msgid "AWS Configuration Instructions"
+msgstr ""
+
+#. module: ses_webhook
+#: model:ir.model.fields,field_description:ses_webhook.field_ses_webhook_log__company_id
+msgid "Company"
+msgstr ""
+
+#. module: ses_webhook
+#: model:ir.model.fields,field_description:ses_webhook.field_ses_webhook_pending_submission__consumed
+msgid "Consumed"
+msgstr ""
+
+#. module: ses_webhook
+#: model_terms:ir.ui.view,arch_db:ses_webhook.view_ses_webhook_domain_form
+msgid "Create webhook URL"
+msgstr ""
+
+#. module: ses_webhook
+#: model:ir.model.fields,field_description:ses_webhook.field_ses_webhook_domain__create_uid
+#: model:ir.model.fields,field_description:ses_webhook.field_ses_webhook_log__create_uid
+#: model:ir.model.fields,field_description:ses_webhook.field_ses_webhook_pending_submission__create_uid
+msgid "Created by"
+msgstr ""
+
+#. module: ses_webhook
+#: model:ir.model.fields,field_description:ses_webhook.field_ses_webhook_domain__create_date
+#: model:ir.model.fields,field_description:ses_webhook.field_ses_webhook_log__create_date
+#: model:ir.model.fields,field_description:ses_webhook.field_ses_webhook_pending_submission__create_date
+msgid "Created on"
+msgstr ""
+
+#. module: ses_webhook
+#: model_terms:ir.ui.view,arch_db:ses_webhook.view_ses_webhook_domain_form
+#: model_terms:ir.ui.view,arch_db:ses_webhook.view_ses_webhook_log_form
+#: model_terms:ir.ui.view,arch_db:ses_webhook.view_ses_webhook_log_list
+#: model_terms:ir.ui.view,arch_db:ses_webhook.view_ses_webhook_pending_submission_list
+msgid "Date"
+msgstr ""
+
+#. module: ses_webhook
+#: model:ir.model.fields,field_description:ses_webhook.field_ses_webhook_domain__display_name
+#: model:ir.model.fields,field_description:ses_webhook.field_ses_webhook_log__display_name
+#: model:ir.model.fields,field_description:ses_webhook.field_ses_webhook_pending_submission__display_name
+msgid "Display Name"
+msgstr ""
+
+#. module: ses_webhook
+#: model:ir.model.fields,field_description:ses_webhook.field_ses_webhook_domain__name
+#: model:ir.model.fields,field_description:ses_webhook.field_ses_webhook_log__domain_name
+msgid "Domain Name"
+msgstr ""
+
+#. module: ses_webhook
+#: model:ir.ui.menu,name:ses_webhook.menu_ses_webhook_domains
+msgid "Domains"
+msgstr ""
+
+#. module: ses_webhook
+#: model:ir.model.fields,help:ses_webhook.field_ses_webhook_domain__name
+msgid "E.g., example.com"
+msgstr ""
+
+#. module: ses_webhook
+#: model:ir.model.fields,field_description:ses_webhook.field_ses_webhook_log__error_message
+#: model_terms:ir.ui.view,arch_db:ses_webhook.view_ses_webhook_log_form
+msgid "Error Message"
+msgstr ""
+
+#. module: ses_webhook
+#: model:ir.model.fields,field_description:ses_webhook.field_ses_webhook_domain__topic_arn
+msgid "Expected SNS Topic ARN"
+msgstr ""
+
+#. module: ses_webhook
+#: model:ir.model.fields.selection,name:ses_webhook.selection__ses_webhook_log__status__failed
+msgid "Failed"
+msgstr ""
+
+#. module: ses_webhook
+#: model:ir.model.fields,field_description:ses_webhook.field_ses_webhook_domain__id
+#: model:ir.model.fields,field_description:ses_webhook.field_ses_webhook_log__id
+#: model:ir.model.fields,field_description:ses_webhook.field_ses_webhook_pending_submission__id
+msgid "ID"
+msgstr ""
+
+#. module: ses_webhook
+#: model:ir.model.fields.selection,name:ses_webhook.selection__ses_webhook_log__status__ignored
+msgid "Ignored"
+msgstr ""
+
+#. module: ses_webhook
+#: model:ir.model.fields,field_description:ses_webhook.field_ses_webhook_domain__write_uid
+#: model:ir.model.fields,field_description:ses_webhook.field_ses_webhook_log__write_uid
+#: model:ir.model.fields,field_description:ses_webhook.field_ses_webhook_pending_submission__write_uid
+msgid "Last Updated by"
+msgstr ""
+
+#. module: ses_webhook
+#: model:ir.model.fields,field_description:ses_webhook.field_ses_webhook_domain__write_date
+#: model:ir.model.fields,field_description:ses_webhook.field_ses_webhook_log__write_date
+#: model:ir.model.fields,field_description:ses_webhook.field_ses_webhook_pending_submission__write_date
+msgid "Last Updated on"
+msgstr ""
+
+#. module: ses_webhook
+#: model:ir.model.fields,field_description:ses_webhook.field_ses_webhook_domain__log_ids
+#: model:ir.ui.menu,name:ses_webhook.menu_ses_webhook_logs
+msgid "Logs"
+msgstr ""
+
+#. module: ses_webhook
+#: model:ir.model.fields,field_description:ses_webhook.field_ses_webhook_log__name
+#: model_terms:ir.ui.view,arch_db:ses_webhook.view_ses_webhook_log_form
+#: model_terms:ir.ui.view,arch_db:ses_webhook.view_ses_webhook_log_list
+msgid "Message ID"
+msgstr ""
+
+#. module: ses_webhook
+#: model:ir.model.fields,field_description:ses_webhook.field_ses_webhook_pending_submission__name
+msgid "Name"
+msgstr ""
+
+#. module: ses_webhook
+#. odoo-python
+#: code:addons/ses_webhook/models/ses_webhook_pending_submission.py:0
+msgid "New"
+msgstr ""
+
+#. module: ses_webhook
+#: model:ir.model.fields.selection,name:ses_webhook.selection__ses_webhook_log__payload_type__notification
+msgid "Notification"
+msgstr ""
+
+#. module: ses_webhook
+#. odoo-python
+#: code:addons/ses_webhook/models/ses_webhook_domain.py:0
+msgid "Only administrators can create a webhook URL."
+msgstr ""
+
+#. module: ses_webhook
+#: model:ir.model.fields,field_description:ses_webhook.field_ses_webhook_log__payload_type
+msgid "Payload Type"
+msgstr ""
+
+#. module: ses_webhook
+#: model:ir.actions.act_window,name:ses_webhook.action_ses_webhook_pending_submission
+#: model:ir.ui.menu,name:ses_webhook.menu_ses_webhook_pending_submissions
+msgid "Pending Submissions"
+msgstr ""
+
+#. module: ses_webhook
+#. odoo-python
+#: code:addons/ses_webhook/models/ses_webhook_pending_submission.py:0
+msgid "Pending submission from %s"
+msgstr ""
+
+#. module: ses_webhook
+#: model:ir.model.fields,field_description:ses_webhook.field_ses_webhook_pending_submission__raw_content
+msgid "Raw Email Content"
+msgstr ""
+
+#. module: ses_webhook
+#: model:ir.model.fields,field_description:ses_webhook.field_ses_webhook_log__raw_payload
+msgid "Raw JSON Payload"
+msgstr ""
+
+#. module: ses_webhook
+#: model_terms:ir.ui.view,arch_db:ses_webhook.view_ses_webhook_log_form
+msgid "Raw Payload"
+msgstr ""
+
+#. module: ses_webhook
+#. odoo-python
+#: code:addons/ses_webhook/models/ses_webhook_pending_submission.py:0
+msgid "Registration required to file a request"
+msgstr ""
+
+#. module: ses_webhook
+#: model:ir.model.fields.selection,name:ses_webhook.selection__ses_webhook_log__status__rejected_subscribe_url
+msgid "Rejected Subscribe URL"
+msgstr ""
+
+#. module: ses_webhook
+#: model:ir.model.fields.selection,name:ses_webhook.selection__ses_webhook_log__status__rejected_signature
+msgid "Rejected: Invalid AWS SNS Signature"
+msgstr ""
+
+#. module: ses_webhook
+#: model:ir.model.fields.selection,name:ses_webhook.selection__ses_webhook_log__status__rejected_sender
+msgid "Rejected: Sender Failed SES Authentication"
+msgstr ""
+
+#. module: ses_webhook
+#: model:ir.model.fields.selection,name:ses_webhook.selection__ses_webhook_log__status__rejected_topic
+msgid "Rejected: Wrong SNS Topic"
+msgstr ""
+
+#. module: ses_webhook
+#: model_terms:ir.ui.view,arch_db:ses_webhook.view_ses_webhook_domain_form
+msgid "SES Webhook Domain"
+msgstr ""
+
+#. module: ses_webhook
+#: model:ir.model,name:ses_webhook.model_ses_webhook_domain
+msgid "SES Webhook Domain Configuration"
+msgstr ""
+
+#. module: ses_webhook
+#: model_terms:ir.ui.view,arch_db:ses_webhook.view_ses_webhook_domain_list
+msgid "SES Webhook Domains"
+msgstr ""
+
+#. module: ses_webhook
+#: model:ir.model,name:ses_webhook.model_ses_webhook_log
+#: model_terms:ir.ui.view,arch_db:ses_webhook.view_ses_webhook_log_form
+msgid "SES Webhook Log"
+msgstr ""
+
+#. module: ses_webhook
+#: model_terms:ir.ui.view,arch_db:ses_webhook.view_ses_webhook_log_list
+msgid "SES Webhook Logs"
+msgstr ""
+
+#. module: ses_webhook
+#: model_terms:ir.ui.view,arch_db:ses_webhook.view_ses_webhook_pending_submission_list
+msgid "SES Webhook Pending Submissions"
+msgstr ""
+
+#. module: ses_webhook
+#: model:res.groups.privilege,name:ses_webhook.privilege_ses_webhook
+msgid "SES Webhook Service"
+msgstr ""
+
+#. module: ses_webhook
+#: model:ir.actions.server,name:ses_webhook.ses_webhook_security_backfill_action
+msgid "SES Webhook: Backfill Service Account Company Scope"
+msgstr ""
+
+#. module: ses_webhook
+#: model:ir.model,name:ses_webhook.model_ses_webhook_pending_submission
+msgid "SES Webhook: Pending Registration-Gated Submission"
+msgstr ""
+
+#. module: ses_webhook
+#: model:ir.ui.menu,name:ses_webhook.menu_ses_webhook_root
+msgid "SES Webhooks"
+msgstr ""
+
+#. module: ses_webhook
+#: model:ir.model.fields,field_description:ses_webhook.field_ses_webhook_domain__secret_token_hash
+msgid "Secret Token Hash"
+msgstr ""
+
+#. module: ses_webhook
+#: model:ir.model.fields,field_description:ses_webhook.field_ses_webhook_pending_submission__sender_email
+msgid "Sender Email"
+msgstr ""
+
+#. module: ses_webhook
+#: model:res.groups,name:ses_webhook.group_ses_webhook_service
+msgid "Service Account: SES Webhook Processor"
+msgstr ""
+
+#. module: ses_webhook
+#: model:ir.model.fields,field_description:ses_webhook.field_ses_webhook_log__status
+msgid "Status"
+msgstr ""
+
+#. module: ses_webhook
+#: model:ir.model.fields.selection,name:ses_webhook.selection__ses_webhook_log__payload_type__subscriptionconfirmation
+msgid "Subscription Confirmation"
+msgstr ""
+
+#. module: ses_webhook
+#: model:ir.model.fields.selection,name:ses_webhook.selection__ses_webhook_log__status__success
+msgid "Success"
+msgstr ""
+
+#. module: ses_webhook
+#: model:ir.model.fields,field_description:ses_webhook.field_ses_webhook_domain__company_id
+#: model:ir.model.fields,field_description:ses_webhook.field_ses_webhook_pending_submission__company_id
+msgid "Tenant (Company)"
+msgstr ""
+
+#. module: ses_webhook
+#: model:ir.model.constraint,message:ses_webhook.constraint_ses_webhook_domain_name_uniq
+msgid "The domain name must be unique!"
+msgstr ""
+
+#. module: ses_webhook
+#: model:ir.model.constraint,message:ses_webhook.constraint_ses_webhook_domain_token_uniq
+msgid "The secret token must be unique!"
+msgstr ""
+
+#. module: ses_webhook
+#: model:ir.model.constraint,message:ses_webhook.constraint_ses_webhook_pending_submission_token_uniq
+msgid "The token must be unique!"
+msgstr ""
+
+#. module: ses_webhook
+#: model:ir.model.fields,field_description:ses_webhook.field_ses_webhook_pending_submission__token
+msgid "Token"
+msgstr ""
+
+#. module: ses_webhook
+#: model:ir.model.fields.selection,name:ses_webhook.selection__ses_webhook_log__payload_type__unknown
+msgid "Unknown"
+msgstr ""
+
+#. module: ses_webhook
+#: model:ir.model.fields.selection,name:ses_webhook.selection__ses_webhook_log__payload_type__unsubscribeconfirmation
+msgid "Unsubscribe Confirmation"
+msgstr ""
+
+#. module: ses_webhook
+#: model:ir.model.fields,field_description:ses_webhook.field_ses_webhook_log__domain_id
+#: model:ir.model.fields,field_description:ses_webhook.field_ses_webhook_pending_submission__domain_id
+msgid "Webhook Domain"
+msgstr ""
+
+#. module: ses_webhook
+#: model:ir.actions.act_window,name:ses_webhook.action_ses_webhook_domain
+msgid "Webhook Domains"
+msgstr ""
+
+#. module: ses_webhook
+#: model:ir.actions.act_window,name:ses_webhook.action_ses_webhook_log
+#: model_terms:ir.ui.view,arch_db:ses_webhook.view_ses_webhook_domain_form
+msgid "Webhook Logs"
+msgstr ""
+
+#. module: ses_webhook
+#. odoo-python
+#: code:addons/ses_webhook/models/ses_webhook_domain.py:0
+msgid "Webhook URL (shown once)"
+msgstr ""
+
+#. module: ses_webhook
+#: model:ir.model.fields,help:ses_webhook.field_ses_webhook_domain__topic_arn
+msgid ""
+"When set, only messages signed for this SNS topic are accepted. Leave empty "
+"to accept any topic."
+msgstr ""
+
+#. module: ses_webhook
+#: model_terms:ir.ui.view,arch_db:ses_webhook.view_ses_webhook_domain_form
+msgid "e.g. example.com"
+msgstr ""

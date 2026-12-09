@@ -1,0 +1,170 @@
+# Translation of Odoo Server.
+# This file contains the translation of the following modules:
+# 	* edge_routing
+#
+msgid ""
+msgstr ""
+"Project-Id-Version: Odoo Server 19.0-20261208\n"
+"Report-Msgid-Bugs-To: \n"
+"POT-Creation-Date: 2026-12-09 12:51+0000\n"
+"PO-Revision-Date: 2026-12-09 12:51+0000\n"
+"Last-Translator: \n"
+"Language-Team: \n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: \n"
+"Plural-Forms: \n"
+
+#. module: edge_routing
+#. odoo-python
+#: code:addons/edge_routing/models/routing_mixin.py:0
+msgid "Cannot assign the same website slug to multiple records."
+msgstr ""
+
+#. module: edge_routing
+#: model:ir.model.fields,field_description:edge_routing.field_edge_routing_domain__create_uid
+msgid "Created by"
+msgstr ""
+
+#. module: edge_routing
+#: model:ir.model.fields,field_description:edge_routing.field_edge_routing_domain__create_date
+msgid "Created on"
+msgstr ""
+
+#. module: edge_routing
+#: model:ir.model.fields,field_description:edge_routing.field_edge_routing_domain__name
+msgid "Custom Domain"
+msgstr ""
+
+#. module: edge_routing
+#: model:ir.model,name:edge_routing.model_edge_routing_domain
+msgid "Custom Domain Mapping"
+msgstr ""
+
+#. module: edge_routing
+#: model:ir.model.fields,field_description:edge_routing.field_edge_routing_domain__display_name
+#: model:ir.model.fields,field_description:edge_routing.field_edge_routing_mixin__display_name
+#: model:ir.model.fields,field_description:edge_routing.field_res_users__display_name
+msgid "Display Name"
+msgstr ""
+
+#. module: edge_routing
+#. odoo-python
+#: code:addons/edge_routing/models/domain.py:0
+msgid "Domain must be a valid FQDN (e.g. www.myclub.org)"
+msgstr ""
+
+#. module: edge_routing
+#: model:ir.model,name:edge_routing.model_edge_routing_mixin
+msgid "Edge Routing Mixin"
+msgstr ""
+
+#. module: edge_routing
+#: model:ir.actions.server,name:edge_routing.ir_cron_push_pager_duty_ir_actions_server
+msgid "Edge Routing: Sync domains to PagerDuty"
+msgstr ""
+
+#. module: edge_routing
+#: model:ir.model.fields,field_description:edge_routing.field_edge_routing_domain__id
+#: model:ir.model.fields,field_description:edge_routing.field_edge_routing_mixin__id
+#: model:ir.model.fields,field_description:edge_routing.field_res_users__id
+msgid "ID"
+msgstr ""
+
+#. module: edge_routing
+#: model:ir.model.fields,field_description:edge_routing.field_edge_routing_domain__write_uid
+msgid "Last Updated by"
+msgstr ""
+
+#. module: edge_routing
+#: model:ir.model.fields,field_description:edge_routing.field_edge_routing_domain__write_date
+msgid "Last Updated on"
+msgstr ""
+
+#. module: edge_routing
+#: model:ir.model.fields,field_description:edge_routing.field_edge_routing_mixin__name
+#: model:ir.model.fields,field_description:edge_routing.field_res_users__name
+msgid "Name"
+msgstr ""
+
+#. module: edge_routing
+#: model:res.groups,name:edge_routing.group_edge_routing_service_account
+msgid "Service Account: Edge Routing"
+msgstr ""
+
+#. module: edge_routing
+#: model:ir.model.fields,field_description:edge_routing.field_edge_routing_domain__target_slug
+msgid "Target Slug"
+msgstr ""
+
+#. module: edge_routing
+#: model:ir.model.fields,help:edge_routing.field_edge_routing_mixin__website_slug
+msgid ""
+"The URL-friendly identifier for the site. Alphanumeric and hyphens only."
+msgstr ""
+
+#. module: edge_routing
+#: model:ir.model.fields,help:edge_routing.field_res_users__website_slug
+msgid ""
+"The URL-friendly identifier for the user's site. Alphanumeric and hyphens "
+"only."
+msgstr ""
+
+#. module: edge_routing
+#: model:ir.model.constraint,message:edge_routing.constraint_edge_routing_mixin_website_slug_format
+#: model:ir.model.constraint,message:edge_routing.constraint_res_users_website_slug_format
+#: model:ir.model.constraint,message:edge_routing.constraint_user_websites_group_website_slug_format
+msgid ""
+"The Website Slug can only contain lowercase letters, numbers, and hyphens."
+msgstr ""
+
+#. module: edge_routing
+#: model:ir.model.constraint,message:edge_routing.constraint_edge_routing_mixin_website_slug_unique
+#: model:ir.model.constraint,message:edge_routing.constraint_res_users_website_slug_unique
+#: model:ir.model.constraint,message:edge_routing.constraint_user_websites_group_website_slug_unique
+msgid "The Website Slug must be unique!"
+msgstr ""
+
+#. module: edge_routing
+#. odoo-python
+#: code:addons/edge_routing/models/routing_mixin.py:0
+msgid "The slug '%s' is reserved and cannot be used."
+msgstr ""
+
+#. module: edge_routing
+#: model:ir.model.fields,help:edge_routing.field_edge_routing_domain__target_slug
+msgid "The website_slug this domain maps to"
+msgstr ""
+
+#. module: edge_routing
+#: model:ir.model.constraint,message:edge_routing.constraint_edge_routing_domain_name_uniq
+msgid "This domain is already mapped!"
+msgstr ""
+
+#. module: edge_routing
+#. odoo-python
+#: code:addons/edge_routing/models/domain.py:0
+msgid "This target slug is reserved and cannot be used."
+msgstr ""
+
+#. module: edge_routing
+#. odoo-python
+#: code:addons/edge_routing/models/routing_mixin.py:0
+msgid "Unable to generate a unique website slug after %s attempts."
+msgstr ""
+
+#. module: edge_routing
+#: model:ir.model,name:edge_routing.model_res_users
+msgid "User"
+msgstr ""
+
+#. module: edge_routing
+#: model:ir.model.fields,field_description:edge_routing.field_edge_routing_mixin__website_slug
+#: model:ir.model.fields,field_description:edge_routing.field_res_users__website_slug
+msgid "Website Slug"
+msgstr ""
+
+#. module: edge_routing
+#: model:ir.model.fields,help:edge_routing.field_edge_routing_domain__name
+msgid "e.g. www.myclub.org"
+msgstr ""
