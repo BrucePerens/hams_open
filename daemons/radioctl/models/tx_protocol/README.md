@@ -27,6 +27,8 @@ counterexample path.
   exclusive claim, the antenna lease across a failed PTT-off, the rotator Stop) as a `stateright` model. `Cfg::current()` is the
   code on main and each finding of the 2026-12-08 race review is a counterexample against it; `Cfg::fixed()` is the key-token
   design and holds. Seconds to run.
+- `tests/traces.rs`, `traces/keying.json`: the keying counterexamples as event lists for the relay's conformance replay (manual
+  17 section 6.8). `TX_PROTOCOL_WRITE_TRACES=1` rewrites the file.
 
 ## Changing the protocol
 
