@@ -252,6 +252,11 @@ impl SeqTable {
         self.0.get(channel).map(|s| s.seq)
     }
 
+    /// Forget a channel's record, so a channel taken up again starts fresh (its file was dropped with it).
+    pub fn forget(&mut self, channel: &ChannelId) {
+        self.0.remove(channel);
+    }
+
     // [@ANCHOR: hams_net_bcast_seq_accept]
     /// The seq rule: the same certificate serial needs a `seq` above the stored one; a different serial is accepted when its
     /// `notBefore` is later than the stored certificate's (a rotated certificate restarts `seq`), and refused when older.
