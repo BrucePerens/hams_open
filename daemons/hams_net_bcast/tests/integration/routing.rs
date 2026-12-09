@@ -363,11 +363,16 @@ fn the_hub_grant_tool_adds_lists_and_removes() {
 }
 
 fn hub_signer(k: &SigningKey, serial: u8) -> hams_net_bcast::Signer {
+    hub_signer_for(k, serial, "K6BP")
+}
+
+fn hub_signer_for(k: &SigningKey, serial: u8, call: &str) -> hams_net_bcast::Signer {
     hams_net_bcast::Signer {
         serial: vec![serial],
         not_before: 1_000,
         not_after: 4_000_000_000,
         public_key: k.verifying_key().to_sec1_point(false).as_bytes().to_vec(),
+        callsign: call.into(),
     }
 }
 
@@ -426,6 +431,22 @@ fn a_hub_grant_list_is_published_signed_and_a_router_loads_it_only_for_a_listed_
     assert_eq!(
         accept_hub_grants(&l, &mut g, &m1, &s, now, &mut seqs, None),
         GrantUpdate::Dropped(hams_net_bcast::Reject::Replay)
+    );
+}
+
+// Tests [@ANCHOR: hams_net_routing_accept_hub_grants]
+#[test]
+fn a_valid_certificate_of_another_callsign_cannot_publish_a_hubs_grant_list() {
+    let l = parse_hub_list(HUBS.as_bytes()).unwrap();
+    let k = SigningKey::from_slice(&[7; 32]).unwrap();
+    let list = b"hamlink-grants 1\ngrant W1AW 2001:db8:ab00:4010::/60 1\n";
+    let mut g = Grants::default();
+    let mut seqs = hams_net_bcast::SeqTable::default();
+    let m = sign_grant_list(&k, [3; 32], "K6BP", 1, 2_000_000_000, list);
+    let other = hub_signer_for(&k, 1, "W1AW");
+    assert_eq!(
+        accept_hub_grants(&l, &mut g, &m, &other, Some(2_000_000_000), &mut seqs, None),
+        GrantUpdate::NotAHubChannel
     );
 }
 

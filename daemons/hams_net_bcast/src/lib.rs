@@ -198,6 +198,8 @@ pub struct Signer {
     pub not_after: u64,
     /// SEC1 bytes of the P-256 public key.
     pub public_key: Vec<u8>,
+    /// The callsign the certificate was issued to.
+    pub callsign: String,
 }
 
 // [@ANCHOR: hams_net_bcast_reject]

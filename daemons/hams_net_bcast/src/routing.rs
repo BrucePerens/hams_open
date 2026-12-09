@@ -579,7 +579,7 @@ pub enum GrantUpdate {
 
 // [@ANCHOR: hams_net_routing_accept_hub_grants]
 /// A router's check of a hub grant list message against the hub list: the channel must be the publisher's own callsign and
-/// `hamlink-grants`, that callsign must be a hub in `list`, and the envelope, `seq` rule and file hash must hold (`s` is the
+/// `hamlink-grants`, that callsign must be a hub in `list` and the signing certificate must be that callsign's own, and the envelope, `seq` rule and file hash must hold (`s` is the
 /// signing certificate the caller resolved from the fingerprint). Only then is the hub's grant set replaced.
 pub fn accept_hub_grants(
     list: &HubList,
@@ -593,6 +593,7 @@ pub fn accept_hub_grants(
     if m.name != GRANTS_CHANNEL
         || m.namespace != m.pub_call
         || !list.hubs.iter().any(|(c, _)| *c == m.pub_call)
+        || s.callsign != m.pub_call
     {
         return GrantUpdate::NotAHubChannel;
     }
