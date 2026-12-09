@@ -8,7 +8,7 @@
 # "CI-V Transceive" are set in the radio's own menu and must match what radioctl is told.
 # Hamlib modes with no entry in radioctl's mode vocabulary, not listed: PKTLSB PKTUSB FM-D AM-D PSK PSKR.
 schema = 1
-capabilities = ["read-frequency", "set-frequency", "read-mode", "set-mode", "read-ptt", "set-ptt", "read-signal", "read-power", "send-cw", "split", "rit-xit", "filter", "levels", "identify", "read-meters", "repeater", "receivers"]
+capabilities = ["read-frequency", "set-frequency", "read-mode", "set-mode", "read-ptt", "set-ptt", "read-signal", "read-power", "send-cw", "split", "rit-xit", "filter", "levels", "identify", "read-meters", "repeater", "receivers", "power-control"]
 
 [rig]
 id = "icom-ic-7760"
@@ -20,6 +20,7 @@ address = 0xB2
 controller = 0xE0
 model_id = 0xB2
 echo = false
+power_on_port = "usb-port"
 main_sub = "full"
 
 [levels]
@@ -169,4 +170,14 @@ verified = { state = "unverified" }
 [[facts]]
 key = "levels.antenna_ports"
 provenance = { kind = "manual", reference = "Icom IC-7760 CI-V Reference Guide (IC-7760_ENG_CI-V_2.pdf), command 12: sub-command 00 to 03 = select/read ANT1 to ANT4, data 00 = RX ANT off, 01 = RX ANT on", note = "The guide does not show the read reply. The engine reads with a bare 12 and takes the answer as 12 aa [rr] with aa zero-based, as Hamlib 4.6.2 rigs/icom/icom.c icom_get_ant does (facts only). Selecting sends RX ANT off." }
+verified = { state = "unverified" }
+
+[[facts]]
+key = "capability.power-control"
+provenance = { kind = "manual", reference = "Icom IC-7760 CI-V Reference Guide (IC-7760_ENG_CI-V_2.pdf), command table: 18 00 turn OFF, 18 01 turn ON; note *5: the power-on command turns the transceiver on when the [USB B] port of the controller is connected to the PC and the transceiver is OFF (Standby/Shutdown); it does not turn it on when controlled through the [REMOTE] jack of the RF deck. No FE table is printed; the standard table is used.", note = "Power-off is an ordinary CI-V command (18 00, answered FB). Power-on is the 18 01 frame behind a run of FE bytes sized to the line speed, with a boot wait before the next command; the bench still has to show how long the radio needs. The USB serial port of a radio that is off may not exist (the bridge chip is powered by the radio): the radio may need the REMOTE jack to be woken." }
+verified = { state = "unverified" }
+
+[[facts]]
+key = "civ.power_on_port"
+provenance = { kind = "manual", reference = "Icom IC-7760 CI-V Reference Guide (IC-7760_ENG_CI-V_2.pdf), command table: 18 00 turn OFF, 18 01 turn ON; note *5: the power-on command turns the transceiver on when the [USB B] port of the controller is connected to the PC and the transceiver is OFF (Standby/Shutdown); it does not turn it on when controlled through the [REMOTE] jack of the RF deck. No FE table is printed; the standard table is used.", note = "Which connector accepts the power-on command, as the book words it." }
 verified = { state = "unverified" }

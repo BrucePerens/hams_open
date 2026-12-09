@@ -8,7 +8,7 @@
 # "CI-V Transceive" are set in the radio's own menu and must match what radioctl is told.
 # Hamlib modes with no entry in radioctl's mode vocabulary, not listed: PKTLSB PKTUSB FM-D AM-D PSK PSKR.
 schema = 1
-capabilities = ["read-frequency", "set-frequency", "second-vfo", "read-mode", "set-mode", "read-ptt", "set-ptt", "read-signal", "read-power", "send-cw", "transceive", "split", "rit-xit", "filter", "levels", "identify", "read-meters", "scope", "repeater", "receivers"]
+capabilities = ["read-frequency", "set-frequency", "second-vfo", "read-mode", "set-mode", "read-ptt", "set-ptt", "read-signal", "read-power", "send-cw", "transceive", "split", "rit-xit", "filter", "levels", "identify", "read-meters", "scope", "repeater", "receivers", "power-control"]
 
 [rig]
 id = "icom-ic-7851"
@@ -20,6 +20,7 @@ address = 0x8E
 controller = 0xE0
 model_id = 0x8E
 echo = false
+power_on_port = "remote-jack"
 main_sub = "select-read"
 
 [scope]
@@ -200,4 +201,14 @@ verified = { state = "manual-checked", reference = "PDF page 267, Specifications
 [[facts]]
 key = "levels.antenna_ports"
 provenance = { kind = "manual", reference = "Icom IC-7850/IC-7851 Instruction Manual, document A-7199H-1EX-0a, CI-V command table, command 12: sub-command 00 to 03 = select/read ANT1 to ANT4, data 00 = RX ANT off, 01 = RX ANT on (ANT4: 00 fixed)", note = "The manual does not show the read reply. The engine reads with a bare 12 and takes the answer as 12 aa [rr] with aa zero-based, as Hamlib 4.6.2 rigs/icom/icom.c icom_get_ant does (facts only). Selecting sends RX ANT off. The IC-7850 shares the manual but has no rig file here." }
+verified = { state = "unverified" }
+
+[[facts]]
+key = "capability.power-control"
+provenance = { kind = "manual", reference = "Icom IC-7850/IC-7851 instruction manual (IC-7850_7851_ENG_IM_3.pdf), CI-V command table: 18 00 turn OFF, 18 01 turn ON (note *2: usable only when the transceiver is in the standby mode). No FE table is printed; the standard table is used. The REMOTE-jack restriction is taken from the IC-7600 and IC-7800 books: unverified for this model.", note = "Power-off is an ordinary CI-V command (18 00, answered FB). Power-on is the 18 01 frame behind a run of FE bytes sized to the line speed, with a boot wait before the next command; the bench still has to show how long the radio needs. The USB serial port of a radio that is off may not exist (the bridge chip is powered by the radio): the radio may need the REMOTE jack to be woken." }
+verified = { state = "unverified" }
+
+[[facts]]
+key = "civ.power_on_port"
+provenance = { kind = "manual", reference = "Icom IC-7850/IC-7851 instruction manual (IC-7850_7851_ENG_IM_3.pdf), CI-V command table: 18 00 turn OFF, 18 01 turn ON (note *2: usable only when the transceiver is in the standby mode). No FE table is printed; the standard table is used. The REMOTE-jack restriction is taken from the IC-7600 and IC-7800 books: unverified for this model.", note = "Which connector accepts the power-on command, as the book words it." }
 verified = { state = "unverified" }

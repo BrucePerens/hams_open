@@ -6,6 +6,7 @@ mod testdir;
 
 mod all_rigs_fuzz;
 mod ascii_families;
+mod cat_power;
 mod cat_semantic_props;
 mod civ_burst;
 mod drt1_actor;

@@ -4,7 +4,7 @@
 # download terms forbid reuse of its data); the facts come from Hamlib 4.6.2 source, read for facts only,
 # with the file and function named in each fact below. Gaps are listed in crates/radioctl-protocols/src/civ.rs.
 schema = 1
-capabilities = ["read-frequency", "set-frequency", "read-mode", "set-mode", "read-ptt", "set-ptt", "read-signal", "read-power", "send-cw", "transceive", "split", "rit-xit", "filter", "levels", "identify", "scope", "read-meters", "receivers", "repeater", "functions", "memory-channels"]
+capabilities = ["read-frequency", "set-frequency", "read-mode", "set-mode", "read-ptt", "set-ptt", "read-signal", "read-power", "send-cw", "transceive", "split", "rit-xit", "filter", "levels", "identify", "scope", "read-meters", "receivers", "repeater", "functions", "memory-channels", "power-control"]
 
 [rig]
 id = "icom-ic-7610"
@@ -204,4 +204,9 @@ verified = { state = "manual-checked", reference = "IC-7610 CI-V Reference Guide
 [[facts]]
 key = "levels.antenna_ports"
 provenance = { kind = "manual", reference = "Icom IC-7610 CI-V Reference Guide (IC-7610_ENG_CI-V_4.pdf), command 12: sub-command 00 to 01 = select/read ANT1 and ANT2, data 00 = RX ANT off, 01 = RX ANT on", note = "The guide does not show the read reply. The engine reads with a bare 12 and takes the answer as 12 aa [rr] with aa zero-based, as Hamlib 4.6.2 rigs/icom/icom.c icom_get_ant does (facts only). Selecting sends RX ANT off." }
+verified = { state = "unverified" }
+
+[[facts]]
+key = "capability.power-control"
+provenance = { kind = "manual", reference = "Icom IC-7610 CI-V Reference Guide (IC-7610_ENG_CI-V_4.pdf), command table: 18 00 turn OFF, 18 01 turn ON, with note *4 and the FE table (115200 bps 150, 57600 bps 75, 38400 bps 50, 19200 bps 25, 9600 bps 13, 4800 bps 7). The guide names no connector for the command.", note = "Power-off is an ordinary CI-V command (18 00, answered FB). Power-on is the 18 01 frame behind a run of FE bytes sized to the line speed, with a boot wait before the next command; the bench still has to show how long the radio needs. The USB serial port of a radio that is off may not exist (the bridge chip is powered by the radio): the radio may need the REMOTE jack to be woken." }
 verified = { state = "unverified" }

@@ -55,10 +55,13 @@ pub enum Capability {
     MemoryChannels,
     /// Read and set receiver functions (noise blanker, noise reduction).
     Functions,
+    /// Turn the radio on and off over CAT (CI-V `18 00`/`18 01`, Kenwood and Yaesu `PS`). Power-off
+    /// stops transmission and is never gated; power-on is a station action with its own class.
+    PowerControl,
 }
 
 /// Every capability with its file-format name.
-const NAMES: [(Capability, &str); 23] = [
+const NAMES: [(Capability, &str); 24] = [
     (Capability::ReadFrequency, "read-frequency"),
     (Capability::SetFrequency, "set-frequency"),
     (Capability::ReadMode, "read-mode"),
@@ -82,6 +85,7 @@ const NAMES: [(Capability, &str); 23] = [
     (Capability::Repeater, "repeater"),
     (Capability::MemoryChannels, "memory-channels"),
     (Capability::Functions, "functions"),
+    (Capability::PowerControl, "power-control"),
 ];
 
 impl Capability {

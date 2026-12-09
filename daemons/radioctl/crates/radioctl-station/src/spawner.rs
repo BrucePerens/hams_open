@@ -132,7 +132,7 @@ impl RigSpawner for DescriptionSpawner {
                     format!("no rig spec for {}", radio.0),
                 )
             })?;
-            let engine = engine_for(&spec.description).map_err(fail)?;
+            let mut engine = engine_for(&spec.description).map_err(fail)?;
             let handle = Handle::current();
             let mut options = spec.options.clone();
             let (stream, status) = match &spec.endpoint {
@@ -151,6 +151,7 @@ impl RigSpawner for DescriptionSpawner {
                     (stream, status)
                 }
                 RigEndpoint::Serial { target, baud } => {
+                    engine.set_line_baud(*baud);
                     let link = open_serial(&handle, SerialConfig::new(target.clone(), *baud))
                         .await
                         .map_err(fail)?;

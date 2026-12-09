@@ -4,7 +4,7 @@
 # download terms forbid reuse of its data); the facts come from Hamlib 4.6.2 source, read for facts only,
 # with the file and function named in each fact below. Gaps are listed in crates/radioctl-protocols/src/civ.rs.
 schema = 1
-capabilities = ["read-frequency", "set-frequency", "second-vfo", "read-mode", "set-mode", "read-ptt", "set-ptt", "read-signal", "read-power", "send-cw", "transceive", "split", "rit-xit", "filter", "levels", "identify", "read-meters", "repeater", "receivers"]
+capabilities = ["read-frequency", "set-frequency", "second-vfo", "read-mode", "set-mode", "read-ptt", "set-ptt", "read-signal", "read-power", "send-cw", "transceive", "split", "rit-xit", "filter", "levels", "identify", "read-meters", "repeater", "receivers", "power-control"]
 
 [rig]
 id = "icom-ic-9700"
@@ -16,6 +16,7 @@ address = 0xA2
 controller = 0xE0
 model_id = 0xA2
 echo = false
+wake_table = "compact"
 main_sub = "select-read"
 
 [scope]
@@ -195,3 +196,13 @@ verified = { state = "manual-checked", reference = "Icom IC-9700 CI-V Reference 
 key = "frequency.*"
 provenance = { kind = "manual", reference = "Icom IC-9700 CI-V Reference Guide (IC-9700_ENG_CI-V_4.pdf), PDF page 16, band stacking register frequency band codes: 144.000000 ~ 148.000000, 430.000000 ~ 450.000000 and 1240.000000 ~ 1300.000000 MHz", note = "The range is the three band ranges, 144 to 1300 MHz overall; the gaps between bands are not modelled. Not measured on a radio." }
 verified = { state = "manual-checked", reference = "PDF page 16, Frequency band codes (144 to 1300 MHz)" }
+
+[[facts]]
+key = "capability.power-control"
+provenance = { kind = "manual", reference = "Icom IC-9700 CI-V Reference Guide (IC-9700_ENG_CI-V_4.pdf), command table: 18 00 turn OFF, 18 01 turn ON, note *4 and its FE table (115200 bps 119, 57600 bps 59, 38400 bps 40, 19200 bps 20, 9600 bps 9, 4800 bps 5). The guide names no connector for the command.", note = "Power-off is an ordinary CI-V command (18 00, answered FB). Power-on is the 18 01 frame behind a run of FE bytes sized to the line speed, with a boot wait before the next command; the bench still has to show how long the radio needs. The USB serial port of a radio that is off may not exist (the bridge chip is powered by the radio): the radio may need the REMOTE jack to be woken." }
+verified = { state = "unverified" }
+
+[[facts]]
+key = "civ.wake_table"
+provenance = { kind = "manual", reference = "Icom IC-9700 CI-V Reference Guide (IC-9700_ENG_CI-V_4.pdf), command table: 18 00 turn OFF, 18 01 turn ON, note *4 and its FE table (115200 bps 119, 57600 bps 59, 38400 bps 40, 19200 bps 20, 9600 bps 9, 4800 bps 5). The guide names no connector for the command.", note = "The table is the guide's, per line speed." }
+verified = { state = "unverified" }

@@ -27,12 +27,12 @@ use serde::Deserialize;
 
 use crate::capability::{Capability, CapabilitySet};
 use crate::description::{
-    CivCommandSet, CivMainSub, CivParams, ElecraftParams, Family, FlexParams, HhDialect,
-    HpsdrParams, KenwoodDialect, KenwoodHhParams, KenwoodParams, KyForm, KyParams, KyStop,
-    LegacyBlock, LegacyCommand, LegacyFlag, LegacyFreqForm, LegacyRead, LevelParams, PowerBand,
-    PowerMeterParams, ReceiverParams, ReceiverProtocol, RigDescription, ScopeParams, Timing,
-    UsbParams, UsbProtocol, VendorParams, VendorProtocol, YaesuClarifier, YaesuLegacyParams,
-    YaesuParams, DEFAULT_MAX_FREQUENCY,
+    CivCommandSet, CivMainSub, CivParams, CivPowerOnPort, CivWakeTable, ElecraftParams, Family,
+    FlexParams, HhDialect, HpsdrParams, KenwoodDialect, KenwoodHhParams, KenwoodParams, KyForm,
+    KyParams, KyStop, LegacyBlock, LegacyCommand, LegacyFlag, LegacyFreqForm, LegacyRead,
+    LevelParams, PowerBand, PowerMeterParams, ReceiverParams, ReceiverProtocol, RigDescription,
+    ScopeParams, Timing, UsbParams, UsbProtocol, VendorParams, VendorProtocol, YaesuClarifier,
+    YaesuLegacyParams, YaesuParams, DEFAULT_MAX_FREQUENCY,
 };
 use crate::error::{ErrorKind, RigError};
 use crate::units::{Hz, Level, Mode};
@@ -182,6 +182,31 @@ struct CivSection {
     /// `"select"`, `"select-read"` or `"full"` (see `CivMainSub`); absent means none.
     #[serde(default)]
     main_sub: CivMainSubName,
+    /// `"standard"` or `"compact"` (see `CivWakeTable`); absent means standard.
+    #[serde(default)]
+    wake_table: CivWakeTableName,
+    /// `"unstated"`, `"remote-jack"` or `"usb-port"` (see `CivPowerOnPort`); absent means unstated.
+    #[serde(default)]
+    power_on_port: CivPowerOnPortName,
+}
+
+// [@ANCHOR: radioctl_core_rigfile_civ_wake_table_name]
+#[derive(Deserialize, Default, Clone, Copy, PartialEq, Eq)]
+#[serde(rename_all = "kebab-case")]
+enum CivWakeTableName {
+    #[default]
+    Standard,
+    Compact,
+}
+
+// [@ANCHOR: radioctl_core_rigfile_civ_power_on_port_name]
+#[derive(Deserialize, Default, Clone, Copy, PartialEq, Eq)]
+#[serde(rename_all = "kebab-case")]
+enum CivPowerOnPortName {
+    #[default]
+    Unstated,
+    RemoteJack,
+    UsbPort,
 }
 
 // [@ANCHOR: radioctl_core_rigfile_civ_main_sub_name]
@@ -706,6 +731,15 @@ fn build_description(doc: &FileDoc) -> Result<RigDescription, RigError> {
             CivMainSubName::Select => CivMainSub::Select,
             CivMainSubName::SelectRead => CivMainSub::SelectRead,
             CivMainSubName::Full => CivMainSub::Full,
+        },
+        wake_table: match c.wake_table {
+            CivWakeTableName::Standard => CivWakeTable::Standard,
+            CivWakeTableName::Compact => CivWakeTable::Compact,
+        },
+        power_on_port: match c.power_on_port {
+            CivPowerOnPortName::Unstated => CivPowerOnPort::Unstated,
+            CivPowerOnPortName::RemoteJack => CivPowerOnPort::RemoteJack,
+            CivPowerOnPortName::UsbPort => CivPowerOnPort::UsbPort,
         },
     });
     let kenwood = doc
@@ -1440,6 +1474,20 @@ pub fn expected_keys(description: &RigDescription) -> Vec<String> {
         .is_some_and(|c| c.main_sub != CivMainSub::None)
     {
         keys.push("civ.main_sub".to_string());
+    }
+    if description
+        .civ
+        .as_ref()
+        .is_some_and(|c| c.wake_table != CivWakeTable::Standard)
+    {
+        keys.push("civ.wake_table".to_string());
+    }
+    if description
+        .civ
+        .as_ref()
+        .is_some_and(|c| c.power_on_port != CivPowerOnPort::Unstated)
+    {
+        keys.push("civ.power_on_port".to_string());
     }
     if description.scope.is_some() {
         keys.extend(
