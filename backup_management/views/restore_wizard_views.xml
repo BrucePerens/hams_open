@@ -23,8 +23,12 @@
                 </div>
                 <group>
                     <field name="snapshot_id" readonly="1"/>
-                    <field name="restore_target_path"/>
                 </group>
+                <p invisible="engine != 'kopia'">
+                    The snapshot is restored to <code>/var/lib/odoo/backups/restore_&lt;job number&gt;</code>
+                    on the backup host; the job log shows the exact directory. Copy what you need out within
+                    7 days.
+                </p>
                 <footer>
                     <button string="Restore" name="action_restore" type="object" class="btn-primary"/>
                     <button string="Cancel" class="btn-secondary" special="cancel"/>

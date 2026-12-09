@@ -19,8 +19,7 @@ class BackupRestoreWizard(models.TransientModel):
     )
     restore_target_path = fields.Char(
         string="Restore Directory / Stanza Target",
-        required=True,
-        help="Path where the backup should be restored, or stanza to target.",
+        help="Not used: a kopia restore always goes to /var/lib/odoo/backups/restore_<job id>. Not shown in the form.",
     )
     # [@ANCHOR: backup_management:restore_wizard_engine]
     # Exposed purely so the view can show a real, loud warning for the pgbackrest case below --
@@ -68,7 +67,7 @@ class BackupRestoreWizard(models.TransientModel):
                 )
             )
 
-        if self.snapshot_id.config_id.engine == "kopia":
+        if self.snapshot_id.config_id.engine == "kopia" and self.restore_target_path:
             validate_backup_path(self.restore_target_path)
 
         # Use Service ID for security & audit trails
@@ -156,8 +155,7 @@ class BackupRestoreWizard(models.TransientModel):
                     "output_log": (
                         job.output_log
                         + f"\nRestore destination: {kopia_restore_dest} "
-                        "(auto-assigned per job; restore_target_path is "
-                        "not used for kopia restores).\n"
+                        "(auto-assigned per job).\n"
                     )
                 }
             )

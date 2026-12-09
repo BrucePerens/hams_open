@@ -32,7 +32,7 @@ It exists only so `views/restore_wizard_views.xml` can show a loud warning when 
 `action_restore` refuses. Set by the ORM when `snapshot_id` is set, read by the view and by the check in
 `action_restore` (which reads `snapshot_id.config_id.engine` directly, not this field). Related fields of a transient
 model need no locking. The other wizard fields are `snapshot_id` (required, read-only Many2one to `backup.snapshot`,
-filled from the snapshot form's "Restore Snapshot" button) and `restore_target_path` (required Char, see
+filled from the snapshot form's "Restore Snapshot" button) and `restore_target_path` (optional Char, not shown in the form, see
 `action_restore`). Test: `tests/test_batch_2.py::test_restore_wizard_validation` asserts that the field reflects the
 real engine.
 
@@ -44,7 +44,7 @@ Purpose: the "Restore" button of the wizard (`@public_rpc`). It checks the calle
 | Input | Type | Meaning |
 |---|---|---|
 | `self` | one `backup.restore.wizard` | `ensure_one()` is called; more than one raises. |
-| `restore_target_path` | `str` field | Validated for Kopia with `validate_backup_path` (no shell metacharacters, no `..`), but then not used as the destination. |
+| `restore_target_path` | `str` field | Optional and not shown in the form; if given for Kopia it is checked with `validate_backup_path` (no shell metacharacters, no `..`), but is never used as the destination. |
 | `snapshot_id` | `backup.snapshot` field | The snapshot to restore; its `snapshot_id` string and its configuration give the engine and storage settings. |
 
 Order of checks: group `backup_management.group_backup_admin` or `AccessError`; pgBackRest engine or `UserError`
@@ -56,8 +56,7 @@ RabbitMQ...".
 For Kopia the command is `["kopia", "restore", <snapshot_id>, "/var/lib/odoo/backups/restore_<job.id>"]`. The
 destination is derived from the database-assigned job id, not from `restore_target_path` or from the snapshot label,
 because both of those are free text a tenant administrator could point at another tenant's repository or at a system
-path; the chosen destination is appended to the job log. The worker deletes `restore_*` directories under `/var/lib/odoo/backups` that are more than 7 days old before each Kopia restore (`_prune_old_restores`, [@ANCHOR: backup_management:COMM_prune_old_restores]), so restored copies do not accumulate; copy what you need out within a week. `restore_target_path` stays required but is unused for Kopia;
-to-do: relabel or make it optional per engine. The JSON payload carries `job_id`, `config_id`, `engine="restore_cmd"`,
+path; the chosen destination is appended to the job log. The worker deletes `restore_*` directories under `/var/lib/odoo/backups` that are more than 7 days old before each Kopia restore (`_prune_old_restores`, [@ANCHOR: backup_management:COMM_prune_old_restores]), so restored copies do not accumulate; copy what you need out within a week. The form tells the operator the destination. The JSON payload carries `job_id`, `config_id`, `engine="restore_cmd"`,
 `cmd_args`, `snapshot_id`, `svc_uid`, `kopia_password` and the storage fields (`storage_type`, `bucket_name`,
 `endpoint_url`, `access_key`, `secret_key`) so an S3/B2 restore uses the right repository. It contains secrets, so it
 is published only through `publish_to_rabbitmq` in a post-commit hook (`env.cr.postcommit`), and the daemon redacts
