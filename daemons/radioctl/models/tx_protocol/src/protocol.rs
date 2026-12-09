@@ -245,6 +245,8 @@ pub struct Rd {
     pub on_lc: u8,
     pub keys_left: u8,
     pub unkeys_left: u8,
+    /// Ticks a failed PTT-off write still occupies (the call timed out); the off is sent again when it reaches 0.
+    pub ofl: u8,
 }
 
 #[derive(Clone, Copy, Debug, Hash, PartialEq, Eq)]
@@ -414,6 +416,7 @@ impl Model for Proto {
                 on_lc: 0,
                 keys_left: c.keys,
                 unkeys_left: c.unkeys,
+                ofl: 0,
             })
             .collect();
         vec![St {
@@ -458,7 +461,7 @@ impl Model for Proto {
             if s.deaths_left > 0 && d.act != Act::Dead {
                 out.push(Ev::Die(r));
             }
-            if s.fails_left > 0 && (d.job || d.act == Act::Unkeying) {
+            if s.fails_left > 0 && d.ofl == 0 && (d.job || d.act == Act::Unkeying) {
                 out.push(Ev::OffFail(r));
             }
             if s.ext_left > 0 && !d.carrier && d.hot == 0 && !s.sw.maybe[i] && s.sw.mv == Mv::Idle {
@@ -523,7 +526,9 @@ impl Model for Proto {
                     None => {}
                 },
                 Act::Unkeying => {
-                    out.push(Ev::ActorOff(r));
+                    if d.ofl == 0 {
+                        out.push(Ev::ActorOff(r));
+                    }
                     if matches!(
                         d.mbox.first(),
                         Some(Q::OffDone) | Some(Q::Key { .. }) | Some(Q::Unkey)
@@ -543,7 +548,7 @@ impl Model for Proto {
                     out.push(Ev::WdFire(r));
                 }
             }
-            if d.job && (!d.lock_actor || c.off_bypasses_lock) {
+            if d.job && (!d.lock_actor || c.off_bypasses_lock) && d.ofl == 0 {
                 out.push(Ev::OffSend(r));
             }
             // ---- owner
@@ -657,8 +662,11 @@ impl Model for Proto {
                 s.drops_left -= 1;
                 s.net.remove(&m);
             }
-            Ev::OffFail(_) => {
+            Ev::OffFail(r) => {
+                // The PTT-off write fails: the carrier stays up, the call takes its full timeout, then the off is sent again. The
+                // off is still owed (the job, or the actor in Unkeying), so no lease comes back meanwhile.
                 s.fails_left -= 1;
+                s.rd[r as usize].ofl = c.c;
             }
             Ev::Select => {
                 s.selects_left -= 1;
@@ -973,8 +981,9 @@ impl Model for Proto {
                 let (w, cc, lm) = (c.w, c.c, c.lease_max);
                 for d in s.rd.iter_mut() {
                     if d.carrier && !d.ext {
-                        d.age = (d.age + 1).min(w + cc + 1);
+                        d.age = (d.age + 1).min(w + cc * (1 + c.off_fails) + 1);
                     }
+                    d.ofl = d.ofl.saturating_sub(1);
                     if !d.carrier {
                         d.hot = d.hot.saturating_sub(1);
                     }
@@ -1027,8 +1036,11 @@ impl Model for Proto {
                 s.sw.ls.iter().any(|l| matches!(l, Ls::Expired { .. }))
             }),
             Property::always(
-                "I4: the carrier never outlives w + c",
-                |m: &Proto, s: &St| s.rd.iter().all(|d| d.ext || d.age <= m.cfg.w + m.cfg.c),
+                "I4: the carrier never outlives w + c (plus c per failed off write)",
+                |m: &Proto, s: &St| {
+                    let bound = m.cfg.w + m.cfg.c * (1 + m.cfg.off_fails);
+                    s.rd.iter().all(|d| d.ext || d.age <= bound)
+                },
             ),
         ]
     }
@@ -1048,7 +1060,7 @@ impl Proto {
                     return false;
                 }
             }
-            if d.job && (!d.lock_actor || c.off_bypasses_lock) && s.fails_left == 0 {
+            if d.job && (!d.lock_actor || c.off_bypasses_lock) && d.ofl == 0 {
                 return false;
             }
         }
@@ -1063,6 +1075,7 @@ impl Proto {
                 && d.hot == 0
                 && d.wd.is_none()
                 && !d.job
+                && d.ofl == 0
                 && d.mbox.is_empty()
                 && !d.ext
         }) && s.sw.ls.iter().all(|l| *l == Ls::Free)

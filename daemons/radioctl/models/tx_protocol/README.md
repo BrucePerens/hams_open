@@ -23,6 +23,10 @@ counterexample path.
 - `src/protocol.rs`, `tests/protocol.rs`: the whole protocol (radio actors, one switch owner, leases, off-only layers, delayed and
   lost messages, actor death) as a `stateright` model. The header comment of `protocol.rs` is the exact statement of what is
   modelled. `Cfg::design()` is the protocol; each other switch in `Cfg` breaks one rule and a test shows the checker catches it.
+- `src/keying.rs`, `tests/keying.rs`: the relay's keying layer beside the protocol (the `TxHolds` table, SDR grants and the
+  exclusive claim, the antenna lease across a failed PTT-off, the rotator Stop) as a `stateright` model. `Cfg::current()` is the
+  code on main and each finding of the 2026-12-08 race review is a counterexample against it; `Cfg::fixed()` is the key-token
+  design and holds. Seconds to run.
 
 ## Changing the protocol
 

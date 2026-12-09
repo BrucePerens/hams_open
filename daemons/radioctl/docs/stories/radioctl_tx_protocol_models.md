@@ -37,3 +37,19 @@ The I1 check on one state: no PTT-on was sent after an off request that has no l
 ### `recovery(model)` [@ANCHOR: radioctl:radioctl_models_recovery]
 
 Deadlock freedom (invariant R). Builds the whole reachable graph and, by reverse reachability, counts the states that cannot reach a settled state by protocol events alone. The design gives 0 stuck states; the variants without owner retry or lease expiry give stuck states and an example.
+
+## `src/keying.rs`
+
+The relay's keying layer beside the protocol (manual section 17.6.7): the `TxHolds` table, SDR grants and the exclusive claim, the antenna lease across a failed PTT-off, and the rotator Stop. `Cfg::current()` is the code on main, `Cfg::fixed()` the key-token design.
+
+### `Keying::init_states` [@ANCHOR: radioctl:radioctl_models_keying_init_states]
+
+The start state: no carrier, the SDR radio in shared receive, the rotator idle; a part whose budget is 0 starts in its finished state, so it adds no states.
+
+### `Keying::actions` [@ANCHOR: radioctl:radioctl_models_keying_actions]
+
+Lists every step that may happen: the CAT hold's claim, key-on, confirm and release and the other source's key and unkey; the lease keying and its off (failing within the budget); the SDR starts, ends, revokes, late hold releases and the pump guards in their field order; the rotator goto and Stop.
+
+### `Keying::next_state` [@ANCHOR: radioctl:radioctl_models_keying_next_state]
+
+Applies one step. Each `Cfg` fix switch changes only this function (and the start mutex changes `actions`), and sets the sticky property bit at the step where main's rule cuts another transmission's carrier, moves the switch under a carrier or writes a move after a Stop.

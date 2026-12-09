@@ -6,5 +6,6 @@
 //!   over every thread interleaving (and every C11 memory-order behaviour loom models).
 //! - [`protocol`]: the whole protocol (radio actors, a switch owner, leases, off-only layers, message delay and loss, actor
 //!   death), checked by `stateright` over every reachable state of a bounded configuration.
+pub mod keying;
 pub mod port;
 pub mod protocol;
