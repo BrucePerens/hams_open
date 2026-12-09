@@ -7,8 +7,11 @@ import os
 import pathlib
 import re
 import shutil
+import socket
 import subprocess
 import tempfile
+import threading
+import time
 import unittest
 
 HERE = pathlib.Path(__file__).resolve().parents[1]
@@ -91,6 +94,67 @@ class NoneDropbear(unittest.TestCase):
         result = self.client("-c", "none", "-m", "hmac-sha2-256")
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("validate host key", result.stderr)
+
+    # Hostile peers: what a stranger sends before the SSH version string (the in-band certificate lines). Bounded by the server's own limits: it must stay up,
+    # keep serving, hand the checker at most HAMS_CERT_MAX (8192) bytes and never let a connection that sends too much (or too slowly) hold a login.
+    def raw(self, chunks, pause=0.0, read_for=5.0):
+        """Connect, send each chunk, return what the server sent back (until it closes, or read_for seconds)."""
+        got = b""
+        with socket.create_connection((LOOPBACK, int(PORT)), timeout=10) as sock:
+            sock.settimeout(0.2)
+            try:
+                for chunk in chunks:
+                    sock.sendall(chunk)
+                    if pause:
+                        time.sleep(pause)
+            except OSError:
+                got = b""  # the server hung up on us, as it should
+            end = time.monotonic() + read_for
+            while time.monotonic() < end:
+                try:
+                    data = sock.recv(65536)
+                except OSError:  # timeout: nothing yet
+                    continue
+                if not data:
+                    break
+                got += data
+        return got
+
+    def still_serves(self):
+        self.assertEqual(self.client("-c", "none", "-m", "hmac-sha2-256").stdout.strip(), "clear-ok")
+
+    def test_hostile_pre_version_data_neither_crashes_hangs_nor_reaches_the_checker_oversized(self):
+        pem_line = b"A" * 64 + b"\n"
+        cases = {
+            "more than 100 lines": [b"-----BEGIN CERTIFICATE-----\n" + pem_line * 300],
+            "10 MB with no newline": [b"B" * 65536] * 160,
+            "lines over 255 bytes": [(b"C" * 300 + b"\n") * 60],
+            "NULs and CRs": [b"\0\r\n\r\r\n\0\0" * 500 + b"\n"],
+            "chain then no version": [b"-----BEGIN CERTIFICATE-----\n" + pem_line * 50 + b"-----END CERTIFICATE-----\n"],
+        }
+        for label, chunks in cases.items():
+            with self.subTest(label):
+                self.raw(chunks, read_for=3.0)
+                self.still_serves()
+        for f in self.base.glob("stdin.*"):
+            self.assertLessEqual(f.stat().st_size, 8192, f.name)
+
+    def test_a_peer_that_sends_a_valid_version_after_a_lot_of_chain_gets_at_most_the_cap_to_the_checker(self):
+        pem_line = b"D" * 64 + b"\n"
+        (self.base / "stdin.server").unlink(missing_ok=True)
+        self.raw([b"-----BEGIN CERTIFICATE-----\n" + pem_line * 90 + b"SSH-2.0-hostile\r\n"], read_for=3.0)
+        self.still_serves()
+        for f in self.base.glob("stdin.*"):
+            self.assertLessEqual(f.stat().st_size, 8192, f.name)
+
+    def test_a_slow_drip_peer_does_not_stop_other_logins(self):
+        drip = threading.Thread(target=self.raw, args=([b"-----BEGIN CERTIFICATE-----\n"] + [b"E"] * 40,), kwargs={"pause": 0.1, "read_for": 6.0})
+        drip.start()
+        try:
+            self.still_serves()
+        finally:
+            drip.join()
+        self.still_serves()
 
     def test_the_server_refuses_a_real_cipher(self):
         # The stock OpenSSH client offers real ciphers only, so the server's none-only table leaves no common cipher.
