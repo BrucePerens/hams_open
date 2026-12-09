@@ -115,7 +115,7 @@ The zstd command line (`--patch-from`) and the Rust `zstd` crate are tested agai
 - [@ANCHOR: hams_net_flood_encode_frame] Every frame begins with the sender's callsign in clear, then a kind byte and the body.
 - [@ANCHOR: hams_net_flood_decode_frame] A short, over-long or unknown frame is refused.
 - [@ANCHOR: hams_net_flood_node] A router follows the hub channels of the hub list and holds what it accepted and what it is still fetching.
-- [@ANCHOR: hams_net_flood_set_hubs] A new hub list drops the stored and pending channels of hubs no longer listed.
+- [@ANCHOR: hams_net_flood_set_hubs] A new hub list drops the stored and pending channels of hubs no longer listed, and their `seq` records, so a hub listed again is fetched again.
 - [@ANCHOR: hams_net_flood_add_peer] A neighbour that comes up is greeted with the root hash.
 - [@ANCHOR: hams_net_flood_remove_peer] A neighbour that goes down is forgotten as a holder.
 - [@ANCHOR: hams_net_flood_root] The root hash is SHA-256 over the sorted (channel, seq) of every stored channel; a pending head is not in it.

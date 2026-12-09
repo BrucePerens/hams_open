@@ -230,10 +230,19 @@ impl Node {
     }
 
     // [@ANCHOR: hams_net_flood_set_hubs]
-    /// Replace the followed hubs (a new hub list); the two hams.com lists are always followed. Channels no longer listed are dropped from the store.
+    /// Replace the followed hubs (a new hub list); the two hams.com lists are always followed. Channels no longer listed are dropped from the store, and their `seq` records with them.
     pub fn set_hubs(&mut self, hubs: &[&str]) {
         self.allowed = followed(hubs);
         self.route = hubs.iter().map(|h| route_channel(h)).collect();
+        let (allowed, seqs) = (&self.allowed, &mut self.seqs);
+        for c in self
+            .held
+            .keys()
+            .chain(self.pending.keys())
+            .filter(|c| !allowed.contains(*c))
+        {
+            seqs.forget(c);
+        }
         self.held.retain(|c, _| self.allowed.contains(c));
         self.pending.retain(|c, _| self.allowed.contains(c));
     }

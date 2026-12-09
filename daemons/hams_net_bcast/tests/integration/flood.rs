@@ -333,6 +333,21 @@ fn serve_head_seq_delta_and_non_hub_drop() {
     assert!(a.file(&route_channel("N0HUB")).is_none());
 }
 
+// Tests [@ANCHOR: hams_net_flood_set_hubs]
+#[test]
+fn a_hub_removed_and_added_again_is_fetched_again_at_the_same_seq() {
+    let mut a = Node::new(&["K6BP"]);
+    let f = file(1500, 1);
+    let ch = route_channel("K6BP");
+    a.handle(LOCAL, Wire::Push(msg("K6BP", 1, None, &f)), &resolve, 0);
+    assert!(a.file(&ch).is_some());
+    a.set_hubs(&[]);
+    assert!(a.file(&ch).is_none());
+    a.set_hubs(&["K6BP"]);
+    a.handle(LOCAL, Wire::Push(msg("K6BP", 1, None, &f)), &resolve, 1);
+    assert!(a.file(&ch).is_some(), "the same seq is accepted again");
+}
+
 // Tests [@ANCHOR: hams_net_flood_refresh_due]
 // Tests [@ANCHOR: hams_net_flood_tick]
 #[test]
