@@ -78,3 +78,25 @@ The zstd command line (`--patch-from`) and the Rust `zstd` crate are tested agai
 - [@ANCHOR: hams_net_store_pass] `pass`: load the stored channels, merge, rank by the given route text and publish; says whether the hosts file changed.
 - [@ANCHOR: hams_net_node_hosts_main] `hams_node_hosts run`: every minute reads the route source, renders the table nearest first and reloads dnsmasq only when the file changed; a failed route source keeps the last routes.
 - [@ANCHOR: hams_net_node_hosts_sh] `sh`: run a shell command and return its output when it succeeded.
+
+## Routing data (`src/routing.rs`, HAM-0024 sections 4 and 7)
+
+- [@ANCHOR: hams_net_routing_prefix] A prefix is an address with a length and no host bits; a routing line never carries a bare address.
+- [@ANCHOR: hams_net_routing_prefix_parse] `addr/len` is read only with the length in range and the host bits clear.
+- [@ANCHOR: hams_net_routing_prefix_covers] A prefix covers another of the same family when it is the same or shorter and contains it.
+- [@ANCHOR: hams_net_routing_error] A bad file is refused whole, with the first bad line and why.
+- [@ANCHOR: hams_net_routing_link_kind] A link is `rf` or `tunnel`.
+- [@ANCHOR: hams_net_routing_attach] An attach line names a member /60 and may carry the member's signed statement (a counter, the signature, the certificate fingerprint).
+- [@ANCHOR: hams_net_routing_file] A routing file holds `hub`, `link` and `attach` lines, nothing else.
+- [@ANCHOR: hams_net_routing_parse] Every line must match its form exactly, so an endpoint address, a port or stray text refuses the file.
+- [@ANCHOR: hams_net_routing_canonical] The canonical file is one fact per line, sorted, LF; parsing it gives the same file back.
+- [@ANCHOR: hams_net_routing_two_way] A link is used only when both hubs list each other.
+- [@ANCHOR: hams_net_routing_hub_list] The `hams.com/hamlink-hubs` file holds `hub` lines (a /56 or /52) and `gateway` lines (a /48 and any SIIT /96).
+- [@ANCHOR: hams_net_routing_hub_list_parse] A bad line refuses the whole hub list, so a router keeps the last good one.
+- [@ANCHOR: hams_net_routing_hub_list_canonical] The canonical hub list is sorted lines, LF.
+- [@ANCHOR: hams_net_routing_grants] The two grant lists as sets of /60s: what hams.com granted and, per hub, what that hub granted.
+- [@ANCHOR: hams_net_routing_attach_covered] A hub may carry a member /60 only when the hub is in the hub list and hams.com granted the /60, or the hub's own block covers it and the hub's grant list holds it.
+- [@ANCHOR: hams_net_routing_statement_bytes] The member signs the /60, the hub callsign and a counter.
+- [@ANCHOR: hams_net_routing_statement_ok] A statement verifies only for its own /60, hub and counter under the member certificate key.
+- [@ANCHOR: hams_net_routing_claim] A hub's claim on a /60: certificate `notBefore` and statement counter.
+- [@ANCHOR: hams_net_routing_winning_claim] Of two hubs claiming one hams.com-granted /60 the newer statement wins; an exact tie refuses both.

@@ -9,5 +9,6 @@ mod hosts;
 mod kernel;
 mod node_hosts;
 mod rank;
+mod routing;
 mod store;
 mod vectors;

@@ -7,6 +7,7 @@
 pub mod hosts;
 pub mod kernel;
 pub mod rank;
+pub mod routing;
 pub mod store;
 
 use p256::ecdsa::signature::Verifier;
