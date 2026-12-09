@@ -13,6 +13,7 @@ import java.net.SocketTimeoutException
 const val GOSSIP_PORT = 8444
 private const val TIMEOUT_MS = 5_000
 private const val MAX_REPLY_BYTES = 262_144
+private const val MAX_EXCHANGE_MS = 15_000L
 private const val MAX_DATAGRAM = 65_507
 
 /**
@@ -28,11 +29,13 @@ object DeprecationGossip {
             socket.soTimeout = TIMEOUT_MS
             val request = list.gossipRequest().toByteArray()
             socket.send(DatagramPacket(request, request.size, InetSocketAddress(host, port)))
-            // the reply is one or more datagrams; it ends when the neighbour is silent for the timeout
+            // the reply is one or more datagrams; it ends when the neighbour is silent for the timeout, 256 KiB are read or 15 seconds have passed
             val reply = java.io.ByteArrayOutputStream()
             val buf = ByteArray(MAX_DATAGRAM)
+            // a neighbour sending a datagram just inside the silence timeout must not hold the caller: the exchange has an end
+            val end = System.nanoTime() + MAX_EXCHANGE_MS * 1_000_000
             try {
-                while (reply.size() < MAX_REPLY_BYTES) {
+                while (reply.size() < MAX_REPLY_BYTES && System.nanoTime() < end) {
                     val p = DatagramPacket(buf, buf.size)
                     socket.receive(p)
                     reply.write(buf, 0, p.length)
