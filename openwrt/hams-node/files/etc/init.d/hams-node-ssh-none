@@ -1,14 +1,15 @@
 #!/bin/sh /etc/rc.common
 # SPDX-License-Identifier: GPL-2.0-or-later
 # hams-dropbear (the none Dropbear) on the RF interfaces' addresses, TCP port from uci hams_node_ssh_none.main.port (2022). Before it starts and from cron daily
-# (`/etc/init.d/hams-node-ssh-none refresh`) hams-ssh-certs rebuilds the logins from the certificate cache. Also opens the port in the ham firewall zones.
+# (`/etc/init.d/hams-node-ssh-none refresh`) hams-ssh-fetch refreshes the roots, intermediates and CRL. Certificates are never fetched: the node presents its own
+# chain (node_cert) and checks the one each client presents (hams-ssh-certs, run by Dropbear). Also opens the port in the ham firewall zones.
 START=97
 USE_PROCD=1
 STATE=${HAMS_SSH_STATE:-/etc/hams-ssh}
 CRONTAB=${HAMS_SSH_CRONTAB:-/etc/crontabs/root}
 CRON_LINE='17 4 * * * /etc/init.d/hams-node-ssh-none refresh'
 EXTRA_COMMANDS="refresh cleanup"
-EXTRA_HELP="	refresh	rebuild the login keys from the certificate cache
+EXTRA_HELP="	refresh	fetch the roots, intermediates and CRL
 	cleanup	remove the daily cron line and the firewall opening (run by the package before it is removed)"
 
 opt() { uci -q get "hams_node_ssh_none.main.$1"; }
@@ -22,12 +23,10 @@ rf_addresses() {
 }
 
 refresh() {
-	local certs url
+	local url
 	url=$(opt url)
-	certs=$(opt certs); [ -n "$certs" ] || certs=$STATE/certs
-	# fill the cache from www.ham first; a failed download keeps the last good files
-	hams-ssh-fetch ${url:+-u "$url"} -m "$(opt ca_bundle)" -a "$(opt anchors)" -i "$(opt intermediates)" -r "$(opt crl)" -c "$certs" $(uci -q get hams_node_ssh_none.main.cert_url)
-	hams-ssh-certs -a "$(opt anchors)" -i "$(opt intermediates)" -r "$(opt crl)" -c "$certs" -u /usr/libexec/hams-ssh-adduser server
+	# a failed download keeps the last good files
+	hams-ssh-fetch ${url:+-u "$url"} -m "$(opt ca_bundle)" -a "$(opt anchors)" -i "$(opt intermediates)" -r "$(opt crl)"
 }
 
 # Station identification (97.119): the configured call (the club call when the node is licensed under one), else the call sign of the node certificate.
@@ -89,7 +88,8 @@ start_service() {
 	procd_open_instance
 	# -b: the login banner (nothing is encrypted); -s -w: no password, no root login; -F -E: foreground, log to stderr (procd logs it); forwarding is compiled out
 	procd_set_param command /usr/sbin/hams-dropbear -F -E -s -w -r "$STATE/host_key" -b "${HAMS_SSH_BANNER:-/etc/hams_node_ssh_none.banner}" $args
-	procd_set_param env HAMS_SSH_CALL="$call"
+	procd_set_param env HAMS_SSH_CALL="$call" HAMS_SSH_CERT_FILE="$(opt node_cert)" HAMS_SSH_CERT_CHECK=/usr/sbin/hams-ssh-certs HAMS_SSH_ANCHORS="$(opt anchors)" \
+		HAMS_SSH_INTERMEDIATES="$(opt intermediates)" HAMS_SSH_CRL="$(opt crl)" HAMS_SSH_ADDUSER=/usr/libexec/hams-ssh-adduser
 	procd_set_param respawn
 	procd_close_instance
 }

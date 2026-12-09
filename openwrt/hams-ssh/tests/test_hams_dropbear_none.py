@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
-"""The none Dropbear builds, authenticates by public key and runs a command; the stock cipher names are refused. Builds once (downloads the pinned tarball on first run)."""
+"""The none Dropbear builds, authenticates by public key and runs a command; the stock cipher names are refused. Builds once (downloads the pinned tarball on first run).
+The certificate check is a stub here (the real one is tested in test_hams_ssh_certs.py and test_hams_ssh_e2e.py): this proves what Dropbear hands it and that it decides."""
 
 import hashlib
 import os
@@ -29,12 +30,18 @@ class NoneDropbear(unittest.TestCase):
         for name in ("host", "user"):
             subprocess.run([str(cls.bin / "hams-dropbearkey"), "-t", "ecdsa", "-s", "256", "-f", str(cls.base / name)], check=True, capture_output=True)
         pub = subprocess.run([str(cls.bin / "hams-dropbearkey"), "-y", "-f", str(cls.user_key)], check=True, capture_output=True, text=True).stdout
-        (keys / "authorized_keys").write_text("".join(line + "\n" for line in pub.splitlines() if line.startswith("ecdsa")))
+        (keys / "authorized_keys").write_text("".join(line + "\n" for line in pub.splitlines() if line.startswith("ecdsa")))  # not read by the none build
         (keys / "authorized_keys").chmod(0o600)
+        # each end presents this text; the stub records what it was run with and the chain it received, and accepts unless the file `refuse` exists
+        cls.pem = "-----BEGIN CERTIFICATE-----\nAAAAAAAA\n-----END CERTIFICATE-----\n"
+        (cls.base / "cert.pem").write_text(cls.pem)
+        cls.stub = cls.base / "check"
+        cls.stub.write_text(f'#!/bin/sh\necho "$*" >> {cls.base}/calls.$2\ncat > {cls.base}/stdin.$2\n[ ! -e {cls.base}/refuse ]\n')
+        cls.stub.chmod(0o755)
         cls.log = open(cls.base / "server.log", "w")
         cls.server = subprocess.Popen(
             [str(cls.bin / "hams-dropbear"), "-F", "-E", "-s", "-w", "-j", "-k", "-r", str(cls.base / "host"), "-p", LOOPBACK + ":" + PORT, "-D", str(keys)],
-            stderr=cls.log, env={**os.environ, "HAMS_SSH_CALL": "W1AW"},
+            stderr=cls.log, env={**os.environ, "HAMS_SSH_CALL": "W1AW", "HAMS_SSH_CERT_FILE": str(cls.base / "cert.pem"), "HAMS_SSH_CERT_CHECK": str(cls.stub)},
         )
 
     @classmethod
@@ -44,15 +51,46 @@ class NoneDropbear(unittest.TestCase):
         cls.log.close()
         shutil.rmtree(cls.base)
 
+    client_env = {"HAMS_SSH_CERT_CHECK": ""}
+
+    def setUp(self):
+        for f in self.base.glob("calls.*"):
+            f.unlink()
+        (self.base / "refuse").unlink(missing_ok=True)
+        type(self).client_env = {"HAMS_SSH_CERT_CHECK": str(self.stub)}
+
     def client(self, *extra):
         return subprocess.run(
-            [str(self.bin / "hams-dbclient"), "-y", "-i", str(self.user_key), "-p", PORT, *extra, os.environ.get("USER", "root") + "@" + LOOPBACK, "echo clear-ok"],
-            capture_output=True, text=True, timeout=30, env={**os.environ, "HOME": str(self.base), "HAMS_SSH_CALL": "K6BP"},
+            [str(self.bin / "hams-dbclient"), "-i", str(self.user_key), "-p", PORT, *extra, os.environ.get("USER", "root") + "@" + LOOPBACK, "echo clear-ok"],
+            capture_output=True, text=True, timeout=30, env={**os.environ, "HOME": str(self.base), "HAMS_SSH_CALL": "K6BP", "HAMS_SSH_CERT_FILE": str(self.base / "cert.pem"), **self.client_env},
         )
 
     def test_none_cipher_logs_in(self):
         result = self.client("-c", "none", "-m", "hmac-sha2-256")
         self.assertEqual(result.stdout.strip(), "clear-ok", result.stderr)
+
+    def test_each_end_runs_the_checker_on_the_chain_the_other_presented(self):
+        user = os.environ.get("USER", "root")
+        self.assertEqual(self.client("-c", "none", "-m", "hmac-sha2-256").stdout.strip(), "clear-ok")
+        server_calls = (self.base / "calls.server").read_text().splitlines()
+        # first with the login name only (the account of a never-before-seen member can be made), then with the offered key
+        self.assertEqual(server_calls[0], f"peer server {user}")
+        self.assertRegex(server_calls[-1], rf"^peer server {user} ecdsa-sha2-nistp256 00000013[0-9a-f]+$")
+        self.assertEqual((self.base / "stdin.server").read_text(), self.pem)
+        (client_call,) = (self.base / "calls.client").read_text().splitlines()
+        self.assertRegex(client_call, rf"^peer client {re.escape(LOOPBACK)} ecdsa-sha2-nistp256 00000013[0-9a-f]+$")
+        self.assertEqual((self.base / "stdin.client").read_text(), self.pem)
+
+    def test_a_refusing_checker_means_no_login_and_no_checker_means_no_trust(self):
+        (self.base / "refuse").write_text("")
+        result = self.client("-c", "none", "-m", "hmac-sha2-256")
+        self.assertNotEqual(result.returncode, 0)
+        self.assertNotIn("clear-ok", result.stdout)
+        (self.base / "refuse").unlink()
+        type(self).client_env = {"HAMS_SSH_CERT_CHECK": ""}
+        result = self.client("-c", "none", "-m", "hmac-sha2-256")
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("validate host key", result.stderr)
 
     def test_the_server_refuses_a_real_cipher(self):
         # The stock OpenSSH client offers real ciphers only, so the server's none-only table leaves no common cipher.

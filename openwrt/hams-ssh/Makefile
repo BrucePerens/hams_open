@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 # The none Dropbear (authenticated, integrity-protected, unencrypted ssh for amateur RF; hams_shared docs/design/hams-ssh-unencrypted.md): upstream Dropbear
-# plus patches/001-none-cipher.patch, built with localoptions.h, installed as hams-dropbear / hams-dbclient / hams-dropbearconvert beside the stock Dropbear
-# and never in its place (a stock server cannot restrict the cipher a client picks). Also installs hams-ssh-certs (the certificate-cache script) and the
+# plus patches/*.patch, built with localoptions.h, installed as hams-dropbear / hams-dbclient / hams-dropbearconvert beside the stock Dropbear
+# and never in its place (a stock server cannot restrict the cipher a client picks). Also installs hams-ssh-certs (the check of the certificate a peer presents) and the
 # hams-ssh client wrapper. The node side (init script, config, cron) is hams-node-ssh-none in ../hams-node.
 include $(TOPDIR)/rules.mk
 
@@ -27,7 +27,7 @@ endef
 
 define Package/hams-dropbear/description
   Dropbear that offers only the none cipher (nothing encrypted, every packet carries an HMAC) with public-key login, for amateur RF.
-  Installed beside the stock dropbear, which is untouched. hams-ssh-certs turns cached hams.com certificates into its key files.
+  Installed beside the stock dropbear, which is untouched. hams-ssh-certs checks the certificate each end presents when it connects (nothing is published or cached per member).
 endef
 
 CONFIGURE_ARGS += --enable-bundled-libtom --disable-zlib --disable-pam --disable-lastlog --disable-utmp --disable-utmpx --disable-wtmp --disable-wtmpx

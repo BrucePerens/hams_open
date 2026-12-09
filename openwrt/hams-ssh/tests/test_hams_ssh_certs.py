@@ -1,10 +1,10 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
-"""hams-ssh-certs: which cached certificates reach authorized_keys (server side) and known_hosts (client side). Throwaway CA, openssl command line only."""
+"""hams-ssh-certs peer: whether a certificate PRESENTED in the connection is accepted. Nothing is cached or published beforehand: every certificate here is
+new to the checker. Throwaway CA, openssl command line only."""
 
+import base64
 import datetime
 import pathlib
-import resource
-import signal
 import subprocess
 import sys
 import tempfile
@@ -19,240 +19,152 @@ NOW = datetime.datetime.now(datetime.timezone.utc)
 DAY = datetime.timedelta(days=1)
 
 
-def blob_of(cert):
-    """The OpenSSH public key line of the certificate's key, by ssh-keygen (an independent conversion)."""
+def key_hex(cert):
+    """The SSH wire form of the certificate's key in hex, from ssh-keygen (an independent conversion)."""
     pub = subprocess.run(["openssl", "x509", "-in", str(cert), "-noout", "-pubkey"], check=True, capture_output=True, text=True).stdout
     path = pathlib.Path(str(cert) + ".pub.pem")
     path.write_text(pub)
-    return subprocess.run(["ssh-keygen", "-i", "-m", "PKCS8", "-f", str(path)], check=True, capture_output=True, text=True).stdout.split()[:2]
+    line = subprocess.run(["ssh-keygen", "-i", "-m", "PKCS8", "-f", str(path)], check=True, capture_output=True, text=True).stdout.split()
+    return line[0], base64.b64decode(line[1]).hex()
 
 
-class CertScript(unittest.TestCase):
+class PeerCheck(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
         self.root = pathlib.Path(self.tmp.name)
         self.ca = throwaway_ca.ThrowawayCA(self.root / "ca")
-        self.cache = self.root / "cache"
-        self.cache.mkdir()
-        self.homes = self.root / "home"
-        accounts = ("k6bp", "w1aw", "n0abc", "k6bp_7", "ve3_k6bp", "ve3_k6bp_p")
-        self.passwd = self.root / "passwd"
-        self.passwd.write_text("".join(f"{a}:x:1000:1000::{self.homes / a}:/bin/sh\n" for a in accounts))
-        for a in accounts:
-            (self.homes / a).mkdir(parents=True)
         self.crl = self.ca.crl()
+        self.passwd = self.root / "passwd"
+        self.passwd.write_text("k6bp:x:1000:1000::/home/k6bp:/bin/sh\n")
+        self.made = self.root / "made"
+        self.adduser = self.root / "adduser"
+        self.adduser.write_text(f'#!/bin/sh\necho "$1" >> {self.made}\n')
+        self.adduser.chmod(0o755)
 
-    def tearDown(self):
-        self.tmp.cleanup()
+    def peer(self, presented, mode, name, offered=None, crl=None, inter=True, anchors=None):
+        """Run the checker on the presented PEM text; `offered` is a certificate whose key the peer offers in the handshake (default: the first presented one)."""
+        args = ["sh", str(SCRIPT), "-a", str(anchors or self.ca.anchors), "-r", str(crl or self.crl), "-p", str(self.passwd), "-u", str(self.adduser)]
+        if inter:
+            args += ["-i", str(self.ca.intermediates)]
+        args += ["peer", mode, name]
+        if offered is not None:
+            args += list(key_hex(offered))
+        return subprocess.run(args, input=presented, capture_output=True, text=True)
 
-    def cache_cert(self, cert):
-        (self.cache / cert.name).write_bytes(cert.read_bytes())
+    def login(self, cert, user="k6bp", offered=True, **kw):
+        return self.peer(cert.read_text(), "server", user, cert if offered is True else offered, **kw)
 
-    def run_script(self, mode, crl=None, extra=()):
-        args = ["sh", str(SCRIPT), "-a", str(self.ca.anchors), "-i", str(self.ca.intermediates), "-r", str(crl or self.crl), "-c", str(self.cache), "-p", str(self.passwd), *extra, mode]
-        return subprocess.run(args, capture_output=True, text=True)
+    def test_a_never_before_seen_valid_certificate_is_accepted(self):
+        cert, _ = self.ca.issue("never-seen", callsign="K6BP")
+        result = self.login(cert)
+        self.assertEqual(result.returncode, 0, result.stderr)
 
-    def keys(self, account):
-        path = self.homes / account / ".ssh" / "authorized_keys"
-        return [line for line in path.read_text().splitlines() if not line.startswith("#")] if path.exists() else []
-
-    def known(self):
-        path = self.root / "known_hosts"
-        return path.read_text().splitlines() if path.exists() else []
-
-    def server(self, **kw):
-        return self.run_script("server", **kw)
-
-    def client(self, **kw):
-        return self.run_script("client", extra=("-k", str(self.root / "known_hosts")), **kw)
-
-    def test_licensed_member_gets_a_key_line_with_the_certificates_key(self):
-        cert, _ = self.ca.issue("k6bp", callsign="K6BP")
-        self.cache_cert(cert)
-        self.server()
-        (line,) = self.keys("k6bp")
-        self.assertIn("no-port-forwarding,no-agent-forwarding,no-X11-forwarding", line)
-        self.assertEqual(line.split()[1:3], blob_of(cert))
+    def test_the_first_login_of_a_callsign_with_no_account_makes_the_account(self):
+        cert, _ = self.ca.issue("new", callsign="W1AW")
+        self.assertEqual(self.peer(cert.read_text(), "server", "w1aw").returncode, 0)
+        self.assertEqual(self.made.read_text().split(), ["w1aw"])
+        # a callsign that has one is not made again, and a certificate that fails makes nothing
+        self.made.unlink()
+        self.assertEqual(self.peer(self.ca.issue("known", callsign="K6BP")[0].read_text(), "server", "k6bp").returncode, 0)
+        bad, _ = self.ca.issue("bad", callsign="N0ABC", policy=throwaway_ca.POLICY_SWL)
+        self.assertNotEqual(self.peer(bad.read_text(), "server", "n0abc").returncode, 0)
+        self.assertFalse(self.made.exists())
 
     def test_slash_callsigns_log_in_as_the_account_with_underscores(self):
-        """HAM-0008: up to three parts joined by "/", each 1 to 8 capital letters and digits; a slash cannot be in a user name, so it becomes "_"."""
         for call, account in (("K6BP/7", "k6bp_7"), ("VE3/K6BP", "ve3_k6bp"), ("VE3/K6BP/P", "ve3_k6bp_p")):
             cert, _ = self.ca.issue(account, callsign=call)
-            self.cache_cert(cert)
-        result = self.server()
-        for call, account in (("K6BP/7", "k6bp_7"), ("VE3/K6BP", "ve3_k6bp"), ("VE3/K6BP/P", "ve3_k6bp_p")):
-            (line,) = self.keys(account)
-            self.assertTrue(line.endswith(" " + call), (line, result.stderr))
-        self.assertEqual(self.keys("k6bp"), [])
+            self.assertEqual(self.login(cert, user=account).returncode, 0, call)
+        cert, _ = self.ca.issue("slash", callsign="K6BP/7")
+        self.assertNotEqual(self.login(cert, user="k6bp").returncode, 0, "the certificate of K6BP/7 is not the login k6bp")
 
-    def test_callsigns_outside_the_profile_get_no_line(self):
-        """Shell, path and option characters, empty parts, a fourth part, a part over 8 characters: all refused before any account or file name is made."""
+    def test_the_login_must_be_the_callsign_of_the_certificate(self):
+        cert, _ = self.ca.issue("k6bp", callsign="K6BP")
+        self.assertNotEqual(self.login(cert, user="w1aw").returncode, 0)
+
+    def test_the_offered_key_must_be_the_certificates_key(self):
+        cert, _ = self.ca.issue("mine", callsign="K6BP")
+        other, _ = self.ca.issue("theirs", callsign="K6BP")
+        self.assertNotEqual(self.login(cert, offered=other).returncode, 0)
+
+    def test_callsigns_outside_the_profile_are_refused(self):
         bad = ["K6BP/", "/K6BP", "K6BP//7", "A1/B2/C3/D4", "K6BP/ABCDEFGHI", "K6BP/../x", "../K6BP", "K6BP 7", "K6BP`id`", "K6BP|7", "K6BP&7", "-K6BP", "K6BP*", "K6BP\\7", "k6bp/7", "K6BP.7"]
         for i, call in enumerate(bad):
             cert, _ = self.ca.issue(f"bad{i}", callsign=call)
-            self.cache_cert(cert)
-        good, _ = self.ca.issue("good", callsign="W1AW")
-        self.cache_cert(good)
-        self.server()
-        self.assertEqual(len(self.keys("w1aw")), 1)
-        for account in ("k6bp", "k6bp_7", "ve3_k6bp"):
-            self.assertEqual(self.keys(account), [])
-        self.assertEqual(sorted(p.name for p in self.homes.iterdir()), sorted(["k6bp", "w1aw", "n0abc", "k6bp_7", "ve3_k6bp", "ve3_k6bp_p"]))
+            self.assertNotEqual(self.login(cert).returncode, 0, call)
+        self.assertFalse(self.made.exists())
 
-    def test_p384_key_is_converted_too(self):
-        cert, _ = self.ca.issue("w1aw", callsign="W1AW", key_type="secp384r1")
-        self.cache_cert(cert)
-        self.server()
-        (line,) = self.keys("w1aw")
-        self.assertEqual(line.split()[1:3], blob_of(cert))
-        self.assertEqual(line.split()[1], "ecdsa-sha2-nistp384")
+    def test_p384_key_is_accepted(self):
+        cert, _ = self.ca.issue("w1aw", callsign="K6BP", key_type="secp384r1")
+        self.assertEqual(self.login(cert).returncode, 0)
+        self.assertEqual(key_hex(cert)[0], "ecdsa-sha2-nistp384")
 
-    def test_refused_certificates_get_no_line(self):
-        now = NOW
+    def test_refused_certificates(self):
         refused = {
             "swl": self.ca.issue("swl", callsign="K6BP", policy=throwaway_ca.POLICY_SWL)[0],
             "nocall": self.ca.issue("nocall", callsign=None)[0],
-            "expired": self.ca.issue("expired", callsign="K6BP", start=now - 5 * DAY, end=now - DAY)[0],
-            "future": self.ca.issue("future", callsign="K6BP", start=now + DAY, end=now + 5 * DAY)[0],
+            "expired": self.ca.issue("expired", callsign="K6BP", start=NOW - 5 * DAY, end=NOW - DAY)[0],
+            "future": self.ca.issue("future", callsign="K6BP", start=NOW + DAY, end=NOW + 5 * DAY)[0],
             "servercert": self.ca.issue("servercert", callsign="K6BP", eku="serverAuth")[0],
-            "ed": self.ca.issue("badkey", callsign="K6BP", key_type="secp521r1")[0],
+            "badkey": self.ca.issue("badkey", callsign="K6BP", key_type="secp521r1")[0],
+            "foreign": throwaway_ca.ThrowawayCA(self.root / "other").issue("foreign", callsign="K6BP")[0],
         }
-        other = throwaway_ca.ThrowawayCA(self.root / "other")
-        refused["foreign"] = other.issue("foreign", callsign="K6BP")[0]
-        good, _ = self.ca.issue("good", callsign="W1AW")
-        for cert in (*refused.values(), good):
-            self.cache_cert(cert)
-        result = self.server()
-        self.assertEqual(self.keys("k6bp"), [], result.stderr)
-        self.assertEqual(len(self.keys("w1aw")), 1)
-        for name in refused:
-            self.assertIn(f"refused {self.cache / (name if name != 'ed' else 'badkey')}.pem", result.stderr)
+        good, _ = self.ca.issue("good", callsign="K6BP")
+        self.assertEqual(self.login(good).returncode, 0, "the control chain is accepted")
+        for name, cert in refused.items():
+            result = self.login(cert)
+            self.assertNotEqual(result.returncode, 0, name)
+            self.assertIn("refused", result.stderr, name)
 
-    def test_revoked_certificate_refused_even_with_a_stale_crl_and_unlisted_one_accepted(self):
+    def test_an_unknown_issuer_is_refused_even_when_it_presents_its_own_chain(self):
+        other = throwaway_ca.ThrowawayCA(self.root / "other")
+        cert, _ = other.issue("foreign", callsign="K6BP")
+        presented = cert.read_text() + other.intermediates.read_text() + other.anchors.read_text()
+        result = self.peer(presented, "server", "k6bp", cert)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("chain", result.stderr)
+
+    def test_a_presented_intermediate_is_enough_when_the_checker_holds_none(self):
+        cert, _ = self.ca.issue("member", callsign="K6BP")
+        presented = cert.read_text() + self.ca.intermediates.read_text()
+        self.assertEqual(self.peer(presented, "server", "k6bp", cert, inter=False).returncode, 0)
+        self.assertNotEqual(self.peer(cert.read_text(), "server", "k6bp", cert, inter=False).returncode, 0, "no intermediate anywhere: no chain")
+
+    def test_revoked_certificate_refused_even_with_a_stale_crl_and_an_unlisted_one_accepted(self):
         bad, _ = self.ca.issue("revoked", callsign="K6BP")
-        fine, _ = self.ca.issue("fine", callsign="W1AW")
+        fine, _ = self.ca.issue("fine", callsign="K6BP")
         self.ca.revoke(bad)
         stale = self.ca.crl("stale.pem", next_update_in=-2 * DAY)
-        self.cache_cert(bad)
-        self.cache_cert(fine)
-        self.server(crl=stale)
-        self.assertEqual(self.keys("k6bp"), [])
-        self.assertEqual(len(self.keys("w1aw")), 1)
+        self.assertNotEqual(self.login(bad, crl=stale).returncode, 0)
+        self.assertEqual(self.login(fine, crl=stale).returncode, 0)
 
-    def test_next_run_removes_what_no_longer_passes(self):
-        cert, _ = self.ca.issue("k6bp", callsign="K6BP")
-        self.cache_cert(cert)
-        self.server()
-        self.assertEqual(len(self.keys("k6bp")), 1)
-        self.ca.revoke(cert)
-        self.server(crl=self.ca.crl("later.pem"))
-        self.assertEqual(self.keys("k6bp"), [])
+    def test_nothing_presented_or_garbage_is_refused(self):
+        self.assertNotEqual(self.peer("", "server", "k6bp").returncode, 0)
+        self.assertNotEqual(self.peer("-----BEGIN CERTIFICATE-----\nnot base64\n-----END CERTIFICATE-----\n", "server", "k6bp").returncode, 0)
+        self.assertNotEqual(self.peer("\0" * 100, "server", "k6bp").returncode, 0)
 
-    def test_removed_certificate_loses_its_line_while_another_remains(self):
-        gone, _ = self.ca.issue("k6bp", callsign="K6BP")
-        kept, _ = self.ca.issue("w1aw", callsign="W1AW")
-        self.cache_cert(gone)
-        self.cache_cert(kept)
-        self.server()
-        (self.cache / gone.name).unlink()
-        self.server()
-        self.assertEqual(self.keys("k6bp"), [])
-        self.assertEqual(len(self.keys("w1aw")), 1)
+    def test_missing_or_unreadable_anchors_or_crl_refuse(self):
+        cert, _ = self.ca.issue("member", callsign="K6BP")
+        empty = self.root / "empty"
+        empty.write_text("")
+        self.assertNotEqual(self.login(cert, crl=empty).returncode, 0)
+        self.assertNotEqual(self.login(cert, anchors=empty).returncode, 0)
+        self.assertNotEqual(self.login(cert, crl=self.root / "absent").returncode, 0)
 
-    def test_empty_or_unparsable_cache_keeps_the_last_good_files(self):
-        cert, _ = self.ca.issue("k6bp", callsign="K6BP")
-        self.cache_cert(cert)
-        self.server()
-        self.client()
-        keys_before, known_before = self.keys("k6bp"), self.known()
-        (self.cache / cert.name).unlink()
-        for label in ("empty", "garbage"):
-            if label == "garbage":
-                (self.cache / "bad.pem").write_text("not a certificate\n")
-            for result in (self.server(), self.client()):
-                self.assertIn("keeping", result.stderr, label)
-            self.assertEqual(self.keys("k6bp"), keys_before, label)
-            self.assertEqual(self.known(), known_before, label)
+    def test_server_side_a_node_certificate_must_name_the_host_the_user_typed(self):
+        node, _ = self.ca.issue("node", callsign="W1AW", eku="serverAuth", san="IP:10.1.2.3,DNS:node.ham")
+        for name in ("10.1.2.3", "node.ham"):
+            self.assertEqual(self.peer(node.read_text(), "client", name, node).returncode, 0, name)
+        self.assertNotEqual(self.peer(node.read_text(), "client", "10.9.9.9", node).returncode, 0)
+        self.assertNotEqual(self.peer(node.read_text(), "client", "node.ham", self.ca.issue("other", callsign="W1AW", eku="serverAuth", san="DNS:node.ham")[0]).returncode, 0, "another key")
 
-    def test_missing_crl_leaves_the_files_alone(self):
-        cert, _ = self.ca.issue("k6bp", callsign="K6BP")
-        self.cache_cert(cert)
-        self.server()
-        before = self.keys("k6bp")
-        result = self.server(crl=self.root / "nope.pem")
-        self.assertEqual(result.returncode, 1)
-        self.assertEqual(self.keys("k6bp"), before)
+    def test_a_client_certificate_cannot_stand_in_for_a_server(self):
+        member, _ = self.ca.issue("member", callsign="K6BP", san="DNS:node.ham")
+        self.assertNotEqual(self.peer(member.read_text(), "client", "node.ham", member).returncode, 0)
 
-    def test_empty_or_partial_crl_or_anchors_leave_the_files_alone(self):
-        cert, _ = self.ca.issue("k6bp", callsign="K6BP")
-        self.cache_cert(cert)
-        self.server()
-        before = self.keys("k6bp")
-        self.assertEqual(len(before), 1)
-        bad = self.root / "bad.pem"
-        for text in ("", "-----BEGIN X509 CRL-----\nMIIB\n"):
-            bad.write_text(text)
-            for kw in ({"crl": bad}, {"anchors": bad}):
-                args = ["sh", str(SCRIPT), "-a", str(kw.get("anchors", self.ca.anchors)), "-i", str(self.ca.intermediates), "-r", str(kw.get("crl", self.crl)),
-                        "-c", str(self.cache), "-p", str(self.passwd), "server"]
-                result = subprocess.run(args, capture_output=True, text=True)
-                self.assertEqual(result.returncode, 1, (text, kw, result.stderr))
-                self.assertEqual(self.keys("k6bp"), before, (text, kw))
-
-    def test_a_hand_written_authorized_keys_without_the_marker_survives_a_refresh(self):
-        cert, _ = self.ca.issue("w1aw", callsign="W1AW")
-        self.cache_cert(cert)
-        mine = self.homes / "n0abc" / ".ssh"
-        mine.mkdir()
-        (mine / "authorized_keys").write_text("ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIhandwritten admin@laptop\n")
-        self.server()
-        self.assertEqual((mine / "authorized_keys").read_text(), "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIhandwritten admin@laptop\n")
-        self.assertEqual(len(self.keys("w1aw")), 1)
-
-    def test_a_failed_write_keeps_the_old_authorized_keys(self):
-        first, _ = self.ca.issue("k6bp", callsign="K6BP")
-        second, _ = self.ca.issue("k6bp2", callsign="K6BP")
-        self.cache_cert(first)
-        self.server()
-        old = (self.homes / "k6bp" / ".ssh" / "authorized_keys").read_text()
-        self.cache_cert(second)
-        self.server()
-        full = (self.homes / "k6bp" / ".ssh" / "authorized_keys").read_text()
-        self.assertGreater(len(full), len(old))
-        (self.homes / "k6bp" / ".ssh" / "authorized_keys").write_text(old)
-
-        def limit():  # the file system "fills up": writes past the size fail with EFBIG instead of killing the process
-            signal.signal(signal.SIGXFSZ, signal.SIG_IGN)
-            resource.setrlimit(resource.RLIMIT_FSIZE, (len(full) - 10, len(full) - 10))
-
-        args = ["sh", str(SCRIPT), "-a", str(self.ca.anchors), "-i", str(self.ca.intermediates), "-r", str(self.crl), "-c", str(self.cache), "-p", str(self.passwd), "server"]
-        subprocess.run(args, capture_output=True, text=True, preexec_fn=limit)
-        self.assertEqual((self.homes / "k6bp" / ".ssh" / "authorized_keys").read_text(), old)
-        self.assertEqual(sorted(p.name for p in (self.homes / "k6bp" / ".ssh").iterdir()), ["authorized_keys"])
-
-    def test_paths_with_spaces_in_the_anchors_and_intermediates_arguments(self):
-        spaced = self.root / "a dir with spaces"
-        spaced.mkdir()
-        anchors, inter = spaced / "anchors.pem", spaced / "inter mediates.pem"
-        anchors.write_bytes(self.ca.anchors.read_bytes())
-        inter.write_bytes(self.ca.intermediates.read_bytes())
-        cert, _ = self.ca.issue("k6bp", callsign="K6BP")
-        self.cache_cert(cert)
-        args = ["sh", str(SCRIPT), "-a", str(anchors), "-i", str(inter), "-r", str(self.crl), "-c", str(self.cache), "-p", str(self.passwd), "server"]
-        result = subprocess.run(args, capture_output=True, text=True)
-        self.assertEqual(len(self.keys("k6bp")), 1, result.stderr)
-
-    def test_client_side_known_hosts_from_node_certificates(self):
-        node, _ = self.ca.issue("node", callsign="K6BP", eku="serverAuth", san="DNS:node.k6bp.ham,IP:10.1.2.3")
-        swl, _ = self.ca.issue("swlnode", callsign="K6BP", eku="serverAuth", policy=throwaway_ca.POLICY_SWL, san="DNS:swl.ham")
-        nocall, _ = self.ca.issue("nocallnode", callsign=None, eku="serverAuth", san="DNS:nocall.ham")
-        member, _ = self.ca.issue("member", callsign="K6BP", san="DNS:member.ham")
-        for cert in (node, swl, nocall, member):
-            self.cache_cert(cert)
-        self.client()
-        names = sorted(line.split()[0] for line in self.known())
-        self.assertEqual(names, ["10.1.2.3", "node.k6bp.ham"])
-        self.assertEqual(self.known()[0].split()[1:3], blob_of(node))
+    def test_a_listener_node_certificate_is_refused_as_a_server(self):
+        node, _ = self.ca.issue("swlnode", callsign="W1AW", eku="serverAuth", san="DNS:node.ham", policy=throwaway_ca.POLICY_SWL)
+        self.assertNotEqual(self.peer(node.read_text(), "client", "node.ham", node).returncode, 0)
 
 
 if __name__ == "__main__":
