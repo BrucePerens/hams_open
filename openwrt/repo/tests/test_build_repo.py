@@ -132,6 +132,29 @@ class PerArch(unittest.TestCase):
             with self.assertRaises(RuntimeError):
                 br.get_sdk("1.0.0", "a/b", t, "/src")
 
+    # Tests [@ANCHOR: wrt_repo:build_sdk]
+    def test_build_sdk_gives_the_compile_a_placeholder_inspector_binary(self):
+        cmds = []
+
+        def fake_sdk(rel, target, work, src):
+            sdk = pathlib.Path(work) / "sdk"
+            sdk.mkdir()
+            return str(sdk)
+
+        def run(cmd, **kw):
+            cmds.append(cmd)
+            if cmd[0] == "make" and any(a.startswith("HAMS_FLOW_INSPECT_DIST=") for a in cmd):
+                dist = next(a for a in cmd if a.startswith("HAMS_FLOW_INSPECT_DIST=")).split("=", 1)[1]
+                self.assertTrue(os.path.isfile(os.path.join(dist, "x86_64-unknown-linux-musl", "hams_flow_inspect")))
+        self.swap(br, "get_sdk", fake_sdk)
+        self.swap(br, "run", run)
+        self.swap(br, "copy_tools", lambda sdk, tools: None)
+        with tempfile.TemporaryDirectory() as t:
+            work = os.path.join(t, "w")
+            os.makedirs(work)
+            br.build_openwrt_packages("25.12.6", "/nonexistent-src", work, ["hams-node"], 2)
+        self.assertTrue(any(c[0] == "make" and "package/hams-node/compile" in c for c in cmds))
+
     # Tests [@ANCHOR: wrt_repo:build_arch]
     def test_build_arch_uses_each_packages_own_makefile_and_reports_failures(self):
         cmds = []
