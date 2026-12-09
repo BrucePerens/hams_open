@@ -14,7 +14,7 @@ sha=$(sed -n 's/^SHA256=//p' "$here/../build_hams_dropbear.sh")
 cache=${HOME:-/tmp}/.cache/hams/hams-ssh
 mkdir -p "$cache"
 tarball=$cache/dropbear-$version.tar.bz2
-[ -f "$tarball" ] || curl -fsSL -o "$tarball" "https://matt.ucc.asn.au/dropbear/releases/dropbear-$version.tar.bz2"
+[ -f "$tarball" ] || curl -fsSL --max-time 300 -o "$tarball" "https://matt.ucc.asn.au/dropbear/releases/dropbear-$version.tar.bz2"
 echo "$sha  $tarball" | sha256sum -c - >/dev/null
 rm -rf "$work/src"; mkdir -p "$work/src"
 tar -xjf "$tarball" -C "$work/src"
