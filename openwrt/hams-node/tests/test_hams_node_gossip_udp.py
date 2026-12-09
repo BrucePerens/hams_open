@@ -2,12 +2,9 @@
 """Two routers exchange the signed deprecation list over UDP 8444 only (real socat on loopback, a port above 1024 stands in for 8444): router A
 listens, router B asks and applies. Nothing is opened on TCP."""
 
-import os
-import pathlib
 import shutil
 import socket
 import subprocess
-import tempfile
 import time
 import unittest
 
