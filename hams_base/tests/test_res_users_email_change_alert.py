@@ -36,6 +36,8 @@ class TestResUsersEmailChangeAlert(HamsTransactionCase):
         )
         self.assertEqual(mails_after.email_to, "email_change_test@example.com")
         self.assertIn("new_address@example.com", mails_after.body_html)
+        # ham_base counts a message with this header in its own hourly pool, not the shared bulk cap.
+        self.assertIn("X-Hams-Security-Mail", mails_after.headers)
 
     def test_the_alert_is_queued_not_sent_before_the_change_commits(self):
         # Tests [@ANCHOR: hams_base:COMM_res_users_write]
