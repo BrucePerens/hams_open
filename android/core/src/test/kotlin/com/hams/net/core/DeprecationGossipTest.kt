@@ -92,6 +92,27 @@ class DeprecationGossipTest {
     }
 
     @Test
+    fun aNeighbourTricklingDatagramsCannotHoldTheAskerForLong() {
+        val trickler = java.net.DatagramSocket(0, java.net.InetAddress.getByName("127.0.0.1"))
+        val stop = java.util.concurrent.atomic.AtomicBoolean(false)
+        val t = Thread {
+            val p = java.net.DatagramPacket(ByteArray(64), 64)
+            trickler.receive(p)
+            while (!stop.get()) { // one byte a second: every gap is under the asker's silence timeout
+                trickler.send(java.net.DatagramPacket(byteArrayOf(120), 1, p.socketAddress))
+                Thread.sleep(1_000)
+            }
+        }
+        t.start()
+        val started = System.nanoTime()
+        val victim = DeprecationList(crypto, keyLine)
+        assertTrue(DeprecationGossip.ask(victim, "127.0.0.1", trickler.localPort).isEmpty())
+        stop.set(true)
+        assertTrue((System.nanoTime() - started) / 1_000_000 < 20_000, "the asker waited on a trickling neighbour")
+        t.join(); trickler.close()
+    }
+
+    @Test
     fun anUnreachableOrMuteNeighbourChangesNothing() {
         val list = DeprecationList(crypto, keyLine)
         assertTrue(DeprecationGossip.ask(list, "127.0.0.1", 1).isEmpty())
