@@ -19,7 +19,6 @@ import base64
 import os
 import pathlib
 import queue
-import re
 import shutil
 import socket
 import subprocess
