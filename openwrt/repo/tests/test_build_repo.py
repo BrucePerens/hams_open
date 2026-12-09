@@ -65,7 +65,8 @@ class PerArch(unittest.TestCase):
     # Tests [@ANCHOR: wrt_repo:compiled_packages]
     def test_real_tree_lists_the_per_arch_packages_with_their_real_names(self):
         self.assertEqual(br.compiled_packages(str(HERE.parent)),
-                         {"ham-proxy": ["ham-proxy"], "hams-node-hosts": ["hams-node-hosts"], "hams-ssh": ["hams-dropbear"]})
+                         {"ham-proxy": ["ham-proxy"], "hams-node-hosts": ["hams-node-hosts"], "hams-node": ["hams-flow-inspect"],
+                          "hams-ssh": ["hams-dropbear"]})
 
     # Tests [@ANCHOR: wrt_repo:rust_triple]
     def test_every_openwrt_package_arch_maps_to_a_musl_target_or_none(self):
@@ -170,20 +171,25 @@ class PerArch(unittest.TestCase):
                 raise RuntimeError("make failed (2)")
             if "-C" in cmd:
                 top = cmd[cmd.index("-C") + 1].rsplit("/", 1)[1]
-                name = {"hams-ssh": "hams-dropbear"}.get(top, top)
+                name = {"hams-ssh": "hams-dropbear", "hams-node": "hams-flow-inspect"}.get(top, top)
                 pathlib.Path(kw["cwd"], "bin/packages/x/hams/%s-1.0-r1.apk" % name).write_text("x")
-        compiled = {"ham-proxy": ["ham-proxy"], "hams-node-hosts": ["hams-node-hosts"], "hams-ssh": ["hams-dropbear"]}
+        compiled = {"ham-proxy": ["ham-proxy"], "hams-node-hosts": ["hams-node-hosts"], "hams-ssh": ["hams-dropbear"],
+                    "hams-node": ["hams-flow-inspect"]}
         self.swap(br, "get_sdk", fake_sdk)
         self.swap(br, "run", run)
         self.swap(br, "rust_ready", lambda triple: "")
+        self.swap(br, "build_flow_inspect", lambda src, sdk, triple, std, dist: cmds.append(["hfi", triple, dist]))
         with tempfile.TemporaryDirectory() as t:
             out, why = br.build_arch_packages("25.12.6", "aarch64_generic", ["a/b"], "/src", t, compiled, 2, "/dl")
-            self.assertEqual(sorted(os.listdir(out)), ["hams-dropbear-1.0-r1.apk", "hams-node-hosts-1.0-r1.apk"])
+            self.assertEqual(sorted(os.listdir(out)), ["hams-dropbear-1.0-r1.apk", "hams-flow-inspect-1.0-r1.apk", "hams-node-hosts-1.0-r1.apk"])
             self.assertEqual(why, {"ham-proxy": "make failed (2)"})
             self.assertFalse(os.path.exists(os.path.join(t, "sdk")))
         builds = [c for c in cmds if "-C" in c]
         self.assertTrue(all("compile" in c for c in builds))
-        self.assertIn("RUST_TARGET=aarch64-unknown-linux-musl", builds[0])
+        hfi = next(c for c in builds if c[c.index("-C") + 1].endswith("/hams-node"))
+        self.assertIn("HFI_TRIPLE=aarch64-unknown-linux-musl", hfi)
+        self.assertTrue(any(a.startswith("HAMS_FLOW_INSPECT_DIST=") for a in hfi))
+        self.assertIn("RUST_TARGET=aarch64-unknown-linux-musl", next(c for c in builds if "RUST_TARGET=aarch64-unknown-linux-musl" in c))
         self.assertFalse(any(any("RUST_TARGET" in a for a in c) for c in builds if c[c.index("-C") + 1].endswith("hams-ssh")))
         with tempfile.TemporaryDirectory() as t:
             _out, why = br.build_arch_packages("25.12.6", "armeb_xscale", ["a/b"], "/src", t, compiled, 2, "/dl")

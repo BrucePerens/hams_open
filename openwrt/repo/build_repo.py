@@ -188,6 +188,8 @@ def compiled_packages(openwrt_dir):
         text = pathlib.Path(mk).read_text(encoding="utf-8")
         if "PKGARCH:=all" not in text:
             found[top] = re.findall(r"^define Package/([\w.+-]+)$", text, re.M)
+    if os.path.isfile(os.path.join(openwrt_dir, "hams-node/pkg/hams-flow-inspect.mk")):
+        found["hams-node"] = ["hams-flow-inspect"]  # the one architecture-dependent subpackage of the otherwise arch-independent hams-node tree
     return found
 
 
@@ -238,6 +240,27 @@ def rust_ready(triple):
     return "1"
 
 
+# [@ANCHOR: wrt_repo:build_flow_inspect]
+def build_flow_inspect(src, sdk, triple, std, dist):
+    """Cross-build the static hams_flow_inspect for TRIPLE into DIST/<triple>/ (the layout the hams-flow-inspect package reads, as
+    daemons/hams_flow_inspect/tools/cross_build.sh): rust-lld for the targets with a prebuilt std, the SDK's gcc for the -Z build-std ones."""
+    env = dict(os.environ)
+    var = "CARGO_TARGET_%s_LINKER" % triple.upper().replace("-", "_")
+    if std:
+        gcc = sorted(glob.glob(os.path.join(sdk, "staging_dir/toolchain-*/bin/*-openwrt-linux-musl*-gcc")))[0]
+        env[var] = gcc
+        env["STAGING_DIR"] = os.path.join(sdk, "staging_dir")
+        cmd = ["cargo", "+nightly", "build", "-Z", "build-std=std,panic_abort"]
+    else:
+        env[var] = "rust-lld"
+        env["RUSTFLAGS"] = "-C linker-flavor=ld.lld -C link-self-contained=yes"
+        cmd = ["cargo", "build"]
+    tdir = os.path.join(dist, "target")
+    run(cmd + ["--release", "--locked", "--target", triple, "--target-dir", tdir], cwd=os.path.join(src, "daemons/hams_flow_inspect"), env=env)
+    os.makedirs(os.path.join(dist, triple), exist_ok=True)
+    shutil.copy(os.path.join(tdir, triple, "release/hams_flow_inspect"), os.path.join(dist, triple))
+
+
 # [@ANCHOR: wrt_repo:arch_targets]
 def arch_targets(targets_json):
     """{package architecture: [target/subtarget, ...]} from OpenWrt's .targets.json (the targets whose SDK can build for that architecture)."""
@@ -280,7 +303,19 @@ def build_arch_packages(release, arch, targets, src, work, compiled, jobs, dl):
             args = ["make", "-r", "-C", os.path.join(sdk, "package/feeds/hams", top), "TOPDIR=" + sdk, "INCLUDE_DIR=" + sdk + "/include",
                     "SCRIPT_DIR=" + sdk + "/scripts", "BUILD_SUBDIR=package/feeds/hams/" + top, "compile", "-j%d" % jobs,
                     "HAMS_OPEN_TREE=" + os.path.abspath(src)]
-            if top in rust:
+            if n == "hams-flow-inspect":
+                if triple is None:
+                    reasons[n] = "Rust has no musl target for %s" % arch
+                    continue
+                try:
+                    std = rust_ready(triple) if std is None else std
+                    dist = os.path.join(work, "hfi-dist")
+                    build_flow_inspect(src, sdk, triple, std, dist)
+                except RuntimeError as e:
+                    reasons[n] = str(e)
+                    continue
+                args += ["HAMS_FLOW_INSPECT_DIST=" + dist, "HFI_TRIPLE=" + triple]
+            elif top in rust:
                 if triple is None:
                     reasons[n] = "Rust has no musl target for %s" % arch
                     continue
