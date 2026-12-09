@@ -204,7 +204,7 @@ The zstd command line (`--patch-from`) and the Rust `zstd` crate are tested agai
 - [@ANCHOR: hams_net_certs_unix] A certificate time is read as unix seconds, 0 before 1970.
 - [@ANCHOR: hams_net_certs_sec1] A certificate's P-256 key is read as 65 uncompressed SEC1 bytes, anything else is refused.
 - [@ANCHOR: hams_net_certs_callsign] The callsign is the one Subject attribute under the HAM-0008 OID.
-- [@ANCHOR: hams_net_certs_new] The store is built from PEM bundles; a CRL no root signed is ignored.
+- [@ANCHOR: hams_net_certs_new] The store is built from PEM bundles; a CRL is kept only when the CA it names as issuer (a root or an intermediate on hand) signed it, and it revokes only certificates that issuer issued (issuer name plus serial).
 - [@ANCHOR: hams_net_certs_trusted] A certificate counts when it chains to a pinned root (never one from a message) through the rest of the message's chain and the intermediates on hand, ignoring dates (the envelope check dates it at `issued_at`), and neither it nor a certificate above it is revoked.
 - [@ANCHOR: hams_net_certs_signer] A `hams.com` channel is signed by a pinned issuer key named by its SPKI fingerprint; any other channel by the certificate the message presents in its chain (first cert, hashing to the fingerprint) when it is trusted and its callsign is the channel's namespace; a message with no chain has no signer.
 - [@ANCHOR: hams_net_certs_member_key] A member certificate named by its hex fingerprint gives its key and `notBefore` when a message chain presented it earlier (kept in memory) and it is still trusted.
