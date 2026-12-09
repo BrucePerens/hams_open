@@ -18,7 +18,7 @@ const MAX_REQUEST: usize = 256 * 1024;
 
 // [@ANCHOR: hams_net_local_publish_field]
 /// The string value of `"name":"..."` in the flat JSON the publish step writes (base64 and PEM with `\n` escapes hold no quote).
-fn field<'a>(body: &'a str, name: &str) -> Option<&'a str> {
+pub fn field<'a>(body: &'a str, name: &str) -> Option<&'a str> {
     let key = format!("\"{name}\":\"");
     let at = body.find(&key)? + key.len();
     body[at..].split('"').next()
@@ -26,7 +26,7 @@ fn field<'a>(body: &'a str, name: &str) -> Option<&'a str> {
 
 // [@ANCHOR: hams_net_local_publish_chain]
 /// The certificates (DER) of a PEM text, in order.
-fn pem_chain(pem: &str) -> Vec<Vec<u8>> {
+pub fn pem_chain(pem: &str) -> Vec<Vec<u8>> {
     pem.split("-----BEGIN CERTIFICATE-----")
         .skip(1)
         .filter_map(|b| b.split("-----END CERTIFICATE-----").next())

@@ -5,8 +5,8 @@
 use hams_net_bcast::certs::CertStore;
 use hams_net_bcast::daemon::Daemon;
 use hams_net_bcast::iproute::IpRoute;
-use hams_net_bcast::local_publish;
 use hams_net_bcast::linkconf::{interest, issuer_keys, parse, Config};
+use hams_net_bcast::local_publish;
 use hams_net_bcast::router::Router;
 use hams_net_bcast::routing::parse_hub_list;
 use std::cell::RefCell;

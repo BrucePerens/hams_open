@@ -146,7 +146,9 @@ impl<I: Installer> Daemon<I> {
         }
         match self.router.node().file(&channel) {
             Some((held, _)) if held == seq => Ok(()),
-            _ => Err("not accepted: the signer, the channel, the seq or the file hash is wrong".into()),
+            _ => Err(
+                "not accepted: the signer, the channel, the seq or the file hash is wrong".into(),
+            ),
         }
     }
 

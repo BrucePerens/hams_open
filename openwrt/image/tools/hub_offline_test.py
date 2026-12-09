@@ -242,7 +242,7 @@ def main():
                 dev, ip = line.split()
                 g.run("ip link set %s up && ip addr add %s dev %s; echo a=$?" % (dev, ip, dev))
         out, _ = hub.run("ping -c 1 -W 2 192.168.50.2 2>&1 | tail -1; ping -c 1 -W 2 192.168.51.2 2>&1 | tail -1; ping -c 1 -W 2 1.1.1.1 2>&1 | tail -1", 40)
-        check("the guests see each other on the links and have no way out", out.count(" 0% packet loss") == 2 and out.count("100% packet loss") + out.count("unreachable") >= 1, out)
+        check("the guests see each other on the links and have no way out", out.count("round-trip") == 2 and "unreachable" in out, out)
         out, _ = hub.run("cp /mnt/hams_hub_issue /tmp/ && chmod +x /tmp/hams_hub_issue && (/tmp/hams_node_linkstate /mnt/hub.conf > /tmp/ls.log 2>&1 &); sleep 2; cat /tmp/ls.log; pgrep hams_node_linkstate", 20)
         check("the hub's link-state daemon starts (publish endpoint on loopback)", out.strip().split()[-1].isdigit() and "hams_node_linkstate:" not in out, out)
         # the new router makes its own key and request, in its own guest
@@ -283,7 +283,7 @@ def main():
         out, _ = hub.run("cat /tmp/hub-revoked 2>&1")
         check("the hub holds its own list for hams-ssh-certs", "revoked 0f0f0f" in out, out)
         out, _ = r2.run("cat /tmp/hub-revoked 2>&1; cat /tmp/ls.log")
-        check("R2 (certificate of another hub) receives nothing from the hub", "revoked" not in out.split("hams_node_linkstate")[0], out)
+        check("R2 (certificate of another hub) receives nothing from the hub", "No such file" in out.split("\n")[0], out)
         # the ssh peer check the none Dropbear runs, in the hub guest, with each router's presented chain
         algo, hexkey = key_hex(r1_cert)
         stranger_algo, stranger_hex = key_hex(d / "r2.pem")
@@ -312,7 +312,7 @@ def main():
         got, _ = r1.run("cat /tmp/hub-revoked 2>&1")
         check("the revoked router is cut off: it still holds seq 2 (its own revocation) and never got seq 3", ("revoked " + serial) in got and "revoked 0e0e0e" not in got, got)
         got, _ = r2.run("cat /tmp/hub-revoked 2>&1")
-        check("R2 still holds nothing", "revoked" not in got, got)
+        check("R2 still holds nothing", "No such file" in got, got)
         if args.keep:
             keep = pathlib.Path(args.keep)
             keep.mkdir(parents=True, exist_ok=True)

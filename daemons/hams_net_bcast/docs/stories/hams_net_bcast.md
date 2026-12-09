@@ -257,3 +257,10 @@ The zstd command line (`--patch-from`) and the Rust `zstd` crate are tested agai
 - [@ANCHOR: hams_net_daemon_present] A router with a hub-issued certificate sends its chain to every neighbour at start and at every hello.
 - [@ANCHOR: hams_net_certs_cert_callsign] The callsign of a certificate's Subject, upper case.
 - [@ANCHOR: hams_net_hub_cert_refusal] `Refusal` names the first rule that failed: `NotAttached`, `HubMismatch`, `HubMayNotIssue`, `ChainFailed`, `HubNotListed`, `NoGrant`, `NotValidAtHubTime`, `RouterRevoked`, `HubCertRevoked`.
+- [@ANCHOR: hams_net_daemon_inject] A hub operator's own message (head with the signer's chain, and the whole file) is handled as from `LOCAL` and flooded; it is accepted only when the router holds the file at that `seq` afterwards.
+- [@ANCHOR: hams_net_daemon_head] The last message accepted for a channel, so the publisher can take the next `seq`.
+- [@ANCHOR: hams_net_local_publish_field] The string value of a name in the flat JSON the publish step writes.
+- [@ANCHOR: hams_net_local_publish_chain] The certificates (DER) of a PEM text, in order.
+- [@ANCHOR: hams_net_local_publish_serve_one] One request on the hub's local publish endpoint: `GET /bcast/<id>/head` answers the held head or 404, `POST /bcast/<id>` injects the head and file (201), a refusal is 422.
+- [@ANCHOR: hams_net_local_publish_serve] Every connection waiting on the loopback listener is answered, each with two seconds to send its request.
+- A neighbour that must present a hub-issued certificate is judged again at every Cert frame: a certificate revoked after admission takes the neighbour down (the HAM-0026 offline QEMU test, `openwrt/image/tools/hub_offline_test.py`, checks this).
