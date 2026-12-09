@@ -36,6 +36,7 @@ fn message(v: &Value) -> Message {
         cert_fingerprint: fixed(&v["cert_fingerprint"]),
         payload: unhex(&v["payload"]),
         signature: unhex(&v["signature"]),
+        chain: Vec::new(),
     }
 }
 

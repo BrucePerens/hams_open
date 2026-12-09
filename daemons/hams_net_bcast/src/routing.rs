@@ -555,6 +555,7 @@ fn sign_grant(
         cert_fingerprint: fingerprint,
         payload,
         signature: vec![],
+        chain: Vec::new(),
     };
     let sig: Signature = key.sign(&signing_bytes(&m));
     m.signature = sig.to_der().as_bytes().to_vec();

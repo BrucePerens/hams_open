@@ -4,9 +4,10 @@ The part of the reliable-broadcast design (`docs/design/hams-net-reliable-broadc
 
 - [@ANCHOR: hams_net_bcast_channel_id] A channel id is `SHA-256("hams-bcast-v1\0" || namespace || 0x00 || name)[0..16]`.
 - [@ANCHOR: hams_net_bcast_message] A message carries channel, namespace and name, `seq`, `issued_at`, publisher callsign, the SHA-256 of the whole new file, a one-byte `delta_format` (0 whole file or head, 1 zstd patch-from), the signing certificate's fingerprint, the payload and the signature.
-- [@ANCHOR: hams_net_bcast_signing_bytes] The publisher signs every field but the signature, with the SHA-256 of the payload in its place.
-- [@ANCHOR: hams_net_bcast_encode] Fixed wire layout, strings and signature with 2-byte lengths, payload with a 4-byte length.
-- [@ANCHOR: hams_net_bcast_decode] A short message, trailing bytes or a payload above 64 KiB is refused.
+- [@ANCHOR: hams_net_bcast_signing_bytes] The publisher signs every field but the signature, with the SHA-256 of the payload in its place; the presented certificate chain is not signed (it is bound by the fingerprint).
+- [@ANCHOR: hams_net_bcast_encode] Fixed wire layout, strings and signature with 2-byte lengths, payload with a 4-byte length; a message that presents its signer's certificate chain adds a count byte and each certificate with a 2-byte length after the payload (a message without one is byte for byte the old form).
+- [@ANCHOR: hams_net_bcast_decode] A short message, trailing bytes, a payload above 64 KiB, or a chain with no certificate, an empty one, more than 4, or above 4096 bytes is refused.
+- [@ANCHOR: hams_net_bcast_signer_certificate] The first certificate of a message's chain is its signer's only when its SHA-256 is the message's certificate fingerprint; the receiver checks it to its pinned roots and CRLs, so no certificate is fetched or published beforehand.
 - [@ANCHOR: hams_net_bcast_signer] The signing certificate as the caller resolved it: serial, validity and P-256 key.
 - [@ANCHOR: hams_net_bcast_reject] The reasons a message is dropped.
 - [@ANCHOR: hams_net_bcast_verify_envelope] The signature is checked first, then the channel hash, the certificate validity at `issued_at`, and `issued_at` no more than 24 hours ahead of the receiver (skipped for a CRL message).

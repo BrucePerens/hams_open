@@ -150,6 +150,7 @@ fn signed_message(
         cert_fingerprint: [cert_fp; 32],
         payload: file.to_vec(),
         signature: vec![],
+        chain: Vec::new(),
     };
     if let Some(k) = signature_from {
         let sig: Signature = k.sign(&signing_bytes(&m));

@@ -35,6 +35,7 @@ fn msg(k: &SigningKey, seq: u64, format: u8, payload: Vec<u8>, whole: &[u8]) -> 
         cert_fingerprint: [9; 32],
         payload,
         signature: vec![],
+        chain: Vec::new(),
     };
     let sig: Signature = k.sign(&signing_bytes(&m));
     m.signature = sig.to_der().as_bytes().to_vec();
