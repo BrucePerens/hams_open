@@ -74,8 +74,8 @@ fn callsign_nid() -> Result<Nid, String> {
 
 // [@ANCHOR: hams_net_hub_issue_router_cert]
 /// A router certificate for `operator` (HAM-0026 section 3): end-entity, callsign in the Subject, policy `.2.1`, the hub's callsign in the
-/// hub-callsign extension, valid [`ROUTER_CERT_DAYS`] days from `now` (the hub's clock, Unix seconds), signed by the hub certificate's
-/// key. The operator's callsign is the hub operator's word, never read from the request. Refused when the hub certificate does not carry
+/// hub-callsign extension, valid [`ROUTER_CERT_DAYS`] days from `now` (the hub's clock, Unix seconds) but never past the hub certificate's own `notAfter`, signed by the hub certificate's
+/// key. The operator's callsign is the hub operator's word, never read from the request. Refused when the hub certificate has expired at `now`, does not carry
 /// the issuing policy, names no hub, or `hub_key` is not its key. Returns the certificate and its serial in lower-case hex.
 pub fn issue_router_cert(
     hub_cert: &X509,
@@ -98,6 +98,14 @@ pub fn issue_router_cert(
         return Err("the hub key is not the key of the hub certificate".into());
     }
     let e = |x: openssl::error::ErrorStack| x.to_string();
+    let hub_end = {
+        let epoch = Asn1Time::from_unix(0).map_err(e)?;
+        let d = epoch.diff(hub_cert.not_after()).map_err(e)?;
+        (i64::from(d.days) * 86_400 + i64::from(d.secs)).max(0) as u64
+    };
+    if now >= hub_end {
+        return Err("the hub certificate has expired by the hub's clock".into());
+    }
     let mut name = X509NameBuilder::new().map_err(e)?;
     name.append_entry_by_nid(callsign_nid()?, operator)
         .map_err(e)?;
@@ -119,7 +127,7 @@ pub fn issue_router_cert(
     let at = |t: u64| Asn1Time::from_unix(i64::try_from(t).unwrap_or(i64::MAX)).map_err(e);
     let (nb, na) = (
         at(now.saturating_sub(BACKDATE))?,
-        at(now + ROUTER_CERT_DAYS * 86_400)?,
+        at((now + ROUTER_CERT_DAYS * 86_400).min(hub_end))?,
     );
     b.set_not_before(&nb).map_err(e)?;
     b.set_not_after(&na).map_err(e)?;

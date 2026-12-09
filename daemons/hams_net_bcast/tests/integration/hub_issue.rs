@@ -43,6 +43,11 @@ const NOW: u64 = 1_800_000_000;
 
 /// A root and a hub certificate for `hub` (`<hub>.pem`, `<hub>.key`) with the policy and the extension; `policy` is the last arc.
 fn make_hub(d: &Path, hub: &str, policy: &str) {
+    make_hub_days(d, hub, policy, "3650");
+}
+
+/// The same, valid `days` days from the real clock.
+fn make_hub_days(d: &Path, hub: &str, policy: &str, days: &str) {
     if !d.join("root.pem").exists() {
         openssl(
             d,
@@ -121,7 +126,7 @@ fn make_hub(d: &Path, hub: &str, policy: &str) {
             "root.key",
             "-CAcreateserial",
             "-days",
-            "30",
+            days,
             "-extfile",
             &ext,
             "-out",
@@ -390,6 +395,59 @@ fn a_grant_outside_the_hubs_block_or_a_full_block_refuses_and_writes_nothing() {
     }
     assert!(tool(d, &base).unwrap_err().contains("no free"));
     assert!(!d.join("r.pem").exists());
+}
+
+// Tests [@ANCHOR: hams_net_hub_issue_router_cert]
+// Tests [@ANCHOR: hams_net_hub_issue_admit]
+#[test]
+fn an_expired_hub_certificate_issues_nothing_and_a_router_certificate_never_outlives_it() {
+    let s = scratch("expiry");
+    let d = &s.0;
+    make_hub_days(d, "K6BP", "5", "30");
+    make_router(d, "router");
+    let args = |now: &'static str| {
+        [
+            "admit",
+            "--hub-key",
+            "K6BP.key",
+            "--hub-cert",
+            "K6BP.pem",
+            "--csr",
+            "router.csr",
+            "--call",
+            "KJ6NEW",
+            "--block",
+            BLOCK,
+            "--grants",
+            "grants",
+            "--out",
+            "router.pem",
+            "--now",
+            now,
+        ]
+    };
+    // by the hub's clock the hub certificate ended 100 days before
+    assert!(tool(d, &args("1900000000"))
+        .unwrap_err()
+        .contains("expired"));
+    assert!(!d.join("router.pem").exists() && !d.join("grants").exists());
+    // 10 days left: the router certificate ends with the hub certificate, not 90 days on
+    let hub = pem(d, "K6BP.pem");
+    let ends = hub_end(&hub);
+    let now = (ends - 10 * 86_400).to_string();
+    tool(d, &args(Box::leak(now.into_boxed_str()))).unwrap();
+    let router = pem(d, "router.pem");
+    let root = pem(d, "root.pem");
+    let member = Prefix::parse("2001:db8:ab00:4000::/60").unwrap();
+    let facts = read_hub_issued(&router, &hub, &[], &root, member).unwrap();
+    assert_eq!(facts.router_not_after, ends);
+}
+
+/// `notAfter` of a certificate, Unix seconds.
+fn hub_end(c: &X509) -> u64 {
+    let epoch = openssl::asn1::Asn1Time::from_unix(0).unwrap();
+    let d = epoch.diff(c.not_after()).unwrap();
+    (i64::from(d.days) * 86_400 + i64::from(d.secs)) as u64
 }
 
 // Tests [@ANCHOR: hams_net_hub_issue_revoke]
