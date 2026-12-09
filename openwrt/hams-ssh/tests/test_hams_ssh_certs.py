@@ -8,6 +8,7 @@ import pathlib
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 
 HERE = pathlib.Path(__file__).resolve().parent
@@ -180,6 +181,23 @@ class PeerCheck(unittest.TestCase):
     def test_a_listener_node_certificate_is_refused_as_a_server(self):
         node, _ = self.ca.issue("swlnode", callsign="W1AW", eku="serverAuth", san="DNS:node.ham", policy=throwaway_ca.POLICY_SWL)
         self.assertNotEqual(self.peer(node.read_text(), "client", "node.ham", node).returncode, 0)
+
+    def test_a_chain_that_arrives_slowly_in_pieces_is_judged_whole(self):
+        # Dropbear writes the chain to the checker's pipe and a read of a pipe returns what has arrived: a slow or split write is not a truncated chain
+        cert, _ = self.ca.issue("slow", callsign="K6BP")
+        data = (cert.read_text() + self.ca.intermediates.read_text()).encode()
+        args = ["sh", str(SCRIPT), "-a", str(self.ca.anchors), "-r", str(self.crl), "-p", str(self.passwd), "-i", str(self.ca.intermediates), "peer", "server", "k6bp", *key_hex(cert)]
+        proc = subprocess.Popen(args, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+        try:
+            for i in range(0, len(data), 200):
+                proc.stdin.write(data[i : i + 200])
+                proc.stdin.flush()
+                time.sleep(0.05)
+            proc.stdin.close()
+        except BrokenPipeError:  # the checker stopped reading and decided (Dropbear ignores this too)
+            pass
+        proc.wait(timeout=60)
+        self.assertEqual(proc.returncode, 0, proc.stderr.read())
 
 
 if __name__ == "__main__":

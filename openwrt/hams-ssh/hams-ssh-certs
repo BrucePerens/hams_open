@@ -84,7 +84,7 @@ check() {
 }
 
 # The presented chain: its first certificate is the peer's, the others are untrusted helpers (an intermediate this node does not hold); anchors never come from it.
-dd bs=16384 count=1 2>/dev/null > "$tmp/in.pem"
+head -c 16384 > "$tmp/in.pem" 2>/dev/null # not dd: one read of a pipe can return a piece of the chain
 awk -v d="$tmp" '/BEGIN CERTIFICATE/ { n++ } n { print > (d "/part." n ".pem") }' "$tmp/in.pem"
 [ -s "$tmp/part.1.pem" ] || { echo "hams-ssh-certs: no certificate presented" >&2; exit 1; }
 : > "$tmp/untrusted"
