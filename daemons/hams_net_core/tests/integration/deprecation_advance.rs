@@ -76,3 +76,23 @@ fn a_delta_that_does_not_advance_the_sequence_is_refused_and_never_grows_the_cha
     // Nothing was chained: a neighbour at 1 is sent the full list alone (one line).
     assert_eq!(l.gossip_reply("HAMS-GOSSIP 1").lines().count(), 1);
 }
+
+// Tests [@ANCHOR: hams_net_core_deprecation_take_log]
+#[test]
+fn a_full_list_with_a_lower_seq_is_refused_logged_and_the_held_list_kept() {
+    let c = Sig(Fake::default());
+    let mut l = list(&c);
+    let (b, s) = signed(&full(5));
+    assert!(l.apply(&c, &b, &s).is_some());
+    assert!(l.take_log().is_empty());
+    let (b, s) = signed(&full(3));
+    assert!(l.apply(&c, &b, &s).is_none());
+    assert_eq!(l.seq(), 5);
+    let log = l.take_log();
+    assert_eq!(log.len(), 1);
+    assert!(
+        log[0].contains("seq 3 lower than the held seq 5"),
+        "{log:?}"
+    );
+    assert!(l.take_log().is_empty());
+}

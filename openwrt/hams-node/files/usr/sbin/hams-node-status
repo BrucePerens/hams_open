@@ -135,7 +135,9 @@ apply_payload() {
 	have=$(number "$(cat "$seqfile" 2>/dev/null)")
 	kind=$(field kind) seq=$(number "$(field seq)") new=$state/deprecation_new
 	case $kind in
-	full) [ "$seq" -ge "$have" ] || return 1; entries entries > "$new"; from=0 ;;
+	full)
+		[ "$seq" -ge "$have" ] || { echo "hams-node-status: refused a signed full list with seq $seq lower than the held seq $have; keeping the held list" >&2; return 1; }
+		entries entries > "$new"; from=0 ;;
 	delta)
 		from=$(number "$(field from)")
 		[ "$(field from)" = "$have" ] && [ "$seq" -ge "$have" ] || return 1

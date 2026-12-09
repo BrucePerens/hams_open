@@ -50,6 +50,7 @@ pub struct DeprecationList {
     seq: u64,
     entries: BTreeMap<String, Entry>,
     chain: Vec<Line>,
+    log: Vec<String>,
 }
 
 // [@ANCHOR: hams_net_core_deprecation_entries_of]
@@ -102,6 +103,7 @@ impl DeprecationList {
             seq: 0,
             entries: BTreeMap::new(),
             chain: vec![],
+            log: vec![],
         })
     }
 
@@ -137,6 +139,13 @@ impl DeprecationList {
     pub fn apply(&mut self, crypto: &dyn Crypto, body: &str, sig: &str) -> Option<Change> {
         let doc = self.verified(crypto, body, sig)?;
         let seq = doc.get("seq")?.as_u64()?;
+        if seq < self.seq && doc.get("kind")?.as_str()? == "full" {
+            // HAM-0025 section 4: the router keeps its last good list and logs the refusal
+            self.log.push(format!(
+                "deprecation list: refused a signed full list with seq {seq} lower than the held seq {}; keeping the held list",
+                self.seq
+            ));
+        }
         let (full, from, next) = match doc.get("kind")?.as_str()? {
             "full" if seq >= self.seq => (true, 0, entries_of(doc.get("entries"))),
             "delta" => {
@@ -188,6 +197,12 @@ impl DeprecationList {
             sig: sig.to_string(),
         });
         Some(change)
+    }
+
+    // [@ANCHOR: hams_net_core_deprecation_take_log]
+    /// The log lines `apply` has produced since the last call (a refused lower full list); the platform writes them to its log.
+    pub fn take_log(&mut self) -> Vec<String> {
+        std::mem::take(&mut self.log)
     }
 
     // [@ANCHOR: hams_net_core_deprecation_gossip_request]

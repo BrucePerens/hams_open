@@ -10,6 +10,7 @@ UniFFI bindings over `hams_net_core` for the Android app (Kotlin) and iOS (Swift
 - [@ANCHOR: hams_net_ffi_deprecation_new] `DeprecationList(crypto, publicKey)`: the signed deprecation list; the platform supplies Ed25519 and base64 (`PlatformCrypto`) and the usign public key line from enrolment.
 - [@ANCHOR: hams_net_ffi_foreign_crypto_ed25519_verify] The platform's Ed25519 check behind the core's `Crypto` (a key that is not 32 bytes is refused before the platform is asked).
 - [@ANCHOR: hams_net_ffi_deprecation_seq] `seq()`: the held sequence number.
+- [@ANCHOR: hams_net_ffi_deprecation_take_log] `take_log()`: the log lines the core produced since the last call (a refused lower full list), for the platform's log.
 - [@ANCHOR: hams_net_ffi_deprecation_apply] `apply(payload, signature)`: a signed full list or delta from hams.com; the changes to enforce (evict and block added, lift removed), or null when refused.
 - [@ANCHOR: hams_net_ffi_deprecation_gossip_request] `gossip_request()`: the line to send a neighbour on tcp 5710.
 - [@ANCHOR: hams_net_ffi_deprecation_gossip_reply] `gossip_reply(request)`: the stored signed chain for a neighbour that is behind, else nothing.

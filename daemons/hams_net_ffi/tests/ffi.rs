@@ -99,6 +99,7 @@ fn envelope(json: &str) -> (String, String) {
 // Tests [@ANCHOR: hams_net_ffi_deprecation_new]
 // Tests [@ANCHOR: hams_net_ffi_deprecation_seq]
 // Tests [@ANCHOR: hams_net_ffi_deprecation_apply]
+// Tests [@ANCHOR: hams_net_ffi_deprecation_take_log]
 // Tests [@ANCHOR: hams_net_ffi_deprecation_gossip_request]
 // Tests [@ANCHOR: hams_net_ffi_deprecation_gossip_reply]
 // Tests [@ANCHOR: hams_net_ffi_deprecation_accept_gossip]
@@ -123,6 +124,10 @@ fn deprecation_list_applies_and_gossips_through_the_platform_crypto() {
         1
     );
     assert_eq!(a.gossip_reply(a.gossip_request().unwrap()).unwrap(), "");
+    let (lo_body, lo_sig) = envelope(r#"{"entries":[],"kind":"full","seq":1}"#);
+    assert!(a.apply(lo_body, lo_sig).unwrap().is_none());
+    assert_eq!(a.seq().unwrap(), 2);
+    assert_eq!(a.take_log().unwrap().len(), 1);
     let changes = b
         .accept_gossip(a.gossip_reply(b.gossip_request().unwrap()).unwrap())
         .unwrap();

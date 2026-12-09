@@ -290,6 +290,16 @@ class StatusTests(unittest.TestCase):
         self.assertEqual(self.run_script().returncode, 4, "a wrongly signed list is refused")
         self.assertEqual(self.listed(), before)
 
+    def test_a_full_list_with_a_lower_seq_is_refused_logged_and_the_held_list_kept(self):
+        self.queue(self.status(list_seq=5), self.full(5, ENTRY_A))
+        self.run_script()
+        before = self.listed()
+        self.queue(self.status(list_seq=6), self.full(3, ENTRY_B), self.full(3, ENTRY_B))
+        r = self.run_script()
+        self.assertEqual(r.returncode, 4)
+        self.assertIn("seq 3 lower than the held seq 5", r.stderr)
+        self.assertEqual(self.listed(), before)
+
     def test_a_disabled_router_does_not_fetch_the_list(self):
         self.queue(self.status("disabled", reason="r", list_seq=7))
         self.run_script()

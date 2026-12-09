@@ -291,6 +291,16 @@ impl DeprecationList {
             .seq())
     }
 
+    // [@ANCHOR: hams_net_ffi_deprecation_take_log]
+    /// The log lines since the last call (a refused lower full list).
+    pub fn take_log(&self) -> Result<Vec<String>, NetError> {
+        Ok(self
+            .list
+            .lock()
+            .map_err(|_| refused("list lock poisoned"))?
+            .take_log())
+    }
+
     // [@ANCHOR: hams_net_ffi_deprecation_apply]
     /// Apply a signed envelope (`payload` and `signature`, base64) from hams.com; none when it is refused (the platform then asks hams.com for the full list).
     pub fn apply(
