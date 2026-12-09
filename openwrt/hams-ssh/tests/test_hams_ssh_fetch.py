@@ -3,7 +3,7 @@
 
 import hashlib
 import pathlib
-import random
+import random  # audit-ignore-weak-random: seeded, reproducible fuzz input, not security
 import struct
 import subprocess
 import sys
