@@ -25,7 +25,9 @@ def channel_id(name):
 
 def head(name, seq):
     """The wire head of hams.com/<name> version <seq> as ham_net_bcast bcast_lib.encode writes it (the fields after the version are not read by the fetch)."""
-    s = lambda t: struct.pack(">H", len(t)) + t.encode()  # noqa: E731
+    def s(t):
+        return struct.pack(">H", len(t)) + t.encode()
+
     return bytes.fromhex(channel_id(name)) + s("hams.com") + s(name) + struct.pack(">QQ", seq, 1) + s("hams.com") + bytes(32) + b"\0" + bytes(32) + s("sig") + struct.pack(">I", 0)
 
 
