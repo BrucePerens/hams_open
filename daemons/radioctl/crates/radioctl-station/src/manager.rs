@@ -17,7 +17,7 @@ use crate::model::{ChannelKind, DeviceId, DeviceKind, PowerSource, Value};
 use crate::record::{
     Cached, ConnectMethod, ConnectProcedure, KnownState, RadioRecord, RecordStore,
 };
-use crate::station::Station;
+use crate::station::{CatPower, Station};
 use radioctl_core::backoff::Backoff;
 use radioctl_core::rig::RigHandle;
 use std::collections::BTreeMap;
@@ -37,6 +37,11 @@ pub trait RadioLink: Send + Sync {
     /// One attempt to connect (open the transport, spawn the actor). On success returns the state
     /// the radio reports. It must only read.
     fn connect(&self, radio: &DeviceId) -> BoxFuture<'_, Result<Option<KnownState>, StationError>>;
+    /// Switching a radio on and off over CAT, for a radio with no power channel; `None` (the
+    /// default) when this link has no such thing.
+    fn cat_power(&self) -> Option<&dyn CatPower> {
+        None
+    }
 }
 
 // [@ANCHOR: radioctl_station_manager_rig_links]
@@ -297,6 +302,10 @@ struct Entry {
     life: Lifecycle,
     connect_failures: u32,
     next_connect: Duration,
+    /// For a radio with no power channel that is switched over CAT: what was last commanded, which
+    /// stands in for the confirmed state of a switch (CAT has no read-back that works while the
+    /// radio is off).
+    cat_on: Option<bool>,
 }
 
 const EVENT_BUFFER: usize = 256;
@@ -366,6 +375,7 @@ impl RadioManager {
                     life,
                     connect_failures: 0,
                     next_connect: Duration::ZERO,
+                    cat_on: None,
                 },
             );
         }
@@ -488,6 +498,13 @@ impl RadioManager {
                 Ok(Some(Value::Off)) => PowerEvidence::Off,
                 _ => PowerEvidence::Unknown,
             },
+            Some(PowerSource::AlwaysOn) => {
+                match lock(&self.inner).get(radio).and_then(|e| e.cat_on) {
+                    Some(true) => PowerEvidence::On,
+                    Some(false) => PowerEvidence::Off,
+                    None => PowerEvidence::Unknown,
+                }
+            }
             _ => PowerEvidence::Unknown,
         }
     }
@@ -661,6 +678,7 @@ impl RadioManager {
             return Err(unknown(radio));
         }
         match &d.power {
+            PowerSource::AlwaysOn if self.cat(radio).is_some() => Ok(PowerSource::AlwaysOn),
             PowerSource::AlwaysOn => Err(StationError::new(
                 StationErrorKind::Refused,
                 format!("{} has no power source, so no power button", radio.0),
@@ -669,12 +687,35 @@ impl RadioManager {
         }
     }
 
+    // [@ANCHOR: radioctl_station_manager_cat]
+    /// The CAT switch of a radio, when its link has one and the radio's rig can be switched.
+    fn cat(&self, radio: &DeviceId) -> Option<&dyn CatPower> {
+        self.link.cat_power().filter(|c| c.can_set_power(radio))
+    }
+
+    // [@ANCHOR: radioctl_station_manager_set_cat_on]
+    /// Records what a CAT command left the radio as.
+    fn set_cat_on(&self, radio: &DeviceId, on: bool) {
+        if let Some(e) = lock(&self.inner).get_mut(radio) {
+            e.cat_on = Some(on);
+        }
+    }
+
     // [@ANCHOR: radioctl_station_manager_press_on]
     /// The on half of the button: power on through the station (interlocks and dependencies), then
     /// reconnect with backoff until Ready, Unreachable or Off, bounded by the boot time.
     async fn press_on(&self, radio: &DeviceId, source: &PowerSource) -> Result<(), StationError> {
         self.step_state(radio, |l, now| l.power_on_commanded(now));
-        let started = self.station.power_on(radio).await;
+        let started = match (source, self.cat(radio)) {
+            (PowerSource::AlwaysOn, Some(cat)) => {
+                let started = self.station.power_on_cat(radio, cat).await;
+                if started.is_ok() {
+                    self.set_cat_on(radio, true);
+                }
+                started
+            }
+            _ => self.station.power_on(radio).await,
+        };
         if let Err(e) = started {
             let ev = self.gather(radio).await;
             let now = self.now();
@@ -749,7 +790,14 @@ impl RadioManager {
         }
         let mut powered_off = Vec::new();
         if matches!(button, Button::Off | Button::Reboot) {
-            powered_off = self.station.power_off(radio).await?;
+            powered_off = match (&source, self.cat(radio)) {
+                (PowerSource::AlwaysOn, Some(cat)) => {
+                    let done = self.station.power_off_cat(radio, cat).await?;
+                    self.set_cat_on(radio, false);
+                    done
+                }
+                _ => self.station.power_off(radio).await?,
+            };
             for d in &powered_off {
                 if d == radio {
                     self.step_state(radio, |l, now| l.power_off_commanded(now));

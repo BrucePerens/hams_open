@@ -6,6 +6,7 @@ mod common;
 mod testdir;
 
 mod arbitration;
+mod cat_power;
 mod drt1;
 mod help;
 mod hostile;

@@ -204,13 +204,13 @@ Appendix [C](C-radioctld-command-reference.md) lists every command. In short:
   `RPRT 0`; a failure answers `RPRT <negative code>`. Extended format adds a header, labelled values and
   the `RPRT` line.
 - **Served:** `f F m M v V t T s S i I x X j J z Z l L u U b`, `1` and `\dump_caps`, `\dump_state`,
-  `\chk_vfo`, `\get_powerstat`, `\get_info`, `\get_lock_mode`, `\get_vfo_info`, `\get_vfo_list`,
+  `\chk_vfo`, `\get_powerstat`, `\set_powerstat` (CAT power on a rig with the `power-control` capability, else `RPRT -11`), `\get_info`, `\get_lock_mode`, `\get_vfo_info`, `\get_vfo_list`,
   `\get_split_freq_mode`, `\set_split_freq_mode`, `\get_active_tx_freq` (radioctld's own), `q`.
 - **Known to Hamlib, not implemented** (`RPRT -4`): memories, channels, scan, CTCSS and DCS, repeater
   shift and offset, antenna, tuning step, parameters, DTMF, `vfo_op`, `reset` and the like. Unknown words
   are `RPRT -1`. What the rig cannot do is `RPRT -11`.
-- **Never served** (`RPRT -11`): the raw `send_cmd` (`w`) and power control (`\set_powerstat`). There
-  is no way to send a client's bytes to the radio.
+- **Never served** (`RPRT -11`): the raw `send_cmd` (`w`). There is no way to send a client's bytes to
+  the radio. `\set_powerstat` is `RPRT -11` only on a rig without CAT power.
 - **Strict arguments.** A missing, surplus or malformed argument is `RPRT -1`; the parser never waits for
   another line. Hamlib's `rigctld` waits.
 
