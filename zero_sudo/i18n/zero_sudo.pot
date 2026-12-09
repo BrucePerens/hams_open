@@ -1,0 +1,571 @@
+# Translation of Odoo Server.
+# This file contains the translation of the following modules:
+# 	* zero_sudo
+#
+msgid ""
+msgstr ""
+"Project-Id-Version: Odoo Server 19.0-20261208\n"
+"Report-Msgid-Bugs-To: \n"
+"POT-Creation-Date: 2026-12-09 12:51+0000\n"
+"PO-Revision-Date: 2026-12-09 12:51+0000\n"
+"Last-Translator: \n"
+"Language-Team: \n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: \n"
+"Plural-Forms: \n"
+
+#. module: zero_sudo
+#. odoo-python
+#: code:addons/zero_sudo/models/security_utils.py:0
+msgid ""
+"%(caller)s must declare '%(dep)s' in its own __manifest__.py 'depends_cycle'"
+" list before resolving it as a soft dependency."
+msgstr ""
+
+#. module: zero_sudo
+#. odoo-python
+#: code:addons/zero_sudo/models/core_secrets.py:0
+msgid ""
+"%(key)s is served from the secret store on this host (%(flag)s). Put the new"
+" value in the secret store first; see "
+"docs/runbooks/CORE_SECRETS_FROM_STORE.md."
+msgstr ""
+
+#. module: zero_sudo
+#. odoo-python
+#: code:addons/zero_sudo/models/module_secrets.py:0
+msgid ""
+"%(key)s is served from the secret store on this host (%(flag)s). Put the new"
+" value in the secret store first; see "
+"zero_sudo/docs/stories/secret_store_tier_a.md."
+msgstr ""
+
+#. module: zero_sudo
+#. odoo-python
+#: code:addons/zero_sudo/models/module_secrets.py:0
+msgid ""
+"%(key)s: the database value differs from the secret store; nothing was "
+"cleared. Put the current value in the store first."
+msgstr ""
+
+#. module: zero_sudo
+#. odoo-python
+#: code:addons/zero_sudo/tests/test_json_rpc_client.py:0
+msgid "Access Denied Error"
+msgstr ""
+
+#. module: zero_sudo
+#: model:ir.model,name:zero_sudo.model_res_groups
+msgid "Access Groups"
+msgstr ""
+
+#. module: zero_sudo
+#: model:ir.model.fields,field_description:zero_sudo.field_zero_sudo_noisy_table__active
+msgid "Active"
+msgstr ""
+
+#. module: zero_sudo
+#: model_terms:ir.actions.act_window,help:zero_sudo.action_noisy_table
+msgid "Add a new noisy table"
+msgstr ""
+
+#. module: zero_sudo
+#: model_terms:ir.ui.view,arch_db:zero_sudo.view_noisy_table_form
+msgid "Archived"
+msgstr ""
+
+#. module: zero_sudo
+#: model_terms:ir.ui.view,arch_db:zero_sudo.view_zero_sudo_security_log_form
+#: model_terms:ir.ui.view,arch_db:zero_sudo.view_zero_sudo_security_log_list
+msgid "Attempt Date"
+msgstr ""
+
+#. module: zero_sudo
+#: model_terms:ir.actions.act_window,help:zero_sudo.action_zero_sudo_security_log
+msgid "Blocked login attempts by Service Accounts will appear here."
+msgstr ""
+
+#. module: zero_sudo
+#: model:res.groups,name:zero_sudo.group_account_lockout_service
+msgid "Central Account Lockout Service Group"
+msgstr ""
+
+#. module: zero_sudo
+#: model:res.groups,name:zero_sudo.group_config_service
+msgid "Central Configuration Service Group"
+msgstr ""
+
+#. module: zero_sudo
+#: model:res.groups,name:zero_sudo.group_gdpr_service
+msgid "Central GDPR Erasure Service Group"
+msgstr ""
+
+#. module: zero_sudo
+#: model:res.groups,name:zero_sudo.group_mail_service
+msgid "Central Mail Service Group"
+msgstr ""
+
+#. module: zero_sudo
+#: model:ir.model,name:zero_sudo.model_zero_sudo_security_utils
+msgid "Centralized Security and Privilege Utilities"
+msgstr ""
+
+#. module: zero_sudo
+#. odoo-python
+#: code:addons/zero_sudo/models/security_utils.py:0
+msgid ""
+"Could not determine the calling module for _resolve_dependency_cycle('%s'); "
+"refusing to proceed without verifying its 'depends_cycle' declaration."
+msgstr ""
+
+#. module: zero_sudo
+#: model:ir.model.fields,field_description:zero_sudo.field_zero_sudo_security_log__create_date
+msgid "Create Date"
+msgstr ""
+
+#. module: zero_sudo
+#: model:ir.model.fields,field_description:zero_sudo.field_zero_sudo_kv__create_uid
+#: model:ir.model.fields,field_description:zero_sudo.field_zero_sudo_noisy_table__create_uid
+#: model:ir.model.fields,field_description:zero_sudo.field_zero_sudo_security_log__create_uid
+msgid "Created by"
+msgstr ""
+
+#. module: zero_sudo
+#: model:ir.model.fields,field_description:zero_sudo.field_zero_sudo_kv__create_date
+#: model:ir.model.fields,field_description:zero_sudo.field_zero_sudo_noisy_table__create_date
+msgid "Created on"
+msgstr ""
+
+#. module: zero_sudo
+#: model:ir.model,name:zero_sudo.model_zero_sudo_daemon_utils
+msgid "Daemon Management Utilities"
+msgstr ""
+
+#. module: zero_sudo
+#. odoo-python
+#: code:addons/zero_sudo/models/daemon_utils.py:0
+msgid "Daemon health check failed for %s after %s seconds."
+msgstr ""
+
+#. module: zero_sudo
+#. odoo-python
+#: code:addons/zero_sudo/tests/real_transaction.py:0
+msgid ""
+"Database pollution detected! Auto-cleanup failed or raw SQL was used. Leaked"
+" records: %s"
+msgstr ""
+
+#. module: zero_sudo
+#. odoo-javascript
+#: code:addons/zero_sudo/static/src/components/security_dashboard/security_dashboard.xml:0
+msgid "Date"
+msgstr ""
+
+#. module: zero_sudo
+#: model:ir.model.fields,field_description:zero_sudo.field_ir_config_parameter__display_name
+#: model:ir.model.fields,field_description:zero_sudo.field_ir_http__display_name
+#: model:ir.model.fields,field_description:zero_sudo.field_ir_mail_server__display_name
+#: model:ir.model.fields,field_description:zero_sudo.field_ir_module_module__display_name
+#: model:ir.model.fields,field_description:zero_sudo.field_res_groups__display_name
+#: model:ir.model.fields,field_description:zero_sudo.field_res_users__display_name
+#: model:ir.model.fields,field_description:zero_sudo.field_zero_sudo_daemon_utils__display_name
+#: model:ir.model.fields,field_description:zero_sudo.field_zero_sudo_kv__display_name
+#: model:ir.model.fields,field_description:zero_sudo.field_zero_sudo_noisy_table__display_name
+#: model:ir.model.fields,field_description:zero_sudo.field_zero_sudo_security_log__display_name
+#: model:ir.model.fields,field_description:zero_sudo.field_zero_sudo_security_utils__display_name
+#: model:ir.model.fields,field_description:zero_sudo.field_zero_sudo_service_check_dirty__display_name
+msgid "Display Name"
+msgstr ""
+
+#. module: zero_sudo
+#: model:ir.model.fields,help:zero_sudo.field_res_users__is_service_account
+msgid ""
+"Flags this user as an internal service account. Prevents interactive web "
+"logins."
+msgstr ""
+
+#. module: zero_sudo
+#: model:ir.model.fields.selection,name:zero_sudo.selection__zero_sudo_security_log__reason__privilege_escalation_trip
+msgid "God-Mode Security Block Tripped"
+msgstr ""
+
+#. module: zero_sudo
+#: model:ir.model,name:zero_sudo.model_ir_http
+msgid "HTTP Routing"
+msgstr ""
+
+#. module: zero_sudo
+#. odoo-python
+#: code:addons/zero_sudo/models/daemon_utils.py:0
+msgid "Health check URL must use http or https, got: %s"
+msgstr ""
+
+#. module: zero_sudo
+#. odoo-javascript
+#: code:addons/zero_sudo/static/src/components/security_dashboard/security_dashboard.xml:0
+msgid "Help"
+msgstr ""
+
+#. module: zero_sudo
+#: model_terms:ir.ui.view,arch_db:zero_sudo.view_users_search_zero_sudo
+msgid "Human Users"
+msgstr ""
+
+#. module: zero_sudo
+#: model:ir.model.fields,field_description:zero_sudo.field_ir_config_parameter__id
+#: model:ir.model.fields,field_description:zero_sudo.field_ir_http__id
+#: model:ir.model.fields,field_description:zero_sudo.field_ir_mail_server__id
+#: model:ir.model.fields,field_description:zero_sudo.field_ir_module_module__id
+#: model:ir.model.fields,field_description:zero_sudo.field_res_groups__id
+#: model:ir.model.fields,field_description:zero_sudo.field_res_users__id
+#: model:ir.model.fields,field_description:zero_sudo.field_zero_sudo_daemon_utils__id
+#: model:ir.model.fields,field_description:zero_sudo.field_zero_sudo_kv__id
+#: model:ir.model.fields,field_description:zero_sudo.field_zero_sudo_noisy_table__id
+#: model:ir.model.fields,field_description:zero_sudo.field_zero_sudo_security_log__id
+#: model:ir.model.fields,field_description:zero_sudo.field_zero_sudo_security_utils__id
+#: model:ir.model.fields,field_description:zero_sudo.field_zero_sudo_service_check_dirty__id
+msgid "ID"
+msgstr ""
+
+#. module: zero_sudo
+#. odoo-javascript
+#: code:addons/zero_sudo/static/src/components/security_dashboard/security_dashboard.xml:0
+#: model:ir.model.fields,field_description:zero_sudo.field_zero_sudo_security_log__ip_address
+msgid "IP Address"
+msgstr ""
+
+#. module: zero_sudo
+#: model:ir.model.fields,help:zero_sudo.field_zero_sudo_noisy_table__active
+msgid "If unchecked, it will allow leak detection for this table."
+msgstr ""
+
+#. module: zero_sudo
+#. odoo-python
+#: code:addons/zero_sudo/models/ir_http.py:0
+msgid "Interactive Web UI access is denied for service accounts."
+msgstr ""
+
+#. module: zero_sudo
+#. odoo-python
+#: code:addons/zero_sudo/models/security_utils.py:0
+msgid "Invalid XML ID format: %s. Expected 'module.name'."
+msgstr ""
+
+#. module: zero_sudo
+#: model:ir.model.fields,field_description:zero_sudo.field_res_users__is_service_account
+msgid "Is Service Account"
+msgstr ""
+
+#. module: zero_sudo
+#: model:ir.model.fields,field_description:zero_sudo.field_zero_sudo_kv__key
+msgid "Key"
+msgstr ""
+
+#. module: zero_sudo
+#: model:ir.model.fields,field_description:zero_sudo.field_zero_sudo_kv__write_uid
+#: model:ir.model.fields,field_description:zero_sudo.field_zero_sudo_noisy_table__write_uid
+#: model:ir.model.fields,field_description:zero_sudo.field_zero_sudo_security_log__write_uid
+msgid "Last Updated by"
+msgstr ""
+
+#. module: zero_sudo
+#: model:ir.model.fields,field_description:zero_sudo.field_zero_sudo_kv__write_date
+#: model:ir.model.fields,field_description:zero_sudo.field_zero_sudo_noisy_table__write_date
+#: model:ir.model.fields,field_description:zero_sudo.field_zero_sudo_security_log__write_date
+msgid "Last Updated on"
+msgstr ""
+
+#. module: zero_sudo
+#. odoo-python
+#: code:addons/zero_sudo/models/module_secrets.py:0
+msgid "List a group in %(flag)s before clearing the database copies."
+msgstr ""
+
+#. module: zero_sudo
+#. odoo-python
+#: code:addons/zero_sudo/models/mail_server_secrets.py:0
+msgid "List the group mail in hams_module_secrets_from_store first."
+msgstr ""
+
+#. module: zero_sudo
+#. odoo-javascript
+#: code:addons/zero_sudo/static/src/components/security_dashboard/security_dashboard.xml:0
+msgid "Login"
+msgstr ""
+
+#. module: zero_sudo
+#: model:ir.model.fields,field_description:zero_sudo.field_zero_sudo_security_log__login
+msgid "Login Used"
+msgstr ""
+
+#. module: zero_sudo
+#: model:ir.model,name:zero_sudo.model_ir_mail_server
+msgid "Mail Server"
+msgstr ""
+
+#. module: zero_sudo
+#: model:ir.model,name:zero_sudo.model_zero_sudo_service_check_dirty
+msgid "Marks the service-account check memo dirty on writes"
+msgstr ""
+
+#. module: zero_sudo
+#. odoo-python
+#: code:addons/zero_sudo/models/security_utils.py:0
+msgid ""
+"Missing dependency: '%s'. Please install via OS package manager (e.g., 'apt-"
+"get install %s')."
+msgstr ""
+
+#. module: zero_sudo
+#: model:ir.model.fields.selection,name:zero_sudo.selection__zero_sudo_security_log__reason__cache_invalidation
+msgid "Model Cache Invalidation"
+msgstr ""
+
+#. module: zero_sudo
+#: model:ir.model,name:zero_sudo.model_ir_module_module
+msgid "Module"
+msgstr ""
+
+#. module: zero_sudo
+#: model:ir.model.fields,field_description:zero_sudo.field_zero_sudo_daemon_utils__name
+#: model:ir.model.fields,field_description:zero_sudo.field_zero_sudo_kv__name
+#: model:ir.model.fields,field_description:zero_sudo.field_zero_sudo_security_log__name
+#: model:ir.model.fields,field_description:zero_sudo.field_zero_sudo_security_utils__name
+msgid "Name"
+msgstr ""
+
+#. module: zero_sudo
+#: model:ir.model.fields,help:zero_sudo.field_zero_sudo_noisy_table__name
+msgid "Name of the PostgreSQL table to ignore in leak detection."
+msgstr ""
+
+#. module: zero_sudo
+#. odoo-javascript
+#: code:addons/zero_sudo/static/src/components/security_dashboard/security_dashboard.xml:0
+#: model_terms:ir.actions.act_window,help:zero_sudo.action_zero_sudo_security_log
+msgid "No security logs found."
+msgstr ""
+
+#. module: zero_sudo
+#: model:ir.model,name:zero_sudo.model_zero_sudo_noisy_table
+#: model_terms:ir.ui.view,arch_db:zero_sudo.view_noisy_table_form
+msgid "Noisy Table"
+msgstr ""
+
+#. module: zero_sudo
+#: model:ir.actions.act_window,name:zero_sudo.action_noisy_table
+#: model:ir.ui.menu,name:zero_sudo.menu_noisy_table
+#: model_terms:ir.ui.view,arch_db:zero_sudo.view_noisy_table_list
+msgid "Noisy Tables"
+msgstr ""
+
+#. module: zero_sudo
+#: model_terms:ir.actions.act_window,help:zero_sudo.action_noisy_table
+msgid ""
+"Noisy tables are ignored by the Real Transaction Testing Facility leak "
+"detector."
+msgstr ""
+
+#. module: zero_sudo
+#: model:res.groups,name:zero_sudo.group_odoo_facility_service
+msgid "Odoo Facility Service Group"
+msgstr ""
+
+#. module: zero_sudo
+#. odoo-javascript
+#: code:addons/zero_sudo/static/src/components/security_dashboard/security_dashboard.xml:0
+#: model:ir.model.fields,field_description:zero_sudo.field_zero_sudo_security_log__reason
+msgid "Reason"
+msgstr ""
+
+#. module: zero_sudo
+#. odoo-python
+#: code:addons/zero_sudo/models/mail_server_secrets.py:0
+msgid ""
+"SMTP passwords are served from the secret store on this host "
+"(hams_module_secrets_from_store). Put it in the store first, name "
+"mail.smtp_pass.<server id>."
+msgstr ""
+
+#. module: zero_sudo
+#. odoo-python
+#: code:addons/zero_sudo/models/security_utils.py:0
+msgid ""
+"Security Alert: Parameter '%s' is not in the Zero-Sudo READ whitelist. You "
+"must explicitly register it in zero_sudo/models/security_utils.py."
+msgstr ""
+
+#. module: zero_sudo
+#. odoo-python
+#: code:addons/zero_sudo/models/security_utils.py:0
+msgid ""
+"Security Alert: Parameter '%s' is not in the Zero-Sudo WRITE whitelist. You "
+"must explicitly register it in zero_sudo/models/security_utils.py."
+msgstr ""
+
+#. module: zero_sudo
+#. odoo-python
+#: code:addons/zero_sudo/models/security_utils.py:0
+msgid ""
+"Security Alert: Parameter '%s' matches restricted cryptographic patterns and"
+" cannot be extracted via Zero-Sudo."
+msgstr ""
+
+#. module: zero_sudo
+#. odoo-python
+#: code:addons/zero_sudo/models/security_utils.py:0
+msgid ""
+"Security Alert: You do not have permission to invalidate the cache for model"
+" '%s'."
+msgstr ""
+
+#. module: zero_sudo
+#: model:ir.actions.act_window,name:zero_sudo.action_zero_sudo_security_log
+#: model:ir.ui.menu,name:zero_sudo.menu_zero_sudo_security_log
+msgid "Security Audit Logs"
+msgstr ""
+
+#. module: zero_sudo
+#. odoo-javascript
+#: code:addons/zero_sudo/static/src/components/security_dashboard/security_dashboard.xml:0
+msgid "Security Dashboard"
+msgstr ""
+
+#. module: zero_sudo
+#: model_terms:ir.ui.view,arch_db:zero_sudo.view_zero_sudo_security_log_form
+msgid "Security Log"
+msgstr ""
+
+#. module: zero_sudo
+#: model_terms:ir.ui.view,arch_db:zero_sudo.view_zero_sudo_security_log_list
+msgid "Security Logs"
+msgstr ""
+
+#. module: zero_sudo
+#: model:ir.model.fields.selection,name:zero_sudo.selection__zero_sudo_security_log__reason__service_account_blocked
+msgid "Service Account Web Login Attempt"
+msgstr ""
+
+#. module: zero_sudo
+#: model_terms:ir.ui.view,arch_db:zero_sudo.view_users_search_zero_sudo
+msgid "Service Accounts"
+msgstr ""
+
+#. module: zero_sudo
+#. odoo-python
+#: code:addons/zero_sudo/models/security_utils.py:0
+msgid ""
+"Service account '%(login)s' can only see %(scoped)d of %(real)d matching "
+"%(model)s record(s) for this erasure (missing ids: %(missing)s). This "
+"usually means the account's own groups incidentally match an unrelated "
+"restrictive ir.rule on this model -- check every ir.rule scoped to any of "
+"its groups, not just ones written specifically for it."
+msgstr ""
+
+#. module: zero_sudo
+#. odoo-python
+#: code:addons/zero_sudo/models/security_utils.py:0
+msgid "Service account resolution failed for '%s': %s"
+msgstr ""
+
+#. module: zero_sudo
+#. odoo-python
+#: code:addons/zero_sudo/tests/test_tdd_fixes.py:0
+msgid "Simulated Access Error"
+msgstr ""
+
+#. module: zero_sudo
+#: model:ir.model,name:zero_sudo.model_ir_config_parameter
+msgid "System Parameter"
+msgstr ""
+
+#. module: zero_sudo
+#: model:ir.model.fields,field_description:zero_sudo.field_zero_sudo_noisy_table__name
+msgid "Table Name"
+msgstr ""
+
+#. module: zero_sudo
+#. odoo-javascript
+#: code:addons/zero_sudo/static/src/components/security_dashboard/security_dashboard.xml:0
+#: model:ir.model.fields,field_description:zero_sudo.field_zero_sudo_security_log__user_id
+msgid "Target User"
+msgstr ""
+
+#. module: zero_sudo
+#: model:ir.model.constraint,message:zero_sudo.constraint_zero_sudo_kv_key_uniq
+msgid "The key must be mathematically unique."
+msgstr ""
+
+#. module: zero_sudo
+#. odoo-javascript
+#: code:addons/zero_sudo/static/src/components/security_dashboard/security_dashboard.xml:0
+msgid "The security logs could not be loaded. Reload the page to try again."
+msgstr ""
+
+#. module: zero_sudo
+#: model:ir.model.constraint,message:zero_sudo.constraint_zero_sudo_noisy_table_name_uniq
+msgid "The table name must be unique!"
+msgstr ""
+
+#. module: zero_sudo
+#. odoo-python
+#: code:addons/zero_sudo/models/security_utils.py:0
+msgid "This feature requires the '%s' module, which is not installed."
+msgstr ""
+
+#. module: zero_sudo
+#. odoo-python
+#: code:addons/zero_sudo/models/core_secrets.py:0
+msgid "Turn %(flag)s on before clearing the database copies."
+msgstr ""
+
+#. module: zero_sudo
+#: model:ir.model.fields.selection,name:zero_sudo.selection__zero_sudo_security_log__reason__param_access_denied
+msgid "Unauthorized System Parameter Access"
+msgstr ""
+
+#. module: zero_sudo
+#: model:ir.model.fields.selection,name:zero_sudo.selection__zero_sudo_security_log__reason__param_write_denied
+msgid "Unauthorized System Parameter Write"
+msgstr ""
+
+#. module: zero_sudo
+#: model:ir.model,name:zero_sudo.model_res_users
+msgid "User"
+msgstr ""
+
+#. module: zero_sudo
+#: model:ir.model.fields,field_description:zero_sudo.field_zero_sudo_security_log__user_agent
+msgid "User Agent"
+msgstr ""
+
+#. module: zero_sudo
+#: model:ir.model.fields,field_description:zero_sudo.field_zero_sudo_kv__value
+msgid "Value"
+msgstr ""
+
+#. module: zero_sudo
+#: model:res.groups.privilege,name:zero_sudo.privilege_zero_sudo
+msgid "Zero Sudo Services"
+msgstr ""
+
+#. module: zero_sudo
+#: model:ir.model,name:zero_sudo.model_zero_sudo_kv
+msgid "Zero-Sudo Key-Value Store"
+msgstr ""
+
+#. module: zero_sudo
+#: model:ir.ui.menu,name:zero_sudo.menu_zero_sudo_root
+msgid "Zero-Sudo Security"
+msgstr ""
+
+#. module: zero_sudo
+#: model:ir.model,name:zero_sudo.model_zero_sudo_security_log
+msgid "Zero-Sudo Security Audit Log"
+msgstr ""
+
+#. module: zero_sudo
+#: model:ir.actions.server,name:zero_sudo.zero_sudo_procedures
+msgid "Zero-Sudo: Install Postgres Procedures"
+msgstr ""

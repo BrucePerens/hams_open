@@ -1,0 +1,129 @@
+# Translation of Odoo Server.
+# This file contains the translation of the following modules:
+# 	* advertising
+#
+msgid ""
+msgstr ""
+"Project-Id-Version: Odoo Server 19.0-20261208\n"
+"Report-Msgid-Bugs-To: \n"
+"POT-Creation-Date: 2026-12-09 12:50+0000\n"
+"PO-Revision-Date: 2026-12-09 12:50+0000\n"
+"Last-Translator: \n"
+"Language-Team: \n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: \n"
+"Plural-Forms: \n"
+
+#. module: advertising
+#: model:ir.model.fields,field_description:advertising.field_res_config_settings__google_adsense_footer_slot_id
+#: model:ir.model.fields,field_description:advertising.field_website__google_adsense_footer_slot_id
+msgid "AdSense Footer Ad Slot ID"
+msgstr ""
+
+#. module: advertising
+#: model:ir.model.fields,field_description:advertising.field_res_config_settings__google_adsense_client_id
+#: model:ir.model.fields,field_description:advertising.field_website__google_adsense_client_id
+msgid "AdSense Publisher ID"
+msgstr ""
+
+#. module: advertising
+#: model:ir.model.fields,field_description:advertising.field_res_config_settings__google_adsense_sidebar_slot_id
+#: model:ir.model.fields,field_description:advertising.field_website__google_adsense_sidebar_slot_id
+msgid "AdSense Sidebar Ad Slot ID"
+msgstr ""
+
+#. module: advertising
+#: model_terms:ir.ui.view,arch_db:advertising.res_config_settings_view_form
+msgid "Advertising"
+msgstr ""
+
+#. module: advertising
+#: model:ir.model,name:advertising.model_res_config_settings
+msgid "Config Settings"
+msgstr ""
+
+#. module: advertising
+#: model:ir.model.fields,field_description:advertising.field_res_config_settings__display_name
+#: model:ir.model.fields,field_description:advertising.field_website__display_name
+msgid "Display Name"
+msgstr ""
+
+#. module: advertising
+#: model_terms:ir.ui.view,arch_db:advertising.res_config_settings_view_form
+msgid "Footer Ad Slot ID"
+msgstr ""
+
+#. module: advertising
+#: model_terms:ir.ui.view,arch_db:advertising.res_config_settings_view_form
+msgid "Google AdSense"
+msgstr ""
+
+#. module: advertising
+#: model:ir.model.fields,help:advertising.field_res_config_settings__google_adsense_client_id
+#: model:ir.model.fields,help:advertising.field_website__google_adsense_client_id
+msgid ""
+"Google AdSense publisher ID (e.g. ca-pub-XXXXXXXXXXXXXXXX). Leave empty to "
+"serve no ads at all -- this is the default, and nothing in the site layout "
+"renders any ad-related markup or script until this is set."
+msgstr ""
+
+#. module: advertising
+#: model:ir.model.fields,field_description:advertising.field_res_config_settings__id
+#: model:ir.model.fields,field_description:advertising.field_website__id
+msgid "ID"
+msgstr ""
+
+#. module: advertising
+#: model_terms:ir.ui.view,arch_db:advertising.res_config_settings_view_form
+msgid ""
+"Off by default -- set both fields to serve the single footer banner. Ad "
+"personalization is gated on the cookies bar's consent choice."
+msgstr ""
+
+#. module: advertising
+#: model_terms:ir.ui.view,arch_db:advertising.res_config_settings_view_form
+msgid "Publisher ID"
+msgstr ""
+
+#. module: advertising
+#: model_terms:ir.ui.view,arch_db:advertising.res_config_settings_view_form
+msgid "Sidebar Ad Slot ID"
+msgstr ""
+
+#. module: advertising
+#: model:ir.model.fields,help:advertising.field_res_config_settings__google_adsense_sidebar_slot_id
+#: model:ir.model.fields,help:advertising.field_website__google_adsense_sidebar_slot_id
+msgid ""
+"The AdSense ad-unit slot ID for a fixed-position sidebar placement, per "
+"Bruce's own 2026-09-01 direction ('a sidebar and footer per page'). Renders "
+"as a fixed skyscraper unit on the page's right edge on wide viewports only "
+"(hidden below the Bootstrap xl breakpoint, so it never competes with content"
+" on narrow screens). Both this and the Publisher ID above must be set for "
+"the sidebar ad to render -- setting only one renders nothing."
+msgstr ""
+
+#. module: advertising
+#: model:ir.model.fields,help:advertising.field_res_config_settings__google_adsense_footer_slot_id
+#: model:ir.model.fields,help:advertising.field_website__google_adsense_footer_slot_id
+msgid ""
+"The AdSense ad-unit slot ID for the single footer banner placement "
+"(docs/proposals/ADVERTISING.md's recommended minimal starting point). Both "
+"this and the Publisher ID above must be set for the footer ad to render -- "
+"setting only one renders nothing."
+msgstr ""
+
+#. module: advertising
+#: model:ir.model,name:advertising.model_website
+msgid "Website"
+msgstr ""
+
+#. module: advertising
+#: model_terms:ir.ui.view,arch_db:advertising.res_config_settings_view_form
+msgid "XXXXXXXXXX"
+msgstr ""
+
+#. module: advertising
+#: model_terms:ir.ui.view,arch_db:advertising.res_config_settings_view_form
+msgid "ca-pub-XXXXXXXXXXXXXXXX"
+msgstr ""

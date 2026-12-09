@@ -1,0 +1,979 @@
+# Translation of Odoo Server.
+# This file contains the translation of the following modules:
+# 	* backup_management
+#
+msgid ""
+msgstr ""
+"Project-Id-Version: Odoo Server 19.0-20261208\n"
+"Report-Msgid-Bugs-To: \n"
+"POT-Creation-Date: 2026-12-09 12:51+0000\n"
+"PO-Revision-Date: 2026-12-09 12:51+0000\n"
+"Last-Translator: \n"
+"Language-Team: \n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: \n"
+"Plural-Forms: \n"
+
+#. module: backup_management
+#: model:ir.model.fields,help:backup_management.field_backup_config__pgbackrest_repo
+msgid ""
+"0 (default): the daemon describes repository 1 from the storage fields "
+"above. A number N from 1 up: use repositoryN as defined in "
+"/etc/pgbackrest/pgbackrest.conf on the database host (backups and snapshot "
+"listings run with --repo=N). Use this for an encrypted repository, whose "
+"passphrase belongs only in that file and is never stored in Odoo. Required "
+"by pgBackRest for backups when more than one repository is configured."
+msgstr ""
+
+#. module: backup_management
+#: model_terms:ir.ui.view,arch_db:backup_management.view_backup_restore_wizard_form
+msgid ""
+"<strong>Restoring a pgBackRest snapshot through this wizard is not yet\n"
+"                    safe</strong> -- the restore path is never routed through the privileged\n"
+"                    sidecar that can actually write PostgreSQL's real data directory, and has no\n"
+"                    forced-safe restore destination of its own. Clicking \"Restore\" will refuse\n"
+"                    rather than attempt it. Consult your own deployment's disaster-recovery\n"
+"                    runbook for the verified manual restore procedure."
+msgstr ""
+
+#. module: backup_management
+#: model_terms:ir.ui.view,arch_db:backup_management.view_backup_snapshot_form
+msgid ""
+"<strong>Warning:</strong> Restoration is a destructive process. Execute the "
+"command below in your server terminal."
+msgstr ""
+
+#. module: backup_management
+#. odoo-python
+#: code:addons/backup_management/models/backup_job.py:0
+msgid "A worker may report a job as processing, done or failed, not %s."
+msgstr ""
+
+#. module: backup_management
+#: model:ir.model.fields.selection,name:backup_management.selection__backup_config__storage_type__s3
+msgid "AWS S3"
+msgstr ""
+
+#. module: backup_management
+#: model:ir.model.fields,help:backup_management.field_backup_config__restore_drill_script
+msgid ""
+"Absolute path to a shell script that performs a test restore and data "
+"validation."
+msgstr ""
+
+#. module: backup_management
+#: model:ir.model.fields,field_description:backup_management.field_backup_config__access_key
+msgid "Access Key"
+msgstr ""
+
+#. module: backup_management
+#. odoo-python
+#: code:addons/backup_management/models/utils.py:0
+msgid ""
+"Access denied: Unable to securely resolve the path (possible symlink loop)."
+msgstr ""
+
+#. module: backup_management
+#. odoo-python
+#: code:addons/backup_management/models/utils.py:0
+msgid ""
+"Access to the path %s is prohibited. Must be within allowed backup "
+"directories."
+msgstr ""
+
+#. module: backup_management
+#: model:ir.model.fields,field_description:backup_management.field_backup_job__action
+msgid "Action"
+msgstr ""
+
+#. module: backup_management
+#: model:ir.model.fields,field_description:backup_management.field_backup_config__message_needaction
+msgid "Action Needed"
+msgstr ""
+
+#. module: backup_management
+#: model:ir.ui.menu,name:backup_management.menu_backup_job
+msgid "Active Jobs"
+msgstr ""
+
+#. module: backup_management
+#: model_terms:ir.ui.view,arch_db:backup_management.view_backup_config_form
+msgid "Apply Policies"
+msgstr ""
+
+#. module: backup_management
+#: model:ir.model,name:backup_management.model_backup_job
+msgid "Asynchronous Backup Job"
+msgstr ""
+
+#. module: backup_management
+#: model:ir.model.fields,field_description:backup_management.field_backup_config__message_attachment_count
+msgid "Attachment Count"
+msgstr ""
+
+#. module: backup_management
+#: model_terms:ir.ui.view,arch_db:backup_management.view_backup_config_form
+msgid "Automated Drills"
+msgstr ""
+
+#. module: backup_management
+#: model:ir.model.fields,field_description:backup_management.field_backup_config__restore_drill_script
+msgid "Automated Restore Drill Script"
+msgstr ""
+
+#. module: backup_management
+#: model:ir.model.fields.selection,name:backup_management.selection__backup_config__storage_type__b2
+msgid "Backblaze B2"
+msgstr ""
+
+#. module: backup_management
+#. odoo-javascript
+#: code:addons/backup_management/static/src/components/board/board.xml:0
+msgid "Backup"
+msgstr ""
+
+#. module: backup_management
+#. odoo-javascript
+#: code:addons/backup_management/static/src/components/board/board.xml:0
+msgid "Backup & Disaster Recovery"
+msgstr ""
+
+#. module: backup_management
+#: model:res.groups,name:backup_management.group_backup_admin
+msgid "Backup Administrator"
+msgstr ""
+
+#. module: backup_management
+#: model:ir.model,name:backup_management.model_backup_config
+#: model_terms:ir.ui.view,arch_db:backup_management.view_backup_config_form
+msgid "Backup Configuration"
+msgstr ""
+
+#. module: backup_management
+#: model:ir.actions.act_window,name:backup_management.action_backup_config
+#: model_terms:ir.ui.view,arch_db:backup_management.view_backup_config_list
+msgid "Backup Configurations"
+msgstr ""
+
+#. module: backup_management
+#: model:ir.actions.client,name:backup_management.action_backup_board_client
+#: model:ir.ui.menu,name:backup_management.menu_backup_board
+msgid "Backup Dashboard"
+msgstr ""
+
+#. module: backup_management
+#: model:ir.model.fields,field_description:backup_management.field_backup_restore_wizard__engine
+msgid "Backup Engine"
+msgstr ""
+
+#. module: backup_management
+#: model_terms:ir.ui.view,arch_db:backup_management.view_backup_job_form
+msgid "Backup Job"
+msgstr ""
+
+#. module: backup_management
+#: model:ir.actions.server,name:backup_management.ir_cron_auto_refresh_backup_jobs_ir_actions_server
+msgid "Backup Job Auto-Refresh"
+msgstr ""
+
+#. module: backup_management
+#: model_terms:ir.ui.view,arch_db:backup_management.view_backup_job_list
+msgid "Backup Jobs"
+msgstr ""
+
+#. module: backup_management
+#: model:ir.actions.act_window,name:backup_management.action_backup_job
+msgid "Backup Jobs (Active)"
+msgstr ""
+
+#. module: backup_management
+#: model:res.groups.privilege,name:backup_management.privilege_backup_management
+msgid "Backup Management"
+msgstr ""
+
+#. module: backup_management
+#: model:ir.actions.server,name:backup_management.cron_trigger_scheduled_backups_ir_actions_server
+msgid "Backup Management: Scheduled Backup Run"
+msgstr ""
+
+#. module: backup_management
+#: model:ir.actions.server,name:backup_management.cron_sync_backups_ir_actions_server
+msgid "Backup Management: Sync Snapshots"
+msgstr ""
+
+#. module: backup_management
+#: model:ir.model,name:backup_management.model_backup_restore_wizard
+msgid "Backup Restore Wizard"
+msgstr ""
+
+#. module: backup_management
+#: model:res.groups,name:backup_management.group_backup_service_account
+msgid "Backup Service Account"
+msgstr ""
+
+#. module: backup_management
+#: model:ir.model,name:backup_management.model_backup_snapshot
+msgid "Backup Snapshot"
+msgstr ""
+
+#. module: backup_management
+#: model:ir.actions.act_window,name:backup_management.action_backup_snapshot
+msgid "Backup Snapshots"
+msgstr ""
+
+#. module: backup_management
+#: model_terms:ir.ui.view,arch_db:backup_management.view_backup_job_form
+msgid "Backup Task"
+msgstr ""
+
+#. module: backup_management
+#. odoo-python
+#: code:addons/backup_management/models/backup_config.py:0
+msgid ""
+"Backup configuration '%(name)s': the stored %(field)s cannot be decrypted "
+"with the current backup encryption key. Nothing was queued."
+msgstr ""
+
+#. module: backup_management
+#. odoo-python
+#: code:addons/backup_management/models/backup_config.py:0
+msgid "Backup sync refused: %s"
+msgstr ""
+
+#. module: backup_management
+#: model:ir.ui.menu,name:backup_management.menu_admin_root
+msgid "Backups"
+msgstr ""
+
+#. module: backup_management
+#: model:ir.model.fields,field_description:backup_management.field_backup_config__bucket_name
+msgid "Bucket Name"
+msgstr ""
+
+#. module: backup_management
+#: model_terms:ir.ui.view,arch_db:backup_management.view_backup_restore_wizard_form
+msgid "Cancel"
+msgstr ""
+
+#. module: backup_management
+#. odoo-python
+#: code:addons/backup_management/models/backup_config.py:0
+msgid ""
+"Cannot save this credential: no backup encryption key is configured on the "
+"server (ODOO_BACKUP_CRYPTO_KEY / HAMS_CRYPTO_KEY). Contact your "
+"administrator before entering secrets here."
+msgstr ""
+
+#. module: backup_management
+#: model:ir.model.fields,field_description:backup_management.field_backup_config__company_id
+#: model:ir.model.fields,field_description:backup_management.field_backup_job__company_id
+#: model:ir.model.fields,field_description:backup_management.field_backup_latest_snapshot_view__company_id
+#: model:ir.model.fields,field_description:backup_management.field_backup_snapshot__company_id
+msgid "Company"
+msgstr ""
+
+#. module: backup_management
+#: model:ir.model.fields,field_description:backup_management.field_backup_latest_snapshot_view__config_id
+msgid "Config"
+msgstr ""
+
+#. module: backup_management
+#: model:ir.model.fields,field_description:backup_management.field_backup_job__config_id
+#: model:ir.model.fields,field_description:backup_management.field_backup_snapshot__config_id
+msgid "Configuration"
+msgstr ""
+
+#. module: backup_management
+#: model:ir.ui.menu,name:backup_management.menu_backup_config
+msgid "Configurations"
+msgstr ""
+
+#. module: backup_management
+#. odoo-python
+#: code:addons/backup_management/models/backup_config.py:0
+msgid "Connection Test Triggered"
+msgstr ""
+
+#. module: backup_management
+#. odoo-javascript
+#: code:addons/backup_management/static/src/components/board/board.xml:0
+msgid "Create a backup configuration to see it here."
+msgstr ""
+
+#. module: backup_management
+#: model:ir.model.fields,field_description:backup_management.field_backup_config__create_uid
+#: model:ir.model.fields,field_description:backup_management.field_backup_job__create_uid
+#: model:ir.model.fields,field_description:backup_management.field_backup_restore_wizard__create_uid
+#: model:ir.model.fields,field_description:backup_management.field_backup_snapshot__create_uid
+msgid "Created by"
+msgstr ""
+
+#. module: backup_management
+#: model:ir.model.fields,field_description:backup_management.field_backup_config__create_date
+#: model:ir.model.fields,field_description:backup_management.field_backup_job__create_date
+#: model:ir.model.fields,field_description:backup_management.field_backup_restore_wizard__create_date
+#: model:ir.model.fields,field_description:backup_management.field_backup_snapshot__create_date
+msgid "Created on"
+msgstr ""
+
+#. module: backup_management
+#: model:ir.model.fields,field_description:backup_management.field_backup_config__display_name
+#: model:ir.model.fields,field_description:backup_management.field_backup_job__display_name
+#: model:ir.model.fields,field_description:backup_management.field_backup_latest_snapshot_view__display_name
+#: model:ir.model.fields,field_description:backup_management.field_backup_restore_wizard__display_name
+#: model:ir.model.fields,field_description:backup_management.field_backup_snapshot__display_name
+msgid "Display Name"
+msgstr ""
+
+#. module: backup_management
+#: model:ir.model.fields.selection,name:backup_management.selection__backup_job__state__done
+msgid "Done"
+msgstr ""
+
+#. module: backup_management
+#: model:ir.model.fields,field_description:backup_management.field_backup_config__kopia_password_crypt
+msgid "Encrypted Kopia Password"
+msgstr ""
+
+#. module: backup_management
+#: model:ir.model.fields,field_description:backup_management.field_backup_config__secret_key_crypt
+msgid "Encrypted Secret Key"
+msgstr ""
+
+#. module: backup_management
+#: model:ir.model.fields,field_description:backup_management.field_backup_config__endpoint_url
+msgid "Endpoint URL"
+msgstr ""
+
+#. module: backup_management
+#: model:ir.model.fields,field_description:backup_management.field_backup_config__engine
+msgid "Engine"
+msgstr ""
+
+#. module: backup_management
+#: model:ir.model.fields,field_description:backup_management.field_backup_config__exclude_patterns
+msgid "Exclude Patterns (.kopiaignore)"
+msgstr ""
+
+#. module: backup_management
+#: model_terms:ir.ui.view,arch_db:backup_management.view_backup_config_form
+msgid "Exclusions"
+msgstr ""
+
+#. module: backup_management
+#: model:ir.model.fields.selection,name:backup_management.selection__backup_job__state__failed
+msgid "Failed"
+msgstr ""
+
+#. module: backup_management
+#: model:ir.model.fields,field_description:backup_management.field_backup_config__message_follower_ids
+msgid "Followers"
+msgstr ""
+
+#. module: backup_management
+#: model:ir.model.fields,field_description:backup_management.field_backup_config__message_partner_ids
+msgid "Followers (Partners)"
+msgstr ""
+
+#. module: backup_management
+#: model:ir.model.fields,field_description:backup_management.field_backup_config__has_message
+msgid "Has Message"
+msgstr ""
+
+#. module: backup_management
+#: model:ir.model.fields,field_description:backup_management.field_backup_config__id
+#: model:ir.model.fields,field_description:backup_management.field_backup_job__id
+#: model:ir.model.fields,field_description:backup_management.field_backup_latest_snapshot_view__id
+#: model:ir.model.fields,field_description:backup_management.field_backup_restore_wizard__id
+#: model:ir.model.fields,field_description:backup_management.field_backup_snapshot__id
+msgid "ID"
+msgstr ""
+
+#. module: backup_management
+#. odoo-javascript
+#: code:addons/backup_management/static/src/components/board/board.xml:0
+msgid "ID:"
+msgstr ""
+
+#. module: backup_management
+#: model:ir.model.fields,help:backup_management.field_backup_config__message_needaction
+msgid "If checked, new messages require your attention."
+msgstr ""
+
+#. module: backup_management
+#: model:ir.model.fields,help:backup_management.field_backup_config__message_has_error
+#: model:ir.model.fields,help:backup_management.field_backup_config__message_has_sms_error
+msgid "If checked, some messages have a delivery error."
+msgstr ""
+
+#. module: backup_management
+#. odoo-python
+#: code:addons/backup_management/models/utils.py:0
+msgid "Invalid path: directory traversal is not allowed."
+msgstr ""
+
+#. module: backup_management
+#. odoo-python
+#: code:addons/backup_management/models/utils.py:0
+msgid "Invalid path: path cannot start with a hyphen."
+msgstr ""
+
+#. module: backup_management
+#. odoo-python
+#: code:addons/backup_management/models/utils.py:0
+msgid "Invalid path: path contains illegal characters."
+msgstr ""
+
+#. module: backup_management
+#. odoo-python
+#: code:addons/backup_management/models/backup_config.py:0
+msgid ""
+"Invalid pgBackRest stanza name: %s. Use only alphanumeric characters and "
+"underscores."
+msgstr ""
+
+#. module: backup_management
+#: model:ir.model.fields,field_description:backup_management.field_backup_config__message_is_follower
+msgid "Is Follower"
+msgstr ""
+
+#. module: backup_management
+#. odoo-python
+#: code:addons/backup_management/models/backup_job.py:0
+msgid "Job %(id)s is already %(state)s; a report cannot change that."
+msgstr ""
+
+#. module: backup_management
+#: model:ir.model.fields,field_description:backup_management.field_backup_job__job_type
+msgid "Job Type"
+msgstr ""
+
+#. module: backup_management
+#: model:ir.model.fields,field_description:backup_management.field_backup_config__keep_daily
+msgid "Keep Daily"
+msgstr ""
+
+#. module: backup_management
+#: model:ir.model.fields,field_description:backup_management.field_backup_config__keep_monthly
+msgid "Keep Monthly"
+msgstr ""
+
+#. module: backup_management
+#: model:ir.model.fields,field_description:backup_management.field_backup_config__keep_weekly
+msgid "Keep Weekly"
+msgstr ""
+
+#. module: backup_management
+#: model:ir.model.fields.selection,name:backup_management.selection__backup_config__engine__kopia
+#: model:ir.model.fields.selection,name:backup_management.selection__backup_job__job_type__kopia
+msgid "Kopia"
+msgstr ""
+
+#. module: backup_management
+#: model:ir.model.fields,field_description:backup_management.field_backup_config__kopia_password
+msgid "Kopia Password"
+msgstr ""
+
+#. module: backup_management
+#. odoo-python
+#: code:addons/backup_management/models/backup_config.py:0
+msgid "Kopia binary not found. Deferring to central generalized downloader..."
+msgstr ""
+
+#. module: backup_management
+#. odoo-python
+#: code:addons/backup_management/models/backup_config.py:0
+msgid "Kopia successfully installed to %s"
+msgstr ""
+
+#. module: backup_management
+#. odoo-javascript
+#: code:addons/backup_management/static/src/components/board/board.xml:0
+msgid "Last Snapshot:"
+msgstr ""
+
+#. module: backup_management
+#: model:ir.model.fields,field_description:backup_management.field_backup_config__last_drill_time
+msgid "Last Successful Drill"
+msgstr ""
+
+#. module: backup_management
+#: model:ir.model.fields,field_description:backup_management.field_backup_config__write_uid
+#: model:ir.model.fields,field_description:backup_management.field_backup_job__write_uid
+#: model:ir.model.fields,field_description:backup_management.field_backup_restore_wizard__write_uid
+#: model:ir.model.fields,field_description:backup_management.field_backup_snapshot__write_uid
+msgid "Last Updated by"
+msgstr ""
+
+#. module: backup_management
+#: model:ir.model.fields,field_description:backup_management.field_backup_config__write_date
+#: model:ir.model.fields,field_description:backup_management.field_backup_job__write_date
+#: model:ir.model.fields,field_description:backup_management.field_backup_restore_wizard__write_date
+#: model:ir.model.fields,field_description:backup_management.field_backup_snapshot__write_date
+msgid "Last Updated on"
+msgstr ""
+
+#. module: backup_management
+#: model:ir.model,name:backup_management.model_backup_latest_snapshot_view
+msgid "Latest Backup Snapshot View"
+msgstr ""
+
+#. module: backup_management
+#. odoo-javascript
+#: code:addons/backup_management/static/src/components/board/board.xml:0
+msgid "Latest Job Status:"
+msgstr ""
+
+#. module: backup_management
+#: model:ir.model.fields,field_description:backup_management.field_backup_job__output_log
+#: model_terms:ir.ui.view,arch_db:backup_management.view_backup_job_form
+msgid "Live Output Log"
+msgstr ""
+
+#. module: backup_management
+#: model:ir.model.fields.selection,name:backup_management.selection__backup_config__storage_type__local
+msgid "Local Directory"
+msgstr ""
+
+#. module: backup_management
+#. odoo-javascript
+#: code:addons/backup_management/static/src/components/board/board.xml:0
+msgid "MB"
+msgstr ""
+
+#. module: backup_management
+#: model:ir.ui.menu,name:backup_management.menu_backup_root
+msgid "Management"
+msgstr ""
+
+#. module: backup_management
+#: model:ir.model.fields,field_description:backup_management.field_backup_config__message_has_error
+msgid "Message Delivery error"
+msgstr ""
+
+#. module: backup_management
+#: model:ir.model.fields,field_description:backup_management.field_backup_config__message_ids
+msgid "Messages"
+msgstr ""
+
+#. module: backup_management
+#: model:ir.model.fields,field_description:backup_management.field_backup_config__minimum_size_mb
+msgid "Minimum Size (MB)"
+msgstr ""
+
+#. module: backup_management
+#: model:ir.model.constraint,message:backup_management.constraint_backup_config_min_size_positive
+msgid "Minimum size threshold cannot be negative."
+msgstr ""
+
+#. module: backup_management
+#: model:ir.model.fields,field_description:backup_management.field_backup_config__name
+#: model:ir.model.fields,field_description:backup_management.field_backup_job__name
+#: model:ir.model.fields,field_description:backup_management.field_backup_latest_snapshot_view__name
+#: model:ir.model.fields,field_description:backup_management.field_backup_restore_wizard__name
+#: model:ir.model.fields,field_description:backup_management.field_backup_snapshot__name
+msgid "Name"
+msgstr ""
+
+#. module: backup_management
+#. odoo-javascript
+#: code:addons/backup_management/static/src/components/board/board.xml:0
+msgid "No configurations found"
+msgstr ""
+
+#. module: backup_management
+#. odoo-python
+#: code:addons/backup_management/models/backup_config.py:0
+msgid "No jobs found for this configuration."
+msgstr ""
+
+#. module: backup_management
+#. odoo-javascript
+#: code:addons/backup_management/static/src/components/board/board.xml:0
+msgid "No snapshots recorded yet."
+msgstr ""
+
+#. module: backup_management
+#: model:ir.model.fields,help:backup_management.field_backup_restore_wizard__restore_target_path
+msgid ""
+"Not used: a kopia restore always goes to /var/lib/odoo/backups/restore_<job "
+"id>. Not shown in the form."
+msgstr ""
+
+#. module: backup_management
+#: model:ir.model.fields,field_description:backup_management.field_backup_config__message_needaction_counter
+msgid "Number of Actions"
+msgstr ""
+
+#. module: backup_management
+#: model:ir.model.fields,field_description:backup_management.field_backup_config__message_has_error_counter
+msgid "Number of errors"
+msgstr ""
+
+#. module: backup_management
+#: model:ir.model.fields,help:backup_management.field_backup_config__message_needaction_counter
+msgid "Number of messages requiring action"
+msgstr ""
+
+#. module: backup_management
+#: model:ir.model.fields,help:backup_management.field_backup_config__message_has_error_counter
+msgid "Number of messages with delivery error"
+msgstr ""
+
+#. module: backup_management
+#: model:ir.model.fields,help:backup_management.field_backup_config__exclude_patterns
+msgid "One pattern per line."
+msgstr ""
+
+#. module: backup_management
+#. odoo-python
+#: code:addons/backup_management/models/backup_config.py:0
+msgid "Only Backup Administrators can trigger backup operations."
+msgstr ""
+
+#. module: backup_management
+#. odoo-python
+#: code:addons/backup_management/models/restore_wizard.py:0
+msgid "Only Backup Administrators can trigger restore operations."
+msgstr ""
+
+#. module: backup_management
+#: model:ir.model.fields.selection,name:backup_management.selection__backup_job__state__pending
+msgid "Pending"
+msgstr ""
+
+#. module: backup_management
+#: model:ir.model.fields.selection,name:backup_management.selection__backup_job__state__processing
+msgid "Processing"
+msgstr ""
+
+#. module: backup_management
+#: model:ir.model.fields,field_description:backup_management.field_backup_config__rating_ids
+msgid "Ratings"
+msgstr ""
+
+#. module: backup_management
+#. odoo-javascript
+#: code:addons/backup_management/static/src/components/board/board.xml:0
+msgid "Refresh"
+msgstr ""
+
+#. module: backup_management
+#: model_terms:ir.ui.view,arch_db:backup_management.view_backup_job_form
+msgid "Refresh Status"
+msgstr ""
+
+#. module: backup_management
+#: model:ir.model.fields,field_description:backup_management.field_backup_config__region
+msgid "Region"
+msgstr ""
+
+#. module: backup_management
+#: model:ir.model.fields,help:backup_management.field_backup_config__target_path
+msgid "Repository path for Kopia, or Stanza name for pgBackRest."
+msgstr ""
+
+#. module: backup_management
+#: model_terms:ir.ui.view,arch_db:backup_management.view_backup_snapshot_form
+msgid "Restoration Assistance"
+msgstr ""
+
+#. module: backup_management
+#: model_terms:ir.ui.view,arch_db:backup_management.view_backup_restore_wizard_form
+msgid "Restore"
+msgstr ""
+
+#. module: backup_management
+#: model:ir.model.fields,field_description:backup_management.field_backup_snapshot__restore_command
+msgid "Restore Command"
+msgstr ""
+
+#. module: backup_management
+#: model:ir.model.fields,field_description:backup_management.field_backup_restore_wizard__restore_target_path
+msgid "Restore Directory / Stanza Target"
+msgstr ""
+
+#. module: backup_management
+#: model:ir.actions.act_window,name:backup_management.action_backup_restore_wizard
+#: model_terms:ir.ui.view,arch_db:backup_management.view_backup_restore_wizard_form
+#: model_terms:ir.ui.view,arch_db:backup_management.view_backup_snapshot_form
+msgid "Restore Snapshot"
+msgstr ""
+
+#. module: backup_management
+#. odoo-python
+#: code:addons/backup_management/models/restore_wizard.py:0
+msgid ""
+"Restoring a pgBackRest snapshot through this wizard is not yet safe: the "
+"restore path is never routed through the privileged sidecar that can "
+"actually write PostgreSQL's real data directory, and has no forced-safe "
+"restore destination of its own. This has been disabled here rather than left"
+" to fail silently or, worse, attempt to write somewhere unintended. A real "
+"restore is still possible via a manually-run pgbackrest command against a "
+"dedicated scratch directory -- consult your own deployment's disaster-"
+"recovery runbook for the verified procedure."
+msgstr ""
+
+#. module: backup_management
+#: model_terms:ir.ui.view,arch_db:backup_management.view_backup_config_form
+msgid "Retention Policies"
+msgstr ""
+
+#. module: backup_management
+#: model:ir.model.constraint,message:backup_management.constraint_backup_config_retention_positive
+msgid "Retention values cannot be negative."
+msgstr ""
+
+#. module: backup_management
+#: model_terms:ir.ui.view,arch_db:backup_management.view_backup_config_form
+msgid "Run Backup Now"
+msgstr ""
+
+#. module: backup_management
+#: model:ir.model.fields,help:backup_management.field_backup_config__region
+msgid ""
+"S3 region for the pgBackRest repository (e.g. 'eu-central-1'). Optional -- "
+"AWS S3 and Backblaze B2 both tolerate the daemon's own 'us-east-1' "
+"placeholder default, but a strict S3-compatible provider that enforces SigV4"
+" region/endpoint agreement needs the real region set here."
+msgstr ""
+
+#. module: backup_management
+#: model:ir.model.fields,field_description:backup_management.field_backup_config__message_has_sms_error
+msgid "SMS Delivery error"
+msgstr ""
+
+#. module: backup_management
+#. odoo-python
+#: code:addons/backup_management/models/backup_config.py:0
+msgid "Scheduled backup refused: %s"
+msgstr ""
+
+#. module: backup_management
+#: model:ir.model.fields,field_description:backup_management.field_backup_config__secret_key
+msgid "Secret Key"
+msgstr ""
+
+#. module: backup_management
+#. odoo-python
+#: code:addons/backup_management/tests/test_backup.py:0
+msgid "Simulating executable resolution logs"
+msgstr ""
+
+#. module: backup_management
+#: model:ir.model.fields,field_description:backup_management.field_backup_snapshot__size_bytes
+msgid "Size (Bytes)"
+msgstr ""
+
+#. module: backup_management
+#: model:ir.model.fields,field_description:backup_management.field_backup_latest_snapshot_view__size_bytes
+msgid "Size Bytes"
+msgstr ""
+
+#. module: backup_management
+#. odoo-javascript
+#: code:addons/backup_management/static/src/components/board/board.xml:0
+msgid "Size:"
+msgstr ""
+
+#. module: backup_management
+#: model:ir.model.fields,field_description:backup_management.field_backup_latest_snapshot_view__snapshot_id
+#: model:ir.model.fields,field_description:backup_management.field_backup_restore_wizard__snapshot_id
+#: model_terms:ir.ui.view,arch_db:backup_management.view_backup_snapshot_form
+msgid "Snapshot"
+msgstr ""
+
+#. module: backup_management
+#: model:ir.model.fields,field_description:backup_management.field_backup_snapshot__snapshot_id
+msgid "Snapshot ID / Label"
+msgstr ""
+
+#. module: backup_management
+#: model:ir.model.constraint,message:backup_management.constraint_backup_snapshot_snapshot_uniq
+msgid "Snapshot IDs must be unique per configuration!"
+msgstr ""
+
+#. module: backup_management
+#: model:ir.model.fields,field_description:backup_management.field_backup_config__snapshot_ids
+#: model:ir.ui.menu,name:backup_management.menu_backup_snapshot
+#: model_terms:ir.ui.view,arch_db:backup_management.view_backup_config_form
+#: model_terms:ir.ui.view,arch_db:backup_management.view_backup_snapshot_list
+msgid "Snapshots"
+msgstr ""
+
+#. module: backup_management
+#: model:ir.model.fields,field_description:backup_management.field_backup_latest_snapshot_view__start_time
+#: model:ir.model.fields,field_description:backup_management.field_backup_snapshot__start_time
+msgid "Start Time"
+msgstr ""
+
+#. module: backup_management
+#: model:ir.model.fields,field_description:backup_management.field_backup_job__state
+msgid "State"
+msgstr ""
+
+#. module: backup_management
+#: model:ir.model.fields,field_description:backup_management.field_backup_latest_snapshot_view__status
+#: model:ir.model.fields,field_description:backup_management.field_backup_snapshot__status
+msgid "Status"
+msgstr ""
+
+#. module: backup_management
+#: model_terms:ir.ui.view,arch_db:backup_management.view_backup_config_form
+msgid "Storage Backend"
+msgstr ""
+
+#. module: backup_management
+#: model:ir.model.fields,field_description:backup_management.field_backup_config__storage_type
+msgid "Storage Type"
+msgstr ""
+
+#. module: backup_management
+#. odoo-javascript
+#: code:addons/backup_management/static/src/components/board/board.xml:0
+msgid "Sync"
+msgstr ""
+
+#. module: backup_management
+#: model_terms:ir.ui.view,arch_db:backup_management.view_backup_config_form
+msgid "Sync Snapshots"
+msgstr ""
+
+#. module: backup_management
+#: model:ir.model.fields,field_description:backup_management.field_backup_config__target_path
+msgid "Target / Stanza"
+msgstr ""
+
+#. module: backup_management
+#: model_terms:ir.ui.view,arch_db:backup_management.view_backup_config_form
+msgid "Test Connection"
+msgstr ""
+
+#. module: backup_management
+#. odoo-javascript
+#: code:addons/backup_management/static/src/components/board/board.xml:0
+msgid "The backup board could not be loaded. Use Refresh to try again."
+msgstr ""
+
+#. module: backup_management
+#: model:ir.model.constraint,message:backup_management.constraint_backup_config_name_uniq
+msgid "The backup configuration name must be unique!"
+msgstr ""
+
+#. module: backup_management
+#. odoo-python
+#: code:addons/backup_management/models/restore_wizard.py:0
+msgid ""
+"The backup configuration of this snapshot was deleted; it cannot be restored"
+" from here."
+msgstr ""
+
+#. module: backup_management
+#: model:ir.model.constraint,message:backup_management.constraint_backup_config_name_not_empty
+msgid "The configuration name cannot be empty."
+msgstr ""
+
+#. module: backup_management
+#. odoo-python
+#: code:addons/backup_management/models/backup_config.py:0
+msgid ""
+"The connection test has been offloaded to the background worker. Please "
+"check the Active Jobs or Snapshots in a few moments."
+msgstr ""
+
+#. module: backup_management
+#: model:ir.model.constraint,message:backup_management.constraint_backup_config_pgbackrest_repo_range
+msgid "The pgBackRest repository number must be between 0 and 256."
+msgstr ""
+
+#. module: backup_management
+#: model_terms:ir.ui.view,arch_db:backup_management.view_backup_restore_wizard_form
+msgid ""
+"The snapshot is restored to <code>/var/lib/odoo/backups/restore_&lt;job number&gt;</code>\n"
+"                    on the backup host; the job log shows the exact directory. Copy what you need out within\n"
+"                    7 days."
+msgstr ""
+
+#. module: backup_management
+#: model:ir.model.constraint,message:backup_management.constraint_backup_config_target_path_not_empty
+msgid "The target path cannot be empty."
+msgstr ""
+
+#. module: backup_management
+#: model:ir.model.constraint,message:backup_management.constraint_backup_config_target_uniq
+msgid "The target path must be unique per engine!"
+msgstr ""
+
+#. module: backup_management
+#: model:ir.model.fields,help:backup_management.field_backup_config__minimum_size_mb
+msgid "Triggers a Pager Duty alert if a new snapshot is smaller than this."
+msgstr ""
+
+#. module: backup_management
+#. odoo-python
+#: code:addons/backup_management/models/backup_config.py:0
+msgid "Unknown engine: %s"
+msgstr ""
+
+#. module: backup_management
+#. odoo-python
+#: code:addons/backup_management/tests/test_backup.py:0
+msgid "Verifying failure reporting mechanism"
+msgstr ""
+
+#. module: backup_management
+#: model_terms:ir.ui.view,arch_db:backup_management.view_backup_config_form
+msgid "View Latest Job"
+msgstr ""
+
+#. module: backup_management
+#: model:ir.model.fields,field_description:backup_management.field_backup_config__website_id
+#: model:ir.model.fields,field_description:backup_management.field_backup_job__website_id
+#: model:ir.model.fields,field_description:backup_management.field_backup_latest_snapshot_view__website_id
+#: model:ir.model.fields,field_description:backup_management.field_backup_snapshot__website_id
+msgid "Website"
+msgstr ""
+
+#. module: backup_management
+#: model:ir.model.fields,field_description:backup_management.field_backup_config__website_message_ids
+msgid "Website Messages"
+msgstr ""
+
+#. module: backup_management
+#: model:ir.model.fields,help:backup_management.field_backup_config__website_message_ids
+msgid "Website communication history"
+msgstr ""
+
+#. module: backup_management
+#: model:ir.model.fields,help:backup_management.field_backup_job__action
+msgid ""
+"What the job does: kopia or pgbackrest for a backup, otherwise "
+"sync_snapshots, kopia_policy, restore_drill, restore. Empty on jobs made "
+"before this field existed."
+msgstr ""
+
+#. module: backup_management
+#: model_terms:ir.ui.view,arch_db:backup_management.view_backup_config_form
+msgid "e.g. Kopia Main Repo"
+msgstr ""
+
+#. module: backup_management
+#: model:ir.model.fields.selection,name:backup_management.selection__backup_config__engine__pgbackrest
+#: model:ir.model.fields.selection,name:backup_management.selection__backup_job__job_type__pgbackrest
+msgid "pgBackRest"
+msgstr ""
+
+#. module: backup_management
+#: model:ir.model.fields,field_description:backup_management.field_backup_config__pgbackrest_repo
+msgid "pgBackRest Repository Number"
+msgstr ""
+
+#. module: backup_management
+#. odoo-python
+#: code:addons/backup_management/models/backup_config.py:0
+msgid ""
+"pgBackRest is missing. It requires OS-level PostgreSQL dependencies and must"
+" be installed via your package manager (e.g., 'sudo apt-get install "
+"pgbackrest')."
+msgstr ""

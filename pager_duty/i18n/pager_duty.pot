@@ -1,10 +1,13 @@
-# Translation of Hams.com Modules.
+# Translation of Odoo Server.
+# This file contains the translation of the following modules:
+# 	* pager_duty
+#
 msgid ""
 msgstr ""
-"Project-Id-Version: Odoo Server 19.0\n"
+"Project-Id-Version: Odoo Server 19.0-20261208\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-05-19 02:17+0000\n"
-"PO-Revision-Date: 2026-05-19 02:17+0000\n"
+"POT-Creation-Date: 2026-12-09 12:51+0000\n"
+"PO-Revision-Date: 2026-12-09 12:51+0000\n"
 "Last-Translator: \n"
 "Language-Team: \n"
 "MIME-Version: 1.0\n"
@@ -12,104 +15,1738 @@ msgstr ""
 "Content-Transfer-Encoding: \n"
 "Plural-Forms: \n"
 
-#: pager_duty/controllers/log_api.py:75
+#. module: pager_duty
+#. odoo-python
+#: code:addons/pager_duty/models/pager_check.py:0
+msgid "%s is not a feed name (a-z, 0-9, '_', '.', '-')."
+msgstr ""
+
+#. module: pager_duty
+#: model_terms:ir.ui.view,arch_db:pager_duty.view_pager_check_form
+msgid ""
+"<i class=\"fa fa-info-circle me-1\" title=\"Information\"/> <strong>Loop-"
+"back only mode:</strong> only URLs with host address 127.0.0.1 or [::1] will"
+" work. Turn on full network mode if other host-names or addresses are "
+"necessary."
+msgstr ""
+
+#. module: pager_duty
+#: model_terms:ir.ui.view,arch_db:pager_duty.view_pager_check_form
+msgid ""
+"<strong>Playwright:</strong> Enter Python Playwright code. <strong>Bash:</strong> Enter Bash script. <strong>Executable:</strong> Specify path to downloaded binary.<br/>\n"
+"                                Bash and Executables are strictly airgapped and chrooted via Bubblewrap (bwrap)."
+msgstr ""
+
+#. module: pager_duty
+#: model:ir.model.constraint,message:pager_duty.constraint_pager_check_failure_threshold_positive
+msgid "A check must be allowed to fail at least once before it is reported."
+msgstr ""
+
+#. module: pager_duty
+#: model:ir.model.fields,field_description:pager_duty.field_pager_log_file__filepath
+msgid "Absolute Path"
+msgstr ""
+
+#. module: pager_duty
+#. odoo-python
+#: code:addons/pager_duty/controllers/log_api.py:0
 msgid "Access Denied."
 msgstr ""
 
-#: pager_duty/controllers/log_api.py:35
+#. module: pager_duty
+#. odoo-python
+#: code:addons/pager_duty/controllers/log_api.py:0
 msgid "Access Denied: Admins only."
 msgstr ""
 
-#: pager_duty/controllers/log_api.py:70
-msgid "An unexpected error occurred."
+#. module: pager_duty
+#: model_terms:ir.ui.view,arch_db:pager_duty.view_pager_incident_kanban
+msgid "Ack:"
 msgstr ""
 
-#: pager_duty/models/incident.py:194
+#. module: pager_duty
+#. odoo-javascript
+#: code:addons/pager_duty/static/src/components/board/board.xml:0
+msgid "Acknowledge"
+msgstr ""
+
+#. module: pager_duty
+#: model:ir.model.fields.selection,name:pager_duty.selection__pager_incident__status__acknowledged
+msgid "Acknowledged"
+msgstr ""
+
+#. module: pager_duty
+#: model:ir.model.fields,field_description:pager_duty.field_pager_incident__time_acknowledged
+msgid "Acknowledged At"
+msgstr ""
+
+#. module: pager_duty
+#: model:ir.model.fields,field_description:pager_duty.field_pager_incident__acknowledged_by_id
+msgid "Acknowledged By"
+msgstr ""
+
+#. module: pager_duty
+#. odoo-javascript
+#: code:addons/pager_duty/static/src/components/board/board.xml:0
+msgid "Acknowledged by"
+msgstr ""
+
+#. module: pager_duty
+#: model:ir.model.fields,field_description:pager_duty.field_pager_incident__message_needaction
+msgid "Action Needed"
+msgstr ""
+
+#. module: pager_duty
+#: model:ir.model.fields,field_description:pager_duty.field_pager_check__active
+#: model:ir.model.fields,field_description:pager_duty.field_pager_log_file__active
+#: model:ir.model.fields,field_description:pager_duty.field_pager_log_pattern__active
+msgid "Active"
+msgstr ""
+
+#. module: pager_duty
+#. odoo-javascript
+#: code:addons/pager_duty/static/src/components/board/board.xml:0
+msgid "Active Incidents"
+msgstr ""
+
+#. module: pager_duty
+#: model:ir.model.fields.selection,name:pager_duty.selection__pager_check__check_type__anomaly
+msgid "Anomaly Detection (SQL Baseline)"
+msgstr ""
+
+#. module: pager_duty
+#: model:ir.model.fields,field_description:pager_duty.field_pager_incident__message_attachment_count
+msgid "Attachment Count"
+msgstr ""
+
+#. module: pager_duty
+#: model_terms:ir.ui.view,arch_db:pager_duty.view_pager_check_list
+msgid "Auto-Discover Services"
+msgstr ""
+
+#. module: pager_duty
+#: model:ir.model.fields,field_description:pager_duty.field_pager_check__auto_remediate_script
+msgid "Auto-Remediation Script"
+msgstr ""
+
+#. module: pager_duty
+#. odoo-python
+#: code:addons/pager_duty/models/incident.py:0
 msgid "Auto-resolved by NOC monitor recovery sequence."
 msgstr ""
 
-#: pager_duty/models/pager_check.py:653
+#. module: pager_duty
+#. odoo-python
+#: code:addons/pager_duty/models/pager_check.py:0
 msgid "Autodiscovery Complete"
 msgstr ""
 
-#: pager_duty/models/pager_check.py:463
+#. module: pager_duty
+#: model:ir.model,name:pager_duty.model_calendar_event
+msgid "Calendar Event"
+msgstr ""
+
+#. module: pager_duty
+#: model:ir.model.fields.selection,name:pager_duty.selection__pager_check__check_type__certbot
+msgid "Certbot Readiness / Dry-Run"
+msgstr ""
+
+#. module: pager_duty
+#: model:ir.model.fields,field_description:pager_duty.field_pager_check__name
+msgid "Check Name / Source"
+msgstr ""
+
+#. module: pager_duty
+#. odoo-python
+#: code:addons/pager_duty/models/pager_check.py:0
 msgid "Checks exported to JSON daemon configuration."
 msgstr ""
 
-#: pager_duty/models/pager_check.py:667
+#. module: pager_duty
+#: model:ir.model.fields.selection,name:pager_duty.selection__pager_check__check_type__cloudflared
+msgid "Cloudflare Tunnel (Pre-Flight)"
+msgstr ""
+
+#. module: pager_duty
+#: model:ir.model.fields,help:pager_duty.field_pager_check__ignored_services
+msgid ""
+"Comma-separated list of systemd services to ignore when monitoring all "
+"failures (e.g., 'fwupd-refresh.service')."
+msgstr ""
+
+#. module: pager_duty
+#. odoo-python
+#: code:addons/pager_duty/models/pager_check.py:0
+msgid "Command not in allow-list."
+msgstr ""
+
+#. module: pager_duty
+#: model:ir.model.fields,field_description:pager_duty.field_pager_check__comment
+msgid "Comments"
+msgstr ""
+
+#. module: pager_duty
+#: model:ir.model.fields,field_description:pager_duty.field_pager_check__company_id
+#: model:ir.model.fields,field_description:pager_duty.field_pager_incident__company_id
+#: model:ir.model.fields,field_description:pager_duty.field_pager_log_file__company_id
+#: model:ir.model.fields,field_description:pager_duty.field_pager_log_pattern__company_id
+#: model:ir.model.fields,field_description:pager_duty.field_pager_log_search_job__company_id
+msgid "Company"
+msgstr ""
+
+#. module: pager_duty
+#: model_terms:ir.ui.view,arch_db:pager_duty.view_pager_check_form
+msgid "Configuration"
+msgstr ""
+
+#. module: pager_duty
+#: model:ir.model.fields,field_description:pager_duty.field_pager_check__create_uid
+#: model:ir.model.fields,field_description:pager_duty.field_pager_incident__create_uid
+#: model:ir.model.fields,field_description:pager_duty.field_pager_log_file__create_uid
+#: model:ir.model.fields,field_description:pager_duty.field_pager_log_pattern__create_uid
+#: model:ir.model.fields,field_description:pager_duty.field_pager_log_search_job__create_uid
+msgid "Created by"
+msgstr ""
+
+#. module: pager_duty
+#: model:ir.model.fields,field_description:pager_duty.field_pager_check__create_date
+#: model:ir.model.fields,field_description:pager_duty.field_pager_incident__create_date
+#: model:ir.model.fields,field_description:pager_duty.field_pager_log_file__create_date
+#: model:ir.model.fields,field_description:pager_duty.field_pager_log_pattern__create_date
+#: model:ir.model.fields,field_description:pager_duty.field_pager_log_search_job__create_date
+msgid "Created on"
+msgstr ""
+
+#. module: pager_duty
+#: model:ir.model.fields.selection,name:pager_duty.selection__pager_incident__severity__critical
+#: model:ir.model.fields.selection,name:pager_duty.selection__pager_log_pattern__severity__critical
+#: model_terms:ir.ui.view,arch_db:pager_duty.view_pager_incident_kanban
+msgid "Critical"
+msgstr ""
+
+#. module: pager_duty
+#: model:ir.model.fields,field_description:pager_duty.field_pager_check__critical_threshold
+msgid "Critical Threshold %"
+msgstr ""
+
+#. module: pager_duty
+#: model:ir.model.fields,field_description:pager_duty.field_pager_check__dbname
+msgid "DB Name"
+msgstr ""
+
+#. module: pager_duty
+#: model:ir.model.fields.selection,name:pager_duty.selection__pager_check__check_type__dns
+msgid "DNS Resolution"
+msgstr ""
+
+#. module: pager_duty
+#. odoo-python
+#: code:addons/pager_duty/models/pager_check.py:0
 msgid "Daemon Notified"
 msgstr ""
 
-#: pager_duty/models/pager_check.py:353
+#. module: pager_duty
+#: model:ir.model.fields.selection,name:pager_duty.selection__pager_check__check_type__freshness
+msgid "Data Freshness (newest record / last good run too old)"
+msgstr ""
+
+#. module: pager_duty
+#. odoo-python
+#: code:addons/pager_duty/models/pager_check.py:0
 msgid "Database checks updated from JSON file."
 msgstr ""
 
-#: pager_duty/models/pager_check.py:462
+#. module: pager_duty
+#: model:ir.model.fields,field_description:pager_duty.field_pager_incident__description
+msgid "Description"
+msgstr ""
+
+#. module: pager_duty
+#: model:ir.model.fields,field_description:pager_duty.field_pager_check__partition
+msgid "Disk Partition"
+msgstr ""
+
+#. module: pager_duty
+#: model:ir.model.fields,field_description:pager_duty.field_calendar_event__display_name
+#: model:ir.model.fields,field_description:pager_duty.field_hams_helpdesk_ticket__display_name
+#: model:ir.model.fields,field_description:pager_duty.field_mail_mail__display_name
+#: model:ir.model.fields,field_description:pager_duty.field_pager_check__display_name
+#: model:ir.model.fields,field_description:pager_duty.field_pager_incident__display_name
+#: model:ir.model.fields,field_description:pager_duty.field_pager_log_file__display_name
+#: model:ir.model.fields,field_description:pager_duty.field_pager_log_pattern__display_name
+#: model:ir.model.fields,field_description:pager_duty.field_pager_log_search_job__display_name
+msgid "Display Name"
+msgstr ""
+
+#. module: pager_duty
+#: model:ir.model.fields.selection,name:pager_duty.selection__pager_check__check_type__docker
+msgid "Docker Container Health"
+msgstr ""
+
+#. module: pager_duty
+#: model_terms:ir.ui.view,arch_db:pager_duty.view_pager_check_form
+msgid "Documentation"
+msgstr ""
+
+#. module: pager_duty
+#: model:ir.model.fields.selection,name:pager_duty.selection__pager_log_search_job__state__done
+msgid "Done"
+msgstr ""
+
+#. module: pager_duty
+#. odoo-python
+#: code:addons/pager_duty/controllers/domain_api.py:0
+msgid "Empty payload"
+msgstr ""
+
+#. module: pager_duty
+#. odoo-javascript
+#: code:addons/pager_duty/static/src/components/log_viewer/log_viewer.xml:0
+msgid "Enter RegEx (e.g. .*HTTP/1\\.1\" 5\\d\\d)"
+msgstr ""
+
+#. module: pager_duty
+#: model:ir.model.fields.selection,name:pager_duty.selection__pager_log_search_job__state__error
+msgid "Error"
+msgstr ""
+
+#. module: pager_duty
+#: model:ir.model.fields,field_description:pager_duty.field_pager_incident__is_escalated
+msgid "Escalated"
+msgstr ""
+
+#. module: pager_duty
+#: model:ir.model.fields,field_description:pager_duty.field_pager_check__executable_args
+msgid "Executable Arguments"
+msgstr ""
+
+#. module: pager_duty
+#: model:ir.model.fields,field_description:pager_duty.field_pager_check__executable_path
+msgid "Executable Path/Name"
+msgstr ""
+
+#. module: pager_duty
+#: model:ir.model.fields,help:pager_duty.field_pager_check__auto_remediate_script
+msgid "Executed locally by daemon if check fails (e.g., /opt/reboot.sh)"
+msgstr ""
+
+#. module: pager_duty
+#: model:ir.model.fields,field_description:pager_duty.field_pager_check__payload_expect
+msgid "Expect Output"
+msgstr ""
+
+#. module: pager_duty
+#. odoo-python
+#: code:addons/pager_duty/models/pager_check.py:0
+msgid "Export Failed"
+msgstr ""
+
+#. module: pager_duty
+#. odoo-python
+#: code:addons/pager_duty/models/pager_check.py:0
 msgid "Export Successful"
 msgstr ""
 
-#: pager_duty/models/pager_check.py:272
+#. module: pager_duty
+#: model:ir.model.fields.selection,name:pager_duty.selection__pager_check__check_type__ftp
+msgid "FTP Login"
+msgstr ""
+
+#. module: pager_duty
+#. odoo-python
+#: code:addons/pager_duty/models/pager_check.py:0
 msgid "Failed to read configuration file: %s"
 msgstr ""
 
-#: pager_duty/controllers/log_api.py:64
-msgid "IPC Failure: %s"
+#. module: pager_duty
+#. odoo-javascript
+#: code:addons/pager_duty/static/src/components/board/board.xml:0
+#: model:ir.model.fields.selection,name:pager_duty.selection__pager_check__status__failing
+msgid "Failing"
 msgstr ""
 
-#: pager_duty/models/pager_check.py:352
+#. module: pager_duty
+#: model:ir.model.fields,field_description:pager_duty.field_pager_check__failure_threshold
+msgid "Failures Before Reporting"
+msgstr ""
+
+#. module: pager_duty
+#: model:ir.model.fields.selection,name:pager_duty.selection__pager_check__check_type__file_absent
+msgid "File Must Not Exist (e.g. reboot-required)"
+msgstr ""
+
+#. module: pager_duty
+#. odoo-python
+#: code:addons/pager_duty/controllers/log_api.py:0
+msgid "File is not a registered pager_duty log target for your scope."
+msgstr ""
+
+#. module: pager_duty
+#. odoo-python
+#: code:addons/pager_duty/models/incident_ticket_adapter.py:0
+msgid ""
+"Flagged as likely spam/phishing by the automated mail-ingestion filter. The "
+"mirrored helpdesk ticket was routed to quarantine instead of the on-duty "
+"admin. Reasons: %s"
+msgstr ""
+
+#. module: pager_duty
+#: model:ir.model.fields,field_description:pager_duty.field_pager_incident__message_follower_ids
+msgid "Followers"
+msgstr ""
+
+#. module: pager_duty
+#: model:ir.model.fields,field_description:pager_duty.field_pager_incident__message_partner_ids
+msgid "Followers (Partners)"
+msgstr ""
+
+#. module: pager_duty
+#: model:ir.model.fields,help:pager_duty.field_pager_check__max_age_seconds
+msgid ""
+"Freshness checks: the check fails when the newest record, or the last "
+"successful run, is older than this. The target says where to look: redis-"
+"zset:<key> (newest score of a sorted set), redis-key:<key> (a stored epoch "
+"or ISO time), file:<path> (modification time), unit:<name>.service (end of "
+"the last successful run of a timer-driven oneshot unit) or "
+"feed:<name>[,<name>] (the stamp a daemon keeps in the Odoo parameter "
+"ham_feed.<name>: fails when its last good data is older than this)."
+msgstr ""
+
+#. module: pager_duty
+#: model:ir.model.fields.selection,name:pager_duty.selection__pager_check__sandbox_network_access__full
+msgid "Full network access"
+msgstr ""
+
+#. module: pager_duty
+#: model:ir.model.fields,help:pager_duty.field_pager_check__sandbox_network_access
+msgid ""
+"Full network access allows reaching the internet and LAN (SSRF risk). Loop-"
+"back restricts the sandbox to local interfaces."
+msgstr ""
+
+#. module: pager_duty
+#: model:ir.model,name:pager_duty.model_pager_check
+msgid "Graphical Pager Duty Check"
+msgstr ""
+
+#. module: pager_duty
+#: model:ir.model.fields.selection,name:pager_duty.selection__pager_check__check_type__http
+msgid "HTTP(S) Endpoint"
+msgstr ""
+
+#. module: pager_duty
+#: model:ir.model.fields.selection,name:pager_duty.selection__pager_check__check_type__http3
+msgid "HTTP/3 (QUIC) Endpoint"
+msgstr ""
+
+#. module: pager_duty
+#: model:ir.model.fields,field_description:pager_duty.field_pager_incident__has_message
+msgid "Has Message"
+msgstr ""
+
+#. module: pager_duty
+#: model:ir.model.fields.selection,name:pager_duty.selection__pager_check__check_type__heartbeat
+msgid "Heartbeat (Push Monitor)"
+msgstr ""
+
+#. module: pager_duty
+#: model_terms:ir.ui.view,arch_db:pager_duty.view_pager_check_form
+msgid "Heartbeat Info"
+msgstr ""
+
+#. module: pager_duty
+#: model:ir.model.fields,field_description:pager_duty.field_pager_check__heartbeat_uuid
+msgid "Heartbeat UUID"
+msgstr ""
+
+#. module: pager_duty
+#: model:ir.model,name:pager_duty.model_hams_helpdesk_ticket
+msgid "Helpdesk Ticket"
+msgstr ""
+
+#. module: pager_duty
+#: model:ir.model.fields,field_description:pager_duty.field_pager_incident__helpdesk_ticket_id
+msgid "Helpdesk Ticket ID"
+msgstr ""
+
+#. module: pager_duty
+#: model:ir.model.fields.selection,name:pager_duty.selection__pager_incident__severity__high
+#: model:ir.model.fields.selection,name:pager_duty.selection__pager_log_pattern__severity__high
+#: model_terms:ir.ui.view,arch_db:pager_duty.view_pager_incident_kanban
+msgid "High"
+msgstr ""
+
+#. module: pager_duty
+#: model:ir.model.fields,help:pager_duty.field_pager_incident__occurrence_count
+msgid ""
+"How many times this same source has reported while an incident for it was "
+"still open/acknowledged."
+msgstr ""
+
+#. module: pager_duty
+#: model:ir.model.fields,help:pager_duty.field_pager_incident__window_occurrence_count
+msgid ""
+"How many times this source has occurred since window_start. Distinct from "
+"occurrence_count (the incident's full lifetime total) -- this resets "
+"whenever the rolling window lapses, so it measures rate, not cumulative "
+"count."
+msgstr ""
+
+#. module: pager_duty
+#: model:ir.model.fields.selection,name:pager_duty.selection__pager_check__check_type__icmp
+msgid "ICMP Ping"
+msgstr ""
+
+#. module: pager_duty
+#: model:ir.model.fields,field_description:pager_duty.field_calendar_event__id
+#: model:ir.model.fields,field_description:pager_duty.field_hams_helpdesk_ticket__id
+#: model:ir.model.fields,field_description:pager_duty.field_mail_mail__id
+#: model:ir.model.fields,field_description:pager_duty.field_pager_check__id
+#: model:ir.model.fields,field_description:pager_duty.field_pager_incident__id
+#: model:ir.model.fields,field_description:pager_duty.field_pager_log_file__id
+#: model:ir.model.fields,field_description:pager_duty.field_pager_log_pattern__id
+#: model:ir.model.fields,field_description:pager_duty.field_pager_log_search_job__id
+msgid "ID"
+msgstr ""
+
+#. module: pager_duty
+#: model:ir.model.fields.selection,name:pager_duty.selection__pager_check__check_type__imap
+msgid "IMAP Login"
+msgstr ""
+
+#. module: pager_duty
+#. odoo-python
+#: code:addons/pager_duty/controllers/log_api.py:0
+msgid "IPC Failure: the log search service is unavailable."
+msgstr ""
+
+#. module: pager_duty
+#: model:ir.model.fields,help:pager_duty.field_pager_incident__message_needaction
+msgid "If checked, new messages require your attention."
+msgstr ""
+
+#. module: pager_duty
+#: model:ir.model.fields,help:pager_duty.field_pager_incident__message_has_error
+#: model:ir.model.fields,help:pager_duty.field_pager_incident__message_has_sms_error
+msgid "If checked, some messages have a delivery error."
+msgstr ""
+
+#. module: pager_duty
+#: model:ir.model.fields,help:pager_duty.field_pager_check__parent_check_id
+msgid "If parent fails, this check is suppressed."
+msgstr ""
+
+#. module: pager_duty
+#: model:ir.model.fields,field_description:pager_duty.field_pager_check__ignored_services
+msgid "Ignored Services"
+msgstr ""
+
+#. module: pager_duty
+#. odoo-python
+#: code:addons/pager_duty/controllers/log_api.py:0
+msgid "Illegal path traversal detected."
+msgstr ""
+
+#. module: pager_duty
+#. odoo-python
+#: code:addons/pager_duty/models/pager_check.py:0
 msgid "Import Successful"
 msgstr ""
 
-#: pager_duty/models/pager_check.py:240
+#. module: pager_duty
+#: model:ir.model.fields,field_description:pager_duty.field_pager_incident__name
+msgid "Incident ID"
+msgstr ""
+
+#. module: pager_duty
+#. odoo-python
+#: code:addons/pager_duty/models/incident.py:0
+msgid "Incident severity raised to %s"
+msgstr ""
+
+#. module: pager_duty
+#: model:ir.ui.menu,name:pager_duty.menu_pager_incident
+msgid "Incidents"
+msgstr ""
+
+#. module: pager_duty
+#: model:ir.actions.client,name:pager_duty.action_pager_log_viewer_client
+msgid "Interactive Log Search"
+msgstr ""
+
+#. module: pager_duty
+#. odoo-python
+#: code:addons/pager_duty/models/pager_check.py:0
 msgid "Internal server error."
 msgstr ""
 
-#: pager_duty/models/pager_check.py:269
+#. module: pager_duty
+#. odoo-python
+#: code:addons/pager_duty/models/pager_check.py:0
 msgid "Invalid JSON Format in %s: %s"
 msgstr ""
 
-#: pager_duty/models/pager_check.py:231
+#. module: pager_duty
+#. odoo-python
+#: code:addons/pager_duty/models/pager_check.py:0
 msgid "Invalid command name."
 msgstr ""
 
-#: pager_duty/models/incident.py:171
+#. module: pager_duty
+#: model:ir.model.fields,field_description:pager_duty.field_pager_incident__message_is_follower
+msgid "Is Follower"
+msgstr ""
+
+#. module: pager_duty
+#: model:ir.model.fields,field_description:pager_duty.field_calendar_event__is_pager_duty
+msgid "Is Pager Duty Shift"
+msgstr ""
+
+#. module: pager_duty
+#: model:ir.model.fields.selection,name:pager_duty.selection__pager_check__check_type__jsonrpc
+msgid "JSON-RPC Method"
+msgstr ""
+
+#. module: pager_duty
+#: model:ir.model.fields.selection,name:pager_duty.selection__pager_check__check_type__ldap
+msgid "LDAP Server"
+msgstr ""
+
+#. module: pager_duty
+#: model:ir.model.fields,field_description:pager_duty.field_pager_check__last_heartbeat
+msgid "Last Heartbeat"
+msgstr ""
+
+#. module: pager_duty
+#: model:ir.model.fields,field_description:pager_duty.field_pager_incident__last_occurred
+msgid "Last Occurred"
+msgstr ""
+
+#. module: pager_duty
+#: model:ir.model.fields,field_description:pager_duty.field_pager_incident__last_paged
+msgid "Last Paged"
+msgstr ""
+
+#. module: pager_duty
+#: model:ir.model.fields,field_description:pager_duty.field_pager_check__last_run
+msgid "Last Run"
+msgstr ""
+
+#. module: pager_duty
+#: model:ir.model.fields,field_description:pager_duty.field_pager_check__write_uid
+#: model:ir.model.fields,field_description:pager_duty.field_pager_incident__write_uid
+#: model:ir.model.fields,field_description:pager_duty.field_pager_log_file__write_uid
+#: model:ir.model.fields,field_description:pager_duty.field_pager_log_pattern__write_uid
+#: model:ir.model.fields,field_description:pager_duty.field_pager_log_search_job__write_uid
+msgid "Last Updated by"
+msgstr ""
+
+#. module: pager_duty
+#: model:ir.model.fields,field_description:pager_duty.field_pager_check__write_date
+#: model:ir.model.fields,field_description:pager_duty.field_pager_incident__write_date
+#: model:ir.model.fields,field_description:pager_duty.field_pager_log_file__write_date
+#: model:ir.model.fields,field_description:pager_duty.field_pager_log_pattern__write_date
+#: model:ir.model.fields,field_description:pager_duty.field_pager_log_search_job__write_date
+msgid "Last Updated on"
+msgstr ""
+
+#. module: pager_duty
+#: model:ir.ui.menu,name:pager_duty.menu_pager_log_analyzer_root
+msgid "Log Analyzer"
+msgstr ""
+
+#. module: pager_duty
+#: model:ir.model,name:pager_duty.model_pager_log_pattern
+msgid "Log Analyzer Regex Pattern"
+msgstr ""
+
+#. module: pager_duty
+#: model:ir.model,name:pager_duty.model_pager_log_file
+msgid "Log Analyzer Target File"
+msgstr ""
+
+#. module: pager_duty
+#: model:ir.actions.act_window,name:pager_duty.action_pager_log_pattern
+msgid "Log Anomaly Patterns"
+msgstr ""
+
+#. module: pager_duty
+#: model:ir.model.fields.selection,name:pager_duty.selection__pager_check__check_type__log
+msgid "Log File Tail"
+msgstr ""
+
+#. module: pager_duty
+#: model_terms:ir.ui.view,arch_db:pager_duty.view_pager_log_pattern_list
+msgid "Log Regex Patterns"
+msgstr ""
+
+#. module: pager_duty
+#: model:ir.model,name:pager_duty.model_pager_log_search_job
+msgid "Log Search Job State"
+msgstr ""
+
+#. module: pager_duty
+#. odoo-javascript
+#: code:addons/pager_duty/static/src/components/log_viewer/log_viewer.xml:0
+msgid "Log file"
+msgstr ""
+
+#. module: pager_duty
+#: model:ir.model.fields.selection,name:pager_duty.selection__pager_check__check_type__logrotate
+msgid "Logrotate (Dry-Run)"
+msgstr ""
+
+#. module: pager_duty
+#: model:ir.model.fields.selection,name:pager_duty.selection__pager_check__sandbox_network_access__loopback
+msgid "Loop-back network only (more secure)"
+msgstr ""
+
+#. module: pager_duty
+#: model:ir.model.fields.selection,name:pager_duty.selection__pager_incident__severity__low
+#: model:ir.model.fields.selection,name:pager_duty.selection__pager_log_pattern__severity__low
+#: model_terms:ir.ui.view,arch_db:pager_duty.view_pager_incident_kanban
+msgid "Low"
+msgstr ""
+
+#. module: pager_duty
+#: model:ir.model.fields,field_description:pager_duty.field_pager_incident__mtta
+msgid "MTTA (Minutes)"
+msgstr ""
+
+#. module: pager_duty
+#: model_terms:ir.ui.view,arch_db:pager_duty.view_pager_incident_kanban
+msgid "MTTA:"
+msgstr ""
+
+#. module: pager_duty
+#: model:ir.model.fields,field_description:pager_duty.field_pager_incident__mttr
+msgid "MTTR (Minutes)"
+msgstr ""
+
+#. module: pager_duty
+#: model_terms:ir.ui.view,arch_db:pager_duty.view_pager_incident_kanban
+msgid "MTTR:"
+msgstr ""
+
+#. module: pager_duty
+#. odoo-javascript
+#: code:addons/pager_duty/static/src/components/board/board.xml:0
+#: model:ir.model.fields.selection,name:pager_duty.selection__pager_check__status__maintenance
+#: model_terms:ir.ui.view,arch_db:pager_duty.view_pager_check_form
+msgid "Maintenance"
+msgstr ""
+
+#. module: pager_duty
+#: model:ir.model.fields,field_description:pager_duty.field_pager_check__maintenance_end
+msgid "Maintenance End"
+msgstr ""
+
+#. module: pager_duty
+#: model:ir.model.fields,field_description:pager_duty.field_pager_check__maintenance_start
+msgid "Maintenance Start"
+msgstr ""
+
+#. module: pager_duty
+#: model:ir.model.fields,field_description:pager_duty.field_pager_check__max_age_seconds
+msgid "Maximum Age (sec)"
+msgstr ""
+
+#. module: pager_duty
+#: model:ir.model.fields,help:pager_duty.field_pager_incident__mtta
+msgid "Mean Time To Acknowledge"
+msgstr ""
+
+#. module: pager_duty
+#: model:ir.model.fields,help:pager_duty.field_pager_incident__mttr
+msgid "Mean Time To Resolve"
+msgstr ""
+
+#. module: pager_duty
+#: model:ir.model.fields.selection,name:pager_duty.selection__pager_incident__severity__medium
+#: model:ir.model.fields.selection,name:pager_duty.selection__pager_log_pattern__severity__medium
+#: model_terms:ir.ui.view,arch_db:pager_duty.view_pager_incident_kanban
+msgid "Medium"
+msgstr ""
+
+#. module: pager_duty
+#: model:ir.model.fields.selection,name:pager_duty.selection__pager_check__check_type__memcached
+msgid "Memcached Server (Ping)"
+msgstr ""
+
+#. module: pager_duty
+#: model:ir.model.fields,field_description:pager_duty.field_pager_incident__message_has_error
+msgid "Message Delivery error"
+msgstr ""
+
+#. module: pager_duty
+#: model:ir.model.fields,field_description:pager_duty.field_pager_incident__message_ids
+msgid "Messages"
+msgstr ""
+
+#. module: pager_duty
+#: model:ir.model.fields,field_description:pager_duty.field_pager_check__check_type
+msgid "Monitor Type"
+msgstr ""
+
+#. module: pager_duty
+#: model:ir.actions.act_window,name:pager_duty.action_pager_log_file
+#: model_terms:ir.ui.view,arch_db:pager_duty.view_pager_log_file_list
+msgid "Monitored Log Files"
+msgstr ""
+
+#. module: pager_duty
+#: model_terms:ir.ui.view,arch_db:pager_duty.view_pager_check_form
+msgid "Monitoring Check"
+msgstr ""
+
+#. module: pager_duty
+#: model:ir.ui.menu,name:pager_duty.menu_pager_checks
+#: model_terms:ir.ui.view,arch_db:pager_duty.view_pager_check_list
+msgid "Monitoring Checks"
+msgstr ""
+
+#. module: pager_duty
+#: model:ir.actions.act_window,name:pager_duty.action_pager_check
+msgid "Monitoring Configuration"
+msgstr ""
+
+#. module: pager_duty
+#: model:ir.model.fields,help:pager_duty.field_pager_check__comment
+msgid ""
+"Multi-line comments for documentation. This will appear natively in the JSON"
+" configuration."
+msgstr ""
+
+#. module: pager_duty
+#: model:ir.model.fields.selection,name:pager_duty.selection__pager_check__check_type__mysql
+msgid "MySQL/MariaDB DB (Ping)"
+msgstr ""
+
+#. module: pager_duty
+#. odoo-javascript
+#: code:addons/pager_duty/static/src/components/board/board.xml:0
+#: model:ir.actions.client,name:pager_duty.action_pager_board_client
+#: model:ir.ui.menu,name:pager_duty.menu_pager_board
+msgid "NOC Dashboard"
+msgstr ""
+
+#. module: pager_duty
+#. odoo-javascript
+#: code:addons/pager_duty/static/src/components/log_viewer/log_viewer.xml:0
+msgid "NOC Log Search"
+msgstr ""
+
+#. module: pager_duty
+#: model:ir.model.fields.selection,name:pager_duty.selection__pager_check__check_type__ntp
+msgid "NTP Server"
+msgstr ""
+
+#. module: pager_duty
+#: model:ir.model.fields,field_description:pager_duty.field_pager_log_file__name
+#: model:ir.model.fields,field_description:pager_duty.field_pager_log_search_job__name
+msgid "Name"
+msgstr ""
+
+#. module: pager_duty
+#: model:ir.model.fields,field_description:pager_duty.field_pager_check__sandbox_network_access
+msgid "Network Access"
+msgstr ""
+
+#. module: pager_duty
+#: model:ir.model.fields.selection,name:pager_duty.selection__pager_check__status__never_run
+msgid "Never Run"
+msgstr ""
+
+#. module: pager_duty
+#. odoo-javascript
+#: code:addons/pager_duty/static/src/components/board/board.xml:0
+msgid "Never run"
+msgstr ""
+
+#. module: pager_duty
+#. odoo-python
+#: code:addons/pager_duty/models/incident.py:0
 msgid "New Incident Created"
 msgstr ""
 
-#: pager_duty/models/pager_check.py:263
+#. module: pager_duty
+#. odoo-python
+#: code:addons/pager_duty/models/incident.py:0
+msgid "New Incident Created (trend escalation)"
+msgstr ""
+
+#. module: pager_duty
+#: model:ir.model.fields.selection,name:pager_duty.selection__pager_check__check_type__nginx
+msgid "Nginx Config (Syntax Check)"
+msgstr ""
+
+#. module: pager_duty
+#. odoo-python
+#: code:addons/pager_duty/models/pager_check.py:0
 msgid "No JSON configuration found at %s"
 msgstr ""
 
-#: pager_duty/controllers/log_api.py:67
+#. module: pager_duty
+#. odoo-javascript
+#: code:addons/pager_duty/static/src/components/board/board.xml:0
+msgid "No active incidents. The system is healthy."
+msgstr ""
+
+#. module: pager_duty
+#. odoo-javascript
+#: code:addons/pager_duty/static/src/components/log_viewer/log_viewer.xml:0
+msgid "No matches found or awaiting query..."
+msgstr ""
+
+#. module: pager_duty
+#. odoo-javascript
+#: code:addons/pager_duty/static/src/components/board/board.xml:0
+msgid "No recent resolved alerts."
+msgstr ""
+
+#. module: pager_duty
+#: model:ir.model.fields,field_description:pager_duty.field_pager_incident__message_needaction_counter
+msgid "Number of Actions"
+msgstr ""
+
+#. module: pager_duty
+#: model:ir.model.fields,field_description:pager_duty.field_pager_incident__message_has_error_counter
+msgid "Number of errors"
+msgstr ""
+
+#. module: pager_duty
+#: model:ir.model.fields,help:pager_duty.field_pager_incident__message_needaction_counter
+msgid "Number of messages requiring action"
+msgstr ""
+
+#. module: pager_duty
+#: model:ir.model.fields,help:pager_duty.field_pager_incident__message_has_error_counter
+msgid "Number of messages with delivery error"
+msgstr ""
+
+#. module: pager_duty
+#: model:ir.model.fields,field_description:pager_duty.field_pager_incident__occurrence_count
+msgid "Occurrences"
+msgstr ""
+
+#. module: pager_duty
+#: model:ir.model.fields,field_description:pager_duty.field_pager_incident__window_occurrence_count
+msgid "Occurrences In Current Window"
+msgstr ""
+
+#. module: pager_duty
+#. odoo-javascript
+#: code:addons/pager_duty/static/src/components/board/board.xml:0
+msgid "On Duty:"
+msgstr ""
+
+#. module: pager_duty
+#. odoo-python
+#: code:addons/pager_duty/models/pager_check.py:0
+msgid ""
+"Only Pager Duty admins or service accounts can provision monitoring "
+"executables."
+msgstr ""
+
+#. module: pager_duty
+#. odoo-python
+#: code:addons/pager_duty/models/pager_check.py:0
+msgid "Only Pager Duty admins or service accounts can read a feed stamp."
+msgstr ""
+
+#. module: pager_duty
+#. odoo-python
+#: code:addons/pager_duty/models/pager_check.py:0
+msgid ""
+"Only Pager Duty admins or service accounts can report a check's status."
+msgstr ""
+
+#. module: pager_duty
+#. odoo-python
+#: code:addons/pager_duty/models/incident.py:0
+msgid "Only a service account or a pager administrator can resolve incidents."
+msgstr ""
+
+#. module: pager_duty
+#. odoo-python
+#: code:addons/pager_duty/models/log_analyzer.py:0
+msgid "Only the background log-search daemon may update a job's state."
+msgstr ""
+
+#. module: pager_duty
+#: model:ir.model.fields.selection,name:pager_duty.selection__pager_incident__status__open
+msgid "Open"
+msgstr ""
+
+#. module: pager_duty
+#: model:ir.model,name:pager_duty.model_mail_mail
+msgid "Outgoing Mails"
+msgstr ""
+
+#. module: pager_duty
+#: model:ir.model.fields.selection,name:pager_duty.selection__pager_check__check_type__pop3
+msgid "POP3 Login"
+msgstr ""
+
+#. module: pager_duty
+#: model:ir.ui.menu,name:pager_duty.menu_admin_root
+msgid "Pager Duty"
+msgstr ""
+
+#. module: pager_duty
+#: model:res.groups,name:pager_duty.group_pager_admin
+msgid "Pager Duty Admin"
+msgstr ""
+
+#. module: pager_duty
+#: model:ir.model,name:pager_duty.model_pager_incident
+msgid "Pager Duty Incident"
+msgstr ""
+
+#. module: pager_duty
+#: model:res.groups,name:pager_duty.group_pager_incident_creator
+msgid "Pager Duty Incident Creator Service Account Group"
+msgstr ""
+
+#. module: pager_duty
+#: model:res.groups,name:pager_duty.group_pager_mcp_triage_service
+msgid "Pager Duty MCP Triage Service Account Group"
+msgstr ""
+
+#. module: pager_duty
+#: model:res.groups.privilege,name:pager_duty.privilege_pager_duty
+msgid "Pager Duty Management"
+msgstr ""
+
+#. module: pager_duty
+#: model:res.groups,name:pager_duty.group_pager_service
+msgid "Pager Duty Service Account Group"
+msgstr ""
+
+#. module: pager_duty
+#: model:ir.actions.server,name:pager_duty.cron_escalate_incidents_ir_actions_server
+msgid "Pager Duty: Escalate Unacknowledged Incidents"
+msgstr ""
+
+#. module: pager_duty
+#: model:ir.actions.server,name:pager_duty.pager_duty_procedures
+msgid "Pager Duty: Install Postgres Procedures"
+msgstr ""
+
+#. module: pager_duty
+#: model:ir.actions.act_window,name:pager_duty.action_pager_incident
+msgid "Pager Incidents"
+msgstr ""
+
+#. module: pager_duty
+#: model:ir.model.fields,field_description:pager_duty.field_pager_check__parent_check_id
+msgid "Parent Check (Dependency)"
+msgstr ""
+
+#. module: pager_duty
+#. odoo-javascript
+#: code:addons/pager_duty/static/src/components/board/board.xml:0
+#: model:ir.model.fields.selection,name:pager_duty.selection__pager_check__status__passing
+msgid "Passing"
+msgstr ""
+
+#. module: pager_duty
+#: model:ir.model.fields,field_description:pager_duty.field_pager_check__dbpass
+msgid "Password (DB/SMTP)"
+msgstr ""
+
+#. module: pager_duty
+#: model:ir.model.fields,field_description:pager_duty.field_pager_log_pattern__name
+msgid "Pattern Name"
+msgstr ""
+
+#. module: pager_duty
+#. odoo-javascript
+#: code:addons/pager_duty/static/src/components/board/board.xml:0
+msgid "Pause Updates"
+msgstr ""
+
+#. module: pager_duty
+#: model:ir.model.fields.selection,name:pager_duty.selection__pager_log_search_job__state__pending
+msgid "Pending"
+msgstr ""
+
+#. module: pager_duty
+#: model:ir.model.fields.selection,name:pager_duty.selection__pager_check__check_type__playwright
+msgid "Playwright Synthetic Journey"
+msgstr ""
+
+#. module: pager_duty
+#: model:ir.model.fields,field_description:pager_duty.field_pager_check__interval
+msgid "Polling Interval (sec)"
+msgstr ""
+
+#. module: pager_duty
+#: model:ir.model.fields,field_description:pager_duty.field_pager_check__port
+msgid "Port"
+msgstr ""
+
+#. module: pager_duty
+#: model:ir.model.fields.selection,name:pager_duty.selection__pager_check__check_type__pg_dump
+msgid "PostgreSQL Backup (Dry-Run)"
+msgstr ""
+
+#. module: pager_duty
+#: model:ir.model.fields.selection,name:pager_duty.selection__pager_check__check_type__postgres
+msgid "PostgreSQL DB (Ping)"
+msgstr ""
+
+#. module: pager_duty
+#: model:ir.model.fields,help:pager_duty.field_pager_check__target
+msgid "Prefix with ENV: to inject environment variables."
+msgstr ""
+
+#. module: pager_duty
+#. odoo-python
+#: code:addons/pager_duty/controllers/log_api.py:0
 msgid "Protocol Error: Failed to parse response."
 msgstr ""
 
-#: pager_duty/controllers/log_api.py:38
+#. module: pager_duty
+#: model_terms:ir.ui.view,arch_db:pager_duty.view_pager_check_form
+msgid "Protocol Specifics"
+msgstr ""
+
+#. module: pager_duty
+#: model:ir.model.fields,help:pager_duty.field_pager_check__sandbox_downloads
+msgid ""
+"Provide one entry per line in the format: URL, then SHA-256, then Filename. "
+"Downloaded into the sandbox before execution."
+msgstr ""
+
+#. module: pager_duty
+#: model_terms:ir.ui.view,arch_db:pager_duty.view_pager_check_list
+msgid "Pull from Daemon (JSON)"
+msgstr ""
+
+#. module: pager_duty
+#: model_terms:ir.ui.view,arch_db:pager_duty.view_pager_check_list
+msgid "Push to Daemon (JSON)"
+msgstr ""
+
+#. module: pager_duty
+#: model:ir.model.fields,field_description:pager_duty.field_pager_check__rpc_method
+msgid "RPC Method"
+msgstr ""
+
+#. module: pager_duty
+#: model:ir.model.fields,field_description:pager_duty.field_pager_check__rpc_params
+msgid "RPC Params (JSON Array/Dict)"
+msgstr ""
+
+#. module: pager_duty
+#: model:ir.model.fields.selection,name:pager_duty.selection__pager_check__check_type__rabbitmq
+msgid "RabbitMQ Server (AMQP)"
+msgstr ""
+
+#. module: pager_duty
+#: model:ir.model.fields,field_description:pager_duty.field_pager_incident__rating_ids
+msgid "Ratings"
+msgstr ""
+
+#. module: pager_duty
+#. odoo-javascript
+#: code:addons/pager_duty/static/src/components/board/board.xml:0
+msgid "Recently Resolved"
+msgstr ""
+
+#. module: pager_duty
+#: model:ir.model.fields.selection,name:pager_duty.selection__pager_check__check_type__redis
+msgid "Redis Server (Ping)"
+msgstr ""
+
+#. module: pager_duty
+#. odoo-python
+#: code:addons/pager_duty/controllers/log_api.py:0
 msgid "Redis not available for IPC."
 msgstr ""
 
-#: pager_duty/models/pager_check.py:654
-msgid "Scanned the system and injected optimal monitoring checks. Daemon configuration updated."
+#. module: pager_duty
+#: model:ir.ui.menu,name:pager_duty.menu_pager_log_pattern
+msgid "Regex Anomaly Patterns"
 msgstr ""
 
-#: pager_duty/controllers/log_api.py:61
-msgid "Search timeout. Daemon may be offline."
+#. module: pager_duty
+#: model:ir.model.fields,field_description:pager_duty.field_pager_check__regex
+msgid "Regex Pattern"
 msgstr ""
 
-#: pager_duty/tests/test_incident.py:66
-#: pager_duty/tests/test_incident.py:212
+#. module: pager_duty
+#: model:ir.model.fields,field_description:pager_duty.field_pager_log_pattern__regex
+msgid "Regular Expression"
+msgstr ""
+
+#. module: pager_duty
+#. odoo-javascript
+#: code:addons/pager_duty/static/src/components/board/board.xml:0
+#: model:ir.model.fields.selection,name:pager_duty.selection__pager_incident__status__resolved
+msgid "Resolved"
+msgstr ""
+
+#. module: pager_duty
+#: model:ir.model.fields,field_description:pager_duty.field_pager_incident__time_resolved
+msgid "Resolved At"
+msgstr ""
+
+#. module: pager_duty
+#: model:ir.model.fields,field_description:pager_duty.field_pager_log_search_job__result_payload
+msgid "Result JSON"
+msgstr ""
+
+#. module: pager_duty
+#. odoo-javascript
+#: code:addons/pager_duty/static/src/components/board/board.xml:0
+msgid "Resume Updates"
+msgstr ""
+
+#. module: pager_duty
+#: model_terms:ir.ui.view,arch_db:pager_duty.view_pager_check_form
+msgid "Run Check Now"
+msgstr ""
+
+#. module: pager_duty
+#: model:ir.model.fields.selection,name:pager_duty.selection__pager_check__check_type__smart
+msgid "SMART Disk Health"
+msgstr ""
+
+#. module: pager_duty
+#: model:ir.model.fields,field_description:pager_duty.field_pager_incident__message_has_sms_error
+msgid "SMS Delivery error"
+msgstr ""
+
+#. module: pager_duty
+#: model:ir.model.fields.selection,name:pager_duty.selection__pager_check__check_type__smtp_dryrun
+msgid "SMTP Login (Dry-Run)"
+msgstr ""
+
+#. module: pager_duty
+#: model:ir.model.fields,field_description:pager_duty.field_pager_check__snmp_community
+msgid "SNMP Community"
+msgstr ""
+
+#. module: pager_duty
+#: model:ir.model.fields.selection,name:pager_duty.selection__pager_check__check_type__snmp
+msgid "SNMP Get"
+msgstr ""
+
+#. module: pager_duty
+#: model:ir.model.fields,field_description:pager_duty.field_pager_check__snmp_oid
+msgid "SNMP OID"
+msgstr ""
+
+#. module: pager_duty
+#: model:ir.model.fields,field_description:pager_duty.field_pager_check__query
+msgid "SQL Query (Returns Integer)"
+msgstr ""
+
+#. module: pager_duty
+#: model:ir.model.fields.selection,name:pager_duty.selection__pager_check__check_type__ssh
+msgid "SSH Handshake"
+msgstr ""
+
+#. module: pager_duty
+#: model:ir.model.fields.selection,name:pager_duty.selection__pager_check__check_type__ssl
+msgid "SSL/TLS Certificate Expiry"
+msgstr ""
+
+#. module: pager_duty
+#. odoo-python
+#: code:addons/pager_duty/models/incident.py:0
+msgid ""
+"STILL OPEN: this incident has been open for %(hours)s hours without being "
+"acknowledged and has been reported %(count)s times. Nobody has taken it yet."
+msgstr ""
+
+#. module: pager_duty
+#: model:ir.model.fields,field_description:pager_duty.field_pager_check__sandbox_downloads
+msgid "Sandbox Downloads"
+msgstr ""
+
+#. module: pager_duty
+#: model:ir.model.fields.selection,name:pager_duty.selection__pager_check__check_type__executable
+msgid "Sandboxed Arbitrary Executable"
+msgstr ""
+
+#. module: pager_duty
+#: model:ir.model.fields.selection,name:pager_duty.selection__pager_check__check_type__bash
+msgid "Sandboxed Bash Script"
+msgstr ""
+
+#. module: pager_duty
+#. odoo-python
+#: code:addons/pager_duty/models/pager_check.py:0
+msgid ""
+"Scanned the system and injected optimal monitoring checks. Daemon "
+"configuration updated."
+msgstr ""
+
+#. module: pager_duty
+#: model:ir.model.fields,field_description:pager_duty.field_pager_check__code_payload
+msgid "Script Code (Python/Bash)"
+msgstr ""
+
+#. module: pager_duty
+#. odoo-javascript
+#: code:addons/pager_duty/static/src/components/log_viewer/log_viewer.xml:0
+msgid "Search"
+msgstr ""
+
+#. module: pager_duty
+#: model:ir.ui.menu,name:pager_duty.menu_pager_log_viewer
+msgid "Search Logs (Splunk)"
+msgstr ""
+
+#. module: pager_duty
+#. odoo-javascript
+#: code:addons/pager_duty/static/src/components/log_viewer/log_viewer.xml:0
+msgid "Search regular expression"
+msgstr ""
+
+#. module: pager_duty
+#: model:ir.model.fields,help:pager_duty.field_pager_check__grace_period
+msgid "Seconds to wait after daemon startup before reporting failures."
+msgstr ""
+
+#. module: pager_duty
+#. odoo-javascript
+#: code:addons/pager_duty/static/src/components/log_viewer/log_viewer.xml:0
+msgid "Select a Log File..."
+msgstr ""
+
+#. module: pager_duty
+#: model:ir.model.fields,field_description:pager_duty.field_pager_check__payload_send_hex
+msgid "Send Payload (Hex)"
+msgstr ""
+
+#. module: pager_duty
+#: model:ir.model.fields,field_description:pager_duty.field_pager_check__payload_send
+msgid "Send Payload (String)"
+msgstr ""
+
+#. module: pager_duty
+#: model_terms:ir.ui.view,arch_db:pager_duty.view_pager_check_form
+msgid ""
+"Send a POST request to <code>/api/v1/pager/heartbeat/&lt;uuid&gt;</code> to "
+"keep this check passing."
+msgstr ""
+
+#. module: pager_duty
+#: model:ir.model,website_form_label:pager_duty.model_mail_mail
+msgid "Send an E-mail"
+msgstr ""
+
+#. module: pager_duty
+#: model:ir.model.fields,field_description:pager_duty.field_pager_incident__severity
+#: model:ir.model.fields,field_description:pager_duty.field_pager_log_pattern__severity
+msgid "Severity"
+msgstr ""
+
+#. module: pager_duty
+#: model:ir.model.fields,field_description:pager_duty.field_pager_check__script
+msgid "Shell Script Command"
+msgstr ""
+
+#. module: pager_duty
+#: model:ir.model.fields,field_description:pager_duty.field_pager_incident__source
+msgid "Source"
+msgstr ""
+
+#. module: pager_duty
+#: model:ir.model.fields,help:pager_duty.field_pager_check__partition
+msgid "Specific mount point to check for disk usage."
+msgstr ""
+
+#. module: pager_duty
+#: model:ir.model.fields,field_description:pager_duty.field_pager_check__grace_period
+msgid "Startup Grace Period (sec)"
+msgstr ""
+
+#. module: pager_duty
+#: model:ir.model.fields,field_description:pager_duty.field_pager_log_search_job__state
+msgid "State"
+msgstr ""
+
+#. module: pager_duty
+#: model:ir.model.fields,field_description:pager_duty.field_pager_check__status
+#: model:ir.model.fields,field_description:pager_duty.field_pager_incident__status
+msgid "Status"
+msgstr ""
+
+#. module: pager_duty
+#: model:ir.model.fields,help:pager_duty.field_pager_incident__helpdesk_ticket_id
+msgid ""
+"Stores the integer ID of the generated helpdesk ticket to remain schema-"
+"agnostic."
+msgstr ""
+
+#. module: pager_duty
+#: model_terms:ir.ui.view,arch_db:pager_duty.view_pager_check_form
+msgid "Synthetic & Sandbox"
+msgstr ""
+
+#. module: pager_duty
+#: model:ir.model.fields.selection,name:pager_duty.selection__pager_check__check_type__synthetic
+msgid "Synthetic Journey (Script)"
+msgstr ""
+
+#. module: pager_duty
+#: model:ir.model.fields.selection,name:pager_duty.selection__pager_check__check_type__load
+msgid "System Load Average"
+msgstr ""
+
+#. module: pager_duty
+#: model:ir.model.fields.selection,name:pager_duty.selection__pager_check__check_type__system
+msgid "System Resource (Disk/RAM/CPU/IO)"
+msgstr ""
+
+#. module: pager_duty
+#: model:ir.model.fields.selection,name:pager_duty.selection__pager_check__check_type__systemd
+msgid "Systemd Service Status"
+msgstr ""
+
+#. module: pager_duty
+#: model:ir.model.fields.selection,name:pager_duty.selection__pager_check__check_type__tcp
+msgid "TCP Socket"
+msgstr ""
+
+#. module: pager_duty
+#: model:ir.model.fields,field_description:pager_duty.field_pager_check__target
+msgid "Target (Host/URL/File)"
+msgstr ""
+
+#. module: pager_duty
+#: model:ir.ui.menu,name:pager_duty.menu_pager_log_file
+msgid "Target Files"
+msgstr ""
+
+#. module: pager_duty
+#. odoo-python
+#: code:addons/pager_duty/tests/test_incident.py:0
 msgid "Test message"
 msgstr ""
 
-#: pager_duty/models/pager_check.py:668
-msgid "The external SRE daemon operates asynchronously outside of Odoo. It will execute this check on its next polling cycle."
+#. module: pager_duty
+#: model:ir.model.fields,help:pager_duty.field_pager_incident__helpdesk_ticket_model
+msgid ""
+"The Odoo model used for the ticket (e.g. hams_helpdesk.ticket or "
+"helpdesk.ticket)."
 msgstr ""
 
-#: pager_duty/models/incident.py:113
+#. module: pager_duty
+#. odoo-python
+#: code:addons/pager_duty/models/incident_ticket_adapter.py:0
+msgid ""
+"The check failed again less than %s hours after it was resolved; reopened "
+"without a new notification."
+msgstr ""
+
+#. module: pager_duty
+#: model:ir.model.constraint,message:pager_duty.constraint_pager_check_name_not_empty
+msgid "The check name cannot be empty or just spaces."
+msgstr ""
+
+#. module: pager_duty
+#: model:ir.model.constraint,message:pager_duty.constraint_pager_check_name_uniq
+msgid "The check name must be unique per website!"
+msgstr ""
+
+#. module: pager_duty
+#. odoo-python
+#: code:addons/pager_duty/models/pager_check.py:0
+msgid ""
+"The daemon configuration could not be written to %(path)s: %(error)s. The "
+"monitoring daemon is still using its previous configuration."
+msgstr ""
+
+#. module: pager_duty
+#. odoo-python
+#: code:addons/pager_duty/models/pager_check.py:0
+msgid ""
+"The external SRE daemon operates asynchronously outside of Odoo. It will "
+"execute this check on its next polling cycle."
+msgstr ""
+
+#. module: pager_duty
+#: model:ir.model.constraint,message:pager_duty.constraint_pager_log_file_path_uniq
+msgid "The file path must be unique per website!"
+msgstr ""
+
+#. module: pager_duty
+#: model:ir.model.constraint,message:pager_duty.constraint_pager_check_grace_period_non_negative
+msgid "The grace period cannot be negative."
+msgstr ""
+
+#. module: pager_duty
+#: model:ir.model.constraint,message:pager_duty.constraint_pager_check_uuid_uniq
+msgid "The heartbeat UUID must be unique!"
+msgstr ""
+
+#. module: pager_duty
+#: model:ir.model.constraint,message:pager_duty.constraint_pager_check_max_age_non_negative
+msgid "The maximum age cannot be negative."
+msgstr ""
+
+#. module: pager_duty
+#: model:ir.model.fields,help:pager_duty.field_pager_check__failure_threshold
+msgid ""
+"The monitor reports a failure only after the check has failed this many runs"
+" in a row. After a failed run it runs the check again within seconds instead"
+" of waiting a whole polling interval, so a transient failure is cleared "
+"quickly and a real one is reported after about a minute. 1 reports the first"
+" failure."
+msgstr ""
+
+#. module: pager_duty
+#. odoo-python
+#: code:addons/pager_duty/models/helpdesk_ticket.py:0
+msgid "The pager incident %s is resolved."
+msgstr ""
+
+#. module: pager_duty
+#: model:ir.model.constraint,message:pager_duty.constraint_pager_log_pattern_name_uniq
+msgid "The pattern name must be unique per website!"
+msgstr ""
+
+#. module: pager_duty
+#: model:ir.model.constraint,message:pager_duty.constraint_pager_check_interval_positive
+msgid "The polling interval must be strictly greater than zero."
+msgstr ""
+
+#. module: pager_duty
+#: model_terms:ir.ui.view,arch_db:pager_duty.view_pager_check_list
+msgid ""
+"This will overwrite your database checks with the current daemon JSON file. "
+"Continue?"
+msgstr ""
+
+#. module: pager_duty
+#: model_terms:ir.ui.view,arch_db:pager_duty.view_pager_check_list
+msgid ""
+"This will scan your system and create new baseline checks for discovered "
+"daemons and hardware. Continue?"
+msgstr ""
+
+#. module: pager_duty
+#: model_terms:ir.ui.view,arch_db:pager_duty.view_pager_check_list
+msgid ""
+"This will write your current database checks to the daemon's JSON file and "
+"apply them. Continue?"
+msgstr ""
+
+#. module: pager_duty
+#: model:ir.model.fields,field_description:pager_duty.field_pager_incident__helpdesk_ticket_model
+msgid "Ticket Model"
+msgstr ""
+
+#. module: pager_duty
+#. odoo-python
+#: code:addons/pager_duty/controllers/domain_api.py:0
+msgid "Too many attempts"
+msgstr ""
+
+#. module: pager_duty
+#. odoo-python
+#: code:addons/pager_duty/models/incident.py:0
+msgid "Tracked on the per-unit ticket(s) %s; no separate ticket was opened."
+msgstr ""
+
+#. module: pager_duty
+#: model:ir.model.fields,field_description:pager_duty.field_pager_incident__trend_raised
+msgid "Trend Escalation Raised"
+msgstr ""
+
+#. module: pager_duty
+#: model:ir.model.fields,field_description:pager_duty.field_pager_incident__window_start
+msgid "Trend Window Start"
+msgstr ""
+
+#. module: pager_duty
+#: model:ir.model.fields,help:pager_duty.field_pager_incident__trend_raised
+msgid ""
+"True once this source's own accumulating low/medium occurrences crossed the "
+"trend threshold and a real, paging 'Trend:' incident was raised for it. "
+"Prevents raising a new trend incident on every subsequent occurrence once "
+"one has already fired for this burst."
+msgstr ""
+
+#. module: pager_duty
+#: model:ir.model.fields.selection,name:pager_duty.selection__pager_check__check_type__udp
+msgid "UDP Datagram"
+msgstr ""
+
+#. module: pager_duty
+#: model:ir.model.fields,field_description:pager_duty.field_pager_log_search_job__uuid
+msgid "UUID"
+msgstr ""
+
+#. module: pager_duty
+#. odoo-javascript
+#: code:addons/pager_duty/static/src/components/board/board.xml:0
+msgid "Unacknowledged"
+msgstr ""
+
+#. module: pager_duty
+#. odoo-python
+#: code:addons/pager_duty/controllers/domain_api.py:0
+msgid "Unauthorized"
+msgstr ""
+
+#. module: pager_duty
+#: model:ir.model.fields,field_description:pager_duty.field_pager_check__dbuser
+msgid "Username (DB/SMTP)"
+msgstr ""
+
+#. module: pager_duty
+#: model:ir.model.fields,field_description:pager_duty.field_pager_check__warning_threshold
+msgid "Warning Threshold %"
+msgstr ""
+
+#. module: pager_duty
+#: model:ir.model.fields,field_description:pager_duty.field_calendar_event__website_id
+#: model:ir.model.fields,field_description:pager_duty.field_pager_check__website_id
+#: model:ir.model.fields,field_description:pager_duty.field_pager_incident__website_id
+#: model:ir.model.fields,field_description:pager_duty.field_pager_log_file__website_id
+#: model:ir.model.fields,field_description:pager_duty.field_pager_log_pattern__website_id
+msgid "Website"
+msgstr ""
+
+#. module: pager_duty
+#: model:ir.model.fields,field_description:pager_duty.field_pager_incident__website_message_ids
+msgid "Website Messages"
+msgstr ""
+
+#. module: pager_duty
+#: model:ir.model.fields,help:pager_duty.field_pager_incident__website_message_ids
+msgid "Website communication history"
+msgstr ""
+
+#. module: pager_duty
+#: model:ir.model.fields,help:pager_duty.field_pager_incident__window_start
+msgid ""
+"When the current rolling trend-detection window for this source began. Reset"
+" to now() whenever an occurrence arrives more than TREND_WINDOW_MINUTES "
+"after this timestamp, so window_occurrence_count reflects a real burst rate,"
+" not a lifetime total (occurrence_count already covers the lifetime total)."
+msgstr ""
+
+#. module: pager_duty
+#: model:ir.model.fields,help:pager_duty.field_pager_incident__last_paged
+msgid ""
+"When the on-duty administrator was last told about this incident (its "
+"creation, or the last re-page while it stayed open and unacknowledged)."
+msgstr ""
+
+#. module: pager_duty
+#: model:ir.model.fields,help:pager_duty.field_pager_incident__last_occurred
+msgid ""
+"When this source's own report_incident() call was last received, including "
+"repeats that did not create a new incident."
+msgstr ""
+
+#. module: pager_duty
+#: model:ir.model.fields.selection,name:pager_duty.selection__pager_check__check_type__xmlrpc
+msgid "XML-RPC Method"
+msgstr ""
+
+#. module: pager_duty
+#. odoo-python
+#: code:addons/pager_duty/models/pager_check.py:0
+msgid "You cannot create recursive parent checks."
+msgstr ""
+
+#. module: pager_duty
+#. odoo-python
+#: code:addons/pager_duty/models/pager_check.py:0
+msgid "binary_downloader module not installed."
+msgstr ""
+
+#. module: pager_duty
+#. odoo-python
+#: code:addons/pager_duty/controllers/domain_api.py:0
+msgid "domains must be a list of domain names"
+msgstr ""
+
+#. module: pager_duty
+#: model:ir.model.fields,help:pager_duty.field_pager_log_pattern__regex
+msgid "e.g. (ext4|xfs|btrfs).*error"
+msgstr ""
+
+#. module: pager_duty
+#: model:ir.model.fields,help:pager_duty.field_pager_log_file__filepath
+msgid "e.g. /var/log/syslog"
+msgstr ""
+
+#. module: pager_duty
+#: model_terms:ir.ui.view,arch_db:pager_duty.view_pager_check_form
+msgid "e.g. Core Router Ping"
+msgstr ""
+
+#. module: pager_duty
+#: model:ir.model.fields,help:pager_duty.field_pager_log_pattern__name
+msgid "e.g. Kernel Filesystem Corruption"
+msgstr ""
+
+#. module: pager_duty
+#: model:ir.model.fields,help:pager_duty.field_pager_check__rpc_params
+msgid "e.g. ['db', 2, 'pass', 'res.partner', 'search', [[]]]"
+msgstr ""
+
+#. module: pager_duty
+#: model:ir.model.fields,help:pager_duty.field_pager_check__rpc_method
+msgid "e.g. execute_kw"
+msgstr ""
+
+#. module: pager_duty
+#: model:ir.model.fields,help:pager_duty.field_pager_check__executable_args
+msgid "e.g., --check --verbose"
+msgstr ""
+
+#. module: pager_duty
+#: model:ir.model.fields,help:pager_duty.field_pager_check__executable_path
+msgid "e.g., ./my_binary"
+msgstr ""
+
+#. module: pager_duty
+#. odoo-python
+#: code:addons/pager_duty/controllers/log_api.py:0
+msgid "file_path and regex_query must be strings."
+msgstr ""
+
+#. module: pager_duty
+#: model_terms:ir.ui.view,arch_db:pager_duty.view_pager_check_form
+msgid "https://example.com/bin | e3b0c44... | my_binary"
+msgstr ""
+
+#. module: pager_duty
+#. odoo-python
+#: code:addons/pager_duty/controllers/log_api.py:0
+msgid "job_id must be a string."
+msgstr ""
+
+#. module: pager_duty
+#: model_terms:ir.ui.view,arch_db:pager_duty.view_pager_incident_kanban
+msgid "m"
+msgstr ""
+
+#. module: pager_duty
+#. odoo-python
+#: code:addons/pager_duty/models/incident.py:0
 msgid "🚨 ESCALATION: Incident open for > 15 minutes!"
 msgstr ""
 
-#: pager_duty/models/incident_ticket_adapter.py:140
+#. module: pager_duty
+#. odoo-python
+#: code:addons/pager_duty/models/incident_ticket_adapter.py:0
 msgid "🚨 PAGER DUTY FALLBACK: %s"
 msgstr ""
 
+#. module: pager_duty
+#. odoo-python
+#: code:addons/pager_duty/models/incident.py:0
+msgid "🤖 AI Triage: %s"
+msgstr ""

@@ -1,0 +1,781 @@
+# Translation of Odoo Server.
+# This file contains the translation of the following modules:
+# 	* hams_base
+#
+msgid ""
+msgstr ""
+"Project-Id-Version: Odoo Server 19.0-20261208\n"
+"Report-Msgid-Bugs-To: \n"
+"POT-Creation-Date: 2026-12-09 12:51+0000\n"
+"PO-Revision-Date: 2026-12-09 12:51+0000\n"
+"Last-Translator: \n"
+"Language-Team: \n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: \n"
+"Plural-Forms: \n"
+
+#. module: hams_base
+#: model_terms:ir.ui.view,arch_db:hams_base.email_policy_template
+msgid "1. Account Security &amp; Onboarding"
+msgstr ""
+
+#. module: hams_base
+#: model_terms:ir.ui.view,arch_db:hams_base.email_policy_template
+msgid "2. Community Activity &amp; Operations"
+msgstr ""
+
+#. module: hams_base
+#: model_terms:ir.ui.view,arch_db:hams_base.email_policy_template
+msgid "3. Club Communications &amp; Events"
+msgstr ""
+
+#. module: hams_base
+#: model_terms:ir.ui.view,arch_db:hams_base.email_policy_template
+msgid "4. Bounces &amp; Unsubscribing"
+msgstr ""
+
+#. module: hams_base
+#: model_terms:ir.ui.view,arch_db:hams_base.unsubscribe_page_template
+msgid ""
+"<em>Note: This action requires a live system administrator to reverse.</em>"
+msgstr ""
+
+#. module: hams_base
+#. odoo-python
+#: code:addons/hams_base/models/res_users.py:0
+msgid ""
+"<p>Hello %s,</p><p>This is an automated security notification from "
+"HAMS.</p><p>Your account email address has just been changed from "
+"<strong>%s</strong> to <strong>%s</strong>.</p><p>If you made this change, "
+"no further action is required.</p><p style=\"color: red;\"><strong>If you "
+"did not authorize this change, please contact admin@hams.com "
+"immediately.</strong></p>"
+msgstr ""
+
+#. module: hams_base
+#: model_terms:ir.ui.view,arch_db:hams_base.email_policy_template
+msgid ""
+"<strong>Account Status:</strong> Notifications when your verification is "
+"approved, rejected, or rescinded."
+msgstr ""
+
+#. module: hams_base
+#: model_terms:ir.ui.view,arch_db:hams_base.email_policy_template
+msgid ""
+"<strong>Contact a Human:</strong> If you believe you are receiving emails in error,\n"
+"                                    or if you need assistance managing your email preferences, please reach out to our team\n"
+"                                    at"
+msgstr ""
+
+#. module: hams_base
+#: model_terms:ir.ui.view,arch_db:hams_base.email_policy_template
+msgid ""
+"<strong>EmComm Activations:</strong> Urgent alerts for Emergency "
+"Communications team deployments."
+msgstr ""
+
+#. module: hams_base
+#: model_terms:ir.ui.view,arch_db:hams_base.email_policy_template
+#: model_terms:ir.ui.view,arch_db:hams_base.unsubscribe_page_template
+msgid "<strong>Email delivery is limited:</strong>"
+msgstr ""
+
+#. module: hams_base
+#: model_terms:ir.ui.view,arch_db:hams_base.email_policy_template
+msgid ""
+"<strong>ICS Forms:</strong> Distribution of Incident Command System (ICS) "
+"forms you participate in."
+msgstr ""
+
+#. module: hams_base
+#: model_terms:ir.ui.view,arch_db:hams_base.email_policy_template
+msgid ""
+"<strong>Net &amp; Event Notifications:</strong> Handoffs and scheduling "
+"alerts for radio nets and club events."
+msgstr ""
+
+#. module: hams_base
+#: model_terms:ir.ui.view,arch_db:hams_base.res_config_settings_view_form
+msgid ""
+"<strong>Note on DKIM:</strong> You must fetch your unique DKIM record "
+"directly from your email provider's dashboard (e.g. Mailgun, SES, Postmark) "
+"and add it as a TXT or CNAME record."
+msgstr ""
+
+#. module: hams_base
+#: model_terms:ir.ui.view,arch_db:hams_base.email_policy_template
+msgid ""
+"<strong>OTP Verification:</strong> One-Time Passcodes for account "
+"registration and sign-in."
+msgstr ""
+
+#. module: hams_base
+#: model_terms:ir.ui.view,arch_db:hams_base.email_policy_template
+msgid ""
+"<strong>QSO Nudges:</strong> Automated reminders to confirm pending amateur "
+"radio contacts in your logbook."
+msgstr ""
+
+#. module: hams_base
+#: model_terms:ir.ui.view,arch_db:hams_base.email_policy_template
+msgid ""
+"<strong>Repeater Updates:</strong> Alerts regarding changes to repeaters you"
+" manage or monitor."
+msgstr ""
+
+#. module: hams_base
+#: model_terms:ir.ui.view,arch_db:hams_base.email_policy_template
+msgid ""
+"<strong>Security Alerts:</strong> Notifications when your email address or "
+"password is changed."
+msgstr ""
+
+#. module: hams_base
+#: model_terms:ir.ui.view,arch_db:hams_base.unsubscribe_page_template
+msgid ""
+"<strong>WARNING:</strong> This option will immediately disable your account."
+" You will no longer be able to log in, receive lost-password emails, or "
+"alter your websites or blogs. This is typically used for compromised "
+"accounts or on behalf of Silent Key (SK) hams."
+msgstr ""
+
+#. module: hams_base
+#: model_terms:ir.ui.view,arch_db:hams_base.email_policy_template
+msgid ""
+"A complete list of every type of email hams.com sends, why we send it, and "
+"which ones you can turn off. Account security emails cannot be disabled. "
+"Plain words."
+msgstr ""
+
+#. module: hams_base
+#: model:ir.model.fields,field_description:hams_base.field_hams_base_dmarc_report__adkim
+msgid "ADKIM"
+msgstr ""
+
+#. module: hams_base
+#: model:ir.model.fields,field_description:hams_base.field_hams_base_dmarc_report__aspf
+msgid "ASPF"
+msgstr ""
+
+#. module: hams_base
+#: model_terms:ir.ui.view,arch_db:hams_base.unsubscribe_lockout_success
+msgid "Account Locked"
+msgstr ""
+
+#. module: hams_base
+#: model:ir.model.fields,field_description:hams_base.field_hams_base_dmarc_report__message_needaction
+msgid "Action Needed"
+msgstr ""
+
+#. module: hams_base
+#: model:ir.model.fields,field_description:hams_base.field_hams_base_dmarc_report__message_attachment_count
+msgid "Attachment Count"
+msgstr ""
+
+#. module: hams_base
+#: model:ir.model.fields,field_description:hams_base.field_hams_base_dmarc_report__date_range_begin
+msgid "Begin Date"
+msgstr ""
+
+#. module: hams_base
+#. odoo-python
+#: code:addons/hams_base/models/res_partner.py:0
+msgid "Bounce Alert: %(name)s"
+msgstr ""
+
+#. module: hams_base
+#: model_terms:ir.ui.view,arch_db:hams_base.unsubscribe_page_template
+msgid ""
+"Choose how to stop email from hams.com. You can write to us to stop optional"
+" mail, or lock your account, which stops all email but also disables your "
+"login."
+msgstr ""
+
+#. module: hams_base
+#: model:ir.model.fields,field_description:hams_base.field_res_config_settings__compliance_mailing_address
+msgid "Compliance Mailing Address"
+msgstr ""
+
+#. module: hams_base
+#: model:ir.model.fields,field_description:hams_base.field_res_config_settings__compliance_org_name
+msgid "Compliance Organization Name"
+msgstr ""
+
+#. module: hams_base
+#: model:ir.model,name:hams_base.model_res_config_settings
+msgid "Config Settings"
+msgstr ""
+
+#. module: hams_base
+#: model_terms:ir.actions.act_window,help:hams_base.action_dmarc_report
+msgid ""
+"Configure your domain's DMARC record (RUA) to point to your fetchmail alias "
+"(e.g. dmarc@yourdomain.com) to receive automated reports here."
+msgstr ""
+
+#. module: hams_base
+#: model:ir.model,name:hams_base.model_res_partner
+msgid "Contact"
+msgstr ""
+
+#. module: hams_base
+#: model:ir.model.fields,field_description:hams_base.field_hams_base_dmarc_report__email
+msgid "Contact Email"
+msgstr ""
+
+#. module: hams_base
+#: model:ir.model,website_form_label:hams_base.model_res_partner
+msgid "Create a Customer"
+msgstr ""
+
+#. module: hams_base
+#: model:ir.model.fields,field_description:hams_base.field_hams_base_dmarc_record__create_uid
+#: model:ir.model.fields,field_description:hams_base.field_hams_base_dmarc_report__create_uid
+msgid "Created by"
+msgstr ""
+
+#. module: hams_base
+#: model:ir.model.fields,field_description:hams_base.field_hams_base_dmarc_record__create_date
+#: model:ir.model.fields,field_description:hams_base.field_hams_base_dmarc_report__create_date
+msgid "Created on"
+msgstr ""
+
+#. module: hams_base
+#: model:ir.model.fields,field_description:hams_base.field_hams_base_dmarc_record__dkim_alignment
+msgid "DKIM Alignment (pass/fail)"
+msgstr ""
+
+#. module: hams_base
+#: model:ir.model,name:hams_base.model_hams_base_dmarc_record
+msgid "DMARC RUA Record Details"
+msgstr ""
+
+#. module: hams_base
+#: model:ir.model,name:hams_base.model_hams_base_dmarc_report
+msgid "DMARC RUA Report"
+msgstr ""
+
+#. module: hams_base
+#: model_terms:ir.ui.view,arch_db:hams_base.res_config_settings_view_form
+msgid "DMARC Record (Name: _dmarc)"
+msgstr ""
+
+#. module: hams_base
+#: model:ir.model.fields,field_description:hams_base.field_res_config_settings__dns_dmarc_record
+msgid "DMARC Record (TXT)"
+msgstr ""
+
+#. module: hams_base
+#: model_terms:ir.ui.view,arch_db:hams_base.view_dmarc_record_tree
+msgid "DMARC Records"
+msgstr ""
+
+#. module: hams_base
+#: model_terms:ir.ui.view,arch_db:hams_base.view_dmarc_report_form
+msgid "DMARC Report"
+msgstr ""
+
+#. module: hams_base
+#: model:ir.actions.act_window,name:hams_base.action_dmarc_report
+#: model:ir.ui.menu,name:hams_base.menu_dmarc_reports
+#: model_terms:ir.ui.view,arch_db:hams_base.view_dmarc_report_tree
+msgid "DMARC Reports"
+msgstr ""
+
+#. module: hams_base
+#: model:ir.actions.server,name:hams_base.ir_cron_dmarc_purge_ir_actions_server
+msgid "DMARC reports: purge old reports"
+msgstr ""
+
+#. module: hams_base
+#: model:res.groups,name:hams_base.group_dmarc_purge_service
+msgid "DMARC reports: purge service"
+msgstr ""
+
+#. module: hams_base
+#: model_terms:ir.ui.view,arch_db:hams_base.res_config_settings_view_form
+msgid "DNS Reputation Records"
+msgstr ""
+
+#. module: hams_base
+#: model:ir.model.fields,help:hams_base.field_res_config_settings__enable_dmarc_instructions
+msgid ""
+"Disable if using AWS SES or another provider that manages DMARC natively."
+msgstr ""
+
+#. module: hams_base
+#: model:ir.model.fields,field_description:hams_base.field_hams_base_dmarc_record__display_name
+#: model:ir.model.fields,field_description:hams_base.field_hams_base_dmarc_report__display_name
+#: model:ir.model.fields,field_description:hams_base.field_ir_http__display_name
+#: model:ir.model.fields,field_description:hams_base.field_mail_mail__display_name
+#: model:ir.model.fields,field_description:hams_base.field_mail_thread__display_name
+#: model:ir.model.fields,field_description:hams_base.field_res_config_settings__display_name
+#: model:ir.model.fields,field_description:hams_base.field_res_partner__display_name
+#: model:ir.model.fields,field_description:hams_base.field_res_users__display_name
+#: model:ir.model.fields,field_description:hams_base.field_website__display_name
+#: model:ir.model.fields,field_description:hams_base.field_website_visitor__display_name
+msgid "Display Name"
+msgstr ""
+
+#. module: hams_base
+#: model:ir.model.fields,field_description:hams_base.field_hams_base_dmarc_record__disposition
+msgid "Disposition (none, quarantine, reject)"
+msgstr ""
+
+#. module: hams_base
+#: model:ir.model.fields,field_description:hams_base.field_hams_base_dmarc_report__domain
+msgid "Domain"
+msgstr ""
+
+#. module: hams_base
+#: model_terms:ir.ui.view,arch_db:hams_base.res_config_settings_view_form
+msgid "Email Compliance & Reputation"
+msgstr ""
+
+#. module: hams_base
+#: model:ir.model,name:hams_base.model_mail_thread
+msgid "Email Thread"
+msgstr ""
+
+#. module: hams_base
+#: model_terms:ir.ui.view,arch_db:hams_base.unsubscribe_page_template
+msgid "Email Us About It"
+msgstr ""
+
+#. module: hams_base
+#: model:ir.model.fields,field_description:hams_base.field_res_config_settings__enable_dmarc_instructions
+msgid "Enable Custom DMARC"
+msgstr ""
+
+#. module: hams_base
+#: model:ir.model.fields,field_description:hams_base.field_hams_base_dmarc_report__date_range_end
+msgid "End Date"
+msgstr ""
+
+#. module: hams_base
+#: model_terms:ir.ui.view,arch_db:hams_base.email_policy_template
+msgid ""
+"Every non-critical email we send includes an explicit <strong>Unsubscribe</strong> link. \n"
+"                                    There is no separate switch yet for individual kinds of email; the Unsubscribe page offers an email link to a person who\n"
+"                                    will read your request, or to perform a\n"
+"                                    <strong>Total Account Lockout</strong> (which disables your login, stops all emails, and freezes your websites, typically used for Silent Key hams)."
+msgstr ""
+
+#. module: hams_base
+#: model:ir.model.fields,field_description:hams_base.field_hams_base_dmarc_report__message_follower_ids
+msgid "Followers"
+msgstr ""
+
+#. module: hams_base
+#: model:ir.model.fields,field_description:hams_base.field_hams_base_dmarc_report__message_partner_ids
+msgid "Followers (Partners)"
+msgstr ""
+
+#. module: hams_base
+#: model:ir.model,name:hams_base.model_ir_http
+msgid "HTTP Routing"
+msgstr ""
+
+#. module: hams_base
+#: model_terms:ir.ui.view,arch_db:hams_base.res_config_settings_view_form
+msgid "Hams Base"
+msgstr ""
+
+#. module: hams_base
+#: model:ir.model.fields,field_description:hams_base.field_hams_base_dmarc_report__has_message
+msgid "Has Message"
+msgstr ""
+
+#. module: hams_base
+#: model_terms:ir.ui.view,arch_db:hams_base.email_policy_template
+msgid "How We Use Email"
+msgstr ""
+
+#. module: hams_base
+#: model_terms:ir.ui.view,arch_db:hams_base.email_policy_template
+msgid "How we use email"
+msgstr ""
+
+#. module: hams_base
+#: model_terms:ir.ui.view,arch_db:hams_base.mail_notification_layout_hams
+#: model_terms:ir.ui.view,arch_db:hams_base.mail_notification_light_hams
+msgid "How we use your email"
+msgstr ""
+
+#. module: hams_base
+#: model:ir.model.fields,field_description:hams_base.field_hams_base_dmarc_record__id
+#: model:ir.model.fields,field_description:hams_base.field_hams_base_dmarc_report__id
+#: model:ir.model.fields,field_description:hams_base.field_ir_http__id
+#: model:ir.model.fields,field_description:hams_base.field_mail_mail__id
+#: model:ir.model.fields,field_description:hams_base.field_mail_thread__id
+#: model:ir.model.fields,field_description:hams_base.field_res_config_settings__id
+#: model:ir.model.fields,field_description:hams_base.field_res_partner__id
+#: model:ir.model.fields,field_description:hams_base.field_res_users__id
+#: model:ir.model.fields,field_description:hams_base.field_website__id
+#: model:ir.model.fields,field_description:hams_base.field_website_visitor__id
+msgid "ID"
+msgstr ""
+
+#. module: hams_base
+#: model_terms:ir.ui.view,arch_db:hams_base.email_policy_template
+msgid ""
+"If an email we send you bounces, our system will automatically notify your club officers\n"
+"                                    so they can reach out to you via alternative methods (e.g., radio, phone)."
+msgstr ""
+
+#. module: hams_base
+#: model:ir.model.fields,help:hams_base.field_hams_base_dmarc_report__message_needaction
+msgid "If checked, new messages require your attention."
+msgstr ""
+
+#. module: hams_base
+#: model:ir.model.fields,help:hams_base.field_hams_base_dmarc_report__message_has_error
+#: model:ir.model.fields,help:hams_base.field_hams_base_dmarc_report__message_has_sms_error
+msgid "If checked, some messages have a delivery error."
+msgstr ""
+
+#. module: hams_base
+#: model_terms:ir.ui.view,arch_db:hams_base.email_policy_template
+msgid "If you join a club, club officers may send official business."
+msgstr ""
+
+#. module: hams_base
+#: model:ir.model.fields,field_description:hams_base.field_hams_base_dmarc_report__message_is_follower
+msgid "Is Follower"
+msgstr ""
+
+#. module: hams_base
+#: model:ir.model.fields,field_description:hams_base.field_hams_base_dmarc_record__write_uid
+#: model:ir.model.fields,field_description:hams_base.field_hams_base_dmarc_report__write_uid
+msgid "Last Updated by"
+msgstr ""
+
+#. module: hams_base
+#: model:ir.model.fields,field_description:hams_base.field_hams_base_dmarc_record__write_date
+#: model:ir.model.fields,field_description:hams_base.field_hams_base_dmarc_report__write_date
+msgid "Last Updated on"
+msgstr ""
+
+#. module: hams_base
+#: model:ir.model.fields,help:hams_base.field_res_config_settings__compliance_org_name
+msgid ""
+"Leave empty to use the company name (Settings > Companies), the single "
+"source of the site's name."
+msgstr ""
+
+#. module: hams_base
+#: model_terms:ir.ui.view,arch_db:hams_base.unsubscribe_page_template
+msgid "Lock My Account"
+msgstr ""
+
+#. module: hams_base
+#: model_terms:ir.ui.view,arch_db:hams_base.unsubscribe_page_template
+msgid "Log in here"
+msgstr ""
+
+#. module: hams_base
+#: model_terms:ir.ui.view,arch_db:hams_base.unsubscribe_page_template
+msgid "Manage how"
+msgstr ""
+
+#. module: hams_base
+#: model:ir.model.fields,field_description:hams_base.field_hams_base_dmarc_record__count
+msgid "Message Count"
+msgstr ""
+
+#. module: hams_base
+#: model:ir.model.fields,field_description:hams_base.field_hams_base_dmarc_report__message_has_error
+msgid "Message Delivery error"
+msgstr ""
+
+#. module: hams_base
+#: model:ir.model.fields,field_description:hams_base.field_hams_base_dmarc_report__message_ids
+msgid "Messages"
+msgstr ""
+
+#. module: hams_base
+#: model:ir.model.fields,field_description:hams_base.field_hams_base_dmarc_record__name
+#: model:ir.model.fields,field_description:hams_base.field_hams_base_dmarc_report__name
+msgid "Name"
+msgstr ""
+
+#. module: hams_base
+#: model_terms:ir.actions.act_window,help:hams_base.action_dmarc_report
+msgid "No DMARC reports received yet."
+msgstr ""
+
+#. module: hams_base
+#: model_terms:ir.ui.view,arch_db:hams_base.unsubscribe_lockout_success
+msgid ""
+"No further emails will be sent to your address. If you need this reversed, "
+"you must contact a system administrator at"
+msgstr ""
+
+#. module: hams_base
+#: model:ir.model.fields,field_description:hams_base.field_hams_base_dmarc_report__message_needaction_counter
+msgid "Number of Actions"
+msgstr ""
+
+#. module: hams_base
+#: model:ir.model.fields,field_description:hams_base.field_hams_base_dmarc_report__message_has_error_counter
+msgid "Number of errors"
+msgstr ""
+
+#. module: hams_base
+#: model:ir.model.fields,help:hams_base.field_hams_base_dmarc_report__message_needaction_counter
+msgid "Number of messages requiring action"
+msgstr ""
+
+#. module: hams_base
+#: model:ir.model.fields,help:hams_base.field_hams_base_dmarc_report__message_has_error_counter
+msgid "Number of messages with delivery error"
+msgstr ""
+
+#. module: hams_base
+#: model_terms:ir.ui.view,arch_db:hams_base.unsubscribe_page_template
+msgid "Option 1: Fewer Optional Emails"
+msgstr ""
+
+#. module: hams_base
+#: model_terms:ir.ui.view,arch_db:hams_base.unsubscribe_page_template
+msgid "Option 2: Total Account Lockout"
+msgstr ""
+
+#. module: hams_base
+#: model:ir.model.fields,field_description:hams_base.field_hams_base_dmarc_report__org_name
+msgid "Organization"
+msgstr ""
+
+#. module: hams_base
+#: model_terms:ir.ui.view,arch_db:hams_base.email_policy_template
+msgid ""
+"Our commitment to transparent and respectful communication. Below is a "
+"comprehensive list of every type of email this platform sends."
+msgstr ""
+
+#. module: hams_base
+#: model:ir.model,name:hams_base.model_mail_mail
+msgid "Outgoing Mails"
+msgstr ""
+
+#. module: hams_base
+#: model:ir.model.fields,field_description:hams_base.field_hams_base_dmarc_report__pct
+msgid "Percentage"
+msgstr ""
+
+#. module: hams_base
+#: model:ir.model.fields,field_description:hams_base.field_hams_base_dmarc_report__p
+msgid "Policy (p)"
+msgstr ""
+
+#. module: hams_base
+#: model_terms:ir.ui.view,arch_db:hams_base.view_dmarc_report_form
+msgid "Policy Evaluated"
+msgstr ""
+
+#. module: hams_base
+#: model:ir.model.fields,field_description:hams_base.field_hams_base_dmarc_report__rating_ids
+msgid "Ratings"
+msgstr ""
+
+#. module: hams_base
+#: model:ir.model.fields,field_description:hams_base.field_hams_base_dmarc_report__record_ids
+#: model_terms:ir.ui.view,arch_db:hams_base.view_dmarc_report_form
+msgid "Records"
+msgstr ""
+
+#. module: hams_base
+#: model_terms:ir.ui.view,arch_db:hams_base.mail_notification_layout_hams
+#: model_terms:ir.ui.view,arch_db:hams_base.mail_notification_light_hams
+msgid "Replies to the sender of this automatic message are not read."
+msgstr ""
+
+#. module: hams_base
+#: model:ir.model.fields,field_description:hams_base.field_hams_base_dmarc_record__report_id
+msgid "Report"
+msgstr ""
+
+#. module: hams_base
+#: model:ir.model.fields,field_description:hams_base.field_hams_base_dmarc_report__report_id
+msgid "Report ID"
+msgstr ""
+
+#. module: hams_base
+#: model_terms:ir.ui.view,arch_db:hams_base.unsubscribe_lockout_success
+msgid "Return to Homepage"
+msgstr ""
+
+#. module: hams_base
+#: model:ir.model.fields,field_description:hams_base.field_hams_base_dmarc_report__message_has_sms_error
+msgid "SMS Delivery error"
+msgstr ""
+
+#. module: hams_base
+#: model:ir.model.fields,field_description:hams_base.field_hams_base_dmarc_record__spf_alignment
+msgid "SPF Alignment (pass/fail)"
+msgstr ""
+
+#. module: hams_base
+#: model_terms:ir.ui.view,arch_db:hams_base.res_config_settings_view_form
+msgid "SPF Record (Name: @)"
+msgstr ""
+
+#. module: hams_base
+#: model:ir.model.fields,field_description:hams_base.field_res_config_settings__dns_spf_record
+msgid "SPF Record (TXT)"
+msgstr ""
+
+#. module: hams_base
+#. odoo-python
+#: code:addons/hams_base/models/res_users.py:0
+msgid "Security Alert: Your HAMS Email Address was Changed"
+msgstr ""
+
+#. module: hams_base
+#: model:ir.model,website_form_label:hams_base.model_mail_mail
+msgid "Send an E-mail"
+msgstr ""
+
+#. module: hams_base
+#: model:ir.model.fields,field_description:hams_base.field_hams_base_dmarc_record__source_ip
+msgid "Source IP"
+msgstr ""
+
+#. module: hams_base
+#: model:ir.model.fields,field_description:hams_base.field_hams_base_dmarc_report__sp
+msgid "Subdomain Policy (sp)"
+msgstr ""
+
+#. module: hams_base
+#. odoo-python
+#: code:addons/hams_base/models/res_partner.py:0
+msgid ""
+"System Alert: Email deliveries to member %(name)s (%(email)s) are bouncing. "
+"Please contact them via alternative means (phone, radio) to update their "
+"profile. If you need assistance, please submit a ticket at our Helpdesk: "
+"/helpdesk"
+msgstr ""
+
+#. module: hams_base
+#: model_terms:ir.ui.view,arch_db:hams_base.res_config_settings_view_form
+msgid "The organization name displayed in the universal email footer."
+msgstr ""
+
+#. module: hams_base
+#: model_terms:ir.ui.view,arch_db:hams_base.res_config_settings_view_form
+msgid "The physical mailing address displayed in the universal email footer."
+msgstr ""
+
+#. module: hams_base
+#: model_terms:ir.ui.view,arch_db:hams_base.unsubscribe_page_template
+msgid ""
+"There is no separate switch yet for individual kinds of email, such as QSO "
+"reminders or club announcements. To stop optional email without locking your"
+" account, write to us and a person will read your request. Password resets, "
+"security alerts, and administrative emails are not optional."
+msgstr ""
+
+#. module: hams_base
+#: model_terms:ir.ui.view,arch_db:hams_base.email_policy_template
+msgid ""
+"These emails are critical to your account security and cannot be opted out "
+"of without locking your account."
+msgstr ""
+
+#. module: hams_base
+#: model_terms:ir.ui.view,arch_db:hams_base.email_policy_template
+msgid ""
+"These emails are generated based on your activity and interactions on the "
+"platform."
+msgstr ""
+
+#. module: hams_base
+#: model:ir.model.constraint,message:hams_base.constraint_hams_base_dmarc_report_one_report_per_org_and_id
+msgid "This DMARC report is already stored."
+msgstr ""
+
+#. module: hams_base
+#: model_terms:ir.ui.view,arch_db:hams_base.mail_notification_layout_hams
+#: model_terms:ir.ui.view,arch_db:hams_base.mail_notification_light_hams
+#: model_terms:ir.ui.view,arch_db:hams_base.unsubscribe_page_template
+msgid "Unsubscribe Options"
+msgstr ""
+
+#. module: hams_base
+#: model_terms:ir.ui.view,arch_db:hams_base.unsubscribe_page_template
+msgid "Unsubscribe options"
+msgstr ""
+
+#. module: hams_base
+#: model:ir.model,name:hams_base.model_res_users
+msgid "User"
+msgstr ""
+
+#. module: hams_base
+#: model:ir.model,name:hams_base.model_website
+msgid "Website"
+msgstr ""
+
+#. module: hams_base
+#: model:ir.model.fields,field_description:hams_base.field_hams_base_dmarc_report__website_message_ids
+msgid "Website Messages"
+msgstr ""
+
+#. module: hams_base
+#: model:ir.model,name:hams_base.model_website_visitor
+msgid "Website Visitor"
+msgstr ""
+
+#. module: hams_base
+#: model:ir.model.fields,help:hams_base.field_hams_base_dmarc_report__website_message_ids
+msgid "Website communication history"
+msgstr ""
+
+#. module: hams_base
+#. odoo-python
+#: code:addons/hams_base/models/mail_thread.py:0
+msgid "You can only name yourself as a follower or recipient."
+msgstr ""
+
+#. module: hams_base
+#: model_terms:ir.ui.view,arch_db:hams_base.unsubscribe_page_template
+msgid "You must be logged in to lock out your account."
+msgstr ""
+
+#. module: hams_base
+#: model_terms:ir.ui.view,arch_db:hams_base.res_config_settings_view_form
+msgid ""
+"You must publish these TXT records to your DNS provider (e.g. Cloudflare, "
+"PowerDNS) to ensure high email deliverability."
+msgstr ""
+
+#. module: hams_base
+#: model_terms:ir.ui.view,arch_db:hams_base.unsubscribe_lockout_success
+msgid ""
+"Your account has been successfully disabled and you have been logged out."
+msgstr ""
+
+#. module: hams_base
+#: model_terms:ir.ui.view,arch_db:hams_base.unsubscribe_lockout_success
+msgid "Your account is locked"
+msgstr ""
+
+#. module: hams_base
+#: model_terms:ir.ui.view,arch_db:hams_base.unsubscribe_lockout_success
+msgid ""
+"Your hams.com account has been disabled and you are signed out. No more "
+"email will be sent to you. To reverse this, contact a hams.com administrator"
+" by email."
+msgstr ""
+
+#. module: hams_base
+#: model_terms:ir.ui.view,arch_db:hams_base.email_policy_template
+#: model_terms:ir.ui.view,arch_db:hams_base.unsubscribe_lockout_success
+msgid "admin@hams.com"
+msgstr ""
+
+#. module: hams_base
+#: model_terms:ir.ui.view,arch_db:hams_base.unsubscribe_page_template
+msgid "communicates with you."
+msgstr ""

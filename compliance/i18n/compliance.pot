@@ -1,0 +1,2821 @@
+# Translation of Odoo Server.
+# This file contains the translation of the following modules:
+# 	* compliance
+#
+msgid ""
+msgstr ""
+"Project-Id-Version: Odoo Server 19.0-20261208\n"
+"Report-Msgid-Bugs-To: \n"
+"POT-Creation-Date: 2026-12-09 12:51+0000\n"
+"PO-Revision-Date: 2026-12-09 12:51+0000\n"
+"Last-Translator: \n"
+"Language-Team: \n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: \n"
+"Plural-Forms: \n"
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.intellectual_property_template
+msgid ""
+")\n"
+"                            is reported to have filed additional patents in a related space. As of this\n"
+"                            writing no specific application, serial, or publication number is known, and it\n"
+"                            has not been confirmed whether these have actually been submitted to the USPTO\n"
+"                            or any other patent office. Bruce Perens is reported as a co-inventor on these\n"
+"                            with Regulator AI Global, Inc., and these patents are intended to be licensed to\n"
+"                            hams.com. This entry is a placeholder for awareness/tracking purposes only and\n"
+"                            should be updated with specific numbers once/if they become available."
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.blind_low_vision_template
+msgid ""
+". If you meet a\n"
+"                                barrier, tell us at the address given there."
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.protects_hams_template
+msgid "/relay/source"
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.intellectual_property_template
+msgid "01a"
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.intellectual_property_template
+msgid "05a"
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.intellectual_property_template
+msgid "05a-ext"
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.intellectual_property_template
+msgid "05b"
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.intellectual_property_template
+msgid "05c"
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.intellectual_property_template
+msgid "06a"
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.intellectual_property_template
+msgid "06b"
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.intellectual_property_template
+msgid "06c"
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.intellectual_property_template
+msgid "06d"
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.intellectual_property_template
+msgid "07a"
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.intellectual_property_template
+msgid "08a"
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.compliance_terms_of_service_template
+msgid "1. Acceptance of Terms"
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.compliance_privacy_policy_template
+msgid "1. Introduction"
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.compliance_accessibility_statement_template
+msgid "1. Our Commitment"
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.compliance_cookie_policy_template
+msgid "1. What Are Cookies?"
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.compliance_accessibility_statement_template
+msgid ""
+"1.1.1 Non-text content: some images (the portal home icons, and possibly "
+"course figures, news thumbnails and solar charts) have missing or unreviewed"
+" text alternatives."
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.compliance_accessibility_statement_template
+msgid ""
+"1.3.1 and 2.4.6 Structure and headings: the training lesson reader has two "
+"level-one headings, some pages that are part of the underlying platform skip"
+" heading levels, and the news submission form's help text was marked up "
+"wrongly."
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.compliance_accessibility_statement_template
+msgid ""
+"1.3.5 Identify input purpose: some sign-up, contact and newsletter fields do"
+" not tell the browser what they are for, so it cannot fill them in."
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.intellectual_property_template
+msgid "10a"
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.intellectual_property_template
+msgid "10b"
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.intellectual_property_template
+msgid "10c"
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.intellectual_property_template
+msgid "10d"
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.intellectual_property_template
+msgid "11a"
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.compliance_accessibility_statement_template
+msgid "2. Conformance Status"
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.compliance_privacy_policy_template
+msgid "2. Data We Collect"
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.compliance_cookie_policy_template
+msgid "2. How We Use Cookies"
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.compliance_terms_of_service_template
+msgid "2. User-Generated Content &amp; Ownership"
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.intellectual_property_template
+msgid "23a"
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.intellectual_property_template
+msgid "24a"
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.intellectual_property_template
+msgid "27a"
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.intellectual_property_template
+msgid "29a"
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.compliance_terms_of_service_template
+msgid "3. Community Guidelines &amp; Moderation"
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.compliance_accessibility_statement_template
+msgid "3. Feedback"
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.compliance_privacy_policy_template
+msgid "3. How We Use Your Data"
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.compliance_cookie_policy_template
+msgid "3. Managing Your Preferences"
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.intellectual_property_template
+msgid "30a"
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.compliance_terms_of_service_template
+msgid "4. Open Source Licensing"
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.compliance_privacy_policy_template
+msgid "4. Your Regulatory Rights (GDPR, CCPA, etc.)"
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.intellectual_property_template
+msgid "40a"
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.intellectual_property_template
+msgid "40b"
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.intellectual_property_template
+msgid "40c"
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.intellectual_property_template
+msgid "40d"
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.intellectual_property_template
+msgid "40e"
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.compliance_privacy_policy_template
+msgid "5. Community Safety &amp; Reporting"
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.compliance_terms_of_service_template
+msgid "5. Limitation of Liability"
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.certification_authority_template
+msgid ""
+"<code>08:D0:58:4E:A9:BA:E1:09:09:B3:E9:56:73:DB:3A:84:FE:41:EE:C0:CD:F6:04:E7:E2:D6:71:E1:1B:5F:4F:98</code>"
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.certification_authority_template
+msgid ""
+"<code>4A:32:D5:03:EB:E5:EE:BF:7F:C6:D0:D0:1D:6B:FC:6A:8F:3D:47:98:D9:56:CF:11:63:36:23:1C:27:18:05:14</code>"
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.certification_authority_template
+msgid ""
+"<code>A8:8E:8D:38:4E:5C:A0:68:C0:51:79:51:08:91:E6:C8:89:4B:CC:3C:E0:02:37:EA:BC:89:7A:22:2D:9F:3F:2E</code>"
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.certification_authority_template
+msgid ""
+"<code>C7:EF:11:8B:64:43:DB:9B:14:4A:7D:8E:5C:B1:79:3B:6D:4B:C3:5F:EA:77:AF:BE:36:1F:BA:1F:72:18:30:63</code>"
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.certification_authority_template
+msgid ""
+"<code>D1:C5:2C:4F:CF:E5:13:D1:7E:4E:2D:1C:6C:A3:29:0C:99:11:19:EB:6F:C5:90:ED:76:CE:C4:F0:CC:E6:EA:AB</code>"
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.certification_authority_template
+msgid ""
+"<code>F4:9E:3C:B9:07:0B:40:43:02:5F:93:07:24:3B:86:BA:77:3D:D5:0B:07:29:86:01:B9:BB:FC:CE:F2:67:34:41</code>"
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.intellectual_property_template
+msgid "<code>hams_open</code>"
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.intellectual_property_template
+msgid "<code>hams_shared</code>"
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.compliance_privacy_policy_template
+msgid ""
+"<em>Note: Our platform utilizes privacy-friendly view counters that "
+"aggregate page hits without tracking individual IP addresses or relying on "
+"invasive marketing cookies.</em>"
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.certification_authority_template
+msgid ""
+"<strong>A TLS certificate is not permission to transmit.</strong> A certificate from the relay or identity branch never authorizes\n"
+"                            transmitting through a relay. The relay decides that itself, from the owners kept at the relay, from the operator list that hams.com\n"
+"                            signs for it and from any grants made locally, and it recognizes a person by that person's own key. So a rogue device with a valid certificate cannot make a\n"
+"                            relay transmit for it unless the user's own key was exposed. We still advise\n"
+"                            treating a padlock as a statement about the name in the address bar, not as proof that a device is yours."
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.compliance_privacy_policy_template
+msgid ""
+"<strong>Account Information:</strong> Your name, email address, and login "
+"credentials when you register."
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.compliance_terms_of_service_template
+msgid ""
+"<strong>Appeals:</strong> Suspended users have the right to submit a one-"
+"time appeal via their account dashboard."
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.dmca_template
+msgid "<strong>Attn:</strong> Copyright Agent"
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.compliance_privacy_policy_template
+msgid ""
+"<strong>Data Portability:</strong> You may download a machine-readable JSON "
+"copy of all your authored content via the <code>/my/privacy</code> "
+"dashboard."
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.dmca_template
+msgid "<strong>Email:</strong>"
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.protects_hams_template
+msgid ""
+"<strong>Honestly disclosed gap:</strong> the real signing keypair\n"
+"                            that will link a specific published-source commit to a specific signed\n"
+"                            release binary hasn't been generated yet --"
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.certification_authority_template
+msgid ""
+"<strong>Identity issuing key credential:</strong> The attacker could forge a member identity certificate naming any\n"
+"                                callsign. It cannot be used as a server certificate for any name. It could be used to sign in as that member to the hams.com services that accept\n"
+"                                certificate login, until the certificate is revoked, and whatever hams.com lets that member do (including asking for remote access to that\n"
+"                                member's own relays) would be exposed. The sign-in service checks our published revocation list, so a forged certificate we learn about can be\n"
+"                                cut off."
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.dmca_template
+msgid ""
+"<strong>No designated agent is registered yet.</strong>\n"
+"                                    This site has not yet registered a designated agent with the U.S. Copyright Office, so no registration number is shown.\n"
+"                                    You may still send a notice to the address below."
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.compliance_accessibility_statement_template
+msgid ""
+"<strong>No person who uses a screen reader, a magnifier or voice control has"
+" tested the site for us.</strong> Everything above is automated rules, "
+"scripted keyboard use and measurement; none of it was heard through a screen"
+" reader. A \"Supports\" in the report means we found no failure by those "
+"methods, not that a blind or low-vision person confirmed it works. We intend"
+" to arrange testing with such users and will publish what it finds."
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.dmca_template
+msgid "<strong>Phone:</strong>"
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.dmca_template
+msgid "<strong>Postal address:</strong>"
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.certification_authority_template
+msgid ""
+"<strong>Relay issuer key credential:</strong> This key is not a certificate authority and has no certificate. It signs the\n"
+"                                operator list that hams.com keeps for each relay and the answer to a relay's theft check-in (including the instruction to wipe), and\n"
+"                                relays carry its public key and check those signatures directly. An attacker holding the credential could ask the HSM to sign lists and\n"
+"                                check-in answers of their own choosing, and every relay that carries this key would accept them as coming from hams.com. That could add\n"
+"                                keys to a relay's hams.com-signed list as operators or listeners, or send a wipe instruction. The relay's owners are kept at the relay and\n"
+"                                are not set by this list, and an owner's local block on a key still applies. We bound this damage by Google's audit log recording every use\n"
+"                                of the key and by being able to disable the key, or its credential, at Google at once. We cannot recall trust from relays already\n"
+"                                installed: replacing this key takes a new relay release. An earlier design had a separate capability root that certified this key. That\n"
+"                                root has been retired and its key at Google is scheduled for destruction, so no such root remains in use."
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.certification_authority_template
+msgid ""
+"<strong>Relay issuing key credential:</strong> The attacker could obtain a valid server certificate for any name in the\n"
+"                                permitted lists. That is wider than what our own software would issue: the signer daemon only issues relay names, but a stolen credential\n"
+"                                bypasses the daemon, so the permitted names include every name under <code>hams.com</code> and any local-network name or private\n"
+"                                address. The realistic harm is impersonation, and it needs control of the victim's network path and a victim who installed our\n"
+"                                root: a rogue device on your local network could present a padlock for your relay's name, and could watch or alter that browser\n"
+"                                session, and anyone who installed our root could be sent to a fake <code>hams.com</code> by someone controlling their network.\n"
+"                                Everyone else is unaffected, because browsers still verify <code>hams.com</code> against the ordinary public authorities.\n"
+"                                This credential cannot create transmit authority (see below)."
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.compliance_terms_of_service_template
+msgid ""
+"<strong>Reporting:</strong> Any user or guest may flag content for violating"
+" these guidelines."
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.compliance_privacy_policy_template
+msgid ""
+"<strong>Right to Erasure:</strong> You may delete your personal content and "
+"remove yourself from our directories via the <code>/my/privacy</code> "
+"dashboard. Erasing your data permanently bans you from this site, and this "
+"cannot be undone. Your name, address, callsign and license image stay in the"
+" permanent callbook of radio amateurs."
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.dmca_template
+msgid "<strong>Service provider:</strong>"
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.compliance_privacy_policy_template
+msgid ""
+"<strong>System Interactions:</strong> Essential technical data such as "
+"standard web server logs necessary for security and abuse prevention."
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.certification_authority_template
+msgid ""
+"<strong>The short version:</strong> The hams.com certification authority (CA) is hard-limited, inside\n"
+"                                the certificates themselves, to <strong>hams.com</strong> and to names that exist only on a local network\n"
+"                                (<code>.local</code>, <code>.lan</code>, <code>.home.arpa</code>, <code>.internal</code> and private IP addresses).\n"
+"                                It cannot vouch for any other site on the internet, so it is safe to accept our root certificate: accepting it gives us no\n"
+"                                power over your connection to your bank, your email or any other website."
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.compliance_terms_of_service_template
+msgid ""
+"<strong>Three-Strike System:</strong> Verified violations will result in a "
+"strike against your account. Accumulating three (3) strikes results in an "
+"automatic suspension, immediately unpublishing all of your content."
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.dmca_template
+msgid ""
+"<strong>U.S. Copyright Office DMCA Designated Agent Directory registration "
+"number:</strong>"
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.compliance_privacy_policy_template
+msgid ""
+"<strong>User-Generated Content:</strong> Any blog posts, website pages, or "
+"comments you explicitly choose to publish."
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.compliance_privacy_policy_template
+msgid "<strong>We do not sell your personal data to third parties.</strong>"
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.compliance_accessibility_statement_template
+msgid ""
+"<strong>What the assessment covered:</strong> the home page; sign-up and "
+"onboarding including the guardian page; sign-in; the member pages for "
+"profile, logbook, clubs, nets and events; the news pages and the Weekly "
+"Solar Report; the callbook; the training course reader; and the operating "
+"console in receive-only and demonstration mode. It used the axe-core rules, "
+"scripted keyboard-only walks of each page, 200% text size and 320 pixel "
+"(400% zoom) reflow checks, and checks of headings, landmarks, labels, error "
+"and status messages, target size and the WCAG 2.2 additions."
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.compliance_accessibility_statement_template
+msgid "<strong>Where the site does not yet meet Level A or AA:</strong>"
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.intellectual_property_template
+msgid ""
+"A Client-Side Control-and-Media Interface Presenting One Consistent Surface "
+"Over an Ordered, Locality-Prioritized Sequence of Structurally Heterogeneous"
+" Backend Transports"
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.intellectual_property_template
+msgid ""
+"A Radio Operating Console Whose Transmit Controls Exist Only on a Known "
+"Transmit Capability, Whose Transmit Control Never Moves, Whose Layout "
+"Follows Grouped Band, Mode and Device Conditions, and Whose Network Relay "
+"Enforces a Receive- Only Demonstration Lock, With Key Commands Generated "
+"From the Console's Own Option Lists"
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.intellectual_property_template
+msgid ""
+"A Single Significance-Criterion Mechanism Selecting a Configurable Approval "
+"Posture, Spanning Structured-Record Drafting Through Net-Control and "
+"Dispatch-Level Action, With Optional Read-Back Confirmation"
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.backup_policy_template
+msgid ""
+"A backup nobody has ever actually restored from is a hope, not a plan.\n"
+"                            Our backup system includes a standing restore-drill capability, run on a\n"
+"                            regular schedule against a non-production target, that performs a real\n"
+"                            restore from a real backup and validates the result -- not just a\n"
+"                            checksum on the backup file, but an actual, working restore. This is a\n"
+"                            routine, ongoing feature of the system, not a one-off exercise we ran once\n"
+"                            when it was built."
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.child_protection_template
+msgid ""
+"A callbook entry is public for every licensed ham, young members included. It shows only\n"
+"                            what the ham entered, and the sign-up pages for young members say so and ask them and\n"
+"                            their guardian to think before entering a home address, phone number or email address."
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.blind_low_vision_template
+msgid "A colour-vision palette for the status colours (see below)."
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.child_protection_template
+msgid ""
+"A daily job finds young members who have reached 18. It ends every guardian link, records\n"
+"                            that the account aged out, and suspends the supervised access. The member then continues\n"
+"                            as an adult: they read and accept the adult agreement and complete the same $1\n"
+"                            verification as any adult before posting or transmitting again."
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.dmca_template
+msgid ""
+"A description of the copyrighted work you say has been infringed. If one "
+"notice covers several works, a list of them."
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.dmca_template
+msgid ""
+"A description of the material that was removed and where it appeared before "
+"it was removed."
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.dmca_template
+msgid ""
+"A description of the material you say is infringing, and enough information "
+"(for example the address of the page) for us to find it."
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.child_protection_template
+msgid ""
+"A guardian cannot remove a different guardian on their own. To do that they open a\n"
+"                            support ticket with a court order or other justification; staff review it and, if it\n"
+"                            holds up, end that one link. The evidence stays on the ticket."
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.child_protection_template
+msgid ""
+"A guardian who is already linked can invite another guardian from the Family and\n"
+"                            guardian page (<code>/my/guardian</code>). The new guardian goes through the same steps\n"
+"                            and pays their own $1 check. A young member is covered as long as any guardian link\n"
+"                            is active, and each guardian can end only their own link."
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.dmca_template
+msgid ""
+"A notice that leaves these out may not be enough for us to act on it, and we"
+" may ask you to complete it."
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.protects_hams_template
+msgid "A revoked daemon version warns you loudly -- it doesn't get bricked"
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.dmca_template
+msgid ""
+"A statement that the information in the notice is accurate and, under penalty of perjury, that you are the owner of the\n"
+"                                right that is allegedly infringed or are authorized to act for the owner."
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.dmca_template
+msgid ""
+"A statement that you believe in good faith that the use is not authorized by"
+" the copyright owner, its agent or the law."
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.dmca_template
+msgid ""
+"A statement, under penalty of perjury, that you have a good-faith belief the material was removed because of a mistake or\n"
+"                                a misidentification of the material."
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.blind_low_vision_template
+#: model_terms:ir.ui.view,arch_db:compliance.compliance_accessibility_statement_template
+#: model_terms:ir.ui.view,arch_db:compliance.compliance_legal_links
+msgid "Accessibility Statement"
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.compliance_accessibility_statement_template
+msgid "Accessibility statement"
+msgstr ""
+
+#. module: compliance
+#: model:ir.model.fields,field_description:compliance.field_compliance_document__active
+msgid "Active"
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.child_protection_template
+msgid ""
+"Adding listings to the public directories, such as the classifieds. That is\n"
+"                                for verified adult hams who have done the $1 verification."
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.intellectual_property_template
+msgid ""
+"All 66 provisional applications above are Utility - Provisional Applications under 35\n"
+"                            U.S.C. § 111(b), filed under USPTO Customer Number 244826, Micro Entity status.\n"
+"                            A provisional application is not examined and does not itself issue as a patent;\n"
+"                            each establishes a priority date for a future non-provisional filing within the\n"
+"                            following 12 months."
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.blind_low_vision_template
+msgid ""
+"Amateur radio has always had blind and low-vision operators. This page says what\n"
+"                            hams.com's software does for them today. It describes only what the running code and its\n"
+"                            automated tests do. It does not claim that the site conforms to any\n"
+"                            accessibility standard, and it says plainly what has not been tested."
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.child_protection_template
+msgid ""
+"An Elmer (mentoring) profile. The profile cannot be created or saved for a member\n"
+"                                under 18, and the Elmer finder leaves young members out of its results."
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.blind_low_vision_template
+msgid ""
+"An automated audit checks the public and member pages for page language and title,\n"
+"                                one main region and named navigation regions, heading order, labels on form controls and\n"
+"                                buttons, text in links, alternative text on images, valid ARIA references, a visible\n"
+"                                change on keyboard focus, and a minimum tap target size. A check that fails stops the\n"
+"                                software's test run. A short list of known problems, mostly in stock Odoo pages,\n"
+"                                is kept in the test itself."
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.child_protection_template
+msgid ""
+"Anyone can create an account. Sign-up asks one neutral question, \"Are you 19 years old\n"
+"                            or older?\" A person who answers yes gives only a year of birth. A person who answers no\n"
+"                            gives a full date of birth. A member under 18 is then taken to a step where they name a\n"
+"                            parent or legal guardian. Members under 13 can sign up too and go through the same guardian\n"
+"                            step, which tells them that nothing involving other members is switched on without a\n"
+"                            parent or legal guardian's verified permission."
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.intellectual_property_template
+msgid "Application Serial No."
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.child_protection_template
+msgid "At 18"
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.intellectual_property_template
+msgid ""
+"Automatic Receiver Filter Bandwidth Selection Derived From Live Signal "
+"Measurement and Protocol-Known Parameters, Not a Fixed Per-Mode Default"
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.intellectual_property_template
+msgid "Awareness of third-party patent activity"
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.backup_policy_template
+msgid "Backup and Data Resilience Policy"
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.backup_policy_template
+msgid "Backup and data resilience policy"
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.intellectual_property_template
+msgid ""
+"Binding a Network-Attached Device to an Account of a Remote Identity Service"
+" With a Confirmation Requirement Selected From the Device's Own "
+"Classification of the Claiming Party's Network Locality, Bound to a Single-"
+"Use Claim State, and Cloud-Verified Peer Owner Hints for Additional Devices "
+"on the Same Local Network"
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.intellectual_property_template
+msgid ""
+"Binding a Third-Party Authorization Decision Into the Handshake Transcript "
+"of a Peer-to-Peer Cryptographic Protocol Between Parties With No Prior Trust"
+" Relationship"
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.intellectual_property_template
+msgid ""
+"Blind Correction of Single-Sideband Demodulation Sideband Selection and "
+"Tuning Offset via Joint-Hypothesis Search Against a Received-Audio "
+"Naturalness Discriminator"
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.intellectual_property_template
+msgid ""
+"Both repositories are public as of this writing. Licensing is not uniform\n"
+"                            across every file (see <code>hams_open/LICENSING.md</code> for the authoritative,\n"
+"                            file-by-file survey), but the overwhelming majority of the codebase — every Odoo\n"
+"                            addon module (models, controllers, views) in both repositories — is licensed\n"
+"                            <strong>AGPL-3.0-or-later</strong>. Known, deliberate exceptions: the Rust\n"
+"                            <code>daemons/ham_digital_modes/</code> Codec2 port (and its\n"
+"                            <code>codec2_3200_capi</code> C wrapper) keeps its original\n"
+"                            <strong>LGPL</strong> license, and the mypy Odoo-type-stub tooling under\n"
+"                            <code>hams_shared/tools/</code> is <strong>GPL-3.0-or-later</strong>.\n"
+"                            <code>hams_shared</code> is tracked as its own independent git submodule of\n"
+"                            <code>hams_open</code>, with its own commit history, but its files carry the same\n"
+"                            per-file license-header convention described above."
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.intellectual_property_template
+msgid ""
+"Bringing a Keyed Dataset Replica Up to Date after an Arbitrary Gap Using "
+"Absolutely Aligned Power-of-Two Blocks of End-of-Window State Applicable "
+"from any Interior Start, with Cost-Optimal Chain Selection and State-"
+"Identifier Verification"
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.compliance_terms_of_service_template
+msgid ""
+"By registering an account and utilizing the User Websites and Knowledge "
+"modules, you agree to abide by these Terms of Service and our Community "
+"Guidelines."
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.compliance_cookie_policy_template
+msgid ""
+"CSRF (Cross-Site Request Forgery) tokens that protect forms and reports from"
+" malicious attacks."
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.certification_authority_template
+msgid "Certificate"
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.intellectual_property_template
+msgid ""
+"Chained, Independently-Signed Ownership-Transfer Records for a Federated "
+"Transmitter-Identity System, Discoverable Through the Transmitter's Own "
+"Broadcast and Query Mechanisms"
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.intellectual_property_template
+msgid ""
+"Channel-Addressed Offloading of a Synthetic Participant's Generative "
+"Inference to a Client Device of One or More Co-Present Participants, With "
+"Silent Declination and Deadline-Bounded Fallback"
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.intellectual_property_template
+msgid ""
+"Channel-Type-Selected Cryptographic Attestation of Wireless Transmission "
+"Origin, Verified Against a Common Identity-Verification Authority Across "
+"Continuous, Frame-Structured, and Interactive Channels"
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.intellectual_property_template
+msgid ""
+"Choosing at Query Time, From a System-Maintained Attribute Stored With Each "
+"Content Pool, Which of Several Opposite Ordering Policies Selects the Next "
+"Content Item Over One Shared Failure-Weighted Priority Ledger"
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.intellectual_property_template
+msgid ""
+"Closing the Check-to-Enable Window of a Remotely Controlled Transmitter by "
+"an Exclusive Hold of its Control Interface or a Post-Enable Read-Back, and "
+"Keeping a Privilege-Separated Controller Safe by Layered Gates, an Emergency"
+" Generation, Ordered and Recorded Unkey Passes, and Key-Tracked Transmit "
+"Audio"
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.intellectual_property_template
+msgid ""
+"Co-Channel Interference Suppression via Single-Reference Calibrated "
+"Dominant-Characteristic Attribution, Rather Than Blind Simultaneous Source "
+"Separation"
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.blind_low_vision_template
+msgid "Colour vision"
+msgstr ""
+
+#. module: compliance
+#: model:ir.model,name:compliance.model_compliance_document
+msgid "Compliance Document"
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.intellectual_property_template
+msgid ""
+"Confidence-Tiered Correlation of an Existing Account to Externally Published"
+" Authoritative Data, With Automation Level Selected by Match Confidence"
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.intellectual_property_template
+msgid ""
+"Confirming an Identified Signal Type at That Type's Own Matched Receive "
+"Filter and, When Its Own Confidence Is Low, Applying the Next Candidate "
+"Type's Matched Filter to the Same Captured Audio Window and Commanding the "
+"Receiver to the Most Confident Hypothesis"
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.intellectual_property_template
+msgid ""
+"Confirming and Correcting Independently Created Contact-Log Records Against "
+"the Counterpart's Independently Verified Station Identifier, Verified by a "
+"Licensing-Authority-Linked Credential"
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.intellectual_property_template
+msgid ""
+"Confirming and Correcting a Counterpart's Identifier Recognized from "
+"Received Radio Speech by the Operator's Own on-Air Read-Back Heard Through a"
+" Listen-Only Tap on the Transmit Audio, with Read-Back-Gated Training "
+"Examples Drawn from the Received Audio"
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.compliance_cookie_policy_template
+msgid ""
+"Consent memory cookies that remember whether you accepted or declined "
+"optional cookies."
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.intellectual_property_template
+msgid ""
+"Content-Calibrated Selective Attenuation for Hearing Protection, Layered on "
+"Amplitude-Based Level-Dependent Limiting as a Mandatory Safety Backstop"
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.intellectual_property_template
+msgid ""
+"Content-Distance-Scheduled Reinforcement of Previously-Introduced "
+"Informational Items in Procedurally Generated Long-Form Content, With Ranked"
+" Non-Mandatory Candidate Surfacing"
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.compliance_cookie_policy_template
+#: model_terms:ir.ui.view,arch_db:compliance.compliance_legal_links
+msgid "Cookie Policy"
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.compliance_cookie_policy_template
+msgid "Cookie policy"
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.compliance_cookies_bar_name
+msgid "Cookie preferences"
+msgstr ""
+
+#. module: compliance
+#: model:ir.model.fields,field_description:compliance.field_website__cookies_bar
+msgid "Cookies Bar"
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.compliance_cookie_policy_template
+msgid ""
+"Cookies are small text files stored on your device when you visit a website."
+" They are widely used to make websites work efficiently and provide a better"
+" user experience."
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.intellectual_property_template
+msgid ""
+"Correlating Federated Transmitter Identity With Independent RF-Geolocation "
+"and Self-Reported On-Device Location for Accountability and Admission Gating"
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.dmca_template
+msgid "Counter-notice"
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.intellectual_property_template
+msgid "Covers"
+msgstr ""
+
+#. module: compliance
+#: model:ir.model.fields,field_description:compliance.field_compliance_document__create_uid
+msgid "Created by"
+msgstr ""
+
+#. module: compliance
+#: model:ir.model.fields,field_description:compliance.field_compliance_document__create_date
+msgid "Created on"
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.intellectual_property_template
+msgid ""
+"Custody-Free Bridging Between a Real-Time System and a Batch-Oriented, "
+"Credential-Gated Third-Party Service Using Locally-Invoked Signing and "
+"Single-Use, Locally-Packaged Auxiliary Credentials"
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.intellectual_property_template
+msgid "D41"
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.intellectual_property_template
+msgid "D42"
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.intellectual_property_template
+msgid "D43"
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.dmca_template
+msgid "DMCA Notice and Designated Agent"
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.dmca_template
+msgid "DMCA notice and designated agent"
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.certification_authority_template
+msgid ""
+"DNS names under <code>hams.com</code>, <code>local</code>, <code>lan</code>,"
+" <code>home.arpa</code> and <code>internal</code>;"
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.child_protection_template
+msgid "Dates of birth"
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.blind_low_vision_template
+msgid ""
+"Day, Night or Red light colours. Night also applies by itself on a device set to\n"
+"                                dark. A High-contrast option sits on top of any of the three, and it also applies by itself\n"
+"                                when the device asks for more contrast."
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.intellectual_property_template
+msgid ""
+"Deadline-Calibrated Qualification of a Computational Backend by Timed "
+"Execution of the Real Workload, With Retention of the Qualifying Instance "
+"and Per-Workload Cached Outcome"
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.compliance_privacy_policy_template
+msgid ""
+"Depending on your jurisdiction, you have robust rights regarding your "
+"personal data. We have built facilities directly into your user dashboard to"
+" exercise these rights immediately:"
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.intellectual_property_template
+msgid ""
+"Deriving Heterogeneous-Source Accountability Records, Financial "
+"Reconciliation, Multi-Modal Input, Derived-Analysis Alerts, Role-Targeted "
+"Advisory Suggestions, Local Application Distribution, and Pathway-Classified"
+" Cost Reconciliation From the Same Provenance-Linked Operational Record"
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.intellectual_property_template
+msgid ""
+"Deriving Structured Assessment and Reference-Artifact Content From the Same "
+"Procedurally Generated Material a Pipeline Already Produces, With "
+"Sufficiency-Gated Feedback"
+msgstr ""
+
+#. module: compliance
+#: model:ir.model.fields,field_description:compliance.field_compliance_document__description
+msgid "Description"
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.intellectual_property_template
+msgid ""
+"Deterministic Operation-Log State Continuity Across Sequential Steps of an "
+"Untrusted Generative Process, With Key-Presence-Resolved Mutation and Fault-"
+"Tolerant Change Application"
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.intellectual_property_template
+msgid ""
+"Directed-Command Discrimination and World-Frame Spatial Attention for "
+"Unmanned Aerial Vehicles Interacting With Unenrolled Persons, Layered on "
+"Established Ego-Noise Suppression"
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.compliance_cookie_policy_template
+#: model_terms:ir.ui.view,arch_db:compliance.compliance_privacy_policy_template
+#: model_terms:ir.ui.view,arch_db:compliance.compliance_terms_of_service_template
+msgid ""
+"Disclaimer: This document is provided\n"
+"                            as a standard template. Please consult with legal counsel\n"
+"                            to ensure it meets your specific regulatory requirements."
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.protects_hams_template
+msgid "Disclosed source: you can read what the relay software actually does"
+msgstr ""
+
+#. module: compliance
+#: model:ir.model.fields,field_description:compliance.field_compliance_document__display_name
+#: model:ir.model.fields,field_description:compliance.field_res_users__display_name
+#: model:ir.model.fields,field_description:compliance.field_website__display_name
+msgid "Display Name"
+msgstr ""
+
+#. module: compliance
+#: model:ir.model.fields,help:compliance.field_website__cookies_bar
+msgid "Display a customizable cookies bar on your website."
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.blind_low_vision_template
+msgid "Display choices on the website"
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.intellectual_property_template
+msgid "Display screen or portion thereof with graphical user interface"
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.intellectual_property_template
+msgid ""
+"Dual-Rendered Forecast Display With a Screen-Reader-Hidden Graphic, a "
+"Synchronized Live-Announced Text Digest, and One Control Gating Both "
+"Announcement and Update Application"
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.compliance_accessibility_statement_template
+msgid "E-mail:"
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.intellectual_property_template
+msgid ""
+"Ego-Motion-Corrected, Identity-Calibrated Spatial Attention and Directed-"
+"Speech Discrimination for Mobile and Humanoid Robots"
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.compliance_cookie_policy_template
+msgid "Essential Cookies (Strictly Necessary)"
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.intellectual_property_template
+msgid ""
+"Establishing an End-to-End Authenticated Teleoperation Channel for an "
+"Arbitrary Physically-Actuating Device, With Operator-Identity-Agnostic "
+"Attestation and Configurable, Operator-Class-Differentiated Delegation Scope"
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.intellectual_property_template
+msgid ""
+"Estimating a Readability-Strength-Tone Signal Report for a Radio Console "
+"From the Best Available Signal-to-Noise Measure of the Received Signal, and "
+"Sharing One Fixed Meter Slot Between That Report and Mode-Dependent Transmit"
+" Power, SWR and ALC Meters"
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.certification_authority_template
+msgid ""
+"Every CA certificate in the hierarchy, from the root down through the relay branch, carries a critical X.509 <em>name\n"
+"                            constraint</em> that permits only:"
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.blind_low_vision_template
+msgid ""
+"Every page has a \"Skip to Content\" link that goes to the page's main region, and\n"
+"                                a test checks that on the pages it covers."
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.certification_authority_template
+msgid ""
+"Every scenario below needs the attacker to obtain one of three Google service-account credentials held on the hams.com\n"
+"                            server, or to take over that server (which yields all three). We know of no other way to make our CA sign anything: the keys cannot\n"
+"                            be read, and the ordinary software path refuses requests outside its own policy. Each credential can sign with exactly one\n"
+"                            key, so what an attacker gets depends on which one:"
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.protects_hams_template
+msgid "Everything above, together"
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.dmca_template
+msgid "False notices"
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.intellectual_property_template
+msgid "Filed design patent applications (serial numbers)"
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.intellectual_property_template
+msgid "Filed provisional patent applications (serial numbers)"
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.intellectual_property_template
+msgid ""
+"Filer/inventor for all applications on this page: Bruce Perens (pro se, sole\n"
+"                            inventor). Full filing detail (attorney docket numbers, confirmation numbers,\n"
+"                            Patent Center submission numbers, receipt timestamps, payment records) is\n"
+"                            maintained in the project's internal filing record\n"
+"                            (<code>docs/patent_disclosures/filed_applications/USPTO_FILING_RECORD.md</code>);\n"
+"                            this page lists only the USPTO-assigned application serial numbers, for quick\n"
+"                            reference."
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.compliance_accessibility_statement_template
+msgid ""
+"Fixed since the assessment, not yet re-checked by a full re-run: use of "
+"colour for the \"Go there\" links, reflow of the glossary and certificates "
+"pages, keyboard scrolling of member tables, the focus ring on event share "
+"links, focus hidden by the cookie notice, and the events list button names. "
+"Each remaining item has a fix in progress or a filed to-do. The report also "
+"lists criteria we did not evaluate (among them 1.4.11 non-text contrast, "
+"2.2.1 and 2.2.2 timing and moving content, 2.5.1 and 2.5.2 pointer gestures "
+"and cancellation) and criteria that do not apply because the pages have no "
+"recorded audio or video. Where the report and this page differ, the report "
+"is the more recent."
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.intellectual_property_template
+msgid ""
+"Forecast Combining a Live Physical Baseline Measurement With a Bounded "
+"Individual-History Adjustment"
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.child_protection_template
+msgid ""
+"Forum posts, classifieds listings and simulated-band recordings each have a Report link.\n"
+"                            A report is added to a queue that our moderators work through; each report is marked\n"
+"                            under review, dismissed or acted on.\n"
+"                            Reports about a young member's content can also be made by their guardian from the\n"
+"                            supervision page."
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.intellectual_property_template
+msgid ""
+"Generating Sequential Instructional Chapters with a Generative Language "
+"Model Using Prior-Course Reinforcement Without Definition, Occurrence-"
+"Verified Reinforcement Retirement, and Model-Independent Removal of "
+"Definitional Clauses (\"they Know This by Now\")"
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.intellectual_property_template
+msgid ""
+"Generating, for Each Kind of Colour Vision, the Colours of Every Role of an "
+"Operating Display Within Meaning-Preserving Hue Windows, Under Contrast "
+"Floors on Every Surface and Its Text Outline, by Coordinate Descent to Role-"
+"Pair Colour- Difference Targets Measured on Simulated Colours"
+msgstr ""
+
+#. module: compliance
+#: model:res.groups.privilege,name:compliance.res_groups_privilege_compliance
+msgid "Global Compliance"
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.intellectual_property_template
+msgid ""
+"Ground-Truth-Verified Liveness Supervision for Subagents Spawned and "
+"Bookkept by an Imperfectly Reliable Orchestrating Process"
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.intellectual_property_template
+msgid ""
+"Hardware-Rooted, Purchaser-Bound Radio Transmitter Identity, Broadcast "
+"Within the Transmission for Third-Party Verification, Under a Federated "
+"Multi-Registrar Trust Framework"
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.protects_hams_template
+msgid "How Hams.com Protects Hams"
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.child_protection_template
+msgid "How We Protect Children"
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.blind_low_vision_template
+msgid "How We Serve Blind and Low-Vision Members"
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.child_protection_template
+msgid "How a guardian agrees"
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.backup_policy_template
+msgid ""
+"How hams.com backs up its data every day to an independent off-site "
+"provider, so members can check that one failure cannot wipe out the site or "
+"their records."
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.compliance_privacy_policy_template
+msgid ""
+"How hams.com collects, uses and protects your personal information when you "
+"use our community services and member websites, and the choices you have "
+"over it."
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.protects_hams_template
+msgid "How hams.com protects hams"
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.certification_authority_template
+msgid ""
+"How the hams.com certification authority works: it only issues certificates "
+"for hams.com and local names, and its signing keys sit in a secure hardware "
+"module"
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.certification_authority_template
+msgid "How the signing keys are held"
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.dmca_template
+msgid "How to send a notice"
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.child_protection_template
+msgid "How we protect children"
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.blind_low_vision_template
+msgid "How we serve blind and low-vision members"
+msgstr ""
+
+#. module: compliance
+#: model:ir.model.fields,field_description:compliance.field_compliance_document__id
+#: model:ir.model.fields,field_description:compliance.field_res_users__id
+#: model:ir.model.fields,field_description:compliance.field_website__id
+msgid "ID"
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.certification_authority_template
+msgid ""
+"IP addresses in the private and link-local ranges <code>10.0.0.0/8</code>, <code>172.16.0.0/12</code>, <code>192.168.0.0/16</code>,\n"
+"                                <code>169.254.0.0/16</code>, <code>fc00::/7</code> and <code>fe80::/10</code>."
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.intellectual_property_template
+msgid ""
+"Identifying Which Audio Input of a Computer Carries Which Radio Receiver's "
+"Receive Audio by a Non-Emitting Receive Setting Changed Through the "
+"Receiver's Control Port, With Variability-Normalized Pair Scoring and a Two-"
+"Sided Margin Gate"
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.child_protection_template
+msgid "If a guardian goes away"
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.protects_hams_template
+msgid ""
+"If a released daemon version is ever found to have a real problem,\n"
+"                            hams.com can mark that specific version as revoked. The daemon tries to\n"
+"                            update itself immediately -- but if that update fails, it does not\n"
+"                            silently stop working. By design it keeps running and warns as loudly as\n"
+"                            it can, and only blocks new transmissions if that specific revocation\n"
+"                            was separately marked critical by a human curator, not as a blanket\n"
+"                            policy. Your radio stays usable unless there's a specifically-flagged\n"
+"                            safety reason for it not to be."
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.child_protection_template
+msgid ""
+"If the last active guardian withdraws, or that guardian's account is closed, the young\n"
+"                            member's access to the forums, classifieds, chat, messages and the simulated band is\n"
+"                            suspended at once, including a simulated-band session already open. One internal\n"
+"                            ticket then opens for our staff, naming the young member's and guardian's account numbers,\n"
+"                            so a person looks into what is going on. Nobody is emailed. A new guardian link lifts the\n"
+"                            suspension. If one of several guardians leaves, nothing is suspended."
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.dmca_template
+msgid ""
+"If you believe something on this site infringes your copyright, this page tells you who to\n"
+"                            send a notice to and what it must say. It also explains what we do when we receive one, how a\n"
+"                            member can answer a notice, and what happens to people who repeatedly infringe. The law behind\n"
+"                            it is the Digital Millennium Copyright Act, 17 U.S.C. 512."
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.certification_authority_template
+msgid ""
+"If you ever need to stop trusting us, remove the root from your browser or operating system's certificate store; the relay keeps working\n"
+"                            with its self-signed certificate."
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.dmca_template
+msgid ""
+"If you posted material that was removed and you believe that was a mistake, you may send the agent above a\n"
+"                            counter-notice. Under 17 U.S.C. 512(g)(3) it must include:"
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.backup_policy_template
+msgid "Immutable, off-site, undeletable backups"
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.intellectual_property_template
+msgid ""
+"Independent of the patent filings above, the project's implementation code is\n"
+"                            published as open source on GitHub under the <code>BrucePerens</code> account:"
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.compliance_index_template
+msgid ""
+"Index of the hams.com policies on data handling, privacy, copyright, "
+"accessibility and user agreements, with a link to each full document for "
+"members to read."
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.intellectual_property_template
+msgid ""
+"Intellectual Property: Filed Patent Applications and Open Source Publication"
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.child_protection_template
+msgid ""
+"Invitations are limited: three a day for each young member and three a day to any one\n"
+"                            email address. Only a link's one-way fingerprint is stored, not the link itself."
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.intellectual_property_template
+msgid ""
+"Keying a Radio Transmitter Only Through an Arbiter that Requires a Signed "
+"Transmit-Authorization Record in Every Emission Mode And, in each Mode Able "
+"to Carry It, a Live Signed Identification Subcarrier Combined into the "
+"Modulating Signal ahead of the Modulator"
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.intellectual_property_template
+msgid ""
+"Labelling Received Radio Speech with the Station Identifiers Spoken in It by"
+" Corroborating each Recognized Identifier Against Independent Reports of "
+"that Station's Activity Within a Time Window of the Recording and a "
+"Frequency Window of the Receiver's Tuning, with Mode-Graded Evidence and Re-"
+"Decision of Unconfirmed Labels"
+msgstr ""
+
+#. module: compliance
+#: model:ir.model.fields,field_description:compliance.field_compliance_document__write_uid
+msgid "Last Updated by"
+msgstr ""
+
+#. module: compliance
+#: model:ir.model.fields,field_description:compliance.field_compliance_document__write_date
+msgid "Last Updated on"
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.compliance_accessibility_statement_template
+msgid "Last Updated: December 03, 2026"
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.compliance_cookie_policy_template
+#: model_terms:ir.ui.view,arch_db:compliance.compliance_privacy_policy_template
+#: model_terms:ir.ui.view,arch_db:compliance.compliance_terms_of_service_template
+msgid "Last Updated: January 01, 2026"
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.compliance_footer_links
+msgid "Legal and Compliance Information"
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.certification_authority_template
+msgid "Lifetimes and revocation"
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.child_protection_template
+msgid "Listen to the simulated bands."
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.intellectual_property_template
+msgid ""
+"Lists the provisional and design patent applications filed for the hams.com "
+"project and the open source code we publish, so you can see what is "
+"patented."
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.intellectual_property_template
+msgid ""
+"Locally-Enforced Transmission Interlock with Point-of-Enforcement State Re-"
+"Verification, Asymmetric Gate Polarity, Per-Actuator Enforcement, and "
+"Generation-Counter Watchdog Invalidation"
+msgstr ""
+
+#. module: compliance
+#: model:res.groups,name:compliance.group_compliance_service
+msgid "Micro-Privilege: Compliance Service"
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.child_protection_template
+msgid "More than one guardian"
+msgstr ""
+
+#. module: compliance
+#: model:ir.model.fields,field_description:compliance.field_compliance_document__name
+msgid "Name"
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.intellectual_property_template
+msgid ""
+"Narrowband Digital Subcarrier Carrying an Optional Cryptographic "
+"Attestation, Concurrent With a Voice or Digital-Voice Radio Transmission, "
+"Using Either a Reused Existing Digital Mode or a Purpose-Designed Waveform"
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.blind_low_vision_template
+msgid ""
+"No blind or low-vision person has yet tested the website with a screen reader,\n"
+"                                and we have no record of NVDA, JAWS, VoiceOver, TalkBack or Orca testing. Automated checks cannot show whether a screen reader reads a\n"
+"                                page in a sensible order or speaks the announcements at the right moment."
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.protects_hams_template
+msgid ""
+"None of these protections depend on trusting hams.com's servers to\n"
+"                            stay honest or uncompromised forever: the frequency interlock lives on\n"
+"                            your own machine, the source is published for you to read, the builds\n"
+"                            are reproducible so you can confirm what you're actually running, and\n"
+"                            updates are cryptographically verified before they ever install. Where a\n"
+"                            gap is still open, it's named here specifically so you know exactly what\n"
+"                            to check yourself in the meantime, not glossed over."
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.child_protection_template
+msgid ""
+"On the supervision page (<code>/my/child-safety</code>), see the young member's\n"
+"                                forum posts and classifieds, including posts that are not yet public, and report one."
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.blind_low_vision_template
+msgid ""
+"On the website, the colour-vision palette replaces the transmit, receive, warning and\n"
+"                            information colours with ones chosen to stay distinguishable under the three kinds\n"
+"                            of dichromacy (red-blind, green-blind and blue-blind). A test checks every pair of the\n"
+"                            palette's colours against simulated versions of each of those kinds of colour vision,\n"
+"                            and checks the contrast of text and graphics."
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.protects_hams_template
+msgid ""
+"One page on what hams.com does to protect your logins, your transmitter and "
+"your ability to prove who you are, with links to the details behind each "
+"protection."
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.intellectual_property_template
+msgid "Open source publication"
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.child_protection_template
+msgid ""
+"Operator chat, and messaging the person responsible for an event or a repeater.\n"
+"                                The checks refuse a supervised young member, and chat also refuses a member whose\n"
+"                                date of birth is under 18. The sign-up pages tell young members that direct\n"
+"                                messages are not available to them."
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.intellectual_property_template
+msgid ""
+"Operator-Goal-Aware Station Annotation of a Radio Spectrum Display: "
+"Collisions Resolved by an Operator-Ordered Award Priority Falling Back to "
+"Nearness of Award Completion, with a Matching Award Icon, Complete "
+"Collapsed-Group Listing, State-Dependent Per-Band Wanted Rule, Rank-Relative"
+" Age Colour and Merged Announced Operating Frequencies"
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.compliance_cookie_policy_template
+msgid "Optional Cookies (Analytics &amp; Third-Party)"
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.certification_authority_template
+msgid "Our Certification Authority"
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.certification_authority_template
+msgid "Our certification authority"
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.compliance_accessibility_statement_template
+msgid ""
+"Our commitment to making hams.com usable by people with disabilities, the "
+"accessibility standard we aim for, and how to tell us about a problem you "
+"have found."
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.dmca_template
+msgid "Our designated agent"
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.compliance_cookie_policy_template
+msgid ""
+"Our platform uses Odoo's native architecture, which prioritizes user "
+"privacy. We categorize cookies into two types:"
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.protects_hams_template
+msgid ""
+"Our production data is backed up off-site to storage that cannot be\n"
+"                            deleted or overwritten by anyone -- including our own regular operating\n"
+"                            credentials -- for the length of its retention period, and we maintain\n"
+"                            the tooling to rebuild the whole system from source on new infrastructure\n"
+"                            if we ever had to. Restoring from a backup is a routinely tested, working\n"
+"                            capability, not an assumption."
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.backup_policy_template
+msgid ""
+"Our production database and file storage are backed up daily to a\n"
+"                            recognized off-site cloud storage provider, independent of the\n"
+"                            infrastructure that runs hams.com itself. Every backup is written with\n"
+"                            that provider's own Object Lock feature enabled, in Governance mode, for\n"
+"                            a period matching our full retention window. In practice that means: once\n"
+"                            a backup is written, it cannot be deleted, overwritten, or encrypted by\n"
+"                            anyone -- including hams.com's own regular operating credentials -- until\n"
+"                            its own retention period has run out on its own. The everyday credential\n"
+"                            our backup system uses to do its job day to day is deliberately never\n"
+"                            given the one special permission that could remove that protection early;\n"
+"                            only a separate credential, held apart from the automated system and used\n"
+"                            only for a genuine, deliberate exception, could do that. A ransomware\n"
+"                            attacker who fully compromised our production servers, or even our\n"
+"                            regular backup credentials, still could not reach back and destroy our\n"
+"                            off-site backup history."
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.certification_authority_template
+msgid ""
+"Our relay software runs on your own computer and serves a web page on your local network. Your browser will only show a\n"
+"                            padlock for that page if some authority it trusts has signed a certificate for the relay's name. Rather than ask you to trust a\n"
+"                            general-purpose CA, we run a small one that can only ever sign names that belong to us or to a local network. It is\n"
+"                            <strong>optional</strong>: without it the relay uses a self-signed certificate and your browser asks you to click through once. We\n"
+"                            also use a second branch of the same hierarchy to issue the identity certificates that prove a member's callsign when signing in."
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.intellectual_property_template
+msgid ""
+"Pairing a Browser's Peer-to-Peer Transport with a Remote Device Through an "
+"Authenticated Intermediary by an Intermediary-Minted Tunnel Identifier, with"
+" a Source-Filtered Helper Socket on a Non-Loopback Address of the Browser's "
+"Computer and a Connected Injector into a Candidate-Less Agent at the Remote "
+"Device"
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.intellectual_property_template
+msgid ""
+"Passive, Asymmetric-Update Learning of a Directional Radio-Horizon "
+"Obstruction Model From Receiver Squelch State Transitions"
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.intellectual_property_template
+msgid ""
+"Passive, Unaddressed Multi-Channel Monitoring With Every Drafted Entry "
+"Linked to a Replayable Bounded-Audio Provenance Record in Place of a Live "
+"Confirmation"
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.intellectual_property_template
+msgid "Patent filings and open source publication"
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.child_protection_template
+msgid ""
+"Pause the young member's communications, and turn them back on. Each pause is\n"
+"                                recorded."
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.dmca_template
+msgid "People who repeatedly infringe"
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.compliance_index_template
+msgid "Policies and compliance"
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.child_protection_template
+msgid "Posting and commenting in the forums."
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.compliance_legal_links
+#: model_terms:ir.ui.view,arch_db:compliance.compliance_privacy_policy_template
+msgid "Privacy Policy"
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.compliance_privacy_policy_template
+msgid "Privacy policy"
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.intellectual_property_template
+msgid ""
+"Proof-Bound Suppression of Static-Analysis Policy Violations, With Required "
+"Proof Structure Selected by the Suppressed Rule and Verified Against the "
+"Proof's Syntax Tree"
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.intellectual_property_template
+msgid "Public"
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.protects_hams_template
+msgid "Read the full Backup and Data Resilience Policy →"
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.protects_hams_template
+msgid "Read the full LoTW Trust and Certificate Custody page →"
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.protects_hams_template
+msgid "Read the full Transmitter Safety Commitments page →"
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.child_protection_template
+msgid "Read the site, the forums and the classifieds."
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.intellectual_property_template
+msgid ""
+"Reading Every Morse-Keyed Signal in a Frequency Span from the Rows of a "
+"Display-Rate Spectrum Scope, with Two-Cluster Admission and a Row-Rate Bound"
+" under Which No Text is Output"
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.blind_low_vision_template
+msgid "Reading fonts: Atkinson Hyperlegible or OpenDyslexic, on request only."
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.intellectual_property_template
+msgid ""
+"Real-Time Multi-Source Contact-Logging Assistant With Push-Based Mutual "
+"Confirmation, Bidirectional Fuzzy-Match Identifier Correction, and Passive-"
+"Reception Logging With Participation-Context Flagging and Selectable Content"
+" Retention"
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.intellectual_property_template
+msgid "Regulator AI Global, Inc. ("
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.compliance_index_template
+msgid "Regulatory Compliance &amp; Policies"
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.compliance_legal_links
+msgid "Related:"
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.intellectual_property_template
+msgid ""
+"Repeater Admission Gating for a Federated Transmitter-Identity System, Using"
+" a Rolling Zero-Knowledge-Proven Identifier or a Simpler Static-Attestation "
+"Check"
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.intellectual_property_template
+msgid ""
+"Replay-Protected Revocation of Deployed Equipment-Control Software by a "
+"Persistent High-Water Sequence Number under a Domain-Separated Signature, "
+"with a Volatile, Re-Derived Capability Restriction and a Retractable Update "
+"Version Floor"
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.child_protection_template
+msgid "Reporting a concern"
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.intellectual_property_template
+msgid "Repository"
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.intellectual_property_template
+msgid ""
+"Resolving an Optional Inter-Component Dependency Only for a Caller Whose "
+"Code-Derived Identity Matches a Build-Time-Audited Declaration"
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.backup_policy_template
+msgid ""
+"Restore verification is a routine part of the system, not a one-time test"
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.intellectual_property_template
+msgid ""
+"Reusing a Regime-Mandated Station-Identification Obligation as a Voice "
+"System's Own Authentication Event, With Identification Interleaved Into "
+"Conversational Turn-Taking and Stateful Utterance-to-Structured-Field "
+"Routing"
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.intellectual_property_template
+msgid ""
+"Reusing a Single Identity-Verification Event Across Multiple Purpose-Scoped,"
+" Independently-Revocable Attestations Verifiable by Third-Party Relying "
+"Parties Without Live Contact With the Issuer"
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.intellectual_property_template
+msgid ""
+"Routing a Scored Match Between an Account and an Authority's Published "
+"Record by its Score and by the Kind of Evidence that Decided It, with a One-"
+"Time Code Sent to the Designation's Authority-Associated Address When a "
+"Holder-Supplied Copy of a Published Identifier Decided the Match"
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.certification_authority_template
+msgid "SHA-256 fingerprint"
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.child_protection_template
+msgid ""
+"See a history of changes to the guardian arrangement for that young member, and a\n"
+"                                recent list of their forum and comment activity."
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.intellectual_property_template
+msgid ""
+"Self-Calibrating On/Off-Keyed Signal Decoder Using Independent Two-"
+"Population Timing Clustering and Confidence Flagging"
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.intellectual_property_template
+msgid ""
+"Self-Remediating, Capability-Scoped Revocation of Deployed Software, With "
+"Enforcement Response Selected by a Per-Entry Severity Parameter and Per-"
+"Channel Fail-Safe Polarity"
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.dmca_template
+msgid ""
+"Send your notice in writing to the agent above, by post or by email. To count as a notice under\n"
+"                            17 U.S.C. 512(c)(3), it must include all of the following:"
+msgstr ""
+
+#. module: compliance
+#: model:ir.model.fields,field_description:compliance.field_compliance_document__sequence
+msgid "Sequence"
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.compliance_cookie_policy_template
+msgid "Session cookies that keep you securely logged in."
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.intellectual_property_template
+msgid ""
+"Shared Failure-Weighted Priority Ledger With Two Opposite-Ordering Selectors"
+" Across a Fixed and a Growing Question Pool, and Ingestion-Time Explanation "
+"Synthesis"
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.intellectual_property_template
+msgid ""
+"Shortening the Lock Persistence of a Multi-Candidate Decoder Bank by a Same-"
+"Window Symbol-Clock Check on the Window Winner, and Reporting the Keying "
+"Speed of a Spectrally Classified Keyed Signal by Shortest-First "
+"Autocorrelation Lag Selection"
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.protects_hams_template
+msgid "Signed releases and reproducible builds"
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.child_protection_template
+msgid "Signing up"
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.intellectual_property_template
+msgid ""
+"Speaker-Identity-Driven Spatial Beam Control for Multi-Participant "
+"Microphone Arrays, Using a Lightweight Non-Learned Calibrated Reference "
+"Rather Than a Trained Voiceprint"
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.intellectual_property_template
+msgid ""
+"State-Differentiated Responses of a Ground-Truth-Verified Liveness "
+"Supervisor, With a Throttled State Read From the Subordinate's Own Persisted"
+" Record That Re-Arms the Wait Instead of Escalating"
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.intellectual_property_template
+msgid ""
+"Stateless, Replay-Guarded Authentication-Result Bridge Across a Per-"
+"Subdomain Content-Delivery-Network Proxy Boundary"
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.backup_policy_template
+msgid "Status"
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.blind_low_vision_template
+msgid "Structure for screen readers and keyboards"
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.compliance_legal_links
+#: model_terms:ir.ui.view,arch_db:compliance.compliance_terms_of_service_template
+#: model_terms:ir.ui.view,arch_db:compliance.dmca_template
+msgid "Terms of Service"
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.compliance_terms_of_service_template
+msgid "Terms of service"
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.blind_low_vision_template
+msgid ""
+"Tests load the main public pages with text at 200 percent and check that nothing\n"
+"                                scrolls sideways or is cut off at desktop and phone widths."
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.blind_low_vision_template
+msgid ""
+"Tests measure text contrast on the public pages and on the signed-in member pages\n"
+"                                in light, dark, Night and Red light, with and without the largest reading\n"
+"                                options. High contrast is held to 7:1 for text."
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.blind_low_vision_template
+msgid "Text size: 125, 150 or 200 percent of the browser's default."
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.blind_low_vision_template
+msgid ""
+"The Display panel lets any visitor choose, and a signed-in member's choices are saved\n"
+"                            to their account:"
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.intellectual_property_template
+msgid "The Operate screen"
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.compliance_accessibility_statement_template
+msgid ""
+"The Web Content Accessibility Guidelines (WCAG) define requirements for "
+"designers and developers to improve accessibility for people with "
+"disabilities, at three levels of conformance: A, AA and AAA. This platform "
+"is <strong>partially conformant with WCAG 2.2 level AA</strong>. We assessed"
+" it ourselves on 3 December 2026 against every Level A and Level AA success "
+"criterion, in the format of the Accessibility Conformance Report (VPAT 2.5, "
+"WCAG edition). The report is kept with the source code as "
+"<code>docs/compliance/ACCESSIBILITY_CONFORMANCE_REPORT.md</code>; it gives "
+"the status of each criterion with the evidence for it. We have not been "
+"assessed by anyone outside the project."
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.intellectual_property_template
+msgid "The callsign column strip"
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.intellectual_property_template
+msgid "The console waterfall band"
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.certification_authority_template
+msgid ""
+"The constraint is part of the root certificate you install, so it cannot be removed or widened without making a different root\n"
+"                            that you would have to be asked to install again. A browser or TLS library that follows the standard (RFC 5280) refuses any\n"
+"                            certificate from this CA for a name outside those lists, whoever asks for it and whatever our software or our people do. The identity\n"
+"                            branch is stricter still: it may not issue a certificate for any server name or any IP address at all, only member identity\n"
+"                            certificates that carry a callsign and no server name. Software that does not enforce name constraints is the one\n"
+"                            exception to this protection, which is a reason to install the root only on current browsers and operating systems."
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.compliance_index_template
+msgid ""
+"The following documents outline our platform's operating procedures, data "
+"handling, and user agreements."
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.blind_low_vision_template
+msgid ""
+"The forecast map is hidden from screen readers. Its forecast is also given as a table\n"
+"                            of region, band and status, which a screen reader announces politely as it changes.\n"
+"                            A \"Pause Announcements\" button stops the announcements."
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.child_protection_template
+msgid "The guardian answers the same age question and must be 18 or older."
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.child_protection_template
+msgid ""
+"The guardian confirms who they are with a one-time $1 card verification on their\n"
+"                                own card. The young member is never charged."
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.child_protection_template
+msgid ""
+"The guardian reads and accepts both agreements before any payment is asked."
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.certification_authority_template
+msgid ""
+"The keys that sign certificates every day are held in a hardware security module (HSM) run by Google. They\n"
+"                                cannot be read or copied by anyone, including us. Our software holds only a permission to ask the HSM for a signature, and\n"
+"                                Google logs every request. If someone stole that permission, the damage would be limited to what the next sections describe."
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.child_protection_template
+msgid ""
+"The link works only for an account whose email address is the one it was sent to.\n"
+"                                Anyone can type an address into an account, so the guardian must also enter a short\n"
+"                                code that we mail to that address (valid 15 minutes, five tries)."
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.protects_hams_template
+msgid ""
+"The local relay daemon that talks to your radio stays proprietary\n"
+"                            software -- publishing its source isn't a license change -- but its real\n"
+"                            source is published at"
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.protects_hams_template
+msgid ""
+"The local relay software that connects your radio to hams.com\n"
+"                            enforces a frequency safety interlock directly against your radio's own\n"
+"                            live state, immediately before every key-on. This is local\n"
+"                            configuration on your own machine, changeable only by physical access to\n"
+"                            it -- designed to keep holding even if hams.com's own central servers\n"
+"                            were ever fully compromised."
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.dmca_template
+msgid ""
+"The physical or electronic signature of the copyright owner or of a person "
+"authorized to act for the owner."
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.blind_low_vision_template
+msgid "The propagation forecast"
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.certification_authority_template
+msgid ""
+"The public certificates are available from your own relay at <code>/trust/hams-roots.pem</code> and from the project source\n"
+"                            (<code>daemons/relay_ca/public_certs/</code>). Only install a root whose SHA-256 fingerprint matches this table (published 2026-10-05):"
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.protects_hams_template
+msgid ""
+"The relay daemon verifies every self-update against a cryptographic\n"
+"                            signature before installing it, so a compromise of the release\n"
+"                            infrastructure alone can't push malicious code to already-running\n"
+"                            daemons. Separately, we've verified directly -- not just claimed -- that\n"
+"                            building the daemon from a given commit and a pinned toolchain produces\n"
+"                            a byte-for-byte identical binary every time, meaning an outside reviewer\n"
+"                            can build the published source themselves and check that the result\n"
+"                            matches what we ship."
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.certification_authority_template
+msgid ""
+"The root and intermediate keys above the day-to-day keys (the master root, the second master, and the relay and identity roots)\n"
+"                            are never present on the hams.com servers. They are used only to certify the CAs below them, under our key custody procedure."
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.compliance_terms_of_service_template
+msgid ""
+"The rules for using hams.com, including member websites and the knowledge "
+"base. By registering an account you agree to these terms and the community "
+"guidelines."
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.compliance_terms_of_service_template
+msgid ""
+"The software powering this community platform is licensed under the "
+"<strong>GNU Affero General Public License v3.0 or later (AGPL-3.0-or-"
+"later)</strong>. Contributions, codebase modifications, and technical "
+"structures are subject to the terms of this open-source license."
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.certification_authority_template
+msgid ""
+"The two keys that sign certificates day to day (the relay issuing key and the identity issuing key), and the separate key\n"
+"                            that signs relay operator lists and theft check-in answers (the relay issuer key), live inside a Google Cloud HSM. They are not files. They are generated or imported into the\n"
+"                            hardware, they cannot be exported, and nobody at Google or at hams.com can read them. The server that runs hams.com holds,\n"
+"                            for each key, only a service-account credential whose permissions are exactly two: ask the HSM to sign a given\n"
+"                            digest with that one key, and read that key's public half. That credential cannot export or disable the key, cannot change any\n"
+"                            Google setting, and cannot use either of the other two keys. Google records every signature request in its audit log with who made it,\n"
+"                            when, and which key, so misuse is visible and attributable. Disabling a key at Google stops signing at once."
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.certification_authority_template
+msgid ""
+"The two roots and the master certificates are valid for thirty years, the two issuing CAs for twenty, and each relay server certificate\n"
+"                            for 800 days (renewed by the relay after 400). Signed revocation lists are published at\n"
+"                            <code>https://hams.com/relay-ca/crl</code> and <code>https://hams.com/identity-ca/crl</code> for the issuing CAs, and at\n"
+"                            <code>https://hams.com/ca/&lt;role&gt;.crl</code> for the roots above them; every CA certificate and every member certificate\n"
+"                            names its list. The relay checks the lists and keeps working if hams.com is unreachable (it does not fail closed on a missing list, so\n"
+"                            a relay on an isolated network still runs)."
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.child_protection_template
+msgid ""
+"The young member enters the guardian's name and email address. We email that\n"
+"                                address a link that works once and expires after 7 days. Nothing is granted by\n"
+"                                the invitation itself."
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.child_protection_template
+msgid ""
+"These all go through one rule in the code, so there is no side door: a member under 18\n"
+"                            with no signed agreement is refused, and so is a young member whose guardian link has\n"
+"                            ended or whose guardian has paused their communications."
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.compliance_cookie_policy_template
+msgid ""
+"These cookies are required for the website to function securely and cannot "
+"be switched off. They include:"
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.backup_policy_template
+msgid ""
+"This is our real policy, and the architecture described above -- an\n"
+"                            off-site, immutable, Object-Locked backup target reachable through a\n"
+"                            credential that cannot itself remove that protection -- is what we have\n"
+"                            deliberately built toward. As with every page in this section, we would\n"
+"                            rather tell you plainly where we are than round up: the specific off-site\n"
+"                            storage account and its immutability settings are in the final stage of\n"
+"                            being provisioned as this page is published, and this page will be updated\n"
+"                            the moment the first Object-Locked off-site backup and its own restore\n"
+"                            drill have both actually run for real, not just been designed."
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.protects_hams_template
+msgid ""
+"This page is a single, central point explaining the real, technical\n"
+"                            things hams.com does to protect you -- your credentials, your\n"
+"                            transmitter, and your ability to verify any of this for yourself rather\n"
+"                            than just taking our word for it. Each section below is a short, honest\n"
+"                            summary; follow the link for the full detail. Nothing on this page\n"
+"                            describes a protection that isn't actually true of the running system\n"
+"                            today -- where something is designed but not yet shipped, that's said\n"
+"                            plainly, not rounded up."
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.dmca_template
+msgid "This page is general information, not legal advice. See also our"
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.blind_low_vision_template
+msgid "This page is not an accessibility conformance report. See also our"
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.intellectual_property_template
+msgid ""
+"This page records, in one place, the two forms of intellectual property\n"
+"                            disclosure that exist side by side for the hams.com/hams_open project: USPTO\n"
+"                            provisional and design patent applications filed on specific inventions, and the separate,\n"
+"                            ongoing publication of the project's implementation code as open source. It\n"
+"                            exists so the relationship between the two is explicit and auditable, not\n"
+"                            something that has to be reconstructed from separate records."
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.compliance_terms_of_service_template
+msgid ""
+"This service is provided \"as is\" without warranty of any kind. We are not "
+"responsible for the user-generated content hosted on personal or group "
+"pages, nor are we liable for data loss or service interruptions."
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.intellectual_property_template
+msgid ""
+"Three design applications under 35 U.S.C. § 171 were filed on 2026-12-04, each\n"
+"                            titled \"Display screen or portion thereof with graphical user interface\". They\n"
+"                            are filed under USPTO Customer Number 244826, Micro Entity status, by Bruce Perens.\n"
+"                            Unlike a provisional, a design application is examined."
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.intellectual_property_template
+msgid "Title"
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.intellectual_property_template
+msgid "Title of Invention"
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.compliance_privacy_policy_template
+msgid ""
+"To ensure a safe environment, we operate an abuse reporting system. If you "
+"report content, your identity and email address are shielded strictly from "
+"the content owner to prevent retaliation, and are visible only to platform "
+"administrators."
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.intellectual_property_template
+msgid ""
+"Training a Speech Recognizer for Spoken Station Identifiers on Received "
+"Radio Speech Labelled by the Counterpart Station's Independently Created "
+"Contact Record, with Per-Character Confidence Accumulated Over Unprompted "
+"Repetitions"
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.intellectual_property_template
+msgid ""
+"Transfer Pacing to a Live-Recomputed Fraction of Estimated Available "
+"Bandwidth, With In-Band Fallback Calibration"
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.child_protection_template
+msgid "Transmitting on the simulated bands."
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.intellectual_property_template
+msgid ""
+"Type-Coded Chroma-Key Placeholder Regions as a Verifiable Semantic Channel "
+"Through an Untrusted Generative Image Step, With Count-Gated Regeneration "
+"and Role-Routed, Mask-Constrained Content Rendering"
+msgstr ""
+
+#. module: compliance
+#: model:ir.model.fields,field_description:compliance.field_compliance_document__url
+#: model_terms:ir.ui.view,arch_db:compliance.intellectual_property_template
+msgid "URL"
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.dmca_template
+msgid ""
+"Under 17 U.S.C. 512(f), a person who knowingly and materially misrepresents that material is infringing, or that it was\n"
+"                            removed by mistake, is liable for the damages that result, including costs and attorney's fees. Please do not send a notice or a\n"
+"                            counter-notice unless you mean it."
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.intellectual_property_template
+msgid ""
+"Unified Multi-Mode Signal Identification and Closed-Loop Receiver Correction"
+" by Repurposing Already-Running Decoder and Classifier Byproducts"
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.child_protection_template
+msgid "Use the callbook, their own station log and the maps."
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.child_protection_template
+msgid ""
+"Use the training course, the study material and the practice tests. The course\n"
+"                                does not need a guardian's agreement."
+msgstr ""
+
+#. module: compliance
+#: model:ir.model,name:compliance.model_res_users
+msgid "User"
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.intellectual_property_template
+msgid ""
+"Verified-Scope Delegated Privilege, With Sub-Application-Layer Principal "
+"Resolution and Pre-Mutation Scope Comparison Against Ground Truth"
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.certification_authority_template
+msgid "Verify what you are trusting"
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.intellectual_property_template
+msgid "Visibility"
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.compliance_accessibility_statement_template
+msgid ""
+"We are committed to ensuring digital accessibility for people with "
+"disabilities. We are continually improving the user experience for everyone "
+"and applying the relevant accessibility standards."
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.protects_hams_template
+msgid "We are not exposed to a ransomware pay-to-recover scenario"
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.compliance_privacy_policy_template
+msgid ""
+"We believe in Data Minimization. We only collect what is strictly necessary "
+"to operate the platform:"
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.protects_hams_template
+msgid "We can never remotely control your transmitter"
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.backup_policy_template
+msgid "We can rebuild from source, not just restore a database"
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.dmca_template
+msgid "We close the accounts of people who repeatedly infringe."
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.compliance_cookie_policy_template
+msgid ""
+"We do not load third-party tracking scripts or marketing cookies by default."
+" If optional features are added in the future, our built-in Consent Manager "
+"will actively block them until you explicitly click \"Accept\" on the cookie"
+" banner."
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.dmca_template
+msgid ""
+"We pass a counter-notice to the person who sent the original notice. Unless that person tells us within 10 business days that they\n"
+"                            have filed a court action against you, we restore the material no sooner than 10 and no later than 14 business days after we\n"
+"                            receive the counter-notice. These are the periods the statute sets."
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.backup_policy_template
+msgid ""
+"We publish this page for one reason: not because any law requires it,\n"
+"                            but because we want every member to be able to check for themselves that\n"
+"                            hams.com is not exposed to the kind of incident that struck the American\n"
+"                            Radio Relay League in May 2024, when a ransomware attack encrypted ARRL's\n"
+"                            systems and ARRL ultimately paid a reported $1 million ransom to obtain a\n"
+"                            working decryption tool. We have designed our own backup and recovery\n"
+"                            posture specifically so that outcome -- paying an attacker to get our own\n"
+"                            data back -- is not a decision we could ever be forced into, regardless of\n"
+"                            what happens to our production servers."
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.dmca_template
+msgid ""
+"We remove the material or disable access to it, and we tell the person who "
+"posted it, who may answer with a counter-notice."
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.compliance_terms_of_service_template
+msgid ""
+"We strive to maintain a safe, respectful environment. You agree not to "
+"publish content that is illegal, abusive, harassing, or spam."
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.compliance_privacy_policy_template
+msgid ""
+"We use your data exclusively to provide the services you request, such as "
+"rendering your personal website, delivering email digests to which you have "
+"explicitly subscribed, and moderating community safety."
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.compliance_accessibility_statement_template
+msgid ""
+"We welcome your feedback on the accessibility of our website. Please let us "
+"know if you encounter accessibility barriers:"
+msgstr ""
+
+#. module: compliance
+#: model:ir.model,name:compliance.model_website
+msgid "Website"
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.child_protection_template
+msgid "What a guardian can do"
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.child_protection_template
+msgid "What a young member can do before a guardian agrees"
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.certification_authority_template
+msgid "What an attacker could and could not do"
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.compliance_cookie_policy_template
+msgid ""
+"What cookies are, which ones hams.com sets on your device, why we use them, "
+"and how you can control or turn them off in your browser. Written in plain "
+"language."
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.blind_low_vision_template
+msgid ""
+"What hams.com does for blind and low-vision members: display choices, skip "
+"links, accessibility audits, colour-vision palettes, and what is not yet "
+"tested."
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.child_protection_template
+msgid ""
+"What hams.com does for members under 18: a parent or guardian must agree "
+"before a young member can post or transmit, what stays closed, and how to "
+"report."
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.blind_low_vision_template
+msgid "What has not been done"
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.child_protection_template
+msgid "What stays closed to members under 18 even with a guardian"
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.child_protection_template
+msgid "What stays off until a guardian agrees"
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.certification_authority_template
+msgid "What the CA is for"
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.dmca_template
+msgid "What we do when we receive a valid notice"
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.child_protection_template
+msgid ""
+"While a member is under 19 the full date of birth is kept, because the checks at 13 and\n"
+"                            at 18 need it. A daily job removes the month and day on the 19th birthday and keeps only\n"
+"                            the year. A member of 19 or older who signs up gives only a year of birth, and the\n"
+"                            month and day are never asked."
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.dmca_template
+msgid ""
+"Who to contact if you believe something on hams.com infringes your "
+"copyright, what a takedown notice must say, and what we do when we receive "
+"one. For owners."
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.certification_authority_template
+msgid "Why it is safe to accept the root"
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.blind_low_vision_template
+msgid "Wider spacing, bigger click and tap targets, and reduced motion."
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.child_protection_template
+msgid "Withdraw their own link at any time."
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.compliance_cookie_policy_template
+msgid ""
+"You can manage or withdraw your consent for optional cookies at any time by "
+"interacting with the Cookie Consent Manager visible on our website, or by "
+"clearing the cookies in your browser settings."
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.protects_hams_template
+msgid ""
+"You can use your ARRL Logbook of the World certificate to become a\n"
+"                            Verified Ham, or to add a licence, once you are signed in (you sign in\n"
+"                            with your password or a hams.com certificate, never with LoTW).\n"
+"                            hams.com's application code never receives your LoTW certificate or its\n"
+"                            private key, in any form, at any point -- the check happens entirely at\n"
+"                            the TLS layer, before your request ever reaches our application, and\n"
+"                            your private key never leaves your browser."
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.compliance_terms_of_service_template
+msgid ""
+"You retain ownership of the content you create and publish via your personal"
+" or group websites. However, by publishing content on this platform, you "
+"grant us a non-exclusive license to host, render, and display that content "
+"publicly."
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.child_protection_template
+msgid ""
+"Young people are welcome in amateur radio, and welcome here. This page says, in plain\n"
+"                            words, what hams.com's software actually does for members under 18. It describes only\n"
+"                            what the running system does; where something is not done, it says so. It is not legal\n"
+"                            advice, and it does not claim that hams.com has been certified or approved by anyone."
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.protects_hams_template
+msgid "Your LoTW certificate never touches our application"
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.dmca_template
+msgid ""
+"Your name, postal address and telephone number, and a statement that you consent to the jurisdiction of the federal\n"
+"                                district court for the district where you live (or, if you are outside the United States, any district where the service provider\n"
+"                                can be found), and that you will accept service of process from the person who sent the original notice or that person's agent."
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.dmca_template
+msgid ""
+"Your name, postal address, telephone number and email address, so we can "
+"reach you."
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.dmca_template
+msgid "Your physical or electronic signature."
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.compliance_privacy_policy_template
+msgid ""
+"Your privacy is important to us. This Privacy Policy explains how we "
+"collect, use, and protect your personal information when you use our "
+"community services and user websites."
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.dmca_template
+msgid "and the"
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.protects_hams_template
+msgid ""
+"for\n"
+"                            anyone to inspect directly, rather than asking you to trust a\n"
+"                            description of code you can't see. This is the same software\n"
+"                            responsible for the frequency-safety interlock above."
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.certification_authority_template
+msgid "hams.com CA Master (Root A)"
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.certification_authority_template
+msgid "hams.com CA Master B (Root B)"
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.certification_authority_template
+msgid "hams.com Identity Issuing CA"
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.certification_authority_template
+msgid "hams.com Identity Root"
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.certification_authority_template
+msgid "hams.com Relay Issuing CA"
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.certification_authority_template
+msgid "hams.com Relay Root"
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.backup_policy_template
+msgid ""
+"hams.com's own application source code is itself kept under version\n"
+"                            control with its own full history, separate from the production servers\n"
+"                            it runs on. We maintain the infrastructure and tooling necessary to\n"
+"                            provision a completely new server from scratch, install our software from\n"
+"                            that source, and restore the most recent backup onto it -- a full\n"
+"                            wipe-and-reinstall, not merely a database rollback on the same\n"
+"                            (potentially still-compromised) machine. If our production infrastructure\n"
+"                            were ever destroyed or rendered untrustworthy outright, rebuilding does\n"
+"                            not depend on that infrastructure surviving."
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.intellectual_property_template
+msgid "https://github.com/BrucePerens/hams_open"
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.intellectual_property_template
+msgid "https://github.com/BrucePerens/hams_shared"
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.intellectual_property_template
+msgid "https://regulator-ai.com/"
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.dmca_template
+msgid "other notices we publish"
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.protects_hams_template
+msgid ""
+"shows \"not yet signed\" rather than a\n"
+"                            real signature today. This page will be updated the day that changes,\n"
+"                            not before."
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.protects_hams_template
+msgid ""
+"the\n"
+"                            published-source page"
+msgstr ""
+
+#. module: compliance
+#: model_terms:ir.ui.view,arch_db:compliance.backup_policy_template
+msgid "← Back to How Hams.com Protects Hams"
+msgstr ""

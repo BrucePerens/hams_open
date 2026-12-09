@@ -1,0 +1,2609 @@
+# Translation of Odoo Server.
+# This file contains the translation of the following modules:
+# 	* cloudflare
+#
+msgid ""
+msgstr ""
+"Project-Id-Version: Odoo Server 19.0-20261208\n"
+"Report-Msgid-Bugs-To: \n"
+"POT-Creation-Date: 2026-12-09 12:51+0000\n"
+"PO-Revision-Date: 2026-12-09 12:51+0000\n"
+"Last-Translator: \n"
+"Language-Team: \n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: \n"
+"Plural-Forms: \n"
+
+#. module: cloudflare
+#. odoo-python
+#: code:addons/cloudflare/models/tunnel_route.py:0
+msgid "%(hostname)r is not a host name (such as api.hams.com or *.hams.com)."
+msgstr ""
+
+#. module: cloudflare
+#. odoo-python
+#: code:addons/cloudflare/models/tunnel_route.py:0
+msgid ""
+"%(hostname)s names a callsign (%(label)s). Names for members are never "
+"entered at Cloudflare."
+msgstr ""
+
+#. module: cloudflare
+#. odoo-python
+#: code:addons/cloudflare/models/dns_record.py:0
+msgid ""
+"%(name)r is not a DNS name Odoo can push: use the full name in lower case, "
+"with no trailing dot and at least two labels (callbook.hams.com)."
+msgstr ""
+
+#. module: cloudflare
+#. odoo-python
+#: code:addons/cloudflare/models/dns_record.py:0
+msgid ""
+"%(name)s already has other records, and a CNAME cannot share a name with any"
+" other record."
+msgstr ""
+
+#. module: cloudflare
+#. odoo-python
+#: code:addons/cloudflare/models/dns_record.py:0
+msgid ""
+"%(name)s has a proxied address row; a nameserver name must be DNS-only."
+msgstr ""
+
+#. module: cloudflare
+#. odoo-python
+#: code:addons/cloudflare/models/dns_record.py:0
+msgid ""
+"%(name)s is a CNAME, and a CNAME cannot share a name with any other record."
+msgstr ""
+
+#. module: cloudflare
+#. odoo-python
+#: code:addons/cloudflare/models/dns_record.py:0
+msgid ""
+"%(name)s is the target of an NS record, so it must be DNS-only (not "
+"proxied)."
+msgstr ""
+
+#. module: cloudflare
+#. odoo-python
+#: code:addons/cloudflare/models/dns_record.py:0
+msgid ""
+"%(name)s names a callsign (%(label)s). Names for members are served by "
+"hams.com's own name servers and are never entered at Cloudflare."
+msgstr ""
+
+#. module: cloudflare
+#. odoo-python
+#: code:addons/cloudflare/models/dns_record.py:0
+msgid "%(type)s %(name)s -> %(content)s already exists."
+msgstr ""
+
+#. module: cloudflare
+#. odoo-python
+#: code:addons/cloudflare/models/dns_record.py:0
+msgid "%(type)s content %(content)r is not an address of that kind."
+msgstr ""
+
+#. module: cloudflare
+#. odoo-python
+#: code:addons/cloudflare/models/dns_record.py:0
+msgid ""
+"%(type)s content %(content)r must be a host name in lower case with no "
+"trailing dot."
+msgstr ""
+
+#. module: cloudflare
+#. odoo-python
+#: code:addons/cloudflare/models/dns_record.py:0
+msgid "%(type)s records cannot be proxied: Cloudflare answers them directly."
+msgstr ""
+
+#. module: cloudflare
+#. odoo-python
+#: code:addons/cloudflare/models/tunnel.py:0
+msgid "%s: %s"
+msgstr ""
+
+#. module: cloudflare
+#. odoo-python
+#: code:addons/cloudflare/models/tunnel.py:0
+msgid "%s: missing Cloudflare API Token or Account ID for the website."
+msgstr ""
+
+#. module: cloudflare
+#. odoo-python
+#: code:addons/cloudflare/models/res_config_settings.py:0
+msgid "(not yet refreshed -- using the built-in default snapshot)"
+msgstr ""
+
+#. module: cloudflare
+#: model:ir.model.fields,help:cloudflare.field_cloudflare_cache_rule__edge_cache_ttl
+msgid ""
+"0 on a cache rule means: defer to the origin's Cloudflare-CDN-Cache-Control "
+"header. A positive value overrides the origin. Ignored on a bypass rule."
+msgstr ""
+
+#. module: cloudflare
+#: model_terms:ir.ui.view,arch_db:cloudflare.res_config_settings_view_form_inherit_cloudflare
+msgid "0x4A..."
+msgstr ""
+
+#. module: cloudflare
+#: model_terms:ir.ui.view,arch_db:cloudflare.res_config_settings_view_form_inherit_cloudflare
+msgid "32-character Account ID..."
+msgstr ""
+
+#. module: cloudflare
+#: model_terms:ir.ui.view,arch_db:cloudflare.res_config_settings_view_form_inherit_cloudflare
+msgid "32-character Zone ID..."
+msgstr ""
+
+#. module: cloudflare
+#: model_terms:ir.ui.view,arch_db:cloudflare.res_config_settings_view_form_inherit_cloudflare
+msgid "<span class=\"o_form_label\">API Credentials</span>"
+msgstr ""
+
+#. module: cloudflare
+#: model_terms:ir.ui.view,arch_db:cloudflare.res_config_settings_view_form_inherit_cloudflare
+msgid "<span class=\"o_form_label\">Trust Cloudflare's Published IP Ranges</span>"
+msgstr ""
+
+#. module: cloudflare
+#: model_terms:ir.ui.view,arch_db:cloudflare.res_config_settings_view_form_inherit_cloudflare
+msgid "<span class=\"o_form_label\">Turnstile Configuration</span>"
+msgstr ""
+
+#. module: cloudflare
+#: model_terms:ir.ui.view,arch_db:cloudflare.res_config_settings_view_form_inherit_cloudflare
+msgid "<span class=\"o_form_label\">WAF Management</span>"
+msgstr ""
+
+#. module: cloudflare
+#: model_terms:ir.ui.view,arch_db:cloudflare.res_config_settings_view_form_inherit_cloudflare
+msgid "<span class=\"o_form_label\">Zero Trust Tunnels (cloudflared)</span>"
+msgstr ""
+
+#. module: cloudflare
+#: model_terms:ir.ui.view,arch_db:cloudflare.view_cloudflare_tunnel_wizard_form
+msgid ""
+"<strong>Success!</strong> A new Cloudflare Tunnel has been provisioned at "
+"the edge. Run the following command on your local server to connect the "
+"daemon:"
+msgstr ""
+
+#. module: cloudflare
+#: model:ir.model.fields.selection,name:cloudflare.selection__cloudflare_dns_record__type__a
+msgid "A"
+msgstr ""
+
+#. module: cloudflare
+#. odoo-python
+#: code:addons/cloudflare/models/dns_record.py:0
+msgid "A Cloudflare record id is 32 lower-case hexadecimal characters."
+msgstr ""
+
+#. module: cloudflare
+#: model:ir.model.constraint,message:cloudflare.constraint_cloudflare_config_backup_name_website_uniq
+msgid "A backup with this name already exists for this website!"
+msgstr ""
+
+#. module: cloudflare
+#: model:ir.model.constraint,message:cloudflare.constraint_cloudflare_waf_rule_name_website_uniq
+msgid "A rule with this name already exists for this website!"
+msgstr ""
+
+#. module: cloudflare
+#: model:ir.model.fields.selection,name:cloudflare.selection__cloudflare_dns_record__type__aaaa
+msgid "AAAA"
+msgstr ""
+
+#. module: cloudflare
+#: model:ir.model.fields.selection,name:cloudflare.selection__cloudflare_ip_ban__state__failed
+msgid "API Sync Failed"
+msgstr ""
+
+#. module: cloudflare
+#: model_terms:ir.ui.view,arch_db:cloudflare.view_cloudflare_hostname_pending_delete_form
+#: model_terms:ir.ui.view,arch_db:cloudflare.view_cloudflare_hostname_pending_delete_list
+msgid "Abandon"
+msgstr ""
+
+#. module: cloudflare
+#: model:ir.model.fields.selection,name:cloudflare.selection__cloudflare_hostname_pending_delete__state__abandoned
+msgid "Abandoned"
+msgstr ""
+
+#. module: cloudflare
+#: model:ir.model.fields,field_description:cloudflare.field_cloudflare_cache_rule__action
+#: model:ir.model.fields,field_description:cloudflare.field_cloudflare_waf_rule__action
+#: model:ir.model.fields,field_description:cloudflare.field_cloudflare_zero_trust_policy__policy_action
+msgid "Action"
+msgstr ""
+
+#. module: cloudflare
+#: model:ir.model.fields,field_description:cloudflare.field_cloudflare_ip_ban__mode
+msgid "Action Applied"
+msgstr ""
+
+#. module: cloudflare
+#: model:ir.model.fields,field_description:cloudflare.field_cloudflare_cache_rule__active
+#: model:ir.model.fields,field_description:cloudflare.field_cloudflare_dns_record__active
+#: model:ir.model.fields,field_description:cloudflare.field_cloudflare_rate_limit__active
+#: model:ir.model.fields,field_description:cloudflare.field_cloudflare_waf_rule__active
+#: model:ir.model.fields.selection,name:cloudflare.selection__edge_routing_domain__ssl_status__active
+msgid "Active"
+msgstr ""
+
+#. module: cloudflare
+#: model:ir.model.fields.selection,name:cloudflare.selection__cloudflare_ip_ban__state__active
+msgid "Active (Banned)"
+msgstr ""
+
+#. module: cloudflare
+#: model:ir.model.fields,field_description:cloudflare.field_res_config_settings__cloudflare_trusted_ip_ranges_custom
+msgid "Additional Trusted IP Ranges"
+msgstr ""
+
+#. module: cloudflare
+#: model:ir.model.fields.selection,name:cloudflare.selection__cloudflare_zero_trust_policy__policy_action__allow
+msgid "Allow"
+msgstr ""
+
+#. module: cloudflare
+#: model:ir.model.fields,field_description:cloudflare.field_cloudflare_zone_settings_wizard__always_use_https
+msgid "Always Use HTTPS"
+msgstr ""
+
+#. module: cloudflare
+#: model:ir.model.constraint,message:cloudflare.constraint_cloudflare_ip_ban_ip_website_uniq
+msgid "An IP address can only be banned once per website."
+msgstr ""
+
+#. module: cloudflare
+#: model:ir.model.constraint,message:cloudflare.constraint_cloudflare_dns_record_one_active_row_per_record
+msgid "An active row for this type, name and content already exists."
+msgstr ""
+
+#. module: cloudflare
+#: model:ir.ui.menu,name:cloudflare.menu_cf_analytics_dashboard
+msgid "Analytics"
+msgstr ""
+
+#. module: cloudflare
+#: model:ir.actions.client,name:cloudflare.action_cf_analytics_dashboard
+msgid "Analytics Dashboard"
+msgstr ""
+
+#. module: cloudflare
+#: model_terms:ir.ui.view,arch_db:cloudflare.view_cloudflare_zone_settings_wizard_form
+msgid "Apply Settings"
+msgstr ""
+
+#. module: cloudflare
+#: model_terms:ir.ui.view,arch_db:cloudflare.view_cf_dns_push_wizard_form
+msgid ""
+"Apply exactly the plan shown? Records are created or updated at Cloudflare; "
+"a record is deleted only for a row marked Retire."
+msgstr ""
+
+#. module: cloudflare
+#: model_terms:ir.ui.view,arch_db:cloudflare.view_cf_dns_push_wizard_form
+msgid "Apply this plan"
+msgstr ""
+
+#. module: cloudflare
+#: model:ir.model.fields.selection,name:cloudflare.selection__cloudflare_purge_queue__state__archived
+#: model_terms:ir.ui.view,arch_db:cloudflare.view_cloudflare_waf_rule_form
+msgid "Archived"
+msgstr ""
+
+#. module: cloudflare
+#: model_terms:ir.ui.view,arch_db:cloudflare.view_cloudflare_tunnel_list
+msgid "Are you sure you want to delete this tunnel from Cloudflare?"
+msgstr ""
+
+#. module: cloudflare
+#: model_terms:ir.ui.view,arch_db:cloudflare.view_cloudflare_ip_ban_form
+msgid "Are you sure you want to restore access for this IP?"
+msgstr ""
+
+#. module: cloudflare
+#: model_terms:ir.ui.view,arch_db:cloudflare.view_cloudflare_hostname_pending_delete_form
+#: model_terms:ir.ui.view,arch_db:cloudflare.view_cloudflare_hostname_pending_delete_list
+msgid "Ask Cloudflare to delete this custom hostname again now?"
+msgstr ""
+
+#. module: cloudflare
+#: model:ir.model.fields,field_description:cloudflare.field_cloudflare_hostname_pending_delete__attempt_count
+msgid "Attempts"
+msgstr ""
+
+#. module: cloudflare
+#: model:ir.model.fields,field_description:cloudflare.field_cloudflare_zone_settings__auto_minify
+msgid "Auto Minify"
+msgstr ""
+
+#. module: cloudflare
+#: model:ir.model.fields,field_description:cloudflare.field_res_config_settings__cloudflare_trusted_ip_ranges_auto
+msgid "Auto-Fetched Cloudflare IP Ranges"
+msgstr ""
+
+#. module: cloudflare
+#: model_terms:ir.ui.view,arch_db:cloudflare.res_config_settings_view_form_inherit_cloudflare
+msgid "Auto-fetched ranges (read-only, last refreshed:"
+msgstr ""
+
+#. module: cloudflare
+#: model:ir.model.fields,help:cloudflare.field_cloudflare_zone_settings__auto_minify
+msgid "Automatically minify HTML, CSS, and JS."
+msgstr ""
+
+#. module: cloudflare
+#: model_terms:ir.ui.view,arch_db:cloudflare.res_config_settings_view_form_inherit_cloudflare
+msgid ""
+"Automatically provision a secure Cloudflare Tunnel to expose your local "
+"instance without opening firewall ports."
+msgstr ""
+
+#. module: cloudflare
+#: model:ir.model.fields,field_description:cloudflare.field_cloudflare_config_backup__create_date
+msgid "Backed Up On"
+msgstr ""
+
+#. module: cloudflare
+#: model:ir.model.fields,field_description:cloudflare.field_cloudflare_config_backup__name
+msgid "Backup Name"
+msgstr ""
+
+#. module: cloudflare
+#. odoo-javascript
+#: code:addons/cloudflare/static/src/components/analytics/analytics.xml:0
+msgid "Bandwidth Served"
+msgstr ""
+
+#. module: cloudflare
+#: model_terms:ir.ui.view,arch_db:cloudflare.res_config_settings_view_form_inherit_cloudflare
+msgid "Bearer Token..."
+msgstr ""
+
+#. module: cloudflare
+#: model:ir.model.fields.selection,name:cloudflare.selection__cloudflare_ip_ban__mode__block
+#: model:ir.model.fields.selection,name:cloudflare.selection__cloudflare_rate_limit__mitigation_action__block
+#: model:ir.model.fields.selection,name:cloudflare.selection__cloudflare_waf_rule__action__block
+#: model:ir.model.fields.selection,name:cloudflare.selection__cloudflare_zero_trust_policy__policy_action__block
+msgid "Block"
+msgstr ""
+
+#. module: cloudflare
+#: model:ir.model,name:cloudflare.model_blog_post
+msgid "Blog Post"
+msgstr ""
+
+#. module: cloudflare
+#: model:ir.model.fields,field_description:cloudflare.field_cloudflare_zone_settings__bot_fight_mode
+msgid "Bot Fight Mode"
+msgstr ""
+
+#. module: cloudflare
+#: model:ir.model.fields,field_description:cloudflare.field_cloudflare_zone_settings_wizard__browser_cache_ttl
+msgid "Browser Cache TTL (seconds)"
+msgstr ""
+
+#. module: cloudflare
+#: model:ir.model.fields.selection,name:cloudflare.selection__cloudflare_zero_trust_policy__policy_action__bypass
+msgid "Bypass"
+msgstr ""
+
+#. module: cloudflare
+#: model:ir.model.fields,field_description:cloudflare.field_cloudflare_cache_rule__bypass_rules
+msgid "Bypass Rules"
+msgstr ""
+
+#. module: cloudflare
+#: model:ir.model.fields.selection,name:cloudflare.selection__cloudflare_cache_rule__action__bypass
+msgid "Bypass cache"
+msgstr ""
+
+#. module: cloudflare
+#: model:ir.model.fields,help:cloudflare.field_cloudflare_cache_rule__action
+msgid ""
+"Bypass rules are always pushed ahead of cache rules, whatever their "
+"sequence, so pages are never cacheable without the bypass in front of them."
+msgstr ""
+
+#. module: cloudflare
+#: model:ir.model.fields,field_description:cloudflare.field_website__cloudflare_api_token
+msgid "CF API Token"
+msgstr ""
+
+#. module: cloudflare
+#: model:ir.model.fields,field_description:cloudflare.field_res_config_settings__cloudflare_account_id
+#: model:ir.model.fields,field_description:cloudflare.field_website__cloudflare_account_id
+msgid "CF Account ID"
+msgstr ""
+
+#. module: cloudflare
+#: model:ir.model.fields,field_description:cloudflare.field_res_config_settings__cloudflare_purge_hosts
+#: model:ir.model.fields,field_description:cloudflare.field_website__cloudflare_purge_hosts
+msgid "CF Hostnames in a Shared Zone"
+msgstr ""
+
+#. module: cloudflare
+#: model:ir.model.fields,field_description:cloudflare.field_res_config_settings__cloudflare_zone_id
+#: model:ir.model.fields,field_description:cloudflare.field_website__cloudflare_zone_id
+msgid "CF Zone ID"
+msgstr ""
+
+#. module: cloudflare
+#: model:ir.model.fields.selection,name:cloudflare.selection__cloudflare_dns_record__type__cname
+msgid "CNAME"
+msgstr ""
+
+#. module: cloudflare
+#: model:ir.model.fields.selection,name:cloudflare.selection__cloudflare_cache_rule__action__cache
+msgid "Cache"
+msgstr ""
+
+#. module: cloudflare
+#: model:ir.actions.act_window,name:cloudflare.action_cf_cache_rule
+#: model:ir.ui.menu,name:cloudflare.menu_cf_cache_rule
+msgid "Cache Rules"
+msgstr ""
+
+#. module: cloudflare
+#. odoo-python
+#: code:addons/cloudflare/models/cloudflare_features.py:0
+msgid "Cache rule plan"
+msgstr ""
+
+#. module: cloudflare
+#. odoo-python
+#: code:addons/cloudflare/models/cloudflare_features.py:0
+msgid "Cache rule plan refused"
+msgstr ""
+
+#. module: cloudflare
+#: model:ir.model.fields.selection,name:cloudflare.selection__cloudflare_purge_queue__purge_type__tag
+msgid "Cache-Tag"
+msgstr ""
+
+#. module: cloudflare
+#: model_terms:ir.ui.view,arch_db:cloudflare.view_cloudflare_purge_wizard_form
+#: model_terms:ir.ui.view,arch_db:cloudflare.view_cloudflare_zone_settings_wizard_form
+msgid "Cancel"
+msgstr ""
+
+#. module: cloudflare
+#. odoo-python
+#: code:addons/cloudflare/models/website.py:0
+msgid ""
+"Cannot store this Cloudflare secret: no deployment-wide cryptographic secret"
+" is configured (HAMS_CRYPTO_KEY, /var/lib/odoo/hams_crypto.secret, or a non-"
+"default admin_passwd). Configure one before saving Cloudflare credentials."
+msgstr ""
+
+#. module: cloudflare
+#. odoo-python
+#: code:addons/cloudflare/models/website.py:0
+msgid ""
+"Cannot store this Cloudflare secret: the deployment-wide cryptographic "
+"secret is malformed (not a valid Fernet key)."
+msgstr ""
+
+#. module: cloudflare
+#. odoo-python
+#: code:addons/cloudflare/models/website.py:0
+msgid ""
+"Cannot store this Cloudflare secret: the stored tenant key cannot be "
+"unwrapped with the deployment-wide cryptographic secret (has the secret "
+"changed?)."
+msgstr ""
+
+#. module: cloudflare
+#: model:ir.model.fields,field_description:cloudflare.field_cloudflare_tunnel__catch_all_service
+msgid "Catch-all Service"
+msgstr ""
+
+#. module: cloudflare
+#. odoo-python
+#: code:addons/cloudflare/models/tunnel.py:0
+msgid ""
+"Catch-all service %(value)r must be an http:// or https:// URL without "
+"spaces, or http_status:<3-digit code>."
+msgstr ""
+
+#. module: cloudflare
+#: model:ir.model.fields.selection,name:cloudflare.selection__cloudflare_rate_limit__mitigation_action__challenge
+msgid "Challenge"
+msgstr ""
+
+#. module: cloudflare
+#: model:ir.model.fields,help:cloudflare.field_cloudflare_zone_settings__bot_fight_mode
+msgid "Challenge bad bots."
+msgstr ""
+
+#. module: cloudflare
+#: model:ir.model.fields,help:cloudflare.field_cloudflare_zone_settings_wizard__security_level
+msgid "Choose the Cloudflare security profile..."
+msgstr ""
+
+#. module: cloudflare
+#: model_terms:ir.ui.view,arch_db:cloudflare.view_cf_dns_push_wizard_form
+#: model_terms:ir.ui.view,arch_db:cloudflare.view_cloudflare_tunnel_wizard_form
+msgid "Close"
+msgstr ""
+
+#. module: cloudflare
+#. odoo-javascript
+#: code:addons/cloudflare/static/src/components/analytics/analytics.xml:0
+msgid "Cloudflare Analytics"
+msgstr ""
+
+#. module: cloudflare
+#. odoo-javascript
+#: code:addons/cloudflare/static/src/components/analytics/analytics.xml:0
+msgid "Cloudflare Analytics Dashboard"
+msgstr ""
+
+#. module: cloudflare
+#: model:ir.model.fields,field_description:cloudflare.field_res_config_settings__cloudflare_api_token
+msgid "Cloudflare Api Token"
+msgstr ""
+
+#. module: cloudflare
+#: model:ir.model,name:cloudflare.model_cloudflare_purge_queue
+msgid "Cloudflare Cache Purge Queue"
+msgstr ""
+
+#. module: cloudflare
+#: model:ir.model,name:cloudflare.model_cloudflare_cache_rule
+msgid "Cloudflare Cache Rule"
+msgstr ""
+
+#. module: cloudflare
+#: model:ir.model,name:cloudflare.model_cloudflare_config_backup
+msgid "Cloudflare Configuration Backup"
+msgstr ""
+
+#. module: cloudflare
+#: model:ir.model,name:cloudflare.model_cloudflare_config_manager
+msgid "Cloudflare Configuration Manager"
+msgstr ""
+
+#. module: cloudflare
+#: model:ir.model,name:cloudflare.model_cloudflare_hostname_pending_delete
+msgid "Cloudflare Custom Hostname Pending Delete"
+msgstr ""
+
+#. module: cloudflare
+#: model:ir.model,name:cloudflare.model_cloudflare_dns_push_wizard
+msgid "Cloudflare DNS Push"
+msgstr ""
+
+#. module: cloudflare
+#: model:ir.model,name:cloudflare.model_cloudflare_dns_record
+msgid "Cloudflare DNS Record"
+msgstr ""
+
+#. module: cloudflare
+#: model:ir.ui.menu,name:cloudflare.menu_cloudflare_root
+msgid "Cloudflare Edge"
+msgstr ""
+
+#. module: cloudflare
+#: model:ir.model,name:cloudflare.model_cloudflare_utils
+msgid "Cloudflare Edge Context Utilities"
+msgstr ""
+
+#. module: cloudflare
+#: model_terms:ir.ui.view,arch_db:cloudflare.res_config_settings_view_form_inherit_cloudflare
+msgid "Cloudflare Edge Orchestration"
+msgstr ""
+
+#. module: cloudflare
+#: model:res.groups,name:cloudflare.group_cloudflare_service
+msgid "Cloudflare Edge Service Account (Deprecated)"
+msgstr ""
+
+#. module: cloudflare
+#: model:res.groups,name:cloudflare.group_cloudflare_purge
+msgid "Cloudflare Edge: Purge Service"
+msgstr ""
+
+#. module: cloudflare
+#: model:res.groups,name:cloudflare.group_cloudflare_trusted_ip
+msgid "Cloudflare Edge: Trusted IP Ranges Service"
+msgstr ""
+
+#. module: cloudflare
+#: model:res.groups,name:cloudflare.group_cloudflare_tunnel
+msgid "Cloudflare Edge: Tunnel Service"
+msgstr ""
+
+#. module: cloudflare
+#: model:res.groups,name:cloudflare.group_cloudflare_waf
+msgid "Cloudflare Edge: WAF Service"
+msgstr ""
+
+#. module: cloudflare
+#: model:ir.model.fields,field_description:cloudflare.field_cloudflare_hostname_pending_delete__cf_hostname_id
+#: model:ir.model.fields,field_description:cloudflare.field_edge_routing_domain__cloudflare_hostname_id
+msgid "Cloudflare Hostname ID"
+msgstr ""
+
+#. module: cloudflare
+#: model:ir.model,name:cloudflare.model_cloudflare_ip_ban
+msgid "Cloudflare IP Ban / Honeypot Registry"
+msgstr ""
+
+#. module: cloudflare
+#: model:ir.model.fields,field_description:cloudflare.field_website__cloudflare_ip_ban_ids
+msgid "Cloudflare Ip Ban"
+msgstr ""
+
+#. module: cloudflare
+#: model:ir.model,name:cloudflare.model_cloudflare_purge_wizard
+msgid "Cloudflare Manual Cache Purge Wizard"
+msgstr ""
+
+#. module: cloudflare
+#: model:ir.model,name:cloudflare.model_cloudflare_purge_mixin
+msgid "Cloudflare Purge Mixin"
+msgstr ""
+
+#. module: cloudflare
+#: model:ir.model.fields,field_description:cloudflare.field_website__cloudflare_purge_queue_ids
+msgid "Cloudflare Purge Queue"
+msgstr ""
+
+#. module: cloudflare
+#: model:ir.model,name:cloudflare.model_cloudflare_rate_limit
+msgid "Cloudflare Rate Limit"
+msgstr ""
+
+#. module: cloudflare
+#: model:ir.model.fields,field_description:cloudflare.field_cloudflare_ip_ban__cf_rule_id
+msgid "Cloudflare Rule ID"
+msgstr ""
+
+#. module: cloudflare
+#: model:ir.model.fields,help:cloudflare.field_cloudflare_waf_rule__expression
+msgid ""
+"Cloudflare Ruleset Engine expression (e.g. (http.request.uri.path contains "
+"\"/xmlrpc\"))."
+msgstr ""
+
+#. module: cloudflare
+#: model:ir.model.fields,help:cloudflare.field_cloudflare_cache_rule__expression
+msgid ""
+"Cloudflare Ruleset Engine expression, e.g. (http.cookie contains "
+"\"session_id\"). 'true' matches every request."
+msgstr ""
+
+#. module: cloudflare
+#: model:ir.model,name:cloudflare.model_cloudflare_trusted_ip_utils
+msgid "Cloudflare Trusted IP Range Utilities"
+msgstr ""
+
+#. module: cloudflare
+#: model:ir.model,name:cloudflare.model_cloudflare_tunnel
+#: model:ir.model.fields,field_description:cloudflare.field_website__cloudflare_tunnel_ids
+msgid "Cloudflare Tunnel"
+msgstr ""
+
+#. module: cloudflare
+#. odoo-python
+#: code:addons/cloudflare/models/res_config_settings.py:0
+msgid "Cloudflare Tunnel Command"
+msgstr ""
+
+#. module: cloudflare
+#: model:ir.model,name:cloudflare.model_cloudflare_tunnel_route
+msgid "Cloudflare Tunnel Route"
+msgstr ""
+
+#. module: cloudflare
+#: model:ir.model,name:cloudflare.model_cloudflare_tunnel_wizard
+msgid "Cloudflare Tunnel Setup Wizard"
+msgstr ""
+
+#. module: cloudflare
+#: model:ir.actions.act_window,name:cloudflare.action_cf_tunnel
+msgid "Cloudflare Tunnels"
+msgstr ""
+
+#. module: cloudflare
+#: model:ir.model,name:cloudflare.model_cloudflare_turnstile
+msgid "Cloudflare Turnstile Interface"
+msgstr ""
+
+#. module: cloudflare
+#: model:ir.model.fields,field_description:cloudflare.field_res_config_settings__cloudflare_turnstile_secret
+msgid "Cloudflare Turnstile Secret"
+msgstr ""
+
+#. module: cloudflare
+#: model:ir.model,name:cloudflare.model_cloudflare_waf_rule
+msgid "Cloudflare WAF Custom Rule"
+msgstr ""
+
+#. module: cloudflare
+#: model:ir.model,name:cloudflare.model_cloudflare_waf
+msgid "Cloudflare WAF Interface"
+msgstr ""
+
+#. module: cloudflare
+#: model:ir.model.fields,field_description:cloudflare.field_website__cloudflare_waf_rule_ids
+msgid "Cloudflare Waf Rule"
+msgstr ""
+
+#. module: cloudflare
+#: model:ir.model,name:cloudflare.model_cloudflare_zero_trust_policy
+msgid "Cloudflare Zero Trust Policy"
+msgstr ""
+
+#. module: cloudflare
+#: model:ir.model,name:cloudflare.model_cloudflare_zone_settings
+msgid "Cloudflare Zone Settings"
+msgstr ""
+
+#. module: cloudflare
+#: model:ir.model,name:cloudflare.model_cloudflare_zone_settings_wizard
+msgid "Cloudflare Zone Settings Wizard"
+msgstr ""
+
+#. module: cloudflare
+#: model:ir.model.fields,help:cloudflare.field_cloudflare_rate_limit__period
+msgid ""
+"Cloudflare accepts 10, 60, 120, 300, 600 or 3600 depending on the plan."
+msgstr ""
+
+#. module: cloudflare
+#. odoo-python
+#: code:addons/cloudflare/models/cloudflare_features.py:0
+#: code:addons/cloudflare/models/rate_limit_push.py:0
+#: code:addons/cloudflare/models/zero_trust_push.py:0
+msgid "Cloudflare push failed"
+msgstr ""
+
+#. module: cloudflare
+#: model:ir.model.fields,field_description:cloudflare.field_cloudflare_dns_record__cf_record_id
+msgid "Cloudflare record id"
+msgstr ""
+
+#. module: cloudflare
+#: model:ir.actions.server,name:cloudflare.ir_cron_ensure_cf_tunnel_running_ir_actions_server
+msgid "Cloudflare: Ensure Tunnel Daemon Running"
+msgstr ""
+
+#. module: cloudflare
+#: model:ir.actions.server,name:cloudflare.ir_cron_lift_expired_cf_ip_bans_ir_actions_server
+msgid "Cloudflare: Lift Expired IP Bans"
+msgstr ""
+
+#. module: cloudflare
+#: model:ir.actions.server,name:cloudflare.ir_cron_process_cf_purge_queue_ir_actions_server
+msgid "Cloudflare: Process Cache Purge Queue"
+msgstr ""
+
+#. module: cloudflare
+#: model:ir.actions.server,name:cloudflare.ir_cron_purge_static_on_change_ir_actions_server
+msgid "Cloudflare: Purge Static Files When They Change"
+msgstr ""
+
+#. module: cloudflare
+#: model:ir.actions.server,name:cloudflare.ir_cron_refresh_cloudflare_trusted_ip_ranges_ir_actions_server
+msgid "Cloudflare: Refresh Trusted IP Ranges"
+msgstr ""
+
+#. module: cloudflare
+#: model:ir.actions.server,name:cloudflare.ir_cron_retry_pending_hostname_deletes_ir_actions_server
+msgid "Cloudflare: Retry Pending Custom Hostname Deletes"
+msgstr ""
+
+#. module: cloudflare
+#: model:ir.model.fields,field_description:cloudflare.field_cloudflare_dns_record__comment
+msgid "Comment"
+msgstr ""
+
+#. module: cloudflare
+#: model:ir.model.fields,field_description:cloudflare.field_cloudflare_waf_rule__description
+msgid "Comments / Documentation"
+msgstr ""
+
+#. module: cloudflare
+#: model:ir.model.fields,field_description:cloudflare.field_cloudflare_tenant_key__company_id
+msgid "Company"
+msgstr ""
+
+#. module: cloudflare
+#: model_terms:ir.ui.view,arch_db:cloudflare.view_cloudflare_config_backup_list
+msgid "Config Backups"
+msgstr ""
+
+#. module: cloudflare
+#: model:ir.model,name:cloudflare.model_res_config_settings
+msgid "Config Settings"
+msgstr ""
+
+#. module: cloudflare
+#: model_terms:ir.ui.view,arch_db:cloudflare.view_cloudflare_config_backup_form
+msgid "Configuration Backup"
+msgstr ""
+
+#. module: cloudflare
+#: model:ir.actions.act_window,name:cloudflare.action_cf_config_backup
+#: model:ir.ui.menu,name:cloudflare.menu_cf_config_backups
+msgid "Configuration Backups"
+msgstr ""
+
+#. module: cloudflare
+#: model:ir.model.fields,field_description:cloudflare.field_cloudflare_dns_record__content
+msgid "Content"
+msgstr ""
+
+#. module: cloudflare
+#: model:ir.model.fields,help:cloudflare.field_cloudflare_tunnel_wizard__command
+msgid ""
+"Copy and execute this command in your terminal to install the Cloudflare "
+"Tunnel."
+msgstr ""
+
+#. module: cloudflare
+#: model:ir.model.fields,field_description:cloudflare.field_cloudflare_tunnel__created_at
+msgid "Created At"
+msgstr ""
+
+#. module: cloudflare
+#: model:ir.model.fields,field_description:cloudflare.field_cloudflare_cache_rule__create_uid
+#: model:ir.model.fields,field_description:cloudflare.field_cloudflare_config_backup__create_uid
+#: model:ir.model.fields,field_description:cloudflare.field_cloudflare_dns_push_wizard__create_uid
+#: model:ir.model.fields,field_description:cloudflare.field_cloudflare_dns_record__create_uid
+#: model:ir.model.fields,field_description:cloudflare.field_cloudflare_hostname_pending_delete__create_uid
+#: model:ir.model.fields,field_description:cloudflare.field_cloudflare_ip_ban__create_uid
+#: model:ir.model.fields,field_description:cloudflare.field_cloudflare_purge_queue__create_uid
+#: model:ir.model.fields,field_description:cloudflare.field_cloudflare_purge_wizard__create_uid
+#: model:ir.model.fields,field_description:cloudflare.field_cloudflare_rate_limit__create_uid
+#: model:ir.model.fields,field_description:cloudflare.field_cloudflare_tenant_key__create_uid
+#: model:ir.model.fields,field_description:cloudflare.field_cloudflare_tunnel__create_uid
+#: model:ir.model.fields,field_description:cloudflare.field_cloudflare_tunnel_route__create_uid
+#: model:ir.model.fields,field_description:cloudflare.field_cloudflare_tunnel_wizard__create_uid
+#: model:ir.model.fields,field_description:cloudflare.field_cloudflare_waf_rule__create_uid
+#: model:ir.model.fields,field_description:cloudflare.field_cloudflare_zero_trust_policy__create_uid
+#: model:ir.model.fields,field_description:cloudflare.field_cloudflare_zone_settings__create_uid
+#: model:ir.model.fields,field_description:cloudflare.field_cloudflare_zone_settings_wizard__create_uid
+msgid "Created by"
+msgstr ""
+
+#. module: cloudflare
+#: model:ir.model.fields,field_description:cloudflare.field_cloudflare_cache_rule__create_date
+#: model:ir.model.fields,field_description:cloudflare.field_cloudflare_dns_push_wizard__create_date
+#: model:ir.model.fields,field_description:cloudflare.field_cloudflare_dns_record__create_date
+#: model:ir.model.fields,field_description:cloudflare.field_cloudflare_hostname_pending_delete__create_date
+#: model:ir.model.fields,field_description:cloudflare.field_cloudflare_ip_ban__create_date
+#: model:ir.model.fields,field_description:cloudflare.field_cloudflare_purge_queue__create_date
+#: model:ir.model.fields,field_description:cloudflare.field_cloudflare_purge_wizard__create_date
+#: model:ir.model.fields,field_description:cloudflare.field_cloudflare_rate_limit__create_date
+#: model:ir.model.fields,field_description:cloudflare.field_cloudflare_tenant_key__create_date
+#: model:ir.model.fields,field_description:cloudflare.field_cloudflare_tunnel__create_date
+#: model:ir.model.fields,field_description:cloudflare.field_cloudflare_tunnel_route__create_date
+#: model:ir.model.fields,field_description:cloudflare.field_cloudflare_tunnel_wizard__create_date
+#: model:ir.model.fields,field_description:cloudflare.field_cloudflare_waf_rule__create_date
+#: model:ir.model.fields,field_description:cloudflare.field_cloudflare_zero_trust_policy__create_date
+#: model:ir.model.fields,field_description:cloudflare.field_cloudflare_zone_settings__create_date
+#: model:ir.model.fields,field_description:cloudflare.field_cloudflare_zone_settings_wizard__create_date
+msgid "Created on"
+msgstr ""
+
+#. module: cloudflare
+#: model:ir.model,name:cloudflare.model_edge_routing_domain
+msgid "Custom Domain Mapping"
+msgstr ""
+
+#. module: cloudflare
+#: model:ir.actions.act_window,name:cloudflare.action_cf_dns_record
+#: model:ir.ui.menu,name:cloudflare.menu_cf_dns_record
+msgid "DNS Records"
+msgstr ""
+
+#. module: cloudflare
+#: model_terms:ir.ui.view,arch_db:cloudflare.view_cloudflare_tunnel_list
+msgid "Delete Tunnel"
+msgstr ""
+
+#. module: cloudflare
+#: model:ir.model.fields,help:cloudflare.field_cloudflare_dns_record__retire
+msgid ""
+"Delete this row's own record at Cloudflare on the next push, if the row is "
+"managed and linked to it by id. The plan shows the delete first; afterwards "
+"the row is archived. Nothing else is ever deleted."
+msgstr ""
+
+#. module: cloudflare
+#: model:ir.model.fields,field_description:cloudflare.field_cloudflare_zone_settings_wizard__development_mode
+msgid "Development Mode"
+msgstr ""
+
+#. module: cloudflare
+#: model:ir.model.fields,field_description:cloudflare.field_blog_post__display_name
+#: model:ir.model.fields,field_description:cloudflare.field_cloudflare_cache_rule__display_name
+#: model:ir.model.fields,field_description:cloudflare.field_cloudflare_config_backup__display_name
+#: model:ir.model.fields,field_description:cloudflare.field_cloudflare_config_manager__display_name
+#: model:ir.model.fields,field_description:cloudflare.field_cloudflare_dns_push_wizard__display_name
+#: model:ir.model.fields,field_description:cloudflare.field_cloudflare_dns_record__display_name
+#: model:ir.model.fields,field_description:cloudflare.field_cloudflare_hostname_pending_delete__display_name
+#: model:ir.model.fields,field_description:cloudflare.field_cloudflare_ip_ban__display_name
+#: model:ir.model.fields,field_description:cloudflare.field_cloudflare_purge_mixin__display_name
+#: model:ir.model.fields,field_description:cloudflare.field_cloudflare_purge_queue__display_name
+#: model:ir.model.fields,field_description:cloudflare.field_cloudflare_purge_wizard__display_name
+#: model:ir.model.fields,field_description:cloudflare.field_cloudflare_rate_limit__display_name
+#: model:ir.model.fields,field_description:cloudflare.field_cloudflare_tenant_key__display_name
+#: model:ir.model.fields,field_description:cloudflare.field_cloudflare_trusted_ip_utils__display_name
+#: model:ir.model.fields,field_description:cloudflare.field_cloudflare_tunnel__display_name
+#: model:ir.model.fields,field_description:cloudflare.field_cloudflare_tunnel_route__display_name
+#: model:ir.model.fields,field_description:cloudflare.field_cloudflare_tunnel_wizard__display_name
+#: model:ir.model.fields,field_description:cloudflare.field_cloudflare_turnstile__display_name
+#: model:ir.model.fields,field_description:cloudflare.field_cloudflare_utils__display_name
+#: model:ir.model.fields,field_description:cloudflare.field_cloudflare_waf__display_name
+#: model:ir.model.fields,field_description:cloudflare.field_cloudflare_waf_rule__display_name
+#: model:ir.model.fields,field_description:cloudflare.field_cloudflare_zero_trust_policy__display_name
+#: model:ir.model.fields,field_description:cloudflare.field_cloudflare_zone_settings__display_name
+#: model:ir.model.fields,field_description:cloudflare.field_cloudflare_zone_settings_wizard__display_name
+#: model:ir.model.fields,field_description:cloudflare.field_edge_routing_domain__display_name
+#: model:ir.model.fields,field_description:cloudflare.field_product_template__display_name
+#: model:ir.model.fields,field_description:cloudflare.field_res_config_settings__display_name
+#: model:ir.model.fields,field_description:cloudflare.field_website__display_name
+#: model:ir.model.fields,field_description:cloudflare.field_website_menu__display_name
+#: model:ir.model.fields,field_description:cloudflare.field_website_page__display_name
+msgid "Display Name"
+msgstr ""
+
+#. module: cloudflare
+#: model_terms:ir.ui.view,arch_db:cloudflare.view_cloudflare_waf_rule_form
+msgid "Documentation / Comments"
+msgstr ""
+
+#. module: cloudflare
+#: model:ir.model.fields,field_description:cloudflare.field_cloudflare_hostname_pending_delete__domain_name
+msgid "Domain"
+msgstr ""
+
+#. module: cloudflare
+#: model:ir.model.fields.selection,name:cloudflare.selection__cloudflare_dns_push_wizard__state__done
+#: model:ir.model.fields.selection,name:cloudflare.selection__cloudflare_hostname_pending_delete__state__done
+msgid "Done"
+msgstr ""
+
+#. module: cloudflare
+#: model:ir.model.fields.selection,name:cloudflare.selection__cloudflare_dns_push_wizard__state__draft
+msgid "Draft"
+msgstr ""
+
+#. module: cloudflare
+#: model:ir.model.fields,field_description:cloudflare.field_cloudflare_cache_rule__edge_cache_ttl
+msgid "Edge Cache TTL (seconds)"
+msgstr ""
+
+#. module: cloudflare
+#: model:ir.model.fields,help:cloudflare.field_cloudflare_zone_settings_wizard__hsts_status
+msgid ""
+"Enable or disable HTTP Strict Transport Security (HSTS) at Cloudflare's "
+"edge. Leave unset to keep the zone's current value."
+msgstr ""
+
+#. module: cloudflare
+#: model:ir.model.fields,field_description:cloudflare.field_website__cloudflare_api_token_crypt
+msgid "Encrypted CF API Token"
+msgstr ""
+
+#. module: cloudflare
+#: model:ir.model.fields,field_description:cloudflare.field_website__cloudflare_turnstile_secret_crypt
+msgid "Encrypted Turnstile Secret"
+msgstr ""
+
+#. module: cloudflare
+#: model:ir.model.fields,help:cloudflare.field_cloudflare_purge_wizard__items_to_purge
+msgid "Enter URLs or Cache-Tags separated by a new line or comma."
+msgstr ""
+
+#. module: cloudflare
+#: model:ir.model.fields.selection,name:cloudflare.selection__edge_routing_domain__ssl_status__error
+msgid "Error"
+msgstr ""
+
+#. module: cloudflare
+#: model:ir.model.fields.selection,name:cloudflare.selection__cloudflare_zone_settings_wizard__security_level__essentially_off
+msgid "Essentially Off"
+msgstr ""
+
+#. module: cloudflare
+#: model:ir.model.fields.selection,name:cloudflare.selection__cloudflare_purge_queue__purge_type__everything
+msgid "Everything"
+msgstr ""
+
+#. module: cloudflare
+#: model:ir.model.fields,field_description:cloudflare.field_cloudflare_ip_ban__expires_at
+msgid "Expires At"
+msgstr ""
+
+#. module: cloudflare
+#: model:ir.model.fields,field_description:cloudflare.field_cloudflare_cache_rule__expression
+#: model:ir.model.fields,field_description:cloudflare.field_cloudflare_waf_rule__expression
+msgid "Expression"
+msgstr ""
+
+#. module: cloudflare
+#: model_terms:ir.ui.view,arch_db:cloudflare.view_cloudflare_waf_rule_form
+msgid "Expression & Logic"
+msgstr ""
+
+#. module: cloudflare
+#: model:ir.model.fields.selection,name:cloudflare.selection__cloudflare_purge_queue__state__failed
+msgid "Failed"
+msgstr ""
+
+#. module: cloudflare
+#. odoo-python
+#: code:addons/cloudflare/models/res_config_settings.py:0
+msgid "Failed to create tunnel: %s"
+msgstr ""
+
+#. module: cloudflare
+#. odoo-python
+#: code:addons/cloudflare/models/res_config_settings.py:0
+msgid "Failed to deploy WAF rules: %s"
+msgstr ""
+
+#. module: cloudflare
+#. odoo-python
+#: code:addons/cloudflare/models/ip_ban.py:0
+msgid "Failed to lift ban via Cloudflare API: %s"
+msgstr ""
+
+#. module: cloudflare
+#. odoo-python
+#: code:addons/cloudflare/models/res_config_settings.py:0
+msgid "Failed to pull WAF rules: %s"
+msgstr ""
+
+#. module: cloudflare
+#. odoo-python
+#: code:addons/cloudflare/models/purge_wizard.py:0
+msgid "Failed to purge everything from Cloudflare cache."
+msgstr ""
+
+#. module: cloudflare
+#. odoo-python
+#: code:addons/cloudflare/models/purge_wizard.py:0
+msgid "Failed to purge specific Cache-Tags from Cloudflare cache."
+msgstr ""
+
+#. module: cloudflare
+#. odoo-python
+#: code:addons/cloudflare/models/purge_wizard.py:0
+msgid "Failed to purge specific URLs from Cloudflare cache."
+msgstr ""
+
+#. module: cloudflare
+#. odoo-python
+#: code:addons/cloudflare/models/tunnel.py:0
+msgid "Failed to push configuration: %s"
+msgstr ""
+
+#. module: cloudflare
+#. odoo-python
+#: code:addons/cloudflare/models/res_config_settings.py:0
+msgid "Failed to retrieve tunnel token: %s"
+msgstr ""
+
+#. module: cloudflare
+#. odoo-python
+#: code:addons/cloudflare/models/zone_settings_wizard.py:0
+msgid ""
+"Failed to update some settings:\n"
+"%s"
+msgstr ""
+
+#. module: cloudflare
+#: model:ir.model.fields.selection,name:cloudflare.selection__cloudflare_zone_settings__ssl_mode__flexible
+msgid "Flexible"
+msgstr ""
+
+#. module: cloudflare
+#: model:ir.model.fields.selection,name:cloudflare.selection__cloudflare_zone_settings__ssl_mode__full
+msgid "Full"
+msgstr ""
+
+#. module: cloudflare
+#: model:ir.model.fields.selection,name:cloudflare.selection__cloudflare_zone_settings__ssl_mode__strict
+msgid "Full (strict)"
+msgstr ""
+
+#. module: cloudflare
+#: model_terms:ir.ui.view,arch_db:cloudflare.res_config_settings_view_form_inherit_cloudflare
+msgid "Generate Setup Command"
+msgstr ""
+
+#. module: cloudflare
+#: model:ir.actions.act_window,name:cloudflare.action_cf_global_routes
+#: model:ir.ui.menu,name:cloudflare.menu_cf_global_routes
+#: model_terms:ir.ui.view,arch_db:cloudflare.view_cloudflare_tunnel_route_list
+msgid "Global Ingress Routes"
+msgstr ""
+
+#. module: cloudflare
+#: model:ir.model.fields,field_description:cloudflare.field_cloudflare_zone_settings_wizard__hsts_status
+msgid "HSTS (Strict-Transport-Security)"
+msgstr ""
+
+#. module: cloudflare
+#: model:ir.model.fields,field_description:cloudflare.field_cloudflare_zone_settings_wizard__hsts_include_subdomains
+msgid "HSTS Include Subdomains"
+msgstr ""
+
+#. module: cloudflare
+#: model:ir.model.fields,field_description:cloudflare.field_cloudflare_zone_settings_wizard__hsts_max_age
+msgid "HSTS Max Age (seconds)"
+msgstr ""
+
+#. module: cloudflare
+#: model:ir.model.fields,field_description:cloudflare.field_cloudflare_zone_settings_wizard__hsts_nosniff
+msgid "HSTS No-Sniff"
+msgstr ""
+
+#. module: cloudflare
+#: model:ir.model.fields,field_description:cloudflare.field_cloudflare_zone_settings_wizard__hsts_preload
+msgid "HSTS Preload"
+msgstr ""
+
+#. module: cloudflare
+#: model_terms:ir.ui.view,arch_db:cloudflare.view_cloudflare_zone_settings_wizard_form
+msgid "HTTPS & Transport Security"
+msgstr ""
+
+#. module: cloudflare
+#: model:ir.model.fields.selection,name:cloudflare.selection__cloudflare_zone_settings_wizard__security_level__high
+msgid "High"
+msgstr ""
+
+#. module: cloudflare
+#: model:ir.actions.act_window,name:cloudflare.action_cf_ip_ban
+msgid "Honeypot IP Bans"
+msgstr ""
+
+#. module: cloudflare
+#: model:ir.ui.menu,name:cloudflare.menu_cf_ip_bans
+msgid "Honeypot Triggers (Bans)"
+msgstr ""
+
+#. module: cloudflare
+#: model:ir.model.fields,field_description:cloudflare.field_cloudflare_tunnel_route__http_host_header
+msgid "Host header sent to the service"
+msgstr ""
+
+#. module: cloudflare
+#: model:ir.model.fields.selection,name:cloudflare.selection__cloudflare_purge_queue__purge_type__host
+msgid "Host name"
+msgstr ""
+
+#. module: cloudflare
+#: model:ir.model.fields,field_description:cloudflare.field_cloudflare_tunnel_route__hostname
+msgid "Hostname"
+msgstr ""
+
+#. module: cloudflare
+#: model:ir.model.fields,field_description:cloudflare.field_blog_post__id
+#: model:ir.model.fields,field_description:cloudflare.field_cloudflare_cache_rule__id
+#: model:ir.model.fields,field_description:cloudflare.field_cloudflare_config_backup__id
+#: model:ir.model.fields,field_description:cloudflare.field_cloudflare_config_manager__id
+#: model:ir.model.fields,field_description:cloudflare.field_cloudflare_dns_push_wizard__id
+#: model:ir.model.fields,field_description:cloudflare.field_cloudflare_dns_record__id
+#: model:ir.model.fields,field_description:cloudflare.field_cloudflare_hostname_pending_delete__id
+#: model:ir.model.fields,field_description:cloudflare.field_cloudflare_ip_ban__id
+#: model:ir.model.fields,field_description:cloudflare.field_cloudflare_purge_mixin__id
+#: model:ir.model.fields,field_description:cloudflare.field_cloudflare_purge_queue__id
+#: model:ir.model.fields,field_description:cloudflare.field_cloudflare_purge_wizard__id
+#: model:ir.model.fields,field_description:cloudflare.field_cloudflare_rate_limit__id
+#: model:ir.model.fields,field_description:cloudflare.field_cloudflare_tenant_key__id
+#: model:ir.model.fields,field_description:cloudflare.field_cloudflare_trusted_ip_utils__id
+#: model:ir.model.fields,field_description:cloudflare.field_cloudflare_tunnel__id
+#: model:ir.model.fields,field_description:cloudflare.field_cloudflare_tunnel_route__id
+#: model:ir.model.fields,field_description:cloudflare.field_cloudflare_tunnel_wizard__id
+#: model:ir.model.fields,field_description:cloudflare.field_cloudflare_turnstile__id
+#: model:ir.model.fields,field_description:cloudflare.field_cloudflare_utils__id
+#: model:ir.model.fields,field_description:cloudflare.field_cloudflare_waf__id
+#: model:ir.model.fields,field_description:cloudflare.field_cloudflare_waf_rule__id
+#: model:ir.model.fields,field_description:cloudflare.field_cloudflare_zero_trust_policy__id
+#: model:ir.model.fields,field_description:cloudflare.field_cloudflare_zone_settings__id
+#: model:ir.model.fields,field_description:cloudflare.field_cloudflare_zone_settings_wizard__id
+#: model:ir.model.fields,field_description:cloudflare.field_edge_routing_domain__id
+#: model:ir.model.fields,field_description:cloudflare.field_product_template__id
+#: model:ir.model.fields,field_description:cloudflare.field_res_config_settings__id
+#: model:ir.model.fields,field_description:cloudflare.field_website__id
+#: model:ir.model.fields,field_description:cloudflare.field_website_menu__id
+#: model:ir.model.fields,field_description:cloudflare.field_website_page__id
+msgid "ID"
+msgstr ""
+
+#. module: cloudflare
+#: model:ir.model.fields,help:cloudflare.field_edge_routing_domain__cloudflare_hostname_id
+msgid "ID returned by Cloudflare for management"
+msgstr ""
+
+#. module: cloudflare
+#: model_terms:ir.ui.view,arch_db:cloudflare.view_cloudflare_ip_ban_form
+msgid "IP Ban Record"
+msgstr ""
+
+#. module: cloudflare
+#: model_terms:ir.ui.view,arch_db:cloudflare.view_cloudflare_ip_ban_list
+msgid "IP Bans"
+msgstr ""
+
+#. module: cloudflare
+#: model:ir.model.fields,field_description:cloudflare.field_cloudflare_zero_trust_policy__idps
+msgid "Identity Providers (IdPs)"
+msgstr ""
+
+#. module: cloudflare
+#: model:ir.model.fields,help:cloudflare.field_cloudflare_tunnel_route__tunnel_id
+msgid "If empty, this acts as a Global Route Template applied to all tunnels."
+msgstr ""
+
+#. module: cloudflare
+#: model:ir.model.fields,field_description:cloudflare.field_cloudflare_tunnel_wizard__command
+msgid "Installation Command"
+msgstr ""
+
+#. module: cloudflare
+#: model:ir.model.fields.selection,name:cloudflare.selection__cloudflare_ip_ban__mode__challenge
+#: model:ir.model.fields.selection,name:cloudflare.selection__cloudflare_waf_rule__action__challenge
+msgid "Interactive Challenge"
+msgstr ""
+
+#. module: cloudflare
+#: model:ir.model.fields,field_description:cloudflare.field_cloudflare_purge_wizard__items_to_purge
+msgid "Items to Purge"
+msgstr ""
+
+#. module: cloudflare
+#: model:ir.model.fields.selection,name:cloudflare.selection__cloudflare_rate_limit__mitigation_action__js_challenge
+#: model:ir.model.fields.selection,name:cloudflare.selection__cloudflare_waf_rule__action__js_challenge
+msgid "JS Challenge"
+msgstr ""
+
+#. module: cloudflare
+#: model:ir.model.fields,field_description:cloudflare.field_cloudflare_hostname_pending_delete__last_attempt_at
+msgid "Last Attempt"
+msgstr ""
+
+#. module: cloudflare
+#: model:ir.model.fields,field_description:cloudflare.field_cloudflare_hostname_pending_delete__last_error
+#: model_terms:ir.ui.view,arch_db:cloudflare.view_cloudflare_hostname_pending_delete_form
+msgid "Last Cloudflare Error"
+msgstr ""
+
+#. module: cloudflare
+#: model:ir.model.fields,field_description:cloudflare.field_res_config_settings__cloudflare_trusted_ip_ranges_last_refreshed
+msgid "Last Refreshed"
+msgstr ""
+
+#. module: cloudflare
+#: model:ir.model.fields,field_description:cloudflare.field_cloudflare_cache_rule__write_uid
+#: model:ir.model.fields,field_description:cloudflare.field_cloudflare_config_backup__write_uid
+#: model:ir.model.fields,field_description:cloudflare.field_cloudflare_dns_push_wizard__write_uid
+#: model:ir.model.fields,field_description:cloudflare.field_cloudflare_dns_record__write_uid
+#: model:ir.model.fields,field_description:cloudflare.field_cloudflare_hostname_pending_delete__write_uid
+#: model:ir.model.fields,field_description:cloudflare.field_cloudflare_ip_ban__write_uid
+#: model:ir.model.fields,field_description:cloudflare.field_cloudflare_purge_queue__write_uid
+#: model:ir.model.fields,field_description:cloudflare.field_cloudflare_purge_wizard__write_uid
+#: model:ir.model.fields,field_description:cloudflare.field_cloudflare_rate_limit__write_uid
+#: model:ir.model.fields,field_description:cloudflare.field_cloudflare_tenant_key__write_uid
+#: model:ir.model.fields,field_description:cloudflare.field_cloudflare_tunnel__write_uid
+#: model:ir.model.fields,field_description:cloudflare.field_cloudflare_tunnel_route__write_uid
+#: model:ir.model.fields,field_description:cloudflare.field_cloudflare_tunnel_wizard__write_uid
+#: model:ir.model.fields,field_description:cloudflare.field_cloudflare_waf_rule__write_uid
+#: model:ir.model.fields,field_description:cloudflare.field_cloudflare_zero_trust_policy__write_uid
+#: model:ir.model.fields,field_description:cloudflare.field_cloudflare_zone_settings__write_uid
+#: model:ir.model.fields,field_description:cloudflare.field_cloudflare_zone_settings_wizard__write_uid
+msgid "Last Updated by"
+msgstr ""
+
+#. module: cloudflare
+#: model:ir.model.fields,field_description:cloudflare.field_cloudflare_cache_rule__write_date
+#: model:ir.model.fields,field_description:cloudflare.field_cloudflare_config_backup__write_date
+#: model:ir.model.fields,field_description:cloudflare.field_cloudflare_dns_push_wizard__write_date
+#: model:ir.model.fields,field_description:cloudflare.field_cloudflare_dns_record__write_date
+#: model:ir.model.fields,field_description:cloudflare.field_cloudflare_hostname_pending_delete__write_date
+#: model:ir.model.fields,field_description:cloudflare.field_cloudflare_ip_ban__write_date
+#: model:ir.model.fields,field_description:cloudflare.field_cloudflare_purge_queue__write_date
+#: model:ir.model.fields,field_description:cloudflare.field_cloudflare_purge_wizard__write_date
+#: model:ir.model.fields,field_description:cloudflare.field_cloudflare_rate_limit__write_date
+#: model:ir.model.fields,field_description:cloudflare.field_cloudflare_tenant_key__write_date
+#: model:ir.model.fields,field_description:cloudflare.field_cloudflare_tunnel__write_date
+#: model:ir.model.fields,field_description:cloudflare.field_cloudflare_tunnel_route__write_date
+#: model:ir.model.fields,field_description:cloudflare.field_cloudflare_tunnel_wizard__write_date
+#: model:ir.model.fields,field_description:cloudflare.field_cloudflare_waf_rule__write_date
+#: model:ir.model.fields,field_description:cloudflare.field_cloudflare_zero_trust_policy__write_date
+#: model:ir.model.fields,field_description:cloudflare.field_cloudflare_zone_settings__write_date
+#: model:ir.model.fields,field_description:cloudflare.field_cloudflare_zone_settings_wizard__write_date
+msgid "Last Updated on"
+msgstr ""
+
+#. module: cloudflare
+#: model:ir.model.fields,field_description:cloudflare.field_cloudflare_dns_record__cf_last_result
+msgid "Last push result"
+msgstr ""
+
+#. module: cloudflare
+#: model_terms:ir.ui.view,arch_db:cloudflare.view_cf_dns_push_wizard_form
+msgid ""
+"Leave Records empty to plan every record. Showing the plan only reads from "
+"Cloudflare."
+msgstr ""
+
+#. module: cloudflare
+#: model_terms:ir.ui.view,arch_db:cloudflare.view_cloudflare_ip_ban_list
+msgid "Lift Ban"
+msgstr ""
+
+#. module: cloudflare
+#: model_terms:ir.ui.view,arch_db:cloudflare.view_cloudflare_ip_ban_form
+msgid "Lift Ban & Unblock API"
+msgstr ""
+
+#. module: cloudflare
+#: model:ir.model.fields.selection,name:cloudflare.selection__cloudflare_ip_ban__state__lifted
+msgid "Lifted (Unbanned)"
+msgstr ""
+
+#. module: cloudflare
+#. odoo-python
+#: code:addons/cloudflare/models/website.py:0
+msgid "List the group %s in hams_module_secrets_from_store first."
+msgstr ""
+
+#. module: cloudflare
+#. odoo-javascript
+#: code:addons/cloudflare/static/src/components/analytics/analytics.xml:0
+msgid "Loading analytics data..."
+msgstr ""
+
+#. module: cloudflare
+#: model:ir.model.fields.selection,name:cloudflare.selection__cloudflare_zone_settings_wizard__security_level__low
+msgid "Low"
+msgstr ""
+
+#. module: cloudflare
+#. odoo-python
+#: code:addons/cloudflare/models/dns_push_wizard.py:0
+msgid "Make the plan first."
+msgstr ""
+
+#. module: cloudflare
+#: model:ir.model.fields.selection,name:cloudflare.selection__cloudflare_rate_limit__mitigation_action__managed_challenge
+msgid "Managed Challenge"
+msgstr ""
+
+#. module: cloudflare
+#: model:ir.model.fields.selection,name:cloudflare.selection__cloudflare_ip_ban__mode__managed_challenge
+#: model:ir.model.fields.selection,name:cloudflare.selection__cloudflare_waf_rule__action__managed_challenge
+msgid "Managed Challenge (Recommended)"
+msgstr ""
+
+#. module: cloudflare
+#: model:ir.actions.act_window,name:cloudflare.action_cf_purge_wizard
+#: model:ir.ui.menu,name:cloudflare.menu_cf_purge_wizard
+#: model_terms:ir.ui.view,arch_db:cloudflare.view_cloudflare_purge_wizard_form
+msgid "Manual Cache Purge"
+msgstr ""
+
+#. module: cloudflare
+#: model:ir.model.fields,field_description:cloudflare.field_cloudflare_rate_limit__match_criteria
+msgid "Matching Criteria"
+msgstr ""
+
+#. module: cloudflare
+#: model:ir.model.fields,help:cloudflare.field_cloudflare_zone_settings_wizard__hsts_max_age
+msgid ""
+"Max age in seconds for Strict-Transport-Security header (e.g. 86400 for 1 "
+"day, 31536000 for 1 year)."
+msgstr ""
+
+#. module: cloudflare
+#: model:ir.model.fields.selection,name:cloudflare.selection__cloudflare_zone_settings_wizard__security_level__medium
+msgid "Medium"
+msgstr ""
+
+#. module: cloudflare
+#. odoo-python
+#: code:addons/cloudflare/models/tunnel.py:0
+msgid "Missing Cloudflare API Token or Account ID for the website."
+msgstr ""
+
+#. module: cloudflare
+#. odoo-python
+#: code:addons/cloudflare/models/purge_wizard.py:0
+#: code:addons/cloudflare/models/zone_settings_wizard.py:0
+msgid "Missing Cloudflare API Token or Zone ID for the selected website."
+msgstr ""
+
+#. module: cloudflare
+#: model:ir.model.fields,field_description:cloudflare.field_cloudflare_rate_limit__mitigation_action
+msgid "Mitigation Action"
+msgstr ""
+
+#. module: cloudflare
+#: model:ir.model.fields,field_description:cloudflare.field_cloudflare_rate_limit__mitigation_timeout
+msgid "Mitigation timeout (seconds)"
+msgstr ""
+
+#. module: cloudflare
+#: model:ir.model.fields.selection,name:cloudflare.selection__cloudflare_dns_record__type__ns
+msgid "NS"
+msgstr ""
+
+#. module: cloudflare
+#: model:ir.model.fields,field_description:cloudflare.field_blog_post__name
+#: model:ir.model.fields,field_description:cloudflare.field_cloudflare_cache_rule__name
+#: model:ir.model.fields,field_description:cloudflare.field_cloudflare_config_manager__name
+#: model:ir.model.fields,field_description:cloudflare.field_cloudflare_dns_push_wizard__name
+#: model:ir.model.fields,field_description:cloudflare.field_cloudflare_dns_record__name
+#: model:ir.model.fields,field_description:cloudflare.field_cloudflare_hostname_pending_delete__name
+#: model:ir.model.fields,field_description:cloudflare.field_cloudflare_ip_ban__name
+#: model:ir.model.fields,field_description:cloudflare.field_cloudflare_purge_mixin__name
+#: model:ir.model.fields,field_description:cloudflare.field_cloudflare_purge_queue__name
+#: model:ir.model.fields,field_description:cloudflare.field_cloudflare_purge_wizard__name
+#: model:ir.model.fields,field_description:cloudflare.field_cloudflare_rate_limit__name
+#: model:ir.model.fields,field_description:cloudflare.field_cloudflare_tenant_key__name
+#: model:ir.model.fields,field_description:cloudflare.field_cloudflare_tunnel_wizard__name
+#: model:ir.model.fields,field_description:cloudflare.field_cloudflare_turnstile__name
+#: model:ir.model.fields,field_description:cloudflare.field_cloudflare_utils__name
+#: model:ir.model.fields,field_description:cloudflare.field_cloudflare_waf__name
+#: model:ir.model.fields,field_description:cloudflare.field_cloudflare_zero_trust_policy__name
+#: model:ir.model.fields,field_description:cloudflare.field_cloudflare_zone_settings__name
+#: model:ir.model.fields,field_description:cloudflare.field_cloudflare_zone_settings_wizard__name
+#: model:ir.model.fields,field_description:cloudflare.field_product_product__name
+#: model:ir.model.fields,field_description:cloudflare.field_product_template__name
+#: model:ir.model.fields,field_description:cloudflare.field_website_menu__name
+#: model:ir.model.fields,field_description:cloudflare.field_website_page__name
+msgid "Name"
+msgstr ""
+
+#. module: cloudflare
+#: model:ir.model.constraint,message:cloudflare.constraint_cloudflare_cache_rule_check_name_not_empty
+#: model:ir.model.constraint,message:cloudflare.constraint_cloudflare_dns_record_check_name_not_empty
+#: model:ir.model.constraint,message:cloudflare.constraint_cloudflare_rate_limit_check_name_not_empty
+#: model:ir.model.constraint,message:cloudflare.constraint_cloudflare_zero_trust_policy_check_name_not_empty
+#: model:ir.model.constraint,message:cloudflare.constraint_cloudflare_zone_settings_check_name_not_empty
+msgid "Name cannot be empty."
+msgstr ""
+
+#. module: cloudflare
+#. odoo-python
+#: code:addons/cloudflare/models/res_config_settings.py:0
+msgid "Never"
+msgstr ""
+
+#. module: cloudflare
+#: model:ir.model.fields,field_description:cloudflare.field_cloudflare_hostname_pending_delete__next_attempt_at
+msgid "Next Attempt"
+msgstr ""
+
+#. module: cloudflare
+#. odoo-python
+#: code:addons/cloudflare/models/hostname_pending_delete.py:0
+msgid "No Cloudflare API token or zone id configured."
+msgstr ""
+
+#. module: cloudflare
+#. odoo-python
+#: code:addons/cloudflare/models/dns_record.py:0
+msgid "No DNS row is waiting to be pushed."
+msgstr ""
+
+#. module: cloudflare
+#: model_terms:ir.ui.view,arch_db:cloudflare.view_cloudflare_tunnel_form
+msgid ""
+"Note: rules are pushed in sequence order, merged with the Global Ingress "
+"Routes; every sequence must be unique. Paths are regular expressions (anchor"
+" them with ^ and $). SSH is not published unless \"Publish SSH Route\" is "
+"explicitly turned on; when it is on and the website has a domain, "
+"ssh.&lt;domain&gt; -&gt; ssh://localhost:22 is added. A catch-all rule is "
+"always appended last; its service is the tunnel's \"Catch-all Service\" "
+"(default this Odoo, http://localhost:8069; a tunnel that fronts other "
+"instances points it at the parking instance)."
+msgstr ""
+
+#. module: cloudflare
+#. odoo-python
+#: code:addons/cloudflare/models/dns_push_wizard.py:0
+msgid "Nothing to do."
+msgstr ""
+
+#. module: cloudflare
+#: model:ir.model.fields,field_description:cloudflare.field_cloudflare_dns_record__manage
+msgid "Odoo manages it"
+msgstr ""
+
+#. module: cloudflare
+#: model:ir.model.fields.selection,name:cloudflare.selection__cloudflare_zone_settings__ssl_mode__off
+#: model:ir.model.fields.selection,name:cloudflare.selection__cloudflare_zone_settings_wizard__always_use_https__off
+#: model:ir.model.fields.selection,name:cloudflare.selection__cloudflare_zone_settings_wizard__development_mode__off
+#: model:ir.model.fields.selection,name:cloudflare.selection__cloudflare_zone_settings_wizard__hsts_status__off
+msgid "Off"
+msgstr ""
+
+#. module: cloudflare
+#: model_terms:ir.ui.view,arch_db:cloudflare.res_config_settings_view_form_inherit_cloudflare
+msgid ""
+"Off by default: a Cloudflare <strong>Tunnel</strong> deployment is already\n"
+"                                    trusted automatically (it always arrives over the local loopback connection\n"
+"                                    cloudflared makes to this server) and needs nothing listed here. Only turn\n"
+"                                    this on if Cloudflare proxies this site WITHOUT a Tunnel (Cloudflare's edge\n"
+"                                    connecting to this server directly over the network) -- and only after the\n"
+"                                    origin is also restricted to Cloudflare's edge by authenticated origin\n"
+"                                    pulls or a per-zone firewall rule, set up separately. Without that, this\n"
+"                                    only adds trust, since Cloudflare's published ranges front every one of\n"
+"                                    its customers, not just this zone."
+msgstr ""
+
+#. module: cloudflare
+#: model:ir.model.fields,help:cloudflare.field_cloudflare_dns_record__manage
+msgid ""
+"Off: observe only. A push links the row to the matching record and reports "
+"differences, and writes nothing at Cloudflare."
+msgstr ""
+
+#. module: cloudflare
+#: model:ir.model.fields.selection,name:cloudflare.selection__cloudflare_zone_settings_wizard__always_use_https__on
+#: model:ir.model.fields.selection,name:cloudflare.selection__cloudflare_zone_settings_wizard__development_mode__on
+#: model:ir.model.fields.selection,name:cloudflare.selection__cloudflare_zone_settings_wizard__hsts_status__on
+msgid "On"
+msgstr ""
+
+#. module: cloudflare
+#: model_terms:ir.ui.view,arch_db:cloudflare.res_config_settings_view_form_inherit_cloudflare
+msgid "One CIDR range per line, e.g. 203.0.113.0/24"
+msgstr ""
+
+#. module: cloudflare
+#: model:ir.model.fields,help:cloudflare.field_cloudflare_dns_record__proxied
+msgid ""
+"Only A, AAAA and CNAME records can be proxied. A nameserver name (glue) and "
+"every NS and TXT record are DNS-only."
+msgstr ""
+
+#. module: cloudflare
+#. odoo-python
+#: code:addons/cloudflare/models/dns_record.py:0
+msgid "Only an administrator may push DNS records to Cloudflare."
+msgstr ""
+
+#. module: cloudflare
+#: model:ir.model.constraint,message:cloudflare.constraint_cloudflare_tenant_key_company_uniq
+msgid "Only one Cloudflare tenant key is allowed per company."
+msgstr ""
+
+#. module: cloudflare
+#: model:ir.model.fields,help:cloudflare.field_res_config_settings__cloudflare_trust_non_tunnel_peers
+msgid ""
+"Only turn this on if Cloudflare connects to this origin directly over the "
+"network instead of through a Cloudflare Tunnel. Leave it off for a Tunnel-"
+"only deployment: cloudflared's connection is loopback and is already trusted"
+" unconditionally. Turning this on also needs authenticated origin pulls "
+"(Cloudflare's mTLS feature) or a per-zone firewall rule restricting the "
+"origin to Cloudflare's edge -- set up separately -- or it only adds trust "
+"without adding real protection, since Cloudflare's ranges front every one of"
+" its customers, not just this zone."
+msgstr ""
+
+#. module: cloudflare
+#: model:ir.model.fields,help:cloudflare.field_res_config_settings__cloudflare_purge_hosts
+#: model:ir.model.fields,help:cloudflare.field_website__cloudflare_purge_hosts
+msgid ""
+"Only when the Zone ID above is a zone this website shares with other domains"
+" (it is served there as a Cloudflare for SaaS custom hostname): the host "
+"names it answers to, one per line or comma separated (hams.com, "
+"www.hams.com). Purge Everything then purges these host names only, never the"
+" whole zone."
+msgstr ""
+
+#. module: cloudflare
+#: model:ir.model.fields,help:cloudflare.field_cloudflare_tunnel_route__http_host_header
+msgid ""
+"Optional: the Host header cloudflared sends to the service, e.g. hams.com. "
+"Leave empty to send the requested hostname."
+msgstr ""
+
+#. module: cloudflare
+#: model:ir.model,name:cloudflare.model_website_page
+msgid "Page"
+msgstr ""
+
+#. module: cloudflare
+#: model:ir.model.fields,field_description:cloudflare.field_cloudflare_tunnel_route__path
+msgid "Path"
+msgstr ""
+
+#. module: cloudflare
+#: model:ir.model.fields.selection,name:cloudflare.selection__cloudflare_hostname_pending_delete__state__pending
+#: model:ir.model.fields.selection,name:cloudflare.selection__cloudflare_purge_queue__state__pending
+msgid "Pending"
+msgstr ""
+
+#. module: cloudflare
+#: model:ir.model.fields.selection,name:cloudflare.selection__edge_routing_domain__ssl_status__pending_deployment
+msgid "Pending Deployment"
+msgstr ""
+
+#. module: cloudflare
+#: model_terms:ir.ui.view,arch_db:cloudflare.view_cloudflare_hostname_pending_delete_form
+msgid "Pending Hostname Delete"
+msgstr ""
+
+#. module: cloudflare
+#: model:ir.actions.act_window,name:cloudflare.action_cf_hostname_pending_delete
+#: model:ir.ui.menu,name:cloudflare.menu_cf_hostname_pending_delete
+#: model_terms:ir.ui.view,arch_db:cloudflare.view_cloudflare_hostname_pending_delete_list
+msgid "Pending Hostname Deletes"
+msgstr ""
+
+#. module: cloudflare
+#: model:ir.model.fields.selection,name:cloudflare.selection__edge_routing_domain__ssl_status__pending_issuance
+msgid "Pending Issuance"
+msgstr ""
+
+#. module: cloudflare
+#: model:ir.model.fields.selection,name:cloudflare.selection__edge_routing_domain__ssl_status__pending_validation
+msgid "Pending Validation"
+msgstr ""
+
+#. module: cloudflare
+#: model:ir.model,name:cloudflare.model_cloudflare_tenant_key
+msgid "Per-Company Cloudflare Encryption Key (Envelope-Encrypted)"
+msgstr ""
+
+#. module: cloudflare
+#: model:ir.model.fields,field_description:cloudflare.field_cloudflare_rate_limit__period
+msgid "Period (seconds)"
+msgstr ""
+
+#. module: cloudflare
+#: model:ir.model.fields,help:cloudflare.field_cloudflare_zone_settings_wizard__hsts_preload
+msgid "Permit inclusion of this domain in the HSTS preload list."
+msgstr ""
+
+#. module: cloudflare
+#: model:ir.model.fields,field_description:cloudflare.field_cloudflare_dns_push_wizard__plan_text
+msgid "Plan"
+msgstr ""
+
+#. module: cloudflare
+#: model:ir.model.fields,field_description:cloudflare.field_cloudflare_dns_push_wizard__plan_hash
+msgid "Plan Hash"
+msgstr ""
+
+#. module: cloudflare
+#: model:ir.model.fields,field_description:cloudflare.field_cloudflare_dns_push_wizard__plan_writes
+msgid "Plan Writes"
+msgstr ""
+
+#. module: cloudflare
+#: model:ir.model.fields.selection,name:cloudflare.selection__cloudflare_dns_push_wizard__state__planned
+msgid "Planned"
+msgstr ""
+
+#. module: cloudflare
+#. odoo-python
+#: code:addons/cloudflare/models/purge_wizard.py:0
+msgid "Please provide items to purge."
+msgstr ""
+
+#. module: cloudflare
+#: model:ir.model.fields,help:cloudflare.field_cloudflare_tunnel_route__sequence
+msgid ""
+"Position in the pushed ingress list. Must be unique among this tunnel's "
+"routes and the global templates."
+msgstr ""
+
+#. module: cloudflare
+#: model:ir.model,name:cloudflare.model_product_template
+msgid "Product"
+msgstr ""
+
+#. module: cloudflare
+#: model_terms:ir.ui.view,arch_db:cloudflare.view_cloudflare_zone_settings_wizard_form
+msgid "Profile & Caching"
+msgstr ""
+
+#. module: cloudflare
+#: model_terms:ir.ui.view,arch_db:cloudflare.res_config_settings_view_form_inherit_cloudflare
+msgid ""
+"Provide the Secret Key to enable backend validation of invisible CAPTCHA "
+"tokens for public forms."
+msgstr ""
+
+#. module: cloudflare
+#: model:ir.model.fields,field_description:cloudflare.field_cloudflare_dns_record__proxied
+msgid "Proxied"
+msgstr ""
+
+#. module: cloudflare
+#: model:ir.model.fields,field_description:cloudflare.field_cloudflare_tunnel__ssh_route_enabled
+msgid "Publish SSH Route"
+msgstr ""
+
+#. module: cloudflare
+#: model_terms:ir.ui.view,arch_db:cloudflare.view_cloudflare_tunnel_form
+msgid "Publish SSH Route (off = SSH not published)"
+msgstr ""
+
+#. module: cloudflare
+#: model_terms:ir.ui.view,arch_db:cloudflare.res_config_settings_view_form_inherit_cloudflare
+msgid "Pull from Edge"
+msgstr ""
+
+#. module: cloudflare
+#: model_terms:ir.ui.view,arch_db:cloudflare.view_cloudflare_purge_wizard_form
+msgid "Purge"
+msgstr ""
+
+#. module: cloudflare
+#: model:ir.model.fields.selection,name:cloudflare.selection__cloudflare_purge_wizard__purge_type__everything
+msgid "Purge Everything"
+msgstr ""
+
+#. module: cloudflare
+#: model:ir.model.fields.selection,name:cloudflare.selection__cloudflare_purge_wizard__purge_type__tags
+msgid "Purge Specific Cache-Tags"
+msgstr ""
+
+#. module: cloudflare
+#: model:ir.model.fields.selection,name:cloudflare.selection__cloudflare_purge_wizard__purge_type__urls
+msgid "Purge Specific URLs"
+msgstr ""
+
+#. module: cloudflare
+#: model:ir.model.fields,field_description:cloudflare.field_cloudflare_purge_queue__purge_type
+#: model:ir.model.fields,field_description:cloudflare.field_cloudflare_purge_wizard__purge_type
+msgid "Purge Type"
+msgstr ""
+
+#. module: cloudflare
+#. odoo-python
+#: code:addons/cloudflare/models/purge_wizard.py:0
+msgid "Purged everything from Cloudflare cache successfully."
+msgstr ""
+
+#. module: cloudflare
+#. odoo-python
+#: code:addons/cloudflare/models/purge_wizard.py:0
+msgid "Purged specific Cache-Tags from Cloudflare cache successfully."
+msgstr ""
+
+#. module: cloudflare
+#. odoo-python
+#: code:addons/cloudflare/models/purge_wizard.py:0
+msgid "Purged specific URLs from Cloudflare cache successfully."
+msgstr ""
+
+#. module: cloudflare
+#: model:ir.actions.act_window,name:cloudflare.action_cf_dns_push_wizard
+msgid "Push DNS records to Cloudflare"
+msgstr ""
+
+#. module: cloudflare
+#: model_terms:ir.ui.view,arch_db:cloudflare.view_cloudflare_tunnel_form
+msgid "Push Routing Config"
+msgstr ""
+
+#. module: cloudflare
+#: model_terms:ir.ui.view,arch_db:cloudflare.view_cf_zero_trust_policy_form
+msgid "Push Zero Trust policies to Cloudflare"
+msgstr ""
+
+#. module: cloudflare
+#: model_terms:ir.ui.view,arch_db:cloudflare.view_cf_cache_rule_form
+msgid "Push cache rules to Cloudflare"
+msgstr ""
+
+#. module: cloudflare
+#: model_terms:ir.ui.view,arch_db:cloudflare.res_config_settings_view_form_inherit_cloudflare
+msgid ""
+"Push local WAF rules to Cloudflare or pull existing rules from the edge."
+msgstr ""
+
+#. module: cloudflare
+#: model:ir.actions.server,name:cloudflare.action_cf_dns_push_pending
+#: model:ir.ui.menu,name:cloudflare.menu_cf_dns_push_pending
+msgid "Push pending DNS changes"
+msgstr ""
+
+#. module: cloudflare
+#: model_terms:ir.ui.view,arch_db:cloudflare.view_cf_rate_limit_form
+msgid "Push rate limits to Cloudflare"
+msgstr ""
+
+#. module: cloudflare
+#: model_terms:ir.ui.view,arch_db:cloudflare.res_config_settings_view_form_inherit_cloudflare
+msgid "Push to Edge"
+msgstr ""
+
+#. module: cloudflare
+#: model_terms:ir.ui.view,arch_db:cloudflare.view_cf_zone_settings_form
+msgid "Push zone settings to Cloudflare"
+msgstr ""
+
+#. module: cloudflare
+#. odoo-python
+#: code:addons/cloudflare/models/tunnel.py:0
+msgid "Pushed with Warning"
+msgstr ""
+
+#. module: cloudflare
+#. odoo-python
+#: code:addons/cloudflare/models/website.py:0
+msgid ""
+"REFUSED: %(site)s shares its Cloudflare zone with other domains (its "
+"hostnames are listed in Settings > Cloudflare), and this change would "
+"replace a whole ruleset or setting of that zone. Make the change at "
+"Cloudflare, scoped to this website's host names."
+msgstr ""
+
+#. module: cloudflare
+#: model:ir.actions.act_window,name:cloudflare.action_cf_rate_limit
+#: model:ir.ui.menu,name:cloudflare.menu_cf_rate_limit
+msgid "Rate Limits"
+msgstr ""
+
+#. module: cloudflare
+#. odoo-python
+#: code:addons/cloudflare/models/rate_limit_push.py:0
+msgid "Rate limit plan"
+msgstr ""
+
+#. module: cloudflare
+#. odoo-python
+#: code:addons/cloudflare/models/rate_limit_push.py:0
+msgid "Rate limit plan refused"
+msgstr ""
+
+#. module: cloudflare
+#: model_terms:ir.ui.view,arch_db:cloudflare.view_cloudflare_config_backup_form
+msgid "Raw Cloudflare Payload"
+msgstr ""
+
+#. module: cloudflare
+#: model:ir.model.fields,field_description:cloudflare.field_cloudflare_config_backup__raw_json
+msgid "Raw JSON Payload"
+msgstr ""
+
+#. module: cloudflare
+#: model:ir.model.fields,field_description:cloudflare.field_cloudflare_dns_push_wizard__record_ids
+msgid "Records"
+msgstr ""
+
+#. module: cloudflare
+#: model:ir.model.fields,help:cloudflare.field_cloudflare_zone_settings_wizard__always_use_https
+msgid ""
+"Redirect every plain-HTTP request for the zone to HTTPS at Cloudflare's "
+"edge, before it reaches the origin. Leave unset to keep the zone's current "
+"value."
+msgstr ""
+
+#. module: cloudflare
+#: model_terms:ir.ui.view,arch_db:cloudflare.res_config_settings_view_form_inherit_cloudflare
+msgid "Refresh Now"
+msgstr ""
+
+#. module: cloudflare
+#: model:ir.model.fields,help:cloudflare.field_cloudflare_tunnel_route__path
+msgid ""
+"Regular expression matched against the request path, e.g. ^/adif$ (anchor it"
+" with ^ and $ to match only that path; an unanchored /ws also matches "
+"/ws/daemon_uplink). Leave empty to match all."
+msgstr ""
+
+#. module: cloudflare
+#: model_terms:ir.ui.view,arch_db:cloudflare.view_cloudflare_ip_ban_list
+msgid "Remove this block from Cloudflare?"
+msgstr ""
+
+#. module: cloudflare
+#: model:ir.model.fields,field_description:cloudflare.field_cloudflare_rate_limit__requests_per_period
+msgid "Requests per period"
+msgstr ""
+
+#. module: cloudflare
+#: model:ir.model.fields,help:cloudflare.field_website__cloudflare_api_token
+msgid "Required to authenticate with Cloudflare API."
+msgstr ""
+
+#. module: cloudflare
+#: model:ir.model.fields,field_description:cloudflare.field_cloudflare_zone_settings_wizard__browser_cache_respect_headers
+msgid "Respect Existing Headers"
+msgstr ""
+
+#. module: cloudflare
+#: model:ir.model.fields,field_description:cloudflare.field_cloudflare_dns_push_wizard__result_text
+msgid "Result"
+msgstr ""
+
+#. module: cloudflare
+#: model:ir.model.fields,field_description:cloudflare.field_cloudflare_dns_record__retire
+msgid "Retire"
+msgstr ""
+
+#. module: cloudflare
+#: model_terms:ir.ui.view,arch_db:cloudflare.view_cloudflare_hostname_pending_delete_form
+#: model_terms:ir.ui.view,arch_db:cloudflare.view_cloudflare_hostname_pending_delete_list
+msgid "Retry Now"
+msgstr ""
+
+#. module: cloudflare
+#: model:ir.model.fields,field_description:cloudflare.field_cloudflare_tunnel_route__name
+msgid "Route"
+msgstr ""
+
+#. module: cloudflare
+#: model:ir.model.fields,field_description:cloudflare.field_cloudflare_tunnel__routes_provisioned
+msgid "Routes Provisioned"
+msgstr ""
+
+#. module: cloudflare
+#: model:ir.model.fields,field_description:cloudflare.field_cloudflare_tunnel__route_ids
+msgid "Routing Table"
+msgstr ""
+
+#. module: cloudflare
+#: model_terms:ir.ui.view,arch_db:cloudflare.view_cloudflare_tunnel_form
+msgid "Routing Table (Ingress Rules)"
+msgstr ""
+
+#. module: cloudflare
+#: model:ir.model.fields,field_description:cloudflare.field_cloudflare_waf_rule__name
+msgid "Rule Name"
+msgstr ""
+
+#. module: cloudflare
+#: model:ir.model.fields,field_description:cloudflare.field_cloudflare_config_backup__phase
+msgid "Ruleset Phase"
+msgstr ""
+
+#. module: cloudflare
+#: model:ir.model.fields,help:cloudflare.field_cloudflare_tunnel__ssh_route_enabled
+msgid ""
+"SSH is NOT published unless this is set. When set, a push adds ssh.<website "
+"domain> -> ssh://localhost:22 just before the catch-all rule. It needs the "
+"website's domain to be set, and a DNS record for that ssh. name to be "
+"reachable."
+msgstr ""
+
+#. module: cloudflare
+#: model:ir.model.fields,field_description:cloudflare.field_cloudflare_zone_settings__ssl_mode
+msgid "SSL Mode"
+msgstr ""
+
+#. module: cloudflare
+#: model:ir.model.fields,field_description:cloudflare.field_edge_routing_domain__ssl_status
+msgid "SSL Status"
+msgstr ""
+
+#. module: cloudflare
+#: model:ir.model.fields,help:cloudflare.field_website__cloudflare_turnstile_secret
+msgid "Secret key for Cloudflare Turnstile integration."
+msgstr ""
+
+#. module: cloudflare
+#: model:ir.model.fields,field_description:cloudflare.field_cloudflare_zone_settings_wizard__security_level
+msgid "Security Level"
+msgstr ""
+
+#. module: cloudflare
+#: model:ir.model.fields,help:cloudflare.field_cloudflare_zone_settings_wizard__browser_cache_respect_headers
+msgid ""
+"Send Browser Cache TTL 0, so the browser cache time is the origin's own "
+"Cache-Control, not a zone value."
+msgstr ""
+
+#. module: cloudflare
+#: model:ir.model.fields,field_description:cloudflare.field_cloudflare_cache_rule__sequence
+#: model:ir.model.fields,field_description:cloudflare.field_cloudflare_tunnel_route__sequence
+#: model:ir.model.fields,field_description:cloudflare.field_cloudflare_waf_rule__sequence
+msgid "Sequence"
+msgstr ""
+
+#. module: cloudflare
+#: model:ir.model.fields,field_description:cloudflare.field_cloudflare_tunnel_route__service_url
+msgid "Service URL"
+msgstr ""
+
+#. module: cloudflare
+#: model:ir.model.fields,help:cloudflare.field_cloudflare_tunnel__catch_all_service
+msgid ""
+"Service that answers every hostname no other rule matches; always the last "
+"rule of a push. The default is this Odoo (port 8069). An http(s) URL or "
+"http_status:<code> (for example http_status:404). Note: in production with "
+"an nginx buffering front end, point this to the reverse proxy (e.g. port "
+"8085) to prevent slow clients from truncating large downloads."
+msgstr ""
+
+#. module: cloudflare
+#: model:ir.model.fields,help:cloudflare.field_cloudflare_dns_record__cf_record_id
+msgid ""
+"Set by a push when it creates or adopts the record. To take over a record "
+"that already exists with other content, paste its id here: the next plan "
+"then shows the update."
+msgstr ""
+
+#. module: cloudflare
+#: model:ir.model.fields,help:cloudflare.field_cloudflare_tunnel__routes_provisioned
+msgid ""
+"Set once this tunnel's ingress configuration has been pushed to Cloudflare. "
+"Cleared value means the next daemon start will push it (and retry on every "
+"later start until it succeeds)."
+msgstr ""
+
+#. module: cloudflare
+#: model_terms:ir.ui.view,arch_db:cloudflare.res_config_settings_view_form_inherit_cloudflare
+msgid ""
+"Set the API Token, Zone ID, and Account ID specifically for this website. "
+"(Overrides fallback .env vars)"
+msgstr ""
+
+#. module: cloudflare
+#: model_terms:ir.ui.view,arch_db:cloudflare.res_config_settings_view_form_inherit_cloudflare
+msgid "Shared zone only: hams.com, www.hams.com"
+msgstr ""
+
+#. module: cloudflare
+#: model_terms:ir.ui.view,arch_db:cloudflare.view_cf_dns_push_wizard_form
+msgid "Show plan"
+msgstr ""
+
+#. module: cloudflare
+#: model_terms:ir.ui.view,arch_db:cloudflare.view_cf_cache_rule_form
+#: model_terms:ir.ui.view,arch_db:cloudflare.view_cf_rate_limit_form
+#: model_terms:ir.ui.view,arch_db:cloudflare.view_cf_zero_trust_policy_form
+#: model_terms:ir.ui.view,arch_db:cloudflare.view_cf_zone_settings_form
+msgid "Show plan (changes nothing)"
+msgstr ""
+
+#. module: cloudflare
+#: model:ir.model.fields.selection,name:cloudflare.selection__cloudflare_waf_rule__action__skip
+msgid "Skip / Allow"
+msgstr ""
+
+#. module: cloudflare
+#. odoo-python
+#: code:addons/cloudflare/models/tunnel.py:0
+msgid "Some tunnels could not be deleted"
+msgstr ""
+
+#. module: cloudflare
+#: model:ir.model.fields,field_description:cloudflare.field_cloudflare_dns_push_wizard__state
+#: model:ir.model.fields,field_description:cloudflare.field_cloudflare_hostname_pending_delete__state
+#: model:ir.model.fields,field_description:cloudflare.field_cloudflare_purge_queue__state
+msgid "State"
+msgstr ""
+
+#. module: cloudflare
+#: model:ir.model.fields,field_description:cloudflare.field_cloudflare_ip_ban__state
+#: model:ir.model.fields,field_description:cloudflare.field_cloudflare_tunnel__status
+msgid "Status"
+msgstr ""
+
+#. module: cloudflare
+#: model_terms:ir.ui.view,arch_db:cloudflare.view_cloudflare_hostname_pending_delete_form
+#: model_terms:ir.ui.view,arch_db:cloudflare.view_cloudflare_hostname_pending_delete_list
+msgid ""
+"Stop retrying this hostname automatically? The record stays visible so you "
+"can retry it by hand later."
+msgstr ""
+
+#. module: cloudflare
+#. odoo-python
+#: code:addons/cloudflare/models/cloudflare_features.py:0
+#: code:addons/cloudflare/models/purge_wizard.py:0
+#: code:addons/cloudflare/models/rate_limit_push.py:0
+#: code:addons/cloudflare/models/res_config_settings.py:0
+#: code:addons/cloudflare/models/tunnel.py:0
+#: code:addons/cloudflare/models/zero_trust_push.py:0
+#: code:addons/cloudflare/models/zone_settings_wizard.py:0
+msgid "Success"
+msgstr ""
+
+#. module: cloudflare
+#. odoo-python
+#: code:addons/cloudflare/models/tunnel.py:0
+msgid "Successfully pushed configuration to Cloudflare."
+msgstr ""
+
+#. module: cloudflare
+#. odoo-python
+#: code:addons/cloudflare/models/tunnel.py:0
+msgid ""
+"Successfully pushed configuration to Cloudflare. Warning: tunnel %(tunnels)s"
+" catch-all points directly to port 8069; consider an nginx buffering front "
+"end (e.g. port 8085) to prevent truncated downloads."
+msgstr ""
+
+#. module: cloudflare
+#: model_terms:ir.ui.view,arch_db:cloudflare.view_cloudflare_tunnel_list
+msgid "Sync Tunnels"
+msgstr ""
+
+#. module: cloudflare
+#: model:ir.model.fields.selection,name:cloudflare.selection__cloudflare_dns_record__type__txt
+msgid "TXT"
+msgstr ""
+
+#. module: cloudflare
+#. odoo-python
+#: code:addons/cloudflare/models/dns_record.py:0
+msgid "TXT content must be 1 to 2048 characters."
+msgstr ""
+
+#. module: cloudflare
+#: model:ir.model.fields,field_description:cloudflare.field_cloudflare_ip_ban__ip_address
+msgid "Target IP Address"
+msgstr ""
+
+#. module: cloudflare
+#: model:ir.model.fields,field_description:cloudflare.field_cloudflare_purge_queue__target_item
+msgid "Target Payload"
+msgstr ""
+
+#. module: cloudflare
+#: model:ir.model.fields,help:cloudflare.field_cloudflare_zone_settings_wizard__development_mode
+msgid "Temporarily bypass Cloudflare cache..."
+msgstr ""
+
+#. module: cloudflare
+#: model:ir.model.fields,help:cloudflare.field_res_config_settings__cloudflare_account_id
+#: model:ir.model.fields,help:cloudflare.field_website__cloudflare_account_id
+msgid "The Account ID associated with your Cloudflare account."
+msgstr ""
+
+#. module: cloudflare
+#. odoo-python
+#: code:addons/cloudflare/models/website.py:0
+msgid ""
+"The Cloudflare secrets are served from the secret store on this host "
+"(hams_module_secrets_from_store). Put the new value in the store, name "
+"%(name)s."
+msgstr ""
+
+#. module: cloudflare
+#. odoo-python
+#: code:addons/cloudflare/models/purge_wizard.py:0
+msgid ""
+"The Cloudflare zone of this website no longer exists or has moved, so "
+"nothing can be purged. Set the Zone ID in Settings > Cloudflare to the zone "
+"that serves the website."
+msgstr ""
+
+#. module: cloudflare
+#. odoo-python
+#: code:addons/cloudflare/models/dns_record.py:0
+msgid "The DNS push was refused: %s"
+msgstr ""
+
+#. module: cloudflare
+#: model:ir.model.constraint,message:cloudflare.constraint_cloudflare_ip_ban_ip_not_empty
+msgid "The IP address cannot be empty."
+msgstr ""
+
+#. module: cloudflare
+#: model:ir.model.constraint,message:cloudflare.constraint_cloudflare_config_backup_json_not_empty
+msgid "The JSON payload cannot be empty."
+msgstr ""
+
+#. module: cloudflare
+#: model:ir.model.fields,help:cloudflare.field_res_config_settings__cloudflare_zone_id
+#: model:ir.model.fields,help:cloudflare.field_website__cloudflare_zone_id
+msgid "The Zone ID of your domain on Cloudflare."
+msgstr ""
+
+#. module: cloudflare
+#: model:ir.model.constraint,message:cloudflare.constraint_cloudflare_config_backup_name_not_empty
+msgid "The backup name cannot be empty."
+msgstr ""
+
+#. module: cloudflare
+#: model:ir.model.constraint,message:cloudflare.constraint_cloudflare_waf_rule_expr_not_empty
+msgid "The expression cannot be empty."
+msgstr ""
+
+#. module: cloudflare
+#: model:ir.model.fields,help:cloudflare.field_cloudflare_dns_record__name
+msgid "The full name, lower case, no trailing dot (callbook.hams.com)."
+msgstr ""
+
+#. module: cloudflare
+#: model_terms:ir.ui.view,arch_db:cloudflare.view_cloudflare_hostname_pending_delete_form
+msgid ""
+"The local routing domain has already been deleted. This record exists\n"
+"                        only so the custom hostname left behind on Cloudflare's zone can be\n"
+"                        retried; no API token is stored here."
+msgstr ""
+
+#. module: cloudflare
+#. odoo-python
+#: code:addons/cloudflare/models/tunnel_route.py:0
+msgid "The path %(path)r is not a valid regular expression: %(error)s"
+msgstr ""
+
+#. module: cloudflare
+#. odoo-python
+#: code:addons/cloudflare/models/dns_record.py:0
+msgid ""
+"The records or Cloudflare changed since the plan was made. Nothing was "
+"applied: plan again."
+msgstr ""
+
+#. module: cloudflare
+#: model:ir.model.constraint,message:cloudflare.constraint_cloudflare_waf_rule_name_not_empty
+msgid "The rule name cannot be empty."
+msgstr ""
+
+#. module: cloudflare
+#. odoo-python
+#: code:addons/cloudflare/models/tunnel_route.py:0
+msgid ""
+"The service %(service)r must be a URL such as http://odoo:8070 or "
+"tcp://odoo:22, or http_status:404."
+msgstr ""
+
+#. module: cloudflare
+#. odoo-python
+#: code:addons/cloudflare/models/hostname_pending_delete.py:0
+msgid "The website this hostname belonged to no longer exists."
+msgstr ""
+
+#. module: cloudflare
+#: model:ir.model.fields,help:cloudflare.field_cloudflare_hostname_pending_delete__website_id
+msgid ""
+"The website whose Cloudflare credentials and zone this hostname belongs to. "
+"A pointer only -- no token is stored on this record."
+msgstr ""
+
+#. module: cloudflare
+#: model:ir.model.fields,help:cloudflare.field_cloudflare_dns_record__website_id
+msgid ""
+"The website whose Cloudflare credentials push this row. Empty: the first "
+"website that has an API token."
+msgstr ""
+
+#. module: cloudflare
+#: model:ir.model.constraint,message:cloudflare.constraint_cloudflare_tunnel_one_tunnel_per_website
+msgid "This tunnel is already recorded for this website."
+msgstr ""
+
+#. module: cloudflare
+#: model_terms:ir.ui.view,arch_db:cloudflare.view_cloudflare_tunnel_form
+msgid "This will push the local routing table to Cloudflare. Continue?"
+msgstr ""
+
+#. module: cloudflare
+#. odoo-javascript
+#: code:addons/cloudflare/static/src/components/analytics/analytics.xml:0
+msgid "Threats Blocked"
+msgstr ""
+
+#. module: cloudflare
+#: model:ir.model.fields,help:cloudflare.field_cloudflare_zone_settings_wizard__browser_cache_ttl
+msgid "Time in seconds. 0 means respect existing headers."
+msgstr ""
+
+#. module: cloudflare
+#. odoo-javascript
+#: code:addons/cloudflare/static/src/components/analytics/analytics.xml:0
+msgid "Total Requests"
+msgstr ""
+
+#. module: cloudflare
+#: model:ir.model.fields,field_description:cloudflare.field_cloudflare_ip_ban__notes
+msgid "Trigger Reason"
+msgstr ""
+
+#. module: cloudflare
+#: model:ir.model.fields,field_description:cloudflare.field_res_config_settings__cloudflare_trust_non_tunnel_peers
+msgid "Trust Cloudflare's Published IP Ranges"
+msgstr ""
+
+#. module: cloudflare
+#: model:ir.model.fields,field_description:cloudflare.field_cloudflare_tunnel_route__tunnel_id
+msgid "Tunnel"
+msgstr ""
+
+#. module: cloudflare
+#. odoo-python
+#: code:addons/cloudflare/models/tunnel.py:0
+msgid ""
+"Tunnel %(tunnel)s: several routes share the sequence %(sequences)s, so their"
+" order in the ingress list is not defined. Give every route (including the "
+"global routes) its own sequence."
+msgstr ""
+
+#. module: cloudflare
+#. odoo-python
+#: code:addons/cloudflare/models/tunnel.py:0
+msgid "Tunnel %(tunnel)s: the ingress list was not pushed: %(problems)s"
+msgstr ""
+
+#. module: cloudflare
+#: model_terms:ir.ui.view,arch_db:cloudflare.view_cloudflare_tunnel_form
+msgid "Tunnel Configuration"
+msgstr ""
+
+#. module: cloudflare
+#: model:ir.model.fields,field_description:cloudflare.field_cloudflare_tunnel__cf_tunnel_id
+msgid "Tunnel ID"
+msgstr ""
+
+#. module: cloudflare
+#: model:ir.model.fields,field_description:cloudflare.field_cloudflare_tunnel__name
+msgid "Tunnel Name"
+msgstr ""
+
+#. module: cloudflare
+#: model_terms:ir.ui.view,arch_db:cloudflare.view_cloudflare_tunnel_wizard_form
+msgid "Tunnel Setup"
+msgstr ""
+
+#. module: cloudflare
+#: model:ir.ui.menu,name:cloudflare.menu_cf_tunnels
+#: model_terms:ir.ui.view,arch_db:cloudflare.view_cloudflare_tunnel_list
+msgid "Tunnels"
+msgstr ""
+
+#. module: cloudflare
+#. odoo-python
+#: code:addons/cloudflare/models/tunnel.py:0
+msgid "Tunnels sync queued successfully."
+msgstr ""
+
+#. module: cloudflare
+#: model:ir.model.fields,field_description:cloudflare.field_website__cloudflare_turnstile_secret
+msgid "Turnstile Secret"
+msgstr ""
+
+#. module: cloudflare
+#: model:ir.model.fields,field_description:cloudflare.field_cloudflare_dns_record__type
+msgid "Type"
+msgstr ""
+
+#. module: cloudflare
+#: model:ir.model.fields.selection,name:cloudflare.selection__cloudflare_purge_queue__purge_type__url
+msgid "URL"
+msgstr ""
+
+#. module: cloudflare
+#: model:ir.model.fields.selection,name:cloudflare.selection__cloudflare_zone_settings_wizard__security_level__under_attack
+msgid "Under Attack"
+msgstr ""
+
+#. module: cloudflare
+#. odoo-python
+#: code:addons/cloudflare/models/hostname_pending_delete.py:0
+msgid "Unknown domain"
+msgstr ""
+
+#. module: cloudflare
+#: model_terms:ir.ui.view,arch_db:cloudflare.view_cloudflare_waf_rule_form
+msgid "WAF Rule"
+msgstr ""
+
+#. module: cloudflare
+#: model:ir.actions.act_window,name:cloudflare.action_cf_waf_rule
+#: model:ir.ui.menu,name:cloudflare.menu_cf_waf_rules
+#: model_terms:ir.ui.view,arch_db:cloudflare.view_cloudflare_waf_rule_list
+msgid "WAF Rulesets"
+msgstr ""
+
+#. module: cloudflare
+#: model:ir.model,name:cloudflare.model_website
+#: model:ir.model.fields,field_description:cloudflare.field_cloudflare_cache_rule__website_id
+#: model:ir.model.fields,field_description:cloudflare.field_cloudflare_config_backup__website_id
+#: model:ir.model.fields,field_description:cloudflare.field_cloudflare_dns_record__website_id
+#: model:ir.model.fields,field_description:cloudflare.field_cloudflare_hostname_pending_delete__website_id
+#: model:ir.model.fields,field_description:cloudflare.field_cloudflare_ip_ban__website_id
+#: model:ir.model.fields,field_description:cloudflare.field_cloudflare_purge_queue__website_id
+#: model:ir.model.fields,field_description:cloudflare.field_cloudflare_purge_wizard__website_id
+#: model:ir.model.fields,field_description:cloudflare.field_cloudflare_rate_limit__website_id
+#: model:ir.model.fields,field_description:cloudflare.field_cloudflare_tunnel__website_id
+#: model:ir.model.fields,field_description:cloudflare.field_cloudflare_waf_rule__website_id
+#: model:ir.model.fields,field_description:cloudflare.field_cloudflare_zero_trust_policy__website_id
+#: model:ir.model.fields,field_description:cloudflare.field_cloudflare_zone_settings__website_id
+#: model:ir.model.fields,field_description:cloudflare.field_cloudflare_zone_settings_wizard__website_id
+msgid "Website"
+msgstr ""
+
+#. module: cloudflare
+#. odoo-python
+#: code:addons/cloudflare/models/website.py:0
+msgid ""
+"Website %(site)s holds a different %(field)s than the secret store; the "
+"store is host-wide. Nothing was cleared."
+msgstr ""
+
+#. module: cloudflare
+#: model:ir.model,name:cloudflare.model_website_menu
+msgid "Website Menu"
+msgstr ""
+
+#. module: cloudflare
+#: model:ir.model.fields,help:cloudflare.field_cloudflare_ip_ban__expires_at
+msgid ""
+"When set, the expiry cron lifts the ban at this time. Empty means permanent "
+"until an admin lifts it."
+msgstr ""
+
+#. module: cloudflare
+#: model:ir.model.fields,help:cloudflare.field_cloudflare_zone_settings_wizard__hsts_include_subdomains
+msgid "Whether to include subdomains in the HSTS header."
+msgstr ""
+
+#. module: cloudflare
+#: model:ir.model.fields,help:cloudflare.field_cloudflare_zone_settings_wizard__hsts_nosniff
+msgid "Whether to include the X-Content-Type-Options: nosniff header."
+msgstr ""
+
+#. module: cloudflare
+#: model:ir.model.fields,help:cloudflare.field_cloudflare_dns_record__comment
+msgid ""
+"Why this record exists, for anything not obvious from its name (an ACME "
+"challenge CNAME, a DNS-only record and the reason). Sent to Cloudflare as "
+"the record's comment, which the dashboard shows. Empty means Odoo says "
+"nothing: a comment someone set at Cloudflare is left alone."
+msgstr ""
+
+#. module: cloudflare
+#: model:ir.model.fields,field_description:cloudflare.field_cloudflare_tenant_key__wrapped_key
+msgid "Wrapped Per-Company Key"
+msgstr ""
+
+#. module: cloudflare
+#: model_terms:ir.ui.view,arch_db:cloudflare.view_cf_zero_trust_policy_form
+msgid "Write these Zero Trust policies to the live Cloudflare account?"
+msgstr ""
+
+#. module: cloudflare
+#: model_terms:ir.ui.view,arch_db:cloudflare.view_cf_rate_limit_form
+msgid "Write these rate limits to the live Cloudflare zone?"
+msgstr ""
+
+#. module: cloudflare
+#: model_terms:ir.ui.view,arch_db:cloudflare.view_cf_zone_settings_form
+msgid "Write these settings to the live Cloudflare zone?"
+msgstr ""
+
+#. module: cloudflare
+#. odoo-python
+#: code:addons/cloudflare/models/tunnel.py:0
+msgid "You are not authorized to manage Cloudflare Tunnels."
+msgstr ""
+
+#. module: cloudflare
+#. odoo-python
+#: code:addons/cloudflare/models/hostname_pending_delete.py:0
+msgid "You are not authorized to manage pending Cloudflare hostname deletes."
+msgstr ""
+
+#. module: cloudflare
+#. odoo-python
+#: code:addons/cloudflare/models/config_manager.py:0
+#: code:addons/cloudflare/models/waf.py:0
+msgid "You are not authorized to manage the Cloudflare WAF."
+msgstr ""
+
+#. module: cloudflare
+#. odoo-python
+#: code:addons/cloudflare/models/domain.py:0
+msgid "You are not authorized to sync Cloudflare SSL status."
+msgstr ""
+
+#. module: cloudflare
+#. odoo-python
+#: code:addons/cloudflare/models/res_config_settings.py:0
+msgid ""
+"You must provide both the Cloudflare API Token and Account ID to create a "
+"tunnel."
+msgstr ""
+
+#. module: cloudflare
+#: model:ir.actions.act_window,name:cloudflare.action_cf_zero_trust_policy
+#: model:ir.ui.menu,name:cloudflare.menu_cf_zero_trust_policy
+msgid "Zero Trust Policies"
+msgstr ""
+
+#. module: cloudflare
+#. odoo-python
+#: code:addons/cloudflare/models/zero_trust_push.py:0
+msgid "Zero Trust plan"
+msgstr ""
+
+#. module: cloudflare
+#. odoo-python
+#: code:addons/cloudflare/models/zero_trust_push.py:0
+msgid "Zero Trust plan refused"
+msgstr ""
+
+#. module: cloudflare
+#: model:ir.actions.act_window,name:cloudflare.action_cf_zone_settings_wizard
+#: model:ir.ui.menu,name:cloudflare.menu_cf_zone_settings
+#: model_terms:ir.ui.view,arch_db:cloudflare.view_cloudflare_zone_settings_wizard_form
+msgid "Zone Settings"
+msgstr ""
+
+#. module: cloudflare
+#: model:ir.actions.act_window,name:cloudflare.action_cf_zone_settings
+#: model:ir.ui.menu,name:cloudflare.menu_cf_zone_settings_adv
+msgid "Zone Settings (Advanced)"
+msgstr ""
+
+#. module: cloudflare
+#. odoo-python
+#: code:addons/cloudflare/models/cloudflare_features.py:0
+msgid "Zone settings plan"
+msgstr ""
+
+#. module: cloudflare
+#. odoo-python
+#: code:addons/cloudflare/models/cloudflare_features.py:0
+msgid "Zone settings plan refused"
+msgstr ""
+
+#. module: cloudflare
+#. odoo-python
+#: code:addons/cloudflare/models/zone_settings_wizard.py:0
+msgid "Zone settings updated successfully."
+msgstr ""
+
+#. module: cloudflare
+#: model_terms:ir.ui.view,arch_db:cloudflare.view_cloudflare_waf_rule_form
+msgid "e.g. Block Legacy XML-RPC"
+msgstr ""
+
+#. module: cloudflare
+#: model_terms:ir.ui.view,arch_db:cloudflare.view_cloudflare_tunnel_form
+#: model_terms:ir.ui.view,arch_db:cloudflare.view_cloudflare_tunnel_route_list
+msgid "e.g. ^/adif$"
+msgstr ""
+
+#. module: cloudflare
+#: model_terms:ir.ui.view,arch_db:cloudflare.view_cloudflare_tunnel_form
+#: model_terms:ir.ui.view,arch_db:cloudflare.view_cloudflare_tunnel_route_list
+msgid "e.g. api.hams.com"
+msgstr ""
+
+#. module: cloudflare
+#: model:ir.model.fields,help:cloudflare.field_cloudflare_tunnel_route__hostname
+msgid "e.g. api.hams.com (leave empty to match all)"
+msgstr ""
+
+#. module: cloudflare
+#: model_terms:ir.ui.view,arch_db:cloudflare.view_cloudflare_tunnel_form
+#: model_terms:ir.ui.view,arch_db:cloudflare.view_cloudflare_tunnel_route_list
+msgid "e.g. http://localhost:8070"
+msgstr ""
+
+#. module: cloudflare
+#: model:ir.model.fields,help:cloudflare.field_cloudflare_tunnel_route__service_url
+msgid "e.g. http://localhost:8070, tcp://localhost:22, or http_status:404"
+msgstr ""
+
+#. module: cloudflare
+#: model_terms:ir.ui.view,arch_db:cloudflare.view_cloudflare_tunnel_form
+msgid "http://localhost:8069"
+msgstr ""
+
+#. module: cloudflare
+#: model_terms:ir.ui.view,arch_db:cloudflare.view_cloudflare_purge_wizard_form
+msgid "https://example.com/page\\nhttps://example.com/image.png"
+msgstr ""

@@ -1,0 +1,228 @@
+# Translation of Odoo Server.
+# This file contains the translation of the following modules:
+# 	* distributed_redis_cache
+#
+msgid ""
+msgstr ""
+"Project-Id-Version: Odoo Server 19.0-20261208\n"
+"Report-Msgid-Bugs-To: \n"
+"POT-Creation-Date: 2026-12-09 12:51+0000\n"
+"PO-Revision-Date: 2026-12-09 12:51+0000\n"
+"Last-Translator: \n"
+"Language-Team: \n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: \n"
+"Plural-Forms: \n"
+
+#. module: distributed_redis_cache
+#: model:ir.module.category,description:distributed_redis_cache.module_category_distributed_redis_cache
+msgid "Access rights for the Distributed Redis Cache."
+msgstr ""
+
+#. module: distributed_redis_cache
+#: model:res.groups.privilege,name:distributed_redis_cache.privilege_distributed_redis_cache
+msgid "Cache Management"
+msgstr ""
+
+#. module: distributed_redis_cache
+#: model:res.groups,name:distributed_redis_cache.group_distributed_cache_manager
+msgid "Cache Manager"
+msgstr ""
+
+#. module: distributed_redis_cache
+#. odoo-python
+#: code:addons/distributed_redis_cache/models/distributed_cache_config.py:0
+msgid "Cache invalidated for model %s"
+msgstr ""
+
+#. module: distributed_redis_cache
+#. odoo-python
+#: code:addons/distributed_redis_cache/tests/test_distributed_cache.py:0
+msgid "Cache invalidated successfully"
+msgstr ""
+
+#. module: distributed_redis_cache
+#: model_terms:ir.ui.view,arch_db:distributed_redis_cache.view_distributed_cache_config_form
+msgid "Cancel"
+msgstr ""
+
+#. module: distributed_redis_cache
+#: model_terms:ir.ui.view,arch_db:distributed_redis_cache.view_distributed_cache_config_form
+msgid "Check Redis Status"
+msgstr ""
+
+#. module: distributed_redis_cache
+#: model:ir.model,name:distributed_redis_cache.model_res_config_settings
+msgid "Config Settings"
+msgstr ""
+
+#. module: distributed_redis_cache
+#: model:ir.model.fields,field_description:distributed_redis_cache.field_distributed_cache_config__create_uid
+msgid "Created by"
+msgstr ""
+
+#. module: distributed_redis_cache
+#: model:ir.model.fields,field_description:distributed_redis_cache.field_distributed_cache_config__create_date
+msgid "Created on"
+msgstr ""
+
+#. module: distributed_redis_cache
+#: model:ir.model.fields,field_description:distributed_redis_cache.field_distributed_cache_config__display_name
+#: model:ir.model.fields,field_description:distributed_redis_cache.field_ir_cron__display_name
+#: model:ir.model.fields,field_description:distributed_redis_cache.field_ir_http__display_name
+#: model:ir.model.fields,field_description:distributed_redis_cache.field_res_config_settings__display_name
+msgid "Display Name"
+msgstr ""
+
+#. module: distributed_redis_cache
+#: model:ir.ui.menu,name:distributed_redis_cache.menu_distributed_cache_root
+msgid "Distributed Cache"
+msgstr ""
+
+#. module: distributed_redis_cache
+#: model:ir.model,name:distributed_redis_cache.model_distributed_cache_config
+msgid "Distributed Cache Configuration"
+msgstr ""
+
+#. module: distributed_redis_cache
+#: model:ir.actions.act_window,name:distributed_redis_cache.action_distributed_cache_config
+#: model_terms:ir.ui.view,arch_db:distributed_redis_cache.view_distributed_cache_config_form
+msgid "Distributed Cache Manager"
+msgstr ""
+
+#. module: distributed_redis_cache
+#: model:ir.module.category,name:distributed_redis_cache.module_category_distributed_redis_cache
+#: model_terms:ir.ui.view,arch_db:distributed_redis_cache.res_config_settings_view_form
+msgid "Distributed Redis Cache"
+msgstr ""
+
+#. module: distributed_redis_cache
+#: model:ir.model,name:distributed_redis_cache.model_ir_http
+msgid "HTTP Routing"
+msgstr ""
+
+#. module: distributed_redis_cache
+#: model:ir.model.fields,field_description:distributed_redis_cache.field_distributed_cache_config__id
+#: model:ir.model.fields,field_description:distributed_redis_cache.field_ir_cron__id
+#: model:ir.model.fields,field_description:distributed_redis_cache.field_ir_http__id
+#: model:ir.model.fields,field_description:distributed_redis_cache.field_res_config_settings__id
+msgid "ID"
+msgstr ""
+
+#. module: distributed_redis_cache
+#: model_terms:ir.ui.view,arch_db:distributed_redis_cache.view_distributed_cache_config_form
+msgid "Invalidate Model Cache"
+msgstr ""
+
+#. module: distributed_redis_cache
+#: model:ir.model.fields,field_description:distributed_redis_cache.field_distributed_cache_config__write_uid
+msgid "Last Updated by"
+msgstr ""
+
+#. module: distributed_redis_cache
+#: model:ir.model.fields,field_description:distributed_redis_cache.field_distributed_cache_config__write_date
+msgid "Last Updated on"
+msgstr ""
+
+#. module: distributed_redis_cache
+#: model:ir.model.fields,field_description:distributed_redis_cache.field_distributed_cache_config__model_id
+msgid "Model to Invalidate"
+msgstr ""
+
+#. module: distributed_redis_cache
+#: model:ir.model.fields,field_description:distributed_redis_cache.field_distributed_cache_config__name
+msgid "Name"
+msgstr ""
+
+#. module: distributed_redis_cache
+#: model_terms:ir.ui.view,arch_db:distributed_redis_cache.res_config_settings_view_form
+msgid "Redis Configuration"
+msgstr ""
+
+#. module: distributed_redis_cache
+#: model:ir.model.fields,field_description:distributed_redis_cache.field_res_config_settings__redis_host
+#: model_terms:ir.ui.view,arch_db:distributed_redis_cache.res_config_settings_view_form
+msgid "Redis Host"
+msgstr ""
+
+#. module: distributed_redis_cache
+#: model:ir.model.fields,field_description:distributed_redis_cache.field_res_config_settings__redis_password
+#: model_terms:ir.ui.view,arch_db:distributed_redis_cache.res_config_settings_view_form
+msgid "Redis Password"
+msgstr ""
+
+#. module: distributed_redis_cache
+#: model:ir.model.fields,field_description:distributed_redis_cache.field_res_config_settings__redis_port
+#: model_terms:ir.ui.view,arch_db:distributed_redis_cache.res_config_settings_view_form
+msgid "Redis Port"
+msgstr ""
+
+#. module: distributed_redis_cache
+#. odoo-python
+#: code:addons/distributed_redis_cache/models/distributed_cache_config.py:0
+msgid "Redis Status"
+msgstr ""
+
+#. module: distributed_redis_cache
+#. odoo-python
+#: code:addons/distributed_redis_cache/models/distributed_cache_config.py:0
+msgid "Redis connection failed: %s"
+msgstr ""
+
+#. module: distributed_redis_cache
+#. odoo-python
+#: code:addons/distributed_redis_cache/models/distributed_cache_config.py:0
+msgid "Redis connection is healthy."
+msgstr ""
+
+#. module: distributed_redis_cache
+#. odoo-python
+#: code:addons/distributed_redis_cache/models/distributed_cache_config.py:0
+msgid ""
+"Redis connection is not configured or unavailable. Local fallback cache is "
+"active."
+msgstr ""
+
+#. module: distributed_redis_cache
+#. odoo-python
+#: code:addons/distributed_redis_cache/tests/test_distributed_cache.py:0
+msgid "Redis is connected"
+msgstr ""
+
+#. module: distributed_redis_cache
+#: model:ir.model,name:distributed_redis_cache.model_ir_cron
+msgid "Scheduled Actions"
+msgstr ""
+
+#. module: distributed_redis_cache
+#: model:ir.model.fields,help:distributed_redis_cache.field_distributed_cache_config__model_id
+msgid "Select a model to flush its specific cache."
+msgstr ""
+
+#. module: distributed_redis_cache
+#: model:res.groups,name:distributed_redis_cache.group_cache_manager_service
+msgid "Service Account: Redis Cache Manager"
+msgstr ""
+
+#. module: distributed_redis_cache
+#. odoo-python
+#: code:addons/distributed_redis_cache/models/distributed_cache_config.py:0
+#: code:addons/distributed_redis_cache/tests/test_distributed_cache.py:0
+msgid "Success"
+msgstr ""
+
+#. module: distributed_redis_cache
+#: model_terms:ir.ui.view,arch_db:distributed_redis_cache.res_config_settings_view_form
+msgid "The hostname or IP of your Redis server."
+msgstr ""
+
+#. module: distributed_redis_cache
+#: model_terms:ir.ui.view,arch_db:distributed_redis_cache.res_config_settings_view_form
+msgid "The password for your Redis server."
+msgstr ""
+
+#. module: distributed_redis_cache
+#: model_terms:ir.ui.view,arch_db:distributed_redis_cache.res_config_settings_view_form
+msgid "The port your Redis server is listening on."
+msgstr ""

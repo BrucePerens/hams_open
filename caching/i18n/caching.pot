@@ -1,0 +1,170 @@
+# Translation of Odoo Server.
+# This file contains the translation of the following modules:
+# 	* caching
+#
+msgid ""
+msgstr ""
+"Project-Id-Version: Odoo Server 19.0-20261208\n"
+"Report-Msgid-Bugs-To: \n"
+"POT-Creation-Date: 2026-12-09 12:51+0000\n"
+"PO-Revision-Date: 2026-12-09 12:51+0000\n"
+"Last-Translator: \n"
+"Language-Team: \n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: \n"
+"Plural-Forms: \n"
+
+#. module: caching
+#: model_terms:ir.ui.view,arch_db:caching.res_config_settings_view_form
+msgid "<span>Current Version: </span>"
+msgstr ""
+
+#. module: caching
+#: model_terms:ir.ui.view,arch_db:caching.res_config_settings_view_form
+msgid "<span>MB</span>"
+msgstr ""
+
+#. module: caching
+#: model:ir.model.fields,field_description:caching.field_res_config_settings__caching_invalidation_version
+#: model:ir.model.fields,field_description:caching.field_website__caching_invalidation_version
+msgid "Cache Invalidation Version"
+msgstr ""
+
+#. module: caching
+#: model:res.groups.privilege,name:caching.privilege_caching_service
+msgid "Caching Service"
+msgstr ""
+
+#. module: caching
+#: model:res.groups,name:caching.group_caching_service
+msgid "Caching Service Account Group"
+msgstr ""
+
+#. module: caching
+#: model_terms:ir.ui.view,arch_db:caching.res_config_settings_view_form
+msgid "Caching Service Worker"
+msgstr ""
+
+#. module: caching
+#: model:ir.model,name:caching.model_caching_mixin
+msgid "Caching Utilities"
+msgstr ""
+
+#. module: caching
+#: model:ir.model,name:caching.model_res_config_settings
+msgid "Config Settings"
+msgstr ""
+
+#. module: caching
+#: model_terms:ir.ui.view,arch_db:caching.res_config_settings_view_form
+msgid "Configure the browser storage limit (in MB) for the service worker."
+msgstr ""
+
+#. module: caching
+#: model:ir.model.fields,field_description:caching.field_caching_mixin__display_name
+#: model:ir.model.fields,field_description:caching.field_res_config_settings__display_name
+#: model:ir.model.fields,field_description:caching.field_website__display_name
+msgid "Display Name"
+msgstr ""
+
+#. module: caching
+#: model_terms:ir.ui.view,arch_db:caching.res_config_settings_view_form
+msgid "Force Cache Invalidation"
+msgstr ""
+
+#. module: caching
+#: model:ir.model.fields,field_description:caching.field_caching_mixin__id
+#: model:ir.model.fields,field_description:caching.field_res_config_settings__id
+#: model:ir.model.fields,field_description:caching.field_website__id
+msgid "ID"
+msgstr ""
+
+#. module: caching
+#: model:ir.model.fields,help:caching.field_res_config_settings__caching_invalidation_version
+#: model:ir.model.fields,help:caching.field_website__caching_invalidation_version
+msgid ""
+"Increment this value to force users' browsers to immediately wipe their "
+"cache."
+msgstr ""
+
+#. module: caching
+#: model_terms:ir.ui.view,arch_db:caching.res_config_settings_view_form
+msgid "Invalidate Cache Now"
+msgstr ""
+
+#. module: caching
+#: model_terms:ir.ui.view,arch_db:caching.res_config_settings_view_form
+msgid "Manually invalidate the service worker cache for all clients."
+msgstr ""
+
+#. module: caching
+#: model:ir.model.fields,help:caching.field_res_config_settings__caching_safe_quota_mb
+#: model:ir.model.fields,help:caching.field_website__caching_safe_quota_mb
+msgid ""
+"Maximum total size in MB of cached files. If total files exceed this, the "
+"max single file size cached will be lowered dynamically."
+msgstr ""
+
+#. module: caching
+#: model:ir.model.fields,field_description:caching.field_caching_mixin__name
+msgid "Name"
+msgstr ""
+
+#. module: caching
+#: model:ir.model.fields,field_description:caching.field_res_config_settings__caching_pwa_background_color
+#: model:ir.model.fields,field_description:caching.field_website__caching_pwa_background_color
+#: model_terms:ir.ui.view,arch_db:caching.res_config_settings_view_form
+msgid "PWA Background Color"
+msgstr ""
+
+#. module: caching
+#: model:ir.model.fields,field_description:caching.field_res_config_settings__caching_pwa_theme_color
+#: model:ir.model.fields,field_description:caching.field_website__caching_pwa_theme_color
+#: model_terms:ir.ui.view,arch_db:caching.res_config_settings_view_form
+msgid "PWA Theme Color"
+msgstr ""
+
+#. module: caching
+#: model_terms:ir.ui.view,arch_db:caching.pwa_offline_template
+msgid "Please check your internet connection and try again."
+msgstr ""
+
+#. module: caching
+#: model_terms:ir.ui.view,arch_db:caching.res_config_settings_view_form
+msgid "Safe Quota"
+msgstr ""
+
+#. module: caching
+#: model:ir.model.fields,field_description:caching.field_res_config_settings__caching_safe_quota_mb
+#: model:ir.model.fields,field_description:caching.field_website__caching_safe_quota_mb
+msgid "Safe Quota (MB)"
+msgstr ""
+
+#. module: caching
+#: model_terms:ir.ui.view,arch_db:caching.res_config_settings_view_form
+msgid "Set the background color for the PWA Manifest."
+msgstr ""
+
+#. module: caching
+#: model_terms:ir.ui.view,arch_db:caching.res_config_settings_view_form
+msgid "Set the theme color for the PWA Manifest."
+msgstr ""
+
+#. module: caching
+#: model:ir.model,name:caching.model_website
+msgid "Website"
+msgstr ""
+
+#. module: caching
+#: model_terms:ir.ui.view,arch_db:caching.pwa_offline_template
+msgid "You are offline"
+msgstr ""
+
+#. module: caching
+#: model_terms:ir.ui.view,arch_db:caching.pwa_offline_template
+msgid ""
+"hams.com cannot reach the network right now. Please check your internet "
+"connection and try again. Pages you opened recently may still be saved on "
+"your device."
+msgstr ""

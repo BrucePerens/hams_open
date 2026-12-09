@@ -1,0 +1,985 @@
+# Translation of Odoo Server.
+# This file contains the translation of the following modules:
+# 	* database_management
+#
+msgid ""
+msgstr ""
+"Project-Id-Version: Odoo Server 19.0-20261208\n"
+"Report-Msgid-Bugs-To: \n"
+"POT-Creation-Date: 2026-12-09 12:51+0000\n"
+"PO-Revision-Date: 2026-12-09 12:51+0000\n"
+"Last-Translator: \n"
+"Language-Team: \n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: \n"
+"Plural-Forms: \n"
+
+#. module: database_management
+#. odoo-python
+#: code:addons/database_management/models/pg_config.py:0
+msgid ""
+"%s contains characters that would break the generated YAML configuration "
+"(control characters, trailing whitespace, ': ' or ' #' sequences, or certain"
+" leading special characters). Please choose a different password."
+msgstr ""
+
+#. module: database_management
+#: model:ir.model,name:database_management.model_database_activity
+msgid "Active Database Sessions"
+msgstr ""
+
+#. module: database_management
+#: model:ir.model.fields,field_description:database_management.field_database_activity__query
+msgid "Active Query"
+msgstr ""
+
+#. module: database_management
+#: model:ir.ui.menu,name:database_management.menu_db_activity
+#: model_terms:ir.ui.view,arch_db:database_management.view_db_activity_list
+msgid "Active Sessions"
+msgstr ""
+
+#. module: database_management
+#: model:ir.actions.act_window,name:database_management.action_db_activity
+msgid "Active Sessions (Kill Switch)"
+msgstr ""
+
+#. module: database_management
+#: model_terms:ir.ui.view,arch_db:database_management.view_db_query_stat_list
+msgid "Analyze Query Performance"
+msgstr ""
+
+#. module: database_management
+#: model:ir.model.fields,field_description:database_management.field_database_replication_stat__application_name
+msgid "Application"
+msgstr ""
+
+#. module: database_management
+#: model_terms:ir.ui.view,arch_db:database_management.view_db_activity_list
+msgid "Are you sure you want to forcibly terminate these PostgreSQL backends?"
+msgstr ""
+
+#. module: database_management
+#: model:ir.model.fields,field_description:database_management.field_database_table_stat__cache_hit_percent
+msgid "Cache Hit %"
+msgstr ""
+
+#. module: database_management
+#: model_terms:ir.ui.view,arch_db:database_management.view_pg_optimize_wizard_form
+msgid "Calculate & Apply Optimizations"
+msgstr ""
+
+#. module: database_management
+#: model_terms:ir.ui.view,arch_db:database_management.view_pg_optimize_wizard_form
+msgid "Cancel"
+msgstr ""
+
+#. module: database_management
+#: model:ir.model.fields,field_description:database_management.field_database_pg_setting__category
+msgid "Category"
+msgstr ""
+
+#. module: database_management
+#: model:ir.model.fields,field_description:database_management.field_database_replication_stat__client_addr
+msgid "Client IP"
+msgstr ""
+
+#. module: database_management
+#: model_terms:ir.ui.view,arch_db:database_management.view_pg_explain_wizard_form
+#: model_terms:ir.ui.view,arch_db:database_management.view_pg_ha_wizard_form
+msgid "Close"
+msgstr ""
+
+#. module: database_management
+#: model:ir.model.fields,field_description:database_management.field_pg_ha_wizard__cluster_name
+msgid "Cluster Name"
+msgstr ""
+
+#. module: database_management
+#: model:ir.model.fields,help:database_management.field_pg_ha_wizard__etcd_hosts
+msgid "Comma-separated list of etcd hosts (e.g., 10.0.0.1:2379,10.0.0.2:2379)"
+msgstr ""
+
+#. module: database_management
+#: model:ir.ui.menu,name:database_management.menu_pg_config_root
+msgid "Configuration & Tuning"
+msgstr ""
+
+#. module: database_management
+#. odoo-python
+#: code:addons/database_management/models/pg_config.py:0
+msgid ""
+"Configuration written to postgresql.auto.conf. NOTE: Parameters like "
+"shared_buffers and max_connections require a full PostgreSQL service restart"
+" to take effect."
+msgstr ""
+
+#. module: database_management
+#: model_terms:ir.ui.view,arch_db:database_management.view_pg_ha_wizard_form
+msgid "Connection Pooler (PgBouncer)"
+msgstr ""
+
+#. module: database_management
+#: model:ir.model.fields,field_description:database_management.field_database_pg_setting__context
+msgid "Context"
+msgstr ""
+
+#. module: database_management
+#. odoo-python
+#: code:addons/database_management/models/db_stats.py:0
+msgid "Could not generate explain plan: %s"
+msgstr ""
+
+#. module: database_management
+#. odoo-python
+#: code:addons/database_management/models/db_stats.py:0
+msgid "Could not reset statistics: %s"
+msgstr ""
+
+#. module: database_management
+#: model:ir.model.fields,field_description:database_management.field_pg_explain_wizard__create_uid
+#: model:ir.model.fields,field_description:database_management.field_pg_ha_wizard__create_uid
+#: model:ir.model.fields,field_description:database_management.field_pg_optimize_wizard__create_uid
+msgid "Created by"
+msgstr ""
+
+#. module: database_management
+#: model:ir.model.fields,field_description:database_management.field_pg_explain_wizard__create_date
+#: model:ir.model.fields,field_description:database_management.field_pg_ha_wizard__create_date
+#: model:ir.model.fields,field_description:database_management.field_pg_optimize_wizard__create_date
+msgid "Created on"
+msgstr ""
+
+#. module: database_management
+#: model:ir.model.fields,field_description:database_management.field_database_pg_setting__setting
+msgid "Current Value"
+msgstr ""
+
+#. module: database_management
+#: model:ir.actions.server,name:database_management.cron_check_bloat_ir_actions_server
+msgid "DBA: Check Autovacuum Bloat"
+msgstr ""
+
+#. module: database_management
+#: model:ir.ui.menu,name:database_management.menu_admin_root
+msgid "Database & SRE"
+msgstr ""
+
+#. module: database_management
+#: model:ir.ui.menu,name:database_management.menu_db_root
+msgid "Database Health"
+msgstr ""
+
+#. module: database_management
+#: model:ir.model,name:database_management.model_database_index_stat
+msgid "Database Index Health"
+msgstr ""
+
+#. module: database_management
+#: model:res.groups.privilege,name:database_management.res_groups_privilege_database_management
+msgid "Database Management"
+msgstr ""
+
+#. module: database_management
+#: model:res.groups,name:database_management.group_database_management_manager
+msgid "Database Manager"
+msgstr ""
+
+#. module: database_management
+#: model_terms:ir.ui.view,arch_db:database_management.view_pg_optimize_wizard_form
+msgid "Database Optimization Wizard"
+msgstr ""
+
+#. module: database_management
+#: model:ir.model,name:database_management.model_database_replication_stat
+msgid "Database Replication Statistics"
+msgstr ""
+
+#. module: database_management
+#: model:ir.model,name:database_management.model_database_table_stat
+msgid "Database Table Statistics (Bloat & Vacuum)"
+msgstr ""
+
+#. module: database_management
+#: model:ir.model.fields,field_description:database_management.field_database_table_stat__dead_percent
+msgid "Dead % (Bloat)"
+msgstr ""
+
+#. module: database_management
+#: model:ir.model.fields,field_description:database_management.field_database_table_stat__dead_tuples
+msgid "Dead Tuples"
+msgstr ""
+
+#. module: database_management
+#: model:ir.model.fields,field_description:database_management.field_database_pg_setting__short_desc
+msgid "Description"
+msgstr ""
+
+#. module: database_management
+#: model:ir.model.fields,field_description:database_management.field_database_activity__display_name
+#: model:ir.model.fields,field_description:database_management.field_database_index_advisor__display_name
+#: model:ir.model.fields,field_description:database_management.field_database_index_stat__display_name
+#: model:ir.model.fields,field_description:database_management.field_database_pg_setting__display_name
+#: model:ir.model.fields,field_description:database_management.field_database_query_stat__display_name
+#: model:ir.model.fields,field_description:database_management.field_database_replication_stat__display_name
+#: model:ir.model.fields,field_description:database_management.field_database_table_stat__display_name
+#: model:ir.model.fields,field_description:database_management.field_pg_explain_wizard__display_name
+#: model:ir.model.fields,field_description:database_management.field_pg_ha_wizard__display_name
+#: model:ir.model.fields,field_description:database_management.field_pg_optimize_wizard__display_name
+msgid "Display Name"
+msgstr ""
+
+#. module: database_management
+#: model:ir.model.fields,field_description:database_management.field_database_activity__duration
+msgid "Duration (s)"
+msgstr ""
+
+#. module: database_management
+#: model:ir.model.fields,field_description:database_management.field_pg_ha_wizard__etcd_hosts
+msgid "Etcd Hosts"
+msgstr ""
+
+#. module: database_management
+#: model:ir.model.fields,field_description:database_management.field_database_query_stat__calls
+msgid "Execution Count"
+msgstr ""
+
+#. module: database_management
+#: model_terms:ir.ui.view,arch_db:database_management.view_db_query_stat_list
+msgid "Executions"
+msgstr ""
+
+#. module: database_management
+#: model_terms:ir.ui.view,arch_db:database_management.view_db_query_stat_list
+msgid "Explain"
+msgstr ""
+
+#. module: database_management
+#: model:ir.model.fields,field_description:database_management.field_pg_explain_wizard__explain_plan
+#: model_terms:ir.ui.view,arch_db:database_management.view_pg_explain_wizard_form
+msgid "Explain Plan"
+msgstr ""
+
+#. module: database_management
+#. odoo-python
+#: code:addons/database_management/models/db_stats.py:0
+msgid "Extension created. Please refresh the view to see if queries populate."
+msgstr ""
+
+#. module: database_management
+#: model:ir.model.fields,field_description:database_management.field_database_replication_stat__flush_lsn
+msgid "Flush LSN"
+msgstr ""
+
+#. module: database_management
+#: model:ir.model.fields,field_description:database_management.field_database_replication_stat__flush_lag
+msgid "Flush Lag"
+msgstr ""
+
+#. module: database_management
+#: model_terms:ir.ui.view,arch_db:database_management.view_pg_ha_wizard_form
+msgid ""
+"For high availability this wizard writes configuration for "
+"<strong>Patroni</strong> (for automated failover and etcd leader election) "
+"and <strong>PgBouncer</strong> (for connection pooling). Enter your bare-"
+"metal topology below to generate the exact YAML configuration files required"
+" for your system administrators."
+msgstr ""
+
+#. module: database_management
+#: model_terms:ir.ui.view,arch_db:database_management.view_pg_ha_wizard_form
+msgid "Generate Configurations"
+msgstr ""
+
+#. module: database_management
+#: model:ir.model.fields.selection,name:database_management.selection__pg_ha_wizard__state__generated
+msgid "Generated"
+msgstr ""
+
+#. module: database_management
+#: model:ir.actions.act_window,name:database_management.action_pg_ha_wizard
+msgid "HA Failover Orchestrator"
+msgstr ""
+
+#. module: database_management
+#: model:ir.model.fields,field_description:database_management.field_pg_optimize_wizard__hardware_note
+msgid "Hardware"
+msgstr ""
+
+#. module: database_management
+#: model:ir.model,name:database_management.model_pg_ha_wizard
+#: model_terms:ir.ui.view,arch_db:database_management.view_pg_ha_wizard_form
+msgid "High Availability Failover Wizard"
+msgstr ""
+
+#. module: database_management
+#: model:ir.ui.menu,name:database_management.menu_pg_ha
+msgid "High Availability Orchestrator"
+msgstr ""
+
+#. module: database_management
+#: model:ir.model.fields,field_description:database_management.field_database_activity__id
+#: model:ir.model.fields,field_description:database_management.field_database_index_advisor__id
+#: model:ir.model.fields,field_description:database_management.field_database_index_stat__id
+#: model:ir.model.fields,field_description:database_management.field_database_pg_setting__id
+#: model:ir.model.fields,field_description:database_management.field_database_query_stat__id
+#: model:ir.model.fields,field_description:database_management.field_database_replication_stat__id
+#: model:ir.model.fields,field_description:database_management.field_database_table_stat__id
+#: model:ir.model.fields,field_description:database_management.field_pg_explain_wizard__id
+#: model:ir.model.fields,field_description:database_management.field_pg_ha_wizard__id
+#: model:ir.model.fields,field_description:database_management.field_pg_optimize_wizard__id
+msgid "ID"
+msgstr ""
+
+#. module: database_management
+#: model:ir.ui.menu,name:database_management.menu_db_index_advisor
+msgid "Index Advisor"
+msgstr ""
+
+#. module: database_management
+#: model:ir.actions.act_window,name:database_management.action_db_index_advisor
+msgid "Index Advisor (Recommendations)"
+msgstr ""
+
+#. module: database_management
+#: model:ir.actions.act_window,name:database_management.action_db_index_stat
+#: model:ir.ui.menu,name:database_management.menu_db_indexes
+#: model_terms:ir.ui.view,arch_db:database_management.view_db_index_stat_list
+msgid "Index Health"
+msgstr ""
+
+#. module: database_management
+#: model:ir.model.fields,field_description:database_management.field_database_index_stat__index_name
+msgid "Index Name"
+msgstr ""
+
+#. module: database_management
+#: model:ir.model,name:database_management.model_database_index_advisor
+msgid "Index Recommendation Advisor"
+msgstr ""
+
+#. module: database_management
+#: model_terms:ir.ui.view,arch_db:database_management.view_db_index_advisor_list
+msgid "Index Recommendations"
+msgstr ""
+
+#. module: database_management
+#: model:ir.model.fields,field_description:database_management.field_database_index_advisor__idx_scan
+msgid "Index Scans"
+msgstr ""
+
+#. module: database_management
+#: model:ir.model.fields.selection,name:database_management.selection__pg_ha_wizard__state__input
+#: model:ir.model.fields.selection,name:database_management.selection__pg_optimize_wizard__state__input
+msgid "Input"
+msgstr ""
+
+#. module: database_management
+#: model_terms:ir.ui.view,arch_db:database_management.view_db_query_stat_list
+msgid "Install / Fix Extension"
+msgstr ""
+
+#. module: database_management
+#. odoo-python
+#: code:addons/database_management/models/db_stats.py:0
+msgid "Installation Attempted"
+msgstr ""
+
+#. module: database_management
+#. odoo-python
+#: code:addons/database_management/models/pg_config.py:0
+msgid "Invalid %s Node IP format."
+msgstr ""
+
+#. module: database_management
+#. odoo-python
+#: code:addons/database_management/models/pg_config.py:0
+msgid ""
+"Invalid Etcd Hosts format. Expected comma-separated host:port pairs (e.g., "
+"10.0.0.1:2379,10.0.0.2:2379)."
+msgstr ""
+
+#. module: database_management
+#. odoo-python
+#: code:addons/database_management/models/pg_config.py:0
+msgid "Invalid cluster name. Must be alphanumeric."
+msgstr ""
+
+#. module: database_management
+#. odoo-python
+#: code:addons/database_management/models/pg_config.py:0
+msgid "Invalid replication user name. Must be alphanumeric."
+msgstr ""
+
+#. module: database_management
+#. odoo-python
+#: code:addons/database_management/models/pg_config.py:0
+msgid "Invalid superuser name. Must be alphanumeric."
+msgstr ""
+
+#. module: database_management
+#: model_terms:ir.ui.view,arch_db:database_management.view_db_activity_list
+msgid "Kill Selected Queries"
+msgstr ""
+
+#. module: database_management
+#: model:ir.model.fields,field_description:database_management.field_pg_explain_wizard__write_uid
+#: model:ir.model.fields,field_description:database_management.field_pg_ha_wizard__write_uid
+#: model:ir.model.fields,field_description:database_management.field_pg_optimize_wizard__write_uid
+msgid "Last Updated by"
+msgstr ""
+
+#. module: database_management
+#: model:ir.model.fields,field_description:database_management.field_pg_explain_wizard__write_date
+#: model:ir.model.fields,field_description:database_management.field_pg_ha_wizard__write_date
+#: model:ir.model.fields,field_description:database_management.field_pg_optimize_wizard__write_date
+msgid "Last Updated on"
+msgstr ""
+
+#. module: database_management
+#: model:ir.model.fields,field_description:database_management.field_database_table_stat__live_tuples
+msgid "Live Tuples"
+msgstr ""
+
+#. module: database_management
+#: model:ir.model.fields.selection,name:database_management.selection__pg_optimize_wizard__state__manual
+msgid "Manual"
+msgstr ""
+
+#. module: database_management
+#: model:ir.model.fields,field_description:database_management.field_pg_optimize_wizard__max_connections
+msgid "Max Connections"
+msgstr ""
+
+#. module: database_management
+#: model:ir.model.fields,field_description:database_management.field_database_query_stat__mean_time
+msgid "Mean Time (ms)"
+msgstr ""
+
+#. module: database_management
+#: model:ir.model.fields,help:database_management.field_pg_ha_wizard__superuser_pass
+msgid ""
+"Must differ from the replication password: the replication role can only "
+"stream WAL, the superuser can do anything."
+msgstr ""
+
+#. module: database_management
+#: model:ir.model.fields,field_description:database_management.field_database_activity__name
+#: model:ir.model.fields,field_description:database_management.field_database_index_advisor__name
+#: model:ir.model.fields,field_description:database_management.field_database_index_stat__name
+#: model:ir.model.fields,field_description:database_management.field_database_query_stat__name
+#: model:ir.model.fields,field_description:database_management.field_database_replication_stat__name
+#: model:ir.model.fields,field_description:database_management.field_database_table_stat__name
+#: model:ir.model.fields,field_description:database_management.field_pg_explain_wizard__name
+#: model:ir.model.fields,field_description:database_management.field_pg_ha_wizard__name
+#: model:ir.model.fields,field_description:database_management.field_pg_optimize_wizard__name
+msgid "Name"
+msgstr ""
+
+#. module: database_management
+#: model:ir.model.fields,help:database_management.field_pg_ha_wizard__local_trust
+msgid ""
+"Off (default): every login, including the local Unix socket, needs its "
+"password (scram-sha-256). On: any local operating-system user can connect to"
+" PostgreSQL on a node without a password. Only for a node that nobody but "
+"the database administrator can log in to."
+msgstr ""
+
+#. module: database_management
+#. odoo-python
+#: code:addons/database_management/models/db_stats.py:0
+msgid "Only SELECT or WITH queries can be analyzed via Explain."
+msgstr ""
+
+#. module: database_management
+#. odoo-python
+#: code:addons/database_management/models/db_stats.py:0
+msgid "Only a Database Manager may do this."
+msgstr ""
+
+#. module: database_management
+#: model:ir.actions.act_window,name:database_management.action_pg_optimize_wizard
+#: model:ir.ui.menu,name:database_management.menu_pg_optimize
+msgid "Optimization Wizard"
+msgstr ""
+
+#. module: database_management
+#. odoo-python
+#: code:addons/database_management/models/pg_config.py:0
+msgid "Optimizations Applied"
+msgstr ""
+
+#. module: database_management
+#: model:ir.model.fields,field_description:database_management.field_pg_optimize_wizard__manual_conf
+msgid "Or add to postgresql.conf"
+msgstr ""
+
+#. module: database_management
+#: model:ir.model.fields,field_description:database_management.field_database_activity__pid
+msgid "PID"
+msgstr ""
+
+#. module: database_management
+#: model:ir.model.fields,field_description:database_management.field_database_pg_setting__name
+msgid "Parameter"
+msgstr ""
+
+#. module: database_management
+#: model:ir.model.fields,field_description:database_management.field_database_pg_setting__pending_restart
+msgid "Pending Restart"
+msgstr ""
+
+#. module: database_management
+#: model:ir.model.fields,help:database_management.field_database_table_stat__cache_hit_percent
+msgid "Percentage of data reads satisfied by RAM rather than Disk I/O."
+msgstr ""
+
+#. module: database_management
+#: model:ir.model.fields,field_description:database_management.field_pg_ha_wizard__pgbouncer_ini
+msgid "PgBouncer INI"
+msgstr ""
+
+#. module: database_management
+#: model:ir.actions.act_window,name:database_management.action_pg_setting
+#: model_terms:ir.ui.view,arch_db:database_management.view_pg_setting_list
+msgid "PostgreSQL Configuration"
+msgstr ""
+
+#. module: database_management
+#: model:ir.model,name:database_management.model_database_pg_setting
+msgid "PostgreSQL Configuration Parameter"
+msgstr ""
+
+#. module: database_management
+#: model:ir.model,name:database_management.model_pg_explain_wizard
+msgid "PostgreSQL Explain Wizard"
+msgstr ""
+
+#. module: database_management
+#. odoo-python
+#: code:addons/database_management/models/db_stats.py:0
+msgid ""
+"PostgreSQL Extension Installation Failed.\n"
+"\n"
+"Step 1: Ensure your PostgreSQL configuration (postgresql.conf) contains:\n"
+"shared_preload_libraries = 'pg_stat_statements'\n"
+"\n"
+"Step 2: Restart your PostgreSQL service.\n"
+"\n"
+"Step 3: Ensure your Odoo database user has privileges to run CREATE EXTENSION.\n"
+"\n"
+"Technical Details:\n"
+"%s"
+msgstr ""
+
+#. module: database_management
+#: model:ir.model,name:database_management.model_pg_optimize_wizard
+msgid "PostgreSQL Optimization Wizard"
+msgstr ""
+
+#. module: database_management
+#: model:ir.model.fields,help:database_management.field_pg_optimize_wizard__max_connections
+msgid "Pre-filled with the server's current max_connections."
+msgstr ""
+
+#. module: database_management
+#. odoo-python
+#: code:addons/database_management/models/pg_config.py:0
+msgid "Primary"
+msgstr ""
+
+#. module: database_management
+#: model_terms:ir.ui.view,arch_db:database_management.view_pg_ha_wizard_form
+msgid "Primary Node (Patroni)"
+msgstr ""
+
+#. module: database_management
+#: model:ir.model.fields,field_description:database_management.field_pg_ha_wizard__primary_ip
+msgid "Primary Node IP"
+msgstr ""
+
+#. module: database_management
+#: model:ir.model.fields,field_description:database_management.field_pg_ha_wizard__patroni_primary
+msgid "Primary Patroni YAML"
+msgstr ""
+
+#. module: database_management
+#: model:ir.model.fields,field_description:database_management.field_database_replication_stat__sync_priority
+msgid "Priority"
+msgstr ""
+
+#. module: database_management
+#. odoo-python
+#: code:addons/database_management/models/db_stats.py:0
+msgid "Query Explain Plan"
+msgstr ""
+
+#. module: database_management
+#. odoo-python
+#: code:addons/database_management/models/db_stats.py:0
+msgid "Query statistics have been cleared."
+msgstr ""
+
+#. module: database_management
+#. odoo-python
+#: code:addons/database_management/models/pg_config.py:0
+msgid "RAM and cores were read from this server, which also runs PostgreSQL."
+msgstr ""
+
+#. module: database_management
+#. odoo-python
+#: code:addons/database_management/models/pg_config.py:0
+msgid "RAM, CPU and Max Connections must be greater than zero."
+msgstr ""
+
+#. module: database_management
+#: model:ir.model.fields,field_description:database_management.field_database_replication_stat__replay_lsn
+msgid "Replay LSN"
+msgstr ""
+
+#. module: database_management
+#: model:ir.model.fields,field_description:database_management.field_database_replication_stat__replay_lag
+msgid "Replay Lag"
+msgstr ""
+
+#. module: database_management
+#: model:ir.ui.menu,name:database_management.menu_db_replication
+msgid "Replication Monitoring"
+msgstr ""
+
+#. module: database_management
+#. odoo-python
+#: code:addons/database_management/models/pg_config.py:0
+#: model:ir.model.fields,field_description:database_management.field_pg_ha_wizard__replication_pass
+msgid "Replication Password"
+msgstr ""
+
+#. module: database_management
+#. odoo-python
+#: code:addons/database_management/models/pg_config.py:0
+msgid "Replication Password must be at least 8 characters long."
+msgstr ""
+
+#. module: database_management
+#: model_terms:ir.ui.view,arch_db:database_management.view_db_replication_stat_list
+msgid "Replication Status"
+msgstr ""
+
+#. module: database_management
+#: model:ir.actions.act_window,name:database_management.action_db_replication_stat
+msgid "Replication Status & Lag"
+msgstr ""
+
+#. module: database_management
+#: model:ir.model.fields,field_description:database_management.field_pg_ha_wizard__replication_user
+msgid "Replication User"
+msgstr ""
+
+#. module: database_management
+#: model:ir.model.fields,field_description:database_management.field_database_query_stat__query
+#: model:ir.model.fields,field_description:database_management.field_pg_explain_wizard__query
+msgid "SQL Query"
+msgstr ""
+
+#. module: database_management
+#: model:ir.model.fields,field_description:database_management.field_pg_optimize_wizard__manual_sql
+msgid "SQL to run"
+msgstr ""
+
+#. module: database_management
+#: model:ir.model.fields.selection,name:database_management.selection__pg_optimize_wizard__storage_type__ssd
+msgid "SSD / NVMe"
+msgstr ""
+
+#. module: database_management
+#. odoo-python
+#: code:addons/database_management/models/pg_config.py:0
+msgid "Secondary"
+msgstr ""
+
+#. module: database_management
+#: model_terms:ir.ui.view,arch_db:database_management.view_pg_ha_wizard_form
+msgid "Secondary Node (Patroni)"
+msgstr ""
+
+#. module: database_management
+#: model:ir.model.fields,field_description:database_management.field_pg_ha_wizard__secondary_ip
+msgid "Secondary Node IP"
+msgstr ""
+
+#. module: database_management
+#: model:ir.model.fields,field_description:database_management.field_pg_ha_wizard__patroni_secondary
+msgid "Secondary Patroni YAML"
+msgstr ""
+
+#. module: database_management
+#: model:ir.model.fields,field_description:database_management.field_database_replication_stat__sent_lsn
+msgid "Sent LSN"
+msgstr ""
+
+#. module: database_management
+#: model:ir.model.fields,field_description:database_management.field_database_index_advisor__seq_scan
+msgid "Sequential Scans"
+msgstr ""
+
+#. module: database_management
+#: model:ir.model.fields,field_description:database_management.field_database_index_stat__index_size_kb
+msgid "Size (KB)"
+msgstr ""
+
+#. module: database_management
+#: model_terms:ir.ui.view,arch_db:database_management.view_db_query_stat_list
+msgid "Slow Queries"
+msgstr ""
+
+#. module: database_management
+#: model:ir.ui.menu,name:database_management.menu_db_queries
+msgid "Slow Queries (APM)"
+msgstr ""
+
+#. module: database_management
+#: model:ir.actions.act_window,name:database_management.action_db_query_stat
+msgid "Slow Query APM"
+msgstr ""
+
+#. module: database_management
+#: model:ir.model,name:database_management.model_database_query_stat
+msgid "Slow Query Tracking"
+msgstr ""
+
+#. module: database_management
+#: model:ir.model.fields,field_description:database_management.field_database_activity__state
+#: model:ir.model.fields,field_description:database_management.field_database_replication_stat__state
+#: model:ir.model.fields,field_description:database_management.field_pg_ha_wizard__state
+#: model:ir.model.fields,field_description:database_management.field_pg_optimize_wizard__state
+msgid "State"
+msgstr ""
+
+#. module: database_management
+#. odoo-python
+#: code:addons/database_management/models/db_stats.py:0
+msgid "Stats Reset"
+msgstr ""
+
+#. module: database_management
+#: model:ir.model.fields,field_description:database_management.field_pg_optimize_wizard__storage_type
+msgid "Storage Type"
+msgstr ""
+
+#. module: database_management
+#: model:ir.model.fields,field_description:database_management.field_pg_ha_wizard__superuser_user
+msgid "Superuser Name"
+msgstr ""
+
+#. module: database_management
+#. odoo-python
+#: code:addons/database_management/models/pg_config.py:0
+#: model:ir.model.fields,field_description:database_management.field_pg_ha_wizard__superuser_pass
+msgid "Superuser Password"
+msgstr ""
+
+#. module: database_management
+#. odoo-python
+#: code:addons/database_management/models/pg_config.py:0
+msgid "Superuser Password must be at least 8 characters long."
+msgstr ""
+
+#. module: database_management
+#: model:ir.model.fields,field_description:database_management.field_database_replication_stat__sync_state
+msgid "Sync State"
+msgstr ""
+
+#. module: database_management
+#: model_terms:ir.ui.view,arch_db:database_management.view_db_table_stat_list
+msgid "Table Health"
+msgstr ""
+
+#. module: database_management
+#: model:ir.actions.act_window,name:database_management.action_db_table_stat
+#: model:ir.ui.menu,name:database_management.menu_db_tables
+msgid "Table Health & Bloat"
+msgstr ""
+
+#. module: database_management
+#: model:ir.model.fields,field_description:database_management.field_database_index_advisor__table_name
+#: model:ir.model.fields,field_description:database_management.field_database_index_stat__table_name
+#: model:ir.model.fields,field_description:database_management.field_database_table_stat__table_name
+msgid "Table Name"
+msgstr ""
+
+#. module: database_management
+#: model:ir.model.fields,field_description:database_management.field_database_index_advisor__table_size_mb
+msgid "Table Size (MB)"
+msgstr ""
+
+#. module: database_management
+#. odoo-python
+#: code:addons/database_management/models/pg_config.py:0
+msgid "The %s Node IP must be an IPv4 address."
+msgstr ""
+
+#. module: database_management
+#: model_terms:ir.ui.view,arch_db:database_management.view_pg_optimize_wizard_form
+msgid ""
+"The Odoo database role may not change these settings. Run the SQL below as a"
+" PostgreSQL superuser (then restart PostgreSQL if "
+"<code>shared_buffers</code>, <code>max_connections</code> or the worker "
+"settings changed), or put the lines into <strong>postgresql.conf</strong>."
+msgstr ""
+
+#. module: database_management
+#. odoo-python
+#: code:addons/database_management/models/pg_config.py:0
+msgid "The Superuser Password and the Replication Password must be different."
+msgstr ""
+
+#. module: database_management
+#. odoo-python
+#: code:addons/database_management/models/pg_config.py:0
+msgid ""
+"The database server's RAM and cores could not be read from here. 8 GB and 4 "
+"cores are placeholders: enter the real values."
+msgstr ""
+
+#. module: database_management
+#: model_terms:ir.ui.view,arch_db:database_management.view_pg_optimize_wizard_form
+msgid ""
+"This will modify your core database configuration. You must manually restart"
+" the PostgreSQL service afterward for shared memory changes to take effect. "
+"Proceed?"
+msgstr ""
+
+#. module: database_management
+#: model_terms:ir.ui.view,arch_db:database_management.view_pg_optimize_wizard_form
+msgid ""
+"This wizard calculates PostgreSQL settings (work_mem, shared_buffers, "
+"parallel workers) from your hardware and writes them to "
+"<strong>postgresql.auto.conf</strong> via ALTER SYSTEM. If the database role"
+" Odoo connects as may not do that (the usual case), it shows you the exact "
+"SQL to run as a PostgreSQL superuser instead."
+msgstr ""
+
+#. module: database_management
+#: model:ir.model.fields,field_description:database_management.field_pg_optimize_wizard__cpu_cores
+msgid "Total CPU Cores"
+msgstr ""
+
+#. module: database_management
+#: model_terms:ir.ui.view,arch_db:database_management.view_db_index_advisor_list
+msgid "Total Index Scans"
+msgstr ""
+
+#. module: database_management
+#: model_terms:ir.ui.view,arch_db:database_management.view_db_index_stat_list
+msgid "Total Index Size"
+msgstr ""
+
+#. module: database_management
+#: model_terms:ir.ui.view,arch_db:database_management.view_db_query_stat_list
+msgid "Total Load"
+msgstr ""
+
+#. module: database_management
+#: model_terms:ir.ui.view,arch_db:database_management.view_db_table_stat_list
+msgid "Total Rows"
+msgstr ""
+
+#. module: database_management
+#: model_terms:ir.ui.view,arch_db:database_management.view_db_index_stat_list
+msgid "Total Scans"
+msgstr ""
+
+#. module: database_management
+#: model:ir.model.fields,field_description:database_management.field_database_index_stat__idx_scan
+msgid "Total Scans (Usage)"
+msgstr ""
+
+#. module: database_management
+#: model_terms:ir.ui.view,arch_db:database_management.view_db_index_advisor_list
+msgid "Total Seq Scans"
+msgstr ""
+
+#. module: database_management
+#: model_terms:ir.ui.view,arch_db:database_management.view_db_index_advisor_list
+msgid "Total Seq Tuples Read"
+msgstr ""
+
+#. module: database_management
+#: model:ir.model.fields,field_description:database_management.field_pg_optimize_wizard__ram_gb
+msgid "Total Server RAM (GB)"
+msgstr ""
+
+#. module: database_management
+#: model_terms:ir.ui.view,arch_db:database_management.view_db_table_stat_list
+msgid "Total Size"
+msgstr ""
+
+#. module: database_management
+#: model:ir.model.fields,field_description:database_management.field_database_table_stat__total_size_mb
+msgid "Total Size (MB)"
+msgstr ""
+
+#. module: database_management
+#: model:ir.model.fields,field_description:database_management.field_database_query_stat__total_time
+msgid "Total Time (ms)"
+msgstr ""
+
+#. module: database_management
+#: model:ir.model.fields.selection,name:database_management.selection__pg_optimize_wizard__storage_type__hdd
+msgid "Traditional HDD"
+msgstr ""
+
+#. module: database_management
+#: model:ir.model.fields,field_description:database_management.field_pg_ha_wizard__local_trust
+msgid "Trust local socket logins"
+msgstr ""
+
+#. module: database_management
+#: model:ir.model.fields,field_description:database_management.field_database_index_advisor__seq_tup_read
+msgid "Tuples Read (Seq)"
+msgstr ""
+
+#. module: database_management
+#: model:ir.model.fields,field_description:database_management.field_database_pg_setting__unit
+msgid "Unit"
+msgstr ""
+
+#. module: database_management
+#: model:ir.model.fields,field_description:database_management.field_database_activity__usename
+#: model:ir.model.fields,field_description:database_management.field_database_replication_stat__usename
+msgid "User"
+msgstr ""
+
+#. module: database_management
+#: model:res.groups,comment:database_management.group_database_management_manager
+msgid ""
+"Users with this privilege can manage database statistics, active sessions, "
+"and PostgreSQL configurations."
+msgstr ""
+
+#. module: database_management
+#: model_terms:ir.ui.view,arch_db:database_management.view_db_table_stat_list
+msgid "Vacuum Analyze Selected"
+msgstr ""
+
+#. module: database_management
+#. odoo-python
+#: code:addons/database_management/models/db_stats.py:0
+msgid "Vacuum failed: %s"
+msgstr ""
+
+#. module: database_management
+#: model:ir.ui.menu,name:database_management.menu_pg_settings
+msgid "View Active Settings"
+msgstr ""
+
+#. module: database_management
+#: model:ir.model.fields,field_description:database_management.field_database_replication_stat__write_lsn
+msgid "Write LSN"
+msgstr ""
+
+#. module: database_management
+#: model:ir.model.fields,field_description:database_management.field_database_replication_stat__write_lag
+msgid "Write Lag"
+msgstr ""
