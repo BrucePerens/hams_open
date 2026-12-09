@@ -519,6 +519,16 @@ pub fn sign_grant_list(
     sign_grant(key, fingerprint, hub, seq, issued_at, list, list.to_vec())
 }
 
+// [@ANCHOR: hams_net_routing_present_chain]
+/// The message with the signer's certificate chain attached (leaf first, then the operating CA and any intermediates), so a receiver
+/// that never saw the certificate can check it to its pinned roots. Whole-file and delta messages carry it, heads do not.
+pub fn present_chain(mut m: Message, chain: Vec<Vec<u8>>) -> Message {
+    if !m.payload.is_empty() {
+        m.chain = chain;
+    }
+    m
+}
+
 // [@ANCHOR: hams_net_routing_sign_grant_head]
 /// The same message as [`sign_grant_list`] with an empty payload (a head), the form `POST /bcast/<channel>` takes beside the
 /// whole file; it is signed over the empty payload, so it is not [`sign_grant_list`]'s message with the payload removed.

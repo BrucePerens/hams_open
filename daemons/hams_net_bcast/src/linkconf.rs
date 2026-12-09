@@ -6,7 +6,7 @@
 //! hubs /etc/hams-node/hamlink-hubs          # the hub list shipped in the package (bootstrap)
 //! roots /etc/hams-node/member-ca.pem
 //! crls /etc/hams-node/member-crls.pem
-//! certs /var/lib/hams-node/linkstate/certs.pem   # certificates on hand (hub and member), one PEM bundle
+//! certs /etc/hams-ssh/intermediates.pem     # intermediate CA certificates (a signer's own certificate arrives in its messages)
 //! issuer_keys /etc/hams-node/relay_issuer_keys   # relay issuer public keys, 130 hex digits per line
 //! interest /var/lib/hams-node/linkstate/interest # member /60s to install, one per line (optional)
 //! metric 50

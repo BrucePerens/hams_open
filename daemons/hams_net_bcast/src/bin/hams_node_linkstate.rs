@@ -67,7 +67,10 @@ fn run(path: &str) -> Result<(), String> {
         if now == 0 || now.saturating_sub(last_reload) >= 60 {
             last_reload = now;
             match load_store(&c) {
-                Ok(s) => *store.borrow_mut() = s,
+                Ok(s) => {
+                    s.inherit(&store.borrow());
+                    *store.borrow_mut() = s;
+                }
                 Err(e) => eprintln!("hams_node_linkstate: keeping the old certificates: {e}"),
             }
             if let Some(p) = &c.interest {

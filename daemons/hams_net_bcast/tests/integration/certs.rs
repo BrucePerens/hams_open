@@ -132,6 +132,14 @@ fn read(d: &Path, f: &str) -> Vec<u8> {
     std::fs::read(d.join(f)).unwrap()
 }
 
+/// The DER of the certificate `name.pem`: what a message presents in its chain.
+fn der(d: &Path, name: &str) -> Vec<u8> {
+    X509::from_pem(&read(d, &format!("{name}.pem")))
+        .unwrap()
+        .to_der()
+        .unwrap()
+}
+
 fn fp(d: &Path, name: &str) -> [u8; 32] {
     let c = X509::from_pem(&read(d, &format!("{name}.pem"))).unwrap();
     c.digest(MessageDigest::sha256())
@@ -158,6 +166,7 @@ fn signed(d: &Path, name: &str, ns: &str) -> Message {
         cert_fingerprint: fp(d, name),
         payload: b"x".to_vec(),
         signature: vec![],
+        chain: vec![der(d, name)],
     };
     let key = PKey::private_key_from_pem(&read(d, &format!("{name}.key"))).unwrap();
     let mut s = openssl::sign::Signer::new(MessageDigest::sha256(), &key).unwrap();
@@ -241,12 +250,8 @@ fn a_certificate_signs_for_its_callsign_only_when_it_chains_to_the_root_and_is_n
     );
     let mut crls = read(d, "crl.pem");
     crls.extend(read(d, "othercrl.pem"));
-    let mut certs = read(d, "hub.pem");
-    for n in ["gone", "stranger"] {
-        certs.extend(read(d, &format!("{n}.pem")));
-    }
-    let store =
-        CertStore::new(&read(d, "root.pem"), &crls, &certs, &[pub65(&issuer_key())]).unwrap();
+    // no certificate is on hand: every signer certificate arrives in its message
+    let store = CertStore::new(&read(d, "root.pem"), &crls, &[], &[pub65(&issuer_key())]).unwrap();
 
     let m = signed(d, "hub", "K6BP");
     let signer = store.signer(&m).expect("a trusted certificate of K6BP");
@@ -296,6 +301,7 @@ fn a_certificate_signs_for_its_callsign_only_when_it_chains_to_the_root_and_is_n
         cert_fingerprint: sha256(&spki),
         payload: b"x".to_vec(),
         signature: vec![],
+        chain: vec![],
     };
     let sig: p256::ecdsa::Signature = issuer_key().sign(&signing_bytes(&h));
     h.signature = sig.to_der().as_bytes().to_vec();
@@ -312,14 +318,73 @@ fn a_router_holding_no_crl_accepts_a_hubs_message() {
     let d = &s.0;
     make_root(d, "root");
     make_leaf(d, "root", "hub", "K6BP");
+    let store = CertStore::new(&read(d, "root.pem"), &[], &[], &[pub65(&issuer_key())]).unwrap();
+    let m = signed(d, "hub", "K6BP");
+    let signer = store.signer(&m).expect("no CRL held: not revoked");
+    assert_eq!(verify_envelope(&m, &signer, None), Ok(()));
+}
+
+// Tests [@ANCHOR: hams_net_certs_signer]
+// Tests [@ANCHOR: hams_net_certs_inherit]
+#[test]
+fn a_never_before_seen_hub_certificate_in_the_message_chain_is_accepted_or_refused_on_its_own() {
+    let s = scratch("inband");
+    let d = &s.0;
+    make_root(d, "root");
+    make_root(d, "other");
+    make_leaf(d, "root", "hub", "K6BP");
+    make_leaf(d, "root", "gone", "K6BP");
+    make_leaf(d, "other", "stranger", "K6BP");
+    run(
+        d,
+        &[
+            "ca", "-config", "root.cnf", "-cert", "root.pem", "-keyfile", "root.key", "-revoke",
+            "gone.pem",
+        ],
+    );
+    run(
+        d,
+        &[
+            "ca", "-config", "root.cnf", "-cert", "root.pem", "-keyfile", "root.key", "-gencrl",
+            "-out", "crl.pem",
+        ],
+    );
     let store = CertStore::new(
         &read(d, "root.pem"),
+        &read(d, "crl.pem"),
         &[],
-        &read(d, "hub.pem"),
         &[pub65(&issuer_key())],
     )
     .unwrap();
     let m = signed(d, "hub", "K6BP");
-    let signer = store.signer(&m).expect("no CRL held: not revoked");
-    assert_eq!(verify_envelope(&m, &signer, None), Ok(()));
+    let sg = store.signer(&m).expect("valid certificate presented");
+    assert_eq!(verify_envelope(&m, &sg, None), Ok(()));
+    // unknown issuer: a chain naming the stranger's own root is not trusted (roots are the node's anchors only)
+    let mut x = signed(d, "stranger", "K6BP");
+    x.chain.push(der(d, "other"));
+    assert!(store.signer(&x).is_none(), "unknown issuer");
+    assert!(
+        store.signer(&signed(d, "gone", "K6BP")).is_none(),
+        "revoked"
+    );
+    assert!(
+        store.signer(&signed(d, "hub", "W1AW")).is_none(),
+        "wrong callsign"
+    );
+    let mut y = signed(d, "hub", "K6BP");
+    y.chain = vec![der(d, "stranger")];
+    assert!(
+        store.signer(&y).is_none(),
+        "first cert does not hash to the fingerprint"
+    );
+    let mut z = signed(d, "hub", "K6BP");
+    z.chain.clear();
+    assert!(store.signer(&z).is_none(), "no chain presented");
+    // the presented certificate answers an attach line, and survives a reload of the files
+    let hex: String = fp(d, "hub").iter().map(|b| format!("{b:02x}")).collect();
+    assert!(store.member_key(&hex).is_some());
+    let fresh = CertStore::new(&read(d, "root.pem"), &[], &[], &[pub65(&issuer_key())]).unwrap();
+    assert!(fresh.member_key(&hex).is_none());
+    fresh.inherit(&store);
+    assert!(fresh.member_key(&hex).is_some());
 }

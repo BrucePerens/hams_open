@@ -4,9 +4,9 @@
 mod bcast;
 mod bcast_errors;
 mod bcast_overflow;
-mod chain;
 #[cfg(feature = "x509")]
 mod certs;
+mod chain;
 mod daemon;
 mod flood;
 mod fuzz_inputs;

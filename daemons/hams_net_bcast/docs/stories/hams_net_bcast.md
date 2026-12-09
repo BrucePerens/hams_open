@@ -107,6 +107,7 @@ The zstd command line (`--patch-from`) and the Rust `zstd` crate are tested agai
 - [@ANCHOR: hams_net_hub_grants_publish] `hams_hub_grants FILE publish --call HUB --key KEY.pem --chain CHAIN.pem --server HOST:PORT` signs the list with the operator's member certificate key and posts it with the certificate chain to `POST /bcast/<channel>` of (HUB, `hamlink-grants`), using the server's current head seq plus one (1 for a new channel); the server's refusal is printed and exits 2, and a missing list file is refused.
 - [@ANCHOR: hams_net_hub_grants_http] The tool speaks plain HTTP/1.0 to the server (no chunked replies) with no client library.
 - [@ANCHOR: hams_net_routing_sign_grant] Both messages share one builder: the channel, hash and envelope are the same, only the payload differs.
+- [@ANCHOR: hams_net_routing_present_chain] A whole-file or delta message carries the signer's certificate chain (leaf first) so a receiver that never saw the certificate can check it; a head does not.
 - [@ANCHOR: hams_net_routing_sign_grant_head] The post carries a head signed over an empty payload beside the whole file, as the server's `POST /bcast` requires.
 - [@ANCHOR: hams_net_routing_statement_bytes] The member signs the /60, the hub callsign and a counter.
 - [@ANCHOR: hams_net_routing_statement_ok] A statement verifies only for its own /60, hub and counter under the member certificate key.
@@ -199,14 +200,15 @@ The zstd command line (`--patch-from`) and the Rust `zstd` crate are tested agai
 
 ## Certificate store (`src/certs.rs`, feature `x509`, on by default; the relay turns it off)
 
-- [@ANCHOR: hams_net_certs_store] The store holds pinned roots, the revoked serials of the CRLs a root signed, the certificates on hand and the pinned relay issuer keys.
+- [@ANCHOR: hams_net_certs_store] The store holds pinned roots, the revoked serials of the CRLs a root signed (no CRL held means nothing is revoked), the intermediate certificates on hand, the signer certificates presented so far and the pinned relay issuer keys.
 - [@ANCHOR: hams_net_certs_unix] A certificate time is read as unix seconds, 0 before 1970.
 - [@ANCHOR: hams_net_certs_sec1] A certificate's P-256 key is read as 65 uncompressed SEC1 bytes, anything else is refused.
 - [@ANCHOR: hams_net_certs_callsign] The callsign is the one Subject attribute under the HAM-0008 OID.
 - [@ANCHOR: hams_net_certs_new] The store is built from PEM bundles; a CRL no root signed is ignored.
-- [@ANCHOR: hams_net_certs_trusted] A certificate counts when it chains to a root through the certificates on hand, ignoring dates (the envelope check dates it at `issued_at`), and neither it nor a certificate above it is revoked.
-- [@ANCHOR: hams_net_certs_signer] A `hams.com` channel is signed by a pinned issuer key named by its SPKI fingerprint; any other channel by a trusted certificate whose callsign is the channel's namespace.
-- [@ANCHOR: hams_net_certs_member_key] A member certificate named by its hex fingerprint gives its key and `notBefore` when trusted.
+- [@ANCHOR: hams_net_certs_trusted] A certificate counts when it chains to a pinned root (never one from a message) through the rest of the message's chain and the intermediates on hand, ignoring dates (the envelope check dates it at `issued_at`), and neither it nor a certificate above it is revoked.
+- [@ANCHOR: hams_net_certs_signer] A `hams.com` channel is signed by a pinned issuer key named by its SPKI fingerprint; any other channel by the certificate the message presents in its chain (first cert, hashing to the fingerprint) when it is trusted and its callsign is the channel's namespace; a message with no chain has no signer.
+- [@ANCHOR: hams_net_certs_member_key] A member certificate named by its hex fingerprint gives its key and `notBefore` when a message chain presented it earlier (kept in memory) and it is still trusted.
+- [@ANCHOR: hams_net_certs_inherit] A reloaded store takes over the signer certificates the old one has seen.
 
 ## The node binary (`src/linkconf.rs`, `src/bin/hams_node_linkstate.rs`)
 
