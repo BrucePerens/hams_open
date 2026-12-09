@@ -359,6 +359,16 @@ class StatusTests(unittest.TestCase):
         self.assertEqual(run("GET / HTTP/1.0\n"), "")
         self.assertEqual(run("HAMS-GOSSIP 0\n"), (other / "deprecation_chain").read_text())
 
+    def test_serve_sends_the_chain_from_the_delta_after_the_asker_so_a_long_chain_gets_through(self):
+        other = self.root / "long"
+        other.mkdir()
+        (other / "deprecation_seq").write_text("130\n")
+        lines = ["full 0 AAAA BBBB"] + ["delta %d D%d S%d" % (n, n + 1, n + 1) for n in range(1, 130)]
+        (other / "deprecation_chain").write_text("\n".join(lines) + "\n")
+        run = lambda text: subprocess.run(["sh", str(SCRIPT), "-s", str(other), "serve"], input=text, env=self.env, capture_output=True, text=True, timeout=30).stdout
+        self.assertEqual(run("HAMS-GOSSIP 100\n").splitlines(), lines[100:], "the asker holds 100: it is sent what follows, not the first 60 lines again")
+        self.assertEqual(run("HAMS-GOSSIP 0\n").splitlines(), lines[:60], "a number the chain does not pass through gets the chain from its full list, 60 lines at most")
+
     def test_peers_of_the_on_demand_daemon_are_asked_at_their_router_address(self):
         other = self.neighbour((self.status(list_seq=2), self.full(2, ENTRY_A)))
         (self.state / "peers").write_text("PK 2001:db8:ab00:50 2001:db8:ab00:50::/60 192.0.2.7:51820\n")

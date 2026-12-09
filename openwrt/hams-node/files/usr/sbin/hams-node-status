@@ -177,7 +177,9 @@ do_serve() { # one neighbour on stdin/stdout
 	read -r word theirs || return 0
 	[ "$word" = HAMS-GOSSIP ] || return 0
 	[ "$(number "$(cat "$seqfile" 2>/dev/null)")" -gt "$(number "$theirs")" ] && [ -s "$chainfile" ] || return 0
-	cat "$chainfile"
+	# from the delta that follows the asker's number when the chain passes through it, else from its start; a reply is at most 60 lines
+	# (a neighbour reads no more), and the asker's next request continues from there
+	awk -v t="$(number "$theirs")" '{ l[NR] = $0 } $1 == "delta" && $2 == t && !s { s = NR } END { for (i = s ? s : 1; i <= NR && i < (s ? s : 1) + 60; i++) print l[i] }' "$chainfile"
 }
 
 do_gossip() {
