@@ -14,6 +14,9 @@ pub const PROTO: u32 = 201;
 /// The default metric: lower than a BGP route's, so a link-state route is preferred.
 pub const METRIC: u32 = 50;
 
+/// Runs one `ip` argument list.
+pub type Runner = Box<dyn FnMut(&[String]) -> Result<(), String>>;
+
 // [@ANCHOR: hams_net_iproute_hop]
 /// How to reach a neighbour: the device and, when it is not on the device's own link, the gateway.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -29,7 +32,7 @@ pub struct Hop {
 pub struct IpRoute {
     hops: HashMap<String, Hop>,
     metric: u32,
-    run: Box<dyn FnMut(&[String]) -> Result<(), String>>,
+    run: Runner,
 }
 
 impl IpRoute {
@@ -41,11 +44,7 @@ impl IpRoute {
 
     // [@ANCHOR: hams_net_iproute_with_runner]
     /// Like [`IpRoute::new`] with another way to run the arguments (a test records them).
-    pub fn with_runner(
-        hops: HashMap<String, Hop>,
-        metric: u32,
-        run: Box<dyn FnMut(&[String]) -> Result<(), String>>,
-    ) -> Self {
+    pub fn with_runner(hops: HashMap<String, Hop>, metric: u32, run: Runner) -> Self {
         IpRoute { hops, metric, run }
     }
 }

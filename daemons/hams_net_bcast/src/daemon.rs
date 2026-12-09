@@ -12,6 +12,11 @@ use std::net::{SocketAddr, UdpSocket};
 /// Seconds between hellos.
 pub const HELLO_SECS: u64 = 60;
 
+/// Turns a message's certificate fingerprint into its signer (chain, CRL and callsign are checked by the caller).
+pub type Resolve = Box<dyn Fn(&Message) -> Option<Signer>>;
+/// Turns a member certificate fingerprint (hex) into its key and `notBefore`.
+pub type Keys = Box<dyn Fn(&str) -> Option<MemberKey>>;
+
 // [@ANCHOR: hams_net_daemon_neighbour]
 /// A configured neighbour: its callsign and the UDP address its frames come from and go to.
 #[derive(Clone, Debug)]
@@ -31,8 +36,8 @@ pub struct Daemon<I: Installer> {
     nbrs: Vec<Neighbour>,
     up: Vec<bool>,
     heard: Vec<u64>,
-    resolve: Box<dyn Fn(&Message) -> Option<Signer>>,
-    keys: Box<dyn Fn(&str) -> Option<MemberKey>>,
+    resolve: Resolve,
+    keys: Keys,
     last_tick: u64,
 }
 
@@ -44,8 +49,8 @@ impl<I: Installer> Daemon<I> {
         sock: UdpSocket,
         nbrs: Vec<Neighbour>,
         router: Router<I>,
-        resolve: Box<dyn Fn(&Message) -> Option<Signer>>,
-        keys: Box<dyn Fn(&str) -> Option<MemberKey>>,
+        resolve: Resolve,
+        keys: Keys,
         now: u64,
     ) -> io::Result<Self> {
         sock.set_nonblocking(true)?;
