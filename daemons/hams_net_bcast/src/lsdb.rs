@@ -49,6 +49,12 @@ impl Lsdb {
         self.hub_list = list;
     }
 
+    // [@ANCHOR: hams_net_lsdb_hub_calls]
+    /// The callsigns of the hub list in force.
+    pub fn hub_calls(&self) -> Vec<String> {
+        self.hub_list.hubs.iter().map(|(c, _)| c.clone()).collect()
+    }
+
     // [@ANCHOR: hams_net_lsdb_set_grants]
     /// New grant lists (hams.com's and each hub's), already read into sets of /60s.
     pub fn set_grants(&mut self, grants: Grants) {

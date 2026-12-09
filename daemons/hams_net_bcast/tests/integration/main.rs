@@ -11,6 +11,7 @@ mod kernel;
 mod lsdb;
 mod node_hosts;
 mod rank;
+mod router;
 mod routing;
 mod store;
 mod vectors;

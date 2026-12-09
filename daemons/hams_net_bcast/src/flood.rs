@@ -28,6 +28,35 @@ pub fn route_channel(callsign: &str) -> ChannelId {
     channel_id(callsign, "hamlink-route")
 }
 
+// [@ANCHOR: hams_net_flood_hub_list_channel]
+/// The hub list channel `(hams.com, "hamlink-hubs")`.
+pub fn hub_list_channel() -> ChannelId {
+    channel_id("hams.com", "hamlink-hubs")
+}
+
+// [@ANCHOR: hams_net_flood_member_grants_channel]
+/// The member-grant channel `(hams.com, "hamlink-grants")`.
+pub fn member_grants_channel() -> ChannelId {
+    channel_id("hams.com", "hamlink-grants")
+}
+
+// [@ANCHOR: hams_net_flood_hub_grants_channel]
+/// A hub's own grant channel `(callsign, "hamlink-grants")`.
+pub fn hub_grants_channel(callsign: &str) -> ChannelId {
+    channel_id(callsign, "hamlink-grants")
+}
+
+// [@ANCHOR: hams_net_flood_followed]
+/// Every channel a router follows for these hubs: the two hams.com lists, and per hub its routing and grant channels.
+fn followed(hubs: &[&str]) -> HashSet<ChannelId> {
+    let mut v: HashSet<ChannelId> = [hub_list_channel(), member_grants_channel()].into();
+    for h in hubs {
+        v.insert(route_channel(h));
+        v.insert(hub_grants_channel(h));
+    }
+    v
+}
+
 // [@ANCHOR: hams_net_flood_wire]
 /// What neighbours say to each other. Every frame on the wire begins with the sender's callsign ([`encode_frame`]).
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -58,8 +87,11 @@ pub enum Wire {
     },
     /// The answer to `Fetch`; the receiver checks it against the signed hash.
     File {
+        /// The channel.
         channel: ChannelId,
+        /// The `seq` of the file.
         seq: u64,
+        /// The whole file.
         bytes: Vec<u8>,
     },
 }
@@ -174,6 +206,8 @@ struct Pending {
 pub struct Node {
     peers: BTreeSet<Peer>,
     allowed: HashSet<ChannelId>,
+    /// The routing channels among `allowed`: only these age out (the lists change rarely and stay until replaced).
+    route: HashSet<ChannelId>,
     seqs: SeqTable,
     held: HashMap<ChannelId, Stored>,
     pending: HashMap<ChannelId, Pending>,
@@ -186,7 +220,8 @@ impl Node {
     pub fn new(hubs: &[&str]) -> Node {
         Node {
             peers: BTreeSet::new(),
-            allowed: hubs.iter().map(|h| route_channel(h)).collect(),
+            allowed: followed(hubs),
+            route: hubs.iter().map(|h| route_channel(h)).collect(),
             seqs: SeqTable::default(),
             held: HashMap::new(),
             pending: HashMap::new(),
@@ -195,9 +230,10 @@ impl Node {
     }
 
     // [@ANCHOR: hams_net_flood_set_hubs]
-    /// Replace the followed hubs (a new hub list). Channels no longer listed are dropped from the store.
+    /// Replace the followed hubs (a new hub list); the two hams.com lists are always followed. Channels no longer listed are dropped from the store.
     pub fn set_hubs(&mut self, hubs: &[&str]) {
-        self.allowed = hubs.iter().map(|h| route_channel(h)).collect();
+        self.allowed = followed(hubs);
+        self.route = hubs.iter().map(|h| route_channel(h)).collect();
         self.held.retain(|c, _| self.allowed.contains(c));
         self.pending.retain(|c, _| self.allowed.contains(c));
     }
@@ -419,7 +455,7 @@ impl Node {
     /// pending fetch from the next neighbour that showed that `seq` (any neighbour when none did).
     pub fn tick(&mut self, now: u64) -> Vec<Out> {
         self.held
-            .retain(|_, s| now.saturating_sub(s.at) <= MAX_AGE_SECS);
+            .retain(|c, s| !self.route.contains(c) || now.saturating_sub(s.at) <= MAX_AGE_SECS);
         let root = self.root();
         let mut out: Vec<_> = self
             .peers

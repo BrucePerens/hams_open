@@ -144,3 +144,28 @@ The zstd command line (`--patch-from`) and the Rust `zstd` crate are tested agai
 - [@ANCHOR: hams_net_lsdb_compute] Routes are the block of every reachable hub plus the entitled /60s in the interest set that a hub block with the same path does not already cover; no path, no route.
 - [@ANCHOR: hams_net_lsdb_installer] The kernel table, or a fake, sits behind a two-call trait.
 - [@ANCHOR: hams_net_lsdb_reconcile] New and changed routes are installed, stale ones removed, and a failed change is retried by the next call.
+- [@ANCHOR: hams_net_lsdb_hub_calls] The callsigns of the hub list in force.
+- [@ANCHOR: hams_net_flood_hub_list_channel] The hub list channel is `(hams.com, "hamlink-hubs")`.
+- [@ANCHOR: hams_net_flood_member_grants_channel] The member-grant channel is `(hams.com, "hamlink-grants")`.
+- [@ANCHOR: hams_net_flood_followed] A router follows the two hams.com lists and each listed hub's routing and grant channels.
+- [@ANCHOR: hams_net_flood_hub_grants_channel] A hub's own grant channel is `(callsign, "hamlink-grants")`; the two hams.com lists and every listed hub's routing and grant channels are followed, and only routing files age out.
+
+## Router: flood node, database and route install joined (`src/router.rs`)
+
+- [@ANCHOR: hams_net_router] A hub's router joins the flood node, the database and the installer; its own callsign must be in the hub list.
+- [@ANCHOR: hams_net_router_new] A router starts from the hub list shipped in its package.
+- [@ANCHOR: hams_net_router_use_hub_list] A new hub list changes the followed hubs and forgets the files and grants of hubs that left.
+- [@ANCHOR: hams_net_router_set_interest] The /60s its own members use decide which member routes are installed.
+- [@ANCHOR: hams_net_router_set_deprecated] The deprecation list is handed to the database.
+- [@ANCHOR: hams_net_router_add_peer] A neighbour that comes up is greeted by the flood node.
+- [@ANCHOR: hams_net_router_remove_peer] A neighbour that goes down is forgotten by the flood node.
+- [@ANCHOR: hams_net_router_handle] A frame is flooded, then the database and the kernel table are brought up to date.
+- [@ANCHOR: hams_net_router_tick] The hello timer floods a tick, refreshes, and so retries failed route changes.
+- [@ANCHOR: hams_net_router_errors] File and route-change errors are kept for the log until taken.
+- [@ANCHOR: hams_net_router_changed] A stored file is parsed once per `seq`.
+- [@ANCHOR: hams_net_router_refresh] New lists and routing files load into the database (a bad one keeps the last good), aged-out hubs are forgotten, and the computed routes are installed.
+- [@ANCHOR: hams_net_liveness] A hub records the last RF hello and the WireGuard handshake age of each neighbour.
+- [@ANCHOR: hams_net_liveness_rf_hello] A hello from a neighbour is noted with the monotonic time.
+- [@ANCHOR: hams_net_liveness_tunnel] The handshake age of a tunnel is noted, or none.
+- [@ANCHOR: hams_net_liveness_up] A tunnel is up with a handshake younger than 3 minutes, an RF link until 3 hellos of 60 s are missed.
+- [@ANCHOR: hams_net_own_file] A hub's own routing file holds its block, the configured links that are up and its attachments.
