@@ -182,6 +182,13 @@ class PerArch(unittest.TestCase):
             self.assertIn("+nightly", calls[1][0])
             self.assertTrue(calls[1][1]["CARGO_TARGET_MIPSEL_UNKNOWN_LINUX_MUSL_LINKER"].endswith("mipsel-openwrt-linux-musl-gcc"))
 
+    # Tests [@ANCHOR: wrt_repo:build_flow_inspect]
+    def test_build_flow_inspect_without_an_sdk_gcc_raises_runtime_error(self):
+        self.swap(br, "run", lambda cmd, **kw: None)
+        with tempfile.TemporaryDirectory() as t:
+            with self.assertRaises(RuntimeError):
+                br.build_flow_inspect("/src", t, "mipsel-unknown-linux-musl", "1", os.path.join(t, "d"))
+
     # Tests [@ANCHOR: wrt_repo:build_arch]
     def test_build_arch_uses_each_packages_own_makefile_and_reports_failures(self):
         cmds = []
