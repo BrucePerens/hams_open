@@ -95,3 +95,12 @@ class TestCanonicalUrlSurvivesDotSegments(HamsHttpCase):
             self.assertTrue(_has_dot_segment(refused), refused)
         for fine in ("/", "/a/b", "/a/b..c/", "/a/.hidden", "/a/%252e%252e/b", "/caf%C3%A9"):
             self.assertFalse(_has_dot_segment(fine), fine)
+
+    def test_06_a_second_frontend_language_keeps_a_dot_segment_path_a_clean_404(self):
+        # Tests [@ANCHOR: hams_base:url_for_survives_dot_segments]
+        french = self.env["res.lang"]._activate_lang("fr_FR")
+        website = self.env["website"].search([], limit=1)
+        website.language_ids = [(4, french.id)]
+        for raw_path in ("/foo/..%2F..", "/foo/../..", "/%2e%2e"):
+            with self.subTest(path=raw_path):
+                self.assertEqual(self._get_raw(raw_path).status_code, 404, raw_path)

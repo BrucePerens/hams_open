@@ -12,6 +12,7 @@ The part of the reliable-broadcast design (`docs/design/hams-net-reliable-broadc
 - [@ANCHOR: hams_net_bcast_reject] The reasons a message is dropped.
 - [@ANCHOR: hams_net_bcast_verify_envelope] The signature is checked first, then the channel hash, the certificate validity at `issued_at`, and `issued_at` no more than 24 hours ahead of the receiver (skipped for a CRL message).
 - [@ANCHOR: hams_net_bcast_seq_accept] `seq` is kept per channel and certificate serial: the same serial needs a higher `seq`; a different serial is accepted only with a later `notBefore` (a rotated certificate), and an older certificate is refused.
+- [@ANCHOR: hams_net_bcast_seq_retain] The table keeps only the channels `keep` accepts; a node that stops following a hub forgets its `seq`, so the same version is fetched again if the hub returns to the list.
 - [@ANCHOR: hams_net_bcast_apply_delta] A zstd patch-from is applied to the held bytes with the window capped at 8 MiB and the output at 1 MiB.
 - [@ANCHOR: hams_net_bcast_action] The outcome of a message: dropped, a verified new file to store, or a fetch of the whole file.
 - [@ANCHOR: hams_net_bcast_receive] Envelope, then seq, then the delta (format 1, only on exactly `seq - 1`) or whole file, then the hash. A gap, a missing base, an unknown format, a head or a hash mismatch becomes a fetch.
@@ -103,6 +104,10 @@ The zstd command line (`--patch-from`) and the Rust `zstd` crate are tested agai
 - [@ANCHOR: hams_net_routing_grant_remove] Removing a grant is revoking it: the next published list no longer holds the /60.
 - [@ANCHOR: hams_net_hub_grants_run] `hams_hub_grants FILE add --block PREFIX CALL PREFIX60 | remove PREFIX60 | list` edits the hub operator's canonical grant file; a bad file or a refused grant exits 2 and leaves the file as it was.
 - [@ANCHOR: hams_net_hub_grants_main] The tool prints what it did and exits 2 with a message on any error.
+- [@ANCHOR: hams_net_hub_grants_publish] `hams_hub_grants FILE publish --call HUB --key KEY.pem --chain CHAIN.pem --server HOST:PORT` signs the list with the operator's member certificate key and posts it with the certificate chain to `POST /bcast/<channel>` of (HUB, `hamlink-grants`), using the server's current head seq plus one (1 for a new channel); the server's refusal is printed and exits 2, and a missing list file is refused.
+- [@ANCHOR: hams_net_hub_grants_http] The tool speaks plain HTTP/1.0 to the server (no chunked replies) with no client library.
+- [@ANCHOR: hams_net_routing_sign_grant] Both messages share one builder: the channel, hash and envelope are the same, only the payload differs.
+- [@ANCHOR: hams_net_routing_sign_grant_head] The post carries a head signed over an empty payload beside the whole file, as the server's `POST /bcast` requires.
 - [@ANCHOR: hams_net_routing_statement_bytes] The member signs the /60, the hub callsign and a counter.
 - [@ANCHOR: hams_net_routing_statement_ok] A statement verifies only for its own /60, hub and counter under the member certificate key.
 - [@ANCHOR: hams_net_routing_claim] A hub's claim on a /60: certificate `notBefore` and statement counter.
@@ -173,3 +178,21 @@ The zstd command line (`--patch-from`) and the Rust `zstd` crate are tested agai
 - [@ANCHOR: hams_net_routing_sign_grant_list] A hub operator publishes the canonical grant list as a whole-file message on their own callsign's `hamlink-grants` channel, signed with their member certificate key like any broadcast message.
 - [@ANCHOR: hams_net_routing_grant_update] A router's result for a hub grant message: loaded, fetch the whole file, not a hub's channel, dropped by the envelope or seq rule, or a bad list (last good kept).
 - [@ANCHOR: hams_net_routing_accept_hub_grants] A router replaces a hub's grant set only from a message on the hub's own callsign channel for a hub in the hub list that passes the envelope, seq and hash checks and parses; a removed grant drops out with the next list.
+
+
+## UDP transport and the real route install (`src/daemon.rs`, `src/iproute.rs`)
+
+- [@ANCHOR: hams_net_daemon_neighbour] A neighbour is a callsign and the UDP address its frames come from and go to.
+- [@ANCHOR: hams_net_daemon] The daemon is the router, one UDP socket and the neighbour list.
+- [@ANCHOR: hams_net_daemon_new] The caller binds the socket; every neighbour is greeted at start.
+- [@ANCHOR: hams_net_daemon_bring_up] A neighbour heard again is marked up and greeted.
+- [@ANCHOR: hams_net_daemon_send] Frames go to their neighbours; a send error drops the frame, as the next hello and the pending-fetch retry cover it.
+- [@ANCHOR: hams_net_daemon_step] A frame counts only from a configured neighbour's address naming that neighbour's callsign; each minute neighbours silent for 3 minutes go down, the node ticks, and down neighbours still get a hello.
+- [@ANCHOR: hams_net_iproute_hop] A neighbour is reached by a device and, off a point-to-point link, a link-local gateway.
+- [@ANCHOR: hams_net_iproute] Link-state routes are installed with `ip` under protocol 201 and metric 50, below a BGP route's.
+- [@ANCHOR: hams_net_iproute_new] The real installer runs the system `ip`.
+- [@ANCHOR: hams_net_iproute_with_runner] A test gives the installer its own way to run the arguments.
+- [@ANCHOR: hams_net_iproute_run_ip] A failed `ip` command returns its message.
+- [@ANCHOR: hams_net_iproute_family] A prefix's family is the `ip` flag `-4` or `-6`.
+- [@ANCHOR: hams_net_iproute_install] `ip route replace PREFIX [via GW] dev DEV metric M proto 201`; an IPv4 prefix goes through the IPv6 gateway (`via inet6`); an unknown neighbour is an error.
+- [@ANCHOR: hams_net_iproute_remove] `ip route del PREFIX proto 201`.

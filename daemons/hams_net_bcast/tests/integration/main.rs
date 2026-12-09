@@ -5,6 +5,7 @@ mod bcast;
 mod bcast_errors;
 mod bcast_overflow;
 mod chain;
+mod daemon;
 mod flood;
 mod fuzz_inputs;
 mod hosts;
