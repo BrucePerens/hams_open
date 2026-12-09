@@ -1,0 +1,92 @@
+//! `hams_node_linkstate CONFIG`: a hub's link-state router on a node (HAM-0024). Floods routing files and lists with its neighbours
+//! over UDP, computes shortest paths and installs the routes with `ip route replace` (protocol 201). Configuration:
+//! `hams_net_bcast::linkconf`. Runs until stopped; every file is re-read once a minute.
+
+use hams_net_bcast::certs::CertStore;
+use hams_net_bcast::daemon::Daemon;
+use hams_net_bcast::iproute::IpRoute;
+use hams_net_bcast::linkconf::{interest, issuer_keys, parse, Config};
+use hams_net_bcast::router::Router;
+use hams_net_bcast::routing::parse_hub_list;
+use std::cell::RefCell;
+use std::net::UdpSocket;
+use std::rc::Rc;
+use std::time::{Duration, Instant};
+
+// [@ANCHOR: hams_node_linkstate_store]
+/// Read the certificate files named by the configuration.
+fn load_store(c: &Config) -> Result<CertStore, String> {
+    let read = |p: &std::path::Path| std::fs::read(p).map_err(|e| format!("{}: {e}", p.display()));
+    let keys = issuer_keys(&String::from_utf8_lossy(&read(&c.issuer_keys)?))?;
+    // a CRL file that does not exist yet is "no list held": nothing is revoked (HAM-0007 rule 15)
+    let crls = match std::fs::read(&c.crls) {
+        Ok(b) => b,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Vec::new(),
+        Err(e) => return Err(format!("{}: {e}", c.crls.display())),
+    };
+    CertStore::new(&read(&c.roots)?, &crls, &read(&c.certs)?, &keys)
+}
+
+// [@ANCHOR: hams_node_linkstate_main]
+fn main() {
+    let Some(path) = std::env::args().nth(1) else {
+        eprintln!("usage: hams_node_linkstate CONFIG");
+        std::process::exit(2);
+    };
+    if let Err(e) = run(&path) {
+        eprintln!("hams_node_linkstate: {e}");
+        std::process::exit(1);
+    }
+}
+
+// [@ANCHOR: hams_node_linkstate_run]
+fn run(path: &str) -> Result<(), String> {
+    let text = std::fs::read_to_string(path).map_err(|e| format!("{path}: {e}"))?;
+    let c = parse(&text)?;
+    let hubs = std::fs::read(&c.hubs).map_err(|e| format!("{}: {e}", c.hubs.display()))?;
+    let list =
+        parse_hub_list(&hubs).map_err(|e| format!("hub list line {}: {}", e.line, e.reason))?;
+    let store = Rc::new(RefCell::new(load_store(&c)?));
+    let (s1, s2) = (store.clone(), store.clone());
+    let router = Router::new(&c.me, list, IpRoute::new(c.hops.clone(), c.metric));
+    let sock = UdpSocket::bind(c.bind).map_err(|e| format!("bind {}: {e}", c.bind))?;
+    let t0 = Instant::now();
+    let mut d = Daemon::new(
+        &c.me,
+        sock,
+        c.neighbours.clone(),
+        router,
+        Box::new(move |m| s1.borrow().signer(m)),
+        Box::new(move |fp| s2.borrow().member_key(fp)),
+        0,
+    )
+    .map_err(|e| e.to_string())?;
+    let mut last_reload = 0u64;
+    loop {
+        let now = t0.elapsed().as_secs();
+        if now == 0 || now.saturating_sub(last_reload) >= 60 {
+            last_reload = now;
+            match load_store(&c) {
+                Ok(s) => {
+                    s.inherit(&store.borrow());
+                    *store.borrow_mut() = s;
+                }
+                Err(e) => eprintln!("hams_node_linkstate: keeping the old certificates: {e}"),
+            }
+            if let Some(p) = &c.interest {
+                match std::fs::read_to_string(p)
+                    .map_err(|e| e.to_string())
+                    .and_then(|t| interest(&t))
+                {
+                    Ok(i) => d.router().set_interest(i),
+                    Err(e) => eprintln!("hams_node_linkstate: keeping the old interest set: {e}"),
+                }
+            }
+        }
+        d.step(now).map_err(|e| e.to_string())?;
+        for e in d.router().take_errors() {
+            eprintln!("hams_node_linkstate: {e}");
+        }
+        std::thread::sleep(Duration::from_millis(200));
+    }
+}

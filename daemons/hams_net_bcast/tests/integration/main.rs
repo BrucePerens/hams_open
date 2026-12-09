@@ -4,12 +4,15 @@
 mod bcast;
 mod bcast_errors;
 mod bcast_overflow;
+#[cfg(feature = "x509")]
+mod certs;
 mod chain;
 mod daemon;
 mod flood;
 mod fuzz_inputs;
 mod hosts;
 mod kernel;
+mod linkconf;
 mod lsdb;
 mod node_hosts;
 mod rank;

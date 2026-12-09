@@ -1,0 +1,146 @@
+#![allow(clippy::unwrap_used, clippy::expect_used)]
+//! The configuration of `hams_node_linkstate`.
+use hams_net_bcast::linkconf::*;
+
+const GOOD: &str = "# a node\nme k6bp\nbind 0.0.0.0:7374\nhubs /h\nroots /r\ncrls /c\ncerts /x\nissuer_keys /i # keys\nmetric 40\nneighbour k7xyz 192.0.2.1:7374 wg0 fe80::2\nneighbour W1AW [2001:db8::1]:7374 tun0\n";
+
+// Tests [@ANCHOR: hams_net_linkconf]
+// Tests [@ANCHOR: hams_net_linkconf_parse]
+#[test]
+fn a_configuration_is_read_and_a_bad_line_is_named() {
+    let c = parse(GOOD).unwrap();
+    assert_eq!(
+        (c.me.as_str(), c.metric, c.neighbours.len()),
+        ("K6BP", 40, 2)
+    );
+    assert_eq!(c.neighbours[0].call, "K7XYZ");
+    assert_eq!(c.hops["K7XYZ"].via.unwrap().to_string(), "fe80::2");
+    assert!(c.hops["W1AW"].via.is_none() && c.interest.is_none());
+    assert_eq!(parse(&GOOD.replace("metric 40\n", "")).unwrap().metric, 50);
+    for (bad, why) in [
+        (
+            GOOD.replace("bind 0.0.0.0:7374", "bind nowhere"),
+            "bad bind",
+        ),
+        (GOOD.replace("me k6bp\n", ""), "missing setting me"),
+        (format!("{GOOD}me W1AW\n"), "line 12: setting given twice"),
+        (format!("{GOOD}colour red\n"), "line 12: not a setting"),
+        (GOOD.replace("fe80::2", "fe80::zz"), "line 10: bad gateway"),
+        (
+            GOOD.lines().take(9).collect::<Vec<_>>().join("\n"),
+            "no neighbour",
+        ),
+    ] {
+        let e = parse(&bad).unwrap_err();
+        assert!(e.contains(why), "{e} should contain {why}");
+    }
+}
+
+// Tests [@ANCHOR: hams_net_linkconf_issuer_keys]
+// Tests [@ANCHOR: hams_net_linkconf_interest]
+#[test]
+fn issuer_keys_and_the_interest_set_are_read() {
+    let key = format!("04{}", "ab".repeat(64));
+    assert_eq!(
+        issuer_keys(&format!("# keys\n{key} # relay\n\n")).unwrap()[0][0],
+        4
+    );
+    assert!(issuer_keys("04ab").is_err());
+    assert!(issuer_keys(&"zz".repeat(65)).is_err());
+    let i = interest("2001:db8:1:10::/60\n# none\n\n2001:db8:1:20::/60\n").unwrap();
+    assert_eq!(i.len(), 2);
+    assert!(interest("2001:db8::1\n").is_err());
+}
+
+/// Scratch directory removed when dropped.
+struct Scratch(std::path::PathBuf);
+impl Drop for Scratch {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.0);
+    }
+}
+
+// Tests [@ANCHOR: hams_node_linkstate_main]
+// Tests [@ANCHOR: hams_node_linkstate_run]
+// Tests [@ANCHOR: hams_node_linkstate_store]
+#[test]
+fn the_binary_refuses_a_bad_configuration_and_otherwise_keeps_running() {
+    let bin = env!("CARGO_BIN_EXE_hams_node_linkstate");
+    // temp-dir-helper: the Scratch removes the directory when dropped
+    let s =
+        Scratch(std::env::temp_dir().join(format!("hams_node_linkstate_{}", std::process::id())));
+    std::fs::create_dir_all(&s.0).unwrap();
+    let bad = std::process::Command::new(bin)
+        .arg(s.0.join("none"))
+        .output()
+        .unwrap();
+    assert_eq!(bad.status.code(), Some(1));
+    assert!(String::from_utf8_lossy(&bad.stderr).contains("none"));
+    for f in ["roots", "crls", "certs", "issuer_keys"] {
+        std::fs::write(s.0.join(f), "").unwrap();
+    }
+    std::fs::write(
+        s.0.join("hubs"),
+        "hamlink-hubs 1\nhub K6BP 2001:db8:100::/56\n",
+    )
+    .unwrap();
+    let d = s.0.display();
+    std::fs::write(
+        s.0.join("conf"),
+        format!("me K6BP\nbind 127.0.0.1:0\nhubs {d}/hubs\nroots {d}/roots\ncrls {d}/crls\ncerts {d}/certs\nissuer_keys {d}/issuer_keys\nneighbour W1AW 127.0.0.1:9 lo\n"),
+    )
+    .unwrap();
+    let mut child = std::process::Command::new(bin)
+        .arg(s.0.join("conf"))
+        .stderr(std::process::Stdio::piped())
+        .spawn()
+        .unwrap();
+    std::thread::sleep(std::time::Duration::from_millis(800));
+    let running = child.try_wait().unwrap().is_none();
+    child.kill().unwrap();
+    let out = child.wait_with_output().unwrap();
+    assert!(
+        running,
+        "exited early: {}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+}
+
+// Tests [@ANCHOR: hams_node_linkstate_store]
+#[test]
+fn the_binary_starts_with_no_crl_file_present() {
+    let bin = env!("CARGO_BIN_EXE_hams_node_linkstate");
+    // temp-dir-helper: the Scratch removes the directory when dropped
+    let s = Scratch(
+        std::env::temp_dir().join(format!("hams_node_linkstate_nocrl_{}", std::process::id())),
+    );
+    std::fs::create_dir_all(&s.0).unwrap();
+    for f in ["roots", "certs", "issuer_keys"] {
+        std::fs::write(s.0.join(f), "").unwrap();
+    }
+    std::fs::write(
+        s.0.join("hubs"),
+        "hamlink-hubs 1\nhub K6BP 2001:db8:100::/56\n",
+    )
+    .unwrap();
+    let d = s.0.display();
+    std::fs::write(
+        s.0.join("conf"),
+        format!("me K6BP\nbind 127.0.0.1:0\nhubs {d}/hubs\nroots {d}/roots\ncrls {d}/no-such-crl.pem\ncerts {d}/certs\nissuer_keys {d}/issuer_keys\nneighbour W1AW 127.0.0.1:9 lo\n"),
+    )
+    .unwrap();
+    let mut child = std::process::Command::new(bin)
+        .arg(s.0.join("conf"))
+        .stderr(std::process::Stdio::piped())
+        .spawn()
+        .unwrap();
+    std::thread::sleep(std::time::Duration::from_millis(800));
+    let running = child.try_wait().unwrap().is_none();
+    child.kill().unwrap();
+    let out = child.wait_with_output().unwrap();
+    assert!(
+        running,
+        "exited early: {}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+}

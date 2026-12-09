@@ -44,7 +44,7 @@ define Build/Compile
 	cd $(HAMS_OPEN_TREE)/daemons/hams_net_bcast && \
 	CC_$(subst -,_,$(RUST_TARGET))="$(CARGO_LINKER)" \
 	CARGO_TARGET_$(shell echo $(RUST_TARGET) | tr 'a-z-' 'A-Z_')_LINKER="$(CARGO_LINKER)" \
-	$(CARGO_CMD) build --release --locked --bin hams_node_hosts --target $(RUST_TARGET) $(CARGO_STD) --target-dir $(PKG_BUILD_DIR)/target
+	$(CARGO_CMD) build --release --locked --no-default-features --bin hams_node_hosts --target $(RUST_TARGET) $(CARGO_STD) --target-dir $(PKG_BUILD_DIR)/target
 endef
 
 define Package/hams-node-hosts/install

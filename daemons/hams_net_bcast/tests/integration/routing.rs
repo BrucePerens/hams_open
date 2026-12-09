@@ -671,3 +671,41 @@ fn the_hub_grant_tool_publishes_the_signed_list_with_the_next_seq_to_the_servers
     let _ = std::fs::remove_file(&file);
     assert!(!publish().status.success());
 }
+
+// Tests [@ANCHOR: hams_net_routing_present_chain]
+#[test]
+fn a_whole_file_message_carries_the_chain_and_a_head_does_not() {
+    let k = SigningKey::from_slice(&[7; 32]).unwrap();
+    let list = b"hamlink-grants 1\n";
+    let chain = vec![vec![1u8; 10], vec![2u8; 10]];
+    let whole = present_chain(
+        sign_grant_list(
+            &k,
+            hams_net_bcast::sha256(&chain[0]),
+            "K6BP",
+            1,
+            2_000_000_000,
+            list,
+        ),
+        chain.clone(),
+    );
+    assert_eq!(whole.chain, chain);
+    assert_eq!(
+        hams_net_bcast::decode(&hams_net_bcast::encode(&whole))
+            .unwrap()
+            .chain,
+        chain
+    );
+    let head = present_chain(
+        sign_grant_head(
+            &k,
+            hams_net_bcast::sha256(&chain[0]),
+            "K6BP",
+            1,
+            2_000_000_000,
+            list,
+        ),
+        chain,
+    );
+    assert!(head.chain.is_empty());
+}

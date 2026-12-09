@@ -1,0 +1,152 @@
+//! The configuration file of `hams_node_linkstate`: one setting per line, `#` starts a comment.
+//!
+//! ```text
+//! me K6BP
+//! bind 0.0.0.0:7374
+//! hubs /etc/hams-node/hamlink-hubs          # the hub list shipped in the package (bootstrap)
+//! roots /etc/hams-node/member-ca.pem
+//! crls /etc/hams-node/member-crls.pem
+//! certs /etc/hams-ssh/intermediates.pem     # intermediate CA certificates (a signer's own certificate arrives in its messages)
+//! issuer_keys /etc/hams-node/relay_issuer_keys   # relay issuer public keys, 130 hex digits per line
+//! interest /var/lib/hams-node/linkstate/interest # member /60s to install, one per line (optional)
+//! metric 50
+//! neighbour K7XYZ 192.0.2.1:7374 wg0 fe80::2
+//! ```
+
+use crate::daemon::Neighbour;
+use crate::iproute::{Hop, METRIC};
+use std::collections::HashMap;
+use std::net::SocketAddr;
+use std::path::PathBuf;
+
+// [@ANCHOR: hams_net_linkconf]
+/// The settings.
+#[derive(Debug)]
+pub struct Config {
+    /// This hub's callsign.
+    pub me: String,
+    /// UDP address to listen on.
+    pub bind: SocketAddr,
+    /// File with the package's hub list.
+    pub hubs: PathBuf,
+    /// PEM file of pinned roots.
+    pub roots: PathBuf,
+    /// PEM file of CRLs.
+    pub crls: PathBuf,
+    /// PEM bundle of certificates on hand.
+    pub certs: PathBuf,
+    /// File of relay issuer keys.
+    pub issuer_keys: PathBuf,
+    /// File of member /60s to install, if any.
+    pub interest: Option<PathBuf>,
+    /// Route metric.
+    pub metric: u32,
+    /// Neighbours in file order (their number is their peer id).
+    pub neighbours: Vec<Neighbour>,
+    /// How to reach each neighbour, by callsign.
+    pub hops: HashMap<String, Hop>,
+}
+
+// [@ANCHOR: hams_net_linkconf_parse]
+/// Read the file; the first bad line (1-based) and why is the error. Required: `me`, `bind`, `hubs`, `roots`, `crls`, `certs`,
+/// `issuer_keys` and at least one neighbour.
+pub fn parse(text: &str) -> Result<Config, String> {
+    let mut kv: HashMap<&str, &str> = HashMap::new();
+    let (mut neighbours, mut hops) = (Vec::new(), HashMap::new());
+    for (i, raw) in text.lines().enumerate() {
+        let line = raw.split('#').next().unwrap_or("").trim();
+        if line.is_empty() {
+            continue;
+        }
+        let bad = |why: &str| format!("line {}: {why}", i + 1);
+        let t: Vec<&str> = line.split_whitespace().collect();
+        match t.as_slice() {
+            ["neighbour", call, addr, dev, rest @ ..] if rest.len() <= 1 => {
+                let addr: SocketAddr = addr.parse().map_err(|_| bad("bad neighbour address"))?;
+                let via = match rest {
+                    [v] => Some(v.parse().map_err(|_| bad("bad gateway address"))?),
+                    _ => None,
+                };
+                let call = call.to_ascii_uppercase();
+                hops.insert(
+                    call.clone(),
+                    Hop {
+                        dev: dev.to_string(),
+                        via,
+                    },
+                );
+                neighbours.push(Neighbour { call, addr });
+            }
+            [k @ ("me" | "bind" | "hubs" | "roots" | "crls" | "certs" | "issuer_keys"
+            | "interest" | "metric"), v] => {
+                if kv.insert(k, v).is_some() {
+                    return Err(bad("setting given twice"));
+                }
+            }
+            _ => return Err(bad("not a setting")),
+        }
+    }
+    let need = |k: &str| kv.get(k).copied().ok_or(format!("missing setting {k}"));
+    if neighbours.is_empty() {
+        return Err("no neighbour".into());
+    }
+    Ok(Config {
+        me: need("me")?.to_ascii_uppercase(),
+        bind: need("bind")?
+            .parse()
+            .map_err(|_| "bad bind address".to_string())?,
+        hubs: need("hubs")?.into(),
+        roots: need("roots")?.into(),
+        crls: need("crls")?.into(),
+        certs: need("certs")?.into(),
+        issuer_keys: need("issuer_keys")?.into(),
+        interest: kv.get("interest").map(|v| (*v).into()),
+        metric: match kv.get("metric") {
+            Some(m) => m.parse().map_err(|_| "bad metric".to_string())?,
+            None => METRIC,
+        },
+        neighbours,
+        hops,
+    })
+}
+
+// [@ANCHOR: hams_net_linkconf_issuer_keys]
+/// Relay issuer keys: 130 hex digits (65 SEC1 bytes) per line; blank lines and `#` comments are skipped, a bad line is an error.
+pub fn issuer_keys(text: &str) -> Result<Vec<[u8; 65]>, String> {
+    let mut out = Vec::new();
+    for (i, raw) in text.lines().enumerate() {
+        let l = raw.split('#').next().unwrap_or("").trim();
+        if l.is_empty() {
+            continue;
+        }
+        let bytes: Option<Vec<u8>> = (l.len() == 130 && l.is_ascii())
+            .then(|| {
+                (0..130)
+                    .step_by(2)
+                    .map(|j| u8::from_str_radix(&l[j..j + 2], 16).ok())
+                    .collect()
+            })
+            .flatten();
+        let key: [u8; 65] = bytes
+            .and_then(|b| b.try_into().ok())
+            .ok_or(format!("line {}: not 130 hex digits", i + 1))?;
+        out.push(key);
+    }
+    Ok(out)
+}
+
+// [@ANCHOR: hams_net_linkconf_interest]
+/// The interest file: one member /60 per line; a bad line is an error.
+pub fn interest(text: &str) -> Result<std::collections::BTreeSet<crate::routing::Prefix>, String> {
+    let mut out = std::collections::BTreeSet::new();
+    for (i, raw) in text.lines().enumerate() {
+        let l = raw.split('#').next().unwrap_or("").trim();
+        if l.is_empty() {
+            continue;
+        }
+        out.insert(
+            crate::routing::Prefix::parse(l).ok_or(format!("line {}: not a prefix", i + 1))?,
+        );
+    }
+    Ok(out)
+}
