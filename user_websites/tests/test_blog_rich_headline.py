@@ -20,6 +20,9 @@ class TestBlogRichHeadline(HamsHttpCase):
         self.assertEqual(sanitize_headline("<script>alert(1)</script>A <u>B</u> &amp; <a href='javascript:x'>C</a>"), (False, "A B & C"))
         self.assertEqual(sanitize_headline("a <b><i>x</i></b>\n  y")[0], "a <strong><em>x</em></strong> y")
         self.assertEqual(sanitize_headline(None), (False, ""))
+        # A comment (Word and Outlook paste conditional comments) is not headline text.
+        self.assertEqual(sanitize_headline("a<!-- hidden -->b <b>x</b>"), ("ab <strong>x</strong>", "ab x"))
+        self.assertEqual(sanitize_headline("A<!--[if gte mso 9]>x<![endif]--> B"), (False, "A B"))
 
     def _post(self, **extra):
         uid = uuid.uuid4().hex[:8]
