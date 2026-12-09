@@ -1,7 +1,7 @@
 # hams_node apk feed (OpenWrt 25.12)
 
 OpenWrt 25.12 uses apk. A feed is a directory with the `.apk` files, `packages.adb` (the index, signed) and the public
-key. Nothing here is published (relay release hold).
+key. The full multi-release repository at hams.com/packages is built by `../repo` (see `../repo/README.md`); this is the single-feed builder.
 
 Build the packages with the SDK (see `../hams-node/README.md`; also `../luci-app-hams-node`), then:
 
