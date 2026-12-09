@@ -25,6 +25,10 @@ pub const MAX_FILE: usize = 1 << 20;
 pub const MAX_PAYLOAD: usize = 64 << 10;
 /// zstd patch-from needs a window as large as the file; a receiver refuses a larger one (8 MiB).
 const WINDOW_LOG_MAX: u32 = 23;
+/// A message carries at most this many certificates (the signer's and the ones above it) ...
+pub const MAX_CHAIN: usize = 4;
+/// ... and at most this many bytes of them (DER).
+pub const MAX_CHAIN_BYTES: usize = 4096;
 /// A message may be issued at most this many seconds ahead of the receiver's clock.
 pub const MAX_AHEAD: u64 = 24 * 3600;
 
@@ -81,6 +85,10 @@ pub struct Message {
     pub payload: Vec<u8>,
     /// ECDSA P-256 signature (DER) over [`signing_bytes`].
     pub signature: Vec<u8>,
+    /// The signing certificate (DER) and the certificates above it, which the sender presents so that a receiver needs no earlier fetch
+    /// (Bruce 2026-12-09). Empty for a `hams.com` channel (the signer is a pinned key) and for a head. Not signed: the first certificate
+    /// counts only when its SHA-256 is `cert_fingerprint` ([`signer_certificate`]), the rest only help build the chain.
+    pub chain: Vec<Vec<u8>>,
 }
 
 fn put_str(out: &mut Vec<u8>, s: &str) {
@@ -104,7 +112,8 @@ pub fn signing_bytes(m: &Message) -> Vec<u8> {
 }
 
 // [@ANCHOR: hams_net_bcast_encode]
-/// Wire form: the fields in order, strings and the signature with a 2-byte length, the payload with a 4-byte one.
+/// Wire form: the fields in order, strings and the signature with a 2-byte length, the payload with a 4-byte one, then, only when the message presents a
+/// certificate chain, a count byte and each certificate with a 2-byte length (a message without a chain is byte for byte what it was before).
 pub fn encode(m: &Message) -> Vec<u8> {
     let mut b = Vec::with_capacity(m.payload.len() + 256);
     b.extend_from_slice(&m.channel);
@@ -120,6 +129,13 @@ pub fn encode(m: &Message) -> Vec<u8> {
     b.extend_from_slice(&m.signature);
     b.extend_from_slice(&(m.payload.len() as u32).to_be_bytes());
     b.extend_from_slice(&m.payload);
+    if !m.chain.is_empty() {
+        b.push(m.chain.len() as u8);
+        for c in &m.chain {
+            b.extend_from_slice(&(c.len() as u16).to_be_bytes());
+            b.extend_from_slice(c);
+        }
+    }
     b
 }
 
@@ -149,7 +165,7 @@ impl<'a> Cur<'a> {
 }
 
 // [@ANCHOR: hams_net_bcast_decode]
-/// Parse the wire form; `None` for a short, over-long (payload above [`MAX_PAYLOAD`]) or trailing-garbage message.
+/// Parse the wire form; `None` for a short, over-long (payload above [`MAX_PAYLOAD`], or a chain above [`MAX_CHAIN`] certificates or [`MAX_CHAIN_BYTES`]) or trailing-garbage message.
 pub fn decode(bytes: &[u8]) -> Option<Message> {
     let mut c = Cur(bytes);
     let channel = c.arr()?;
@@ -168,6 +184,22 @@ pub fn decode(bytes: &[u8]) -> Option<Message> {
         return None;
     }
     let payload = c.take(n)?.to_vec();
+    let mut chain = Vec::new();
+    if !c.0.is_empty() {
+        let count = c.arr::<1>()?[0] as usize;
+        if count == 0 || count > MAX_CHAIN {
+            return None;
+        }
+        let mut total = 0;
+        for _ in 0..count {
+            let n = c.u16()?;
+            total += n;
+            if n == 0 || total > MAX_CHAIN_BYTES {
+                return None;
+            }
+            chain.push(c.take(n)?.to_vec());
+        }
+    }
     c.0.is_empty().then_some(Message {
         channel,
         namespace,
@@ -180,7 +212,17 @@ pub fn decode(bytes: &[u8]) -> Option<Message> {
         cert_fingerprint,
         payload,
         signature,
+        chain,
     })
+}
+
+// [@ANCHOR: hams_net_bcast_signer_certificate]
+/// The DER of the signing certificate the message presents: the first of its chain when its SHA-256 is the message's `cert_fingerprint`.
+/// `None` for a message with no chain or a chain that does not start with the signer. The receiver then checks that certificate to its pinned
+/// roots and the CRLs it holds, as for a fetched one; nothing needs to have been fetched or published before.
+pub fn signer_certificate(m: &Message) -> Option<&[u8]> {
+    let first = m.chain.first()?;
+    (sha256(first) == m.cert_fingerprint).then_some(first.as_slice())
 }
 
 // [@ANCHOR: hams_net_bcast_signer]

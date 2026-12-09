@@ -528,6 +528,7 @@ pub fn sign_grant_list(
         cert_fingerprint: fingerprint,
         payload: list.to_vec(),
         signature: vec![],
+        chain: Vec::new(),
     };
     let sig: Signature = key.sign(&signing_bytes(&m));
     m.signature = sig.to_der().as_bytes().to_vec();

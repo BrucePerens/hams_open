@@ -31,6 +31,7 @@ fn sample_message(payload: Vec<u8>, sig: Vec<u8>) -> Message {
         cert_fingerprint: [3; 32],
         payload,
         signature: sig,
+        chain: Vec::new(),
     }
 }
 

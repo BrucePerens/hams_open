@@ -52,6 +52,7 @@ fn msg(call: &str, seq: u64, old: Option<&[u8]>, file: &[u8]) -> Message {
         cert_fingerprint: [9; 32],
         payload,
         signature: vec![],
+        chain: Vec::new(),
     };
     let sig: Signature = key().sign(&signing_bytes(&m));
     m.signature = sig.to_der().as_bytes().to_vec();
