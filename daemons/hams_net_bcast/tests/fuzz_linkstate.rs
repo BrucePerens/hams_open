@@ -1,6 +1,13 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #![allow(clippy::unwrap_used, clippy::expect_used)]
-// Tests [@ANCHOR: hams_net_routing_parse] [@ANCHOR: hams_net_routing_hub_list_parse] [@ANCHOR: hams_net_routing_grant_list_parse] [@ANCHOR: hams_net_routing_statement_ok] [@ANCHOR: hams_net_bcast_decode] [@ANCHOR: hams_net_bcast_verify_envelope] [@ANCHOR: hams_net_flood_decode_frame] [@ANCHOR: hams_net_flood_handle]
+// Tests [@ANCHOR: hams_net_routing_parse]
+// Tests [@ANCHOR: hams_net_routing_hub_list_parse]
+// Tests [@ANCHOR: hams_net_routing_grant_list_parse]
+// Tests [@ANCHOR: hams_net_routing_statement_ok]
+// Tests [@ANCHOR: hams_net_bcast_decode]
+// Tests [@ANCHOR: hams_net_bcast_verify_envelope]
+// Tests [@ANCHOR: hams_net_flood_decode_frame]
+// Tests [@ANCHOR: hams_net_flood_handle]
 //! Property tests for the link-state parsers and verifiers that take bytes from the network or from other nodes: routing
 //! file, hub list, grant list, attach statements, broadcast envelope, neighbour frames and root-hash catch-up. Arbitrary and
 //! mutated-valid input must never panic or allocate beyond the caps, encode/decode must round-trip, and a signature
