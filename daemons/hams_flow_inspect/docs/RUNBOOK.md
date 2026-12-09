@@ -51,4 +51,6 @@ The queue rules have no bypass: the program stopped, crashed or too slow means p
 
 ## Not done here (to-dos)
 
-Adding radios to `rf_ifaces` from `hams-node-fw ensure -r`, packaging into the hams-node image (procd file, kmod dependencies), the relay-side rule (release hold), and running on a real RF interface.
+Adding radios to `rf_ifaces` from `hams-node-fw ensure -r`, packaging into the hams-node image (procd file, kmod dependencies), and running on a real RF interface.
+
+Relay side (Linux): built in hams_com #14284. The relay's privileged helper configuration has an `rf IFACE...` line; enabling router mode adds those interfaces to `inet hams_inspect rf_ifaces` and fails if this table is not installed. The macOS and Windows feed (pf and WFP have no NFQUEUE) is still undesigned.
