@@ -1,0 +1,61 @@
+{
+  "source": "hams_open daemons/radioctl/models/tx_protocol/tests/traces.rs (Cfg::current(): main as of 2026-12-08)",
+  "traces": [
+    {
+      "name": "k1_confirm_records_another_sources_key_on",
+      "finding": "8a",
+      "property": "K1",
+      "fixed_by": "hams_com night_shift_todo/high/relay-key-tokens-by-construction-903cd9c8.md",
+      "replay": "yes",
+      "events": ["AClaim", "AKeyOn", "AConfirm", "BKeyOn", "ARead", "ARelease"]
+    },
+    {
+      "name": "k2_table_locked_behind_a_hung_rig_call",
+      "finding": "8b",
+      "property": "K2",
+      "fixed_by": "hams_com night_shift_todo/high/relay-key-tokens-by-construction-903cd9c8.md",
+      "replay": "yes",
+      "events": ["AClaim", "BKeyOn", "BUnkey", "AKeyOn", "AConfirm", "Hang"]
+    },
+    {
+      "name": "s1_a_stale_unkey_cuts_a_newer_transmission",
+      "finding": "9",
+      "property": "S1",
+      "fixed_by": "hams_com night_shift_todo/high/relay-key-tokens-by-construction-903cd9c8.md",
+      "replay": "yes",
+      "events": ["Begin(1)", "Run(1)", "HoldRelease(1)", "End(1)", "Unclaim(1)", "DoneDrop(1)", "Begin(2)", "Run(2)", "HoldReleaseRun(1)"]
+    },
+    {
+      "name": "s1_a_refused_same_owner_start_unkeys_the_winner",
+      "finding": "10a",
+      "property": "S1",
+      "fixed_by": "hams_com #14239 (start mutex)",
+      "replay": "no: the interleaving is inside start_claiming; #14239 has its own test",
+      "events": ["Begin(1)", "Begin(2)", "Run(2)", "Run(1)"]
+    },
+    {
+      "name": "s1_unclaim_by_owner_with_the_guards_swapped",
+      "finding": "10b",
+      "property": "S1",
+      "fixed_by": "hams_com night_shift_todo/high/relay-key-tokens-by-construction-903cd9c8.md",
+      "replay": "no: the order is PumpJob's field order; the key-token to-do tests it with the fields swapped",
+      "events": ["Begin(1)", "Run(1)", "End(1)", "DoneDrop(1)", "Begin(2)", "Run(2)", "Unclaim(1)"]
+    },
+    {
+      "name": "l1_a_failed_off_frees_the_antenna_lease",
+      "finding": "12",
+      "property": "L1",
+      "fixed_by": "hams_com night_shift_todo/high/relay-switch-owner-and-transmit-leases-for-external-antenna-switches-dde4a116.md",
+      "replay": "yes",
+      "events": ["LKey", "LOffFail", "Select"]
+    },
+    {
+      "name": "r1_a_move_written_after_a_stop",
+      "finding": "18",
+      "property": "R1",
+      "fixed_by": "hams_com night_shift_todo/medium/rotator-stop-epoch-checked-at-the-write-f4ef2cbb.md",
+      "replay": "yes",
+      "events": ["Goto", "Stop", "GotoWrite"]
+    }
+  ]
+}

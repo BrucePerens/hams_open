@@ -387,6 +387,21 @@ What it does not show. It models the code's ownership decisions, not the code; t
 in 10b is the model's choice of how a start that runs on another start's claim gives it back; any rule that keeps S1 and S3
 does. B is reduced to one key and one unkey of its own carrier.
 
+### 6.8 Tying the code to the model: the conformance replay
+
+A model proves things about the model. `tests/traces.rs` exports the keying model's counterexamples as event lists in
+`traces/keying.json`, cut at the step that breaks the property, and fails when the committed file is not what the model produces
+now (`TX_PROTOCOL_WRITE_TRACES=1` rewrites it). The relay keeps a copy and replays each trace marked `"replay": "yes"` through its
+own code with the test doubles it already has: the virtual rig behind `RadioctlRig` (wrapped so a test can hold its generation
+read, which is how a confirm that is still reading is replayed), a virtual SDR sink behind the arbiter, the antenna hub with its
+test PTT-off fault, and a scripted rotator backend. After every step the replay checks the trace's property on what the code
+did (whose carrier is up, whether the lease is out, what the rotator was sent). A trace that main still fails is marked
+known-failing (`#[ignore]`, with the to-do that fixes it) and is switched on by that fix. Traces whose interleaving is inside one
+call (the double start inside `start_claiming`, `PumpJob`'s field order) cannot be driven from outside and say so in the file.
+
+The models run in the round's `cargo test` step (`check_cargo_test.py`, with `--release`); the replay runs with the relay's
+own tests.
+
 ## 7. A checklist for an implementer
 
 1. One task owns each radio and each external switch. Nothing else writes to the radio's port.
