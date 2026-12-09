@@ -16,7 +16,7 @@ use std::sync::mpsc;
 use std::thread;
 
 use crate::common;
-use common::{make_ca, make_leaf, make_server_only_ca, LICENSED, LISTENER, STATION};
+use common::{make_ca, make_leaf, make_leaf_eku, make_server_only_ca, LICENSED, LISTENER, STATION};
 
 /// Scratch directory removed when dropped.
 struct Scratch(PathBuf);
@@ -131,6 +131,89 @@ fn station_certificates_under_a_server_only_ca_complete_the_handshake_in_both_di
     let conn = station_connector(&ca.0, &station).unwrap();
     assert_eq!(ask(port, &conn).as_deref(), Some("ok"));
     assert_eq!(rx.recv().unwrap().unwrap(), "GET /\r\n\r\n");
+}
+
+/// One handshake: the gateway serves `srv`, the node presents `cli` and trusts `ca`; the server's reply when it completes.
+fn handshake(
+    ca: &(PathBuf, PathBuf),
+    srv: &(PathBuf, PathBuf),
+    cli: &(PathBuf, PathBuf),
+) -> Option<String> {
+    let (port, _rx) = serve(ham_acceptor_mutual(&srv.0, &srv.1, &ca.0).unwrap());
+    let station = Station::load(&cli.0, &cli.1).unwrap();
+    ask(port, &station_connector(&ca.0, &station).unwrap())
+}
+
+#[test]
+fn each_real_certificate_usage_completes_its_leg() {
+    // Tests [@ANCHOR: ham_proxy_cert_enforce]
+    // Station certificates carry serverAuth only (relay issuing CA), member identity certificates clientAuth only.
+    let d = scratch("usage_ok");
+    let ca = make_server_only_ca(&d.0);
+    let srv = make_leaf_eku(&d.0, &ca, "srv", Some(STATION), Some("W1GW"), "serverAuth");
+    let node = make_leaf_eku(
+        &d.0,
+        &ca,
+        "node",
+        Some(STATION),
+        Some("W1NODE"),
+        "serverAuth",
+    );
+    let member = make_leaf_eku(
+        &d.0,
+        &ca,
+        "member",
+        Some(LICENSED),
+        Some("W1HAM"),
+        "clientAuth",
+    );
+    assert_eq!(
+        handshake(&ca, &srv, &node).as_deref(),
+        Some("ok"),
+        "station node"
+    );
+    assert_eq!(
+        handshake(&ca, &srv, &member).as_deref(),
+        Some("ok"),
+        "member identity"
+    );
+}
+
+#[test]
+fn a_certificate_with_the_wrong_usage_is_refused_on_each_leg() {
+    // Tests [@ANCHOR: ham_proxy_cert_enforce]
+    let d = scratch("usage_bad");
+    let ca = make_ca(&d.0);
+    let srv = make_leaf_eku(&d.0, &ca, "srv", Some(STATION), Some("W1GW"), "serverAuth");
+    let node = make_leaf_eku(
+        &d.0,
+        &ca,
+        "node",
+        Some(STATION),
+        Some("W1NODE"),
+        "serverAuth",
+    );
+    // Client leg: a client-side certificate whose usage is neither serverAuth nor clientAuth.
+    let signer = make_leaf_eku(
+        &d.0,
+        &ca,
+        "signer",
+        Some(STATION),
+        Some("W1SIGN"),
+        "codeSigning",
+    );
+    assert_eq!(handshake(&ca, &srv, &node).as_deref(), Some("ok"));
+    assert_eq!(handshake(&ca, &srv, &signer), None, "client leg");
+    // Server leg: a member identity certificate (clientAuth only) must not serve as a server certificate.
+    let member_srv = make_leaf_eku(
+        &d.0,
+        &ca,
+        "msrv",
+        Some(LICENSED),
+        Some("W1HAM"),
+        "clientAuth",
+    );
+    assert_eq!(handshake(&ca, &member_srv, &node), None, "server leg");
 }
 
 #[test]
