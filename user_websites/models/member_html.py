@@ -38,7 +38,9 @@ def _headline_pieces(node, out):
     # Verified by [@ANCHOR: test_sanitize_headline]
     for child in node:
         tag = child.tag.lower() if isinstance(child.tag, str) else ""
-        if tag in DROP_WITH_CONTENT:
+        if tag in DROP_WITH_CONTENT or not isinstance(child.tag, str):
+            # A comment or processing instruction (Word and Outlook paste conditional comments) is no headline text;
+            # its tail, the text after it, is kept below.
             pass
         else:
             mapped = _HEADLINE_TAGS.get(tag)
