@@ -63,6 +63,7 @@ pub fn hub_time(messages: &[Message], hub: &str) -> Option<u64> {
         .max()
 }
 
+// [@ANCHOR: hams_net_hub_cert_issued]
 /// What the caller read and verified from a hub-issued router certificate and the hub certificate above it.
 #[derive(Clone, Debug)]
 pub struct HubIssued {
@@ -88,6 +89,7 @@ pub struct HubIssued {
     pub member: Prefix,
 }
 
+// [@ANCHOR: hams_net_hub_cert_context]
 /// What the router knows. A list it does not hold is `None`, and `None` refuses nothing.
 pub struct Context<'a> {
     /// The hub the router peers with (its upstream, or the hub that carries it in its routing file).
@@ -104,6 +106,7 @@ pub struct Context<'a> {
     pub hub_time: u64,
 }
 
+// [@ANCHOR: hams_net_hub_cert_refusal]
 /// Why a hub-issued router certificate is not accepted.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Refusal {

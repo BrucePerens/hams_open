@@ -64,6 +64,9 @@ fn check(w: &World, attached: &str, now: u64, c: &HubIssued) -> Result<(), Refus
 }
 
 // Tests [@ANCHOR: hams_net_hub_cert_accept]
+// Tests [@ANCHOR: hams_net_hub_cert_issued]
+// Tests [@ANCHOR: hams_net_hub_cert_context]
+// Tests [@ANCHOR: hams_net_hub_cert_refusal]
 #[test]
 fn a_router_attached_to_the_hub_accepts_its_certificate_and_no_other_router_does() {
     let w = world();
