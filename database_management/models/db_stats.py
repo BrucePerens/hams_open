@@ -142,6 +142,27 @@ class DatabaseTableStat(models.Model):
         return self.env
 
 
+# The view over pg_stat_statements; a module constant so a test can run it against a stand-in table.
+QUERY_STAT_VIEW_SQL = """
+                CREATE OR REPLACE VIEW database_query_stat AS (
+                    SELECT
+                        -- The id comes from the statement, not from a position: the statistics change all the time, so a
+                        -- positional id could name another statement by the time "Explain" is clicked. One row per
+                        -- queryid (the same statement run by several users is summed); positive and below 2^53.
+                        ((queryid & ((1::bigint << 52) - 1)) + 1)::bigint as id,
+                    'SQL View'::varchar as name,
+                        min(query) as query,
+                        sum(calls)::bigint as calls,
+                        sum(total_exec_time) as total_time,
+                        sum(total_exec_time) / NULLIF(sum(calls), 0) as mean_time
+                    FROM pg_stat_statements
+                    WHERE dbid = (SELECT oid FROM pg_database WHERE datname = current_database())
+                    AND queryid IS NOT NULL
+                    GROUP BY queryid
+                )
+            """
+
+
 # [@ANCHOR: database_management_db_stats_database_query_stat]
 class DatabaseQueryStat(models.Model):
     # [@ANCHOR: COMM_db_slow_queries]
@@ -181,21 +202,7 @@ class DatabaseQueryStat(models.Model):
             _logger.exception("Graceful degradation check failed: %s", e)
 
         if can_query:
-            self.env.cr.execute(
-                """
-                CREATE OR REPLACE VIEW database_query_stat AS (
-                    SELECT
-                        row_number() OVER () as id,
-                    'SQL View'::varchar as name,
-                        query,
-                        calls,
-                        total_exec_time as total_time,
-                        mean_exec_time as mean_time
-                    FROM pg_stat_statements
-                    WHERE dbid = (SELECT oid FROM pg_database WHERE datname = current_database())
-                )
-            """
-            )
+            self.env.cr.execute(QUERY_STAT_VIEW_SQL)
         else:
             self.env.cr.execute(
                 """

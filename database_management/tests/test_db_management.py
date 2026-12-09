@@ -11,6 +11,7 @@ from contextlib import contextmanager
 import psycopg2
 from odoo.sql_db import Cursor
 import odoo
+from odoo.addons.database_management.models import db_stats
 import logging
 
 _logger = logging.getLogger(__name__)
@@ -202,6 +203,36 @@ class TestDatabaseManagement(HamsTransactionCase):
 
         v7 = self.env["pg.explain.wizard"].get_view(view_type="form")
         self.assertIn("query", v7["arch"])
+
+    def test_04b_query_stat_id_comes_from_the_queryid_so_it_survives_between_reads(self):
+        # Tests [@ANCHOR: COMM_db_query_stat_init]
+        # A positional row_number() id named another statement once pg_stat_statements changed between the list render and
+        # the Explain click, so the plan shown was for the wrong query. The id must come from the statement's queryid.
+        # The real extension is not installable everywhere, so the view runs over a temporary stand-in table (the temporary
+        # schema is searched first); the whole test is rolled back with the transaction.
+        cr = self.env.cr
+        cr.execute("SELECT oid FROM pg_database WHERE datname = current_database()")
+        dbid = cr.fetchone()[0]
+        cr.execute(
+            "CREATE TEMP TABLE pg_stat_statements (dbid oid, userid oid, queryid bigint, query text, calls bigint,"
+            " total_exec_time double precision, mean_exec_time double precision) ON COMMIT DROP"
+        )
+        rows = [
+            (dbid, 10, -5, "SELECT a", 2, 4.0, 2.0), (dbid, 11, -5, "SELECT a", 2, 8.0, 4.0),
+            (dbid, 10, 7, "SELECT b", 1, 1.0, 1.0), (dbid + 1, 10, 9, "SELECT other db", 1, 1.0, 1.0),
+        ]
+        cr.executemany("INSERT INTO pg_stat_statements VALUES (%s, %s, %s, %s, %s, %s, %s)", rows)
+        cr.execute("DROP VIEW IF EXISTS database_query_stat")  # rolled back with the test
+        cr.execute(db_stats.QUERY_STAT_VIEW_SQL)
+        cr.execute("SELECT id, query, calls, total_time, mean_time FROM database_query_stat ORDER BY query")
+        first = cr.fetchall()
+        self.assertEqual(first, [(((-5) & ((1 << 52) - 1)) + 1, "SELECT a", 4, 12.0, 3.0), (8, "SELECT b", 1, 1.0, 1.0)])
+        # Other statements arrive and change the order of the statistics: the same statement keeps its id.
+        cr.execute("INSERT INTO pg_stat_statements VALUES (%s, 10, 3, 'SELECT new', 1, 1.0, 1.0)", (dbid,))
+        cr.execute("UPDATE pg_stat_statements SET calls = calls + 1 WHERE queryid = 7")
+        cr.execute("SELECT id, query FROM database_query_stat WHERE query IN ('SELECT a', 'SELECT b') ORDER BY query")
+        self.assertEqual(cr.fetchall(), [(first[0][0], "SELECT a"), (8, "SELECT b")])
+        self.assertTrue(0 < first[0][0] < 2**53)
 
     def test_05_action_install_extension_happy_path(self):
         # Tests [@ANCHOR: COMM_db_install_extension]
