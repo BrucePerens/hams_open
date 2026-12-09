@@ -1,0 +1,411 @@
+//! Hamlink routing data (HAM-0024 sections 4 and 7): the routing file of a hub (`hub`, `link` and `attach` lines), the
+//! hams.com hub list (`hub` and `gateway` lines), and the rule that decides whether an attached member /60 is covered by a
+//! grant. Pure functions over bytes. Signatures, certificate chains and the two grant lists' own files are the caller's;
+//! the coverage rule here takes the lists already read into sets of /60s.
+
+use p256::ecdsa::signature::Verifier;
+use p256::ecdsa::{Signature, VerifyingKey};
+use std::collections::BTreeSet;
+use std::fmt;
+use std::net::IpAddr;
+
+// [@ANCHOR: hams_net_routing_prefix]
+/// An address prefix with its length, host bits zero. A routing line never carries a bare address.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub struct Prefix {
+    /// Network address.
+    pub addr: IpAddr,
+    /// Prefix length in bits.
+    pub len: u8,
+}
+
+impl Prefix {
+    // [@ANCHOR: hams_net_routing_prefix_parse]
+    /// `addr/len`, the length in range and no host bits set.
+    pub fn parse(text: &str) -> Option<Prefix> {
+        let (addr, len) = text.split_once('/')?;
+        if len.is_empty() || len.len() > 3 || !len.bytes().all(|b| b.is_ascii_digit()) {
+            return None;
+        }
+        let addr: IpAddr = addr.parse().ok()?;
+        let len: u8 = len.parse().ok()?;
+        let bits = match addr {
+            IpAddr::V4(_) => 32,
+            IpAddr::V6(_) => 128,
+        };
+        let p = Prefix { addr, len };
+        (len <= bits && p.network() == addr).then_some(p)
+    }
+
+    // [@ANCHOR: hams_net_routing_prefix_network]
+    /// The address with every bit past `len` cleared.
+    fn network(&self) -> IpAddr {
+        match self.addr {
+            IpAddr::V4(a) => {
+                let m = u32::MAX.checked_shl(32 - u32::from(self.len)).unwrap_or(0);
+                IpAddr::V4((u32::from(a) & m).into())
+            }
+            IpAddr::V6(a) => {
+                let m = u128::MAX
+                    .checked_shl(128 - u32::from(self.len))
+                    .unwrap_or(0);
+                IpAddr::V6((u128::from(a) & m).into())
+            }
+        }
+    }
+
+    // [@ANCHOR: hams_net_routing_prefix_covers]
+    /// True when `other` is the same prefix or inside this one (same family).
+    pub fn covers(&self, other: &Prefix) -> bool {
+        self.addr.is_ipv4() == other.addr.is_ipv4()
+            && self.len <= other.len
+            && Prefix {
+                addr: other.addr,
+                len: self.len,
+            }
+            .network()
+                == self.addr
+    }
+}
+
+impl fmt::Display for Prefix {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "{}/{}", self.addr, self.len)
+    }
+}
+
+// [@ANCHOR: hams_net_routing_error]
+/// A file is refused whole: the first bad line (1-based) and why.
+#[derive(Debug, PartialEq, Eq)]
+pub struct ParseError {
+    /// Line number, 0 for a whole-file problem.
+    pub line: usize,
+    /// What was wrong.
+    pub reason: &'static str,
+}
+
+/// Callsign token: 3 to 16 of `A-Z`, `0-9` and `/`.
+fn valid_call(s: &str) -> bool {
+    (3..=16).contains(&s.len())
+        && s.bytes()
+            .all(|b| b.is_ascii_uppercase() || b.is_ascii_digit() || b == b'/')
+}
+
+/// A member /60: an IPv6 prefix of length 60.
+fn member60(s: &str) -> Option<Prefix> {
+    Prefix::parse(s).filter(|p| p.addr.is_ipv6() && p.len == 60)
+}
+
+// [@ANCHOR: hams_net_routing_lines]
+/// Lines of a file: every line ends in LF and is non-empty, so a file has no blank or unterminated line.
+fn lines(bytes: &[u8]) -> Result<Vec<(usize, &str)>, ParseError> {
+    let err = |line, reason| ParseError { line, reason };
+    if bytes.len() > crate::MAX_FILE {
+        return Err(err(0, "file above 1 MiB"));
+    }
+    let text = std::str::from_utf8(bytes).map_err(|_| err(0, "not UTF-8"))?;
+    if text.is_empty() {
+        return Ok(Vec::new());
+    }
+    let body = text
+        .strip_suffix('\n')
+        .ok_or(err(0, "last line has no LF"))?;
+    Ok(body
+        .split('\n')
+        .enumerate()
+        .map(|(i, l)| (i + 1, l))
+        .collect())
+}
+
+// [@ANCHOR: hams_net_routing_join_sorted]
+/// One sorted, de-duplicated file from its lines.
+fn join_sorted(mut v: Vec<String>) -> Vec<u8> {
+    v.sort();
+    v.dedup();
+    v.into_iter()
+        .map(|l| l + "\n")
+        .collect::<String>()
+        .into_bytes()
+}
+
+// [@ANCHOR: hams_net_routing_link_kind]
+/// How a link is carried; the default cost is 10 for RF and 100 for a tunnel.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub enum LinkKind {
+    /// Over radio.
+    Rf,
+    /// Over a WireGuard tunnel.
+    Tunnel,
+}
+
+// [@ANCHOR: hams_net_routing_attach]
+/// An attached member /60. The statement is the member's signed `{/60, hub, gen}`: a counter and the signature in hex, with
+/// the fingerprint of the member certificate that signed it; both or neither.
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub struct Attach {
+    /// The member's /60.
+    pub member: Prefix,
+    /// `(gen, signature hex, certificate fingerprint hex)`.
+    pub statement: Option<(u64, String, String)>,
+}
+
+// [@ANCHOR: hams_net_routing_file]
+/// A hub's routing file read into its three kinds of line.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct RoutingFile {
+    /// `hub <callsign> <prefix>`: the hub and its /56 or /52, or a prefix a delegation covers.
+    pub hubs: BTreeSet<(String, Prefix)>,
+    /// `link <neighbour> <rf|tunnel> <cost>`.
+    pub links: BTreeSet<(String, LinkKind, u32)>,
+    /// `attach <member /60> [<gen>:<signature hex> <fingerprint hex>]`.
+    pub attaches: BTreeSet<Attach>,
+}
+
+fn is_hex(s: &str, len: Option<usize>) -> bool {
+    !s.is_empty()
+        && len.is_none_or(|l| s.len() == l)
+        && s.len().is_multiple_of(2)
+        && s.bytes()
+            .all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b))
+}
+
+// [@ANCHOR: hams_net_routing_parse]
+/// Read a routing file. Every line must match one of the three forms exactly (single spaces, nothing else), so an endpoint
+/// address, a port or any other text is refused with the whole file (HAM-0024 section 4).
+pub fn parse(bytes: &[u8]) -> Result<RoutingFile, ParseError> {
+    let mut f = RoutingFile::default();
+    for (n, line) in lines(bytes)? {
+        let bad = |reason| ParseError { line: n, reason };
+        let t: Vec<&str> = line.split(' ').collect();
+        match t.as_slice() {
+            ["hub", call, prefix] if valid_call(call) => {
+                let p = Prefix::parse(prefix).ok_or(bad("bad prefix"))?;
+                f.hubs.insert((call.to_string(), p));
+            }
+            ["link", call, kind, cost] if valid_call(call) => {
+                let kind = match *kind {
+                    "rf" => LinkKind::Rf,
+                    "tunnel" => LinkKind::Tunnel,
+                    _ => return Err(bad("link kind is rf or tunnel")),
+                };
+                let ok =
+                    !cost.is_empty() && cost.len() <= 9 && cost.bytes().all(|b| b.is_ascii_digit());
+                let cost: u32 = cost.parse().ok().filter(|_| ok).ok_or(bad("bad cost"))?;
+                f.links.insert((call.to_string(), kind, cost));
+            }
+            ["attach", member] => {
+                let member = member60(member).ok_or(bad("attach needs a member /60"))?;
+                f.attaches.insert(Attach {
+                    member,
+                    statement: None,
+                });
+            }
+            ["attach", member, stmt, fp] => {
+                let member = member60(member).ok_or(bad("attach needs a member /60"))?;
+                let (gen, sig) = stmt
+                    .split_once(':')
+                    .ok_or(bad("statement is <gen>:<hex>"))?;
+                let digits =
+                    !gen.is_empty() && gen.len() <= 19 && gen.bytes().all(|b| b.is_ascii_digit());
+                let gen: u64 = gen.parse().ok().filter(|_| digits).ok_or(bad("bad gen"))?;
+                if !is_hex(sig, None) || !is_hex(fp, Some(64)) {
+                    return Err(bad("bad statement or fingerprint"));
+                }
+                f.attaches.insert(Attach {
+                    member,
+                    statement: Some((gen, sig.to_string(), fp.to_string())),
+                });
+            }
+            _ => return Err(bad("not a hub, link or attach line")),
+        }
+    }
+    Ok(f)
+}
+
+// [@ANCHOR: hams_net_routing_canonical]
+/// The canonical routing file: one fact per line, sorted, LF.
+pub fn canonical(f: &RoutingFile) -> Vec<u8> {
+    let mut v = Vec::new();
+    for (c, p) in &f.hubs {
+        v.push(format!("hub {c} {p}"));
+    }
+    for (c, k, cost) in &f.links {
+        let k = if *k == LinkKind::Rf { "rf" } else { "tunnel" };
+        v.push(format!("link {c} {k} {cost}"));
+    }
+    for a in &f.attaches {
+        v.push(match &a.statement {
+            None => format!("attach {}", a.member),
+            Some((g, s, fp)) => format!("attach {} {g}:{s} {fp}", a.member),
+        });
+    }
+    join_sorted(v)
+}
+
+// [@ANCHOR: hams_net_routing_two_way]
+/// A link is used only when both ends list each other: `a` lists `b_call` and `b` lists `a_call`.
+pub fn two_way(a_call: &str, a: &RoutingFile, b_call: &str, b: &RoutingFile) -> bool {
+    a.links.iter().any(|(c, _, _)| c == b_call) && b.links.iter().any(|(c, _, _)| c == a_call)
+}
+
+/// The first line of a hub list.
+pub const HUB_LIST_HEADER: &str = "hamlink-hubs 1";
+
+// [@ANCHOR: hams_net_routing_hub_list]
+/// The `hams.com/hamlink-hubs` file: who may announce which block.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct HubList {
+    /// `hub <callsign> <prefix>`, a /56 or /52.
+    pub hubs: BTreeSet<(String, Prefix)>,
+    /// `gateway <callsign> <prefix /48> [<SIIT /96> ...]`.
+    pub gateways: BTreeSet<(String, Prefix, Vec<Prefix>)>,
+}
+
+// [@ANCHOR: hams_net_routing_hub_list_parse]
+/// Read a hub list; a bad line refuses the whole list (a router keeps the last good one). The first line is the format line
+/// [`HUB_LIST_HEADER`], so a list with no hub left is still a file.
+pub fn parse_hub_list(bytes: &[u8]) -> Result<HubList, ParseError> {
+    let mut l = HubList::default();
+    let all = lines(bytes)?;
+    if all.first().map(|(_, h)| *h) != Some(HUB_LIST_HEADER) {
+        return Err(ParseError {
+            line: 1,
+            reason: "first line is not the hub list format line",
+        });
+    }
+    for (n, line) in all.into_iter().skip(1) {
+        let bad = |reason| ParseError { line: n, reason };
+        let t: Vec<&str> = line.split(' ').collect();
+        match t.as_slice() {
+            ["hub", call, prefix] if valid_call(call) => {
+                let p = Prefix::parse(prefix)
+                    .filter(|p| p.addr.is_ipv6() && (p.len == 56 || p.len == 52))
+                    .ok_or(bad("a hub block is an IPv6 /56 or /52"))?;
+                l.hubs.insert((call.to_string(), p));
+            }
+            ["gateway", call, p48, domains @ ..] if valid_call(call) => {
+                let p48 = Prefix::parse(p48)
+                    .filter(|p| p.addr.is_ipv6() && p.len == 48)
+                    .ok_or(bad("a gateway block is an IPv6 /48"))?;
+                let mut d = Vec::new();
+                for s in domains {
+                    d.push(
+                        Prefix::parse(s)
+                            .filter(|p| p.addr.is_ipv6() && p.len == 96)
+                            .ok_or(bad("a SIIT domain is an IPv6 /96"))?,
+                    );
+                }
+                d.sort();
+                d.dedup();
+                l.gateways.insert((call.to_string(), p48, d));
+            }
+            _ => return Err(bad("not a hub or gateway line")),
+        }
+    }
+    Ok(l)
+}
+
+// [@ANCHOR: hams_net_routing_hub_list_canonical]
+/// The canonical hub list: the format line, then the sorted lines, LF.
+pub fn canonical_hub_list(l: &HubList) -> Vec<u8> {
+    let mut v = Vec::new();
+    for (c, p) in &l.hubs {
+        v.push(format!("hub {c} {p}"));
+    }
+    for (c, p, d) in &l.gateways {
+        let mut s = format!("gateway {c} {p}");
+        for x in d {
+            s.push_str(&format!(" {x}"));
+        }
+        v.push(s);
+    }
+    let mut out = format!("{HUB_LIST_HEADER}\n").into_bytes();
+    out.extend(join_sorted(v));
+    out
+}
+
+// [@ANCHOR: hams_net_routing_grants]
+/// The two kinds of grant list, read into sets of /60s by their own parsers: what hams.com granted, and per hub what that hub
+/// granted from its own block.
+#[derive(Clone, Debug, Default)]
+pub struct Grants {
+    /// The `hams.com/hamlink-grants` list.
+    pub hams_com: BTreeSet<Prefix>,
+    /// Each hub's `hamlink-grants` list, by hub callsign.
+    pub hub: std::collections::BTreeMap<String, BTreeSet<Prefix>>,
+}
+
+// [@ANCHOR: hams_net_routing_attach_covered]
+/// True when `hub` (named in the hub list `list`) may announce the member /60: hams.com granted it, or the hub's own block
+/// covers it and the hub's grant list holds it. Anything else is refused.
+pub fn attach_covered(list: &HubList, grants: &Grants, hub: &str, member: &Prefix) -> bool {
+    let Some((_, block)) = list.hubs.iter().find(|(c, _)| c == hub) else {
+        return false;
+    };
+    grants.hams_com.contains(member)
+        || (block.covers(member) && grants.hub.get(hub).is_some_and(|g| g.contains(member)))
+}
+
+// [@ANCHOR: hams_net_routing_statement_bytes]
+/// The bytes a member signs to choose a hub: `hams-hub-attach-v1 NUL <member /60> NUL <hub> NUL <gen as 8 bytes BE>`.
+pub fn statement_bytes(member: &Prefix, hub: &str, gen: u64) -> Vec<u8> {
+    let mut v = b"hams-hub-attach-v1\0".to_vec();
+    v.extend(member.to_string().as_bytes());
+    v.push(0);
+    v.extend(hub.as_bytes());
+    v.push(0);
+    v.extend(gen.to_be_bytes());
+    v
+}
+
+// [@ANCHOR: hams_net_routing_statement_ok]
+/// True when `sig` (DER hex from the attach line) is the member certificate key's signature over [`statement_bytes`].
+pub fn statement_ok(
+    key: &VerifyingKey,
+    member: &Prefix,
+    hub: &str,
+    gen: u64,
+    sig_hex: &str,
+) -> bool {
+    let Some(der) = unhex(sig_hex) else {
+        return false;
+    };
+    Signature::from_der(&der)
+        .is_ok_and(|s| key.verify(&statement_bytes(member, hub, gen), &s).is_ok())
+}
+
+// [@ANCHOR: hams_net_routing_unhex]
+/// Hex text to bytes, `None` unless it is lower-case hex of even length.
+fn unhex(s: &str) -> Option<Vec<u8>> {
+    if !is_hex(s, None) {
+        return None;
+    }
+    (0..s.len())
+        .step_by(2)
+        .map(|i| u8::from_str_radix(&s[i..i + 2], 16).ok())
+        .collect()
+}
+
+// [@ANCHOR: hams_net_routing_claim]
+/// One hub's claim on a hams.com-granted /60: its hub, the member certificate's `notBefore` and the statement's `gen`.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Claim {
+    /// The claiming hub.
+    pub hub: String,
+    /// `notBefore` of the member certificate that signed the statement (Unix seconds).
+    pub not_before: u64,
+    /// The statement counter.
+    pub gen: u64,
+}
+
+// [@ANCHOR: hams_net_routing_winning_claim]
+/// Of the verified claims on one /60 the one with the highest `(not_before, gen)`; two equal best claims give `None`, so both
+/// hubs are refused.
+pub fn winning_claim(claims: &[Claim]) -> Option<&Claim> {
+    let best = claims.iter().max_by_key(|c| (c.not_before, c.gen))?;
+    let ties = claims
+        .iter()
+        .filter(|c| (c.not_before, c.gen) == (best.not_before, best.gen))
+        .count();
+    (ties == 1).then_some(best)
+}
