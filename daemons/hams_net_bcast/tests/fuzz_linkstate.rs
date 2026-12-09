@@ -46,6 +46,7 @@ fn signer() -> Signer {
             .to_sec1_point(false)
             .as_bytes()
             .to_vec(),
+        callsign: String::new(),
     }
 }
 

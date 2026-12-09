@@ -64,6 +64,7 @@ fn shared_vectors_encode_decode_sign_and_verify_byte_for_byte() {
         not_before: 0,
         not_after: u64::MAX / 2,
         public_key: unhex(&v["test_public_key_sec1"]),
+        callsign: String::new(),
     };
     for mv in v["messages"].as_array().unwrap() {
         let m = message(mv);

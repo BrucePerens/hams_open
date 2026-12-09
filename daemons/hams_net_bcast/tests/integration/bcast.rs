@@ -17,6 +17,7 @@ fn signer(k: &SigningKey, serial: u8, not_before: u64) -> Signer {
         not_before,
         not_after: NOW * 2,
         public_key: k.verifying_key().to_sec1_point(false).as_bytes().to_vec(),
+        callsign: String::new(),
     }
 }
 
