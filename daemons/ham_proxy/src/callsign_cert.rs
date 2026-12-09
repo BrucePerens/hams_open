@@ -7,7 +7,7 @@ use openssl::pkey::{PKey, Private};
 use openssl::ssl::{
     SslAcceptor, SslConnector, SslContextBuilder, SslFiletype, SslMethod, SslVerifyMode,
 };
-use openssl::x509::{X509Ref, X509};
+use openssl::x509::{X509PurposeId, X509Ref, X509};
 use std::path::Path;
 
 /// Subject attribute holding the callsign (HAM-0008 section 1).
@@ -164,6 +164,9 @@ pub fn require_callsign_cert(cert: &X509Ref) -> Result<String, ProxyError> {
 /// Make the handshake itself fail on the peer's certificate: at depth 0 the callsign rule above decides; with `chain` the usual chain
 /// result must also be good, without it (DANE-EE, where a TLSA record pins the certificate) the chain result is ignored.
 fn enforce(b: &mut SslContextBuilder, mode: SslVerifyMode, chain: bool) {
+    // Station certificates come from the relay operating CA, whose extended key usage is serverAuth only; a chain check for
+    // the client purpose would refuse every node. The callsign and policy rule below is what admits a peer.
+    b.verify_param_mut().set_purpose(X509PurposeId::ANY).ok();
     b.set_verify_callback(mode, move |pre, ctx| {
         if ctx.error_depth() == 0
             && ctx
