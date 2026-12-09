@@ -4,8 +4,10 @@
 //! certificate serial) `seq` rule. No networking, no certificate-chain or CRL checking: the caller resolves the
 //! signing certificate into a [`Signer`] (chain, CRL and fingerprint lookup are the relay's job) and supplies the clock.
 
+pub mod daemon;
 pub mod flood;
 pub mod hosts;
+pub mod iproute;
 pub mod kernel;
 pub mod lsdb;
 pub mod rank;
@@ -255,6 +257,13 @@ impl SeqTable {
     /// Forget a channel's record, so a channel taken up again starts fresh (its file was dropped with it).
     pub fn forget(&mut self, channel: &ChannelId) {
         self.0.remove(channel);
+    }
+
+    // [@ANCHOR: hams_net_bcast_seq_retain]
+    /// Forget the channels `keep` refuses: a channel no longer followed holds no file, so its old `seq` must not stop the same
+    /// version being fetched when the channel is followed again.
+    pub fn retain(&mut self, keep: impl Fn(&ChannelId) -> bool) {
+        self.0.retain(|c, _| keep(c));
     }
 
     // [@ANCHOR: hams_net_bcast_seq_accept]

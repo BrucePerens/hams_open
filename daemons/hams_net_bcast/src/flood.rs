@@ -245,6 +245,7 @@ impl Node {
         }
         self.held.retain(|c, _| self.allowed.contains(c));
         self.pending.retain(|c, _| self.allowed.contains(c));
+        self.seqs.retain(|c| self.allowed.contains(c));
     }
 
     // [@ANCHOR: hams_net_flood_add_peer]

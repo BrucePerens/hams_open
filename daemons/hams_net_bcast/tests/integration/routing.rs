@@ -504,3 +504,149 @@ fn a_grant_message_from_a_callsign_that_is_not_a_hub_or_with_a_wrong_key_or_list
         GrantUpdate::Fetch
     );
 }
+
+// Tests [@ANCHOR: hams_net_hub_grants_http]
+// Tests [@ANCHOR: hams_net_hub_grants_publish]
+// Tests [@ANCHOR: hams_net_routing_sign_grant_head]
+// Tests [@ANCHOR: hams_net_routing_sign_grant]
+#[test]
+fn the_hub_grant_tool_publishes_the_signed_list_with_the_next_seq_to_the_servers_post() {
+    use std::io::{Read, Write};
+    use std::sync::{Arc, Mutex};
+    let dir = std::env::temp_dir().join(format!("hubpublish-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let k = SigningKey::from_slice(&[7; 32]).unwrap();
+    let key = dir.join("key.pem");
+    {
+        use p256::pkcs8::EncodePrivateKey;
+        std::fs::write(&key, k.to_pkcs8_pem(Default::default()).unwrap().as_bytes()).unwrap();
+    }
+    let der = b"leaf certificate bytes";
+    let chain = dir.join("chain.pem");
+    {
+        use base64::Engine;
+        let b = base64::engine::general_purpose::STANDARD.encode(der);
+        std::fs::write(
+            &chain,
+            format!("-----BEGIN CERTIFICATE-----\n{b}\n-----END CERTIFICATE-----\n"),
+        )
+        .unwrap();
+    }
+    let file = dir.join("grants");
+    let run = |a: &[&str]| {
+        std::process::Command::new(env!("CARGO_BIN_EXE_hams_hub_grants"))
+            .arg(&file)
+            .args(a)
+            .output()
+            .unwrap()
+    };
+    assert!(run(&[
+        "add",
+        "--block",
+        "2001:db8:ab00:4000::/56",
+        "W1AW",
+        "2001:db8:ab00:4030::/60"
+    ])
+    .status
+    .success());
+
+    // a fake www.ham: GET head answers the held head (404 when none), POST stores the body
+    let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    let addr = listener.local_addr().unwrap().to_string();
+    let posted: Arc<Mutex<Vec<String>>> = Arc::default();
+    let head: Arc<Mutex<Option<Vec<u8>>>> = Arc::default();
+    let (p2, h2) = (posted.clone(), head.clone());
+    std::thread::spawn(move || {
+        for c in listener.incoming() {
+            let mut c = c.unwrap();
+            let mut buf = Vec::new();
+            let mut chunk = [0u8; 4096];
+            let (at, want) = loop {
+                let n = c.read(&mut chunk).unwrap();
+                buf.extend_from_slice(&chunk[..n]);
+                if let Some(at) = buf.windows(4).position(|w| w == b"\r\n\r\n") {
+                    let h = String::from_utf8_lossy(&buf[..at]).to_lowercase();
+                    let len = h
+                        .split("content-length: ")
+                        .nth(1)
+                        .and_then(|r| r.split("\r\n").next())
+                        .and_then(|v| v.parse::<usize>().ok())
+                        .unwrap_or(0);
+                    if buf.len() >= at + 4 + len {
+                        break (at, len);
+                    }
+                }
+            };
+            let line = String::from_utf8_lossy(&buf[..at])
+                .lines()
+                .next()
+                .unwrap()
+                .to_string();
+            let body = String::from_utf8_lossy(&buf[at + 4..at + 4 + want]).into_owned();
+            let reply: Vec<u8> = if line.starts_with("GET ") && line.ends_with("/head HTTP/1.0") {
+                match &*h2.lock().unwrap() {
+                    Some(h) => [b"HTTP/1.0 200 OK\r\n\r\n".as_slice(), h].concat(),
+                    None => b"HTTP/1.0 404 Not Found\r\n\r\nno\n".to_vec(),
+                }
+            } else {
+                p2.lock().unwrap().push(format!("{line}\n{body}"));
+                b"HTTP/1.0 201 Created\r\n\r\nstored\n".to_vec()
+            };
+            c.write_all(&reply).unwrap();
+        }
+    });
+    let publish = || {
+        run(&[
+            "publish",
+            "--call",
+            "K6BP",
+            "--key",
+            key.to_str().unwrap(),
+            "--chain",
+            chain.to_str().unwrap(),
+            "--server",
+            &addr,
+        ])
+    };
+    let check = |post: &str, seq: u64| {
+        use base64::Engine;
+        let (line, json) = post.split_once('\n').unwrap();
+        let id: String = hams_net_bcast::channel_id("K6BP", "hamlink-grants")
+            .iter()
+            .map(|b| format!("{b:02x}"))
+            .collect();
+        assert_eq!(line, format!("POST /bcast/{id} HTTP/1.0"));
+        let v: serde_json::Value = serde_json::from_str(json).unwrap();
+        let b64 = base64::engine::general_purpose::STANDARD;
+        let m = hams_net_bcast::decode(&b64.decode(v["head"].as_str().unwrap()).unwrap()).unwrap();
+        let data = b64.decode(v["file"].as_str().unwrap()).unwrap();
+        assert_eq!(
+            data,
+            b"hamlink-grants 1\ngrant W1AW 2001:db8:ab00:4030::/60 1\n"
+        );
+        assert!(v["chain_pem"]
+            .as_str()
+            .unwrap()
+            .starts_with("-----BEGIN CERTIFICATE-----\n"));
+        assert_eq!(
+            (m.seq, m.pub_call.as_str(), m.cert_fingerprint),
+            (seq, "K6BP", hams_net_bcast::sha256(der))
+        );
+        assert!(m.payload.is_empty() && hams_net_bcast::file_matches(&data, &m.file_sha256));
+        hams_net_bcast::verify_envelope(&m, &hub_signer(&k, 1), Some(m.issued_at)).unwrap();
+        m
+    };
+    let first = publish();
+    assert!(
+        first.status.success(),
+        "{}",
+        String::from_utf8_lossy(&first.stderr)
+    );
+    let m = check(&posted.lock().unwrap()[0], 1);
+    *head.lock().unwrap() = Some(hams_net_bcast::encode(&m));
+    assert!(publish().status.success());
+    check(&posted.lock().unwrap()[1], 2);
+    // a missing list is refused rather than published empty
+    let _ = std::fs::remove_file(&file);
+    assert!(!publish().status.success());
+}

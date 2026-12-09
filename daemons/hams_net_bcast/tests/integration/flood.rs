@@ -348,6 +348,36 @@ fn a_hub_removed_and_added_again_is_fetched_again_at_the_same_seq() {
     assert!(a.file(&ch).is_some(), "the same seq is accepted again");
 }
 
+// Tests [@ANCHOR: hams_net_bcast_seq_retain]
+#[test]
+fn a_hub_that_leaves_the_list_and_returns_is_fetched_again() {
+    let mut a = Node::new(&["K6BP"]);
+    let ch = route_channel("K6BP");
+    a.handle(
+        LOCAL,
+        Wire::Push(msg("K6BP", 5, None, &file(100, 1))),
+        &resolve,
+        100,
+    );
+    a.set_hubs(&[]);
+    assert!(a.file(&ch).is_none());
+    a.set_hubs(&["K6BP"]);
+    // a neighbour still holds the file at the same seq: the router has to ask for it, not treat it as already seen
+    let out = a.handle(
+        1,
+        Wire::List {
+            entries: vec![(ch, 5)],
+        },
+        &resolve,
+        200,
+    );
+    assert_eq!(out.len(), 1, "the returned hub's head was not asked for");
+    assert_eq!(out[0].wire, Wire::GetHead { channel: ch });
+    let head = msg("K6BP", 5, None, &file(100, 1));
+    a.handle(1, Wire::Push(head), &resolve, 201);
+    assert_eq!(a.file(&ch).unwrap().0, 5);
+}
+
 // Tests [@ANCHOR: hams_net_flood_refresh_due]
 // Tests [@ANCHOR: hams_net_flood_tick]
 #[test]

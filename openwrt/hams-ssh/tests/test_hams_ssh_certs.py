@@ -143,6 +143,21 @@ class PeerCheck(unittest.TestCase):
         self.assertNotEqual(self.peer("-----BEGIN CERTIFICATE-----\nnot base64\n-----END CERTIFICATE-----\n", "server", "k6bp").returncode, 0)
         self.assertNotEqual(self.peer("\0" * 100, "server", "k6bp").returncode, 0)
 
+    def test_no_crl_held_for_the_issuer_is_not_revoked_but_a_listed_serial_still_is(self):
+        """HAM-0007 rule 15 (Bruce 2026-12-09): a certificate whose issuer has no CRL in the file passes; a held CRL that lists it still refuses it."""
+        other = throwaway_ca.ThrowawayCA(self.root / "other", name="Other")
+        anchors = self.root / "both-anchors.pem"
+        anchors.write_text(self.ca.anchors.read_text() + other.anchors.read_text())
+        inter = self.root / "both-inter.pem"
+        inter.write_text(self.ca.intermediates.read_text() + other.intermediates.read_text())
+        nocrl, _ = other.issue("nocrl", callsign="K6BP")
+        listed, _ = self.ca.issue("listed", callsign="K6BP")
+        self.ca.revoke(listed)
+        only_first = self.ca.crl("only-first.pem")
+        self.assertEqual(self.peer(nocrl.read_text() + other.intermediates.read_text(), "server", "k6bp", nocrl, anchors=anchors, crl=only_first, inter=False).returncode, 0, "unknown to the held CRL: not revoked")
+        args = ["sh", str(SCRIPT), "-a", str(anchors), "-i", str(inter), "-r", str(only_first), "-p", str(self.passwd), "peer", "server", "k6bp"]
+        self.assertNotEqual(subprocess.run(args, input=listed.read_text(), capture_output=True, text=True).returncode, 0, "a held CRL that lists it still refuses it")
+
     def test_missing_or_unreadable_anchors_or_crl_refuse(self):
         cert, _ = self.ca.issue("member", callsign="K6BP")
         empty = self.root / "empty"

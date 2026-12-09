@@ -16,7 +16,8 @@ class TestFooterLegalLink(HamsHttpCase):
     def test_footer_has_exactly_one_legal_link_to_the_hub(self):
         self.authenticate(None, None)
         tree = lxml_html.fromstring(self.url_open("/compliance").text)
-        links = tree.xpath("//footer//a[@href='/compliance']")
+        # The footer language switch links back to the current path; it is not a legal link.
+        links = tree.xpath("//footer//a[@href='/compliance'][not(ancestor::*[contains(@class, 'js_language_selector')])]")
         self.assertEqual([a.text_content().strip() for a in links], ["Legal and Compliance Information"])
         for href in REMOVED:
             self.assertEqual(tree.xpath(f"//footer//a[@href='{href}']"), [], f"footer still links {href}")
