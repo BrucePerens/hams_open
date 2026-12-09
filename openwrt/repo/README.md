@@ -92,6 +92,9 @@ Installs the prebuilt standard library of a Rust target, or falls back to nightl
 ### `[@ANCHOR: wrt_repo:arch_targets]` `arch_targets`
 Reads a release's `.targets.json` into the targets whose SDK builds for each package architecture.
 
+### `[@ANCHOR: wrt_repo:build_flow_inspect]` `build_flow_inspect`
+Cross-builds the static `hams_flow_inspect` for a Rust target into `<dist>/<triple>/` (rust-lld, or the SDK's gcc with `-Z build-std` for the tier 3 targets), the layout the hams-flow-inspect package reads.
+
 ### `[@ANCHOR: wrt_repo:build_arch]` `build_arch_packages`
 Builds the per-architecture packages with one architecture's own SDK, using each package's own makefile so hams-node's tree is not built; returns the files and the reason for each package not built.
 

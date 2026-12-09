@@ -156,6 +156,28 @@ class PerArch(unittest.TestCase):
             br.build_openwrt_packages("25.12.6", "/nonexistent-src", work, ["hams-node"], 2)
         self.assertTrue(any(c[0] == "make" and "package/hams-node/compile" in c for c in cmds))
 
+    # Tests [@ANCHOR: wrt_repo:build_flow_inspect]
+    def test_build_flow_inspect_uses_lld_or_the_sdk_gcc_and_lays_out_the_dist(self):
+        calls = []
+
+        def run(cmd, **kw):
+            calls.append((cmd, kw["env"]))
+            tdir = cmd[cmd.index("--target-dir") + 1]
+            triple = cmd[cmd.index("--target") + 1]
+            os.makedirs(os.path.join(tdir, triple, "release"))
+            pathlib.Path(tdir, triple, "release/hams_flow_inspect").write_text("bin")
+        self.swap(br, "run", run)
+        with tempfile.TemporaryDirectory() as t:
+            sdk = os.path.join(t, "sdk")
+            os.makedirs(os.path.join(sdk, "staging_dir/toolchain-x/bin"))
+            pathlib.Path(sdk, "staging_dir/toolchain-x/bin/mipsel-openwrt-linux-musl-gcc").write_text("")
+            br.build_flow_inspect("/src", sdk, "x86_64-unknown-linux-musl", "", os.path.join(t, "d1"))
+            self.assertTrue(os.path.isfile(os.path.join(t, "d1/x86_64-unknown-linux-musl/hams_flow_inspect")))
+            self.assertEqual(calls[0][1]["CARGO_TARGET_X86_64_UNKNOWN_LINUX_MUSL_LINKER"], "rust-lld")
+            br.build_flow_inspect("/src", sdk, "mipsel-unknown-linux-musl", "1", os.path.join(t, "d2"))
+            self.assertIn("+nightly", calls[1][0])
+            self.assertTrue(calls[1][1]["CARGO_TARGET_MIPSEL_UNKNOWN_LINUX_MUSL_LINKER"].endswith("mipsel-openwrt-linux-musl-gcc"))
+
     # Tests [@ANCHOR: wrt_repo:build_arch]
     def test_build_arch_uses_each_packages_own_makefile_and_reports_failures(self):
         cmds = []
