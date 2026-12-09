@@ -162,9 +162,19 @@ class PeerCheck(unittest.TestCase):
         cert, _ = self.ca.issue("member", callsign="K6BP")
         empty = self.root / "empty"
         empty.write_text("")
-        self.assertNotEqual(self.login(cert, crl=empty).returncode, 0)
+        garbled = self.root / "garbled"
+        garbled.write_text("-----BEGIN X509 CRL-----\nnot base64\n-----END X509 CRL-----\n")
+        self.assertNotEqual(self.login(cert, crl=garbled).returncode, 0, "a present but garbled file: last good stays, refuse")
         self.assertNotEqual(self.login(cert, anchors=empty).returncode, 0)
-        self.assertNotEqual(self.login(cert, crl=self.root / "absent").returncode, 0)
+
+    def test_no_crl_file_or_an_empty_one_means_nobody_is_revoked(self):
+        """Bruce 2026-12-09: a node that never held a list (crl.pem absent or empty) has nothing to revoke on; the network works with no internet."""
+        cert, _ = self.ca.issue("member", callsign="K6BP")
+        empty = self.root / "empty-crl"
+        empty.write_text("")
+        for crl in (empty, self.root / "absent"):
+            self.assertEqual(self.login(cert, crl=crl).returncode, 0, str(crl))
+            self.assertEqual(self.peer(cert.read_text(), "server", "k6bp", cert, crl=crl).returncode, 0, "peer mode, never-seen cert: " + str(crl))
 
     def test_server_side_a_node_certificate_must_name_the_host_the_user_typed(self):
         node, _ = self.ca.issue("node", callsign="W1AW", eku="serverAuth", san="IP:10.1.2.3,DNS:node.ham")
