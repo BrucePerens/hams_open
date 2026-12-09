@@ -97,10 +97,12 @@ class TestCanonicalUrlSurvivesDotSegments(HamsHttpCase):
             self.assertFalse(_has_dot_segment(fine), fine)
 
     def test_06_a_second_frontend_language_keeps_a_dot_segment_path_a_clean_404(self):
-        # Tests [@ANCHOR: hams_base:url_for_survives_dot_segments]
+        # Tests [@ANCHOR: hams_base:is_multilang_url_short_path]
         french = self.env["res.lang"]._activate_lang("fr_FR")
         website = self.env["website"].search([], limit=1)
         website.language_ids = [(4, french.id)]
-        for raw_path in ("/foo/..%2F..", "/foo/../..", "/%2e%2e"):
+        for raw_path in ("/%2e%2e", "/foo/..%2F..", "/foo/../..", "/website/unsubscribe/%2e%2e/x"):
             with self.subTest(path=raw_path):
-                self.assertEqual(self._get_raw(raw_path).status_code, 404, raw_path)
+                with self.assertNoLogs("odoo.http", "ERROR"):
+                    response = self._get_raw(raw_path)
+                self.assertEqual(response.status_code, 404, raw_path)

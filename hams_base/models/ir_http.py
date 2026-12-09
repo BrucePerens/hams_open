@@ -172,6 +172,19 @@ class IrHttp(models.AbstractModel):
             return tools.urls.urljoin(canonical_domain, "/")
 
     @classmethod
+    def _is_multilang_url(cls, local_url, lang_url_codes=None):
+        # [@ANCHOR: hams_base:is_multilang_url_short_path]
+        # Verified by [@ANCHOR: hams_base:test_url_for_survives_dot_segments]
+        """False for a URL with no ``/`` (a dot-segment path such as ``/%2e%2e`` joins to ``""``).
+
+        Odoo's ``http_routing`` does ``local_url.split("/")[1]`` unguarded; with two or more frontend languages every
+        ``url_for`` of such a path raised IndexError, a 500 on any route. Fixed here once for all callers.
+        """
+        if "/" not in (local_url or ""):
+            return False
+        return super()._is_multilang_url(local_url, lang_url_codes)
+
+    @classmethod
     def _url_for(cls, url_from, lang_code=None):
         # [@ANCHOR: hams_base:url_for_survives_dot_segments]
         # Verified by [@ANCHOR: hams_base:test_url_for_survives_dot_segments]
@@ -187,12 +200,7 @@ class IrHttp(models.AbstractModel):
         canonical ``<link>``; this covers the OpenGraph URL. A local URL with a dot segment has no honest value,
         so it becomes the site root; absolute URLs are left alone.
         """
-        try:
-            url = super()._url_for(url_from, lang_code=lang_code)
-        except IndexError:
-            # With two or more frontend languages Odoo's `_is_multilang_url` indexes `split("/")[1]` of the joined
-            # URL, which is "" for a path like /member/../.. (a profile route's og:url): same answer, the site root.
-            return "/"
+        url = super()._url_for(url_from, lang_code=lang_code)
         if isinstance(url, str) and url.startswith("/") and not url.startswith("//") and _has_dot_segment(urllib.parse.urlsplit(url).path):
             return "/"
         return url
