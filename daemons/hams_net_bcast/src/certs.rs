@@ -71,7 +71,7 @@ fn callsign(c: &X509) -> Option<String> {
 
 impl CertStore {
     // [@ANCHOR: hams_net_certs_new]
-    /// From PEM bundles: pinned roots, CRLs (one PEM block each, kept only when a root signed them; none held means nothing is
+    /// From PEM bundles: pinned roots, CRLs (one PEM block each, kept only when a root or an intermediate on hand signed them; none held means nothing is
     /// revoked), intermediate certificates on hand, and the relay issuer public keys (SEC1, 65 bytes).
     pub fn new(
         roots: &[u8],
@@ -80,12 +80,14 @@ impl CertStore {
         issuer_keys: &[[u8; 65]],
     ) -> Result<Self, String> {
         let roots = X509::stack_from_pem(roots).map_err(|e| format!("roots: {e}"))?;
+        let certs = X509::stack_from_pem(certs).map_err(|e| format!("certificates: {e}"))?;
         let mut revoked = HashSet::new();
         for block in String::from_utf8_lossy(crls).split_inclusive("-----END X509 CRL-----") {
             let Ok(crl) = X509Crl::from_pem(block.as_bytes()) else {
                 continue;
             };
-            let signed = roots.iter().any(|r| {
+            // an operating CA signs its CRL: the pinned roots and the intermediates on hand may; only the roots anchor a chain
+            let signed = roots.iter().chain(certs.iter()).any(|r| {
                 r.public_key()
                     .is_ok_and(|k| crl.verify(&k).unwrap_or(false))
             });
@@ -98,7 +100,6 @@ impl CertStore {
                 }
             }
         }
-        let certs = X509::stack_from_pem(certs).map_err(|e| format!("certificates: {e}"))?;
         let issuers = issuer_keys
             .iter()
             .map(|k| {
