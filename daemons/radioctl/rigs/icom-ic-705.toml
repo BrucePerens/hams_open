@@ -4,7 +4,7 @@
 # download terms forbid reuse of its data); the facts come from Hamlib 4.6.2 source, read for facts only,
 # with the file and function named in each fact below. Gaps are listed in crates/radioctl-protocols/src/civ.rs.
 schema = 1
-capabilities = ["read-frequency", "set-frequency", "second-vfo", "read-mode", "set-mode", "read-ptt", "set-ptt", "read-signal", "read-power", "send-cw", "transceive", "split", "rit-xit", "filter", "levels", "identify", "read-meters", "repeater"]
+capabilities = ["read-frequency", "set-frequency", "second-vfo", "read-mode", "set-mode", "read-ptt", "set-ptt", "read-signal", "read-power", "send-cw", "transceive", "split", "rit-xit", "filter", "levels", "identify", "read-meters", "repeater", "power-control"]
 
 [rig]
 id = "icom-ic-705"
@@ -175,3 +175,8 @@ verified = { state = "unverified" }
 key = "power_meter.raw_to_milliwatts"
 provenance = { kind = "manual", reference = "IC-705 CI-V Reference Guide (IC-705_ENG_CI-V_6.pdf), PDF page 5, command 15 11 (read the RF power meter, 0000 to 0255), page numbers as the PDF viewer counts them", note = "The command table prints the scale as percent of full output: 0 is 0 W, 143 is 50% and 213 is 100% of the 10 W maximum output. The percent is turned into watts with the rated output, and radioctl interpolates linearly and holds the last value beyond. Not measured at the load." }
 verified = { state = "manual-checked", reference = "IC-705 CI-V Reference Guide (IC-705_ENG_CI-V_6.pdf), PDF page 5, command 15 11" }
+
+[[facts]]
+key = "capability.power-control"
+provenance = { kind = "manual", reference = "Icom IC-705 CI-V Reference Guide (IC-705_ENG_CI-V_6.pdf), command table: 18 00 turn OFF, 18 01 turn ON; note *4: the power-on command turns the transceiver on when it is OFF (Standby/Shutdown). The guide prints no table of FE counts, so the standard table (the IC-7610 guide's) is used: extra FE bytes are harmless.", note = "Power-off is an ordinary CI-V command (18 00, answered FB). Power-on is the 18 01 frame behind a run of FE bytes sized to the line speed, with a boot wait before the next command; the bench still has to show how long the radio needs. The USB serial port of a radio that is off may not exist (the bridge chip is powered by the radio): the radio may need the REMOTE jack to be woken." }
+verified = { state = "unverified" }

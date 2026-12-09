@@ -133,6 +133,13 @@ pub trait ProtocolEngine: Send + 'static {
     fn open_requests(&mut self) -> Vec<Request> {
         Vec::new()
     }
+
+    /// The line speed the transport runs at, told to the engine once before the first command. A
+    /// CI-V engine needs it to size the wake preamble of a CAT power-on; every other engine ignores
+    /// it. The default does nothing.
+    fn set_line_baud(&mut self, baud: u32) {
+        let _ = baud;
+    }
 }
 
 impl ProtocolEngine for Box<dyn ProtocolEngine> {
@@ -177,6 +184,12 @@ impl ProtocolEngine for Box<dyn ProtocolEngine> {
     fn open_requests(&mut self) -> Vec<Request> {
         self.as_mut().open_requests()
     }
+
+    // [@ANCHOR: radioctl_core_engine_box_set_line_baud]
+    /// Forwards the line-speed hook to the boxed engine.
+    fn set_line_baud(&mut self, baud: u32) {
+        self.as_mut().set_line_baud(baud);
+    }
 }
 
 #[cfg(test)]
@@ -207,6 +220,7 @@ mod tests {
     // Tests [@ANCHOR: radioctl_core_engine_box_encode_lines]
     // Tests [@ANCHOR: radioctl_core_engine_box_link_restored]
     // Tests [@ANCHOR: radioctl_core_engine_box_open_requests]
+    // Tests [@ANCHOR: radioctl_core_engine_box_set_line_baud]
     // Tests [@ANCHOR: radioctl_core_engine_inbound]
     #[test]
     fn a_boxed_engine_is_an_engine() {
@@ -239,5 +253,6 @@ mod tests {
             ProtocolEngine::open_requests(&mut boxed).is_empty(),
             "an engine with no open step sends nothing when the rig opens"
         );
+        ProtocolEngine::set_line_baud(&mut boxed, 9600);
     }
 }

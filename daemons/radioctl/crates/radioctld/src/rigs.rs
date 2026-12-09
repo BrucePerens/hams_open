@@ -78,6 +78,19 @@ impl ProtocolEngine for BoxedEngine {
     fn open_requests(&mut self) -> Vec<Request> {
         self.0.open_requests()
     }
+
+    // [@ANCHOR: radioctld_rigs_boxed_set_line_baud]
+    fn set_line_baud(&mut self, baud: u32) {
+        self.0.set_line_baud(baud);
+    }
+
+    // [@ANCHOR: radioctld_rigs_boxed_encode_stages]
+    fn encode_stages(
+        &mut self,
+        op: &Op,
+    ) -> Result<Option<Vec<radioctl_core::engine::Stage>>, RigError> {
+        self.0.encode_stages(op)
+    }
 }
 
 // [@ANCHOR: radioctl_d_rigs_built_rig]
@@ -206,7 +219,8 @@ pub async fn build_rig(
     server: &ServerConfig,
     options: RigOptions,
 ) -> Result<BuiltRig, String> {
-    let engine = BoxedEngine(engine_for(&description).map_err(|e| format!("{}: {e}", rig.name))?);
+    let mut engine =
+        BoxedEngine(engine_for(&description).map_err(|e| format!("{}: {e}", rig.name))?);
     let mut options = options;
     if let Some(limit) = rig.max_transmit {
         options.max_transmit = limit;
@@ -338,6 +352,7 @@ pub async fn build_rig(
                     rate
                 }
             };
+            engine.set_line_baud(rate);
             let serial = serial_config(target, rate, *lines, &description);
             let link = open_serial(runtime, serial).await.map_err(fail)?;
             // The actor watches the port: a port loss takes the link down, a reopen unkeys the
@@ -562,6 +577,8 @@ mod tests {
     // Tests [@ANCHOR: radioctld_rigs_boxed_link_restored]
     // Tests [@ANCHOR: radioctld_rigs_boxed_encode_lines]
     // Tests [@ANCHOR: radioctl_d_rigs_boxed_engine]
+    // Tests [@ANCHOR: radioctld_rigs_boxed_set_line_baud]
+    // Tests [@ANCHOR: radioctld_rigs_boxed_encode_stages]
     #[test]
     fn the_daemons_boxed_engine_forwards_every_engine_hook() {
         let path = format!(
@@ -579,6 +596,22 @@ mod tests {
             pcr.encode_lines(&Op::GetFrequency(radioctl_core::units::Vfo::A))
                 .expect("no line sequence"),
             None
+        );
+        // The line speed reaches a CI-V engine and sizes its power-on wake run (IC-9700 table).
+        let path = format!(
+            "{}/../../rigs/icom-ic-9700.toml",
+            env!("CARGO_MANIFEST_DIR")
+        );
+        let description = load_description(Path::new(&path)).expect("IC-9700 file");
+        let mut civ = BoxedEngine(engine_for(&description).expect("engine"));
+        civ.set_line_baud(9600);
+        let stages = civ
+            .encode_stages(&Op::SetPowerState(true))
+            .expect("power on")
+            .expect("a timed stage");
+        assert_eq!(
+            stages[0].bytes.iter().take_while(|b| **b == 0xFE).count(),
+            9
         );
     }
 

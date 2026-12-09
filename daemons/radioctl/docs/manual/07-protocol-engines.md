@@ -84,8 +84,9 @@ frame is skipped.
   DCS: a mode set sends the three frames at once and the engine passes on the first acknowledgement and
   absorbs the other two, a mode read asks the three flags and reports the mode when the third answers;
   facts from Hamlib 4.6.2, unverified on a radio, and Hamlib notes the shift read does not work on an
-  IC-706MkIIG), and unsolicited transceive frames (`00`, `01`).
-<!--ops rig=icom-ic-7610: ?GetFilterWidth ?SetFilterWidth GetCtcssTone GetDcsCode GetDualWatch GetFrequency GetFunction GetFunction GetFrequency.B GetLevel.AfGain GetLevel.Antenna GetLevel.Attenuator GetLevel.KeyerSpeed GetLevel.MicGain GetLevel.MonitorLevel GetLevel.Preamp GetLevel.RfGain GetLevel.RfPower GetMeter GetMode GetModelId GetPower GetPtt GetReceiver GetRepeaterOffset GetRepeaterShift GetRit GetRitOffset GetScopeAxis GetScopeOutput GetScopeReference GetScopeSpan GetSignal GetSplit GetSquelch GetToneMode GetXit SelectReceiver SendCw SetCtcssTone SetDcsCode SetDualWatch SetFrequency SetFunction SetMemoryChannel SetFunction SetFrequency.B SetLevel.AfGain SetLevel.Antenna SetLevel.Attenuator SetLevel.KeyerSpeed SetLevel.MicGain SetLevel.MonitorLevel SetLevel.Preamp SetLevel.RfGain SetLevel.RfPower SetMode SetPtt SetRepeaterOffset SetRepeaterShift SetRit SetRitOffset SetScopeAxis SetScopeEdges SetScopeOutput SetScopeReference SetScopeSpan SetSplit SetToneMode SetXit StopCw-->
+  IC-706MkIIG), and unsolicited transceive frames (`00`, `01`), and, on a description with the
+  `power-control` capability, CAT power (`Op::SetPowerState`, below).
+<!--ops rig=icom-ic-7610: ?GetFilterWidth ?SetFilterWidth GetCtcssTone GetDcsCode GetDualWatch GetFrequency GetFunction GetFunction GetFrequency.B GetLevel.AfGain GetLevel.Antenna GetLevel.Attenuator GetLevel.KeyerSpeed GetLevel.MicGain GetLevel.MonitorLevel GetLevel.Preamp GetLevel.RfGain GetLevel.RfPower GetMeter GetMode GetModelId GetPower GetPtt GetReceiver GetRepeaterOffset GetRepeaterShift GetRit GetRitOffset GetScopeAxis GetScopeOutput GetScopeReference GetScopeSpan GetSignal GetSplit GetSquelch GetToneMode GetXit SelectReceiver SendCw SetCtcssTone SetDcsCode SetDualWatch SetFrequency SetFunction SetMemoryChannel SetFunction SetFrequency.B SetLevel.AfGain SetLevel.Antenna SetLevel.Attenuator SetLevel.KeyerSpeed SetLevel.MicGain SetLevel.MonitorLevel SetLevel.Preamp SetLevel.RfGain SetLevel.RfPower SetMode SetPowerState SetPtt SetRepeaterOffset SetRepeaterShift SetRit SetRitOffset SetScopeAxis SetScopeEdges SetScopeOutput SetScopeReference SetScopeSpan SetSplit SetToneMode SetXit StopCw-->
 - **Does not cover (deliberately not guessed):** the calibrated SWR ratio
   (`Op::GetSwr`), power and S-meter (Hamlib's tables are per-model measurements; radioctl reports the raw
   deflection instead), switching transceive on or off (`SetTransceive` is
@@ -111,6 +112,31 @@ frame is skipped.
   oracle shows the X108G and the X5105 (which Hamlib gives the X108G's settings) disagreeing with Hamlib on
   the final VFO A frequency: Hamlib selects VFO B first and writes there, radioctl never sends `07`. The G90, X6100
   and X6200 agree.
+
+
+### CI-V power on and off
+
+`18 00` turns the radio off (the radio answers `FB` and goes dark); `18 01` turns it on. A radio that is
+off ignores the ordinary frame, so the power-on frame is sent behind a run of `FE` bytes whose length the
+model's CI-V guide gives by line speed (the count includes the two `FE` of the ordinary preamble): the
+standard table (IC-7610 and IC-7300MK2 guides) is 4800 bps 7, 9600 bps 13, 19200 bps 25, 38400 bps 50,
+57600 bps 75, 115200 bps 150, and the IC-9700 guide has its own (5, 9, 20, 40, 59, 119); a description
+picks one with `civ.wake_table = "standard"` (the default) or `"compact"`. The engine learns the line
+speed from `ProtocolEngine::set_line_baud` (radioctld and the station spawner call it when they open a
+serial port) and sends the longest run if it is never told. Power-on is a timed stage, not a request: the
+bytes, then a 3 second boot wait (`POWER_ON_WAIT`; no guide gives a figure), and no reply is read, since
+the radio answers nothing until it has started. Power-off is an ordinary command and needs no transmit
+gate. Which radios have the capability is the rig files' `power-control` list: IC-705, IC-7600, IC-7610,
+IC-7760, IC-7800, IC-7851 and IC-9700, from the guides' command tables; the IC-7300 and the older radios
+are not claimed (the IC-7300's CI-V guide is not in the manual store).
+
+Where the command is accepted matters. The USB serial port of an Icom is a bridge chip powered by the
+radio, so a radio that is off may have no USB port to talk to and may need the REMOTE (CI-V) jack. A
+description says what its guide states in `civ.power_on_port`: `"remote-jack"` (IC-7600, IC-7800 and
+IC-7850/7851: only in remote standby, only from the REMOTE jack), `"usb-port"` (IC-7760: the controller's
+USB B port, not the RF deck's REMOTE jack) or `"unstated"` (the default: the guide names no connector).
+All of it is unverified on a radio; the bench must show the boot time and whether the USB port wakes a
+radio that is switched off.
 
 ## Kenwood ASCII (`kenwood.rs`)
 

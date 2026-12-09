@@ -19,6 +19,7 @@ use std::time::Duration;
 
 use std::collections::BTreeMap;
 
+use radioctl_core::capability::Capability;
 use radioctl_core::description::{
     CivCommandSet, CivMainSub, CivParams, ElecraftParams, Family, KenwoodDialect, KenwoodParams,
     RigDescription, YaesuClarifier, YaesuParams,
@@ -117,6 +118,9 @@ pub struct RigState {
     pub k3_mode: u8,
     /// K4 meta mode 0-1 (`K4n`): the K4's RA and PA forms exist in mode 1 only.
     pub k4_mode: u8,
+    /// False while the radio is switched off over CAT: it answers nothing and ignores every
+    /// command except the wake-up of its own protocol (CI-V `18 01` behind enough `FE` bytes).
+    pub powered: bool,
 }
 
 impl RigState {
@@ -300,6 +304,7 @@ impl VirtualRig {
             k2_mode: 0,
             k3_mode: 0,
             k4_mode: 0,
+            powered: true,
         };
         let mut state = state;
         if desc.kenwood.is_some() {
@@ -345,6 +350,9 @@ impl VirtualRig {
     // [@ANCHOR: radioctl_virtual_feed]
     /// Consumes bytes the controller wrote at `now`; returns the bytes the radio sends back.
     pub fn feed(&mut self, bytes: &[u8], now: Duration) -> Vec<u8> {
+        if !self.state.powered {
+            return self.feed_while_off(bytes);
+        }
         match &mut self.wire {
             Wire::Civ { parser, .. } => {
                 let items = parser.feed(bytes, now);
@@ -417,6 +425,35 @@ impl VirtualRig {
                 out
             }
         }
+    }
+
+    // [@ANCHOR: radioctl_virtual_feed_while_off]
+    /// What a radio that was switched off over CAT does with bytes: nothing, unless they are its
+    /// protocol's wake-up. A CI-V radio wakes on `18 01` behind a run of at least as many `FE`
+    /// bytes as its table gives for the slowest speed (the run, not the frame, is what wakes the
+    /// receiver); it then answers `FB` as a rig that has started. Everything else is ignored.
+    fn feed_while_off(&mut self, bytes: &[u8]) -> Vec<u8> {
+        let Wire::Civ { params, .. } = &self.wire else {
+            return Vec::new();
+        };
+        let params = params.clone();
+        let need = params.wake_table.fe_count(4800);
+        let wake = [params.address, params.controller, 0x18, 0x01, civ::END];
+        let woke = bytes
+            .windows(need + wake.len())
+            .any(|w| w[..need].iter().all(|b| *b == civ::PREAMBLE) && w[need..] == wake)
+            && self.desc.capabilities.has(Capability::PowerControl);
+        if !woke {
+            return Vec::new();
+        }
+        self.state.powered = true;
+        Frame {
+            to: params.controller,
+            from: params.address,
+            cmd: civ::OK,
+            data: Vec::new(),
+        }
+        .to_bytes()
     }
 
     // [@ANCHOR: radioctl_virtual_front_panel]
@@ -555,6 +592,14 @@ impl VirtualRig {
             (0x25, [0x00, bcd @ ..]) => self.civ_set_freq(params, false, bcd),
             (0x25, [0x01]) => data_reply(0x25, self.civ_freq_field(params, true), &[0x01]),
             (0x25, [0x01, bcd @ ..]) => self.civ_set_freq(params, true, bcd),
+            // Power off: `FB`, then the radio is dark and its transmitter is off. Power on while
+            // already on is acknowledged (a wake sent to a radio that is awake).
+            (0x18, [0x00]) if self.desc.capabilities.has(Capability::PowerControl) => {
+                self.state.powered = false;
+                self.state.ptt = false;
+                CivReply::Ok
+            }
+            (0x18, [0x01]) if self.desc.capabilities.has(Capability::PowerControl) => CivReply::Ok,
             (0x07, [0x00]) => {
                 self.civ_b_selected = false;
                 CivReply::Ok

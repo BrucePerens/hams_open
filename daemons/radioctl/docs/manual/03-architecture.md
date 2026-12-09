@@ -132,6 +132,10 @@ pub trait ProtocolEngine: Send + 'static {
     fn open_requests(&mut self) -> Vec<Request> {
         Vec::new()
     }
+
+    fn set_line_baud(&mut self, baud: u32) {
+        let _ = baud;
+    }
 }
 
 pub struct Request {
@@ -150,6 +154,9 @@ pub enum ReplyKind {
 once when it starts with the link up, the second after a link loss, before it serves any command.
 The Icom PCR engine uses both to send `H101` (power on) and `G300` (no automatic updates), as
 Hamlib does when it opens the rig.
+
+`set_line_baud` tells the engine the line speed once, before its first command; only the CI-V engine uses
+it, to size the `FE` wake run of the CAT power-on command (chapter [7](07-protocol-engines.md)).
 
 `encode_lines` is the third hook, for a radio that has no byte stream. A receiver such as the
 SAT-Schneider DRT1 is tuned by clocking a DDS chip through the serial RTS and DTR lines and break. For

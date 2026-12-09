@@ -144,6 +144,9 @@ pub enum Op {
     GetDcsCode,
     /// Set the DCS code; the rig accepts only its own list.
     SetDcsCode(u16),
+    /// Turn the radio on (`true`) or off (`false`) over CAT. Off needs no transmit gate (it ends any
+    /// transmission); on wakes a radio that may not answer anything yet. Needs `power-control`.
+    SetPowerState(bool),
 }
 
 // [@ANCHOR: radioctl_core_op_field]
@@ -439,6 +442,7 @@ impl Op {
             | Op::SetCtcssTone(_)
             | Op::GetDcsCode
             | Op::SetDcsCode(_) => Capability::Repeater,
+            Op::SetPowerState(_) => Capability::PowerControl,
         }
     }
 

@@ -44,7 +44,9 @@
 use std::time::Duration;
 
 use radioctl_core::description::{CivCommandSet, CivMainSub, CivParams, Family, RigDescription};
-use radioctl_core::engine::{Inbound, ProtocolEngine, ReplyKind, Request, PARTIAL_FRAME_TIMEOUT};
+use radioctl_core::engine::{
+    Inbound, ProtocolEngine, ReplyKind, Request, Stage, PARTIAL_FRAME_TIMEOUT,
+};
 use radioctl_core::error::{ErrorKind, RigError};
 use radioctl_core::op::{Field, Observation, Op};
 use radioctl_core::scope::ScopeFrame;
@@ -303,7 +305,14 @@ pub struct CivEngine {
     /// Which read of command `0F` (split or repeater shift) was asked last: the rig answers both
     /// with one byte, so the reply is only meaningful for the read that was asked.
     asked_0f: Option<Field>,
+    /// The line speed the rig is opened at (0 until told), which sizes the power-on wake preamble.
+    baud: u32,
 }
+
+/// How long the rig is given to boot after `18 01` before anything else is sent to it. The CI-V
+/// guides give no figure; this is the time the rig needs to start answering, with margin, and a
+/// command sent into a rig that is still starting is only lost, never harmful.
+pub const POWER_ON_WAIT: Duration = Duration::from_secs(3);
 
 impl CivEngine {
     // [@ANCHOR: radioctl_civ_engine_new]
@@ -332,7 +341,27 @@ impl CivEngine {
             tone_ack_first: false,
             tone_ack_extra: 0,
             asked_0f: None,
+            baud: 0,
         })
+    }
+
+    // [@ANCHOR: radioctl_civ_engine_power_on_frame]
+    /// The bytes of the power-on command: `FE` repeated as the model's guide says for the line
+    /// speed (the count includes the two of the ordinary preamble), then `to from 18 01 FD`. A
+    /// radio that is off ignores the ordinary frame; the long run of `FE` is what wakes its CI-V
+    /// receiver. Bytes only: the rig answers nothing until it has started.
+    pub fn power_on_frame(&self) -> Vec<u8> {
+        let fe = self.params.wake_table.fe_count(self.baud);
+        let frame = Frame {
+            to: self.params.address,
+            from: self.params.controller,
+            cmd: 0x18,
+            data: vec![0x01],
+        }
+        .to_bytes();
+        let mut bytes = vec![PREAMBLE; fe.saturating_sub(2)];
+        bytes.extend_from_slice(&frame);
+        bytes
     }
 
     // [@ANCHOR: radioctl_civ_engine_scope_request]
@@ -1099,6 +1128,15 @@ impl ProtocolEngine for CivEngine {
             // with one data byte 0xff); Icom's CI-V reference guides were not read (see the
             // module note). Unverified on a radio, like the rest of this engine.
             Op::StopCw => self.command(0x17, &[0xFF], ack),
+            // `18 00` turns the radio off; it answers `FB` and goes dark (IC-7610, IC-9700, IC-705,
+            // IC-7760, IC-7600, IC-7800 and IC-7850/7851 CI-V guides, command table).
+            Op::SetPowerState(false) => self.command(0x18, &[0x00], ack),
+            // The wake bytes with no reply to wait for; the actor runs it as a stage with the
+            // post-on wait (`encode_stages`).
+            Op::SetPowerState(true) => Request {
+                bytes: self.power_on_frame(),
+                reply: ReplyKind::None,
+            },
             Op::SetTransceive(_) => {
                 return Err(Self::unsupported(
                     "CI-V transceive is set in the rig's menu",
@@ -1109,6 +1147,25 @@ impl ProtocolEngine for CivEngine {
             }
         };
         Ok(request)
+    }
+
+    // [@ANCHOR: radioctl_civ_engine_encode_stages]
+    fn encode_stages(&mut self, op: &Op) -> Result<Option<Vec<Stage>>, RigError> {
+        if !matches!(op, Op::SetPowerState(true)) {
+            return Ok(None);
+        }
+        if !self.desc.capabilities.has(op.required_capability()) {
+            return Err(Self::unsupported("capability not in the rig description"));
+        }
+        Ok(Some(vec![Stage {
+            bytes: self.power_on_frame(),
+            wait: POWER_ON_WAIT,
+        }]))
+    }
+
+    // [@ANCHOR: radioctl_civ_engine_set_line_baud]
+    fn set_line_baud(&mut self, baud: u32) {
+        self.baud = baud;
     }
 
     // [@ANCHOR: radioctl_civ_engine_feed]

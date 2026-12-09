@@ -363,6 +363,42 @@ pub struct CivParams {
     pub command_set: CivCommandSet,
     /// Which Main/Sub band commands (`07 D0`...) the model has (see [`CivMainSub`]).
     pub main_sub: CivMainSub,
+    /// The wake-preamble table the model's CI-V guide prints for the power-on command (see
+    /// [`CivWakeTable`]). Used only by a model with the `power-control` capability.
+    pub wake_table: CivWakeTable,
+    /// Where the guide says the power-on command is accepted (see [`CivPowerOnPort`]).
+    pub power_on_port: CivPowerOnPort,
+}
+
+// [@ANCHOR: radioctl_core_description_civ_wake_table]
+/// How many `FE` bytes the CI-V power-on command (`18 01`) must be preceded by, by line speed, as
+/// the model's CI-V reference guide prints it. The count includes the two `FE` of the ordinary
+/// preamble.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum CivWakeTable {
+    /// 4800 bps 7, 9600 bps 13, 19200 bps 25, 38400 bps 50, 57600 bps 75, 115200 bps 150
+    /// (IC-7610 and IC-7300MK2 guides).
+    #[default]
+    Standard,
+    /// 4800 bps 5, 9600 bps 9, 19200 bps 20, 38400 bps 40, 57600 bps 59, 115200 bps 119
+    /// (IC-9700 guide).
+    Compact,
+}
+
+// [@ANCHOR: radioctl_core_description_civ_power_on_port]
+/// Which connector the model's guide says accepts the CI-V power-on command. The USB serial port
+/// of most Icom radios is a bridge chip powered by the radio itself, so it may not exist while the
+/// radio is off; the guides do not always say.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum CivPowerOnPort {
+    /// The guide names no connector. The command is sent on whichever port the rig is opened on;
+    /// where the USB bridge is powered by the radio, the REMOTE jack may be needed (unverified).
+    #[default]
+    Unstated,
+    /// Only the REMOTE (CI-V) jack, and only in remote standby (IC-7600, IC-7800, IC-7850/7851).
+    RemoteJack,
+    /// The USB port of the controller (IC-7760); not the REMOTE jack of its RF deck.
+    UsbPort,
 }
 
 // [@ANCHOR: radioctl_core_description_civ_main_sub]
@@ -393,6 +429,44 @@ pub enum CivCommandSet {
     /// The IC-F8101: `1A 35` sets the frequency, `1A 34` reads the mode and `1A 36` sets it, each
     /// with a two-byte mode field (`00`, code). The frequency is still read with `03`.
     F8101,
+}
+
+impl CivWakeTable {
+    // [@ANCHOR: radioctl_core_civ_wake_table_fe_count]
+    /// The number of `FE` bytes to send before `18 01` at `baud`. A speed between two table rows
+    /// uses the next higher row (more `FE` bytes than needed are harmless); a speed above the
+    /// last row scales the last row's count; a speed of 0 (not told) uses the last row.
+    pub fn fe_count(self, baud: u32) -> usize {
+        let rows: [(u32, usize); 6] = match self {
+            CivWakeTable::Standard => [
+                (4800, 7),
+                (9600, 13),
+                (19_200, 25),
+                (38_400, 50),
+                (57_600, 75),
+                (115_200, 150),
+            ],
+            CivWakeTable::Compact => [
+                (4800, 5),
+                (9600, 9),
+                (19_200, 20),
+                (38_400, 40),
+                (57_600, 59),
+                (115_200, 119),
+            ],
+        };
+        let (top_baud, top_count) = rows[5];
+        if baud == 0 {
+            return top_count;
+        }
+        if baud > top_baud {
+            // Whole rows only: scale up and round up.
+            return (top_count * baud as usize).div_ceil(top_baud as usize);
+        }
+        rows.iter()
+            .find(|(b, _)| baud <= *b)
+            .map_or(top_count, |(_, n)| *n)
+    }
 }
 
 impl CivParams {
@@ -1261,6 +1335,8 @@ impl RigDescription {
                 frequency_bytes: 5,
                 command_set: CivCommandSet::Standard,
                 main_sub: CivMainSub::None,
+                wake_table: CivWakeTable::Standard,
+                power_on_port: CivPowerOnPort::Unstated,
             }),
             kenwood: None,
             elecraft: None,

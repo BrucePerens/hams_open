@@ -163,6 +163,7 @@ fn samples() -> Vec<(String, Vec<Op>)> {
     add("SetCtcssTone", vec![Op::SetCtcssTone(885)]);
     add("GetDcsCode", vec![Op::GetDcsCode]);
     add("SetDcsCode", vec![Op::SetDcsCode(23)]);
+    add("SetPowerState", vec![Op::SetPowerState(false)]);
     all
 }
 
