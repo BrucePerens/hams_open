@@ -137,6 +137,9 @@ impl Sim {
     }
 }
 
+// Tests [@ANCHOR: hams_net_flood_handle]
+// Tests [@ANCHOR: hams_net_flood_push]
+// Tests [@ANCHOR: hams_net_flood_add_peer]
 #[test]
 fn flood_reaches_every_node_once_per_link() {
     let mut s = Sim::new(3, &["K6BP"]);
@@ -157,6 +160,11 @@ fn flood_reaches_every_node_once_per_link() {
     assert_eq!(s.pushes, 4);
 }
 
+// Tests [@ANCHOR: hams_net_flood_root]
+// Tests [@ANCHOR: hams_net_flood_pages]
+// Tests [@ANCHOR: hams_net_flood_handle]
+// Tests [@ANCHOR: hams_net_flood_remove_peer]
+// Tests [@ANCHOR: hams_net_flood_tick]
 #[test]
 fn lost_push_is_repaired_by_the_root_hash_and_only_the_missing_head_moves() {
     let hubs: Vec<String> = (0..20).map(|i| format!("W{i}AA")).collect();
@@ -197,6 +205,8 @@ fn lost_push_is_repaired_by_the_root_hash_and_only_the_missing_head_moves() {
     assert_eq!(s.pushes, before);
 }
 
+// Tests [@ANCHOR: hams_net_flood_tick]
+// Tests [@ANCHOR: hams_net_flood_node]
 #[test]
 fn lossy_link_converges_after_a_hello() {
     let mut s = Sim::new(3, &["K6BP", "W1AW"]);
@@ -215,6 +225,8 @@ fn lossy_link_converges_after_a_hello() {
     assert_eq!(s.seq(2, "W1AW"), Some(1));
 }
 
+// Tests [@ANCHOR: hams_net_flood_tick]
+// Tests [@ANCHOR: hams_net_flood_wire]
 #[test]
 fn reordered_versions_end_at_the_newest() {
     let mut a = Node::new(&["K6BP"]);
@@ -252,6 +264,7 @@ fn reordered_versions_end_at_the_newest() {
     assert!(a.pending_channels().is_empty());
 }
 
+// Tests [@ANCHOR: hams_net_flood_tick]
 #[test]
 fn pending_fetch_is_retried_each_tick_from_the_next_holder() {
     let mut a = Node::new(&["K6BP"]);
@@ -293,6 +306,11 @@ fn pending_fetch_is_retried_each_tick_from_the_next_holder() {
     assert!(a.file(&ch).is_none());
 }
 
+// Tests [@ANCHOR: hams_net_flood_serve_head]
+// Tests [@ANCHOR: hams_net_flood_serve_seq]
+// Tests [@ANCHOR: hams_net_flood_serve_delta]
+// Tests [@ANCHOR: hams_net_flood_route_channel]
+// Tests [@ANCHOR: hams_net_flood_set_hubs]
 #[test]
 fn serve_head_seq_delta_and_non_hub_drop() {
     let mut a = Node::new(&["K6BP"]);
@@ -315,6 +333,8 @@ fn serve_head_seq_delta_and_non_hub_drop() {
     assert!(a.file(&route_channel("N0HUB")).is_none());
 }
 
+// Tests [@ANCHOR: hams_net_flood_refresh_due]
+// Tests [@ANCHOR: hams_net_flood_tick]
 #[test]
 fn hub_older_than_three_days_is_dropped_and_refresh_is_due_after_a_day() {
     let mut a = Node::new(&["K6BP"]);
@@ -333,6 +353,9 @@ fn hub_older_than_three_days_is_dropped_and_refresh_is_due_after_a_day() {
     assert!(refresh_due(0, REFRESH_SECS));
 }
 
+// Tests [@ANCHOR: hams_net_flood_encode_frame]
+// Tests [@ANCHOR: hams_net_flood_decode_frame]
+// Tests [@ANCHOR: hams_net_flood_wire]
 #[test]
 fn frames_roundtrip_and_garbage_is_refused() {
     let m = msg("K6BP", 1, None, &file(200, 1));

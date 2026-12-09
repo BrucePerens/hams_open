@@ -22,6 +22,7 @@ pub const MAX_AGE_SECS: u64 = 3 * 24 * 3600;
 /// `(channel, seq)` pairs per list page: 24 bytes each, so a page fits one 1200-byte frame.
 pub const PAGE: usize = 45;
 
+// [@ANCHOR: hams_net_flood_route_channel]
 /// The routing channel of a hub callsign.
 pub fn route_channel(callsign: &str) -> ChannelId {
     channel_id(callsign, "hamlink-route")
@@ -193,6 +194,7 @@ impl Node {
         }
     }
 
+    // [@ANCHOR: hams_net_flood_set_hubs]
     /// Replace the followed hubs (a new hub list). Channels no longer listed are dropped from the store.
     pub fn set_hubs(&mut self, hubs: &[&str]) {
         self.allowed = hubs.iter().map(|h| route_channel(h)).collect();
@@ -200,6 +202,7 @@ impl Node {
         self.pending.retain(|c, _| self.allowed.contains(c));
     }
 
+    // [@ANCHOR: hams_net_flood_add_peer]
     /// A neighbour came up: greet it with our root hash.
     pub fn add_peer(&mut self, p: Peer) -> Vec<Out> {
         self.peers.insert(p);
@@ -209,6 +212,7 @@ impl Node {
         }]
     }
 
+    // [@ANCHOR: hams_net_flood_remove_peer]
     /// A neighbour went down.
     pub fn remove_peer(&mut self, p: Peer) {
         self.peers.remove(&p);
@@ -344,6 +348,7 @@ impl Node {
         }
     }
 
+    // [@ANCHOR: hams_net_flood_pages]
     fn pages(&self, to: Peer) -> Vec<Out> {
         let mut v: Vec<_> = self.held.iter().map(|(c, s)| (*c, s.msg.seq)).collect();
         v.sort();
@@ -357,6 +362,7 @@ impl Node {
             .collect()
     }
 
+    // [@ANCHOR: hams_net_flood_push]
     fn push(
         &mut self,
         from: Peer,
@@ -453,6 +459,7 @@ impl Node {
     }
 }
 
+// [@ANCHOR: hams_net_flood_refresh_due]
 /// Whether a hub that last issued at monotonic second `last_issue` must re-issue now (24 hour refresh).
 pub fn refresh_due(last_issue: u64, now: u64) -> bool {
     now.saturating_sub(last_issue) >= REFRESH_SECS
