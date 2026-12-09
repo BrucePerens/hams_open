@@ -4,8 +4,10 @@
 //! certificate serial) `seq` rule. No networking, no certificate-chain or CRL checking: the caller resolves the
 //! signing certificate into a [`Signer`] (chain, CRL and fingerprint lookup are the relay's job) and supplies the clock.
 
+pub mod daemon;
 pub mod flood;
 pub mod hosts;
+pub mod iproute;
 pub mod kernel;
 pub mod lsdb;
 pub mod rank;
