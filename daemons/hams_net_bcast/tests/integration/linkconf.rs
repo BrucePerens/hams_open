@@ -247,6 +247,19 @@ fn the_publish_body_is_read_field_by_field_and_a_pem_chain_in_order() {
     assert!(pem_chain("nothing").is_empty());
 }
 
+// Tests [@ANCHOR: hams_net_local_publish_channel_of]
+#[test]
+fn a_publish_path_names_a_channel_by_32_hex_digits() {
+    use hams_net_bcast::local_publish::channel_of;
+    assert_eq!(
+        channel_of("/bcast/000102030405060708090a0b0c0d0e0f/head"),
+        Some([0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15])
+    );
+    assert_eq!(channel_of("/bcast/0001/head"), None);
+    assert_eq!(channel_of("/other/000102030405060708090a0b0c0d0e0f"), None);
+    assert_eq!(channel_of("/bcast/zz0102030405060708090a0b0c0d0e0f"), None);
+}
+
 // Tests [@ANCHOR: hams_net_daemon_inject]
 // Tests [@ANCHOR: hams_net_daemon_head]
 // Tests [@ANCHOR: hams_net_local_publish_serve_one]

@@ -264,3 +264,4 @@ The zstd command line (`--patch-from`) and the Rust `zstd` crate are tested agai
 - [@ANCHOR: hams_net_local_publish_serve_one] One request on the hub's local publish endpoint: `GET /bcast/<id>/head` answers the held head or 404, `POST /bcast/<id>` injects the head and file (201), a refusal is 422.
 - [@ANCHOR: hams_net_local_publish_serve] Every connection waiting on the loopback listener is answered, each with two seconds to send its request.
 - A neighbour that must present a hub-issued certificate is judged again at every Cert frame: a certificate revoked after admission takes the neighbour down (the HAM-0026 offline QEMU test, `openwrt/image/tools/hub_offline_test.py`, checks this).
+- [@ANCHOR: hams_net_local_publish_channel_of] The channel id of a `/bcast/<32 hex digits>` path; anything else is none.

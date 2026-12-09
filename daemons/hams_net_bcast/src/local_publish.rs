@@ -34,7 +34,9 @@ pub fn pem_chain(pem: &str) -> Vec<Vec<u8>> {
         .collect()
 }
 
-fn channel_of(path: &str) -> Option<ChannelId> {
+// [@ANCHOR: hams_net_local_publish_channel_of]
+/// The channel id of `/bcast/<32 hex digits>...`.
+pub fn channel_of(path: &str) -> Option<ChannelId> {
     let hex = path.strip_prefix("/bcast/")?.split('/').next()?;
     if hex.len() != 32 || !hex.is_ascii() {
         return None;
