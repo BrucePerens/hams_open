@@ -2569,6 +2569,7 @@ def check_identity(check):
 # [@ANCHOR: pager_duty:reload_checks]
 # Verified by [@ANCHOR: pager_duty:test_reload_checks_starts_new_stops_removed_and_keeps_unchanged]
 # Verified by [@ANCHOR: pager_duty:test_reload_checks_keeps_the_old_list_when_the_file_does_not_parse]
+# Verified by [@ANCHOR: pager_duty:test_reload_checks_never_empties_a_running_checks_dict]
 def reload_checks(config_path, running, last_mtime, start, stop):
     """Re-reads the configuration file when its modification time differs from last_mtime and brings `running` (identity ->
     check dict) in line with it: start(check) for a new check, stop(check) for one that is gone. A check whose identity is
@@ -2593,8 +2594,11 @@ def reload_checks(config_path, running, last_mtime, start, stop):
         stop(running.pop(identity))
     for identity, check in new.items():
         if identity in running:
-            running[identity].clear()
-            running[identity].update(check)
+            # In place but never empty: the check's polling thread reads this dict while we update it.
+            current = running[identity]
+            current.update(check)
+            for key in [k for k in current if k not in check]:
+                del current[key]
         else:
             logger.info("Configuration reload: starting check %s", identity[0])
             running[identity] = check

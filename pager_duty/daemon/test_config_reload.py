@@ -62,6 +62,30 @@ class ConfigReload(unittest.TestCase):
             self.assertEqual(result, 3000)  # not tried again until the file changes again
             self.assertEqual((started, stopped, running), ([], [], {("A", 1): a}))
 
+    def test_reload_checks_never_empties_a_running_checks_dict(self):
+        # Tests [@ANCHOR: pager_duty:reload_checks]
+        # Tests [@ANCHOR: pager_duty:test_reload_checks_never_empties_a_running_checks_dict]
+        seen = []
+
+        class Watched(dict):
+            """Records every observable state a polling thread could read mid-reload."""
+
+            def clear(self):
+                super().clear()
+                seen.append(dict(self))
+
+            def __delitem__(self, key):
+                super().__delitem__(key)
+                seen.append(dict(self))
+
+        with tempfile.TemporaryDirectory() as directory:
+            path = os.path.join(directory, "pager_config.json")
+            _write(path, [{"name": "A", "website_id": 1, "target": "new", "regex": "x"}], 2000)
+            running = {("A", 1): Watched(name="A", website_id=1, target="old", old_only="y")}
+            generalized_monitor.reload_checks(path, running, 1000, lambda c: None, lambda c: None)
+            self.assertEqual(running[("A", 1)], {"name": "A", "website_id": 1, "target": "new", "regex": "x"})
+            self.assertTrue(all(state.get("name") == "A" and "target" in state for state in seen), seen)
+
 
 if __name__ == "__main__":
     unittest.main()
