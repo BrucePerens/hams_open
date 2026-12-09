@@ -66,9 +66,9 @@ except (InvalidSignature, AssertionError):
 LOGGER = """#!/bin/sh
 echo "$(basename "$0") $*" >> "$FAKE/actions"
 """
-# nc stand-in: "nc -w 5 ADDRESS PORT" talks to the neighbour whose state directory is in $NEIGHBOUR (its hams-node-status serve), the address is logged
+# socat stand-in: "socat -T5 -b 65536 - UDP6:[ADDRESS]:PORT" talks to the neighbour whose state directory is in $NEIGHBOUR (its hams-node-status serve), the address is logged
 NC = """#!/bin/sh
-echo "nc $*" >> "$FAKE/actions"
+echo "socat $*" >> "$FAKE/actions"
 [ -n "${NEIGHBOUR:-}" ] || exit 1
 exec sh "$SCRIPT" -s "$NEIGHBOUR" serve
 """
@@ -113,7 +113,7 @@ class StatusTests(unittest.TestCase):
         bindir.mkdir()
         initdir.mkdir()
         for name, text in (("uclient-fetch", FETCH), ("usign", USIGN), ("wg", LOGGER), ("ip", LOGGER), ("ifdown", LOGGER), ("ifup", LOGGER),
-                           ("nc", NC), ("timeout", TIMEOUT), ("hams-node-report", LOGGER), ("hams-node-traffic", LOGGER), ("hams-node-mtls", LOGGER), ("hams-node-ssh", LOGGER)):
+                           ("socat", NC), ("timeout", TIMEOUT), ("hams-node-report", LOGGER), ("hams-node-traffic", LOGGER), ("hams-node-mtls", LOGGER), ("hams-node-ssh", LOGGER)):
             (bindir / name).write_text(text)
             (bindir / name).chmod(0o755)
         for name in ("hams-node-bird", "hams-node-ondemand"):
@@ -336,7 +336,7 @@ class StatusTests(unittest.TestCase):
         self.assertEqual((self.state / "deprecation_seq").read_text().strip(), "3")
         self.assertEqual(self.listed(), sorted(["%s 2001:db8:ab00:30::/60" % ENTRY_A["key"], "%s 2001:db8:ab00:40::/60,2001:db8:ab01::/48" % ENTRY_B["key"]]))
         self.assertIn("wg set wgtest peer %s remove" % ENTRY_A["key"], self.actions(), "the rogue peer is evicted without hams.com")
-        self.assertIn("nc -w 5 2001:db8:ab00:30::1 5710", self.actions())
+        self.assertIn("socat -T5 -b 65536 - UDP6:[2001:db8:ab00:30::1]:8444", self.actions())
         self.assertFalse((self.fake / "calls").exists(), "hams.com was never asked")
         before = (self.state / "deprecation_chain").read_text()
         self.assertEqual(self.gossip(other).returncode, 0)
@@ -384,7 +384,7 @@ class StatusTests(unittest.TestCase):
         (self.state / "peers").write_text("PK 2001:db8:ab00:50 2001:db8:ab00:50::/60 192.0.2.7:51820\n")
         self.env["NEIGHBOUR"] = str(other)
         self.assertEqual(self.run_script("gossip").returncode, 0)
-        self.assertIn("nc -w 5 2001:db8:ab00:50::1 5710", self.actions())
+        self.assertIn("socat -T5 -b 65536 - UDP6:[2001:db8:ab00:50::1]:8444", self.actions())
 
     def test_start_and_stop_manage_one_cron_line_every_two_minutes(self):
         self.assertEqual(self.run_script("start").returncode, 0)

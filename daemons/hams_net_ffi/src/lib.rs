@@ -258,7 +258,7 @@ fn list_change(c: DepChange) -> ListChange {
 }
 
 /// The signed deprecation list and its gossip (see `hams_net_core::deprecation`). The platform fetches documents from hams.com
-/// or a neighbour (tcp 5710), passes them in, and enforces the returned changes.
+/// or a neighbour (UDP 8444), passes them in, and enforces the returned changes.
 #[derive(uniffi::Object)]
 // [@ANCHOR: hams_net_ffi_deprecation_list_struct]
 pub struct DeprecationList {

@@ -4,14 +4,14 @@ define Package/hams-node-status
   CATEGORY:=Network
   TITLE:=Hamlink remote switch-off and rogue-router warnings for hams-node
   URL:=https://hams.com
-  DEPENDS:=+hams-node-enroll +jsonfilter +uclient-fetch +usign +wireguard-tools
+  DEPENDS:=+hams-node-enroll +jsonfilter +socat +uclient-fetch +usign +wireguard-tools
   PKGARCH:=all
 endef
 
 define Package/hams-node-status/description
   Polls hams.com every two minutes for a signed status. A signed "disabled" for this device brings WireGuard down, removes the
   Hamlink routes and stops the daemons (configuration kept, reason shown in LuCI); a signed "ok" turns them back on. Any
-  network failure or unsigned reply changes nothing. Also hands the signed list to neighbouring routers (tcp 5710) and takes a newer one
+  network failure or unsigned reply changes nothing. Also hands the signed list to neighbouring routers (UDP 8444) and takes a newer one
   from them, so a warning spreads with hams.com unreachable. Also keeps the signed deprecation list (rogue routers) and blocks what it names.
 endef
 

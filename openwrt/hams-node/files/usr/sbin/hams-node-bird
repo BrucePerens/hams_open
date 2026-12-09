@@ -72,7 +72,7 @@ ip xfrm policy add src $1/128 dst $2/128 proto tcp dir $([ "$1" = "$mine" ] && e
 	done
 	if [ $action = print ]; then echo "$cmds"; exit 0; fi
 	echo "$cmds" | while read -r line; do [ -n "$line" ] && eval "$line" 2>/dev/null; done
-	# the deprecation-list gossip (hams-node-status, tcp 5710, authenticated by the same AH policy) reaches the RF neighbours with no internet
+	# the deprecation-list gossip (hams-node-status, UDP 8444, authenticated by the same AH policy) reaches the RF neighbours with no internet
 	gfile=${HAMS_NODE_STATE:-/etc/hams-node}/gossip_neighbours
 	if [ $action = apply ]; then
 		for n in $nbrs; do oldifs=$IFS; IFS=,; set -- $n; IFS=$oldifs; echo "$2%$3"; done > "$gfile.new" && mv "$gfile.new" "$gfile"
