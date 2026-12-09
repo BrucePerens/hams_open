@@ -8,8 +8,9 @@ publish = false
 rust-version = "1.98"
 
 [dependencies]
-p256 = { version = "0.14", default-features = false, features = ["ecdsa", "std"] }
+p256 = { version = "0.14", default-features = false, features = ["ecdsa", "std", "pem"] }
 sha2 = "0.10"
+base64 = "0.22"
 zstd = "0.13"
 
 [lints.rust]

@@ -248,7 +248,10 @@ def build_flow_inspect(src, sdk, triple, std, dist):
     env = dict(os.environ)
     var = "CARGO_TARGET_%s_LINKER" % triple.upper().replace("-", "_")
     if std:
-        gcc = sorted(glob.glob(os.path.join(sdk, "staging_dir/toolchain-*/bin/*-openwrt-linux-musl*-gcc")))[0]
+        gccs = sorted(glob.glob(os.path.join(sdk, "staging_dir/toolchain-*/bin/*-openwrt-linux-musl*-gcc")))
+        if not gccs:
+            raise RuntimeError("the SDK has no musl gcc")
+        gcc = gccs[0]
         env[var] = gcc
         env["STAGING_DIR"] = os.path.join(sdk, "staging_dir")
         cmd = ["cargo", "+nightly", "build", "-Z", "build-std=std,panic_abort"]
