@@ -105,3 +105,42 @@ fn the_binary_refuses_a_bad_configuration_and_otherwise_keeps_running() {
         String::from_utf8_lossy(&out.stderr)
     );
 }
+
+// Tests [@ANCHOR: hams_node_linkstate_store]
+#[test]
+fn the_binary_starts_with_no_crl_file_present() {
+    let bin = env!("CARGO_BIN_EXE_hams_node_linkstate");
+    // temp-dir-helper: the Scratch removes the directory when dropped
+    let s = Scratch(
+        std::env::temp_dir().join(format!("hams_node_linkstate_nocrl_{}", std::process::id())),
+    );
+    std::fs::create_dir_all(&s.0).unwrap();
+    for f in ["roots", "certs", "issuer_keys"] {
+        std::fs::write(s.0.join(f), "").unwrap();
+    }
+    std::fs::write(
+        s.0.join("hubs"),
+        "hamlink-hubs 1\nhub K6BP 2001:db8:100::/56\n",
+    )
+    .unwrap();
+    let d = s.0.display();
+    std::fs::write(
+        s.0.join("conf"),
+        format!("me K6BP\nbind 127.0.0.1:0\nhubs {d}/hubs\nroots {d}/roots\ncrls {d}/no-such-crl.pem\ncerts {d}/certs\nissuer_keys {d}/issuer_keys\nneighbour W1AW 127.0.0.1:9 lo\n"),
+    )
+    .unwrap();
+    let mut child = std::process::Command::new(bin)
+        .arg(s.0.join("conf"))
+        .stderr(std::process::Stdio::piped())
+        .spawn()
+        .unwrap();
+    std::thread::sleep(std::time::Duration::from_millis(800));
+    let running = child.try_wait().unwrap().is_none();
+    child.kill().unwrap();
+    let out = child.wait_with_output().unwrap();
+    assert!(
+        running,
+        "exited early: {}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+}

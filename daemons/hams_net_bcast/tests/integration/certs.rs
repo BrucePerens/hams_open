@@ -304,3 +304,22 @@ fn a_certificate_signs_for_its_callsign_only_when_it_chains_to_the_root_and_is_n
     h.cert_fingerprint = [1; 32];
     assert!(store.signer(&h).is_none(), "an unpinned key");
 }
+
+// Tests [@ANCHOR: hams_net_certs_signer]
+#[test]
+fn a_router_holding_no_crl_accepts_a_hubs_message() {
+    let s = scratch("nocrl");
+    let d = &s.0;
+    make_root(d, "root");
+    make_leaf(d, "root", "hub", "K6BP");
+    let store = CertStore::new(
+        &read(d, "root.pem"),
+        &[],
+        &read(d, "hub.pem"),
+        &[pub65(&issuer_key())],
+    )
+    .unwrap();
+    let m = signed(d, "hub", "K6BP");
+    let signer = store.signer(&m).expect("no CRL held: not revoked");
+    assert_eq!(verify_envelope(&m, &signer, None), Ok(()));
+}

@@ -18,7 +18,13 @@ use std::time::{Duration, Instant};
 fn load_store(c: &Config) -> Result<CertStore, String> {
     let read = |p: &std::path::Path| std::fs::read(p).map_err(|e| format!("{}: {e}", p.display()));
     let keys = issuer_keys(&String::from_utf8_lossy(&read(&c.issuer_keys)?))?;
-    CertStore::new(&read(&c.roots)?, &read(&c.crls)?, &read(&c.certs)?, &keys)
+    // a CRL file that does not exist yet is "no list held": nothing is revoked (HAM-0007 rule 15)
+    let crls = match std::fs::read(&c.crls) {
+        Ok(b) => b,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Vec::new(),
+        Err(e) => return Err(format!("{}: {e}", c.crls.display())),
+    };
+    CertStore::new(&read(&c.roots)?, &crls, &read(&c.certs)?, &keys)
 }
 
 // [@ANCHOR: hams_node_linkstate_main]
