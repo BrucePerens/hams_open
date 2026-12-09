@@ -10,6 +10,7 @@ import os
 import stat
 import sys
 import tempfile
+import threading
 import time
 from unittest.mock import MagicMock
 
@@ -282,8 +283,14 @@ class TestPagerdutyMaintenance(HamsTransactionCase):
         with open(log_path, "w", encoding="utf-8") as handle:
             handle.write("old\n")
         sleeps = []
+        tail_thread = threading.get_ident()
+        real_sleep = time.sleep
 
-        def fake_sleep(_seconds):
+        def fake_sleep(seconds):
+            # time.sleep is patched process-wide: a daemon thread leaked by another test must not consume these steps.
+            if threading.get_ident() != tail_thread:
+                real_sleep(seconds)
+                return
             sleeps.append(1)
             if len(sleeps) == 1:
                 with open(log_path, "a", encoding="utf-8") as handle:
