@@ -13,6 +13,8 @@ pub const GOSSIP_PORT: u16 = 5710;
 /// A reply is at most this many lines and bytes (sent and read alike); a longer chain goes out over repeated requests.
 const MAX_LINES: usize = 60;
 const MAX_BYTES: usize = 262_144;
+/// Refusals kept for `take_log` (the newest): a platform that never drains it (gossip replays) must not grow without bound.
+const MAX_LOG_LINES: usize = 32;
 
 /// One listed key. A router peer has `prefixes`; a revoked member certificate is `cert:ISSUER:SERIAL` with none.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -141,6 +143,9 @@ impl DeprecationList {
         let seq = doc.get("seq")?.as_u64()?;
         if seq < self.seq && doc.get("kind")?.as_str()? == "full" {
             // HAM-0025 section 4: the router keeps its last good list and logs the refusal
+            if self.log.len() >= MAX_LOG_LINES {
+                self.log.remove(0);
+            }
             self.log.push(format!(
                 "deprecation list: refused a signed full list with seq {seq} lower than the held seq {}; keeping the held list",
                 self.seq

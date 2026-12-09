@@ -96,3 +96,17 @@ fn a_full_list_with_a_lower_seq_is_refused_logged_and_the_held_list_kept() {
     );
     assert!(l.take_log().is_empty());
 }
+
+// Tests [@ANCHOR: hams_net_core_deprecation_take_log]
+#[test]
+fn refused_lower_full_lists_never_grow_the_log_without_bound() {
+    let c = Sig(Fake::default());
+    let mut l = list(&c);
+    let (b, s) = signed(&full(5));
+    assert!(l.apply(&c, &b, &s).is_some());
+    let (b, s) = signed(&full(3));
+    for _ in 0..1000 {
+        assert!(l.apply(&c, &b, &s).is_none());
+    }
+    assert!(l.take_log().len() <= 64);
+}
