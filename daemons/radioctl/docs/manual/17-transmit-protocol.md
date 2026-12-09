@@ -192,7 +192,7 @@ freed the lease after the delay.
 | **I1** | No PTT-on is sent after an off request was made (after the key request) without a later PTT-off. | The epoch raised before the lock; the snapshot read at submit; the check and the write in one lock; no off sender bypasses the lock; a dying actor leaves an off request behind; the actor reads the radio before it believes a notice. |
 | **I2** | No switch move starts while any radio on that switch may be keyed or is inside its hot-switch delay. | One owner; move only with every slot Free and no maybe-keyed report; the lease returns only after a confirmed PTT-off and then the delay; a dead radio's lease ends only after an emergency PTT-off and the delay; a confirmation counts only for the lease it was asked for (nonce). |
 | **I3** | No PTT-on is sent while the radio's antenna path is moving or settling. | The owner grants no lease while Moving or Settling; the actor writes PTT-on only holding a lease. |
-| **I4** | The carrier never lasts longer than the watchdog limit plus one call timeout, if the PTT-off write succeeds. | The watchdog is armed inside the port section, before PTT-on, and is an off-only sender that does not wait for the actor; the lock is held for one bounded write. |
+| **I4** | The carrier never lasts longer than the watchdog limit plus one call timeout, plus one call timeout for each PTT-off write that fails before one succeeds. | The watchdog is armed inside the port section, before PTT-on, and is an off-only sender that does not wait for the actor; the lock is held for one bounded write. |
 | **R** (no wedge) | From every reachable state, with no new input and no new fault, the protocol reaches a settled state: every actor idle or dead, no carrier, no lease out, nothing moving. | Expiry of unreturned leases; the owner asks again for a lost confirmation; every wait has a time limit. |
 
 "Off request" in I1 means one that reached the program that holds the radio. An off message that is lost for good is not covered by
@@ -208,8 +208,10 @@ I1; the sender repeats it, and I4 and lease expiry cover the meantime.
 2. **Keying radioctl cannot see.** A VOX circuit, the front-panel key or a hardware line can start a carrier before anything reports
    it. The model finds this too (`ext_unreported`). Once it is reported, moves are blocked. Where a switch or amplifier could be
    damaged, add a hardware PTT inhibit or a sequencer (chapter [10](10-safety.md)).
-3. **A PTT-off that keeps failing.** I4 assumes the write succeeds. If the radio does not answer, the retry ladder applies, and the
-   lease stays out, so the switch stays frozen. That is the safe direction.
+3. **A PTT-off that keeps failing.** I4's bound grows by one call timeout for every failed PTT-off write (the model checks this with
+   one failure). A radio that never answers keeps its carrier until the retry ladder or a person ends it. The lease stays out the
+   whole time, so the switch stays frozen. That is the safe direction. The relay on main does not keep the lease yet (section 6.7,
+   finding 12).
 4. **A radio that keeps radiating after PTT-off** (a slow amplifier relay, a keyer tail). The hot-switch delay starts when PTT-off
    is confirmed, not when the last RF leaves. Set the delay for the slowest equipment on the path.
 5. **Process death.** A killed program cannot run anything. Leases are in memory and are gone with it; the existing restart pass
@@ -279,7 +281,7 @@ keeps only the steps of the protocol itself (no new input, no new fault), and ch
 |---|---|---|
 | One radio, I1 to I4 | one key, one soft unkey, one relay kill, one local kill, one actor death, one move, one lost message | holds; 9 033 183 states |
 | Two radios on one switch (SO2R), I1 to I4 | one key each, one actor death, one move | holds; 20 362 359 states |
-| One radio, one failed PTT-off write, I1 to I3 | as above without soft unkey and loss | holds; 582 678 states |
+| One radio, one failed PTT-off write, I1 to I4 | as above without soft unkey and loss; the failed write takes one call timeout, then the off is sent again | holds; 738 892 states |
 | One radio, rig-side keying that is reported, I1 to I3 | one such key | holds; 115 316 states |
 | R, one radio | key, relay kill, local kill, death, move, one lost message | every state recovers; 671 478 states |
 | R, two radios | two keys, one move, slow actors | every state recovers; 10 516 069 states |
@@ -336,6 +338,51 @@ and counterexample paths. The crate fetches `loom` and `stateright` from crates.
 `src/port.rs` (the loom model, about 150 lines) and `src/protocol.rs` (the stateright model; the header comment states the model).
 
 Change the model first when the protocol changes. If a broken variant stops being caught, the model has become too weak.
+
+### 6.7 The relay's keying layer today, and with key tokens
+
+The model of sections 6.3 to 6.6 is the proposed protocol. It never contained the parts of today's relay that decide who owns a
+carrier outside the radio actor: the transmit-hold table (`TxHolds`), the SDR transmit path, the antenna lease across a failed
+PTT-off, and the rotator's Stop. The race review of 2026-12-08 found bugs there that the protocol model could not see. A second
+`stateright` model (`src/keying.rs`, `tests/keying.rs`) has those parts, each cut down to the steps that decide whose carrier a
+call ends. Every rule the review found broken is a switch: `Cfg::current()` is the code on main (all off), `Cfg::fixed()` is the
+key-token design (all on). The design: whoever keys keeps the token the key-on returned and hands it to every unkey, release and
+confirm, instead of reading the state again later.
+
+What it contains: a CAT rig with a generation (bumped by each key-on and each successful unkey); hold A (claim, key-on, confirm,
+release "unless re-keyed") and a second keying source B on the same rig; a worker hang during a rig call; one keying with the
+antenna lease whose PTT-off may fail and is then retried; two SDR starts by one owner on a radio in shared receive (claim, grant,
+running map, the pump's end with its `Unclaim` and `Done` guards in either field order), a safety revoke and a hold release that
+runs late; a rotator goto (stop counter read at entry, a rotator read, the move write) and a Stop.
+
+| Property | Statement |
+|---|---|
+| K1 | A hold's release never unkeys a carrier that another source keyed after the hold's own key-on and still wants. |
+| K2 | The `TxHolds` table is never locked behind a rig call that does not return. |
+| L1 | The antenna switch never moves while a carrier may be up (I2 with failed PTT-off writes). |
+| S1 | An SDR carrier is ended only by its own end, its own release or a safety revoke. |
+| S2 | An SDR sink is keyed only under a valid grant. |
+| S3 | A valid SDR grant exists only while the radio is held exclusively. |
+| R1 | No rotator move is written after a Stop that was requested after the goto began. |
+
+| Finding (review) | Counterexample against main | Fix in the model | Result with the fix |
+|---|---|---|---|
+| 8a `confirm` reads the generation later | A keys, confirms; B keys; A's read records B's generation; A's release unkeys B (K1) | `confirm` takes the key-on's token | holds |
+| 8b rig call under the table lock | A's confirm reads a device-worker rig that hangs while holding the table (K2) | same | holds |
+| 9 stale `SdrKeyHandle::unkey` | transmission 1's hold release is in flight; 1 ends; 2 starts and keys; 1's release runs and unkeys the sink under 2 (S1) | unkey acts only when it flips its own grant from valid to invalid | holds |
+| 10a same-owner double start | starts 1 and 2 both claim; 2 runs; 1 is refused and gives the claim back by owner, which ends 2 (S1) | the start mutex (#14239) | holds |
+| 10b `Unclaim` by owner | with `Done` dropped before `Unclaim`: 1 ends, 2 starts on 1's claim, 1's `Unclaim` ends 2 (S1) | `Unclaim` gives back only its own claim; a start that runs on another start's claim takes it over | holds, also without the start mutex |
+| 12 failed PTT-off frees the lease | key, PTT-off fails, `close_gates` frees the lease, the switch moves under the carrier (L1) | keep the lease until an off succeeds | holds |
+| 18 rotator Stop checked at entry | goto, Stop, the move is written after the Stop (R1) | check the stop counter under the I/O lock at the write | holds |
+
+Bounds: one radio; one claim and key-on of A and one of B; one hang; two failed off writes and one move; two SDR starts, one
+revoke, one late hold release; one goto and one Stop. The whole fixed model is 405 120 states (762 240 with the start mutex
+off and the guards swapped) and the whole file runs in about 3 seconds. Each finding's counterexample is printed with
+`-- --nocapture`.
+
+What it does not show. It models the code's ownership decisions, not the code; the conformance replay (proposal step 8) ties the two. "Takes it over"
+in 10b is the model's choice of how a start that runs on another start's claim gives it back; any rule that keeps S1 and S3
+does. B is reduced to one key and one unkey of its own carrier.
 
 ## 7. A checklist for an implementer
 

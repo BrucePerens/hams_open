@@ -42,7 +42,7 @@ fn report_path(c: &impl Checker<Proto>, property: &'static str) -> bool {
 const I1: &str = "I1: an off request is never outrun by a PTT-on";
 const I2: &str = "I2: no move while a radio may be keyed or hot";
 const I3: &str = "I3: no PTT-on while the switch moves or settles";
-const I4: &str = "I4: the carrier never outlives w + c";
+const I4: &str = "I4: the carrier never outlives w + c (plus c per failed off write)";
 
 #[test]
 // Tests [@ANCHOR: radioctl_models_init_states]
@@ -86,8 +86,9 @@ fn the_design_holds_with_a_failing_off_write() {
     cfg.drops = 0;
     let c = run(cfg);
     report("design with one failed off write", &c);
-    // I4 is a bound that assumes the off write succeeds; I1 to I3 do not.
-    for p in [I1, I2, I3] {
+    // A failed off keeps the lease (no Return, no Confirmed until an off is sent), and I4 holds with one call timeout added per
+    // failed write.
+    for p in [I1, I2, I3, I4] {
         assert!(c.discovery(p).is_none(), "{p}");
     }
 }
