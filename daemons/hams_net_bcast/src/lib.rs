@@ -9,6 +9,7 @@ pub mod certs;
 pub mod daemon;
 pub mod flood;
 pub mod hosts;
+pub mod hub_cert;
 pub mod iproute;
 pub mod kernel;
 pub mod linkconf;

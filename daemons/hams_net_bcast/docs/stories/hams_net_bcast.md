@@ -219,3 +219,12 @@ The zstd command line (`--patch-from`) and the Rust `zstd` crate are tested agai
 - [@ANCHOR: hams_node_linkstate_main] The binary takes the configuration path and exits 1 with the error on failure.
 - [@ANCHOR: hams_node_linkstate_store] The certificate files are read into a store; a failed re-read keeps the old store.
 - [@ANCHOR: hams_node_linkstate_run] The binary starts from the package hub list, steps the daemon every 200 ms and re-reads certificates and interest every minute.
+
+## Hub-issued router certificates (HAM-0026)
+- [@ANCHOR: hams_net_hub_cert_accept] A router accepts a hub-issued router certificate only when it is attached to the hub the certificate names, the hub certificate may issue and names the same hub, both verify, the hub is in the hub list and granted the operator's /60, the certificate is valid at the hub's time, and neither it nor the hub certificate is on a list the router holds; a list it does not hold refuses nothing.
+- [@ANCHOR: hams_net_hub_cert_revoked_parse] The channel `(hub callsign, "hamlink-hub-revoked")` is the format line `hamlink-hub-revoked 1` and one `revoked <lower-case hex serial>` line per withdrawn router certificate; a bad line refuses the whole list.
+- [@ANCHOR: hams_net_hub_cert_revoked_canonical] The canonical list is the format line and the sorted serials, LF.
+- [@ANCHOR: hams_net_hub_cert_hub_time] A router with no reliable clock judges validity at the `issued_at` of the hub's latest signed message.
+- [@ANCHOR: hams_net_hub_cert_issued] `HubIssued` is what the caller read from the certificates: `operator` (Subject callsign), `router_serial` and `hub_serial` (lower-case hex), `router_hub` (hub callsign in the router certificate), `hub_names` (hub callsign in the hub certificate), `router_not_before` and `router_not_after` (Unix seconds), `hub_policy_issues` (policy .2.5), `chain_ok` (the caller verified hub certificate to Relay Root and router certificate under the hub key) and `member` (the operator's /60).
+- [@ANCHOR: hams_net_hub_cert_context] `Context` is what the router holds: `attached_hub`, `list` (hub list), `grants`, `hub_revoked` (the hub's revocation list) and `relay_revoked` (the hams.com CRL serials), each list `None` when not held, and `hub_time`.
+- [@ANCHOR: hams_net_hub_cert_refusal] `Refusal` names the first rule that failed: `NotAttached`, `HubMismatch`, `HubMayNotIssue`, `ChainFailed`, `HubNotListed`, `NoGrant`, `NotValidAtHubTime`, `RouterRevoked`, `HubCertRevoked`.

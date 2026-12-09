@@ -90,7 +90,7 @@ pub struct ParseError {
 }
 
 /// Callsign token: 3 to 16 of `A-Z`, `0-9` and `/`.
-fn valid_call(s: &str) -> bool {
+pub(crate) fn valid_call(s: &str) -> bool {
     (3..=16).contains(&s.len())
         && s.bytes()
             .all(|b| b.is_ascii_uppercase() || b.is_ascii_digit() || b == b'/')
@@ -103,7 +103,7 @@ fn member60(s: &str) -> Option<Prefix> {
 
 // [@ANCHOR: hams_net_routing_lines]
 /// Lines of a file: every line ends in LF and is non-empty, so a file has no blank or unterminated line.
-fn lines(bytes: &[u8]) -> Result<Vec<(usize, &str)>, ParseError> {
+pub(crate) fn lines(bytes: &[u8]) -> Result<Vec<(usize, &str)>, ParseError> {
     let err = |line, reason| ParseError { line, reason };
     if bytes.len() > crate::MAX_FILE {
         return Err(err(0, "file above 1 MiB"));
