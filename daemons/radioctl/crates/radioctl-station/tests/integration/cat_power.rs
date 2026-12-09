@@ -167,6 +167,8 @@ async fn until(what: &str, mut check: impl FnMut() -> bool) {
 }
 
 // Tests [@ANCHOR: radioctl_station_actorlink_cat_power]
+// Tests [@ANCHOR: radioctl_station_actorlink_can_set_power]
+// Tests [@ANCHOR: radioctl_station_actorlink_set_power]
 // Tests [@ANCHOR: radioctl_station_station_cat_power]
 // Tests [@ANCHOR: radioctl_station_station_power_on_cat]
 // Tests [@ANCHOR: radioctl_station_station_power_on_inner]

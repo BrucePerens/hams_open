@@ -148,3 +148,11 @@ The manager's CAT switch of a radio: the link's, when the radio's rig can be swi
 ### `fn set_cat_on(&self, radio: &DeviceId, on: bool)` [@ANCHOR: radioctl:radioctl_station_manager_set_cat_on]
 
 Records what a CAT command left the radio as; it is the lifecycle's power evidence for that radio.
+
+### `fn can_set_power(&self, device: &DeviceId) -> bool` [@ANCHOR: radioctl:radioctl_station_actorlink_can_set_power]
+
+Whether the radio has a running actor whose rig has the `power-control` capability. Read-only.
+
+### `fn set_power(&self, device: &DeviceId, on: bool) -> BoxFuture<'_, Result<(), StationError>>` [@ANCHOR: radioctl:radioctl_station_actorlink_set_power]
+
+Runs `Op::SetPowerState(on)` on the radio's actor: up to 30 seconds for on (wake and boot wait), 5 for off. Error (`Driver`): no actor, or the rig's own error with the radio's name. Needs no transmit gate and keys nothing.

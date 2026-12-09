@@ -242,6 +242,7 @@ impl KeyedSource for LiveKey {
 /// transmit gate and goes through the same queue as every other command. A radio whose rig lacks
 /// the `power-control` capability, or has no actor yet, cannot be switched this way.
 impl CatPower for ActorLinks {
+    // [@ANCHOR: radioctl_station_actorlink_can_set_power]
     fn can_set_power(&self, device: &DeviceId) -> bool {
         lock(&self.inner)
             .slots
@@ -249,6 +250,7 @@ impl CatPower for ActorLinks {
             .is_some_and(|s| s.handle.capabilities().has(Capability::PowerControl))
     }
 
+    // [@ANCHOR: radioctl_station_actorlink_set_power]
     fn set_power(&self, device: &DeviceId, on: bool) -> BoxFuture<'_, Result<(), StationError>> {
         let handle = lock(&self.inner)
             .slots
