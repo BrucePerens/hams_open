@@ -27,6 +27,11 @@ name = "hams_node_linkstate"
 path = "src/bin/hams_node_linkstate.rs"
 required-features = ["x509"]
 
+[[bin]]
+name = "hams_hub_issue"
+path = "src/bin/hams_hub_issue.rs"
+required-features = ["x509"]
+
 [lints.rust]
 unsafe_code = "forbid"
 missing_docs = "warn"

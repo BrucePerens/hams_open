@@ -10,6 +10,9 @@ pub mod daemon;
 pub mod flood;
 pub mod hosts;
 pub mod hub_cert;
+#[cfg(feature = "x509")]
+pub mod hub_issue;
+pub mod hub_publish;
 pub mod iproute;
 pub mod kernel;
 pub mod linkconf;
