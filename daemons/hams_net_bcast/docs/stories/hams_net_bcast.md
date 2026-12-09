@@ -172,3 +172,20 @@ The zstd command line (`--patch-from`) and the Rust `zstd` crate are tested agai
 - [@ANCHOR: hams_net_routing_sign_grant_list] A hub operator publishes the canonical grant list as a whole-file message on their own callsign's `hamlink-grants` channel, signed with their member certificate key like any broadcast message.
 - [@ANCHOR: hams_net_routing_grant_update] A router's result for a hub grant message: loaded, fetch the whole file, not a hub's channel, dropped by the envelope or seq rule, or a bad list (last good kept).
 - [@ANCHOR: hams_net_routing_accept_hub_grants] A router replaces a hub's grant set only from a message on the hub's own callsign channel for a hub in the hub list that passes the envelope, seq and hash checks and parses; a removed grant drops out with the next list.
+
+
+## UDP transport and the real route install (`src/daemon.rs`, `src/iproute.rs`)
+
+- [@ANCHOR: hams_net_daemon_neighbour] A neighbour is a callsign and the UDP address its frames come from and go to.
+- [@ANCHOR: hams_net_daemon] The daemon is the router, one UDP socket and the neighbour list.
+- [@ANCHOR: hams_net_daemon_new] The caller binds the socket; every neighbour is greeted at start.
+- [@ANCHOR: hams_net_daemon_bring_up] A neighbour heard again is marked up and greeted.
+- [@ANCHOR: hams_net_daemon_send] Frames go to their neighbours; a send error drops the frame, as the next hello and the pending-fetch retry cover it.
+- [@ANCHOR: hams_net_daemon_step] A frame counts only from a configured neighbour's address naming that neighbour's callsign; each minute neighbours silent for 3 minutes go down, the node ticks, and down neighbours still get a hello.
+- [@ANCHOR: hams_net_iproute_hop] A neighbour is reached by a device and, off a point-to-point link, a link-local gateway.
+- [@ANCHOR: hams_net_iproute] Link-state routes are installed with `ip` under protocol 201 and metric 50, below a BGP route's.
+- [@ANCHOR: hams_net_iproute_new] The real installer runs the system `ip`.
+- [@ANCHOR: hams_net_iproute_with_runner] A test gives the installer its own way to run the arguments.
+- [@ANCHOR: hams_net_iproute_run_ip] A failed `ip` command returns its message.
+- [@ANCHOR: hams_net_iproute_install] `ip route replace PREFIX [via GW] dev DEV metric M proto 201`; an IPv4 prefix goes through the IPv6 gateway (`via inet6`); an unknown neighbour is an error.
+- [@ANCHOR: hams_net_iproute_remove] `ip route del PREFIX proto 201`.
