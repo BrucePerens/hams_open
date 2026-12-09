@@ -238,6 +238,20 @@ fn refuse<W: Write>(w: &mut W, status: &str) -> Result<(), ProxyError> {
     Ok(())
 }
 
+/// The port `ham://` servers listen on (HAM-0003, HAM-0005): the only TCP port besides 80 that the RF boundary forwards for readable TLS.
+pub const HAM_PORT: u16 = 8443;
+
+// [@ANCHOR: ham_proxy_lan_ham_port]
+/// The port to dial on a `.ham` server for the browser's `port`: the browser's default HTTPS port 443 means the server's `ham://` port
+/// [`HAM_PORT`] (443 is not forwarded toward RF); any other port is kept as asked.
+pub fn ham_server_port(port: u16) -> u16 {
+    if port == 443 {
+        HAM_PORT
+    } else {
+        port
+    }
+}
+
 // [@ANCHOR: ham_proxy_lan_connect_upstream]
 /// Open the integrity-only TLS leg for `t`: a `.ham` server directly (DANE), anything else through the gateway; only permitted addresses are tried.
 fn connect_upstream(
@@ -252,10 +266,11 @@ fn connect_upstream(
         station,
     } = up;
     if t.host == "ham" || t.host.ends_with(".ham") {
-        let tcp = resolve::connect_upstream(&format!("{}:{}", t.host, t.port))?;
+        let port = ham_server_port(t.port);
+        let tcp = resolve::connect_upstream(&format!("{}:{port}", t.host))?;
         return match station {
-            Some(st) => connect_ham_server_station(tcp, &t.host, t.port, resolver, st),
-            None => connect_ham_server(tcp, &t.host, t.port, resolver),
+            Some(st) => connect_ham_server_station(tcp, &t.host, port, resolver, st),
+            None => connect_ham_server(tcp, &t.host, port, resolver),
         };
     }
     let s = connector.connect(name, resolve::connect_upstream(addr)?)?;

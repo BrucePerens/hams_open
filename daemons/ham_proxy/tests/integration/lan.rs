@@ -534,3 +534,12 @@ fn asn1_unix_checks_time_t_range() {
     assert!(ham_proxy::asn1_unix(1_700_000_000).is_some());
     assert!(ham_proxy::asn1_unix(i64::MAX).is_none());
 }
+
+#[test]
+// Tests [@ANCHOR: ham_proxy_lan_ham_port]
+fn a_ham_server_is_dialled_on_the_ham_port_the_boundary_forwards() {
+    use ham_proxy::lan::{ham_server_port, HAM_PORT};
+    assert_eq!(HAM_PORT, 8443);
+    assert_eq!(ham_server_port(443), 8443); // https://w1aw.ham/ would otherwise be dropped at the RF boundary
+    assert_eq!(ham_server_port(8080), 8080);
+}
