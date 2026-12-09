@@ -118,7 +118,10 @@ class PerArch(unittest.TestCase):
         def fetch(url, binary=False):
             return pages[url]
 
+        cmds = []
+
         def run(cmd, **kw):
+            cmds.append(cmd)
             if cmd[0] == "tar":
                 sdk = pathlib.Path(cmd[-1]) / "openwrt-sdk-1-x.Linux-x86_64"
                 sdk.mkdir()
@@ -128,6 +131,7 @@ class PerArch(unittest.TestCase):
         with tempfile.TemporaryDirectory() as t:
             sdk = br.get_sdk("1.0.0", "a/b", t, "/src/hams_open/openwrt")
             self.assertIn("src-link hams /src/hams_open/openwrt", pathlib.Path(sdk, "feeds.conf").read_text())
+            self.assertIn(["./scripts/feeds", "install", "luci-base"], cmds)
             pages["https://downloads.openwrt.org/releases/1.0.0/targets/a/b/openwrt-sdk-1-x.Linux-x86_64.tar.zst"] = b"tampered"
             with self.assertRaises(RuntimeError):
                 br.get_sdk("1.0.0", "a/b", t, "/src")
