@@ -116,8 +116,6 @@ class ThrowawayCA:
         now = datetime.datetime.now(datetime.timezone.utc)
         start = start or now - datetime.timedelta(hours=1)
         end = end or now + datetime.timedelta(days=90)
-        days = (end - start).days + 1
-        # `openssl x509 -req` has no start date before OpenSSL 3.4: set both dates with -not_before/-not_after when it knows them, else by days
         openssl("x509", "-req", "-in", str(csr), "-CA", str(hub_cert), "-CAkey", str(hub_key), "-set_serial", str(serial), "-extfile", str(conf), "-extensions", "ext",
                 "-not_before", start.strftime(STAMP), "-not_after", end.strftime(STAMP), "-out", str(cert))
         return cert, key
