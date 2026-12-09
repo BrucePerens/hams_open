@@ -173,6 +173,7 @@ class IrHttp(models.AbstractModel):
 
     @classmethod
     def _is_multilang_url(cls, local_url, lang_url_codes=None):
+        # Verified by [@ANCHOR: hams_base:test_url_for_survives_dot_segments]
         """False for a URL with no ``/`` (a dot-segment path such as ``/%2e%2e`` joins to ``""``).
 
         Odoo's ``http_routing`` does ``local_url.split("/")[1]`` unguarded; with two or more frontend languages every
