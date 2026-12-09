@@ -63,6 +63,7 @@ class DeprecationPoller(
             val params = JSONObject().put("token", token).put("have_seq", ask.toLong())
             val (_, envelope) = fetch("/api/ipv6/deprecations", params) ?: return
             val change = list.apply(envelope.first, envelope.second)
+            list.takeLog().forEach { System.err.println("hams.net: $it") }
             if (change != null) {
                 sink.onChange(change)
                 return

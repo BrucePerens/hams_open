@@ -82,6 +82,26 @@ class DeprecationPollerTest {
         assertEquals(listOf("/api/ipv6/deprecations 1", "/api/ipv6/deprecations 0"), server.asked.drop(1))
     }
 
+    // Tests [@ANCHOR: hams_net_ffi_deprecation_take_log]
+    @Test
+    fun aLowerFullListIsRefusedLoggedAndTheHeldListKept() {
+        val sink = Sink()
+        val list = DeprecationList(JvmCrypto, signer.publicKeyLine)
+        val held = signer.sign(JSONObject().put("kind", "full").put("seq", 5).put("entries", JSONArray()))
+        list.apply(held.first, held.second)
+        val server = Server(mapOf(
+            "/api/ipv6/status" to mutableListOf(status("ok", 6)),
+            "/api/ipv6/deprecations" to mutableListOf(full(3, "KEYA"), full(3, "KEYA")),
+        ))
+        val err = java.io.ByteArrayOutputStream()
+        val old = System.err
+        System.setErr(java.io.PrintStream(err, true))
+        try { poller(server, sink, list).poll() } finally { System.setErr(old) }
+        assertEquals(5UL, list.seq())
+        assertTrue(sink.changes.isEmpty())
+        assertTrue("seq 3 lower than the held seq 5" in err.toString())
+    }
+
     // Fail open: nothing but a correctly signed document changes anything.
     @Test
     fun unsignedWronglySignedAndMissingRepliesChangeNothing() {
