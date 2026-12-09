@@ -29,7 +29,7 @@ endef
 
 define Package/hams-node-linkstate/description
   Floods Hamlink routing files with its neighbours over UDP, computes shortest paths and installs the routes with ip route
-  (protocol 201, metric 50). Reads the roots, CRLs and certificates from the cache hams-node-ssh-none keeps with hams-ssh-fetch. Off by default; needs a callsign and at least one neighbour in /etc/config/hams_node_linkstate.
+  (protocol 201, metric 50). Reads the roots, intermediates and CRLs from the cache hams-node-ssh-none keeps with hams-ssh-fetch. Off by default; needs a callsign and at least one neighbour in /etc/config/hams_node_linkstate.
 endef
 
 define Package/hams-node-linkstate/conffiles

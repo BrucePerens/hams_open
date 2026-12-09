@@ -212,13 +212,13 @@ The zstd command line (`--patch-from`) and the Rust `zstd` crate are tested agai
 
 ## The node binary (`src/linkconf.rs`, `src/bin/hams_node_linkstate.rs`)
 
-- [@ANCHOR: hams_net_linkconf] The configuration names the callsign, the UDP bind, the hub list, roots and certificates (each may be given more than once; a certificate path may be a directory of `*.pem`), CRLs, issuer keys, the optional interest file, the metric and the neighbours.
+- [@ANCHOR: hams_net_linkconf] The configuration names the callsign, the UDP bind, the hub list, roots and certificates (each may be given more than once), CRLs, issuer keys, the optional interest file, the metric and the neighbours.
 - [@ANCHOR: hams_net_linkconf_parse] A setting given twice, an unknown line, a missing required setting or no neighbour is refused, naming the line.
 - [@ANCHOR: hams_net_linkconf_issuer_keys] A relay issuer key is 130 hex digits on a line.
 - [@ANCHOR: hams_net_linkconf_interest] The interest file is one member /60 per line.
 - [@ANCHOR: hams_node_linkstate_main] The binary takes the configuration path and exits 1 with the error on failure.
 - [@ANCHOR: hams_node_linkstate_store] The certificate files are read into a store; a failed re-read keeps the old store.
-- [@ANCHOR: hams_node_linkstate_read_pem] A PEM path that is a directory stands for its `*.pem` files in name order; the files are joined into one bundle.
+- [@ANCHOR: hams_node_linkstate_read_pem] The PEM files named are joined into one bundle.
 - [@ANCHOR: hams_node_linkstate_run] The binary starts from the package hub list, steps the daemon every 200 ms and re-reads certificates and interest every minute.
 
 ## Hub-issued router certificates (HAM-0026)

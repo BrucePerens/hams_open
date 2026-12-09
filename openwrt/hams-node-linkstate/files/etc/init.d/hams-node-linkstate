@@ -1,32 +1,18 @@
 #!/bin/sh /etc/rc.common
 # SPDX-License-Identifier: GPL-2.0-or-later
 # Starts hams_node_linkstate. The UCI section is written out as the daemon's one-setting-per-line file (linkconf.rs) at each start.
-# Trust files are not this package's: the roots, intermediates, CRL and certificate cache are the ones hams-node-ssh-none keeps current with
-# hams-ssh-fetch (paths from hams_node_ssh_none, default /etc/hams-ssh/...), the relay issuer keys are the pins /etc/hams-node/relay_issuer_keys of
-# hams-node. This script only adds the hub certificates (the callsigns of the hub list) to that cache, at start and daily from cron.
+# Trust files are not this package's: the roots, intermediates and CRL are the ones hams-node-ssh-none keeps current with hams-ssh-fetch (paths
+# from hams_node_ssh_none, default /etc/hams-ssh/...), the relay issuer keys are the pins /etc/hams-node/relay_issuer_keys of hams-node. A hub's own
+# certificate is not fetched: it arrives in the chain of its routing messages and is checked to those roots.
 START=98
 USE_PROCD=1
 BIN=${HAMS_NODE_LINKSTATE_BIN:-/usr/sbin/hams_node_linkstate}
 CONF=${HAMS_NODE_LINKSTATE_CONF:-/var/run/hams/linkstate.conf}
 STATE=${HAMS_NODE_LINKSTATE_STATE:-/var/lib/hams-node/linkstate}
-CRONTAB=${HAMS_NODE_LINKSTATE_CRONTAB:-/etc/crontabs/root}
-CRON_LINE='37 4 * * * /etc/init.d/hams-node-linkstate refresh'
-EXTRA_COMMANDS="refresh"
-EXTRA_HELP="	refresh	fetch the hub certificates into the certificate cache"
 
 get() { uci -q get "hams_node_linkstate.main.$1"; }
 # the certificate cache of hams-node-ssh-none
 cache() { local v; v=$(uci -q get "hams_node_ssh_none.main.$1"); echo "${v:-/etc/hams-ssh/$2}"; }
-
-# Hub certificates (BASE/ssh-certs/CALL.pem) into the cache the daemon reads; a failed download keeps the last good files.
-refresh() {
-	local url calls
-	calls=$(awk '$1 == "hub" || $1 == "gateway" { print $2 }' "$(get hubs)" 2>/dev/null | sort -u)
-	[ -n "$calls" ] || return 0
-	url=$(uci -q get hams_node_ssh_none.main.url)
-	hams-ssh-fetch ${url:+-u "$url"} -m "$(uci -q get hams_node_ssh_none.main.ca_bundle)" -a "$(cache anchors anchors.pem)" -i "$(cache intermediates intermediates.pem)" \
-		-r "$(cache crl crl.pem)" -c "$(cache certs certs)" $calls
-}
 
 neighbour_line() { echo "neighbour $1" >> "$CONF"; }
 
@@ -38,13 +24,11 @@ write_conf() {
 		v=$(get $k)
 		[ -n "$v" ] && echo "$k $v" >> "$CONF"
 	done
-	# the CRLs are signed by the operating CAs, so these count as roots for them; the chain of a certificate runs through the intermediates
+	# only the anchors are roots; the intermediates help build a chain and may sign the CRLs
 	{
 		echo "roots $(cache anchors anchors.pem)"
-		echo "roots $(cache intermediates intermediates.pem)"
 		echo "crls $(cache crl crl.pem)"
 		echo "certs $(cache intermediates intermediates.pem)"
-		echo "certs $(cache certs certs)"
 	} >> "$CONF"
 	config_load hams_node_linkstate
 	config_list_foreach main neighbour neighbour_line
@@ -56,8 +40,6 @@ start_service() {
 	write_conf
 	grep -q '^neighbour ' "$CONF" || { echo "hams-node-linkstate: no neighbour; not started" >&2; return 1; }
 	mkdir -p "$STATE"
-	refresh
-	grep -qF "$CRON_LINE" "$CRONTAB" 2>/dev/null || echo "$CRON_LINE" >> "$CRONTAB"
 	procd_open_instance
 	procd_set_param command "$BIN" "$CONF"
 	procd_set_param respawn
@@ -66,7 +48,6 @@ start_service() {
 
 stop_service() {
 	rm -f "$CONF"
-	[ ! -f "$CRONTAB" ] || sed -i '\#hams-node-linkstate refresh#d' "$CRONTAB"
 }
 
 service_triggers() {

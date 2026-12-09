@@ -33,7 +33,7 @@ pub struct Config {
     pub roots: Vec<PathBuf>,
     /// PEM file of CRLs.
     pub crls: PathBuf,
-    /// PEM files, or directories of `*.pem`, of the certificates on hand.
+    /// PEM files of intermediate CA certificates on hand (a signer's own certificate arrives in its messages).
     pub certs: Vec<PathBuf>,
     /// File of relay issuer keys.
     pub issuer_keys: PathBuf,

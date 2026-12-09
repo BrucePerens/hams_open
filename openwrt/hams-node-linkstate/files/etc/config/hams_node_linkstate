@@ -1,5 +1,5 @@
 # hams-node-linkstate: Hamlink hub link-state router. Off by default.
-# The roots, intermediates, CRL and certificate cache are those of hams-node-ssh-none (/etc/config/hams_node_ssh_none), kept current by hams-ssh-fetch.
+# The roots, intermediates and CRL are those of hams-node-ssh-none (/etc/config/hams_node_ssh_none), kept current by hams-ssh-fetch.
 config linkstate 'main'
 	option enabled '0'
 	# this hub's callsign (required)

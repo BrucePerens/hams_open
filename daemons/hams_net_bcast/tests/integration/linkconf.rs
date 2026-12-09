@@ -103,9 +103,7 @@ fn the_binary_refuses_a_bad_configuration_and_otherwise_keeps_running() {
     for f in ["roots", "crls", "issuer_keys"] {
         std::fs::write(s.0.join(f), "").unwrap();
     }
-    // a directory of certificates, as the node cache is
-    std::fs::create_dir_all(s.0.join("certs")).unwrap();
-    std::fs::write(s.0.join("certs/a.pem"), "").unwrap();
+    std::fs::write(s.0.join("certs"), "").unwrap();
     std::fs::write(
         s.0.join("hubs"),
         "hamlink-hubs 1\nhub K6BP 2001:db8:100::/56\n",

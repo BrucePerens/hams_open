@@ -43,7 +43,7 @@ class LinkstateTests(unittest.TestCase):
     def run_fn(self, fn, neighbours="K7XYZ 192.0.2.1:7374 wg0 fe80::2"):
         conf = self.root / "linkstate.conf"
         env = dict(os.environ, PATH="%s:%s" % (self.root / "bin", os.environ["PATH"]), FAKE=str(self.root), SCRIPT=str(INITD),
-                   HAMS_NODE_LINKSTATE_CONF=str(conf), HAMS_NODE_LINKSTATE_CRONTAB=str(self.root / "crontab"), HAMS_NODE_LINKSTATE_STATE=str(self.root / "state"), HAMS_NODE_LINKSTATE_BIN="/usr/sbin/hams_node_linkstate",
+                   HAMS_NODE_LINKSTATE_CONF=str(conf), HAMS_NODE_LINKSTATE_STATE=str(self.root / "state"), HAMS_NODE_LINKSTATE_BIN="/usr/sbin/hams_node_linkstate",
                    NEIGHBOURS=neighbours)
         (self.root / "log").unlink(missing_ok=True)
         r = subprocess.run(["sh", "-c", HARNESS, "sh", fn], env=env, capture_output=True, text=True, cwd=self.root)
@@ -55,8 +55,8 @@ class LinkstateTests(unittest.TestCase):
         self.assertEqual(r.returncode, 0, r.stderr)
         self.assertEqual(conf.read_text().splitlines(), [
             "me k6bp", "bind [::1]:0", "metric 50", "hubs /nonexistent/hubs",
-            "issuer_keys /k", "roots /etc/hams-ssh/anchors.pem", "roots /etc/hams-ssh/intermediates.pem", "crls /etc/hams-ssh/crl.pem",
-            "certs /etc/hams-ssh/intermediates.pem", "certs /etc/hams-ssh/certs", "neighbour K7XYZ 192.0.2.1:7374 wg0 fe80::2"])
+            "issuer_keys /k", "roots /etc/hams-ssh/anchors.pem", "crls /etc/hams-ssh/crl.pem",
+            "certs /etc/hams-ssh/intermediates.pem", "neighbour K7XYZ 192.0.2.1:7374 wg0 fe80::2"])
         self.assertIn("procd_set_param command /usr/sbin/hams_node_linkstate %s" % conf, log)
         self.assertIn("procd_set_param respawn", log)
 
@@ -65,20 +65,13 @@ class LinkstateTests(unittest.TestCase):
         _, conf, _ = self.run_fn("start_service")
         self.assertIn("roots /c/a.pem", conf.read_text())
 
-    def test_start_fetches_the_hub_certificates_into_the_cache_and_schedules_a_refresh(self):
-        hubs = self.root / "hubs"
-        hubs.write_text("hamlink-hubs 1\nhub K6BP 2001:db8:100::/56\ngateway W1AW 2001:db8:200::/48\nhub K6BP 2001:db8:300::/56\n")
-        self.uci({"enabled": "1", "me": "K7XYZ", "hubs": str(hubs), "issuer_keys": "/k", "hams_node_ssh_none.main.url": "http://x.ham",
-                  "hams_node_ssh_none.main.certs": "/c/certs", "hams_node_ssh_none.main.ca_bundle": "/c/ca.pem"})
-        fetch = self.root / "bin" / "hams-ssh-fetch"
-        fetch.write_text('#!/bin/sh\necho "$@" >> "$FAKE/fetch"\n')
-        fetch.chmod(0o755)
-        self.run_fn("start_service")
-        self.assertEqual((self.root / "fetch").read_text().strip(),
-                         "-u http://x.ham -m /c/ca.pem -a /etc/hams-ssh/anchors.pem -i /etc/hams-ssh/intermediates.pem -r /etc/hams-ssh/crl.pem -c /c/certs K6BP W1AW")
-        self.assertIn("/etc/init.d/hams-node-linkstate refresh", (self.root / "crontab").read_text())
-        self.run_fn("stop_service")
-        self.assertNotIn("refresh", (self.root / "crontab").read_text())
+    def test_the_package_fetches_no_certificates_and_schedules_nothing(self):
+        init = (PKG / "files/etc/init.d/hams-node-linkstate").read_text()
+        self.assertNotIn("hams-ssh-fetch", init.replace("hams-ssh-fetch (paths", ""))
+        self.assertNotIn("crontab", init.lower())
+        _, conf, _ = self.run_fn("start_service")
+        self.assertNotIn("certs/", conf.read_text())
+        self.assertEqual(conf.read_text().count("roots "), 1, "intermediates are never roots")
 
     def test_the_package_ships_no_trust_files_and_the_issuer_pin_is_in_hams_node(self):
         self.assertFalse(any(p.suffix == ".pem" or p.name == "relay_issuer_keys" for p in (PKG / "files").rglob("*")))

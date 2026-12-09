@@ -14,24 +14,12 @@ use std::rc::Rc;
 use std::time::{Duration, Instant};
 
 // [@ANCHOR: hams_node_linkstate_read_pem]
-/// The bytes of the PEM files named: a directory stands for its `*.pem` files in name order.
+/// The bytes of the PEM files named, one after the other.
 fn read_pem(paths: &[std::path::PathBuf]) -> Result<Vec<u8>, String> {
-    let one = |p: &std::path::Path| std::fs::read(p).map_err(|e| format!("{}: {e}", p.display()));
     let mut out = Vec::new();
     for p in paths {
-        let mut files = vec![p.clone()];
-        if p.is_dir() {
-            files = std::fs::read_dir(p)
-                .map_err(|e| format!("{}: {e}", p.display()))?
-                .filter_map(|e| e.ok().map(|e| e.path()))
-                .filter(|f| f.extension().is_some_and(|x| x == "pem"))
-                .collect();
-            files.sort();
-        }
-        for f in files {
-            out.extend(one(&f)?);
-            out.push(b'\n');
-        }
+        out.extend(std::fs::read(p).map_err(|e| format!("{}: {e}", p.display()))?);
+        out.push(b'\n');
     }
     Ok(out)
 }
