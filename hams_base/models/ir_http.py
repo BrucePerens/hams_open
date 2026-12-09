@@ -187,7 +187,12 @@ class IrHttp(models.AbstractModel):
         canonical ``<link>``; this covers the OpenGraph URL. A local URL with a dot segment has no honest value,
         so it becomes the site root; absolute URLs are left alone.
         """
-        url = super()._url_for(url_from, lang_code=lang_code)
+        try:
+            url = super()._url_for(url_from, lang_code=lang_code)
+        except IndexError:
+            # With two or more frontend languages Odoo's `_is_multilang_url` indexes `split("/")[1]` of the joined
+            # URL, which is "" for a path like /member/../.. (a profile route's og:url): same answer, the site root.
+            return "/"
         if isinstance(url, str) and url.startswith("/") and not url.startswith("//") and _has_dot_segment(urllib.parse.urlsplit(url).path):
             return "/"
         return url
