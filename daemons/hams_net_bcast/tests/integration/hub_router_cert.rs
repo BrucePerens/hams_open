@@ -468,6 +468,10 @@ fn admits_as(
     let store = std::rc::Rc::new(CertStore::new(&root, b"", b"", &[]).unwrap());
     let (s, hub) = (store.clone(), attached.to_string());
     // the router has no clock: the hub's time comes from its messages
+    assert_eq!(
+        d.router().hub_revoked_file("K6BP").is_some(),
+        revoked.is_some()
+    );
     d.require_admission(
         &[0],
         Box::new(move |r, p, c| r.admit_hub_issued(&s, p, c, &hub, None).is_ok()),
@@ -484,6 +488,7 @@ fn admits_as(
 }
 
 // Tests [@ANCHOR: hams_net_router_admit_hub_issued]
+// Tests [@ANCHOR: hams_net_router_hub_revoked_file]
 // Tests [@ANCHOR: hams_net_daemon_require_admission]
 // Tests [@ANCHOR: hams_net_daemon_admit]
 // Tests [@ANCHOR: hams_net_daemon_present]

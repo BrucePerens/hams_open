@@ -110,6 +110,7 @@ fn run(path: &str) -> Result<(), String> {
             .collect::<Result<Vec<_>, _>>()?;
         d.present(chain);
     }
+    let mut revoked_written: Option<Vec<u8>> = None;
     let mut last_reload = 0u64;
     loop {
         let now = t0.elapsed().as_secs();
@@ -133,6 +134,15 @@ fn run(path: &str) -> Result<(), String> {
             }
         }
         d.step(now).map_err(|e| e.to_string())?;
+        if let (Some(hub), Some(out)) = (&c.attached, &c.hub_revoked_out) {
+            let held = d.router().hub_revoked_file(hub).map(<[u8]>::to_vec);
+            if held.is_some() && held != revoked_written {
+                match std::fs::write(out, held.as_deref().unwrap_or_default()) {
+                    Ok(()) => revoked_written = held,
+                    Err(e) => eprintln!("hams_node_linkstate: {}: {e}", out.display()),
+                }
+            }
+        }
         for e in d.router().take_errors() {
             eprintln!("hams_node_linkstate: {e}");
         }

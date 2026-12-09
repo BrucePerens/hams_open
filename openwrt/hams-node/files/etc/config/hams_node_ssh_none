@@ -15,6 +15,10 @@ config ssh_none 'main'
 	option anchors '/etc/hams-ssh/anchors.pem'
 	option intermediates '/etc/hams-ssh/intermediates.pem'
 	option crl '/etc/hams-ssh/crl.pem'
+	# A hub-issued router certificate (HAM-0026) logs in only when its hub is the one named here (the `attached` setting of hams_node_linkstate); none set refuses
+	# them. hub_revoked is that hub's hamlink-hub-revoked file as the link-state daemon holds it (`hub_revoked_out`); no file means nobody is revoked.
+	# option attached 'K6BP'
+	option hub_revoked '/var/lib/hams-node/linkstate/hub-revoked'
 	# Fetched by hams-ssh-fetch before each refresh: the pinned CA bundle (self-signed entries become anchors) and the base URL (default http://www.ham, the hams.com
 	# network, never the internet).
 	option ca_bundle '/etc/hams-node/member-ca.pem'

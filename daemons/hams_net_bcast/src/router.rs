@@ -244,6 +244,12 @@ impl<I: Installer> Router<I> {
         self.errors.extend(errs);
     }
 
+    // [@ANCHOR: hams_net_router_hub_revoked_file]
+    /// The `hamlink-hub-revoked` file of `hub` as last loaded (so hams-ssh-certs can read it); none held is `None`.
+    pub fn hub_revoked_file(&self, hub: &str) -> Option<&[u8]> {
+        self.hub_revoked.get(hub).map(Vec::as_slice)
+    }
+
     // [@ANCHOR: hams_net_router_admit_hub_issued]
     /// Whether the neighbour `peer` presenting `chain` (its router certificate, then the hub certificate) is admitted as a router of `attached_hub`
     /// (HAM-0026 section 4): the lists this router holds are the context, the operator's /60 is the one `attached_hub`'s grant list gives its
