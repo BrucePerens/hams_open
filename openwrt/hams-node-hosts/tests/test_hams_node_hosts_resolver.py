@@ -2,8 +2,7 @@
 """hams-node-hosts: the resolver tests of design note section 10 that need a real dnsmasq (items 1 to 6 and the upstream-dnsmasq half of 8),
 in an unprivileged `unshare -Urnm` namespace: stable order of 3 IPv4 and 3 IPv6 answers, band and hysteresis with a fake Babel route source
 (one reload per real change), the tie class and the br-fast 128 case, owner channel over aggregate, a dead resolver, `localise-queries`,
-the client's getaddrinfo order, and reverse DNS for every address. Not here: item 7 and the AREDN-build half of item 8 (the QEMU AREDN image,
-which the sandbox does not hold). Needs unshare, dig, dnsmasq, zstd, cargo; a missing tool skips."""
+the client's getaddrinfo order, and reverse DNS for every address. Item 7 and the AREDN-build half of item 8 run on the real AREDN image in test_hams_node_hosts_aredn.py. Needs unshare, dig, dnsmasq, zstd, cargo; a missing tool skips."""
 
 import os
 import platform
