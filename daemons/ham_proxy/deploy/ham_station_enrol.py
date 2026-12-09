@@ -23,6 +23,7 @@ import sys
 import urllib.request
 
 
+# [@ANCHOR: ham_proxy_station_enrol_rpc]
 def rpc(opener, url, params):
     body = json.dumps({"jsonrpc": "2.0", "method": "call", "params": params}).encode()
     request = urllib.request.Request(url, body, {"Content-Type": "application/json"})
@@ -33,6 +34,7 @@ def rpc(opener, url, params):
     return answer["result"]
 
 
+# [@ANCHOR: ham_proxy_station_enrol_key_and_csr]
 def make_key_and_csr(key_path):
     """Writes a new P-256 key (0600) and returns its PEM certificate request; the CA ignores the request's subject."""
     fd = os.open(key_path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
@@ -43,6 +45,7 @@ def make_key_and_csr(key_path):
     return csr.stdout
 
 
+# [@ANCHOR: ham_proxy_station_enrol_main]
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("--server", default="https://hams.com")

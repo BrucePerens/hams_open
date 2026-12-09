@@ -287,3 +287,6 @@ Both peers of an integrity-only link on the ham-only network present a certifica
 - [@ANCHOR: ham_proxy_dane_builder] Internal: the DANE client builder with the callsign rule and the station certificate.
 - [@ANCHOR: ham_proxy_dane_pinned] Internal: the TLSA pin check shared by `connect_ham_server` and `connect_ham_server_station`.
 
+- [@ANCHOR: ham_proxy_station_enrol_main] `deploy/ham_station_enrol.py --login L --out-dir D` signs in to hams.com as the station owner, posts a certificate request and writes `station.key` (0600), `station.pem` and `ca.pem`; it refuses to overwrite existing files and removes the new key when no certificate is issued (the owner has no verified callsign, or the server refuses).
+- [@ANCHOR: ham_proxy_station_enrol_key_and_csr] Internal: makes the P-256 key with `openssl` (file created 0600 first) and returns its certificate request; the CA ignores the request's subject.
+- [@ANCHOR: ham_proxy_station_enrol_rpc] Internal: one JSON-RPC call with the session cookie; a server error stops the script with the server's message.

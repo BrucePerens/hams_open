@@ -43,6 +43,9 @@ def run(server, out):
          "--out-dir", str(out)], capture_output=True, text=True, env=env)
 
 
+# Tests [@ANCHOR: ham_proxy_station_enrol_rpc]
+# Tests [@ANCHOR: ham_proxy_station_enrol_key_and_csr]
+# Tests [@ANCHOR: ham_proxy_station_enrol_main]
 def test_enrol_writes_key_chain_and_ca_and_sends_only_a_request(tmp_path):
     server, seen = serve({"status": "success", "chain_pem": "LEAF\nCA\n", "ca_pem": "CA\n", "serial": "ab",
                           "not_after": "2028-01-01"})
