@@ -19,6 +19,8 @@ openssl = { version = "0.10", optional = true }
 # (which has no use for it) depends on this crate with default-features = false.
 default = ["x509"]
 x509 = ["dep:openssl"]
+# Builds OpenSSL from source and links it statically (the OpenWrt package, as for ham_proxy).
+vendored = ["x509", "openssl/vendored"]
 
 [[bin]]
 name = "hams_node_linkstate"
