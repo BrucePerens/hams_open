@@ -404,7 +404,12 @@ pub fn grant_add(
     if g.iter().any(|(_, p, _)| p == member) {
         return Err("already granted");
     }
-    let serial = g.iter().map(|(_, _, s)| *s).max().map_or(1, |s| s + 1);
+    let serial = g
+        .iter()
+        .map(|(_, _, s)| *s)
+        .max()
+        .map_or(Some(1), |s| s.checked_add(1))
+        .ok_or("the list has no serial left")?;
     g.insert((call.to_string(), *member, serial));
     Ok(serial)
 }
