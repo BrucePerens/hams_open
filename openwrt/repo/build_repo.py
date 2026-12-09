@@ -158,7 +158,12 @@ def build_openwrt_packages(release, src, work, names, jobs):
         fh.write("".join("CONFIG_PACKAGE_%s=m\n" % n for n in names))
     run(["make", "defconfig"], cwd=sdk, stdout=subprocess.DEVNULL)
     tops = sorted({n for n in names if os.path.isdir(os.path.join(src, n))} | {"hams-node"})
-    run(["make", "-j%d" % jobs] + ["package/%s/compile" % t for t in tops], cwd=sdk)
+    # hams-gateway depends on the architecture-dependent hams-flow-inspect, so it is compiled here too, and its install wants the inspector
+    # binary. A placeholder satisfies it: the package is not in NAMES, so it is never copied out of the SDK.
+    stub = os.path.join(work, "hfi-stub", "x86_64-unknown-linux-musl")
+    os.makedirs(stub)
+    pathlib.Path(stub, "hams_flow_inspect").write_bytes(b"")
+    run(["make", "-j%d" % jobs, "HAMS_FLOW_INSPECT_DIST=" + os.path.dirname(stub)] + ["package/%s/compile" % t for t in tops], cwd=sdk)
     out = os.path.join(work, "built")
     os.makedirs(out)
     ext = "." + package_format(release)
