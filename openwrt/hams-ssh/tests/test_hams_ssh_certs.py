@@ -35,7 +35,7 @@ class CertScript(unittest.TestCase):
         self.cache = self.root / "cache"
         self.cache.mkdir()
         self.homes = self.root / "home"
-        accounts = ("k6bp", "w1aw", "n0abc")
+        accounts = ("k6bp", "w1aw", "n0abc", "k6bp_7", "ve3_k6bp", "ve3_k6bp_p")
         self.passwd = self.root / "passwd"
         self.passwd.write_text("".join(f"{a}:x:1000:1000::{self.homes / a}:/bin/sh\n" for a in accounts))
         for a in accounts:
@@ -73,6 +73,31 @@ class CertScript(unittest.TestCase):
         (line,) = self.keys("k6bp")
         self.assertIn("no-port-forwarding,no-agent-forwarding,no-X11-forwarding", line)
         self.assertEqual(line.split()[1:3], blob_of(cert))
+
+    def test_slash_callsigns_log_in_as_the_account_with_underscores(self):
+        """HAM-0008: up to three parts joined by "/", each 1 to 8 capital letters and digits; a slash cannot be in a user name, so it becomes "_"."""
+        for call, account in (("K6BP/7", "k6bp_7"), ("VE3/K6BP", "ve3_k6bp"), ("VE3/K6BP/P", "ve3_k6bp_p")):
+            cert, _ = self.ca.issue(account, callsign=call)
+            self.cache_cert(cert)
+        result = self.server()
+        for call, account in (("K6BP/7", "k6bp_7"), ("VE3/K6BP", "ve3_k6bp"), ("VE3/K6BP/P", "ve3_k6bp_p")):
+            (line,) = self.keys(account)
+            self.assertTrue(line.endswith(" " + call), (line, result.stderr))
+        self.assertEqual(self.keys("k6bp"), [])
+
+    def test_callsigns_outside_the_profile_get_no_line(self):
+        """Shell, path and option characters, empty parts, a fourth part, a part over 8 characters: all refused before any account or file name is made."""
+        bad = ["K6BP/", "/K6BP", "K6BP//7", "A1/B2/C3/D4", "K6BP/ABCDEFGHI", "K6BP/../x", "../K6BP", "K6BP 7", "K6BP`id`", "K6BP|7", "K6BP&7", "-K6BP", "K6BP*", "K6BP\\7", "k6bp/7", "K6BP.7"]
+        for i, call in enumerate(bad):
+            cert, _ = self.ca.issue(f"bad{i}", callsign=call)
+            self.cache_cert(cert)
+        good, _ = self.ca.issue("good", callsign="W1AW")
+        self.cache_cert(good)
+        self.server()
+        self.assertEqual(len(self.keys("w1aw")), 1)
+        for account in ("k6bp", "k6bp_7", "ve3_k6bp"):
+            self.assertEqual(self.keys(account), [])
+        self.assertEqual(sorted(p.name for p in self.homes.iterdir()), sorted(["k6bp", "w1aw", "n0abc", "k6bp_7", "ve3_k6bp", "ve3_k6bp_p"]))
 
     def test_p384_key_is_converted_too(self):
         cert, _ = self.ca.issue("w1aw", callsign="W1AW", key_type="secp384r1")

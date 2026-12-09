@@ -4,7 +4,7 @@
 # The certificate is checked here, with the openssl command line, never by the ssh daemon: a certificate that does not pass gets no line, so the
 # daemon refuses its key at the first key check.
 #   hams-ssh-certs [-i INTERMEDIATES] [-p PASSWD] [-u ADDUSER] -a ANCHORS -r CRL -c CACHE_DIR server
-#       every cached certificate that passes (clientAuth) -> a line in ~HOME/.ssh/authorized_keys of the local account named like its callsign (lower case)
+#       every cached certificate that passes (clientAuth) -> a line in ~HOME/.ssh/authorized_keys of the local account named like its callsign (lower case, each "/" of a portable call written "_": K6BP/7 is k6bp_7)
 #   hams-ssh-certs [-i INTERMEDIATES] -a ANCHORS -r CRL -c CACHE_DIR -k KNOWN_HOSTS client
 #       every cached certificate that passes (serverAuth) -> one KNOWN_HOSTS line per DNS name or address in its subjectAltName
 #   -a  the trusted roots (PEM); -i  intermediate/operating CAs (PEM, optional); -r  the cached CRL(s) (PEM); -c  directory of *.pem certificates
@@ -59,6 +59,13 @@ keyline() {
 	echo "ecdsa-sha2-nistp$n $blob"
 }
 
+# valid_callsign CALL: the HAM-0008 callsign: capital letters and digits, at least one of each, one to three parts of 1 to 8 characters joined by "/".
+# Nothing else gets through, so the value is safe in file names, account names and command lines.
+valid_callsign() {
+	printf '%s\n' "$1" | LC_ALL=C grep -Eq '^[A-Z0-9]{1,8}(/[A-Z0-9]{1,8}){0,2}$' && case $1 in *[A-Z]*) case $1 in *[0-9]*) return 0 ;; esac ;; esac
+	return 1
+}
+
 # check CERT: succeeds when the certificate passes every test; sets callsign. Says why on stderr when it does not.
 check() {
 	f=$1
@@ -67,7 +74,7 @@ check() {
 	openssl verify -purpose "$want" -CAfile "$anchors" ${inter:+-untrusted "$inter"} -crl_check -CRLfile "$crl" -no_check_time "$f" >/dev/null 2>&1 || { refuse "$f" "revoked, or no CRL for its issuer"; return 1; }
 	openssl x509 -in "$f" -noout -ext certificatePolicies 2>/dev/null | grep -qF "$SWL_POLICY" && { refuse "$f" "listener (SWL) certificate"; return 1; }
 	callsign=$(openssl x509 -in "$f" -noout -subject -nameopt oid,sep_multiline,-space_eq | sed -n "s/^ *$CALLSIGN_OID=//p" | head -n 1)
-	case $callsign in '' | *[!A-Z0-9]*) refuse "$f" "no callsign"; return 1 ;; esac
+	valid_callsign "$callsign" || { refuse "$f" "no callsign"; return 1; }
 	keyline "$f" > "$tmp/key" && [ -s "$tmp/key" ] || { refuse "$f" "key is not ECDSA P-256 or P-384"; return 1; }
 	return 0
 }
@@ -84,7 +91,7 @@ for f in "$cache"/*.pem; do
 	[ -f "$f" ] || continue
 	check "$f" || continue
 	if [ "$mode" = server ]; then
-		acct=$(printf '%s' "$callsign" | tr 'A-Z' 'a-z')
+		acct=$(printf '%s' "$callsign" | tr 'A-Z/' 'a-z_')
 		printf 'no-port-forwarding,no-agent-forwarding,no-X11-forwarding %s %s\n' "$(cat "$tmp/key")" "$callsign" >> "$tmp/keys.$acct"
 		grep -qx "$acct" "$tmp/accounts" || echo "$acct" >> "$tmp/accounts"
 	else
