@@ -110,3 +110,20 @@ The zstd command line (`--patch-from`) and the Rust `zstd` crate are tested agai
 - [@ANCHOR: hams_net_routing_lines] A file is read as LF-ended lines; an empty file has none, a missing final LF or non-UTF-8 text refuses it.
 - [@ANCHOR: hams_net_routing_join_sorted] A canonical file is its lines sorted, de-duplicated and LF-ended.
 - [@ANCHOR: hams_net_routing_unhex] Hex text is read only as lower-case hex of even length.
+- [@ANCHOR: hams_net_flood_route_channel] A hub's routing channel is `(callsign, "hamlink-route")`.
+- [@ANCHOR: hams_net_flood_wire] Neighbours exchange hello (root hash), list pages, head requests, pushes, fetches and files.
+- [@ANCHOR: hams_net_flood_encode_frame] Every frame begins with the sender's callsign in clear, then a kind byte and the body.
+- [@ANCHOR: hams_net_flood_decode_frame] A short, over-long or unknown frame is refused.
+- [@ANCHOR: hams_net_flood_node] A router follows the hub channels of the hub list and holds what it accepted and what it is still fetching.
+- [@ANCHOR: hams_net_flood_set_hubs] A new hub list drops the stored and pending channels of hubs no longer listed.
+- [@ANCHOR: hams_net_flood_add_peer] A neighbour that comes up is greeted with the root hash.
+- [@ANCHOR: hams_net_flood_remove_peer] A neighbour that goes down is forgotten as a holder.
+- [@ANCHOR: hams_net_flood_root] The root hash is SHA-256 over the sorted (channel, seq) of every stored channel; a pending head is not in it.
+- [@ANCHOR: hams_net_flood_serve_head] A router serves the last accepted message of a stored channel as the head.
+- [@ANCHOR: hams_net_flood_serve_seq] A router serves the current file only for the seq it holds.
+- [@ANCHOR: hams_net_flood_serve_delta] A router serves the delta only for the one version it holds, in delta format.
+- [@ANCHOR: hams_net_flood_handle] A frame from a neighbour is verified, stored or queued for fetch, and forwarded to every neighbour but the sender; a different root hash is answered with list pages, and only newer heads are asked for.
+- [@ANCHOR: hams_net_flood_pages] A list is sent in pages of 45 (channel, seq) pairs, one frame each.
+- [@ANCHOR: hams_net_flood_push] A message on a channel not in the hub list is dropped; routing channels skip the future-issued_at check.
+- [@ANCHOR: hams_net_flood_tick] Each tick drops hubs silent for 3 days (local monotonic clock), says hello, and retries every pending fetch from the next neighbour that showed that seq.
+- [@ANCHOR: hams_net_flood_refresh_due] A hub re-issues its file at least every 24 hours.
