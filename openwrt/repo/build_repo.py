@@ -147,6 +147,7 @@ def get_sdk(release, target, work, src):
         fh.write("src-link hams %s\n" % os.path.abspath(src))
     run(["./scripts/feeds", "update", "-a"], cwd=sdk, stdout=subprocess.DEVNULL)
     run(["./scripts/feeds", "install", "-a", "-p", "hams"], cwd=sdk, stdout=subprocess.DEVNULL)
+    run(["./scripts/feeds", "install", "luci-base"], cwd=sdk, stdout=subprocess.DEVNULL)  # luci-app-hams-node depends on it; without it defconfig drops that package
     return sdk
 
 
