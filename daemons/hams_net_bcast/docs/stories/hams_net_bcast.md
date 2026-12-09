@@ -169,3 +169,6 @@ The zstd command line (`--patch-from`) and the Rust `zstd` crate are tested agai
 - [@ANCHOR: hams_net_liveness_tunnel] The handshake age of a tunnel is noted, or none.
 - [@ANCHOR: hams_net_liveness_up] A tunnel is up with a handshake younger than 3 minutes, an RF link until 3 hellos of 60 s are missed.
 - [@ANCHOR: hams_net_own_file] A hub's own routing file holds its block, the configured links that are up and its attachments.
+- [@ANCHOR: hams_net_routing_sign_grant_list] A hub operator publishes the canonical grant list as a whole-file message on their own callsign's `hamlink-grants` channel, signed with their member certificate key like any broadcast message.
+- [@ANCHOR: hams_net_routing_grant_update] A router's result for a hub grant message: loaded, fetch the whole file, not a hub's channel, dropped by the envelope or seq rule, or a bad list (last good kept).
+- [@ANCHOR: hams_net_routing_accept_hub_grants] A router replaces a hub's grant set only from a message on the hub's own callsign channel for a hub in the hub list that passes the envelope, seq and hash checks and parses; a removed grant drops out with the next list.

@@ -3,8 +3,13 @@
 //! grant. Pure functions over bytes. Signatures, certificate chains and the two grant lists' own files are the caller's;
 //! the coverage rule here takes the lists already read into sets of /60s.
 
+use crate::{
+    channel_id, receive, sha256, signing_bytes, Action, Held, Message, Reject, SeqTable, Signer,
+    FORMAT_WHOLE,
+};
+use p256::ecdsa::signature::Signer as _;
 use p256::ecdsa::signature::Verifier;
-use p256::ecdsa::{Signature, VerifyingKey};
+use p256::ecdsa::{Signature, SigningKey, VerifyingKey};
 use std::collections::BTreeSet;
 use std::fmt;
 use std::net::IpAddr;
@@ -495,4 +500,84 @@ pub fn winning_claim(claims: &[Claim]) -> Option<&Claim> {
         .filter(|c| (c.not_before, c.gen) == (best.not_before, best.gen))
         .count();
     (ties == 1).then_some(best)
+}
+
+/// The channel name of a hub's grant list, under the hub operator's callsign.
+pub const GRANTS_CHANNEL: &str = "hamlink-grants";
+
+// [@ANCHOR: hams_net_routing_sign_grant_list]
+/// The signed whole-file message that publishes a hub operator's canonical grant list on `(hub call, "hamlink-grants")`: the
+/// operator's member certificate key signs it with the ordinary broadcast envelope; `fingerprint` is that certificate's.
+pub fn sign_grant_list(
+    key: &SigningKey,
+    fingerprint: [u8; 32],
+    hub: &str,
+    seq: u64,
+    issued_at: u64,
+    list: &[u8],
+) -> Message {
+    let mut m = Message {
+        channel: channel_id(hub, GRANTS_CHANNEL),
+        namespace: hub.into(),
+        name: GRANTS_CHANNEL.into(),
+        seq,
+        issued_at,
+        pub_call: hub.into(),
+        file_sha256: sha256(list),
+        delta_format: FORMAT_WHOLE,
+        cert_fingerprint: fingerprint,
+        payload: list.to_vec(),
+        signature: vec![],
+    };
+    let sig: Signature = key.sign(&signing_bytes(&m));
+    m.signature = sig.to_der().as_bytes().to_vec();
+    m
+}
+
+// [@ANCHOR: hams_net_routing_grant_update]
+/// What a router did with a message on a hub's grant channel.
+#[derive(Debug, PartialEq, Eq)]
+pub enum GrantUpdate {
+    /// The hub's grant set was replaced by the verified list.
+    Loaded,
+    /// Fetch the whole file (a gap, a head or a hash mismatch) and offer it again.
+    Fetch,
+    /// Not on `(hub call, "hamlink-grants")` for a hub in the hub list, signed by that callsign.
+    NotAHubChannel,
+    /// Dropped by the envelope or `seq` rule.
+    Dropped(Reject),
+    /// The file did not parse; the last good list stays.
+    BadList,
+}
+
+// [@ANCHOR: hams_net_routing_accept_hub_grants]
+/// A router's check of a hub grant list message against the hub list: the channel must be the publisher's own callsign and
+/// `hamlink-grants`, that callsign must be a hub in `list`, and the envelope, `seq` rule and file hash must hold (`s` is the
+/// signing certificate the caller resolved from the fingerprint). Only then is the hub's grant set replaced.
+pub fn accept_hub_grants(
+    list: &HubList,
+    grants: &mut Grants,
+    m: &Message,
+    s: &Signer,
+    now: Option<u64>,
+    seqs: &mut SeqTable,
+    held: Option<&Held>,
+) -> GrantUpdate {
+    if m.name != GRANTS_CHANNEL
+        || m.namespace != m.pub_call
+        || !list.hubs.iter().any(|(c, _)| *c == m.pub_call)
+    {
+        return GrantUpdate::NotAHubChannel;
+    }
+    match receive(m, s, now, seqs, held) {
+        Action::Drop(r) => GrantUpdate::Dropped(r),
+        Action::Fetch => GrantUpdate::Fetch,
+        Action::Store(bytes) => match parse_grant_list(&bytes) {
+            Ok(g) => {
+                grants.hub.insert(m.pub_call.clone(), grant_prefixes(&g));
+                GrantUpdate::Loaded
+            }
+            Err(_) => GrantUpdate::BadList,
+        },
+    }
 }
