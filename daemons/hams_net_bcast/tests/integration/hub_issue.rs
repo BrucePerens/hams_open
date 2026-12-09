@@ -199,6 +199,8 @@ const HUBS: &str =
 
 // Tests [@ANCHOR: hams_net_hub_issue_router_cert]
 // Tests [@ANCHOR: hams_net_hub_issue_read]
+// Tests [@ANCHOR: hams_net_hub_issue_hub_callsign]
+// Tests [@ANCHOR: hams_net_hub_issue_after_oid]
 // Tests [@ANCHOR: hams_net_hub_cert_allocate_60]
 #[test]
 fn a_router_attached_to_the_issuing_hub_accepts_the_certificate_and_a_router_under_another_hub_refuses_it(
@@ -348,6 +350,7 @@ fn a_certificate_from_a_key_that_is_not_the_hubs_or_a_hub_cert_that_may_not_issu
 }
 
 // Tests [@ANCHOR: hams_net_hub_issue_admit]
+// Tests [@ANCHOR: hams_net_hub_issue_flags]
 #[test]
 fn a_grant_outside_the_hubs_block_or_a_full_block_refuses_and_writes_nothing() {
     let s = scratch("block");
@@ -391,6 +394,7 @@ fn a_grant_outside_the_hubs_block_or_a_full_block_refuses_and_writes_nothing() {
 
 // Tests [@ANCHOR: hams_net_hub_issue_revoke]
 // Tests [@ANCHOR: hams_net_hub_issue_main]
+// Tests [@ANCHOR: hams_net_hub_issue_publish_step]
 // Tests [@ANCHOR: hams_net_hub_cert_sign_revoked_head]
 // Tests [@ANCHOR: hams_net_hub_grants_publish]
 #[test]

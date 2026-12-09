@@ -22,6 +22,7 @@ use std::path::Path;
 
 const USAGE: &str = "usage: hams_hub_issue admit --hub-key KEY.pem --hub-cert CERT.pem (--csr REQ.pem | --pubkey PUB.pem) --call CALL --block PREFIX --grants FILE --out ROUTER.pem [--prefix PREFIX60] [--now UNIX] [--hub HUB --key KEY.pem --chain CHAIN.pem --server HOST:PORT] | revoke --revoked FILE --serial HEX [--hub HUB --key KEY.pem --chain CHAIN.pem --server HOST:PORT]";
 
+// [@ANCHOR: hams_net_hub_issue_flags]
 /// `--name value` pairs; a repeated, unknown or valueless flag is an error.
 fn flags<'a>(args: &'a [String], known: &[&str]) -> Result<BTreeMap<&'a str, &'a str>, String> {
     let mut out = BTreeMap::new();
@@ -41,6 +42,7 @@ fn read(path: &str) -> Result<Vec<u8>, String> {
     std::fs::read(path).map_err(|e| format!("{path}: {e}"))
 }
 
+// [@ANCHOR: hams_net_hub_issue_publish_step]
 /// The optional publish step: all of `--server`, `--key` and `--chain` with the hub callsign, or none of them. The hub is `hub_call`.
 fn publish_step(
     f: &BTreeMap<&str, &str>,

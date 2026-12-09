@@ -33,6 +33,7 @@ pub fn serial_hex(s: &openssl::asn1::Asn1IntegerRef) -> Result<String, String> {
         .to_ascii_lowercase())
 }
 
+// [@ANCHOR: hams_net_hub_issue_after_oid]
 /// The DER bytes that follow `oid` (a full OBJECT IDENTIFIER encoding) in `der`, if it occurs.
 fn after_oid(der: &[u8], tail: [u8; 2]) -> Option<&[u8]> {
     let mut want = vec![0x06, 0x0a];
@@ -43,6 +44,7 @@ fn after_oid(der: &[u8], tail: [u8; 2]) -> Option<&[u8]> {
         .map(|at| &der[at + want.len()..])
 }
 
+// [@ANCHOR: hams_net_hub_issue_hub_callsign]
 /// The hub callsign in the hub-callsign extension (`.1.7`, a UTF8String inside the extension's OCTET STRING).
 pub fn hub_callsign(c: &X509) -> Option<String> {
     let der = c.to_der().ok()?;
