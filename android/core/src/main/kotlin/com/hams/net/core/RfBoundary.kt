@@ -6,14 +6,14 @@ enum class RfRefusal { ENCRYPTED, NOT_ALLOWED }
 /**
  * What may leave on an RF interface: the readable-only allow list of the relay (`hamsnet_boundary::decide`, `hams_net_core::boundary`):
  * encrypted flows (ESP, WireGuard, IKE, OpenVPN, SSH, TLS ports) are refused; the first packet of a flow is allowed only toward
- * the readable services (tcp 80 and the integrity-only 8443, udp 53) or ICMPv6 echo; later packets of an allowed flow pass.
+ * the readable services (tcp 80, 2022 and the integrity-only 8443, udp 53 and 8444; HAM-0003 rule 4) or ICMPv6 echo; later packets of an allowed flow pass.
  * Only plain IPv6 packets with no extension headers are classified; anything else is refused as not allowed.
  */
 class RfBoundary {
     private val encryptedUdp = setOf(51820, 5525, 500, 4500, 1194)
     private val encryptedTcp = setOf(22, 443, 853, 993, 995, 465, 8883, 1194)
-    private val plainTcp = setOf(80, 8443)
-    private val plainUdp = setOf(53)
+    private val plainTcp = setOf(80, 2022, 8443)
+    private val plainUdp = setOf(53, 8444)
     private val flows = mutableSetOf<String>()
     var refusedEncrypted = 0L; private set
     var refusedOther = 0L; private set
