@@ -194,8 +194,8 @@ class PeerCheck(unittest.TestCase):
                 proc.stdin.flush()
                 time.sleep(0.05)
             proc.stdin.close()
-        except BrokenPipeError:  # the checker stopped reading and decided (Dropbear ignores this too)
-            pass
+        except BrokenPipeError:  # the checker stopped reading and decided (Dropbear ignores this too); its status below says what it decided
+            data = b""
         proc.wait(timeout=60)
         self.assertEqual(proc.returncode, 0, proc.stderr.read())
 
