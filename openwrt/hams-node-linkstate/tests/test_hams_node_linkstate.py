@@ -84,6 +84,21 @@ class LinkstateTests(unittest.TestCase):
         self.assertIn("relay_issuer_keys", (PKG.parent / "hams-node/pkg/hams-node.mk").read_text())
         self.assertIn("+hams-node-ssh-none", (PKG / "Makefile").read_text())
 
+    def test_missing_anchors_are_made_from_the_packaged_bundle_before_the_daemon_starts(self):
+        # hams-node-ssh-none stops before its refresh while the node has no key yet, so anchors.pem may not exist when this service starts
+        anchors = self.root / "anchors.pem"
+        self.uci({"enabled": "1", "me": "K6BP", "hubs": "/h", "issuer_keys": "/k", "hams_node_ssh_none.main.anchors": str(anchors)})
+        refresh = self.root / "bin" / "ssh-none"
+        refresh.write_text('#!/bin/sh\necho "refresh $1" >> "$FAKE/log"; echo cert > %s\n' % anchors)
+        refresh.chmod(0o755)
+        os.environ["HAMS_NODE_SSH_NONE_INIT"] = str(refresh)
+        self.addCleanup(os.environ.pop, "HAMS_NODE_SSH_NONE_INIT")
+        _, _, log = self.run_fn("start_service")
+        self.assertIn("refresh refresh", log)
+        self.assertTrue(anchors.exists())
+        _, _, log = self.run_fn("start_service")
+        self.assertNotIn("refresh refresh", log, "present anchors are left alone")
+
     def test_disabled_does_nothing(self):
         self.uci({"enabled": "0"})
         r, conf, log = self.run_fn("start_service")

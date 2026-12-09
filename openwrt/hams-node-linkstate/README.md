@@ -11,7 +11,7 @@ OpenWrt/AREDN package of `hams_node_linkstate` (`daemons/hams_net_bcast`, HAM-00
   This package ships no trust files. The daemon reads what the node already keeps current: the roots, intermediates and CRL
   of `hams-node-ssh-none` (paths from `hams_node_ssh_none`, default `/etc/hams-ssh/`; filled by `hams-ssh-fetch` from `www.ham`: CA bundle,
   intermediates, the identity and relay CRLs from the `/bcast/` channels) and the relay issuer key pin `/etc/hams-node/relay_issuer_keys` shipped by
-  `hams-node` (a pin, so not fetched). The daemon re-reads them every minute. No certificate is fetched or published ahead: a
+  `hams-node` (a pin, so not fetched). If `anchors.pem` is not there yet (`hams-node-ssh-none` stops before its refresh while the node has no key), the init script runs `hams-node-ssh-none refresh`, which writes it from the packaged CA bundle without the network. The daemon re-reads them every minute. No certificate is fetched or published ahead: a
   hub's certificate arrives in the chain of its routing messages and is checked to the anchors (only the anchors are roots; the intermediates help
   build the chain and may sign CRLs). With no CRL held nothing is revoked.
 

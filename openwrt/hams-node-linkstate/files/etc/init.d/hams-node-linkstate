@@ -9,6 +9,7 @@ USE_PROCD=1
 BIN=${HAMS_NODE_LINKSTATE_BIN:-/usr/sbin/hams_node_linkstate}
 CONF=${HAMS_NODE_LINKSTATE_CONF:-/var/run/hams/linkstate.conf}
 STATE=${HAMS_NODE_LINKSTATE_STATE:-/var/lib/hams-node/linkstate}
+SSH_NONE=${HAMS_NODE_SSH_NONE_INIT:-/etc/init.d/hams-node-ssh-none}
 
 get() { uci -q get "hams_node_linkstate.main.$1"; }
 # the certificate cache of hams-node-ssh-none
@@ -17,7 +18,7 @@ cache() { local v; v=$(uci -q get "hams_node_ssh_none.main.$1"); echo "${v:-/etc
 neighbour_line() { echo "neighbour $1" >> "$CONF"; }
 
 write_conf() {
-	local k v
+	local k v anchors
 	mkdir -p "$(dirname "$CONF")"
 	: > "$CONF"
 	for k in me bind metric hubs issuer_keys interest; do
@@ -25,8 +26,12 @@ write_conf() {
 		[ -n "$v" ] && echo "$k $v" >> "$CONF"
 	done
 	# only the anchors are roots; the intermediates help build a chain and may sign the CRLs
+	anchors=$(cache anchors anchors.pem)
+	# hams-node-ssh-none writes the anchors from the packaged CA bundle only when it gets as far as its refresh (it stops earlier with no node key
+	# yet); the daemon refuses to start without them, so make them here from the packaged bundle (no network needed for that part)
+	[ -s "$anchors" ] || "$SSH_NONE" refresh
 	{
-		echo "roots $(cache anchors anchors.pem)"
+		echo "roots $anchors"
 		echo "crls $(cache crl crl.pem)"
 		echo "certs $(cache intermediates intermediates.pem)"
 	} >> "$CONF"
