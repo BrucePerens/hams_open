@@ -11,6 +11,7 @@ mod daemon;
 mod flood;
 mod fuzz_inputs;
 mod hosts;
+mod hub_cert;
 mod kernel;
 mod linkconf;
 mod lsdb;
