@@ -2,6 +2,7 @@
 """hams-node-linkstate: the init script with stand-in tools writes the daemon's configuration, which the real hams_node_linkstate
 accepts (it gets as far as the certificate files); the shipped hub list and config are well formed. Builds the binary with cargo."""
 
+import json
 import os
 import pathlib
 import subprocess
@@ -30,7 +31,7 @@ class LinkstateTests(unittest.TestCase):
         self.addCleanup(tmp.cleanup)
         self.root = pathlib.Path(tmp.name)
         (self.root / "bin").mkdir()
-        self.uci({"enabled": "1", "me": "k6bp", "bind": "127.0.0.1:0", "metric": "50", "hubs": "/nonexistent/hubs",
+        self.uci({"enabled": "1", "me": "k6bp", "bind": "[::1]:0", "metric": "50", "hubs": "/nonexistent/hubs",
                   "roots": "/r", "crls": "/c", "certs": "/x", "issuer_keys": "/k"})
 
     def uci(self, values):
@@ -53,7 +54,7 @@ class LinkstateTests(unittest.TestCase):
         r, conf, log = self.run_fn("start_service")
         self.assertEqual(r.returncode, 0, r.stderr)
         self.assertEqual(conf.read_text().splitlines(), [
-            "me k6bp", "bind 127.0.0.1:0", "metric 50", "hubs /nonexistent/hubs", "roots /r", "crls /c", "certs /x",
+            "me k6bp", "bind [::1]:0", "metric 50", "hubs /nonexistent/hubs", "roots /r", "crls /c", "certs /x",
             "issuer_keys /k", "neighbour K7XYZ 192.0.2.1:7374 wg0 fe80::2"])
         self.assertIn("procd_set_param command /usr/sbin/hams_node_linkstate %s" % conf, log)
         self.assertIn("procd_set_param respawn", log)
@@ -68,7 +69,7 @@ class LinkstateTests(unittest.TestCase):
         r, _, log = self.run_fn("start_service")
         self.assertNotEqual(r.returncode, 0)
         self.assertIn("no callsign", r.stderr)
-        self.uci({"enabled": "1", "me": "K6BP", "bind": "127.0.0.1:0", "hubs": "h", "roots": "r", "crls": "c", "certs": "x",
+        self.uci({"enabled": "1", "me": "K6BP", "bind": "[::1]:0", "hubs": "h", "roots": "r", "crls": "c", "certs": "x",
                   "issuer_keys": "k"})
         r, _, log = self.run_fn("start_service", neighbours="")
         self.assertNotEqual(r.returncode, 0)
@@ -87,11 +88,9 @@ class LinkstateTests(unittest.TestCase):
 
     def test_the_real_daemon_accepts_the_written_file(self):
         build = subprocess.run(["cargo", "build", "--bin", "hams_node_linkstate"], cwd=CRATE, capture_output=True, text=True)
-        if build.returncode != 0:
-            self.skipTest("cannot build the daemon: " + build.stderr[-300:])
+        self.assertEqual(build.returncode, 0, build.stderr[-500:])
         _, conf, _ = self.run_fn("start_service")
         target = subprocess.run(["cargo", "metadata", "--format-version=1", "--no-deps"], cwd=CRATE, capture_output=True, text=True)
-        import json
         exe = pathlib.Path(json.loads(target.stdout)["target_directory"]) / "debug" / "hams_node_linkstate"
         r = subprocess.run([str(exe), str(conf)], capture_output=True, text=True, timeout=30)
         self.assertEqual(r.returncode, 1)
