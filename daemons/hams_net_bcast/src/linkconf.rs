@@ -13,6 +13,7 @@
 //! attached K6BP                                # the hub this router peers with: neighbours that are not hubs must present a hub-issued router certificate (optional)
 //! hub_revoked_out /var/lib/hams-node/linkstate/hub-revoked  # where the attached hub's hamlink-hub-revoked file is written for hams-ssh-certs (optional)
 //! present /etc/hams-node/router-chain.pem      # this router's own hub-issued certificate, then its hub certificate (optional)
+//! publish 127.0.0.1:7375                       # a hub's own publish endpoint for hams_hub_grants / hams_hub_issue (loopback only, optional)
 //! neighbour K7XYZ 192.0.2.1 wg0 fe80::2     # the port, when written, follows the address; default 8444
 //! ```
 
@@ -60,6 +61,8 @@ pub struct Config {
     pub hub_revoked_out: Option<PathBuf>,
     /// PEM file: this router's own hub-issued certificate, then its hub certificate; presented to the neighbours.
     pub present: Option<PathBuf>,
+    /// Loopback address of the hub operator's publish endpoint ([`crate::local_publish`]).
+    pub publish: Option<SocketAddr>,
     /// Route metric.
     pub metric: u32,
     /// Neighbours in file order (their number is their peer id).
@@ -102,7 +105,7 @@ pub fn parse(text: &str) -> Result<Config, String> {
             ["roots", v] => roots.push((*v).into()),
             ["certs", v] => certs.push((*v).into()),
             [k @ ("me" | "bind" | "hubs" | "crls" | "issuer_keys" | "interest" | "metric"
-            | "attached" | "present" | "hub_revoked_out"), v] => {
+            | "attached" | "present" | "hub_revoked_out" | "publish"), v] => {
                 if kv.insert(k, v).is_some() {
                     return Err(bad("setting given twice"));
                 }
@@ -135,6 +138,15 @@ pub fn parse(text: &str) -> Result<Config, String> {
         attached: kv.get("attached").map(|v| v.to_ascii_uppercase()),
         hub_revoked_out: kv.get("hub_revoked_out").map(|v| (*v).into()),
         present: kv.get("present").map(|v| (*v).into()),
+        publish: match kv.get("publish") {
+            Some(a) => Some(
+                a.parse::<SocketAddr>()
+                    .ok()
+                    .filter(|a| a.ip().is_loopback())
+                    .ok_or("publish must be a loopback address and port")?,
+            ),
+            None => None,
+        },
         metric: match kv.get("metric") {
             Some(m) => m.parse().map_err(|_| "bad metric".to_string())?,
             None => METRIC,

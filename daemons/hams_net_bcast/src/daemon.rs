@@ -2,10 +2,10 @@
 //! counts only from a configured neighbour's address and only when its first field names that neighbour's callsign (HAM-0013). The
 //! certificate lookups are the caller's closures, so the certificate store can be a file directory or a test.
 
-use crate::flood::{decode_frame, encode_frame, Out, Peer, Wire};
+use crate::flood::{decode_frame, encode_frame, Out, Peer, Wire, LOCAL};
 use crate::lsdb::{Installer, KeyFn};
 use crate::router::{Router, RF_DEAD_SECS};
-use crate::{Message, Signer};
+use crate::{ChannelId, Message, Signer};
 use std::io;
 use std::net::{SocketAddr, UdpSocket};
 
@@ -45,7 +45,7 @@ pub struct Daemon<I: Installer> {
     last_tick: u64,
     /// Neighbours that must present a certificate before they count, and the rule that admits them.
     gated: Vec<bool>,
-    /// Neighbours whose admission is required again each time they come back from down.
+    /// Neighbours subject to the admission rule (a gated one is down now; a required one that was admitted is judged again at each Cert frame).
     required: Vec<bool>,
     admit: Option<Admit<I>>,
     /// The chain this router presents to its neighbours (its router certificate, then its hub certificate), if it has one.
@@ -126,6 +126,36 @@ impl<I: Installer> Daemon<I> {
         &mut self.router
     }
 
+    // [@ANCHOR: hams_net_daemon_inject]
+    /// A hub operator's own new message (the head, which presents the signer's chain, and the whole file, as `POST /bcast/<channel>` takes them):
+    /// handled as if it came from [`LOCAL`] and flooded to the neighbours that are up. An error says the message was not accepted.
+    pub fn inject(&mut self, head: Message, file: Vec<u8>, now: u64) -> Result<(), String> {
+        let (channel, seq) = (head.channel, head.seq);
+        for wire in [
+            Wire::Push(head),
+            Wire::File {
+                channel,
+                seq,
+                bytes: file,
+            },
+        ] {
+            let outs = self
+                .router
+                .handle(LOCAL, wire, &*self.resolve, &*self.keys, now);
+            self.send(outs);
+        }
+        match self.router.node().file(&channel) {
+            Some((held, _)) if held == seq => Ok(()),
+            _ => Err("not accepted: the signer, the channel, the seq or the file hash is wrong".into()),
+        }
+    }
+
+    // [@ANCHOR: hams_net_daemon_head]
+    /// The last message accepted for `channel`, for the next `seq` of the publisher.
+    pub fn head(&mut self, channel: &ChannelId) -> Option<Message> {
+        self.router.node().serve_head(channel).cloned()
+    }
+
     /// The UDP address the socket is bound to.
     pub fn local_addr(&self) -> io::Result<SocketAddr> {
         self.sock.local_addr()
@@ -174,14 +204,17 @@ impl<I: Installer> Daemon<I> {
                 continue;
             }
             if let Wire::Cert { chain } = &wire {
-                let ok = self.gated[p]
-                    && self
-                        .admit
-                        .as_ref()
-                        .is_some_and(|f| f(&self.router, &self.nbrs[p].call, chain));
-                if ok {
-                    self.gated[p] = false;
-                    self.bring_up(p, now);
+                if let Some(admit) = &self.admit {
+                    // every Cert frame (one per hello) is judged again, so a certificate revoked after the peer was admitted cuts it off
+                    let ok = self.required[p] && admit(&self.router, &self.nbrs[p].call, chain);
+                    if ok && self.gated[p] {
+                        self.gated[p] = false;
+                        self.bring_up(p, now);
+                    } else if !ok && self.required[p] && !self.gated[p] {
+                        self.gated[p] = true;
+                        self.up[p] = false;
+                        self.router.remove_peer(p as Peer);
+                    }
                 }
                 continue;
             }
