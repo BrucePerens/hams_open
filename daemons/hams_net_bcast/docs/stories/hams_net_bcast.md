@@ -11,6 +11,7 @@ The part of the reliable-broadcast design (`docs/design/hams-net-reliable-broadc
 - [@ANCHOR: hams_net_bcast_reject] The reasons a message is dropped.
 - [@ANCHOR: hams_net_bcast_verify_envelope] The signature is checked first, then the channel hash, the certificate validity at `issued_at`, and `issued_at` no more than 24 hours ahead of the receiver (skipped for a CRL message).
 - [@ANCHOR: hams_net_bcast_seq_accept] `seq` is kept per channel and certificate serial: the same serial needs a higher `seq`; a different serial is accepted only with a later `notBefore` (a rotated certificate), and an older certificate is refused.
+- [@ANCHOR: hams_net_bcast_seq_retain] The table keeps only the channels `keep` accepts; a node that stops following a hub forgets its `seq`, so the same version is fetched again if the hub returns to the list.
 - [@ANCHOR: hams_net_bcast_apply_delta] A zstd patch-from is applied to the held bytes with the window capped at 8 MiB and the output at 1 MiB.
 - [@ANCHOR: hams_net_bcast_action] The outcome of a message: dropped, a verified new file to store, or a fetch of the whole file.
 - [@ANCHOR: hams_net_bcast_receive] Envelope, then seq, then the delta (format 1, only on exactly `seq - 1`) or whole file, then the hash. A gap, a missing base, an unknown format, a head or a hash mismatch becomes a fetch.

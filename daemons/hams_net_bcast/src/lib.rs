@@ -257,6 +257,13 @@ impl SeqTable {
         self.0.remove(channel);
     }
 
+    // [@ANCHOR: hams_net_bcast_seq_retain]
+    /// Forget the channels `keep` refuses: a channel no longer followed holds no file, so its old `seq` must not stop the same
+    /// version being fetched when the channel is followed again.
+    pub fn retain(&mut self, keep: impl Fn(&ChannelId) -> bool) {
+        self.0.retain(|c, _| keep(c));
+    }
+
     // [@ANCHOR: hams_net_bcast_seq_accept]
     /// The seq rule: the same certificate serial needs a `seq` above the stored one; a different serial is accepted when its
     /// `notBefore` is later than the stored certificate's (a rotated certificate restarts `seq`), and refused when older.
