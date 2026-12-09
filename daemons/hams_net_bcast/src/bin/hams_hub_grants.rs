@@ -87,7 +87,7 @@ fn publish(
     let m = sign_grant_head(&key, sha256(&leaf), call, seq, now, list);
     let body = format!(
         "{{\"chain_pem\":\"{}\",\"head\":\"{}\",\"file\":\"{}\"}}",
-        chain_pem.replace('\n', "\\n"),
+        chain_pem.replace('\r', "").replace('\n', "\\n"),
         B64.encode(encode(&m)),
         B64.encode(list)
     );

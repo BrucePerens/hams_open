@@ -667,6 +667,18 @@ fn the_hub_grant_tool_publishes_the_signed_list_with_the_next_seq_to_the_servers
     *head.lock().unwrap() = Some(hams_net_bcast::encode(&m));
     assert!(publish().status.success());
     check(&posted.lock().unwrap()[1], 2);
+    // a chain file with Windows line ends still posts valid JSON (a raw CR in a JSON string is not)
+    {
+        use base64::Engine;
+        let b = base64::engine::general_purpose::STANDARD.encode(der);
+        std::fs::write(
+            &chain,
+            format!("-----BEGIN CERTIFICATE-----\r\n{b}\r\n-----END CERTIFICATE-----\r\n"),
+        )
+        .unwrap();
+    }
+    assert!(publish().status.success());
+    check(&posted.lock().unwrap()[2], 2);
     // a missing list is refused rather than published empty
     let _ = std::fs::remove_file(&file);
     assert!(!publish().status.success());
