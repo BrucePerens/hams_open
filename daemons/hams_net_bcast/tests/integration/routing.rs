@@ -259,3 +259,105 @@ fn of_two_hubs_claiming_one_60_the_newer_statement_wins() {
     assert_eq!(winning_claim(&v).unwrap().hub, "K6BP");
     assert!(winning_claim(&[c("K6BP", 100, 5), c("W1AW", 100, 5)]).is_none());
 }
+
+// Tests [@ANCHOR: hams_net_routing_grant_list_parse]
+// Tests [@ANCHOR: hams_net_routing_grant_list_canonical]
+#[test]
+fn a_grant_list_round_trips_and_a_bad_line_refuses_it() {
+    let src = "hamlink-grants 1\ngrant W1AW 2001:db8:ab80:2000::/60 9\ngrant K6BP 2001:db8:ab80:1000::/60 3\n";
+    let g = parse_grant_list(src.as_bytes()).unwrap();
+    assert_eq!(g.len(), 2);
+    assert_eq!(
+        canonical_grant_list(&g),
+        b"hamlink-grants 1\ngrant K6BP 2001:db8:ab80:1000::/60 3\ngrant W1AW 2001:db8:ab80:2000::/60 9\n"
+    );
+    assert!(parse_grant_list(b"hamlink-grants 1\n").unwrap().is_empty());
+    for bad in [
+        "grant K6BP 2001:db8:ab80:1000::/60 3\n", // no format line
+        "hamlink-grants 1\ngrant K6BP 2001:db8:ab80:1000::/56 3\n", // not a /60
+        "hamlink-grants 1\ngrant K6BP 2001:db8:ab80:1000::/60\n", // no serial
+        "hamlink-grants 1\ngrant K6BP 2001:db8:ab80:1000::/60 03\n", // not plain
+        "hamlink-grants 1\ngrant k6bp 2001:db8:ab80:1000::/60 3\n", // lower case
+        "hamlink-grants 1\ngrant K6BP 2001:db8:ab80:1000::/60 3 x\n",
+        "hamlink-grants 1\ngrant K6BP 2001:db8:ab80:1000::/60 3",
+    ] {
+        assert!(parse_grant_list(bad.as_bytes()).is_err(), "{bad}");
+    }
+}
+
+// Tests [@ANCHOR: hams_net_routing_grant_add]
+// Tests [@ANCHOR: hams_net_routing_grant_remove]
+// Tests [@ANCHOR: hams_net_routing_attach_covered]
+#[test]
+fn a_hub_grant_covers_until_it_is_removed() {
+    let l = parse_hub_list(HUBS.as_bytes()).unwrap();
+    let block = p("2001:db8:ab00:4000::/56");
+    let m = p("2001:db8:ab00:4030::/60");
+    let mut list = std::collections::BTreeSet::new();
+    let mut grants = Grants::default();
+    // a /60 outside the hub's block is refused at the tool, and by a router even if a bad list held it
+    assert!(grant_add(&mut list, &block, "W1AW", &p("2001:db8:ab00:4200::/60")).is_err());
+    assert_eq!(grant_add(&mut list, &block, "W1AW", &m), Ok(1));
+    assert!(grant_add(&mut list, &block, "N0CALL", &m).is_err());
+    grants.hub.insert(
+        "K6BP".into(),
+        grant_prefixes(&parse_grant_list(&canonical_grant_list(&list)).unwrap()),
+    );
+    assert!(attach_covered(&l, &grants, "K6BP", &m));
+    assert!(
+        !attach_covered(&l, &grants, "N0CALL", &m),
+        "another hub's block does not cover it"
+    );
+    // removal is revocation: the next version of the list no longer holds it
+    assert!(grant_remove(&mut list, &m));
+    assert!(!grant_remove(&mut list, &m));
+    grants.hub.insert(
+        "K6BP".into(),
+        grant_prefixes(&parse_grant_list(&canonical_grant_list(&list)).unwrap()),
+    );
+    assert!(!attach_covered(&l, &grants, "K6BP", &m));
+}
+
+// Tests [@ANCHOR: hams_net_hub_grants_run]
+// Tests [@ANCHOR: hams_net_hub_grants_main]
+#[test]
+fn the_hub_grant_tool_adds_lists_and_removes() {
+    let dir = std::env::temp_dir().join(format!("hubgrants-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let file = dir.join("grants").to_string_lossy().into_owned();
+    let run = |a: &[&str]| {
+        std::process::Command::new(env!("CARGO_BIN_EXE_hams_hub_grants"))
+            .arg(&file)
+            .args(a)
+            .output()
+            .unwrap()
+    };
+    let add = run(&[
+        "add",
+        "--block",
+        "2001:db8:ab00:4000::/56",
+        "W1AW",
+        "2001:db8:ab00:4030::/60",
+    ]);
+    assert!(add.status.success());
+    assert_eq!(
+        std::fs::read(&file).unwrap(),
+        b"hamlink-grants 1\ngrant W1AW 2001:db8:ab00:4030::/60 1\n"
+    );
+    let out = run(&[
+        "add",
+        "--block",
+        "2001:db8:ab00:4000::/56",
+        "W1AW",
+        "2001:db8:ab00:4300::/60",
+    ]);
+    assert_eq!(out.status.code(), Some(2), "outside the block");
+    assert!(String::from_utf8_lossy(&run(&["list"]).stdout).contains("grant W1AW"));
+    assert!(run(&["remove", "2001:db8:ab00:4030::/60"]).status.success());
+    assert_eq!(std::fs::read(&file).unwrap(), b"hamlink-grants 1\n");
+    assert_eq!(
+        run(&["remove", "2001:db8:ab00:4030::/60"]).status.code(),
+        Some(2)
+    );
+    std::fs::remove_dir_all(&dir).unwrap();
+}

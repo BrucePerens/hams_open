@@ -335,6 +335,88 @@ pub struct Grants {
     pub hub: std::collections::BTreeMap<String, BTreeSet<Prefix>>,
 }
 
+/// The first line of a grant list (`hams.com/hamlink-grants` and each hub's `hamlink-grants`).
+pub const GRANT_LIST_HEADER: &str = "hamlink-grants 1";
+
+// [@ANCHOR: hams_net_routing_grant_list_parse]
+/// Read a grant list: the format line, then `grant <callsign> <member /60> <serial>` lines. A bad line refuses the whole list (a
+/// router keeps the last good one). Returns `(callsign, /60, serial)` triples.
+pub fn parse_grant_list(bytes: &[u8]) -> Result<BTreeSet<(String, Prefix, u64)>, ParseError> {
+    let all = lines(bytes)?;
+    if all.first().map(|(_, h)| *h) != Some(GRANT_LIST_HEADER) {
+        return Err(ParseError {
+            line: 1,
+            reason: "first line is not the grant list format line",
+        });
+    }
+    let mut out = BTreeSet::new();
+    for (n, line) in all.into_iter().skip(1) {
+        let bad = |reason| ParseError { line: n, reason };
+        let t: Vec<&str> = line.split(' ').collect();
+        match t.as_slice() {
+            ["grant", call, p60, serial] if valid_call(call) => {
+                let p = member60(p60).ok_or(bad("a granted block is an IPv6 /60"))?;
+                let serial = (!serial.starts_with('+')
+                    && !(serial.len() > 1 && serial.starts_with('0')))
+                .then(|| serial.parse::<u64>().ok())
+                .flatten()
+                .ok_or(bad("the serial is a plain number"))?;
+                out.insert((call.to_string(), p, serial));
+            }
+            _ => return Err(bad("not a grant line")),
+        }
+    }
+    Ok(out)
+}
+
+// [@ANCHOR: hams_net_routing_grant_list_canonical]
+/// The canonical grant list: the format line, then the sorted lines, LF.
+pub fn canonical_grant_list(g: &BTreeSet<(String, Prefix, u64)>) -> Vec<u8> {
+    let mut out = format!("{GRANT_LIST_HEADER}\n").into_bytes();
+    out.extend(join_sorted(
+        g.iter()
+            .map(|(c, p, s)| format!("grant {c} {p} {s}"))
+            .collect(),
+    ));
+    out
+}
+
+/// The /60s of a parsed grant list, for [`Grants`].
+pub fn grant_prefixes(g: &BTreeSet<(String, Prefix, u64)>) -> BTreeSet<Prefix> {
+    g.iter().map(|(_, p, _)| *p).collect()
+}
+
+// [@ANCHOR: hams_net_routing_grant_add]
+/// A hub operator's grant: `member` (a /60 inside the hub's `block`) goes to `call` with the next serial of this list. Refused when
+/// the block does not cover it or it is already granted.
+pub fn grant_add(
+    g: &mut BTreeSet<(String, Prefix, u64)>,
+    block: &Prefix,
+    call: &str,
+    member: &Prefix,
+) -> Result<u64, &'static str> {
+    if !valid_call(call) {
+        return Err("not a callsign");
+    }
+    if member.len != 60 || !member.addr.is_ipv6() || !block.covers(member) {
+        return Err("the grant is a /60 inside the hub's own block");
+    }
+    if g.iter().any(|(_, p, _)| p == member) {
+        return Err("already granted");
+    }
+    let serial = g.iter().map(|(_, _, s)| *s).max().map_or(1, |s| s + 1);
+    g.insert((call.to_string(), *member, serial));
+    Ok(serial)
+}
+
+// [@ANCHOR: hams_net_routing_grant_remove]
+/// Remove a grant, which is revoking it: the next published list no longer holds it. False when it was not granted.
+pub fn grant_remove(g: &mut BTreeSet<(String, Prefix, u64)>, member: &Prefix) -> bool {
+    let before = g.len();
+    g.retain(|(_, p, _)| p != member);
+    g.len() != before
+}
+
 // [@ANCHOR: hams_net_routing_attach_covered]
 /// True when `hub` (named in the hub list `list`) may announce the member /60: hams.com granted it, or the hub's own block
 /// covers it and the hub's grant list holds it. Anything else is refused.
