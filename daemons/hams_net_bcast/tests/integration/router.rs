@@ -1,0 +1,323 @@
+#![allow(clippy::unwrap_used, clippy::expect_used)]
+//! Three hubs flooding to each other with fake neighbours and fake kernel tables: files and lists in, routes out, a failed link
+//! rerouted within one flood; liveness and the file a hub publishes about its own links.
+use hams_net_bcast::flood::*;
+use hams_net_bcast::lsdb::*;
+use hams_net_bcast::router::*;
+use hams_net_bcast::routing::*;
+use hams_net_bcast::*;
+use p256::ecdsa::signature::Signer as _;
+use p256::ecdsa::{Signature, SigningKey};
+use std::collections::{BTreeMap, BTreeSet, VecDeque};
+
+const HUBS: [&str; 3] = ["AAA1", "BBB1", "CCC1"];
+const LIST: &str = "hamlink-hubs 1\nhub AAA1 2001:db8:100::/56\nhub BBB1 2001:db8:200::/56\nhub CCC1 2001:db8:300::/56\n";
+
+fn key() -> SigningKey {
+    SigningKey::from_slice(&[7; 32]).unwrap()
+}
+
+fn resolve(_: &Message) -> Option<Signer> {
+    Some(Signer {
+        serial: vec![1],
+        not_before: 0,
+        not_after: u64::MAX,
+        public_key: key()
+            .verifying_key()
+            .to_sec1_point(false)
+            .as_bytes()
+            .to_vec(),
+    })
+}
+
+fn no_keys(_: &str) -> Option<MemberKey> {
+    None
+}
+
+fn patch(old: &[u8], new: &[u8]) -> Vec<u8> {
+    let mut c = zstd::bulk::Compressor::with_dictionary(19, old).unwrap();
+    c.long_distance_matching(true).unwrap();
+    c.window_log(23).unwrap();
+    c.compress(new).unwrap()
+}
+
+fn msg(ns: &str, name: &str, seq: u64, old: Option<&[u8]>, file: &[u8]) -> Message {
+    let (format, payload) = match old {
+        Some(o) => (FORMAT_ZSTD, patch(o, file)),
+        None => (FORMAT_WHOLE, file.to_vec()),
+    };
+    let mut m = Message {
+        channel: channel_id(ns, name),
+        namespace: ns.into(),
+        name: name.into(),
+        seq,
+        issued_at: 1,
+        pub_call: ns.into(),
+        file_sha256: sha256(file),
+        delta_format: format,
+        cert_fingerprint: [9; 32],
+        payload,
+        signature: vec![],
+    };
+    let sig: Signature = key().sign(&signing_bytes(&m));
+    m.signature = sig.to_der().as_bytes().to_vec();
+    m
+}
+
+#[derive(Default)]
+struct Fake {
+    table: BTreeMap<Prefix, String>,
+}
+
+impl Installer for Fake {
+    fn install(&mut self, r: &Route) -> Result<(), String> {
+        self.table.insert(r.prefix, r.next_hop.clone());
+        Ok(())
+    }
+    fn remove(&mut self, prefix: &Prefix) -> Result<(), String> {
+        self.table.remove(prefix);
+        Ok(())
+    }
+}
+
+/// Routers 0..3 are AAA1, BBB1, CCC1; the peer id of a neighbour is its index.
+struct Net {
+    r: Vec<Router<Fake>>,
+    q: VecDeque<(usize, Peer, Wire)>,
+}
+
+impl Net {
+    fn new() -> Net {
+        let list = parse_hub_list(LIST.as_bytes()).unwrap();
+        let mut n = Net {
+            r: HUBS
+                .iter()
+                .map(|h| Router::new(h, list.clone(), Fake::default()))
+                .collect(),
+            q: VecDeque::new(),
+        };
+        for a in 0..3 {
+            for b in 0..3 {
+                if a != b {
+                    let outs = n.r[a].add_peer(b as Peer);
+                    n.send(a, outs);
+                }
+            }
+        }
+        n.run();
+        n
+    }
+    fn send(&mut self, from: usize, outs: Vec<Out>) {
+        for o in outs {
+            self.q.push_back((o.to as usize, from as Peer, o.wire));
+        }
+    }
+    fn run(&mut self) {
+        while let Some((to, from, w)) = self.q.pop_front() {
+            let outs = self.r[to].handle(from, w, &resolve, &no_keys, 1000);
+            self.send(to, outs);
+        }
+    }
+    fn publish(&mut self, at: usize, m: Message) {
+        let outs = self.r[at].handle(LOCAL, Wire::Push(m), &resolve, &no_keys, 1000);
+        self.send(at, outs);
+        self.run();
+    }
+    fn table(&self, n: usize) -> BTreeMap<String, String> {
+        self.r[n]
+            .installer()
+            .table
+            .iter()
+            .map(|(p, v)| (p.to_string(), v.clone()))
+            .collect()
+    }
+}
+
+const A_FILE: &[u8] = b"hub AAA1 2001:db8:100::/56\nlink BBB1 rf 10\nlink CCC1 tunnel 100\n";
+const B_FILE: &[u8] = b"hub BBB1 2001:db8:200::/56\nlink AAA1 rf 10\nlink CCC1 rf 10\n";
+const C_FILE: &[u8] = b"hub CCC1 2001:db8:300::/56\nlink AAA1 tunnel 100\nlink BBB1 rf 10\n";
+
+// Tests [@ANCHOR: hams_net_router]
+// Tests [@ANCHOR: hams_net_router_new]
+// Tests [@ANCHOR: hams_net_router_handle]
+// Tests [@ANCHOR: hams_net_router_tick]
+// Tests [@ANCHOR: hams_net_router_refresh]
+// Tests [@ANCHOR: hams_net_router_changed]
+// Tests [@ANCHOR: hams_net_router_add_peer]
+// Tests [@ANCHOR: hams_net_router_use_hub_list]
+#[test]
+fn three_hubs_converge_and_a_failed_link_reroutes_within_one_flood() {
+    let mut n = Net::new();
+    for (i, f) in [A_FILE, B_FILE, C_FILE].iter().enumerate() {
+        n.publish(i, msg(HUBS[i], "hamlink-route", 1, None, f));
+    }
+    let t = n.table(0);
+    assert_eq!(t["2001:db8:200::/56"], "BBB1");
+    assert_eq!(
+        t["2001:db8:300::/56"], "BBB1",
+        "rf 10 + rf 10 beats the tunnel at 100"
+    );
+    assert_eq!(
+        n.table(2)["2001:db8:100::/56"],
+        "BBB1",
+        "and C reaches A through B"
+    );
+    assert!(!t.contains_key("2001:db8:100::/56"), "own block is local");
+    // B's link to C fails; B and C each republish without it. One flood later A has the tunnel route.
+    let b2: &[u8] = b"hub BBB1 2001:db8:200::/56\nlink AAA1 rf 10\n";
+    n.publish(1, msg("BBB1", "hamlink-route", 2, Some(B_FILE), b2));
+    assert_eq!(
+        n.table(0)["2001:db8:300::/56"],
+        "CCC1",
+        "B alone says it lost C, and C does not list B back"
+    );
+    assert_eq!(n.table(0)["2001:db8:200::/56"], "BBB1");
+    let c2: &[u8] = b"hub CCC1 2001:db8:300::/56\nlink AAA1 tunnel 100\n";
+    n.publish(2, msg("CCC1", "hamlink-route", 2, Some(C_FILE), c2));
+    assert_eq!(n.table(0)["2001:db8:300::/56"], "CCC1");
+    assert_eq!(
+        n.table(2)["2001:db8:200::/56"],
+        "AAA1",
+        "C now reaches B through A"
+    );
+    // the link heals
+    n.publish(1, msg("BBB1", "hamlink-route", 3, Some(b2), B_FILE));
+    n.publish(2, msg("CCC1", "hamlink-route", 3, Some(c2), C_FILE));
+    assert_eq!(n.table(0)["2001:db8:300::/56"], "BBB1");
+    assert!(n.r[0].take_errors().is_empty());
+}
+
+// Tests [@ANCHOR: hams_net_router_set_interest]
+// Tests [@ANCHOR: hams_net_router_set_deprecated]
+// Tests [@ANCHOR: hams_net_router_errors]
+// Tests [@ANCHOR: hams_net_flood_hub_list_channel]
+// Tests [@ANCHOR: hams_net_flood_member_grants_channel]
+// Tests [@ANCHOR: hams_net_flood_hub_grants_channel]
+#[test]
+fn grant_lists_and_hub_list_flood_in_and_a_withdrawn_hub_and_a_bad_file_are_handled() {
+    let mut n = Net::new();
+    for (i, f) in [A_FILE, B_FILE, C_FILE].iter().enumerate() {
+        n.publish(i, msg(HUBS[i], "hamlink-route", 1, None, f));
+    }
+    // B attaches a member /60 inside its block (granted by B) and one granted by hams.com outside every block.
+    let b2: &[u8] = b"hub BBB1 2001:db8:200::/56\nlink AAA1 rf 10\nlink CCC1 rf 10\nattach 2001:db8:200:10::/60\nattach 2001:db8:ff00:10::/60\n";
+    n.publish(1, msg("BBB1", "hamlink-route", 2, Some(B_FILE), b2));
+    let wanted: BTreeSet<Prefix> = [
+        Prefix::parse("2001:db8:ff00:10::/60").unwrap(),
+        Prefix::parse("2001:db8:200:10::/60").unwrap(),
+    ]
+    .into();
+    n.r[0].set_interest(wanted);
+    n.r[0].tick(&no_keys, 1000);
+    assert!(
+        !n.table(0).contains_key("2001:db8:ff00:10::/60"),
+        "no grant yet"
+    );
+    n.publish(
+        2,
+        msg(
+            "hams.com",
+            "hamlink-grants",
+            1,
+            None,
+            b"hamlink-grants 1\ngrant K6BP 2001:db8:ff00:10::/60 1\n",
+        ),
+    );
+    assert_eq!(
+        n.table(0)["2001:db8:ff00:10::/60"],
+        "BBB1",
+        "the hams.com grant flooded to A"
+    );
+    assert!(
+        n.table(0).len() == 3,
+        "the /60 inside B's /56 takes B's path and needs no route: {:?}",
+        n.table(0)
+    );
+    // B's own grant list adds nothing beyond its block, a bad grant list is logged and changes nothing.
+    n.publish(1, msg("BBB1", "hamlink-grants", 1, None, b"junk\n"));
+    assert!(n.r[0]
+        .take_errors()
+        .iter()
+        .any(|e| e.contains("BBB1 grants")));
+    // the deprecation list drops the /60
+    n.r[0].set_deprecated(
+        [Prefix::parse("2001:db8:ff00:10::/60").unwrap()].into(),
+        BTreeSet::new(),
+    );
+    n.r[0].tick(&no_keys, 1000);
+    assert!(!n.table(0).contains_key("2001:db8:ff00:10::/60"));
+    // B is withdrawn from the hub list: its block and what is behind it go.
+    let l2 = b"hamlink-hubs 1\nhub AAA1 2001:db8:100::/56\nhub CCC1 2001:db8:300::/56\n";
+    n.publish(0, msg("hams.com", "hamlink-hubs", 1, None, l2));
+    let t = n.table(0);
+    assert_eq!(
+        t.keys().cloned().collect::<Vec<_>>(),
+        vec!["2001:db8:300::/56"],
+        "{t:?}"
+    );
+    assert_eq!(t["2001:db8:300::/56"], "CCC1", "C is reached directly now");
+}
+
+// Tests [@ANCHOR: hams_net_liveness]
+// Tests [@ANCHOR: hams_net_liveness_rf_hello]
+// Tests [@ANCHOR: hams_net_liveness_tunnel]
+// Tests [@ANCHOR: hams_net_liveness_up]
+// Tests [@ANCHOR: hams_net_own_file]
+#[test]
+fn liveness_decides_which_links_a_hub_lists() {
+    let links = vec![
+        ("BBB1".to_string(), LinkKind::Rf, 10),
+        ("BBB1".to_string(), LinkKind::Tunnel, 100),
+        ("CCC1".to_string(), LinkKind::Tunnel, 100),
+    ];
+    let block = Prefix::parse("2001:db8:100::/56").unwrap();
+    let mut live = Liveness::default();
+    let file = |l: &Liveness, now| {
+        String::from_utf8(own_file("AAA1", block, &links, l, &BTreeSet::new(), now)).unwrap()
+    };
+    assert_eq!(
+        file(&live, 0),
+        "hub AAA1 2001:db8:100::/56\n",
+        "nothing seen: no links"
+    );
+    live.rf_hello("BBB1", 100);
+    live.tunnel_handshake_age("BBB1", Some(30));
+    live.tunnel_handshake_age("CCC1", Some(179));
+    assert_eq!(
+        file(&live, 130),
+        "hub AAA1 2001:db8:100::/56\nlink BBB1 rf 10\nlink BBB1 tunnel 100\nlink CCC1 tunnel 100\n"
+    );
+    // RF hellos stop: down after three missed (180 s); tunnel handshake ages past 3 minutes.
+    assert!(live.up("BBB1", LinkKind::Rf, 279));
+    assert!(!live.up("BBB1", LinkKind::Rf, 280));
+    live.tunnel_handshake_age("CCC1", Some(181));
+    assert_eq!(
+        file(&live, 280),
+        "hub AAA1 2001:db8:100::/56\nlink BBB1 tunnel 100\n"
+    );
+    live.tunnel_handshake_age("BBB1", None);
+    assert_eq!(file(&live, 280), "hub AAA1 2001:db8:100::/56\n");
+}
+
+// Tests [@ANCHOR: hams_net_lsdb_hub_calls]
+// Tests [@ANCHOR: hams_net_router_remove_peer]
+#[test]
+fn routing_files_age_out_after_three_days_but_the_lists_stay() {
+    let mut n = Net::new();
+    for (i, f) in [A_FILE, B_FILE, C_FILE].iter().enumerate() {
+        n.publish(i, msg(HUBS[i], "hamlink-route", 1, None, f));
+    }
+    n.publish(
+        2,
+        msg("hams.com", "hamlink-grants", 1, None, b"hamlink-grants 1\n"),
+    );
+    assert_eq!(n.table(0).len(), 2);
+    n.r[0].remove_peer(1);
+    n.r[0].tick(&no_keys, 1000 + MAX_AGE_SECS + 1);
+    assert!(
+        n.table(0).is_empty(),
+        "every hub went silent, so no routes: {:?}",
+        n.table(0)
+    );
+    assert!(n.r[0].node().file(&member_grants_channel()).is_some());
+}
