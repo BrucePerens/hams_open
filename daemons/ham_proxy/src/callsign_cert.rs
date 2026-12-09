@@ -64,6 +64,7 @@ fn oid_text(b: &[u8]) -> String {
         .join(".")
 }
 
+// [@ANCHOR: ham_proxy_cert_extension_value]
 /// The content of the extension `want` (dotted OID) of a certificate: the bytes inside its OCTET STRING.
 fn extension_value(cert: &X509Ref, want: &str) -> Option<Vec<u8>> {
     let der = cert.to_der().ok()?;
@@ -117,6 +118,7 @@ pub fn policies(cert: &X509Ref) -> Vec<String> {
     out
 }
 
+// [@ANCHOR: ham_proxy_cert_client_usage]
 /// Whether the extended key usage of a peer's own certificate fits the client leg: none at all, or serverAuth (a station certificate,
 /// which the serverAuth-only relay issuing CA signs) or clientAuth (a member identity certificate). Any other usage (codeSigning, ...) fails.
 fn client_leg_usage_ok(cert: &X509Ref) -> bool {

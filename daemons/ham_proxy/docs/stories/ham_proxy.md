@@ -272,6 +272,8 @@ It has no fields.
 
 Both peers of an integrity-only link on the ham-only network present a certificate that carries a callsign. The check runs inside the handshake (a verify callback), so a refused peer never reads or writes a request byte.
 
+- [@ANCHOR: ham_proxy_cert_extension_value] `extension_value(cert, oid)` returns the bytes inside the OCTET STRING of one certificate extension, read from the DER, or nothing.
+- [@ANCHOR: ham_proxy_cert_client_usage] `client_leg_usage_ok(cert)` is true when the certificate has no extended key usage, or lists serverAuth (station certificate) or clientAuth (member identity); any other usage fails the client leg.
 - [@ANCHOR: ham_proxy_cert_policies] `policies(cert)` lists the policy OIDs of the certificatePolicies extension (read from the DER; empty when there is none).
 - [@ANCHOR: ham_proxy_require_callsign_cert] `require_callsign_cert(cert)` returns the callsign (Subject `1.3.6.1.4.1.66926.1.1`, capital letters and digits) of a certificate with the station (`.2.1`) or licensed-member (`.2.2`) policy; the listener policy (`.2.3`), no callsign, a malformed or a doubled callsign, or neither policy is refused.
 - [@ANCHOR: ham_proxy_station] `Station::load(cert, key)` is the node's own certificate and key, presented as the client certificate; it must itself pass the rule.

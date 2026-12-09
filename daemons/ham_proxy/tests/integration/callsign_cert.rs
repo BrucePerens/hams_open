@@ -147,6 +147,8 @@ fn handshake(
 #[test]
 fn each_real_certificate_usage_completes_its_leg() {
     // Tests [@ANCHOR: ham_proxy_cert_enforce]
+    // Tests [@ANCHOR: ham_proxy_cert_extension_value]
+    // Tests [@ANCHOR: ham_proxy_cert_client_usage]
     // Station certificates carry serverAuth only (relay issuing CA), member identity certificates clientAuth only.
     let d = scratch("usage_ok");
     let ca = make_server_only_ca(&d.0);
@@ -182,6 +184,8 @@ fn each_real_certificate_usage_completes_its_leg() {
 #[test]
 fn a_certificate_with_the_wrong_usage_is_refused_on_each_leg() {
     // Tests [@ANCHOR: ham_proxy_cert_enforce]
+    // Tests [@ANCHOR: ham_proxy_cert_extension_value]
+    // Tests [@ANCHOR: ham_proxy_cert_client_usage]
     let d = scratch("usage_bad");
     let ca = make_ca(&d.0);
     let srv = make_leaf_eku(&d.0, &ca, "srv", Some(STATION), Some("W1GW"), "serverAuth");
