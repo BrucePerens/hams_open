@@ -36,6 +36,29 @@ fn a_configuration_is_read_and_a_bad_line_is_named() {
     }
 }
 
+#[test]
+fn roots_and_certs_may_be_given_more_than_once_and_are_required() {
+    let c = parse(
+        &GOOD
+            .replace("roots /r\n", "roots /r\nroots /r2\n")
+            .replace("certs /x\n", "certs /x\ncerts /dir\n"),
+    )
+    .unwrap();
+    let names = |v: &[std::path::PathBuf]| {
+        v.iter()
+            .map(|p| p.display().to_string())
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(names(&c.roots), ["/r", "/r2"]);
+    assert_eq!(names(&c.certs), ["/x", "/dir"]);
+    assert!(parse(&GOOD.replace("roots /r\n", ""))
+        .unwrap_err()
+        .contains("missing setting roots"));
+    assert!(parse(&GOOD.replace("certs /x\n", ""))
+        .unwrap_err()
+        .contains("missing setting certs"));
+}
+
 // Tests [@ANCHOR: hams_net_linkconf_issuer_keys]
 // Tests [@ANCHOR: hams_net_linkconf_interest]
 #[test]
@@ -63,6 +86,7 @@ impl Drop for Scratch {
 // Tests [@ANCHOR: hams_node_linkstate_main]
 // Tests [@ANCHOR: hams_node_linkstate_run]
 // Tests [@ANCHOR: hams_node_linkstate_store]
+// Tests [@ANCHOR: hams_node_linkstate_read_pem]
 #[test]
 fn the_binary_refuses_a_bad_configuration_and_otherwise_keeps_running() {
     let bin = env!("CARGO_BIN_EXE_hams_node_linkstate");
@@ -76,9 +100,10 @@ fn the_binary_refuses_a_bad_configuration_and_otherwise_keeps_running() {
         .unwrap();
     assert_eq!(bad.status.code(), Some(1));
     assert!(String::from_utf8_lossy(&bad.stderr).contains("none"));
-    for f in ["roots", "crls", "certs", "issuer_keys"] {
+    for f in ["roots", "crls", "issuer_keys"] {
         std::fs::write(s.0.join(f), "").unwrap();
     }
+    std::fs::write(s.0.join("certs"), "").unwrap();
     std::fs::write(
         s.0.join("hubs"),
         "hamlink-hubs 1\nhub K6BP 2001:db8:100::/56\n",
@@ -87,7 +112,7 @@ fn the_binary_refuses_a_bad_configuration_and_otherwise_keeps_running() {
     let d = s.0.display();
     std::fs::write(
         s.0.join("conf"),
-        format!("me K6BP\nbind 127.0.0.1:0\nhubs {d}/hubs\nroots {d}/roots\ncrls {d}/crls\ncerts {d}/certs\nissuer_keys {d}/issuer_keys\nneighbour W1AW 127.0.0.1:9 lo\n"),
+        format!("me K6BP\nbind 127.0.0.1:0\nhubs {d}/hubs\nroots {d}/roots\nroots {d}/roots\ncrls {d}/crls\ncerts {d}/certs\nissuer_keys {d}/issuer_keys\nneighbour W1AW 127.0.0.1:9 lo\n"),
     )
     .unwrap();
     let mut child = std::process::Command::new(bin)
@@ -127,6 +152,46 @@ fn the_binary_starts_with_no_crl_file_present() {
     std::fs::write(
         s.0.join("conf"),
         format!("me K6BP\nbind 127.0.0.1:0\nhubs {d}/hubs\nroots {d}/roots\ncrls {d}/no-such-crl.pem\ncerts {d}/certs\nissuer_keys {d}/issuer_keys\nneighbour W1AW 127.0.0.1:9 lo\n"),
+    )
+    .unwrap();
+    let mut child = std::process::Command::new(bin)
+        .arg(s.0.join("conf"))
+        .stderr(std::process::Stdio::piped())
+        .spawn()
+        .unwrap();
+    std::thread::sleep(std::time::Duration::from_millis(800));
+    let running = child.try_wait().unwrap().is_none();
+    child.kill().unwrap();
+    let out = child.wait_with_output().unwrap();
+    assert!(
+        running,
+        "exited early: {}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+}
+
+// Tests [@ANCHOR: hams_node_linkstate_store]
+#[test]
+fn the_binary_starts_with_no_crl_and_no_intermediates_file_present() {
+    let bin = env!("CARGO_BIN_EXE_hams_node_linkstate");
+    // temp-dir-helper: the Scratch removes the directory when dropped
+    let s = Scratch(std::env::temp_dir().join(format!(
+        "hams_node_linkstate_nofetch_{}",
+        std::process::id()
+    )));
+    std::fs::create_dir_all(&s.0).unwrap();
+    for f in ["roots", "issuer_keys"] {
+        std::fs::write(s.0.join(f), "").unwrap();
+    }
+    std::fs::write(
+        s.0.join("hubs"),
+        "hamlink-hubs 1\nhub K6BP 2001:db8:100::/56\n",
+    )
+    .unwrap();
+    let d = s.0.display();
+    std::fs::write(
+        s.0.join("conf"),
+        format!("me K6BP\nbind 127.0.0.1:0\nhubs {d}/hubs\nroots {d}/roots\ncrls {d}/no-such-crl.pem\ncerts {d}/no-such-intermediates.pem\nissuer_keys {d}/issuer_keys\nneighbour W1AW 127.0.0.1:9 lo\n"),
     )
     .unwrap();
     let mut child = std::process::Command::new(bin)

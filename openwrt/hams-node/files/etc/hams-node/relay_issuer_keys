@@ -1,0 +1,4 @@
+# The relay issuer public keys that sign hams.com's broadcast channels and lists: 130 hex digits (an uncompressed P-256 point) per line. A pin, shipped
+# with the package like pinned_keys: a trust root is never fetched from the network. The same key as RELAY_ISSUER_KEYS in the relay
+# (hams_com daemons/hams_local_relay/src/capability.rs; rotation lists the old and the new key together for a release or two).
+04ac23b3214bdc028aa7a246ac7931ef4bf2886817ed6356de0d2dd101c88c092efad4861f07353b077c39bbdb1673f6461ece16d2d5149f0b17c124bde47360f6

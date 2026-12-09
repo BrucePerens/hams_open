@@ -8,7 +8,12 @@ OpenWrt/AREDN package of `hams_node_linkstate` (`daemons/hams_net_bcast`, HAM-00
 - `files/etc/init.d/hams-node-linkstate`: procd; writes `/var/run/hams/linkstate.conf` from UCI (`list neighbour 'CALL ip:port dev [gateway]'`) at each start.
   Refuses to start without `me` or a neighbour.
 - `files/etc/config/hams_node_linkstate`: the settings (`daemons/hams_net_bcast/src/linkconf.rs`). `files/etc/hams-node/hamlink-hubs`: the shipped, empty hub list.
-  The roots, CRLs, relay issuer keys and certificate bundle files are put in place by the node's certificate fetch, not by this package.
+  This package ships no trust files. The daemon reads what the node already keeps current: the roots, intermediates and CRL
+  of `hams-node-ssh-none` (paths from `hams_node_ssh_none`, default `/etc/hams-ssh/`; filled by `hams-ssh-fetch` from `www.ham`: CA bundle,
+  intermediates, the identity and relay CRLs from the `/bcast/` channels) and the relay issuer key pin `/etc/hams-node/relay_issuer_keys` shipped by
+  `hams-node` (a pin, so not fetched). The daemon re-reads them every minute. No certificate is fetched or published ahead: a
+  hub's certificate arrives in the chain of its routing messages and is checked to the anchors (only the anchors are roots; the intermediates help
+  build the chain and may sign CRLs). With no CRL held nothing is revoked.
 
 Verified 2026-12-09 (25.12.6 SDK ramips-mt7621, `--locked`): apk 1.9 MB, 4.9 MB MIPS32 PIE binary. Not run on a device. No x86_64 SDK on the dev box, so no x86_64 apk.
 Tests: `python3 -m unittest discover -s openwrt/hams-node-linkstate/tests`.

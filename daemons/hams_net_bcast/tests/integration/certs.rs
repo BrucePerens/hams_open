@@ -473,3 +473,19 @@ fn a_crl_signed_by_an_intermediate_on_hand_revokes_and_a_signer_chain_through_it
         "an intermediate's CRL is ignored unless the intermediate is on hand"
     );
 }
+
+// Tests [@ANCHOR: hams_net_certs_signer]
+#[test]
+fn a_node_holding_only_the_packaged_anchors_accepts_a_signed_routing_message() {
+    let s = scratch("onlyanchors");
+    let d = &s.0;
+    make_root(d, "root");
+    make_leaf(d, "root", "hub", "K6BP");
+    // no CRL file, no intermediates file: both empty, as on a node that has never fetched anything
+    let store = CertStore::new(&read(d, "root.pem"), &[], b"\n", &[pub65(&issuer_key())]).unwrap();
+    let m = signed(d, "hub", "K6BP");
+    let signer = store
+        .signer(&m)
+        .expect("only anchors present: still accepted");
+    assert_eq!(verify_envelope(&m, &signer, None), Ok(()));
+}

@@ -4,9 +4,9 @@
 //! me K6BP
 //! bind 0.0.0.0:7374
 //! hubs /etc/hams-node/hamlink-hubs          # the hub list shipped in the package (bootstrap)
-//! roots /etc/hams-node/member-ca.pem
-//! crls /etc/hams-node/member-crls.pem
-//! certs /etc/hams-ssh/intermediates.pem     # intermediate CA certificates (a signer's own certificate arrives in its messages)
+//! roots /etc/hams-ssh/anchors.pem              # pinned roots; may be given more than once
+//! crls /etc/hams-ssh/crl.pem
+//! certs /etc/hams-ssh/intermediates.pem        # intermediate CA certificates (a signer's own certificate arrives in its messages); may be given more than once
 //! issuer_keys /etc/hams-node/relay_issuer_keys   # relay issuer public keys, 130 hex digits per line
 //! interest /var/lib/hams-node/linkstate/interest # member /60s to install, one per line (optional)
 //! metric 50
@@ -29,12 +29,12 @@ pub struct Config {
     pub bind: SocketAddr,
     /// File with the package's hub list.
     pub hubs: PathBuf,
-    /// PEM file of pinned roots.
-    pub roots: PathBuf,
+    /// PEM files of pinned roots.
+    pub roots: Vec<PathBuf>,
     /// PEM file of CRLs.
     pub crls: PathBuf,
-    /// PEM bundle of certificates on hand.
-    pub certs: PathBuf,
+    /// PEM files of intermediate CA certificates on hand (a signer's own certificate arrives in its messages).
+    pub certs: Vec<PathBuf>,
     /// File of relay issuer keys.
     pub issuer_keys: PathBuf,
     /// File of member /60s to install, if any.
@@ -48,10 +48,11 @@ pub struct Config {
 }
 
 // [@ANCHOR: hams_net_linkconf_parse]
-/// Read the file; the first bad line (1-based) and why is the error. Required: `me`, `bind`, `hubs`, `roots`, `crls`, `certs`,
-/// `issuer_keys` and at least one neighbour.
+/// Read the file; the first bad line (1-based) and why is the error. Required: `me`, `bind`, `hubs`, `crls`, `issuer_keys`, at least one
+/// `roots`, at least one `certs` (these two may repeat) and at least one neighbour.
 pub fn parse(text: &str) -> Result<Config, String> {
     let mut kv: HashMap<&str, &str> = HashMap::new();
+    let (mut roots, mut certs): (Vec<PathBuf>, Vec<PathBuf>) = (Vec::new(), Vec::new());
     let (mut neighbours, mut hops) = (Vec::new(), HashMap::new());
     for (i, raw) in text.lines().enumerate() {
         let line = raw.split('#').next().unwrap_or("").trim();
@@ -77,8 +78,9 @@ pub fn parse(text: &str) -> Result<Config, String> {
                 );
                 neighbours.push(Neighbour { call, addr });
             }
-            [k @ ("me" | "bind" | "hubs" | "roots" | "crls" | "certs" | "issuer_keys"
-            | "interest" | "metric"), v] => {
+            ["roots", v] => roots.push((*v).into()),
+            ["certs", v] => certs.push((*v).into()),
+            [k @ ("me" | "bind" | "hubs" | "crls" | "issuer_keys" | "interest" | "metric"), v] => {
                 if kv.insert(k, v).is_some() {
                     return Err(bad("setting given twice"));
                 }
@@ -90,15 +92,21 @@ pub fn parse(text: &str) -> Result<Config, String> {
     if neighbours.is_empty() {
         return Err("no neighbour".into());
     }
+    if roots.is_empty() || certs.is_empty() {
+        return Err(format!(
+            "missing setting {}",
+            if roots.is_empty() { "roots" } else { "certs" }
+        ));
+    }
     Ok(Config {
         me: need("me")?.to_ascii_uppercase(),
         bind: need("bind")?
             .parse()
             .map_err(|_| "bad bind address".to_string())?,
         hubs: need("hubs")?.into(),
-        roots: need("roots")?.into(),
+        roots,
         crls: need("crls")?.into(),
-        certs: need("certs")?.into(),
+        certs,
         issuer_keys: need("issuer_keys")?.into(),
         interest: kv.get("interest").map(|v| (*v).into()),
         metric: match kv.get("metric") {

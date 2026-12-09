@@ -28,6 +28,7 @@ define Package/hams-node/install
 	$(INSTALL_BIN) ./files/usr/sbin/hams-node-ondemand $(1)/usr/sbin/
 	$(INSTALL_BIN) ./files/usr/sbin/hams-node-verify $(1)/usr/sbin/
 	$(INSTALL_DATA) ./files/etc/hams-node/pinned_keys $(1)/etc/hams-node/
+	$(INSTALL_DATA) ./files/etc/hams-node/relay_issuer_keys $(1)/etc/hams-node/
 	$(INSTALL_BIN) ./files/etc/init.d/hams-node-ondemand $(1)/etc/init.d/
 	$(INSTALL_CONF) ./files/etc/config/hams_node_ondemand $(1)/etc/config/
 	$(INSTALL_BIN) ./files/etc/init.d/hams-node $(1)/etc/init.d/

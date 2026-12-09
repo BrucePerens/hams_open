@@ -32,10 +32,10 @@ class LinkstateTests(unittest.TestCase):
         self.root = pathlib.Path(tmp.name)
         (self.root / "bin").mkdir()
         self.uci({"enabled": "1", "me": "k6bp", "bind": "[::1]:0", "metric": "50", "hubs": "/nonexistent/hubs",
-                  "roots": "/r", "crls": "/c", "certs": "/x", "issuer_keys": "/k"})
+                  "issuer_keys": "/k"})
 
     def uci(self, values):
-        cases = "".join("hams_node_linkstate.main.%s) echo '%s';; " % kv for kv in values.items())
+        cases = "".join("%s) echo '%s';; " % (k if "." in k else "hams_node_linkstate.main." + k, v) for k, v in values.items())
         p = self.root / "bin" / "uci"
         p.write_text('#!/bin/sh\ncase "$3" in %s esac\nexit 0\n' % cases)
         p.chmod(0o755)
@@ -54,10 +54,35 @@ class LinkstateTests(unittest.TestCase):
         r, conf, log = self.run_fn("start_service")
         self.assertEqual(r.returncode, 0, r.stderr)
         self.assertEqual(conf.read_text().splitlines(), [
-            "me k6bp", "bind [::1]:0", "metric 50", "hubs /nonexistent/hubs", "roots /r", "crls /c", "certs /x",
-            "issuer_keys /k", "neighbour K7XYZ 192.0.2.1:7374 wg0 fe80::2"])
+            "me k6bp", "bind [::1]:0", "metric 50", "hubs /nonexistent/hubs",
+            "issuer_keys /k", "roots /etc/hams-ssh/anchors.pem", "crls /etc/hams-ssh/crl.pem",
+            "certs /etc/hams-ssh/intermediates.pem", "neighbour K7XYZ 192.0.2.1:7374 wg0 fe80::2"])
         self.assertIn("procd_set_param command /usr/sbin/hams_node_linkstate %s" % conf, log)
         self.assertIn("procd_set_param respawn", log)
+
+    def test_the_cache_paths_are_the_ones_of_hams_node_ssh_none(self):
+        self.uci({"enabled": "1", "me": "K6BP", "hubs": "/h", "issuer_keys": "/k", "hams_node_ssh_none.main.anchors": "/c/a.pem"})
+        _, conf, _ = self.run_fn("start_service")
+        self.assertIn("roots /c/a.pem", conf.read_text())
+
+    def test_the_package_fetches_no_certificates_and_schedules_nothing(self):
+        init = (PKG / "files/etc/init.d/hams-node-linkstate").read_text()
+        self.assertNotIn("hams-ssh-fetch", init.replace("hams-ssh-fetch (paths", ""))
+        self.assertNotIn("crontab", init.lower())
+        _, conf, _ = self.run_fn("start_service")
+        self.assertNotIn("certs/", conf.read_text())
+        self.assertEqual(conf.read_text().count("roots "), 1, "intermediates are never roots")
+
+    def test_the_package_ships_no_trust_files_and_the_issuer_pin_is_in_hams_node(self):
+        self.assertFalse(any(p.suffix == ".pem" or p.name == "relay_issuer_keys" for p in (PKG / "files").rglob("*")))
+        pin = PKG.parent / "hams-node/files/etc/hams-node/relay_issuer_keys"
+        keys = [l for l in pin.read_text().splitlines() if l and not l.startswith("#")]
+        self.assertTrue(keys)
+        for k in keys:
+            self.assertEqual((len(k), k[:2]), (130, "04"))
+            int(k, 16)
+        self.assertIn("relay_issuer_keys", (PKG.parent / "hams-node/pkg/hams-node.mk").read_text())
+        self.assertIn("+hams-node-ssh-none", (PKG / "Makefile").read_text())
 
     def test_disabled_does_nothing(self):
         self.uci({"enabled": "0"})
@@ -69,8 +94,7 @@ class LinkstateTests(unittest.TestCase):
         r, _, log = self.run_fn("start_service")
         self.assertNotEqual(r.returncode, 0)
         self.assertIn("no callsign", r.stderr)
-        self.uci({"enabled": "1", "me": "K6BP", "bind": "[::1]:0", "hubs": "h", "roots": "r", "crls": "c", "certs": "x",
-                  "issuer_keys": "k"})
+        self.uci({"enabled": "1", "me": "K6BP", "bind": "[::1]:0", "hubs": "h", "issuer_keys": "k"})
         r, _, log = self.run_fn("start_service", neighbours="")
         self.assertNotEqual(r.returncode, 0)
         self.assertIn("no neighbour", r.stderr)

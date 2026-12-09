@@ -1,6 +1,9 @@
 #!/bin/sh /etc/rc.common
 # SPDX-License-Identifier: GPL-2.0-or-later
 # Starts hams_node_linkstate. The UCI section is written out as the daemon's one-setting-per-line file (linkconf.rs) at each start.
+# Trust files are not this package's: the roots, intermediates and CRL are the ones hams-node-ssh-none keeps current with hams-ssh-fetch (paths
+# from hams_node_ssh_none, default /etc/hams-ssh/...), the relay issuer keys are the pins /etc/hams-node/relay_issuer_keys of hams-node. A hub's own
+# certificate is not fetched: it arrives in the chain of its routing messages and is checked to those roots.
 START=98
 USE_PROCD=1
 BIN=${HAMS_NODE_LINKSTATE_BIN:-/usr/sbin/hams_node_linkstate}
@@ -8,6 +11,8 @@ CONF=${HAMS_NODE_LINKSTATE_CONF:-/var/run/hams/linkstate.conf}
 STATE=${HAMS_NODE_LINKSTATE_STATE:-/var/lib/hams-node/linkstate}
 
 get() { uci -q get "hams_node_linkstate.main.$1"; }
+# the certificate cache of hams-node-ssh-none
+cache() { local v; v=$(uci -q get "hams_node_ssh_none.main.$1"); echo "${v:-/etc/hams-ssh/$2}"; }
 
 neighbour_line() { echo "neighbour $1" >> "$CONF"; }
 
@@ -15,10 +20,16 @@ write_conf() {
 	local k v
 	mkdir -p "$(dirname "$CONF")"
 	: > "$CONF"
-	for k in me bind metric hubs roots crls certs issuer_keys interest; do
+	for k in me bind metric hubs issuer_keys interest; do
 		v=$(get $k)
 		[ -n "$v" ] && echo "$k $v" >> "$CONF"
 	done
+	# only the anchors are roots; the intermediates help build a chain and may sign the CRLs
+	{
+		echo "roots $(cache anchors anchors.pem)"
+		echo "crls $(cache crl crl.pem)"
+		echo "certs $(cache intermediates intermediates.pem)"
+	} >> "$CONF"
 	config_load hams_node_linkstate
 	config_list_foreach main neighbour neighbour_line
 }

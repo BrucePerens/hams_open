@@ -13,6 +13,21 @@ use std::net::UdpSocket;
 use std::rc::Rc;
 use std::time::{Duration, Instant};
 
+// [@ANCHOR: hams_node_linkstate_read_pem]
+/// The bytes of the PEM files named, one after the other. With `optional`, a file that does not exist yet counts as empty.
+fn read_pem(paths: &[std::path::PathBuf], optional: bool) -> Result<Vec<u8>, String> {
+    let mut out = Vec::new();
+    for p in paths {
+        match std::fs::read(p) {
+            Ok(b) => out.extend(b),
+            Err(e) if optional && e.kind() == std::io::ErrorKind::NotFound => {}
+            Err(e) => return Err(format!("{}: {e}", p.display())),
+        }
+        out.push(b'\n');
+    }
+    Ok(out)
+}
+
 // [@ANCHOR: hams_node_linkstate_store]
 /// Read the certificate files named by the configuration.
 fn load_store(c: &Config) -> Result<CertStore, String> {
@@ -24,7 +39,13 @@ fn load_store(c: &Config) -> Result<CertStore, String> {
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => Vec::new(),
         Err(e) => return Err(format!("{}: {e}", c.crls.display())),
     };
-    CertStore::new(&read(&c.roots)?, &crls, &read(&c.certs)?, &keys)
+    // the roots are the packaged anchors and must exist; the intermediates are fetched later and may be missing (none held)
+    CertStore::new(
+        &read_pem(&c.roots, false)?,
+        &crls,
+        &read_pem(&c.certs, true)?,
+        &keys,
+    )
 }
 
 // [@ANCHOR: hams_node_linkstate_main]
