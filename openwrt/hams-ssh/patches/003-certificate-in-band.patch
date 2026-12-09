@@ -70,7 +70,7 @@
  	}
  
  	if (!done) {
-@@ -615,6 +636,96 @@
+@@ -615,6 +636,101 @@
  		hams_last_id = now;
  	}
  }
@@ -83,13 +83,18 @@
 + * exit status 0 accepts. Without a certificate or a checker nothing is accepted. */
 +static char hams_peer_pem[HAMS_CERT_MAX];
 +static int hams_peer_len;
++static int hams_peer_over; /* a line did not fit: the chain is not complete and is never checked */
 +
 +static void hams_collect_peer_line(const char *line, int len) {
 +	/* ident_readln counts the terminating NUL, and the line may end in CR */
 +	while (len > 0 && (line[len - 1] == '\0' || line[len - 1] == '\r')) {
 +		len--;
 +	}
-+	if (len == 0 || len >= 255 || hams_peer_len + len + 1 > HAMS_CERT_MAX) {
++	if (len == 0) {
++		return;
++	}
++	if (len >= 255 || hams_peer_len + len + 1 > HAMS_CERT_MAX) {
++		hams_peer_over = 1;
 +		return;
 +	}
 +	memcpy(hams_peer_pem + hams_peer_len, line, len);
@@ -124,7 +129,7 @@
 +	pid_t pid;
 +	sigset_t block, old;
 +	unsigned int i;
-+	if (checker == NULL || hams_peer_len == 0 || bloblen > 1024) {
++	if (checker == NULL || hams_peer_len == 0 || hams_peer_over || bloblen > 1024) {
 +		return 0;
 +	}
 +	for (i = 0; i < bloblen; i++) {
