@@ -79,6 +79,10 @@ Reads a value, preferring the cache. If the rig's cache holds `field` and the va
 
 Runs a setting operation on the rig and answers `Body::Done` (rendered as `RPRT 0`), discarding any observation the rig returned. Errors are the `RPRT` code from `exec`. It does not use or update the cache itself and does no gating, so callers that can transmit (`key`, `send_morse`) check the gate first. Async; waits up to the request timeout.
 
+### `async fn set_if_epoch(&self, op: Op, epoch: u64) -> Result<Body, i32>` [@ANCHOR: radioctl:radioctld_service_set_if_epoch]
+
+Like `set` for a transmit command (`key`, `send_morse`), through `RigHandle::execute_if_epoch`: the rig actor refuses it with `Superseded` (reply code `ERJCTED`) if any client's unkey was requested after `epoch` was read at the start of the request. The caller then gives back the PTT claim it made, as for any refused key.
+
 ### `fn resolve_vfo(&self, selection: Option<VfoSel>) -> Result<Vfo, i32>` [@ANCHOR: radioctl:radioctld_service_resolve_vfo]
 
 Turns a client's VFO selection into one of the rig's two VFOs. No selection or `currVFO` gives the VFO most recently selected with `V` (initially A); `VFOA` and `VFOB` give A and B; `RX` and `TX` give the receive and transmit VFO from `tx_state`. `Absent` (a VFO Hamlib knows that radioctl rigs lack, such as `VFOC` or `MEM`) returns `ENAVAIL` (-11). Private; reads the current-VFO mutex; no rig traffic.

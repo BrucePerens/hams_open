@@ -200,11 +200,14 @@ I1; the sender repeats it, and I4 and lease expiry cover the meantime.
 
 ## 5. The windows that remain, and why they are acceptable
 
-1. **A serial command already in flight.** A PTT-on that the radio's own actor (the radioctl rig actor) has begun to write, or has
-   queued with a live deadline, can reach the radio after a PTT-off if its caller has timed out or died, because unkeys go ahead
-   of queued commands. The window is at most one call timeout (3 seconds in the relay), and radioctl follows any unanswered key
-   command with an unkey at once. The model finds this window when it is allowed (`inflight_after_death`) and a test records
-   it. Closing it needs radioctl to drop a command whose caller has gone.
+1. **A serial command already in flight.** A PTT-on that the radio's own actor has already begun to write cannot be taken back. A
+   PTT-on that is still queued, or waiting on spacing, is not a window any more: `RigHandle` counts every unkey and stop-Morse
+   (`off_epoch`, bumped when the off is submitted, before it jumps the queue), a caller that means to transmit passes the value it
+   read to `set_ptt_on_if` / `send_cw_if` / `execute_if_epoch`, and the actor compares right before it writes and refuses with
+   `ErrorKind::Superseded`. radioctld reads the epoch when a key or Morse request arrives. What is left is the one command
+   being written, and radioctl follows any unanswered key command with an unkey at once. The model finds the old window when it is
+   allowed (`inflight_after_death`) and a test records it; the real-code tests are `a_queued_key_on_with_the_epoch_is_dropped_by_the_unkey_that_jumped_it`
+   (core) and `an_unkey_from_another_client_beats_a_key_that_was_already_on_its_way` (radioctld).
 2. **Keying radioctl cannot see.** A VOX circuit, the front-panel key or a hardware line can start a carrier before anything reports
    it. The model finds this too (`ext_unreported`). Once it is reported, moves are blocked. Where a switch or amplifier could be
    damaged, add a hardware PTT inhibit or a sequencer (chapter [10](10-safety.md)).

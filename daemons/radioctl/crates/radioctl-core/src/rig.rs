@@ -124,6 +124,7 @@ fn refused_unsent(kind: ErrorKind) -> bool {
             | ErrorKind::Unsupported
             | ErrorKind::TransmitGateClosed
             | ErrorKind::TransmitFrequencyUnknown
+            | ErrorKind::Superseded
             | ErrorKind::QueueFull
     )
 }
@@ -307,6 +308,8 @@ struct Shared {
     cw_hang: Duration,
     /// Counts the `StopCw` commands the rig has accepted; a held keying lock ends when it moves.
     cw_stops: watch::Sender<u64>,
+    /// Counts the unkeys and stop-Morse commands requested of this rig (see [`RigHandle::off_epoch`]).
+    off_epoch: AtomicU64,
 }
 
 fn guard<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
@@ -323,6 +326,8 @@ struct Command {
     op: Op,
     deadline: Instant,
     source: Source,
+    /// A transmit command's off-epoch snapshot; the actor refuses it if the epoch has moved.
+    if_epoch: Option<u64>,
     reply: oneshot::Sender<Reply>,
 }
 
@@ -381,6 +386,7 @@ pub fn spawn<E: ProtocolEngine, T: Transport>(
         cw_wpm: options.cw_wpm,
         cw_hang: options.cw_hang,
         cw_stops: watch::channel(0).0,
+        off_epoch: AtomicU64::new(0),
     });
     let (normal_tx, normal_rx) = mpsc::channel(options.queue_capacity.max(1));
     let (emergency_tx, emergency_rx) = mpsc::channel(EMERGENCY_QUEUE);
@@ -616,14 +622,68 @@ impl RigHandle {
     /// Runs a command that must finish within `timeout`. Unkeying the transmitter takes the
     /// emergency path. The call waits only on a channel; the actor enforces the deadline.
     pub async fn execute_within(&self, op: Op, timeout: Duration) -> Reply {
-        self.run(op, timeout, Source::Api).await
+        self.run(op, timeout, Source::Api, None).await
     }
 
     // [@ANCHOR: radioctl_core_handle_execute_from]
     /// Like [`RigHandle::execute_within`], recording `source` on the events the command causes
     /// (the protocol splitter passes [`Source::Splitter`]). Same queue, same gates, same priority.
     pub async fn execute_from(&self, op: Op, timeout: Duration, source: Source) -> Reply {
-        self.run(op, timeout, source).await
+        self.run(op, timeout, source, None).await
+    }
+
+    // [@ANCHOR: radioctl_core_handle_off_epoch]
+    /// The off epoch: how many unkeys and stop-Morse commands have been requested of this rig,
+    /// counted when they are submitted (before they are queued) and when the actor unkeys on its
+    /// own (fail closed, watchdog). A caller that means to transmit reads it before it starts
+    /// waiting on anything, and passes it to [`RigHandle::execute_if_epoch`], which makes the
+    /// actor refuse the command if an off came after the read.
+    pub fn off_epoch(&self) -> u64 {
+        self.shared.off_epoch.load(Ordering::Acquire)
+    }
+
+    // [@ANCHOR: radioctl_core_handle_execute_if_epoch]
+    /// Runs a transmit command only if no unkey or stop-Morse was requested since `epoch` was read
+    /// from [`RigHandle::off_epoch`]. The actor makes the check right before it writes, so a
+    /// command that was queued, or that waited on spacing, behind an unkey is dropped with
+    /// [`ErrorKind::Superseded`] and nothing is written. The actor is the only writer to the port,
+    /// so no lock is needed around the comparison.
+    pub async fn execute_if_epoch(
+        &self,
+        op: Op,
+        timeout: Duration,
+        source: Source,
+        epoch: u64,
+    ) -> Reply {
+        self.run(op, timeout, source, Some(epoch)).await
+    }
+
+    // [@ANCHOR: radioctl_core_handle_set_ptt_on_if]
+    /// Keys the transmitter unless an off was requested since `epoch` (see
+    /// [`RigHandle::execute_if_epoch`]).
+    pub async fn set_ptt_on_if(&self, epoch: u64) -> Result<(), RigError> {
+        self.execute_if_epoch(
+            Op::SetPtt(true),
+            self.shared.default_timeout,
+            Source::Api,
+            epoch,
+        )
+        .await
+        .map(|_| ())
+    }
+
+    // [@ANCHOR: radioctl_core_handle_send_cw_if]
+    /// Sends Morse text unless an off was requested since `epoch` (see
+    /// [`RigHandle::execute_if_epoch`]).
+    pub async fn send_cw_if(&self, epoch: u64, text: &str) -> Result<(), RigError> {
+        self.execute_if_epoch(
+            Op::SendCw(text.to_string()),
+            self.shared.default_timeout,
+            Source::Api,
+            epoch,
+        )
+        .await
+        .map(|_| ())
     }
 
     // [@ANCHOR: radioctl_core_handle_run]
@@ -633,7 +693,7 @@ impl RigHandle {
     /// idle (the PTT read does not show internal-keyer CW on every rig), so the lock stays held
     /// after the answer for [`cw_duration`] of the text, or until a `StopCw` is accepted. An error
     /// that is not a definite refusal (a timeout) holds it the same way: the text may be buffered.
-    async fn run(&self, op: Op, timeout: Duration, source: Source) -> Reply {
+    async fn run(&self, op: Op, timeout: Duration, source: Source, if_epoch: Option<u64>) -> Reply {
         let keying = if op.transmits() {
             Some(crate::tx_switch::keying().await)
         } else {
@@ -646,7 +706,7 @@ impl RigHandle {
         let is_stop = matches!(op, Op::StopCw);
         let shared = Arc::clone(&self.shared);
         self.prime_tx_state(&op).await;
-        let receiver = self.submit(op, timeout, source)?;
+        let receiver = self.submit(op, timeout, source, if_epoch)?;
         let linkdown = || Err(RigError::new(ErrorKind::LinkDown, "rig actor stopped"));
         let Some(keying) = keying else {
             let reply = receiver.await.unwrap_or_else(|_| linkdown());
@@ -714,6 +774,7 @@ impl RigHandle {
         op: Op,
         timeout: Duration,
         source: Source,
+        if_epoch: Option<u64>,
     ) -> Result<oneshot::Receiver<Reply>, RigError> {
         if !self.shared.capabilities.has(op.required_capability()) {
             return Err(RigError::new(
@@ -741,10 +802,16 @@ impl RigHandle {
             ));
         }
         let (reply, receiver) = oneshot::channel();
+        // Counted before the command is queued, so any transmit command that was snapshotted
+        // earlier is refused by the actor even though this unkey jumps the queue.
+        if op.is_emergency() {
+            self.shared.off_epoch.fetch_add(1, Ordering::AcqRel);
+        }
         let command = Command {
             op,
             deadline: deadline_after(Instant::now(), timeout),
             source,
+            if_epoch,
             reply,
         };
         let sent = if command.op.is_emergency() {
@@ -1440,6 +1507,9 @@ impl<E: ProtocolEngine, T: Transport> Actor<E, T> {
     /// unkey that cannot be done (every attempt unanswered or refused, link down, no command
     /// for it) is counted and reported as [`Alarm::UnkeyFailed`], never dropped silently.
     async fn unkey_fail_closed(&mut self, why: &str, source: Source) {
+        // The actor's own unkey is an off like any other: a transmit command issued before it
+        // must not key the rig again behind it.
+        self.shared.off_epoch.fetch_add(1, Ordering::AcqRel);
         self.transcript
             .push_back(format!("FAIL CLOSED unkey: {why}"));
         let unkey = Op::SetPtt(false);
@@ -1451,7 +1521,7 @@ impl<E: ProtocolEngine, T: Transport> Actor<E, T> {
         if let Some(stages) = staged {
             // A timed unkey sequence: runs every stage; its own failure is the alarm below.
             let far = deadline_after(Instant::now(), Duration::from_secs(60));
-            let done = self.write_stages(&stages, far, true).await.is_none();
+            let done = self.write_stages(&stages, far, true, None).await.is_none();
             if done {
                 self.apply_set(&unkey, source);
             } else {
@@ -1568,7 +1638,13 @@ impl<E: ProtocolEngine, T: Transport> Actor<E, T> {
     // [@ANCHOR: radioctl_core_actor_serve]
     async fn serve(&mut self, command: Command, may_preempt: bool) {
         let result = self
-            .run_command(&command.op, command.deadline, command.source, may_preempt)
+            .run_command(
+                &command.op,
+                command.deadline,
+                command.source,
+                may_preempt,
+                command.if_epoch,
+            )
             .await;
         let counter = if result.is_ok() {
             &self.shared.counters.commands_ok
@@ -1667,6 +1743,7 @@ impl<E: ProtocolEngine, T: Transport> Actor<E, T> {
         stages: &[Stage],
         deadline: Instant,
         keep_going: bool,
+        if_epoch: Option<u64>,
     ) -> Option<RigError> {
         let write_timeout = self.engine.description().timing.timeout;
         let mut first: Option<RigError> = None;
@@ -1676,6 +1753,9 @@ impl<E: ProtocolEngine, T: Transport> Actor<E, T> {
             } else {
                 deadline
             };
+            if let Err(error) = self.check_epoch(if_epoch) {
+                return Some(error);
+            }
             if !keep_going && Instant::now() >= limit {
                 return Some(self.error(
                     ErrorKind::Timeout,
@@ -1717,8 +1797,12 @@ impl<E: ProtocolEngine, T: Transport> Actor<E, T> {
         stages: &[Stage],
         deadline: Instant,
         source: Source,
+        if_epoch: Option<u64>,
     ) -> Reply {
-        if let Some(error) = self.write_stages(stages, deadline, op.is_unkey()).await {
+        if let Some(error) = self
+            .write_stages(stages, deadline, op.is_unkey(), if_epoch)
+            .await
+        {
             if op.transmits() {
                 self.unkey_fail_closed("timed key-on sequence failed", source)
                     .await;
@@ -1729,6 +1813,21 @@ impl<E: ProtocolEngine, T: Transport> Actor<E, T> {
         Ok(None)
     }
 
+    // [@ANCHOR: radioctl_core_actor_check_epoch]
+    /// Refuses a transmit command whose caller's snapshot is older than the rig's off epoch. Called
+    /// at the start of a command and again right before the write, because the actor can wait
+    /// (spacing, the stale-reply drain) between the two. An unkey requested meanwhile has already
+    /// bumped the epoch from the handle, so no lock is involved.
+    fn check_epoch(&self, if_epoch: Option<u64>) -> Result<(), RigError> {
+        match if_epoch {
+            Some(seen) if self.shared.off_epoch.load(Ordering::Acquire) != seen => Err(self.error(
+                ErrorKind::Superseded,
+                "an unkey was requested after this transmit command was issued",
+            )),
+            _ => Ok(()),
+        }
+    }
+
     // [@ANCHOR: radioctl_core_actor_run_command]
     async fn run_command(
         &mut self,
@@ -1736,7 +1835,9 @@ impl<E: ProtocolEngine, T: Transport> Actor<E, T> {
         deadline: Instant,
         source: Source,
         may_preempt: bool,
+        if_epoch: Option<u64>,
     ) -> Reply {
+        self.check_epoch(if_epoch)?;
         if !self.shared.link_up.load(Ordering::Acquire) {
             return Err(self.error(ErrorKind::LinkDown, "transport is down"));
         }
@@ -1791,7 +1892,9 @@ impl<E: ProtocolEngine, T: Transport> Actor<E, T> {
             return self.run_line_steps(op, &steps, deadline, source).await;
         }
         if let Some(stages) = self.engine.encode_stages(op)? {
-            return self.run_stages(op, &stages, deadline, source).await;
+            return self
+                .run_stages(op, &stages, deadline, source, if_epoch)
+                .await;
         }
         let request = self.engine.encode(op)?;
         let timing = self.engine.description().timing;
@@ -1823,6 +1926,7 @@ impl<E: ProtocolEngine, T: Transport> Actor<E, T> {
                     _ => {}
                 }
             }
+            self.check_epoch(if_epoch)?;
             match timeout_at(deadline, self.transport.write_all(&request.bytes)).await {
                 Err(_) => {
                     // Part of a transmit command may already be on the wire.
@@ -2338,7 +2442,13 @@ impl<E: ProtocolEngine, T: Transport> Actor<E, T> {
         let timeout = self.engine.description().timing.timeout;
         self.shared.counters.polls.fetch_add(1, Ordering::Relaxed);
         let result = self
-            .run_command(&entry.op, deadline_after(now, timeout), Source::Poll, true)
+            .run_command(
+                &entry.op,
+                deadline_after(now, timeout),
+                Source::Poll,
+                true,
+                None,
+            )
             .await;
         let after = guard(&self.shared.cache).get(&entry.field).map(|e| e.value);
         self.poll.report(
