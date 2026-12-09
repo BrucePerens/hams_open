@@ -378,6 +378,26 @@ fn a_hub_that_leaves_the_list_and_returns_is_fetched_again() {
     assert_eq!(a.file(&ch).unwrap().0, 5);
 }
 
+// Tests [@ANCHOR: hams_net_flood_set_hubs]
+#[test]
+fn a_hub_aged_out_then_removed_and_added_again_is_fetched_again_at_the_same_seq() {
+    let mut a = Node::new(&["K6BP"]);
+    let f = file(1500, 1);
+    let ch = route_channel("K6BP");
+    a.handle(LOCAL, Wire::Push(msg("K6BP", 1, None, &f)), &resolve, 0);
+    a.tick(1 + MAX_AGE_SECS);
+    assert!(a.file(&ch).is_none());
+    a.set_hubs(&[]);
+    a.set_hubs(&["K6BP"]);
+    a.handle(
+        LOCAL,
+        Wire::Push(msg("K6BP", 1, None, &f)),
+        &resolve,
+        2 + MAX_AGE_SECS,
+    );
+    assert!(a.file(&ch).is_some(), "the same seq is accepted again");
+}
+
 // Tests [@ANCHOR: hams_net_flood_refresh_due]
 // Tests [@ANCHOR: hams_net_flood_tick]
 #[test]
