@@ -83,6 +83,15 @@ It returns `None` (so the caller answers the clean 404) when `request.httpreques
 effects. Security: a scanner can no longer produce a 500 and an exception ticket with `/%00` or `/%5c`. Test:
 `tests/test_fallback_unstorable_path.py`.
 
+### `ir.http._is_multilang_url(local_url, lang_url_codes=None)` [@ANCHOR: hams_base:is_multilang_url_short_path]
+
+Classmethod override of the `http_routing` check that decides whether a URL gets a language prefix; `url_for` calls it for
+every local URL once a second frontend language is active. `local_url` is the joined local URL, `lang_url_codes` the
+frontend language codes. It returns `False` when `local_url` holds no `/` at all (a dot-segment request path such as
+`/%2e%2e` joins to the empty string), otherwise the parent's answer. Core indexes `local_url.split("/")[1]` unguarded, so
+such a path raised `IndexError`, a 500 and an exception ticket on any route; guarding here covers every caller once.
+Pure, no database access, cannot raise on its own. Test: `tests/test_canonical_url_dot_segments.py`.
+
 ### `ir.http._url_for(url_from, lang_code=None)` [@ANCHOR: hams_base:url_for_survives_dot_segments]
 
 Classmethod override for the OpenGraph `og:url`, which `website.seo.metadata._default_website_meta` builds from

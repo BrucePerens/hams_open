@@ -173,6 +173,7 @@ class IrHttp(models.AbstractModel):
 
     @classmethod
     def _is_multilang_url(cls, local_url, lang_url_codes=None):
+        # [@ANCHOR: hams_base:is_multilang_url_short_path]
         # Verified by [@ANCHOR: hams_base:test_url_for_survives_dot_segments]
         """False for a URL with no ``/`` (a dot-segment path such as ``/%2e%2e`` joins to ``""``).
 
