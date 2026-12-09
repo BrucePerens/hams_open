@@ -13,6 +13,28 @@ use std::net::UdpSocket;
 use std::rc::Rc;
 use std::time::{Duration, Instant};
 
+/// The bytes of the PEM files named: a directory stands for its `*.pem` files in name order.
+fn read_pem(paths: &[std::path::PathBuf]) -> Result<Vec<u8>, String> {
+    let one = |p: &std::path::Path| std::fs::read(p).map_err(|e| format!("{}: {e}", p.display()));
+    let mut out = Vec::new();
+    for p in paths {
+        let mut files = vec![p.clone()];
+        if p.is_dir() {
+            files = std::fs::read_dir(p)
+                .map_err(|e| format!("{}: {e}", p.display()))?
+                .filter_map(|e| e.ok().map(|e| e.path()))
+                .filter(|f| f.extension().is_some_and(|x| x == "pem"))
+                .collect();
+            files.sort();
+        }
+        for f in files {
+            out.extend(one(&f)?);
+            out.push(b'\n');
+        }
+    }
+    Ok(out)
+}
+
 // [@ANCHOR: hams_node_linkstate_store]
 /// Read the certificate files named by the configuration.
 fn load_store(c: &Config) -> Result<CertStore, String> {
@@ -24,7 +46,7 @@ fn load_store(c: &Config) -> Result<CertStore, String> {
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => Vec::new(),
         Err(e) => return Err(format!("{}: {e}", c.crls.display())),
     };
-    CertStore::new(&read(&c.roots)?, &crls, &read(&c.certs)?, &keys)
+    CertStore::new(&read_pem(&c.roots)?, &crls, &read_pem(&c.certs)?, &keys)
 }
 
 // [@ANCHOR: hams_node_linkstate_main]

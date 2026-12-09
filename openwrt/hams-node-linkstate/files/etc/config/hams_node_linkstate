@@ -1,15 +1,13 @@
 # hams-node-linkstate: Hamlink hub link-state router. Off by default.
+# The roots, intermediates, CRL and certificate cache are those of hams-node-ssh-none (/etc/config/hams_node_ssh_none), kept current by hams-ssh-fetch.
 config linkstate 'main'
 	option enabled '0'
 	# this hub's callsign (required)
 	option me ''
 	option bind '0.0.0.0:7374'
 	option metric '50'
-	# the hub list shipped in the package, pinned roots, CRLs, certificates on hand, relay issuer keys, member /60s to install
+	# the hub list shipped in the package and the relay issuer keys (pins shipped by hams-node), member /60s to install
 	option hubs '/etc/hams-node/hamlink-hubs'
-	option roots '/etc/hams-node/member-ca.pem'
-	option crls '/etc/hams-node/member-crls.pem'
-	option certs '/var/lib/hams-node/linkstate/certs.pem'
 	option issuer_keys '/etc/hams-node/relay_issuer_keys'
 	option interest ''
 	# one per neighbour: 'CALL ip:port dev [gateway]'

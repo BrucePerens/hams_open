@@ -212,7 +212,7 @@ The zstd command line (`--patch-from`) and the Rust `zstd` crate are tested agai
 
 ## The node binary (`src/linkconf.rs`, `src/bin/hams_node_linkstate.rs`)
 
-- [@ANCHOR: hams_net_linkconf] The configuration names the callsign, the UDP bind, the hub list, roots, CRLs, certificates, issuer keys, the optional interest file, the metric and the neighbours.
+- [@ANCHOR: hams_net_linkconf] The configuration names the callsign, the UDP bind, the hub list, roots and certificates (each may be given more than once; a certificate path may be a directory of `*.pem`), CRLs, issuer keys, the optional interest file, the metric and the neighbours.
 - [@ANCHOR: hams_net_linkconf_parse] A setting given twice, an unknown line, a missing required setting or no neighbour is refused, naming the line.
 - [@ANCHOR: hams_net_linkconf_issuer_keys] A relay issuer key is 130 hex digits on a line.
 - [@ANCHOR: hams_net_linkconf_interest] The interest file is one member /60 per line.

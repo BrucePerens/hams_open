@@ -32,10 +32,10 @@ class LinkstateTests(unittest.TestCase):
         self.root = pathlib.Path(tmp.name)
         (self.root / "bin").mkdir()
         self.uci({"enabled": "1", "me": "k6bp", "bind": "[::1]:0", "metric": "50", "hubs": "/nonexistent/hubs",
-                  "roots": "/r", "crls": "/c", "certs": "/x", "issuer_keys": "/k"})
+                  "issuer_keys": "/k"})
 
     def uci(self, values):
-        cases = "".join("hams_node_linkstate.main.%s) echo '%s';; " % kv for kv in values.items())
+        cases = "".join("%s) echo '%s';; " % (k if "." in k else "hams_node_linkstate.main." + k, v) for k, v in values.items())
         p = self.root / "bin" / "uci"
         p.write_text('#!/bin/sh\ncase "$3" in %s esac\nexit 0\n' % cases)
         p.chmod(0o755)
@@ -43,7 +43,7 @@ class LinkstateTests(unittest.TestCase):
     def run_fn(self, fn, neighbours="K7XYZ 192.0.2.1:7374 wg0 fe80::2"):
         conf = self.root / "linkstate.conf"
         env = dict(os.environ, PATH="%s:%s" % (self.root / "bin", os.environ["PATH"]), FAKE=str(self.root), SCRIPT=str(INITD),
-                   HAMS_NODE_LINKSTATE_CONF=str(conf), HAMS_NODE_LINKSTATE_STATE=str(self.root / "state"), HAMS_NODE_LINKSTATE_BIN="/usr/sbin/hams_node_linkstate",
+                   HAMS_NODE_LINKSTATE_CONF=str(conf), HAMS_NODE_LINKSTATE_CRONTAB=str(self.root / "crontab"), HAMS_NODE_LINKSTATE_STATE=str(self.root / "state"), HAMS_NODE_LINKSTATE_BIN="/usr/sbin/hams_node_linkstate",
                    NEIGHBOURS=neighbours)
         (self.root / "log").unlink(missing_ok=True)
         r = subprocess.run(["sh", "-c", HARNESS, "sh", fn], env=env, capture_output=True, text=True, cwd=self.root)
@@ -54,10 +54,39 @@ class LinkstateTests(unittest.TestCase):
         r, conf, log = self.run_fn("start_service")
         self.assertEqual(r.returncode, 0, r.stderr)
         self.assertEqual(conf.read_text().splitlines(), [
-            "me k6bp", "bind [::1]:0", "metric 50", "hubs /nonexistent/hubs", "roots /r", "crls /c", "certs /x",
-            "issuer_keys /k", "neighbour K7XYZ 192.0.2.1:7374 wg0 fe80::2"])
+            "me k6bp", "bind [::1]:0", "metric 50", "hubs /nonexistent/hubs",
+            "issuer_keys /k", "roots /etc/hams-ssh/anchors.pem", "roots /etc/hams-ssh/intermediates.pem", "crls /etc/hams-ssh/crl.pem",
+            "certs /etc/hams-ssh/intermediates.pem", "certs /etc/hams-ssh/certs", "neighbour K7XYZ 192.0.2.1:7374 wg0 fe80::2"])
         self.assertIn("procd_set_param command /usr/sbin/hams_node_linkstate %s" % conf, log)
         self.assertIn("procd_set_param respawn", log)
+
+    def test_the_cache_paths_are_the_ones_of_hams_node_ssh_none(self):
+        self.uci({"enabled": "1", "me": "K6BP", "hubs": "/h", "issuer_keys": "/k", "hams_node_ssh_none.main.anchors": "/c/a.pem"})
+        _, conf, _ = self.run_fn("start_service")
+        self.assertIn("roots /c/a.pem", conf.read_text())
+
+    def test_start_fetches_the_hub_certificates_into_the_cache_and_schedules_a_refresh(self):
+        hubs = self.root / "hubs"
+        hubs.write_text("hamlink-hubs 1\nhub K6BP 2001:db8:100::/56\ngateway W1AW 2001:db8:200::/48\nhub K6BP 2001:db8:300::/56\n")
+        self.uci({"enabled": "1", "me": "K7XYZ", "hubs": str(hubs), "issuer_keys": "/k", "hams_node_ssh_none.main.url": "http://x.ham",
+                  "hams_node_ssh_none.main.certs": "/c/certs", "hams_node_ssh_none.main.ca_bundle": "/c/ca.pem"})
+        fetch = self.root / "bin" / "hams-ssh-fetch"
+        fetch.write_text('#!/bin/sh\necho "$@" >> "$FAKE/fetch"\n')
+        fetch.chmod(0o755)
+        self.run_fn("start_service")
+        self.assertEqual((self.root / "fetch").read_text().strip(),
+                         "-u http://x.ham -m /c/ca.pem -a /etc/hams-ssh/anchors.pem -i /etc/hams-ssh/intermediates.pem -r /etc/hams-ssh/crl.pem -c /c/certs K6BP W1AW")
+        self.assertIn("/etc/init.d/hams-node-linkstate refresh", (self.root / "crontab").read_text())
+        self.run_fn("stop_service")
+        self.assertNotIn("refresh", (self.root / "crontab").read_text())
+
+    def test_the_package_ships_no_trust_files_and_the_issuer_pin_is_in_hams_node(self):
+        self.assertFalse(any(p.suffix == ".pem" or p.name == "relay_issuer_keys" for p in (PKG / "files").rglob("*")))
+        pin = PKG.parent / "hams-node/files/etc/hams-node/relay_issuer_keys"
+        keys = [l for l in pin.read_text().splitlines() if l and not l.startswith("#")]
+        self.assertTrue(keys and all(len(k) == 130 and k.startswith("04") and int(k, 16) >= 0 for k in keys))
+        self.assertIn("relay_issuer_keys", (PKG.parent / "hams-node/pkg/hams-node.mk").read_text())
+        self.assertIn("+hams-node-ssh-none", (PKG / "Makefile").read_text())
 
     def test_disabled_does_nothing(self):
         self.uci({"enabled": "0"})
@@ -69,8 +98,7 @@ class LinkstateTests(unittest.TestCase):
         r, _, log = self.run_fn("start_service")
         self.assertNotEqual(r.returncode, 0)
         self.assertIn("no callsign", r.stderr)
-        self.uci({"enabled": "1", "me": "K6BP", "bind": "[::1]:0", "hubs": "h", "roots": "r", "crls": "c", "certs": "x",
-                  "issuer_keys": "k"})
+        self.uci({"enabled": "1", "me": "K6BP", "bind": "[::1]:0", "hubs": "h", "issuer_keys": "k"})
         r, _, log = self.run_fn("start_service", neighbours="")
         self.assertNotEqual(r.returncode, 0)
         self.assertIn("no neighbour", r.stderr)
