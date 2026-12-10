@@ -155,6 +155,7 @@ fn grants(hams: &[&str], hub: &[(&str, &[&str])]) -> Grants {
             .iter()
             .map(|(h, v)| (h.to_string(), v.iter().map(|s| p(s)).collect()))
             .collect(),
+        owners: hams.iter().map(|s| (p(s), OWNER.to_string())).collect(),
     }
 }
 
@@ -220,11 +221,21 @@ impl Member {
     }
 }
 
+/// The callsign the hams.com grant list names for the test /60, and the one the certificates below carry.
+const OWNER: &str = "KJ6OWN";
+
 fn keys_of(ms: Vec<(&'static str, VerifyingKey, u64)>) -> impl Fn(&str) -> Option<MemberKey> {
+    keys_of_call(ms, OWNER)
+}
+
+fn keys_of_call(
+    ms: Vec<(&'static str, VerifyingKey, u64)>,
+    call: &'static str,
+) -> impl Fn(&str) -> Option<MemberKey> {
     move |fp| {
         ms.iter()
             .find(|(f, _, _)| fp.starts_with(f))
-            .map(|(_, k, nb)| (*k, *nb))
+            .map(|(_, k, nb)| (*k, *nb, call.to_string()))
     }
 }
 
@@ -286,6 +297,51 @@ fn two_hubs_claiming_one_60_the_higher_signed_statement_wins_and_a_tie_or_no_sta
         owner(&d, &keys).as_deref(),
         Some(B),
         "a lone claim needs no statement"
+    );
+}
+
+// Tests [@ANCHOR: hams_net_lsdb_attachments]
+#[test]
+fn a_statement_counts_only_when_its_certificate_is_the_grantees() {
+    let m60 = p("2001:db8:ff00:10::/60");
+    let sk = SigningKey::from_slice(&[5; 32]).unwrap();
+    let me = Member {
+        sk: sk.clone(),
+        not_before: 100,
+    };
+    let build = |b: String, c: String| {
+        let mut d = Lsdb::default();
+        d.set_hub_list(hub_list(&[A, B, C]));
+        for (h, t) in [
+            (A, "link BBB1 rf 10\nlink CCC1 rf 10\n".to_string()),
+            (B, format!("link AAA1 rf 10\n{b}")),
+            (C, format!("link AAA1 rf 10\n{c}")),
+        ] {
+            d.set_file(h, t.as_bytes()).unwrap();
+        }
+        d.set_grants(grants(&["2001:db8:ff00:10::/60"], &[]));
+        d
+    };
+    let interest: BTreeSet<Prefix> = [m60].into();
+    let owner = |d: &Lsdb, k: &dyn Fn(&str) -> Option<MemberKey>| {
+        d.compute(A, &interest, k)
+            .into_iter()
+            .find(|r| r.prefix == m60)
+            .map(|r| r.hub)
+    };
+    // B has the statement of the grantee, C one signed by another member's valid certificate (a hub operator's, say) for the same /60.
+    let d = build(me.attach(&m60, B, 1), me.attach(&m60, C, 9));
+    let own = keys_of(vec![("abab", *sk.verifying_key(), me.not_before)]);
+    assert_eq!(
+        owner(&d, &own).as_deref(),
+        Some(C),
+        "the grantee's cert counts"
+    );
+    let other = keys_of_call(vec![("abab", *sk.verifying_key(), me.not_before)], "N0CALL");
+    assert_eq!(
+        owner(&d, &other),
+        None,
+        "a certificate of another callsign signs no statement for this /60: neither claim is valid"
     );
 }
 

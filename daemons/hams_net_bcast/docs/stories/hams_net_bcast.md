@@ -96,7 +96,7 @@ The zstd command line (`--patch-from`) and the Rust `zstd` crate are tested agai
 - [@ANCHOR: hams_net_routing_hub_list] The `hams.com/hamlink-hubs` file holds `hub` lines (a /56 or /52) and `gateway` lines (a /48 and any SIIT /96).
 - [@ANCHOR: hams_net_routing_hub_list_parse] A missing format line or a bad line refuses the whole hub list, so a router keeps the last good one.
 - [@ANCHOR: hams_net_routing_hub_list_canonical] The canonical hub list is the format line `hamlink-hubs 1`, then the sorted lines, LF; a list with no hub left is the format line alone.
-- [@ANCHOR: hams_net_routing_grants] The two grant lists as sets of /60s: what hams.com granted and, per hub, what that hub granted.
+- [@ANCHOR: hams_net_routing_grants] The two grant lists as sets of /60s: what hams.com granted and, per hub, what that hub granted, and the callsign each /60 went to.
 - [@ANCHOR: hams_net_routing_attach_covered] A hub may carry a member /60 only when the hub is in the hub list and hams.com granted the /60, or the hub's own block covers it and the hub's grant list holds it.
 - [@ANCHOR: hams_net_routing_grant_list_parse] A grant list starts with the format line `hamlink-grants 1`; each line is `grant <CALL> <member /60> <serial>`, and any other line refuses the whole list (a router keeps the last good one).
 - [@ANCHOR: hams_net_routing_grant_list_canonical] The canonical grant list is the format line and the sorted, de-duplicated lines, LF; a list with no grant is still a file.
@@ -149,7 +149,7 @@ The zstd command line (`--patch-from`) and the Rust `zstd` crate are tested agai
 ## Link-state database and route computation (`src/lsdb.rs`, HAM-0024 sections 6, 7 and 9)
 
 - [@ANCHOR: hams_net_lsdb_route] A route is a prefix, the hub that announces it, the neighbour to send through and the path cost.
-- [@ANCHOR: hams_net_lsdb_member_key] A member certificate resolved by fingerprint is its key and `notBefore`.
+- [@ANCHOR: hams_net_lsdb_member_key] A member certificate resolved by fingerprint is its key, `notBefore` and callsign.
 - [@ANCHOR: hams_net_lsdb] The database holds hub files, the hub list, both kinds of grant list and the deprecation list.
 - [@ANCHOR: hams_net_lsdb_set_hub_list] A new hub list drops the files of hubs no longer listed.
 - [@ANCHOR: hams_net_lsdb_set_grants] The grant lists are replaced as a whole.
@@ -158,7 +158,7 @@ The zstd command line (`--patch-from`) and the Rust `zstd` crate are tested agai
 - [@ANCHOR: hams_net_lsdb_remove_file] A hub whose file aged out of the flood node is forgotten.
 - [@ANCHOR: hams_net_lsdb_usable] Only hubs in the hub list, not deprecated, with a file held, take part.
 - [@ANCHOR: hams_net_lsdb_paths] Dijkstra over links both ends list; an edge costs what its tail lists, the cheaper of rf and tunnel; ties go to the lower callsign.
-- [@ANCHOR: hams_net_lsdb_attachments] A member /60 counts when a grant covers it and it is not deprecated; among several hubs the highest signed `(notBefore, gen)` wins, equal or unsigned claims lose, and a lone claim needs no statement.
+- [@ANCHOR: hams_net_lsdb_attachments] A member /60 counts when a grant covers it and it is not deprecated; among several hubs the highest signed `(notBefore, gen)` wins, equal or unsigned claims lose, and a lone claim needs no statement. A statement counts only when its certificate carries the callsign the grant list names for that /60.
 - [@ANCHOR: hams_net_lsdb_compute] Routes are the block of every reachable hub plus the entitled /60s in the interest set that a hub block with the same path does not already cover; no path, no route.
 - [@ANCHOR: hams_net_lsdb_installer] The kernel table, or a fake, sits behind a two-call trait.
 - [@ANCHOR: hams_net_lsdb_reconcile] New and changed routes are installed, stale ones removed, and a failed change is retried by the next call.
@@ -218,7 +218,7 @@ The zstd command line (`--patch-from`) and the Rust `zstd` crate are tested agai
 - [@ANCHOR: hams_net_certs_new] The store is built from PEM bundles; a CRL is kept only when the CA it names as issuer (a root or an intermediate on hand) signed it, and it revokes only certificates that issuer issued (issuer name plus serial).
 - [@ANCHOR: hams_net_certs_trusted] A certificate counts when it chains to a pinned root (never one from a message) through the rest of the message's chain and the intermediates on hand, ignoring dates (the envelope check dates it at `issued_at`), and neither it nor a certificate above it is revoked.
 - [@ANCHOR: hams_net_certs_signer] A `hams.com` channel is signed by a pinned issuer key named by its SPKI fingerprint; any other channel by the certificate the message presents in its chain (first cert, hashing to the fingerprint) when it is trusted and its callsign is the channel's namespace; a message with no chain has no signer.
-- [@ANCHOR: hams_net_certs_member_key] A member certificate named by its hex fingerprint gives its key and `notBefore` when a message chain presented it earlier (kept in memory) and it is still trusted.
+- [@ANCHOR: hams_net_certs_member_key] A member certificate named by its hex fingerprint gives its key, `notBefore` and callsign when a message chain presented it earlier (kept in memory) and it is still trusted.
 - [@ANCHOR: hams_net_certs_inherit] A reloaded store takes over the signer certificates the old one has seen.
 
 ## The node binary (`src/linkconf.rs`, `src/bin/hams_node_linkstate.rs`)

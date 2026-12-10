@@ -26,8 +26,8 @@ pub struct Route {
 }
 
 // [@ANCHOR: hams_net_lsdb_member_key]
-/// A member certificate as the caller resolved it from a fingerprint: its key and its `notBefore`.
-pub type MemberKey = (VerifyingKey, u64);
+/// A member certificate as the caller resolved it from a fingerprint: its key, its `notBefore` and the callsign in its Subject.
+pub type MemberKey = (VerifyingKey, u64, String);
 
 // [@ANCHOR: hams_net_lsdb]
 /// What a router knows: hub files by callsign, the hub list, the grant lists and the deprecation list.
@@ -144,7 +144,9 @@ impl Lsdb {
                     continue;
                 }
                 let claim = a.statement.as_ref().and_then(|(gen, sig, fp)| {
-                    let (key, not_before) = keys(fp)?;
+                    let (key, not_before, call) = keys(fp)?;
+                    // the statement is the grantee's: the certificate's callsign is the one the grant list names for this /60
+                    (self.grants.owners.get(&a.member) == Some(&call)).then_some(())?;
                     crate::routing::statement_ok(&key, &a.member, hub, *gen, sig).then(|| Claim {
                         hub: hub.to_string(),
                         not_before,

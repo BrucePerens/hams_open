@@ -8,8 +8,8 @@ use crate::flood::{
 };
 use crate::lsdb::{reconcile, Installer, Lsdb, MemberKey, Route};
 use crate::routing::{
-    canonical, grant_prefixes, parse_grant_list, parse_hub_list, Attach, Grants, HubList, LinkKind,
-    Prefix, RoutingFile,
+    canonical, grant_owners, grant_prefixes, parse_grant_list, parse_hub_list, Attach, Grants,
+    HubList, LinkKind, Prefix, RoutingFile,
 };
 use crate::{ChannelId, Message, Signer};
 use std::collections::{BTreeMap, BTreeSet, HashMap};
@@ -24,6 +24,9 @@ pub struct Router<I: Installer> {
     installed: BTreeMap<Prefix, Route>,
     interest: BTreeSet<Prefix>,
     grants: Grants,
+    /// Who each /60 of the hams.com grant list and of each hub's list went to; merged into `grants.owners` (hams.com's list wins).
+    com_owners: BTreeMap<Prefix, String>,
+    hub_owners: BTreeMap<String, BTreeMap<Prefix, String>>,
     /// The `seq` of each channel as last loaded into the database, so a file is parsed once.
     loaded: HashMap<ChannelId, u64>,
     errors: Vec<String>,
@@ -41,6 +44,8 @@ impl<I: Installer> Router<I> {
             installed: BTreeMap::new(),
             interest: BTreeSet::new(),
             grants: Grants::default(),
+            com_owners: BTreeMap::new(),
+            hub_owners: BTreeMap::new(),
             loaded: HashMap::new(),
             errors: Vec::new(),
         };
@@ -54,6 +59,7 @@ impl<I: Installer> Router<I> {
         let calls: Vec<&str> = list.hubs.iter().map(|(c, _)| c.as_str()).collect();
         self.node.set_hubs(&calls);
         self.grants.hub.retain(|h, _| calls.contains(&h.as_str()));
+        self.hub_owners.retain(|h, _| calls.contains(&h.as_str()));
         self.loaded.retain(|c, _| {
             calls
                 .iter()
@@ -158,7 +164,10 @@ impl<I: Installer> Router<I> {
         }
         if let Some(b) = self.changed(&member_grants_channel()) {
             match parse_grant_list(&b) {
-                Ok(g) => self.grants.hams_com = grant_prefixes(&g),
+                Ok(g) => {
+                    self.grants.hams_com = grant_prefixes(&g);
+                    self.com_owners = grant_owners(&g).collect();
+                }
                 Err(e) => self
                     .errors
                     .push(format!("member grants: line {}: {}", e.line, e.reason)),
@@ -170,6 +179,8 @@ impl<I: Installer> Router<I> {
                 match parse_grant_list(&b) {
                     Ok(g) => {
                         self.grants.hub.insert(h.clone(), grant_prefixes(&g));
+                        self.hub_owners
+                            .insert(h.clone(), grant_owners(&g).collect());
                     }
                     Err(e) => self
                         .errors
@@ -188,6 +199,13 @@ impl<I: Installer> Router<I> {
                 }
             }
         }
+        self.grants.owners = self
+            .hub_owners
+            .values()
+            .flatten()
+            .chain(&self.com_owners)
+            .map(|(p, c)| (*p, c.clone()))
+            .collect();
         self.db.set_grants(self.grants.clone());
         let wanted = self.db.compute(&self.me, &self.interest, keys);
         let errs = reconcile(&mut self.installed, &wanted, &mut self.inst);
