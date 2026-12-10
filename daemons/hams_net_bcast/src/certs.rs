@@ -7,7 +7,7 @@
 
 use crate::lsdb::MemberKey;
 use crate::{sha256, Message, Signer};
-use openssl::asn1::{Asn1Object, Asn1ObjectRef, Asn1Time, Asn1TimeRef};
+use openssl::asn1::{Asn1Object, Asn1Time, Asn1TimeRef};
 use openssl::bn::BigNumContext;
 use openssl::ec::PointConversionForm;
 use openssl::nid::Nid;
@@ -40,15 +40,6 @@ pub struct CertStore {
     seen: RefCell<HashMap<[u8; 32], Vec<u8>>>,
 }
 
-/// Whether a Subject attribute type is [`CALLSIGN_OID`]. Once anything in the process registers the OID with a name (`Nid::create`, an
-/// OpenSSL config `oid_section`), `to_string` gives the name and not the dotted form, so the registered nid is compared first.
-pub(crate) fn is_callsign_oid(o: &Asn1ObjectRef) -> bool {
-    match Asn1Object::from_str(CALLSIGN_OID) {
-        Ok(want) if want.nid() != Nid::UNDEF => o.nid() == want.nid(),
-        _ => o.to_string() == CALLSIGN_OID,
-    }
-}
-
 // [@ANCHOR: hams_net_certs_unix]
 /// Unix seconds of an ASN.1 time (0 before 1970).
 fn unix(t: &Asn1TimeRef) -> Option<u64> {
@@ -69,12 +60,17 @@ fn sec1(c: &X509) -> Option<Vec<u8>> {
 }
 
 // [@ANCHOR: hams_net_certs_callsign]
-/// The callsign in the Subject, upper case; `None` when there is not exactly one.
-fn callsign(c: &X509) -> Option<String> {
+/// The callsign in the Subject, upper case; `None` when there is not exactly one. Once anything in the process registers the OID by
+/// name (`Nid::create`, an OpenSSL config `oid_section`), `to_string` gives the name, not the dotted form: the registered nid is compared.
+pub(crate) fn callsign(c: &X509) -> Option<String> {
+    let want = Asn1Object::from_str(CALLSIGN_OID).ok();
     let mut v = c
         .subject_name()
         .entries()
-        .filter(|e| is_callsign_oid(e.object()))
+        .filter(|e| match &want {
+            Some(w) if w.nid() != Nid::UNDEF => e.object().nid() == w.nid(),
+            _ => e.object().to_string() == CALLSIGN_OID,
+        })
         .map(|e| String::from_utf8_lossy(e.data().as_slice()).to_ascii_uppercase());
     let one = v.next()?;
     v.next().is_none().then_some(one)

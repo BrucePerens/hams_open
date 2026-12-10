@@ -171,15 +171,8 @@ pub fn read_hub_issued(
 ) -> Result<HubIssued, String> {
     let e = |x: openssl::error::ErrorStack| x.to_string();
     let one = |c: &X509| -> Result<String, String> {
-        let mut v = c
-            .subject_name()
-            .entries()
-            .filter(|n| crate::certs::is_callsign_oid(n.object()))
-            .map(|n| String::from_utf8_lossy(n.data().as_slice()).to_ascii_uppercase());
-        match (v.next(), v.next()) {
-            (Some(c), None) => Ok(c),
-            _ => Err("the certificate has not exactly one callsign".into()),
-        }
+        crate::certs::callsign(c)
+            .ok_or_else(|| "the certificate has not exactly one callsign".to_string())
     };
     let time = |t: &openssl::asn1::Asn1TimeRef| -> Result<u64, String> {
         let epoch = Asn1Time::from_unix(0).map_err(e)?;
