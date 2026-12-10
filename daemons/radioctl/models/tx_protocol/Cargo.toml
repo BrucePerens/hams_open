@@ -15,3 +15,10 @@ publish = false
 [dependencies]
 stateright = "0.31"
 loom = "0.7"
+
+# The exhaustive checks take about 2 minutes optimised and tens of minutes unoptimised, so a plain `cargo test` (the gate's
+# check_cargo_test, an agent's ready_pr.py) looked hung for an hour on a loaded box. Tests are always built optimised.
+[profile.test]
+opt-level = 3
+[profile.dev]
+opt-level = 3
