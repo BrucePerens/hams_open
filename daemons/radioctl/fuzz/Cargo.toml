@@ -85,3 +85,24 @@ path = "fuzz_targets/all_engines_ops.rs"
 test = false
 doc = false
 bench = false
+
+[[bin]]
+name = "civ_frames"
+path = "fuzz_targets/civ_frames.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "kenwood_tokens"
+path = "fuzz_targets/kenwood_tokens.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "legacy_pcr_bytes"
+path = "fuzz_targets/legacy_pcr_bytes.rs"
+test = false
+doc = false
+bench = false
