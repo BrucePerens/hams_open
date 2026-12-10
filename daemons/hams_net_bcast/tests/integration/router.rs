@@ -324,3 +324,33 @@ fn routing_files_age_out_after_three_days_but_the_lists_stay() {
     );
     assert!(n.r[0].node().file(&member_grants_channel()).is_some());
 }
+
+// Tests [@ANCHOR: hams_net_router_set_neighbour_down]
+// Tests [@ANCHOR: hams_net_lsdb_set_neighbour_down]
+#[test]
+fn a_dead_neighbour_loses_its_routes_at_once_and_an_alternate_path_takes_over() {
+    let mut n = Net::new();
+    for (i, f) in [A_FILE, B_FILE, C_FILE].iter().enumerate() {
+        n.publish(i, msg(HUBS[i], "hamlink-route", 1, None, f));
+    }
+    assert_eq!(n.table(0)["2001:db8:200::/56"], "BBB1");
+    assert_eq!(n.table(0)["2001:db8:300::/56"], "BBB1");
+    // A sees B die: no file is republished, A's own adjacency decides. C stays reachable by the tunnel, B only through C.
+    n.r[0].set_neighbour_down("BBB1", true);
+    n.r[0].tick(&no_keys, 1001);
+    let t = n.table(0);
+    assert_eq!(t["2001:db8:300::/56"], "CCC1");
+    assert_eq!(
+        t["2001:db8:200::/56"], "CCC1",
+        "B is still reachable through C"
+    );
+    // B is also gone from C's side: nothing is left through B
+    n.r[0].set_neighbour_down("CCC1", true);
+    n.r[0].tick(&no_keys, 1002);
+    assert!(n.table(0).is_empty(), "no neighbour up, no route");
+    // heard again
+    n.r[0].set_neighbour_down("BBB1", false);
+    n.r[0].set_neighbour_down("CCC1", false);
+    n.r[0].tick(&no_keys, 1003);
+    assert_eq!(n.table(0)["2001:db8:300::/56"], "BBB1");
+}

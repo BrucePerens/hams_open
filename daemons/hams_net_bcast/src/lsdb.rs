@@ -38,6 +38,8 @@ pub struct Lsdb {
     deprecated: BTreeSet<Prefix>,
     deprecated_hubs: BTreeSet<String>,
     files: BTreeMap<String, RoutingFile>,
+    /// Neighbours of the local router whose adjacency is down: no path starts over them.
+    down: BTreeSet<String>,
 }
 
 impl Lsdb {
@@ -81,6 +83,16 @@ impl Lsdb {
         self.files.remove(hub);
     }
 
+    // [@ANCHOR: hams_net_lsdb_set_neighbour_down]
+    /// Mark the local router's adjacency to `call` down or up (HAM-0024 section 6); a down one is skipped by the next path run.
+    pub fn set_neighbour_down(&mut self, call: &str, down: bool) {
+        if down {
+            self.down.insert(call.to_string());
+        } else {
+            self.down.remove(call);
+        }
+    }
+
     // [@ANCHOR: hams_net_lsdb_usable]
     /// Hubs whose file counts: in the hub list, not deprecated, with a file held.
     fn usable(&self) -> BTreeMap<&str, &RoutingFile> {
@@ -115,7 +127,10 @@ impl Lsdb {
             }
             for (n, c) in edges {
                 let Some(b) = hubs.get(n) else { continue };
-                if best.contains_key(n) || !two_way(&hub, a, n, b) {
+                if best.contains_key(n)
+                    || !two_way(&hub, a, n, b)
+                    || (hub == me && self.down.contains(n))
+                {
                     continue;
                 }
                 let via = if first.is_empty() { n } else { &first };
