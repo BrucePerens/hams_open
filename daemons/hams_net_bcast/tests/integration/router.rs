@@ -326,6 +326,7 @@ fn routing_files_age_out_after_three_days_but_the_lists_stay() {
 }
 
 // Tests [@ANCHOR: hams_net_router_set_neighbour_down]
+// Tests [@ANCHOR: hams_net_lsdb_set_neighbour_down]
 #[test]
 fn a_dead_neighbour_loses_its_routes_at_once_and_an_alternate_path_takes_over() {
     let mut n = Net::new();
