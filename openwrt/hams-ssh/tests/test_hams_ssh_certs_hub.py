@@ -80,11 +80,13 @@ class HubIssued(unittest.TestCase):
         self.assertEqual(self.peer(self.chain(self.router, self.hub), revoked=self.root / "absent").returncode, 0)
 
     def test_expired_by_the_clock_and_judged_by_the_hubs_time_when_given(self):
-        old, _ = self.ca.issue_under("old", self.hub, self.hub_key, "KJ6NEW", "K6BP", 0x0AC0, start=NOW - 120 * DAY, end=NOW - 30 * DAY)
-        self.assertNotEqual(self.peer(self.chain(old, self.hub)).returncode, 0)
+        # the hub certificate is judged at the hub's time too, so it is valid then
+        hub, hub_key = self.ca.issue("oldhub", callsign="K6BP", policy=ca_mod.POLICY_HUB, hub="K6BP", start=NOW - 200 * DAY, end=NOW + 30 * DAY)
+        old, _ = self.ca.issue_under("old", hub, hub_key, "KJ6NEW", "K6BP", 0x0AC0, start=NOW - 120 * DAY, end=NOW - 30 * DAY)
+        self.assertNotEqual(self.peer(self.chain(old, hub)).returncode, 0)
         # a node whose clock is wrong takes the hub's time from its messages
         in_window = int((NOW - 60 * DAY).timestamp())
-        self.assertEqual(self.peer(self.chain(old, self.hub), hub_time=in_window).returncode, 0)
+        self.assertEqual(self.peer(self.chain(old, hub), hub_time=in_window).returncode, 0)
         self.assertNotEqual(self.peer(self.chain(self.router, self.hub), hub_time=in_window).returncode, 0, "not yet valid at that time")
 
     def test_the_hub_certificate_must_be_allowed_to_issue_and_must_not_be_revoked(self):
@@ -102,6 +104,28 @@ class HubIssued(unittest.TestCase):
     def test_a_certificate_without_the_hub_extension_is_checked_as_before(self):
         cert, _ = self.ca.issue("plain", callsign="KJ6NEW")
         self.assertEqual(self.peer(cert.read_text(), attached=None).returncode, 0)
+
+    def test_bughunt_a_clockless_node_judges_the_hub_certificate_at_the_hubs_time_too(self):
+        # the hub's time is in the future of this node's (wrong) clock: both certificates are valid then, so the peer is accepted
+        start, end = NOW + 10 * DAY, NOW + 100 * DAY
+        hub, hub_key = self.ca.issue("futurehub", callsign="K6BP", policy=ca_mod.POLICY_HUB, hub="K6BP", start=start, end=end)
+        router, _ = self.ca.issue_under("futurer", hub, hub_key, "KJ6NEW", "K6BP", 0x0AC9, start=start, end=end)
+        at = int((NOW + 20 * DAY).timestamp())
+        result = self.peer(self.chain(router, hub), hub_time=at)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        # and an expired hub certificate is refused at the hub's time even when this node's clock still has it valid
+        hub2, hub2_key = self.ca.issue("shorthub", callsign="K6BP", policy=ca_mod.POLICY_HUB, hub="K6BP", days=5)
+        router2, _ = self.ca.issue_under("shortr", hub2, hub2_key, "KJ6NEW", "K6BP", 0x0ACA)
+        late = int((NOW + 30 * DAY).timestamp())
+        self.assertNotEqual(self.peer(self.chain(router2, hub2), hub_time=late).returncode, 0)
+
+    def test_bughunt_hostile_hub_callsign_runs_nothing(self):
+        evil = "K6BP;`touch PWN`;touch PWN2"
+        hub, hub_key = self.ca.issue("evilhub", callsign="K6BP", policy=ca_mod.POLICY_HUB, hub=evil)
+        router, _ = self.ca.issue_under("evilr", hub, hub_key, "KJ6NEW", evil, 0x0ACB)
+        result = self.peer(self.chain(router, hub), attached=evil)
+        self.assertFalse((pathlib.Path.cwd() / "PWN").exists() or (self.root / "PWN").exists() or (self.root / "PWN2").exists())
+        self.assertNotIn("PWN", result.stdout)
 
 
 if __name__ == "__main__":

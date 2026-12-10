@@ -79,9 +79,9 @@ valid_callsign() {
 	return 1
 }
 
-# chain_ok CERT PURPOSE: the chain verifies to the roots with that purpose and the certificate is on no CRL held.
+# chain_ok CERT PURPOSE [UNIX_TIME]: the chain verifies (at UNIX_TIME when given, else by the clock) to the roots with that purpose and the certificate is on no CRL held.
 chain_ok() {
-	openssl verify -purpose "$2" -CAfile "$anchors" ${inter:+-untrusted "$inter"} "$1" >/dev/null 2>&1 || { refuse "$1" "chain, dates or key usage do not verify"; return 1; }
+	openssl verify -purpose "$2" -CAfile "$anchors" ${inter:+-untrusted "$inter"} ${3:+-attime "$3"} "$1" >/dev/null 2>&1 || { refuse "$1" "chain, dates or key usage do not verify"; return 1; }
 	# HAM-0007 rule 15: no CRL held for the issuer (openssl error 3, "unable to get certificate CRL") is not revoked; any other CRL failure refuses.
 	[ -z "$crl" ] || out=$(openssl verify -purpose "$2" -CAfile "$anchors" ${inter:+-untrusted "$inter"} -crl_check -CRLfile "$crl" -no_check_time "$1" 2>&1) || {
 		case $out in *"unable to get certificate CRL"*) ;; *) refuse "$1" "revoked, or its CRL does not verify"; return 1 ;; esac
@@ -113,7 +113,9 @@ hub_issued() {
 	[ -s "$hc" ] || { refuse "$r" "no hub certificate presented"; return 1; }
 	[ "$(hub_callsign "$hc")" = "$h" ] || { refuse "$r" "the hub certificate does not name hub $h"; return 1; }
 	openssl x509 -in "$hc" -noout -ext certificatePolicies 2>/dev/null | grep -qF "$HUB_POLICY" || { refuse "$r" "the hub certificate may not issue router certificates"; return 1; }
-	chain_ok "$hc" any || return 1
+	now=${HAMS_SSH_HUB_TIME:-$(date +%s)}
+	# the hub certificate is judged at the same time as the router certificate: a node with no clock takes the hub's time
+	chain_ok "$hc" any "${HAMS_SSH_HUB_TIME:-}" || return 1
 	# the router certificate is signed by the hub certificate's key (the hub certificate is not a CA certificate, so openssl verify cannot be used)
 	openssl asn1parse -in "$r" | sed -n 's/^ *\([0-9]*\):d=1 .*/\1/p' > "$tmp/offs"
 	tbs=$(sed -n 1p "$tmp/offs") sigoff=$(sed -n 3p "$tmp/offs")
@@ -123,7 +125,6 @@ hub_issued() {
 	openssl x509 -in "$r" -noout -text | grep -q 'ecdsa-with-SHA384' && md=sha384
 	openssl x509 -in "$hc" -noout -pubkey > "$tmp/hub.pub"
 	openssl dgst -"$md" -verify "$tmp/hub.pub" -signature "$tmp/sig.bin" "$tmp/tbs.der" >/dev/null 2>&1 || { refuse "$r" "not signed by the hub certificate's key"; return 1; }
-	now=${HAMS_SSH_HUB_TIME:-$(date +%s)}
 	[ "$(epoch "$r" startdate)" -le "$now" ] && [ "$now" -le "$(epoch "$r" enddate)" ] || { refuse "$r" "outside its dates"; return 1; }
 	serial=$(openssl x509 -in "$r" -noout -serial | sed 's/^serial=//' | tr 'A-F' 'a-f')
 	if [ -s "$hubrev" ] && grep -qx "revoked $serial" "$hubrev"; then refuse "$r" "revoked by hub $h"; return 1; fi
