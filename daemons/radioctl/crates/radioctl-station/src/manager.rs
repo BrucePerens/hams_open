@@ -727,8 +727,18 @@ impl RadioManager {
     // [@ANCHOR: radioctl_station_manager_set_cat_on]
     /// Records what a CAT command left the radio as.
     fn set_cat_on(&self, radio: &DeviceId, on: bool) {
+        let now = self.now();
         if let Some(e) = lock(&self.inner).get_mut(radio) {
             e.cat_on = Some(on);
+            // a radio just told off may still answer for a moment: the first hand-on probe is one period away
+            e.cat_probe_at = now + CAT_PROBE_EVERY;
+        }
+    }
+
+    /// No hand-on probe until [`Self::set_cat_on`]: the station is waking the radio itself.
+    fn hold_probe(&self, radio: &DeviceId) {
+        if let Some(e) = lock(&self.inner).get_mut(radio) {
+            e.cat_probe_at = Duration::MAX;
         }
     }
 
@@ -739,9 +749,12 @@ impl RadioManager {
         self.step_state(radio, |l, now| l.power_on_commanded(now));
         let started = match (source, self.cat(radio)) {
             (PowerSource::AlwaysOn, Some(cat)) => {
+                self.hold_probe(radio);
                 let started = self.station.power_on_cat(radio, cat).await;
                 if started.is_ok() {
                     self.set_cat_on(radio, true);
+                } else if let Some(false) = lock(&self.inner).get(radio).and_then(|e| e.cat_on) {
+                    self.set_cat_on(radio, false);
                 }
                 started
             }

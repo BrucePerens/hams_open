@@ -116,6 +116,10 @@ impl World {
 }
 
 fn world(name: &str) -> World {
+    world_with(name, |l| l)
+}
+
+fn world_with(name: &str, wrap: impl FnOnce(Arc<ActorLinks>) -> Arc<dyn RadioLink>) -> World {
     // temp-dir-helper: `World` removes the file in its Drop, also while a failing test unwinds
     let path = std::env::temp_dir().join(format!("rs-cat-{name}-{}.json", std::process::id()));
     let _ = std::fs::remove_file(&path);
@@ -136,7 +140,7 @@ fn world(name: &str) -> World {
     );
     let mgr = Arc::new(RadioManager::new(
         station,
-        for_station as Arc<dyn RadioLink>,
+        wrap(for_station),
         RecordStore::new(&path),
         Arc::new(|| 1_000),
         LifecycleTimes {
@@ -265,4 +269,119 @@ async fn a_radio_switched_on_by_hand_after_a_cat_off_is_ready_again() {
         w.mgr.state(&id) == Some(RadioState::Ready)
     })
     .await;
+}
+
+/// Wraps the real links and records when the manager asks the radio whether it answers and when the CAT on/off run.
+struct Spy {
+    inner: Arc<ActorLinks>,
+    log: Mutex<Vec<(&'static str, std::time::Instant)>>,
+    wake: Duration,
+}
+
+impl Spy {
+    fn note(&self, what: &'static str) {
+        self.log
+            .lock()
+            .unwrap()
+            .push((what, std::time::Instant::now()));
+    }
+    fn at(&self, what: &str, nth: usize) -> Option<std::time::Instant> {
+        self.log
+            .lock()
+            .unwrap()
+            .iter()
+            .filter(|(w, _)| *w == what)
+            .nth(nth)
+            .map(|(_, t)| *t)
+    }
+}
+
+impl RadioLink for Spy {
+    fn cat_power(&self) -> Option<&dyn radioctl_station::station::CatPower> {
+        Some(self)
+    }
+    fn link_up(&self, radio: &DeviceId) -> BoxFuture<'_, bool> {
+        self.inner.link_up(radio)
+    }
+    fn present(&self, radio: &DeviceId) -> BoxFuture<'_, Option<bool>> {
+        self.inner.present(radio)
+    }
+    fn connect(
+        &self,
+        radio: &DeviceId,
+    ) -> BoxFuture<'_, Result<Option<radioctl_station::record::KnownState>, StationError>> {
+        self.inner.connect(radio)
+    }
+}
+
+impl radioctl_station::station::CatPower for Spy {
+    fn can_set_power(&self, device: &DeviceId) -> bool {
+        radioctl_station::station::CatPower::can_set_power(&*self.inner, device)
+    }
+    fn set_power(&self, device: &DeviceId, on: bool) -> BoxFuture<'_, Result<(), StationError>> {
+        let device = device.clone();
+        Box::pin(async move {
+            self.note(if on { "on_start" } else { "off_start" });
+            if on {
+                sleep(self.wake).await;
+            }
+            let r = radioctl_station::station::CatPower::set_power(&*self.inner, &device, on).await;
+            self.note(if on { "on_end" } else { "off_end" });
+            r
+        })
+    }
+    fn answers(&self, device: &DeviceId) -> BoxFuture<'_, bool> {
+        self.note("answers");
+        radioctl_station::station::CatPower::answers(&*self.inner, device)
+    }
+}
+
+// Tests [@ANCHOR: radioctl_station_manager_probe_cat_off]
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn the_hand_on_probe_waits_after_the_off_and_is_silent_while_the_station_wakes_the_radio() {
+    let spy_cell: Arc<Mutex<Option<Arc<Spy>>>> = Arc::new(Mutex::new(None));
+    let cell = spy_cell.clone();
+    let w = world_with("probe-race", move |l| {
+        let spy = Arc::new(Spy {
+            inner: l,
+            log: Mutex::new(Vec::new()),
+            wake: Duration::from_millis(3_500),
+        });
+        *cell.lock().unwrap() = Some(spy.clone());
+        spy
+    });
+    let spy = spy_cell.lock().unwrap().clone().unwrap();
+    let id = dev("ts590");
+    w.links.connect(&id).await.expect("connect");
+    until("up", || w.mgr.state(&id) == Some(RadioState::Ready)).await;
+    w.mgr.press(&id, Button::Off).await.expect("off");
+    sleep(Duration::from_millis(1_000)).await;
+    // a radio that has just been told off may still answer for a moment: no probe in the first 2 s
+    let off_end = spy.at("off_end", 0).expect("off ran");
+    if let Some(p) = spy.at("answers", 0) {
+        assert!(
+            p.duration_since(off_end) >= Duration::from_millis(1_900),
+            "probed {:?} after the off",
+            p.duration_since(off_end)
+        );
+    }
+    // while the wake runs (3.5 s here) nothing asks the radio anything
+    let mgr = w.mgr.clone();
+    let id2 = id.clone();
+    let on = tokio::spawn(async move { mgr.press(&id2, Button::On).await });
+    until("wake started", || spy.at("on_start", 0).is_some()).await;
+    let start = spy.at("on_start", 0).unwrap();
+    on.await.unwrap().expect("on");
+    let end = spy.at("on_end", 0).expect("wake ended");
+    let during = spy
+        .log
+        .lock()
+        .unwrap()
+        .iter()
+        .filter(|(w, t)| *w == "answers" && *t > start && *t < end)
+        .count();
+    assert_eq!(
+        during, 0,
+        "the probe asked the radio during the wake sequence"
+    );
 }
