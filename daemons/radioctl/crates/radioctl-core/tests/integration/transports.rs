@@ -39,7 +39,21 @@ fn kx3() -> RigDescription {
 }
 
 /// A pty pair: the master plays the radio side, the slave path is what a rig would be on.
+///
+/// A copy of the master is kept open until the process ends, so the kernel never hands this pty
+/// number to another test while this test's supervisor thread may still hold the old slave
+/// (that gave "Device or resource busy" on the next test's open). A test that must hang the
+/// port up uses `pty_unpluggable`.
 fn pty() -> (TTYPort, PathBuf) {
+    static PARKED: std::sync::Mutex<Vec<TTYPort>> = std::sync::Mutex::new(Vec::new());
+    let (master, path) = pty_unpluggable();
+    let copy = master.try_clone_native().expect("clone master");
+    PARKED.lock().expect("parked").push(copy);
+    (master, path)
+}
+
+/// Like `pty`, but dropping the master really closes it: the slave hangs up.
+fn pty_unpluggable() -> (TTYPort, PathBuf) {
     let (master, slave) = TTYPort::pair().expect("pty pair");
     let path = PathBuf::from(slave.name().expect("slave name"));
     drop(slave);
@@ -181,13 +195,16 @@ async fn a_vanished_port_is_reopened_with_backoff_and_bytes_in_between_are_dropp
         let _ = std::fs::remove_file(&link_path);
         std::os::unix::fs::symlink(target, &link_path).expect("symlink");
     };
-    let (first_master, first_path) = pty();
+    let (first_master, first_path) = pty_unpluggable();
     relink(&first_path);
     let mut link = open_serial(&Handle::current(), fast_config(&link_path))
         .await
         .expect("open");
     let mut watch = link.watch();
-    // Unplug: the master goes away, the slave hangs up, the supervisor starts retrying.
+    // Unplug: the node disappears and the master goes away, the slave hangs up, the supervisor
+    // starts retrying. The symlink goes first: a retry must never reach the old pty number, which
+    // the kernel hands to another test's pty as soon as the master is closed.
+    let _ = std::fs::remove_file(&link_path);
     drop(first_master);
     timeout(Duration::from_secs(3), async {
         loop {
@@ -255,14 +272,15 @@ async fn a_replug_at_another_device_path_is_not_found_by_a_path_target_until_the
     std::fs::create_dir_all(&dir).expect("dir");
     let link_path = dir.join("ttyUSB0");
     let renumbered = dir.join("ttyUSB1");
-    let (first_master, first_path) = pty();
+    let (first_master, first_path) = pty_unpluggable();
     std::os::unix::fs::symlink(&first_path, &link_path).expect("symlink");
     let link = open_serial(&Handle::current(), fast_config(&link_path))
         .await
         .expect("open");
     let mut watch = link.watch();
-    drop(first_master);
+    // Remove the node before the master goes: the old pty number is reused by other tests.
     std::fs::remove_file(&link_path).expect("unplug");
+    drop(first_master);
     let (mut second_master, second_path) = pty();
     std::os::unix::fs::symlink(&second_path, &renumbered).expect("symlink");
     timeout(Duration::from_secs(3), async {
