@@ -203,8 +203,11 @@ async fn a_radio_with_no_power_channel_is_switched_over_cat_through_the_same_int
     let report = w.mgr.press(&id, Button::Off).await.expect("off");
     assert_eq!(report.powered_off, vec![id.clone()]);
     assert_eq!(report.state, RadioState::Off);
-    assert!(!control.state().powered);
-    assert!(!control.state().ptt);
+    // The press returns when the command is sent; the virtual rig applies it on its own thread (seen failing 6 in 24 under load).
+    until("the rig has powered off and dropped PTT", || {
+        !control.state().powered && !control.state().ptt
+    })
+    .await;
     // The link stays up (the serial port is still there) but the radio is Off: the commanded state
     // is the evidence, so the monitor does not flip it back to Ready.
     sleep(Duration::from_millis(400)).await;
