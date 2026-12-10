@@ -22,6 +22,19 @@ const CACHE_URL_REGEX = /^(\/web\/assets\/|\/[a-zA-Z0-9_-]+\/static\/)/;
 // origin is touched.
 const STATIC_CDN_ORIGIN = 'https://static.hams.com';
 
+// The operating console lives at https://static.hams.com/console/ (hams.com design CONSOLE_ON_STATIC.md). A navigation to hams.com's old
+// /console, /console/ (or a localized /ja/console) is answered here as a redirect, with no network, so an old bookmark or installed app
+// still opens it while the internet is down; the query is kept and the browser carries the #fragment.
+const CONSOLE_URL = STATIC_CDN_ORIGIN + '/console/';
+const CONSOLE_PATH_REGEX = /^(\/[a-z]{2}(_[A-Za-z]{2,4})?)?\/console(\/.*)?$/;
+// [@ANCHOR: caching:js_sw_console_redirect_url]
+function consoleRedirectUrl(url) {
+    if (url.origin !== self.location.origin || !CONSOLE_PATH_REGEX.test(url.pathname)) return null;
+    // /console/sw.js is the retirement stub of the old console worker (a real file, never a redirect: an update check refuses one).
+    if (url.pathname === '/console/sw.js') return null;
+    return CONSOLE_URL + url.search;
+}
+
 // Dynamically calculated by the Python backend to prevent quota exhaustion
 const MAX_FILE_SIZE_BYTES = __MAX_FILE_SIZE_BYTES__;
 const MAX_STORAGE_BYTES = __MAX_STORAGE_BYTES__;
@@ -134,7 +147,8 @@ function offlineFallbackResponse() {
     return new Response(
         '<!doctype html><html><head><meta charset="utf-8"><title>Offline</title></head>' +
         '<body><h1>You are offline</h1><p>This page is not available right now. ' +
-        'Reconnect to the network and reload.</p></body></html>',
+        'Reconnect to the network and reload.</p>' +
+        '<p><a id="caching_offline_console_link" href="' + CONSOLE_URL + '">Open the operating console</a></p></body></html>',
         { status: 503, headers: { 'Content-Type': 'text/html' } }
     );
 }
@@ -207,6 +221,15 @@ self.addEventListener('fetch', (event) => {
 
     // Explicitly bypass documentation images
     if (url.pathname.includes('/static/description/images/')) return;
+
+    // The old console address goes to the console's new home with no network.
+    if (request.mode === 'navigate') {
+        const consoleUrl = consoleRedirectUrl(url);
+        if (consoleUrl) {
+            event.respondWith(Response.redirect(consoleUrl, 301));
+            return;
+        }
+    }
 
     // Network-first for navigations with offline fallback
     if (request.mode === 'navigate') {

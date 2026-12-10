@@ -219,6 +219,38 @@ const tests = {
         const lookalike = await run("https://static.hams.com.evil.example/web_x/static/src/a.js", "cors");
         assert.strictEqual(lookalike.intercepted, false);
     },
+
+    // [@ANCHOR: caching:js_sw_harness_console_redirect]
+    async console_redirect() {
+        const run = (url, mode = "navigate") => {
+            const { listeners } = load({ caches: { match: async () => undefined, open: async () => ({}) }, fetch: async () => { throw new Error("no network"); }, navigator: {} });
+            let answer;
+            listeners.fetch({ request: { url, method: "GET", mode, cache: "default" }, respondWith: (promise) => { answer = promise; } });
+            return answer;
+        };
+        for (const [from, to] of [
+            ["https://hams.com/console", "https://static.hams.com/console/"],
+            ["https://hams.com/console/", "https://static.hams.com/console/"],
+            ["https://hams.com/console/?x=1&y=2", "https://static.hams.com/console/?x=1&y=2"],
+            ["https://hams.com/ja/console", "https://static.hams.com/console/"],
+            ["https://hams.com/pt_BR/console/settings", "https://static.hams.com/console/"],
+        ]) {
+            const response = await run(from);
+            assert.strictEqual(response.status, 301, from);
+            assert.strictEqual(response.headers.get("location"), to, from);
+        }
+        // Not the console: the retirement stub, a lookalike path, another origin, and a subresource request.
+        assert.strictEqual(run("https://hams.com/console/sw.js", "no-cors") === undefined, true);
+        const stub = await run("https://hams.com/console/sw.js");
+        assert.notStrictEqual(stub && stub.status, 301);
+        for (const url of ["https://hams.com/consoles", "https://hams.com/x/console", "https://example.com/console/"]) {
+            const response = await run(url);
+            assert.notStrictEqual(response && response.status, 301, url);
+        }
+        // The built-in offline page links to the console too.
+        const page = await run("https://hams.com/anything");
+        assert.ok((await page.text()).includes('href="https://static.hams.com/console/"'));
+    },
 };
 
 const run = tests[process.argv[3]];

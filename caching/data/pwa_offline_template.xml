@@ -10,6 +10,7 @@
                     <i class="fa fa-wifi fa-5x text-muted mb-4" aria-hidden="true"/>
                     <h1>You are offline</h1>
                     <p class="lead">Please check your internet connection and try again.</p>
+                    <p><a id="caching_offline_console_link" class="btn btn-primary" href="https://static.hams.com/console/">Open the operating console</a></p>
                 </div>
             </div>
         </t>

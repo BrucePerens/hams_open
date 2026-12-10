@@ -87,6 +87,7 @@ This module is built with security as a primary concern, adhering strictly to th
 - **No Sudo Escalation**: All background operations run within the context of their assigned service accounts without ever requesting global administrative (`sudo`) privileges.
 
 ### Service worker details
+- **Console redirect** [@ANCHOR: caching:js_sw_console_redirect_url]: a navigation to hams.com's `/console`, `/console/` or a localized `/ja/console` is answered by the worker as a 301 to `https://static.hams.com/console/` (query kept) with no network, so an old bookmark or installed app opens the operating console while the internet is down. `/console/sw.js` (the retirement stub of the old console worker) is never redirected: a worker update check refuses a redirect. The offline pages link to the console.
 - **Offline fallback page** [@ANCHOR: caching_sw_offline_fallback_response]: when a page request fails and even the precached `/offline` page cannot be found (evicted, or its install-time precache failed), the worker answers with a small built-in "You are offline" page, status 503, instead of returning nothing, which the browser would show as a hard network error.
 - **Stale cache cleanup** [@ANCHOR: caching_sw_cache_cleanup_prefix_scoped]: on activation the worker deletes the caches left by older versions of itself, and only those: a cache is deleted only if its name starts with this worker's own prefix and is not the current cache's name, so caches that other scripts on the same origin created are never touched.
 

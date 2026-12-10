@@ -68,3 +68,7 @@ The four members of the `tests` table, each an async function with no arguments 
 ### Static CDN responses [@ANCHOR: caching:js_sw_harness_cache_static_cdn]
 
 The worker also caches status-200 `cors` responses from `https://static.hams.com`, under the same size and LRU rules as same-origin files. Opaque responses and other foreign origins are not cached.
+
+### Old console address [@ANCHOR: caching:js_sw_console_redirect_url] [@ANCHOR: caching:js_sw_harness_console_redirect]
+
+The operating console lives at `https://static.hams.com/console/`. `consoleRedirectUrl(url)` returns that address, with the query kept, for a same-origin `/console`, `/console/...` or localized `/ja/console` path, and null for anything else, including `/console/sw.js` (the retirement stub of the old console worker, which must stay a real file). A navigation to such a path is answered by the worker itself with a 301, so an old bookmark or installed app still reaches the console while the internet is down. The built-in offline page also links to the console. The `console_redirect` harness test checks the five redirects, that the stub, `/consoles`, `/x/console`, another origin and a subresource request are not redirected, and the console link in the offline page.
