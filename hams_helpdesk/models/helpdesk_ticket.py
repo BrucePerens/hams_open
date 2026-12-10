@@ -890,7 +890,7 @@ class HelpdeskTicket(models.Model):
                 #     rule_helpdesk_ticket_ai_triage_external_allowlist's domain
                 #     (['general', 'hams_local_relay']), exposing the assembled packet --
                 #     reported-user identity and recording playback URL -- to the external,
-                #     Gemini-backed triage account that group_ai_triage_external_service's own
+                #     Claude-backed triage account that group_ai_triage_external_service's own
                 #     comment says must never see this category.
                 "ticket_type",
                 # Same shape: archiving the ticket removes it from every default (active_test)

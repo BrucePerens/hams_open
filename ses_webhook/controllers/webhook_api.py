@@ -247,9 +247,10 @@ def _verify_sns_signature(payload):
         age = datetime.now(timezone.utc) - message_time
         if age > _MAX_SNS_REDELIVERY_AGE or -age > _MAX_SNS_MESSAGE_AGE:
             _logger.warning(
-                "SES Webhook: refusing a SNS message outside the %s freshness window "
-                "(Timestamp=%s, age=%s) -- likely a replayed or clock-skewed delivery.",
-                _MAX_SNS_MESSAGE_AGE, payload['Timestamp'], age,
+                "SES Webhook: refusing a SNS message outside the freshness window "
+                "(older than %s, or dated more than %s in the future; Timestamp=%s, age=%s) "
+                "-- likely a replayed or clock-skewed delivery.",
+                _MAX_SNS_REDELIVERY_AGE, _MAX_SNS_MESSAGE_AGE, payload['Timestamp'], age,
             )
             return False
 
