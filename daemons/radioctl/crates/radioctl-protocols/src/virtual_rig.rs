@@ -527,6 +527,13 @@ impl VirtualRig {
             PanelChange::Signal(level) => self.state.signal = level,
             PanelChange::Split(on) => self.state.split = on,
             PanelChange::RitOffset(hz) => self.state.rit_offset = hz,
+            PanelChange::Power(on) => {
+                self.state.powered = on;
+                if !on {
+                    self.state.ptt = false;
+                }
+                return Vec::new();
+            }
         }
         if matches!(self.wire, Wire::Elecraft { .. }) {
             return self.elecraft_panel(change);
@@ -582,6 +589,8 @@ pub enum PanelChange {
     Split(bool),
     /// The RIT/XIT offset was changed.
     RitOffset(i16),
+    /// The power switch was pressed by hand: the radio is on (or off, and then dark).
+    Power(bool),
 }
 
 fn unsolicited_civ(params: &CivParams, cmd: u8, data: &[u8]) -> Vec<u8> {
@@ -2324,7 +2333,7 @@ impl VirtualRig {
     /// `AI3` the specific `FA` or `MD` answer (or `IF` for split and offset changes).
     fn elecraft_panel(&self, change: PanelChange) -> Vec<u8> {
         let text = match (self.state.auto_info, change) {
-            (0, _) | (_, PanelChange::Ptt(_) | PanelChange::Signal(_)) => return Vec::new(),
+            (0, _) | (_, PanelChange::Ptt(_) | PanelChange::Signal(_) | PanelChange::Power(_)) => return Vec::new(),
             (1, _) | (_, PanelChange::Split(_) | PanelChange::RitOffset(_)) => self.elecraft_if(),
             (_, PanelChange::Frequency(hz)) => format!("FA{:011};", hz.0),
             (_, PanelChange::Mode(mode)) => match self.desc.mode_code(mode) {

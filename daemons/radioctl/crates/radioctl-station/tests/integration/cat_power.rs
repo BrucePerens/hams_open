@@ -247,3 +247,20 @@ async fn power_on_of_a_keyed_radio_sends_no_wake_and_off_unkeys_first() {
     w.links.set_power(&id, false).await.expect("off");
     until("the radio is off", || !control.state().powered).await;
 }
+
+// Tests [@ANCHOR: radioctl_station_manager_tick]
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_radio_switched_on_by_hand_after_a_cat_off_is_ready_again() {
+    let w = world("hand");
+    let id = dev("ts590");
+    w.links.connect(&id).await.expect("connect");
+    until("up", || w.mgr.state(&id) == Some(RadioState::Ready)).await;
+    w.mgr.press(&id, Button::Off).await.expect("off");
+    assert_eq!(w.mgr.state(&id), Some(RadioState::Off));
+    w.control("ts590")
+        .front_panel(radioctl_protocols::virtual_rig::PanelChange::Power(true));
+    until("the monitor sees it answering", || {
+        w.mgr.state(&id) == Some(RadioState::Ready)
+    })
+    .await;
+}

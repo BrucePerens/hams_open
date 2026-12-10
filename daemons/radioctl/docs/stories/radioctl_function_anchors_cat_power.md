@@ -160,3 +160,11 @@ Whether the radio has a running actor whose rig has the `power-control` capabili
 ### `fn set_power(&self, device: &DeviceId, on: bool) -> BoxFuture<'_, Result<(), StationError>>` [@ANCHOR: radioctl:radioctl_station_actorlink_set_power]
 
 Runs `Op::SetPowerState(on)` on the radio's actor: up to 30 seconds for on (wake and boot wait), 5 for off. Error (`Driver`): no actor, or the rig's own error with the radio's name. Needs no transmit gate and keys nothing.
+
+### `fn answers(&self, device: &DeviceId) -> BoxFuture<'_, bool>` [@ANCHOR: radioctl:radioctl_station_actorlink_answers]
+
+Whether the radio answers now: the power read where the rig has one, else a frequency read. Silence is `false`.
+
+### `async fn probe_cat_off(&self, radio: &DeviceId)` [@ANCHOR: radioctl:radioctl_station_manager_probe_cat_off]
+
+A radio commanded off over CAT is asked every 2 s whether it answers; an answer (switched on by hand) ends the commanded-off evidence, so the state follows the link and goes Ready.

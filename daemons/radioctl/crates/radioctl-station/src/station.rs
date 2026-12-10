@@ -112,6 +112,9 @@ pub trait CatPower: Send + Sync {
     /// Switches the radio on or off over CAT. On returns once the wake sequence and the boot wait
     /// are done; the radio may still need a moment before it answers.
     fn set_power(&self, device: &DeviceId, on: bool) -> BoxFuture<'_, Result<(), StationError>>;
+    /// Whether the radio answers a read now (the power read where it has one, else a frequency
+    /// read); a radio that is off is silent, which is `false`, not an error.
+    fn answers(&self, device: &DeviceId) -> BoxFuture<'_, bool>;
 }
 
 // [@ANCHOR: radioctl_station_station_all_off_report]
