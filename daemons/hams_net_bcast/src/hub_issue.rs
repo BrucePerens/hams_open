@@ -8,7 +8,6 @@ use crate::routing::Prefix;
 use openssl::asn1::{Asn1Integer, Asn1Object, Asn1OctetString, Asn1Time};
 use openssl::bn::BigNum;
 use openssl::hash::MessageDigest;
-use openssl::nid::Nid;
 use openssl::pkey::{PKeyRef, Private, Public};
 use openssl::stack::Stack;
 use openssl::x509::extension::{BasicConstraints, ExtendedKeyUsage, KeyUsage};
@@ -68,10 +67,6 @@ pub fn may_issue(c: &X509) -> bool {
         .is_some_and(|d| after_oid(&d, [0x02, 0x05]).is_some())
 }
 
-fn callsign_nid() -> Result<Nid, String> {
-    Nid::create(CALLSIGN_OID, "callsign", "callsign").map_err(|e| e.to_string())
-}
-
 // [@ANCHOR: hams_net_hub_issue_router_cert]
 /// A router certificate for `operator` (HAM-0026 section 3): end-entity, callsign in the Subject, policy `.2.1`, the hub's callsign in the
 /// hub-callsign extension, valid [`ROUTER_CERT_DAYS`] days from `now` (the hub's clock, Unix seconds) but never past the hub certificate's own `notAfter`, signed by the hub certificate's
@@ -107,7 +102,8 @@ pub fn issue_router_cert(
         return Err("the hub certificate has expired by the hub's clock".into());
     }
     let mut name = X509NameBuilder::new().map_err(e)?;
-    name.append_entry_by_nid(callsign_nid()?, operator)
+    // by dotted OID: registering it by name (`Nid::create`) fails the second time in one process ("oid exists")
+    name.append_entry_by_text(CALLSIGN_OID, operator)
         .map_err(e)?;
     name.append_entry_by_text("CN", &format!("{operator} router"))
         .map_err(e)?;
@@ -183,15 +179,8 @@ pub fn read_hub_issued(
 ) -> Result<HubIssued, String> {
     let e = |x: openssl::error::ErrorStack| x.to_string();
     let one = |c: &X509| -> Result<String, String> {
-        let mut v = c
-            .subject_name()
-            .entries()
-            .filter(|n| n.object().to_string() == CALLSIGN_OID)
-            .map(|n| String::from_utf8_lossy(n.data().as_slice()).to_ascii_uppercase());
-        match (v.next(), v.next()) {
-            (Some(c), None) => Ok(c),
-            _ => Err("the certificate has not exactly one callsign".into()),
-        }
+        crate::certs::callsign(c)
+            .ok_or_else(|| "the certificate has not exactly one callsign".to_string())
     };
     let time = |t: &openssl::asn1::Asn1TimeRef| -> Result<u64, String> {
         let epoch = Asn1Time::from_unix(0).map_err(e)?;

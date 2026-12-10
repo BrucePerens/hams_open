@@ -531,3 +531,16 @@ fn a_crl_revokes_only_certificates_of_its_own_issuer_even_with_the_same_serial()
         "same serial, other issuer: the root's CRL does not revoke it"
     );
 }
+
+// Tests [@ANCHOR: hams_net_certs_callsign]
+#[test]
+fn the_callsign_is_found_after_something_in_the_process_registered_its_oid_by_name() {
+    // hub_issue (and an OpenSSL config oid_section) register the OID; to_string then gives "callsign", not the dotted form
+    let _ = openssl::nid::Nid::create(CALLSIGN_OID, "callsign", "callsign");
+    let s = scratch("registered");
+    let d = &s.0;
+    make_root(d, "root");
+    make_leaf(d, "root", "hub", "K6BP");
+    let store = CertStore::new(&read(d, "root.pem"), &[], &[], &[]).unwrap();
+    assert!(store.signer(&signed(d, "hub", "K6BP")).is_some());
+}

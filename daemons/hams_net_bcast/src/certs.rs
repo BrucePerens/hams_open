@@ -11,9 +11,10 @@ use crate::hub_cert::{
 use crate::lsdb::MemberKey;
 use crate::routing::{Grants, HubList, Prefix};
 use crate::{sha256, Message, Signer};
-use openssl::asn1::{Asn1Time, Asn1TimeRef};
+use openssl::asn1::{Asn1Object, Asn1Time, Asn1TimeRef};
 use openssl::bn::BigNumContext;
 use openssl::ec::PointConversionForm;
+use openssl::nid::Nid;
 use openssl::stack::Stack;
 use openssl::x509::store::X509StoreBuilder;
 use openssl::x509::verify::X509VerifyFlags;
@@ -68,12 +69,17 @@ fn sec1(c: &X509) -> Option<Vec<u8>> {
 }
 
 // [@ANCHOR: hams_net_certs_callsign]
-/// The callsign in the Subject, upper case; `None` when there is not exactly one.
-fn callsign(c: &X509) -> Option<String> {
+/// The callsign in the Subject, upper case; `None` when there is not exactly one. Once anything in the process registers the OID by
+/// name (`Nid::create`, an OpenSSL config `oid_section`), `to_string` gives the name, not the dotted form: the registered nid is compared.
+pub(crate) fn callsign(c: &X509) -> Option<String> {
+    let want = Asn1Object::from_str(CALLSIGN_OID).ok();
     let mut v = c
         .subject_name()
         .entries()
-        .filter(|e| e.object().to_string() == CALLSIGN_OID)
+        .filter(|e| match &want {
+            Some(w) if w.nid() != Nid::UNDEF => e.object().nid() == w.nid(),
+            _ => e.object().to_string() == CALLSIGN_OID,
+        })
         .map(|e| String::from_utf8_lossy(e.data().as_slice()).to_ascii_uppercase());
     let one = v.next()?;
     v.next().is_none().then_some(one)
