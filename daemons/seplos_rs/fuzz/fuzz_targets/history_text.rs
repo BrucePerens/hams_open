@@ -6,7 +6,9 @@ use libfuzzer_sys::fuzz_target;
 use seplos_rs::history::History;
 
 fuzz_target!(|data: &[u8]| {
-    let Ok(text) = std::str::from_utf8(data) else { return };
+    let Ok(text) = std::str::from_utf8(data) else {
+        return;
+    };
     let offset = i64::from(data.first().copied().unwrap_or(0)) * 900 - 43_200;
     let h = History::from_text(text, offset);
     let _ = h.periods(|d| format!("{:04}", d.year));
