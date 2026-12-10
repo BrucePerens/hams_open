@@ -391,6 +391,33 @@ async fn the_hand_on_probe_waits_after_the_off_and_is_silent_while_the_station_w
     );
 }
 
+// Tests [@ANCHOR: radioctl_station_manager_hold_probe]
+// Tests [@ANCHOR: radioctl_station_manager_press_on]
+// Tests [@ANCHOR: radioctl_station_probehold_drop]
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_cancelled_press_on_does_not_stop_the_hand_on_probe() {
+    let w = world_with("probe-cancel", move |l| {
+        Arc::new(Spy {
+            inner: l,
+            log: Mutex::new(Vec::new()),
+            wake: Duration::from_millis(30_000),
+        })
+    });
+    let id = dev("ts590");
+    w.links.connect(&id).await.expect("connect");
+    until("up", || w.mgr.state(&id) == Some(RadioState::Ready)).await;
+    w.mgr.press(&id, Button::Off).await.expect("off");
+    // the caller gives up on the press during the wake: the future is dropped
+    let cancelled = timeout(Duration::from_millis(500), w.mgr.press(&id, Button::On)).await;
+    assert!(cancelled.is_err(), "the press should still be waking");
+    w.control("ts590")
+        .front_panel(radioctl_protocols::virtual_rig::PanelChange::Power(true));
+    until("the monitor sees the hand power-on", || {
+        w.mgr.state(&id) == Some(RadioState::Ready)
+    })
+    .await;
+}
+
 // Tests [@ANCHOR: radioctl_station_actorlink_set_power]
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn power_on_of_a_keyed_civ_radio_sends_no_wake_either() {
