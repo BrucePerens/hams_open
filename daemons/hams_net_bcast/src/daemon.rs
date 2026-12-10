@@ -5,7 +5,7 @@
 use crate::flood::{decode_frame, encode_frame, Out, Peer, Wire, LOCAL};
 use crate::lsdb::{Installer, KeyFn};
 use crate::router::{Router, RF_DEAD_SECS};
-use crate::{ChannelId, Message, Signer};
+use crate::{sha256, ChannelId, Message, Signer};
 use std::io;
 use std::net::{SocketAddr, UdpSocket};
 
@@ -130,7 +130,7 @@ impl<I: Installer> Daemon<I> {
     /// A hub operator's own new message (the head, which presents the signer's chain, and the whole file, as `POST /bcast/<channel>` takes them):
     /// handled as if it came from [`LOCAL`] and flooded to the neighbours that are up. An error says the message was not accepted.
     pub fn inject(&mut self, head: Message, file: Vec<u8>, now: u64) -> Result<(), String> {
-        let (channel, seq) = (head.channel, head.seq);
+        let (channel, seq, file_sha256) = (head.channel, head.seq, head.file_sha256);
         for wire in [
             Wire::Push(head),
             Wire::File {
@@ -145,7 +145,8 @@ impl<I: Installer> Daemon<I> {
             self.send(outs);
         }
         match self.router.node().file(&channel) {
-            Some((held, _)) if held == seq => Ok(()),
+            // the held file must be this message's own: the same seq with other content (a replay) is not accepted
+            Some((held, bytes)) if held == seq && sha256(bytes) == file_sha256 => Ok(()),
             _ => Err(
                 "not accepted: the signer, the channel, the seq or the file hash is wrong".into(),
             ),
