@@ -80,12 +80,12 @@ class HubIssued(unittest.TestCase):
         self.assertEqual(self.peer(self.chain(self.router, self.hub), revoked=self.root / "absent").returncode, 0)
 
     def test_expired_by_the_clock_and_judged_by_the_hubs_time_when_given(self):
-        # the hub certificate is judged at the hub's time too, so it is valid then
-        hub, hub_key = self.ca.issue("oldhub", callsign="K6BP", policy=ca_mod.POLICY_HUB, hub="K6BP", start=NOW - 200 * DAY, end=NOW + 30 * DAY)
-        old, _ = self.ca.issue_under("old", hub, hub_key, "KJ6NEW", "K6BP", 0x0AC0, start=NOW - 120 * DAY, end=NOW - 30 * DAY)
+        # the hub certificate is judged at the hub's time too, so it is valid then (the throwaway root only starts today, so the window is ahead)
+        hub, hub_key = self.ca.issue("oldhub", callsign="K6BP", policy=ca_mod.POLICY_HUB, hub="K6BP", start=NOW - DAY, end=NOW + 15 * DAY)
+        old, _ = self.ca.issue_under("old", hub, hub_key, "KJ6NEW", "K6BP", 0x0AC0, start=NOW + 5 * DAY, end=NOW + 10 * DAY)
         self.assertNotEqual(self.peer(self.chain(old, hub)).returncode, 0)
         # a node whose clock is wrong takes the hub's time from its messages
-        in_window = int((NOW - 60 * DAY).timestamp())
+        in_window = int((NOW + 7 * DAY).timestamp())
         self.assertEqual(self.peer(self.chain(old, hub), hub_time=in_window).returncode, 0)
         self.assertNotEqual(self.peer(self.chain(self.router, self.hub), hub_time=in_window).returncode, 0, "not yet valid at that time")
 
