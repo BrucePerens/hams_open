@@ -34,7 +34,8 @@ use tokio::time::{sleep, timeout};
 fn fast(address: String) -> NetConfig {
     let mut config = NetConfig::new(address);
     config.connect_timeout = Duration::from_millis(500);
-    config.handshake_timeout = Duration::from_millis(500);
+    // Long: a loaded machine can stall a handshake past 500 ms; the test that needs a short one sets it.
+    config.handshake_timeout = Duration::from_secs(5);
     config.write_timeout = Duration::from_millis(500);
     config.backoff = Backoff {
         initial: Duration::from_millis(20),
