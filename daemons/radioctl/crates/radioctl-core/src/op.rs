@@ -147,6 +147,8 @@ pub enum Op {
     /// Turn the radio on (`true`) or off (`false`) over CAT. Off needs no transmit gate (it ends any
     /// transmission); on wakes a radio that may not answer anything yet. Needs `power-control`.
     SetPowerState(bool),
+    /// Read whether the radio is on (Kenwood and Yaesu `PS;`). CI-V has no read of it.
+    GetPowerState,
 }
 
 // [@ANCHOR: radioctl_core_op_field]
@@ -228,6 +230,8 @@ pub enum Field {
     CtcssTone,
     /// The DCS code.
     DcsCode,
+    /// Whether the radio is on.
+    PowerState,
     /// A safety condition the actor reports on its own (see [`Alarm`]).
     Alarm,
 }
@@ -330,6 +334,8 @@ pub enum Observation {
     CtcssTone(u16),
     /// The DCS code, as the decimal number of its three octal digits.
     DcsCode(u16),
+    /// Whether the radio is on (`true`) or off or still starting (`false`).
+    PowerState(bool),
     /// A safety condition reported by the actor, never by the rig.
     Alarm(Alarm),
 }
@@ -376,6 +382,7 @@ impl Observation {
             Observation::ToneMode(_) => Field::ToneMode,
             Observation::CtcssTone(_) => Field::CtcssTone,
             Observation::DcsCode(_) => Field::DcsCode,
+            Observation::PowerState(_) => Field::PowerState,
             Observation::Alarm(_) => Field::Alarm,
         }
     }
@@ -442,7 +449,7 @@ impl Op {
             | Op::SetCtcssTone(_)
             | Op::GetDcsCode
             | Op::SetDcsCode(_) => Capability::Repeater,
-            Op::SetPowerState(_) => Capability::PowerControl,
+            Op::SetPowerState(_) | Op::GetPowerState => Capability::PowerControl,
         }
     }
 

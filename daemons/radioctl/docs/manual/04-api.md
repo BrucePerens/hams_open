@@ -224,7 +224,7 @@ Everything else is an `Op`:
 | Levels | `GetLevel(Level)`, `SetLevel(Level, u16)` for AF gain, RF gain, mic gain, monitor level, keyer speed, RF power setting, and the receive attenuator (`Level::Attenuator`, decibels, 0 is off) and preamplifier (`Level::Preamp`, a step number, 0 is off). Which attenuator values and preamplifier steps a model has is its description's `[levels]` block (chapter [6](06-rig-descriptions.md)); an engine refuses any other value with `Unsupported`. |
 | Repeater, tones | `GetRepeaterShift`, `SetRepeaterShift(RepeaterShift)`, `GetRepeaterOffset`, `SetRepeaterOffset(Hz)`, `GetToneMode`, `SetToneMode(ToneMode)`, `GetCtcssTone`, `SetCtcssTone(u16)`, `GetDcsCode`, `SetDcsCode(u16)` (capability `repeater`; see "Repeater shift and tones" below) |
 | Reporting | `SetTransceive(bool)` |
-| Power | `SetPowerState(bool)` (capability `power-control`: CI-V `18 00` off and `18 01` on behind a run of `FE` bytes; off needs no transmit gate, on has no reply until the rig has booted) |
+| Power | `SetPowerState(bool)`, `GetPowerState` (capability `power-control`: CI-V `18 00` off and `18 01` on behind a run of `FE` bytes, Kenwood and Yaesu `PS0;` and a dummy `;` then `PS1;`, FT-817/818 opcodes `0F`/`8F`; off needs no transmit gate, on has no reply until the rig has booted; only Kenwood and Yaesu `PS;` can be read) |
 | Identity | `GetModelId`, `GetFirmware`, `GetPowerAmplifier` (Elecraft `OM`: whether the KPA3 or KXPA100 power amplifier is installed) |
 | Scope | `SetScopeOutput`, `GetScopeOutput`, `SetScopeAxis`, `GetScopeAxis`, `SetScopeSpan`, `GetScopeSpan`, `SetScopeEdges`, `SetScopeReference`, `GetScopeReference` (see the end of this chapter) |
 
@@ -634,6 +634,7 @@ caches), with the meaning taken from the doc comments in `radioctl-core/src/op.r
 | `SetCtcssTone(u16)` | Set the CTCSS tone frequency in tenths of a hertz; the rig accepts only its own list. |
 | `GetDcsCode` | Read the DCS code (the three octal digits written as a decimal number: `023` is 23). |
 | `SetDcsCode(u16)` | Set the DCS code; the rig accepts only its own list. |
+| `GetPowerState` | Read whether the radio is on (Kenwood and Yaesu `PS;`); CI-V has no read of it. |
 | `SetPowerState(bool)` | Turn the radio on or off over CAT. Off needs no transmit gate and stops any transmission; on is a timed sequence (wake bytes, then a boot wait) with no reply. |
 
 ### `Field`
@@ -677,6 +678,7 @@ caches), with the meaning taken from the doc comments in `radioctl-core/src/op.r
 | `ToneMode` | The tone mode. |
 | `CtcssTone` | The CTCSS tone frequency. |
 | `DcsCode` | The DCS code. |
+| `PowerState` | Whether the radio is on (`Observation::PowerState`; Kenwood and Yaesu `PS;`). |
 | `Alarm` | A safety condition the actor reports on its own (see `Alarm`). |
 
 ## Where the rest of the API is documented

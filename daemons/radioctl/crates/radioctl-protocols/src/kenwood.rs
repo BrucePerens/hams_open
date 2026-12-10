@@ -38,7 +38,9 @@
 use std::time::Duration;
 
 use radioctl_core::description::{Family, KenwoodDialect, RigDescription};
-use radioctl_core::engine::{Inbound, ProtocolEngine, ReplyKind, Request, PARTIAL_FRAME_TIMEOUT};
+use radioctl_core::engine::{
+    Inbound, ProtocolEngine, ReplyKind, Request, Stage, PARTIAL_FRAME_TIMEOUT,
+};
 use radioctl_core::error::{ErrorKind, RigError};
 use radioctl_core::op::{Field, Observation, Op};
 use radioctl_core::units::{Hz, Level, Receiver, ToneMode, Vfo};
@@ -406,6 +408,9 @@ impl KenwoodEngine {
     fn decode(&self, text: &str) -> Vec<Inbound> {
         if text == "?" {
             return vec![Inbound::Nak];
+        }
+        if let Some(power) = crate::ps_power::decode(text) {
+            return vec![Inbound::Observation(power)];
         }
         // The older dialect has no read form of MD, FR, FT, SM or the levels: such an answer is not
         // one this rig gives.
@@ -938,6 +943,8 @@ impl ProtocolEngine for KenwoodEngine {
                 self.transceive = *on;
                 Self::command(format!("AI{};", if *on { 2 } else { 0 }), none)
             }
+            Op::SetPowerState(on) => crate::ps_power::set(*on),
+            Op::GetPowerState => crate::ps_power::read(),
             Op::GetPtt => Self::command("IF;".into(), ReplyKind::Observation(Field::Ptt)),
             Op::GetSplit => Self::command("IF;".into(), ReplyKind::Observation(Field::Split)),
             Op::GetTxVfo => Self::command("FT;".into(), ReplyKind::Observation(Field::TxVfo)),
@@ -1049,6 +1056,21 @@ impl ProtocolEngine for KenwoodEngine {
             }
         };
         Ok(request)
+    }
+
+    // [@ANCHOR: radioctl_kenwood_engine_encode_stages]
+    fn encode_stages(&mut self, op: &Op) -> Result<Option<Vec<Stage>>, RigError> {
+        if !matches!(op, Op::SetPowerState(true)) {
+            return Ok(None);
+        }
+        if !self.desc.capabilities.has(op.required_capability()) {
+            return Err(Self::unsupported("capability not in the rig description"));
+        }
+        Ok(Some(crate::ps_power::on_stages(
+            Duration::from_millis(250),
+            1,
+            Duration::ZERO,
+        )))
     }
 
     // [@ANCHOR: radioctl_kenwood_engine_feed]

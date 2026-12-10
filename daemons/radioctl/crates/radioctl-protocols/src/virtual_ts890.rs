@@ -293,7 +293,7 @@ impl VirtualRig {
                     None => Some(REFUSED.to_string()),
                 }
             }
-            ("PS", "") => Some("PS1;".to_string()),
+            ("PS", arg) => self.ps_command(arg),
             ("FV", "") => Some("FV1.00;".to_string()),
             _ => Some(REFUSED.to_string()),
         };

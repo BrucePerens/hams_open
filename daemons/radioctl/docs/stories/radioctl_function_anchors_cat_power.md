@@ -62,3 +62,45 @@ The daemon's boxed engine forwards the line-speed hook.
 ### `fn encode_stages(&mut self, op: &Op) -> Result<Option<Vec<Stage>>, RigError>` [@ANCHOR: radioctl:radioctld_rigs_boxed_encode_stages]
 
 The daemon's boxed engine forwards the timed-sequence hook (before this it used the default, which hid every engine's stages).
+
+## `ps_power.rs` (Kenwood and Yaesu `PS`)
+
+### `fn set(on: bool) -> Request` [@ANCHOR: radioctl:radioctl_ps_power_set]
+
+`PS0;` or `PS1;` with no reply to wait for. Power-off uses it directly (no gate: it ends any transmission); power-on goes through `on_stages`.
+
+### `fn read() -> Request` [@ANCHOR: radioctl:radioctl_ps_power_read]
+
+`PS;`, answered `PS<n>;` as a power-state observation.
+
+### `fn decode(text: &str) -> Option<Observation>` [@ANCHOR: radioctl:radioctl_ps_power_decode]
+
+The power state in a `PS<n>;` answer: `1` is on; `0`, `2`, `3` (starting) and the other documented codes are not yet on; a non-`PS` text gives `None`.
+
+### `fn on_stages(dummy_wait: Duration, ps_count: u8, ps_gap: Duration) -> Vec<Stage>` [@ANCHOR: radioctl:radioctl_ps_power_on_stages]
+
+The wake: the dummy `;`, its wait, `PS1;` sent `ps_count` times `ps_gap` apart, then the boot wait. The caller gives the waits its family's books state. Bytes only; nothing is keyed.
+
+## `kenwood.rs`, `kenwood_ts890.rs`, `yaesu.rs`, `yaesu_legacy.rs`
+
+### `fn encode_stages(&mut self, op: &Op) -> Result<Option<Vec<Stage>>, RigError>` [@ANCHOR: radioctl:radioctl_kenwood_engine_encode_stages]
+
+Kenwood ASCII engine: `Op::SetPowerState(true)` is the dummy `;`, 250 ms, `PS1;` and the boot wait; every other op returns `Ok(None)`. Error (`Unsupported`): no `power-control` capability.
+
+### `fn encode_stages(&mut self, op: &Op) -> Result<Option<Vec<Stage>>, RigError>` [@ANCHOR: radioctl:radioctl_ts890_engine_encode_stages]
+
+TS-890S engine: as the Kenwood one with a 150 ms dummy wait (the book says about 100 ms); the radio answers `PS3;` then `PS1;`.
+
+### `fn encode_stages(&mut self, op: &Op) -> Result<Option<Vec<Stage>>, RigError>` [@ANCHOR: radioctl:radioctl_yaesu_engine_encode_stages]
+
+Yaesu newcat engine: the dummy `;`, 1.1 s (the books say after one and before two seconds), `PS1;` twice a second apart (the FTDX5000 book), then the boot wait. A second `PS1;` to a radio that is on does nothing.
+
+### `fn encode_stages(&mut self, op: &Op) -> Result<Option<Vec<Stage>>, RigError>` [@ANCHOR: radioctl:radioctl_ylegacy_engine_encode_stages]
+
+FT-817 and FT-818 engine: `Op::SetPowerState` is five `FF` dummy bytes (not `00`, which is LOCK ON on an awake radio), 250 ms, then opcode `0F` (on, followed by the boot wait) or `8F` (off). Error: no capability, or a block-model radio.
+
+## `virtual_rig.rs`
+
+### `fn ps_command(&mut self, arg: &str) -> Option<String>` [@ANCHOR: radioctl:radioctl_virtual_ps_command]
+
+The virtual Kenwood or Yaesu `PS`: `PS;` answers the real state, `PS0;` powers a radio with the `power-control` capability off (dark, unkeyed), `PS1;` to a radio that is on does nothing. A radio that is off wakes only on `;` then `PS1;`, answering `PS1;` (the TS-890S `PS3;PS1;`).

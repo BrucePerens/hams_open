@@ -154,7 +154,7 @@ on `;`.
   `CT` (CTCSS tone squelch) sent together and read together (`Off`, `Tone`, `Tsql`), and the tone `TN` (with
   `CN` for the squelch, up to number 41) by the guide's chart. The TS-590S has no DCS and no repeater shift or
   offset command, so those ops are refused. Unverified on a radio.
-<!--ops rig=kenwood-ts-590s: GetCtcssTone GetFrequency GetFrequency.B GetLevel.AfGain GetLevel.Antenna GetLevel.Attenuator GetLevel.KeyerSpeed GetLevel.MicGain GetLevel.MonitorLevel GetLevel.Preamp GetLevel.RfGain GetLevel.RfPower GetMode GetModelId GetPtt GetRit GetRitOffset GetSignal GetSplit GetToneMode GetTxVfo GetXit SendCw SetCtcssTone SetFrequency SetFrequency.B SetLevel.AfGain SetLevel.Antenna SetLevel.Attenuator SetLevel.KeyerSpeed SetLevel.MicGain SetLevel.MonitorLevel SetLevel.Preamp SetLevel.RfGain SetLevel.RfPower SetMode SetPtt SetRit SetRitOffset SetSplit SetToneMode SetTransceive SetXit StopCw-->
+<!--ops rig=kenwood-ts-590s: GetCtcssTone GetFrequency GetFrequency.B GetLevel.AfGain GetLevel.Antenna GetLevel.Attenuator GetLevel.KeyerSpeed GetLevel.MicGain GetLevel.MonitorLevel GetLevel.Preamp GetLevel.RfGain GetLevel.RfPower GetMode GetModelId GetPtt GetRit GetRitOffset GetSignal GetSplit GetToneMode GetTxVfo GetXit SendCw SetCtcssTone SetFrequency SetFrequency.B SetLevel.AfGain SetLevel.Antenna SetLevel.Attenuator SetLevel.KeyerSpeed SetLevel.MicGain SetLevel.MonitorLevel SetLevel.Preamp SetLevel.RfGain SetLevel.RfPower SetMode SetPtt SetRit SetRitOffset SetSplit SetToneMode SetTransceive SetXit StopCw GetPowerState SetPowerState-->
 - **`IF;`:** 38 characters on the TS-2000 and the TS-590; the engine locates the signed RIT/XIT offset as
   the sign nearest the end of the ten characters that differ between the models. The layout is from
   Kenwood's PC command references (document, page and PDF SHA-256 in each fact); the TS-2000 text was
@@ -192,7 +192,7 @@ fact of `rigs/kenwood-ts-890s.toml`).
   and `Tsql`; cross tone, 3, is not mapped) and the tone `TN` with `CN` for the squelch (number 49 at most) by the
   guide's 51-entry chart. The guide has no DCS, repeater shift or offset command, so those ops are refused.
   Unverified on a radio.
-<!--ops rig=kenwood-ts-890s: GetCtcssTone GetFrequency GetFrequency.B GetLevel.AfGain GetLevel.Antenna GetLevel.Attenuator GetLevel.KeyerSpeed GetLevel.MicGain GetLevel.Preamp GetLevel.RfGain GetLevel.RfPower GetMode GetModelId GetRit GetRitOffset GetScopeAxis GetScopeOutput GetScopeReference GetScopeSetting GetScopeSpan GetSignal GetSplit GetToneMode GetTxVfo GetXit ScopeAction SendCw SetCtcssTone SetFrequency SetFrequency.B SetLevel.AfGain SetLevel.Antenna SetLevel.Attenuator SetLevel.KeyerSpeed SetLevel.MicGain SetLevel.Preamp SetLevel.RfGain SetLevel.RfPower SetMode SetPtt SetRit SetRitOffset SetScopeAxis SetScopeEdges SetScopeOutput SetScopeReference SetScopeSetting SetScopeSpan SetSplit SetToneMode SetTransceive SetXit StopCw-->
+<!--ops rig=kenwood-ts-890s: GetCtcssTone GetFrequency GetFrequency.B GetLevel.AfGain GetLevel.Antenna GetLevel.Attenuator GetLevel.KeyerSpeed GetLevel.MicGain GetLevel.Preamp GetLevel.RfGain GetLevel.RfPower GetMode GetModelId GetRit GetRitOffset GetScopeAxis GetScopeOutput GetScopeReference GetScopeSetting GetScopeSpan GetSignal GetSplit GetToneMode GetTxVfo GetXit ScopeAction SendCw SetCtcssTone SetFrequency SetFrequency.B SetLevel.AfGain SetLevel.Antenna SetLevel.Attenuator SetLevel.KeyerSpeed SetLevel.MicGain SetLevel.Preamp SetLevel.RfGain SetLevel.RfPower SetMode SetPtt SetRit SetRitOffset SetScopeAxis SetScopeEdges SetScopeOutput SetScopeReference SetScopeSetting SetScopeSpan SetSplit SetToneMode SetTransceive SetXit StopCw GetPowerState SetPowerState-->
 - **LAN:** the guide documents a TCP connection (UTF-8; the radio drops it after 10 s of silence): `##CN;`
   then `##ID` with an account type, the two lengths, the account and the password. The frames are built by
   `lan_connect_request` and `lan_login` and the answers read by `lan_reply`. `Ts890LanFraming` (`kenwood_ts890_lan`) runs them over the network link and `radioctld` serves it as
@@ -225,6 +225,21 @@ fact of `rigs/kenwood-ts-890s.toml`).
   until then radioctl follows the guide.
 
   The TS-990S has its own LAN session, `Ts990LanFraming` (`kenwood_ts990_lan`): the same `##CN;`, then `##ID` with two one-digit lengths (no account type), UTF-16 text on the wire (PDF p. 1 gives UTF-16 but no byte order; little endian is used, unverified), an `ID;` keep-alive. `radioctld` serves it as `framing = "ts990-lan"` with `lan_account` and `lan_password_secret` (chapter [9](09-radioctld.md)); fake radio only, unverified.
+
+### Kenwood and Yaesu CAT power (`ps_power.rs`)
+
+`PS0;` turns the radio off and `PS;` reads the state (`PS1;` is on). A radio that is off or asleep is woken by a
+dummy `;` sent first, then `PS1;`, and the engine sends it as a timed stage like the CI-V one (no reply is
+read; the boot wait is 5 seconds, our own conservative figure). The books differ in their waits, and the
+engines take them: Kenwood TS-480, TS-590S/SG, TS-990S 250 ms after the dummy (TS-590S: over 200 ms, `PS1;`
+within 2 s); TS-890S 150 ms (about 100 ms), and it answers `PS3;` while starting and `PS1;` when up; Yaesu
+newcat 1.1 s after the dummy (the books: after 1 and before 2 seconds), then `PS1;` twice a second apart (the
+FTDX5000 book asks for two). The capability `power-control` is claimed for the TS-480, TS-590S, TS-590SG,
+TS-890S, TS-990S and the Yaesu FT-991A, FT-891, FT-710, FTDX10, FTDX101D/MP, FTDX1200, FTDX3000, FTDX5000,
+FTDX9000, FT-2000, FT-450, FT-450D and FT-950, whose books were read. The TS-2000 (whose book as read gives
+the opposite digits), TS-870S and TS-570 (no parameters read) are not claimed. The FTDX10 and FTDX101 books say
+`PS` is not available over their RS-232C jack, so they can be switched on over USB only; and a radio whose
+USB port loses power with the radio cannot be woken over it at all. Unverified on a radio.
 
 ## Elecraft (`elecraft.rs`)
 
@@ -264,8 +279,8 @@ each fact).
   3 DCS), the CTCSS tone `CN00` and the DCS code `CN01` by their number in the book's charts (tenths of a
   hertz and decimal-octal codes in the API). The books have no offset command: it is a menu item, so the
   offset ops are refused. Unverified on a radio.
-<!--ops rig=yaesu-ft-991a: GetCtcssTone GetDcsCode GetFrequency GetFrequency.B GetLevel.AfGain GetLevel.Attenuator GetLevel.KeyerSpeed GetLevel.MicGain GetLevel.Preamp GetLevel.RfGain GetLevel.RfPower GetMode GetModelId GetPower GetPtt GetRepeaterShift GetRit GetRitOffset GetSignal GetSplit GetToneMode GetTxVfo GetXit SetCtcssTone SetDcsCode SetFrequency SetFrequency.B SetLevel.AfGain SetLevel.Attenuator SetLevel.KeyerSpeed SetLevel.MicGain SetLevel.Preamp SetLevel.RfGain SetLevel.RfPower SetMode SetPtt SetRepeaterShift SetRit SetRitOffset SetSplit SetToneMode SetTransceive SetXit-->
-<!--ops rig=yaesu-ftdx-5000: GetCtcssTone GetDcsCode GetFrequency GetFrequency.B GetLevel.AfGain GetLevel.Antenna GetLevel.KeyerSpeed GetLevel.MicGain GetLevel.RfGain GetLevel.RfPower GetMode GetModelId GetPower GetPtt GetRepeaterShift GetRit GetRitOffset GetSignal GetSplit GetToneMode GetTxReceiver GetTxVfo GetXit SetCtcssTone SetDcsCode SetFrequency SetFrequency.B SetLevel.AfGain SetLevel.Antenna SetLevel.KeyerSpeed SetLevel.MicGain SetLevel.RfGain SetLevel.RfPower SetMode SetPtt SetRepeaterShift SetRit SetRitOffset SetSplit SetToneMode SetTransceive SetTxReceiver SetXit-->
+<!--ops rig=yaesu-ft-991a: GetCtcssTone GetDcsCode GetFrequency GetFrequency.B GetLevel.AfGain GetLevel.Attenuator GetLevel.KeyerSpeed GetLevel.MicGain GetLevel.Preamp GetLevel.RfGain GetLevel.RfPower GetMode GetModelId GetPower GetPtt GetRepeaterShift GetRit GetRitOffset GetSignal GetSplit GetToneMode GetTxVfo GetXit SetCtcssTone SetDcsCode SetFrequency SetFrequency.B SetLevel.AfGain SetLevel.Attenuator SetLevel.KeyerSpeed SetLevel.MicGain SetLevel.Preamp SetLevel.RfGain SetLevel.RfPower SetMode SetPtt SetRepeaterShift SetRit SetRitOffset SetSplit SetToneMode SetTransceive SetXit GetPowerState SetPowerState-->
+<!--ops rig=yaesu-ftdx-5000: GetCtcssTone GetDcsCode GetFrequency GetFrequency.B GetLevel.AfGain GetLevel.Antenna GetLevel.KeyerSpeed GetLevel.MicGain GetLevel.RfGain GetLevel.RfPower GetMode GetModelId GetPower GetPtt GetRepeaterShift GetRit GetRitOffset GetSignal GetSplit GetToneMode GetTxReceiver GetTxVfo GetXit SetCtcssTone SetDcsCode SetFrequency SetFrequency.B SetLevel.AfGain SetLevel.Antenna SetLevel.KeyerSpeed SetLevel.MicGain SetLevel.RfGain SetLevel.RfPower SetMode SetPtt SetRepeaterShift SetRit SetRitOffset SetSplit SetToneMode SetTransceive SetTxReceiver SetXit GetPowerState SetPowerState-->
 - **Split:** the FT-991A has VFO split with `FT2;`/`FT3;`; its `FT` answer also reports the transmit VFO. The FTDX10, FTDX101D and
   FT-710 set split with `ST` (their `[yaesu] split = "st"`), and the FTDX5000 and its relatives pick the
   transmitting band instead (`tx_band`).
@@ -287,7 +302,7 @@ under the opcode chart are figures; they were read from rendered pages of the FT
   (`01`) and mode (`07`), PTT on and off (`08`, `88`), the RX status byte (`E7`: S-meter) and TX status byte
   (`F7`: power meter, split, high SWR, PTT), split on and off (`02`, `82`), clarifier on and off (`05`, `85`)
   and offset (`F5`).
-<!--ops rig=yaesu-ft-817: GetFrequency GetMode GetPower GetPtt GetSignal GetSplit SetFrequency SetMode SetPtt SetRit SetRitOffset SetSplit-->
+<!--ops rig=yaesu-ft-817: GetFrequency GetMode GetPower GetPtt GetSignal GetSplit SetFrequency SetMode SetPtt SetRit SetRitOffset SetSplit SetPowerState-->
 - **Frequency resolution is 10 Hz.**
 - **The PTT bit level is not in the manuals** (the figure leaves it out). A clear bit 7 of the TX status
   byte means transmitting, from a comment in Hamlib 4.6.2's FT-817 backend; that single fact is labelled
@@ -298,6 +313,14 @@ under the opcode chart are figures; they were read from rendered pages of the FT
   fail against the virtual radio; the two steps are pinned as known. Hamlib's FT-817 backend sends an
   EEPROM read (opcode `BB`) that no manual documents, so the FT-817 is not run through the oracle. Whether
   the failed reads are a flaw in our virtual radio or a difference only a real radio shows is open.
+
+### Yaesu FT-817 and FT-818 CAT power
+
+Opcode `0F` is power on and `8F` power off (FT-817ND and FT-818ND operating manuals, opcode chart, note 6:
+not with alkaline batteries or the original battery pack; a 5-byte dummy block is sent first). The engine
+sends five `FF` bytes, 250 ms, then the opcode; power-on waits 5 seconds after it. The manual's example
+dummy `00 00 00 00 00` is the LOCK ON command on a radio that is awake, so it is not used. The FT-857D and
+FT-897D opcode charts have no power command: not claimed. Unverified on a radio.
 
 ## FlexRadio SmartSDR (`flex.rs`)
 

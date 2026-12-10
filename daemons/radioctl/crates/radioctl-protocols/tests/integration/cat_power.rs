@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-//! CAT power on and off, CI-V: the engine against the virtual rig (which ignores everything while
+//! CAT power on and off, CI-V, Kenwood and Yaesu: the engine against the virtual rig (which ignores everything while
 //! off and wakes only on `18 01` behind enough `FE` bytes) and behind the real actor, so the
 //! stage with the boot wait runs. Nothing leaves the machine; no radio is powered.
 #![allow(clippy::expect_used, clippy::panic)]
@@ -235,4 +235,130 @@ async fn behind_the_actor_power_off_goes_dark_and_power_on_wakes_after_the_wait(
         .execute(Op::GetFrequency(Vfo::A))
         .await
         .expect("answers after the wake");
+}
+
+// ---- Kenwood and Yaesu ----
+
+use radioctl_protocols::conformance::engine_for;
+
+/// Writes every stage of a power-on to the rig, as the actor would, returning what it answered.
+fn run_stages(engine: &mut dyn ProtocolEngine, rig: &mut VirtualRig, op: &Op) -> Vec<Inbound> {
+    let stages = engine
+        .encode_stages(op)
+        .expect("encode")
+        .expect("a power-on is a timed sequence");
+    let mut seen = Vec::new();
+    for stage in stages {
+        let answer = rig.feed(&stage.bytes, NOW);
+        seen.extend(engine.feed(&answer, NOW));
+    }
+    seen
+}
+
+// Tests [@ANCHOR: radioctl_ps_power_set]
+// Tests [@ANCHOR: radioctl_ps_power_read]
+// Tests [@ANCHOR: radioctl_ps_power_decode]
+// Tests [@ANCHOR: radioctl_ps_power_on_stages]
+// Tests [@ANCHOR: radioctl_kenwood_engine_encode_stages]
+// Tests [@ANCHOR: radioctl_ts890_engine_encode_stages]
+// Tests [@ANCHOR: radioctl_yaesu_engine_encode_stages]
+// Tests [@ANCHOR: radioctl_ylegacy_engine_encode_stages]
+// Tests [@ANCHOR: radioctl_virtual_ps_command]
+#[test]
+fn ascii_and_legacy_rigs_go_off_ignore_commands_and_wake_on_dummy_then_power_on() {
+    for id in [
+        "kenwood-ts-590sg",
+        "kenwood-ts-480",
+        "kenwood-ts-890s",
+        "kenwood-ts-990s",
+        "yaesu-ft-991a",
+        "yaesu-ftdx-5000",
+        "yaesu-ft-817",
+    ] {
+        let desc = shipped(id);
+        let mut engine = engine_for(&desc).expect("engine");
+        let mut rig = VirtualRig::from_description(&desc).expect("rig");
+        let legacy = id == "yaesu-ft-817";
+
+        // Off. A Kenwood or Yaesu set has no answer; the radio goes dark.
+        let off = if legacy {
+            run_stages(engine.as_mut(), &mut rig, &Op::SetPowerState(false));
+            None
+        } else {
+            let request = engine.encode(&Op::SetPowerState(false)).expect("off");
+            assert_eq!(request.bytes, b"PS0;", "{id}");
+            assert!(rig.feed(&request.bytes, NOW).is_empty(), "{id}");
+            Some(request)
+        };
+        let _ = off;
+        assert!(!rig.state().powered, "{id}: off");
+
+        // While off: PS1; alone (no dummy first) does not wake it, and reads get no answer.
+        if legacy {
+            assert!(rig.feed(&[0, 0, 0, 0, 0x0F], NOW).is_empty());
+        } else {
+            assert!(rig.feed(b"PS1;", NOW).is_empty(), "{id}");
+        }
+        assert!(!rig.state().powered, "{id}: no wake without the dummy");
+        let read = engine.encode(&Op::GetFrequency(Vfo::A)).expect("read");
+        assert!(
+            rig.feed(&read.bytes, NOW).is_empty(),
+            "{id}: silent while off"
+        );
+
+        // The wake sequence brings it back, with its state.
+        let seen = run_stages(engine.as_mut(), &mut rig, &Op::SetPowerState(true));
+        assert!(rig.state().powered, "{id}: woke");
+        if !legacy {
+            assert!(
+                seen.contains(&Inbound::Observation(Observation::PowerState(true))),
+                "{id}: PS1; reported: {seen:?}"
+            );
+            let ps = engine.encode(&Op::GetPowerState).expect("read PS");
+            assert_eq!(ps.bytes, b"PS;");
+            assert_eq!(
+                engine.feed(&rig.feed(&ps.bytes, NOW), NOW),
+                vec![Inbound::Observation(Observation::PowerState(true))],
+                "{id}"
+            );
+        }
+        let answer = rig.feed(&read.bytes, NOW);
+        assert!(!answer.is_empty(), "{id}: answers after the wake");
+    }
+}
+
+#[test]
+fn the_wake_waits_follow_the_books() {
+    let waits = |id: &str| {
+        let desc = shipped(id);
+        let mut engine = engine_for(&desc).expect("engine");
+        engine
+            .encode_stages(&Op::SetPowerState(true))
+            .expect("ok")
+            .expect("stages")
+            .iter()
+            .map(|s| (s.bytes.clone(), s.wait))
+            .collect::<Vec<_>>()
+    };
+    let ms = Duration::from_millis;
+    // Kenwood: dummy, over 200 ms (TS-590S) , PS1;, then the boot wait.
+    let ts590 = waits("kenwood-ts-590sg");
+    assert_eq!(ts590[0], (b";".to_vec(), ms(250)));
+    assert_eq!(ts590[1].0, b"PS1;");
+    assert_eq!(ts590.len(), 2);
+    // TS-890S: about 100 ms.
+    assert_eq!(waits("kenwood-ts-890s")[0], (b";".to_vec(), ms(150)));
+    // Yaesu: dummy, between 1 and 2 seconds before PS1;, twice a second apart.
+    let ft = waits("yaesu-ft-991a");
+    assert_eq!(ft[0], (b";".to_vec(), ms(1100)));
+    assert_eq!(ft.len(), 3);
+    assert_eq!(ft[1], (b"PS1;".to_vec(), Duration::from_secs(1)));
+    // FT-817: five dummy bytes that are not the LOCK ON block, then 0F.
+    let legacy = waits("yaesu-ft-817");
+    assert_eq!(legacy[0].0, [0xFF; 5]);
+    assert_eq!(legacy[1].0, [0, 0, 0, 0, 0x0F]);
+    // A model without the capability refuses.
+    let desc = shipped("yaesu-ft-857d");
+    let mut engine = engine_for(&desc).expect("engine");
+    assert!(engine.encode_stages(&Op::SetPowerState(true)).is_err());
 }
