@@ -5,6 +5,8 @@ mod bcast;
 mod bcast_errors;
 mod bcast_overflow;
 #[cfg(feature = "x509")]
+mod bin_errors;
+#[cfg(feature = "x509")]
 mod certs;
 mod chain;
 mod coverage_gaps;
