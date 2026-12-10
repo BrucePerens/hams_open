@@ -283,7 +283,11 @@ fn a_neighbour_whose_certificate_stops_being_accepted_loses_its_routes() {
     settle();
     d.step(1).unwrap();
     d.step(1 + HELLO_SECS).unwrap();
-    assert_eq!(d.router().installed().len(), 1, "an admitted neighbour carries the route");
+    assert_eq!(
+        d.router().installed().len(),
+        1,
+        "an admitted neighbour carries the route"
+    );
     ok.set(false);
     sp.send_to(&cert, a_addr).unwrap();
     settle();
