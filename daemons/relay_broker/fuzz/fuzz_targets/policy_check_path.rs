@@ -13,7 +13,11 @@ fuzz_target!(|data: &[u8]| {
         let Ok(clean) = policy.check_path(&text) else {
             continue;
         };
-        assert_eq!(clean.to_str(), Some(&*text), "the accepted path is not the one given");
+        assert_eq!(
+            clean.to_str(),
+            Some(&*text),
+            "the accepted path is not the one given"
+        );
         assert!(text.len() <= MAX_STRING && !text.contains('\0'));
         assert!(clean.starts_with(&policy.device_root) && clean != policy.device_root);
         assert!(!policy.deny_paths.contains(&clean));
