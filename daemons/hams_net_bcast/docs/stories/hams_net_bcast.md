@@ -249,4 +249,10 @@ The zstd command line (`--patch-from`) and the Rust `zstd` crate are tested agai
 - [@ANCHOR: hams_net_certs_extension] An extension is found by walking the DER of the certificate.
 - [@ANCHOR: hams_net_certs_tlv] One DER element is split into tag, content and rest.
 - [@ANCHOR: hams_net_certs_oid_text] An OBJECT IDENTIFIER body is written as dotted text.
+- [@ANCHOR: hams_net_flood_hub_revoked_channel] A hub's revocation channel is `(callsign, "hamlink-hub-revoked")`, followed for every hub of the list.
+- [@ANCHOR: hams_net_router_admit_hub_issued] A router admits a peer presenting its router certificate and the hub certificate only through the lists it holds: the operator's own /60 on the attached hub's grant list, the hub's `hamlink-hub-revoked` file (none held, or a bad one, refuses nothing) and, with no clock, the time of the hub's latest message.
+- [@ANCHOR: hams_net_daemon_require_admission] Neighbours put under admission are down, and their frames ignored, until a certificate frame that the rule accepts arrives.
+- [@ANCHOR: hams_net_daemon_admit] `Admit` is the rule that decides, from the router and the chain a peer presented, whether the peer is admitted.
+- [@ANCHOR: hams_net_daemon_present] A router with a hub-issued certificate sends its chain to every neighbour at start and at every hello.
+- [@ANCHOR: hams_net_certs_cert_callsign] The callsign of a certificate's Subject, upper case.
 - [@ANCHOR: hams_net_hub_cert_refusal] `Refusal` names the first rule that failed: `NotAttached`, `HubMismatch`, `HubMayNotIssue`, `ChainFailed`, `HubNotListed`, `NoGrant`, `NotValidAtHubTime`, `RouterRevoked`, `HubCertRevoked`.

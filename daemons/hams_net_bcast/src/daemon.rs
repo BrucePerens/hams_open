@@ -17,6 +17,10 @@ pub type Resolve = Box<dyn Fn(&Message) -> Option<Signer>>;
 /// Turns a member certificate fingerprint (hex) into its key and `notBefore`.
 pub type Keys = Box<dyn Fn(&str) -> Option<MemberKey>>;
 
+// [@ANCHOR: hams_net_daemon_admit]
+/// Decides whether a peer's presented chain (its router certificate, then the hub certificate) admits it; the router holds the lists.
+pub type Admit<I> = Box<dyn Fn(&Router<I>, &[Vec<u8>]) -> bool>;
+
 // [@ANCHOR: hams_net_daemon_neighbour]
 /// A configured neighbour: its callsign and the UDP address its frames come from and go to.
 #[derive(Clone, Debug)]
@@ -39,6 +43,11 @@ pub struct Daemon<I: Installer> {
     resolve: Resolve,
     keys: Keys,
     last_tick: u64,
+    /// Neighbours that must present a certificate before they count, and the rule that admits them.
+    gated: Vec<bool>,
+    admit: Option<Admit<I>>,
+    /// The chain this router presents to its neighbours (its router certificate, then its hub certificate), if it has one.
+    presented: Option<Vec<Vec<u8>>>,
 }
 
 impl<I: Installer> Daemon<I> {
@@ -65,11 +74,46 @@ impl<I: Installer> Daemon<I> {
             resolve,
             keys,
             last_tick: now,
+            gated: vec![false; n],
+            admit: None,
+            presented: None,
         };
         for p in 0..n {
             d.bring_up(p, now);
         }
         Ok(d)
+    }
+
+    // [@ANCHOR: hams_net_daemon_require_admission]
+    /// From now on the neighbours `peers` (by position) count only after a [`Wire::Cert`] frame that `admit` accepts (HAM-0026 section 4);
+    /// until then they are down and their other frames are ignored.
+    pub fn require_admission(&mut self, peers: &[usize], admit: Admit<I>) {
+        for &p in peers {
+            if p < self.gated.len() {
+                self.gated[p] = true;
+                if self.up[p] {
+                    self.up[p] = false;
+                    self.router.remove_peer(p as Peer);
+                }
+            }
+        }
+        self.admit = Some(admit);
+    }
+
+    // [@ANCHOR: hams_net_daemon_present]
+    /// The certificates this router presents to its neighbours at every hello.
+    pub fn present(&mut self, chain: Vec<Vec<u8>>) {
+        let cert = Wire::Cert {
+            chain: chain.clone(),
+        };
+        self.presented = Some(chain);
+        let all: Vec<Out> = (0..self.nbrs.len())
+            .map(|p| Out {
+                to: p as Peer,
+                wire: cert.clone(),
+            })
+            .collect();
+        self.send(all);
     }
 
     /// The router, for the caller's own publishing and its tables.
@@ -124,6 +168,18 @@ impl<I: Installer> Daemon<I> {
             if station != self.nbrs[p].call {
                 continue;
             }
+            if let Wire::Cert { chain } = &wire {
+                let ok =
+                    self.gated[p] && self.admit.as_ref().is_some_and(|f| f(&self.router, chain));
+                if ok {
+                    self.gated[p] = false;
+                    self.bring_up(p, now);
+                }
+                continue;
+            }
+            if self.gated[p] {
+                continue;
+            }
             self.bring_up(p, now);
             let outs = self
                 .router
@@ -153,6 +209,18 @@ impl<I: Installer> Daemon<I> {
                 })
                 .collect();
             self.send(down);
+            if let Some(chain) = &self.presented {
+                let cert = Wire::Cert {
+                    chain: chain.clone(),
+                };
+                let all: Vec<Out> = (0..self.nbrs.len())
+                    .map(|p| Out {
+                        to: p as Peer,
+                        wire: cert.clone(),
+                    })
+                    .collect();
+                self.send(all);
+            }
         }
         Ok(())
     }

@@ -272,6 +272,12 @@ impl CertStore {
         )
     }
 
+    // [@ANCHOR: hams_net_certs_cert_callsign]
+    /// The callsign in the Subject of the certificate (DER), upper case.
+    pub fn cert_callsign(&self, der: &[u8]) -> Option<String> {
+        callsign(&X509::from_der(der).ok()?)
+    }
+
     // [@ANCHOR: hams_net_certs_new]
     /// From PEM bundles: pinned roots, CRLs (one PEM block each, kept only when a root or an intermediate on hand signed them; none held means nothing is
     /// revoked), intermediate certificates on hand, and the relay issuer public keys (SEC1, 65 bytes).
