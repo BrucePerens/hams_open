@@ -23,7 +23,10 @@ impl Drop for Scratch {
 
 // temp-dir-helper: the returned Scratch removes the directory when dropped
 pub(crate) fn scratch(n: &str) -> Scratch {
-    let d = std::env::temp_dir().join(format!("hams_hub_issue_{n}_{}", std::process::id()));
+    // a counter too: two tests that pick the same name must not share (and delete) one directory
+    static NEXT: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+    let k = NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    let d = std::env::temp_dir().join(format!("hams_hub_issue_{n}_{}_{k}", std::process::id()));
     let _ = std::fs::remove_dir_all(&d);
     std::fs::create_dir_all(&d).unwrap();
     Scratch(d)
@@ -658,4 +661,10 @@ fn the_issuing_function_refuses_an_operator_that_is_no_callsign_and_a_key_that_i
         let r = issue_router_cert(&hub_cert, &hub_key, &router_pub, "W1AW", NOW);
         assert!(r.is_ok(), "a second issue in one process: {:?}", r.err());
     }
+}
+
+#[test]
+fn two_scratch_directories_of_one_name_are_different() {
+    let (a, b) = (scratch("same"), scratch("same"));
+    assert_ne!(a.0, b.0);
 }
