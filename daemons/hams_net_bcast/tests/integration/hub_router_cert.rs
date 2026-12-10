@@ -678,7 +678,7 @@ fn a_neighbour_that_went_silent_is_judged_again_when_it_comes_back() {
     let s = store.clone();
     d.require_admission(
         &[0],
-        Box::new(move |r, c| r.admit_hub_issued(&s, c, "K6BP", None).is_ok()),
+        Box::new(move |r, p, c| r.admit_hub_issued(&s, p, c, "K6BP", None).is_ok()),
     );
     let send = |w: Wire| {
         sp.send_to(&encode_frame("KJ6NEW", &w), ar).unwrap();
