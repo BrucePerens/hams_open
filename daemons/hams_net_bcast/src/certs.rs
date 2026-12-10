@@ -5,7 +5,11 @@
 //! ahead. Intermediate CA certificates the node holds only help build the chain. The relay issuer keys sign the `hams.com` channels
 //! and are pinned by their key.
 
+use crate::hub_cert::{
+    accept_hub_issued, hub_time, parse_hub_revoked, Context, HubIssued, Refusal,
+};
 use crate::lsdb::MemberKey;
+use crate::routing::{Grants, HubList, Prefix};
 use crate::{sha256, Message, Signer};
 use openssl::asn1::{Asn1Time, Asn1TimeRef};
 use openssl::bn::BigNumContext;
@@ -20,6 +24,11 @@ use std::collections::{HashMap, HashSet};
 
 /// Subject attribute holding the callsign (HAM-0008 section 1).
 pub const CALLSIGN_OID: &str = "1.3.6.1.4.1.66926.1.1";
+
+/// Extension holding the hub callsign of a hub certificate and of a hub-issued router certificate (HAM-0008, HAM-0026), a UTF8String.
+pub const HUB_CALLSIGN_OID: &str = "1.3.6.1.4.1.66926.1.7";
+/// Certificate policy of a hub certificate: it may issue router certificates (HAM-0026 section 3).
+pub const HUB_POLICY_OID: &str = "1.3.6.1.4.1.66926.2.5";
 
 /// DER prefix of a P-256 SubjectPublicKeyInfo holding an uncompressed point.
 const SPKI_PREFIX: [u8; 26] = [
@@ -70,7 +79,193 @@ fn callsign(c: &X509) -> Option<String> {
     v.next().is_none().then_some(one)
 }
 
+// [@ANCHOR: hams_net_certs_tlv]
+/// One DER element: (tag, content, rest).
+fn tlv(d: &[u8]) -> Option<(u8, &[u8], &[u8])> {
+    let (&tag, d) = d.split_first()?;
+    let (&l, d) = d.split_first()?;
+    let (len, d) = if l < 0x80 {
+        (usize::from(l), d)
+    } else {
+        let n = usize::from(l & 0x7f);
+        if n == 0 || n > 3 || d.len() < n {
+            return None;
+        }
+        let len = d[..n]
+            .iter()
+            .fold(0usize, |a, b| (a << 8) | usize::from(*b));
+        (len, &d[n..])
+    };
+    (d.len() >= len).then(|| (tag, &d[..len], &d[len..]))
+}
+
+// [@ANCHOR: hams_net_certs_oid_text]
+/// Dotted text of a DER OBJECT IDENTIFIER body.
+fn oid_text(b: &[u8]) -> String {
+    let mut arcs: Vec<u64> = Vec::new();
+    let mut v: u64 = 0;
+    for &x in b {
+        v = (v << 7) | u64::from(x & 0x7f);
+        if x & 0x80 == 0 {
+            if arcs.is_empty() {
+                let first = (v / 40).min(2);
+                arcs.extend([first, v - first * 40]);
+            } else {
+                arcs.push(v);
+            }
+            v = 0;
+        }
+    }
+    arcs.iter()
+        .map(u64::to_string)
+        .collect::<Vec<_>>()
+        .join(".")
+}
+
+// [@ANCHOR: hams_net_certs_extension]
+/// The content of the extension `want` (dotted OID) of a certificate: the bytes inside its OCTET STRING.
+fn extension(c: &X509, want: &str) -> Option<Vec<u8>> {
+    let der = c.to_der().ok()?;
+    let (_, body, _) = tlv(&der)?;
+    let (_, mut tbs, _) = tlv(body)?;
+    while let Some((tag, ext_body, rest)) = tlv(tbs) {
+        tbs = rest;
+        if tag != 0xA3 {
+            continue;
+        }
+        let (_, mut exts, _) = tlv(ext_body)?;
+        while let Some((_, ext, more)) = tlv(exts) {
+            exts = more;
+            let Some((6, id, after)) = tlv(ext) else {
+                continue;
+            };
+            if oid_text(id) != want {
+                continue;
+            }
+            let value = match tlv(after) {
+                Some((1, _, r)) => tlv(r),
+                other => other,
+            };
+            if let Some((4, octets, _)) = value {
+                return Some(octets.to_vec());
+            }
+        }
+    }
+    None
+}
+
+// [@ANCHOR: hams_net_certs_hub_callsign]
+/// The hub callsign of the hub-callsign extension (UTF8String), upper case.
+fn hub_callsign(c: &X509) -> Option<String> {
+    let v = extension(c, HUB_CALLSIGN_OID)?;
+    let (0x0c, s, _) = tlv(&v)? else {
+        return None;
+    };
+    Some(String::from_utf8_lossy(s).to_ascii_uppercase())
+}
+
+// [@ANCHOR: hams_net_certs_has_policy]
+/// Whether the certificatePolicies extension lists `want`.
+fn has_policy(c: &X509, want: &str) -> bool {
+    let Some(octets) = extension(c, "2.5.29.32") else {
+        return false;
+    };
+    let Some((_, mut infos, _)) = tlv(&octets) else {
+        return false;
+    };
+    while let Some((_, info, next)) = tlv(infos) {
+        infos = next;
+        if matches!(tlv(info), Some((6, p, _)) if oid_text(p) == want) {
+            return true;
+        }
+    }
+    false
+}
+
+// [@ANCHOR: hams_net_certs_hex_serial]
+/// Serial number, lower-case hex without leading zeros (as `revoked` lines of `hamlink-hub-revoked` write it).
+fn hex_serial(c: &X509) -> Option<String> {
+    let h = c
+        .serial_number()
+        .to_bn()
+        .ok()?
+        .to_hex_str()
+        .ok()?
+        .to_ascii_lowercase();
+    Some(h)
+}
+
+// [@ANCHOR: hams_net_certs_admission]
+/// What a router knows when it judges a hub-issued router certificate.
+pub struct HubAdmission<'a> {
+    /// The hub the router peers with.
+    pub attached_hub: &'a str,
+    /// The hub list the router holds.
+    pub list: &'a HubList,
+    /// The grant lists the router holds.
+    pub grants: &'a Grants,
+    /// The operator's /60 (the router's address block).
+    pub member: Prefix,
+    /// The bytes of the hub's `hamlink-hub-revoked` file when the router holds one; none held means nothing is revoked.
+    pub hub_revoked: Option<&'a [u8]>,
+    /// Every broadcast message the router holds: the hub's time comes from them.
+    pub messages: &'a [Message],
+    /// The router's own clock when it has a reliable one; `None` takes the hub's time from its signed messages.
+    pub now: Option<u64>,
+}
+
 impl CertStore {
+    // [@ANCHOR: hams_net_certs_accept_hub_router]
+    /// Whether to accept a hub-issued router certificate (HAM-0026 section 4): read the X.509 facts of `router` and of the hub certificate
+    /// `hub` (DER), take `chain_ok` from this store (the hub certificate chains to a pinned root and is on no CRL, the router certificate
+    /// verifies under the hub certificate's key), and let [`accept_hub_issued`] decide. With no clock the hub's time is the `issued_at`
+    /// of the hub's latest message; with neither, validity cannot hold. A bad `hamlink-hub-revoked` file counts as not held.
+    pub fn accept_hub_router(
+        &self,
+        router: &[u8],
+        hub: &[u8],
+        a: &HubAdmission,
+    ) -> Result<(), Refusal> {
+        let (Ok(r), Ok(h)) = (X509::from_der(router), X509::from_der(hub)) else {
+            return Err(Refusal::ChainFailed);
+        };
+        let facts = (|| {
+            let chain_ok = self.trusted(hub, &[]).is_some()
+                && h.public_key()
+                    .ok()
+                    .is_some_and(|k| r.verify(&k).unwrap_or(false));
+            Some(HubIssued {
+                operator: callsign(&r)?,
+                router_serial: hex_serial(&r)?,
+                router_hub: hub_callsign(&r)?,
+                router_not_before: unix(r.not_before())?,
+                router_not_after: unix(r.not_after())?,
+                hub_serial: hex_serial(&h)?,
+                hub_names: hub_callsign(&h)?,
+                hub_policy_issues: has_policy(&h, HUB_POLICY_OID),
+                chain_ok,
+                member: a.member,
+            })
+        })()
+        .ok_or(Refusal::ChainFailed)?;
+        let revoked = a.hub_revoked.and_then(|b| parse_hub_revoked(b).ok());
+        let time = a
+            .now
+            .or_else(|| hub_time(a.messages, &facts.router_hub))
+            .unwrap_or(u64::MAX);
+        accept_hub_issued(
+            &Context {
+                attached_hub: a.attached_hub,
+                list: a.list,
+                grants: a.grants,
+                hub_revoked: revoked.as_ref(),
+                relay_revoked: None,
+                hub_time: time,
+            },
+            &facts,
+        )
+    }
+
     // [@ANCHOR: hams_net_certs_new]
     /// From PEM bundles: pinned roots, CRLs (one PEM block each, kept only when a root or an intermediate on hand signed them; none held means nothing is
     /// revoked), intermediate certificates on hand, and the relay issuer public keys (SEC1, 65 bytes).

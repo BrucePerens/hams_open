@@ -1,0 +1,358 @@
+#![allow(clippy::unwrap_used, clippy::expect_used)]
+//! A router reads the X.509 facts of a hub-issued router certificate and decides with `hub_cert` (HAM-0026 section 4). Certificates are
+//! made with the openssl tool in a scratch directory: a root, a hub certificate (policy .2.5, hub-callsign extension) and router
+//! certificates signed by the hub certificate's key.
+use hams_net_bcast::certs::*;
+use hams_net_bcast::hub_cert::Refusal;
+use hams_net_bcast::routing::*;
+use hams_net_bcast::*;
+use openssl::x509::X509;
+use std::path::{Path, PathBuf};
+use std::process::Command;
+
+struct Scratch(PathBuf);
+impl Drop for Scratch {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.0);
+    }
+}
+
+fn run(d: &Path, args: &[&str]) {
+    let o = Command::new("openssl")
+        .current_dir(d)
+        .args(args)
+        .output()
+        .unwrap();
+    assert!(
+        o.status.success(),
+        "{args:?}: {}",
+        String::from_utf8_lossy(&o.stderr)
+    );
+}
+
+/// `name.pem` / `name.key`: a P-256 certificate with callsign `call`, signed by `issuer` (or self-signed when `issuer` is empty), with
+/// `ext` as extension lines.
+fn make(d: &Path, name: &str, call: &str, issuer: &str, serial: u32, ext: &str) {
+    std::fs::write(
+        d.join(format!("{name}.cnf")),
+        format!("oid_section=oids\n[oids]\ncallsign=1.3.6.1.4.1.66926.1.1\n[req]\ndistinguished_name=dn\nprompt=no\n[dn]\ncallsign={call}\nCN={name}\n[x]\n{ext}\n"),
+    )
+    .unwrap();
+    let key = format!("{name}.key");
+    let csr = format!("{name}.csr");
+    let cnf = format!("{name}.cnf");
+    run(
+        d,
+        &[
+            "req",
+            "-new",
+            "-newkey",
+            "ec",
+            "-pkeyopt",
+            "ec_paramgen_curve:P-256",
+            "-nodes",
+            "-config",
+            &cnf,
+            "-keyout",
+            &key,
+            "-out",
+            &csr,
+        ],
+    );
+    let pem = format!("{name}.pem");
+    let sn = serial.to_string();
+    if issuer.is_empty() {
+        run(
+            d,
+            &[
+                "x509",
+                "-req",
+                "-in",
+                &csr,
+                "-signkey",
+                &key,
+                "-days",
+                "3650",
+                "-set_serial",
+                &sn,
+                "-extfile",
+                &cnf,
+                "-extensions",
+                "x",
+                "-out",
+                &pem,
+            ],
+        );
+    } else {
+        run(
+            d,
+            &[
+                "x509",
+                "-req",
+                "-in",
+                &csr,
+                "-CA",
+                &format!("{issuer}.pem"),
+                "-CAkey",
+                &format!("{issuer}.key"),
+                "-days",
+                "90",
+                "-set_serial",
+                &sn,
+                "-extfile",
+                &cnf,
+                "-extensions",
+                "x",
+                "-out",
+                &pem,
+            ],
+        );
+    }
+}
+
+fn der(d: &Path, name: &str) -> Vec<u8> {
+    X509::from_pem(&std::fs::read(d.join(format!("{name}.pem"))).unwrap())
+        .unwrap()
+        .to_der()
+        .unwrap()
+}
+
+fn hub_ext(call: &str) -> String {
+    format!("1.3.6.1.4.1.66926.1.7=ASN1:UTF8String:{call}")
+}
+
+struct World {
+    _s: Scratch,
+    d: PathBuf,
+    store: CertStore,
+    list: HubList,
+    grants: Grants,
+    member: Prefix,
+}
+
+/// A root, hubs K6BP and N0CALL with hub certificates, K6BP's router certificate `r` for KJ6NEW, and N0CALL's `r_other`.
+fn world(n: &str) -> World {
+    let d = std::env::temp_dir().join(format!(
+        "hams_net_bcast_hubrouter_{n}_{}",
+        std::process::id()
+    ));
+    std::fs::create_dir_all(&d).unwrap();
+    let s = Scratch(d.clone());
+    make(
+        &d,
+        "root",
+        "ROOT",
+        "",
+        1,
+        "basicConstraints=critical,CA:TRUE",
+    );
+    for (name, call, sn) in [("hub", "K6BP", 2), ("hub2", "N0CALL", 3)] {
+        make(
+            &d,
+            name,
+            call,
+            "root",
+            sn,
+            &format!(
+                "basicConstraints=CA:FALSE\ncertificatePolicies=1.3.6.1.4.1.66926.2.5\n{}",
+                hub_ext(call)
+            ),
+        );
+    }
+    make(
+        &d,
+        "r",
+        "KJ6NEW",
+        "hub",
+        0x0abc,
+        &format!(
+            "basicConstraints=CA:FALSE\ncertificatePolicies=1.3.6.1.4.1.66926.2.1\n{}",
+            hub_ext("K6BP")
+        ),
+    );
+    make(
+        &d,
+        "r_other",
+        "KJ6NEW",
+        "hub2",
+        0x0abd,
+        &format!(
+            "basicConstraints=CA:FALSE\ncertificatePolicies=1.3.6.1.4.1.66926.2.1\n{}",
+            hub_ext("N0CALL")
+        ),
+    );
+    let store = CertStore::new(&std::fs::read(d.join("root.pem")).unwrap(), b"", b"", &[]).unwrap();
+    let member = Prefix::parse("2001:db8:ab00:4010::/60").unwrap();
+    let mut grants = Grants::default();
+    grants.hub.entry("K6BP".into()).or_default().insert(member);
+    let list = parse_hub_list(
+        b"hamlink-hubs 1\nhub K6BP 2001:db8:ab00:4000::/56\nhub N0CALL 2001:db8:ab00:5000::/56\n",
+    )
+    .unwrap();
+    World {
+        _s: s,
+        d,
+        store,
+        list,
+        grants,
+        member,
+    }
+}
+
+/// A message of the hub at `t` (only `pub_call` and `issued_at` matter here).
+fn hub_msg(hub: &str, t: u64) -> Message {
+    Message {
+        channel: channel_id(hub, "hamlink-route"),
+        namespace: hub.into(),
+        name: "hamlink-route".into(),
+        seq: 1,
+        issued_at: t,
+        pub_call: hub.into(),
+        file_sha256: sha256(b""),
+        delta_format: FORMAT_WHOLE,
+        cert_fingerprint: [0; 32],
+        payload: vec![],
+        signature: vec![],
+        chain: vec![],
+    }
+}
+
+fn now() -> u64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .unwrap()
+        .as_secs()
+}
+
+impl World {
+    fn judge(
+        &self,
+        router: &str,
+        hub: &str,
+        attached: &str,
+        revoked: Option<&[u8]>,
+        msgs: &[Message],
+        clock: Option<u64>,
+    ) -> Result<(), Refusal> {
+        self.store.accept_hub_router(
+            &der(&self.d, router),
+            &der(&self.d, hub),
+            &HubAdmission {
+                attached_hub: attached,
+                list: &self.list,
+                grants: &self.grants,
+                member: self.member,
+                hub_revoked: revoked,
+                messages: msgs,
+                now: clock,
+            },
+        )
+    }
+}
+
+// Tests [@ANCHOR: hams_net_certs_accept_hub_router]
+// Tests [@ANCHOR: hams_net_certs_admission]
+// Tests [@ANCHOR: hams_net_certs_hub_callsign]
+// Tests [@ANCHOR: hams_net_certs_has_policy]
+// Tests [@ANCHOR: hams_net_certs_extension]
+// Tests [@ANCHOR: hams_net_certs_tlv]
+// Tests [@ANCHOR: hams_net_certs_oid_text]
+// Tests [@ANCHOR: hams_net_certs_hex_serial]
+#[test]
+fn a_router_accepts_a_certificate_of_its_own_hub_and_refuses_one_from_another_hub() {
+    let w = world("accept");
+    let t = now();
+    assert_eq!(w.judge("r", "hub", "K6BP", None, &[], Some(t)), Ok(()));
+    // the same certificate seen by a router attached to another hub
+    assert_eq!(
+        w.judge("r", "hub", "N0CALL", None, &[], Some(t)),
+        Err(Refusal::NotAttached)
+    );
+    // N0CALL's certificate for a router attached to K6BP
+    assert_eq!(
+        w.judge("r_other", "hub2", "K6BP", None, &[], Some(t)),
+        Err(Refusal::NotAttached)
+    );
+    // the router certificate presented with the other hub's hub certificate: it does not verify under that key
+    assert!(w.judge("r", "hub2", "K6BP", None, &[], Some(t)).is_err());
+    // a hub certificate without the issuing policy (a plain router certificate in its place)
+    assert_eq!(
+        w.judge("r", "r", "K6BP", None, &[], Some(t)),
+        Err(Refusal::HubMayNotIssue)
+    );
+}
+
+// Tests [@ANCHOR: hams_net_certs_accept_hub_router]
+#[test]
+fn a_serial_on_the_hubs_revocation_list_is_refused_and_no_list_accepts() {
+    let w = world("revoked");
+    let t = now();
+    // serial 0x0abc: the lower-case hex the list carries
+    let listed: &[u8] = b"hamlink-hub-revoked 1\nrevoked 0abc\n";
+    assert_eq!(
+        w.judge("r", "hub", "K6BP", Some(listed), &[], Some(t)),
+        Err(Refusal::RouterRevoked)
+    );
+    let other: &[u8] = b"hamlink-hub-revoked 1\nrevoked 0abd\n";
+    assert_eq!(
+        w.judge("r", "hub", "K6BP", Some(other), &[], Some(t)),
+        Ok(())
+    );
+    // no list held, or one that does not parse: not revoked
+    assert_eq!(w.judge("r", "hub", "K6BP", None, &[], Some(t)), Ok(()));
+    assert_eq!(
+        w.judge("r", "hub", "K6BP", Some(b"junk"), &[], Some(t)),
+        Ok(())
+    );
+}
+
+// Tests [@ANCHOR: hams_net_certs_accept_hub_router]
+#[test]
+fn an_expired_certificate_is_refused() {
+    let w = world("expired");
+    let after = now() + 91 * 86_400;
+    assert_eq!(
+        w.judge("r", "hub", "K6BP", None, &[], Some(after)),
+        Err(Refusal::NotValidAtHubTime)
+    );
+}
+
+// Tests [@ANCHOR: hams_net_certs_accept_hub_router]
+#[test]
+fn a_router_with_no_clock_judges_validity_by_the_hubs_latest_message() {
+    let w = world("clockless");
+    let t = now();
+    // the hub's messages say it is now: valid
+    assert_eq!(
+        w.judge(
+            "r",
+            "hub",
+            "K6BP",
+            None,
+            &[hub_msg("K6BP", t - 5), hub_msg("K6BP", t)],
+            None
+        ),
+        Ok(())
+    );
+    // the hub's latest message is past the 90 days: expired, however old an earlier message is; another hub's time is not used
+    assert_eq!(
+        w.judge(
+            "r",
+            "hub",
+            "K6BP",
+            None,
+            &[hub_msg("K6BP", t), hub_msg("K6BP", t + 91 * 86_400)],
+            None
+        ),
+        Err(Refusal::NotValidAtHubTime)
+    );
+    assert_eq!(
+        w.judge("r", "hub", "K6BP", None, &[hub_msg("N0CALL", t)], None),
+        Err(Refusal::NotValidAtHubTime)
+    );
+    // a router with a clock stuck at 1970 would refuse; the hub's time is what the clockless router uses
+    assert_eq!(
+        w.judge("r", "hub", "K6BP", None, &[], Some(0)),
+        Err(Refusal::NotValidAtHubTime)
+    );
+}

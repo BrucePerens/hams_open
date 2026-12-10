@@ -14,6 +14,8 @@ mod hosts;
 mod hub_cert;
 #[cfg(feature = "x509")]
 mod hub_issue;
+#[cfg(feature = "x509")]
+mod hub_router_cert;
 mod kernel;
 mod linkconf;
 mod lsdb;
