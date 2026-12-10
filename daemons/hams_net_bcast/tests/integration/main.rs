@@ -21,6 +21,7 @@ mod kernel;
 mod linkconf;
 mod lsdb;
 mod node_hosts;
+mod publish_and_admission;
 mod rank;
 mod router;
 mod routing;
