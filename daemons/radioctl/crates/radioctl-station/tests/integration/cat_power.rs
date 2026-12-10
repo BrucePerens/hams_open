@@ -33,7 +33,7 @@ id = "ts590"
 kind = "radio"
 power = { source = "always_on" }
 [[devices]]
-id = "ic7300"
+id = "ic7100"
 kind = "radio"
 power = { source = "always_on" }
 "#;
@@ -63,7 +63,7 @@ impl RigSpawner for VirtualSpawner {
             let desc = shipped(if radio.0 == "ts590" {
                 "kenwood-ts-590sg"
             } else {
-                "icom-ic-7300"
+                "icom-ic-7100"
             });
             let rig = VirtualRig::from_description(&desc).expect("rig");
             let (stream, control) = spawn_virtual_rig(&Handle::current(), rig, Duration::ZERO);
@@ -211,7 +211,7 @@ async fn a_radio_with_no_power_channel_is_switched_over_cat_through_the_same_int
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_radio_whose_rig_cannot_be_switched_over_cat_still_has_no_button() {
     let w = world("nocat");
-    let id = dev("ic7300");
+    let id = dev("ic7100");
     // The application opens a radio that has no power channel when it starts.
     w.links.connect(&id).await.expect("connect");
     until("the manager sees the radio up", || {
@@ -222,5 +222,5 @@ async fn a_radio_whose_rig_cannot_be_switched_over_cat_still_has_no_button() {
         let err = w.mgr.press(&id, button).await.expect_err("no button");
         assert!(err.detail.contains("no power source"), "{}", err.detail);
     }
-    assert!(w.control("ic7300").state().powered);
+    assert!(w.control("ic7100").state().powered);
 }

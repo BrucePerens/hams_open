@@ -127,8 +127,9 @@ serial port) and sends the longest run if it is never told. Power-on is a timed 
 bytes, then a 3 second boot wait (`POWER_ON_WAIT`; no guide gives a figure), and no reply is read, since
 the radio answers nothing until it has started. Power-off is an ordinary command and needs no transmit
 gate. Which radios have the capability is the rig files' `power-control` list: IC-705, IC-7600, IC-7610,
-IC-7760, IC-7800, IC-7851 and IC-9700, from the guides' command tables; the IC-7300 and the older radios
-are not claimed (the IC-7300's CI-V guide is not in the manual store).
+IC-7300, IC-7760, IC-7800, IC-7851 and IC-9700, from the guides' command tables (the IC-7300's from its Full
+Manual, which carries the same table and note: Icom does not offer a stand-alone IC-7300 CI-V guide); the older
+radios are not claimed.
 
 Where the command is accepted matters. The USB serial port of an Icom is a bridge chip powered by the
 radio, so a radio that is off may have no USB port to talk to and may need the REMOTE (CI-V) jack. A
@@ -236,8 +237,13 @@ within 2 s); TS-890S 150 ms (about 100 ms), and it answers `PS3;` while starting
 newcat 1.1 s after the dummy (the books: after 1 and before 2 seconds), then `PS1;` twice a second apart (the
 FTDX5000 book asks for two). The capability `power-control` is claimed for the TS-480, TS-590S, TS-590SG,
 TS-890S, TS-990S and the Yaesu FT-991A, FT-891, FT-710, FTDX10, FTDX101D/MP, FTDX1200, FTDX3000, FTDX5000,
-FTDX9000, FT-2000, FT-450, FT-450D and FT-950, whose books were read. The TS-2000 (whose book as read gives
-the opposite digits), TS-870S and TS-570 (no parameters read) are not claimed. The FTDX10 and FTDX101 books say
+FTDX9000, FT-2000, FT-450, FT-450D and FT-950, whose books were read, and (settled 2026-12-09, from the page
+images of their appendices) the TS-870S and TS-570S/D, whose tables give `PS` P1 as 0 off, 1 on with no wake time
+(the Kenwood 250 ms dummy wait is used). Not claimed, decided 2026-12-09: the TS-2000, whose manual prints P1 as
+0 ON, 1 OFF (the reverse of every other Kenwood radio) while Hamlib 4.6.2 sends `PS1;` for on, so the one source
+and the one cross-check disagree and no digit is sent until a bench shows which is right; and the FT-857D, FT-897D
+and FT-897, whose CAT opcode charts have no power opcode (Hamlib reuses the FT-817 opcodes for them with no manual
+behind it, so they are not sent). The FTDX10 and FTDX101 books say
 `PS` is not available over their RS-232C jack, so they can be switched on over USB only; and a radio whose
 USB port loses power with the radio cannot be woken over it at all. Unverified on a radio.
 

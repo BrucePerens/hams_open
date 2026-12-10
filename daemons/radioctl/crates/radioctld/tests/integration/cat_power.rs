@@ -71,7 +71,7 @@ fn power_status(body: Body) -> String {
 // Tests [@ANCHOR: radioctld_service_get_power_stat]
 #[tokio::test]
 async fn a_radio_without_the_capability_keeps_enavail_and_reports_the_link() {
-    let (service, control, _status) = service(shipped("icom-ic-7300"), 19_200);
+    let (service, control, _status) = service(shipped("icom-ic-7100"), 19_200);
     for state in [0, 1] {
         let err = service
             .execute(1, &Command::SetPowerStat(state), None)

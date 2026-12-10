@@ -10,7 +10,7 @@
 # Engine: the classic Kenwood engine (IF; answer of 38 characters, MD; mode letters, FA/FB 11 digits). Hamlib's backend assumes the same IF length for this model.
 # Known gap: no exact RIT offset can be set (RU/RD take no parameter).
 schema = 1
-capabilities = ["read-frequency", "set-frequency", "second-vfo", "read-mode", "set-mode", "read-ptt", "set-ptt", "transceive", "split", "identify", "read-signal", "levels"]
+capabilities = ["read-frequency", "set-frequency", "second-vfo", "read-mode", "set-mode", "read-ptt", "set-ptt", "transceive", "split", "identify", "read-signal", "levels", "power-control"]
 
 [rig]
 id = "kenwood-ts-570s"
@@ -110,3 +110,8 @@ verified = { state = "manual-checked", reference = "TS-570 manual appendix, para
 key = "kenwood.ky"
 provenance = { kind = "manual", reference = "Kenwood TS-570S/TS-570D instruction manual, file ts570_user_manualsbase.pdf (archive copy), sha256 de3f5ba3a55c6ffe5f7b1db3edc1fec78c48cd0fafd78b3e4063eb9762da03b8, appendix PDF p. 83 (printed 77: KY) and PDF p. 79 (printed 73: formats 43 and 44): KY set (28 bytes: K Y, a space, 24 message bytes space-padded, ';'; format 43 up to 24 characters), read and answer (format 44: 0 buffer space available, 1 not); no stop is documented", note = "KY is documented but no way to stop a message in flight is, and Hamlib 4.6.2 has no send_morse for the TS-570 (rigs/kenwood/ts570.c); so send-cw is not offered for this model (a message that cannot be stopped is not allowed). The form, 24-character width and character table are recorded for when a stop is found. No lower case or @ in the table." }
 verified = { state = "manual-checked", reference = "Kenwood TS-570S/TS-570D instruction manual, KY (appendix PDF p. 83 (printed 77: KY) and PDF p. 79 (printed 73: formats 43 and 44))" }
+
+[[facts]]
+key = "capability.power-control"
+provenance = { kind = "manual", reference = "Kenwood TS-570S/TS-570D instruction manual (2281-Kenwood_TS-570_Instruction_Manual.pdf, sha256 de3f5ba3a55c6ffe5f7b1db3edc1fec78c48cd0fafd78b3e4063eb9762da03b8), appendix PDF p. 85 (printed 79): PS POWER SWITCH, P1 format 1, POWER OFF/ON, set, read and answer forms `PS P1 ;`, with format 1 as 0: OFF, 1: ON in the parameter-format table", note = "Power-off is PS0;. Power-on sends a dummy ; then PS1; (the same wake as the other Kenwood radios; this manual gives no wake or boot time, so the 250 ms and 5 s are our own conservative figures, and Hamlib 4.6.2 kenwood.c kenwood_set_powerstat sends PS1;/PS0; for this model too). The manual's computer-control chapter says the radio switched off by hand can be switched on by a command from the computer. Not verified on a radio. This model's manual states only 0 (OFF) and 1 (ON) for P1 and no CPU-asleep state." }
+verified = { state = "unverified" }

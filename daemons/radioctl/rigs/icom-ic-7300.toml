@@ -4,7 +4,7 @@
 # download terms forbid reuse of its data); the facts come from Hamlib 4.6.2 source, read for facts only,
 # with the file and function named in each fact below. Gaps are listed in crates/radioctl-protocols/src/civ.rs.
 schema = 1
-capabilities = ["read-frequency", "set-frequency", "second-vfo", "read-mode", "set-mode", "read-ptt", "set-ptt", "read-signal", "read-power", "send-cw", "transceive", "split", "rit-xit", "filter", "levels", "identify", "scope", "read-meters", "repeater"]
+capabilities = ["read-frequency", "set-frequency", "second-vfo", "read-mode", "set-mode", "read-ptt", "set-ptt", "read-signal", "read-power", "send-cw", "transceive", "split", "rit-xit", "filter", "levels", "identify", "scope", "read-meters", "repeater", "power-control"]
 
 [rig]
 id = "icom-ic-7300"
@@ -180,3 +180,8 @@ verified = { state = "unverified" }
 key = "power_meter.raw_to_milliwatts"
 provenance = { kind = "manual", reference = "Icom IC-7300 Full Manual (IC-7300_ENG_FM_12b.pdf), PDF page 161, CI-V command 15 11 (read the PO meter level, 00 00 to 02 55), page numbers as the PDF viewer counts them; rated output from the IC-7300 Basic Manual (IC-7300_ENG_BM_12.pdf), PDF page 68, Specifications, transmit output power", note = "The command table prints the scale as percent of full output: 00 00 is 0%, 01 43 is 50% and 02 13 is 100%. The rating is 100 W on HF and 50 MHz and 50 W on the 70 MHz band of the versions that have it (2 to 100 W, 2 to 50 W), so the [[power_meter.band]] entries scale the same points to each, chosen by the transmit frequency. The percent is turned into watts with the rated output, and radioctl interpolates linearly and holds the last value beyond. Not measured at the load." }
 verified = { state = "manual-checked", reference = "Icom IC-7300 Full Manual (IC-7300_ENG_FM_12b.pdf), PDF page 161, CI-V command 15 11" }
+
+[[facts]]
+key = "capability.power-control"
+provenance = { kind = "manual", reference = "Icom IC-7300 Full Manual (IC-7300_ENG_FM_12b.pdf, sha256 2a08d85f47fa9cb4297be290596e4ab9b73c599fd23b97d2bfaf01cdf944a73b), CI-V command table, PDF p. 162 (printed 19-8): 18 00 Turn OFF the transceiver, 18 01 Turn ON the transceiver *3; note *3 on PDF p. 166 (printed 19-12), with the FE table (115200 bps 150, 57600 bps 75, 38400 bps 50, 19200 bps 25, 9600 bps 13, 4800 bps 7). The stand-alone IC-7300 CI-V Reference Guide is not offered on Icom's download pages (only the Full and Basic manuals are), and the Full Manual carries the same table.", note = "Power-off is an ordinary CI-V command (18 00, answered FB). Power-on is the 18 01 frame behind a run of FE bytes sized to the line speed (the standard table), with a boot wait before the next command. The manual names no connector for the command, so civ.power_on_port stays unstated; the USB bridge chip of a radio that is off may not exist, so the radio may need the REMOTE jack to be woken. Not verified on a radio." }
+verified = { state = "unverified" }
