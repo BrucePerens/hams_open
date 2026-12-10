@@ -185,6 +185,23 @@ the kill switch had acted after step 4, it would have waited for the lock at ste
 PTT-on. If the actor had died after step 3, the owner's expiry rule (3.3, rule 4) would have asked for an emergency PTT-off and
 freed the lease after the delay.
 
+### 3.6 How the relay builds the actor: decide, apply, effects, and tokens
+
+The relay's per-radio actor (`hams_local_relay/src/device_actor.rs`) is written as three layers, with no new dependency.
+
+- **`decide(&State, &Msg) -> Option<Event>`** is pure. It makes every check before keying, every refusal (a second Key while Keyed, a write for an older epoch, a late lease or gate answer) and every "ignore this" (an unkey that names an older carrier). It does no I/O and reads no clock; a time would arrive as data in the message.
+- **`apply(State, Event) -> Applied`** is pure. The states are `Idle`, `Arming`, `Keyed`, `Unkeying` and `Dead`; each holds only its own data (an `Arming` key-on holds the lease it has so far, a `Keyed` one holds its lease, its open gate and its epoch). A transition takes its source state by value (`begin_unkey(Keyed) -> Unkeying`). The matches have no `_ =>` arm, so a new state or event is a compile error until every case is decided. Rule 5 (an unkey in `Idle` still sends PTT-off) is the explicit event `OffRequestedIdle`.
+- **The effect loop** is the only code that does I/O: lease requests and returns, the gate, PTT-on, PTT-off, reading PTT back. It looks at the priority lane before each effect, so an unkey that arrives while a key-on is arming runs before the next step and PTT-on is never sent (section 3.1). The result of each effect goes back in as a message to `decide`. Every event is logged as text, so every key, unkey and refusal can be read afterwards.
+
+The rules that can be made types are:
+
+- A `Lease` is not `Clone` or `Copy`, has no public constructor, and is made only from a `Grant` whose nonce is the one asked for.
+- A `GateOpen` is made only where a `Gate` says it opened.
+- The one function that sends PTT-on is `send_ptt_on(&mut Port, &Lease, &GateOpen)`. The raw command needs a `PttOnSeal` that only the port module can make.
+- A lease goes back only through `return_lease(Lease, PttOffConfirmed)`, and a `PttOffConfirmed` is made only from a radio read that shows PTT off.
+
+Compile-fail tests show that PTT-on without a lease, a cloned lease and a return without a confirmed off do not compile. What types cannot say (whether the radio really unkeyed, timeouts, messages arriving while the actor waits) stays with the model and race tests in section 6.
+
 ## 4. How it is kept from going wrong
 
 | Invariant | Statement | What enforces it |
