@@ -2,7 +2,7 @@
 //!
 //! ```text
 //! me K6BP
-//! bind 0.0.0.0:7374
+//! bind 0.0.0.0:8444                           # optional; the default
 //! hubs /etc/hams-node/hamlink-hubs          # the hub list shipped in the package (bootstrap)
 //! roots /etc/hams-ssh/anchors.pem              # pinned roots; may be given more than once
 //! crls /etc/hams-ssh/crl.pem
@@ -12,14 +12,26 @@
 //! metric 50
 //! attached K6BP                                # the hub this router peers with: neighbours that are not hubs must present a hub-issued router certificate (optional)
 //! present /etc/hams-node/router-chain.pem      # this router's own hub-issued certificate, then its hub certificate (optional)
-//! neighbour K7XYZ 192.0.2.1:7374 wg0 fe80::2
+//! neighbour K7XYZ 192.0.2.1 wg0 fe80::2     # the port, when written, follows the address; default 8444
 //! ```
 
 use crate::daemon::Neighbour;
 use crate::iproute::{Hop, METRIC};
 use std::collections::HashMap;
-use std::net::SocketAddr;
+use std::net::{IpAddr, SocketAddr};
 use std::path::PathBuf;
+
+/// The UDP port of reliable-broadcast gossip on every link (Bruce 2026-12-09: one port, no separate Internet mode).
+pub const GOSSIP_PORT: u16 = 8444;
+
+/// `ip:port`, `[ip6]:port`, or a bare address (then [`GOSSIP_PORT`]).
+fn socket_addr(s: &str) -> Option<SocketAddr> {
+    s.parse().ok().or_else(|| {
+        s.parse::<IpAddr>()
+            .ok()
+            .map(|ip| SocketAddr::new(ip, GOSSIP_PORT))
+    })
+}
 
 // [@ANCHOR: hams_net_linkconf]
 /// The settings.
@@ -54,7 +66,7 @@ pub struct Config {
 }
 
 // [@ANCHOR: hams_net_linkconf_parse]
-/// Read the file; the first bad line (1-based) and why is the error. Required: `me`, `bind`, `hubs`, `crls`, `issuer_keys`, at least one
+/// Read the file; the first bad line (1-based) and why is the error. Required: `me`, `hubs`, `crls`, `issuer_keys`, at least one
 /// `roots`, at least one `certs` (these two may repeat) and at least one neighbour.
 pub fn parse(text: &str) -> Result<Config, String> {
     let mut kv: HashMap<&str, &str> = HashMap::new();
@@ -69,7 +81,7 @@ pub fn parse(text: &str) -> Result<Config, String> {
         let t: Vec<&str> = line.split_whitespace().collect();
         match t.as_slice() {
             ["neighbour", call, addr, dev, rest @ ..] if rest.len() <= 1 => {
-                let addr: SocketAddr = addr.parse().map_err(|_| bad("bad neighbour address"))?;
+                let addr = socket_addr(addr).ok_or_else(|| bad("bad neighbour address"))?;
                 let via = match rest {
                     [v] => Some(v.parse().map_err(|_| bad("bad gateway address"))?),
                     _ => None,
@@ -107,9 +119,10 @@ pub fn parse(text: &str) -> Result<Config, String> {
     }
     Ok(Config {
         me: need("me")?.to_ascii_uppercase(),
-        bind: need("bind")?
-            .parse()
-            .map_err(|_| "bad bind address".to_string())?,
+        bind: match kv.get("bind") {
+            Some(b) => socket_addr(b).ok_or("bad bind address")?,
+            None => SocketAddr::new([0, 0, 0, 0].into(), GOSSIP_PORT),
+        },
         hubs: need("hubs")?.into(),
         roots,
         crls: need("crls")?.into(),

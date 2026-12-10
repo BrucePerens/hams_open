@@ -214,3 +214,16 @@ fn the_binary_starts_with_no_crl_and_no_intermediates_file_present() {
         String::from_utf8_lossy(&out.stderr)
     );
 }
+
+// Tests [@ANCHOR: hams_net_linkconf_parse]
+#[test]
+fn gossip_uses_port_8444_unless_a_port_is_written() {
+    assert_eq!(GOSSIP_PORT, 8444);
+    let t = "me k6bp\nhubs /h\nroots /r\ncrls /c\ncerts /x\nissuer_keys /i\nneighbour k7xyz 192.0.2.1 wg0\nneighbour W1AW 2001:db8::1 tun0\nneighbour N0CALL [2001:db8::2]:9000 tun1\n";
+    let c = parse(t).unwrap();
+    assert_eq!(c.bind.to_string(), "0.0.0.0:8444");
+    assert_eq!(c.neighbours[0].addr.to_string(), "192.0.2.1:8444");
+    assert_eq!(c.neighbours[1].addr.to_string(), "[2001:db8::1]:8444");
+    assert_eq!(c.neighbours[2].addr.port(), 9000);
+    assert!(parse(&t.replace("192.0.2.1", "192.0.2.300")).is_err());
+}
