@@ -283,6 +283,12 @@ def main():
         check("the hub holds its own list for hams-ssh-certs", "revoked 0f0f0f" in out, out)
         out, _ = r2.run("cat /tmp/hub-revoked 2>&1; cat /tmp/ls.log")
         check("R2 (certificate of another hub) receives nothing from the hub", "No such file" in out.split("\n")[0], out)
+        # a router presenting ANOTHER router's chain (a chain is public): W1RTR restarts presenting KJ6NEW's, which is not its own callsign's, and is refused (HAM-0026, #4198)
+        r2.put("/tmp/chain.pem", r1_pem + hub_cert.read_text())
+        r2.run("kill $(pgrep hams_node_linkstate); sleep 1; (/tmp/hams_node_linkstate /mnt/ls.conf > /tmp/ls.log 2>&1 &); sleep 2; echo restarted", 20)
+        time.sleep(HELLO + 20)
+        out, _ = r2.run("cat /tmp/hub-revoked 2>&1")
+        check("R2 presenting KJ6NEW's chain (not its own callsign's) is refused and receives nothing", "No such file" in out.split("\n")[0], out)
         # the ssh peer check the none Dropbear runs, in the hub guest, with each router's presented chain
         algo, hexkey = key_hex(r1_cert)
         stranger_algo, stranger_hex = key_hex(d / "r2.pem")
