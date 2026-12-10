@@ -51,3 +51,9 @@ class TestServiceWorkerUnit(BaseCase):
         # Tests [@ANCHOR: caching:js_sw_cacheable_response_type]
         # Tests [@ANCHOR: caching:js_sw_harness_cache_static_cdn]
         self._run("cache_static_cdn")
+
+    def test_the_old_console_address_is_redirected_to_static_hams_com_with_no_network(self):
+        # Tests [@ANCHOR: caching:js_sw_console_redirect_url]
+        # Tests [@ANCHOR: caching:js_sw_harness_console_redirect]
+        # Tests [@ANCHOR: caching_sw_offline_fallback_response]
+        self._run("console_redirect")
