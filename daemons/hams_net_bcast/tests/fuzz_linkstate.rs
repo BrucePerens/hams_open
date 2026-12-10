@@ -8,6 +8,8 @@
 // Tests [@ANCHOR: hams_net_bcast_verify_envelope]
 // Tests [@ANCHOR: hams_net_flood_decode_frame]
 // Tests [@ANCHOR: hams_net_flood_handle]
+// Tests [@ANCHOR: hams_net_certs_member_key]
+// Tests [@ANCHOR: hams_net_lsdb_attachments]
 // Tests [@ANCHOR: hams_net_router_admit_hub_issued]
 // Tests [@ANCHOR: hams_net_daemon_require_admission]
 // Tests [@ANCHOR: hams_net_daemon_admit]
@@ -21,6 +23,7 @@ use hams_net_bcast::routing::*;
 use hams_net_bcast::*;
 use p256::ecdsa::signature::Signer as _;
 use p256::ecdsa::{Signature, SigningKey};
+use p256::pkcs8::DecodePrivateKey as _;
 use proptest::prelude::*;
 use std::net::Ipv6Addr;
 
@@ -738,6 +741,337 @@ mod admission {
             }
             d.step(1).unwrap();
             prop_assert!(sb.recv_from(&mut buf).is_err());
+        }
+    }
+}
+
+// ---- attach lines carrying the member certificate chain (HAM-0024 G4) ----
+
+/// One chain token for an attach line: good hex, upper case, odd length, empty elements, or stray characters.
+fn chain_token() -> impl Strategy<Value = String> {
+    prop_oneof![
+        "([0-9a-f]{2}){1,40}",
+        "[0-9A-F]{2,40}",
+        "[0-9a-f]{1,41}",
+        "[0-9a-fx ,]{0,60}",
+        Just(String::new()),
+        Just(",".to_string()),
+    ]
+}
+
+proptest! {
+    #![proptest_config(config())]
+
+    /// Any chain text after the fingerprint parses to at most 4 certificates or is refused; what parses round-trips; more than 4 is refused.
+    #[test]
+    fn attach_chain_text_parses_bounded_and_roundtrips(
+        p in p60(), g in 0u64..10_000_000_000_000_000_000, sig in "([0-9a-f]{2}){1,20}", fp in "([0-9a-f]{2}){32}",
+        toks in proptest::collection::vec(chain_token(), 0..8),
+        good in proptest::collection::vec("([0-9a-f]{2}){1,40}", 1..8),
+        op in any::<u8>(), at in any::<usize>(), val in any::<u8>(),
+    ) {
+        let line = format!("attach {p} {g}:{sig} {fp} {}\n", toks.join(","));
+        if let Ok(f) = parse(line.as_bytes()) {
+            for a in &f.attaches { prop_assert!(a.chain.len() <= 4); }
+            prop_assert_eq!(parse(&canonical(&f)).unwrap(), f);
+        }
+        let line = format!("attach {p} {g}:{sig} {fp} {}\n", good.join(","));
+        match parse(line.as_bytes()) {
+            Ok(f) => {
+                prop_assert!(good.len() <= 4);
+                prop_assert_eq!(parse(&canonical(&f)).unwrap(), f.clone());
+                if let Ok(x) = parse(&mutate(line.as_bytes(), op, at, val)) {
+                    for a in &x.attaches { prop_assert!(a.chain.len() <= 4); }
+                    prop_assert_eq!(parse(&canonical(&x)).unwrap(), x);
+                }
+            }
+            Err(_) => prop_assert!(good.len() > 4),
+        }
+    }
+}
+
+mod member_chain {
+    use super::*;
+    use hams_net_bcast::certs::CertStore;
+    use hams_net_bcast::lsdb::{KeyFn, Lsdb};
+    use std::collections::BTreeSet;
+    use std::path::Path;
+    use std::process::Command;
+    use std::sync::OnceLock;
+
+    fn run(d: &Path, args: &[&str]) {
+        let o = Command::new("openssl")
+            .current_dir(d)
+            .args(args)
+            .output()
+            .unwrap();
+        assert!(
+            o.status.success(),
+            "{args:?}: {}",
+            String::from_utf8_lossy(&o.stderr)
+        );
+    }
+
+    /// `name.pem`/`name.key`: a P-256 certificate for `call`, signed by `issuer` (self-signed CA when empty).
+    fn make(d: &Path, name: &str, call: &str, issuer: &str, ca: bool) {
+        let ext = if ca {
+            "basicConstraints=critical,CA:TRUE"
+        } else {
+            "basicConstraints=CA:FALSE"
+        };
+        std::fs::write(
+            d.join(format!("{name}.cnf")),
+            format!("oid_section=oids\n[oids]\ncallsign=1.3.6.1.4.1.66926.1.1\n[req]\ndistinguished_name=dn\nprompt=no\n[dn]\ncallsign={call}\nCN={name}\n[x]\n{ext}\n"),
+        ).unwrap();
+        let (key, csr, cnf, pem) = (
+            format!("{name}.key"),
+            format!("{name}.csr"),
+            format!("{name}.cnf"),
+            format!("{name}.pem"),
+        );
+        run(
+            d,
+            &[
+                "req",
+                "-new",
+                "-newkey",
+                "ec",
+                "-pkeyopt",
+                "ec_paramgen_curve:P-256",
+                "-nodes",
+                "-config",
+                &cnf,
+                "-keyout",
+                &key,
+                "-out",
+                &csr,
+            ],
+        );
+        if issuer.is_empty() {
+            run(
+                d,
+                &[
+                    "x509",
+                    "-req",
+                    "-in",
+                    &csr,
+                    "-signkey",
+                    &key,
+                    "-days",
+                    "3650",
+                    "-set_serial",
+                    "1",
+                    "-extfile",
+                    &cnf,
+                    "-extensions",
+                    "x",
+                    "-out",
+                    &pem,
+                ],
+            );
+        } else {
+            run(
+                d,
+                &[
+                    "x509",
+                    "-req",
+                    "-in",
+                    &csr,
+                    "-CA",
+                    &format!("{issuer}.pem"),
+                    "-CAkey",
+                    &format!("{issuer}.key"),
+                    "-days",
+                    "90",
+                    "-set_serial",
+                    "7",
+                    "-extfile",
+                    &cnf,
+                    "-extensions",
+                    "x",
+                    "-out",
+                    &pem,
+                ],
+            );
+        }
+    }
+
+    pub struct Member {
+        pub der: Vec<u8>,
+        pub fp: String,
+        pub sk: SigningKey,
+    }
+
+    pub struct Pki {
+        pub root_pem: Vec<u8>,
+        /// Callsign KJ6OWN, signed by an intermediate.
+        pub own: Member,
+        pub intermediate: Vec<u8>,
+        /// Callsign KJ6OTH.
+        pub other: Member,
+    }
+
+    fn member(d: &Path, name: &str) -> Member {
+        let c =
+            openssl::x509::X509::from_pem(&std::fs::read(d.join(format!("{name}.pem"))).unwrap())
+                .unwrap();
+        let der = c.to_der().unwrap();
+        let sk = SigningKey::from_pkcs8_pem(
+            &String::from_utf8(std::fs::read(d.join(format!("{name}.key"))).unwrap()).unwrap(),
+        )
+        .unwrap();
+        Member {
+            fp: sha256(&der).iter().map(|b| format!("{b:02x}")).collect(),
+            der,
+            sk,
+        }
+    }
+
+    pub fn pki() -> &'static Pki {
+        static P: OnceLock<Pki> = OnceLock::new();
+        P.get_or_init(|| {
+            let d =
+                std::env::temp_dir().join(format!("fuzz_linkstate_member_{}", std::process::id()));
+            std::fs::create_dir_all(&d).unwrap();
+            make(&d, "root", "ROOT", "", true);
+            make(&d, "int", "INT", "root", true);
+            make(&d, "own", "KJ6OWN", "int", false);
+            make(&d, "oth", "KJ6OTH", "int", false);
+            let c =
+                openssl::x509::X509::from_pem(&std::fs::read(d.join("int.pem")).unwrap()).unwrap();
+            let p = Pki {
+                root_pem: std::fs::read(d.join("root.pem")).unwrap(),
+                intermediate: c.to_der().unwrap(),
+                own: member(&d, "own"),
+                other: member(&d, "oth"),
+            };
+            let _ = std::fs::remove_dir_all(&d);
+            p
+        })
+    }
+
+    fn store() -> CertStore {
+        CertStore::new(&pki().root_pem, b"", b"", &[]).unwrap()
+    }
+
+    fn hexs(b: &[u8]) -> String {
+        b.iter().map(|x| format!("{x:02x}")).collect()
+    }
+
+    const M60: &str = "2001:db8:ff00:10::/60";
+
+    fn statement(m: &Member, hub: &str, gen: u64, chain: &[Vec<u8>]) -> String {
+        let member = Prefix::parse(M60).unwrap();
+        let sig: Signature = m.sk.sign(&statement_bytes(&member, hub, gen));
+        let c: Vec<String> = chain.iter().map(|d| hexs(d)).collect();
+        format!(
+            "attach {M60} {gen}:{} {} {}\n",
+            hexs(sig.to_der().as_bytes()),
+            m.fp,
+            c.join(",")
+        )
+        .trim_end()
+        .to_string()
+            + "\n"
+    }
+
+    /// Hubs BBB1 and CCC1 claim the /60 (granted by hams.com to KJ6OWN); the owner router AAA1 computes.
+    fn owner(b: &str, c: &str, keys: &KeyFn<'_>) -> Option<String> {
+        let list = parse_hub_list(b"hamlink-hubs 1\nhub AAA1 2001:db8:100::/56\nhub BBB1 2001:db8:200::/56\nhub CCC1 2001:db8:300::/56\n").unwrap();
+        let mut d = Lsdb::default();
+        d.set_hub_list(list);
+        for (h, t) in [
+            ("AAA1", "link BBB1 rf 10\nlink CCC1 rf 10\n".to_string()),
+            ("BBB1", format!("link AAA1 rf 10\n{b}")),
+            ("CCC1", format!("link AAA1 rf 10\n{c}")),
+        ] {
+            d.set_file(h, t.as_bytes()).unwrap();
+        }
+        let g = parse_grant_list(format!("{GRANT_LIST_HEADER}\ngrant KJ6OWN {M60} 1\n").as_bytes())
+            .unwrap();
+        let grants = Grants {
+            hams_com: grant_prefixes(&g),
+            owners: grant_owners(&g).collect(),
+            ..Grants::default()
+        };
+        d.set_grants(grants);
+        let m60 = Prefix::parse(M60).unwrap();
+        let interest: BTreeSet<Prefix> = [m60].into();
+        d.compute("AAA1", &interest, keys)
+            .into_iter()
+            .find(|r| r.prefix == m60)
+            .map(|r| r.hub)
+    }
+
+    #[test]
+    fn a_presented_chain_resolves_and_a_mismatched_callsign_does_not() {
+        let p = pki();
+        let s = store();
+        let keys = |fp: &str, c: &[Vec<u8>]| s.member_key(fp, c);
+        let chain = vec![p.own.der.clone(), p.intermediate.clone()];
+        let good = statement(&p.own, "BBB1", 1, &chain);
+        let none = "attach 2001:db8:ff00:10::/60\n";
+        assert_eq!(owner(&good, none, &keys).as_deref(), Some("BBB1"));
+        // KJ6OTH holds a valid certificate, but the /60 was granted to KJ6OWN
+        let other = statement(
+            &p.other,
+            "CCC1",
+            9,
+            &[p.other.der.clone(), p.intermediate.clone()],
+        );
+        assert_eq!(owner(&good, &other, &keys).as_deref(), Some("BBB1"));
+        assert_eq!(owner(none, &other, &keys), None);
+        // no intermediate on the line: the path cannot be built
+        assert_eq!(
+            owner(
+                &statement(&p.own, "BBB1", 1, std::slice::from_ref(&p.own.der)),
+                none,
+                &keys
+            ),
+            None
+        );
+    }
+
+    proptest! {
+        #![proptest_config(config())]
+
+        /// Garbage, truncated, mutated, oversized, reordered or repeated chains never resolve a member and never panic; a statement signed
+        /// by a valid certificate of another callsign never wins.
+        #[test]
+        fn mangled_member_chains_never_resolve(
+            junk in chain_strategy(), fp in "[0-9a-f]{64}", big in 0usize..70_000,
+            op in any::<u8>(), at in any::<usize>(), val in any::<u8>(), which in 0usize..2, extra in 0usize..6,
+        ) {
+            let p = pki();
+            let s = store();
+            prop_assert!(s.member_key(&fp, &junk).is_none());
+            let good = [p.own.der.clone(), p.intermediate.clone()];
+            prop_assert!(s.member_key(&p.own.fp, &good).is_some());
+            let mut m = good.to_vec();
+            m[which] = mutate(&good[which], op, at, val);
+            if m != good {
+                let r = s.member_key(&p.own.fp, &m);
+                // the leaf must hash to the fingerprint; a changed intermediate can no longer sign it
+                prop_assert!(r.is_none());
+            }
+            let mut longer = good.to_vec();
+            longer.extend((0..=extra).map(|_| p.intermediate.clone()));
+            let _ = s.member_key(&p.own.fp, &longer);
+            for c in [
+                vec![vec![0x30; big]],
+                vec![p.own.der.clone(), vec![0x30; big]],
+                vec![p.intermediate.clone(), p.own.der.clone()],
+                vec![p.other.der.clone(), p.intermediate.clone()],
+                vec![p.own.der[..p.own.der.len() / 2].to_vec(), p.intermediate.clone()],
+                vec![],
+            ] {
+                prop_assert!(s.member_key(&p.own.fp, &c).is_none() || c.first() == Some(&p.own.der));
+            }
+            prop_assert!(s.member_key(&p.other.fp, &[p.own.der.clone(), p.intermediate.clone()]).is_none());
+            // a valid certificate of another callsign signs nothing for this /60
+            let keys = |fp: &str, c: &[Vec<u8>]| s.member_key(fp, c);
+            let other = statement(&p.other, "CCC1", 9, &[p.other.der.clone(), p.intermediate.clone()]);
+            prop_assert_eq!(owner("attach 2001:db8:ff00:10::/60\n", &other, &keys), None);
         }
     }
 }
