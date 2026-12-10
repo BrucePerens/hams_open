@@ -1,0 +1,39 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# libFuzzer targets for hams_net_bcast's untrusted-input decoders: broadcast and neighbour wire decode, the routing, hub-list,
+# grant-list and hosts files, and the certificate chain and CRL handling. NOT part of the crate's workspace (own root).
+[package]
+name = "hams_net_bcast-fuzz"
+version = "0.0.0"
+edition = "2021"
+publish = false
+license = "AGPL-3.0-or-later"
+
+[package.metadata]
+cargo-fuzz = true
+
+[dependencies]
+libfuzzer-sys = "0.4"
+hams_net_bcast = { path = ".." }
+
+[workspace]
+
+[[bin]]
+name = "wire_decode"
+path = "fuzz_targets/wire_decode.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "list_decode"
+path = "fuzz_targets/list_decode.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "cert_chain_crl"
+path = "fuzz_targets/cert_chain_crl.rs"
+test = false
+doc = false
+bench = false
