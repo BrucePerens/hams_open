@@ -7,7 +7,7 @@ This journey covers the lifecycle of an IP ban, from detection to expiration. Th
 
 ### `env['cloudflare.waf'].ban_ip(ip)` is called [@ANCHOR: COMM_cf_ban_ip_api]
 
-`ban_ip(ip_address, mode="block", duration=3600, notes=..., website_id=None)` is the single door through which other modules ask for a ban. The caller must be in the Cloudflare WAF group, a Settings administrator or a service account, otherwise `AccessError`. It elevates to the WAF service account and runs `_execute_ban`, returning `True` when a ban is active afterwards. `duration` is accepted but ignored: bans have no expiry.
+`ban_ip(ip_address, mode="block", duration=3600, notes=..., website_id=None)` is the single door through which other modules ask for a ban. The caller must be in the Cloudflare WAF group, a Settings administrator or a service account, otherwise `AccessError`. It elevates to the WAF service account and runs `_execute_ban`, returning `True` when a ban is active afterwards. `duration` (seconds, default 3600) is stored as `expires_at` on the ban row; `duration=None` means no expiry.
 
 ## Phase 2: Enforcement
 
@@ -22,7 +22,7 @@ This journey covers the lifecycle of an IP ban, from detection to expiration. Th
 The browser tour `cf_ip_ban_tour` (`static/tests/tours/ip_ban_tour.js`, run by `test_01_ip_ban_tour`) opens the Cloudflare Edge app and the IP Bans list as an administrator, waits for a seeded active ban row, opens its form and checks that the "Lift Ban" button is rendered. It shows that an active ban is visible and can be lifted from the backend. The two IP ban views mark themselves as tested by it.
 
 ## Phase 3: Resolution
-- The ban duration expires. (Per the [module README](../../README.md), a ban made through `ban_ip()` has no expiry and stays until an administrator lifts it; read this phase as the lifting step, whether by an administrator or by whatever calls `_action_lift_ban`.)
+- The ban duration expires: the cron "Cloudflare: Lift Expired IP Bans" (every 5 minutes) lifts each active ban whose `expires_at` has passed, through `_action_lift_ban`. A ban without `expires_at` stays until an administrator lifts it.
 
 ### The cleanup logic triggers `_action_lift_ban` [@ANCHOR: COMM_cf_action_lift_ban]
 

@@ -12,7 +12,7 @@ This module acts as the command center for your Cloudflare CDN (Content Delivery
 * **Intelligent Content Invalidation:** Automatically enqueues purges for specific URLs when website pages, blog posts, or products are edited or deleted. A website menu change enqueues a purge of that website's whole cache, since menus appear on every page.
 * **Advanced Caching & Rate Limiting:** Record Cloudflare Cache Rules and Rate Limits in Odoo. Cache Rules reach the edge through the "Push cache rules to Cloudflare" button (bypass rules first, other edge rules kept); Rate Limits are stored in Odoo only and have no effect on the edge until configured in Cloudflare itself.
 * **WAF Management:** Build and deploy Cloudflare custom firewall rules from the Odoo backend. **Pull** replaces this website's rules in Odoo with the zone's current custom firewall ruleset; **Push** replaces the zone's whole custom firewall ruleset with the rules in Odoo, so a rule that exists only in Cloudflare is removed. No backup is taken on Push (see Configuration Backups).
-* **Honeypot IP Banning:** Ban malicious IPs at the network edge. This module contains no honeypot trap itself; it provides `cloudflare.waf.ban_ip()` for honeypot features in other modules to call. Each ban becomes a Cloudflare IP Access Rule on the website's zone and has no expiry: it stays until an administrator lifts it.
+* **Honeypot IP Banning:** Ban malicious IPs at the network edge. This module contains no honeypot trap itself; it provides `cloudflare.waf.ban_ip()` for honeypot features in other modules to call. Each ban becomes a Cloudflare IP Access Rule on the website's zone. `ban_ip()` takes a `duration` in seconds (default 3600; the signup and event-report honeypots pass one hour): the ban row stores `expires_at`, and the "Lift Expired IP Bans" cron (every 5 minutes) lifts it. With `duration=None` there is no expiry and the ban stays until an administrator lifts it.
 * **Zero Trust & Access:** Provision and manage `cloudflared` tunnels directly from Odoo to secure internal resources. Zero Trust Policies can be recorded in Odoo, but like Rate Limits they are stored in Odoo only and are not pushed to Cloudflare.
 * **Turnstile Integration:** Backend validator for Cloudflare's invisible Turnstile CAPTCHA. Without a Turnstile Secret configured for the website, every token is rejected.
 * **Analytics Dashboard:** Client action dashboard intended for traffic, security, and performance analytics. It is currently a placeholder: it shows fixed sample numbers, not data fetched from Cloudflare.
@@ -371,7 +371,7 @@ All helpers build a fixed `https://api.cloudflare.com/client/v4/...` URL (the Tu
 
 ### `ban_ip(ip_address, mode, notes, token, zone_id)` [@ANCHOR: cloudflare:COMM_cf_api_ban_ip]
 
-Creates an IP Access Rule on the zone with `POST /zones/<zone_id>/firewall/access_rules/rules` and the body `{"mode", "configuration": {"target": "ip", "value": ip_address}, "notes"}`. `mode` is `block`, `challenge` or `managed_challenge` (what the caller's selection holds) and `notes` is the reason shown in the dashboard. It returns `(True, rule_id)` when Cloudflare answers 200 with a JSON object, `(False, "Missing credentials")` without a request when the token or zone is missing, and `(False, "API Error")` otherwise. The rule has no expiry; `unban_ip` removes it. The caller, `cloudflare.ip.ban._execute_ban`, stores the rule id. **Tests:** `TestCloudflareApiCalls.test_01_ban_and_unban_use_the_access_rules_endpoint`.
+Creates an IP Access Rule on the zone with `POST /zones/<zone_id>/firewall/access_rules/rules` and the body `{"mode", "configuration": {"target": "ip", "value": ip_address}, "notes"}`. `mode` is `block`, `challenge` or `managed_challenge` (what the caller's selection holds) and `notes` is the reason shown in the dashboard. It returns `(True, rule_id)` when Cloudflare answers 200 with a JSON object, `(False, "Missing credentials")` without a request when the token or zone is missing, and `(False, "API Error")` otherwise. Cloudflare itself keeps the rule until `unban_ip` removes it; the expiry is Odoo's (`expires_at` and the lift cron). The caller, `cloudflare.ip.ban._execute_ban`, stores the rule id. **Tests:** `TestCloudflareApiCalls.test_01_ban_and_unban_use_the_access_rules_endpoint`.
 
 ### `unban_ip(rule_id, token, zone_id)` [@ANCHOR: cloudflare:COMM_cf_api_unban_ip]
 
@@ -603,7 +603,7 @@ The story in `docs/stories/turnstile_verification.md` follows a contact form: th
 
 ### Story: automated WAF IP banning [@ANCHOR: story_waf_banning]
 
-The story in `docs/stories/waf_banning.md` follows a honeypot hit: a security module calls `env['cloudflare.waf'].ban_ip(...)`, the module's `_execute_ban` creates an IP Access Rule at Cloudflare and records it in `cloudflare.ip.ban`, and an administrator lifts it later with `action_lift_ban`. The story text says a timed automatic lift exists; the README entry on WAF IP banning is the accurate one (no expiry, lifted by an administrator), and the story's wording is a known inconsistency to fix. It also lists the UI tours that cover the ban, rule, purge and settings views. Tests are in `tests/test_waf_management.py`.
+The story in `docs/stories/waf_banning.md` follows a honeypot hit: a security module calls `env['cloudflare.waf'].ban_ip(...)`, the module's `_execute_ban` creates an IP Access Rule at Cloudflare and records it in `cloudflare.ip.ban`, and an administrator lifts it later with `action_lift_ban`. A ban lasts for the `duration` the caller gave (default 3600 s) and the "Lift Expired IP Bans" cron lifts it; an administrator can lift it earlier with `action_lift_ban`. It also lists the UI tours that cover the ban, rule, purge and settings views. Tests are in `tests/test_waf_management.py`.
 
 ### Journey: high-performance content invalidation [@ANCHOR: journey_content_invalidation]
 
@@ -611,7 +611,7 @@ The journey in `docs/journeys/content_invalidation.md` has three phases: a recor
 
 ### Journey: managing edge security [@ANCHOR: journey_edge_security]
 
-The journey in `docs/journeys/edge_security.md` covers the life of an IP ban in three phases: detection by a honeypot or security module that calls `env['cloudflare.waf'].ban_ip(ip)`; enforcement, where `cloudflare.ip.ban` triggers `_execute_ban`, Cloudflare is told to block the address and the UI shows the banned state; and resolution, the lifting step. It notes that the README is accurate where it says a ban has no expiry and stays until an administrator lifts it. See `tests/test_waf_management.py`.
+The journey in `docs/journeys/edge_security.md` covers the life of an IP ban in three phases: detection by a honeypot or security module that calls `env['cloudflare.waf'].ban_ip(ip)`; enforcement, where `cloudflare.ip.ban` triggers `_execute_ban`, Cloudflare is told to block the address and the UI shows the banned state; and resolution, the lifting step. A ban given a `duration` expires through the cron (every 5 minutes); one with `duration=None` stays until an administrator lifts it. See `tests/test_waf_management.py`.
 
 ### Journey: infrastructure provisioning [@ANCHOR: journey_infrastructure]
 
