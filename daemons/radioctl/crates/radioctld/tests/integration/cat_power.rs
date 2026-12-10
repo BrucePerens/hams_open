@@ -156,3 +156,88 @@ async fn kenwood_power_state_is_read_with_ps_and_a_silent_radio_is_off() {
         .expect("get");
     assert_eq!(power_status(got), "1");
 }
+
+use radioctl_core::rig::TransmitPermit;
+
+fn keyed_service(
+    id: &str,
+    baud: u32,
+) -> (RigService, VirtualRigControl, watch::Sender<LinkStatus>) {
+    let (service, control, status) = service(shipped(id), baud);
+    service
+        .rig()
+        .open_transmit_gate(TransmitPermit::new("test: virtual rig only"));
+    (service, control, status)
+}
+
+// Tests [@ANCHOR: radioctld_service_set_power_stat]
+// Tests [@ANCHOR: radioctld_service_answers]
+#[tokio::test]
+async fn power_on_from_another_client_leaves_a_keyed_radio_alone() {
+    let (service, control, _status) = keyed_service("kenwood-ts-590sg", 115_200);
+    service
+        .execute(1, &Command::SetPtt(1), None)
+        .await
+        .expect("client 1 keys");
+    assert!(control.state().ptt);
+    let before = control.bytes_received();
+    let started = std::time::Instant::now();
+    service
+        .execute(2, &Command::SetPowerStat(1), None)
+        .await
+        .expect("on");
+    assert!(
+        started.elapsed() < Duration::from_secs(2),
+        "a wake sequence would hold the rig's queue for its waits while client 1 is keyed"
+    );
+    // At most the PS; probe: no dummy byte, no PS1;.
+    assert!(control.bytes_received() - before <= 3, "no wake bytes");
+    assert!(control.state().ptt && control.state().powered);
+    assert_eq!(service.ptt_owner(), Some(1));
+}
+
+// Tests [@ANCHOR: radioctld_service_set_power_stat]
+#[tokio::test]
+async fn power_off_while_keyed_unkeys_through_the_owner_first() {
+    let (service, control, _status) = keyed_service("kenwood-ts-590sg", 115_200);
+    service
+        .execute(1, &Command::SetPtt(1), None)
+        .await
+        .expect("client 1 keys");
+    service
+        .execute(2, &Command::SetPowerStat(0), None)
+        .await
+        .expect("off while keyed is allowed");
+    assert!(!control.state().powered);
+    assert_eq!(service.ptt_owner(), None, "the owner's claim is gone");
+}
+
+// Tests [@ANCHOR: radioctld_service_set_power_stat]
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn another_clients_command_queued_behind_a_wake_is_not_confused_by_it() {
+    let (service, control, _status) = service(shipped("kenwood-ts-590sg"), 115_200);
+    let service = std::sync::Arc::new(service);
+    service
+        .execute(1, &Command::SetPowerStat(0), None)
+        .await
+        .expect("off");
+    let waking = {
+        let s = service.clone();
+        tokio::spawn(async move { s.execute(1, &Command::SetPowerStat(1), None).await })
+    };
+    tokio::time::sleep(Duration::from_millis(100)).await;
+    // Client 2 asks while the wake sequence holds the queue: it times out, it does not get a
+    // wrong answer.
+    let during = service.execute(2, &Command::GetFreq, None).await;
+    assert!(during.is_err(), "{during:?}");
+    waking.await.expect("join").expect("on");
+    assert!(control.state().powered);
+    let after = service
+        .execute(2, &Command::GetFreq, None)
+        .await
+        .expect("freq after the wake");
+    match after {
+        Body::Fields(f) => assert!(f[0].1.parse::<u64>().is_ok(), "{f:?}"),
+        other => panic!("{other:?}"),
+    }
+}

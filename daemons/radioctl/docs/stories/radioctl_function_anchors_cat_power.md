@@ -109,11 +109,15 @@ The virtual Kenwood or Yaesu `PS`: `PS;` answers the real state, `PS0;` powers a
 
 ### `async fn set_power_stat(&self, state: i64) -> Result<Body, i32>` [@ANCHOR: radioctl:radioctld_service_set_power_stat]
 
-`\set_powerstat`: 0 turns the radio off, 1 or 3 on, over CAT. A rig without `power-control`, and Hamlib's standby (2), answer `ENAVAIL`; any other value `EINVAL`. Off needs no transmit gate; on gets the longer `POWER_ON_TIMEOUT`. On success the commanded state is kept for a rig that cannot read it. Does not touch the transmit gate.
+`\set_powerstat`: 0 turns the radio off, 1 or 3 on, over CAT. A rig without `power-control`, and Hamlib's standby (2), answer `ENAVAIL`; any other value `EINVAL`. Off needs no transmit gate; while a client owns the transmitter it first unkeys through the normal unkey (which clears the owner). On gets the longer `POWER_ON_TIMEOUT`, but is a no-op while a client is keyed or the radio already answers (a wake sequence would hold the rig's queue behind its waits). Does not touch the transmit gate.
+
+### `async fn answers(&self) -> bool` [@ANCHOR: radioctl:radioctld_service_answers]
+
+Whether the radio answers: `PS;` where it has one, else a frequency read; silence is false, not an error.
 
 ### `async fn get_power_stat(&self) -> Result<Body, i32>` [@ANCHOR: radioctl:radioctld_service_get_power_stat]
 
-`\get_powerstat`: 0 with the link down; a rig with `power-control` is asked (`PS;`, never from the cache) and a rig that does not answer is 0; a rig that cannot read it (CI-V) answers what was last commanded here, else 1; a rig without the capability answers 1 while the link is up.
+`\get_powerstat`: 0 with the link down; a rig with `power-control` is asked (`PS;`, never from the cache) and a rig that does not answer is 0; a rig that cannot read it (CI-V) answers 1 if it answers a frequency read, else 0; a rig without the capability answers 1 while the link is up.
 
 ## `radioctl-station`
 
