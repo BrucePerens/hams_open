@@ -544,3 +544,103 @@ fn the_callsign_is_found_after_something_in_the_process_registered_its_oid_by_na
     let store = CertStore::new(&read(d, "root.pem"), &[], &[], &[]).unwrap();
     assert!(store.signer(&signed(d, "hub", "K6BP")).is_some());
 }
+
+// Tests [@ANCHOR: hams_net_certs_callsign]
+// Tests [@ANCHOR: hams_net_certs_member_key]
+#[test]
+fn a_certificate_with_no_callsign_or_two_callsigns_signs_for_nobody_and_is_no_member() {
+    let s = scratch("callsigns");
+    let d = &s.0;
+    make_root(d, "root");
+    make_leaf(d, "root", "one", "K6BP");
+    // no callsign attribute: a plain CN-only certificate
+    std::fs::write(
+        d.join("none.req"),
+        "[req]\ndistinguished_name=dn\nprompt=no\n[dn]\nCN=none\n",
+    )
+    .unwrap();
+    run(
+        d,
+        &[
+            "req",
+            "-new",
+            "-newkey",
+            "ec",
+            "-pkeyopt",
+            "ec_paramgen_curve:P-256",
+            "-nodes",
+            "-config",
+            "none.req",
+            "-keyout",
+            "none.key",
+            "-out",
+            "none.csr",
+        ],
+    );
+    run(
+        d,
+        &[
+            "ca", "-batch", "-config", "root.cnf", "-cert", "root.pem", "-keyfile", "root.key",
+            "-in", "none.csr", "-out", "none.pem", "-notext", "-days", "30",
+        ],
+    );
+    // two callsign attributes
+    std::fs::write(
+        d.join("two.req"),
+        "oid_section=oids\n[oids]\ncallsign=1.3.6.1.4.1.66926.1.1\n[req]\ndistinguished_name=dn\nprompt=no\n[dn]\n0.callsign=K6BP\n1.callsign=W1AW\nCN=two\n",
+    )
+    .unwrap();
+    run(
+        d,
+        &[
+            "req",
+            "-new",
+            "-newkey",
+            "ec",
+            "-pkeyopt",
+            "ec_paramgen_curve:P-256",
+            "-nodes",
+            "-config",
+            "two.req",
+            "-keyout",
+            "two.key",
+            "-out",
+            "two.csr",
+        ],
+    );
+    run(
+        d,
+        &[
+            "ca",
+            "-batch",
+            "-config",
+            "root.cnf",
+            "-cert",
+            "root.pem",
+            "-keyfile",
+            "root.key",
+            "-in",
+            "two.csr",
+            "-out",
+            "two.pem",
+            "-notext",
+            "-days",
+            "30",
+            "-preserveDN",
+        ],
+    );
+    let store = CertStore::new(&read(d, "root.pem"), &[], &[], &[]).unwrap();
+    assert!(store.signer(&signed(d, "one", "K6BP")).is_some(), "control");
+    for (name, ns) in [("none", "K6BP"), ("two", "K6BP"), ("two", "W1AW")] {
+        assert!(
+            store.signer(&signed(d, name, ns)).is_none(),
+            "{name} for {ns}"
+        );
+        // presented once, it is still no member: the fingerprint opens nothing
+        let hex: String = fp(d, name).iter().map(|b| format!("{b:02x}")).collect();
+        assert!(store.member_key(&hex).is_none(), "{name}");
+    }
+    // a 64-character string that is not hex, and one of the wrong length
+    assert!(store.member_key(&"zz".repeat(32)).is_none());
+    assert!(store.member_key(&"ab".repeat(31)).is_none());
+}
