@@ -226,7 +226,7 @@ def rust_triple(arch):
 
 # [@ANCHOR: wrt_repo:system_openssl]
 def system_openssl(triple):
-    """True when the openssl-src crate cannot build OpenSSL for TRIPLE (none of the 32-bit powerpc musl targets are in its table), so ham-proxy links the SDK's own OpenSSL instead."""
+    """True when the openssl-src crate cannot build OpenSSL for TRIPLE (none of the 32-bit powerpc musl targets are in its table), so ham-proxy and hams-node-linkstate link the SDK's own OpenSSL instead."""
     return triple is not None and triple.startswith("powerpc-")
 
 
@@ -291,7 +291,7 @@ def build_arch_packages(release, arch, targets, src, work, compiled, jobs, dl):
     if sdk is None:
         return out, {n: "no SDK for architecture %s" % arch for names in compiled.values() for n in names}
     triple = rust_triple(arch)
-    rust = {"ham-proxy", "hams-node-hosts"}
+    rust = {"ham-proxy", "hams-node-hosts", "hams-node-linkstate", "hams-hub-operator"}
     reasons = {}
     with open(os.path.join(sdk, ".config"), "w") as fh:
         fh.write("".join("CONFIG_PACKAGE_%s=m\n" % n for names in compiled.values() for n in names))
@@ -329,7 +329,7 @@ def build_arch_packages(release, arch, targets, src, work, compiled, jobs, dl):
                     reasons[n] = str(e)
                     continue
                 args += ["RUST_TARGET=" + triple, "RUST_BUILD_STD=" + std]
-                if n == "ham-proxy" and system_openssl(triple):
+                if n != "hams-node-hosts" and system_openssl(triple):
                     run(["make", "-j%d" % jobs, "package/openssl/compile"], cwd=sdk)
                     args.append("OPENSSL_DIR=" + glob.glob(os.path.join(sdk, "staging_dir/target-*/usr"))[0])
             try:

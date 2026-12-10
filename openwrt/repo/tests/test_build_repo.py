@@ -66,6 +66,7 @@ class PerArch(unittest.TestCase):
     def test_real_tree_lists_the_per_arch_packages_with_their_real_names(self):
         self.assertEqual(br.compiled_packages(str(HERE.parent)),
                          {"ham-proxy": ["ham-proxy"], "hams-node-hosts": ["hams-node-hosts"], "hams-node": ["hams-flow-inspect"],
+                          "hams-hub-operator": ["hams-hub-operator"], "hams-node-linkstate": ["hams-node-linkstate"],
                           "hams-ssh": ["hams-dropbear"]})
 
     # Tests [@ANCHOR: wrt_repo:rust_triple]
@@ -86,6 +87,26 @@ class PerArch(unittest.TestCase):
         self.assertTrue(br.system_openssl("powerpc-unknown-linux-musl"))
         for t in ("powerpc64-unknown-linux-musl", "mips-unknown-linux-musl", None):
             self.assertFalse(br.system_openssl(t), t)
+
+    # Tests [@ANCHOR: wrt_repo:build_arch]
+    def test_linkstate_gets_the_rust_target_and_on_32_bit_powerpc_the_sdk_openssl(self):
+        cmds = []
+
+        def fake_sdk(rel, target, work, src):
+            sdk = pathlib.Path(work) / "sdk"
+            (sdk / "bin/packages/x/hams").mkdir(parents=True)
+            (sdk / "staging_dir/target-powerpc_musl/usr").mkdir(parents=True)
+            return str(sdk)
+        self.swap(br, "get_sdk", fake_sdk)
+        self.swap(br, "run", lambda cmd, **kw: cmds.append(cmd))
+        self.swap(br, "rust_ready", lambda triple: "")
+        for arch, triple, ssl in (("aarch64_generic", "aarch64-unknown-linux-musl", False), ("powerpc_464fp", "powerpc-unknown-linux-musl", True)):
+            del cmds[:]
+            with tempfile.TemporaryDirectory() as t:
+                br.build_arch_packages("25.12.6", arch, ["a/b"], "/src", t, {"hams-node-linkstate": ["hams-node-linkstate"]}, 2, "/dl")
+            make = next(c for c in cmds if "-C" in c and c[c.index("-C") + 1].endswith("/hams-node-linkstate"))
+            self.assertIn("RUST_TARGET=" + triple, make)
+            self.assertEqual(any(a.startswith("OPENSSL_DIR=") for a in make), ssl)
 
     # Tests [@ANCHOR: wrt_repo:arch_targets]
     def test_targets_json_gives_the_targets_of_each_arch(self):
