@@ -1,6 +1,7 @@
 # Rig description: Kenwood TS-2000 (schema 1). See crates/radioctl-core/src/rigfile.rs for the format.
 # Written from Kenwood's published PC command reference (document and page in each fact). No radio has
 # been connected, so every `verified` is unverified. Known gaps: crates/radioctl-protocols/src/kenwood.rs.
+# CAT power (PS) is NOT claimed. The TS-2000 instruction manual (B62-1221, sha256 f2780ed98541d3e484301f5f87e6a829d2629bb9ba487a8c4c6b50c97af07762, appendix PDF p. 143, printed 133, checked in the page image) prints P1 as `0: Power ON`, `1: Power OFF`, the reverse of every other Kenwood radio and of Hamlib 4.6.2 (kenwood.c kenwood_set_powerstat sends PS1; for on and PS0; for off, and ts2000.c uses it). The only first-party source and the only cross-check disagree and no radio is at hand, so no digit is sent: a wrong one would switch the radio the wrong way. Decided 2026-12-09; claim it when a bench shows which digit is on.
 schema = 1
 capabilities = ["read-frequency", "set-frequency", "second-vfo", "read-mode", "set-mode", "read-ptt", "set-ptt", "read-signal", "transceive", "split", "rit-xit", "levels", "identify"]
 

@@ -4,7 +4,7 @@
 # Engine: the classic Kenwood engine (IF answer of 38 characters with the semicolon, MD digits, FA/FB 11 digits): the manual agrees on all three.
 # Pinned disagreements with the classic engine (the manual's tables, appendix D): this radio's RU and RD take no parameter (one step per command), so the engine's RC;RUnnnnn; offset set cannot work and `rit-xit` is therefore not declared; AG and RG are AGnnn and RGnnn (no leading 0 on AG, 000 to 255), SM is SMnnnn (0000 to 0030) and KS is 001 to 100, PC 010 to 100: all differ from the classic engine's forms. The engine's `ts870` dialect (kenwood.dialect) sends these forms, so `levels` and `read-signal` are declared; the RIT offset stays out: one RU/RD step per command has no documented size.
 schema = 1
-capabilities = ["read-frequency", "set-frequency", "second-vfo", "read-mode", "set-mode", "read-ptt", "set-ptt", "transceive", "split", "identify", "read-signal", "levels"]
+capabilities = ["read-frequency", "set-frequency", "second-vfo", "read-mode", "set-mode", "read-ptt", "set-ptt", "transceive", "split", "identify", "read-signal", "levels", "power-control"]
 
 [rig]
 id = "kenwood-ts-870s"
@@ -104,3 +104,8 @@ verified = { state = "manual-checked", reference = "TS-870S Instruction Manual, 
 key = "kenwood.ky"
 provenance = { kind = "manual", reference = "Kenwood TS-870S instruction manual, file ts870s_instruction_manuallib.pdf (https://archive.org/download/manuallib-id-2593504/2593504.pdf), sha256 143e8273bd352fd0e4fb3bc25c1f095d6d5ba3ec2a0289d1dd6fc11c881f165a, appendices PDF p. 97 (printed 91): KY set (28 bytes: K Y, a space, 24 message bytes space-padded, ';'), read and answer (format 44); the note says the internal buffer holds about 5 times 28 characters; no stop is documented", note = "KY is documented but no way to stop a message in flight is, and Hamlib 4.6.2 has no send_morse for the TS-870S (rigs/kenwood/ts870s.c); so send-cw is not offered for this model. The form and 24-character width are recorded for when a stop is found. No lower case or @ in the table." }
 verified = { state = "manual-checked", reference = "Kenwood TS-870S instruction manual, KY (appendices PDF p. 97 (printed 91))" }
+
+[[facts]]
+key = "capability.power-control"
+provenance = { kind = "manual", reference = "Kenwood TS-870S Instruction Manual (ts870s_manual.pdf, sha256 143e8273bd352fd0e4fb3bc25c1f095d6d5ba3ec2a0289d1dd6fc11c881f165a), appendix PDF p. 99 (printed 93): PS POWER SWITCH, P1 format 1, POWER OFF/ON, set, read and answer forms `PS P1 ;`, and format 1 on the parameter-format table (0: OFF, 1: ON); the command list and the COM-connector chapter (PDF p. 92 and p. 77) say the power can be switched ON by a computer command after a manual switch-off", note = "Power-off is PS0;. Power-on sends a dummy ; then PS1; (the same wake as the other Kenwood radios; this manual gives no wake or boot time, so the 250 ms and 5 s are our own conservative figures, and Hamlib 4.6.2 kenwood.c kenwood_set_powerstat sends PS1;/PS0; for this model too). The manual's computer-control chapter says the radio switched off by hand can be switched on by a command from the computer. Not verified on a radio. This model's manual states only 0 (OFF) and 1 (ON) for P1 and no CPU-asleep state." }
+verified = { state = "unverified" }

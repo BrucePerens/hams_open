@@ -1,6 +1,7 @@
 # Rig description: Yaesu FT-897 (legacy five-byte CAT, schema 1). See crates/radioctl-core/src/rigfile.rs.
 # Same CAT chapter as the FT-897D (Hamlib serves both with ft897.c): written from Yaesu's FT-897D operating manual (document, page and sha256 in each fact). No radio has been
 # connected, so every `verified` is unverified. Gaps: crates/radioctl-protocols/src/yaesu_legacy.rs.
+# CAT power is NOT claimed. The CAT opcode chart of the operating manual (FT-857D EH007M108 sha256 64b49ba7cd49f3d72eea9cece3288a5eeb833c2c5f46efafda361c20d3bf4e18, PDF p. 119; FT-897D EH012M105 sha256 7a00d030835c60231369d4494859f929bbae20f0104a6204f7c5f80e08976e84, PDF p. 67; the FT-897 shares the chart) lists no power opcode, and the 5-byte-dummy note that goes with the FT-817 power opcodes (0F/8F) is not in these manuals. Hamlib 4.6.2 (ft857.c, ft897.c) reuses the FT-817 power routine for these models without a manual behind it, so the FT-817 opcodes are not sent to them. Decided 2026-12-09.
 schema = 1
 capabilities = ["read-frequency", "set-frequency", "read-mode", "set-mode", "read-ptt", "set-ptt", "read-signal", "read-power", "split", "rit-xit"]
 

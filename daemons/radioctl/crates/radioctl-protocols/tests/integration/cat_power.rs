@@ -120,6 +120,7 @@ fn the_rig_files_say_which_radios_can_and_where() {
     use radioctl_core::capability::Capability;
     for id in [
         "icom-ic-705",
+        "icom-ic-7300",
         "icom-ic-7600",
         "icom-ic-7610",
         "icom-ic-7760",
@@ -132,8 +133,8 @@ fn the_rig_files_say_which_radios_can_and_where() {
             "{id}"
         );
     }
-    // The IC-7300's CI-V guide is not in the manual store: no claim.
-    assert!(!shipped("icom-ic-7300")
+    // The IC-7100 and older radios have no claim.
+    assert!(!shipped("icom-ic-7100")
         .capabilities
         .has(Capability::PowerControl));
     let port = |id: &str| shipped(id).civ.expect("civ").power_on_port;
@@ -144,7 +145,7 @@ fn the_rig_files_say_which_radios_can_and_where() {
 
 #[test]
 fn a_radio_without_the_capability_refuses_both() {
-    let mut engine = CivEngine::new(shipped("icom-ic-7300")).expect("engine");
+    let mut engine = CivEngine::new(shipped("icom-ic-7100")).expect("engine");
     for on in [true, false] {
         assert!(engine.encode(&Op::SetPowerState(on)).is_err());
     }
@@ -271,6 +272,9 @@ fn ascii_and_legacy_rigs_go_off_ignore_commands_and_wake_on_dummy_then_power_on(
         "kenwood-ts-480",
         "kenwood-ts-890s",
         "kenwood-ts-990s",
+        "kenwood-ts-870s",
+        "kenwood-ts-570d",
+        "kenwood-ts-570s",
         "yaesu-ft-991a",
         "yaesu-ftdx-5000",
         "yaesu-ft-817",
@@ -357,8 +361,57 @@ fn the_wake_waits_follow_the_books() {
     let legacy = waits("yaesu-ft-817");
     assert_eq!(legacy[0].0, [0xFF; 5]);
     assert_eq!(legacy[1].0, [0, 0, 0, 0, 0x0F]);
-    // A model without the capability refuses.
-    let desc = shipped("yaesu-ft-857d");
-    let mut engine = engine_for(&desc).expect("engine");
-    assert!(engine.encode_stages(&Op::SetPowerState(true)).is_err());
+    // The TS-870S and TS-570 books give no wake time: the Kenwood default.
+    for id in ["kenwood-ts-870s", "kenwood-ts-570d", "kenwood-ts-570s"] {
+        assert_eq!(waits(id)[0], (b";".to_vec(), ms(250)), "{id}");
+    }
+}
+
+/// Settled 2026-12-09: the TS-2000 (its book prints the digits reversed, Hamlib disagrees), FT-857D, FT-897D
+/// and FT-897 (no power opcode in their charts) are documented unsupported and refuse both ways.
+#[test]
+fn the_documented_unsupported_radios_refuse_power_on_and_off() {
+    for id in [
+        "kenwood-ts-2000",
+        "yaesu-ft-857d",
+        "yaesu-ft-897d",
+        "yaesu-ft-897",
+    ] {
+        let desc = shipped(id);
+        let mut engine = engine_for(&desc).expect("engine");
+        for on in [true, false] {
+            assert!(engine.encode(&Op::SetPowerState(on)).is_err(), "{id}");
+        }
+        assert!(
+            engine.encode_stages(&Op::SetPowerState(true)).is_err(),
+            "{id}"
+        );
+        // A virtual rig built from the description does not take PS or the FT-817 opcode either.
+        let mut rig = VirtualRig::from_description(&desc).expect("rig");
+        for frame in [&b"PS0;"[..], &[0, 0, 0, 0, 0x8F][..]] {
+            rig.feed(frame, NOW);
+            assert!(rig.state().powered, "{id}");
+        }
+    }
+}
+
+// Tests [@ANCHOR: radioctl_virtual_feed_while_off]
+#[test]
+fn the_ic_7300_goes_off_and_wakes_on_the_guides_fe_run() {
+    let desc = shipped("icom-ic-7300");
+    let mut engine = CivEngine::new(desc.clone()).expect("engine");
+    engine.set_line_baud(115_200);
+    let mut rig = VirtualRig::from_description(&desc).expect("rig");
+    let off = engine.encode(&Op::SetPowerState(false)).expect("off");
+    assert_eq!(
+        engine.feed(&rig.feed(&off.bytes, NOW), NOW),
+        vec![Inbound::Ack]
+    );
+    assert!(!rig.state().powered);
+    let wake = engine.encode(&Op::SetPowerState(true)).expect("on");
+    assert_eq!(leading_fe(&wake.bytes), 150, "150 FE at 115200 bps");
+    assert!(rig.feed(&wake.bytes[..100], NOW).is_empty());
+    assert!(!rig.state().powered, "too few FE do not wake it");
+    rig.feed(&wake.bytes, NOW);
+    assert!(rig.state().powered);
 }
