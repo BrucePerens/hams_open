@@ -156,6 +156,7 @@ The zstd command line (`--patch-from`) and the Rust `zstd` crate are tested agai
 - [@ANCHOR: hams_net_lsdb_set_deprecated] Deprecated /60s and hub callsigns are dropped from every result.
 - [@ANCHOR: hams_net_lsdb_set_file] A routing file that does not parse is refused whole and the last good one stays.
 - [@ANCHOR: hams_net_lsdb_remove_file] A hub whose file aged out of the flood node is forgotten.
+- [@ANCHOR: hams_net_lsdb_set_neighbour_down] The local router's down neighbours are left out of every path it computes.
 - [@ANCHOR: hams_net_lsdb_usable] Only hubs in the hub list, not deprecated, with a file held, take part.
 - [@ANCHOR: hams_net_lsdb_paths] Dijkstra over links both ends list; an edge costs what its tail lists, the cheaper of rf and tunnel; ties go to the lower callsign.
 - [@ANCHOR: hams_net_lsdb_attachments] A member /60 counts when a grant covers it and it is not deprecated; among several hubs the highest signed `(notBefore, gen)` wins, equal or unsigned claims lose, and a lone claim needs no statement.
@@ -177,6 +178,7 @@ The zstd command line (`--patch-from`) and the Rust `zstd` crate are tested agai
 - [@ANCHOR: hams_net_router_set_deprecated] The deprecation list is handed to the database.
 - [@ANCHOR: hams_net_router_add_peer] A neighbour that comes up is greeted by the flood node.
 - [@ANCHOR: hams_net_router_remove_peer] A neighbour that goes down is forgotten by the flood node.
+- [@ANCHOR: hams_net_router_set_neighbour_down] A neighbour whose adjacency is down is skipped as a first hop at the next refresh, so routes over it are withdrawn at once and an alternate path is used.
 - [@ANCHOR: hams_net_router_handle] A frame is flooded, then the database and the kernel table are brought up to date.
 - [@ANCHOR: hams_net_router_tick] The hello timer floods a tick, refreshes, and so retries failed route changes.
 - [@ANCHOR: hams_net_router_errors] File and route-change errors are kept for the log until taken.

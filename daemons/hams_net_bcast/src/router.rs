@@ -93,6 +93,13 @@ impl<I: Installer> Router<I> {
         self.node.remove_peer(p);
     }
 
+    // [@ANCHOR: hams_net_router_set_neighbour_down]
+    /// The local adjacency to `call` went down or came up: the next refresh computes paths without (or with) it, so routes over a
+    /// dead neighbour are withdrawn without waiting for a hub's file (HAM-0024 section 6).
+    pub fn set_neighbour_down(&mut self, call: &str, down: bool) {
+        self.db.set_neighbour_down(call, down);
+    }
+
     // [@ANCHOR: hams_net_router_handle]
     /// One frame from a neighbour (or [`crate::flood::LOCAL`]): flood it, then bring the database and the kernel table up to date.
     pub fn handle(

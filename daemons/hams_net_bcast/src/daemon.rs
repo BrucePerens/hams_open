@@ -88,6 +88,7 @@ impl<I: Installer> Daemon<I> {
         self.heard[p] = now;
         if !self.up[p] {
             self.up[p] = true;
+            self.router.set_neighbour_down(&self.nbrs[p].call, false);
             let outs = self.router.add_peer(p as Peer);
             self.send(outs);
         }
@@ -135,6 +136,7 @@ impl<I: Installer> Daemon<I> {
                 if self.up[p] && now.saturating_sub(self.heard[p]) >= RF_DEAD_SECS {
                     self.up[p] = false;
                     self.router.remove_peer(p as Peer);
+                    self.router.set_neighbour_down(&self.nbrs[p].call, true);
                 }
             }
             let outs = self.router.tick(&*self.keys, now);
