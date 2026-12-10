@@ -306,9 +306,13 @@ struct Entry {
     /// stands in for the confirmed state of a switch (CAT has no read-back that works while the
     /// radio is off).
     cat_on: Option<bool>,
+    /// When a CAT-off radio was last asked whether it answers (it may have been switched on by hand).
+    cat_probe_at: Duration,
 }
 
 const EVENT_BUFFER: usize = 256;
+/// How often a radio commanded off over CAT is asked whether it answers again.
+const CAT_PROBE_EVERY: Duration = Duration::from_secs(2);
 const BUTTON_POLL: Duration = Duration::from_millis(250);
 
 // [@ANCHOR: radioctl_station_manager_radio_manager]
@@ -376,6 +380,7 @@ impl RadioManager {
                     connect_failures: 0,
                     next_connect: Duration::ZERO,
                     cat_on: None,
+                    cat_probe_at: Duration::ZERO,
                 },
             );
         }
@@ -627,11 +632,37 @@ impl RadioManager {
         }
     }
 
+    // [@ANCHOR: radioctl_station_manager_probe_cat_off]
+    /// A radio the station switched off over CAT may be switched on by hand: the serial link stays
+    /// up, so only an answer tells. Every [`CAT_PROBE_EVERY`] it is asked once; an answer ends the
+    /// commanded-off evidence and the state follows the link again.
+    async fn probe_cat_off(&self, radio: &DeviceId) {
+        let due = {
+            let mut inner = lock(&self.inner);
+            match inner.get_mut(radio) {
+                Some(e) if e.cat_on == Some(false) && self.now() >= e.cat_probe_at => {
+                    e.cat_probe_at = self.now() + CAT_PROBE_EVERY;
+                    true
+                }
+                _ => false,
+            }
+        };
+        if !due {
+            return;
+        }
+        if let Some(cat) = self.cat(radio) {
+            if cat.answers(radio).await {
+                self.set_cat_on(radio, true);
+            }
+        }
+    }
+
     // [@ANCHOR: radioctl_station_manager_tick]
     /// A reconnect attempt if due, then one step of the state machine. A state the radio reports
     /// on connecting rides on the event that follows (Ready).
     pub async fn tick(&self, radio: &DeviceId) -> Result<Option<RadioEvent>, StationError> {
         let reported = self.connect_step(radio).await;
+        self.probe_cat_off(radio).await;
         let ev = self.gather(radio).await;
         let now = self.now();
         let t = {

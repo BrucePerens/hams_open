@@ -27,6 +27,7 @@ use crate::model::DeviceId;
 use crate::record::KnownState;
 use crate::station::{CatPower, KeyState, KeyedSource};
 use radioctl_core::capability::Capability;
+use radioctl_core::error::ErrorKind;
 use radioctl_core::event::Source;
 use radioctl_core::op::{Observation, Op};
 use radioctl_core::rig::{Freshness, RigHandle};
@@ -248,6 +249,31 @@ impl CatPower for ActorLinks {
             .slots
             .get(device)
             .is_some_and(|s| s.handle.capabilities().has(Capability::PowerControl))
+    }
+
+    // [@ANCHOR: radioctl_station_actorlink_answers]
+    fn answers(&self, device: &DeviceId) -> BoxFuture<'_, bool> {
+        let handle = lock(&self.inner)
+            .slots
+            .get(device)
+            .map(|s| s.handle.clone());
+        Box::pin(async move {
+            let Some(handle) = handle else {
+                return false;
+            };
+            let limit = Duration::from_secs(2);
+            match handle
+                .execute_from(Op::GetPowerState, limit, Source::Api)
+                .await
+            {
+                Ok(Some(Observation::PowerState(on))) => on,
+                Err(e) if e.kind == ErrorKind::Unsupported => handle
+                    .execute_from(Op::GetFrequency(Vfo::A), limit, Source::Api)
+                    .await
+                    .is_ok(),
+                _ => false,
+            }
+        })
     }
 
     // [@ANCHOR: radioctl_station_actorlink_set_power]
