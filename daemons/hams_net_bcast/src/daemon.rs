@@ -217,6 +217,7 @@ impl<I: Installer> Daemon<I> {
                         self.gated[p] = true;
                         self.up[p] = false;
                         self.router.remove_peer(p as Peer);
+                        self.router.set_neighbour_down(&self.nbrs[p].call, true);
                     }
                 }
                 continue;

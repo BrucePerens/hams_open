@@ -245,3 +245,52 @@ fn inject_does_not_report_a_replayed_seq_with_other_content_as_accepted() {
         .inject(route_msg("AAA1", 1, other), other.to_vec(), 3)
         .is_err());
 }
+
+// Tests [@ANCHOR: hams_net_daemon_require_admission]
+#[test]
+fn a_neighbour_whose_certificate_stops_being_accepted_loses_its_routes() {
+    let (s, sp) = (
+        UdpSocket::bind("127.0.0.1:0").unwrap(),
+        UdpSocket::bind("127.0.0.1:0").unwrap(),
+    );
+    let (a_addr, p_addr) = (s.local_addr().unwrap(), sp.local_addr().unwrap());
+    let (ipa, _) = ip("BBB1", "wg0", Some("fe80::2"));
+    let mut d = Daemon::new(
+        "AAA1",
+        s,
+        vec![Neighbour {
+            call: "BBB1".into(),
+            addr: p_addr,
+        }],
+        Router::new("AAA1", parse_hub_list(LIST.as_bytes()).unwrap(), ipa),
+        Box::new(resolve),
+        Box::new(|_, _| None),
+        0,
+    )
+    .unwrap();
+    let ok = Rc::new(std::cell::Cell::new(true));
+    let judge = ok.clone();
+    d.require_admission(&[0], Box::new(move |_, _, _| judge.get()));
+    let afile = b"hub AAA1 2001:db8:100::/56\nlink BBB1 rf 10\n";
+    let bfile = b"hub BBB1 2001:db8:200::/56\nlink AAA1 rf 10\n";
+    d.inject(route_msg("AAA1", 1, afile), afile.to_vec(), 1)
+        .unwrap();
+    d.inject(route_msg("BBB1", 1, bfile), bfile.to_vec(), 1)
+        .unwrap();
+    let cert = encode_frame("BBB1", &Wire::Cert { chain: vec![] });
+    let settle = || std::thread::sleep(std::time::Duration::from_millis(100));
+    sp.send_to(&cert, a_addr).unwrap();
+    settle();
+    d.step(1).unwrap();
+    d.step(1 + HELLO_SECS).unwrap();
+    assert_eq!(d.router().installed().len(), 1, "an admitted neighbour carries the route");
+    ok.set(false);
+    sp.send_to(&cert, a_addr).unwrap();
+    settle();
+    d.step(2 + HELLO_SECS).unwrap();
+    d.step(2 + 2 * HELLO_SECS).unwrap();
+    assert!(
+        d.router().installed().is_empty(),
+        "a neighbour judged unfit is down, so no route runs over it"
+    );
+}
