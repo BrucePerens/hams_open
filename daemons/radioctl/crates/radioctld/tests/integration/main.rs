@@ -8,6 +8,7 @@ mod testdir;
 mod arbitration;
 mod drt1;
 mod help;
+mod hostile;
 mod levels;
 mod limits;
 mod link_down_transmit;
