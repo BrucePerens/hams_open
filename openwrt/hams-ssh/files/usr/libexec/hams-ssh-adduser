@@ -2,4 +2,4 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 # hams-ssh-adduser ACCOUNT: the local account of one callsign for hams-ssh-certs -u (no password, so it can only log in with its certificate key).
 mkdir -p /home
-exec adduser -D -h "/home/$1" -s /bin/ash "$1"
+exec useradd -m -d "/home/$1" -s /bin/ash "$1"  # busybox on OpenWrt has no adduser; useradd is package shadow-useradd; its password is locked in /etc/shadow
