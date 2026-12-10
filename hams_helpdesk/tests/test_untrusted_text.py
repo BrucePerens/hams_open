@@ -438,3 +438,13 @@ class TestUntrustedTextCorpus(BaseCase):
             with self.subTest(style):
                 result = ut.sanitize_html('<p>Hi</p><span style="%s">%s</span>' % (style, C))
                 self.assertNotIn(C, result.plain)
+
+    # Tests [@ANCHOR: hams_helpdesk_untrusted_text_sanitizer]
+    def test_stray_end_tags_after_many_open_tags_cost_linear_time(self):
+        """A mail of `<div>` * n then `</p>` * n made every stray end tag search the whole open-tag stack (n squared: 180 KB took 14 s, a
+        megabyte minutes, in one Odoo worker). A tag that is not open must be dismissed without a search."""
+        n = 30000
+        started = time.monotonic()
+        result = ut.sanitize_html("<div>" * n + "</p>" * n + "<p>Visible</p>")
+        self.assertLess(time.monotonic() - started, 10, "stray end tags are quadratic")
+        self.assertIn("Visible", result.plain)
