@@ -4,11 +4,12 @@ config linkstate 'main'
 	option enabled '0'
 	# this hub's callsign (required)
 	option me ''
-	option bind '0.0.0.0:7374'
+	# listen address; the default is 0.0.0.0:8444 (gossip port, UDP, on every link)
+	option bind ''
 	option metric '50'
 	# the hub list shipped in the package and the relay issuer keys (pins shipped by hams-node), member /60s to install
 	option hubs '/etc/hams-node/hamlink-hubs'
 	option issuer_keys '/etc/hams-node/relay_issuer_keys'
 	option interest ''
 	# one per neighbour: 'CALL ip:port dev [gateway]'
-	# list neighbour 'K7XYZ 192.0.2.1:7374 wg0 fe80::2'
+	# list neighbour 'K7XYZ 192.0.2.1 wg0 fe80::2'
