@@ -24,3 +24,6 @@ Design: `hams_shared/docs/design/hams-ssh-unencrypted.md`. Built in steps, one P
   hub's revocation file `HAMS_SSH_HUB_REVOKED` (`-R`; none held means not revoked) and is inside its dates (the hub's time in `HAMS_SSH_HUB_TIME` for a node with no clock); nothing else changes.
   Fuzzing: `fuzz/run_fuzz.sh [SECONDS]` (needs clang with libFuzzer) builds the patched source and fuzzes the chain collector, own-chain writer and checker call with
   ASan/UBSan; the collector code is copied unchanged out of the patched `common-session.c`. `fuzz/run_fuzz.sh 0` replays `fuzz/regress/*`, the inputs of past findings.
+
+- `patches/004-require-strict-kex.patch`: strict key exchange is required (Terrapin, CVE-2023-48795). Nothing is encrypted, so a server or client whose peer does not offer
+  `kex-strict-c-v00@openssh.com` / `kex-strict-s-v00@openssh.com` in its first KEXINIT exits with "does not offer strict key exchange".

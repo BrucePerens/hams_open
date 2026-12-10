@@ -1,0 +1,15 @@
+--- a/src/common-kex.c	2026-12-10 11:58:32.416263457 -0800
++++ b/src/common-kex.c	2026-12-10 11:58:32.436239568 -0800
+@@ -663,6 +663,12 @@
+ 		if (buf_has_algo(ses.payload, strict_name) == DROPBEAR_SUCCESS) {
+ 			ses.kexstate.strict_kex = 1;
+ 		}
++#ifdef HAMS_SSH_NONE
++		/* HAM-0004: nothing is encrypted, so the Terrapin countermeasure is required, not optional */
++		if (!ses.kexstate.strict_kex) {
++			dropbear_exit("The peer does not offer strict key exchange (%s); refused", strict_name);
++		}
++#endif
+ 	}
+ 
+ 	algo = buf_match_algo(ses.payload, sshkex, kexguess2, &goodguess);
