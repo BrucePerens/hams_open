@@ -8,6 +8,7 @@ import pathlib
 import re
 import shutil
 import socket
+import struct
 import subprocess
 import tempfile
 import threading
@@ -17,6 +18,20 @@ import unittest
 HERE = pathlib.Path(__file__).resolve().parents[1]
 PORT = "2298"
 LOOPBACK = "127.0.0.1"  # burn-ignore-self-hosted-server: the test starts this server itself, moments before, on the same loopback
+
+
+def kexinit_without_strict_kex():
+    """An SSH_MSG_KEXINIT (RFC 4253 7.1) that offers a working none-cipher suite but not the strict key exchange marker (kex-strict-*-v00@openssh.com)."""
+    def names(*items):
+        data = ",".join(items).encode()
+        return struct.pack(">I", len(data)) + data
+    payload = bytes([20]) + b"\x01" * 16 + b"".join(
+        names(*lst) for lst in (
+            ["curve25519-sha256"], ["ecdsa-sha2-nistp256"], ["none"], ["none"], ["hmac-sha2-256"], ["hmac-sha2-256"], ["none"], ["none"], [], [])
+    ) + b"\x00" + struct.pack(">I", 0)
+    pad = 8 - (5 + len(payload)) % 8
+    pad += 8 if pad < 4 else 0
+    return struct.pack(">IB", 1 + len(payload) + pad, pad) + payload + b"\x00" * pad
 
 
 class NoneDropbear(unittest.TestCase):
@@ -165,6 +180,29 @@ class NoneDropbear(unittest.TestCase):
              "-p", PORT, LOOPBACK, "echo clear-ok"], capture_output=True, text=True, timeout=30)
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("no matching cipher", result.stderr)
+
+    def test_the_server_refuses_a_peer_without_strict_key_exchange(self):
+        # Terrapin: with nothing encrypted, a peer that does not offer kex-strict is refused, and the server keeps serving.
+        self.raw([b"SSH-2.0-nostrict\r\n", kexinit_without_strict_kex()], read_for=2.0)
+        time.sleep(0.3)
+        self.assertIn("does not offer strict key exchange", (self.base / "server.log").read_text())
+        self.still_serves()
+
+    def test_the_client_refuses_a_server_without_strict_key_exchange(self):
+        with socket.socket() as listener:
+            listener.bind((LOOPBACK, 0))
+            listener.listen(1)
+            port = listener.getsockname()[1]
+            client = subprocess.Popen(
+                [str(self.bin / "hams-dbclient"), "-i", str(self.user_key), "-p", str(port), "-c", "none", "-m", "hmac-sha2-256", "x@" + LOOPBACK, "true"],
+                stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+                env={**os.environ, "HOME": str(self.base), "HAMS_SSH_CALL": "K6BP", "HAMS_SSH_CERT_FILE": str(self.base / "cert.pem"), "HAMS_SSH_CERT_CHECK": str(self.stub)})
+            conn, _ = listener.accept()
+            with conn:
+                conn.sendall(b"SSH-2.0-nostrict\r\n" + kexinit_without_strict_kex())
+                _, err = client.communicate(timeout=30)
+        self.assertNotEqual(client.returncode, 0)
+        self.assertIn("does not offer strict key exchange", err)
 
 
 class StockConfigOffersNoNone(unittest.TestCase):
