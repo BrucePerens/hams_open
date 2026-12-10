@@ -7,6 +7,7 @@ mod bcast_overflow;
 #[cfg(feature = "x509")]
 mod certs;
 mod chain;
+mod coverage_gaps;
 mod daemon;
 mod flood;
 mod fuzz_inputs;
