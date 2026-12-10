@@ -25,9 +25,9 @@ const STATIC_CDN_ORIGIN = 'https://static.hams.com';
 // The operating console lives at https://static.hams.com/console/ (hams.com design CONSOLE_ON_STATIC.md). A navigation to hams.com's old
 // /console, /console/ (or a localized /ja/console) is answered here as a redirect, with no network, so an old bookmark or installed app
 // still opens it while the internet is down; the query is kept and the browser carries the #fragment.
-// [@ANCHOR: caching:js_sw_console_redirect_url]
 const CONSOLE_URL = STATIC_CDN_ORIGIN + '/console/';
 const CONSOLE_PATH_REGEX = /^(\/[a-z]{2}(_[A-Za-z]{2,4})?)?\/console(\/.*)?$/;
+// [@ANCHOR: caching:js_sw_console_redirect_url]
 function consoleRedirectUrl(url) {
     if (url.origin !== self.location.origin || !CONSOLE_PATH_REGEX.test(url.pathname)) return null;
     // /console/sw.js is the retirement stub of the old console worker (a real file, never a redirect: an update check refuses one).
