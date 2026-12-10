@@ -33,12 +33,13 @@ def serve(port, reply_name, hello_len, out):
     s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
     s.bind(("0.0.0.0", port))
     s.listen(1)
-    s.settimeout(40)
+    pathlib.Path(out + ".ready").write_text("1")
+    s.settimeout(120)
     try:
         c, _ = s.accept()
     except OSError:
         return
-    c.settimeout(3)
+    c.settimeout(30)
     got = b""
     try:
         while len(got) < hello_len:
@@ -65,7 +66,7 @@ def serve(port, reply_name, hello_len, out):
 def exchange(host, port, hello, reply_len):
     """In A: send the hello, expect reply_len + N bytes back, then send N more. Returns the bytes received."""
     s = socket.socket()
-    s.settimeout(3)
+    s.settimeout(30)
     try:
         s.connect((host, port))
         s.sendall(hello)
@@ -136,11 +137,18 @@ def run_inner(tmp, binary, holders):
         p = subprocess.Popen(ns + [sys.executable, str(pathlib.Path(__file__)), "serve", str(port), reply or "", str(hello_len), str(out)],
                              stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         holders.append(p)
+        # wait for the server to listen (python start-up under load takes more than any fixed sleep)
+        wait_for(lambda: pathlib.Path(str(out) + ".ready").exists() or p.poll() is not None)
         return p, out
 
     def result(proc, out):
         proc.wait(timeout=60)
         return json.loads(out.read_text()) if out.exists() else {"hello": 0, "total": 0}
+
+    def wait_for(cond, timeout=60):
+        end = time.time() + timeout
+        while not cond() and time.time() < end:
+            time.sleep(0.05)
 
     def drops():
         return dict(l.split() for l in counts.read_text().splitlines()) if counts.exists() else {}
@@ -152,7 +160,7 @@ def run_inner(tmp, binary, holders):
         time.sleep(0.5)
         got = exchange("192.0.2.2", port, h, len(rep))
         r[name] = {"client_got": got, "want": len(rep) + N, "far": result(proc, out), "want_far": len(h) + N}
-    time.sleep(1.2)
+    wait_for(lambda: drops().get("passed") == "2")
     r["counts_after_pass"] = drops()
 
     # real OpenSSL TLS 1.3 toward RF
@@ -163,7 +171,9 @@ def run_inner(tmp, binary, holders):
         srv = subprocess.Popen(ns + ["openssl", "s_server", "-accept", "8443", "-key", str(tmp / "k.pem"), "-cert", str(tmp / "c.pem"), "-tls1_3", "-www", "-quiet"],
                                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         holders.append(srv)
-        time.sleep(0.8)
+        # probe from inside F (loopback, not through the inspector) until s_server listens
+        probe = "import socket,sys; socket.create_connection(('127.0.0.1', 8443), 2).close()"
+        wait_for(lambda: sh(*ns, sys.executable, "-c", probe).returncode == 0 or srv.poll() is not None)
         try:
             p = subprocess.run(["openssl", "s_client", "-connect", host + ":8443", "-tls1_3"], input="", capture_output=True, text=True, timeout=8)
             out = p.stdout + p.stderr
@@ -179,10 +189,10 @@ def run_inner(tmp, binary, holders):
     proc, out = far(2022, "ssh_server_trim", 10, "sshreal")
     time.sleep(0.5)
     p = sh("ssh", "-F", "/dev/null", "-o", "UserKnownHostsFile=/dev/null", "-o", "StrictHostKeyChecking=no", "-o", "BatchMode=yes",
-           "-o", "ConnectTimeout=5", "-p", "2022", "x@192.0.2.2", "true", timeout=40)
+           "-o", "ConnectTimeout=30", "-p", "2022", "x@192.0.2.2", "true", timeout=90)
     r["real_ssh_toward_rf"] = {"rc": p.returncode, "stderr": p.stderr.strip()[-200:]}
     proc.wait(timeout=60)
-    time.sleep(1.2)
+    wait_for(lambda: "dropped_ssh_bad_content" in drops() and "dropped_tls_bad_content" in drops())
     r["counts_after_real"] = drops()
 
     # the same real TLS across the pair that is not RF
