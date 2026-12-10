@@ -33,6 +33,9 @@ fn run(d: &Path, args: &[&str]) {
 /// `name.pem` / `name.key`: a P-256 certificate with callsign `call`, signed by `issuer` (or self-signed when `issuer` is empty), with
 /// `ext` as extension lines.
 fn make(d: &Path, name: &str, call: &str, issuer: &str, serial: u32, ext: &str) {
+    make_days(d, name, call, issuer, serial, ext, "90")
+}
+fn make_days(d: &Path, name: &str, call: &str, issuer: &str, serial: u32, ext: &str, days: &str) {
     std::fs::write(
         d.join(format!("{name}.cnf")),
         format!("oid_section=oids\n[oids]\ncallsign=1.3.6.1.4.1.66926.1.1\n[req]\ndistinguished_name=dn\nprompt=no\n[dn]\ncallsign={call}\nCN={name}\n[x]\n{ext}\n"),
@@ -96,7 +99,7 @@ fn make(d: &Path, name: &str, call: &str, issuer: &str, serial: u32, ext: &str) 
                 "-CAkey",
                 &format!("{issuer}.key"),
                 "-days",
-                "90",
+                days,
                 "-set_serial",
                 &sn,
                 "-extfile",
@@ -553,4 +556,49 @@ fn a_router_presents_its_chain_to_its_neighbours() {
         }
     }
     assert!(seen);
+}
+
+// A hub certificate that has expired at the hub's time admits no router, whatever the router certificate's own dates.
+#[test]
+fn a_router_certificate_is_refused_after_its_hub_certificate_expired() {
+    let w = world("hubexp");
+    make_days(
+        &w.d,
+        "hubshort",
+        "K6BP",
+        "root",
+        7,
+        &format!(
+            "basicConstraints=CA:FALSE\ncertificatePolicies=1.3.6.1.4.1.66926.2.5\n{}",
+            hub_ext("K6BP")
+        ),
+        "1",
+    );
+    make(
+        &w.d,
+        "rs",
+        "KJ6NEW",
+        "hubshort",
+        0x0abe,
+        &format!(
+            "basicConstraints=CA:FALSE\ncertificatePolicies=1.3.6.1.4.1.66926.2.1\n{}",
+            hub_ext("K6BP")
+        ),
+    );
+    // the hub certificate (1 day) is long expired, the router certificate (90 days) is not
+    assert_eq!(
+        w.judge(
+            "rs",
+            "hubshort",
+            "K6BP",
+            None,
+            &[],
+            Some(now() + 10 * 86_400)
+        ),
+        Err(Refusal::NotValidAtHubTime)
+    );
+    assert_eq!(
+        w.judge("rs", "hubshort", "K6BP", None, &[], Some(now())),
+        Ok(())
+    );
 }

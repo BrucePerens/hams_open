@@ -259,6 +259,10 @@ impl CertStore {
             .now
             .or_else(|| hub_time(a.messages, &facts.router_hub))
             .unwrap_or(u64::MAX);
+        // the chain check runs without a clock, so the hub certificate's own dates are judged here, at the same time as the router's
+        let hub_valid = unix(h.not_before())
+            .zip(unix(h.not_after()))
+            .is_some_and(|(from, to)| (from..=to).contains(&time));
         accept_hub_issued(
             &Context {
                 attached_hub: a.attached_hub,
@@ -269,7 +273,12 @@ impl CertStore {
                 hub_time: time,
             },
             &facts,
-        )
+        )?;
+        if hub_valid {
+            Ok(())
+        } else {
+            Err(Refusal::NotValidAtHubTime)
+        }
     }
 
     // [@ANCHOR: hams_net_certs_cert_callsign]
