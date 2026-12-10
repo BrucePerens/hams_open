@@ -651,7 +651,7 @@ mod admission {
             LOCAL,
             Wire::Push(grant_msg(1, calls)),
             &resolve,
-            &|_| None,
+            &|_, _| None,
             1000,
         );
         r
@@ -726,7 +726,7 @@ mod admission {
             let list = parse_hub_list(format!("{HUB_LIST_HEADER}\nhub K6BP 2001:db8:ab00:4000::/56\n").as_bytes()).unwrap();
             let mut d = Daemon::new(
                 "K6BP", sa, vec![Neighbour { call: "KJ6NEW".into(), addr: ab }],
-                Router::new("K6BP", list, Null), Box::new(|_| Some(signer())), Box::new(|_| None), 0,
+                Router::new("K6BP", list, Null), Box::new(|_| Some(signer())), Box::new(|_, _| None), 0,
             ).unwrap();
             d.require_admission(&[0], Box::new(admitted));
             let mut buf = [0u8; 4096];
