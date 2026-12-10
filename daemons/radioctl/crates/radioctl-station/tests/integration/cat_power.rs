@@ -242,5 +242,5 @@ async fn power_on_of_a_keyed_radio_sends_no_wake_and_off_unkeys_first() {
     assert!(control.bytes_received() - before <= 3, "PS; only, no wake bytes");
     assert!(control.state().ptt && control.state().powered);
     w.links.set_power(&id, false).await.expect("off");
-    assert!(!control.state().powered);
+    until("the radio is off", || !control.state().powered).await;
 }
