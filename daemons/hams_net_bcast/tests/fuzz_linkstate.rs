@@ -8,6 +8,9 @@
 // Tests [@ANCHOR: hams_net_bcast_verify_envelope]
 // Tests [@ANCHOR: hams_net_flood_decode_frame]
 // Tests [@ANCHOR: hams_net_flood_handle]
+// Tests [@ANCHOR: hams_net_router_admit_hub_issued]
+// Tests [@ANCHOR: hams_net_daemon_require_admission]
+// Tests [@ANCHOR: hams_net_daemon_admit]
 //! Property tests for the link-state parsers and verifiers that take bytes from the network or from other nodes: routing
 //! file, hub list, grant list, attach statements, broadcast envelope, neighbour frames and root-hash catch-up. Arbitrary and
 //! mutated-valid input must never panic or allocate beyond the caps, encode/decode must round-trip, and a signature
@@ -420,4 +423,321 @@ fn oversized_files_are_refused() {
     assert!(parse_grant_list(&big).is_err());
     let one_mib = vec![b'\n'; MAX_FILE];
     assert!(parse(&one_mib).is_err());
+}
+
+// ---- Cert frames (HAM-0026 section 4): the router certificate chain a neighbour presents ----
+
+fn chain_strategy() -> impl Strategy<Value = Vec<Vec<u8>>> {
+    proptest::collection::vec(proptest::collection::vec(any::<u8>(), 0..300), 0..8)
+}
+
+proptest! {
+    #![proptest_config(config())]
+
+    /// Any bytes after a Cert frame header decode to at most 4 certificates or not at all, and what decodes encodes back to the same
+    /// bytes; a chain of more than 4 is refused; every cut and mutation of a good frame decodes or is refused, never panics.
+    #[test]
+    fn cert_frame_decodes_bounded_and_roundtrips(
+        body in proptest::collection::vec(any::<u8>(), 0..700),
+        chain in chain_strategy(),
+        op in any::<u8>(), at in any::<usize>(), val in any::<u8>(),
+    ) {
+        let mut raw = encode_frame("W1AW", &Wire::Cert { chain: vec![] });
+        raw.extend_from_slice(&body);
+        if let Some((st, Wire::Cert { chain: c })) = decode_frame(&raw) {
+            prop_assert!(c.len() <= 4);
+            prop_assert_eq!(encode_frame(&st, &Wire::Cert { chain: c }), raw.clone());
+        }
+        let b = encode_frame("W1AW", &Wire::Cert { chain: chain.clone() });
+        let d = decode_frame(&b);
+        if chain.len() <= 4 {
+            prop_assert_eq!(d, Some(("W1AW".to_string(), Wire::Cert { chain: chain.clone() })));
+        } else {
+            prop_assert!(d.is_none());
+        }
+        let m = mutate(&b, op, at, val);
+        if let Some((st, d)) = decode_frame(&m) {
+            if let Wire::Cert { chain: c } = &d { prop_assert!(c.len() <= 4); }
+            prop_assert_eq!(encode_frame(&st, &d), m);
+        }
+        // a length that runs past the end is refused
+        let mut over = encode_frame("W1AW", &Wire::Cert { chain: vec![] });
+        over.extend_from_slice(&[0xff, 0xff, 1, 2, 3]);
+        prop_assert!(decode_frame(&over).is_none());
+    }
+
+    /// The flood node ignores Cert frames, from any peer, any number of times: nothing is sent, nothing is stored, the root hash holds.
+    #[test]
+    fn node_ignores_repeated_cert_frames(chain in chain_strategy(), times in 1usize..200, peer in 0u32..3) {
+        let mut n = Node::new(&["W1AW"]);
+        for p in 0..3 { n.add_peer(p); }
+        let resolve = |_: &Message| Some(signer());
+        let root = n.root();
+        for i in 0..times {
+            let out = n.handle(peer, Wire::Cert { chain: chain.clone() }, &resolve, i as u64);
+            prop_assert!(out.is_empty());
+        }
+        prop_assert_eq!(n.root(), root);
+        prop_assert!(n.pending_channels().is_empty());
+    }
+}
+
+mod admission {
+    use super::*;
+    use hams_net_bcast::certs::CertStore;
+    use hams_net_bcast::daemon::{Daemon, Neighbour};
+    use hams_net_bcast::lsdb::{Installer, Route};
+    use hams_net_bcast::router::Router;
+    use std::net::UdpSocket;
+    use std::path::Path;
+    use std::process::Command;
+    use std::sync::OnceLock;
+
+    pub struct Null;
+    impl Installer for Null {
+        fn install(&mut self, _: &Route) -> Result<(), String> {
+            Ok(())
+        }
+        fn remove(&mut self, _: &Prefix) -> Result<(), String> {
+            Ok(())
+        }
+    }
+
+    fn run(d: &Path, args: &[&str]) {
+        let o = Command::new("openssl")
+            .current_dir(d)
+            .args(args)
+            .output()
+            .unwrap();
+        assert!(
+            o.status.success(),
+            "{args:?}: {}",
+            String::from_utf8_lossy(&o.stderr)
+        );
+    }
+
+    fn make(d: &Path, name: &str, call: &str, issuer: &str, serial: u32, ext: &str) {
+        std::fs::write(
+            d.join(format!("{name}.cnf")),
+            format!("oid_section=oids\n[oids]\ncallsign=1.3.6.1.4.1.66926.1.1\n[req]\ndistinguished_name=dn\nprompt=no\n[dn]\ncallsign={call}\nCN={name}\n[x]\n{ext}\n"),
+        ).unwrap();
+        let (key, csr, cnf, pem) = (
+            format!("{name}.key"),
+            format!("{name}.csr"),
+            format!("{name}.cnf"),
+            format!("{name}.pem"),
+        );
+        run(
+            d,
+            &[
+                "req",
+                "-new",
+                "-newkey",
+                "ec",
+                "-pkeyopt",
+                "ec_paramgen_curve:P-256",
+                "-nodes",
+                "-config",
+                &cnf,
+                "-keyout",
+                &key,
+                "-out",
+                &csr,
+            ],
+        );
+        let sn = serial.to_string();
+        if issuer.is_empty() {
+            run(
+                d,
+                &[
+                    "x509",
+                    "-req",
+                    "-in",
+                    &csr,
+                    "-signkey",
+                    &key,
+                    "-days",
+                    "3650",
+                    "-set_serial",
+                    &sn,
+                    "-extfile",
+                    &cnf,
+                    "-extensions",
+                    "x",
+                    "-out",
+                    &pem,
+                ],
+            );
+        } else {
+            run(
+                d,
+                &[
+                    "x509",
+                    "-req",
+                    "-in",
+                    &csr,
+                    "-CA",
+                    &format!("{issuer}.pem"),
+                    "-CAkey",
+                    &format!("{issuer}.key"),
+                    "-days",
+                    "90",
+                    "-set_serial",
+                    &sn,
+                    "-extfile",
+                    &cnf,
+                    "-extensions",
+                    "x",
+                    "-out",
+                    &pem,
+                ],
+            );
+        }
+    }
+
+    fn der(d: &Path, name: &str) -> Vec<u8> {
+        openssl::x509::X509::from_pem(&std::fs::read(d.join(format!("{name}.pem"))).unwrap())
+            .unwrap()
+            .to_der()
+            .unwrap()
+    }
+
+    pub struct Pki {
+        pub root_pem: Vec<u8>,
+        pub router: Vec<u8>,
+        pub hub: Vec<u8>,
+    }
+
+    /// A root, hub K6BP's hub certificate, and a router certificate for KJ6NEW signed by it.
+    pub fn pki() -> &'static Pki {
+        static P: OnceLock<Pki> = OnceLock::new();
+        P.get_or_init(|| {
+            let d = std::env::temp_dir().join(format!("fuzz_linkstate_pki_{}", std::process::id()));
+            std::fs::create_dir_all(&d).unwrap();
+            make(&d, "root", "ROOT", "", 1, "basicConstraints=critical,CA:TRUE");
+            make(&d, "hub", "K6BP", "root", 2, "basicConstraints=CA:FALSE\ncertificatePolicies=1.3.6.1.4.1.66926.2.5\n1.3.6.1.4.1.66926.1.7=ASN1:UTF8String:K6BP");
+            make(&d, "r", "KJ6NEW", "hub", 0xabc, "basicConstraints=CA:FALSE\ncertificatePolicies=1.3.6.1.4.1.66926.2.1\n1.3.6.1.4.1.66926.1.7=ASN1:UTF8String:K6BP");
+            let p = Pki { root_pem: std::fs::read(d.join("root.pem")).unwrap(), router: der(&d, "r"), hub: der(&d, "hub") };
+            let _ = std::fs::remove_dir_all(&d);
+            p
+        })
+    }
+
+    pub const MEMBER: &str = "2001:db8:ab00:4010::/60";
+
+    fn grant_msg(seq: u64, calls: &[&str]) -> Message {
+        let body: String = calls
+            .iter()
+            .map(|c| format!("grant {c} {MEMBER} 1\n"))
+            .collect();
+        let file = format!("{GRANT_LIST_HEADER}\n{body}").into_bytes();
+        let mut m = signed_message("K6BP", seq, &file, 1, None);
+        m.channel = hub_grants_channel("K6BP");
+        m.name = "hamlink-grants".into();
+        let sig: Signature = key().sign(&signing_bytes(&m));
+        m.signature = sig.to_der().as_bytes().to_vec();
+        m
+    }
+
+    /// A router that follows K6BP and holds a grant list naming `calls` for the member /60.
+    pub fn router(calls: &[&str]) -> Router<Null> {
+        let list = parse_hub_list(
+            format!("{HUB_LIST_HEADER}\nhub K6BP 2001:db8:ab00:4000::/56\n").as_bytes(),
+        )
+        .unwrap();
+        let mut r = Router::new("ME", list, Null);
+        let resolve = |_: &Message| Some(signer());
+        r.handle(
+            LOCAL,
+            Wire::Push(grant_msg(1, calls)),
+            &resolve,
+            &|_| None,
+            1000,
+        );
+        r
+    }
+
+    pub fn now() -> u64 {
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_secs()
+    }
+
+    pub fn store() -> CertStore {
+        CertStore::new(&pki().root_pem, b"", b"", &[]).unwrap()
+    }
+
+    pub fn admitted(r: &Router<Null>, chain: &[Vec<u8>]) -> bool {
+        r.admit_hub_issued(&store(), chain, "K6BP", Some(now()))
+            .is_ok()
+    }
+
+    #[test]
+    fn the_good_chain_is_admitted_and_a_wrong_callsign_grant_is_not() {
+        let p = pki();
+        let good = vec![p.router.clone(), p.hub.clone()];
+        assert!(admitted(&router(&["KJ6NEW"]), &good));
+        assert!(!admitted(&router(&["N0BODY"]), &good));
+        assert!(!admitted(&router(&[]), &good));
+    }
+
+    proptest! {
+        #![proptest_config(config())]
+
+        /// Malformed, oversized, truncated, reordered, repeated, mismatched or garbage chains are never admitted and never panic.
+        #[test]
+        fn mangled_chains_are_never_admitted(
+            junk in chain_strategy(),
+            big in 0usize..70_000,
+            op in any::<u8>(), at in any::<usize>(), val in any::<u8>(), which in 0usize..2,
+            n_extra in 0usize..6,
+        ) {
+            let p = pki();
+            let r = router(&["KJ6NEW"]);
+            let good = vec![p.router.clone(), p.hub.clone()];
+            // the grants and clock are right, so only the chain decides
+            prop_assert!(!admitted(&r, &junk));
+            let mut m = good.clone();
+            m[which] = mutate(&good[which], op, at, val);
+            if m != good {
+                prop_assert!(!admitted(&r, &m));
+            }
+            prop_assert!(!admitted(&r, &[p.hub.clone(), p.router.clone()]));
+            prop_assert!(!admitted(&r, &[p.router.clone()]));
+            prop_assert!(!admitted(&r, &[p.router.clone(), p.router.clone()]));
+            prop_assert!(!admitted(&r, &[p.hub.clone(), p.hub.clone()]));
+            let mut longer = good.clone();
+            longer.extend((0..n_extra + 1).map(|_| p.hub.clone()));
+            prop_assert!(!admitted(&r, &longer));
+            prop_assert!(!admitted(&r, &[vec![0x30; big], p.hub.clone()]));
+            prop_assert!(!admitted(&r, &[p.router.clone(), vec![0x30; big]]));
+            prop_assert!(!admitted(&r, &[good[0][..good[0].len() / 2].to_vec(), good[1].clone()]));
+        }
+
+        /// A neighbour that must present a certificate stays down however many bad Cert frames it sends: the daemon sends it nothing.
+        #[test]
+        fn gated_neighbour_stays_down_and_is_not_answered(
+            frames in proptest::collection::vec((chain_strategy(), any::<bool>()), 1..40),
+        ) {
+            let (sa, sb) = (UdpSocket::bind("127.0.0.1:0").unwrap(), UdpSocket::bind("127.0.0.1:0").unwrap());
+            let (ab, aa) = (sb.local_addr().unwrap(), sa.local_addr().unwrap());
+            sb.set_nonblocking(true).unwrap();
+            let list = parse_hub_list(format!("{HUB_LIST_HEADER}\nhub K6BP 2001:db8:ab00:4000::/56\n").as_bytes()).unwrap();
+            let mut d = Daemon::new(
+                "K6BP", sa, vec![Neighbour { call: "KJ6NEW".into(), addr: ab }],
+                Router::new("K6BP", list, Null), Box::new(|_| Some(signer())), Box::new(|_| None), 0,
+            ).unwrap();
+            d.require_admission(&[0], Box::new(|r, c| admitted(r, c)));
+            let mut buf = [0u8; 4096];
+            while sb.recv_from(&mut buf).is_ok() {}
+            for (chain, other_station) in frames {
+                let station = if other_station { "N0BODY" } else { "KJ6NEW" };
+                sb.send_to(&encode_frame(station, &Wire::Cert { chain }), aa).unwrap();
+                sb.send_to(&encode_frame("KJ6NEW", &Wire::Hello { root: [0; 32] }), aa).unwrap();
+            }
+            d.step(1).unwrap();
+            prop_assert!(sb.recv_from(&mut buf).is_err());
+        }
+    }
 }
