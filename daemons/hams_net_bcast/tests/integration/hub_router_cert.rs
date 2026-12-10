@@ -413,6 +413,16 @@ fn channel_msg(hub: &str, name: &str, file: &[u8]) -> Message {
 /// A fresh router (hub N0CALL's) attached to `attached` that holds K6BP's grant list (KJ6NEW's /60) and, when given, its revocation
 /// list, meets a neighbour KJ6NEW that presents `chain`. True when the neighbour is admitted (the router greets it).
 fn admits(w: &World, attached: &str, revoked: Option<&str>, chain: Vec<Vec<u8>>) -> bool {
+    admits_as(w, "KJ6NEW", "", attached, revoked, chain)
+}
+fn admits_as(
+    w: &World,
+    nbr: &str,
+    more_grants: &str,
+    attached: &str,
+    revoked: Option<&str>,
+    chain: Vec<Vec<u8>>,
+) -> bool {
     use hams_net_bcast::daemon::*;
     use hams_net_bcast::router::Router;
     let (sr, sp) = (
@@ -427,7 +437,7 @@ fn admits(w: &World, attached: &str, revoked: Option<&str>, chain: Vec<Vec<u8>>)
         "N0CALL",
         sr,
         vec![Neighbour {
-            call: "KJ6NEW".into(),
+            call: nbr.into(),
             addr: ap,
         }],
         router,
@@ -437,7 +447,10 @@ fn admits(w: &World, attached: &str, revoked: Option<&str>, chain: Vec<Vec<u8>>)
     )
     .unwrap();
     let t = now();
-    let grants = format!("hamlink-grants 1\ngrant KJ6NEW {} 1\n", w.member);
+    let grants = format!(
+        "hamlink-grants 1\ngrant KJ6NEW {} 1\n{more_grants}",
+        w.member
+    );
     let mut pushes = vec![channel_msg("K6BP", "hamlink-grants", grants.as_bytes())];
     if let Some(r) = revoked {
         pushes.push(channel_msg("K6BP", "hamlink-hub-revoked", r.as_bytes()));
@@ -457,13 +470,13 @@ fn admits(w: &World, attached: &str, revoked: Option<&str>, chain: Vec<Vec<u8>>)
     // the router has no clock: the hub's time comes from its messages
     d.require_admission(
         &[0],
-        Box::new(move |r, c| r.admit_hub_issued(&s, c, &hub, None).is_ok()),
+        Box::new(move |r, p, c| r.admit_hub_issued(&s, p, c, &hub, None).is_ok()),
     );
     // what the greeting at start-up put on the wire is not the admission
     let mut buf = [0u8; 2048];
     while sp.recv_from(&mut buf).is_ok() {}
     let frame =
-        hams_net_bcast::flood::encode_frame("KJ6NEW", &hams_net_bcast::flood::Wire::Cert { chain });
+        hams_net_bcast::flood::encode_frame(nbr, &hams_net_bcast::flood::Wire::Cert { chain });
     sp.send_to(&frame, ar).unwrap();
     std::thread::sleep(std::time::Duration::from_millis(100));
     d.step(1).unwrap();
@@ -601,4 +614,20 @@ fn a_router_certificate_is_refused_after_its_hub_certificate_expired() {
         w.judge("rs", "hubshort", "K6BP", None, &[], Some(now())),
         Ok(())
     );
+}
+
+// A neighbour must present its own certificate: W1XYZ shows KJ6NEW's valid chain.
+#[test]
+fn a_neighbour_cannot_present_another_operators_certificate() {
+    let w = world("bind");
+    let own = vec![der(&w.d, "r"), der(&w.d, "hub")];
+    assert!(admits_as(&w, "KJ6NEW", "", "K6BP", None, own.clone()));
+    assert!(!admits_as(
+        &w,
+        "W1XYZ",
+        "grant W1XYZ 2001:db8:ab00:4020::/60 1\n",
+        "K6BP",
+        None,
+        own
+    ));
 }

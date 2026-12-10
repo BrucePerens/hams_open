@@ -18,8 +18,8 @@ pub type Resolve = Box<dyn Fn(&Message) -> Option<Signer>>;
 pub type Keys = Box<KeyFn<'static>>;
 
 // [@ANCHOR: hams_net_daemon_admit]
-/// Decides whether a peer's presented chain (its router certificate, then the hub certificate) admits it; the router holds the lists.
-pub type Admit<I> = Box<dyn Fn(&Router<I>, &[Vec<u8>]) -> bool>;
+/// Decides whether a peer's presented chain (its router certificate, then the hub certificate) admits the neighbour of that callsign; the router holds the lists.
+pub type Admit<I> = Box<dyn Fn(&Router<I>, &str, &[Vec<u8>]) -> bool>;
 
 // [@ANCHOR: hams_net_daemon_neighbour]
 /// A configured neighbour: its callsign and the UDP address its frames come from and go to.
@@ -169,8 +169,11 @@ impl<I: Installer> Daemon<I> {
                 continue;
             }
             if let Wire::Cert { chain } = &wire {
-                let ok =
-                    self.gated[p] && self.admit.as_ref().is_some_and(|f| f(&self.router, chain));
+                let ok = self.gated[p]
+                    && self
+                        .admit
+                        .as_ref()
+                        .is_some_and(|f| f(&self.router, &self.nbrs[p].call, chain));
                 if ok {
                     self.gated[p] = false;
                     self.bring_up(p, now);

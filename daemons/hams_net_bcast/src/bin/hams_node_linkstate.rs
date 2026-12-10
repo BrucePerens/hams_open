@@ -95,7 +95,10 @@ fn run(path: &str) -> Result<(), String> {
         // the router has no wall clock: the hub's time comes from its signed messages
         d.require_admission(
             &gated,
-            Box::new(move |r, chain| r.admit_hub_issued(&s3.borrow(), chain, &hub, None).is_ok()),
+            Box::new(move |r, peer, chain| {
+                r.admit_hub_issued(&s3.borrow(), peer, chain, &hub, None)
+                    .is_ok()
+            }),
         );
     }
     if let Some(p) = &c.present {

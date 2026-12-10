@@ -651,7 +651,7 @@ mod admission {
             LOCAL,
             Wire::Push(grant_msg(1, calls)),
             &resolve,
-            &|_| None,
+            &|_, _| None,
             1000,
         );
         r
@@ -668,8 +668,8 @@ mod admission {
         CertStore::new(&pki().root_pem, b"", b"", &[]).unwrap()
     }
 
-    pub fn admitted(r: &Router<Null>, chain: &[Vec<u8>]) -> bool {
-        r.admit_hub_issued(&store(), chain, "K6BP", Some(now()))
+    pub fn admitted(r: &Router<Null>, peer: &str, chain: &[Vec<u8>]) -> bool {
+        r.admit_hub_issued(&store(), peer, chain, "K6BP", Some(now()))
             .is_ok()
     }
 
@@ -677,9 +677,9 @@ mod admission {
     fn the_good_chain_is_admitted_and_a_wrong_callsign_grant_is_not() {
         let p = pki();
         let good = vec![p.router.clone(), p.hub.clone()];
-        assert!(admitted(&router(&["KJ6NEW"]), &good));
-        assert!(!admitted(&router(&["N0BODY"]), &good));
-        assert!(!admitted(&router(&[]), &good));
+        assert!(admitted(&router(&["KJ6NEW"]), "KJ6NEW", &good));
+        assert!(!admitted(&router(&["N0BODY"]), "KJ6NEW", &good));
+        assert!(!admitted(&router(&[]), "KJ6NEW", &good));
     }
 
     proptest! {
@@ -697,22 +697,22 @@ mod admission {
             let r = router(&["KJ6NEW"]);
             let good = vec![p.router.clone(), p.hub.clone()];
             // the grants and clock are right, so only the chain decides
-            prop_assert!(!admitted(&r, &junk));
+            prop_assert!(!admitted(&r, "KJ6NEW", &junk));
             let mut m = good.clone();
             m[which] = mutate(&good[which], op, at, val);
             if m != good {
-                prop_assert!(!admitted(&r, &m));
+                prop_assert!(!admitted(&r, "KJ6NEW", &m));
             }
-            prop_assert!(!admitted(&r, &[p.hub.clone(), p.router.clone()]));
-            prop_assert!(!admitted(&r, std::slice::from_ref(&p.router)));
-            prop_assert!(!admitted(&r, &[p.router.clone(), p.router.clone()]));
-            prop_assert!(!admitted(&r, &[p.hub.clone(), p.hub.clone()]));
+            prop_assert!(!admitted(&r, "KJ6NEW", &[p.hub.clone(), p.router.clone()]));
+            prop_assert!(!admitted(&r, "KJ6NEW", std::slice::from_ref(&p.router)));
+            prop_assert!(!admitted(&r, "KJ6NEW", &[p.router.clone(), p.router.clone()]));
+            prop_assert!(!admitted(&r, "KJ6NEW", &[p.hub.clone(), p.hub.clone()]));
             let mut longer = good.clone();
             longer.extend((0..n_extra + 1).map(|_| p.hub.clone()));
-            prop_assert!(!admitted(&r, &longer));
-            prop_assert!(!admitted(&r, &[vec![0x30; big], p.hub.clone()]));
-            prop_assert!(!admitted(&r, &[p.router.clone(), vec![0x30; big]]));
-            prop_assert!(!admitted(&r, &[good[0][..good[0].len() / 2].to_vec(), good[1].clone()]));
+            prop_assert!(!admitted(&r, "KJ6NEW", &longer));
+            prop_assert!(!admitted(&r, "KJ6NEW", &[vec![0x30; big], p.hub.clone()]));
+            prop_assert!(!admitted(&r, "KJ6NEW", &[p.router.clone(), vec![0x30; big]]));
+            prop_assert!(!admitted(&r, "KJ6NEW", &[good[0][..good[0].len() / 2].to_vec(), good[1].clone()]));
         }
 
         /// A neighbour that must present a certificate stays down however many bad Cert frames it sends: the daemon sends it nothing.
@@ -726,7 +726,7 @@ mod admission {
             let list = parse_hub_list(format!("{HUB_LIST_HEADER}\nhub K6BP 2001:db8:ab00:4000::/56\n").as_bytes()).unwrap();
             let mut d = Daemon::new(
                 "K6BP", sa, vec![Neighbour { call: "KJ6NEW".into(), addr: ab }],
-                Router::new("K6BP", list, Null), Box::new(|_| Some(signer())), Box::new(|_| None), 0,
+                Router::new("K6BP", list, Null), Box::new(|_| Some(signer())), Box::new(|_, _| None), 0,
             ).unwrap();
             d.require_admission(&[0], Box::new(admitted));
             let mut buf = [0u8; 4096];
