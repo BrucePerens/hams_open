@@ -293,7 +293,17 @@ impl CatPower for ActorLinks {
                 let asked = handle
                     .execute_from(Op::GetPowerState, CAT_POWER_OFF_LIMIT, Source::Api)
                     .await;
-                if matches!(asked, Ok(Some(Observation::PowerState(true)))) {
+                // A radio that cannot read its power state (CI-V) is on when it answers a frequency read,
+                // the same test radioctld uses.
+                let on_already = match asked {
+                    Ok(Some(Observation::PowerState(on))) => on,
+                    Err(e) if e.kind == ErrorKind::Unsupported => handle
+                        .execute_from(Op::GetFrequency(Vfo::A), CAT_POWER_OFF_LIMIT, Source::Api)
+                        .await
+                        .is_ok(),
+                    _ => false,
+                };
+                if on_already {
                     return Ok(());
                 }
             } else if handle.capabilities().has(Capability::SetPtt) {
