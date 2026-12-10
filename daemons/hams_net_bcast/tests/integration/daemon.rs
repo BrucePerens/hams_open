@@ -215,3 +215,33 @@ fn the_real_runner_reports_a_failed_ip_command() {
     };
     assert!(r.install(&route).is_err());
 }
+
+// Tests [@ANCHOR: hams_net_daemon_inject]
+#[test]
+fn inject_does_not_report_a_replayed_seq_with_other_content_as_accepted() {
+    let s = UdpSocket::bind("127.0.0.1:0").unwrap();
+    let mut d = Daemon::new(
+        "AAA1",
+        s,
+        vec![],
+        Router::new(
+            "AAA1",
+            parse_hub_list(LIST.as_bytes()).unwrap(),
+            ip("BBB1", "wg0", None).0,
+        ),
+        Box::new(resolve),
+        Box::new(|_, _| None),
+        0,
+    )
+    .unwrap();
+    let first = b"hub AAA1 2001:db8:100::/56\n";
+    d.inject(route_msg("AAA1", 1, first), first.to_vec(), 1)
+        .unwrap();
+    // the same message again is still accepted; the same seq with other content is not what the hub holds
+    d.inject(route_msg("AAA1", 1, first), first.to_vec(), 2)
+        .unwrap();
+    let other = b"hub AAA1 2001:db8:100::/56\nlink BBB1 rf 10\n";
+    assert!(d
+        .inject(route_msg("AAA1", 1, other), other.to_vec(), 3)
+        .is_err());
+}
