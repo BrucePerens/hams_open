@@ -7,7 +7,7 @@ use crate::flood::{
     route_channel, Node, Out, Peer, Wire,
 };
 use crate::hub_cert::parse_hub_revoked;
-use crate::lsdb::{reconcile, Installer, Lsdb, MemberKey, Route};
+use crate::lsdb::{reconcile, Installer, KeyFn, Lsdb, Route};
 use crate::routing::{
     canonical, grant_owners, grant_prefixes, parse_grant_list, parse_hub_list, Attach, Grants,
     HubList, LinkKind, Prefix, RoutingFile,
@@ -127,7 +127,7 @@ impl<I: Installer> Router<I> {
         from: Peer,
         w: Wire,
         resolve: &dyn Fn(&Message) -> Option<Signer>,
-        keys: &dyn Fn(&str) -> Option<MemberKey>,
+        keys: &KeyFn<'_>,
         now: u64,
     ) -> Vec<Out> {
         let out = self.node.handle(from, w, resolve, now);
@@ -137,7 +137,7 @@ impl<I: Installer> Router<I> {
 
     // [@ANCHOR: hams_net_router_tick]
     /// The hello timer (60 s): flood tick, then refresh, which also retries any route change that failed.
-    pub fn tick(&mut self, keys: &dyn Fn(&str) -> Option<MemberKey>, now: u64) -> Vec<Out> {
+    pub fn tick(&mut self, keys: &KeyFn<'_>, now: u64) -> Vec<Out> {
         let out = self.node.tick(now);
         self.refresh(keys);
         out
@@ -174,7 +174,7 @@ impl<I: Installer> Router<I> {
     // [@ANCHOR: hams_net_router_refresh]
     /// Load every newly stored list and routing file into the database (a bad file keeps the last good one), forget hubs the node
     /// aged out, then install the computed routes.
-    fn refresh(&mut self, keys: &dyn Fn(&str) -> Option<MemberKey>) {
+    fn refresh(&mut self, keys: &KeyFn<'_>) {
         if let Some(b) = self.changed(&hub_list_channel()) {
             match parse_hub_list(&b) {
                 Ok(l) => self.use_hub_list(l),

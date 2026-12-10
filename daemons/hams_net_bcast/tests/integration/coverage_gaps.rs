@@ -53,7 +53,7 @@ fn msg(ns: &str, name: &str, seq: u64, file: &[u8]) -> Message {
     m
 }
 
-fn no_keys(_: &str) -> Option<MemberKey> {
+fn no_keys(_: &str, _: &[Vec<u8>]) -> Option<MemberKey> {
     None
 }
 
@@ -86,7 +86,7 @@ fn a_wrong_station_name_is_ignored_and_a_neighbour_down_for_silence_is_greeted_a
         }],
         Router::new("AAA1", list, ipr),
         Box::new(resolve),
-        Box::new(|_| None),
+        Box::new(|_, _| None),
         0,
     )
     .unwrap();

@@ -106,7 +106,7 @@ fn two_daemons_flood_a_routing_file_over_udp_and_the_route_is_installed() {
         }],
         Router::new("AAA1", list.clone(), ipa),
         Box::new(resolve),
-        Box::new(|_| None),
+        Box::new(|_, _| None),
         0,
     )
     .unwrap();
@@ -119,7 +119,7 @@ fn two_daemons_flood_a_routing_file_over_udp_and_the_route_is_installed() {
         }],
         Router::new("BBB1", list, ipb),
         Box::new(resolve),
-        Box::new(|_| None),
+        Box::new(|_, _| None),
         0,
     )
     .unwrap();
@@ -133,11 +133,11 @@ fn two_daemons_flood_a_routing_file_over_udp_and_the_route_is_installed() {
     let m = route_msg("AAA1", 1, afile);
     let outs = a
         .router()
-        .handle(LOCAL, Wire::Push(m), &resolve, &|_| None, 1);
+        .handle(LOCAL, Wire::Push(m), &resolve, &|_, _| None, 1);
     assert!(outs.len() <= 1);
     let m = route_msg("BBB1", 1, bfile);
     b.router()
-        .handle(LOCAL, Wire::Push(m), &resolve, &|_| None, 1);
+        .handle(LOCAL, Wire::Push(m), &resolve, &|_, _| None, 1);
     for t in 1..400 {
         a.step(t / 100).unwrap();
         b.step(t / 100).unwrap();

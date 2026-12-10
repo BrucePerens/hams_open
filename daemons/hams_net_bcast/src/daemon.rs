@@ -3,7 +3,7 @@
 //! certificate lookups are the caller's closures, so the certificate store can be a file directory or a test.
 
 use crate::flood::{decode_frame, encode_frame, Out, Peer, Wire};
-use crate::lsdb::{Installer, MemberKey};
+use crate::lsdb::{Installer, KeyFn};
 use crate::router::{Router, RF_DEAD_SECS};
 use crate::{Message, Signer};
 use std::io;
@@ -15,7 +15,7 @@ pub const HELLO_SECS: u64 = 60;
 /// Turns a message's certificate fingerprint into its signer (chain, CRL and callsign are checked by the caller).
 pub type Resolve = Box<dyn Fn(&Message) -> Option<Signer>>;
 /// Turns a member certificate fingerprint (hex) into its key and `notBefore`.
-pub type Keys = Box<dyn Fn(&str) -> Option<MemberKey>>;
+pub type Keys = Box<KeyFn<'static>>;
 
 // [@ANCHOR: hams_net_daemon_admit]
 /// Decides whether a peer's presented chain (its router certificate, then the hub certificate) admits it; the router holds the lists.

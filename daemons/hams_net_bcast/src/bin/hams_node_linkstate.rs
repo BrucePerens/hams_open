@@ -78,7 +78,7 @@ fn run(path: &str) -> Result<(), String> {
         c.neighbours.clone(),
         router,
         Box::new(move |m| s1.borrow().signer(m)),
-        Box::new(move |fp| s2.borrow().member_key(fp)),
+        Box::new(move |fp, chain| s2.borrow().member_key(fp, chain)),
         0,
     )
     .map_err(|e| e.to_string())?;

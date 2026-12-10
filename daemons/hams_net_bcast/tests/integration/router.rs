@@ -31,7 +31,7 @@ fn resolve(_: &Message) -> Option<Signer> {
     })
 }
 
-fn no_keys(_: &str) -> Option<MemberKey> {
+fn no_keys(_: &str, _: &[Vec<u8>]) -> Option<MemberKey> {
     None
 }
 

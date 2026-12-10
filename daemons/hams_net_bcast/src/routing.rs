@@ -152,6 +152,8 @@ pub struct Attach {
     pub member: Prefix,
     /// `(gen, signature hex, certificate fingerprint hex)`.
     pub statement: Option<(u64, String, String)>,
+    /// The member certificate chain (DER, leaf first) the hub presents in-band with the statement; empty when the line has none.
+    pub chain: Vec<Vec<u8>>,
 }
 
 // [@ANCHOR: hams_net_routing_file]
@@ -162,7 +164,7 @@ pub struct RoutingFile {
     pub hubs: BTreeSet<(String, Prefix)>,
     /// `link <neighbour> <rf|tunnel> <cost>`.
     pub links: BTreeSet<(String, LinkKind, u32)>,
-    /// `attach <member /60> [<gen>:<signature hex> <fingerprint hex>]`.
+    /// `attach <member /60> [<gen>:<signature hex> <fingerprint hex> [<certificate hex>[,<certificate hex>...]]]`.
     pub attaches: BTreeSet<Attach>,
 }
 
@@ -203,9 +205,10 @@ pub fn parse(bytes: &[u8]) -> Result<RoutingFile, ParseError> {
                 f.attaches.insert(Attach {
                     member,
                     statement: None,
+                    chain: Vec::new(),
                 });
             }
-            ["attach", member, stmt, fp] => {
+            ["attach", member, stmt, fp] | ["attach", member, stmt, fp, _] => {
                 let member = member60(member).ok_or(bad("attach needs a member /60"))?;
                 let (gen, sig) = stmt
                     .split_once(':')
@@ -216,9 +219,18 @@ pub fn parse(bytes: &[u8]) -> Result<RoutingFile, ParseError> {
                 if !is_hex(sig, None) || !is_hex(fp, Some(64)) {
                     return Err(bad("bad statement or fingerprint"));
                 }
+                let chain = match t.get(4) {
+                    None => Vec::new(),
+                    Some(c) => {
+                        let v: Option<Vec<Vec<u8>>> = c.split(',').map(unhex).collect();
+                        v.filter(|v| v.len() <= 4)
+                            .ok_or(bad("bad certificate chain"))?
+                    }
+                };
                 f.attaches.insert(Attach {
                     member,
                     statement: Some((gen, sig.to_string(), fp.to_string())),
+                    chain,
                 });
             }
             _ => return Err(bad("not a hub, link or attach line")),
@@ -241,7 +253,11 @@ pub fn canonical(f: &RoutingFile) -> Vec<u8> {
     for a in &f.attaches {
         v.push(match &a.statement {
             None => format!("attach {}", a.member),
-            Some((g, s, fp)) => format!("attach {} {g}:{s} {fp}", a.member),
+            Some((g, s, fp)) if a.chain.is_empty() => format!("attach {} {g}:{s} {fp}", a.member),
+            Some((g, s, fp)) => {
+                let c: Vec<String> = a.chain.iter().map(|d| hex(d)).collect();
+                format!("attach {} {g}:{s} {fp} {}", a.member, c.join(","))
+            }
         });
     }
     join_sorted(v)
@@ -474,6 +490,11 @@ pub fn statement_ok(
     };
     Signature::from_der(&der)
         .is_ok_and(|s| key.verify(&statement_bytes(member, hub, gen), &s).is_ok())
+}
+
+/// Bytes to lower-case hex.
+fn hex(b: &[u8]) -> String {
+    b.iter().map(|x| format!("{x:02x}")).collect()
 }
 
 // [@ANCHOR: hams_net_routing_unhex]

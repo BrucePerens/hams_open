@@ -88,7 +88,7 @@ The zstd command line (`--patch-from`) and the Rust `zstd` crate are tested agai
 - [@ANCHOR: hams_net_routing_prefix_covers] A prefix covers another of the same family when it is the same or shorter and contains it.
 - [@ANCHOR: hams_net_routing_error] A bad file is refused whole, with the first bad line and why.
 - [@ANCHOR: hams_net_routing_link_kind] A link is `rf` or `tunnel`.
-- [@ANCHOR: hams_net_routing_attach] An attach line names a member /60 and may carry the member's signed statement (a counter, the signature, the certificate fingerprint).
+- [@ANCHOR: hams_net_routing_attach] An attach line names a member /60 and may carry the member's signed statement (a counter, the signature, the certificate fingerprint) and, in-band, the member certificate chain (comma-separated DER hex, at most 4), which is how a node that saw no message from the member resolves it.
 - [@ANCHOR: hams_net_routing_file] A routing file holds `hub`, `link` and `attach` lines, nothing else.
 - [@ANCHOR: hams_net_routing_parse] Every line must match its form exactly, so an endpoint address, a port or stray text refuses the file.
 - [@ANCHOR: hams_net_routing_canonical] The canonical file is one fact per line, sorted, LF; parsing it gives the same file back.
@@ -220,7 +220,7 @@ The zstd command line (`--patch-from`) and the Rust `zstd` crate are tested agai
 - [@ANCHOR: hams_net_certs_new] The store is built from PEM bundles; a CRL is kept only when the CA it names as issuer (a root or an intermediate on hand) signed it, and it revokes only certificates that issuer issued (issuer name plus serial).
 - [@ANCHOR: hams_net_certs_trusted] A certificate counts when it chains to a pinned root (never one from a message) through the rest of the message's chain and the intermediates on hand, ignoring dates (the envelope check dates it at `issued_at`), and neither it nor a certificate above it is revoked.
 - [@ANCHOR: hams_net_certs_signer] A `hams.com` channel is signed by a pinned issuer key named by its SPKI fingerprint; any other channel by the certificate the message presents in its chain (first cert, hashing to the fingerprint) when it is trusted and its callsign is the channel's namespace; a message with no chain has no signer.
-- [@ANCHOR: hams_net_certs_member_key] A member certificate named by its hex fingerprint gives its key, `notBefore` and callsign when a message chain presented it earlier (kept in memory) and it is still trusted.
+- [@ANCHOR: hams_net_certs_member_key] A member certificate named by its hex fingerprint gives its key, `notBefore` and callsign when the chain presented with the `attach` line (first certificate hashing to the fingerprint) or an earlier message chain (kept in memory) presents it and it is still trusted.
 - [@ANCHOR: hams_net_certs_inherit] A reloaded store takes over the signer certificates the old one has seen.
 
 ## The node binary (`src/linkconf.rs`, `src/bin/hams_node_linkstate.rs`)

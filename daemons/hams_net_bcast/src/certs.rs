@@ -419,9 +419,10 @@ impl CertStore {
     }
 
     // [@ANCHOR: hams_net_certs_member_key]
-    /// The key, `notBefore` and callsign of a member certificate named by its fingerprint in hex (an `attach` line): one presented in an earlier
-    /// message's chain (kept in memory) that still chains to a pinned root and is not revoked.
-    pub fn member_key(&self, fp_hex: &str) -> Option<MemberKey> {
+    /// The key, `notBefore` and callsign of a member certificate named by its fingerprint in hex (an `attach` line). The certificate is
+    /// the first of `chain` (presented in-band with the statement, rest of the chain helps build the path) when it hashes to the
+    /// fingerprint, else one presented in an earlier message's chain (kept in memory); either must chain to a pinned root and not be revoked.
+    pub fn member_key(&self, fp_hex: &str, chain: &[Vec<u8>]) -> Option<MemberKey> {
         if fp_hex.len() != 64 || !fp_hex.is_ascii() {
             return None;
         }
@@ -429,8 +430,11 @@ impl CertStore {
         for (i, b) in fp.iter_mut().enumerate() {
             *b = u8::from_str_radix(&fp_hex[2 * i..2 * i + 2], 16).ok()?;
         }
-        let der = self.seen.borrow().get(&fp)?.clone();
-        let c = self.trusted(&der, &[])?;
+        let (der, rest) = match chain.split_first() {
+            Some((d, rest)) if sha256(d) == fp => (d.clone(), rest),
+            _ => (self.seen.borrow().get(&fp)?.clone(), &[][..]),
+        };
+        let c = self.trusted(&der, rest)?;
         let call = callsign(&c)?;
         let key = VerifyingKey::from_sec1_bytes(&sec1(&c)?).ok()?;
         Some((key, unix(c.not_before())?, call))

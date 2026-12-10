@@ -29,6 +29,9 @@ pub struct Route {
 /// A member certificate as the caller resolved it from a fingerprint: its key, its `notBefore` and the callsign in its Subject.
 pub type MemberKey = (VerifyingKey, u64, String);
 
+/// Resolves an `attach` line's certificate fingerprint and the chain the line presents in-band to a [`MemberKey`].
+pub type KeyFn<'a> = dyn Fn(&str, &[Vec<u8>]) -> Option<MemberKey> + 'a;
+
 // [@ANCHOR: hams_net_lsdb]
 /// What a router knows: hub files by callsign, the hub list, the grant lists and the deprecation list.
 #[derive(Default)]
@@ -149,7 +152,7 @@ impl Lsdb {
     /// The hub that carries each entitled member /60: not deprecated, covered by a grant, and when several hubs claim one /60 the
     /// winner of the signed-statement rule (`keys` resolves a certificate fingerprint). A claim without a valid statement loses
     /// to one with; equal best claims, or no valid claim among several, give no owner.
-    fn attachments(&self, keys: &dyn Fn(&str) -> Option<MemberKey>) -> BTreeMap<Prefix, String> {
+    fn attachments(&self, keys: &KeyFn<'_>) -> BTreeMap<Prefix, String> {
         let mut claims: BTreeMap<Prefix, Vec<(&str, Option<Claim>)>> = BTreeMap::new();
         for (hub, f) in self.usable() {
             for a in &f.attaches {
@@ -159,7 +162,7 @@ impl Lsdb {
                     continue;
                 }
                 let claim = a.statement.as_ref().and_then(|(gen, sig, fp)| {
-                    let (key, not_before, call) = keys(fp)?;
+                    let (key, not_before, call) = keys(fp, &a.chain)?;
                     // the statement is the grantee's: the certificate's callsign is the one the grant list names for this /60
                     (self.grants.owners.get(&a.member) == Some(&call)).then_some(())?;
                     crate::routing::statement_ok(&key, &a.member, hub, *gen, sig).then(|| Claim {
@@ -189,12 +192,7 @@ impl Lsdb {
     /// The routes `me` should have: the block of every reachable hub, and each entitled member /60 in `interest` (the install
     /// policy: only prefixes the router's own members use; a /60 inside a hub block that takes the same path needs no route of its
     /// own, so it is skipped). A prefix with no path is not installed. `me`'s own hub block and attachments are local.
-    pub fn compute(
-        &self,
-        me: &str,
-        interest: &BTreeSet<Prefix>,
-        keys: &dyn Fn(&str) -> Option<MemberKey>,
-    ) -> Vec<Route> {
+    pub fn compute(&self, me: &str, interest: &BTreeSet<Prefix>, keys: &KeyFn<'_>) -> Vec<Route> {
         let paths = self.paths(me);
         let mut out = Vec::new();
         for (hub, block) in &self.hub_list.hubs {

@@ -721,3 +721,23 @@ fn a_whole_file_message_carries_the_chain_and_a_head_does_not() {
     );
     assert!(head.chain.is_empty());
 }
+
+// Tests [@ANCHOR: hams_net_routing_attach]
+#[test]
+fn an_attach_line_may_carry_the_member_certificate_chain() {
+    let src = format!("attach 2001:db8:ab80:1000::/60 7:3045ab {FP} 3082aa,3082bb\n");
+    let f = parse(src.as_bytes()).unwrap();
+    let a = f.attaches.iter().next().unwrap();
+    assert_eq!(
+        a.chain,
+        vec![vec![0x30, 0x82, 0xaa], vec![0x30, 0x82, 0xbb]]
+    );
+    assert_eq!(canonical(&f), src.as_bytes());
+    for bad in [
+        format!("attach 2001:db8:ab80:1000::/60 7:3045ab {FP} zz\n"),
+        format!("attach 2001:db8:ab80:1000::/60 7:3045ab {FP} 30,30,30,30,30\n"),
+        format!("attach 2001:db8:ab80:1000::/60 7:3045ab {FP} 30,\n"),
+    ] {
+        assert!(parse(bad.as_bytes()).is_err(), "{bad}");
+    }
+}

@@ -276,13 +276,15 @@ fn a_certificate_signs_for_its_callsign_only_when_it_chains_to_the_root_and_is_n
 
     // a member certificate by hex fingerprint
     let hex: String = fp(d, "hub").iter().map(|b| format!("{b:02x}")).collect();
-    let (_, nb, call) = store.member_key(&hex).expect("trusted member certificate");
+    let (_, nb, call) = store
+        .member_key(&hex, &[])
+        .expect("trusted member certificate");
     assert_eq!(nb, signer.not_before);
     assert_eq!(call, signer.callsign, "the callsign of the certificate");
-    assert!(store.member_key(&"00".repeat(32)).is_none());
-    assert!(store.member_key("zz").is_none());
+    assert!(store.member_key(&"00".repeat(32), &[]).is_none());
+    assert!(store.member_key("zz", &[]).is_none());
     let gone: String = fp(d, "gone").iter().map(|b| format!("{b:02x}")).collect();
-    assert!(store.member_key(&gone).is_none());
+    assert!(store.member_key(&gone, &[]).is_none());
 
     // hams.com channels: the pinned issuer key, by the fingerprint of its SubjectPublicKeyInfo
     let mut spki = vec![
@@ -383,11 +385,11 @@ fn a_never_before_seen_hub_certificate_in_the_message_chain_is_accepted_or_refus
     assert!(store.signer(&z).is_none(), "no chain presented");
     // the presented certificate answers an attach line, and survives a reload of the files
     let hex: String = fp(d, "hub").iter().map(|b| format!("{b:02x}")).collect();
-    assert!(store.member_key(&hex).is_some());
+    assert!(store.member_key(&hex, &[]).is_some());
     let fresh = CertStore::new(&read(d, "root.pem"), &[], &[], &[pub65(&issuer_key())]).unwrap();
-    assert!(fresh.member_key(&hex).is_none());
+    assert!(fresh.member_key(&hex, &[]).is_none());
     fresh.inherit(&store);
-    assert!(fresh.member_key(&hex).is_some());
+    assert!(fresh.member_key(&hex, &[]).is_some());
 }
 
 // Tests [@ANCHOR: hams_net_certs_new]
@@ -638,9 +640,64 @@ fn a_certificate_with_no_callsign_or_two_callsigns_signs_for_nobody_and_is_no_me
         );
         // presented once, it is still no member: the fingerprint opens nothing
         let hex: String = fp(d, name).iter().map(|b| format!("{b:02x}")).collect();
-        assert!(store.member_key(&hex).is_none(), "{name}");
+        assert!(store.member_key(&hex, &[]).is_none(), "{name}");
     }
     // a 64-character string that is not hex, and one of the wrong length
-    assert!(store.member_key(&"zz".repeat(32)).is_none());
-    assert!(store.member_key(&"ab".repeat(31)).is_none());
+    assert!(store.member_key(&"zz".repeat(32), &[]).is_none());
+    assert!(store.member_key(&"ab".repeat(31), &[]).is_none());
+}
+
+// Tests [@ANCHOR: hams_net_certs_member_key]
+#[test]
+fn a_member_certificate_presented_with_the_attach_line_resolves_with_no_earlier_message() {
+    let s = scratch("attach");
+    let d = &s.0;
+    make_root(d, "root");
+    make_root(d, "other");
+    make_leaf(d, "root", "member", "KJ6OWN");
+    make_leaf(d, "root", "gone", "KJ6OWN");
+    make_leaf(d, "other", "stranger", "KJ6OWN");
+    run(
+        d,
+        &[
+            "ca", "-config", "root.cnf", "-cert", "root.pem", "-keyfile", "root.key", "-revoke",
+            "gone.pem",
+        ],
+    );
+    run(
+        d,
+        &[
+            "ca", "-config", "root.cnf", "-cert", "root.pem", "-keyfile", "root.key", "-gencrl",
+            "-out", "crl.pem",
+        ],
+    );
+    // a node that has seen no message at all
+    let store = CertStore::new(&read(d, "root.pem"), &read(d, "crl.pem"), &[], &[]).unwrap();
+    let hexfp = |n: &str| -> String { fp(d, n).iter().map(|b| format!("{b:02x}")).collect() };
+    let (_, _, call) = store
+        .member_key(&hexfp("member"), &[der(d, "member")])
+        .expect("the chain presented with the statement resolves it");
+    assert_eq!(call, "KJ6OWN");
+    assert!(
+        store.member_key(&hexfp("member"), &[]).is_none(),
+        "nothing presented, nothing seen"
+    );
+    assert!(
+        store
+            .member_key(&hexfp("member"), &[der(d, "gone")])
+            .is_none(),
+        "a certificate that does not hash to the fingerprint is not the member's"
+    );
+    assert!(
+        store
+            .member_key(&hexfp("gone"), &[der(d, "gone")])
+            .is_none(),
+        "revoked"
+    );
+    assert!(
+        store
+            .member_key(&hexfp("stranger"), &[der(d, "stranger")])
+            .is_none(),
+        "chains to another root"
+    );
 }
