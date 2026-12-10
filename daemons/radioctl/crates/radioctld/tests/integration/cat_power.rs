@@ -159,7 +159,10 @@ async fn kenwood_power_state_is_read_with_ps_and_a_silent_radio_is_off() {
 
 use radioctl_core::rig::TransmitPermit;
 
-fn keyed_service(id: &str, baud: u32) -> (RigService, VirtualRigControl, watch::Sender<LinkStatus>) {
+fn keyed_service(
+    id: &str,
+    baud: u32,
+) -> (RigService, VirtualRigControl, watch::Sender<LinkStatus>) {
     let (service, control, status) = service(shipped(id), baud);
     service
         .rig()
@@ -168,6 +171,7 @@ fn keyed_service(id: &str, baud: u32) -> (RigService, VirtualRigControl, watch::
 }
 
 // Tests [@ANCHOR: radioctld_service_set_power_stat]
+// Tests [@ANCHOR: radioctld_service_answers]
 #[tokio::test]
 async fn power_on_from_another_client_leaves_a_keyed_radio_alone() {
     let (service, control, _status) = keyed_service("kenwood-ts-590sg", 115_200);
