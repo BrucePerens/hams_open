@@ -337,6 +337,7 @@ struct ProbeHold<'a> {
 }
 
 impl Drop for ProbeHold<'_> {
+    // [@ANCHOR: radioctl_station_probehold_drop]
     fn drop(&mut self) {
         let at = self.mgr.now() + CAT_PROBE_EVERY;
         if let Some(e) = lock(&self.mgr.inner).get_mut(self.radio) {
