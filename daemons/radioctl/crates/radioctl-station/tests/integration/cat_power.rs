@@ -36,6 +36,10 @@ power = { source = "always_on" }
 id = "ic7100"
 kind = "radio"
 power = { source = "always_on" }
+[[devices]]
+id = "ic7300"
+kind = "radio"
+power = { source = "always_on" }
 "#;
 
 fn dev(s: &str) -> DeviceId {
@@ -60,10 +64,10 @@ impl RigSpawner for VirtualSpawner {
     fn spawn(&self, radio: &DeviceId) -> BoxFuture<'_, Result<RigConnection, StationError>> {
         let radio = radio.clone();
         Box::pin(async move {
-            let desc = shipped(if radio.0 == "ts590" {
-                "kenwood-ts-590sg"
-            } else {
-                "icom-ic-7100"
+            let desc = shipped(match radio.0.as_str() {
+                "ts590" => "kenwood-ts-590sg",
+                "ic7300" => "icom-ic-7300",
+                _ => "icom-ic-7100",
             });
             let rig = VirtualRig::from_description(&desc).expect("rig");
             let (stream, control) = spawn_virtual_rig(&Handle::current(), rig, Duration::ZERO);
@@ -385,4 +389,25 @@ async fn the_hand_on_probe_waits_after_the_off_and_is_silent_while_the_station_w
         during, 0,
         "the probe asked the radio during the wake sequence"
     );
+}
+
+// Tests [@ANCHOR: radioctl_station_actorlink_set_power]
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn power_on_of_a_keyed_civ_radio_sends_no_wake_either() {
+    let w = world("keyed_civ");
+    let id = dev("ic7300");
+    w.links.connect(&id).await.expect("connect");
+    until("up", || w.mgr.state(&id) == Some(RadioState::Ready)).await;
+    let control = w.control("ic7300");
+    control.front_panel(radioctl_protocols::virtual_rig::PanelChange::Ptt(true));
+    let before = control.bytes_received();
+    let started = std::time::Instant::now();
+    use radioctl_station::station::CatPower;
+    w.links.set_power(&id, true).await.expect("on is a no-op");
+    assert!(started.elapsed() < Duration::from_secs(2), "no wake waits");
+    assert!(
+        control.bytes_received() - before <= 12,
+        "one frequency read only, no FE run"
+    );
+    assert!(control.state().ptt && control.state().powered);
 }
