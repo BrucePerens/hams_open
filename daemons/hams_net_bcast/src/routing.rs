@@ -338,6 +338,9 @@ pub struct Grants {
     pub hams_com: BTreeSet<Prefix>,
     /// Each hub's `hamlink-grants` list, by hub callsign.
     pub hub: std::collections::BTreeMap<String, BTreeSet<Prefix>>,
+    /// The callsign each granted /60 went to, from both kinds of list; the member's attachment statement must be signed by a certificate of
+    /// that callsign. A /60 with no owner here has no valid statement.
+    pub owners: std::collections::BTreeMap<Prefix, String>,
 }
 
 /// The first line of a grant list (`hams.com/hamlink-grants` and each hub's `hamlink-grants`).
@@ -384,6 +387,13 @@ pub fn canonical_grant_list(g: &BTreeSet<(String, Prefix, u64)>) -> Vec<u8> {
             .collect(),
     ));
     out
+}
+
+/// The owner of each /60 of a parsed grant list, for [`Grants::owners`].
+pub fn grant_owners(
+    g: &BTreeSet<(String, Prefix, u64)>,
+) -> impl Iterator<Item = (Prefix, String)> + '_ {
+    g.iter().map(|(c, p, _)| (*p, c.clone()))
 }
 
 /// The /60s of a parsed grant list, for [`Grants`].

@@ -407,7 +407,7 @@ impl CertStore {
     }
 
     // [@ANCHOR: hams_net_certs_member_key]
-    /// The key and `notBefore` of a member certificate named by its fingerprint in hex (an `attach` line): one presented in an earlier
+    /// The key, `notBefore` and callsign of a member certificate named by its fingerprint in hex (an `attach` line): one presented in an earlier
     /// message's chain (kept in memory) that still chains to a pinned root and is not revoked.
     pub fn member_key(&self, fp_hex: &str) -> Option<MemberKey> {
         if fp_hex.len() != 64 || !fp_hex.is_ascii() {
@@ -419,8 +419,8 @@ impl CertStore {
         }
         let der = self.seen.borrow().get(&fp)?.clone();
         let c = self.trusted(&der, &[])?;
-        callsign(&c)?;
+        let call = callsign(&c)?;
         let key = VerifyingKey::from_sec1_bytes(&sec1(&c)?).ok()?;
-        Some((key, unix(c.not_before())?))
+        Some((key, unix(c.not_before())?, call))
     }
 }

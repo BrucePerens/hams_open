@@ -276,8 +276,9 @@ fn a_certificate_signs_for_its_callsign_only_when_it_chains_to_the_root_and_is_n
 
     // a member certificate by hex fingerprint
     let hex: String = fp(d, "hub").iter().map(|b| format!("{b:02x}")).collect();
-    let (_, nb) = store.member_key(&hex).expect("trusted member certificate");
+    let (_, nb, call) = store.member_key(&hex).expect("trusted member certificate");
     assert_eq!(nb, signer.not_before);
+    assert_eq!(call, signer.callsign, "the callsign of the certificate");
     assert!(store.member_key(&"00".repeat(32)).is_none());
     assert!(store.member_key("zz").is_none());
     let gone: String = fp(d, "gone").iter().map(|b| format!("{b:02x}")).collect();
