@@ -330,6 +330,23 @@ pub struct RadioManager {
     problems: Mutex<Vec<String>>,
 }
 
+/// Ends a [`RadioManager::hold_probe`] hold when dropped, unless a CAT result already replaced it.
+struct ProbeHold<'a> {
+    mgr: &'a RadioManager,
+    radio: &'a DeviceId,
+}
+
+impl Drop for ProbeHold<'_> {
+    fn drop(&mut self) {
+        let at = self.mgr.now() + CAT_PROBE_EVERY;
+        if let Some(e) = lock(&self.mgr.inner).get_mut(self.radio) {
+            if e.cat_probe_at == Duration::MAX {
+                e.cat_probe_at = at;
+            }
+        }
+    }
+}
+
 impl RadioManager {
     // [@ANCHOR: radioctl_station_manager_new]
     /// Loads the record file (a bad one is set aside, see [`RecordStore::load`]) and builds an
@@ -736,11 +753,13 @@ impl RadioManager {
     }
 
     // [@ANCHOR: radioctl_station_manager_hold_probe]
-    /// No hand-on probe until [`Self::set_cat_on`]: the station is waking the radio itself.
-    fn hold_probe(&self, radio: &DeviceId) {
+    /// No hand-on probe until [`Self::set_cat_on`]: the station is waking the radio itself. The hold ends
+    /// by itself when the returned guard is dropped (a cancelled press), one probe period from then.
+    fn hold_probe<'a>(&'a self, radio: &'a DeviceId) -> ProbeHold<'a> {
         if let Some(e) = lock(&self.inner).get_mut(radio) {
             e.cat_probe_at = Duration::MAX;
         }
+        ProbeHold { mgr: self, radio }
     }
 
     // [@ANCHOR: radioctl_station_manager_press_on]
@@ -750,7 +769,7 @@ impl RadioManager {
         self.step_state(radio, |l, now| l.power_on_commanded(now));
         let started = match (source, self.cat(radio)) {
             (PowerSource::AlwaysOn, Some(cat)) => {
-                self.hold_probe(radio);
+                let _hold = self.hold_probe(radio);
                 let started = self.station.power_on_cat(radio, cat).await;
                 if started.is_ok() {
                     self.set_cat_on(radio, true);

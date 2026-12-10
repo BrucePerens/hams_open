@@ -153,9 +153,9 @@ The manager's CAT switch of a radio: the link's, when the radio's rig can be swi
 
 Records what a CAT command left the radio as; it is the lifecycle's power evidence for that radio.
 
-### `fn hold_probe(&self, radio: &DeviceId)` [@ANCHOR: radioctl:radioctl_station_manager_hold_probe]
+### `fn hold_probe<'a>(&'a self, radio: &'a DeviceId) -> ProbeHold<'a>` [@ANCHOR: radioctl:radioctl_station_manager_hold_probe]
 
-Suspends the hand-on probe of a radio until `set_cat_on` runs: the station is waking the radio itself, so the probe must not ask it during the wake sequence.
+Suspends the hand-on probe of a radio until `set_cat_on` runs: the station is waking the radio itself, so the probe must not ask it during the wake sequence. The hold ends when the returned guard is dropped (a press that is cancelled during the wake), one probe period later, so a hand power-on is noticed again.
 
 ### `fn can_set_power(&self, device: &DeviceId) -> bool` [@ANCHOR: radioctl:radioctl_station_actorlink_can_set_power]
 
