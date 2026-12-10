@@ -224,3 +224,23 @@ async fn a_radio_whose_rig_cannot_be_switched_over_cat_still_has_no_button() {
     }
     assert!(w.control("ic7300").state().powered);
 }
+
+// Tests [@ANCHOR: radioctl_station_actorlink_set_power]
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn power_on_of_a_keyed_radio_sends_no_wake_and_off_unkeys_first() {
+    let w = world("keyed");
+    let id = dev("ts590");
+    w.links.connect(&id).await.expect("connect");
+    until("up", || w.mgr.state(&id) == Some(RadioState::Ready)).await;
+    let control = w.control("ts590");
+    control.front_panel(radioctl_protocols::virtual_rig::PanelChange::Ptt(true));
+    let before = control.bytes_received();
+    let started = std::time::Instant::now();
+    use radioctl_station::station::CatPower;
+    w.links.set_power(&id, true).await.expect("on is a no-op");
+    assert!(started.elapsed() < Duration::from_secs(2), "no wake waits");
+    assert!(control.bytes_received() - before <= 3, "PS; only, no wake bytes");
+    assert!(control.state().ptt && control.state().powered);
+    w.links.set_power(&id, false).await.expect("off");
+    assert!(!control.state().powered);
+}

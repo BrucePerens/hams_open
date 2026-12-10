@@ -28,7 +28,7 @@ use crate::record::KnownState;
 use crate::station::{CatPower, KeyState, KeyedSource};
 use radioctl_core::capability::Capability;
 use radioctl_core::event::Source;
-use radioctl_core::op::Op;
+use radioctl_core::op::{Observation, Op};
 use radioctl_core::rig::{Freshness, RigHandle};
 use radioctl_core::serial::LinkStatus;
 use radioctl_core::units::Vfo;
@@ -261,6 +261,22 @@ impl CatPower for ActorLinks {
             let handle = handle.ok_or_else(|| {
                 StationError::new(StationErrorKind::Driver, format!("{name} has no rig"))
             })?;
+            if on {
+                // A radio that already answers PS (keyed or not) is on: the wake sequence would
+                // only hold its queue behind the waits.
+                let asked = handle
+                    .execute_from(Op::GetPowerState, CAT_POWER_OFF_LIMIT, Source::Api)
+                    .await;
+                if matches!(asked, Ok(Some(Observation::PowerState(true)))) {
+                    return Ok(());
+                }
+            } else if handle.capabilities().has(Capability::SetPtt) {
+                // Off while transmitting is allowed and first drops PTT through the normal unkey
+                // (the emergency path), so the actor's keyed state and the owners agree.
+                let _ = handle
+                    .execute_from(Op::SetPtt(false), CAT_POWER_OFF_LIMIT, Source::Api)
+                    .await;
+            }
             let limit = if on {
                 CAT_POWER_ON_LIMIT
             } else {

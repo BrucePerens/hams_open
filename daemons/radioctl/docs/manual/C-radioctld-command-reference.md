@@ -80,8 +80,8 @@ An `ErrorKind` maps as: `Rejected`, `TransmitGateClosed` and `TransmitFrequencyU
 | `1` | `dump_caps` | | free text, then `RPRT 0` | |
 | | `dump_state` | | free text | Generated from the description. A transmit range is advertised only while the gate is open. |
 | | `chk_vfo` | | `ChkVFO` | 1 in `vfo_mode`, else 0. |
-| | `get_powerstat` | | `Power Status` | 0 while the link is down. A rig with `power-control` that can read its state (Kenwood and Yaesu `PS;`) is asked and a rig that does not answer is 0; one that cannot (CI-V) reports what `set_powerstat` last did, else 1; a rig without the capability reports 1 while the link is up. |
-| `set_powerstat` | 0\|1 | | | CAT power: 0 off, 1 (or 3) on. A rig without `power-control` and Hamlib's standby (2) are `RPRT -11`; any other value `RPRT -1`. Off needs no transmit gate. On waits for the wake and the radio's boot (up to 20 s more than the request timeout). |
+| | `get_powerstat` | | `Power Status` | 0 while the link is down. A rig with `power-control` that can read its state (Kenwood and Yaesu `PS;`) is asked and a rig that does not answer is 0; one that cannot (CI-V) is 1 if it answers a frequency read, else 0; a rig without the capability reports 1 while the link is up. |
+| `set_powerstat` | 0\|1 | | | CAT power: 0 off, 1 (or 3) on. A rig without `power-control` and Hamlib's standby (2) are `RPRT -11`; any other value `RPRT -1`. Off needs no transmit gate and first unkeys a transmitting client. On is a no-op while a client is keyed or the radio already answers, else waits for the wake and the radio's boot (up to 20 s more than the request timeout). |
 | | `get_info`, `get_rig_info` | | `Info` | The rig's display name. |
 | | `get_lock_mode` | | `Locked` | Always 0. |
 | | `set_lock_mode` | 0\|1 | | 0 accepted; 1 is `RPRT -11`. |

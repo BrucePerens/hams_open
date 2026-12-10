@@ -91,8 +91,6 @@ pub struct RigService {
     owner: Mutex<PttOwner>,
     current: Mutex<Vfo>,
     counters: Counters,
-    /// The power state last commanded through `\set_powerstat`, for a rig that cannot read it.
-    power_commanded: Mutex<Option<bool>>,
 }
 
 /// How much longer than the request timeout a CAT power-on may take: the wake sequence and the
@@ -116,7 +114,6 @@ impl RigService {
             config,
             owner: Mutex::new(PttOwner::default()),
             current: Mutex::new(Vfo::A),
-            power_commanded: Mutex::new(None),
             counters: Counters::default(),
         }
     }
@@ -444,24 +441,47 @@ impl RigService {
         if !self.description.capabilities.has(Capability::PowerControl) {
             return Err(ENAVAIL);
         }
+        if on {
+            // A keyed or already-answering radio is on: the wake sequence would only hold the
+            // rig's queue (an unkey from another client waits behind its waits).
+            if locked(&self.owner).owner().is_some() || self.answers().await {
+                return Ok(Body::Done);
+            }
+        } else if locked(&self.owner).owner().is_some() {
+            // Power-off while transmitting is allowed, and ends the transmission through the
+            // normal unkey (which clears the owner), not by the power cut alone.
+            let _ = self.unkey().await;
+        }
         let timeout = if on {
             self.config.request_timeout + POWER_ON_TIMEOUT
         } else {
             self.config.request_timeout
         };
+        if !on {
+            locked(&self.owner).clear();
+        }
         self.rig
             .execute_from(Op::SetPowerState(on), timeout, Source::Api)
             .await
             .map_err(|e| error_code(&e))?;
-        *locked(&self.power_commanded) = Some(on);
         Ok(Body::Done)
+    }
+
+    // [@ANCHOR: radioctld_service_answers]
+    /// Whether the radio answers: the `PS;` read where it has one, else a frequency read. A radio
+    /// that is off and silent is not an error, it is simply not answering.
+    async fn answers(&self) -> bool {
+        match self.exec(Op::GetPowerState).await {
+            Ok(Some(Observation::PowerState(on))) => on,
+            Err(code) if code == ENAVAIL => self.exec(Op::GetFrequency(Vfo::A)).await.is_ok(),
+            _ => false,
+        }
     }
 
     // [@ANCHOR: radioctld_service_get_power_stat]
     /// `\get_powerstat`: the power state where the rig can tell. A rig with `power-control` that
     /// can read it (Kenwood and Yaesu `PS;`) is asked, and one that does not answer is off (0); a
-    /// rig that cannot read it (CI-V) reports what was last commanded here, else that the link is
-    /// up; a rig without the capability reports the link (1 while it is up).
+    /// rig that cannot read it (CI-V) is on if it answers a frequency read; a rig without the capability reports the link (1 while it is up).
     async fn get_power_stat(&self) -> Result<Body, i32> {
         let field = |v: u8| Ok(Body::Fields(vec![("Power Status", v.to_string())]));
         if !self.rig.link_up() {
@@ -475,9 +495,8 @@ impl RigService {
             Ok(Some(Observation::PowerState(on))) => field(u8::from(on)),
             Ok(_) => Err(EIO),
             Err(code) if code == ETIMEOUT => field(0),
-            Err(code) if code == ENAVAIL => {
-                field(u8::from(locked(&self.power_commanded).unwrap_or(true)))
-            }
+            // CI-V cannot read the power state: the radio is on if it answers a read.
+            Err(code) if code == ENAVAIL => field(u8::from(self.answers().await)),
             Err(code) => Err(code),
         }
     }
