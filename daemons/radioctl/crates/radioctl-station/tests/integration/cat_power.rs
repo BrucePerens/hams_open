@@ -337,6 +337,7 @@ impl radioctl_station::station::CatPower for Spy {
 }
 
 // Tests [@ANCHOR: radioctl_station_manager_probe_cat_off]
+// Tests [@ANCHOR: radioctl_station_manager_hold_probe]
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn the_hand_on_probe_waits_after_the_off_and_is_silent_while_the_station_wakes_the_radio() {
     let spy_cell: Arc<Mutex<Option<Arc<Spy>>>> = Arc::new(Mutex::new(None));

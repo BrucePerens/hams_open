@@ -735,6 +735,7 @@ impl RadioManager {
         }
     }
 
+    // [@ANCHOR: radioctl_station_manager_hold_probe]
     /// No hand-on probe until [`Self::set_cat_on`]: the station is waking the radio itself.
     fn hold_probe(&self, radio: &DeviceId) {
         if let Some(e) = lock(&self.inner).get_mut(radio) {
