@@ -2333,7 +2333,9 @@ impl VirtualRig {
     /// `AI3` the specific `FA` or `MD` answer (or `IF` for split and offset changes).
     fn elecraft_panel(&self, change: PanelChange) -> Vec<u8> {
         let text = match (self.state.auto_info, change) {
-            (0, _) | (_, PanelChange::Ptt(_) | PanelChange::Signal(_) | PanelChange::Power(_)) => return Vec::new(),
+            (0, _) | (_, PanelChange::Ptt(_) | PanelChange::Signal(_) | PanelChange::Power(_)) => {
+                return Vec::new()
+            }
             (1, _) | (_, PanelChange::Split(_) | PanelChange::RitOffset(_)) => self.elecraft_if(),
             (_, PanelChange::Frequency(hz)) => format!("FA{:011};", hz.0),
             (_, PanelChange::Mode(mode)) => match self.desc.mode_code(mode) {

@@ -249,6 +249,8 @@ async fn power_on_of_a_keyed_radio_sends_no_wake_and_off_unkeys_first() {
 }
 
 // Tests [@ANCHOR: radioctl_station_manager_tick]
+// Tests [@ANCHOR: radioctl_station_manager_probe_cat_off]
+// Tests [@ANCHOR: radioctl_station_actorlink_answers]
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_radio_switched_on_by_hand_after_a_cat_off_is_ready_again() {
     let w = world("hand");
