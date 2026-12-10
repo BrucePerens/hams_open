@@ -495,7 +495,7 @@ class TestHelpdeskCore(HamsTransactionCase):
         # exclusion), or, on a real report whose partner_id is that same user, out of it, which
         # both hides it from every csam filter/dedup search and drops it into
         # rule_helpdesk_ticket_ai_triage_external_allowlist's ['general','hams_local_relay']
-        # domain, exposing the assembled packet to the external Gemini-backed triage account.
+        # domain, exposing the assembled packet to the external Claude-backed triage account.
         ticket = self.env["hams_helpdesk.ticket"].create(
             {
                 "name": "Ticket Type Escalation Probe",

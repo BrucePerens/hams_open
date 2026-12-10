@@ -27,8 +27,8 @@
             ("External-AI visibility into hams_helpdesk tickets is allow-listed, not
             ban-listed") (in hams_com).
 
-            Why this group exists at all: user_ai_triage_service's real backend is Google's
-            Gemini API (via the `agy` CLI / daemons/hams_ticket_triage_mcp in hams_com), a
+            Why this group exists at all: user_ai_triage_service's real backend is the Claude
+            CLI (daemons/ticket_triage_agent with daemons/hams_ticket_triage_mcp in hams_com), a
             genuine external, third-party cloud AI, not a local/on-device model, and it
             used to share group_helpdesk_manager with user_helpdesk_service, giving the two
             differently-named, differently-trusted accounts identical grants (no real
@@ -195,7 +195,7 @@
 
         It is not in group_helpdesk_manager (that would duplicate user_helpdesk_service's own
         grant, which check_burn_list.py flags as a duplicate-service-account-privilege).
-        This account's real backend is Google's Gemini API, a genuine external/cloud
+        This account's real backend is the Claude CLI, a genuine external/cloud
         AI, so it now gets group_ai_triage_external_service instead; see that group's own long
         comment above for the full allow-list rationale. base.group_user is listed directly here
         (not via implied_ids on the group itself) to match pager_duty.user_pager_mcp_triage_service's
