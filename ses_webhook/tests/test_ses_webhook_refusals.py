@@ -100,3 +100,18 @@ class TestSnsRefusals(HamsHttpCase):
             response = self.url_open('/mail/webhook/sns?token=refusals_secret', data=body)
             self.assertEqual(response.status_code, 400, message_id)
         self.assertEqual(self.env['ses.webhook.log'].search_count([]), before)
+
+    def test_hostile_tokens_methods_and_content_types_are_refused_never_a_500(self):
+        # Tests [@ANCHOR: ses_webhook:COMM_receive_sns_webhook]
+        before = self.env['ses.webhook.log'].search_count([])
+        body = b'{"Type": "Notification", "MessageId": "m", "Message": "x"}'
+        for token in ('', '%00', 'A' * 900, '%E2%80%AE', '-1', '99999999999999999999999', 'wrong'):
+            response = self.url_open('/mail/webhook/sns?token=' + token, data=body)
+            self.assertIn(response.status_code, (400, 401, 403), token[:20])
+        response = self.url_open('/mail/webhook/sns?token=refusals_secret&token=%00&x=' + 'A' * 900, data=b'\x00\xff' * 40,
+                                 headers={'Content-Type': 'application/octet-stream'})
+        self.assertIn(response.status_code, (400, 401, 403))
+        for method in ('GET', 'PUT', 'DELETE', 'PATCH'):
+            response = self.opener.request(method, self.base_url() + '/mail/webhook/sns?token=refusals_secret', allow_redirects=False)
+            self.assertIn(response.status_code, (400, 403, 404, 405), method)
+        self.assertEqual(self.env['ses.webhook.log'].search_count([]), before)
