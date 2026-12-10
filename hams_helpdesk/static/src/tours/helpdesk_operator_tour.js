@@ -52,6 +52,15 @@ registry.category("web_tour.tours").add("helpdesk_operator_tour", {
             run: 'click',
         },
         {
+            content: "Wait for the picked user to be set and the dropdown closed",
+            trigger: 'div[name="new_user_id"] input:value("Helpdesk Manager")',
+            run: function() {
+                if (document.querySelector('.o-autocomplete--dropdown-item')) {
+                    throw new Error("autocomplete dropdown still open");
+                }
+            },
+        },
+        {
             content: "Fill Notes",
             trigger: 'div[name="handoff_notes"] textarea',
             run: 'edit Handing off for the night.',
