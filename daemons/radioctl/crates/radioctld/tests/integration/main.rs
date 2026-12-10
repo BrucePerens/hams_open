@@ -23,6 +23,7 @@ mod rotator;
 mod selftest_cli;
 mod selftest_update;
 mod serial_pty;
+mod service_refusals;
 mod station_follow;
 mod stop_signals;
 mod strength_icom;

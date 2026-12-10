@@ -59,3 +59,4 @@ mod ts990;
 mod ts990_lan;
 mod tx_frequency;
 mod usb_devices;
+mod usb_error_paths;
