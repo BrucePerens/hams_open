@@ -59,7 +59,7 @@ class Base(unittest.TestCase):
 class InitTests(Base):
     def run_fn(self, fn, **over):
         cfg = {"hams_node_ssh_none.main.enabled": "1", "hams_node_ssh_none.main.port": "2022", "hams_node_ssh_none.main.node_key": str(self.root / "node.key"),
-               "hams_node_ssh_none.main.anchors": "/a.pem", "hams_node_ssh_none.main.intermediates": "/i.pem", "hams_node_ssh_none.main.crl": "/c.pem",
+               "hams_node_ssh_none.main.anchors": "/a.pem", "hams_node_ssh_none.main.intermediates": "/i.pem", "hams_node_ssh_none.main.crl": "/c.pem", "hams_node_ssh_none.main.attached": "K6BP", "hams_node_ssh_none.main.hub_revoked": "/hub-revoked",
                "hams_node_ssh_none.main.node_cert": "/node.pem", "hams_node_ssh_none.main.call": "W1AW", "hams_node_fw.main.rf_iface": "rf0"}
         cfg.update(over)
         (self.root / "uci").write_text("".join("%s=%s\n" % kv for kv in cfg.items() if kv[1] is not None))
@@ -109,7 +109,8 @@ class InitTests(Base):
         self.run_fn("start_service")
         (env,) = [entry for entry in self.log() if entry.startswith("procd_set_param env ")]
         for part in ("HAMS_SSH_CERT_FILE=/node.pem", "HAMS_SSH_CERT_CHECK=/usr/sbin/hams-ssh-certs", "HAMS_SSH_ANCHORS=/a.pem", "HAMS_SSH_INTERMEDIATES=/i.pem",
-                     "HAMS_SSH_CRL=/c.pem", "HAMS_SSH_ADDUSER=/usr/libexec/hams-ssh-adduser"):
+                     "HAMS_SSH_CRL=/c.pem", "HAMS_SSH_ADDUSER=/usr/libexec/hams-ssh-adduser", "HAMS_SSH_ATTACHED=K6BP",
+                     "HAMS_SSH_HUB_REVOKED=/hub-revoked"):
             self.assertIn(part, env)
         self.assertFalse(any(entry.startswith("hams-ssh-certs") for entry in self.log()), "the check runs per connection, not at start")
 

@@ -9,6 +9,8 @@ import subprocess
 CALLSIGN_OID = "1.3.6.1.4.1.66926.1.1"
 POLICY_LICENSED = "1.3.6.1.4.1.66926.2.1"
 POLICY_SWL = "1.3.6.1.4.1.66926.2.3"
+POLICY_HUB = "1.3.6.1.4.1.66926.2.5"
+HUB_CALLSIGN_OID = "1.3.6.1.4.1.66926.1.7"
 STAMP = "%Y%m%d%H%M%SZ"
 
 
@@ -60,7 +62,7 @@ class ThrowawayCA:
         )
         openssl("ca", "-batch", "-notext", "-preserveDN", "-config", str(self.dir / "root.cnf"), "-in", str(csr), "-extfile", str(ext), "-days", str(days), "-out", str(out), cwd=self.dir)
 
-    def issue(self, name, callsign="K6BP", policy=POLICY_LICENSED, eku="clientAuth", san=None, key_type="prime256v1", days=3, start=None, end=None, own_ca=None):
+    def issue(self, name, callsign="K6BP", policy=POLICY_LICENSED, eku="clientAuth", san=None, key_type="prime256v1", days=3, start=None, end=None, own_ca=None, hub=None):
         """Issues certificate `name`; returns (cert path, key path). callsign None: no callsign attribute. start/end are datetimes (UTC)."""
         key = self.dir / (name + ".key")
         csr = self.dir / (name + ".csr")
@@ -74,6 +76,8 @@ class ThrowawayCA:
             cnf.append(f"certificatePolicies={policy}")
         if san:
             cnf.append("subjectAltName=" + san)
+        if hub:
+            cnf.append(f"{HUB_CALLSIGN_OID}=ASN1:UTF8String:{hub}")
         conf = self.dir / (name + ".cnf")
         conf.write_text("\n".join(cnf) + "\n")
         openssl("req", "-new", "-key", str(key), "-config", str(conf), "-out", str(csr))
@@ -97,3 +101,21 @@ class ThrowawayCA:
             args += ["-crl_lastupdate", (now + next_update_in - datetime.timedelta(days=1)).strftime(STAMP), "-crl_nextupdate", (now + next_update_in).strftime(STAMP)]
         openssl(*args, cwd=self.cadb)
         return out
+
+    def issue_under(self, name, hub_cert, hub_key, callsign, hub, serial, start=None, end=None, policy=POLICY_LICENSED, eku="clientAuth"):
+        """A hub-issued router certificate (HAM-0026): signed by the hub certificate's key, not by any CA; carries the hub-callsign extension."""
+        key = self.dir / (name + ".key")
+        csr = self.dir / (name + ".csr")
+        cert = self.dir / (name + ".pem")
+        openssl("ecparam", "-name", "prime256v1", "-genkey", "-noout", "-out", str(key))
+        conf = self.dir / (name + ".cnf")
+        conf.write_text(
+            "\n".join(["oid_section=oids", "[oids]", f"callsign={CALLSIGN_OID}", "[req]", "distinguished_name=dn", "prompt=no", "[dn]", f"callsign={callsign}", f"CN={name}",
+                       "[ext]", f"extendedKeyUsage={eku}", "keyUsage=digitalSignature", f"certificatePolicies={policy}", f"{HUB_CALLSIGN_OID}=ASN1:UTF8String:{hub}"]) + "\n")
+        openssl("req", "-new", "-key", str(key), "-config", str(conf), "-out", str(csr))
+        now = datetime.datetime.now(datetime.timezone.utc)
+        start = start or now - datetime.timedelta(hours=1)
+        end = end or now + datetime.timedelta(days=90)
+        openssl("x509", "-req", "-in", str(csr), "-CA", str(hub_cert), "-CAkey", str(hub_key), "-set_serial", str(serial), "-extfile", str(conf), "-extensions", "ext",
+                "-not_before", start.strftime(STAMP), "-not_after", end.strftime(STAMP), "-out", str(cert))
+        return cert, key

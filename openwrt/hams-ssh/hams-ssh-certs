@@ -15,11 +15,17 @@
 # dates; it is not listed in the CRL (checked with -no_check_time, so an old CRL never locks anybody out; an issuer with no CRL in the file, or no CRL file or an empty one, lists nothing, so nothing is revoked, HAM-0007 rule 15); it carries a callsign (subject 1.3.6.1.4.1.66926.1.1);
 # it is not a listener (SWL) certificate (policy 1.3.6.1.4.1.66926.2.3); its key is ECDSA P-256 or P-384. Only the roots, intermediates and CRLs are fetched
 # (hams-ssh-fetch); a member's or node's certificate never is.
+# A hub-issued router certificate (HAM-0026: it carries the hub-callsign extension 1.3.6.1.4.1.66926.1.7, and the presented chain is that certificate then the hub
+# certificate) passes instead when: the hub is the one this node is attached to (-H, $HAMS_SSH_ATTACHED; none set refuses it); the hub certificate chains to the roots,
+# is on no CRL, has the issuing policy 1.3.6.1.4.1.66926.2.5 and names the same hub; the router certificate is signed by the hub certificate's key; it is inside its dates
+# (by the clock, or by the hub's time in $HAMS_SSH_HUB_TIME, Unix seconds, for a node with no clock); and its serial is not on the hub's revocation file (-R,
+# $HAMS_SSH_HUB_REVOKED: `revoked <lower-case hex serial>` lines of the channel hamlink-hub-revoked; no file or an empty one means nobody is revoked).
 set -u
+hub=${HAMS_SSH_ATTACHED:-} hubrev=${HAMS_SSH_HUB_REVOKED:-}
 inter=${HAMS_SSH_INTERMEDIATES:-} passwd=/etc/passwd adduser=${HAMS_SSH_ADDUSER:-} anchors=${HAMS_SSH_ANCHORS:-} crl=${HAMS_SSH_CRL:-}
-while getopts i:p:u:a:r: opt; do
+while getopts i:p:u:a:r:H:R: opt; do
 	case $opt in
-	i) inter=$OPTARG ;; p) passwd=$OPTARG ;; u) adduser=$OPTARG ;; a) anchors=$OPTARG ;; r) crl=$OPTARG ;;
+	i) inter=$OPTARG ;; p) passwd=$OPTARG ;; u) adduser=$OPTARG ;; a) anchors=$OPTARG ;; r) crl=$OPTARG ;; H) hub=$OPTARG ;; R) hubrev=$OPTARG ;;
 	*) exit 2 ;;
 	esac
 done
@@ -36,11 +42,12 @@ if [ -s "$crl" ]; then
 else
 	crl=
 fi
-CALLSIGN_OID=1.3.6.1.4.1.66926.1.1 SWL_POLICY=1.3.6.1.4.1.66926.2.3
+CALLSIGN_OID=1.3.6.1.4.1.66926.1.1 SWL_POLICY=1.3.6.1.4.1.66926.2.3 HUB_POLICY=1.3.6.1.4.1.66926.2.5
 tmp=$(mktemp -d "${TMPDIR:-/tmp}/hams-ssh-certs.XXXXXX") || exit 1
 trap 'rm -rf "$tmp"' EXIT
 want=sslclient
-[ "$mode" = client ] && want=sslserver
+ekuname='TLS Web Client'
+[ "$mode" = client ] && want=sslserver && ekuname='TLS Web Server'
 
 refuse() { echo "hams-ssh-certs: refused $1: $2" >&2; }
 
@@ -72,16 +79,69 @@ valid_callsign() {
 	return 1
 }
 
+# chain_ok CERT PURPOSE: the chain verifies to the roots with that purpose and the certificate is on no CRL held.
+chain_ok() {
+	openssl verify -purpose "$2" -CAfile "$anchors" ${inter:+-untrusted "$inter"} "$1" >/dev/null 2>&1 || { refuse "$1" "chain, dates or key usage do not verify"; return 1; }
+	# HAM-0007 rule 15: no CRL held for the issuer (openssl error 3, "unable to get certificate CRL") is not revoked; any other CRL failure refuses.
+	[ -z "$crl" ] || out=$(openssl verify -purpose "$2" -CAfile "$anchors" ${inter:+-untrusted "$inter"} -crl_check -CRLfile "$crl" -no_check_time "$1" 2>&1) || {
+		case $out in *"unable to get certificate CRL"*) ;; *) refuse "$1" "revoked, or its CRL does not verify"; return 1 ;; esac
+		case $out in *"certificate revoked"*) refuse "$1" "revoked"; return 1 ;; esac
+	}
+	return 0
+}
+
+# hub_callsign CERT: the value of the hub-callsign extension (a UTF8String), empty when there is none.
+hub_callsign() {
+	openssl asn1parse -in "$1" 2>/dev/null | awk '/OBJECT/ { hit = index($0, "1.3.6.1.4.1.66926.1.7") > 0; next } hit && /OCTET STRING/ { sub(/.*HEX DUMP\]:/, ""); print; exit }' |
+		awk '{ h = substr($0, 5); s = ""; for (i = 1; i < length(h); i += 2) s = s sprintf("%c", (index("0123456789ABCDEF", toupper(substr(h, i, 1))) - 1) * 16 + index("0123456789ABCDEF", toupper(substr(h, i + 1, 1))) - 1); print s }'
+}
+
+# epoch CERT FIELD: Unix seconds of notBefore/notAfter (openssl prints "Mon DD HH:MM:SS YYYY GMT").
+epoch() {
+	openssl x509 -in "$1" -noout "-$2" | sed 's/^[a-zA-Z]*=//' | awk '{
+		m = (index("JanFebMarAprMayJunJulAugSepOctNovDec", $1) + 2) / 3; split($3, t, ":"); y = $4; d = $2
+		if (m <= 2) y--
+		era = int(y / 400); yoe = y - era * 400; mp = (m + 9) % 12; doy = int((153 * mp + 2) / 5) + d - 1
+		doe = yoe * 365 + int(yoe / 4) - int(yoe / 100) + doy; days = era * 146097 + doe - 719468
+		printf "%d\n", days * 86400 + t[1] * 3600 + t[2] * 60 + t[3] }'
+}
+
+# hub_issued CERT HUB: the HAM-0026 acceptance of a hub-issued router certificate; the hub certificate is the second one of the presented chain ($tmp/part.2.pem).
+hub_issued() {
+	r=$1 h=$2 hc=$tmp/part.2.pem
+	[ -n "$hub" ] && [ "$h" = "$hub" ] || { refuse "$r" "issued by hub $h, this node is attached to ${hub:-no hub}"; return 1; }
+	[ -s "$hc" ] || { refuse "$r" "no hub certificate presented"; return 1; }
+	[ "$(hub_callsign "$hc")" = "$h" ] || { refuse "$r" "the hub certificate does not name hub $h"; return 1; }
+	openssl x509 -in "$hc" -noout -ext certificatePolicies 2>/dev/null | grep -qF "$HUB_POLICY" || { refuse "$r" "the hub certificate may not issue router certificates"; return 1; }
+	chain_ok "$hc" any || return 1
+	# the router certificate is signed by the hub certificate's key (the hub certificate is not a CA certificate, so openssl verify cannot be used)
+	openssl asn1parse -in "$r" | sed -n 's/^ *\([0-9]*\):d=1 .*/\1/p' > "$tmp/offs"
+	tbs=$(sed -n 1p "$tmp/offs") sigoff=$(sed -n 3p "$tmp/offs")
+	openssl asn1parse -in "$r" -noout -strparse "$tbs" -out "$tmp/tbs.der" 2>/dev/null
+	openssl asn1parse -in "$r" -noout -strparse "$sigoff" -out "$tmp/sig.bin" 2>/dev/null
+	md=sha256
+	openssl x509 -in "$r" -noout -text | grep -q 'ecdsa-with-SHA384' && md=sha384
+	openssl x509 -in "$hc" -noout -pubkey > "$tmp/hub.pub"
+	openssl dgst -"$md" -verify "$tmp/hub.pub" -signature "$tmp/sig.bin" "$tmp/tbs.der" >/dev/null 2>&1 || { refuse "$r" "not signed by the hub certificate's key"; return 1; }
+	now=${HAMS_SSH_HUB_TIME:-$(date +%s)}
+	[ "$(epoch "$r" startdate)" -le "$now" ] && [ "$now" -le "$(epoch "$r" enddate)" ] || { refuse "$r" "outside its dates"; return 1; }
+	serial=$(openssl x509 -in "$r" -noout -serial | sed 's/^serial=//' | tr 'A-F' 'a-f')
+	if [ -s "$hubrev" ] && grep -qx "revoked $serial" "$hubrev"; then refuse "$r" "revoked by hub $h"; return 1; fi
+	eku=$(openssl x509 -in "$r" -noout -ext extendedKeyUsage 2>/dev/null)
+	[ -z "$eku" ] || case $eku in *"$ekuname"*) ;; *) refuse "$r" "key usage"; return 1 ;; esac
+	return 0
+}
+
 # check CERT: succeeds when the certificate passes every test; sets callsign. Says why on stderr when it does not.
 check() {
 	f=$1
 	openssl x509 -in "$f" -noout 2>/dev/null || { refuse "$f" "not a certificate"; return 1; }
-	openssl verify -purpose "$want" -CAfile "$anchors" ${inter:+-untrusted "$inter"} "$f" >/dev/null 2>&1 || { refuse "$f" "chain, dates or key usage do not verify"; return 1; }
-	# HAM-0007 rule 15: no CRL held for the issuer (openssl error 3, "unable to get certificate CRL") is not revoked; any other CRL failure refuses.
-	[ -z "$crl" ] || out=$(openssl verify -purpose "$want" -CAfile "$anchors" ${inter:+-untrusted "$inter"} -crl_check -CRLfile "$crl" -no_check_time "$f" 2>&1) || {
-		case $out in *"unable to get certificate CRL"*) ;; *) refuse "$f" "revoked, or its CRL does not verify"; return 1 ;; esac
-		case $out in *"certificate revoked"*) refuse "$f" "revoked"; return 1 ;; esac
-	}
+	hubcall=$(hub_callsign "$f")
+	if [ -n "$hubcall" ]; then
+		hub_issued "$f" "$hubcall" || return 1
+	else
+		chain_ok "$f" "$want" || return 1
+	fi
 	openssl x509 -in "$f" -noout -ext certificatePolicies 2>/dev/null | grep -qF "$SWL_POLICY" && { refuse "$f" "listener (SWL) certificate"; return 1; }
 	callsign=$(openssl x509 -in "$f" -noout -subject -nameopt oid,sep_multiline,-space_eq | sed -n "s/^ *$CALLSIGN_OID=//p" | head -n 1)
 	valid_callsign "$callsign" || { refuse "$f" "no callsign"; return 1; }

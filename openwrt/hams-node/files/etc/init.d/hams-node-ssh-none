@@ -89,7 +89,8 @@ start_service() {
 	# -b: the login banner (nothing is encrypted); -s -w: no password, no root login; -F -E: foreground, log to stderr (procd logs it); forwarding is compiled out
 	procd_set_param command /usr/sbin/hams-dropbear -F -E -s -w -r "$STATE/host_key" -b "${HAMS_SSH_BANNER:-/etc/hams_node_ssh_none.banner}" $args
 	procd_set_param env HAMS_SSH_CALL="$call" HAMS_SSH_CERT_FILE="$(opt node_cert)" HAMS_SSH_CERT_CHECK=/usr/sbin/hams-ssh-certs HAMS_SSH_ANCHORS="$(opt anchors)" \
-		HAMS_SSH_INTERMEDIATES="$(opt intermediates)" HAMS_SSH_CRL="$(opt crl)" HAMS_SSH_ADDUSER=/usr/libexec/hams-ssh-adduser
+		HAMS_SSH_INTERMEDIATES="$(opt intermediates)" HAMS_SSH_CRL="$(opt crl)" HAMS_SSH_ADDUSER=/usr/libexec/hams-ssh-adduser \
+		HAMS_SSH_ATTACHED="$(opt attached)" HAMS_SSH_HUB_REVOKED="$(opt hub_revoked)"
 	procd_set_param respawn
 	procd_close_instance
 }

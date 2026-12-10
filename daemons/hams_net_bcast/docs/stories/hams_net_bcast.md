@@ -251,6 +251,7 @@ The zstd command line (`--patch-from`) and the Rust `zstd` crate are tested agai
 - [@ANCHOR: hams_net_certs_oid_text] An OBJECT IDENTIFIER body is written as dotted text.
 - [@ANCHOR: hams_net_flood_hub_revoked_channel] A hub's revocation channel is `(callsign, "hamlink-hub-revoked")`, followed for every hub of the list.
 - [@ANCHOR: hams_net_router_admit_hub_issued] A router admits a peer presenting its router certificate and the hub certificate only through the lists it holds: the operator's own /60 on the attached hub's grant list, the hub's `hamlink-hub-revoked` file (none held, or a bad one, refuses nothing) and, with no clock, the time of the hub's latest message.
+- [@ANCHOR: hams_net_router_hub_revoked_file] The router hands out the attached hub's revocation file as it holds it, and the link-state daemon writes it to `hub_revoked_out` when it changes, where hams-ssh-certs reads it.
 - [@ANCHOR: hams_net_daemon_require_admission] Neighbours put under admission are down, and their frames ignored, until a certificate frame that the rule accepts arrives.
 - [@ANCHOR: hams_net_daemon_admit] `Admit` is the rule that decides, from the router and the chain a peer presented, whether the peer is admitted.
 - [@ANCHOR: hams_net_daemon_present] A router with a hub-issued certificate sends its chain to every neighbour at start and at every hello.
