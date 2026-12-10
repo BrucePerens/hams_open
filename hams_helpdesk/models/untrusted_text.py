@@ -692,6 +692,7 @@ class _Sanitizer(HTMLParser):
         self.dropped = []  # (reason, text)
         self.findings = []
         self.stack = []  # (tag, dropping_reason or None, bg, emitted_tag)
+        self.open_counts = {}  # tag -> how many of it are on the stack, so a stray end tag is dismissed without a search
         self.drop_depth = 0
         self.drop_reason = None
         self.bg = (255, 255, 255)
@@ -748,6 +749,7 @@ class _Sanitizer(HTMLParser):
         reason = None
         if self.drop_depth:
             self.stack.append((tag, "inherited", self.bg, False))
+            self.open_counts[tag] = self.open_counts.get(tag, 0) + 1
             self.drop_depth += 1
             return
         if tag in _DROP:
@@ -756,6 +758,7 @@ class _Sanitizer(HTMLParser):
             reason = _hidden_reason(tag, attrs, self.bg)
         if reason:
             self.stack.append((tag, reason, self.bg, False))
+            self.open_counts[tag] = self.open_counts.get(tag, 0) + 1
             self.drop_depth += 1
             self.drop_reason = reason
             return
@@ -777,6 +780,7 @@ class _Sanitizer(HTMLParser):
         if tag == "pre":
             self.in_pre += 1
         self.stack.append((tag, None, saved_bg, emitted))
+        self.open_counts[tag] = self.open_counts.get(tag, 0) + 1
 
     # [@ANCHOR: hams_helpdesk:untrusted_sanitizer_handle_startendtag]
     def handle_startendtag(self, tag, attrs):
@@ -789,6 +793,8 @@ class _Sanitizer(HTMLParser):
         tag = tag.lower()
         if tag in _VOID:
             return
+        if not self.open_counts.get(tag):
+            return  # no such tag is open: without this check every stray end tag searched the whole stack (quadratic)
         idx = None
         for i in range(len(self.stack) - 1, -1, -1):
             if self.stack[i][0] == tag:
@@ -798,6 +804,7 @@ class _Sanitizer(HTMLParser):
             return
         while len(self.stack) > idx:
             t, reason, saved_bg, emitted = self.stack.pop()
+            self.open_counts[t] -= 1
             if reason:
                 self.drop_depth -= 1
                 if not self.drop_depth:
