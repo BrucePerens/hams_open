@@ -531,7 +531,6 @@ fn a_crl_revokes_only_certificates_of_its_own_issuer_even_with_the_same_serial()
     );
 }
 
-// Tests [@ANCHOR: hams_net_certs_is_callsign_oid]
 // Tests [@ANCHOR: hams_net_certs_callsign]
 #[test]
 fn the_callsign_is_found_after_something_in_the_process_registered_its_oid_by_name() {

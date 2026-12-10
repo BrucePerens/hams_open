@@ -40,7 +40,6 @@ pub struct CertStore {
     seen: RefCell<HashMap<[u8; 32], Vec<u8>>>,
 }
 
-// [@ANCHOR: hams_net_certs_is_callsign_oid]
 /// Whether a Subject attribute type is [`CALLSIGN_OID`]. Once anything in the process registers the OID with a name (`Nid::create`, an
 /// OpenSSL config `oid_section`), `to_string` gives the name and not the dotted form, so the registered nid is compared first.
 pub(crate) fn is_callsign_oid(o: &Asn1ObjectRef) -> bool {
