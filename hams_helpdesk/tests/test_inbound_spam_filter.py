@@ -347,6 +347,14 @@ class TestBulkMailSignals(HamsTransactionCase):
         signals = self._signals("Hello", headers=forged)
         self.assertNotIn("dmarc", signals)
 
+    def test_27b_a_forged_amazonses_copy_below_ses_own_header_is_ignored(self):
+        # Tests [@ANCHOR: hams_helpdesk:inbound_mail_signals]
+        # The sender can write a header naming amazonses.com too; it loses only because SES writes its own ABOVE the
+        # sender's (the first amazonses.com header wins).
+        forged = "Authentication-Results: amazonses.com; spf=pass; dkim=pass; dmarc=pass\r\n"
+        signals = self._signals("Hello", headers=SES_PASS_HEADERS.replace("pass", "fail") + forged)
+        self.assertEqual((signals["spf"], signals["dkim"], signals["dmarc"]), ("fail", "fail", "fail"))
+
     def test_28_members_and_our_own_authenticated_senders_are_exempt(self):
         # Tests [@ANCHOR: hams_helpdesk:inbound_own_authenticated_sender]
         subject = REAL_MISSED_SPAM_NAMES[0]
