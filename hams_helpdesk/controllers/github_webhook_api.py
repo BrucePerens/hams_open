@@ -17,6 +17,10 @@ _logger = logging.getLogger(__name__)
 # _password's own precedent). Unset by default: no real secret is configured for this deployment
 # yet (GitHub's own webhook registration is a separate, later step -- see this branch's own task
 # description), matching this codebase's established "unset by default, warn and no-op" shape.
+# The two events handled (dependabot_alert, workflow_run) are a few tens of kilobytes; a body over this is refused with 413 before it
+# is read, because the signature is checked against the whole body and the route is open to anyone.
+_MAX_GITHUB_WEBHOOK_BODY_BYTES = 1024 * 1024
+
 _GITHUB_WEBHOOK_SECRET_PARAM = "hams_helpdesk.github_webhook_secret"
 
 # A narrow, single-purpose service account (security/helpdesk_security.xml) -- create access on
@@ -87,7 +91,7 @@ class GithubWebhookController(http.Controller):
     # Verified by [@ANCHOR: test_github_webhook_tampered_body_with_valid_looking_signature_is_denied]
     # Verified by [@ANCHOR: test_github_webhook_dependabot_alert_created_creates_a_ticket]
     # Verified by [@ANCHOR: test_github_webhook_workflow_run_failure_creates_a_ticket]
-    @http.route("/webhook/github", type="http", auth="public", methods=["POST"], csrf=False)
+    @http.route("/webhook/github", type="http", auth="public", methods=["POST"], csrf=False, max_content_length=_MAX_GITHUB_WEBHOOK_BODY_BYTES)
     def receive_github_webhook(self, **kwargs):
         """Receives GitHub's own webhook POSTs for two event types this deployment cares
         about: dependabot_alert (a new/reopened security-alert notification) and workflow_run

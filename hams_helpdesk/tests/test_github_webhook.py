@@ -107,6 +107,19 @@ class TestGithubWebhookHttp(HamsHttpCase):
     # Signature / secret verification
     # ------------------------------------------------------------------
 
+    def test_github_webhook_oversized_body_is_refused_before_it_is_read(self):
+        # Tests [@ANCHOR: hams_helpdesk:COMM_github_webhook_receive]
+        # The route is open to anyone and the signature is computed over the whole body: a body over 1 MiB is refused with 413
+        # (as the SES webhook does), even when it is correctly signed.
+        self._configure_secret()
+        raw_body = json.dumps({"action": "created", "pad": "a" * (1024 * 1024)}).encode("utf-8")
+        response = self.url_open(
+            "/webhook/github",
+            data=raw_body,
+            headers={"Content-Type": "application/json", "X-GitHub-Event": "dependabot_alert", "X-Hub-Signature-256": _sign_github_payload(raw_body, _TEST_SECRET)},
+        )
+        self.assertEqual(response.status_code, 413)
+
     def test_github_webhook_missing_secret_configured_is_denied(self):
         # Tests [@ANCHOR: hams_helpdesk:COMM_github_webhook_receive]
         # hams_helpdesk.github_webhook_secret is unset by default (never seeded by this
