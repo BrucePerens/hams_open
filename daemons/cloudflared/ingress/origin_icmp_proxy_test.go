@@ -25,10 +25,12 @@ import (
 )
 
 var (
-	noopLogger            = zerolog.Nop()
-	localhostIP           = netip.MustParseAddr("127.0.0.1")
-	localhostIPv6         = netip.MustParseAddr("::1")
-	testFunnelIdleTimeout = time.Millisecond * 10
+	noopLogger    = zerolog.Nop()
+	localhostIP   = netip.MustParseAddr("127.0.0.1")
+	localhostIPv6 = netip.MustParseAddr("::1")
+	// Long enough that a loaded machine (the round gate runs at load 60) does not idle-close the funnel between a request and its reply: the
+	// reply was then lost and the test waited on cfdToEdge forever (10 ms hung 2 of 12 parallel runs, 250 ms none of 36).
+	testFunnelIdleTimeout = time.Millisecond * 250
 )
 
 // TestICMPProxyEcho makes sure we can send ICMP echo via the Request method and receives response via the
