@@ -384,7 +384,7 @@ def mail_signals(message):
     """Header facts and HTML shape of one parsed inbound ``email.message.Message``, as a small JSON-able dict that
     detect_bulk_mail_signals() and own_authenticated_sender() read. Never raises; an unreadable part contributes
     nothing. Keys: list_unsubscribe (bool), list_id (bool), from_address, recipients (To/Cc/Delivered-To/X-Original-To addresses), precedence (str), auto_submitted (str), spf / dkim /
-    dmarc ("pass", "fail", ... or absent), from_domain, return_path_domain, has_plain (bool), plain_chars, html_chars, tables, table_depth, images, tracking_pixels."""
+    dmarc ("pass", "fail", ... or absent; read from the first Authentication-Results header whose authserv-id is amazonses.com, which is safe only because SES writes its header above any the sender supplied), from_domain, return_path_domain, has_plain (bool), plain_chars, html_chars, tables, table_depth, images, tracking_pixels."""
     signals = {}
 
     def domain_of(address_header):
@@ -406,7 +406,8 @@ def mail_signals(message):
         ][:40]
         signals["return_path_domain"] = domain_of(message.get("Return-Path"))
         # Only the Authentication-Results header written by Amazon SES (authserv-id amazonses.com) is believed: the sender
-        # controls any other copy.
+        # controls any other copy. The first amazonses.com header wins; that is safe only because SES writes its own
+        # above any header the sender supplied (a forged amazonses.com copy sits below it; test_27b).
         for value in message.get_all("Authentication-Results") or []:
             text = str(value)
             if text.split(";", 1)[0].strip().lower() != "amazonses.com":
