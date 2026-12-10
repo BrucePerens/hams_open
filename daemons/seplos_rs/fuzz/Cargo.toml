@@ -1,0 +1,39 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# libFuzzer targets for seplos_rs's untrusted-input decoders: the BMS reply frame and telemetry field, the status page's request line
+# and request paths, and the stored history file. NOT part of the crate's workspace (own root).
+[package]
+name = "seplos_rs-fuzz"
+version = "0.0.0"
+edition = "2021"
+publish = false
+license = "AGPL-3.0-or-later"
+
+[package.metadata]
+cargo-fuzz = true
+
+[dependencies]
+libfuzzer-sys = "0.4"
+seplos_rs = { path = ".." }
+
+[workspace]
+
+[[bin]]
+name = "bms_reply"
+path = "fuzz_targets/bms_reply.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "web_request"
+path = "fuzz_targets/web_request.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "history_text"
+path = "fuzz_targets/history_text.rs"
+test = false
+doc = false
+bench = false
