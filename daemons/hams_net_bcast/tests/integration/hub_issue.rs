@@ -529,3 +529,30 @@ fn revoking_a_router_certificate_publishes_it_on_the_hub_revoked_channel_and_the
     .unwrap_err()
     .contains("already"));
 }
+
+// Tests [@ANCHOR: hams_net_hub_issue_router_cert]
+#[test]
+fn the_issuing_function_refuses_an_operator_that_is_no_callsign_and_a_key_that_is_not_the_hubs() {
+    let s = scratch("refuse_direct");
+    let d = &s.0;
+    make_hub(d, "K6BP", "5");
+    make_router(d, "router");
+    let hub_cert = pem(d, "K6BP.pem");
+    let hub_key = PKey::private_key_from_pem(&std::fs::read(d.join("K6BP.key")).unwrap()).unwrap();
+    let router_pub =
+        PKey::public_key_from_pem(&std::fs::read(d.join("router.pub")).unwrap()).unwrap();
+    let e = issue_router_cert(&hub_cert, &hub_key, &router_pub, "not a call!", NOW).unwrap_err();
+    assert!(e.contains("not a callsign"), "{e}");
+    // a private key that is not the hub certificate's own
+    let other = PKey::from_ec_key(
+        EcKey::generate(&EcGroup::from_curve_name(Nid::X9_62_PRIME256V1).unwrap()).unwrap(),
+    )
+    .unwrap();
+    let e = issue_router_cert(&hub_cert, &other, &router_pub, "W1AW", NOW).unwrap_err();
+    assert!(e.contains("not the key of the hub certificate"), "{e}");
+    // and the right key issues
+    for _ in 0..2 {
+        let r = issue_router_cert(&hub_cert, &hub_key, &router_pub, "W1AW", NOW);
+        assert!(r.is_ok(), "a second issue in one process: {:?}", r.err());
+    }
+}

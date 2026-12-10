@@ -7,9 +7,10 @@
 
 use crate::lsdb::MemberKey;
 use crate::{sha256, Message, Signer};
-use openssl::asn1::{Asn1Time, Asn1TimeRef};
+use openssl::asn1::{Asn1Object, Asn1ObjectRef, Asn1Time, Asn1TimeRef};
 use openssl::bn::BigNumContext;
 use openssl::ec::PointConversionForm;
+use openssl::nid::Nid;
 use openssl::stack::Stack;
 use openssl::x509::store::X509StoreBuilder;
 use openssl::x509::verify::X509VerifyFlags;
@@ -39,6 +40,16 @@ pub struct CertStore {
     seen: RefCell<HashMap<[u8; 32], Vec<u8>>>,
 }
 
+// [@ANCHOR: hams_net_certs_is_callsign_oid]
+/// Whether a Subject attribute type is [`CALLSIGN_OID`]. Once anything in the process registers the OID with a name (`Nid::create`, an
+/// OpenSSL config `oid_section`), `to_string` gives the name and not the dotted form, so the registered nid is compared first.
+pub(crate) fn is_callsign_oid(o: &Asn1ObjectRef) -> bool {
+    match Asn1Object::from_str(CALLSIGN_OID) {
+        Ok(want) if want.nid() != Nid::UNDEF => o.nid() == want.nid(),
+        _ => o.to_string() == CALLSIGN_OID,
+    }
+}
+
 // [@ANCHOR: hams_net_certs_unix]
 /// Unix seconds of an ASN.1 time (0 before 1970).
 fn unix(t: &Asn1TimeRef) -> Option<u64> {
@@ -64,7 +75,7 @@ fn callsign(c: &X509) -> Option<String> {
     let mut v = c
         .subject_name()
         .entries()
-        .filter(|e| e.object().to_string() == CALLSIGN_OID)
+        .filter(|e| is_callsign_oid(e.object()))
         .map(|e| String::from_utf8_lossy(e.data().as_slice()).to_ascii_uppercase());
     let one = v.next()?;
     v.next().is_none().then_some(one)
