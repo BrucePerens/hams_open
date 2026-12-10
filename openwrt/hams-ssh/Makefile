@@ -22,7 +22,7 @@ define Package/hams-dropbear
   CATEGORY:=Network
   TITLE:=hams.com unencrypted-but-authenticated ssh (Dropbear, none cipher, own binaries)
   URL:=https://hams.com
-  DEPENDS:=+openssl-util
+  DEPENDS:=+openssl-util +coreutils-od   # hams-ssh-certs and hams-ssh-fetch use od; OpenWrt busybox has none (found in the HAM-0026 QEMU test)
 endef
 
 define Package/hams-dropbear/description
