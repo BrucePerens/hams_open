@@ -22,6 +22,11 @@ fn a_configuration_is_read_and_a_bad_line_is_named() {
     assert_eq!(c.attached.as_deref(), Some("K6BP"));
     assert_eq!(c.present, Some("/p".into()));
     assert!(parse(GOOD).unwrap().attached.is_none());
+    // the hub's own publish endpoint is loopback only
+    let c = parse(&format!("{GOOD}publish 127.0.0.1:7375\n")).unwrap();
+    assert_eq!(c.publish.unwrap().port(), 7375);
+    assert!(parse(&format!("{GOOD}publish 0.0.0.0:7375\n")).is_err());
+    assert!(parse(GOOD).unwrap().publish.is_none());
     for (bad, why) in [
         (
             GOOD.replace("bind 0.0.0.0:7374", "bind nowhere"),
@@ -227,3 +232,36 @@ fn gossip_uses_port_8444_unless_a_port_is_written() {
     assert_eq!(c.neighbours[2].addr.port(), 9000);
     assert!(parse(&t.replace("192.0.2.1", "192.0.2.300")).is_err());
 }
+
+// Tests [@ANCHOR: hams_net_local_publish_field]
+// Tests [@ANCHOR: hams_net_local_publish_chain]
+#[test]
+fn the_publish_body_is_read_field_by_field_and_a_pem_chain_in_order() {
+    use hams_net_bcast::local_publish::{field, pem_chain};
+    let body = "{\"chain_pem\":\"a\\nb\",\"head\":\"AAEC\",\"file\":\"\"}";
+    assert_eq!(field(body, "head"), Some("AAEC"));
+    assert_eq!(field(body, "file"), Some(""));
+    assert_eq!(field(body, "nope"), None);
+    let pem = "-----BEGIN CERTIFICATE-----\nAQID\n-----END CERTIFICATE-----\n-----BEGIN CERTIFICATE-----\nBAUG\n-----END CERTIFICATE-----\n";
+    assert_eq!(pem_chain(pem), vec![vec![1, 2, 3], vec![4, 5, 6]]);
+    assert!(pem_chain("nothing").is_empty());
+}
+
+// Tests [@ANCHOR: hams_net_local_publish_channel_of]
+#[test]
+fn a_publish_path_names_a_channel_by_32_hex_digits() {
+    use hams_net_bcast::local_publish::channel_of;
+    assert_eq!(
+        channel_of("/bcast/000102030405060708090a0b0c0d0e0f/head"),
+        Some([0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15])
+    );
+    assert_eq!(channel_of("/bcast/0001/head"), None);
+    assert_eq!(channel_of("/other/000102030405060708090a0b0c0d0e0f"), None);
+    assert_eq!(channel_of("/bcast/zz0102030405060708090a0b0c0d0e0f"), None);
+}
+
+// Tests [@ANCHOR: hams_net_daemon_inject]
+// Tests [@ANCHOR: hams_net_daemon_head]
+// Tests [@ANCHOR: hams_net_local_publish_serve_one]
+// Tests [@ANCHOR: hams_net_local_publish_serve]
+// the hub's publish endpoint end to end (a real hub, a real router, published and revoked, then cut off) is openwrt/image/tools/hub_offline_test.py in QEMU

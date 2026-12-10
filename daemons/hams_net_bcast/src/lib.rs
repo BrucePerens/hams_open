@@ -16,6 +16,7 @@ pub mod hub_publish;
 pub mod iproute;
 pub mod kernel;
 pub mod linkconf;
+pub mod local_publish;
 pub mod lsdb;
 pub mod rank;
 pub mod router;

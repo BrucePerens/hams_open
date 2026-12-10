@@ -6,6 +6,7 @@ use hams_net_bcast::certs::CertStore;
 use hams_net_bcast::daemon::Daemon;
 use hams_net_bcast::iproute::IpRoute;
 use hams_net_bcast::linkconf::{interest, issuer_keys, parse, Config};
+use hams_net_bcast::local_publish;
 use hams_net_bcast::router::Router;
 use hams_net_bcast::routing::parse_hub_list;
 use std::cell::RefCell;
@@ -110,6 +111,14 @@ fn run(path: &str) -> Result<(), String> {
             .collect::<Result<Vec<_>, _>>()?;
         d.present(chain);
     }
+    let publish = match c.publish {
+        Some(a) => {
+            let l = std::net::TcpListener::bind(a).map_err(|e| format!("publish {a}: {e}"))?;
+            l.set_nonblocking(true).map_err(|e| e.to_string())?;
+            Some(l)
+        }
+        None => None,
+    };
     let mut revoked_written: Option<Vec<u8>> = None;
     let mut last_reload = 0u64;
     loop {
@@ -134,6 +143,9 @@ fn run(path: &str) -> Result<(), String> {
             }
         }
         d.step(now).map_err(|e| e.to_string())?;
+        if let Some(l) = &publish {
+            local_publish::serve(l, &mut d, now);
+        }
         if let (Some(hub), Some(out)) = (&c.attached, &c.hub_revoked_out) {
             let held = d.router().hub_revoked_file(hub).map(<[u8]>::to_vec);
             if held.is_some() && held != revoked_written {
