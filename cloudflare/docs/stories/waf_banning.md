@@ -9,7 +9,7 @@ so that the origin server is protected from further attacks.
 2. The honeypot module detects this and calls `env['cloudflare.waf'].ban_ip(...)`.
 3. The Cloudflare module executes the ban via `_execute_ban`.
 4. A firewall rule is created at the Cloudflare edge to block the IP.
-5. After the specified duration, the ban is automatically lifted by `_action_lift_ban`. (The [module README](../../README.md) states instead that each ban becomes a Cloudflare IP Access Rule with no expiry that stays until an administrator lifts it, and that there is no timed lift; step 4's "firewall rule" is that IP Access Rule.) The code agrees with the README: nothing calls the lift on a timer.
+5. After the specified duration, the ban is automatically lifted by `_action_lift_ban`. The timed lift is the cron "Cloudflare: Lift Expired IP Bans" (every 5 minutes, `_cron_lift_expired_bans`, below); step 4's "firewall rule" is the Cloudflare IP Access Rule.
 
 ## Data: the `cloudflare.ip.ban` record
 
