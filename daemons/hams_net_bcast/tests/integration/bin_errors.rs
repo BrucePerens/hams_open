@@ -47,6 +47,29 @@ fn node(conf: &Path) -> (Option<i32>, String) {
     (code, String::from_utf8_lossy(&o.stderr).into_owned())
 }
 
+/// Runs the node binary on `conf` expecting it to refuse and exit: waits for the exit up to a minute (a loaded machine can take
+/// seconds to start the process) instead of a fixed second; `None` only when it is still running after that.
+fn node_exits(conf: &Path) -> (Option<i32>, String) {
+    let mut c = Command::new(LINKSTATE)
+        .arg(conf)
+        .stderr(Stdio::piped())
+        .spawn()
+        .unwrap();
+    let end = std::time::Instant::now() + Duration::from_secs(60);
+    let code = loop {
+        if let Some(s) = c.try_wait().unwrap() {
+            break Some(s.code().unwrap_or(-1));
+        }
+        if std::time::Instant::now() > end {
+            c.kill().unwrap();
+            break None;
+        }
+        std::thread::sleep(Duration::from_millis(20));
+    };
+    let o: Output = c.wait_with_output().unwrap();
+    (code, String::from_utf8_lossy(&o.stderr).into_owned())
+}
+
 // Tests [@ANCHOR: hams_node_linkstate_main]
 #[test]
 fn the_node_binary_without_a_configuration_argument_prints_usage_and_exits_2() {
@@ -92,12 +115,12 @@ fn the_node_binary_names_the_bad_setting_or_file_and_exits_1() {
     for (text, want) in cases {
         let c = d.join("case");
         std::fs::write(&c, &text).unwrap();
-        let (code, err) = node(&c);
+        let (code, err) = node_exits(&c);
         assert_eq!(code, Some(1), "{want}: {err}");
         assert!(err.contains(want), "{want} not in {err}");
     }
     std::fs::write(d.join("hubs"), "hamlink-hubs 1\nhub K6BP not-a-prefix\n").unwrap();
-    let (code, err) = node(&conf);
+    let (code, err) = node_exits(&conf);
     assert_eq!(code, Some(1));
     assert!(err.contains("hub list line 2"), "{err}");
     std::fs::write(
@@ -106,7 +129,7 @@ fn the_node_binary_names_the_bad_setting_or_file_and_exits_1() {
     )
     .unwrap();
     std::fs::write(d.join("issuer_keys"), "04ab\n").unwrap();
-    let (code, err) = node(&conf);
+    let (code, err) = node_exits(&conf);
     assert_eq!(code, Some(1));
     assert!(err.contains("130 hex"), "{err}");
 }
@@ -127,7 +150,7 @@ fn the_node_binary_refuses_a_garbage_root_file_but_starts_on_an_empty_one() {
         "-----BEGIN CERTIFICATE-----\nAAAA\n-----END CERTIFICATE-----\n",
     )
     .unwrap();
-    let (code, err) = node(&conf);
+    let (code, err) = node_exits(&conf);
     assert_eq!(code, Some(1), "{err}");
 }
 
@@ -165,7 +188,7 @@ fn the_node_binary_refuses_a_bind_address_that_is_taken_and_presents_a_certifica
         text.replace("127.0.0.1:0", &taken.local_addr().unwrap().to_string()),
     )
     .unwrap();
-    let (code, err) = node(&conf);
+    let (code, err) = node_exits(&conf);
     assert_eq!(code, Some(1));
     assert!(err.contains("bind"), "{err}");
     // attached to the hub, presenting a chain, writing the revoked list out and serving the loopback publish endpoint
@@ -207,7 +230,7 @@ fn the_node_binary_refuses_a_bind_address_that_is_taken_and_presents_a_certifica
     assert_eq!(code, None, "{err}");
     // the publish port is taken: the endpoint is the one thing the node will not run without
     let _held = std::net::TcpListener::bind(free).unwrap();
-    let (code, err) = node(&conf);
+    let (code, err) = node_exits(&conf);
     assert_eq!(code, Some(1));
     assert!(err.contains("publish"), "{err}");
 }
