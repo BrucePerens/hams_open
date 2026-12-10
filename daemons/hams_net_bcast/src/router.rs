@@ -245,7 +245,7 @@ impl<I: Installer> Router<I> {
     }
 
     // [@ANCHOR: hams_net_router_admit_hub_issued]
-    /// Whether a peer presenting `chain` (its router certificate, then the hub certificate) is admitted as a router of `attached_hub`
+    /// Whether the neighbour `peer` presenting `chain` (its router certificate, then the hub certificate) is admitted as a router of `attached_hub`
     /// (HAM-0026 section 4): the lists this router holds are the context, the operator's /60 is the one `attached_hub`'s grant list gives its
     /// callsign, and the hub's time comes from the latest message held of the hub's channels when `now` (the router's reliable clock) is none.
     /// A list not held refuses nothing.
@@ -253,6 +253,7 @@ impl<I: Installer> Router<I> {
     pub fn admit_hub_issued(
         &self,
         store: &crate::certs::CertStore,
+        peer: &str,
         chain: &[Vec<u8>],
         attached_hub: &str,
         now: Option<u64>,
@@ -270,6 +271,10 @@ impl<I: Installer> Router<I> {
         .filter_map(|c| self.node.serve_head(c).cloned())
         .collect();
         let operator = store.cert_callsign(router).ok_or(Refusal::ChainFailed)?;
+        // the certificate must be the neighbour's own: a chain is public, so another station could show it
+        if !operator.eq_ignore_ascii_case(peer) {
+            return Err(Refusal::NotAttached);
+        }
         let mut last = Err(Refusal::NoGrant);
         // the grants of the operator's own callsign on the hub's list: a /60 granted to another callsign says nothing about this certificate
         for (_, member, _) in self
