@@ -14,6 +14,7 @@ cargo-fuzz = true
 [dependencies]
 libfuzzer-sys = "0.4"
 relay_broker = { path = ".." }
+serde_json = "1"
 
 [workspace]
 
@@ -41,6 +42,20 @@ bench = false
 [[bin]]
 name = "hub_config_render"
 path = "fuzz_targets/hub_config_render.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "policy_check_path"
+path = "fuzz_targets/policy_check_path.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "audit_json_line"
+path = "fuzz_targets/audit_json_line.rs"
 test = false
 doc = false
 bench = false
