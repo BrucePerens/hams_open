@@ -142,6 +142,66 @@ sees the link, and a radio that cannot be switched over CAT (no capability) stil
 (`Refused`). The connection is the application's: a radio with no power channel is opened at start,
 and an off radio whose port is gone cannot be woken at all.
 
+### CAT power: what a user needs to know
+
+What happens (all verified on virtual rigs only; no radio has run it):
+
+- `\set_powerstat 0` and `\set_powerstat 1` work on a rig with `power-control`; on any other rig they
+  answer `RPRT -11`, and so does Hamlib's standby (2). The station's power button uses the same path
+  for a radio that has no power channel.
+- **Power-off while keyed unkeys first**, then switches the radio off. It needs no transmit gate.
+- **Power-on while a client is keyed is refused or does nothing**, and so is power-on of a radio that
+  already answers. Otherwise the radio is woken and given its boot time (3 s for CI-V radios, the
+  family's own figure for the others; `\set_powerstat 1` allows up to 20 s more than the request timeout).
+- A radio the station switched off over CAT stays shown Off. If you switch it on by hand, the station
+  asks it every 2 seconds whether it answers and shows it Ready again within about 2 s of its coming
+  up (the first ask comes 2 s after the off, and none is made while the station itself is waking it).
+- `\get_powerstat` reads `PS;` on Kenwood and Yaesu; on CI-V it is 1 only if the radio answers a
+  frequency read.
+
+| Rig | CAT power | Why |
+|---|---|---|
+| Icom IC-705, IC-7300, IC-7600, IC-7610, IC-7760, IC-7800, IC-7851, IC-9700 | supported | CI-V `18 00`/`18 01`, from the command tables |
+| Kenwood TS-480, TS-570S/D, TS-590S/SG, TS-870S, TS-890S, TS-990S | supported | `PS0;`/`PS1;` with a wake byte run |
+| Yaesu FT-450/450D, FT-710, FT-891, FT-950, FT-991A, FT-2000, FTDX-1200/3000/5000/9000/10/101D/101MP | supported | newcat `PS0;`/`PS1;` |
+| Yaesu FT-817, FT-818 | supported | opcodes `0F` (on) and `8F` (off) behind a dummy block |
+| Kenwood TS-2000 | not supported | the manual prints 0 = on, 1 = off while Hamlib sends `PS1;` for on; with conflicting sources no digit is sent until a radio decides it |
+| Yaesu FT-857D, FT-897, FT-897D | not supported | no power opcode in the CAT command charts |
+| Elecraft K3, K3S, KX2, KX3 | not supported | no CAT power-on is claimed for them |
+| Any other rig | not supported | no `power-control` in its description |
+
+An unsupported rig has no CAT power button; give it a power relay (below). The Icom rows are the
+`power-control` lists in `rigs/`; the rest of the table follows the same files.
+
+**USB-powered port caveat (Icom power-on).** The USB serial port of an Icom is a bridge chip fed by
+the radio, so a radio that is off may have no USB port at all and cannot hear a power-on over it.
+Power-off over USB works, power-on may not. The IC-7600, IC-7800 and IC-7851 accept power-on only in
+remote standby and only on the REMOTE (CI-V) jack; the IC-7760 on the controller's USB B port. If your
+radio vanishes from the USB bus when switched off, wire the CI-V jack to a separate serial adapter
+(the adapter sees the radio whether it is on or off) or use a power relay.
+
+**A power relay instead.** Where CAT power is missing or unsuitable, switch the radio's DC supply (or
+a mains outlet) through a `type = "power"` channel on a relay board or smart plug, and point the radio
+at it:
+
+```toml fragment
+[[channels]]
+id = "radio_pwr"
+type = "power"
+driver = "bank"
+line = 0
+safe = "off"
+
+[[devices]]
+id = "ic7300"
+kind = "radio"
+power = { source = "channel", channel = "radio_pwr" }
+```
+
+A radio with a power channel keeps the channel's confirmed state as evidence and ignores CAT power
+for its button. Use a relay rated for the radio's supply current, and `shared_supply = true` when the
+same outlet feeds an amplifier (above).
+
 The station never touches the transmit gate, which belongs to `radioctl-core`, is closed by default
 and is opened only by `open_transmit_gate(TransmitPermit)`: no keyed state and no power command
 opens it. `crates/radioctl-station/tests/station_rig.rs` pins the table against a real rig actor (a
