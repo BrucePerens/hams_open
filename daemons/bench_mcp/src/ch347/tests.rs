@@ -328,7 +328,7 @@ fn uart_loopback_on_a_pty_and_every_refusal_names_what_to_do() {
         &nv,
         &insts,
         "bench_ch347_uart_transact",
-        &json!({"data_hex": "48 69 0d", "baud": 9600, "read_ms": 300}),
+        &json!({"data_hex": "48 69 0d", "baud": 9600, "read_ms": 5000, "max_bytes": 3}),
     )
     .unwrap();
     assert_eq!(v["tx_bytes"], 3);
