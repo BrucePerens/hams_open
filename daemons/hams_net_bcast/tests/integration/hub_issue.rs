@@ -14,7 +14,7 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 
 /// Scratch directory removed when dropped.
-struct Scratch(PathBuf);
+pub(crate) struct Scratch(pub(crate) PathBuf);
 impl Drop for Scratch {
     fn drop(&mut self) {
         let _ = std::fs::remove_dir_all(&self.0);
@@ -22,7 +22,7 @@ impl Drop for Scratch {
 }
 
 // temp-dir-helper: the returned Scratch removes the directory when dropped
-fn scratch(n: &str) -> Scratch {
+pub(crate) fn scratch(n: &str) -> Scratch {
     let d = std::env::temp_dir().join(format!("hams_hub_issue_{n}_{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&d);
     std::fs::create_dir_all(&d).unwrap();
@@ -38,11 +38,11 @@ fn openssl(d: &Path, args: &[&str]) {
     assert!(o.status.success(), "openssl {args:?}: {o:?}");
 }
 
-const BLOCK: &str = "2001:db8:ab00:4000::/56";
-const NOW: u64 = 1_800_000_000;
+pub(crate) const BLOCK: &str = "2001:db8:ab00:4000::/56";
+pub(crate) const NOW: u64 = 1_800_000_000;
 
 /// A root and a hub certificate for `hub` (`<hub>.pem`, `<hub>.key`) with the policy and the extension; `policy` is the last arc.
-fn make_hub(d: &Path, hub: &str, policy: &str) {
+pub(crate) fn make_hub(d: &Path, hub: &str, policy: &str) {
     make_hub_days(d, hub, policy, "3650");
 }
 
@@ -136,7 +136,7 @@ fn make_hub_days(d: &Path, hub: &str, policy: &str, days: &str) {
 }
 
 /// A router key and its certificate request (`router.csr`); the Subject is whatever the router put, the hub does not read it.
-fn make_router(d: &Path, name: &str) {
+pub(crate) fn make_router(d: &Path, name: &str) {
     let key = PKey::from_ec_key(
         EcKey::generate(&EcGroup::from_curve_name(Nid::X9_62_PRIME256V1).unwrap()).unwrap(),
     )
@@ -156,7 +156,7 @@ fn make_router(d: &Path, name: &str) {
     .unwrap();
 }
 
-fn tool(d: &Path, args: &[&str]) -> Result<String, String> {
+pub(crate) fn tool(d: &Path, args: &[&str]) -> Result<String, String> {
     let o = Command::new(env!("CARGO_BIN_EXE_hams_hub_issue"))
         .args(args)
         .current_dir(d)
