@@ -14,6 +14,13 @@ SERVICE_PATTERN = re.compile(r"(https?|wss?|tcp|ssh|rdp|smb)://\S+|unix(\+tls)?:
 HOSTNAME_PATTERN = re.compile(r"(\*\.)?([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)*[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?", re.IGNORECASE)
 
 
+# cloudflared matches `path` with Go's regexp package (RE2), which has no look-around, atomic groups or back-references and
+# no \Z, though Python's `re` accepts all of them: a path that compiles here would still make Cloudflare refuse the push.
+# An escaped character and a whole character class are matched first (group "skip"), so a `[(?=]` class or an escaped backslash
+# before a 1 is not taken for a construct.
+RE2_UNSUPPORTED = re.compile(r"\\[1-9ZG]|\\k<|\(\?(?:<?[=!]|>)|(?P<skip>\\.|\[\^?\]?(?:\\.|[^\]\\])*\])")
+
+
 # [@ANCHOR: cloudflare_tunnel_route_cloudflare_tunnel_route]
 class CloudflareTunnelRoute(models.Model):
     _name = "cloudflare.tunnel.route"
@@ -103,6 +110,12 @@ class CloudflareTunnelRoute(models.Model):
                 except re.error as error:
                     raise ValidationError(_("The path %(path)r is not a valid regular expression: %(error)s",
                                             path=route.path, error=error)) from None
+                unsupported = next((m.group() for m in RE2_UNSUPPORTED.finditer(route.path) if not m.group("skip")), None)
+                if unsupported:
+                    raise ValidationError(_(
+                        "The path %(path)r uses %(construct)r, which Cloudflare's regular expressions (Go RE2) do not have: "
+                        "no look-ahead, look-behind, atomic group, back-reference or \\Z.",
+                        path=route.path, construct=unsupported))
             if not SERVICE_PATTERN.fullmatch(route.service_url or ""):
                 raise ValidationError(_(
                     "The service %(service)r must be a URL such as http://odoo:8070 or tcp://odoo:22, or http_status:404.", service=route.service_url))

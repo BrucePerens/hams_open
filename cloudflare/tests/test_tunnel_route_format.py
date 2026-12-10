@@ -21,6 +21,14 @@ class TestTunnelRouteFormat(HamsTransactionCase):
             {"hostname": "a" * 64 + ".example.com"},
             {"path": "^/(unclosed"},
             {"path": "[a-"},
+            # Python's re takes these; Go's regexp, which cloudflared uses, refuses the whole push for them.
+            {"path": "^/(?!api/)"},
+            {"path": "^/(?=a)"},
+            {"path": "(?<=/)adif$"},
+            {"path": "(?<!x)/ws$"},
+            {"path": "^/(a)\\1$"},
+            {"path": "^(?>/ws)$"},
+            {"path": "^/ws\\Z"},
             {"service_url": "odoo:8070"},
             {"service_url": "gopher://odoo:70"},
             {"service_url": "http://has space"},
@@ -35,6 +43,11 @@ class TestTunnelRouteFormat(HamsTransactionCase):
     def test_well_formed_routes_are_stored(self):
         # Tests [@ANCHOR: cloudflare:COMM_tunnel_route_format]
         self._make(hostname="api.example.com", path="^/adif$")
+        # Constructs Go's regexp has: named groups, classes that hold look-around characters, an escaped backslash.
+        self._make(path="^/api/v1/adif/upload(_signed)?$")
+        self._make(path="^/(?P<name>ws|wss)$")
+        self._make(path="^/[(?=!1]x$")
+        self._make(path="^/a\\\\1$")
         self._make(hostname="*.example.com")
         self._make(service_url="http_status:404")
         self._make(service_url="tcp://odoo:22")
