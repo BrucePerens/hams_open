@@ -9,7 +9,8 @@ use std::time::Duration;
 use radioctl_core::description::RigDescription;
 use radioctl_core::rig::RigOptions;
 use radioctld::config::Config;
-use radioctld::daemon::{self, Daemon};
+pub use radioctld::daemon::Daemon;
+use radioctld::daemon::{self};
 use radioctld::rigs::load_description;
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::TcpStream;
@@ -87,6 +88,11 @@ impl Client {
         Client {
             stream: TcpStream::connect(addr).await.expect("connect"),
         }
+    }
+
+    /// The raw stream, for tests that write in bulk.
+    pub fn raw(&mut self) -> &mut TcpStream {
+        &mut self.stream
     }
 
     /// Sends raw bytes.
