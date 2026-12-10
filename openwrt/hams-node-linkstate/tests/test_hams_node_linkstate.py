@@ -137,7 +137,8 @@ class LinkstateTests(unittest.TestCase):
 
     def test_makefile_builds_the_binary_with_vendored_openssl(self):
         mk = (PKG / "Makefile").read_text()
-        self.assertIn("--features vendored --bin hams_node_linkstate", mk)
+        self.assertIn("$(if $(OPENSSL_DIR),,--features vendored) --bin hams_node_linkstate", mk)
+        self.assertIn("OPENSSL_DIR?=", mk)  # the SDK's OpenSSL for the targets the openssl-src crate cannot build for (32-bit powerpc)
         self.assertIn("--locked", mk)
 
 

@@ -15,6 +15,8 @@ include $(INCLUDE_DIR)/package.mk
 HAMS_OPEN_TREE?=$(CURDIR)/../..
 RUST_TARGET?=x86_64-unknown-linux-musl
 RUST_BUILD_STD?=
+# OPENSSL_DIR: for a target the openssl-src crate cannot build OpenSSL for (32-bit powerpc), link the SDK's OpenSSL (staging_dir/target-*/usr) instead of --features vendored.
+OPENSSL_DIR?=
 CARGO_CMD=cargo $(if $(RUST_BUILD_STD),+nightly)
 CARGO_STD=$(if $(RUST_BUILD_STD),-Z build-std=std$(comma)panic_abort)
 comma:=,
@@ -40,9 +42,10 @@ endef
 
 define Build/Compile
 	cd $(HAMS_OPEN_TREE)/daemons/hams_net_bcast && \
+	$(if $(OPENSSL_DIR),OPENSSL_DIR=$(OPENSSL_DIR) OPENSSL_STATIC=1 RUSTFLAGS="-C link-arg=-lssp_nonshared") \
 	CC_$(subst -,_,$(RUST_TARGET))="$(CARGO_LINKER)" \
 	CARGO_TARGET_$(shell echo $(RUST_TARGET) | tr 'a-z-' 'A-Z_')_LINKER="$(CARGO_LINKER)" \
-	$(CARGO_CMD) build --release --locked --features vendored --bin hams_hub_issue --bin hams_hub_grants --target $(RUST_TARGET) $(CARGO_STD) --target-dir $(PKG_BUILD_DIR)/target
+	$(CARGO_CMD) build --release --locked $(if $(OPENSSL_DIR),,--features vendored) --bin hams_hub_issue --bin hams_hub_grants --target $(RUST_TARGET) $(CARGO_STD) --target-dir $(PKG_BUILD_DIR)/target
 endef
 
 define Package/hams-hub-operator/install

@@ -32,7 +32,7 @@ up the same way.
    the architectures are the directories of `releases/<release>/packages/`), then deletes the SDK. 25.12 and later: apk
    (`packages.adb`, signed with the apk key). Older: ipk (`Packages`, `Packages.gz`, `Packages.sig` signed with usign).
    Every package in `openwrt/` that is `PKGARCH:=all` (the whole of hams-node and its LuCI app) is built once per release and copied
-   into every architecture directory. The packages compiled per architecture (`ham-proxy`, `hams-node-hosts`, `hams-dropbear` from `hams-ssh`)
+   into every architecture directory. The packages compiled per architecture (`ham-proxy`, `hams-node-hosts`, `hams-node-linkstate`, `hams-hub-operator`, `hams-dropbear` from `hams-ssh`)
    are built once per package architecture with that architecture's own SDK (a target from the release's `.targets.json`; the SDK
    tree is deleted after each architecture). Rust packages use the host cargo against the SDK's gcc, with the musl target of
    `rust_triple`; a target without a prebuilt std is built from source with nightly `-Z build-std`. A package that cannot be built for an
@@ -84,7 +84,7 @@ Lists the packages compiled per architecture, with their real package names (`ha
 Maps an OpenWrt package architecture to its Rust musl target; `None` where Rust has none. The e500 cores (`powerpc_8540`, `powerpc_8548`) have no FPU and the SDK's GCC builds them soft-float (it has no `-mspe`), which no Rust target matches: `None`, so the Rust packages are reported missing there instead of shipping hard-float binaries that fault.
 
 ### `[@ANCHOR: wrt_repo:system_openssl]` `system_openssl`
-True for the 32-bit powerpc targets, which the `openssl-src` crate cannot build OpenSSL for; `ham-proxy` then links the SDK's OpenSSL (`OPENSSL_DIR`) instead of `--features vendored`.
+True for the 32-bit powerpc targets, which the `openssl-src` crate cannot build OpenSSL for; `ham-proxy`, `hams-node-linkstate` and `hams-hub-operator` then link the SDK's OpenSSL (`OPENSSL_DIR`) instead of `--features vendored`.
 
 ### `[@ANCHOR: wrt_repo:rust_ready]` `rust_ready`
 Installs the prebuilt standard library of a Rust target, or falls back to nightly `-Z build-std` for targets without one.
