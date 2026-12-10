@@ -704,7 +704,7 @@ mod admission {
                 prop_assert!(!admitted(&r, &m));
             }
             prop_assert!(!admitted(&r, &[p.hub.clone(), p.router.clone()]));
-            prop_assert!(!admitted(&r, &[p.router.clone()]));
+            prop_assert!(!admitted(&r, std::slice::from_ref(&p.router)));
             prop_assert!(!admitted(&r, &[p.router.clone(), p.router.clone()]));
             prop_assert!(!admitted(&r, &[p.hub.clone(), p.hub.clone()]));
             let mut longer = good.clone();
@@ -728,7 +728,7 @@ mod admission {
                 "K6BP", sa, vec![Neighbour { call: "KJ6NEW".into(), addr: ab }],
                 Router::new("K6BP", list, Null), Box::new(|_| Some(signer())), Box::new(|_| None), 0,
             ).unwrap();
-            d.require_admission(&[0], Box::new(|r, c| admitted(r, c)));
+            d.require_admission(&[0], Box::new(admitted));
             let mut buf = [0u8; 4096];
             while sb.recv_from(&mut buf).is_ok() {}
             for (chain, other_station) in frames {
