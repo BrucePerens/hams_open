@@ -25,8 +25,9 @@ use crate::error::{StationError, StationErrorKind};
 use crate::manager::RadioLink;
 use crate::model::DeviceId;
 use crate::record::KnownState;
-use crate::station::{KeyState, KeyedSource};
+use crate::station::{CatPower, KeyState, KeyedSource};
 use radioctl_core::capability::Capability;
+use radioctl_core::event::Source;
 use radioctl_core::op::Op;
 use radioctl_core::rig::{Freshness, RigHandle};
 use radioctl_core::serial::LinkStatus;
@@ -236,7 +237,63 @@ impl KeyedSource for LiveKey {
     }
 }
 
+// [@ANCHOR: radioctl_station_actorlink_cat_power]
+/// CAT power through the radio's own actor: the command is `Op::SetPowerState`, which needs no
+/// transmit gate and goes through the same queue as every other command. A radio whose rig lacks
+/// the `power-control` capability, or has no actor yet, cannot be switched this way.
+impl CatPower for ActorLinks {
+    // [@ANCHOR: radioctl_station_actorlink_can_set_power]
+    fn can_set_power(&self, device: &DeviceId) -> bool {
+        lock(&self.inner)
+            .slots
+            .get(device)
+            .is_some_and(|s| s.handle.capabilities().has(Capability::PowerControl))
+    }
+
+    // [@ANCHOR: radioctl_station_actorlink_set_power]
+    fn set_power(&self, device: &DeviceId, on: bool) -> BoxFuture<'_, Result<(), StationError>> {
+        let handle = lock(&self.inner)
+            .slots
+            .get(device)
+            .map(|s| s.handle.clone());
+        let name = device.0.clone();
+        Box::pin(async move {
+            let handle = handle.ok_or_else(|| {
+                StationError::new(StationErrorKind::Driver, format!("{name} has no rig"))
+            })?;
+            let limit = if on {
+                CAT_POWER_ON_LIMIT
+            } else {
+                CAT_POWER_OFF_LIMIT
+            };
+            handle
+                .execute_from(Op::SetPowerState(on), limit, Source::Api)
+                .await
+                .map(|_| ())
+                .map_err(|e| {
+                    StationError::new(
+                        StationErrorKind::Driver,
+                        format!(
+                            "{name}: CAT power {}: {}",
+                            if on { "on" } else { "off" },
+                            e.detail
+                        ),
+                    )
+                })
+        })
+    }
+}
+
+/// How long a CAT power-on may take: the wake sequence and the boot wait are part of the command.
+const CAT_POWER_ON_LIMIT: Duration = Duration::from_secs(30);
+/// How long a CAT power-off may take.
+const CAT_POWER_OFF_LIMIT: Duration = Duration::from_secs(5);
+
 impl RadioLink for ActorLinks {
+    fn cat_power(&self) -> Option<&dyn CatPower> {
+        Some(self)
+    }
+
     // [@ANCHOR: radioctl_station_actorlink_link_up]
     /// Up when the actor's link is up and its transport, if it has a status, is connected.
     fn link_up(&self, radio: &DeviceId) -> BoxFuture<'_, bool> {

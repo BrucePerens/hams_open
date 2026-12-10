@@ -102,6 +102,18 @@ pub trait Readiness: Send + Sync {
     fn is_ready(&self, device: &DeviceId) -> BoxFuture<'_, bool>;
 }
 
+// [@ANCHOR: radioctl_station_station_cat_power]
+/// Turning a radio on and off over CAT (its rig's `power-control`), for a radio that has no power
+/// channel. The station calls it only from [`Station::power_on_cat`] and
+/// [`Station::power_off_cat`], after the interlock for the action's class has passed.
+pub trait CatPower: Send + Sync {
+    /// Whether `device` has a rig that can be switched over CAT.
+    fn can_set_power(&self, device: &DeviceId) -> bool;
+    /// Switches the radio on or off over CAT. On returns once the wake sequence and the boot wait
+    /// are done; the radio may still need a moment before it answers.
+    fn set_power(&self, device: &DeviceId, on: bool) -> BoxFuture<'_, Result<(), StationError>>;
+}
+
 // [@ANCHOR: radioctl_station_station_all_off_report]
 /// The result of an all-off.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -508,6 +520,29 @@ impl Station {
     /// wait, and, when the device has a ready timeout and a [`Readiness`] source, waits for it to
     /// answer.
     pub async fn power_on(&self, id: &DeviceId) -> Result<(), StationError> {
+        self.power_on_inner(id, None).await
+    }
+
+    // [@ANCHOR: radioctl_station_station_power_on_cat]
+    /// [`Station::power_on`] for a radio with no power channel, switched over CAT by `cat`: the
+    /// same class (a radio is [`Action::PowerOnRadio`]), the same interlock call and the same
+    /// dependency checks, then the CAT command instead of a channel write. A device that has a
+    /// power channel or button is powered through it as usual.
+    pub async fn power_on_cat(
+        &self,
+        id: &DeviceId,
+        cat: &dyn CatPower,
+    ) -> Result<(), StationError> {
+        self.power_on_inner(id, Some(cat)).await
+    }
+
+    // [@ANCHOR: radioctl_station_station_power_on_inner]
+    /// The one power-on: `cat` is only used by a radio whose power source is `AlwaysOn`.
+    async fn power_on_inner(
+        &self,
+        id: &DeviceId,
+        cat: Option<&dyn CatPower>,
+    ) -> Result<(), StationError> {
         let d = self.device(id)?.clone();
         let action = self.classify_on(&d);
         // Powering on an RF-path device (an amplifier) is a relay write like a switch: it excludes
@@ -521,7 +556,12 @@ impl Station {
             .await?;
         self.check_power_on(&d)?;
         match &d.power {
-            PowerSource::AlwaysOn => return Ok(()),
+            PowerSource::AlwaysOn => {
+                match cat.filter(|c| d.kind == DeviceKind::Radio && c.can_set_power(id)) {
+                    Some(cat) => cat.set_power(id, true).await?,
+                    None => return Ok(()),
+                }
+            }
             PowerSource::Channel { channel } => {
                 self.board.set(channel, Value::On).await?;
             }
@@ -573,6 +613,28 @@ impl Station {
     /// password. Devices that depend on this one go first, the most dependent first, each after
     /// its own off delay. Returns the devices powered off, in order.
     pub async fn power_off(&self, id: &DeviceId) -> Result<Vec<DeviceId>, StationError> {
+        self.power_off_inner(id, None).await
+    }
+
+    // [@ANCHOR: radioctl_station_station_power_off_cat]
+    /// [`Station::power_off`] for a radio with no power channel, switched off over CAT by `cat`:
+    /// the same never-refused interlock call ([`Action::PowerOff`]) and the same dependents-first
+    /// order, then the CAT command instead of a channel write.
+    pub async fn power_off_cat(
+        &self,
+        id: &DeviceId,
+        cat: &dyn CatPower,
+    ) -> Result<Vec<DeviceId>, StationError> {
+        self.power_off_inner(id, Some(cat)).await
+    }
+
+    // [@ANCHOR: radioctl_station_station_power_off_inner]
+    /// The one power-off: `cat` is only used by a radio whose power source is `AlwaysOn`.
+    async fn power_off_inner(
+        &self,
+        id: &DeviceId,
+        cat: Option<&dyn CatPower>,
+    ) -> Result<Vec<DeviceId>, StationError> {
         let target = self.device(id)?.clone();
         self.guard_action(Action::PowerOff, &format!("power off {}", id.0))
             .await?;
@@ -590,8 +652,17 @@ impl Station {
             sleep(Duration::from_millis(d.off_delay_ms)).await;
             match &d.power {
                 PowerSource::AlwaysOn => {
-                    if d.id == target.id {
-                        return Err(refused(format!("{} has no power switch", d.id.0)));
+                    let over_cat =
+                        cat.filter(|c| d.kind == DeviceKind::Radio && c.can_set_power(&dev));
+                    match over_cat {
+                        Some(cat) => {
+                            cat.set_power(&dev, false).await?;
+                            done.push(dev);
+                        }
+                        None if d.id == target.id => {
+                            return Err(refused(format!("{} has no power switch", d.id.0)));
+                        }
+                        None => {}
                     }
                 }
                 PowerSource::Channel { channel } => {

@@ -104,3 +104,55 @@ FT-817 and FT-818 engine: `Op::SetPowerState` is five `FF` dummy bytes (not `00`
 ### `fn ps_command(&mut self, arg: &str) -> Option<String>` [@ANCHOR: radioctl:radioctl_virtual_ps_command]
 
 The virtual Kenwood or Yaesu `PS`: `PS;` answers the real state, `PS0;` powers a radio with the `power-control` capability off (dark, unkeyed), `PS1;` to a radio that is on does nothing. A radio that is off wakes only on `;` then `PS1;`, answering `PS1;` (the TS-890S `PS3;PS1;`).
+
+## `radioctld/service.rs`
+
+### `async fn set_power_stat(&self, state: i64) -> Result<Body, i32>` [@ANCHOR: radioctl:radioctld_service_set_power_stat]
+
+`\set_powerstat`: 0 turns the radio off, 1 or 3 on, over CAT. A rig without `power-control`, and Hamlib's standby (2), answer `ENAVAIL`; any other value `EINVAL`. Off needs no transmit gate; on gets the longer `POWER_ON_TIMEOUT`. On success the commanded state is kept for a rig that cannot read it. Does not touch the transmit gate.
+
+### `async fn get_power_stat(&self) -> Result<Body, i32>` [@ANCHOR: radioctl:radioctld_service_get_power_stat]
+
+`\get_powerstat`: 0 with the link down; a rig with `power-control` is asked (`PS;`, never from the cache) and a rig that does not answer is 0; a rig that cannot read it (CI-V) answers what was last commanded here, else 1; a rig without the capability answers 1 while the link is up.
+
+## `radioctl-station`
+
+### `trait CatPower` [@ANCHOR: radioctl:radioctl_station_station_cat_power]
+
+Switching a radio on and off over CAT, for a radio with no power channel: `can_set_power` and `set_power`. Called only from `Station::power_on_cat` and `power_off_cat`, after the interlock for the action's class passed.
+
+### `async fn power_on_cat(&self, id: &DeviceId, cat: &dyn CatPower) -> Result<(), StationError>` [@ANCHOR: radioctl:radioctl_station_station_power_on_cat]
+
+`Station::power_on` for a radio with no power channel: the same class, the same `guard_action` call and dependency checks, then the CAT command. Errors as `power_on`, plus the rig's error as a `Driver` error.
+
+### `async fn power_on_inner(&self, id: &DeviceId, cat: Option<&dyn CatPower>) -> Result<(), StationError>` [@ANCHOR: radioctl:radioctl_station_station_power_on_inner]
+
+The one power-on behind `power_on` and `power_on_cat`; `cat` is used only by a radio whose power source is `AlwaysOn`.
+
+### `async fn power_off_cat(&self, id: &DeviceId, cat: &dyn CatPower) -> Result<Vec<DeviceId>, StationError>` [@ANCHOR: radioctl:radioctl_station_station_power_off_cat]
+
+`Station::power_off` for a radio with no power channel: never refused for the keyed state, dependents first, then the CAT command. Returns the devices powered off.
+
+### `async fn power_off_inner(&self, id: &DeviceId, cat: Option<&dyn CatPower>) -> Result<Vec<DeviceId>, StationError>` [@ANCHOR: radioctl:radioctl_station_station_power_off_inner]
+
+The one power-off behind `power_off` and `power_off_cat`.
+
+### `impl CatPower for ActorLinks` [@ANCHOR: radioctl:radioctl_station_actorlink_cat_power]
+
+CAT power through the radio's own actor: `Op::SetPowerState`, which needs no transmit gate. A radio whose rig lacks `power-control`, or that has no actor yet, cannot be switched. The power-on limit is 30 seconds (wake sequence and boot wait), the power-off limit 5.
+
+### `fn cat(&self, radio: &DeviceId) -> Option<&dyn CatPower>` [@ANCHOR: radioctl:radioctl_station_manager_cat]
+
+The manager's CAT switch of a radio: the link's, when the radio's rig can be switched.
+
+### `fn set_cat_on(&self, radio: &DeviceId, on: bool)` [@ANCHOR: radioctl:radioctl_station_manager_set_cat_on]
+
+Records what a CAT command left the radio as; it is the lifecycle's power evidence for that radio.
+
+### `fn can_set_power(&self, device: &DeviceId) -> bool` [@ANCHOR: radioctl:radioctl_station_actorlink_can_set_power]
+
+Whether the radio has a running actor whose rig has the `power-control` capability. Read-only.
+
+### `fn set_power(&self, device: &DeviceId, on: bool) -> BoxFuture<'_, Result<(), StationError>>` [@ANCHOR: radioctl:radioctl_station_actorlink_set_power]
+
+Runs `Op::SetPowerState(on)` on the radio's actor: up to 30 seconds for on (wake and boot wait), 5 for off. Error (`Driver`): no actor, or the rig's own error with the radio's name. Needs no transmit gate and keys nothing.

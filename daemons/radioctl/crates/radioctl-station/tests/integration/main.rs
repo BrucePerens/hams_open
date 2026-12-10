@@ -8,6 +8,7 @@ mod testdir;
 
 mod actor_link;
 mod band_follow;
+mod cat_power;
 mod homeassistant;
 mod modbus_pty;
 mod rotator;

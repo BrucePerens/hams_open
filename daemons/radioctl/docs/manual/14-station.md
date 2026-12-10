@@ -129,6 +129,19 @@ safe = "off"
 shared_supply = true   # this outlet also feeds the amplifier: radio power-on waits for unkeyed
 ```
 
+**CAT power.** A radio with no power channel (`power = { source = "always_on" }`) whose rig has the
+`power-control` capability (chapter [7](07-protocol-engines.md)) has a power button too: off and on
+go through the rig actor as `Op::SetPowerState` (`Station::power_off_cat`, `Station::power_on_cat`),
+behind the same guard and the same classes as a channel-powered radio (`Action::PowerOff`,
+`Action::PowerOnRadio`: both pass every keyed state), the same dependency checks and the same
+dependents-first order. There is no shared supply to protect, so there is no stricter class. A CAT
+power-off also drops the radio's transmitter. The radio has no switch whose confirmed state can serve
+as evidence, so the manager keeps the state it last commanded as the evidence (an Off radio whose USB
+port is still up is not taken back to Ready by the link); the real state is read when the monitor
+sees the link, and a radio that cannot be switched over CAT (no capability) still has no button
+(`Refused`). The connection is the application's: a radio with no power channel is opened at start,
+and an off radio whose port is gone cannot be woken at all.
+
 The station never touches the transmit gate, which belongs to `radioctl-core`, is closed by default
 and is opened only by `open_transmit_gate(TransmitPermit)`: no keyed state and no power command
 opens it. `crates/radioctl-station/tests/station_rig.rs` pins the table against a real rig actor (a

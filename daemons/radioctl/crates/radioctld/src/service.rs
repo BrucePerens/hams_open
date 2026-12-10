@@ -31,7 +31,7 @@ use crate::names::{
     func_lookup, level_lookup, level_range, mode_to_hamlib, nominal_width, served_levels, vfo_name,
     FuncKind, FuncLookup, LevelInfo, LevelLookup, LevelSource, VfoSel,
 };
-use crate::reply::{error_code, Body, EINVAL, EIO, ENAVAIL, ERJCTED};
+use crate::reply::{error_code, Body, EINVAL, EIO, ENAVAIL, ERJCTED, ETIMEOUT};
 
 // [@ANCHOR: radioctl_d_service_service_config]
 /// Per-rig service settings.
@@ -91,7 +91,13 @@ pub struct RigService {
     owner: Mutex<PttOwner>,
     current: Mutex<Vfo>,
     counters: Counters,
+    /// The power state last commanded through `\set_powerstat`, for a rig that cannot read it.
+    power_commanded: Mutex<Option<bool>>,
 }
+
+/// How much longer than the request timeout a CAT power-on may take: the wake sequence and the
+/// radio's boot wait (a few seconds each) are part of the one command.
+pub const POWER_ON_TIMEOUT: Duration = Duration::from_secs(20);
 
 // [@ANCHOR: radioctld_service_fmt_float]
 /// A level value as text: six decimals with trailing zeros dropped (`0.5`, `1`, `0.117647`).
@@ -110,6 +116,7 @@ impl RigService {
             config,
             owner: Mutex::new(PttOwner::default()),
             current: Mutex::new(Vfo::A),
+            power_commanded: Mutex::new(None),
             counters: Counters::default(),
         }
     }
@@ -420,6 +427,59 @@ impl RigService {
     /// may still be keyed by PTT); `ENAVAIL` on a rig whose engine has no stop command.
     async fn stop_morse(&self) -> Result<Body, i32> {
         self.set(Op::StopCw).await
+    }
+
+    // [@ANCHOR: radioctld_service_set_power_stat]
+    /// `\set_powerstat`: 0 turns the radio off and 1 (or 3, Hamlib's operate) on, over CAT. A rig
+    /// without the `power-control` capability, and Hamlib's standby (2), answer `ENAVAIL`; any other
+    /// value `EINVAL`. Off needs no transmit gate (it ends any transmission); on is a timed
+    /// sequence (wake bytes, then the boot wait) and gets the longer [`POWER_ON_TIMEOUT`].
+    async fn set_power_stat(&self, state: i64) -> Result<Body, i32> {
+        let on = match state {
+            0 => false,
+            1 | 3 => true,
+            2 => return Err(ENAVAIL),
+            _ => return Err(EINVAL),
+        };
+        if !self.description.capabilities.has(Capability::PowerControl) {
+            return Err(ENAVAIL);
+        }
+        let timeout = if on {
+            self.config.request_timeout + POWER_ON_TIMEOUT
+        } else {
+            self.config.request_timeout
+        };
+        self.rig
+            .execute_from(Op::SetPowerState(on), timeout, Source::Api)
+            .await
+            .map_err(|e| error_code(&e))?;
+        *locked(&self.power_commanded) = Some(on);
+        Ok(Body::Done)
+    }
+
+    // [@ANCHOR: radioctld_service_get_power_stat]
+    /// `\get_powerstat`: the power state where the rig can tell. A rig with `power-control` that
+    /// can read it (Kenwood and Yaesu `PS;`) is asked, and one that does not answer is off (0); a
+    /// rig that cannot read it (CI-V) reports what was last commanded here, else that the link is
+    /// up; a rig without the capability reports the link (1 while it is up).
+    async fn get_power_stat(&self) -> Result<Body, i32> {
+        let field = |v: u8| Ok(Body::Fields(vec![("Power Status", v.to_string())]));
+        if !self.rig.link_up() {
+            return field(0);
+        }
+        if !self.description.capabilities.has(Capability::PowerControl) {
+            return field(1);
+        }
+        // Always asked, never from the cache: a power command changes the answer at once.
+        match self.exec(Op::GetPowerState).await {
+            Ok(Some(Observation::PowerState(on))) => field(u8::from(on)),
+            Ok(_) => Err(EIO),
+            Err(code) if code == ETIMEOUT => field(0),
+            Err(code) if code == ENAVAIL => {
+                field(u8::from(locked(&self.power_commanded).unwrap_or(true)))
+            }
+            Err(code) => Err(code),
+        }
     }
 
     // [@ANCHOR: radioctld_service_split_vfo]
@@ -847,10 +907,7 @@ impl RigService {
                 "ChkVFO",
                 u8::from(self.config.vfo_mode).to_string(),
             )])),
-            Command::GetPowerStat => Ok(Body::Fields(vec![(
-                "Power Status",
-                u8::from(self.rig.link_up()).to_string(),
-            )])),
+            Command::GetPowerStat => self.get_power_stat().await,
             Command::GetLockMode => Ok(Body::Fields(vec![("Locked", "0".to_string())])),
             Command::SetLockMode(false) => Ok(Body::Done),
             Command::SetLockMode(true) => Err(ENAVAIL),
@@ -866,7 +923,8 @@ impl RigService {
             }
             Command::SendMorse(text) => self.send_morse(client, text).await,
             Command::StopMorse => self.stop_morse().await,
-            Command::SetPowerStat(_) | Command::SendCmd(_) => Err(ENAVAIL),
+            Command::SetPowerStat(state) => self.set_power_stat(*state).await,
+            Command::SendCmd(_) => Err(ENAVAIL),
             Command::Quit => Ok(Body::Close),
         }
     }
