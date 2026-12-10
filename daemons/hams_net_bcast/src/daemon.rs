@@ -45,6 +45,8 @@ pub struct Daemon<I: Installer> {
     last_tick: u64,
     /// Neighbours that must present a certificate before they count, and the rule that admits them.
     gated: Vec<bool>,
+    /// Neighbours whose admission is required again each time they come back from down.
+    required: Vec<bool>,
     admit: Option<Admit<I>>,
     /// The chain this router presents to its neighbours (its router certificate, then its hub certificate), if it has one.
     presented: Option<Vec<Vec<u8>>>,
@@ -75,6 +77,7 @@ impl<I: Installer> Daemon<I> {
             keys,
             last_tick: now,
             gated: vec![false; n],
+            required: vec![false; n],
             admit: None,
             presented: None,
         };
@@ -86,15 +89,17 @@ impl<I: Installer> Daemon<I> {
 
     // [@ANCHOR: hams_net_daemon_require_admission]
     /// From now on the neighbours `peers` (by position) count only after a [`Wire::Cert`] frame that `admit` accepts (HAM-0026 section 4);
-    /// until then they are down and their other frames are ignored.
+    /// until then they are down (no route runs over them) and their other frames are ignored; one that goes silent must present again.
     pub fn require_admission(&mut self, peers: &[usize], admit: Admit<I>) {
         for &p in peers {
             if p < self.gated.len() {
                 self.gated[p] = true;
+                self.required[p] = true;
                 if self.up[p] {
                     self.up[p] = false;
                     self.router.remove_peer(p as Peer);
                 }
+                self.router.set_neighbour_down(&self.nbrs[p].call, true);
             }
         }
         self.admit = Some(admit);
@@ -196,6 +201,8 @@ impl<I: Installer> Daemon<I> {
                     self.up[p] = false;
                     self.router.remove_peer(p as Peer);
                     self.router.set_neighbour_down(&self.nbrs[p].call, true);
+                    // a neighbour that comes back is judged again: its certificate may have been revoked meanwhile
+                    self.gated[p] = self.required[p];
                 }
             }
             let outs = self.router.tick(&*self.keys, now);

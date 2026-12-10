@@ -636,3 +636,75 @@ fn a_neighbour_cannot_present_another_operators_certificate() {
         own
     ));
 }
+
+// Tests [@ANCHOR: hams_net_daemon_require_admission]
+// Tests [@ANCHOR: hams_net_daemon_step]
+#[test]
+fn a_neighbour_that_went_silent_is_judged_again_when_it_comes_back() {
+    use hams_net_bcast::channel_id;
+    use hams_net_bcast::daemon::*;
+    use hams_net_bcast::flood::{encode_frame, Wire};
+    let w = world("readmit");
+    let (sr, sp) = (
+        std::net::UdpSocket::bind("127.0.0.1:0").unwrap(),
+        std::net::UdpSocket::bind("127.0.0.1:0").unwrap(),
+    );
+    let (ar, ap) = (sr.local_addr().unwrap(), sp.local_addr().unwrap());
+    let router = hams_net_bcast::router::Router::new("N0CALL", w.list.clone(), NoRoutes);
+    let mut d = Daemon::new(
+        "N0CALL",
+        sr,
+        vec![Neighbour {
+            call: "KJ6NEW".into(),
+            addr: ap,
+        }],
+        router,
+        Box::new(any_signer),
+        Box::new(|_, _| None),
+        0,
+    )
+    .unwrap();
+    let t = now();
+    let grants = format!("hamlink-grants 1\ngrant KJ6NEW {} 1\n", w.member);
+    d.router().handle(
+        hams_net_bcast::flood::LOCAL,
+        Wire::Push(channel_msg("K6BP", "hamlink-grants", grants.as_bytes())),
+        &any_signer,
+        &|_, _| None,
+        t,
+    );
+    let root = std::fs::read(w.d.join("root.pem")).unwrap();
+    let store = std::rc::Rc::new(CertStore::new(&root, b"", b"", &[]).unwrap());
+    let s = store.clone();
+    d.require_admission(
+        &[0],
+        Box::new(move |r, c| r.admit_hub_issued(&s, c, "K6BP", None).is_ok()),
+    );
+    let send = |w: Wire| {
+        sp.send_to(&encode_frame("KJ6NEW", &w), ar).unwrap();
+        std::thread::sleep(std::time::Duration::from_millis(100));
+    };
+    let cert = Wire::Cert {
+        chain: vec![der(&w.d, "r"), der(&w.d, "hub")],
+    };
+    let push = |name: &str| Wire::Push(channel_msg("K6BP", name, b"x"));
+    let held = |d: &mut Daemon<NoRoutes>, name: &str| {
+        d.router().node().file(&channel_id("K6BP", name)).is_some()
+    };
+    send(cert);
+    d.step(1).unwrap();
+    send(push("hamlink-route"));
+    d.step(2).unwrap();
+    assert!(
+        held(&mut d, "hamlink-route"),
+        "an admitted neighbour is heard"
+    );
+    // silent until the router takes it down, then a plain frame, with no certificate: not admitted again
+    d.step(1 + HELLO_SECS * 4).unwrap();
+    send(push("hamlink-hub-revoked"));
+    d.step(2 + HELLO_SECS * 4).unwrap();
+    assert!(
+        !held(&mut d, "hamlink-hub-revoked"),
+        "a neighbour taken down is gated again until it presents its certificate"
+    );
+}
