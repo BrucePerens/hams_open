@@ -4,7 +4,7 @@ define Package/hams-node
   CATEGORY:=Network
   TITLE:=Hamlink gateway (Jool SIIT and WireGuard peers) for AREDN
   URL:=https://hams.com
-  DEPENDS:=+jool-tools-netfilter +kmod-jool-netfilter +wireguard-tools +kmod-wireguard +jsonfilter +uclient-fetch +usign
+  DEPENDS:=+coreutils-base64 +jool-tools-netfilter +kmod-jool-netfilter +wireguard-tools +kmod-wireguard +jsonfilter +uclient-fetch +usign
   PKGARCH:=all
 endef
 

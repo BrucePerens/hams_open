@@ -4,7 +4,7 @@ define Package/hams-node-status
   CATEGORY:=Network
   TITLE:=Hamlink remote switch-off and rogue-router warnings for hams-node
   URL:=https://hams.com
-  DEPENDS:=+hams-node-enroll +jsonfilter +socat +uclient-fetch +usign +wireguard-tools
+  DEPENDS:=+hams-node-enroll +jsonfilter +socat +coreutils-timeout +uclient-fetch +usign +wireguard-tools
   PKGARCH:=all
 endef
 

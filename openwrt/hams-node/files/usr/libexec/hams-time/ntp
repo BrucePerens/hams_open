@@ -14,7 +14,7 @@ for server in $(uci -q get "hams_node_time.main.$key" 2>/dev/null); do
 	[ "$host" = "$server" ] && port=123
 	case $host$port in '' | *[!A-Za-z0-9.:_-]*) continue ;; esac
 	case $port in '' | *[!0-9]*) continue ;; esac
-	{ printf '\043'; head -c 47 /dev/zero; } | timeout 4 nc -u -w 1 "$host" "$port" 2> /dev/null | head -c 48 > "$tmp/reply"
+	{ printf '\043'; head -c 47 /dev/zero; } | timeout 4 socat -T1 - "UDP:$host:$port" 2> /dev/null | head -c 48 > "$tmp/reply"
 	[ "$(wc -c < "$tmp/reply")" -eq 48 ] || continue
 	# shellcheck disable=SC2046
 	set -- $(od -An -tu1 -v "$tmp/reply")
