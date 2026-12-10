@@ -4,7 +4,7 @@ define Package/hams-node-time
   CATEGORY:=Network
   TITLE:=Cross-checked clock sources for hams-node (NTP, ham-network NTP, GPS, WWV/WWVB, RTC)
   URL:=https://hams.com
-  DEPENDS:=+hams-node +uci
+  DEPENDS:=+hams-node +uci +socat +coreutils-od +coreutils-timeout
   PKGARCH:=all
 endef
 
