@@ -41,7 +41,7 @@ fn db(files: &[(&str, &str)], hubs: &[&str]) -> Lsdb {
     d
 }
 
-fn no_keys(_: &str) -> Option<MemberKey> {
+fn no_keys(_: &str, _: &[Vec<u8>]) -> Option<MemberKey> {
     None
 }
 
@@ -224,15 +224,17 @@ impl Member {
 /// The callsign the hams.com grant list names for the test /60, and the one the certificates below carry.
 const OWNER: &str = "KJ6OWN";
 
-fn keys_of(ms: Vec<(&'static str, VerifyingKey, u64)>) -> impl Fn(&str) -> Option<MemberKey> {
+fn keys_of(
+    ms: Vec<(&'static str, VerifyingKey, u64)>,
+) -> impl Fn(&str, &[Vec<u8>]) -> Option<MemberKey> {
     keys_of_call(ms, OWNER)
 }
 
 fn keys_of_call(
     ms: Vec<(&'static str, VerifyingKey, u64)>,
     call: &'static str,
-) -> impl Fn(&str) -> Option<MemberKey> {
-    move |fp| {
+) -> impl Fn(&str, &[Vec<u8>]) -> Option<MemberKey> {
+    move |fp, _| {
         ms.iter()
             .find(|(f, _, _)| fp.starts_with(f))
             .map(|(_, k, nb)| (*k, *nb, call.to_string()))
@@ -268,7 +270,7 @@ fn two_hubs_claiming_one_60_the_higher_signed_statement_wins_and_a_tie_or_no_sta
         d
     };
     let interest: BTreeSet<Prefix> = [m60].into();
-    let owner = |d: &Lsdb, k: &dyn Fn(&str) -> Option<MemberKey>| {
+    let owner = |d: &Lsdb, k: &KeyFn<'_>| {
         d.compute(A, &interest, k)
             .into_iter()
             .find(|r| r.prefix == m60)
@@ -323,7 +325,7 @@ fn a_statement_counts_only_when_its_certificate_is_the_grantees() {
         d
     };
     let interest: BTreeSet<Prefix> = [m60].into();
-    let owner = |d: &Lsdb, k: &dyn Fn(&str) -> Option<MemberKey>| {
+    let owner = |d: &Lsdb, k: &KeyFn<'_>| {
         d.compute(A, &interest, k)
             .into_iter()
             .find(|r| r.prefix == m60)
@@ -400,4 +402,42 @@ fn reconcile_adds_changes_removes_and_retries_a_failure() {
     assert!(reconcile(&mut inst, &w2, &mut fake).is_empty());
     assert_eq!(fake.table, [(p("2001:db8:300::/56"), B.to_string())].into());
     assert_eq!(inst.len(), 1);
+}
+
+// Tests [@ANCHOR: hams_net_lsdb_attachments]
+#[test]
+fn the_certificate_chain_on_an_attach_line_reaches_the_resolver() {
+    let m60 = p("2001:db8:ff00:10::/60");
+    let sk = SigningKey::from_slice(&[5; 32]).unwrap();
+    let me = Member {
+        sk: sk.clone(),
+        not_before: 100,
+    };
+    let (b, c) = (me.attach(&m60, B, 1), me.attach(&m60, C, 2));
+    let (b, c) = (
+        b.trim_end().to_string() + " 3082aa\n",
+        c.trim_end().to_string() + " 3082aa\n",
+    );
+    let mut d = Lsdb::default();
+    d.set_hub_list(hub_list(&[A, B, C]));
+    for (h, t) in [
+        (A, "link BBB1 rf 10\nlink CCC1 rf 10\n".to_string()),
+        (B, format!("link AAA1 rf 10\n{b}")),
+        (C, format!("link AAA1 rf 10\n{c}")),
+    ] {
+        d.set_file(h, t.as_bytes()).unwrap();
+    }
+    d.set_grants(grants(&["2001:db8:ff00:10::/60"], &[]));
+    // a resolver that knows the key only from the presented chain, like a node that saw no message from the member
+    let k = *sk.verifying_key();
+    let resolver = move |_: &str, chain: &[Vec<u8>]| {
+        (chain == [vec![0x30, 0x82, 0xaa]]).then(|| (k, 100, OWNER.to_string()))
+    };
+    let interest: BTreeSet<Prefix> = [m60].into();
+    let owner = d
+        .compute(A, &interest, &resolver)
+        .into_iter()
+        .find(|r| r.prefix == m60)
+        .map(|r| r.hub);
+    assert_eq!(owner.as_deref(), Some(C), "gen 2 beats gen 1");
 }

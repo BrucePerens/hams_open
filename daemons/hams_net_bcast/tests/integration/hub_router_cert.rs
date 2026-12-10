@@ -432,7 +432,7 @@ fn admits(w: &World, attached: &str, revoked: Option<&str>, chain: Vec<Vec<u8>>)
         }],
         router,
         Box::new(any_signer),
-        Box::new(|_| None),
+        Box::new(|_, _| None),
         0,
     )
     .unwrap();
@@ -447,7 +447,7 @@ fn admits(w: &World, attached: &str, revoked: Option<&str>, chain: Vec<Vec<u8>>)
             hams_net_bcast::flood::LOCAL,
             hams_net_bcast::flood::Wire::Push(m),
             &any_signer,
-            &|_| None,
+            &|_, _| None,
             t,
         );
     }
@@ -542,7 +542,7 @@ fn a_router_presents_its_chain_to_its_neighbours() {
         }],
         hams_net_bcast::router::Router::new("N0CALL", w.list.clone(), NoRoutes),
         Box::new(any_signer),
-        Box::new(|_| None),
+        Box::new(|_, _| None),
         0,
     )
     .unwrap();
