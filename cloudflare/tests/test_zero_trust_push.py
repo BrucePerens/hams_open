@@ -47,6 +47,13 @@ class TestZeroTrustPlan(BaseCase):
         self.assertEqual([(w[0], w[1]) for w in plan["writes"]], [("update", "b1"), ("create", None)])
         self.assertFalse(plan["problems"])
 
+    def test_update_reason_names_what_differs_when_the_decision_does_not(self):
+        # Tests [@ANCHOR: cloudflare:COMM_zero_trust_plan_make]
+        a = zero_trust_plan.desired_from_row("A", "allow", "i1")[0]
+        reason = zero_trust_plan.make([dict(a, id="a1", include=[{"login_method": {"id": "other"}}])], [a])["entries"][0]["reason"]
+        self.assertNotIn("was allow; now allow", reason)
+        self.assertIn("rules differ", reason)
+
     def test_duplicates_are_refused_and_hash_follows_the_account(self):
         # Tests [@ANCHOR: cloudflare:COMM_zero_trust_plan_make]
         a = zero_trust_plan.desired_from_row("A", "block", "")[0]

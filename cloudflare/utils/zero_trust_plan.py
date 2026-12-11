@@ -66,7 +66,9 @@ def make(remote, desired):
             entries.append({"action": UNCHANGED, "name": d["name"], "reason": f"{d['decision']}, {len(d['include'])} include rule(s)"})
         else:
             writes.append((UPDATE, old[0]["id"], d))
-            entries.append({"action": UPDATE, "name": d["name"], "reason": f"was {_view(old[0])['decision']}; now {d['decision']}"})
+            was = _view(old[0])["decision"]
+            what = f"was {was}; now {d['decision']}" if was != d["decision"] else f"{d['decision']} either way; the include, exclude or require rules differ"
+            entries.append({"action": UPDATE, "name": d["name"], "reason": what})
     body = [[(a, i, p) for a, i, p in writes], sorted((p.get("name"), p.get("id")) for p in remote)]
     return {"writes": writes, "entries": entries, "problems": problems,
             "hash": hashlib.sha256(json.dumps(body, sort_keys=True).encode("utf-8")).hexdigest()}
