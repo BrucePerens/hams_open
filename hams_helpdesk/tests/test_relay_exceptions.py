@@ -187,6 +187,13 @@ class TestRelayReportBuild(MemberCase):
         )
         self.assertEqual(frame, "hams_local_relay::radio::poll")
 
+    def test_the_blamed_frame_is_scrubbed_before_title_frame_and_key(self):
+        hostile = "hams_local_relay::x::k6bp@example.com password=hunter2 (a.rs:1)"
+        report = schema.build_report(good(frames=[hostile]), "relay-one")
+        for text in (report.name, report.frame, report.trace, "|".join(report.key_parts)):
+            self.assertNotIn("k6bp@example.com", text)
+            self.assertNotIn("hunter2", text)
+
     def test_the_fingerprint_inputs_are_the_same_across_builds_addresses_lines_and_messages(self):
         first = schema.build_report(good(), "relay-one")
         other_frames = [

@@ -212,7 +212,8 @@ def top_frame(frames):
     """``(function path, module)`` of the frame to blame. The first frame in the relay's own crate
     (``hams_local_relay::``), else the first that is not the runtime's (std, core, tokio, signal trampoline), else
     the first. ``module`` is the first path component after the crate name, or the first component of another path."""
-    normalized = [normalize_frame(frame) for frame in frames]
+    # Scrubbed like every other stored frame: the blamed frame becomes the ticket title, the frame field and the fingerprint.
+    normalized = [scrub.scrub_text(normalize_frame(frame), strict=False) for frame in frames]
     chosen = None
     for path in normalized:
         if _path_of(path).startswith(CRATE + "::") and not _path_of(path).startswith(CRATE + "::crash_report::"):
