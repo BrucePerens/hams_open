@@ -82,6 +82,16 @@ class TestTenantSitesUtils(HamsTransactionCase):
                      "/website/searchx", "/google123.html", "/googleabcdefghijklmnop.html\n", "/website/lang/fr\n"):
             self.assertFalse(utils.tenant_path_allowed(path), path)
 
+    def test_tenant_path_allow_list_background_shapes(self):
+        # Tests [@ANCHOR: tenant_sites:COMM_tenant_path_allowed]
+        # perens.com and postopen.org answered 404 for their section background shapes.
+        for path in ("/html_editor/shape/html_builder/Origins/01.svg", "/web_editor/shape/html_builder/Origins/01.svg"):
+            self.assertTrue(utils.tenant_path_allowed(path), path)
+            self.assertTrue(utils.tenant_module_allowed(path, "odoo.addons.html_editor.controllers.main"), path)
+        for path in ("/html_editor/shape/", "/html_editor/shape/x", "/html_editor/shape/a/b.svg\n", "/html_editor/attachment/add_data",
+                     "/html_editor/image_shape/k/m/f.svg", "/html_editor/generate_text"):
+            self.assertFalse(utils.tenant_path_allowed(path), path)
+
     # [@ANCHOR: tenant_sites:COMM_test_strip_lang_prefix]
     def test_strip_lang_prefix(self):
         # Tests [@ANCHOR: tenant_sites:COMM_strip_lang_prefix]

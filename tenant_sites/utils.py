@@ -30,7 +30,9 @@ TENANT_PATH_ALLOW = re.compile(
     r"|/website/search(?:/|\Z)"
     r"|/google[A-Za-z0-9]{16}\.html\Z"
     r"|/sitemap[^/]*\.xml\Z"
-    r"|/favicon\.ico\Z)"
+    r"|/favicon\.ico\Z"
+    # The background shapes (SVG) a website's sections use: /html_editor/shape/html_builder/Origins/01.svg (web_editor/ is the old name).
+    r"|/(?:html|web)_editor/shape/[A-Za-z0-9_]+/[A-Za-z0-9_./-]+\Z)"
 )
 # Controllers whose routes may answer on a tenant host (Python module prefixes of the endpoint).
 TENANT_MODULE_ALLOW = (
@@ -45,6 +47,7 @@ TENANT_MODULE_ALLOW = (
     # blog feed (postopen.org /feed answered 404 on every poll, about 300 a day, because neither the path nor this module was allowed).
     "odoo.addons.ham_init.controllers.site_feed",
     "odoo.addons.web.",
+    "odoo.addons.html_editor.",  # only the shape route passes TENANT_PATH_ALLOW; its other routes are refused by path
     "odoo.addons.http_routing.",
     "odoo.addons.edge_cache.",
 )
