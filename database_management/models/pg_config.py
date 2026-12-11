@@ -9,6 +9,7 @@ import secrets
 import ipaddress
 from odoo import models, fields, _
 from odoo.exceptions import UserError
+import psycopg2
 from psycopg2 import sql
 import odoo.tools.sql
 
@@ -170,18 +171,33 @@ class PgOptimizeWizard(models.TransientModel):
         reload_allowed = self._can_reload()
 
         if allowed:
-            with self.env.registry.cursor() as cr:
-                # ALTER SYSTEM cannot run inside a transaction block, and an Odoo cursor always opens one (as Odoo's own
-                # database service does for CREATE DATABASE, it takes the connection out of transaction mode first).
-                cr._cnx.autocommit = True
-                for param, val in allowed.items():
-                    # CRITICAL: AST-compliant parameterized execution for ALTER SYSTEM
-                    query = sql.SQL("ALTER SYSTEM SET {} = {}").format(
-                        sql.Identifier(param), sql.Literal(val)
+            written = []
+            try:
+                with self.env.registry.cursor() as alter_cr:
+                    # (Not named `cr`: Odoo's translation looks for a local named cr and would use this one.)
+                    # ALTER SYSTEM cannot run inside a transaction block, and an Odoo cursor always opens one (as Odoo's own
+                    # database service does for CREATE DATABASE, it takes the connection out of transaction mode first).
+                    alter_cr._cnx.autocommit = True
+                    for param, val in allowed.items():
+                        # CRITICAL: AST-compliant parameterized execution for ALTER SYSTEM
+                        query = sql.SQL("ALTER SYSTEM SET {} = {}").format(
+                            sql.Identifier(param), sql.Literal(val)
+                        )
+                        alter_cr.execute(query)
+                        written.append(param)
+                    if reload_allowed:
+                        alter_cr.execute("SELECT pg_reload_conf()")
+            except psycopg2.Error as error:
+                # The settings are applied one by one, so say which are already in postgresql.auto.conf.
+                failed = next((p for p in allowed if p not in written), None)
+                raise UserError(
+                    _(
+                        "PostgreSQL refused %(step)s: %(error)s. Already written to postgresql.auto.conf: %(written)s.",
+                        step=_("to set %s", failed) if failed else _("to reload its configuration"),
+                        error=(error.pgerror or str(error)).strip(),
+                        written=", ".join(written) or _("nothing"),
                     )
-                    cr.execute(query)
-                if reload_allowed:
-                    cr.execute("SELECT pg_reload_conf()")
+                ) from error
 
         manual = {param: val for param, val in settings.items() if param not in allowed}
         if manual or not reload_allowed:
