@@ -1,0 +1,8 @@
+#!/usr/bin/make -f
+%:
+	dh $@
+
+override_dh_auto_install:
+	install -D -m 0644 modules-load/panasonic-cf33.conf debian/panasonic-cf33-support/usr/lib/modules-load.d/panasonic-cf33.conf
+	install -D -m 0644 udev/90-panasonic-cf33-gnss.rules debian/panasonic-cf33-support/usr/lib/udev/rules.d/90-panasonic-cf33-gnss.rules
+	install -D -m 0644 tlp.d/20-panasonic-cf33.conf debian/panasonic-cf33-support/usr/share/panasonic-cf33-support/20-panasonic-cf33.conf

@@ -1,0 +1,15 @@
+panasonic-cf33 (1.0.0) unstable; urgency=medium
+
+  * Initial release: Panasonic Toughbook CF-33 2-in-1 support for Debian 13
+    (trixie) with GNOME, set up on a CF-33 (DMI product name "CF-33-1", Core
+    i7-7600U, Kaby Lake with HWP).  Tablet mode, the on-screen keyboard and the
+    display reset use the firmware tablet-mode switch ("Intel Virtual Switches")
+    through convertible-helper; power settings for the HWP CPU through
+    convertible-power; the panasonic_laptop module is ensured for the function
+    hotkeys; a stable /dev/gnss-ublox name for the u-blox GNSS receiver.
+    Brightness (intel_backlight), the eGalax touchscreen, the Wacom ISD-V4 pen,
+    the cameras, the Sierra EM7455 LTE modem (ModemManager) and the barcode
+    scanner work with stock drivers.  Auto-rotation, the on-screen keyboard and
+    the bezel buttons are not yet verified by hand on the hardware.
+
+ -- Bruce Perens <bruce@perens.com>  Thu, 10 Dec 2026 19:00:00 -0800

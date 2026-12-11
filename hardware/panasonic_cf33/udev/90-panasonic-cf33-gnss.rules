@@ -1,0 +1,9 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Panasonic Toughbook CF-33: a stable name for the built-in u-blox 8 GNSS receiver (1546:01a8),
+# which enumerates as a USB CDC-ACM serial port (/dev/ttyACM*).  Point gpsd at /dev/gnss-ublox.
+# Applied only on a CF-33.
+ACTION=="remove", GOTO="cf33_gnss_end"
+SUBSYSTEM!="tty", GOTO="cf33_gnss_end"
+ATTR{[dmi/id]product_name}!="CF-33*", GOTO="cf33_gnss_end"
+ENV{ID_VENDOR_ID}=="1546", ENV{ID_MODEL_ID}=="01a8", SYMLINK+="gnss-ublox"
+LABEL="cf33_gnss_end"

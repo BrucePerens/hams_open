@@ -1,0 +1,44 @@
+Source: panasonic-cf33
+Section: kernel
+Priority: optional
+Maintainer: Bruce Perens <bruce@perens.com>
+Build-Depends: debhelper-compat (= 13)
+Standards-Version: 4.7.2
+Rules-Requires-Root: no
+Homepage: https://github.com/BrucePerens/hams_open/tree/main/hardware/panasonic_cf33
+
+Package: panasonic-cf33-support
+Architecture: all
+Depends: convertible-helper (>= 1.4.0),
+         convertible-power (>= 1.0.0),
+         grub-large-console (>= 1.0.0),
+         modemmanager,
+         iio-sensor-proxy,
+         kmod,
+         udev,
+         ${misc:Depends}
+Recommends: gnome-shell (>= 48~), xserver-xorg-input-wacom, gpsd, thermald
+Description: Panasonic Toughbook CF-33 hardware support for Debian
+ Settings and helpers that make a Panasonic Toughbook CF-33 2-in-1 work on a
+ stock Debian GNOME desktop, used mostly as a tablet detached from its
+ keyboard:
+ .
+  * ensures the panasonic_laptop module is loaded (the volume and function
+    hotkeys; a leftover blacklist file for it is moved aside, never deleted);
+  * tablet mode through convertible-helper: the firmware's tablet-mode switch
+    (the kernel's "Intel Virtual Switches") makes GNOME raise its on-screen
+    keyboard when the machine is detached and resets the display to normal when
+    it is re-attached; GNOME and iio-sensor-proxy auto-rotate the built-in
+    panel while in tablet mode;
+  * power settings (convertible-power: performance on AC, battery saving on
+    battery) with this machine's HWP governors, and USB autosuspend turned off
+    for the touchscreen, pen, LTE modem, GNSS receiver, barcode scanner and NFC
+    reader;
+  * a stable /dev/gnss-ublox name for the built-in u-blox GNSS receiver (point
+    gpsd at it).  The Sierra EM7455 LTE modem is managed by ModemManager.
+ .
+ Display brightness (intel_backlight), the eGalax touchscreen, the Wacom pen,
+ the cameras and the barcode scanner work with stock Debian drivers and need no
+ settings here.
+ .
+ The TLP drop-in is applied only when the DMI product name begins with CF-33.
