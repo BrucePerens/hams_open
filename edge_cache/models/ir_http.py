@@ -108,7 +108,13 @@ class IrHttp(models.AbstractModel):
             # Same cookie rule as public pages: a response marked edge-cacheable never carries
             # a Set-Cookie (Odoo hands an anonymous asset fetch a fresh session_id cookie).
             cls._cloudflare_strip_redundant_cookies(response)
-            if response.status_code in (200, 304) and not response.headers.getlist("Set-Cookie"):
+            # /web/assets/debug/ (debug=assets) is one fixed URL whose content changes with every file edit,
+            # unlike the content-hashed bundle URLs: it must never be held for a year.
+            if (
+                response.status_code in (200, 304)
+                and not response.headers.getlist("Set-Cookie")
+                and not path.startswith("/web/assets/debug/")
+            ):
                 response.headers["Cloudflare-CDN-Cache-Control"] = "max-age=31536000"
                 response.headers["Cache-Tag"] = "odoo-static-assets"
             else:
