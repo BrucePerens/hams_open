@@ -282,6 +282,9 @@ class PgHaWizard(models.TransientModel):
             if parsed.version != 4:
                 # The templates write "<ip>:8008"; an IPv6 literal would need brackets.
                 raise UserError(_("The %s Node IP must be an IPv4 address.", label))
+        if ipaddress.ip_address(self.primary_ip) == ipaddress.ip_address(self.secondary_ip):
+            # Two nodes on one address would listen on the same ports and both claim to be the cluster.
+            raise UserError(_("The Primary and Secondary Node IP must be different addresses."))
         if not self.replication_pass or len(self.replication_pass) < 8:
             raise UserError(
                 _("Replication Password must be at least 8 characters long.")

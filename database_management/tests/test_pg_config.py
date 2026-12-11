@@ -253,6 +253,17 @@ class TestPgConfig(HamsTransactionCase):
         with self.assertRaisesRegex(UserError, msg_pass):
             wizard2.action_generate()
 
+    def test_02k_ha_wizard_refuses_one_address_for_both_nodes(self):
+        # Tests [@ANCHOR: COMM_pg_ha_wizard_validate_inputs]
+        # Two nodes on one address listen on the same ports; the generated pair could never form a cluster.
+        for primary, secondary in (("10.0.0.1", "10.0.0.1"), ("192.168.5.5", "192.168.5.5")):
+            wizard = self.env["pg.ha.wizard"].with_user(self.admin).create(
+                {"primary_ip": primary, "secondary_ip": secondary}
+            )
+            with self.assertRaisesRegex(UserError, "must be different addresses"):
+                wizard.action_generate()
+            self.assertEqual(wizard.state, "input")
+
     def test_02e_ha_wizard_yaml_keeps_a_number_like_password_a_string(self):
         # Tests [@ANCHOR: COMM_pg_ha_wizard]
         # A plain `password: 00123456` is read by YAML 1.1 (Patroni uses PyYAML) as the octal integer 42798, so Patroni
