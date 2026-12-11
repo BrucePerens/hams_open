@@ -419,6 +419,30 @@ call (the double start inside `start_claiming`, `PumpJob`'s field order) cannot 
 The models run in the round's `cargo test` step (`check_cargo_test.py`, with `--release`); the replay runs with the relay's
 own tests.
 
+### 6.9 The relay's radio actor today (step E)
+
+The proposed protocol of section 3 is now the relay's own structure for CAT rigs. What changed in the code, in the words of this
+chapter:
+
+- **One actor per radio.** `RadioctlRig` sends every key, unkey, retune, CW message and emergency off as a message to that radio's
+  actor thread. The old port lock is gone; the actor is the only writer of the radio's port.
+- **The epoch lives in the actor's handle.** The live carrier epoch that used to be a counter on `RadioctlRig` is one cell in the
+  actor's `Handle`. Only the actor thread writes it (when a key-on settles); the transmit-hold table and the watchdog only read it.
+- **Stop-CW is a message.** `StopCw` goes through the priority lane and ends a CW key-on that is arming or keyed. It never ends a PTT
+  carrier. The count of CW stops lives in the handle (raised by `StopCw`, by an emergency off, and by an unscoped unkey, not by the
+  scoped unkey that is a message's own end). A CW message reads the count before its first ask and in every wait and chunk, so a
+  stop that lands in between is seen. The process-wide abort counters of serial-line and WinKeyer CW were replaced by the same
+  per-radio count.
+- **No helper threads for the keyed-state rechecks.** The retune and protection rechecks run on the actor's tick while it is Keyed.
+- **The key owner is an argument.** The session that asked for a key-on travels in the message, not in a thread-local.
+- **Device worker.** The off epoch crosses the worker socket (section 3.2, "Two processes"): a key-on an off has overtaken is refused.
+- **A removed radio is put off first.** When a radio is removed from the configuration its PTT-off is sent before the relay forgets
+  that it was keyed.
+- **One writer, checked by a scan.** A source scan fails the build when any file other than the radio's actor and the SDR arbiter
+  writes the raw PTT or opens a transmit stream (the native TNC and the remote-rig client included).
+
+The race-forcing tests for each point use barriers and per-round repetition rather than sleeps, and run with fake radios only.
+
 ## 7. A checklist for an implementer
 
 1. One task owns each radio and each external switch. Nothing else writes to the radio's port.
