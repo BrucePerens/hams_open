@@ -135,8 +135,9 @@ class TestTicketGuards(HamsTransactionCase):
 class TestPreDispatchWithoutRoute(HamsTransactionCase):
     def test_pre_dispatch_with_no_matched_route_records_nothing(self):
         # Tests [@ANCHOR: hams_helpdesk:exc_ir_http_pre_dispatch]
-        mro = type(self.env["ir.http"]).__mro__  # stop at the class after ours: later modules read the real request
-        self.safe_patch_object(mro[mro.index(IrHttpExceptionReport) + 1], "_pre_dispatch")
+        mro = type(self.env["ir.http"]).__mro__  # cut the chain after ours: later modules read the real request
+        after_ours = next(c for c in mro[mro.index(IrHttpExceptionReport) + 1:] if "_pre_dispatch" in vars(c))
+        self.safe_patch_object(after_ours, "_pre_dispatch")
         environ = {}
         request = self.safe_patch("odoo.addons.hams_helpdesk.models.ir_http_exception.request")
         request.httprequest.environ = environ
