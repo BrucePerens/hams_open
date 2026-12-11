@@ -11,3 +11,4 @@ from . import test_explain_and_ha_refusals
 from . import test_migration_1_1
 from . import test_manifest
 from . import test_failure_branches
+from . import test_wizard_coverage
