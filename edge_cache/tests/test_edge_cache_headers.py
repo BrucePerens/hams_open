@@ -96,6 +96,25 @@ class TestEdgeCacheHeaders(HamsHttpCase):
             "Static assets MUST be cached at the edge for 1 year.",
         )
 
+    def test_01b_debug_asset_bundle_never_edge_cached(self):
+        """/web/assets/debug/... (debug=assets) is a fixed URL whose content changes on every edit; a
+        year at the edge would serve the old bundle to every later visitor."""
+
+        class DummyBase:
+            @classmethod
+            def _post_dispatch(cls, response):
+                return response
+
+        class DummyIrHttp(CloudflareIrHttp, DummyBase):
+            pass
+
+        mock_request = type("MockRequest", (object,), {})()
+        mock_request.httprequest = type("MockHttpRequest", (object,), {})()
+        mock_request.httprequest.path = "/web/assets/debug/web.assets_frontend.js"
+        self.safe_patch("odoo.addons.edge_cache.models.ir_http.request", new=mock_request)
+        res = DummyIrHttp._post_dispatch(Response())
+        self.assertEqual(res.headers.get("Cloudflare-CDN-Cache-Control"), "no-cache, no-store")
+
     def test_02_dynamic_route_no_store(self):
         # Tests [@ANCHOR: cf_nocache_routes]
         """Verify dynamic and API routes explicitly forbid edge caching."""
