@@ -6,8 +6,8 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Odoo Server 19.0-20261208\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-09 12:51+0000\n"
-"PO-Revision-Date: 2026-12-09 12:51+0000\n"
+"POT-Creation-Date: 2026-12-11 06:17+0000\n"
+"PO-Revision-Date: 2026-12-11 06:17+0000\n"
 "Last-Translator: \n"
 "Language-Team: \n"
 "MIME-Version: 1.0\n"
@@ -22,6 +22,15 @@ msgid ""
 "%s contains characters that would break the generated YAML configuration "
 "(control characters, trailing whitespace, ': ' or ' #' sequences, or certain"
 " leading special characters). Please choose a different password."
+msgstr ""
+
+#. module: database_management
+#: model:ir.model.fields,help:database_management.field_pg_ha_wizard__data_dir
+msgid ""
+"Absolute path of the data directory on the database nodes (Debian and Ubuntu"
+" packages use /var/lib/postgresql/<version>/main, the official Docker image "
+"/var/lib/postgresql/data, Red Hat /var/lib/pgsql/<version>/data). Patroni "
+"initialises and manages it."
 msgstr ""
 
 #. module: database_management
@@ -409,6 +418,13 @@ msgstr ""
 #. module: database_management
 #. odoo-python
 #: code:addons/database_management/models/pg_config.py:0
+msgid ""
+"Invalid data directory. Must be an absolute path without spaces or '..'."
+msgstr ""
+
+#. module: database_management
+#. odoo-python
+#: code:addons/database_management/models/pg_config.py:0
 msgid "Invalid replication user name. Must be alphanumeric."
 msgstr ""
 
@@ -552,6 +568,11 @@ msgid "PostgreSQL Configuration Parameter"
 msgstr ""
 
 #. module: database_management
+#: model:ir.model.fields,field_description:database_management.field_pg_ha_wizard__data_dir
+msgid "PostgreSQL Data Directory"
+msgstr ""
+
+#. module: database_management
 #: model:ir.model,name:database_management.model_pg_explain_wizard
 msgid "PostgreSQL Explain Wizard"
 msgstr ""
@@ -576,6 +597,14 @@ msgstr ""
 #. module: database_management
 #: model:ir.model,name:database_management.model_pg_optimize_wizard
 msgid "PostgreSQL Optimization Wizard"
+msgstr ""
+
+#. module: database_management
+#. odoo-python
+#: code:addons/database_management/models/pg_config.py:0
+msgid ""
+"PostgreSQL refused %(step)s: %(error)s. Already written to "
+"postgresql.auto.conf: %(written)s."
 msgstr ""
 
 #. module: database_management
@@ -831,6 +860,12 @@ msgstr ""
 #. module: database_management
 #. odoo-python
 #: code:addons/database_management/models/pg_config.py:0
+msgid "The Primary and Secondary Node IP must be different addresses."
+msgstr ""
+
+#. module: database_management
+#. odoo-python
+#: code:addons/database_management/models/pg_config.py:0
 msgid "The Superuser Password and the Replication Password must be different."
 msgstr ""
 
@@ -982,4 +1017,22 @@ msgstr ""
 #. module: database_management
 #: model:ir.model.fields,field_description:database_management.field_database_replication_stat__write_lag
 msgid "Write Lag"
+msgstr ""
+
+#. module: database_management
+#. odoo-python
+#: code:addons/database_management/models/pg_config.py:0
+msgid "nothing"
+msgstr ""
+
+#. module: database_management
+#. odoo-python
+#: code:addons/database_management/models/pg_config.py:0
+msgid "to reload its configuration"
+msgstr ""
+
+#. module: database_management
+#. odoo-python
+#: code:addons/database_management/models/pg_config.py:0
+msgid "to set %s"
 msgstr ""
