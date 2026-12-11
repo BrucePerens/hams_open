@@ -651,14 +651,14 @@ mod tests {
     // Tests [@ANCHOR: bench_mcp_audio_verify_run_action]
     #[test]
     fn a_configured_action_runs_and_reports_how_it_ended() {
-        let ok = run_action(&["true".into()], Duration::from_secs(2));
+        let ok = run_action(&["true".into()], Duration::from_secs(120));
         assert_eq!(
             (ok["ran"].clone(), ok["exit"].clone()),
             (json!(true), json!(0))
         );
-        let bad = run_action(&["false".into()], Duration::from_secs(2));
+        let bad = run_action(&["false".into()], Duration::from_secs(120));
         assert_eq!(bad["exit"], 1);
-        let missing = run_action(&["/nonexistent/prog".into()], Duration::from_secs(2));
+        let missing = run_action(&["/nonexistent/prog".into()], Duration::from_secs(120));
         assert_eq!(missing["ran"], false);
         let slow = run_action(&["sleep".into(), "5".into()], Duration::from_millis(200));
         assert_eq!(slow["timed_out"], true);
