@@ -300,6 +300,26 @@ class TestPgConfig(HamsTransactionCase):
                 wizard.action_generate()
             self.assertEqual(wizard.state, "input")
 
+    def test_02l_ha_wizard_data_dir_is_the_one_the_administrator_enters(self):
+        # Tests [@ANCHOR: COMM_pg_ha_wizard]
+        # A Debian or Red Hat node does not keep its data in /var/lib/postgresql/data.
+        default = self._ha_wizard_texts()
+        self.assertEqual(default.data_dir, "/var/lib/postgresql/data")
+        for path in ("/var/lib/postgresql/16/main", "/var/lib/pgsql/15/data", "/srv/pg-data"):
+            wizard = self._ha_wizard_texts(data_dir=path)
+            for text in (wizard.patroni_primary, wizard.patroni_secondary):
+                self.assertEqual(yaml.safe_load(text)["postgresql"]["data_dir"], path)
+
+    def test_02m_ha_wizard_refuses_a_data_dir_that_is_not_a_plain_absolute_path(self):
+        # Tests [@ANCHOR: COMM_pg_ha_wizard_validate_inputs]
+        for path in ("", "relative/dir", "/var/lib/pg data", "/var/../etc", "/var/lib/pg\nname: x", "/a#b", "/a: b"):
+            with self.subTest(path=path):
+                wizard = self.env["pg.ha.wizard"].with_user(self.admin).create(
+                    {"primary_ip": "10.0.0.1", "secondary_ip": "10.0.0.2", "data_dir": path}
+                )
+                with self.assertRaisesRegex(UserError, "Invalid data directory"):
+                    wizard.action_generate()
+
     def test_02e_ha_wizard_yaml_keeps_a_number_like_password_a_string(self):
         # Tests [@ANCHOR: COMM_pg_ha_wizard]
         # A plain `password: 00123456` is read by YAML 1.1 (Patroni uses PyYAML) as the octal integer 42798, so Patroni
