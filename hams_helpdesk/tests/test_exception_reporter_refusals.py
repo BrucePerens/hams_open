@@ -14,6 +14,7 @@ from odoo.tests.common import tagged
 
 from odoo.addons.hams_helpdesk.models import exception_fingerprint as reporter
 from odoo.addons.hams_helpdesk.models import exception_scrub as scrub
+from odoo.addons.hams_helpdesk.models.ir_http_exception import ROUTE_RULE_KEY, IrHttpExceptionReport
 from odoo.addons.hams_helpdesk.models.helpdesk_ticket import _CSAM_TICKET_TYPE
 from odoo.addons.hams_helpdesk.tests.test_exception_tickets import ExceptionTicketCase, raise_attribute_error
 from odoo.addons.zero_sudo.tests.common import HamsTransactionCase
@@ -128,3 +129,17 @@ class TestTicketGuards(HamsTransactionCase):
         with self.assertRaises(AccessError):
             csam.with_user(self.manager).action_ncmec_mark_report_filed_manually()
         self.assertEqual(csam.ncmec_report_state, "not_reported")
+
+
+@tagged("post_install", "-at_install", "standard")
+class TestPreDispatchWithoutRoute(HamsTransactionCase):
+    def test_pre_dispatch_with_no_matched_route_records_nothing(self):
+        # Tests [@ANCHOR: hams_helpdesk:exc_ir_http_pre_dispatch]
+        mro = type(self.env["ir.http"]).__mro__  # cut the chain after ours: later modules read the real request
+        after_ours = next(c for c in mro[mro.index(IrHttpExceptionReport) + 1:] if "_pre_dispatch" in vars(c))
+        self.safe_patch_object(after_ours, "_pre_dispatch")
+        environ = {}
+        request = self.safe_patch("odoo.addons.hams_helpdesk.models.ir_http_exception.request")
+        request.httprequest.environ = environ
+        self.env["ir.http"]._pre_dispatch(None, {})
+        self.assertNotIn(ROUTE_RULE_KEY, environ)
