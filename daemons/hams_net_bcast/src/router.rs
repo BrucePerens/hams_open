@@ -34,8 +34,8 @@ pub struct Router<I: Installer> {
     hub_revoked: HashMap<String, Vec<u8>>,
     /// The hub list in force.
     list: HubList,
-    /// The `seq` of each channel as last loaded into the database, so a file is parsed once.
-    loaded: HashMap<ChannelId, u64>,
+    /// The `seq` and hash of each channel's file as last loaded into the database, so a file is parsed once (a rotated certificate restarts `seq`, so the hash must tell a new file of the same `seq`).
+    loaded: HashMap<ChannelId, (u64, [u8; 32])>,
     errors: Vec<String>,
 }
 
@@ -160,14 +160,15 @@ impl<I: Installer> Router<I> {
     }
 
     // [@ANCHOR: hams_net_router_changed]
-    /// True, and remembered, when the stored file of `channel` has a `seq` not loaded yet.
+    /// The stored file of `channel`, remembered as loaded, when its `seq` or content is not the one loaded last.
     fn changed(&mut self, channel: &ChannelId) -> Option<Vec<u8>> {
         let (seq, bytes) = self.node.file(channel)?;
-        if self.loaded.get(channel) == Some(&seq) {
+        let key = (seq, crate::sha256(bytes));
+        if self.loaded.get(channel) == Some(&key) {
             return None;
         }
         let bytes = bytes.to_vec();
-        self.loaded.insert(*channel, seq);
+        self.loaded.insert(*channel, key);
         Some(bytes)
     }
 
