@@ -154,6 +154,17 @@ class TestTenantSitesHttp(HamsHttpCase):
         self.safe_patch_object(WSGIRequestHandler, "make_environ", without_request_uri)
         self.assertEqual(self.get("/web/login", MAIN).status_code, 200)
 
+    def test_tenant_serves_the_background_shape_but_not_other_editor_routes(self):
+        # Tests [@ANCHOR: tenant_sites:COMM_tenant_path_allowed]
+        # perens.com and postopen.org answered 404 for /html_editor/shape/..., so the section backgrounds were missing.
+        path = "/html_editor/shape/html_builder/Origins/01.svg"
+        response = self.get(path, TENANT)
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.headers["Content-Type"], "image/svg+xml")
+        self.assertEqual(self.get(path, MAIN).status_code, 200)
+        self.assertEqual(self.get("/html_editor/shape/html_builder/Origins/none.svg", TENANT).status_code, 404)
+        self.assertEqual(self.get("/html_editor/generate_text", TENANT).status_code, 404)
+
     # Tests [@ANCHOR: tenant_sites_scoped_content_blog_post]
     def test_tenant_blog_shows_only_its_own_posts(self):
         response = self.get("/blog", TENANT)
