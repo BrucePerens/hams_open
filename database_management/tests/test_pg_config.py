@@ -2,6 +2,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 
 # -*- coding: utf-8 -*-
+import psycopg2.errors
 import yaml
 from odoo.tests.common import tagged
 from odoo.addons.zero_sudo.tests.common import HamsTransactionCase
@@ -147,6 +148,41 @@ class TestPgConfig(HamsTransactionCase):
         self.assertNotIn("SET work_mem", wizard.manual_sql)
         self.assertIn("shared_buffers", wizard.manual_sql)
         self.assertNotIn("pg_reload_conf", wizard.manual_sql)
+
+    def test_01g_optimization_wizard_names_the_setting_postgresql_refused(self):
+        # Tests [@ANCHOR: COMM_pg_optimize_wizard]
+        # The settings are applied one by one; a refusal part way used to surface as a raw database traceback that did
+        # not say what was already in postgresql.auto.conf.
+        self.safe_patch(
+            "odoo.addons.database_management.models.pg_config.PgOptimizeWizard._can_alter_system", return_value=True
+        )
+        self.safe_patch(
+            "odoo.addons.database_management.models.pg_config.PgOptimizeWizard._can_reload", return_value=True
+        )
+        mock_cr = MagicMock(spec=Cursor)
+        mock_cr._cnx = MagicMock(autocommit=False)
+        calls = []
+
+        def execute(query, *args):
+            calls.append(query)
+            if len(calls) == 3:
+                raise psycopg2.errors.InsufficientPrivilege("permission denied to set parameter")
+
+        mock_cr.execute.side_effect = execute
+
+        @contextmanager
+        def mock_cursor():
+            yield mock_cr
+
+        self.safe_patch_object(self.env.registry, "cursor", side_effect=mock_cursor)
+        wizard = self._optimize_wizard()
+        with self.assertRaises(UserError) as caught:
+            wizard.action_apply_optimizations()
+        message = str(caught.exception)
+        self.assertIn("permission denied to set parameter", message)
+        names = [c.as_string(self.env.cr._obj) for c in calls]
+        self.assertIn(names[2].split('"')[1], message, "names the setting that failed")
+        self.assertIn(names[0].split('"')[1], message, "names the settings already written")
 
     def test_01e_optimization_wizard_reads_hardware_of_a_local_server(self):
         # Tests [@ANCHOR: COMM_pg_optimize_wizard_default_max_connections]
