@@ -354,3 +354,50 @@ fn a_dead_neighbour_loses_its_routes_at_once_and_an_alternate_path_takes_over() 
     n.r[0].tick(&no_keys, 1003);
     assert_eq!(n.table(0)["2001:db8:300::/56"], "BBB1");
 }
+
+fn resolve_rotated(m: &Message) -> Option<Signer> {
+    let mut s = resolve(m)?;
+    if m.cert_fingerprint == [8; 32] {
+        s.serial = vec![2];
+        s.not_before = 5;
+    }
+    Some(s)
+}
+
+fn msg_cert(name_ns: &str, seq: u64, file: &[u8], fp: u8) -> Message {
+    let mut m = msg(name_ns, "hamlink-route", seq, None, file);
+    m.cert_fingerprint = [fp; 32];
+    m.issued_at = if fp == 8 { 6 } else { 1 };
+    let sig: Signature = key().sign(&signing_bytes(&m));
+    m.signature = sig.to_der().as_bytes().to_vec();
+    m
+}
+
+// Tests [@ANCHOR: hams_net_router_changed]
+// Tests [@ANCHOR: hams_net_bcast_seq_accept]
+#[test]
+fn a_rotated_hub_certificate_restarting_at_the_loaded_seq_still_reloads_the_file() {
+    let list = parse_hub_list(LIST.as_bytes()).unwrap();
+    let mut r = Router::new("AAA1", list, Fake::default());
+    r.add_peer(1);
+    let feed = |r: &mut Router<Fake>, m: Message| {
+        r.handle(1, Wire::Push(m), &resolve_rotated, &no_keys, 1000);
+    };
+    feed(&mut r, msg_cert("AAA1", 1, A_FILE, 9));
+    feed(&mut r, msg_cert("BBB1", 1, B_FILE, 9));
+    assert!(r
+        .installer()
+        .table
+        .keys()
+        .any(|p| p.to_string() == "2001:db8:200::/56"));
+    // B rotates its certificate (a later notBefore restarts seq at 1) and now lists no link to A.
+    let b2: &[u8] = b"hub BBB1 2001:db8:200::/56\n";
+    feed(&mut r, msg_cert("BBB1", 1, b2, 8));
+    assert!(
+        !r.installer()
+            .table
+            .keys()
+            .any(|p| p.to_string() == "2001:db8:200::/56"),
+        "the new file replaced the old, so the route is gone"
+    );
+}
