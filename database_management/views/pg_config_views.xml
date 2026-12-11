@@ -66,6 +66,7 @@
                             <field name="primary_ip"/>
                             <field name="secondary_ip"/>
                             <field name="etcd_hosts"/>
+                            <field name="data_dir"/>
                         </group>
                         <group>
                             <field name="replication_user"/>

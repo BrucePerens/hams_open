@@ -273,6 +273,14 @@ class PgHaWizard(models.TransientModel):
         default=lambda self: secrets.token_urlsafe(24),
         help="Must differ from the replication password: the replication role can only stream WAL, the superuser can do anything.",
     )
+    data_dir = fields.Char(
+        string="PostgreSQL Data Directory",
+        required=True,
+        default="/var/lib/postgresql/data",
+        help="Absolute path of the data directory on the database nodes (Debian and Ubuntu packages use "
+        "/var/lib/postgresql/<version>/main, the official Docker image /var/lib/postgresql/data, Red Hat "
+        "/var/lib/pgsql/<version>/data). Patroni initialises and manages it.",
+    )
     local_trust = fields.Boolean(
         string="Trust local socket logins",
         default=False,
@@ -343,6 +351,12 @@ class PgHaWizard(models.TransientModel):
         alnum_pattern = re.compile(r"^[a-zA-Z0-9_]+\Z")
         if not self.cluster_name or not alnum_pattern.match(self.cluster_name):
             raise UserError(_("Invalid cluster name. Must be alphanumeric."))
+        if (
+            not self.data_dir
+            or not re.match(r"^/[a-zA-Z0-9_.+/-]+\Z", self.data_dir)
+            or ".." in self.data_dir.split("/")
+        ):
+            raise UserError(_("Invalid data directory. Must be an absolute path without spaces or '..'."))
         if not self.superuser_user or not alnum_pattern.match(self.superuser_user):
             raise UserError(_("Invalid superuser name. Must be alphanumeric."))
         if not self.replication_user or not alnum_pattern.match(self.replication_user):
@@ -412,7 +426,7 @@ bootstrap:
 postgresql:
   listen: {self.primary_ip}:5432
   connect_address: {self.primary_ip}:5432
-  data_dir: /var/lib/postgresql/data
+  data_dir: {self.data_dir}
 {pg_hba}
   authentication:
     replication:
@@ -433,7 +447,7 @@ etcd:
 postgresql:
   listen: {self.secondary_ip}:5432
   connect_address: {self.secondary_ip}:5432
-  data_dir: /var/lib/postgresql/data
+  data_dir: {self.data_dir}
 {pg_hba}
   authentication:
     replication:
