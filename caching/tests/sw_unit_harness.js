@@ -216,6 +216,11 @@ const tests = {
         assert.deepStrictEqual((await run("https://hams.com/web_x/static/src/a.js", "cors")).puts, []);
         const other = await run("https://example.com/web_x/static/src/a.js", "cors");
         assert.deepStrictEqual([other.intercepted, other.fetched, other.puts], [false, 0, []]);
+        // A debug=assets bundle (/web/assets/debug/) keeps one URL while its content changes: never intercepted or cached.
+        for (const origin of ["https://hams.com", "https://static.hams.com"]) {
+            const debugBundle = await run(origin + "/web/assets/debug/web.assets_frontend.js", "basic");
+            assert.deepStrictEqual([debugBundle.intercepted, debugBundle.fetched, debugBundle.puts], [false, 0, []]);
+        }
         const lookalike = await run("https://static.hams.com.evil.example/web_x/static/src/a.js", "cors");
         assert.strictEqual(lookalike.intercepted, false);
     },
