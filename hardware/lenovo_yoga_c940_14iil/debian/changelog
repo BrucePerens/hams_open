@@ -1,8 +1,10 @@
 lenovo-yoga-c940-14iil (1.2.9) unstable; urgency=medium
 
-  * support: GNOME Shell extension yoga-lock-key-bypass answers Caps/Num/Scroll Lock key events for the IBus input
-    context at once, so a lost IBus reply cannot leave Wayland clients with Caps Lock inverted after a resume (the
-    2026-12-04 yoga1 bug).  Enabled by the dconf default; takes effect at the next login.
+  * support: GNOME Shell extension yoga-lock-key-bypass answers
+    Caps/Num/Scroll Lock key events for the IBus input context at once,
+    so a lost IBus reply cannot leave Wayland clients with Caps Lock
+    inverted after a resume (the 2026-12-04 yoga1 bug).  Enabled by the
+    dconf default; takes effect at the next login.
 
  -- Bruce Perens <bruce@perens.com>  Fri, 04 Dec 2026 17:00:00 +0000
 

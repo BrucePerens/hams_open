@@ -1,0 +1,5 @@
+# systemd-logind must re-read its configuration after this package adds or
+# removes a logind drop-in; signalling it directly with
+# `systemctl kill -s HUP systemd-logind` is the intended mechanism and not
+# service lifecycle management that deb-systemd-helper would own.
+lenovo-yoga-c940-14iil-support: maintainer-script-calls-systemctl

@@ -14,6 +14,7 @@ override_dh_auto_install:
 	install -D -m 0644 gnome-shell/yoga-lock-key-bypass@hams.com/extension.js $(P)/usr/share/gnome-shell/extensions/yoga-lock-key-bypass@hams.com/extension.js
 	install -D -m 0644 gnome-shell/yoga-lock-key-bypass@hams.com/bypass.js $(P)/usr/share/gnome-shell/extensions/yoga-lock-key-bypass@hams.com/bypass.js
 	install -D -m 0755 scripts/yoga-keyboard-state $(P)/usr/bin/yoga-keyboard-state
+	install -D -m 0644 man/yoga-keyboard-state.1 $(P)/usr/share/man/man1/yoga-keyboard-state.1
 	install -D -m 0755 scripts/camera-shutter-watch $(P)/usr/lib/lenovo-yoga-c940-14iil-support/camera-shutter-watch
 	install -D -m 0644 systemd/camera-shutter-watch.service $(P)/usr/lib/systemd/system/camera-shutter-watch.service
 	install -D -m 0644 logind.conf.d/50-lenovo-yoga-c940-14iil.conf $(P)/usr/share/lenovo-yoga-c940-14iil-support/logind-50-lenovo-yoga-c940-14iil.conf

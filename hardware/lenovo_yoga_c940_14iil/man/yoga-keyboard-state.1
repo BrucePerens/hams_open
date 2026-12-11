@@ -1,0 +1,44 @@
+.\" SPDX-License-Identifier: GPL-3.0-or-later
+.TH YOGA-KEYBOARD-STATE 1 "December 2026" "lenovo-yoga-c940-14iil-support" "User Commands"
+.SH NAME
+yoga-keyboard-state \- dump the keyboard modifier and LED state seen by each input layer
+.SH SYNOPSIS
+.B yoga-keyboard-state
+.SH DESCRIPTION
+Diagnostic for the "Caps Lock inverted after resume" bug on the Lenovo Yoga
+C940. It reads the keyboard modifier and LED state at each input layer and
+prints them side by side, flagging any layer whose Caps Lock state disagrees
+with the others. It changes nothing; run it while the bug is present.
+.PP
+The layers, bottom to top, are:
+.TP
+.B evdev
+Kernel keyboard devices: keys held (EVIOCGKEY) and LEDs (EVIOCGLED). Needs root
+and uses
+.B sudo -n
+when not run as root.
+.TP
+.B sysfs
+.I /sys/class/leds/*::capslock
+and
+.IR ::numlock ,
+which GNOME writes from its own seat state, so they reflect mutter's backend
+lock state.
+.TP
+.B Xwayland
+X client state via
+.BR "xset q" ;
+Xwayland builds its state from the Wayland modifier events.
+.TP
+.B Wayland
+What the Wayland compositor sends clients, read by a small GTK window that must
+hold keyboard focus (click it if it asks).
+.SH OUTPUT
+Caps Lock lines that disagree between layers are printed as
+.BR MISMATCH ;
+the bug shows as the LED on or off with Wayland/Xwayland in the opposite state.
+.SH NOTES
+Run as the desktop user, inside the graphical session. The command only reads
+state and never changes it.
+.SH SEE ALSO
+.BR xset (1)
