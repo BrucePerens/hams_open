@@ -1,0 +1,33 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-or-later
+set -e
+
+BLACKLIST=/etc/modprobe.d/panasonic-blacklist.conf
+
+is_cf33() {
+    grep -q '^CF-33' /sys/class/dmi/id/product_name 2>/dev/null
+}
+
+case "$1" in
+    configure)
+        if is_cf33; then
+            # A common workaround from older kernels blocks the driver that provides the
+            # function hotkeys; move it aside (never delete it).
+            if [ -f "$BLACKLIST" ] && [ "$(tr -d ' \t\r\n' < "$BLACKLIST")" = "blacklistpanasonic_laptop" ]; then
+                mv "$BLACKLIST" "$BLACKLIST.disabled-by-panasonic-cf33-support"
+                echo "panasonic-cf33-support: moved $BLACKLIST aside" >&2
+            fi
+            modprobe panasonic_laptop 2>/dev/null || true
+            if [ -d /run/systemd/system ]; then
+                udevadm control --reload 2>/dev/null || true
+                udevadm trigger --subsystem-match=tty --action=change 2>/dev/null || true
+            fi
+            install -D -m 0644 /usr/share/panasonic-cf33-support/20-panasonic-cf33.conf /etc/tlp.d/20-panasonic-cf33.conf
+            if [ -d /run/systemd/system ] && command -v tlp >/dev/null 2>&1; then
+                tlp start >/dev/null 2>&1 || true
+            fi
+        fi
+        ;;
+esac
+
+#DEBHELPER#

@@ -8,6 +8,7 @@ hardware and what is not. Install a device package only on the machine it is for
 |---|---|
 | `panasonic_cf19` | `panasonic-cf19-support`, `panasonic-hbtn-dkms` (Toughbook CF-19; the DKMS package also serves the Toughpad FZ-G1) |
 | `panasonic_fz_g1` | `panasonic-fz-g1-support` |
+| `panasonic_cf33` | `panasonic-cf33-support` (Toughbook CF-33 2-in-1; stock drivers cover most of it) |
 | `hp_spectre_x360_16` | `hp-spectre-x360-16-support` |
 | `hp_notebook_81ff` | `hp-notebook-81ff-support` |
 | `lenovo_thinkpad_t430` | `lenovo-thinkpad-t430-support` |
