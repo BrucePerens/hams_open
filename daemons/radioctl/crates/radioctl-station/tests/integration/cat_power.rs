@@ -270,6 +270,9 @@ async fn a_radio_switched_on_by_hand_after_a_cat_off_is_ready_again() {
     until("up", || w.mgr.state(&id) == Some(RadioState::Ready)).await;
     w.mgr.press(&id, Button::Off).await.expect("off");
     assert_eq!(w.mgr.state(&id), Some(RadioState::Off));
+    // The press returns when the off command is written, not when the virtual rig has read it: switching the rig on
+    // by hand before then let the late off command turn it off again (seen under load).
+    until("the rig went dark", || !w.control("ts590").state().powered).await;
     w.control("ts590")
         .front_panel(radioctl_protocols::virtual_rig::PanelChange::Power(true));
     until("the monitor sees it answering", || {

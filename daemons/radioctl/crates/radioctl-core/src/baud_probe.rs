@@ -33,7 +33,9 @@ pub const DEFAULT_RATES: [u32; 6] = [4800, 9600, 19200, 38400, 57600, 115200];
 
 /// How long the serial probe port waits for a closed link's supervisor to release the device
 /// before opening it again at the next rate (the port is held exclusively).
-const CLOSE_WAIT: Duration = Duration::from_secs(2);
+// The wait ends at once when the device is released, so the limit only matters when the supervisor thread is starved (a
+// heavily loaded host); too short, the next open found the port still locked.
+const CLOSE_WAIT: Duration = Duration::from_secs(10);
 
 /// A port the probe can open at a chosen rate. The in-memory fake of the tests and the serial
 /// port of [`SerialProbePort`] both implement it.
