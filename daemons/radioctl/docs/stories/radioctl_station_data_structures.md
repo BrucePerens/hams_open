@@ -48,8 +48,6 @@
 
 **Serialized form.** No serde derive; it is an in-memory type, and any byte layout is written by hand in the functions that use it.
 
-**Functions that touch it.** `run_sessions` (src/homeassistant.rs:710), `session` (src/homeassistant.rs:790).
-
 **See also:** test `no_status_means_the_transport_is_usable (src/actor_link.rs)`.
 
 ### `ActorLinks` [@ANCHOR: radioctl:radioctl_station_actor_link_actor_links]
@@ -146,7 +144,7 @@
 
 | Variant | Definition | Meaning |
 |---|---|---|
-| `Mediated` | `Mediated` | The command reaches the device through another system that can be down, slow or stale (Home Assistant). Never a PTT (push to talk) path, and an amplifier behind it needs an independent stop. |
+| `Mediated` | `Mediated` | The command reaches the device through another system that can be down, slow or stale. Never a PTT (push to talk) path, and an amplifier behind it needs an independent stop. |
 | `Recorded` | `Recorded` | The host talks to the device directly and the device acknowledged the write, but it cannot report its state (a relay board whose status read is not trusted): the state is the station's own record of acknowledged writes, never a confirmation. The driver sets a known safe state whenever the link opens, because nothing in the board stops it misbehaving. |
 | `HostSupervised` | `HostSupervised` | The host talks to the device directly and supervises it, but nothing in the device stops it if the host dies (a relay board, a Shelly without its auto-off timer). |
 | `HardwareDeadMan` | `HardwareDeadMan` | The device itself has a dead-man that acts when the host goes silent (the FX2 firmware). |
@@ -155,7 +153,7 @@
 
 **Serialized form.** No serde derive; it is an in-memory type, and any byte layout is written by hand in the functions that use it.
 
-**Functions that touch it.** `assurance` (src/channel.rs:49), `assurance` (src/channel.rs:457), `assurance` (src/homeassistant.rs:508), `assurance` (src/modbus.rs:600), `power_assurance` (src/station.rs:174).
+**Functions that touch it.** `assurance` (src/channel.rs:49), `assurance` (src/channel.rs:457), `assurance` (src/modbus.rs:600), `power_assurance` (src/station.rs:174).
 
 **See also:** test `an_unreadable_board_is_recorded_and_read_coils_is_never_sent (src/modbus.rs)`.
 
@@ -379,7 +377,7 @@
 
 **Serialized form.** No serde derive; it is an in-memory type, and any byte layout is written by hand in the functions that use it.
 
-**Functions that touch it.** `default` (src/channel.rs:408), `new` (src/channel.rs:416), `board` (src/channel.rs:905), `board` (src/station.rs:183), `board` (tests/integration/homeassistant.rs:403).
+**Functions that touch it.** `default` (src/channel.rs:408), `new` (src/channel.rs:416), `board` (src/channel.rs:905), `board` (src/station.rs:183).
 
 **See also:** test `an_input_is_debounced_and_fails_closed (src/channel.rs)`.
 
@@ -681,7 +679,7 @@
 
 ### `Secret` [@ANCHOR: radioctl:radioctl_station_homeassistant_secret]
 
-**Purpose and location.** A secret value. Its `Debug` hides it and it has no `Display`; the only way to the text is [`Secret::expose`], used where it must go on the wire. Defined in `daemons/radioctl/crates/radioctl-station/src/homeassistant.rs:69` as a pub `struct`. It derives no traits.
+**Purpose and location.** A secret value. Its `Debug` hides it and it has no `Display`; the only way to the text is [`Secret::expose`], used where it must go on the wire. Defined in `daemons/radioctl/crates/radioctl-station/src/secrets.rs:69` as a pub `struct`. It derives no traits.
 
 | Field | Type | Meaning |
 |---|---|---|
@@ -691,13 +689,13 @@
 
 **Serialized form.** No serde derive; it is an in-memory type, and any byte layout is written by hand in the functions that use it.
 
-**Functions that touch it.** `new` (src/homeassistant.rs:74), `secret` (src/homeassistant.rs:96), `secret` (src/homeassistant.rs:122), `secret` (src/homeassistant.rs:148).
+**Functions that touch it.** `new` (src/secrets.rs:74), `secret` (src/secrets.rs:96), `secret` (src/secrets.rs:122), `secret` (src/secrets.rs:148).
 
-**See also:** test `a_secret_never_shows_in_debug (src/homeassistant.rs)`.
+**See also:** test `a_secret_never_shows_in_debug (src/secrets.rs)`.
 
 ### `MemorySecrets` [@ANCHOR: radioctl:radioctl_station_homeassistant_memory_secrets]
 
-**Purpose and location.** Secrets held in memory (tests, or a front end that has unlocked a vault). Defined in `daemons/radioctl/crates/radioctl-station/src/homeassistant.rs:101` as a pub `struct`. It derives Default.
+**Purpose and location.** Secrets held in memory (tests, or a front end that has unlocked a vault). Defined in `daemons/radioctl/crates/radioctl-station/src/secrets.rs:101` as a pub `struct`. It derives Default.
 
 | Field | Type | Meaning |
 |---|---|---|
@@ -707,13 +705,13 @@
 
 **Serialized form.** No serde derive; it is an in-memory type, and any byte layout is written by hand in the functions that use it.
 
-**Functions that touch it.** `new` (src/homeassistant.rs:108), `secrets` (tests/integration/homeassistant.rs:325).
+**Functions that touch it.** `new` (src/secrets.rs:108).
 
-**See also:** test `a_wrong_token_never_syncs_and_is_never_logged (tests/integration/homeassistant.rs)`.
+**See also:** test `memory_and_file_secret_stores (tests/integration/secrets.rs)`.
 
 ### `FileSecrets` [@ANCHOR: radioctl:radioctl_station_homeassistant_file_secrets]
 
-**Purpose and location.** Secrets in files of a directory, one file per secret, readable by the owner only. Defined in `daemons/radioctl/crates/radioctl-station/src/homeassistant.rs:131` as a pub `struct`. It derives no traits.
+**Purpose and location.** Secrets in files of a directory, one file per secret, readable by the owner only. Defined in `daemons/radioctl/crates/radioctl-station/src/secrets.rs:131` as a pub `struct`. It derives no traits.
 
 | Field | Type | Meaning |
 |---|---|---|
@@ -723,144 +721,9 @@
 
 **Serialized form.** No serde derive; it is an in-memory type, and any byte layout is written by hand in the functions that use it.
 
-**Functions that touch it.** `new` (src/homeassistant.rs:138).
+**Functions that touch it.** `new` (src/secrets.rs:138).
 
-**See also:** test `start_refuses_what_it_should_before_touching_the_network (tests/integration/homeassistant.rs)`.
-
-### `AuditEntry` [@ANCHOR: radioctl:radioctl_station_homeassistant_audit_entry]
-
-**Purpose and location.** One line of the audit log. It never holds a secret. Defined in `daemons/radioctl/crates/radioctl-station/src/homeassistant.rs:194` as a pub `struct`. It derives Debug, Clone, PartialEq, Eq.
-
-| Field | Type | Meaning |
-|---|---|---|
-| `at_unix` | `u64` | Unix seconds. |
-| `action` | `String` | What was done: `service switch.turn_on`, `websocket connect`, `discover`. |
-| `entity` | `Option<String>` | The entity concerned, if any. |
-| `result` | `String` | `ok`, or `error: ` and why. |
-
-**Invariants, ownership and concurrency.** Plain data: no locks, atomics or handles inside, so it is copied or moved by value as its derives allow. No invariant beyond the field types is stated in the source (unknown whether callers must keep any relation between fields).
-
-**Serialized form.** No serde derive; it is an in-memory type, and any byte layout is written by hand in the functions that use it.
-
-**Functions that touch it.** `record` (src/homeassistant.rs:208), `entries` (src/homeassistant.rs:226), `record` (src/homeassistant.rs:234).
-
-**See also:** test `a_rejected_service_call_is_an_error_and_an_audit_entry (tests/integration/homeassistant.rs)`.
-
-### `MemoryAudit` [@ANCHOR: radioctl:radioctl_station_homeassistant_memory_audit]
-
-**Purpose and location.** An audit log held in memory. Defined in `daemons/radioctl/crates/radioctl-station/src/homeassistant.rs:213` as a pub `struct`. It derives Default.
-
-| Field | Type | Meaning |
-|---|---|---|
-| `entries` | `Mutex<Vec<AuditEntry>>` | The entries, behind a mutex. |
-
-**Invariants, ownership and concurrency.** Plain data: its fields hold Mutex (shared or owned resources), so it is not a pure value. No invariant beyond the field types is stated in the source (unknown whether callers must keep any relation between fields).
-
-**Serialized form.** No serde derive; it is an in-memory type, and any byte layout is written by hand in the functions that use it.
-
-**Functions that touch it.** `new` (src/homeassistant.rs:220), `driver` (tests/integration/homeassistant.rs:362).
-
-**See also:** test `discovery_switching_and_confirmation_by_event (tests/integration/homeassistant.rs)`.
-
-### `HaConfig` [@ANCHOR: radioctl:radioctl_station_homeassistant_ha_config]
-
-**Purpose and location.** How to reach Home Assistant and which entities are lines. Defined in `daemons/radioctl/crates/radioctl-station/src/homeassistant.rs:244` as a pub `struct`. It derives Debug, Clone, PartialEq, Eq.
-
-| Field | Type | Meaning |
-|---|---|---|
-| `address` | `String` | An IP literal in a private range, optionally with `:port` (default 8123). |
-| `token_name` | `String` | The name of the long-lived access token in the secret store. |
-| `entities` | `Vec<String>` | Line `n` is `entities[n]`, as `domain.object_id`. |
-| `request_timeout` | `Duration` | Longest wait for one HTTP exchange or one connection step. |
-| `confirm_wait` | `Duration` | Longest wait for the state event that confirms a command. |
-| `ping_every` | `Duration` | How often the session pings Home Assistant; a missed pong ends the session. |
-| `backoff` | `Backoff` | Waits between reconnect attempts of the session. |
-| `tls` | `Option<HaTls>` | TLS (Transport Layer Security) to a Home Assistant that serves only HTTPS: the owner's trust, never off. `None` is plain HTTP and WebSocket. |
-
-**Invariants, ownership and concurrency.** Plain data: no locks, atomics or handles inside, so it is copied or moved by value as its derives allow. No invariant beyond the field types is stated in the source (unknown whether callers must keep any relation between fields).
-
-**Serialized form.** No serde derive; it is an in-memory type, and any byte layout is written by hand in the functions that use it.
-
-**Functions that touch it.** `config` (tests/integration/homeassistant.rs:331).
-
-**See also:** test `start_refuses_what_it_should_before_touching_the_network (tests/integration/homeassistant.rs)`.
-
-### `Discovered` [@ANCHOR: radioctl:radioctl_station_homeassistant_discovered]
-
-**Purpose and location.** An entity Home Assistant offers, for the owner to choose from. Defined in `daemons/radioctl/crates/radioctl-station/src/homeassistant.rs:288` as a pub `struct`. It derives Debug, Clone, PartialEq, Eq.
-
-| Field | Type | Meaning |
-|---|---|---|
-| `entity_id` | `String` | `domain.object_id`. |
-| `state` | `String` | Its state now (`on`, `off`, `unavailable`, ...). |
-| `friendly_name` | `Option<String>` | The name Home Assistant shows, if it has one. |
-| `writable` | `bool` | Whether it can be switched (otherwise it can only be read). |
-| `mapped` | `bool` | Whether it is already a line of this driver. |
-
-**Invariants, ownership and concurrency.** Plain data: no locks, atomics or handles inside, so it is copied or moved by value as its derives allow. No invariant beyond the field types is stated in the source (unknown whether callers must keep any relation between fields).
-
-**Serialized form.** No serde derive; it is an in-memory type, and any byte layout is written by hand in the functions that use it.
-
-**Functions that touch it.** `discover` (src/homeassistant.rs:443).
-
-**See also:** test `discovery_switching_and_confirmation_by_event (tests/integration/homeassistant.rs)`.
-
-### `Cache` [@ANCHOR: radioctl:radioctl_station_homeassistant_cache]
-
-**Purpose and location.** What the driver knows of Home Assistant's entities. Defined in `daemons/radioctl/crates/radioctl-station/src/homeassistant.rs:302` as a private `struct`. It derives Default.
-
-| Field | Type | Meaning |
-|---|---|---|
-| `synced` | `bool` | Whether the first full state has arrived. |
-| `states` | `HashMap<String, (String, Option<String>)>` | Entity id to (state, friendly name), every entity in an allowed domain. |
-
-**Invariants, ownership and concurrency.** Plain data: no locks, atomics or handles inside, so it is copied or moved by value as its derives allow. No invariant beyond the field types is stated in the source (unknown whether callers must keep any relation between fields).
-
-**Serialized form.** No serde derive; it is an in-memory type, and any byte layout is written by hand in the functions that use it.
-
-**Functions that touch it.** none by signature (it is built or read inline).
-
-**See also:** test `discovery_switching_and_confirmation_by_event (tests/integration/homeassistant.rs)`.
-
-### `Inner` [@ANCHOR: radioctl:radioctl_station_homeassistant_inner]
-
-**Purpose and location.** The state shared by the Home Assistant driver and its session task. Defined in `daemons/radioctl/crates/radioctl-station/src/homeassistant.rs:308` as a private `struct`. It derives no traits.
-
-| Field | Type | Meaning |
-|---|---|---|
-| `addr` | `SocketAddr` | The Home Assistant address (a private IP literal). |
-| `connector` | `Option<TlsConnector>` | The TLS connector, `None` for plain connections on loopback. |
-| `token` | `Secret` | The access token, a `Secret`. |
-| `cfg` | `HaConfig` | The driver configuration (allowed domains and so on). |
-| `cache` | `Mutex<Cache>` | The entity cache, behind a mutex. |
-| `changed` | `Notify` | Notified when the cache changes, to wake waiters. |
-| `expect` | `Mutex<HashMap<String, bool>>` | The states the driver expects after a command, by entity, behind a mutex. |
-| `audit` | `Arc<dyn AuditLog>` | Where every service call is recorded. |
-
-**Invariants, ownership and concurrency.** Plain data: its fields hold Arc, Mutex (shared or owned resources), so it is not a pure value. No invariant beyond the field types is stated in the source (unknown whether callers must keep any relation between fields).
-
-**Serialized form.** No serde derive; it is an in-memory type, and any byte layout is written by hand in the functions that use it.
-
-**Functions that touch it.** `run_sessions` (src/homeassistant.rs:710), `session` (src/homeassistant.rs:790).
-
-**See also:** test `discovery_switching_and_confirmation_by_event (tests/integration/homeassistant.rs)`.
-
-### `HomeAssistant` [@ANCHOR: radioctl:radioctl_station_homeassistant_home_assistant]
-
-**Purpose and location.** The driver. Dropping it ends the session task. Defined in `daemons/radioctl/crates/radioctl-station/src/homeassistant.rs:320` as a pub `struct`. It derives no traits.
-
-| Field | Type | Meaning |
-|---|---|---|
-| `inner` | `Arc<Inner>` | The shared state. |
-| `task` | `JoinHandle<()>` | The session task, ended when the driver is dropped. |
-
-**Invariants, ownership and concurrency.** Plain data: its fields hold Arc, JoinHandle (shared or owned resources), so it is not a pure value. No invariant beyond the field types is stated in the source (unknown whether callers must keep any relation between fields).
-
-**Serialized form.** No serde derive; it is an in-memory type, and any byte layout is written by hand in the functions that use it.
-
-**Functions that touch it.** `driver` (tests/integration/homeassistant.rs:362), `board` (tests/integration/homeassistant.rs:403).
-
-**See also:** test `a_wrong_token_never_syncs_and_is_never_logged (tests/integration/homeassistant.rs)`.
+**See also:** test `memory_and_file_secret_stores (tests/integration/secrets.rs)`.
 
 ### `Family` [@ANCHOR: radioctl:radioctl_station_http_relay_family]
 
@@ -1442,7 +1305,7 @@
 | `settle_ms` | `u64` | Wait after power-on before the next step. |
 | `ready_timeout_ms` | `u64` | How long to wait for the device to answer (0: do not wait). |
 | `off_delay_ms` | `u64` | A wait before removing power in an orderly power-off (a tube amplifier cooling). |
-| `external_deadman` | `bool` | The owner states that this device has a stop path that does not depend on its power channel's driver: a hardware dead-man, or a plug-level auto-off timer. Required for an amplifier powered through a channel of the lowest assurance level (Home Assistant). |
+| `external_deadman` | `bool` | The owner states that this device has a stop path that does not depend on its power channel's driver: a hardware dead-man, or a plug-level auto-off timer. Required for an amplifier powered through a channel of the lowest assurance level. |
 
 **Invariants, ownership and concurrency.** Plain data: no locks, atomics or handles inside, so it is copied or moved by value as its derives allow. No invariant beyond the field types is stated in the source (unknown whether callers must keep any relation between fields).
 
@@ -2277,40 +2140,6 @@
 
 **See also:** test `the_shared_supply_protection_is_opt_in_and_makes_radio_power_on_an_rf_path_change (src/station.rs)`.
 
-### `HaTls` [@ANCHOR: radioctl:radioctl_station_tls_ha_tls]
-
-**Purpose and location.** How to trust a Home Assistant over TLS. Exactly one of the two fields is set. Defined in `daemons/radioctl/crates/radioctl-station/src/tls.rs:28` as a pub `struct`. It derives Debug, Clone, PartialEq, Eq.
-
-| Field | Type | Meaning |
-|---|---|---|
-| `ca_pem` | `Option<String>` | The PEM text of the owner's certificate authority. A server certificate itself works here only if it is a leaf (CA:FALSE); a self-signed certificate marked CA:TRUE is refused, so pin it with `pin_sha256` instead. |
-| `pin_sha256` | `Option<String>` | The SHA-256 fingerprint of the server certificate, 64 hex digits (colons and spaces are ignored). |
-
-**Invariants, ownership and concurrency.** Plain data: no locks, atomics or handles inside, so it is copied or moved by value as its derives allow. No invariant beyond the field types is stated in the source (unknown whether callers must keep any relation between fields).
-
-**Serialized form.** No serde derive; it is an in-memory type, and any byte layout is written by hand in the functions that use it.
-
-**Functions that touch it.** `connector` (src/tls.rs:126).
-
-**See also:** test `the_connector_needs_exactly_one_way_to_trust (src/tls.rs)`.
-
-### `PinVerifier` [@ANCHOR: radioctl:radioctl_station_tls_pin_verifier]
-
-**Purpose and location.** Accepts exactly the pinned certificate; the handshake signature is still checked against its key, so the peer must hold the private key. Defined in `daemons/radioctl/crates/radioctl-station/src/tls.rs:64` as a private `struct`. It derives Debug.
-
-| Field | Type | Meaning |
-|---|---|---|
-| `pin` | `[u8; 32]` | The SHA-256 of the one certificate to accept. |
-| `provider` | `Arc<rustls::crypto::CryptoProvider>` | The crypto provider used to check the handshake signature. |
-
-**Invariants, ownership and concurrency.** Plain data: its fields hold Arc (shared or owned resources), so it is not a pure value. No invariant beyond the field types is stated in the source (unknown whether callers must keep any relation between fields).
-
-**Serialized form.** No serde derive; it is an in-memory type, and any byte layout is written by hand in the functions that use it.
-
-**Functions that touch it.** none by signature (it is built or read inline).
-
-**See also:** test `only_the_pinned_certificate_is_accepted (src/tls.rs)`.
-
 ### `RotatorState` [@ANCHOR: radioctl:radioctl_station_virtual_rotator_rotator_state]
 
 **Purpose and location.** What the virtual rotator is doing. Defined in `daemons/radioctl/crates/radioctl-station/src/virtual_rotator.rs:23` as a pub `struct`. It derives Debug, Clone, Copy, PartialEq.
@@ -2372,73 +2201,3 @@
 **Functions that touch it.** none by signature (it is built or read inline).
 
 **See also:** test `hamlibs_rotctl_drives_the_virtual_easycomm_rotators (tests/integration/rotator_pty.rs)`.
-
-### `Opcode` [@ANCHOR: radioctl:radioctl_station_ws_opcode]
-
-**Purpose and location.** A WebSocket frame type. Defined in `daemons/radioctl/crates/radioctl-station/src/ws.rs:172` as a pub `enum`. It derives Debug, Clone, Copy, PartialEq, Eq.
-
-| Variant | Definition | Meaning |
-|---|---|---|
-| `Continuation` | `Continuation` | A continuation of a fragmented message. |
-| `Text` | `Text` | UTF-8 text. |
-| `Binary` | `Binary` | Binary data. |
-| `Close` | `Close` | Close. |
-| `Ping` | `Ping` | Ping. |
-| `Pong` | `Pong` | Pong. |
-
-**Invariants, ownership and concurrency.** Plain data: no locks, atomics or handles inside, so it is copied or moved by value as its derives allow. No invariant beyond the field types is stated in the source (unknown whether callers must keep any relation between fields).
-
-**Serialized form.** No serde derive; it is an in-memory type, and any byte layout is written by hand in the functions that use it.
-
-**Functions that touch it.** `from_code` (src/ws.rs:203), `encode_frame` (src/ws.rs:230).
-
-**See also:** test `frames_round_trip_masked_unmasked_fragmented_and_byte_at_a_time (src/ws.rs)`.
-
-### `Frame` [@ANCHOR: radioctl:radioctl_station_ws_frame]
-
-**Purpose and location.** One frame as read: final-fragment flag, type, unmasked payload. Defined in `daemons/radioctl/crates/radioctl-station/src/ws.rs:217` as a private `type`. It derives no traits.
-
-**Definition.** `type Frame = (bool, Opcode, Vec<u8>);` (a type alias, no fields of its own).
-
-**Invariants, ownership and concurrency.** Plain data: no locks, atomics or handles inside, so it is copied or moved by value as its derives allow. No invariant beyond the field types is stated in the source (unknown whether callers must keep any relation between fields).
-
-**Serialized form.** No serde derive; it is an in-memory type, and any byte layout is written by hand in the functions that use it.
-
-**Functions that touch it.** `frame` (src/ws.rs:322).
-
-**See also:** test `frames_round_trip_masked_unmasked_fragmented_and_byte_at_a_time (src/ws.rs)`.
-
-### `Message` [@ANCHOR: radioctl:radioctl_station_ws_message]
-
-**Purpose and location.** A whole message (fragments joined) or control frame. Defined in `daemons/radioctl/crates/radioctl-station/src/ws.rs:221` as a pub `struct`. It derives Debug, Clone, PartialEq, Eq.
-
-| Field | Type | Meaning |
-|---|---|---|
-| `opcode` | `Opcode` | Its type; never `Continuation`. |
-| `payload` | `Vec<u8>` | Its payload. |
-
-**Invariants, ownership and concurrency.** Plain data: no locks, atomics or handles inside, so it is copied or moved by value as its derives allow. No invariant beyond the field types is stated in the source (unknown whether callers must keep any relation between fields).
-
-**Serialized form.** No serde derive; it is an in-memory type, and any byte layout is written by hand in the functions that use it.
-
-**Functions that touch it.** `push` (src/ws.rs:275).
-
-**See also:** test `frames_round_trip_masked_unmasked_fragmented_and_byte_at_a_time (src/ws.rs)`.
-
-### `Decoder` [@ANCHOR: radioctl:radioctl_station_ws_decoder]
-
-**Purpose and location.** Reassembles frames from a byte stream. Defined in `daemons/radioctl/crates/radioctl-station/src/ws.rs:255` as a pub `struct`. It derives Debug.
-
-| Field | Type | Meaning |
-|---|---|---|
-| `buffer` | `Vec<u8>` | Bytes received but not yet a whole frame. |
-| `partial` | `Option<(Opcode, Vec<u8>)>` | A fragmented message in progress: its opcode and the bytes so far. |
-| `max_message` | `usize` | The largest message accepted, in bytes. |
-
-**Invariants, ownership and concurrency.** Plain data: no locks, atomics or handles inside, so it is copied or moved by value as its derives allow. No invariant beyond the field types is stated in the source (unknown whether callers must keep any relation between fields).
-
-**Serialized form.** No serde derive; it is an in-memory type, and any byte layout is written by hand in the functions that use it.
-
-**Functions that touch it.** `new` (src/ws.rs:264).
-
-**See also:** test `frames_round_trip_masked_unmasked_fragmented_and_byte_at_a_time (src/ws.rs)`.

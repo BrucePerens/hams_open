@@ -179,7 +179,7 @@ impl Station {
                         StationErrorKind::Config,
                         format!(
                             "amplifier {} is powered through a channel that goes through another \
-                             system (Home Assistant); declare external_deadman = true to say it \
+                             system; declare external_deadman = true to say it \
                              also has a hardware dead-man or plug-level auto-off",
                             d.id.0
                         ),
@@ -895,6 +895,7 @@ mod tests {
     // Tests [@ANCHOR: radioctl_station_station_all_off]
     // Tests [@ANCHOR: radioctl_station_board_recorded]
     // Tests [@ANCHOR: radioctl_station_board_assurance]
+    // Tests [@ANCHOR: radioctl_station_station_power_assurance]
     // Tests [@ANCHOR: radioctl_station_board_known]
     // Tests [@ANCHOR: radioctl_station_board_record_value]
     #[tokio::test(start_paused = true)]

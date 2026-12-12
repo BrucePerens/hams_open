@@ -42,7 +42,7 @@ A feature is called implemented only if this manual's author found it in the cod
 | [11. Testing](11-testing.md) | run the test suites, the Hamlib oracle, and follow the anchor convention |
 | [12. Provenance and licensing](12-provenance-and-licensing.md) | see where facts about radios came from and what is licensed how |
 | [13. Roadmap and open items](13-roadmap.md) | find what is planned and what is known to be missing |
-| [14. The station: power, switches, rotators, amplifiers](14-station.md) | use `radioctl-station`: the radio manager over real actors, Home Assistant, amplifier channels, rotators |
+| [14. The station: power, switches, rotators, amplifiers](14-station.md) | use `radioctl-station`: the radio manager over real actors, amplifier channels, rotators |
 | [15. Transmit power and meters](15-power.md) | read power in watts from a rig or an external wattmeter, calibrate a rig's meter, show a power |
 | [16. Verifying a description](16-verification.md) | run the self-test, understand the report and upload, use the bench runner, and see how a fact becomes `hardware-verified` |
 | [17. The transmit protocol: radio actors, switch leases and how they are proven](17-transmit-protocol.md) | see how a stop always beats a late start, how a switch is kept from moving under RF, and how the two formal models prove it |
