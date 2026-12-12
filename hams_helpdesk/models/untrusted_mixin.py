@@ -24,7 +24,6 @@ from odoo.addons.zero_sudo import public_rpc
 _logger = logging.getLogger(__name__)
 
 # field name -> (max characters, kind). The kind is "html" or "text".
-# Bot self-report safety tickets rely on these caps: # Verified by [@ANCHOR: test_ai_safety_bot_ticket_text_is_cleaned_and_capped]
 UNTRUSTED_FIELDS = {
     "name": (300, "text"),
     "description": (50000, "html"),
