@@ -108,6 +108,12 @@ pub(crate) fn pack_call(callsign: &str) -> Option<u32> {
     } else {
         return None; // not a standard-format callsign this function handles
     }
+    // Only the implicit pad may be a space at position 0, and position 1 is alphanumeric: a space
+    // there would carry into the neighbouring field (36 is not a base-36 digit) and pack to a
+    // different callsign's number.
+    if call6[1] == b' ' || (bytes.len() > 2 && bytes[2].is_ascii_digit() && call6[0] == b' ') {
+        return None;
+    }
 
     let codes: Vec<u32> = call6
         .iter()
@@ -640,6 +646,17 @@ mod tests {
         assert_eq!(pack_call("K6BP"), Some(259147538));
         assert_eq!(pack_grid4_power("EN50", 33), Some(3104097));
         assert_eq!(pack_grid4_power("CM87", 30), Some(3495390));
+    }
+
+    #[test]
+    // Tests [@ANCHOR: pack_call]
+    fn pack_call_rejects_spaces_that_would_collide_with_other_callsigns() {
+        // " K9ABC" would otherwise pack to the number of "K9ABC" and unpack as that.
+        assert_eq!(pack_call(" K9ABC"), None);
+        // A space in position 1 carries into position 0 (36 + 36*c0 == 36*(c0+1)).
+        assert_eq!(pack_call("A 9BC"), None);
+        assert_eq!(pack_call("K9ABC").map(unpack_call), Some(Some("K9ABC".to_string())));
+        assert_eq!(pack_call("K6BP").map(unpack_call), Some(Some("K6BP".to_string())));
     }
 
     #[test]
