@@ -13,7 +13,6 @@ fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
     m.lock().unwrap_or_else(|e| e.into_inner())
 }
 
-
 // [@ANCHOR: radioctl_station_homeassistant_secret]
 /// A secret value. Its `Debug` hides it and it has no `Display`; the only way to the text is
 /// [`Secret::expose`], used where it must go on the wire.
