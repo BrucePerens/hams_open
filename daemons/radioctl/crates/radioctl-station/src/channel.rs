@@ -28,8 +28,8 @@ pub type BoxFuture<'a, T> = Pin<Box<dyn Future<Output = T> + Send + 'a>>;
 /// Ordered from least to most.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Assurance {
-    /// The command reaches the device through another system that can be down, slow or stale
-    /// (Home Assistant). Never a PTT path, and an amplifier behind it needs an independent stop.
+    /// The command reaches the device through another system that can be down, slow or stale.
+    /// Never a PTT path, and an amplifier behind it needs an independent stop.
     Mediated,
     /// The host talks to the device directly and the device acknowledged the write, but it cannot
     /// report its state (a relay board whose status read is not trusted): the state is the
