@@ -85,7 +85,7 @@ class TestAiSafetyReporting(HamsTransactionCase):
                 }
             )
             self.env.flush_all()
-            row = ticket.sudo()
+            row = ticket.with_user(self.admin)
             self.assertNotIn("\u202e", row.name)
             self.assertNotIn("\u202e", row.description)
             self.assertLessEqual(len(row.name), 300)
