@@ -655,8 +655,14 @@ mod tests {
         assert_eq!(pack_call(" K9ABC"), None);
         // A space in position 1 carries into position 0 (36 + 36*c0 == 36*(c0+1)).
         assert_eq!(pack_call("A 9BC"), None);
-        assert_eq!(pack_call("K9ABC").map(unpack_call), Some(Some("K9ABC".to_string())));
-        assert_eq!(pack_call("K6BP").map(unpack_call), Some(Some("K6BP".to_string())));
+        assert_eq!(
+            pack_call("K9ABC").map(unpack_call),
+            Some(Some("K9ABC".to_string()))
+        );
+        assert_eq!(
+            pack_call("K6BP").map(unpack_call),
+            Some(Some("K6BP".to_string()))
+        );
     }
 
     #[test]
