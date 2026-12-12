@@ -15,8 +15,6 @@
 //! - [`channel`]: channel drivers, the virtual bank, the switchboard (commanded and confirmed
 //!   state, break-before-make selectors, momentary pulses, debounced inputs).
 //! - [`modbus`]: sans-IO Modbus framing and the coil relay driver (ASCII and RTU).
-//! - [`homeassistant`]: the Home Assistant driver (WebSocket state events, REST service calls).
-//! - [`ws`]: a small sans-IO WebSocket codec used by it.
 //! - [`http_relay`]: Shelly Gen2 and Tasmota channel drivers.
 //! - [`lifecycle`]: the radio lifecycle state machine (sans-IO).
 //! - [`manager`]: lifecycle per radio, power button, reconnect with backoff, start-up reconcile.
@@ -24,6 +22,7 @@
 //!   feed behind `radioctl_core::power::RfPowerReader`, and a virtual meter for tests.
 //! - [`rotator`]: rotator descriptions, the rotctld and GS-232 engines, the command handle.
 //! - [`virtual_rotator`]: a virtual rotator (both protocols) for tests, served on a socket.
+//! - [`secrets`]: a redacted secret value and the stores it is read from (memory, owner-only files).
 //! - [`record`]: the durable radio record (JSON, owner-only, atomic).
 //! - [`spawner`]: the ready-made `RigSpawner` from rig descriptions and endpoints.
 //! - [`station`]: the dependency graph, profiles, interlocks and the emergency all-off.
@@ -34,7 +33,6 @@ pub mod channel;
 pub mod error;
 pub mod fx2;
 pub mod gpio_map;
-pub mod homeassistant;
 pub mod http_relay;
 pub mod lifecycle;
 pub mod manager;
@@ -42,12 +40,11 @@ pub mod modbus;
 pub mod model;
 pub mod power_meter;
 pub mod record;
+pub mod secrets;
 pub mod rotator;
 pub mod spawner;
 pub mod station;
-pub mod tls;
 pub mod virtual_rotator;
-pub mod ws;
 
 #[cfg(test)]
 mod test_serial;

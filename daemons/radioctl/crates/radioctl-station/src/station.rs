@@ -179,7 +179,7 @@ impl Station {
                         StationErrorKind::Config,
                         format!(
                             "amplifier {} is powered through a channel that goes through another \
-                             system (Home Assistant); declare external_deadman = true to say it \
+                             system; declare external_deadman = true to say it \
                              also has a hardware dead-man or plug-level auto-off",
                             d.id.0
                         ),

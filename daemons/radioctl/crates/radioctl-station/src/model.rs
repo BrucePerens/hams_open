@@ -318,7 +318,7 @@ pub struct DeviceDef {
     pub off_delay_ms: u64,
     /// The owner states that this device has a stop path that does not depend on its power
     /// channel's driver: a hardware dead-man, or a plug-level auto-off timer. Required for an
-    /// amplifier powered through a channel of the lowest assurance level (Home Assistant).
+    /// amplifier powered through a channel of the lowest assurance level (a mediated driver).
     #[serde(default)]
     pub external_deadman: bool,
 }

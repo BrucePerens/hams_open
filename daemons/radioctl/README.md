@@ -57,7 +57,7 @@ daemons/radioctl/
   crates/radioctl-protocols/  sans-IO protocol engines (one per family), virtual rigs, conformance replay, hpsdr bridge
   crates/radioctl-splitter/   virtual IC-7300 CI-V / TS-2000 CAT endpoints (pty, TCP) in front of one rig actor
   crates/radioctld/           rigctld text-protocol server (library + binary `radioctld`) and the examples
-  crates/radioctl-station/    station control: switches, power, interlocks, radio manager, Home Assistant, rotators, amplifier/tuner channels (own README)
+  crates/radioctl-station/    station control: switches, power, interlocks, radio manager, rotators, amplifier/tuner channels (own README)
   crates/radioctl-capi/       C ABI sketch (cdylib, staticlib, cbindgen header include/radioctl.h; own README)
   rigs/                   rig description files (*.toml) and rigs/transcripts/
   docs/DESIGN.md          design note (ADR style)
@@ -580,7 +580,7 @@ Own README: [`crates/radioctl-station/README.md`](crates/radioctl-station/README
 - Radio manager with power button, reconnect backoff, event stream and start-up reconcile; lifecycle states Off, PoweringOn, Booting, Ready, Degraded, Unreachable.
 - `ActorLinks` respawns dead rig actors and runs the unkey pass; `min_off_ms` counts from an observed turn-off only.
 - `DescriptionSpawner` wires the radio manager to real transports and engines.
-- Drivers: Modbus coil relay (SainSmart 16ch), Shelly/Tasmota HTTP, Home Assistant (WebSocket state events, REST service calls) with assurance levels, secret store and audit interfaces.
+- Drivers: Modbus coil relay (SainSmart 16ch), Shelly/Tasmota HTTP, with assurance levels and a secret store.
 - Amplifier and tuner channels: operate/standby, tune pulse, fault input.
 - Rotators: `rotctld` and GS-232 engines, bounded command handle, virtual rotator.
 - Keyed-state interlock (decided by Bruce, 2026-10-31; emergency operations are never blocked):
