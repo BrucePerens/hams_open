@@ -6,6 +6,7 @@ use radioctl_station::secrets::{FileSecrets, MemorySecrets, Secret, SecretStore}
 
 const TOKEN: &str = "s3cret-value";
 
+// Tests [@ANCHOR: radioctl_station_ha_lock]
 // Tests [@ANCHOR: radioctl_station_ha_memsecrets_new]
 // Tests [@ANCHOR: radioctl_station_ha_memsecrets_set]
 // Tests [@ANCHOR: radioctl_station_ha_memsecrets_secret]

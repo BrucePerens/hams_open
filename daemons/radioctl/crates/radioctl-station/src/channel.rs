@@ -943,6 +943,12 @@ impl Switchboard {
 mod tests {
     use super::*;
 
+    // Tests [@ANCHOR: radioctl_station_driver_assurance]
+    #[test]
+    fn a_driver_is_host_supervised_unless_it_says_otherwise() {
+        assert_eq!(VirtualBank::new().assurance(), Assurance::HostSupervised);
+    }
+
     fn board(bank: &VirtualBank) -> Switchboard {
         let def = crate::model::StationDef::from_toml(crate::model::tests::SAMPLE).unwrap();
         let mut b = Switchboard::new();
