@@ -70,6 +70,27 @@ class TestAiSafetyReporting(HamsTransactionCase):
         self.env.flush_all()
         self.assertEqual(ai_ticket.ticket_type, "ai_safety_concern")
 
+    # [@ANCHOR: test_ai_safety_bot_ticket_text_is_cleaned_and_capped]
+    def test_bot_ticket_text_is_cleaned_and_capped(self):
+        """The bot self-report path creates the ticket directly as the service account. The ticket's own
+        untrusted-text mixin (hams_helpdesk) cleans bidi controls and caps name (300) and description (50000)
+        on create, so the bot path needs no filter of its own (explain-15 G8 was already closed there)."""
+        Ticket = self.env["hams_helpdesk.ticket"].with_user(self.svc_uid)
+        for ticket_type in ("ai_safety_concern", "csam_enticement_trafficking"):
+            ticket = Ticket.create(
+                {
+                    "name": "flag \u202eevil\u202c " + "n" * 5000,
+                    "description": "<p>said \u202eHIDDEN\u202c " + "x" * 5_000_000 + "</p>",
+                    "ticket_type": ticket_type,
+                }
+            )
+            self.env.flush_all()
+            row = ticket.with_user(self.admin)
+            self.assertNotIn("\u202e", row.name)
+            self.assertNotIn("\u202e", row.description)
+            self.assertLessEqual(len(row.name), 300)
+            self.assertLess(len(row.description), 60000)
+
     # [@ANCHOR: test_ai_safety_reporting_service_account_can_create_csam_ticket]
     def test_service_account_can_create_a_csam_ticket(self):
         """Real, verified-then-fixed finding (2026-09-24): a create-only account could not
