@@ -8,6 +8,9 @@ from odoo import fields, models
 class HelpdeskTicket(models.Model):
     _inherit = "hams_helpdesk.ticket"
 
+    # The bot path files these tickets directly; hams_helpdesk's untrusted-text mixin cleans and caps them on create.
+    # # Verified by [@ANCHOR: test_ai_safety_bot_ticket_text_is_cleaned_and_capped]
+
     # docs/proposals/CHILD_SAFETY_COMMUNICATIONS_CONSENT.md (hams_com), section G, Phase 7 item 1
     # ("bot self-reporting"): an LLM safety-classification pass over bot QSO transcripts
     # (daemons/hams_simulated_bots, hams_com) flags self_harm, sexual_content, or uncivil
