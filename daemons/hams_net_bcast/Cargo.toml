@@ -32,6 +32,10 @@ name = "hams_hub_issue"
 path = "src/bin/hams_hub_issue.rs"
 required-features = ["x509"]
 
+[[bin]]
+name = "hams_net_probe"
+path = "src/bin/hams_net_probe.rs"
+
 [lints.rust]
 unsafe_code = "forbid"
 missing_docs = "warn"

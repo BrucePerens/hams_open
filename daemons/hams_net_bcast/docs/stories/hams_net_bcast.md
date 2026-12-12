@@ -265,3 +265,13 @@ The zstd command line (`--patch-from`) and the Rust `zstd` crate are tested agai
 - [@ANCHOR: hams_net_local_publish_serve] Every connection waiting on the loopback listener is answered, each with two seconds to send its request.
 - A neighbour that must present a hub-issued certificate is judged again at every Cert frame: a certificate revoked after admission takes the neighbour down (the HAM-0026 offline QEMU test, `openwrt/image/tools/hub_offline_test.py`, checks this).
 - [@ANCHOR: hams_net_local_publish_channel_of] The channel id of a `/bcast/<32 hex digits>` path; anything else is none.
+
+## AREDN reachability probe (design note section 4)
+
+- [@ANCHOR: hams_net_probe_serve_udp] `serve_udp` echoes each datagram on the gossip port back to its sender.
+- [@ANCHOR: hams_net_probe_serve_http] `serve_http` answers `GET /bcast/probe/head` with a fixed body and anything else with 404.
+- [@ANCHOR: hams_net_probe_check_udp] `check_udp` sends a ping to the peer and fails with the leg named if no echo arrives in time.
+- [@ANCHOR: hams_net_probe_check_http] `check_http` fetches the probe path over TCP; connect, read and answer failures are named.
+- [@ANCHOR: hams_net_probe_main] `hams_net_probe serve|check` runs both legs against a peer behind another AREDN node and exits 0 only when both pass.
+
+Lab procedure (not yet run: no lab AREDN node is available to agents). On host A behind node 1: `hams_net_probe serve 8444 8080`. On host B behind node 2: `hams_net_probe check <A's mesh IP> 8444 8080`. A `udp FAIL` or `http FAIL` line names the leg. Stock AREDN accepts from the mesh at the node itself only ping, TCP 2222, 8080, 80 and UDP 698; the forwarding rules for traffic to a LAN host were not read, so whichever of UDP 8444 and the HTTP port fail must get a forward or port-map rule on node 1 (and the same on node 2 for the reverse direction); record the working configuration here once a lab run passes.
