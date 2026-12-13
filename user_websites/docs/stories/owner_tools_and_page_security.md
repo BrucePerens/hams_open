@@ -29,6 +29,7 @@ A member page's source is sanitized for everyone except administrators and the s
 
 * **Sanitizing content** `[@ANCHOR: user_websites:blog_post_content_sanitize]`. A post's content field is not sanitized by the ORM, because the blog editor writes raw snippet markup. Member content is therefore run through Odoo's HTML sanitizer on create and write, which keeps a schematic as allowlisted SVG. Without this, any member could store script, event handlers or hostile SVG through JSON-RPC for every reader to receive.
 * **Edge cache** `[@ANCHOR: user_websites:COMM_blog_post_invalidate_cloudflare_cache]`. After a post changes, a purge of the cache tag `site-<slug>` is queued for each affected website, grouped per website so that a purge from a context with no current website, such as a cron, still targets the post's own site. A failure to queue the purge is logged and never fails the member's own save.
+* **Edge cache tag** `[@ANCHOR: user_websites:fn_ir_http_post_dispatch_site_tag]`. An edge-cacheable page under a member's or group's slug carries the Cache-Tag `site-<slug>` next to `odoo-website-<id>`, so the purge above matches what the edge holds. A tenant page, which has no owner and so no slug tag, is purged by its URL when it is edited.
 
 ## Groups
 
