@@ -310,6 +310,15 @@ class Helpers(unittest.TestCase):
             self.assertIn("not readable", json.loads((d / "o/index.json").read_text())["report"]["aredn"]["error"])
 
 
+class OpensslRustPackageDepends(unittest.TestCase):
+    def test_packages_linking_vendored_openssl_depend_on_libatomic(self):
+        """On 32-bit mips, arm and powerpc those binaries need libatomic.so.1, and the SDK refuses to package them without the dependency."""
+        for name in ("ham-proxy", "hams-hub-operator", "hams-node-linkstate"):
+            text = (HERE.parent / name / "Makefile").read_text(encoding="utf-8")
+            depends = next(line for line in text.splitlines() if line.lstrip().startswith("DEPENDS:="))
+            self.assertIn("+libatomic", depends, name)
+
+
 class Missing(unittest.TestCase):
     # Tests [@ANCHOR: wrt_repo:missing]
     def test_reports_packages_without_a_built_file(self):
