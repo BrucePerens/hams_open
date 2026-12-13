@@ -125,15 +125,19 @@ class WebsitePage(models.Model):
         # `request.website` (back-office JSON-RPC, cron) still targets the
         # post's own website's zone rather than guessing.
         tags_by_website = {}
+        urls_by_website = {}
         for rec in self:
             slug = (
                 rec.owner_user_id.website_slug
                 or rec.user_websites_group_id.website_slug
             )
+            wid = rec.website_id.id or None
             if slug:
-                wid = rec.website_id.id or None
                 tags_by_website.setdefault(wid, set()).add(f"site-{slug}")
-        if not tags_by_website:
+            elif rec.url:
+                # A tenant site's page has no owner and so no site-<slug> tag: purge its URL.
+                urls_by_website.setdefault(wid, set()).add(rec.url)
+        if not tags_by_website and not urls_by_website:
             return
         # A failure to enqueue an edge purge must never fail the user's own
         # create/write/unlink (helpdesk ticket 70). The savepoint keeps a DB
@@ -146,6 +150,8 @@ class WebsitePage(models.Model):
             with self.env.cr.savepoint():
                 for wid, tags in tags_by_website.items():
                     queue.enqueue_tags(sorted(tags), website_id=wid)
+                for wid, urls in urls_by_website.items():
+                    queue.enqueue_urls(sorted(urls), website_id=wid)
         except AccessError:
             _logger.debug("Cloudflare purge access denied")
         except Exception:  # audit-ignore-catch-all: # Tested by [@ANCHOR: user_websites:test_cloudflare_purge_failsafe]

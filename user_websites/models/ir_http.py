@@ -56,3 +56,28 @@ class IrHttp(models.AbstractModel):
             if user_id and not env_svc["res.users"].browse(user_id)._website_publicly_visible():
                 return False
         return super()._serve_page()
+
+    @classmethod
+    def _post_dispatch(cls, response):
+        # [@ANCHOR: user_websites:fn_ir_http_post_dispatch_site_tag]
+        # Verified by [@ANCHOR: test_edge_purge_tag_matches_response_tag]
+        """An edge-cacheable page under a member's or group's slug also carries the Cache-Tag
+        `site-<slug>`: that is the tag the page and blog-post edit hooks purge
+        (`_invalidate_cloudflare_cache`), and nothing else set it."""
+        res = super()._post_dispatch(response)
+        if not request or "odoo-website-" not in response.headers.get("Cache-Tag", ""):
+            return res
+        segment = request.httprequest.path.strip("/").split("/", 1)[0].lower()
+        if not segment or segment in language_slugs(request.env):
+            return res
+        env_svc = request.env["zero_sudo.security.utils"]._get_service_env(
+            "user_websites.user_websites_service_account"
+        )
+        owner = env_svc["res.users"].browse(env_svc["res.users"].get_record_by_slug(segment) or 0)
+        if not owner:
+            owner = env_svc["user.websites.group"].browse(
+                env_svc["user.websites.group"].get_record_by_slug(segment) or 0
+            )
+        if owner and owner.website_slug:
+            response.headers["Cache-Tag"] += f", site-{owner.website_slug}"
+        return res
