@@ -127,3 +127,85 @@ proptest! {
         prop_assert_eq!(r.is_ok(), len != 0 && (len as usize) <= MAX_FRAME);
     }
 }
+
+#[cfg(unix)]
+mod stream {
+    use super::*;
+    use relay_broker::transport::{recv_frame, send_frame};
+    use std::io::Write;
+    use std::os::fd::AsFd;
+    use std::os::unix::net::UnixStream;
+
+    /// The frames a peer's byte stream holds, by a model that is independent of `recv_frame`: a 4-byte big-endian length (1..=MAX_FRAME) and
+    /// that many bytes, until the stream ends, a header is refused or a body is cut short.
+    fn model(mut s: &[u8]) -> Vec<Vec<u8>> {
+        let mut out = Vec::new();
+        while let Some((h, rest)) = s.split_first_chunk::<4>() {
+            let len = u32::from_be_bytes(*h) as usize;
+            if len == 0 || len > MAX_FRAME || rest.len() < len {
+                break;
+            }
+            out.push(rest[..len].to_vec());
+            s = &rest[len..];
+        }
+        out
+    }
+
+    proptest! {
+        #![proptest_config(ProptestConfig::with_cases(500))]
+
+        // Tests [@ANCHOR: relay_broker_recv_frame]
+        // Tests [@ANCHOR: relay_broker_recv_exact]
+        #[test]
+        fn any_byte_stream_yields_exactly_the_frames_it_holds(
+            raw in proptest::collection::vec(any::<u8>(), 0..3000),
+            frames in proptest::collection::vec(proptest::collection::vec(any::<u8>(), 1..300), 0..5),
+            tail in proptest::collection::vec(any::<u8>(), 0..8),
+            chunk in 1usize..700,
+        ) {
+            // A stream of well-formed frames followed by a truncated or hostile tail, and a stream of pure noise, each written in
+            // `chunk`-byte pieces and then closed.
+            let mut valid = Vec::new();
+            for f in &frames {
+                valid.extend_from_slice(&u32::try_from(f.len()).unwrap().to_be_bytes());
+                valid.extend_from_slice(f);
+            }
+            valid.extend_from_slice(&tail);
+            for stream in [raw, valid] {
+                let (mut w, r) = UnixStream::pair().unwrap();
+                let bytes = stream.clone();
+                let feeder = std::thread::spawn(move || {
+                    for piece in bytes.chunks(chunk) {
+                        if w.write_all(piece).is_err() {
+                            return;
+                        }
+                    }
+                });
+                let want = model(&stream);
+                let mut got = Vec::new();
+                while let Ok((body, fds)) = recv_frame(r.as_fd()) {
+                    prop_assert!(fds.is_empty());
+                    prop_assert!(!body.is_empty() && body.len() <= MAX_FRAME);
+                    got.push(body);
+                }
+                drop(r); // the feeder may still be blocked on a full socket if the read stopped early
+                feeder.join().unwrap();
+                prop_assert_eq!(got, want);
+            }
+        }
+
+        // Tests [@ANCHOR: relay_broker_send_frame]
+        // Tests [@ANCHOR: relay_broker_recv_frame]
+        #[test]
+        fn a_sent_frame_arrives_whole_with_its_descriptor(
+            body in proptest::collection::vec(any::<u8>(), 1..2000),
+        ) {
+            let (a, b) = UnixStream::pair().unwrap();
+            let (_x, y) = UnixStream::pair().unwrap();
+            send_frame(a.as_fd(), &body, Some(y.as_fd())).unwrap();
+            let (got, fds) = recv_frame(b.as_fd()).unwrap();
+            prop_assert_eq!(got, body);
+            prop_assert_eq!(fds.len(), 1);
+        }
+    }
+}
