@@ -1,0 +1,83 @@
+** Drc report for cm6646_rig_interface.kicad_pcb **
+** Created on 2026-12-12T16:51:25-0800 **
+
+** Found 17 DRC violations **
+[lib_footprint_issues]: The current configuration does not include the footprint library 'hams'.
+    Local override; warning
+    @(38.0000 mm, 45.0000 mm): Footprint U1
+[silk_over_copper]: Silkscreen clipped by solder mask
+    Local override; warning
+    @(67.7600 mm, 57.7000 mm): PCB text 'RSTN' on F.Silkscreen
+[silk_over_copper]: Silkscreen clipped by solder mask
+    Local override; warning
+    @(65.2200 mm, 57.7000 mm): PCB text 'MIC1BIAS' on F.Silkscreen
+[silk_over_copper]: Silkscreen clipped by solder mask
+    Local override; warning
+    @(70.3000 mm, 57.7000 mm): PCB text 'SSDA' on F.Silkscreen
+[silk_over_copper]: Silkscreen clipped by solder mask
+    Local override; warning
+    @(72.8400 mm, 57.7000 mm): PCB text 'I2C_SDA' on F.Silkscreen
+[silk_over_copper]: Silkscreen clipped by solder mask
+    Local override; warning
+    @(69.6750 mm, 53.4125 mm): Reference field of Y1
+[silk_over_copper]: Silkscreen clipped by solder mask
+    Local override; warning
+    @(38.0000 mm, 45.0000 mm): Reference field of U1
+[silk_overlap]: Silkscreen overlap
+    Rule: board setup constraints silk; warning
+    @(67.7600 mm, 57.7000 mm): PCB text 'RSTN' on F.Silkscreen
+    @(67.6150 mm, 54.1525 mm): Segment of Y1 on F.Silkscreen
+[silk_overlap]: Silkscreen overlap
+    Rule: board setup constraints silk; warning
+    @(64.9344 mm, 57.2225 mm): Segment of C42 on F.Silkscreen
+    @(65.2200 mm, 57.7000 mm): PCB text 'MIC1BIAS' on F.Silkscreen
+[silk_overlap]: Silkscreen overlap
+    Rule: board setup constraints silk; warning
+    @(65.2200 mm, 57.7000 mm): PCB text 'MIC1BIAS' on F.Silkscreen
+    @(64.9344 mm, 56.2025 mm): Segment of C42 on F.Silkscreen
+[silk_overlap]: Silkscreen overlap
+    Rule: board setup constraints silk; warning
+    @(70.3000 mm, 57.7000 mm): PCB text 'SSDA' on F.Silkscreen
+    @(67.6150 mm, 57.5725 mm): Segment of Y1 on F.Silkscreen
+[silk_overlap]: Silkscreen overlap
+    Rule: board setup constraints silk; warning
+    @(84.0000 mm, 19.1000 mm): Reference field of U13
+    @(86.3200 mm, 18.7200 mm): Segment of J15 on F.Silkscreen
+[silk_overlap]: Silkscreen overlap
+    Rule: board setup constraints silk; warning
+    @(72.0000 mm, 19.1000 mm): Reference field of U12
+    @(74.3200 mm, 18.7200 mm): Segment of J7 on F.Silkscreen
+[silk_overlap]: Silkscreen overlap
+    Rule: board setup constraints silk; warning
+    @(50.3200 mm, 18.7200 mm): Segment of J5 on F.Silkscreen
+    @(48.0000 mm, 19.1000 mm): Reference field of U10
+[silk_overlap]: Silkscreen overlap
+    Rule: board setup constraints silk; warning
+    @(62.3200 mm, 18.7200 mm): Segment of J6 on F.Silkscreen
+    @(60.0000 mm, 19.1000 mm): Reference field of U11
+[silk_overlap]: Silkscreen overlap
+    Rule: board setup constraints silk; warning
+    @(37.4494 mm, 19.2092 mm): Reference field of U8
+    @(38.3200 mm, 18.7200 mm): Segment of J4 on F.Silkscreen
+[silk_overlap]: Silkscreen overlap
+    Rule: board setup constraints silk; warning
+    @(37.4494 mm, 23.1692 mm): Segment of U8 on F.Silkscreen
+    @(36.0000 mm, 23.4000 mm): Reference field of U9
+
+** Found 3 unconnected pads **
+[unconnected_items]: Missing connection between items
+    Local override; error
+    @(28.9650 mm, 38.9567 mm): Pad 1 [CHPB_P] of C20 on F.Cu
+    @(35.5000 mm, 45.5250 mm): Pad 19 [CHPB_P] of U1 on F.Cu
+[unconnected_items]: Missing connection between items
+    Local override; error
+    @(23.1750 mm, 69.6000 mm): Pad 1 [HPL] of R31 on F.Cu
+    @(40.5000 mm, 44.8250 mm): Pad 42 [HPL] of U1 on F.Cu
+[unconnected_items]: Missing connection between items
+    Local override; error
+    @(30.9408 mm, 52.9494 mm): Pad 1 [MIC2_BIAS] of C28 on F.Cu
+    @(37.1250 mm, 47.5000 mm): Pad 27 [MIC2_BIAS] of U1 on F.Cu
+
+** Found 0 Footprint errors **
+
+** End of Report **

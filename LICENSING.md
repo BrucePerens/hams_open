@@ -72,6 +72,8 @@ reason as `hardware/panasonic_cf19/`. Not counted in the 2026-08-25 survey table
 **`hardware/hp_notebook_81ff/` (Debian packaging and settings files for the HP Notebook board 81FF, added 2026-10-29) is GPL-3.0-or-later**, for the same
 reason as `hardware/panasonic_cf19/`. Not counted in the 2026-08-25 survey table above.
 
+**`hardware/cm6646-rig-interface/` (KiCad schematic, board, generator scripts and documentation for a CM6646 USB rig interface, added 2026-12-12) is AGPL-3.0-or-later**, hardware included (see the preface in its README). Not counted in the 2026-08-25 survey table above.
+
 **`hardware/lenovo_thinkpad_t430/` (Debian packaging and settings files for the Lenovo ThinkPad T430, added 2026-11-05) is GPL-3.0-or-later**, for the same
 reason as `hardware/panasonic_cf19/`. Not counted in the 2026-08-25 survey table above.
 
