@@ -24,6 +24,8 @@ AREDN_TARGETS = ("x86-64", "ath79-generic", "ath79-mikrotik", "ath79-nand", "ipq
                  "mediatek-filogic", "ramips-mt7621", "ramips-mt76x8")
 SERIES_KEPT = 2  # the newest stable series plus the previous one
 AREDN_MIN_FREE_GB = 80
+# the crates under daemons/ that the package makefiles compile, with their path dependencies
+DAEMON_SOURCES = ("ham_proxy", "hams_flow_inspect", "hams_net_bcast", "hams_net_core")
 HERE = os.path.dirname(os.path.abspath(__file__))
 OPENWRT_DIR = os.path.dirname(HERE)
 
@@ -86,15 +88,17 @@ def newest_aredn(releases, n):
 
 # [@ANCHOR: wrt_repo:tree_id]
 def tree_id(src):
-    """Hash of the gateway package sources: a change here means a rebuild."""
+    """Hash of the gateway package sources, SRC (openwrt/) and the daemons it compiles: a change here means a rebuild."""
     h = hashlib.sha256()
-    for root, dirs, files in os.walk(src):
-        dirs[:] = sorted(d for d in dirs if d not in ("tests", ".git", "repo", "image", "feed"))
-        for f in sorted(files):
-            p = os.path.join(root, f)
-            h.update(os.path.relpath(p, src).encode())
-            with open(p, "rb") as fh:
-                h.update(fh.read())
+    repo = os.path.dirname(os.path.abspath(src))
+    for top in [os.path.abspath(src)] + [os.path.join(repo, "daemons", d) for d in DAEMON_SOURCES]:
+        for root, dirs, files in os.walk(top):
+            dirs[:] = sorted(d for d in dirs if d not in ("tests", ".git", "repo", "image", "feed", "fuzz", "target"))
+            for f in sorted(files):
+                p = os.path.join(root, f)
+                h.update(os.path.relpath(p, repo).encode())
+                with open(p, "rb") as fh:
+                    h.update(fh.read())
     return h.hexdigest()
 
 
