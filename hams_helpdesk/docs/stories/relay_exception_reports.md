@@ -132,6 +132,12 @@ addresses, `password=`-style pairs, bearer tokens, long tokens, hex strings, cal
 **Special concerns.** Defence in depth: the relay scrubs first and this runs on whatever arrives. A callsign in a log line is
 replaced, which is intended; the owner is linked to the ticket instead.
 
+### `[@ANCHOR: hams_helpdesk:relay_scrub_frame]` `scrub_frame(text)`
+
+**Purpose.** Scrubs one stored or blamed frame. **Call interface.** `text`: str. Returns `scrub_text(strict=False)` applied to each
+`::` segment, rejoined. **Special concerns.** On the whole path the separators read as `key: value` pairs (`token::refresh`) and as
+IPv6 addresses (`>::add`), which erased the function and merged tickets. Pure.
+
 ### `[@ANCHOR: hams_helpdesk:relay_normalize_frame]` `normalize_frame(frame)`
 
 **Purpose.** Makes the same function in two builds the same text, so the fingerprint is stable. **Call interface.** `frame`: str.
