@@ -270,6 +270,7 @@ The zstd command line (`--patch-from`) and the Rust `zstd` crate are tested agai
 
 - [@ANCHOR: hams_net_probe_serve_udp] `serve_udp` echoes each datagram on the gossip port back to its sender.
 - [@ANCHOR: hams_net_probe_serve_http] `serve_http` answers `GET /bcast/probe/head` with a fixed body and anything else with 404.
+- [@ANCHOR: hams_net_probe_answer] A client that sends nothing or goes away is dropped after five seconds and the server carries on.
 - [@ANCHOR: hams_net_probe_check_udp] `check_udp` sends a ping to the peer and fails with the leg named if no echo arrives in time.
 - [@ANCHOR: hams_net_probe_check_http] `check_http` fetches the probe path over TCP; connect, read and answer failures are named.
 - [@ANCHOR: hams_net_probe_main] `hams_net_probe serve|check` runs both legs against a peer behind another AREDN node and exits 0 only when both pass.
