@@ -9,6 +9,7 @@ Steps: 4-layer stackup + rules, outline + mounting holes, place footprints, assi
 USB 2.0 pair, add the AGND/DGND split ground plane (In1) and the power plane (In2), silkscreen the
 kludge-area labels.  Routing of the remaining nets is done by route.py (Freerouting) afterwards.
 """
+import json
 import math
 import os
 import sys
@@ -389,7 +390,6 @@ def text(board, s, x, y, layer=pcbnew.F_SilkS, size=0.9, angle=0):
 
 def write_project(out):
     """KiCad 9 keeps net classes and the design rules in the .kicad_pro, so write one next to the board."""
-    import json
     cls = lambda name, w, c: dict(name=name, track_width=w, clearance=c, via_diameter=0.45, via_drill=0.2,
                                   diff_pair_width=0.25, diff_pair_gap=0.15, diff_pair_via_gap=0.25,
                                   microvia_diameter=0.3, microvia_drill=0.1, wire_width=6, bus_width=12, line_style=0,
