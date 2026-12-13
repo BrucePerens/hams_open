@@ -114,13 +114,19 @@ PG_CHANNEL = "distributed_cache_invalidation"
 REDIS_CHANNEL = "odoo_cache_invalidation_bus"
 
 redis_client = None
+# Invalidations Redis has not taken yet (it was unreachable); _loop_step() retries them. One entry per model.
+_pending_invalidations = set()
 
 
 async def broadcast_to_redis(payload):
     # [@ANCHOR: COMM_cache_manager_redis_publish]
     """
-    Pushes the invalidation payload to the central Redis bus
+    Deletes the model's Redis keys, then pushes the invalidation payload to the central Redis bus
     for all active Odoo WSGI workers to intercept.
+
+    The writing worker deletes the keys itself after commit, but that delete is lost when Redis is unreachable
+    then (or the worker dies first), and the stale entries would refill every L1 cache for up to 24 hours. So the
+    delete is repeated here, and a payload Redis did not take is kept and retried.
     """
     if not redis_client:
         return
@@ -131,14 +137,28 @@ async def broadcast_to_redis(payload):
             logger.warning("Invalid payload received from Postgres: %s", payload)
             return
 
+        # Delete before the counter bump: a worker flushes its L1 on the bump and must not refill from a stale key.
+        keys = []
+        async for key in redis_client.scan_iter(match=f"{data['dbname']}:distributed_cache:{data['model']}:*", count=1000):
+            keys.append(key)
+            if len(keys) >= 1000:
+                await redis_client.delete(*keys)
+                keys = []
+        if keys:
+            await redis_client.delete(*keys)
+
         async with redis_client.pipeline() as pipe:
             pipe.publish(REDIS_CHANNEL, payload)
             pipe.incr("global_cache_invalidation_counter")
             await pipe.execute()
+        _pending_invalidations.discard(payload)
         # SYSTEM OVERRIDE: Published invalidation to Redis: %s
         logger.info("Published invalidation to Redis: %s", payload)
     except json.JSONDecodeError:
         logger.error("Malformed JSON payload from Postgres: %s", payload)
+    except redis.RedisError as e:
+        _pending_invalidations.add(payload)
+        logger.warning("Redis invalidation failed, will retry: %s: %s", payload, e)
     except Exception as e:  # audit-ignore-catch-all: # Tested by [@ANCHOR: COMM_test_cache_manager_exception_handling]
         logger.exception("Redis publish failed: %s", e)
 
@@ -150,7 +170,7 @@ async def _bump_invalidation_counter():
     flush its L1 on its next poll."""
     try:
         await redis_client.incr("global_cache_invalidation_counter")
-    except redis.exceptions.RedisError as e:
+    except redis.RedisError as e:
         logger.warning("Could not bump the cache invalidation counter after connecting: %s", e)
 
 
@@ -162,7 +182,11 @@ RECONNECT_RETRY_SECONDS = 5
 async def _loop_step(db_conns, reconnect):
     """One pass of the main loop: connect if there is no connection, else health-check each one. Returns the seconds to
     sleep before the next pass: a failed connect is retried after RECONNECT_RETRY_SECONDS, not the health-check
-    period. ``reconnect`` is an async callable returning True when it connected."""
+    period. ``reconnect`` is an async callable returning True when it connected.
+
+    Each pass first retries the invalidations Redis did not take."""
+    for payload in list(_pending_invalidations):
+        await broadcast_to_redis(payload)
     if not db_conns and not await reconnect():
         return RECONNECT_RETRY_SECONDS
     # execute() needs a timeout: connect()'s own timeout only bounds the handshake, and a blackholed session would
@@ -224,7 +248,7 @@ async def main():
         )
         await redis_client.ping()
         logger.info("Connected to Redis at %s:%s", REDIS_HOST, REDIS_PORT)
-    except redis.exceptions.RedisError as e:
+    except redis.RedisError as e:
         logger.critical("Fatal Redis connection error: %s", e)
         return
 

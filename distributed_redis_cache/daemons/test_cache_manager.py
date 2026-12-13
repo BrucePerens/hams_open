@@ -2,6 +2,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # -*- coding: utf-8 -*-
 
+import fnmatch
 import os
 import sys
 import tempfile
@@ -142,6 +143,85 @@ class UnitFileTests(unittest.TestCase):
             self.text,
         )
         self.assertTrue(os.path.isfile(os.path.join(os.path.dirname(os.path.abspath(__file__)), "cache_manager.py")))
+
+
+class _FakeRedis:
+    """The calls broadcast_to_redis() makes, over a dict, with an outage switch."""
+
+    def __init__(self, *keys):
+        self.keys = set(keys)
+        self.counter = 0
+        self.down = False
+
+    def _check(self):
+        if self.down:
+            raise cache_manager.redis.ConnectionError("down")
+
+    async def scan_iter(self, match, count):
+        self._check()
+        for key in [k for k in self.keys if fnmatch.fnmatchcase(k, match)]:
+            yield key
+
+    async def delete(self, *keys):
+        self._check()
+        self.keys.difference_update(keys)
+
+    def pipeline(self):
+        fake = self
+
+        class _Pipe:
+            async def __aenter__(self):
+                return self
+
+            async def __aexit__(self, *exc):
+                return False
+
+            def publish(self, channel, payload):
+                pass
+
+            def incr(self, key):
+                pass
+
+            async def execute(self):
+                fake._check()
+                fake.counter += 1
+
+        return _Pipe()
+
+
+class OutageInvalidationTests(unittest.IsolatedAsyncioTestCase):
+    # Tests [@ANCHOR: COMM_cache_manager_redis_publish]
+    # Tests [@ANCHOR: distributed_redis_cache:COMM_cache_manager_loop_step]
+
+    async def test_keys_of_an_invalidation_made_during_a_redis_outage_are_deleted_when_it_returns(self):
+        stale = "d:distributed_cache:res.partner:get:w0:c1:abc"
+        other = "d:distributed_cache:res.users:get:w0:c1:abc"
+        fake = _FakeRedis(stale, other)
+        fake.down = True
+        conn = unittest.mock.MagicMock()
+        conn.is_closed.return_value = False
+        conn.execute = AsyncMock()
+        with patch.object(cache_manager, "redis_client", fake), \
+             patch.object(cache_manager, "_pending_invalidations", set()):
+            await cache_manager.broadcast_to_redis('{"model": "res.partner", "dbname": "d"}')
+            await cache_manager._loop_step([conn], AsyncMock())
+            fake.down = False
+            self.assertIn(stale, fake.keys)
+            await cache_manager._loop_step([conn], AsyncMock())
+            self.assertEqual(fake.keys, {other})
+            self.assertEqual(fake.counter, 1)
+            self.assertFalse(cache_manager._pending_invalidations)
+
+
+class RedisDownErrorTests(unittest.IsolatedAsyncioTestCase):
+    # Tests [@ANCHOR: distributed_redis_cache:COMM_cache_manager_bump_counter_on_connect]
+
+    async def test_a_redis_error_on_the_connect_bump_is_logged_not_raised(self):
+        fake = unittest.mock.MagicMock()
+        fake.incr = AsyncMock(side_effect=cache_manager.redis.ConnectionError("down"))
+        with patch.object(cache_manager, "redis_client", fake):
+            with self.assertLogs(cache_manager.logger, "WARNING"):
+                await cache_manager._bump_invalidation_counter()
 
 
 class LoopStepTests(unittest.IsolatedAsyncioTestCase):
