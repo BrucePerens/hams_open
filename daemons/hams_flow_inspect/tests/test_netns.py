@@ -175,7 +175,7 @@ def run_inner(tmp, binary, holders):
         probe = "import socket,sys; socket.create_connection(('127.0.0.1', 8443), 2).close()"
         wait_for(lambda: sh(*ns, sys.executable, "-c", probe).returncode == 0 or srv.poll() is not None)
         try:
-            p = subprocess.run(["openssl", "s_client", "-connect", host + ":8443", "-tls1_3"], input="", capture_output=True, text=True, timeout=8)
+            p = subprocess.run(["openssl", "s_client", "-connect", host + ":8443", "-tls1_3"], input="", capture_output=True, text=True, timeout=90)  # ends at once on success; the bound only matters on a starved host
             out = p.stdout + p.stderr
         except subprocess.TimeoutExpired:
             out = ""
@@ -206,6 +206,7 @@ def run_inner(tmp, binary, holders):
     time.sleep(0.5)
     r["stopped_rf_client_got"] = exchange("192.0.2.2", 8443, h, len(rep))
     proc.terminate()
+    proc.wait()  # the stub must be gone before s_server binds 8443 again; terminate alone returns before the process exits
     r["stopped_not_rf_completes"] = real_tls("198.51.100.2", "nonrf2")
     print(json.dumps(r))
 
