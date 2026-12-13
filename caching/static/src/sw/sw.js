@@ -219,8 +219,9 @@ self.addEventListener('fetch', (event) => {
     if (url.protocol === 'ws:' || url.protocol === 'wss:') return;
     if (url.pathname.startsWith('/my/') || url.pathname.startsWith('/api/') || url.pathname.startsWith('/web/image/') || url.pathname.startsWith('/web/content/')) return;
 
-    // debug=assets bundles keep the one URL /web/assets/debug/<name> while their content changes with every edit.
-    if (url.pathname.startsWith('/web/assets/debug/')) return;
+    // debug=assets bundles keep the one URL /web/assets/debug/<name> (/web/assets/<website_id>/debug/<name> with the
+    // website module) while their content changes with every edit.
+    if (/^\/web\/assets\/(\d+\/)?debug\//.test(url.pathname)) return;
 
     // Explicitly bypass documentation images
     if (url.pathname.includes('/static/description/images/')) return;
