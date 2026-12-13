@@ -30,24 +30,34 @@ pub fn serve_udp(sock: &UdpSocket, count: Option<usize>) -> std::io::Result<()> 
 pub fn serve_http(l: &TcpListener, count: Option<usize>) -> std::io::Result<()> {
     let mut n = 0;
     while count.is_none_or(|c| n < c) {
-        let (mut s, _) = l.accept()?;
-        s.set_read_timeout(Some(Duration::from_secs(5)))?;
-        let mut req = [0u8; 1024];
-        let len = s.read(&mut req)?;
-        let ok = req[..len].starts_with(b"GET /bcast/probe/head ");
-        let (status, body) = if ok {
-            ("200 OK", HEAD_BODY)
-        } else {
-            ("404 Not Found", "")
-        };
-        write!(
-            s,
-            "HTTP/1.0 {status}\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
-            body.len()
-        )?;
+        let (s, _) = l.accept()?;
+        // One client that says nothing or goes away (a port scanner) must not end the probe server.
+        if let Err(e) = answer(s) {
+            eprintln!("http: client dropped: {e}");
+            continue;
+        }
         n += 1;
     }
     Ok(())
+}
+
+// [@ANCHOR: hams_net_probe_answer]
+/// Read one request and write its answer.
+fn answer(mut s: TcpStream) -> std::io::Result<()> {
+    s.set_read_timeout(Some(Duration::from_secs(5)))?;
+    let mut req = [0u8; 1024];
+    let len = s.read(&mut req)?;
+    let ok = req[..len].starts_with(b"GET /bcast/probe/head ");
+    let (status, body) = if ok {
+        ("200 OK", HEAD_BODY)
+    } else {
+        ("404 Not Found", "")
+    };
+    write!(
+        s,
+        "HTTP/1.0 {status}\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
+        body.len()
+    )
 }
 
 // [@ANCHOR: hams_net_probe_check_udp]
