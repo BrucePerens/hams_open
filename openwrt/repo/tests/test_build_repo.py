@@ -181,6 +181,21 @@ class PerArch(unittest.TestCase):
             br.build_openwrt_packages("25.12.6", "/nonexistent-src", work, ["hams-node"], 2)
         self.assertTrue(any(c[0] == "make" and "package/hams-node/compile" in c for c in cmds))
 
+    # Tests [@ANCHOR: wrt_repo:build_sdk]
+    def test_build_sdk_compiles_every_package_with_its_own_directory(self):
+        cmds = []
+        self.swap(br, "get_sdk", lambda rel, target, work, src: work)
+        self.swap(br, "run", lambda cmd, **kw: cmds.append(cmd))
+        self.swap(br, "copy_tools", lambda sdk, tools: None)
+        with tempfile.TemporaryDirectory() as t:
+            os.makedirs(os.path.join(t, "src/openwrt/luci-app-hams-node"))
+            work = os.path.join(t, "w")
+            os.makedirs(work)
+            br.build_openwrt_packages("25.12.6", os.path.join(t, "src"), work, ["hams-node-dns", "luci-app-hams-node"], 2)
+        make = next(c for c in cmds if "package/hams-node/compile" in c)
+        self.assertIn("package/luci-app-hams-node/compile", make)
+        self.assertNotIn("package/hams-node-dns/compile", make)  # a subpackage of hams-node, not a directory
+
     # Tests [@ANCHOR: wrt_repo:build_flow_inspect]
     def test_build_flow_inspect_uses_lld_or_the_sdk_gcc_and_lays_out_the_dist(self):
         calls = []
