@@ -525,6 +525,7 @@ class WebsitePage(models.Model):
     # [@ANCHOR: website_page_create]
     def create(self, vals_list):
         # # Verified by [@ANCHOR: test_site_creation_performance_scaling]
+        # # Verified by [@ANCHOR: test_member_page_key_cannot_shadow_stock_view]
         # -1. Restore stock website.page's "name defaults to the linked
         # view's own name" behavior. Stock website.page delegates `name`
         # to `view_id.name` via `_inherits`; this model (and the
@@ -643,6 +644,8 @@ class WebsitePage(models.Model):
             # as admin -- so excluding `website_id` here only affects a
             # non-admin, non-service-account caller, who had no legitimate
             # reason to set it in the first place.
+            # `key` (the view key) is not member-settable: Odoo resolves a view by key and prefers a
+            # website-specific one, so a member key such as website.layout could replace a stock view.
             allowed = {
                 "name",
                 "url",
@@ -654,7 +657,6 @@ class WebsitePage(models.Model):
                 "type",
                 "owner_user_id",
                 "user_websites_group_id",
-                "key",
                 "view_count",
                 "mode",
                 "active",
@@ -915,6 +917,8 @@ class WebsitePage(models.Model):
             # able to opt their own page out of multi-website
             # tenant isolation), and the service-account group is included above
             # so the two legitimate callers that DO set it stay unaffected.
+            # `key` (the view key) is not member-settable: Odoo resolves a view by key and prefers a
+            # website-specific one, so a member key such as website.layout could replace a stock view.
             allowed = {
                 "name",
                 "url",
@@ -926,7 +930,6 @@ class WebsitePage(models.Model):
                 "type",
                 "owner_user_id",
                 "user_websites_group_id",
-                "key",
                 "view_count",
                 "mode",
                 "active",
