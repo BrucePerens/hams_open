@@ -19,12 +19,13 @@ from odoo.tools.translate import trans_export
 
 from .common import HamsTransactionCase
 
-_HEADER_DATE = re.compile(r'^"(POT-Creation-Date|PO-Revision-Date):.*\n', re.M)
+# Project-Id-Version carries the Odoo build date ("Odoo Server 19.0-20261212"), so an Odoo upgrade would change every file.
+_HEADER_VOLATILE = re.compile(r'^"(Project-Id-Version|POT-Creation-Date|PO-Revision-Date):.*\n', re.M)
 
 
 def normalized(text):
-    """The template without the lines that change on every export."""
-    return _HEADER_DATE.sub("", text)
+    """The template without the header lines that change with the export time or the Odoo build."""
+    return _HEADER_VOLATILE.sub("", text)
 
 
 @tagged("post_install", "-at_install")
@@ -44,9 +45,12 @@ class TestI18nPotFresh(HamsTransactionCase):
         trans_export(False, [module], buffer, "po", self.env)
         return buffer.getvalue().decode("utf-8")
 
-    def test_normalized_drops_only_the_date_headers(self):
-        text = '"Project-Id-Version: x\\n"\n"POT-Creation-Date: 2026-01-01 00:00+0000\\n"\nmsgid "a"\n'
-        self.assertEqual(normalized(text), '"Project-Id-Version: x\\n"\nmsgid "a"\n')
+    def test_normalized_drops_only_the_volatile_headers(self):
+        text = (
+            '"Project-Id-Version: Odoo Server 19.0-20261208\\n"\n"Report-Msgid-Bugs-To: \\n"\n'
+            '"POT-Creation-Date: 2026-01-01 00:00+0000\\n"\nmsgid "a"\n'
+        )
+        self.assertEqual(normalized(text), '"Report-Msgid-Bugs-To: \\n"\nmsgid "a"\n')
 
     def test_i18n_pot_is_current_for_every_module(self):
         out = os.environ.get("HAMS_POT_OUT")
