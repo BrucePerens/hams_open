@@ -37,10 +37,12 @@ z N1AB~hosts '10.0.1.1 tie.n1ab.ham\n10.0.1.2 tie.n1ab.ham\n10.0.1.3 tie.n1ab.ha
 z W6XX~hosts '10.9.0.7 lq.w6xx.ham\n10.77.0.7 lq.w6xx.ham\n'
 # 3: owner K6BP follows its own channel; the aggregate still lists the name K6BP removed, and a name of an owner we do not follow
 z hams.com~hosts '10.2.0.1 old.k6bp.ham\n10.2.0.9 x.k2zz.ham\n'
+# wait until dnsmasq answers (version.bind is answered locally, the forwarder is dead), 10 s or more on a loaded machine: a fixed sleep lost the race and dig got "connection refused"
+up() { for i in $(seq 100); do dig +tries=1 +time=1 @10.9.0.1 version.bind chaos txt >/dev/null 2>&1 && return 0; sleep 0.1; done; echo "dnsmasq did not answer" >&2; return 1; }
 # dnsmasq as the init script configures it (addn-hosts directory, no-round-robin, local-ttl 60); the forwarder is dead (port 5999 closed)
 dnsmasq -k --no-hosts --no-resolv --server=127.0.0.1#5999 --conf-file=$CONF --listen-address=10.9.0.1 --bind-interfaces --user=root --pid-file=$W/pid &
 DPID=$!
-sleep 1
+up
 q() { dig +short +tries=1 +time=2 @10.9.0.1 "$@" | tr '\n' ' '; echo; }
 st() { dig +tries=1 +time=5 @10.9.0.1 "$@" | sed -n 's/.*status: \([A-Z]*\).*/\1/p'; }
 RC="kill -HUP $DPID; echo r >> $W/reloads"
@@ -89,11 +91,11 @@ EOT
 # 8: reverse DNS of every address of the name
 for a in 10.0.0.1 10.0.0.2 10.0.0.3 2001:db8::1 2001:db8::2 2001:db8::3; do echo "ptr $a: $(q -x $a)"; done
 # 5: localise-queries, from the LAN interface
-kill $DPID
-echo "plain_lq: $(dnsmasq -k --no-hosts --no-resolv --conf-file=$CONF --listen-address=10.9.0.1 --bind-interfaces --user=root --pid-file=$W/pid2 & sleep 1; q A lq.w6xx.ham; kill $!)"
+kill $DPID; wait $DPID || true
+echo "plain_lq: $(dnsmasq -k --no-hosts --no-resolv --conf-file=$CONF --listen-address=10.9.0.1 --bind-interfaces --user=root --pid-file=$W/pid2 & up; q A lq.w6xx.ham; kill $!; wait $! || true)"
 dnsmasq -k --no-hosts --no-resolv --localise-queries --conf-file=$CONF --listen-address=10.9.0.1 --bind-interfaces --user=root --pid-file=$W/pid3 &
 LPID=$!
-sleep 1
+up
 echo "localised: $(q A lq.w6xx.ham)"
 kill $LPID
 """
