@@ -62,6 +62,15 @@ fn pty_rotator(d: &RotatorDescription) -> (PathBuf, Arc<Mutex<VirtualRotator>>) 
     (path, rot)
 }
 
+/// Waits until the pty thread has taken `n` commands: a write returns before the virtual rotator has read it,
+/// and under load that takes longer than any fixed pause. Gives up after 10 s so the assertion can report.
+fn settle(virt: &Arc<Mutex<VirtualRotator>>, n: usize) {
+    let end = Instant::now() + Duration::from_secs(10);
+    while virt.lock().unwrap().received().len() < n && Instant::now() < end {
+        std::thread::sleep(Duration::from_millis(5));
+    }
+}
+
 async fn open(path: PathBuf, d: &RotatorDescription) -> Rotator {
     let mut config = SerialConfig::new(PortTarget::Path(path), 9600);
     config.lines = LineControl::Unmanaged;
@@ -145,7 +154,7 @@ async fn easycomm_one_sets_but_cannot_read() {
     rot.stop().await.unwrap();
     let e = rot.position().await.unwrap_err();
     assert_eq!(e.kind, StationErrorKind::Refused);
-    std::thread::sleep(Duration::from_millis(150));
+    settle(&virt, 2);
     let log = virt.lock().unwrap().received().to_vec();
     assert_eq!(log[0], "AZ90.0 EL30.0 UP000 XXX DN000 XXX");
     assert_eq!(log[1], "SA SE");
@@ -172,7 +181,7 @@ async fn a_dcu_sets_a_bearing_stops_and_cannot_be_read() {
     let (path, virt) = pty_rotator(&d);
     let rot = open(path, &d).await;
     rot.set_position(270.0, 0.0).await.unwrap();
-    std::thread::sleep(Duration::from_millis(100));
+    settle(&virt, 2);
     assert_eq!(
         virt.lock().unwrap().received().to_vec(),
         ["AP1270;", "AM1;"]
@@ -198,10 +207,10 @@ fn hamlibs_rotctl_drives_the_virtual_dcu() {
     let d = desc("hygain-dcu3");
     let (path, virt) = pty_rotator(&d);
     hamlib("406", &path, &["P", "123", "0"]).expect("rotctl runs");
-    std::thread::sleep(Duration::from_millis(200));
+    settle(&virt, 2);
     assert_eq!(virt.lock().unwrap().state(Duration::ZERO).target_az, 123.0);
     hamlib("406", &path, &["S"]).expect("rotctl runs");
-    std::thread::sleep(Duration::from_millis(200));
+    settle(&virt, 3);
     let log = virt.lock().unwrap().received().to_vec();
     assert_eq!(log, ["AP1123;", "AM1;", "AS1;"]);
 }
@@ -224,7 +233,7 @@ fn hamlibs_rotctl_drives_the_virtual_easycomm_rotators() {
         let (path, virt) = pty_rotator(&d);
         let epoch = Instant::now();
         hamlib(model, &path, &["P", "123.5", "45.5"]).expect("rotctl runs");
-        std::thread::sleep(Duration::from_millis(100));
+        settle(&virt, 1);
         let s = now(&virt, epoch);
         assert!(
             (s.target_az - 123.5).abs() < 0.06 && (s.target_el - 45.5).abs() < 0.06,
