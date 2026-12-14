@@ -27,6 +27,21 @@ use p256::pkcs8::DecodePrivateKey as _;
 use proptest::prelude::*;
 use std::net::Ipv6Addr;
 
+/// A scratch directory that is removed when dropped, also when a test fails.
+struct Scratch(std::path::PathBuf);
+impl Drop for Scratch {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.0);
+    }
+}
+
+fn scratch(name: &str) -> Scratch {
+    // temp-dir-helper: the returned Scratch removes the directory when dropped
+    let d = std::env::temp_dir().join(format!("{name}_{}", std::process::id()));
+    std::fs::create_dir_all(&d).unwrap();
+    Scratch(d)
+}
+
 fn config() -> ProptestConfig {
     let cases = std::env::var("PROPTEST_CASES")
         .ok()
@@ -615,13 +630,12 @@ mod admission {
     pub fn pki() -> &'static Pki {
         static P: OnceLock<Pki> = OnceLock::new();
         P.get_or_init(|| {
-            let d = std::env::temp_dir().join(format!("fuzz_linkstate_pki_{}", std::process::id()));
-            std::fs::create_dir_all(&d).unwrap();
+            let guard = scratch("fuzz_linkstate_pki");
+            let d = guard.0.clone();
             make(&d, "root", "ROOT", "", 1, "basicConstraints=critical,CA:TRUE");
             make(&d, "hub", "K6BP", "root", 2, "basicConstraints=CA:FALSE\ncertificatePolicies=1.3.6.1.4.1.66926.2.5\n1.3.6.1.4.1.66926.1.7=ASN1:UTF8String:K6BP");
             make(&d, "r", "KJ6NEW", "hub", 0xabc, "basicConstraints=CA:FALSE\ncertificatePolicies=1.3.6.1.4.1.66926.2.1\n1.3.6.1.4.1.66926.1.7=ASN1:UTF8String:K6BP");
             let p = Pki { root_pem: std::fs::read(d.join("root.pem")).unwrap(), router: der(&d, "r"), hub: der(&d, "hub") };
-            let _ = std::fs::remove_dir_all(&d);
             p
         })
     }
@@ -930,9 +944,8 @@ mod member_chain {
     pub fn pki() -> &'static Pki {
         static P: OnceLock<Pki> = OnceLock::new();
         P.get_or_init(|| {
-            let d =
-                std::env::temp_dir().join(format!("fuzz_linkstate_member_{}", std::process::id()));
-            std::fs::create_dir_all(&d).unwrap();
+            let guard = scratch("fuzz_linkstate_member");
+            let d = guard.0.clone();
             make(&d, "root", "ROOT", "", true);
             make(&d, "int", "INT", "root", true);
             make(&d, "own", "KJ6OWN", "int", false);
@@ -945,7 +958,6 @@ mod member_chain {
                 own: member(&d, "own"),
                 other: member(&d, "oth"),
             };
-            let _ = std::fs::remove_dir_all(&d);
             p
         })
     }
