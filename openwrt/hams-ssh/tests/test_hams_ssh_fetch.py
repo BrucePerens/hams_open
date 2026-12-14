@@ -66,7 +66,8 @@ class Fetch(unittest.TestCase):
         self.assertEqual((self.state / "anchors.pem").read_text(), self.ca.anchors.read_text())
         self.assertEqual((self.state / "intermediates.pem").read_text(), self.ca.intermediates.read_text())
         self.assertEqual((self.state / "crl.pem").read_text().count("BEGIN X509 CRL"), 2)
-        self.assertEqual(sorted(p.name for p in self.state.iterdir()), ["anchors.pem", "crl.pem", "crl.pem.identity", "crl.pem.relay", "intermediates.pem"])
+        self.assertEqual(sorted(p.name for p in self.state.iterdir()), ["anchors.pem", "crl.pem", "crl.pem.identity", "crl.pem.identity.seq", "crl.pem.relay", "crl.pem.relay.seq", "intermediates.pem"])
+        self.assertEqual((self.state / "crl.pem.identity.seq").read_text(), "7\n")
         # a member certificate nobody published is accepted from the files the fetch wrote: it comes in the connection
         member, key = self.ca.issue("member", callsign="K6BP")
         done = subprocess.run(["sh", str(CERTS), "-a", str(self.state / "anchors.pem"), "-i", str(self.state / "intermediates.pem"), "-r", str(self.state / "crl.pem"), "-u", "true", "peer", "server", "k6bp"],

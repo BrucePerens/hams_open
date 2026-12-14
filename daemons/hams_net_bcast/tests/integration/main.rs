@@ -10,6 +10,7 @@ mod bin_errors;
 mod certs;
 mod chain;
 mod coverage_gaps;
+mod crl_sub;
 mod daemon;
 mod flood;
 mod fuzz_inputs;
