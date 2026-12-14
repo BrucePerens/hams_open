@@ -18,7 +18,7 @@ for t in ${*:-x86_64-unknown-linux-musl armv7-unknown-linux-musleabihf aarch64-u
 		[ -n "$lk" ] || { echo "SKIP $t no OpenWrt $pre musl gcc (set $(echo "${pre}_LINKER" | tr a-z A-Z))" >&2; continue; }
 		# the SDK gcc wrapper wants STAGING_DIR; linked dynamically against the router's own musl (no static libunwind in the SDK)
 		STAGING_DIR="${STAGING_DIR:-$(dirname "$(dirname "$(dirname "$lk")")")}" env "$var=$lk" cargo +nightly build -Z build-std=std,panic_abort --release --target "$t" ;;
-	*) env "$var=rust-lld" RUSTFLAGS="-C linker-flavor=ld.lld -C link-self-contained=yes" cargo build --release --target "$t" ;;
+	*) env "$var=rust-lld" RUSTFLAGS="-C linker-flavor=ld.lld -C link-self-contained=yes -C target-feature=+crt-static" cargo build --release --target "$t" ;;
 	esac
 	mkdir -p "$OUT/$t"
 	cp "${CARGO_TARGET_DIR:-target}/$t/release/hams_flow_inspect" "$OUT/$t/"

@@ -257,7 +257,7 @@ def build_flow_inspect(src, sdk, triple, std, dist):
         cmd = ["cargo", "+nightly", "build", "-Z", "build-std=std,panic_abort"]
     else:
         env[var] = "rust-lld"
-        env["RUSTFLAGS"] = "-C linker-flavor=ld.lld -C link-self-contained=yes"
+        env["RUSTFLAGS"] = "-C linker-flavor=ld.lld -C link-self-contained=yes -C target-feature=+crt-static"  # riscv64 and loongarch64 musl are not static by default and then want libgcc_s
         cmd = ["cargo", "build"]
     tdir = os.path.join(dist, "target")
     run(cmd + ["--release", "--locked", "--target", triple, "--target-dir", tdir], cwd=os.path.join(src, "daemons/hams_flow_inspect"), env=env)
