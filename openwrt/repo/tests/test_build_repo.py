@@ -3,6 +3,7 @@ import fcntl
 import hashlib
 import os
 import json
+import re
 import importlib.util
 import pathlib
 import subprocess
@@ -349,6 +350,32 @@ class Plan(unittest.TestCase):
             a = br.tree_id(d)
             (pathlib.Path(d) / "a").write_text("2")
             self.assertNotEqual(a, br.tree_id(d))
+
+    # Tests [@ANCHOR: wrt_repo:tree_id]
+    def test_tree_id_changes_when_a_compiled_daemon_changes(self):
+        with tempfile.TemporaryDirectory() as d:
+            openwrt = pathlib.Path(d) / "openwrt"
+            openwrt.mkdir()
+            crate = pathlib.Path(d) / "daemons" / "ham_proxy"
+            (crate / "target").mkdir(parents=True)
+            (crate / "lib.rs").write_text("1")
+            a = br.tree_id(str(openwrt))
+            (crate / "target" / "out").write_text("build output")
+            self.assertEqual(a, br.tree_id(str(openwrt)))
+            (crate / "lib.rs").write_text("2")
+            self.assertNotEqual(a, br.tree_id(str(openwrt)))
+
+    # Tests [@ANCHOR: wrt_repo:tree_id]
+    def test_every_crate_a_package_compiles_is_hashed(self):
+        openwrt = pathlib.Path(__file__).resolve().parents[2]
+        used = set()
+        for mk in list(openwrt.glob("*/Makefile")) + list(openwrt.glob("*/pkg/*.mk")):
+            used.update(re.findall(r"\$\(HAMS_OPEN_TREE\)/daemons/([\w-]+)", mk.read_text(encoding="utf-8")))
+        used.add("hams_flow_inspect")  # build_flow_inspect compiles it, not a makefile
+        for crate in list(used):
+            manifest = openwrt.parent / "daemons" / crate / "Cargo.toml"
+            used.update(re.findall(r'path *= *"\.\./([\w-]+)"', manifest.read_text(encoding="utf-8")))
+        self.assertLessEqual(used, set(br.DAEMON_SOURCES))
 
 
 @unittest.skipUnless(tools_dir(), "needs an unpacked OpenWrt SDK for apk and usign")
