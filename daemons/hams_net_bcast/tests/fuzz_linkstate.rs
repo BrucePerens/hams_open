@@ -397,8 +397,8 @@ proptest! {
             }
         }
         let mut queue: Vec<(usize, Out)> = vec![];
-        for i in 0..2 {
-            queue.extend(nodes[i].add_peer(0).into_iter().map(|o| (i, o)));
+        for (i, n) in nodes.iter_mut().enumerate() {
+            queue.extend(n.add_peer(0).into_iter().map(|o| (i, o)));
         }
         let mut steps = 0;
         while let Some((from, o)) = queue.pop() {
