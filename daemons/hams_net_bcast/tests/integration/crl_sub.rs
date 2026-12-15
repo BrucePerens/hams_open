@@ -140,8 +140,8 @@ fn the_program_subscribes_and_writes_the_files_hams_ssh_certs_reads() {
     // Tests [@ANCHOR: hams_node_crl_keep]
     // Tests [@ANCHOR: hams_node_crl_write]
     // Tests [@ANCHOR: hams_node_crl_path]
-    let dir = std::env::temp_dir().join(format!("hams_node_crl_{}", std::process::id()));
-    std::fs::create_dir_all(&dir).unwrap();
+    let scratch = crate::hub_issue::scratch("node_crl");
+    let dir = scratch.0.clone();
     let k = key(3);
     let hex: String = point(&k).iter().map(|b| format!("{b:02x}")).collect();
     std::fs::write(dir.join("keys"), hex).unwrap();
@@ -198,5 +198,4 @@ fn the_program_subscribes_and_writes_the_files_hams_ssh_certs_reads() {
         std::fs::read_to_string(dir.join("crl.pem.identity.seq")).unwrap(),
         "9\n"
     );
-    std::fs::remove_dir_all(&dir).unwrap();
 }
