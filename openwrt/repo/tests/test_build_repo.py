@@ -199,6 +199,7 @@ class PerArch(unittest.TestCase):
             br.build_flow_inspect("/src", sdk, "x86_64-unknown-linux-musl", "", os.path.join(t, "d1"))
             self.assertTrue(os.path.isfile(os.path.join(t, "d1/x86_64-unknown-linux-musl/hams_flow_inspect")))
             self.assertEqual(calls[0][1]["CARGO_TARGET_X86_64_UNKNOWN_LINUX_MUSL_LINKER"], "rust-lld")
+            self.assertIn("target-feature=+crt-static", calls[0][1]["RUSTFLAGS"])
             br.build_flow_inspect("/src", sdk, "mipsel-unknown-linux-musl", "1", os.path.join(t, "d2"))
             self.assertIn("+nightly", calls[1][0])
             self.assertTrue(calls[1][1]["CARGO_TARGET_MIPSEL_UNKNOWN_LINUX_MUSL_LINKER"].endswith("mipsel-openwrt-linux-musl-gcc"))
