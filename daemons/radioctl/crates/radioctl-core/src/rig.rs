@@ -43,7 +43,7 @@ use crate::description::Family;
 use crate::engine::{Inbound, LineStep, ProtocolEngine, ReplyKind, Request, Stage};
 use crate::error::{ErrorKind, RigError};
 use crate::event::{Change, RigEvent, Source};
-use crate::keyer::ControlLines;
+use crate::keyer::{AmpKey, ControlLines};
 use crate::op::{Alarm, Field, Observation, Op};
 use crate::poll::{PollConfig, PollEntry, PollSchedule};
 use crate::scope::{FilterScopeFrame, ScopeFrame};
@@ -98,6 +98,9 @@ pub struct RigOptions {
     /// ([`ProtocolEngine::encode_lines`]). `None` (the default) refuses such a command with
     /// `Unsupported`.
     pub control_lines: Option<Arc<dyn ControlLines>>,
+    /// An amplifier key line that follows this rig's keying ([`AmpKey`]). `None` (the default)
+    /// keys no amplifier.
+    pub amp_key: Option<Arc<dyn AmpKey>>,
     /// The keyer speed assumed when estimating how long a `SendCw` lasts
     /// ([`DEFAULT_CW_WPM`], the slowest a keyer is usually set, when the owner sets none). Set it
     /// to the speed the rig's keyer is really at; a higher figure than the real one shortens the
@@ -151,6 +154,7 @@ impl Default for RigOptions {
             max_transmit: DEFAULT_MAX_TRANSMIT,
             heartbeat: None,
             control_lines: None,
+            amp_key: None,
             cw_wpm: DEFAULT_CW_WPM,
             cw_hang: DEFAULT_CW_HANG,
         }
@@ -306,6 +310,7 @@ struct Shared {
     default_timeout: Duration,
     cw_wpm: u32,
     cw_hang: Duration,
+    amp_key: Option<Arc<dyn AmpKey>>,
     /// Counts the `StopCw` commands the rig has accepted; a held keying lock ends when it moves.
     cw_stops: watch::Sender<u64>,
     /// Counts the unkeys and stop-Morse commands requested of this rig (see [`RigHandle::off_epoch`]).
@@ -385,6 +390,7 @@ pub fn spawn<E: ProtocolEngine, T: Transport>(
         default_timeout: options.default_timeout,
         cw_wpm: options.cw_wpm,
         cw_hang: options.cw_hang,
+        amp_key: options.amp_key,
         cw_stops: watch::channel(0).0,
         off_epoch: AtomicU64::new(0),
     });
@@ -704,14 +710,42 @@ impl RigHandle {
             _ => None,
         };
         let is_stop = matches!(op, Op::StopCw);
+        let is_unkey = op.is_unkey();
+        let is_cw = matches!(op, Op::SendCw(_));
         let shared = Arc::clone(&self.shared);
+        // The amplifier is keyed before the rig is (never later than RF) and, if the command is
+        // refused, released again; the rig's own unkey is what releases it otherwise.
+        // With the gate closed the actor refuses the command, so the amplifier is left alone.
+        let mut asserted = false;
+        if keying.is_some() && shared.gate.load(Ordering::Acquire) {
+            if let Some(amp) = &shared.amp_key {
+                if let Err(e) = amp.set_key(true).await {
+                    let _ = amp.set_key(false).await;
+                    return Err(e);
+                }
+                asserted = true;
+            }
+        }
         self.prime_tx_state(&op).await;
-        let receiver = self.submit(op, timeout, source, if_epoch)?;
+        let receiver = match self.submit(op, timeout, source, if_epoch) {
+            Ok(receiver) => receiver,
+            Err(e) => {
+                if asserted {
+                    release_amp_key(&shared).await;
+                }
+                return Err(e);
+            }
+        };
         let linkdown = || Err(RigError::new(ErrorKind::LinkDown, "rig actor stopped"));
         let Some(keying) = keying else {
             let reply = receiver.await.unwrap_or_else(|_| linkdown());
             if is_stop && reply.is_ok() {
                 self.shared.cw_stops.send_modify(|n| *n = n.wrapping_add(1));
+            }
+            // Released only once the rig is known to be unkeyed: a failed unkey leaves the
+            // amplifier keyed, as the rig may still be on the air.
+            if is_unkey && reply.is_ok() {
+                release_amp_key(&shared).await;
             }
             return reply;
         };
@@ -731,6 +765,10 @@ impl RigHandle {
             // answer and here is missed, which only holds the lock longer.
             let mut stops = shared.cw_stops.subscribe();
             let _ = tx.send(reply);
+            if !sent && asserted {
+                // The rig never got the command: nothing is on the air for the amplifier.
+                release_amp_key(&shared).await;
+            }
             if let (true, Some(hold)) = (sent, cw_hold) {
                 // The guard lives until the estimate is over or a stop is accepted.
                 let _keying = keying;
@@ -738,6 +776,10 @@ impl RigHandle {
                     () = tokio::time::sleep(hold) => {}
                     _ = stops.changed() => {}
                 }
+            }
+            if sent && is_cw && asserted {
+                // The text is over (or stopped): the amplifier follows the rig's keyer.
+                release_amp_key(&shared).await;
             }
         });
         rx.await.unwrap_or_else(|_| linkdown())
@@ -1201,6 +1243,16 @@ enum Wait {
     LinkDown(String),
 }
 
+// [@ANCHOR: radioctl_core_rig_release_amp_key]
+/// Releases the rig's amplifier key line, if it has one. A release that fails is not reported
+/// here: the line stays asserted, which is the safe side (never released under RF), and the next
+/// unkey tries again.
+async fn release_amp_key(shared: &Shared) {
+    if let Some(amp) = &shared.amp_key {
+        let _ = amp.set_key(false).await;
+    }
+}
+
 // [@ANCHOR: radioctl_core_rig_drive_lines]
 /// Sets each line of `steps` in order and holds as the step says; stops with `Timeout` when
 /// `limit` has passed between two steps (the next sequence starts by putting the lines idle).
@@ -1524,6 +1576,7 @@ impl<E: ProtocolEngine, T: Transport> Actor<E, T> {
             let done = self.write_stages(&stages, far, true, None).await.is_none();
             if done {
                 self.apply_set(&unkey, source);
+                release_amp_key(&self.shared).await;
             } else {
                 self.shared
                     .counters
@@ -1574,6 +1627,7 @@ impl<E: ProtocolEngine, T: Transport> Actor<E, T> {
         }
         if done {
             self.apply_set(&Op::SetPtt(false), source);
+            release_amp_key(&self.shared).await;
         } else {
             self.shared
                 .counters
