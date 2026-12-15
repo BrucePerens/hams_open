@@ -343,7 +343,7 @@ fn show_what_each_decoder_prints_for_every_type() {
             b.sort();
             let mut w = s.want.clone();
             w.sort();
-            let mark = |v: &Vec<String>| (v == &w).then_some("same").unwrap_or("DIFFERS");
+            let mark = |v: &Vec<String>| if v == &w { "same" } else { "DIFFERS" };
             println!("ft8={ft8} {ty}: ours {} oracle {}", mark(&a), mark(&b));
             if a != w || b != w {
                 println!("  want   {w:?}\n  ours   {a:?}\n  oracle {b:?}");
