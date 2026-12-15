@@ -131,6 +131,11 @@
                         </field>
                     </group>
                     <notebook>
+                        <!-- Every message body whole and visible, as sanitised HTML, no click needed.
+                             [@ANCHOR: hams_helpdesk:view_conversation_tab] -->
+                        <page string="Conversation" name="conversation" groups="hams_helpdesk.group_helpdesk_user">
+                            <field name="conversation_html" nolabel="1" readonly="1"/>
+                        </page>
                         <page string="Filter Findings" groups="hams_helpdesk.group_helpdesk_user"
                               invisible="not suspicion_removed and not suspicion_score and not suspicion_log_ids">
                             <field name="suspicion_log_ids" readonly="1">
