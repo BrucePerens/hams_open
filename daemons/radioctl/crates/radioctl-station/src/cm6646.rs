@@ -106,6 +106,7 @@ impl VirtualHidGpio {
 }
 
 impl HidGpio for VirtualHidGpio {
+    // [@ANCHOR: radioctl_station_cm6646_virtual_write_gpio]
     fn write_gpio(&self, mask: u8, levels: u8) -> Result<(), StationError> {
         let mut g = self.state.lock().unwrap_or_else(|p| p.into_inner());
         g.0 = (g.0 & !mask) | (levels & mask);

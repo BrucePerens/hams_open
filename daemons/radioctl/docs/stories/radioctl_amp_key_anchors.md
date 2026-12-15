@@ -45,3 +45,7 @@ The level last written; the interface's input report is not read, so the bank re
 ### `pub struct VirtualHidGpio` [@ANCHOR: radioctl:radioctl_station_cm6646_virtual_device]
 
 A virtual interface for tests: it keeps the levels and every `(mask, levels)` write.
+
+### `fn write_gpio(&self, mask: u8, levels: u8) -> Result<(), StationError>` [@ANCHOR: radioctl:radioctl_station_cm6646_virtual_write_gpio]
+
+The virtual device's write: sets the lines in `mask` to the matching bits of `levels`, leaves the others alone, and appends `(mask, levels)` to the log that `writes()` returns. It never fails. A real device would fail when the USB link is gone, and the bank then returns that error without changing its record of the line.

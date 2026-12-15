@@ -234,6 +234,7 @@ fn a_ptt_channel_is_immediate_unless_told_otherwise() {
 
 // Tests [@ANCHOR: radioctl_station_cm6646_bank_set]
 // Tests [@ANCHOR: radioctl_station_cm6646_bank_new]
+// Tests [@ANCHOR: radioctl_station_cm6646_virtual_write_gpio]
 // Tests [@ANCHOR: radioctl_station_cm6646_virtual_device]
 // Tests [@ANCHOR: radioctl_station_cm6646_read_line]
 #[tokio::test]
