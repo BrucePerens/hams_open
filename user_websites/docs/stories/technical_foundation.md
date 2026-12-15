@@ -233,6 +233,9 @@ service account belongs to it counts reports in state `new`; if any exist it que
 the company email and then `admin@example.com`. It sends nothing when the queue is empty and does not change any report.
 The mail goes out through the mail service account and is queued, not forced. Tested by `test_08_cron_pending_reports` in
 `tests/test_audit_edge_cases.py`.
+Only that address gets it: the template's default recipients (the company's own contact) are not added.
+[@ANCHOR: user_websites:pending_summary_mail_recipient]
+[@ANCHOR: user_websites:test_pending_summary_goes_only_to_the_abuse_address]
 
 ### Simulation: `simulation_environment` [@ANCHOR: simulation_environment]
 
