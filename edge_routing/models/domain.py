@@ -6,7 +6,7 @@
 
 from odoo import models, fields, api, exceptions, _
 from odoo.tools import config
-from odoo.addons.edge_routing.utils import RESERVED_SLUGS
+from odoo.addons.edge_routing.utils import reserved_slug_words
 import logging
 import re
 import requests
@@ -34,12 +34,15 @@ class EdgeRoutingDomain(models.Model):
     # [@ANCHOR: edge_routing:COMM_domain_check_name]
     @api.constrains("name", "target_slug")
     def _check_name(self):
+        # The live list (fixed words, first segment of every registered route, language prefixes), as for
+        # member and group site slugs: a custom domain must not map onto a built-in page either.
+        reserved = reserved_slug_words(self.env)
         for record in self:
             if not record.name or not _FQDN_RE.fullmatch(record.name.lower()):
                 raise exceptions.ValidationError(
                     _("Domain must be a valid FQDN (e.g. www.myclub.org)")
                 )
-            if record.target_slug and record.target_slug.lower() in RESERVED_SLUGS:
+            if record.target_slug and record.target_slug.lower() in reserved:
                 raise exceptions.ValidationError(
                     _("This target slug is reserved and cannot be used.")
                 )
