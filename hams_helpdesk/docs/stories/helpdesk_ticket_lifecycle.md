@@ -27,7 +27,7 @@ The tour `helpdesk_portal_tour` (`static/src/tours/helpdesk_portal_tour.js`, run
 
 ## Security and Micro-Privileges [@ANCHOR: COMM_helpdesk_micro_privilege]
 
-Portal users cannot modify restricted fields. `write()` checks `base.group_portal` and refuses (`AccessError`) a change by a portal user to stage, the suspicion and triage fields, notification state, assignee, priority, calendar event, website, company, customer (`partner_id`, so a ticket cannot be moved into a stranger's portal), ticket type, the archive flag and every `ncmec_*` child-safety report field. Description and subject remain writable by the owner. Tested by `test_05_portal_write_restrictions` and `test_05b_portal_cannot_reassign_partner_id` in `tests/test_helpdesk_core.py`.
+Portal users cannot modify restricted fields. `write()` checks `base.group_portal` and allows only an allow-list (`_PORTAL_WRITABLE_FIELDS`: subject, description, callsign) plus the mail thread's own `message_*` bookkeeping; any other field is refused (`AccessError`), so a field added to the model later is staff-only until it is named. That covers stage, the suspicion and triage fields, notification state, assignee, priority, customer (`partner_id`, so a ticket cannot be moved into a stranger's portal), ticket type, the archive flag and every `ncmec_*` child-safety report field. Tested by `test_05a_portal_may_write_only_the_allow_listed_fields`, `test_05_portal_write_restrictions` and `test_05b_portal_cannot_reassign_partner_id` in `tests/test_helpdesk_core.py`.
 
 ## Shift Handoff [@ANCHOR: COMM_helpdesk_shift_handoff]
 
