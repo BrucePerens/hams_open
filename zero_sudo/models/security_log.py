@@ -29,7 +29,6 @@ class SecurityLog(models.Model):
     reason = fields.Selection(
         [
             ("service_account_blocked", "Service Account Web Login Attempt"),
-            ("privilege_escalation_trip", "God-Mode Security Block Tripped"),
             ("param_access_denied", "Unauthorized System Parameter Access"),
             ("param_write_denied", "Unauthorized System Parameter Write"),
             ("cache_invalidation", "Model Cache Invalidation"),
