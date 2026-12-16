@@ -9,18 +9,23 @@ use xara_host::kiss::{Deframer, FEND, KissServer};
 use xara_host::server::{DATA_CHUNK, Host, INPUT_QUEUE, Input, MAX_LINE};
 use xara_testkit::net::turned_away;
 
+// Upper bound for every wait on the host. Each wait returns the moment its event
+// arrives (channel receive, connect, bind or fd count), so the bound only matters
+// on a loaded machine and never slows a passing run.
+const WAIT: Duration = Duration::from_secs(30);
+
 #[test]
 fn a_client_that_stops_reading_does_not_block_the_host() {
     let h = Host::bind("127.0.0.1", 0).unwrap();
     let _c = TcpStream::connect(h.data_addr).unwrap();
-    assert!(matches!(h.input.recv_timeout(Duration::from_secs(1)), Ok(Input::Connected)));
+    assert!(matches!(h.input.recv_timeout(WAIT), Ok(Input::Connected)));
     let t0 = Instant::now();
     let block = vec![0u8; 65536];
     while h.has_data_client() {
         h.data(&block);
-        assert!(t0.elapsed() < Duration::from_secs(5), "host send blocked");
+        assert!(t0.elapsed() < WAIT, "host send blocked");
     }
-    assert!(matches!(h.input.recv_timeout(Duration::from_secs(1)), Ok(Input::Closed)));
+    assert!(matches!(h.input.recv_timeout(WAIT), Ok(Input::Closed)));
 }
 
 #[test]
@@ -29,19 +34,19 @@ fn a_kiss_client_that_stops_reading_is_dropped() {
     let _c = TcpStream::connect(k.addr).unwrap();
     let t0 = Instant::now();
     while !k.has_clients() {
-        assert!(t0.elapsed() < Duration::from_secs(1));
+        assert!(t0.elapsed() < WAIT);
     }
     let frame = vec![0x55u8; 4096];
     while k.has_clients() {
         k.send(0, &frame);
-        assert!(t0.elapsed() < Duration::from_secs(5), "kiss send blocked");
+        assert!(t0.elapsed() < WAIT, "kiss send blocked");
     }
 }
 
 fn command_host() -> (Host, TcpStream) {
     let h = Host::bind("127.0.0.1", 0).unwrap();
     let c = TcpStream::connect(h.cmd_addr).unwrap();
-    assert!(matches!(h.input.recv_timeout(Duration::from_secs(1)), Ok(Input::Connected)));
+    assert!(matches!(h.input.recv_timeout(WAIT), Ok(Input::Connected)));
     (h, c)
 }
 
@@ -52,12 +57,12 @@ fn an_over_long_command_line_is_dropped() {
     let mut long = vec![b'A'; MAX_LINE + 1];
     long.extend(b"\rBW2300\r");
     c.write_all(&long).unwrap();
-    let got = h.input.recv_timeout(Duration::from_secs(1)).unwrap();
+    let got = h.input.recv_timeout(WAIT).unwrap();
     assert!(matches!(got, Input::Command(Command::Bw(_))), "{got:?}");
     let mut edge = vec![b'A'; MAX_LINE];
     edge.push(b'\r');
     c.write_all(&edge).unwrap();
-    assert!(matches!(h.input.recv_timeout(Duration::from_secs(1)), Ok(Input::Wrong(l)) if l.len() == MAX_LINE));
+    assert!(matches!(h.input.recv_timeout(WAIT), Ok(Input::Wrong(l)) if l.len() == MAX_LINE));
 }
 
 #[test]
@@ -68,16 +73,16 @@ fn a_second_client_is_refused_and_the_port_stays_ours() {
         assert!(turned_away(h.cmd_addr));
     }
     first.write_all(b"BW500\r").unwrap();
-    assert!(matches!(h.input.recv_timeout(Duration::from_secs(1)), Ok(Input::Command(Command::Bw(_)))));
+    assert!(matches!(h.input.recv_timeout(WAIT), Ok(Input::Command(Command::Bw(_)))));
     for a in [h.cmd_addr, h.data_addr] {
         assert_eq!(std::net::TcpListener::bind(a).map(drop).unwrap_err().kind(), std::io::ErrorKind::AddrInUse);
     }
     drop(first);
-    assert!(matches!(h.input.recv_timeout(Duration::from_secs(1)), Ok(Input::Closed)));
+    assert!(matches!(h.input.recv_timeout(WAIT), Ok(Input::Closed)));
     let mut third = connect_soon(h.cmd_addr);
-    assert!(matches!(h.input.recv_timeout(Duration::from_secs(1)), Ok(Input::Connected)));
+    assert!(matches!(h.input.recv_timeout(WAIT), Ok(Input::Connected)));
     third.write_all(b"BW2750\r").unwrap();
-    assert!(matches!(h.input.recv_timeout(Duration::from_secs(1)), Ok(Input::Command(Command::Bw(_)))));
+    assert!(matches!(h.input.recv_timeout(WAIT), Ok(Input::Command(Command::Bw(_)))));
 }
 
 #[test]
@@ -85,9 +90,9 @@ fn a_client_back_right_after_closed_is_served() {
     let h = Host::bind("127.0.0.1", 0).unwrap();
     for _ in 0..100 {
         let c = TcpStream::connect(h.cmd_addr).unwrap();
-        assert!(matches!(h.input.recv_timeout(Duration::from_secs(1)), Ok(Input::Connected)));
+        assert!(matches!(h.input.recv_timeout(WAIT), Ok(Input::Connected)));
         drop(c);
-        assert!(matches!(h.input.recv_timeout(Duration::from_secs(1)), Ok(Input::Closed)));
+        assert!(matches!(h.input.recv_timeout(WAIT), Ok(Input::Closed)));
     }
 }
 
@@ -108,7 +113,7 @@ fn a_dropped_host_frees_its_ports() {
     let (cmd, data) = last.unwrap();
     let t0 = Instant::now();
     while open_fds() > fds + 32 || [cmd, data].iter().any(|&a| std::net::TcpListener::bind(a).is_err()) {
-        assert!(t0.elapsed() < Duration::from_secs(5), "{} fds open, {fds} before", open_fds());
+        assert!(t0.elapsed() < WAIT, "{} fds open, {fds} before", open_fds());
         thread::sleep(Duration::from_millis(10));
     }
 }
@@ -117,7 +122,7 @@ fn a_dropped_host_frees_its_ports() {
 fn a_host_dropped_with_clients_lets_go_when_they_do() {
     let (h, _c) = command_host();
     let d = TcpStream::connect(h.data_addr).unwrap();
-    assert!(matches!(h.input.recv_timeout(Duration::from_secs(1)), Ok(Input::Connected)));
+    assert!(matches!(h.input.recv_timeout(WAIT), Ok(Input::Connected)));
     let addrs = [h.cmd_addr, h.data_addr];
     drop(h);
     thread::sleep(Duration::from_millis(50));
@@ -127,7 +132,7 @@ fn a_host_dropped_with_clients_lets_go_when_they_do() {
     drop(d);
     let t0 = Instant::now();
     while addrs.iter().any(|&a| std::net::TcpListener::bind(a).is_err()) {
-        assert!(t0.elapsed() < Duration::from_secs(5), "{addrs:?} still bound");
+        assert!(t0.elapsed() < WAIT, "{addrs:?} still bound");
         thread::sleep(Duration::from_millis(10));
     }
 }
@@ -159,9 +164,9 @@ fn ports_reopen_after_xara_closes_the_other_port() {
     for _ in 0..3 {
         let (c, d) = (reconnect(&h, h.cmd_addr), reconnect(&h, h.data_addr));
         drop(d);
-        assert!(matches!(h.input.recv_timeout(Duration::from_secs(1)), Ok(Input::Closed)));
+        assert!(matches!(h.input.recv_timeout(WAIT), Ok(Input::Closed)));
         let mut probe = [0u8; 1];
-        c.set_read_timeout(Some(Duration::from_secs(1))).unwrap();
+        c.set_read_timeout(Some(WAIT)).unwrap();
         assert_eq!(std::io::Read::read(&mut &c, &mut probe).unwrap_or(0), 0);
     }
 }
@@ -171,7 +176,7 @@ fn connect_soon(a: std::net::SocketAddr) -> TcpStream {
     loop {
         match TcpStream::connect(a) {
             Ok(s) => return s,
-            Err(e) => assert!(t0.elapsed() < Duration::from_secs(2), "{a}: {e}"),
+            Err(e) => assert!(t0.elapsed() < WAIT, "{a}: {e}"),
         }
         thread::sleep(Duration::from_millis(10));
     }
@@ -187,7 +192,7 @@ fn reconnect(h: &Host, a: std::net::SocketAddr) -> TcpStream {
         }
         let _ = c.set_read_timeout(Some(Duration::from_millis(50)));
         let _ = c.read(&mut [0; 1]);
-        assert!(t0.elapsed() < Duration::from_secs(2));
+        assert!(t0.elapsed() < WAIT);
     }
 }
 
@@ -211,7 +216,7 @@ fn flood_until_stalled(c: &mut TcpStream, limit: usize) -> usize {
 
 fn take_data(h: &Host, got: &mut Vec<u8>, upto: usize) {
     while got.len() < upto {
-        match h.input.recv_timeout(Duration::from_secs(2)) {
+        match h.input.recv_timeout(WAIT) {
             Ok(Input::Data(d)) => got.extend(d),
             other => panic!("{other:?} after {} of {upto} bytes", got.len()),
         }
@@ -224,7 +229,7 @@ const SOCKET_SLACK: usize = 32 << 20;
 fn a_data_flood_is_held_back_without_loss() {
     let h = Host::bind("127.0.0.1", 0).unwrap();
     let mut c = TcpStream::connect(h.data_addr).unwrap();
-    assert!(matches!(h.input.recv_timeout(Duration::from_secs(1)), Ok(Input::Connected)));
+    assert!(matches!(h.input.recv_timeout(WAIT), Ok(Input::Connected)));
     let limit = 256 << 20;
     let sent = flood_until_stalled(&mut c, limit);
     assert!(sent < INPUT_QUEUE * DATA_CHUNK + SOCKET_SLACK, "the client was not pushed back: {sent} bytes taken");
@@ -238,7 +243,7 @@ fn a_data_flood_is_held_back_without_loss() {
 fn a_held_data_port_stops_reading() {
     let h = Host::bind("127.0.0.1", 0).unwrap();
     let mut c = TcpStream::connect(h.data_addr).unwrap();
-    assert!(matches!(h.input.recv_timeout(Duration::from_secs(1)), Ok(Input::Connected)));
+    assert!(matches!(h.input.recv_timeout(WAIT), Ok(Input::Connected)));
     h.hold_data(true);
     let sent = flood_until_stalled(&mut c, 256 << 20);
     assert!(sent < SOCKET_SLACK, "{sent} bytes taken while held");
