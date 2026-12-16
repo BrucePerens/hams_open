@@ -3,11 +3,12 @@
 # Usage: tools/cross_build.sh [target...]   (default: all). Output: target/cross_sizes.txt
 # Targets that cannot be built here are listed as SKIP with the reason; nothing else is hidden.
 # MIPSEL_LINKER: OpenWrt mipsel musl gcc (from the OpenWrt SDK for that target) to link the probe; defaults to the OpenWrt 25.12.6
-# ramips/mt7621 SDK's mipsel-openwrt-linux-musl-gcc under /home/bruce/agent_work/tools/openwrt-sdk (official tarball, sha256 checked).
-# ANDROID_NDK_HOME defaults to the newest NDK under /home/bruce/agent_work/tools/android/ndk (sdkmanager "ndk;28.2.13676358").
+# ramips/mt7621 SDK's mipsel-openwrt-linux-musl-gcc under $AGENT_WORK/tools/openwrt-sdk (official tarball, sha256 checked).
+# ANDROID_NDK_HOME defaults to the newest NDK under $AGENT_WORK/tools/android/ndk (sdkmanager "ndk;28.2.13676358").
 # Needs: rustup targets (see TARGETS), nightly + rust-src for the tier-3 mipsel target, the Android NDK
 # (ANDROID_NDK_HOME) for aarch64-linux-android, a macOS host for aarch64-apple-ios.
 set -u
+AGENT_WORK=${AGENT_WORK_ROOT:-$HOME/agent_work}
 cd "$(dirname "$0")/.." || exit 1
 export RUSTUP_TOOLCHAIN="${RUSTUP_TOOLCHAIN:-1.98.1}"
 TARGETS="${*:-x86_64-unknown-linux-musl aarch64-unknown-linux-musl armv7-unknown-linux-musleabihf mipsel-unknown-linux-musl aarch64-linux-android aarch64-apple-ios}"
@@ -23,7 +24,7 @@ for t in $TARGETS; do
       export RUSTFLAGS="-C linker-flavor=ld.lld -C link-self-contained=yes"
       ;;
     aarch64-linux-android)
-      ANDROID_NDK_HOME="${ANDROID_NDK_HOME:-$(ls -d /home/bruce/agent_work/tools/android/ndk/* 2>/dev/null | tail -1)}"
+      ANDROID_NDK_HOME="${ANDROID_NDK_HOME:-$(ls -d $AGENT_WORK/tools/android/ndk/* 2>/dev/null | tail -1)}"
       if [ -z "${ANDROID_NDK_HOME:-}" ] || [ ! -d "$ANDROID_NDK_HOME" ]; then
         echo "SKIP $t no Android NDK (set ANDROID_NDK_HOME)" >> "$OUT"; continue
       fi
@@ -45,7 +46,7 @@ for t in $TARGETS; do
   fi
   what="--example probe"
   if [ "$t" = mipsel-unknown-linux-musl ] && [ -z "${MIPSEL_LINKER:-}" ]; then
-    MIPSEL_LINKER=$(ls /home/bruce/agent_work/tools/openwrt-sdk/*/staging_dir/toolchain-*/bin/mipsel-openwrt-linux-musl-gcc 2>/dev/null | tail -1)
+    MIPSEL_LINKER=$(ls $AGENT_WORK/tools/openwrt-sdk/*/staging_dir/toolchain-*/bin/mipsel-openwrt-linux-musl-gcc 2>/dev/null | tail -1)
   fi
   if [ "$t" = mipsel-unknown-linux-musl ] && [ -z "${MIPSEL_LINKER:-}" ]; then
     # no OpenWrt mipsel SDK on this box: prove the crate compiles, skip linking
