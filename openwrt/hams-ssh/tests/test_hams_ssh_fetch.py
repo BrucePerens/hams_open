@@ -38,7 +38,8 @@ class Fetch(unittest.TestCase):
         self.addCleanup(tmp.cleanup)
         self.root = pathlib.Path(tmp.name)
         self.ca = throwaway_ca.ThrowawayCA(self.root / "ca")
-        self.relay_ca = throwaway_ca.ThrowawayCA(self.root / "relay")
+        # its own names: two CAs with the same subject make openssl pick either one's CRL for a certificate (one run in about forty failed with "CRL does not verify")
+        self.relay_ca = throwaway_ca.ThrowawayCA(self.root / "relay", name="Relay")
         self.server = self.root / "server"
         self.server.mkdir()
         self.fake = self.root / "fetch"
