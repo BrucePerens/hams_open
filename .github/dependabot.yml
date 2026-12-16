@@ -15,19 +15,6 @@ updates:
           - "minor"
           - "patch"
   - package-ecosystem: "pip"
-    directory: "/"
-    schedule:
-      interval: "weekly"
-    open-pull-requests-limit: 5
-    labels:
-      - "dependencies"
-      - "python"
-    groups:
-      minor-and-patch:
-        update-types:
-          - "minor"
-          - "patch"
-  - package-ecosystem: "pip"
     directory: "/daemons/cloudflared/component-tests"
     schedule:
       interval: "weekly"

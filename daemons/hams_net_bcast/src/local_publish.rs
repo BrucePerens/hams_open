@@ -72,6 +72,10 @@ fn answer<I: Installer>(c: &mut TcpStream, d: &mut Daemon<I>, now: u64) -> (u16,
             break (at + 4, len);
         }
     };
+    // `want` is the client's own number: refuse it before adding to it (`head_len` is at most `MAX_REQUEST`).
+    if want > MAX_REQUEST - head_len {
+        return (413, b"too large\n".to_vec());
+    }
     while buf.len() < head_len + want {
         match c.read(&mut chunk) {
             Ok(0) | Err(_) => return (400, b"incomplete request\n".to_vec()),

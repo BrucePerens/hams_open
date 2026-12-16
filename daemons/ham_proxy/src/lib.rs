@@ -134,7 +134,12 @@ impl<S: std::fmt::Debug> From<openssl::ssl::HandshakeError<S>> for ProxyError {
 fn null_only(b: &mut SslContextBuilder) -> Result<(), ErrorStack> {
     b.set_min_proto_version(Some(SslVersion::TLS1_2))?;
     b.set_cipher_list(TLS12_CIPHERS)?;
-    b.set_ciphersuites(TLS13_SUITES)
+    // OpenSSL older than 3.4 has no RFC 9150 TLS 1.3 suites and refuses their names. There the link is TLS 1.2 `NULL-SHA256`
+    // only: TLS 1.3 is switched off, so no encrypting TLS 1.3 suite can be offered or negotiated.
+    if b.set_ciphersuites(TLS13_SUITES).is_err() {
+        b.set_max_proto_version(Some(SslVersion::TLS1_2))?;
+    }
+    Ok(())
 }
 
 // [@ANCHOR: ham_proxy_ham_acceptor]

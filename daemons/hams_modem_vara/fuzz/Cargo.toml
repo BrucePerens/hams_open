@@ -1,0 +1,25 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# libFuzzer targets for hams_modem_vara. NOT part of the crate's workspace (own root).
+[package]
+name = "hams_modem_vara-fuzz"
+version = "0.0.0"
+edition = "2021"
+publish = false
+license = "AGPL-3.0-or-later"
+
+[package.metadata]
+cargo-fuzz = true
+
+[dependencies]
+libfuzzer-sys = "0.4"
+xara-host = { path = "../vendor/xara/crates/xara-host" }
+xara-arq = { path = "../vendor/xara/crates/xara-arq" }
+
+[workspace]
+
+[[bin]]
+name = "host_and_air"
+path = "fuzz_targets/host_and_air.rs"
+test = false
+doc = false
+bench = false

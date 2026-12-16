@@ -9,6 +9,7 @@ The part of the reliable-broadcast design (`docs/design/hams-net-reliable-broadc
 - [@ANCHOR: hams_net_bcast_decode] A short message, trailing bytes, a payload above 64 KiB, or a chain with no certificate, an empty one, more than 4, or above 4096 bytes is refused.
 - [@ANCHOR: hams_net_bcast_signer_certificate] The first certificate of a message's chain is its signer's only when its SHA-256 is the message's certificate fingerprint; the receiver checks it to its pinned roots and CRLs, so no certificate is fetched or published beforehand.
 - [@ANCHOR: hams_net_bcast_signer] The signing certificate as the caller resolved it: serial, validity and P-256 key.
+- [@ANCHOR: hams_net_bcast_issuer_signer] A pinned relay issuer key as the signer of `hams.com` channels: the fingerprint of its SubjectPublicKeyInfo and the key, valid for all time.
 - [@ANCHOR: hams_net_bcast_reject] The reasons a message is dropped.
 - [@ANCHOR: hams_net_bcast_verify_envelope] The signature is checked first, then the channel hash, the certificate validity at `issued_at`, and `issued_at` no more than 24 hours ahead of the receiver (skipped for a CRL message).
 - [@ANCHOR: hams_net_bcast_seq_accept] `seq` is kept per channel and certificate serial: the same serial needs a higher `seq`; a different serial is accepted only with a later `notBefore` (a rotated certificate), and an older certificate is refused.
@@ -276,3 +277,23 @@ The zstd command line (`--patch-from`) and the Rust `zstd` crate are tested agai
 - [@ANCHOR: hams_net_probe_main] `hams_net_probe serve|check` runs both legs against a peer behind another AREDN node and exits 0 only when both pass.
 
 Lab procedure (not yet run: no lab AREDN node is available to agents). On host A behind node 1: `hams_net_probe serve 8444 8080`. On host B behind node 2: `hams_net_probe check <A's mesh IP> 8444 8080`. A `udp FAIL` or `http FAIL` line names the leg. Stock AREDN accepts from the mesh at the node itself only ping, TCP 2222, 8080, 80 and UDP 698; the forwarding rules for traffic to a LAN host were not read, so whichever of UDP 8444 and the HTTP port fail must get a forward or port-map rule on node 1 (and the same on node 2 for the reverse direction); record the working configuration here once a lab run passes.
+
+## The CRL subscriber (`crl_sub`, program `hams_node_crl`)
+
+As a node operator, I want the certificate revocation lists to arrive by reliable broadcast, so that a revocation reaches my node without waiting for its daily download (HAM-0006 section 7.2, HAM-0004).
+
+- [@ANCHOR: hams_net_crl_sub] The subscriber follows `hams.com/crl-identity` and `hams.com/crl-relay`, believing only the pinned relay issuer keys.
+- [@ANCHOR: hams_net_crl_sub_have] `Have`: `seq`, the CRL number held (0: none); `der`, the CRL held in DER, the base a pushed patch applies to.
+- [@ANCHOR: hams_net_crl_sub_got] `Got`: `Nothing`; `Send` a datagram to the upstream; `Store` (`name` the channel, `seq` the CRL number, `der` the CRL); `Fetch` by download.
+- [@ANCHOR: hams_node_crl_args_struct] `Args`: `crl`, the file written; `keys`, the pinned issuer keys; `upstream`, host and port; `fetch`, the download command.
+- [@ANCHOR: hams_net_crl_sub_sub] A `SUB` carries the channel id, the CRL number held and the upstream's cookie.
+- [@ANCHOR: hams_net_crl_sub_on_cookie] A new cookie is kept and the `SUB` repeated with it at once.
+- [@ANCHOR: hams_net_crl_sub_handle] A verified message with a higher CRL number than the one held is stored (whole file, or a patch from exactly the version before) or, when it brings no usable file, downloaded. Anything else is ignored.
+- [@ANCHOR: hams_node_crl_main] `hams_node_crl --crl FILE --keys FILE [--upstream HOST:PORT] [--fetch CMD]`.
+- [@ANCHOR: hams_node_crl_args] Every option takes a value; `--crl` and `--keys` are needed, the upstream defaults to `www.ham:8444`.
+- [@ANCHOR: hams_node_crl_run] A `SUB` for each channel every ten minutes; a newer version that arrives without its file runs the download command.
+- [@ANCHOR: hams_node_crl_socket] The socket is connected to the upstream, so only its datagrams arrive.
+- [@ANCHOR: hams_node_crl_path] Each channel's files sit beside FILE: `FILE.identity`, `FILE.relay`, each with a `.seq`.
+- [@ANCHOR: hams_node_crl_have] The CRL number and DER held, as `hams-ssh-fetch` or this program left them.
+- [@ANCHOR: hams_node_crl_keep] A received CRL is written as PEM with its number, and FILE rebuilt from both lists.
+- [@ANCHOR: hams_node_crl_write] Every file is replaced in one step.
