@@ -15,7 +15,7 @@ Each entry restates the function's own doc comment and names the existing test t
   Verified by `block_for_natural_agrees_with_the_established_boundaries` in `daemons/ham_digital_modes/src/ambe/dvsi_p25fec/wire_format.rs`.
   *(Reference: `src/ambe/dvsi_p25fec/wire_format.rs` -> `[@ANCHOR: ham_digital_modes:wire_format_block_for_natural]`)*
 - `amplitude_field_q16` (encode.rs): The 12-bit tone level field for a per-tone amplitude (Q16.16 PCM units); integer port of the float `amplitude_field` (same seven chip points, same clamping quirks below 250 and above 16000).
-  Verified by `tone_level_field_matches_float_mapping` in `daemons/ham_digital_modes/tests/ambe_fixed_mbe_encode.rs`.
+  Verified by `tone_level_field_matches_float_mapping` in `daemons/ham_digital_modes/tests/integration/ambe_fixed_mbe_encode.rs`.
   *(Reference: `src/ambe/fixed/ambe_plus_2/encode.rs` -> `[@ANCHOR: ham_digital_modes:encode_amplitude_field_q16]`)*
 - `isqrt_u128` (isqrt.rs): `floor(sqrt(n))` for a `u128`, by the classic bit-pair digit recurrence (exact, 64 iterations). Needed where a wide energy ratio (`i128` sums of squared spectrum bins) must be rooted with no precision lost to narrowing to `u64` first.
   Verified by `isqrt_u128_matches_the_defining_inequality_and_isqrt_u64` in `daemons/ham_digital_modes/src/ambe/fixed/general/isqrt.rs`.
@@ -24,10 +24,10 @@ Each entry restates the function's own doc comment and names the existing test t
   Verified by `isqrt_u64_matches_exact_perfect_squares` in `daemons/ham_digital_modes/src/ambe/fixed/general/isqrt.rs`.
   *(Reference: `src/ambe/fixed/general/isqrt.rs` -> `[@ANCHOR: ham_digital_modes:isqrt_isqrt_u64]`)*
 - `target_log2_ml_q16` (mbe_encode.rs): Converts Q16.16 linear amplitudes (`ml_q16`, 1-indexed, index 0 unused) into the decoder's log2 domain: `log2Ml = ln(eff) / 0.693` with `eff = m` for a voiced harmonic and `m / unvc` for an unvoiced one, `unvc = 0.2046 / sqrt(w0)` (`w0_q16` in radians/sample, Q16.16). Amplitudes are floored at `1e-3` like the float.
-  Verified by `log2_target_helper_matches_float_formula` in `daemons/ham_digital_modes/tests/ambe_fixed_mbe_encode.rs`.
+  Verified by `log2_target_helper_matches_float_formula` in `daemons/ham_digital_modes/tests/integration/ambe_fixed_mbe_encode.rs`.
   *(Reference: `src/ambe/fixed/general/mbe_encode.rs` -> `[@ANCHOR: ham_digital_modes:mbe_encode_target_log2_ml_q16]`)*
 - `synthesis_window_q16` (unvoiced_synthesis.rs): `w_S(n)` (Annex I) in Q16.16: `clamp((105-|n|)/50, 0, 1)`, computed as one exact integer ratio (`1/50`, i.e. the spec's own `0.02` literal) rather than a pre-rounded `0.02` constant, so no extra rounding error is introduced beyond the final Q16.16 truncation.
-  Verified by `synthesis_window_matches_float_at_every_integer_offset` in `daemons/ham_digital_modes/tests/ambe_fixed_unvoiced_synthesis.rs`.
+  Verified by `synthesis_window_matches_float_at_every_integer_offset` in `daemons/ham_digital_modes/tests/integration/ambe_fixed_unvoiced_synthesis.rs`.
   *(Reference: `src/ambe/fixed/general/unvoiced_synthesis.rs` -> `[@ANCHOR: ham_digital_modes:unvoiced_synthesis_synthesis_window_q16]`)*
 - `delta_omega_q32` (voiced_synthesis.rs): `Delta_omega_l(0)` (Eq. 137-138) in Q32 radians/sample (`phi` arguments are Q32 radians too). The mod-`2*pi` wrap Eq. 138's own literal `floor` form performs is done here via the exact phase round trip (`phase_from_radians_q16` then `radians_from_phase_q16`) rather than a hand-rolled floor -- the same reduction, reusing an already-exact primitive instead of a second implementation of it.
   Verified by `theta_at_n_equals_capital_n_lands_near_phi_curr_mod_2pi` in `daemons/ham_digital_modes/src/ambe/fixed/general/voiced_synthesis.rs`.
@@ -36,25 +36,25 @@ Each entry restates the function's own doc comment and names the existing test t
   Verified by `theta_at_n_equals_capital_n_lands_near_phi_curr_mod_2pi` in `daemons/ham_digital_modes/src/ambe/fixed/general/voiced_synthesis.rs`.
   *(Reference: `src/ambe/fixed/general/voiced_synthesis.rs` -> `[@ANCHOR: ham_digital_modes:voiced_synthesis_theta_q32_i64]`)*
 - `adaptive_voicing_threshold_q16` (enhancement.rs): `V_M` (Eq. 112) -- the adaptive V/UV-forcing threshold. **Eq. 112 specifically** (`epsilon_T <= 4`, not Eq. 115's own `epsilon_T <= 6` -- see this module's own doc comment). **Entirely log-domain, not just `s_e`'s own `log2`.** An earlier version computed `45.255 * s_e.powf(0.375)` as an ordinary linear Q16.16 `i32` *before* dividing by `exp(277.26*rate)` -- but that intermediate product can itself exceed `i32`'s own Q16.16 ceiling even when the *final*, divided `V_M` does not (confirmed by a real test failure: `s_e = 4e8` gives a final `V_M ~= 4757`, comfortably in range, but the undivided intermediate `~76187` is still 2.3x too large for a plain Q16.16 `i32`, silently corrupting the result). Every term here is instead combined as a `log2` sum first, with a single `exp2_q16` at the very end -- the same structure [`weight_q16`] uses and for the same reason: log-domain sums never need to represent the large linear intermediate at all. Returns an ordinary Q16.16 `i32`: real spectral amplitudes `M_l` top out around `3600`, so once the final `exp2_q16` would saturate past `i32`'s own ceiling, `V_M > M_l` is already unconditionally false regardless of `V_M`'s exact saturated value -- that saturation is the correct answer, not a precision bug.
-  Verified by `adaptive_voicing_threshold_matches_all_three_branches` in `daemons/ham_digital_modes/tests/ambe_fixed_tia_102_baba_enhancement.rs`.
+  Verified by `adaptive_voicing_threshold_matches_all_three_branches` in `daemons/ham_digital_modes/tests/integration/ambe_fixed_tia_102_baba_enhancement.rs`.
   *(Reference: `src/ambe/fixed/tia_102_baba/enhancement.rs` -> `[@ANCHOR: ham_digital_modes:enhancement_adaptive_voicing_threshold_q16]`)*
 - `amplitude_smoothing_scale_q16` (enhancement.rs): `gamma_M` (Eq. 116), returning an ordinary Q16.16 `i32` -- the ratio itself is always in `[0, 1]` by construction (the `tau_m > a_m` branch handles the only case it could exceed `1`).
-  Verified by `amplitude_smoothing_scale_matches_both_branches` in `daemons/ham_digital_modes/tests/ambe_fixed_tia_102_baba_enhancement.rs`.
+  Verified by `amplitude_smoothing_scale_matches_both_branches` in `daemons/ham_digital_modes/tests/integration/ambe_fixed_tia_102_baba_enhancement.rs`.
   *(Reference: `src/ambe/fixed/tia_102_baba/enhancement.rs` -> `[@ANCHOR: ham_digital_modes:enhancement_amplitude_smoothing_scale_q16]`)*
 - `enhance_spectral_amplitudes_q16` (enhancement.rs): The fixed-point equivalent of `enhance_spectral_amplitudes` (Eq. 105-110).
-  Verified by `enhance_spectral_amplitudes_matches` in `daemons/ham_digital_modes/tests/ambe_fixed_tia_102_baba_enhancement.rs`.
+  Verified by `enhance_spectral_amplitudes_matches` in `daemons/ham_digital_modes/tests/integration/ambe_fixed_tia_102_baba_enhancement.rs`.
   *(Reference: `src/ambe/fixed/tia_102_baba/enhancement.rs` -> `[@ANCHOR: ham_digital_modes:enhancement_enhance_spectral_amplitudes_q16]`)*
 - `update_amplitude_threshold_q16` (enhancement.rs): `tau_M(0)` (Eq. 115), as an `i64` with 16 fractional bits -- the same domain as [`amplitude_sum_q16`]'s own `A_M`, since Eq. 116 compares the two directly. **Eq. 115 specifically** (`epsilon_T <= 6`, not Eq. 112's own `epsilon_T <= 4` -- see this module's own doc comment).
-  Verified by `update_amplitude_threshold_matches_both_branches` in `daemons/ham_digital_modes/tests/ambe_fixed_tia_102_baba_enhancement.rs`.
+  Verified by `update_amplitude_threshold_matches_both_branches` in `daemons/ham_digital_modes/tests/integration/ambe_fixed_tia_102_baba_enhancement.rs`.
   *(Reference: `src/ambe/fixed/tia_102_baba/enhancement.rs` -> `[@ANCHOR: ham_digital_modes:enhancement_update_amplitude_threshold_q16]`)*
 - `update_local_energy_q16` (enhancement.rs): `S_E(0)` (Eq. 111), as an `i64` with 16 fractional bits: an EWMA of `R_M0`, floored at `10000.0` -- the same domain as [`energy_q16`]'s own `R_M0`, since Eq. 111 mixes the two directly.
-  Verified by `update_local_energy_matches` in `daemons/ham_digital_modes/tests/ambe_fixed_tia_102_baba_enhancement.rs`.
+  Verified by `update_local_energy_matches` in `daemons/ham_digital_modes/tests/integration/ambe_fixed_tia_102_baba_enhancement.rs`.
   *(Reference: `src/ambe/fixed/tia_102_baba/enhancement.rs` -> `[@ANCHOR: ham_digital_modes:enhancement_update_local_energy_q16]`)*
 - `estimate_errors_q16` (error_estimation.rs): The fixed-point equivalent of `estimate_errors` (Eq. 95-96).
-  Verified by `error_estimation_matches` in `daemons/ham_digital_modes/tests/ambe_fixed_tia_102_baba_enhancement.rs`.
+  Verified by `error_estimation_matches` in `daemons/ham_digital_modes/tests/integration/ambe_fixed_tia_102_baba_enhancement.rs`.
   *(Reference: `src/ambe/fixed/tia_102_baba/error_estimation.rs` -> `[@ANCHOR: ham_digital_modes:error_estimation_estimate_errors_q16]`)*
 - `should_repeat_frame_q16` (error_estimation.rs): The fixed-point equivalent of `should_repeat_frame` (Eq. 97-98).
-  Verified by `error_estimation_matches` in `daemons/ham_digital_modes/tests/ambe_fixed_tia_102_baba_enhancement.rs`.
+  Verified by `error_estimation_matches` in `daemons/ham_digital_modes/tests/integration/ambe_fixed_tia_102_baba_enhancement.rs`.
   *(Reference: `src/ambe/fixed/tia_102_baba/error_estimation.rs` -> `[@ANCHOR: ham_digital_modes:error_estimation_should_repeat_frame_q16]`)*
 - `block_dct_q16` (quantize.rs): Eq. 60: `C_k = (1/J) sum_j c_j cos(pi (k-1)(j-1/2) / J)`, `k = 1..=J` (returned 0-indexed).
   Verified by `dct_of_a_constant_block_is_zero_except_the_first_coefficient` in `daemons/ham_digital_modes/src/ambe/fixed/tia_102_baba/quantize.rs`.
@@ -69,10 +69,10 @@ Each entry restates the function's own doc comment and names the existing test t
   Verified by `saturating_quantizer_follows_eq_62` in `daemons/ham_digital_modes/src/ambe/fixed/tia_102_baba/quantize.rs`.
   *(Reference: `src/ambe/fixed/tia_102_baba/quantize.rs` -> `[@ANCHOR: ham_digital_modes:quantize_saturating_uniform_quantize_q16]`)*
 - `reconstruct_spectral_amplitudes_q16` (reconstruct.rs): The fixed-point equivalent of `reconstruct_spectral_amplitudes` (Eq. 67-79): the full reconstruction pipeline from this frame's own quantizer values to reconstructed linear spectral amplitudes `M_tilde_l(0)` in Q16.16, for `1 <= l <= l_hat_curr`.
-  Verified by `fixed_reconstruct_spectral_amplitudes_matches_float_across_representative_sequences` in `daemons/ham_digital_modes/tests/ambe_fixed_tia_102_baba_reconstruct.rs`.
+  Verified by `fixed_reconstruct_spectral_amplitudes_matches_float_across_representative_sequences` in `daemons/ham_digital_modes/tests/integration/ambe_fixed_tia_102_baba_reconstruct.rs`.
   *(Reference: `src/ambe/fixed/tia_102_baba/reconstruct.rs` -> `[@ANCHOR: ham_digital_modes:reconstruct_reconstruct_spectral_amplitudes_q16]`)*
 - `energy_dependent_function_q30` (vuv.rs): `M(xi)` (Eq. 42) in Q30.
-  Verified by `xi_max_update_and_energy_dependent_function_match_the_equations` in `daemons/ham_digital_modes/tests/ambe_fixed_tia_102_baba_vuv_amplitude.rs`.
+  Verified by `xi_max_update_and_energy_dependent_function_match_the_equations` in `daemons/ham_digital_modes/tests/integration/ambe_fixed_tia_102_baba_vuv_amplitude.rs`.
   *(Reference: `src/ambe/fixed/tia_102_baba/vuv.rs` -> `[@ANCHOR: ham_digital_modes:vuv_energy_dependent_function_q30]`)*
 - `classify_tone_idx` (decode.rs): Classifies a [`decode_tone_idx`] result into its real-world meaning. See [`ToneIdentity`]'s own doc comment for which branches are chip-validated live.
   Verified by `classify_tone_idx_covers_every_documented_subrange` in `daemons/ham_digital_modes/src/ambe/float/ambe_plus_2/decode.rs`.
@@ -108,5 +108,5 @@ Each entry restates the function's own doc comment and names the existing test t
   Verified by `chip_wire_layer_round_trips_and_differs_from_the_standards` in `daemons/ham_digital_modes/src/ambe/float/tia_102_baba/mod.rs`.
   *(Reference: `src/ambe/float/tia_102_baba/mod.rs` -> `[@ANCHOR: ham_digital_modes:mod_decode_code_vectors_chip]`)*
 - `quantize_spectral_amplitudes` (mod.rs): The amplitude half of the encoder, from the (positive) spectral amplitude estimates `M_hat_l`, `1 <= l <= L`, and the previous frame's reconstructed amplitudes: prediction residual (Eq. 54-56), partition into the six blocks of Annex J, per-block DCT (Eq. 58-60), gain-vector DCT (Eq. 61) and quantization (Eq. 62-64). Split out of [`encode_prioritized_bits`] so the quantization can be driven with given amplitudes (the encoder cross-validation feeds the same amplitudes to this and to an external encoder's quantizer). `None` if `l_hat` is outside `9..=56`.
-  Verified by `amplitude_quantization_equals_the_oracles_except_that_it_floors_where_the_oracle_rounds` in `daemons/ham_digital_modes/tests/ambe_tia_102_baba_oracle_encoder_validation.rs`.
+  Verified by `amplitude_quantization_equals_the_oracles_except_that_it_floors_where_the_oracle_rounds` in `daemons/ham_digital_modes/tests/integration/ambe_tia_102_baba_oracle_encoder_validation.rs`.
   *(Reference: `src/ambe/float/tia_102_baba/mod.rs` -> `[@ANCHOR: ham_digital_modes:mod_quantize_spectral_amplitudes]`)*
