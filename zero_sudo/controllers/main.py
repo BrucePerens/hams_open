@@ -153,6 +153,11 @@ class ZeroSudoSession(Session):
                 raise BadRequest("db, login, password and base_location must be text")
         if "\x00" in (login or "") or "\x00" in (db or ""):
             raise BadRequest("NUL bytes are not allowed")
+        for value in (db, login, password, base_location):
+            try:
+                (value or "").encode("utf-8")
+            except UnicodeEncodeError:
+                raise BadRequest("lone surrogates are not allowed") from None
         if login:
             request.env.cr.execute(  # audit-ignore-sql: Tested by [@ANCHOR: zero_sudo:COMM_json_session_authenticate_interceptor]  # fmt: skip
                 "SELECT id, is_service_account FROM res_users WHERE login = %s",
