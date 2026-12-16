@@ -451,6 +451,25 @@ class TestHelpdeskCore(HamsTransactionCase):
         ticket_as_portal.write({"description": "Updated description by portal user"})
         self.assertIn("Updated description by portal user", ticket.description)
 
+    def test_05a_portal_write_is_an_allow_list(self):
+        # Tests [@ANCHOR: helpdesk_micro_privilege]
+        # Explain 13 G7: every field of the model except the portal form's own is refused, so a field
+        # added later is not portal-writable by default.
+        Ticket = self.env["hams_helpdesk.ticket"]
+        ticket = Ticket.create({"name": "Allow-list test", "partner_id": self.portal_user.partner_id.id, "stage": "new"})
+        as_portal = ticket.with_user(self.portal_user)
+        writable = {"name", "description", "callsign"}
+        own = [
+            n for n, f in Ticket._fields.items()
+            if f.base_field.model_name == Ticket._name and n not in writable
+        ]
+        self.assertGreater(len(own), 20)
+        for name in own:
+            with self.subTest(field=name), self.assertRaises(AccessError):
+                as_portal.write({name: False})
+        for name in sorted(writable):
+            as_portal.write({name: "ok"})
+
     def test_05b_portal_cannot_reassign_partner_id(self):
         # Tests [@ANCHOR: helpdesk_micro_privilege]
         # partner_id belongs in write()'s restricted_fields set,
