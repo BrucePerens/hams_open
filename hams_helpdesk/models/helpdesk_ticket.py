@@ -4,7 +4,7 @@
 from odoo import _, api, fields, models
 from odoo.exceptions import AccessError, UserError
 from odoo.fields import Domain
-from odoo.tools import html2plaintext
+from odoo.tools import html2plaintext, is_html_empty
 from odoo.addons.zero_sudo.daemon.ssrf_safe_fetch import (
     SSRFValidationError,
     urlopen_ssrf_safe as _urlopen_ssrf_safe,
@@ -29,6 +29,7 @@ from .inbound_spam_filter import failed_sender_authentication, inbound_spam_reas
 from .link_defang import DEFANG_WARNING_TEXT, defang_html
 from .mail_thread_untrusted import stash_for
 from . import untrusted_text as ut
+from .ticket_conversation import message_block
 from .triage_wakeup import write_triage_wakeups
 from odoo.addons.distributed_redis_cache.redis_pool import expiring_counter, get_redis_connection
 from odoo.addons.zero_sudo import public_rpc
@@ -306,6 +307,14 @@ class HelpdeskTicket(models.Model):
     description_defanged = fields.Html(
         string="Description (links as text)", compute="_compute_description_defanged", sanitize=False, readonly=True,
         help="The description as the staff form shows it for a ticket whose links are defanged; the description itself otherwise.",
+    )
+
+    # Every message of the ticket, in full and visible, for the form's Conversation tab. Computed on read, never stored.
+    # docs/stories/ticket_conversation_inline.md.
+    # [@ANCHOR: hams_helpdesk:ticket_conversation_field]
+    conversation_html = fields.Html(
+        string="Conversation", compute="_compute_conversation_html", sanitize=False, readonly=True,
+        help="Every email and note of the ticket, oldest first, each body whole and visible as sanitised HTML.",
     )
 
     # The new-ticket notification (the assignment email, toast, shift CC and customer subscription). "sent" is the
@@ -1266,6 +1275,24 @@ class HelpdeskTicket(models.Model):
     def _compute_description_defanged(self):
         for ticket in self:
             ticket.description_defanged = defang_html(ticket.description) if ticket._triage_links_defanged() else ticket.description
+
+    # [@ANCHOR: hams_helpdesk:compute_conversation_html]
+    @api.depends("message_ids", "message_ids.body", "triage_verdict", "triage_overridden")
+    def _compute_conversation_html(self):
+        for ticket in self:
+            blocks = [
+                message_block(
+                    m.author_id.name or m.email_from,
+                    m.date,
+                    m.subject,
+                    m.body,
+                    internal=bool(m.subtype_id.internal),
+                )
+                for m in ticket.message_ids.sorted(lambda m: (m.date or fields.Datetime.now(), m.id))
+                if m.message_type in ("email", "comment", "email_outgoing", "notification") and not is_html_empty(m.body)
+            ]
+            text = Markup("").join(blocks)
+            ticket.conversation_html = defang_html(text) if ticket._triage_links_defanged() else text
 
     # [@ANCHOR: hams_helpdesk:notify_layout_defanged]
     def _notify_by_email_render_layout(self, message, recipients_group, msg_vals=False, render_values=None):
