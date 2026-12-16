@@ -58,7 +58,9 @@ the legacy five-byte family has no attenuator or preamplifier command), and the 
 The attenuation of the on-or-off attenuators (12 dB on the Kenwood TS-590 and the FT-991A) is Hamlib's
 figure, read for facts only and marked as such in the description.
 
-## Icom CI-V (`civ.rs`, `civ_scope.rs`)
+## Icom CI-V
+
+The engine is `civ.rs`, with scope data in `civ_scope.rs`.
 
 A frame is `FE FE <to> <from> <command> [data] FD`. A reply either echoes the command with data or is
 `FB` (OK) or `FA` (NG). Frequencies are 5 bytes of BCD, least-significant pair first (14,074,000 Hz is
