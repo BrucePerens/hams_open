@@ -20,7 +20,7 @@ INDEX = "".join('<a href="%s/">x</a>' % v for v in (
 
 
 def tools_dir():
-    for p in ("/home/bruce/agent_work/tools/openwrt-sdk",):
+    for p in (os.path.join(os.environ.get("AGENT_WORK_ROOT") or os.path.expanduser("~/agent_work"), "tools/openwrt-sdk"),):
         for sdk in pathlib.Path(p).glob("openwrt-sdk-*"):
             if (sdk / "staging_dir/host/bin/apk").exists():
                 return sdk

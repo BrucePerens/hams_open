@@ -3,7 +3,7 @@
 `build_repo.py` builds, signs and lays out the whole repository in one directory that the web server serves. Nothing is uploaded
 by it. Run it from cron on the build host (hourly is fine; a run with nothing new exits in seconds):
 
-    openwrt/repo/build_repo.py --src ~/hams_open --out /srv/hams-packages --work /home/.../wrt-work \
+    openwrt/repo/build_repo.py --src ~/hams_open --out /srv/hams-packages --work ~/wrt-work \
         --apk-key ~/.secrets/hams-feed-apk.pem --usign-key ~/.secrets/hams-feed-usign.sec
 
 Keys: the apk key is an EC prime256v1 PEM, the opkg key a `usign` pair (`usign -G`; the public key is the secret's name plus `.pub`).
@@ -144,4 +144,4 @@ Atomic write of state.json and index.json.
 One run: discover, build what is new, publish, write the index; takes a lock so only one run builds.
 
 Tests: `python3 -m unittest discover -s openwrt/repo/tests` (the publish tests use an unpacked SDK for apk and usign, found under
-`/home/bruce/agent_work/tools/openwrt-sdk`).
+`$AGENT_WORK_ROOT/tools/openwrt-sdk`, default `~/agent_work`).
