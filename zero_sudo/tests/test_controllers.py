@@ -395,7 +395,7 @@ class TestZeroSudoControllers(RealTransactionCase):
         """Public-endpoint fuzz 2026-12-03: a JSON list as `login` reached the SQL lookup as an ARRAY and failed inside
         PostgreSQL (psycopg2 IndeterminateDatatype), a NUL byte in `login` was refused by the driver. Both are a
         malformed request: a BadRequest answer naming no database error, never a server exception."""
-        for login in (["a", None, [[]]], {"a": 1}, 5, True, "a\x00b"):
+        for login in (["a", None, [[]]], {"a": 1}, 5, True, "a\x00b", "\ud800"):
             with self.assertRaises(JsonRpcException, msg=repr(login)) as caught:
                 self.make_jsonrpc_request(
                     "/web/session/authenticate",
