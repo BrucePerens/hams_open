@@ -6,6 +6,7 @@
 
 #[cfg(feature = "x509")]
 pub mod certs;
+pub mod crl_sub;
 pub mod daemon;
 pub mod flood;
 pub mod hosts;
@@ -251,6 +252,28 @@ pub struct Signer {
     pub public_key: Vec<u8>,
     /// The callsign the certificate was issued to.
     pub callsign: String,
+}
+
+/// DER prefix of a P-256 SubjectPublicKeyInfo holding an uncompressed point.
+const SPKI_PREFIX: [u8; 26] = [
+    0x30, 0x59, 0x30, 0x13, 0x06, 0x07, 0x2a, 0x86, 0x48, 0xce, 0x3d, 0x02, 0x01, 0x06, 0x08, 0x2a,
+    0x86, 0x48, 0xce, 0x3d, 0x03, 0x01, 0x07, 0x03, 0x42, 0x00,
+];
+
+// [@ANCHOR: hams_net_bcast_issuer_signer]
+/// A pinned relay issuer key as a signer of `hams.com` channels: the fingerprint a message carries (the SHA-256 of the key's
+/// SubjectPublicKeyInfo) and the [`Signer`], valid for all time (`hams.com` channels never change serial).
+pub fn issuer_signer(key: &[u8; 65]) -> ([u8; 32], Signer) {
+    let mut spki = SPKI_PREFIX.to_vec();
+    spki.extend_from_slice(key);
+    let signer = Signer {
+        serial: vec![0],
+        not_before: 0,
+        not_after: u64::MAX,
+        public_key: key.to_vec(),
+        callsign: "HAMS.COM".to_string(),
+    };
+    (sha256(&spki), signer)
 }
 
 // [@ANCHOR: hams_net_bcast_reject]

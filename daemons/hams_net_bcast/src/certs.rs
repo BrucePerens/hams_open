@@ -31,12 +31,6 @@ pub const HUB_CALLSIGN_OID: &str = "1.3.6.1.4.1.66926.1.7";
 /// Certificate policy of a hub certificate: it may issue router certificates (HAM-0026 section 3).
 pub const HUB_POLICY_OID: &str = "1.3.6.1.4.1.66926.2.5";
 
-/// DER prefix of a P-256 SubjectPublicKeyInfo holding an uncompressed point.
-const SPKI_PREFIX: [u8; 26] = [
-    0x30, 0x59, 0x30, 0x13, 0x06, 0x07, 0x2a, 0x86, 0x48, 0xce, 0x3d, 0x02, 0x01, 0x06, 0x08, 0x2a,
-    0x86, 0x48, 0xce, 0x3d, 0x03, 0x01, 0x07, 0x03, 0x42, 0x00,
-];
-
 // [@ANCHOR: hams_net_certs_store]
 /// Roots, CRLs, the intermediate certificates on hand, the pinned relay issuer keys and the signer certificates presented so far.
 pub struct CertStore {
@@ -322,23 +316,7 @@ impl CertStore {
                 }
             }
         }
-        let issuers = issuer_keys
-            .iter()
-            .map(|k| {
-                let mut spki = SPKI_PREFIX.to_vec();
-                spki.extend_from_slice(k);
-                (
-                    sha256(&spki),
-                    Signer {
-                        serial: vec![0],
-                        not_before: 0,
-                        not_after: u64::MAX,
-                        public_key: k.to_vec(),
-                        callsign: "HAMS.COM".to_string(),
-                    },
-                )
-            })
-            .collect();
+        let issuers = issuer_keys.iter().map(crate::issuer_signer).collect();
         Ok(CertStore {
             roots,
             revoked,
