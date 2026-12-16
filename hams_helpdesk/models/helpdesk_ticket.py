@@ -4,7 +4,7 @@
 from odoo import _, api, fields, models
 from odoo.exceptions import AccessError, UserError
 from odoo.fields import Domain
-from odoo.tools import html2plaintext, is_html_empty
+from odoo.tools import is_html_empty
 from odoo.addons.zero_sudo.daemon.ssrf_safe_fetch import (
     SSRFValidationError,
     urlopen_ssrf_safe as _urlopen_ssrf_safe,
@@ -649,20 +649,46 @@ class HelpdeskTicket(models.Model):
             "%s other server exception tickets were opened without paging since the last page.", silent
         )
 
+    # [@ANCHOR: hams_helpdesk:ticket_requester_text]
+    def _requester_text(self):
+        """Who wrote to us about this ticket, for the emails: the customer's name and address, else the From line of the first
+        email on the ticket, else the sender the inbound mail routing is creating it for (context ``hams_inbound_from``)."""
+        self.ensure_one()
+        hd_env = self.env["zero_sudo.security.utils"]._get_service_env("hams_helpdesk.user_helpdesk_service")
+        ticket = self.with_env(hd_env)
+        if ticket.partner_id:
+            return "%s <%s>" % (ticket.partner_id.name, ticket.partner_id.email) if ticket.partner_id.email else ticket.partner_id.name
+        first = ticket.message_ids.filtered(lambda m: m.message_type == "email" and m.email_from).sorted("id")[:1]
+        return (first.email_from if first else "") or self.env.context.get("hams_inbound_from") or ""
+
+    # [@ANCHOR: hams_helpdesk:ticket_text_for_email]
+    def _ticket_text_for_email(self, with_problem=True):
+        """The ticket's own words for an email to staff: the problem text (the description, already sanitised HTML; for a ticket made
+        from an email it is the whole mail) in a block, then the Subject and From lines. The link to the ticket is the mail layout's
+        button. A phishing ticket's links become text in _notify_by_email_render_layout(), so nothing is defanged here."""
+        self.ensure_one()
+        block = Markup('<p class="o_helpdesk_origin">Subject: %s<br>From: %s</p>') % (self.name or "", self._requester_text() or _("unknown"))
+        if with_problem and not is_html_empty(self.description):
+            block = Markup('<div class="o_helpdesk_problem_text" style="font-size:16px;margin-bottom:16px">%s</div>') % self.description + block
+        return block
+
     # [@ANCHOR: hams_helpdesk:assignment_notice_body]
     def _assignment_notice_body(self):
         """Body of the assignment email: the reporter's problem text first (the ticket's description, already filtered
-        by the untrusted-text filter and sanitized HTML), then the one-line assignment notice. A ticket whose links
+        by the untrusted-text filter and sanitized HTML), then the one-line assignment notice, then the Subject and From
+        lines, so the assignee never has to open the link to learn what the ticket is. A ticket whose links
         are defanged is defanged again by _notify_by_email_render_layout(), so no live link reaches the email."""
         self.ensure_one()
         line = Markup("<p>%s</p>") % (
             _("Helpdesk Ticket #%s assigned to you.") % self.id + self._silent_exception_note()
         )
-        if not html2plaintext(self.description or "").strip():
-            return line
-        return Markup('<div class="o_helpdesk_problem_text" style="font-size:16px;margin-bottom:16px">%s</div>%s') % (
+        origin = self._ticket_text_for_email(with_problem=False)
+        if is_html_empty(self.description):
+            return line + origin
+        return Markup('<div class="o_helpdesk_problem_text" style="font-size:16px;margin-bottom:16px">%s</div>%s%s') % (
             self.description,
             line,
+            origin,
         )
 
     # [@ANCHOR: hams_helpdesk:COMM_automated_routing_and_notification]
@@ -799,8 +825,9 @@ class HelpdeskTicket(models.Model):
                 if cc_pids:
                     ticket_service.message_subscribe(partner_ids=cc_pids)
                     ticket_service.message_post(
-                        body=_(
-                            "Upcoming shift awareness: A new ticket was created near your shift start."
+                        body=Markup("<p>%s</p>%s") % (
+                            _("Upcoming shift awareness: A new ticket was created near your shift start."),
+                            ticket_service._ticket_text_for_email(),
                         ),
                         partner_ids=cc_pids,
                         subject=_("Shift CC: %s") % ticket_service.name,
@@ -1652,6 +1679,11 @@ class HelpdeskTicket(models.Model):
             msg_dict["author_id"] = False  # the same dict is posted as the ticket's first message
         if author_id and not values.get("partner_id"):
             values["partner_id"] = author_id
+        # [@ANCHOR: hams_helpdesk:message_new_description]
+        # The mail's own text is the ticket's problem text: the assignment email is composed inside create(), before the
+        # first message is posted, so without it the assignee would be told only "assigned to you". create() filters it.
+        if msg_dict.get("body") and not values.get("description"):
+            values["description"] = msg_dict["body"]
 
         # [@ANCHOR: hams_helpdesk:COMM_helpdesk_message_new_spam_filter]
         # Mail to admin@/support@ arrives here directly, never through
@@ -1680,7 +1712,7 @@ class HelpdeskTicket(models.Model):
                 scrub_text(msg_dict.get("email_from")),
                 "; ".join(spam_reasons),
             )
-        ticket = super().message_new(msg_dict, custom_values=values)
+        ticket = super(HelpdeskTicket, self.with_context(hams_inbound_from=msg_dict.get("email_from") or "")).message_new(msg_dict, custom_values=values)
         if spam_reasons:
             ticket._triage_record_verdict("spam", "; ".join(spam_reasons), "rules")
             ticket.message_post(
