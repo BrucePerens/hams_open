@@ -4,6 +4,21 @@ use hams_net_bcast::routing::*;
 use p256::ecdsa::signature::Signer;
 use p256::ecdsa::{Signature, SigningKey};
 
+/// A scratch directory that is removed when dropped, also when a test fails.
+struct Scratch(std::path::PathBuf);
+impl Drop for Scratch {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.0);
+    }
+}
+
+fn scratch(name: &str) -> Scratch {
+    // temp-dir-helper: the returned Scratch removes the directory when dropped
+    let d = std::env::temp_dir().join(format!("{name}_{}", std::process::id()));
+    std::fs::create_dir_all(&d).unwrap();
+    Scratch(d)
+}
+
 fn p(s: &str) -> Prefix {
     Prefix::parse(s).unwrap()
 }
@@ -322,8 +337,8 @@ fn a_hub_grant_covers_until_it_is_removed() {
 // Tests [@ANCHOR: hams_net_hub_grants_main]
 #[test]
 fn the_hub_grant_tool_adds_lists_and_removes() {
-    let dir = std::env::temp_dir().join(format!("hubgrants-{}", std::process::id()));
-    std::fs::create_dir_all(&dir).unwrap();
+    let guard = scratch("hubgrants");
+    let dir = guard.0.clone();
     let file = dir.join("grants").to_string_lossy().into_owned();
     let run = |a: &[&str]| {
         std::process::Command::new(env!("CARGO_BIN_EXE_hams_hub_grants"))
@@ -359,7 +374,6 @@ fn the_hub_grant_tool_adds_lists_and_removes() {
         run(&["remove", "2001:db8:ab00:4030::/60"]).status.code(),
         Some(2)
     );
-    std::fs::remove_dir_all(&dir).unwrap();
 }
 
 fn hub_signer(k: &SigningKey, serial: u8) -> hams_net_bcast::Signer {
@@ -534,8 +548,8 @@ fn a_grant_message_from_a_callsign_that_is_not_a_hub_or_with_a_wrong_key_or_list
 fn the_hub_grant_tool_publishes_the_signed_list_with_the_next_seq_to_the_servers_post() {
     use std::io::{Read, Write};
     use std::sync::{Arc, Mutex};
-    let dir = std::env::temp_dir().join(format!("hubpublish-{}", std::process::id()));
-    std::fs::create_dir_all(&dir).unwrap();
+    let guard = scratch("hubpublish");
+    let dir = guard.0.clone();
     let k = SigningKey::from_slice(&[7; 32]).unwrap();
     let key = dir.join("key.pem");
     {

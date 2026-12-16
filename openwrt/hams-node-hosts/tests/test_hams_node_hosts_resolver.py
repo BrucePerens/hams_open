@@ -23,8 +23,11 @@ ip link set lo up
 W=$1; BIN=$2; CONF=$3
 mkdir -p $W/store $W/out
 echo "root:x:0:12345:t:/:/bin/false" > $W/passwd; echo "root:x:0:" > $W/group
-mount --bind $W/passwd /etc/passwd; mount --bind $W/group /etc/group
-echo "nameserver 10.9.0.1" > $W/resolv.conf; mount --bind $W/resolv.conf /etc/resolv.conf
+# a private /etc (links to the host's) with our passwd, group and resolv.conf: a file bind mount on /etc/resolv.conf is silently detached
+# when the host renames a new resolv.conf over it (tailscale does so often), and getaddrinfo then fails mid-run
+mkdir $W/etc0; mount --rbind /etc $W/etc0; mount -t tmpfs none /etc
+ln -s $W/etc0/* /etc/; rm -f /etc/passwd /etc/group /etc/resolv.conf
+cp $W/passwd $W/group /etc/; echo "nameserver 10.9.0.1" > /etc/resolv.conf
 # a LAN interface for localise-queries and for getaddrinfo's source choice
 ip link add d0 type dummy; ip addr add 10.9.0.1/24 dev d0; ip -6 addr add 2001:db8:9::1/64 dev d0 nodad; ip link set d0 up
 ip route add default dev d0; ip -6 route add default dev d0

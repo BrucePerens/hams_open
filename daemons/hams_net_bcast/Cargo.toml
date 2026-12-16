@@ -36,6 +36,10 @@ required-features = ["x509"]
 name = "hams_net_probe"
 path = "src/bin/hams_net_probe.rs"
 
+[[bin]]
+name = "hams_node_crl"
+path = "src/bin/hams_node_crl.rs"
+
 [lints.rust]
 unsafe_code = "forbid"
 missing_docs = "warn"
