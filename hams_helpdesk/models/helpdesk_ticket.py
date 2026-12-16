@@ -819,6 +819,7 @@ class HelpdeskTicket(models.Model):
     # Verified by [@ANCHOR: hams_helpdesk:test_a_member_cannot_subscribe_other_partners_to_their_ticket]
     # A member may write their own ticket, and message_subscribe() only needs write access to subscribe ANY partner: every later
     # staff reply would then be emailed to a stranger the member picked. A member may follow their own ticket and nobody else.
+    @public_rpc
     def message_subscribe(self, partner_ids=None, subtype_ids=None):
         if (
             not self.env.su
