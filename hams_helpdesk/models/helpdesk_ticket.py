@@ -4,7 +4,7 @@
 from odoo import _, api, fields, models
 from odoo.exceptions import AccessError, UserError
 from odoo.fields import Domain
-from odoo.tools import html2plaintext, is_html_empty
+from odoo.tools import is_html_empty
 from odoo.addons.zero_sudo.daemon.ssrf_safe_fetch import (
     SSRFValidationError,
     urlopen_ssrf_safe as _urlopen_ssrf_safe,
