@@ -179,6 +179,7 @@ class TestParkingModels(HamsTransactionCase):
     # [@ANCHOR: parking:COMM_test_purge_old_inquiries]
     def test_the_daily_purge_deletes_only_inquiries_older_than_the_retention(self):
         # Tests [@ANCHOR: parking:COMM_inquiry_purge_old]
+        # Tests [@ANCHOR: parking:COMM_purge_cron]
         domain = self.Domain.create({"name": "purge.example", "behavior": "for_sale"})
         Inquiry = self.env["parking.inquiry"]
         old = Inquiry.create({"domain_id": domain.id, "email": "a@b.example", "message": "old"})

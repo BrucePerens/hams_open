@@ -68,7 +68,7 @@
 | `message` | `Text` | no label or help in the source (required=`True`) |
 | `ip_hash` | `Char` | Keyed hash of the visitor address, for rate limiting only. (index=`True`) |
 
-`_cron_purge_old()` [@ANCHOR: parking:COMM_inquiry_purge_old] runs daily as `parking.user_parking_purge` (group `parking.group_parking_purge`: read and delete on this model only) and deletes rows older than `parking.inquiry_retention_days` days (default 365; a value that is not a positive whole number falls back to 365), at most 10000 per run; it returns the number deleted. Test `test_the_daily_purge_deletes_only_inquiries_older_than_the_retention`.
+`_cron_purge_old()` [@ANCHOR: parking:COMM_inquiry_purge_old] runs daily (cron [@ANCHOR: parking:COMM_purge_cron]) as `parking.user_parking_purge` (group `parking.group_parking_purge`: read and delete on this model only) and deletes rows older than `parking.inquiry_retention_days` days (default 365; a value that is not a positive whole number falls back to 365), at most 10000 per run; it returns the number deleted. Test `test_the_daily_purge_deletes_only_inquiries_older_than_the_retention`.
 
 **Class attributes.** `_name = "parking.inquiry"`; `_description = "Inquiry about a for-sale domain"`; `_order = "create_date desc"`.
 
