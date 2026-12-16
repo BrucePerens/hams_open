@@ -20,14 +20,14 @@ One-time setup on the build host: clone once to `~/agent_work/wrt-repo/src`, the
     cp ~/agent_work/wrt-repo/src/openwrt/repo/hams-wrt-repo.{service,timer} ~/.config/systemd/user/
     systemctl --user enable --now hams-wrt-repo.timer
 
-A merge that touches `openwrt/` is picked up by the next hourly run (the source hash changes); a new OpenWrt or AREDN release is picked
+A merge that touches `openwrt/` or a daemon the packages compile is picked up by the next hourly run (the source hash changes); a new OpenWrt or AREDN release is picked
 up the same way.
 
 ## What a run does
 
 1. Reads the releases directory of downloads.openwrt.org: the newest service release of each of the two newest stable series (release candidates
    ignored). A new release or series is picked up on the next run.
-2. For a series whose release or whose package sources (`tree_id` over `openwrt/`) differ from `state.json`: downloads that release's
+2. For a series whose release or whose package sources (`tree_id` over `openwrt/` and the compiled `daemons/` crates) differ from `state.json`: downloads that release's
    x86-64 SDK (sha256 checked), builds the packages, indexes and signs one feed per package architecture (`openwrt/<series>/<arch>/`,
    the architectures are the directories of `releases/<release>/packages/`), then deletes the SDK. 25.12 and later: apk
    (`packages.adb`, signed with the apk key). Older: ipk (`Packages`, `Packages.gz`, `Packages.sig` signed with usign).
@@ -123,7 +123,7 @@ Sort key of a dotted version.
 apk from OpenWrt 25.12 on, ipk before.
 
 ### `[@ANCHOR: wrt_repo:tree_id]` `tree_id`
-Hash of the package sources; a change means a rebuild.
+Hash of the package sources: `openwrt/` and the crates under `daemons/` that the packages compile. A change means a rebuild.
 
 ### `[@ANCHOR: wrt_repo:run]` `run`
 Runs a command and raises on a non-zero exit.
