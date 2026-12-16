@@ -135,6 +135,7 @@ struct World {
 
 /// A root, hubs K6BP and N0CALL with hub certificates, K6BP's router certificate `r` for KJ6NEW, and N0CALL's `r_other`.
 fn world(n: &str) -> World {
+    // temp-dir-helper: the Scratch made below removes the directory when dropped
     let d = std::env::temp_dir().join(format!(
         "hams_net_bcast_hubrouter_{n}_{}",
         std::process::id()
