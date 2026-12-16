@@ -15,4 +15,4 @@ class TestChatterOverridesDeclared(HamsTransactionCase):
         for model, name in [('mail.thread', 'message_post'), ('mail.thread', 'message_subscribe')]:
             with self.subTest(model=model, method=name):
                 defined = [cls.__dict__[name] for cls in type(self.env[model]).mro() if name in cls.__dict__]
-                self.assertTrue(any(getattr(function, MARK, None) is not None for function in defined))
+                self.assertTrue(any(MARK in function.__dict__ for function in defined))
