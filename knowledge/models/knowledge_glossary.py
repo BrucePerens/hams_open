@@ -5,7 +5,7 @@ import itertools
 
 from markupsafe import Markup
 
-from odoo import models
+from odoo import api, models
 
 from ..glossary_linker import GlossaryLinker
 
@@ -44,6 +44,7 @@ class KnowledgeGlossary(models.AbstractModel):
 
     # [@ANCHOR: knowledge:glossary_provider_link]
     # Verified by [@ANCHOR: test_glossary_provider_links_and_is_empty_without_data]
+    @api.private
     def link(self, html_text, prefix="glossary-def-"):
         """`html_text` with its glossary words linked (see glossary_linker.GlossaryLinker.link); unchanged when there is no glossary."""
         linker = self.env["knowledge.glossary"]._linker()
