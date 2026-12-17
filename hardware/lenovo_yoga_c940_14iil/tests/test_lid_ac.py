@@ -17,7 +17,7 @@ def read(rel):
         return f.read()
 
 
-class TestLidOnAc(unittest.TestCase):
+class LidOnAcTests(unittest.TestCase):
     def test_dropin_ignores_lid_on_ac_and_leaves_battery_alone(self):
         cp = configparser.ConfigParser(comment_prefixes=("#",))
         cp.read_string(read(CONF))
