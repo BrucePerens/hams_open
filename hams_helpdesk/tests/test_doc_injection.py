@@ -16,10 +16,8 @@ class TestDocInjection(HamsTransactionCase):
         base = get_module_path("hams_helpdesk")
         pages = get_manifest("hams_helpdesk")["knowledge_docs"]
         self.assertTrue(pages)
+        titles = set(self.env["knowledge.article"].search([("name", "in", [p["name"] for p in pages])]).mapped("name"))
         for page in pages:
             with self.subTest(page=page["name"]):
                 self.assertTrue(os.path.isfile(os.path.join(base, page["path"])), page["path"])
-                self.assertTrue(
-                    self.env["knowledge.article"].search_count([("name", "=", page["name"])]),
-                    f"no knowledge article named {page['name']!r}",
-                )
+                self.assertIn(page["name"], titles)
