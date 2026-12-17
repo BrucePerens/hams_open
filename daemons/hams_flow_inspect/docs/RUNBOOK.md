@@ -15,7 +15,7 @@ Neither host has an RF interface (Turris: eth, lan, br-lan, wg_omnia, phy0/phy1-
 
 From `hams_open/daemons/hams_flow_inspect` on the dev box (nice, one cargo at a time):
 
-    CARGO_TARGET_DIR=/home/bruce/agent_work/target/hams_flow_inspect nice -n 15 env CARGO_BUILD_JOBS=6 tools/cross_build.sh
+    CARGO_TARGET_DIR=$HOME/agent_work/target/hams_flow_inspect nice -n 15 env CARGO_BUILD_JOBS=6 tools/cross_build.sh
 
 Static binaries, about 360 KB: `$CARGO_TARGET_DIR/dist/armv7-unknown-linux-musleabihf/hams_flow_inspect` (Turris), `.../x86_64-unknown-linux-musl/...` (hams1), `.../aarch64-unknown-linux-musl/...` (other arm64 hosts). Delete the target dir afterwards.
 
