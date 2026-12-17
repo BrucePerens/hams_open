@@ -29,6 +29,7 @@ It needs no Odoo module beyond base, mail and web_tour, and nothing from outside
         "base",
         "mail",
         "web_tour",
+        "zero_sudo",
     ],
     "data": [
         "security/security.xml",

@@ -8,6 +8,7 @@ import re
 import secrets
 import ipaddress
 from odoo import models, fields, _
+from odoo.addons.zero_sudo import public_rpc
 from odoo.exceptions import UserError
 import psycopg2
 from psycopg2 import sql
@@ -159,6 +160,7 @@ class PgOptimizeWizard(models.TransientModel):
         self.env.cr.execute("SELECT has_function_privilege(current_user, 'pg_reload_conf()', 'EXECUTE')")
         return bool(self.env.cr.fetchone()[0])
 
+    @public_rpc
     def action_apply_optimizations(self):
         # [@ANCHOR: COMM_pg_optimize_wizard]
 
@@ -381,6 +383,7 @@ class PgHaWizard(models.TransientModel):
                 )
             )
 
+    @public_rpc
     def action_generate(self):
         # [@ANCHOR: COMM_pg_ha_wizard]
 
