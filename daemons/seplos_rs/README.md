@@ -12,8 +12,8 @@ License: AGPL-3.0-or-later.
 
 ## Emergency state
 
-* **Enters** when the clock cannot be trusted, **or** the sun is up and the battery is not charging, **or** the state of charge is 20% or less.
-* **Leaves** only when the clock is trusted, the sun is up, the battery is charging, **and** the state of charge has reached 30%.
+* **Enters** when the clock cannot be trusted, **or** the sun is up and the battery is neither charging nor full (90% or more), **or** the state of charge is 20% or less.
+* **Leaves** only when the clock is trusted, the sun is up, the battery is charging or full (90% or more), **and** the state of charge has reached 30%.
 
 Between 20% and 30% the state does not change. Each command runs once per transition, not on every poll.
 

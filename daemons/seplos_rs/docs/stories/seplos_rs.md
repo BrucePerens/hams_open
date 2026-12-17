@@ -3,7 +3,7 @@
 SEPLOS BMS emergency-state monitor (rules in `HANDOVER.md` and `README.md`).
 
 - [@ANCHOR: seplos_rs_trusted] `clock.rs` `trusted`: The clock is trusted when NTP is synchronised, or an RTC is asserted with a trusted time on file, or an NTP sync was seen within the free-run limit; a clock before the floor date or behind the saved trusted time never is.
-- [@ANCHOR: seplos_rs_monitor_update] `emergency.rs` `Monitor::update`: One observation moves the state: it enters on an untrusted clock, sun up without charging, or charge at or below 20%, and leaves only with a trusted clock, sun up, charging and charge at or above 30%; each transition is returned once.
+- [@ANCHOR: seplos_rs_monitor_update] `emergency.rs` `Monitor::update`: One observation moves the state: it enters on an untrusted clock, sun up without charging (unless charge is at least 90%), or charge at or below 20%, and leaves only with a trusted clock, sun up, charging or charge at least 90%, and charge at or above 30%; each transition is returned once.
 - [@ANCHOR: seplos_rs_reason_as_string] `emergency.rs` `Reason::as_string`: The reasons for an emergency, joined into the text passed to the hook as SEPLOS_REASON.
 - [@ANCHOR: seplos_rs_date_from_days] `history.rs` `Date::from_days`: A day count since 1970-01-01 becomes a calendar date (proleptic Gregorian).
 - [@ANCHOR: seplos_rs_date_parse] `history.rs` `Date::parse`: A history file date `YYYY-MM-DD` is read back; anything else is refused.

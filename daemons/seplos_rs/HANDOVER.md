@@ -12,8 +12,8 @@ user documentation.
 
 ## Rules as built
 
-* **Enter emergency** when the clock is untrusted, OR the sun is up and the battery is not charging, OR charge <= 20%.
-* **Leave emergency** only when the clock is trusted AND the sun is up AND the battery is charging AND charge >= 30%.
+* **Enter emergency** when the clock is untrusted, OR the sun is up and the battery is neither charging nor full (>= 90%), OR charge <= 20%.
+* **Leave emergency** only when the clock is trusted AND the sun is up AND the battery is charging or full (>= 90%) AND charge >= 30%.
   Between 20% and 30% the state sticks.
 * "Charging" = pack current above `--charge-threshold` (default 0.5 A). "Sun up" = solar elevation above -0.833 degrees,
   from `--latitude`/`--longitude` and the clock. Macdoel is about 41.83 N, -121.92 E (west).
