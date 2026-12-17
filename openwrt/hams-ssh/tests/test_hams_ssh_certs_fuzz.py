@@ -35,7 +35,7 @@ class ChainFuzz(unittest.TestCase):
         self.ca = throwaway_ca.ThrowawayCA(self.root / "ca")
         self.crl = self.ca.crl()
         self.passwd = self.root / "passwd"
-        self.passwd.write_text("k6bp:x:1000:1000::/home/k6bp:/bin/sh\n")
+        self.passwd.write_text("k6bp:x:1000:1000::/users/k6bp:/bin/sh\n")
         self.good, _ = self.ca.issue("good", callsign="K6BP")
         self.good_pem = self.good.read_text()
         self.other, _ = self.ca.issue("other", callsign="K6BP")

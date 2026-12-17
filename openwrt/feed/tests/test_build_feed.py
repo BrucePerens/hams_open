@@ -10,7 +10,8 @@ import unittest
 
 HERE = pathlib.Path(__file__).resolve().parent
 SCRIPT = HERE.parent / "build_feed.sh"
-SDK_GLOB = "/home/bruce/agent_work/sdk_dl/x/openwrt-sdk-*/staging_dir/host/bin/apk"
+AGENT_WORK = os.environ.get("AGENT_WORK_ROOT") or os.path.expanduser("~/agent_work")
+SDK_GLOB = AGENT_WORK + "/sdk_dl/x/openwrt-sdk-*/staging_dir/host/bin/apk"
 
 
 def find_apk():
