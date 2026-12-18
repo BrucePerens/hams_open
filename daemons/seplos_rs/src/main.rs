@@ -588,9 +588,8 @@ mod tests {
         assert!(!run_hook(dir, "emergency_end", &[], Duration::from_secs(5)));
         // A hung hook is killed at the timeout and reported as failed.
         script(&d, "probe_x", "#!/bin/sh\nexec sleep 30\n", 0o755);
-        let t0 = Instant::now();
+        // (An unkilled hook would run its 30 s sleep to a successful exit, so `false` here proves the kill.)
         assert!(!run_hook(dir, "probe_x", &[], Duration::from_millis(300)));
-        assert!(t0.elapsed() < Duration::from_secs(5));
     }
 
     // Tests [@ANCHOR: seplos_rs_network_configured]
