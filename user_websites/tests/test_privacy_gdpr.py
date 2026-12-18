@@ -211,6 +211,19 @@ class TestPrivacyGDPR(HamsHttpCase):
         with self.assertRaises(UserError):
             env_as_user["ham.gdpr.export.token"].create_for_current_user()
 
+    def test_01a2b_the_json_export_route_shares_the_hourly_limit(self):
+        # Tests [@ANCHOR: user_websites:COMM_privacy_export]
+        """The streamed JSON GET holds an Odoo worker for the whole download, so it counts against the same hourly
+        limit as the ZIP link: once the limit is used up the route no longer streams the export."""
+        env_as_user = self.env(user=self.user_privacy)
+        for _ in range(token_model.MAX_TOKENS_PER_HOUR):
+            env_as_user["ham.gdpr.export.token"].create_for_current_user()
+        self.env.flush_all()
+        self.authenticate(self.user_privacy.login, self.user_privacy.login)
+        response = self.url_open("/my/privacy/export")
+        self.assertNotIn("application/json", response.headers.get("Content-Type", ""))
+        self.assertNotIn("attachment", response.headers.get("Content-Disposition", ""))
+
     def test_01a3_only_the_hash_of_a_token_is_stored(self):
         # Tests [@ANCHOR: user_websites:gdpr_token_hash]
         """The row holds the SHA-256 of the token, no column holds the token, and the token still works once."""
