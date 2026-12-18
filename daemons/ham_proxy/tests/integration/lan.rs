@@ -371,6 +371,61 @@ fn targets_are_read_from_connect_absolute_uri_and_host_header() {
     assert_eq!(t("CONNECT bad_host:443 HTTP/1.1\r\n\r\n"), None);
 }
 
+/// True when `pid` itself holds a listening TCP socket on `port` (a port number picked by binding and
+/// dropping can be taken by a parallel test before the child binds it).
+fn pid_listens_on(pid: u32, port: u16) -> bool {
+    let inodes: Vec<String> = std::fs::read_dir(format!("/proc/{pid}/fd"))
+        .into_iter()
+        .flatten()
+        .flatten()
+        .filter_map(|e| std::fs::read_link(e.path()).ok())
+        .filter_map(|l| {
+            let l = l.to_string_lossy().to_string();
+            l.strip_prefix("socket:[")
+                .and_then(|r| r.strip_suffix(']'))
+                .map(str::to_string)
+        })
+        .collect();
+    let want = format!(":{port:04X} ");
+    ["/proc/net/tcp", "/proc/net/tcp6"].iter().any(|f| {
+        std::fs::read_to_string(f)
+            .unwrap_or_default()
+            .lines()
+            .any(|l| {
+                let c: Vec<&str> = l.split_whitespace().collect();
+                c.len() > 9
+                    && c[3] == "0A"
+                    && format!("{} ", c[1]).ends_with(&want)
+                    && inodes.iter().any(|i| i == c[9])
+            })
+    })
+}
+
+/// Starts the binary on a free loopback port and returns it once it is listening there itself. If the
+/// port was taken between picking and binding, the child exits and a new port is tried.
+fn spawn_on_free_port(make: impl Fn(&str) -> Command) -> (Killed, String) {
+    for _ in 0..10 {
+        let port = TcpListener::bind("127.0.0.1:0")
+            .unwrap()
+            .local_addr()
+            .unwrap()
+            .port();
+        let listen = format!("127.0.0.1:{port}");
+        let mut child = Killed(make(&listen).spawn().unwrap());
+        let t0 = std::time::Instant::now();
+        while t0.elapsed() < std::time::Duration::from_secs(30) {
+            if child.0.try_wait().unwrap().is_some() {
+                break; // could not bind: someone else has the port
+            }
+            if pid_listens_on(child.0.id(), port) {
+                return (child, listen);
+            }
+            thread::sleep(std::time::Duration::from_millis(20));
+        }
+    }
+    panic!("the proxy did not start on any free port");
+}
+
 struct Killed(std::process::Child);
 impl Drop for Killed {
     fn drop(&mut self) {
@@ -393,18 +448,13 @@ fn the_binary_runs_the_lan_listener_from_its_flags() {
     let wl = dir.path().join("whitelist");
     std::fs::write(&wl, "example.org\n").unwrap();
     let log = dir.path().join("station.log");
-    let port = TcpListener::bind("127.0.0.1:0")
-        .unwrap()
-        .local_addr()
-        .unwrap()
-        .port();
-    let listen = format!("127.0.0.1:{port}");
     let s = |p: &Path| p.to_str().unwrap().to_string();
-    let child = Command::new(env!("CARGO_BIN_EXE_ham_proxy"))
-        .args([
+    let (_guard, listen) = spawn_on_free_port(|listen| {
+        let mut c = Command::new(env!("CARGO_BIN_EXE_ham_proxy"));
+        c.args([
             "--lan",
             "--listen",
-            &listen,
+            listen,
             "--proxy-ca",
             &s(&ca_pem),
             "--proxy-ca-key",
@@ -423,19 +473,10 @@ fn the_binary_runs_the_lan_listener_from_its_flags() {
             &gw,
         ])
         .args(["--upstream-ca", &s(&gc), "--allow-private-upstream"])
-        .args(["--node-cert", &s(&node.0), "--node-key", &s(&node.1)])
-        .spawn()
-        .unwrap();
-    let _guard = Killed(child);
-    let mut tcp = None;
-    for _ in 0..50 {
-        if let Ok(t) = TcpStream::connect(&listen) {
-            tcp = Some(t);
-            break;
-        }
-        thread::sleep(std::time::Duration::from_millis(100));
-    }
-    let mut tcp = tcp.expect("the listener started");
+        .args(["--node-cert", &s(&node.0), "--node-key", &s(&node.1)]);
+        c
+    });
+    let mut tcp = TcpStream::connect(&listen).unwrap();
     tcp.write_all(b"GET http://example.org/q HTTP/1.1\r\nHost: example.org\r\n\r\n")
         .unwrap();
     assert!(read_all(&mut tcp).contains("site-body-xyz"));
@@ -459,18 +500,13 @@ fn binary_through_gateway(gateway_cert: fn(&Path, &str, &str) -> (PathBuf, PathB
     let wl = dir.path().join("whitelist");
     std::fs::write(&wl, "example.org\n").unwrap();
     let log = dir.path().join("station.log");
-    let port = TcpListener::bind("127.0.0.1:0")
-        .unwrap()
-        .local_addr()
-        .unwrap()
-        .port();
-    let listen = format!("127.0.0.1:{port}");
     let s = |p: &Path| p.to_str().unwrap().to_string();
-    let child = Command::new(env!("CARGO_BIN_EXE_ham_proxy"))
-        .args([
+    let (_guard, listen) = spawn_on_free_port(|listen| {
+        let mut c = Command::new(env!("CARGO_BIN_EXE_ham_proxy"));
+        c.args([
             "--lan",
             "--listen",
-            &listen,
+            listen,
             "--proxy-ca",
             &s(&ca_pem),
             "--proxy-ca-key",
@@ -489,19 +525,10 @@ fn binary_through_gateway(gateway_cert: fn(&Path, &str, &str) -> (PathBuf, PathB
             &gw,
         ])
         .args(["--upstream-ca", &s(&gc), "--allow-private-upstream"])
-        .args(["--node-cert", &s(&node.0), "--node-key", &s(&node.1)])
-        .spawn()
-        .unwrap();
-    let _guard = Killed(child);
-    let mut tcp = None;
-    for _ in 0..50 {
-        if let Ok(t) = TcpStream::connect(&listen) {
-            tcp = Some(t);
-            break;
-        }
-        thread::sleep(std::time::Duration::from_millis(100));
-    }
-    let mut tcp = tcp.expect("the listener started");
+        .args(["--node-cert", &s(&node.0), "--node-key", &s(&node.1)]);
+        c
+    });
+    let mut tcp = TcpStream::connect(&listen).unwrap();
     tcp.write_all(b"GET http://example.org/q HTTP/1.1\r\nHost: example.org\r\n\r\n")
         .unwrap();
     read_all(&mut tcp)
