@@ -7,6 +7,7 @@
 from odoo.addons.zero_sudo.tests.common import HamsTransactionCase
 from odoo.exceptions import ValidationError
 from odoo.tests import tagged
+from odoo.addons.edge_routing.utils import RESERVED_SLUGS, reserved_slug_words
 
 
 @tagged("post_install", "-at_install")
@@ -114,3 +115,13 @@ class TestCustomDomains(HamsTransactionCase):
         with self.assertRaises(ValidationError):
             self.domain_model.create({"name": "www.hijack2.org", "target_slug": "SHACK"})
             self.env.flush_all()
+
+    def test_07_a_live_route_or_language_word_is_rejected_as_target_slug(self):
+        # Tests [@ANCHOR: edge_routing:COMM_domain_check_name]
+        # Words that are reserved only because a route or a language prefix exists, not in the fixed list.
+        live_only = sorted(reserved_slug_words(self.env) - RESERVED_SLUGS)
+        self.assertTrue(live_only, "expected live-only reserved words (routes, language prefixes)")
+        for word in live_only[:5]:
+            with self.assertRaises(ValidationError, msg=word):
+                self.domain_model.create({"name": "www.live-word.org", "target_slug": word})
+                self.env.flush_all()
