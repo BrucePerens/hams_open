@@ -14,6 +14,7 @@ use std::process::Command;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
+// [@ANCHOR: seplos_rs_type_args]
 /// Run a command when a SEPLOS battery enters or leaves an emergency state.
 ///
 /// Emergency has two reasons and ends only when neither holds. Battery: the state of charge is 20%
@@ -292,6 +293,7 @@ fn network_configured(path: &str) -> bool {
     })
 }
 
+// [@ANCHOR: seplos_rs_type_real_world]
 /// The real outside world for the controller.
 struct RealWorld<'a> {
     targets: &'a [String],
