@@ -3,17 +3,20 @@
 //!
 //! The battery **enters** an emergency when any of these holds:
 //! * the clock cannot be trusted (see [`crate::clock`]); the sun position is then unknowable,
-//! * the sun is up and the battery is not charging,
+//! * the sun is up, the battery is not charging and it is not full (a full battery on float
+//!   charge draws about 0 A, which is not a fault),
 //! * the state of charge is at or below [`ENTER_SOC_PERCENT`].
 //!
 //! It **leaves** the emergency only when all of these hold at once: the clock is trusted, the sun
-//! is up, the battery is charging, and the state of charge has reached [`EXIT_SOC_PERCENT`].
+//! is up, the battery is charging or full, and the state of charge has reached [`EXIT_SOC_PERCENT`].
 //! Between 20 % and 30 % the state therefore sticks at whatever it was (hysteresis).
 
 use crate::telemetry::Telemetry;
 
 /// An emergency begins at or below this state of charge, in percent.
 pub const ENTER_SOC_PERCENT: f32 = 20.0;
+/// At or above this state of charge the battery counts as full: no charge current is expected.
+pub const FULL_SOC_PERCENT: f32 = 90.0;
 /// An emergency ends only once the state of charge is at or above this, in percent.
 pub const EXIT_SOC_PERCENT: f32 = 30.0;
 
@@ -79,15 +82,22 @@ pub fn enter_reason(o: &Observation) -> Option<Reason> {
     let r = Reason {
         clock_untrusted: !o.clock_trusted,
         // With an untrusted clock the sun is unknown, so it is reported through the clock reason.
-        not_charging_in_daylight: o.clock_trusted && o.sun_up && !o.charging,
+        not_charging_in_daylight: o.clock_trusted && o.sun_up && !o.charging && !full(o),
         low_charge: o.telemetry.state_of_charge <= ENTER_SOC_PERCENT,
     };
     (r.clock_untrusted || r.not_charging_in_daylight || r.low_charge).then_some(r)
 }
 
+fn full(o: &Observation) -> bool {
+    o.telemetry.state_of_charge >= FULL_SOC_PERCENT
+}
+
 /// The exit condition.
 pub fn may_exit(o: &Observation) -> bool {
-    o.clock_trusted && o.sun_up && o.charging && o.telemetry.state_of_charge >= EXIT_SOC_PERCENT
+    o.clock_trusted
+        && o.sun_up
+        && (o.charging || full(o))
+        && o.telemetry.state_of_charge >= EXIT_SOC_PERCENT
 }
 
 impl Monitor {
@@ -237,6 +247,25 @@ mod tests {
         m.update(&obs(19.0, true, true));
         assert_eq!(m.update(&obs(25.0, true, true)), None);
         assert!(m.in_emergency());
+    }
+
+    #[test]
+    fn full_battery_on_float_is_not_an_emergency_in_daylight() {
+        let mut m = Monitor::new();
+        assert_eq!(m.update(&obs(93.4, true, false)), None);
+        assert_eq!(m.update(&obs(90.0, true, false)), None);
+        assert!(reason(m.update(&obs(89.9, true, false))).is_some());
+    }
+
+    #[test]
+    fn full_battery_exits_without_charge_current_and_does_not_flap() {
+        let mut m = Monitor::new();
+        m.update(&obs(15.0, false, false));
+        assert_eq!(m.update(&obs(93.0, true, false)), Some(Transition::Exited));
+        // Float current wobbling between 0 and 0.76 A changes nothing.
+        assert_eq!(m.update(&obs(93.0, true, true)), None);
+        assert_eq!(m.update(&obs(93.0, true, false)), None);
+        assert!(!m.in_emergency());
     }
 
     #[test]
