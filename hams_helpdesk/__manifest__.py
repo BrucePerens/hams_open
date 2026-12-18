@@ -51,7 +51,7 @@
             "hams_helpdesk/static/src/tours/helpdesk_portal_tour.js",
         ],
     },
-    "knowledge_docs": [
+    "knowledge_docs": [  # Verified by [@ANCHOR: test_05_doc_injection]
         {
             # The member-facing manual for the Support menu item (/my/tickets). It is
             # the only member entry here: "Hams Helpdesk" below is developer
