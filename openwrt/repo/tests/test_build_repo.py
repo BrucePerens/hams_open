@@ -3,6 +3,7 @@ import fcntl
 import hashlib
 import os
 import json
+import re
 import importlib.util
 import pathlib
 import subprocess
@@ -19,7 +20,7 @@ INDEX = "".join('<a href="%s/">x</a>' % v for v in (
 
 
 def tools_dir():
-    for p in ("/home/bruce/agent_work/tools/openwrt-sdk",):
+    for p in (os.path.join(os.environ.get("AGENT_WORK_ROOT") or os.path.expanduser("~/agent_work"), "tools/openwrt-sdk"),):
         for sdk in pathlib.Path(p).glob("openwrt-sdk-*"):
             if (sdk / "staging_dir/host/bin/apk").exists():
                 return sdk
@@ -181,6 +182,21 @@ class PerArch(unittest.TestCase):
             br.build_openwrt_packages("25.12.6", "/nonexistent-src", work, ["hams-node"], 2)
         self.assertTrue(any(c[0] == "make" and "package/hams-node/compile" in c for c in cmds))
 
+    # Tests [@ANCHOR: wrt_repo:build_sdk]
+    def test_build_sdk_compiles_every_package_with_its_own_directory(self):
+        cmds = []
+        self.swap(br, "get_sdk", lambda rel, target, work, src: work)
+        self.swap(br, "run", lambda cmd, **kw: cmds.append(cmd))
+        self.swap(br, "copy_tools", lambda sdk, tools: None)
+        with tempfile.TemporaryDirectory() as t:
+            os.makedirs(os.path.join(t, "src/openwrt/luci-app-hams-node"))
+            work = os.path.join(t, "w")
+            os.makedirs(work)
+            br.build_openwrt_packages("25.12.6", os.path.join(t, "src"), work, ["hams-node-dns", "luci-app-hams-node"], 2)
+        make = next(c for c in cmds if "package/hams-node/compile" in c)
+        self.assertIn("package/luci-app-hams-node/compile", make)
+        self.assertNotIn("package/hams-node-dns/compile", make)  # a subpackage of hams-node, not a directory
+
     # Tests [@ANCHOR: wrt_repo:build_flow_inspect]
     def test_build_flow_inspect_uses_lld_or_the_sdk_gcc_and_lays_out_the_dist(self):
         calls = []
@@ -199,6 +215,7 @@ class PerArch(unittest.TestCase):
             br.build_flow_inspect("/src", sdk, "x86_64-unknown-linux-musl", "", os.path.join(t, "d1"))
             self.assertTrue(os.path.isfile(os.path.join(t, "d1/x86_64-unknown-linux-musl/hams_flow_inspect")))
             self.assertEqual(calls[0][1]["CARGO_TARGET_X86_64_UNKNOWN_LINUX_MUSL_LINKER"], "rust-lld")
+            self.assertIn("target-feature=+crt-static", calls[0][1]["RUSTFLAGS"])
             br.build_flow_inspect("/src", sdk, "mipsel-unknown-linux-musl", "1", os.path.join(t, "d2"))
             self.assertIn("+nightly", calls[1][0])
             self.assertTrue(calls[1][1]["CARGO_TARGET_MIPSEL_UNKNOWN_LINUX_MUSL_LINKER"].endswith("mipsel-openwrt-linux-musl-gcc"))
@@ -310,6 +327,15 @@ class Helpers(unittest.TestCase):
             self.assertIn("not readable", json.loads((d / "o/index.json").read_text())["report"]["aredn"]["error"])
 
 
+class OpensslRustPackageDepends(unittest.TestCase):
+    def test_packages_linking_vendored_openssl_depend_on_libatomic(self):
+        """On 32-bit mips, arm and powerpc those binaries need libatomic.so.1, and the SDK refuses to package them without the dependency."""
+        for name in ("ham-proxy", "hams-hub-operator", "hams-node-linkstate"):
+            text = (HERE.parent / name / "Makefile").read_text(encoding="utf-8")
+            depends = next(line for line in text.splitlines() if line.lstrip().startswith("DEPENDS:="))
+            self.assertIn("+libatomic", depends, name)
+
+
 class Missing(unittest.TestCase):
     # Tests [@ANCHOR: wrt_repo:missing]
     def test_reports_packages_without_a_built_file(self):
@@ -348,6 +374,32 @@ class Plan(unittest.TestCase):
             a = br.tree_id(d)
             (pathlib.Path(d) / "a").write_text("2")
             self.assertNotEqual(a, br.tree_id(d))
+
+    # Tests [@ANCHOR: wrt_repo:tree_id]
+    def test_tree_id_changes_when_a_compiled_daemon_changes(self):
+        with tempfile.TemporaryDirectory() as d:
+            openwrt = pathlib.Path(d) / "openwrt"
+            openwrt.mkdir()
+            crate = pathlib.Path(d) / "daemons" / "ham_proxy"
+            (crate / "target").mkdir(parents=True)
+            (crate / "lib.rs").write_text("1")
+            a = br.tree_id(str(openwrt))
+            (crate / "target" / "out").write_text("build output")
+            self.assertEqual(a, br.tree_id(str(openwrt)))
+            (crate / "lib.rs").write_text("2")
+            self.assertNotEqual(a, br.tree_id(str(openwrt)))
+
+    # Tests [@ANCHOR: wrt_repo:tree_id]
+    def test_every_crate_a_package_compiles_is_hashed(self):
+        openwrt = pathlib.Path(__file__).resolve().parents[2]
+        used = set()
+        for mk in list(openwrt.glob("*/Makefile")) + list(openwrt.glob("*/pkg/*.mk")):
+            used.update(re.findall(r"\$\(HAMS_OPEN_TREE\)/daemons/([\w-]+)", mk.read_text(encoding="utf-8")))
+        used.add("hams_flow_inspect")  # build_flow_inspect compiles it, not a makefile
+        for crate in list(used):
+            manifest = openwrt.parent / "daemons" / crate / "Cargo.toml"
+            used.update(re.findall(r'path *= *"\.\./([\w-]+)"', manifest.read_text(encoding="utf-8")))
+        self.assertLessEqual(used, set(br.DAEMON_SOURCES))
 
 
 @unittest.skipUnless(tools_dir(), "needs an unpacked OpenWrt SDK for apk and usign")

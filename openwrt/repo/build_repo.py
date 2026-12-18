@@ -24,6 +24,8 @@ AREDN_TARGETS = ("x86-64", "ath79-generic", "ath79-mikrotik", "ath79-nand", "ipq
                  "mediatek-filogic", "ramips-mt7621", "ramips-mt76x8")
 SERIES_KEPT = 2  # the newest stable series plus the previous one
 AREDN_MIN_FREE_GB = 80
+# the crates under daemons/ that the package makefiles compile, with their path dependencies
+DAEMON_SOURCES = ("ham_proxy", "hams_flow_inspect", "hams_net_bcast", "hams_net_core")
 HERE = os.path.dirname(os.path.abspath(__file__))
 OPENWRT_DIR = os.path.dirname(HERE)
 
@@ -86,15 +88,17 @@ def newest_aredn(releases, n):
 
 # [@ANCHOR: wrt_repo:tree_id]
 def tree_id(src):
-    """Hash of the gateway package sources: a change here means a rebuild."""
+    """Hash of the gateway package sources, SRC (openwrt/) and the daemons it compiles: a change here means a rebuild."""
     h = hashlib.sha256()
-    for root, dirs, files in os.walk(src):
-        dirs[:] = sorted(d for d in dirs if d not in ("tests", ".git", "repo", "image", "feed"))
-        for f in sorted(files):
-            p = os.path.join(root, f)
-            h.update(os.path.relpath(p, src).encode())
-            with open(p, "rb") as fh:
-                h.update(fh.read())
+    repo = os.path.dirname(os.path.abspath(src))
+    for top in [os.path.abspath(src)] + [os.path.join(repo, "daemons", d) for d in DAEMON_SOURCES]:
+        for root, dirs, files in os.walk(top):
+            dirs[:] = sorted(d for d in dirs if d not in ("tests", ".git", "repo", "image", "feed", "fuzz", "target"))
+            for f in sorted(files):
+                p = os.path.join(root, f)
+                h.update(os.path.relpath(p, repo).encode())
+                with open(p, "rb") as fh:
+                    h.update(fh.read())
     return h.hexdigest()
 
 
@@ -158,7 +162,7 @@ def build_openwrt_packages(release, src, work, names, jobs):
     with open(os.path.join(sdk, ".config"), "w") as fh:
         fh.write("".join("CONFIG_PACKAGE_%s=m\n" % n for n in names))
     run(["make", "defconfig"], cwd=sdk, stdout=subprocess.DEVNULL)
-    tops = sorted({n for n in names if os.path.isdir(os.path.join(src, n))} | {"hams-node"})
+    tops = sorted({n for n in names if os.path.isdir(os.path.join(src, "openwrt", n))} | {"hams-node"})
     # hams-gateway depends on the architecture-dependent hams-flow-inspect, so it is compiled here too, and its install wants the inspector
     # binary. A placeholder satisfies it: the package is not in NAMES, so it is never copied out of the SDK.
     stub = os.path.join(work, "hfi-stub", "x86_64-unknown-linux-musl")
@@ -257,7 +261,7 @@ def build_flow_inspect(src, sdk, triple, std, dist):
         cmd = ["cargo", "+nightly", "build", "-Z", "build-std=std,panic_abort"]
     else:
         env[var] = "rust-lld"
-        env["RUSTFLAGS"] = "-C linker-flavor=ld.lld -C link-self-contained=yes"
+        env["RUSTFLAGS"] = "-C linker-flavor=ld.lld -C link-self-contained=yes -C target-feature=+crt-static"  # riscv64 and loongarch64 musl are not static by default and then want libgcc_s
         cmd = ["cargo", "build"]
     tdir = os.path.join(dist, "target")
     run(cmd + ["--release", "--locked", "--target", triple, "--target-dir", tdir], cwd=os.path.join(src, "daemons/hams_flow_inspect"), env=env)

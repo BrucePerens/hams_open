@@ -269,6 +269,22 @@ class TestEdgeRoutingMixin(HamsTransactionCase):
         with self.assertRaises(ValidationError):
             self.User._generate_unique_slug('never-free')
 
+    def test_generate_unique_slug_rereads_after_the_lock(self):
+        # Tests [@ANCHOR: edge_routing:COMM_mixin_generate_unique_slug]
+        # Explain 19 G6: another transaction commits the slug after this one's read and before its lock.
+        # The first read looked free (simulated: the collision check says so), the row exists, so the
+        # re-read under the lock refuses it and the next suffix is handed out.
+        self.User.create({'name': 'Race Holder', 'login': 'race_holder@example.com', 'website_slug': 'race-held'})
+        real = type(self.User)._check_slug_collision
+        calls = []
+
+        def stale_first(model, slug, existing_slugs):
+            calls.append(slug)
+            return False if len(calls) == 1 else real(model, slug, existing_slugs)
+
+        self.safe_patch_object(type(self.User), '_check_slug_collision', stale_first)
+        self.assertEqual(self.User._generate_unique_slug('race-held'), 'race-held-1')
+
     def test_generate_unique_slug_survives_a_failing_service_env(self):
         # Tests [@ANCHOR: edge_routing:COMM_mixin_generate_unique_slug]
         # Falls back to the caller's env (and logs) when the service account cannot be resolved.

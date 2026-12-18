@@ -186,11 +186,6 @@ msgid ""
 msgstr ""
 
 #. module: zero_sudo
-#: model:ir.model.fields.selection,name:zero_sudo.selection__zero_sudo_security_log__reason__privilege_escalation_trip
-msgid "God-Mode Security Block Tripped"
-msgstr ""
-
-#. module: zero_sudo
 #: model:ir.model,name:zero_sudo.model_ir_http
 msgid "HTTP Routing"
 msgstr ""

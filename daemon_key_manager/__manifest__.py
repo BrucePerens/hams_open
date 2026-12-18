@@ -19,6 +19,14 @@
             "daemon_key_manager/static/src/js/tours/daemon_key_manager_tour.js",
         ],
     },
+    "knowledge_docs": [  # Verified by [@ANCHOR: test_documentation_installed]
+        {
+            "name": "Daemon Key Manager",
+            "path": "data/documentation.html",
+            "icon": "🔑",
+            "category": "workspace",
+        }
+    ],
     "installable": True,
     "application": False,
 }

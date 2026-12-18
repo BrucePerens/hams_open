@@ -112,15 +112,32 @@ pub enum ChannelKind {
         #[serde(default)]
         fault_input: Option<ChannelId>,
     },
-    /// A radio or amplifier key line, timed in firmware; defined so a map can name it, but the
-    /// switchboard never drives it (phase 3, the FX2 firmware).
+    /// A radio or amplifier key line. On a driver whose firmware times it (phase 3, the FX2) the
+    /// switchboard never drives it; an amplifier key line on the CM6646 interface is driven by
+    /// the host: [`crate::channel::Switchboard::amp_key`] hands it to the rig, which asserts it
+    /// before the rig keys and releases it after the rig is unkeyed.
     Ptt {
         /// Longest key-down.
         max_on_ms: u64,
         /// Shortest time between key-downs.
         #[serde(default)]
         min_off_ms: u64,
+        /// How the line is timed against the rig's keying.
+        #[serde(default)]
+        timing: KeyTiming,
     },
+}
+
+// [@ANCHOR: radioctl_station_model_key_timing]
+/// How a key line is timed against the rig's keying. Only `immediate` exists: the line asserts
+/// and releases together with the rig. A firmware-timed lead and tail (`lead_ms`, `tail_ms`) will
+/// be a further variant once the interface's 8051 is programmed, without changing the channel.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum KeyTiming {
+    /// No lead and no tail.
+    #[default]
+    Immediate,
 }
 
 // [@ANCHOR: radioctl_station_model_channel_def]
@@ -215,6 +232,7 @@ impl ChannelDef {
             ChannelKind::Ptt {
                 max_on_ms,
                 min_off_ms,
+                ..
             } => &[max_on_ms, min_off_ms],
             ChannelKind::Output => &[],
         };

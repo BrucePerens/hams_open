@@ -1,119 +1,419 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-//! The emergency-state machine.
+//! The emergency controller: a pure, time-injected state machine, so a simulator can drive it.
 //!
-//! The battery **enters** an emergency when any of these holds:
-//! * the clock cannot be trusted (see [`crate::clock`]); the sun position is then unknowable,
-//! * the sun is up and the battery is not charging,
-//! * the state of charge is at or below [`ENTER_SOC_PERCENT`].
+//! There are two reasons for an emergency, kept as a set; it ends only when neither holds.
 //!
-//! It **leaves** the emergency only when all of these hold at once: the clock is trusted, the sun
-//! is up, the battery is charging, and the state of charge has reached [`EXIT_SOC_PERCENT`].
-//! Between 20 % and 30 % the state therefore sticks at whatever it was (hysteresis).
+//! **Battery.** It begins below [`ENTER_SOC_PERCENT`] (any clock), or, with a trusted clock, in
+//! daylight when the battery is not charging and not full (a full battery on float charge draws
+//! about 0 A, which is not a fault). That daylight criterion cannot re-enter within `charge_dwell`
+//! of the last emergency end: in an emergency the loads are off and the measured current is high,
+//! so a weak-sun morning would otherwise flap. It ends once the state of charge is at least
+//! [`EXIT_SOC_PERCENT`] and, with a trusted clock, the battery is full or (sun up and charging),
+//! all continuously for `exit_hold`. With an untrusted clock (degraded mode) the sun is unknowable
+//! and only the charge counts.
+//!
+//! **Starlink** (only when the network relay is configured, `starlink_enabled`: otherwise the dish
+//! cannot be cut and the reason does not exist). The internet (see [`crate::link`]) was
+//! unreachable for 15 minutes. Emergency mode powers the dish off, so only a *test window* can
+//! clear it: in a Starlink-only emergency, every `test_interval` while the battery charges in
+//! daylight (degraded mode: charge at least [`ENTER_SOC_PERCENT`]), the emergency is left for
+//! `test_window`; if the internet answers the controller stays out, otherwise (after a final probe)
+//! it enters the emergency again.
+//!
+//! If the controller cannot decide (no battery reading for `blind_secs`, or the emergency target
+//! cannot be queried) it prefers normal mode, with Starlink on. A hook that reports failure is
+//! retried every `hook_retry_secs`.
 
-use crate::telemetry::Telemetry;
+use crate::link::Link;
 
-/// An emergency begins at or below this state of charge, in percent.
-pub const ENTER_SOC_PERCENT: f32 = 20.0;
-/// An emergency ends only once the state of charge is at or above this, in percent.
-pub const EXIT_SOC_PERCENT: f32 = 30.0;
+/// An emergency begins below this state of charge, in percent (any clock).
+pub const ENTER_SOC_PERCENT: f32 = 30.0;
+/// At or above this state of charge the battery counts as full: no charge current is expected.
+pub const FULL_SOC_PERCENT: f32 = 90.0;
+/// A battery emergency ends only at or above this state of charge, in percent.
+pub const EXIT_SOC_PERCENT: f32 = 40.0;
+/// A test window is cut short at or below this state of charge, in percent.
+pub const ABORT_SOC_PERCENT: f32 = 20.0;
 
-/// What the monitor knows about the world at one instant.
+/// Timing, in seconds.
+#[derive(Debug, Clone, Copy)]
+pub struct Config {
+    /// No successful internet check for this long is a Starlink failure.
+    pub starlink_down_secs: u64,
+    /// Whether the Starlink reason exists (the network relay is configured, so the dish can be cut).
+    pub starlink_enabled: bool,
+    /// Seconds between test windows while the Starlink reason holds.
+    pub test_interval: u64,
+    /// Length of a test window (Starlink needs time to warm up).
+    pub test_window: u64,
+    /// Seconds between checks of the real system against the controller's state.
+    pub reconcile_interval: u64,
+    /// Seconds between internet checks while the network is up.
+    pub net_check_interval: u64,
+    /// With no battery reading for this long the battery reason is dropped.
+    pub blind_secs: u64,
+    /// After an emergency ends the daylight-not-charging criterion cannot enter for this long.
+    pub charge_dwell: u64,
+    /// The exit condition must hold this long without a break before a battery emergency ends.
+    pub exit_hold: u64,
+    /// A freshly powered dish needs this long before it can answer; it is not counted as down.
+    pub warmup_secs: u64,
+    /// Seconds before a hook that reported failure is run again.
+    pub hook_retry_secs: u64,
+}
+
+impl Default for Config {
+    fn default() -> Self {
+        Self {
+            starlink_down_secs: 15 * 60,
+            starlink_enabled: true,
+            test_interval: 3 * 3600,
+            test_window: 15 * 60,
+            reconcile_interval: 3600,
+            net_check_interval: 60,
+            blind_secs: 3600,
+            charge_dwell: 3600,
+            exit_hold: 600,
+            warmup_secs: 600,
+            hook_retry_secs: 60,
+        }
+    }
+}
+
+/// What the controller knows of the battery and the sky at one instant.
 #[derive(Debug, Clone, Copy, PartialEq)]
-pub struct Observation {
-    /// Battery telemetry.
-    pub telemetry: Telemetry,
-    /// Whether the system clock can be trusted.
-    pub clock_trusted: bool,
-    /// Whether the sun is up at the installation. Meaningless when the clock is untrusted.
-    pub sun_up: bool,
-    /// Whether the battery counts as charging (current above the configured threshold).
+pub struct Reading {
+    /// State of charge, percent.
+    pub soc: f32,
+    /// The battery counts as charging (current above the configured threshold).
     pub charging: bool,
+    /// The system clock can be trusted.
+    pub clock_trusted: bool,
+    /// The sun is up at the installation. Meaningless when the clock is untrusted.
+    pub sun_up: bool,
 }
 
-/// Which enter conditions hold.
+/// A hook the caller must run, with the reason text for `SEPLOS_REASON`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Hook {
+    /// Run `emergency_start`.
+    Start(String),
+    /// Run `emergency_end`.
+    End(String),
+}
+
+/// The outside world, injected so a simulator can stand in for it.
+pub trait World {
+    /// Whether the internet answers right now (any target).
+    fn net_ok(&mut self) -> bool;
+    /// Whether the emergency target is really active; `None` when that cannot be found out.
+    fn system_in_emergency(&mut self) -> Option<bool>;
+}
+
+/// Where the controller is.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct Reason {
-    /// The clock cannot be trusted.
-    pub clock_untrusted: bool,
-    /// Sun up and not charging.
-    pub not_charging_in_daylight: bool,
-    /// State of charge at or below 20 %.
-    pub low_charge: bool,
+pub enum Mode {
+    /// Everything on.
+    Normal,
+    /// Loads (and the dish) off.
+    Emergency,
+    /// A Starlink test window: left the emergency at `started`.
+    Testing {
+        /// When the window opened.
+        started: u64,
+    },
 }
 
-impl Reason {
-    // [@ANCHOR: seplos_rs_reason_as_string]
-    /// Stable names joined with `+`, passed to the actions in `SEPLOS_REASON`.
-    pub fn as_string(self) -> String {
-        let mut parts = Vec::new();
-        if self.clock_untrusted {
-            parts.push("clock-untrusted");
-        }
-        if self.not_charging_in_daylight {
-            parts.push("not-charging-in-daylight");
-        }
-        if self.low_charge {
-            parts.push("low-charge");
-        }
-        parts.join("+")
+/// The emergency controller.
+#[derive(Debug, Clone)]
+pub struct Controller {
+    cfg: Config,
+    mode: Mode,
+    battery: bool,
+    starlink: bool,
+    link: Link,
+    last_net: Option<u64>,
+    last_test: u64,
+    last_reconcile: Option<u64>,
+    last_reading: Option<(u64, Reading)>,
+    last_exit: Option<u64>,
+    clear_since: Option<u64>,
+    retry: Option<(Hook, u64)>,
+}
+
+// [@ANCHOR: seplos_rs_battery_enter]
+/// The battery condition that begins an emergency. `daylight_ok` allows the daylight-not-charging
+/// criterion (it is held off for a while after an emergency ends).
+pub fn battery_enter(r: &Reading, daylight_ok: bool) -> bool {
+    r.soc < ENTER_SOC_PERCENT
+        || (r.clock_trusted && daylight_ok && r.sun_up && !r.charging && r.soc < FULL_SOC_PERCENT)
+}
+
+// [@ANCHOR: seplos_rs_battery_clear]
+/// The battery condition that ends the battery reason (it must then hold for `exit_hold`).
+pub fn battery_clear(r: &Reading) -> bool {
+    r.soc >= EXIT_SOC_PERCENT
+        && (!r.clock_trusted || r.soc >= FULL_SOC_PERCENT || (r.sun_up && r.charging))
+}
+
+// [@ANCHOR: seplos_rs_test_eligible]
+/// Whether a Starlink test window may open: charging in daylight (degraded clock: charge of at
+/// least 30 %), or no reading at all (cannot decide, so prefer Starlink on).
+pub fn test_eligible(r: Option<&Reading>) -> bool {
+    match r {
+        None => true,
+        Some(r) if r.clock_trusted => r.sun_up && (r.charging || r.soc >= FULL_SOC_PERCENT),
+        Some(r) => r.soc >= ENTER_SOC_PERCENT,
     }
 }
 
-/// Change of state caused by an observation.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Transition {
-    /// Went from normal to emergency.
-    Entered(Reason),
-    /// Went from emergency to normal.
-    Exited,
+// [@ANCHOR: seplos_rs_battery_abort]
+/// A window is cut short when the battery is that low again.
+fn battery_abort(r: &Reading) -> bool {
+    r.soc <= ABORT_SOC_PERCENT
 }
 
-/// Tracks whether the battery is in an emergency.
-#[derive(Debug, Default, Clone, Copy)]
-pub struct Monitor {
-    in_emergency: bool,
-}
-
-/// The enter condition, as a reason if any part holds.
-pub fn enter_reason(o: &Observation) -> Option<Reason> {
-    let r = Reason {
-        clock_untrusted: !o.clock_trusted,
-        // With an untrusted clock the sun is unknown, so it is reported through the clock reason.
-        not_charging_in_daylight: o.clock_trusted && o.sun_up && !o.charging,
-        low_charge: o.telemetry.state_of_charge <= ENTER_SOC_PERCENT,
-    };
-    (r.clock_untrusted || r.not_charging_in_daylight || r.low_charge).then_some(r)
-}
-
-/// The exit condition.
-pub fn may_exit(o: &Observation) -> bool {
-    o.clock_trusted && o.sun_up && o.charging && o.telemetry.state_of_charge >= EXIT_SOC_PERCENT
-}
-
-impl Monitor {
-    /// A monitor that starts in the normal state.
-    pub fn new() -> Self {
-        Self::default()
+impl Controller {
+    /// A controller in normal mode at `now`.
+    pub fn new(cfg: Config, now: u64) -> Self {
+        Self {
+            cfg,
+            mode: Mode::Normal,
+            battery: false,
+            starlink: false,
+            link: Link::new(now + cfg.warmup_secs, cfg.starlink_down_secs),
+            last_net: None,
+            last_test: now,
+            last_reconcile: None,
+            last_reading: None,
+            last_exit: None,
+            clear_since: None,
+            retry: None,
+        }
     }
 
-    /// Whether the battery is currently in an emergency.
+    /// Where the controller is.
+    pub fn mode(&self) -> Mode {
+        self.mode
+    }
+
+    /// True in an emergency or a test window (for the history).
     pub fn in_emergency(&self) -> bool {
-        self.in_emergency
+        self.mode != Mode::Normal
     }
 
-    // [@ANCHOR: seplos_rs_monitor_update]
-    /// Feed one observation; returns the transition it caused, if any.
-    pub fn update(&mut self, o: &Observation) -> Option<Transition> {
-        if self.in_emergency {
-            if may_exit(o) {
-                self.in_emergency = false;
-                return Some(Transition::Exited);
-            }
-        } else if let Some(reason) = enter_reason(o) {
-            self.in_emergency = true;
-            return Some(Transition::Entered(reason));
+    /// Whether the battery reason holds.
+    pub fn battery_reason(&self) -> bool {
+        self.battery
+    }
+
+    /// Whether the Starlink reason holds.
+    pub fn starlink_reason(&self) -> bool {
+        self.starlink
+    }
+
+    // [@ANCHOR: seplos_rs_reason_text]
+    /// The reasons as text for `SEPLOS_REASON`.
+    pub fn reason_text(&self) -> String {
+        let mut p = Vec::new();
+        if self.battery {
+            p.push("battery");
         }
-        None
+        if self.starlink {
+            p.push("starlink-down");
+        }
+        p.join("+")
+    }
+
+    // [@ANCHOR: seplos_rs_hook_result]
+    /// Tell the controller how a hook it returned went. A failed hook is returned again after
+    /// `hook_retry_secs` if it still applies; a success cancels a pending retry.
+    pub fn hook_result(&mut self, hook: &Hook, ok: bool, now: u64) {
+        self.retry = if ok { None } else { Some((hook.clone(), now)) };
+        if ok && matches!(hook, Hook::End(_)) && self.mode == Mode::Normal {
+            // The network was just powered on: its warm-up is not Starlink being down.
+            self.link.reset(now + self.cfg.warmup_secs);
+            self.last_net = None;
+        }
+    }
+
+    fn net_due(&self, now: u64) -> bool {
+        self.last_net
+            .is_none_or(|t| now.saturating_sub(t) >= self.cfg.net_check_interval.max(1))
+    }
+
+    fn daylight_ok(&self, now: u64) -> bool {
+        self.last_exit
+            .is_none_or(|t| now.saturating_sub(t) >= self.cfg.charge_dwell)
+    }
+
+    // [@ANCHOR: seplos_rs_left_emergency]
+    fn left_emergency(&mut self, now: u64) {
+        self.mode = Mode::Normal;
+        self.link.reset(now + self.cfg.warmup_secs);
+        self.last_net = None;
+        self.last_exit = Some(now);
+        self.clear_since = None;
+    }
+
+    // [@ANCHOR: seplos_rs_controller_tick]
+    /// Advance to `now` (monotonic seconds) with the latest battery reading, if the BMS answered.
+    /// Returns the hooks to run, in order.
+    pub fn tick(&mut self, now: u64, reading: Option<Reading>, w: &mut dyn World) -> Vec<Hook> {
+        if let Some(r) = reading {
+            self.last_reading = Some((now, r));
+        }
+        let have = self
+            .last_reading
+            .filter(|(t, _)| now.saturating_sub(*t) < self.cfg.blind_secs)
+            .map(|(_, r)| r);
+        let mut out = Vec::new();
+        let mut adopted = false;
+
+        if let Some((h, t0)) = self.retry.take() {
+            if now.saturating_sub(t0) < self.cfg.hook_retry_secs {
+                self.retry = Some((h, t0));
+            } else {
+                match (&h, self.mode) {
+                    (Hook::End(_), Mode::Normal) | (Hook::Start(_), Mode::Emergency) => out.push(h),
+                    (Hook::End(_), Mode::Testing { .. }) => {
+                        self.mode = Mode::Testing { started: now };
+                        self.last_net = None;
+                        out.push(h);
+                    }
+                    _ => {}
+                }
+            }
+        }
+
+        if self
+            .last_reconcile
+            .is_none_or(|t| now.saturating_sub(t) >= self.cfg.reconcile_interval)
+        {
+            self.last_reconcile = Some(now);
+            match (self.mode, w.system_in_emergency()) {
+                (Mode::Normal, Some(true)) => {
+                    // The system is in an emergency the controller does not know of: adopt it, and
+                    // the rules below end it at once when nothing holds.
+                    self.mode = Mode::Emergency;
+                    self.battery = have.is_some_and(|h| !battery_clear(&h));
+                    self.starlink = false;
+                    self.last_test = now;
+                    adopted = true;
+                }
+                (Mode::Emergency, Some(false) | None) => {
+                    // The start failed (or cannot be checked): prefer normal mode, and run the end
+                    // hook so a half-done start cannot leave the dish off.
+                    self.battery = false;
+                    self.starlink = false;
+                    self.left_emergency(now);
+                    out.push(Hook::End("reconcile".into()));
+                }
+                (Mode::Testing { .. }, Some(true)) => {
+                    // The window's end hook failed, so the dish was never powered: start the
+                    // window over so it still gets its full warm-up.
+                    self.mode = Mode::Testing { started: now };
+                    self.last_net = None;
+                    out.push(Hook::End("reconcile".into()));
+                }
+                _ => {}
+            }
+        }
+
+        match self.mode {
+            Mode::Normal => {
+                if matches!(self.retry, Some((Hook::End(_), _))) {
+                    // The dish may not be powered yet (the end hook failed): that is not Starlink
+                    // being down, so the countdown waits.
+                    self.link.reset(now + self.cfg.warmup_secs);
+                }
+                if self.cfg.starlink_enabled {
+                    if self.net_due(now) {
+                        self.last_net = Some(now);
+                        let ok = w.net_ok();
+                        self.link.record(now, ok);
+                    }
+                    self.starlink = self.link.down(now);
+                }
+                let daylight_ok = self.daylight_ok(now);
+                if have.is_some_and(|h| battery_enter(&h, daylight_ok)) {
+                    self.battery = true;
+                    self.clear_since = None;
+                }
+                if self.battery || self.starlink {
+                    self.mode = Mode::Emergency;
+                    self.last_test = now;
+                    out.push(Hook::Start(self.reason_text()));
+                }
+            }
+            Mode::Emergency => {
+                let daylight_ok = self.daylight_ok(now);
+                match have {
+                    Some(h) if self.battery => {
+                        if battery_clear(&h) {
+                            let since = *self.clear_since.get_or_insert(now);
+                            if now.saturating_sub(since) >= self.cfg.exit_hold {
+                                self.battery = false;
+                            }
+                        } else {
+                            self.clear_since = None;
+                        }
+                    }
+                    Some(h) => {
+                        self.battery = battery_enter(&h, daylight_ok);
+                        self.clear_since = None;
+                    }
+                    None => self.battery = false,
+                }
+                if !self.battery && !self.starlink {
+                    self.left_emergency(now);
+                    out.push(Hook::End("recovered".into()));
+                } else if self.starlink
+                    && !self.battery
+                    && now.saturating_sub(self.last_test) >= self.cfg.test_interval
+                    && test_eligible(have.as_ref())
+                {
+                    self.mode = Mode::Testing { started: now };
+                    self.link.reset(now);
+                    self.last_net = None;
+                    out.push(Hook::End("test".into()));
+                }
+                if adopted && self.mode == Mode::Emergency {
+                    // Adopted after a restart (which switched the dish on): cut it again.
+                    out.push(Hook::Start(self.reason_text()));
+                }
+            }
+            Mode::Testing { started } => {
+                if have.is_some_and(|h| battery_abort(&h)) {
+                    self.battery = true;
+                    self.clear_since = None;
+                    self.mode = Mode::Emergency;
+                    self.last_test = now;
+                    out.push(Hook::Start(self.reason_text()));
+                } else {
+                    let over = now.saturating_sub(started) >= self.cfg.test_window;
+                    // The window's last tick always probes once more before giving up.
+                    let ok = if over || self.net_due(now) {
+                        self.last_net = Some(now);
+                        let ok = w.net_ok();
+                        self.link.record(now, ok);
+                        ok
+                    } else {
+                        false
+                    };
+                    if ok {
+                        self.starlink = false;
+                        self.battery = false;
+                        self.left_emergency(now);
+                    } else if over {
+                        self.mode = Mode::Emergency;
+                        self.last_test = now;
+                        out.push(Hook::Start(self.reason_text()));
+                    }
+                }
+            }
+        }
+        out
     }
 }
 
@@ -121,132 +421,523 @@ impl Monitor {
 mod tests {
     use super::*;
 
-    fn obs(soc: f32, sun_up: bool, charging: bool) -> Observation {
-        Observation {
-            telemetry: Telemetry {
-                current_amps: if charging { 10.0 } else { -2.0 },
-                voltage: 52.0,
-                state_of_charge: soc,
-            },
+    struct W {
+        net: bool,
+        sys: bool,
+        unknown: bool,
+    }
+    impl World for W {
+        fn net_ok(&mut self) -> bool {
+            self.net
+        }
+        fn system_in_emergency(&mut self) -> Option<bool> {
+            (!self.unknown).then_some(self.sys)
+        }
+    }
+
+    fn w(net: bool, sys: bool) -> W {
+        W {
+            net,
+            sys,
+            unknown: false,
+        }
+    }
+
+    fn rd(soc: f32, sun_up: bool, charging: bool) -> Reading {
+        Reading {
+            soc,
+            charging,
             clock_trusted: true,
             sun_up,
-            charging,
         }
     }
 
-    fn reason(m: Option<Transition>) -> Option<String> {
-        match m {
-            Some(Transition::Entered(r)) => Some(r.as_string()),
-            _ => None,
+    fn degraded(soc: f32) -> Reading {
+        Reading {
+            soc,
+            charging: false,
+            clock_trusted: false,
+            sun_up: false,
         }
     }
 
-    #[test]
-    fn night_discharging_above_twenty_is_normal() {
-        let mut m = Monitor::new();
-        assert_eq!(m.update(&obs(80.0, false, false)), None);
-        assert!(!m.in_emergency());
+    fn starts(h: &[Hook]) -> Option<String> {
+        h.iter().find_map(|h| match h {
+            Hook::Start(r) => Some(r.clone()),
+            Hook::End(_) => None,
+        })
     }
 
+    /// Run `secs` seconds at 10 s steps, returning every hook; hooks succeed and move the system.
+    fn run(c: &mut Controller, t: &mut u64, secs: u64, r: Option<Reading>, w: &mut W) -> Vec<Hook> {
+        let mut v = Vec::new();
+        let end = *t + secs;
+        while *t < end {
+            let h = c.tick(*t, r, w);
+            for x in &h {
+                w.sys = matches!(x, Hook::Start(_));
+                c.hook_result(x, true, *t);
+            }
+            v.extend(h);
+            *t += 10;
+        }
+        v
+    }
+
+    // Tests [@ANCHOR: seplos_rs_battery_enter]
     #[test]
-    fn daylight_without_charging_is_an_emergency() {
-        let mut m = Monitor::new();
-        assert_eq!(
-            reason(m.update(&obs(80.0, true, false))).as_deref(),
-            Some("not-charging-in-daylight")
+    fn battery_enter_rules() {
+        assert!(
+            !battery_enter(&rd(80.0, false, false), true),
+            "night discharge is normal"
         );
-    }
-
-    #[test]
-    fn twenty_percent_is_an_emergency_at_night() {
-        let mut m = Monitor::new();
-        assert_eq!(
-            reason(m.update(&obs(20.0, false, false))).as_deref(),
-            Some("low-charge")
+        assert!(
+            battery_enter(&rd(80.0, true, false), true),
+            "daylight not charging"
         );
-        let mut m = Monitor::new();
-        assert_eq!(m.update(&obs(20.1, false, false)), None);
-    }
-
-    // Tests [@ANCHOR: seplos_rs_reason_as_string]
-    #[test]
-    fn reasons_are_reported_together() {
-        let mut m = Monitor::new();
-        assert_eq!(
-            reason(m.update(&obs(10.0, true, false))).as_deref(),
-            Some("not-charging-in-daylight+low-charge")
+        assert!(
+            !battery_enter(&rd(80.0, true, false), false),
+            "held off after an end"
         );
+        assert!(
+            battery_enter(&rd(29.9, false, false), false),
+            "below 30 always enters"
+        );
+        assert!(!battery_enter(&rd(30.0, false, false), true));
+        assert!(
+            !battery_enter(&rd(93.4, true, false), true),
+            "full on float"
+        );
+        assert!(!battery_enter(&rd(90.0, true, false), true));
+        assert!(battery_enter(&rd(89.9, true, false), true));
+        // Degraded: only the charge counts, never the sun or the current.
+        assert!(!battery_enter(&degraded(30.0), true));
+        assert!(battery_enter(&degraded(29.9), true));
+        let mut d = degraded(80.0);
+        d.sun_up = true;
+        assert!(!battery_enter(&d, true));
     }
 
+    // Tests [@ANCHOR: seplos_rs_battery_clear]
     #[test]
-    fn untrusted_clock_is_an_emergency_even_when_everything_else_is_fine() {
-        let mut m = Monitor::new();
-        let mut o = obs(90.0, true, true);
-        o.clock_trusted = false;
-        assert_eq!(reason(m.update(&o)).as_deref(), Some("clock-untrusted"));
-    }
-
-    #[test]
-    fn untrusted_clock_blocks_exit() {
-        let mut m = Monitor::new();
-        let mut o = obs(90.0, true, true);
-        o.clock_trusted = false;
-        m.update(&o);
-        assert_eq!(m.update(&o), None);
-        o.clock_trusted = true;
-        assert_eq!(m.update(&o), Some(Transition::Exited));
-    }
-
-    // Tests [@ANCHOR: seplos_rs_monitor_update]
-    #[test]
-    fn action_fires_once_not_on_every_observation() {
-        let mut m = Monitor::new();
-        assert!(m.update(&obs(15.0, false, false)).is_some());
-        assert_eq!(m.update(&obs(14.0, false, false)), None);
-        assert_eq!(m.update(&obs(13.0, true, false)), None);
-    }
-
-    #[test]
-    fn exit_needs_sun_charging_and_thirty_percent() {
-        let mut m = Monitor::new();
-        m.update(&obs(15.0, false, false));
-        assert_eq!(
-            m.update(&obs(35.0, false, true)),
-            None,
+    fn battery_clear_rules() {
+        assert!(
+            !battery_clear(&rd(45.0, false, true)),
             "charging at night is not enough"
         );
-        assert_eq!(
-            m.update(&obs(35.0, true, false)),
-            None,
-            "sun without charging is not enough"
+        assert!(
+            !battery_clear(&rd(45.0, true, false)),
+            "sun without charging"
         );
-        assert_eq!(
-            m.update(&obs(29.9, true, true)),
-            None,
-            "below 30% is not enough"
+        assert!(!battery_clear(&rd(39.9, true, true)));
+        assert!(battery_clear(&rd(40.0, true, true)));
+        assert!(
+            battery_clear(&rd(93.0, true, false)),
+            "full needs no current"
         );
-        assert_eq!(m.update(&obs(30.0, true, true)), Some(Transition::Exited));
-        assert!(!m.in_emergency());
+        assert!(!battery_clear(&degraded(39.9)));
+        assert!(battery_clear(&degraded(40.0)));
     }
 
+    // Tests [@ANCHOR: seplos_rs_test_eligible]
     #[test]
-    fn between_twenty_and_thirty_percent_the_state_sticks() {
-        let mut m = Monitor::new();
-        assert_eq!(m.update(&obs(25.0, true, true)), None);
-        let mut m = Monitor::new();
-        m.update(&obs(19.0, true, true));
-        assert_eq!(m.update(&obs(25.0, true, true)), None);
-        assert!(m.in_emergency());
+    fn test_eligibility() {
+        assert!(test_eligible(None));
+        assert!(test_eligible(Some(&rd(50.0, true, true))));
+        assert!(test_eligible(Some(&rd(95.0, true, false))));
+        assert!(!test_eligible(Some(&rd(50.0, false, true))));
+        assert!(!test_eligible(Some(&rd(50.0, true, false))));
+        assert!(test_eligible(Some(&degraded(30.0))));
+        assert!(!test_eligible(Some(&degraded(29.0))));
     }
 
+    // Tests [@ANCHOR: seplos_rs_controller_tick]
     #[test]
-    fn can_re_enter_after_exit() {
-        let mut m = Monitor::new();
-        m.update(&obs(10.0, false, false));
-        m.update(&obs(40.0, true, true));
+    fn low_battery_enters_once_and_exits_only_after_the_hold() {
+        let mut c = Controller::new(Config::default(), 0);
+        let mut w = w(true, false);
+        let mut t = 0;
         assert_eq!(
-            reason(m.update(&obs(40.0, true, false))).as_deref(),
-            Some("not-charging-in-daylight")
+            run(&mut c, &mut t, 100, Some(rd(80.0, false, false)), &mut w),
+            vec![]
         );
+        let h = run(&mut c, &mut t, 100, Some(rd(25.0, false, false)), &mut w);
+        assert_eq!(h, vec![Hook::Start("battery".into())]);
+        assert_eq!(
+            run(&mut c, &mut t, 100, Some(rd(35.0, true, true)), &mut w),
+            vec![]
+        );
+        // Enough charge, but the condition must hold for ten minutes without a break.
+        assert_eq!(
+            run(&mut c, &mut t, 500, Some(rd(45.0, true, true)), &mut w),
+            vec![]
+        );
+        assert_eq!(
+            run(&mut c, &mut t, 10, Some(rd(45.0, true, false)), &mut w),
+            vec![]
+        );
+        assert_eq!(
+            run(&mut c, &mut t, 500, Some(rd(45.0, true, true)), &mut w),
+            vec![]
+        );
+        let h = run(&mut c, &mut t, 200, Some(rd(45.0, true, true)), &mut w);
+        assert_eq!(h, vec![Hook::End("recovered".into())]);
+        assert_eq!(c.mode(), Mode::Normal);
+    }
+
+    // Tests [@ANCHOR: seplos_rs_left_emergency]
+    // Tests [@ANCHOR: seplos_rs_controller_tick]
+    #[test]
+    fn weak_sun_morning_cannot_flap_the_emergency() {
+        let mut c = Controller::new(Config::default(), 0);
+        let mut w = w(true, false);
+        let mut t = 0;
+        run(&mut c, &mut t, 100, Some(rd(25.0, false, false)), &mut w);
+        // Loads off: 0.6 A of weak sun counts as charging, 60 %: the emergency ends.
+        let h = run(&mut c, &mut t, 700, Some(rd(60.0, true, true)), &mut w);
+        assert_eq!(h, vec![Hook::End("recovered".into())]);
+        // Loads back: net discharge in daylight. No re-entry for the dwell.
+        assert_eq!(
+            run(&mut c, &mut t, 3500, Some(rd(60.0, true, false)), &mut w),
+            vec![]
+        );
+        // After the dwell the criterion applies again.
+        let h = run(&mut c, &mut t, 200, Some(rd(60.0, true, false)), &mut w);
+        assert_eq!(h, vec![Hook::Start("battery".into())]);
+        // Below 30 % the dwell never applies.
+        let mut c = Controller::new(Config::default(), 0);
+        let mut w2 = w2_normal();
+        let mut t = 0;
+        run(&mut c, &mut t, 100, Some(rd(25.0, false, false)), &mut w2);
+        run(&mut c, &mut t, 700, Some(rd(60.0, true, true)), &mut w2);
+        let h = run(&mut c, &mut t, 100, Some(rd(29.0, true, false)), &mut w2);
+        assert_eq!(h, vec![Hook::Start("battery".into())]);
+    }
+
+    fn w2_normal() -> W {
+        w(true, false)
+    }
+
+    // Tests [@ANCHOR: seplos_rs_controller_tick]
+    #[test]
+    fn full_battery_never_enters_in_daylight() {
+        let mut c = Controller::new(Config::default(), 0);
+        let mut w = w(true, false);
+        let mut t = 0;
+        for charging in [true, false] {
+            assert_eq!(
+                run(&mut c, &mut t, 7200, Some(rd(93.0, true, charging)), &mut w),
+                vec![]
+            );
+        }
+    }
+
+    // Tests [@ANCHOR: seplos_rs_controller_tick]
+    #[test]
+    fn starlink_down_fifteen_minutes_enters_and_a_short_outage_does_not() {
+        let mut c = Controller::new(Config::default(), 0);
+        let mut w = w(true, false);
+        let mut t = 0;
+        w.net = false;
+        assert_eq!(
+            run(&mut c, &mut t, 800, Some(rd(95.0, true, true)), &mut w),
+            vec![]
+        );
+        w.net = true;
+        assert_eq!(
+            run(&mut c, &mut t, 600, Some(rd(95.0, true, true)), &mut w),
+            vec![]
+        );
+        w.net = false;
+        let h = run(&mut c, &mut t, 1600, Some(rd(95.0, true, true)), &mut w);
+        assert_eq!(starts(&h).as_deref(), Some("starlink-down"));
+        assert!(c.starlink_reason() && !c.battery_reason());
+    }
+
+    // Tests [@ANCHOR: seplos_rs_controller_tick]
+    #[test]
+    fn starlink_reason_does_not_exist_without_a_configured_network_relay() {
+        let cfg = Config {
+            starlink_enabled: false,
+            ..Config::default()
+        };
+        let mut c = Controller::new(cfg, 0);
+        let mut w = w(false, false);
+        let mut t = 0;
+        assert_eq!(
+            run(&mut c, &mut t, 6 * 3600, Some(rd(95.0, true, true)), &mut w),
+            vec![]
+        );
+        assert!(!c.starlink_reason());
+    }
+
+    // Tests [@ANCHOR: seplos_rs_controller_tick]
+    #[test]
+    fn a_charging_battery_alone_cannot_end_a_starlink_emergency() {
+        let mut c = Controller::new(Config::default(), 0);
+        let mut w = w(false, false);
+        let mut t = 0;
+        run(&mut c, &mut t, 1600, Some(rd(95.0, true, true)), &mut w);
+        assert_eq!(c.mode(), Mode::Emergency);
+        assert_eq!(
+            run(&mut c, &mut t, 7000, Some(rd(95.0, true, true)), &mut w),
+            vec![]
+        );
+        assert_eq!(c.mode(), Mode::Emergency);
+    }
+
+    // Tests [@ANCHOR: seplos_rs_controller_tick]
+    #[test]
+    fn test_window_that_works_stays_out() {
+        let mut c = Controller::new(Config::default(), 0);
+        let mut w = w(false, false);
+        let mut t = 0;
+        run(&mut c, &mut t, 1600, Some(rd(95.0, true, true)), &mut w);
+        w.net = true; // the snow melted, but only a window can notice
+        let h = run(&mut c, &mut t, 3 * 3600, Some(rd(95.0, true, true)), &mut w);
+        assert_eq!(h, vec![Hook::End("test".into())]);
+        assert_eq!(c.mode(), Mode::Normal);
+        assert!(!c.starlink_reason());
+        assert_eq!(
+            run(&mut c, &mut t, 7200, Some(rd(95.0, true, true)), &mut w),
+            vec![]
+        );
+    }
+
+    // Tests [@ANCHOR: seplos_rs_controller_tick]
+    #[test]
+    fn test_window_that_fails_re_enters_after_fifteen_minutes() {
+        let mut c = Controller::new(Config::default(), 0);
+        let mut w = w(false, false);
+        let mut t = 0;
+        run(&mut c, &mut t, 1600, Some(rd(95.0, true, true)), &mut w);
+        let h = run(
+            &mut c,
+            &mut t,
+            3 * 3600 + 800,
+            Some(rd(95.0, true, true)),
+            &mut w,
+        );
+        assert_eq!(h[0], Hook::End("test".into()));
+        assert!(matches!(c.mode(), Mode::Testing { .. }));
+        let h = run(&mut c, &mut t, 200, Some(rd(95.0, true, true)), &mut w);
+        assert_eq!(h, vec![Hook::Start("starlink-down".into())]);
+        assert_eq!(c.mode(), Mode::Emergency);
+    }
+
+    // Tests [@ANCHOR: seplos_rs_controller_tick]
+    #[test]
+    fn the_window_probes_once_more_at_its_very_end() {
+        // The internet comes up between the minute checks, right at the end of the window.
+        struct Late(u64);
+        impl World for Late {
+            fn net_ok(&mut self) -> bool {
+                self.0 += 1;
+                self.0 >= 14 // only the 14th probe, the extra one at the window's end, succeeds
+            }
+            fn system_in_emergency(&mut self) -> Option<bool> {
+                Some(false)
+            }
+        }
+        let cfg = Config {
+            net_check_interval: 70,
+            ..Config::default()
+        };
+        let mut c = Controller::new(cfg, 0);
+        c.mode = Mode::Testing { started: 0 };
+        c.starlink = true;
+        let mut lw = Late(0);
+        let mut t = 0;
+        let mut hooks = vec![];
+        while t <= 900 {
+            hooks.extend(c.tick(t, Some(rd(95.0, true, true)), &mut lw));
+            t += 10;
+        }
+        assert_eq!(hooks, vec![], "the final probe at 900 s saw the internet");
+        assert_eq!(c.mode(), Mode::Normal);
+    }
+
+    // Tests [@ANCHOR: seplos_rs_controller_tick]
+    #[test]
+    fn no_test_window_at_night_or_without_charging() {
+        let mut c = Controller::new(Config::default(), 0);
+        let mut w = w(false, false);
+        let mut t = 0;
+        run(&mut c, &mut t, 1600, Some(rd(95.0, true, true)), &mut w);
+        assert_eq!(
+            run(
+                &mut c,
+                &mut t,
+                6 * 3600,
+                Some(rd(60.0, false, false)),
+                &mut w
+            ),
+            vec![]
+        );
+        assert_eq!(c.mode(), Mode::Emergency);
+        let h = run(&mut c, &mut t, 100, Some(rd(60.0, true, true)), &mut w);
+        assert_eq!(h, vec![Hook::End("test".into())], "the wait is not lost");
+    }
+
+    // Tests [@ANCHOR: seplos_rs_controller_tick]
+    #[test]
+    fn no_test_window_while_the_battery_reason_holds() {
+        let mut c = Controller::new(Config::default(), 0);
+        let mut w = w(false, false);
+        let mut t = 0;
+        run(&mut c, &mut t, 1600, Some(rd(95.0, true, true)), &mut w);
+        run(&mut c, &mut t, 100, Some(rd(15.0, false, false)), &mut w);
+        assert_eq!(c.reason_text(), "battery+starlink-down");
+        // Daylight, charging, but the battery is still low: no window for 6 hours.
+        assert_eq!(
+            run(&mut c, &mut t, 6 * 3600, Some(rd(35.0, true, true)), &mut w),
+            vec![]
+        );
+        // Once the battery clears, the Starlink-only emergency gets its window.
+        let h = run(&mut c, &mut t, 3 * 3600, Some(rd(60.0, true, true)), &mut w);
+        assert!(h.contains(&Hook::End("test".into())));
+    }
+
+    // Tests [@ANCHOR: seplos_rs_battery_abort]
+    // Tests [@ANCHOR: seplos_rs_reason_text]
+    #[test]
+    fn low_battery_aborts_a_test_window() {
+        let mut c = Controller::new(Config::default(), 0);
+        let mut w = w(false, false);
+        let mut t = 0;
+        run(&mut c, &mut t, 1600, Some(rd(95.0, true, true)), &mut w);
+        run(
+            &mut c,
+            &mut t,
+            3 * 3600 + 20,
+            Some(rd(95.0, true, true)),
+            &mut w,
+        );
+        assert!(matches!(c.mode(), Mode::Testing { .. }));
+        let h = run(&mut c, &mut t, 20, Some(rd(19.0, true, true)), &mut w);
+        assert_eq!(h, vec![Hook::Start("battery+starlink-down".into())]);
+    }
+
+    // Tests [@ANCHOR: seplos_rs_controller_tick]
+    #[test]
+    fn degraded_clock_uses_charge_only() {
+        let mut c = Controller::new(Config::default(), 0);
+        let mut w = w(true, false);
+        let mut t = 0;
+        assert_eq!(
+            run(&mut c, &mut t, 500, Some(degraded(35.0)), &mut w),
+            vec![]
+        );
+        assert_eq!(
+            run(&mut c, &mut t, 100, Some(degraded(25.0)), &mut w),
+            vec![Hook::Start("battery".into())]
+        );
+        assert_eq!(
+            run(&mut c, &mut t, 700, Some(degraded(35.0)), &mut w),
+            vec![]
+        );
+        assert_eq!(
+            run(&mut c, &mut t, 700, Some(degraded(40.0)), &mut w),
+            vec![Hook::End("recovered".into())]
+        );
+    }
+
+    // Tests [@ANCHOR: seplos_rs_controller_tick]
+    #[test]
+    fn degraded_clock_tests_starlink_without_the_sun() {
+        let mut c = Controller::new(Config::default(), 0);
+        let mut w = w(false, false);
+        let mut t = 0;
+        run(&mut c, &mut t, 1600, Some(degraded(50.0)), &mut w);
+        assert_eq!(c.mode(), Mode::Emergency);
+        let h = run(&mut c, &mut t, 3 * 3600, Some(degraded(50.0)), &mut w);
+        assert_eq!(h, vec![Hook::End("test".into())]);
+    }
+
+    // Tests [@ANCHOR: seplos_rs_controller_tick]
+    #[test]
+    fn no_battery_reading_for_an_hour_prefers_normal() {
+        let mut c = Controller::new(Config::default(), 0);
+        let mut w = w(true, false);
+        let mut t = 0;
+        run(&mut c, &mut t, 100, Some(rd(15.0, false, false)), &mut w);
+        assert_eq!(c.mode(), Mode::Emergency);
+        assert_eq!(run(&mut c, &mut t, 3000, None, &mut w), vec![]);
+        let h = run(&mut c, &mut t, 1600, None, &mut w);
+        assert_eq!(h, vec![Hook::End("recovered".into())]);
+    }
+
+    // Tests [@ANCHOR: seplos_rs_controller_tick]
+    #[test]
+    fn reconcile_ends_an_emergency_the_controller_forgot() {
+        let mut c = Controller::new(Config::default(), 0);
+        let mut w = w(true, true);
+        let h = c.tick(0, Some(rd(80.0, true, true)), &mut w);
+        assert_eq!(h, vec![Hook::End("recovered".into())]);
+        assert_eq!(c.mode(), Mode::Normal);
+    }
+
+    // Tests [@ANCHOR: seplos_rs_controller_tick]
+    #[test]
+    fn reconcile_adopts_an_emergency_that_still_holds() {
+        let mut c = Controller::new(Config::default(), 0);
+        let mut w = w(true, true);
+        assert_eq!(
+            c.tick(0, Some(rd(25.0, true, true)), &mut w),
+            vec![Hook::Start("battery".into())],
+            "the dish is cut again after a restart switched it on"
+        );
+        assert_eq!(c.mode(), Mode::Emergency);
+        let h = run(&mut c, &mut 10, 800, Some(rd(45.0, true, true)), &mut w);
+        assert_eq!(h, vec![Hook::End("recovered".into())]);
+    }
+
+    // Tests [@ANCHOR: seplos_rs_controller_tick]
+    #[test]
+    fn a_failed_start_that_left_the_target_inactive_is_undone_with_an_end_hook() {
+        let mut c = Controller::new(Config::default(), 0);
+        let mut w = w(true, false);
+        let h = c.tick(0, Some(rd(25.0, false, false)), &mut w);
+        assert_eq!(h, vec![Hook::Start("battery".into())]);
+        // The target never became active (the dish may be off): the next reconcile ends it.
+        let mut t = 10;
+        let mut got = vec![];
+        while t <= 3700 {
+            got.extend(c.tick(t, Some(rd(60.0, false, false)), &mut w));
+            t += 10;
+        }
+        assert_eq!(got[0], Hook::End("reconcile".into()));
+        // A systemctl that cannot be run counts the same way.
+        let mut c = Controller::new(Config::default(), 0);
+        let mut w = W {
+            net: true,
+            sys: true,
+            unknown: true,
+        };
+        c.tick(0, Some(rd(25.0, false, false)), &mut w);
+        let h = c.tick(3600, Some(rd(25.0, false, false)), &mut w);
+        assert_eq!(h[0], Hook::End("reconcile".into()));
+    }
+
+    // Tests [@ANCHOR: seplos_rs_hook_result]
+    #[test]
+    fn a_failed_hook_is_retried_and_a_success_cancels_the_retry() {
+        let mut c = Controller::new(Config::default(), 0);
+        let mut w = w(true, false);
+        let start = c.tick(0, Some(rd(25.0, false, false)), &mut w);
+        c.hook_result(&start[0], false, 0);
+        w.sys = true;
+        assert_eq!(c.tick(30, Some(rd(25.0, false, false)), &mut w), vec![]);
+        let again = c.tick(60, Some(rd(25.0, false, false)), &mut w);
+        assert_eq!(again, start);
+        c.hook_result(&again[0], true, 60);
+        assert_eq!(c.tick(200, Some(rd(25.0, false, false)), &mut w), vec![]);
+        // A retry that no longer applies is dropped.
+        let mut c = Controller::new(Config::default(), 0);
+        let mut w2 = w2_normal();
+        let start = c.tick(0, Some(rd(25.0, false, false)), &mut w2);
+        c.hook_result(&Hook::End("recovered".into()), false, 0);
+        assert_eq!(c.tick(100, Some(rd(25.0, false, false)), &mut w2), vec![]);
+        let _ = start;
     }
 }

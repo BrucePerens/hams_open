@@ -167,3 +167,12 @@ pub fn station_cert_without_san(dir: &Path, name: &str, call: &str) -> (PathBuf,
         .arg(&c));
     (c, k)
 }
+
+/// A spawned `ham_proxy` binary that is killed and reaped when dropped, also when the test panics (a failed assert used to leave it running).
+pub struct Killed(pub std::process::Child);
+impl Drop for Killed {
+    fn drop(&mut self) {
+        let _ = self.0.kill();
+        let _ = self.0.wait();
+    }
+}

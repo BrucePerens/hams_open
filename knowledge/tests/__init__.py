@@ -26,3 +26,4 @@ from . import test_ir_module_module_branches
 from . import test_gap_branches
 from . import test_hostile_input
 from . import test_internal_page_route
+from . import test_rpc_exposure

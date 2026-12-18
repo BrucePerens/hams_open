@@ -27,6 +27,21 @@ use p256::pkcs8::DecodePrivateKey as _;
 use proptest::prelude::*;
 use std::net::Ipv6Addr;
 
+/// A scratch directory that is removed when dropped, also when a test fails.
+struct Scratch(std::path::PathBuf);
+impl Drop for Scratch {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.0);
+    }
+}
+
+fn scratch(name: &str) -> Scratch {
+    // temp-dir-helper: the returned Scratch removes the directory when dropped
+    let d = std::env::temp_dir().join(format!("{name}_{}", std::process::id()));
+    std::fs::create_dir_all(&d).unwrap();
+    Scratch(d)
+}
+
 fn config() -> ProptestConfig {
     let cases = std::env::var("PROPTEST_CASES")
         .ok()
@@ -397,8 +412,8 @@ proptest! {
             }
         }
         let mut queue: Vec<(usize, Out)> = vec![];
-        for i in 0..2 {
-            queue.extend(nodes[i].add_peer(0).into_iter().map(|o| (i, o)));
+        for (i, n) in nodes.iter_mut().enumerate() {
+            queue.extend(n.add_peer(0).into_iter().map(|o| (i, o)));
         }
         let mut steps = 0;
         while let Some((from, o)) = queue.pop() {
@@ -615,14 +630,12 @@ mod admission {
     pub fn pki() -> &'static Pki {
         static P: OnceLock<Pki> = OnceLock::new();
         P.get_or_init(|| {
-            let d = std::env::temp_dir().join(format!("fuzz_linkstate_pki_{}", std::process::id()));
-            std::fs::create_dir_all(&d).unwrap();
+            let guard = scratch("fuzz_linkstate_pki");
+            let d = guard.0.clone();
             make(&d, "root", "ROOT", "", 1, "basicConstraints=critical,CA:TRUE");
             make(&d, "hub", "K6BP", "root", 2, "basicConstraints=CA:FALSE\ncertificatePolicies=1.3.6.1.4.1.66926.2.5\n1.3.6.1.4.1.66926.1.7=ASN1:UTF8String:K6BP");
             make(&d, "r", "KJ6NEW", "hub", 0xabc, "basicConstraints=CA:FALSE\ncertificatePolicies=1.3.6.1.4.1.66926.2.1\n1.3.6.1.4.1.66926.1.7=ASN1:UTF8String:K6BP");
-            let p = Pki { root_pem: std::fs::read(d.join("root.pem")).unwrap(), router: der(&d, "r"), hub: der(&d, "hub") };
-            let _ = std::fs::remove_dir_all(&d);
-            p
+            Pki { root_pem: std::fs::read(d.join("root.pem")).unwrap(), router: der(&d, "r"), hub: der(&d, "hub") }
         })
     }
 
@@ -930,23 +943,20 @@ mod member_chain {
     pub fn pki() -> &'static Pki {
         static P: OnceLock<Pki> = OnceLock::new();
         P.get_or_init(|| {
-            let d =
-                std::env::temp_dir().join(format!("fuzz_linkstate_member_{}", std::process::id()));
-            std::fs::create_dir_all(&d).unwrap();
+            let guard = scratch("fuzz_linkstate_member");
+            let d = guard.0.clone();
             make(&d, "root", "ROOT", "", true);
             make(&d, "int", "INT", "root", true);
             make(&d, "own", "KJ6OWN", "int", false);
             make(&d, "oth", "KJ6OTH", "int", false);
             let c =
                 openssl::x509::X509::from_pem(&std::fs::read(d.join("int.pem")).unwrap()).unwrap();
-            let p = Pki {
+            Pki {
                 root_pem: std::fs::read(d.join("root.pem")).unwrap(),
                 intermediate: c.to_der().unwrap(),
                 own: member(&d, "own"),
                 other: member(&d, "oth"),
-            };
-            let _ = std::fs::remove_dir_all(&d);
-            p
+            }
         })
     }
 

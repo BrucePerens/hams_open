@@ -4,7 +4,7 @@
 from odoo import _, api, fields, models
 from odoo.exceptions import AccessError, UserError
 from odoo.fields import Domain
-from odoo.tools import html2plaintext
+from odoo.tools import html2plaintext, is_html_empty
 from odoo.addons.zero_sudo.daemon.ssrf_safe_fetch import (
     SSRFValidationError,
     urlopen_ssrf_safe as _urlopen_ssrf_safe,
@@ -29,6 +29,7 @@ from .inbound_spam_filter import failed_sender_authentication, inbound_spam_reas
 from .link_defang import DEFANG_WARNING_TEXT, defang_html
 from .mail_thread_untrusted import stash_for
 from . import untrusted_text as ut
+from .ticket_conversation import message_block
 from .triage_wakeup import write_triage_wakeups
 from odoo.addons.distributed_redis_cache.redis_pool import expiring_counter, get_redis_connection
 from odoo.addons.zero_sudo import public_rpc
@@ -135,6 +136,9 @@ _NCMEC_PARAM_FALLBACK_EMAIL = "hams_helpdesk.ncmec_fallback_report_email"
 # design substitutes a playback URL for an uploaded file (see _ncmec_assemble_report_packet), and
 # whether /finish is required even with zero uploaded files is unconfirmed.
 
+
+# The ticket fields a portal user may write (everything else is refused in write(), explain 13 G7).
+_PORTAL_WRITABLE_FIELDS = frozenset({"name", "description", "callsign"})
 
 # Staff-only ticket fields a portal user is never allowed to read (plus every ncmec_* field).
 _PORTAL_HIDDEN_FIELDS = frozenset({
@@ -306,6 +310,14 @@ class HelpdeskTicket(models.Model):
     description_defanged = fields.Html(
         string="Description (links as text)", compute="_compute_description_defanged", sanitize=False, readonly=True,
         help="The description as the staff form shows it for a ticket whose links are defanged; the description itself otherwise.",
+    )
+
+    # Every message of the ticket, in full and visible, for the form's Conversation tab. Computed on read, never stored.
+    # docs/stories/ticket_conversation_inline.md.
+    # [@ANCHOR: hams_helpdesk:ticket_conversation_field]
+    conversation_html = fields.Html(
+        string="Conversation", compute="_compute_conversation_html", sanitize=False, readonly=True,
+        help="Every email and note of the ticket, oldest first, each body whole and visible as sanitised HTML.",
     )
 
     # The new-ticket notification (the assignment email, toast, shift CC and customer subscription). "sent" is the
@@ -810,6 +822,7 @@ class HelpdeskTicket(models.Model):
     # Verified by [@ANCHOR: hams_helpdesk:test_a_member_cannot_subscribe_other_partners_to_their_ticket]
     # A member may write their own ticket, and message_subscribe() only needs write access to subscribe ANY partner: every later
     # staff reply would then be emailed to a stranger the member picked. A member may follow their own ticket and nobody else.
+    @public_rpc
     def message_subscribe(self, partner_ids=None, subtype_ids=None):
         if (
             not self.env.su
@@ -836,83 +849,15 @@ class HelpdeskTicket(models.Model):
         # [@ANCHOR: COMM_helpdesk_micro_privilege]
         # Micro-Privilege Security Audit: Prevent portal users from modifying restricted fields.
         if self.env.user.has_group("base.group_portal"):
-            restricted_fields = {
-                "stage",
-                "suspicion_score",
-                "suspicious",
-                "suspicion_removed",
-                "triage_verdict",
-                "triage_verdict_source",
-                "triage_reasons",
-                "triage_verdict_at",
-                "triage_overridden",
-                "triage_overridden_at",
-                "triage_delay_seconds",
-                "triage_stalled_at",
-                "notify_state",
-                "notify_release_at",
-                "user_id",
-                "priority",
-                "calendar_event_id",
-                "website_id",
-                "company_id",
-                # partner_id belongs in this set, and carries no
-                # field-level `groups=` restriction of its own either. ir.rule's write-time
-                # access check validates the domain against the record's CURRENT (pre-write)
-                # state, so a portal caller whose own partner_id matches the rule today could
-                # write partner_id to an arbitrary OTHER partner's id -- removing the ticket
-                # from their own portal view and, if that partner is also a portal user,
-                # inserting it (with its full history) into a stranger's. Covered by
-                # test_05b_portal_cannot_reassign_partner_id.
-                "partner_id",
-                # NCMEC mandatory-reporting fields (section G / Phase 8): a portal user must
-                # never be able to fabricate ncmec_report_state='report_confirmed' (hiding a
-                # real report from an admin's own "was this actually filed" check) or clear
-                # ncmec_legal_hold_applied (defeating the 2258A preservation hold).
-                "ncmec_report_state",
-                "ncmec_legal_hold_applied",
-                # ticket_type belongs in this set, and it is the
-                # field the WHOLE _CSAM_TICKET_TYPE workflow keys off. controllers/portal.py's
-                # own _PORTAL_EXCLUDED_TICKET_TYPES keeps a portal user from *creating* a
-                # csam_enticement_trafficking ticket, but that guard lives in the HTTP
-                # controller, not on the model -- an ordinary portal user could create a normal
-                # ticket through the form and then set ticket_type over plain RPC afterwards,
-                # in either direction:
-                #   * -> csam_enticement_trafficking: defeats the controller exclusion outright
-                #     and puts a self-authored ticket into the category admins treat as a
-                #     federal 2258A duty (action_ncmec_report's own
-                #     `if self.ticket_type != _CSAM_TICKET_TYPE` guards then pass for it).
-                #   * away from csam_enticement_trafficking on a real report whose partner_id
-                #     is that same user (a normal case -- see _ncmec_assemble_report_packet,
-                #     which resolves the REPORTED user from partner_id): the ticket drops out
-                #     of every csam filter AND of _ncmec_report_ticket_for_recording's dedup
-                #     search, and simultaneously enters
-                #     rule_helpdesk_ticket_ai_triage_external_allowlist's domain
-                #     (['general', 'hams_local_relay']), exposing the assembled packet --
-                #     reported-user identity and recording playback URL -- to the external,
-                #     Claude-backed triage account that group_ai_triage_external_service's own
-                #     comment says must never see this category.
-                "ticket_type",
-                # Same shape: archiving the ticket removes it from every default (active_test)
-                # search, including that same dedup search and the admin list views.
-                "active",
-                # github_source_url is the webhook's dedup key: a portal user who set it to a real alert's URL on
-                # their own open ticket would make the genuine alert's ticket be skipped as "already covered".
-                # suspicion_log_ids is the filter's own findings record.
-                "github_source_url",
-                "suspicion_log_ids",
-            }
-            # Every ncmec_* field, not just the two named above: the assembled packet
-            # (ncmec_report_packet), its evidence pointer (ncmec_recording_uuid,
-            # ncmec_recording_playback_url), the reported user, and the filing record
-            # (ncmec_report_reference/_submitted_at/_submitted_by_id) are all plain fields
-            # with no groups= of their own, so naming only two of them left the same
-            # "fabricate or destroy the mandatory-report trail" threat fully open through the
-            # rest. A prefix rule instead of an enumeration so a field added to this workflow
-            # later is covered by default rather than by remembering to extend a list.
-            if any(f in vals for f in restricted_fields) or any(
-                f.startswith("ncmec_") for f in vals
-            ):
+            # An allow-list, not a deny-list (explain 13 G7): a stored field added to the model later is refused
+            # to a portal user until it is named in _PORTAL_WRITABLE_FIELDS. What a member may change on their own
+            # ticket is the text they wrote and the mail thread's own bookkeeping (message_*; subscribing others is
+            # refused in message_subscribe). Everything else (stage, the triage and suspicion fields, user_id,
+            # partner_id, ticket_type, active, github_source_url, every ncmec_* field...) is staff or system
+            # state: partner_id because ir.rule checks the pre-write record, so a member could hand the ticket
+            # to a stranger; ticket_type because the whole csam_enticement_trafficking workflow and the external
+            # triage allow-list key off it; active because archiving hides it from the dedup search.
+            if any(f not in _PORTAL_WRITABLE_FIELDS and not f.startswith("message_") for f in vals):
                 raise AccessError(
                     _(
                         "Portal users are not authorized to modify administrative fields."
@@ -1266,6 +1211,24 @@ class HelpdeskTicket(models.Model):
     def _compute_description_defanged(self):
         for ticket in self:
             ticket.description_defanged = defang_html(ticket.description) if ticket._triage_links_defanged() else ticket.description
+
+    # [@ANCHOR: hams_helpdesk:compute_conversation_html]
+    @api.depends("message_ids", "message_ids.body", "triage_verdict", "triage_overridden")
+    def _compute_conversation_html(self):
+        for ticket in self:
+            blocks = [
+                message_block(
+                    m.author_id.name or m.email_from,
+                    m.date,
+                    m.subject,
+                    m.body,
+                    internal=bool(m.subtype_id.internal),
+                )
+                for m in ticket.message_ids.sorted(lambda m: (m.date or fields.Datetime.now(), m.id))
+                if m.message_type in ("email", "comment", "email_outgoing", "notification") and not is_html_empty(m.body)
+            ]
+            text = Markup("").join(blocks)
+            ticket.conversation_html = defang_html(text) if ticket._triage_links_defanged() else text
 
     # [@ANCHOR: hams_helpdesk:notify_layout_defanged]
     def _notify_by_email_render_layout(self, message, recipients_group, msg_vals=False, render_values=None):

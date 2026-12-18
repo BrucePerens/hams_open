@@ -15,3 +15,4 @@ from . import test_revoke_all_old_keys
 from . import test_provision_all_any_exception
 from . import test_registry_rename
 from . import test_register_remote_again
+from . import test_documentation_installed

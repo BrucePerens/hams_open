@@ -16,6 +16,7 @@ class IrQwebFieldHeadline(models.AbstractModel):
     _description = "Qweb Field Headline"
     _inherit = ["ir.qweb.field"]
 
+    @api.private
     @api.model
     def record_to_html(self, record, field_name, options):
         # [@ANCHOR: user_websites:fn_headline_record_to_html]

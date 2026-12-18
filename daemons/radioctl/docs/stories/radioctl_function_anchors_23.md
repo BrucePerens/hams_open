@@ -107,7 +107,7 @@ Runs a command that must finish within `timeout` (counted from submission). If t
 
 ### `async fn run(&self, op: Op, timeout: Duration, source: Source) -> Reply` [@ANCHOR: radioctl:radioctl_core_handle_run]
 
-The one path `execute_within` and `execute_from` take. A transmitting op holds the shared keying lock from before it is queued. After a `SendCw` the rig's answer only means the text is buffered, so the lock is kept for `cw_duration` of the text or until a `StopCw` is accepted, whichever is first; an RF-path switch waits for it.
+The one path `execute_within` and `execute_from` take. A transmitting op holds the shared keying lock from before it is queued. After a `SendCw` the rig's answer only means the text is buffered, so the lock is kept for `cw_duration` of the text or until a `StopCw` is accepted, whichever is first; an RF-path switch waits for it. With `RigOptions::amp_key` set, the amplifier key line is asserted before the command is queued and released after the rig is unkeyed (or the text is over); see [@ANCHOR: radioctl:radioctl_core_amp_key].
 
 ### `pub fn cw_duration(text: &str, wpm: u32, hang: Duration) -> Duration` [@ANCHOR: radioctl:radioctl_core_rig_cw_duration]
 
@@ -151,7 +151,7 @@ Keys the transmitter unless an off was requested since `epoch` (see `execute_if_
 
 ### `pub async fn send_cw_if(&self, epoch: u64, text: &str) -> Result<(), RigError>` [@ANCHOR: radioctl:radioctl_core_handle_send_cw_if]
 
-Sends Morse text unless an off was requested since `epoch` (see `execute_if_epoch`), with the default deadline. A stop-Morse counts as an off.
+Sends Morse text unless an off was requested since `epoch` (see `execute_if_epoch`), with the default deadline. `epoch` is the caller's snapshot of the rig's off counter; a stop-Morse counts as an off, like an unkey. It returns `Ok(())` once the rig has accepted the text, and `Superseded` when an off came after the snapshot: the caller treats that as a cancelled send and does not retry it. Other errors are those of `execute` (gate closed, link down, timeout, queue full). The keying lock is held for the estimated length of the text.
 
 ### `pub async fn signal(&self, freshness: Freshness) -> Result<Cached<u16>, RigError>` [@ANCHOR: radioctl:radioctl_core_handle_signal]
 

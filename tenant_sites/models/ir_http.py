@@ -17,7 +17,7 @@ from types import SimpleNamespace
 from werkzeug.exceptions import MethodNotAllowed, NotFound
 from werkzeug.wrappers import Response
 
-from odoo import models
+from odoo import api, models
 from odoo.http import request
 
 from .. import request_state, utils
@@ -125,6 +125,7 @@ class IrHttp(models.AbstractModel):
 
     # [@ANCHOR: tenant_sites:tenant_sitemap_routing_map]
     # Verified by [@ANCHOR: tenant_sites:test_tenant_sitemap_routing_map]
+    @api.private
     def routing_map(self, key=None):
         """With the context key `tenant_sitemap`, the routing map's rules are only those a tenant host may answer.
         Odoo's sitemap builder walks every rule and runs every module's URL generator (events, members, forum:

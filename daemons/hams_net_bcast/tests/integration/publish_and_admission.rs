@@ -226,6 +226,24 @@ fn the_hub_endpoint_answers_head_requests_and_takes_a_good_post_and_refuses_the_
     assert_eq!(ask(&mut d, head_req.as_bytes(), false).0, "HTTP/1.0 200 OK");
 }
 
+// Tests [@ANCHOR: hams_net_local_publish_serve_one]
+#[test]
+fn a_content_length_no_request_could_hold_is_refused_and_the_endpoint_keeps_answering() {
+    let (mut d, _) = daemon("AAA1", "BBB1", "127.0.0.1:9".parse().unwrap());
+    for len in [usize::MAX, usize::MAX - 10, 256 * 1024] {
+        let request = format!("POST /bcast/00 HTTP/1.0\r\nContent-Length: {len}\r\n\r\nabc");
+        let (st, body) = ask(&mut d, request.as_bytes(), true);
+        assert_eq!(
+            (st.as_str(), body.as_str()),
+            ("HTTP/1.0 413 Refused", "too large\n")
+        );
+    }
+    assert_eq!(
+        ask(&mut d, b"GET /nope HTTP/1.0\r\n\r\n", false).0,
+        "HTTP/1.0 404 Not Found"
+    );
+}
+
 // A hub with a neighbour that is up floods what its operator injects.
 // Tests [@ANCHOR: hams_net_daemon_inject]
 #[test]

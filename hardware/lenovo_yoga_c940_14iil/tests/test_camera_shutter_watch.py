@@ -22,7 +22,7 @@ def put(path, text):
         f.write(text)
 
 
-class TestActiveStreams(unittest.TestCase):
+class ActiveStreamsTests(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
@@ -60,7 +60,7 @@ class TestActiveStreams(unittest.TestCase):
         self.assertEqual(self.scan(), {})
 
 
-class TestShutter(unittest.TestCase):
+class ShutterTests(unittest.TestCase):
     def test_closed_shutter_warns_once_after_three_seconds(self):
         s = watch.Shutter()
         self.assertEqual(s.step({"a": 0}, 100.0), [])
@@ -98,7 +98,7 @@ class TestShutter(unittest.TestCase):
         self.assertEqual(s.step({"a": 0}, 8.0), ["a"])
 
 
-class TestNotify(unittest.TestCase):
+class NotifyTests(unittest.TestCase):
     def test_a_hung_notify_send_does_not_block_the_watcher(self):
         d = tempfile.TemporaryDirectory()
         self.addCleanup(d.cleanup)

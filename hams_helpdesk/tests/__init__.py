@@ -22,6 +22,7 @@ from . import test_ncmec_report_double_press
 from . import test_untrusted_text_named_colours
 from . import test_ui_tours
 from . import test_member_menu_item
+from . import test_doc_injection
 from . import test_member_manual
 from . import test_exception_tickets
 from . import test_cron_logged_failures
@@ -52,3 +53,5 @@ from . import test_portal_hostile_input
 from . import test_portal_close_website
 from . import test_public_post_fuzz_extra
 from . import test_portal_anonymous_routes
+from . import test_ticket_conversation_inline
+from . import test_rpc_exposure

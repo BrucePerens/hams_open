@@ -29,7 +29,7 @@ H: Handlers=mouse0 event5
 """
 
 
-class TestKeyboardState(unittest.TestCase):
+class KeyboardStateTests(unittest.TestCase):
     def test_keyboards_are_the_kbd_handlers(self):
         self.assertEqual(yks.keyboards(PROC), [("AT Translated Set 2 keyboard", "/dev/input/event3"),
                                                ("Ideapad extra buttons", "/dev/input/event9")])

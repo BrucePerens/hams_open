@@ -215,6 +215,11 @@ pub fn psk31_decode_bits(bits: &[bool]) -> String {
     let mut prev_was_zero = false;
 
     for &bit in bits {
+        // Idle zeros between characters (a gap longer than "00", or the idle stream before the
+        // first character) are not part of any codeword -- every codeword starts with a 1.
+        if !bit && count == 0 {
+            continue;
+        }
         if !bit && prev_was_zero {
             // Second consecutive zero: the codeword itself ended at the
             // previous (1) bit, and the single zero accumulated since
@@ -469,6 +474,10 @@ impl VaricodeAccumulator {
     /// is safe/unambiguous).
     // [@ANCHOR: VaricodeAccumulator::push_bit]
     fn push_bit(&mut self, bit: bool) -> Option<char> {
+        // Idle zeros beyond the "00" gap never start a codeword (every codeword begins with 1).
+        if !bit && self.count == 0 {
+            return None;
+        }
         if !bit && self.prev_was_zero {
             if self.count > 0 {
                 self.acc >>= 1;
@@ -861,6 +870,21 @@ mod tests {
             decoded.push_str(&decoder.feed(&[sample]));
         }
         assert_eq!(decoded, msg);
+    }
+
+    // Tests [@ANCHOR: psk31_decode_bits]
+    // Tests [@ANCHOR: VaricodeAccumulator::push_bit]
+    #[test]
+    fn idle_zeros_longer_than_the_gap_do_not_corrupt_the_next_character() {
+        for extra in 1..=4 {
+            let mut bits = psk31_encode_bits("a");
+            bits.extend(std::iter::repeat_n(false, extra));
+            bits.extend(psk31_encode_bits("bc"));
+            assert_eq!(psk31_decode_bits(&bits), "abc", "extra={extra}");
+            let mut acc = VaricodeAccumulator::new();
+            let s: String = bits.iter().filter_map(|&b| acc.push_bit(b)).collect();
+            assert_eq!(s, "abc", "streaming extra={extra}");
+        }
     }
 
     #[test]
