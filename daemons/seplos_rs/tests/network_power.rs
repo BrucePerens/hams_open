@@ -36,7 +36,7 @@ fn run(conf_body: &str, arg: &str) -> Res<Out> {
     Ok((st.code(), lines))
 }
 
-// Tests [@ANCHOR: seplos_rs_network_configured] [@ANCHOR: seplos_rs_network_cut_polarity]
+// Tests [@ANCHOR: seplos_rs_network_cut_polarity]
 #[test]
 fn default_polarity_cuts_the_network_with_relay_on() -> Res<()> {
     let conf = "NETWORK_CHANNELS=\"16\"\n";
