@@ -9,6 +9,8 @@
 
 use crate::error::{StationError, StationErrorKind};
 use crate::model::{AmpFunction, ChannelDef, ChannelId, ChannelKind, Value};
+use radioctl_core::error::{ErrorKind, RigError};
+use radioctl_core::keyer::AmpKey;
 use std::collections::{BTreeMap, HashMap};
 use std::future::Future;
 use std::pin::Pin;
@@ -22,6 +24,24 @@ use tokio::time::{sleep, Instant};
 // [@ANCHOR: radioctl_station_channel_box_future]
 /// A boxed future, so drivers can be used as trait objects.
 pub type BoxFuture<'a, T> = Pin<Box<dyn Future<Output = T> + Send + 'a>>;
+
+// [@ANCHOR: radioctl_station_channel_amp_key]
+/// A `ptt` channel's line as the rig's amplifier key ([`Switchboard::amp_key`]).
+struct ChannelAmpKey {
+    driver: Arc<dyn ChannelDriver>,
+    line: u32,
+}
+
+impl AmpKey for ChannelAmpKey {
+    fn set_key(&self, on: bool) -> BoxFuture<'_, Result<(), RigError>> {
+        Box::pin(async move {
+            self.driver
+                .write_line(self.line, on)
+                .await
+                .map_err(|e| RigError::new(ErrorKind::LinkDown, e.detail))
+        })
+    }
+}
 
 // [@ANCHOR: radioctl_station_channel_assurance]
 /// How far the station can rely on a driver to take a device to its safe state, and how directly.
@@ -468,6 +488,22 @@ impl Switchboard {
             },
         );
         Ok(())
+    }
+
+    // [@ANCHOR: radioctl_station_board_amp_key]
+    /// An amplifier key line for a rig ([`radioctl_core::rig::RigOptions::amp_key`]): the
+    /// `ptt` channel's line, written straight to its driver. It takes no lock and runs no
+    /// interlock, because the rig's handle calls it in the middle of keying; it is only ever
+    /// asserted by a transmit command that is already allowed.
+    pub fn amp_key(&self, id: &ChannelId) -> Result<Arc<dyn AmpKey>, StationError> {
+        let c = self.chan(id)?;
+        if !matches!(c.def.kind, ChannelKind::Ptt { .. }) {
+            return Err(config(format!("channel {} is not a ptt channel", id.0)));
+        }
+        Ok(Arc::new(ChannelAmpKey {
+            driver: Arc::clone(&c.driver),
+            line: c.def.line,
+        }))
     }
 
     // [@ANCHOR: radioctl_station_board_assurance]
