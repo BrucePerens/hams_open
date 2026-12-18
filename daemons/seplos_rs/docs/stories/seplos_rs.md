@@ -3,8 +3,20 @@
 SEPLOS BMS emergency-state monitor (rules in `HANDOVER.md` and `README.md`).
 
 - [@ANCHOR: seplos_rs_trusted] `clock.rs` `trusted`: The clock is trusted when NTP is synchronised, or an RTC is asserted with a trusted time on file, or an NTP sync was seen within the free-run limit; a clock before the floor date or behind the saved trusted time never is.
-- [@ANCHOR: seplos_rs_monitor_update] `emergency.rs` `Monitor::update`: One observation moves the state: it enters on an untrusted clock, sun up without charging (unless charge is at least 90%), or charge at or below 20%, and leaves only with a trusted clock, sun up, charging or charge at least 90%, and charge at or above 30%; each transition is returned once.
-- [@ANCHOR: seplos_rs_reason_as_string] `emergency.rs` `Reason::as_string`: The reasons for an emergency, joined into the text passed to the hook as SEPLOS_REASON.
+- [@ANCHOR: seplos_rs_link_record] `link.rs` `Link::record`: A successful internet check restarts the countdown; a failure changes nothing.
+- [@ANCHOR: seplos_rs_link_down] `link.rs` `Link::down`: The internet counts as down once no check has succeeded for 15 minutes (configurable).
+- [@ANCHOR: seplos_rs_link_reset] `link.rs` `Link::reset`: The countdown restarts when the network is powered back on at the end of an emergency.
+- [@ANCHOR: seplos_rs_system_in_emergency] `main.rs` `system_in_emergency`: `systemctl is-active` exit 0 means the emergency target is active, 3 inactive, anything else cannot be told.
+- [@ANCHOR: seplos_rs_battery_enter] `emergency.rs` `battery_enter`: The battery reason begins below 30% charge on any clock, or with a trusted clock in daylight while not charging and not full, the daylight criterion only when allowed after the post-emergency dwell.
+- [@ANCHOR: seplos_rs_battery_clear] `emergency.rs` `battery_clear`: The battery reason can end at 40% charge or more, with a trusted clock only when also full or (sun up and charging); the caller requires it to hold for ten minutes.
+- [@ANCHOR: seplos_rs_test_eligible] `emergency.rs` `test_eligible`: A Starlink test window may open while charging in daylight (untrusted clock: at 30% charge or more), or when no battery reading exists.
+- [@ANCHOR: seplos_rs_battery_abort] `emergency.rs` `battery_abort`: A Starlink test window is cut short and the emergency re-entered when the charge is 20% or less.
+- [@ANCHOR: seplos_rs_reason_text] `emergency.rs` `Controller::reason_text`: The reasons that hold, `battery` and `starlink-down` joined by `+`, are the text passed to the hook as SEPLOS_REASON.
+- [@ANCHOR: seplos_rs_left_emergency] `emergency.rs` `Controller::left_emergency`: Leaving an emergency returns to normal mode, restarts the Starlink countdown after the dish warm-up, and starts the hour during which the daylight-not-charging criterion cannot re-enter.
+- [@ANCHOR: seplos_rs_hook_result] `emergency.rs` `Controller::hook_result`: A hook that failed is returned again after a minute while it still applies; a successful end hook restarts the Starlink countdown after the dish warm-up.
+- [@ANCHOR: seplos_rs_network_configured] `main.rs` `network_configured`: The Starlink reason exists only when `NETWORK_CHANNELS` in the loads file names relay channels (not empty, not TBD).
+- [@ANCHOR: seplos_rs_controller_tick] `emergency.rs` `Controller::tick`: One step of time decides the hooks to run: it enters for the battery or for 15 minutes without internet (when the network relay is configured), leaves only when no reason holds, runs 15-minute Starlink test windows in a Starlink-only emergency while charging in daylight (one last probe before re-entering), reconciles hourly with the real emergency target (undoing a failed start with an end hook), retries failed hooks, and drops the battery reason after an hour without a reading.
+- [@ANCHOR: seplos_rs_internet_reachable] `main.rs` `internet_reachable`: Any configured host:port accepting a TCP connection within three seconds counts as the internet being up.
 - [@ANCHOR: seplos_rs_date_from_days] `history.rs` `Date::from_days`: A day count since 1970-01-01 becomes a calendar date (proleptic Gregorian).
 - [@ANCHOR: seplos_rs_date_parse] `history.rs` `Date::parse`: A history file date `YYYY-MM-DD` is read back; anything else is refused.
 - [@ANCHOR: seplos_rs_history_record] `history.rs` `History::record`: A sample updates the day's lowest and highest charge, amp-hours in and out (long gaps are not counted) and emergency hours, and the 48-hour five-minute sample list.
@@ -12,12 +24,11 @@ SEPLOS BMS emergency-state monitor (rules in `HANDOVER.md` and `README.md`).
 - [@ANCHOR: seplos_rs_history_to_text] `history.rs` `History::to_text`: The history is written as plain text, one line per day and per sample.
 - [@ANCHOR: seplos_rs_history_from_text] `history.rs` `History::from_text`: A damaged history file loses only the damaged lines.
 - [@ANCHOR: seplos_rs_check_hook] `main.rs` `check_hook`: A hook runs only if it is an executable regular file not writable by group or others, in a directory not writable by group or others.
-- [@ANCHOR: seplos_rs_main] `main.rs` `main`: The monitor polls the BMS, runs the state machines and fires the hooks; out-of-range arguments exit 2.
-- [@ANCHOR: seplos_rs_observation_env] `main.rs` `observation_env`: Hooks receive SEPLOS_REASON, SOC, CURRENT, VOLTAGE, SUN_UP, CHARGING and CLOCK_TRUSTED in the environment.
-- [@ANCHOR: seplos_rs_run_hook] `main.rs` `run_hook`: A hook is run by full path from the hook directory with SEPLOS_EVENT set; a refused or failing hook is logged and never stops the monitor.
+- [@ANCHOR: seplos_rs_main] `main.rs` `main`: The daemon polls the BMS, feeds the controller and fires the hooks; out-of-range arguments exit 2.
+- [@ANCHOR: seplos_rs_observation_env] `main.rs` `observation_env`: Hooks receive SEPLOS_REASON always, and SOC, CURRENT, VOLTAGE, SUN_UP, CHARGING and CLOCK_TRUSTED when the BMS answered.
+- [@ANCHOR: seplos_rs_run_hook] `main.rs` `run_hook`: A hook is run by full path from the hook directory with SEPLOS_EVENT set and is killed through its child handle after the timeout; the result (exit 0 or not) goes back to the controller.
 - [@ANCHOR: seplos_rs_save_history] `main.rs` `save_history`: The history is written to a temporary file and renamed into place.
 - [@ANCHOR: seplos_rs_save_last_trusted] `main.rs` `save_last_trusted`: The last trusted time is saved so a clock that went backwards is never trusted.
-- [@ANCHOR: seplos_rs_probe_tick] `probe.rs` `Probe::tick`: In an emergency a probe window opens every interval and closes after its duration; leaving the emergency cancels it without a close action.
 - [@ANCHOR: seplos_rs_protocol_error_display] `protocol.rs` `ProtocolError::fmt`: Each protocol failure has a readable message.
 - [@ANCHOR: seplos_rs_decode_reply] `protocol.rs` `decode_reply`: A reply is accepted only with a `~` start, major version 2, correct length checksum and frame checksum, a zero response code and hex INFO.
 - [@ANCHOR: seplos_rs_encode_request] `protocol.rs` `encode_request`: A request frame is `~` VER ADR DEV CID2 LENGTH INFO CHKSUM CR in ASCII hex.

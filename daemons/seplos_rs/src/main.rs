@@ -4,11 +4,11 @@
 
 use clap::Parser;
 use seplos_rs::clock::{self, Evidence};
-use seplos_rs::emergency::{Monitor, Observation, Transition};
+use seplos_rs::emergency::{Config, Controller, Hook, Reading, World};
 use seplos_rs::history::{History, Sample, Status};
-use seplos_rs::probe::{Probe, ProbeAction};
+use seplos_rs::telemetry::Telemetry;
 use seplos_rs::{sun, telemetry};
-use std::net::TcpListener;
+use std::net::{TcpListener, TcpStream, ToSocketAddrs};
 use std::path::Path;
 use std::process::Command;
 use std::sync::{Arc, Mutex};
@@ -16,14 +16,16 @@ use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 /// Run a command when a SEPLOS battery enters or leaves an emergency state.
 ///
-/// Emergency begins when the clock cannot be trusted, or the sun is up and the battery is not
-/// charging, or the state of charge is 20% or less. It ends only when the clock is trusted, the sun
-/// is up, the battery is charging, and the state of charge has reached 30%.
+/// Emergency has two reasons and ends only when neither holds. Battery: the state of charge is 20%
+/// or less, or the sun is up and the battery is not charging (and not full); it ends with the sun
+/// up, charging (or full) and 30%. With an untrusted clock only the charge counts: below 30% in,
+/// 40% out. Starlink: no internet for 15 minutes; emergency mode powers the dish off, so every few
+/// hours, while the battery charges in daylight, the emergency is left for a 15 minute test window
+/// and re-entered at its end if the internet is still not there.
 ///
-/// On entering an emergency the program `emergency_start` runs (turn off every load except the Pi and
-/// the solar system); on leaving it `emergency_end` runs. While in an emergency, every
-/// --probe-interval seconds `probe_start` runs and, --probe-duration seconds later, `probe_end` runs,
-/// so a network that `emergency_start` switched off can come up long enough to sync the clock.
+/// On entering an emergency the program `emergency_start` runs (turn off every load, including the
+/// network, except the Pi and the solar system); on leaving it `emergency_end` runs (including the
+/// network).
 ///
 /// WARNING: the battery is a high-energy device and can be dangerous. This software has bugs and
 /// limitations and must not be your only protection. See the README and LICENSE.
@@ -54,18 +56,12 @@ struct Args {
     /// Seconds between polls of the battery.
     #[arg(long, default_value_t = 10)]
     interval: u64,
-    /// Directory holding the hook programs `emergency_start`, `emergency_end`, `probe_start` and
-    /// `probe_end`. They are run only from here, by full path, never looked up on PATH, so nothing
-    /// else on the system can trigger them by name. Each must be an executable file that is not
-    /// writable by group or others, in a directory that is not either.
+    /// Directory holding the hook programs `emergency_start` and `emergency_end`. They are run
+    /// only from here, by full path, never looked up on PATH, so nothing else on the system can
+    /// trigger them by name. Each must be an executable file that is not writable by group or
+    /// others, in a directory that is not either.
     #[arg(long, default_value = "/usr/libexec/seplos_rs")]
     command_dir: String,
-    /// Seconds between probe windows while in an emergency.
-    #[arg(long, default_value_t = 6 * 3600)]
-    probe_interval: u64,
-    /// Seconds each probe window stays open. Allow time for a snow-covered dish to melt and connect.
-    #[arg(long, default_value_t = 15 * 60)]
-    probe_duration: u64,
     /// The installation has a working battery-backed RTC, so the clock survives a power loss.
     #[arg(long)]
     rtc_backed: bool,
@@ -82,6 +78,35 @@ struct Args {
     /// File where the last time the clock was trusted is kept across restarts.
     #[arg(long, default_value = "/var/lib/seplos_rs/last_trusted")]
     state_file: String,
+    /// host:port tried (TCP connect) to see whether the internet works; any one answering counts
+    /// as up, so repeat it. Default: hams.com and three public resolvers, port 443.
+    #[arg(long)]
+    net_target: Vec<String>,
+    /// Seconds between internet checks while the network is up.
+    #[arg(long, default_value_t = 60)]
+    net_check_interval: u64,
+    /// Seconds without a successful check before Starlink counts as down (an emergency reason).
+    #[arg(long, default_value_t = 15 * 60)]
+    starlink_down_secs: u64,
+    /// While the Starlink reason holds, seconds between test windows.
+    #[arg(long, default_value_t = 3 * 3600)]
+    starlink_test_interval: u64,
+    /// Length of a Starlink test window in seconds (the dish needs time to warm up).
+    #[arg(long, default_value_t = 15 * 60)]
+    starlink_test_window: u64,
+    /// Seconds between checks of the real system against the controller's state.
+    #[arg(long, default_value_t = 3600)]
+    reconcile_interval: u64,
+    /// File naming the relay channels (`NETWORK_CHANNELS`). While it is unset or TBD the dish
+    /// cannot be cut, so the Starlink reason is off.
+    #[arg(long, default_value = "/etc/seplos_rs/loads.conf")]
+    loads_conf: String,
+    /// Seconds a hook may run before it is killed.
+    #[arg(long, default_value_t = 120)]
+    hook_timeout: u64,
+    /// The systemd target the emergency isolates; active means the system is in an emergency.
+    #[arg(long, default_value = "hams-emergency.target")]
+    emergency_target: String,
 }
 
 // [@ANCHOR: seplos_rs_check_hook]
@@ -123,12 +148,15 @@ fn save_history(history: &Mutex<History>, path: &Path) {
 }
 
 // [@ANCHOR: seplos_rs_run_hook]
-fn run_hook(dir: &str, name: &str, env: &[(&str, String)]) {
+/// Run the hook `name` from `dir` with `env` added; true when it exited 0. A hook still running
+/// after `timeout` is killed through its child handle (never by name), so one hung hook cannot
+/// stall the polling.
+fn run_hook(dir: &str, name: &str, env: &[(&str, String)], timeout: Duration) -> bool {
     let dir = Path::new(dir);
     let path = dir.join(name);
     if let Err(e) = check_hook(dir, &path) {
         eprintln!("seplos_rs: not running {name}: {e}");
-        return;
+        return false;
     }
     eprintln!("seplos_rs: running {}", path.display());
     let mut cmd = Command::new(&path);
@@ -136,25 +164,58 @@ fn run_hook(dir: &str, name: &str, env: &[(&str, String)]) {
     for (k, v) in env {
         cmd.env(k, v);
     }
-    match cmd.status() {
-        Ok(s) if s.success() => {}
-        Ok(s) => eprintln!("seplos_rs: {name} exited with {s}"),
-        Err(e) => eprintln!("seplos_rs: could not run {name}: {e}"),
+    let mut child = match cmd.spawn() {
+        Ok(c) => c,
+        Err(e) => {
+            eprintln!("seplos_rs: could not run {name}: {e}");
+            return false;
+        }
+    };
+    let started = Instant::now();
+    loop {
+        match child.try_wait() {
+            Ok(Some(s)) if s.success() => return true,
+            Ok(Some(s)) => {
+                eprintln!("seplos_rs: {name} exited with {s}");
+                return false;
+            }
+            Ok(None) if started.elapsed() >= timeout => {
+                eprintln!(
+                    "seplos_rs: {name} ran over {} s: killing it",
+                    timeout.as_secs()
+                );
+                let _ = child.kill();
+                let _ = child.wait();
+                return false;
+            }
+            Ok(None) => std::thread::sleep(Duration::from_millis(50)),
+            Err(e) => {
+                eprintln!("seplos_rs: waiting for {name}: {e}");
+                return false;
+            }
+        }
     }
 }
 
 // [@ANCHOR: seplos_rs_observation_env]
-fn observation_env(reason: &str, o: &Observation) -> Vec<(&'static str, String)> {
+fn observation_env(
+    reason: &str,
+    t: Option<&Telemetry>,
+    r: Option<&Reading>,
+) -> Vec<(&'static str, String)> {
     let flag = |b: bool| (if b { "1" } else { "0" }).to_string();
-    vec![
-        ("SEPLOS_REASON", reason.to_string()),
-        ("SEPLOS_SOC", format!("{:.1}", o.telemetry.state_of_charge)),
-        ("SEPLOS_CURRENT", format!("{:.2}", o.telemetry.current_amps)),
-        ("SEPLOS_VOLTAGE", format!("{:.2}", o.telemetry.voltage)),
-        ("SEPLOS_SUN_UP", flag(o.sun_up)),
-        ("SEPLOS_CHARGING", flag(o.charging)),
-        ("SEPLOS_CLOCK_TRUSTED", flag(o.clock_trusted)),
-    ]
+    let mut v = vec![("SEPLOS_REASON", reason.to_string())];
+    if let Some(t) = t {
+        v.push(("SEPLOS_SOC", format!("{:.1}", t.state_of_charge)));
+        v.push(("SEPLOS_CURRENT", format!("{:.2}", t.current_amps)));
+        v.push(("SEPLOS_VOLTAGE", format!("{:.2}", t.voltage)));
+    }
+    if let Some(r) = r {
+        v.push(("SEPLOS_SUN_UP", flag(r.sun_up)));
+        v.push(("SEPLOS_CHARGING", flag(r.charging)));
+        v.push(("SEPLOS_CLOCK_TRUSTED", flag(r.clock_trusted)));
+    }
+    v
 }
 
 fn open(args: &Args) -> Result<Box<dyn serialport::SerialPort>, serialport::Error> {
@@ -190,6 +251,62 @@ fn save_last_trusted(path: &str, now: u64) {
     }
 }
 
+// [@ANCHOR: seplos_rs_internet_reachable]
+/// True when any `host:port` accepts a TCP connection within three seconds.
+fn internet_reachable(targets: &[String]) -> bool {
+    targets.iter().any(|t| {
+        t.to_socket_addrs()
+            .ok()
+            .and_then(|mut a| a.next())
+            .is_some_and(|addr| TcpStream::connect_timeout(&addr, Duration::from_secs(3)).is_ok())
+    })
+}
+
+// [@ANCHOR: seplos_rs_system_in_emergency]
+/// Whether the emergency target is active (`systemctl is-active` exits 0 for active, 3 for
+/// inactive); `None` when systemctl cannot be run or answers anything else.
+fn system_in_emergency(target: &str) -> Option<bool> {
+    match Command::new("systemctl")
+        .args(["is-active", "--quiet", target])
+        .status()
+        .ok()?
+        .code()?
+    {
+        0 => Some(true),
+        3 => Some(false),
+        _ => None,
+    }
+}
+
+// [@ANCHOR: seplos_rs_network_configured]
+/// Whether `NETWORK_CHANNELS` in the loads file names relay channels, that is the dish can be cut.
+fn network_configured(path: &str) -> bool {
+    std::fs::read_to_string(path).is_ok_and(|t| {
+        t.lines().any(|l| {
+            let l = l.trim();
+            l.strip_prefix("NETWORK_CHANNELS=").is_some_and(|v| {
+                let v = v.trim().trim_matches(['"', '\'']).trim();
+                !v.is_empty() && v != "TBD"
+            })
+        })
+    })
+}
+
+/// The real outside world for the controller.
+struct RealWorld<'a> {
+    targets: &'a [String],
+    target: &'a str,
+}
+
+impl World for RealWorld<'_> {
+    fn net_ok(&mut self) -> bool {
+        internet_reachable(self.targets)
+    }
+    fn system_in_emergency(&mut self) -> Option<bool> {
+        system_in_emergency(self.target)
+    }
+}
+
 // [@ANCHOR: seplos_rs_main]
 fn main() {
     let args = Args::parse();
@@ -219,8 +336,29 @@ fn main() {
         }
     }
     let mut last_history_save: Option<Instant> = None;
-    let mut monitor = Monitor::new();
-    let mut probe = Probe::new(args.probe_interval, args.probe_duration);
+    let cfg = Config {
+        starlink_down_secs: args.starlink_down_secs,
+        test_interval: args.starlink_test_interval,
+        test_window: args.starlink_test_window,
+        reconcile_interval: args.reconcile_interval,
+        net_check_interval: args.net_check_interval,
+        starlink_enabled: network_configured(&args.loads_conf),
+        ..Config::default()
+    };
+    if !cfg.starlink_enabled {
+        eprintln!(
+            "seplos_rs: NETWORK_CHANNELS is not set in {}: the dish cannot be cut, so the Starlink reason is off",
+            args.loads_conf
+        );
+    }
+    let mut controller = Controller::new(cfg, 0);
+    let targets: Vec<String> = if args.net_target.is_empty() {
+        ["hams.com:443", "1.1.1.1:443", "8.8.8.8:443", "9.9.9.9:443"]
+            .map(String::from)
+            .to_vec()
+    } else {
+        args.net_target.clone()
+    };
     let mut port = None;
     let mut last_trusted = load_last_trusted(&args.state_file);
     let mut last_ntp: Option<Instant> = None;
@@ -253,70 +391,65 @@ fn main() {
                 Err(e) => eprintln!("seplos_rs: {}: {e}", args.device),
             }
         }
+        // A failed read gives no reading: the controller keeps its last known state for a while
+        // and then prefers normal mode. Reopen the port in case the adapter was unplugged.
+        let mut telemetry_now = None;
         if let Some(p) = port.as_mut() {
             match telemetry::read(p, args.address, args.pack) {
-                Ok(t) => {
-                    let o = Observation {
-                        telemetry: t,
-                        clock_trusted: trusted,
-                        sun_up: trusted && sun::is_up(now_f, args.latitude, args.longitude),
-                        charging: t.current_amps > args.charge_threshold,
-                    };
-                    let transition = monitor.update(&o);
-                    {
-                        let sample = Sample {
-                            unix: now,
-                            soc: t.state_of_charge,
-                            current: t.current_amps,
-                            voltage: t.voltage,
-                            emergency: monitor.in_emergency(),
-                        };
-                        let mut h = history
-                            .lock()
-                            .unwrap_or_else(std::sync::PoisonError::into_inner);
-                        h.set_status(Status {
-                            unix: now,
-                            sample,
-                            clock_trusted: trusted,
-                        });
-                        if trusted {
-                            h.record(sample);
-                        }
-                    }
-                    match transition {
-                        Some(Transition::Entered(reason)) => {
-                            run_hook(
-                                &args.command_dir,
-                                "emergency_start",
-                                &observation_env(&reason.as_string(), &o),
-                            );
-                        }
-                        Some(Transition::Exited) => {
-                            run_hook(
-                                &args.command_dir,
-                                "emergency_end",
-                                &observation_env("recovered", &o),
-                            );
-                        }
-                        None => {}
-                    }
-                }
+                Ok(t) => telemetry_now = Some(t),
                 Err(e) => {
-                    // A failed read changes nothing: the last known state stands. Reopen the port
-                    // in case the adapter was unplugged.
                     eprintln!("seplos_rs: read failed: {e}");
                     port = None;
                 }
             }
         }
+        let reading = telemetry_now.map(|t| Reading {
+            soc: t.state_of_charge,
+            charging: t.current_amps > args.charge_threshold,
+            clock_trusted: trusted,
+            sun_up: trusted && sun::is_up(now_f, args.latitude, args.longitude),
+        });
+        let mut world = RealWorld {
+            targets: &targets,
+            target: &args.emergency_target,
+        };
+        let hooks = controller.tick(started.elapsed().as_secs(), reading, &mut world);
+        if let Some(t) = telemetry_now {
+            let sample = Sample {
+                unix: now,
+                soc: t.state_of_charge,
+                current: t.current_amps,
+                voltage: t.voltage,
+                emergency: controller.in_emergency(),
+            };
+            let mut h = history
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner);
+            h.set_status(Status {
+                unix: now,
+                sample,
+                clock_trusted: trusted,
+            });
+            if trusted {
+                h.record(sample);
+            }
+        }
+        for hook in hooks {
+            let (name, why) = match &hook {
+                Hook::Start(r) => ("emergency_start", r),
+                Hook::End(r) => ("emergency_end", r),
+            };
+            let ok = run_hook(
+                &args.command_dir,
+                name,
+                &observation_env(why, telemetry_now.as_ref(), reading.as_ref()),
+                Duration::from_secs(args.hook_timeout),
+            );
+            controller.hook_result(&hook, ok, started.elapsed().as_secs());
+        }
         if last_history_save.is_none_or(|t| t.elapsed() >= Duration::from_secs(300)) {
             save_history(&history, &history_path);
             last_history_save = Some(Instant::now());
-        }
-        match probe.tick(started.elapsed().as_secs(), monitor.in_emergency()) {
-            Some(ProbeAction::Start) => run_hook(&args.command_dir, "probe_start", &[]),
-            Some(ProbeAction::End) => run_hook(&args.command_dir, "probe_end", &[]),
-            None => {}
         }
         std::thread::sleep(Duration::from_secs(args.interval.max(1)));
     }
@@ -356,29 +489,35 @@ mod tests {
         assert!(check_hook(&d, &ok).is_err());
     }
 
-    fn observation() -> Observation {
-        Observation {
-            telemetry: seplos_rs::telemetry::Telemetry {
+    fn observation() -> (Telemetry, Reading) {
+        (
+            Telemetry {
                 current_amps: -3.0,
                 voltage: 52.8,
                 state_of_charge: 65.5,
             },
-            sun_up: true,
-            charging: false,
-            clock_trusted: true,
-        }
+            Reading {
+                soc: 65.5,
+                sun_up: true,
+                charging: false,
+                clock_trusted: true,
+            },
+        )
     }
 
     // Tests [@ANCHOR: seplos_rs_observation_env]
     #[test]
     fn hook_environment() {
-        let env = observation_env("why", &observation());
+        let (t, r) = observation();
+        let env = observation_env("why", Some(&t), Some(&r));
         let get = |k: &str| env.iter().find(|(n, _)| *n == k).map(|(_, v)| v.as_str());
         assert_eq!(get("SEPLOS_REASON"), Some("why"));
         assert_eq!(get("SEPLOS_SOC"), Some("65.5"));
         assert_eq!(get("SEPLOS_CURRENT"), Some("-3.00"));
         assert_eq!(get("SEPLOS_SUN_UP"), Some("1"));
         assert_eq!(get("SEPLOS_CHARGING"), Some("0"));
+        // No reading (the BMS did not answer): only the reason.
+        assert_eq!(observation_env("x", None, None).len(), 1);
     }
 
     // Tests [@ANCHOR: seplos_rs_run_hook]
@@ -399,16 +538,78 @@ mod tests {
         run_hook(
             d.to_str().expect("utf8"),
             "emergency_start",
-            &observation_env("r", &observation()),
+            &observation_env("r", Some(&observation().0), Some(&observation().1)),
+            Duration::from_secs(5),
         );
         assert_eq!(
             std::fs::read_to_string(&out).ok().as_deref(),
             Some("emergency_start 65.5\n")
         );
         // A refused hook (not executable) does nothing and does not panic.
-        script(&d, "probe_start", "#!/bin/sh\ntouch x\n", 0o644);
-        run_hook(d.to_str().expect("utf8"), "probe_start", &[]);
+        script(&d, "emergency_end", "#!/bin/sh\ntouch x\n", 0o644);
+        assert!(!run_hook(
+            d.to_str().expect("utf8"),
+            "emergency_end",
+            &[],
+            Duration::from_secs(5)
+        ));
         assert!(!d.join("x").exists());
+    }
+
+    // Tests [@ANCHOR: seplos_rs_internet_reachable]
+    // Tests [@ANCHOR: seplos_rs_system_in_emergency]
+    #[test]
+    fn reachability_and_target_checks_report_failure_cleanly() {
+        assert!(!internet_reachable(&["127.0.0.1:9".to_string()]));
+        assert!(!internet_reachable(&["not a target".to_string()]));
+        let l = TcpListener::bind("127.0.0.1:0").expect("bind");
+        assert!(internet_reachable(&[
+            "127.0.0.1:9".to_string(),
+            l.local_addr().expect("addr").to_string()
+        ]));
+        assert!(!internet_reachable(&[]));
+        assert_ne!(system_in_emergency("seplos-rs-no-such.target"), Some(true));
+    }
+
+    // Tests [@ANCHOR: seplos_rs_run_hook]
+    #[test]
+    fn hook_exit_status_and_timeout() {
+        let t = scratch();
+        let d = t.path().to_path_buf();
+        let dir = d.to_str().expect("utf8");
+        script(&d, "emergency_start", "#!/bin/sh\nexit 0\n", 0o755);
+        script(&d, "emergency_end", "#!/bin/sh\nexit 3\n", 0o755);
+        assert!(run_hook(
+            dir,
+            "emergency_start",
+            &[],
+            Duration::from_secs(5)
+        ));
+        assert!(!run_hook(dir, "emergency_end", &[], Duration::from_secs(5)));
+        // A hung hook is killed at the timeout and reported as failed.
+        script(&d, "probe_x", "#!/bin/sh\nexec sleep 30\n", 0o755);
+        let t0 = Instant::now();
+        assert!(!run_hook(dir, "probe_x", &[], Duration::from_millis(300)));
+        assert!(t0.elapsed() < Duration::from_secs(5));
+    }
+
+    // Tests [@ANCHOR: seplos_rs_network_configured]
+    #[test]
+    fn network_channels_must_be_set() {
+        let t = scratch();
+        let f = t.path().join("loads.conf");
+        let fs = f.to_str().expect("utf8");
+        assert!(!network_configured(fs), "missing file");
+        for (text, want) in [
+            ("NETWORK_CHANNELS=\"TBD\"\n", false),
+            ("# NETWORK_CHANNELS=\"3\"\n", false),
+            ("NETWORK_CHANNELS=\"\"\n", false),
+            ("NETWORK_CHANNELS=\"3 4\"\n", true),
+            ("X=1\nNETWORK_CHANNELS=7\n", true),
+        ] {
+            std::fs::write(&f, text).expect("write");
+            assert_eq!(network_configured(fs), want, "{text}");
+        }
     }
 
     // Tests [@ANCHOR: seplos_rs_save_history]
