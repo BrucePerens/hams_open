@@ -7,8 +7,12 @@
 //!   charge draws about 0 A, which is not a fault),
 //! * the state of charge is at or below [`ENTER_SOC_PERCENT`].
 //!
+//! * the internet (hams.com) has been unreachable for 15 minutes ([`crate::link`]): snow on the
+//!   Starlink dish or a broken dish.
+//!
 //! It **leaves** the emergency only when all of these hold at once: the clock is trusted, the sun
-//! is up, the battery is charging or full, and the state of charge has reached [`EXIT_SOC_PERCENT`].
+//! is up, the battery is charging or full, the state of charge has reached [`EXIT_SOC_PERCENT`] and
+//! the Starlink reason is cleared (a probe reached hams.com).
 //! Between 20 % and 30 % the state therefore sticks at whatever it was (hysteresis).
 
 use crate::telemetry::Telemetry;
@@ -31,10 +35,13 @@ pub struct Observation {
     pub sun_up: bool,
     /// Whether the battery counts as charging (current above the configured threshold).
     pub charging: bool,
+    /// The Starlink reason is held: hams.com was unreachable for 15 minutes and no probe has since
+    /// reached it. Cleared by the caller on a successful probe or when an emergency ends.
+    pub starlink_down: bool,
 }
 
 /// Which enter conditions hold.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
 pub struct Reason {
     /// The clock cannot be trusted.
     pub clock_untrusted: bool,
@@ -42,6 +49,8 @@ pub struct Reason {
     pub not_charging_in_daylight: bool,
     /// State of charge at or below 20 %.
     pub low_charge: bool,
+    /// hams.com unreachable for 15 minutes.
+    pub starlink_down: bool,
 }
 
 impl Reason {
@@ -57,6 +66,9 @@ impl Reason {
         }
         if self.low_charge {
             parts.push("low-charge");
+        }
+        if self.starlink_down {
+            parts.push("starlink-down");
         }
         parts.join("+")
     }
@@ -75,6 +87,7 @@ pub enum Transition {
 #[derive(Debug, Default, Clone, Copy)]
 pub struct Monitor {
     in_emergency: bool,
+    reasons: Reason,
 }
 
 /// The enter condition, as a reason if any part holds.
@@ -84,8 +97,10 @@ pub fn enter_reason(o: &Observation) -> Option<Reason> {
         // With an untrusted clock the sun is unknown, so it is reported through the clock reason.
         not_charging_in_daylight: o.clock_trusted && o.sun_up && !o.charging && !full(o),
         low_charge: o.telemetry.state_of_charge <= ENTER_SOC_PERCENT,
+        starlink_down: o.starlink_down,
     };
-    (r.clock_untrusted || r.not_charging_in_daylight || r.low_charge).then_some(r)
+    (r.clock_untrusted || r.not_charging_in_daylight || r.low_charge || r.starlink_down)
+        .then_some(r)
 }
 
 fn full(o: &Observation) -> bool {
@@ -94,7 +109,8 @@ fn full(o: &Observation) -> bool {
 
 /// The exit condition.
 pub fn may_exit(o: &Observation) -> bool {
-    o.clock_trusted
+    !o.starlink_down
+        && o.clock_trusted
         && o.sun_up
         && (o.charging || full(o))
         && o.telemetry.state_of_charge >= EXIT_SOC_PERCENT
@@ -110,12 +126,38 @@ impl Monitor {
     /// A monitor that starts in the state saved by a previous run: in an emergency when
     /// `in_emergency`, so the exit rule can end it and fire `Exited` once.
     pub fn resumed(in_emergency: bool) -> Self {
-        Self { in_emergency }
+        Self {
+            in_emergency,
+            reasons: Reason::default(),
+        }
     }
 
     /// Whether the battery is currently in an emergency.
     pub fn in_emergency(&self) -> bool {
         self.in_emergency
+    }
+
+    // [@ANCHOR: seplos_rs_monitor_reasons]
+    /// Why the emergency is on: every reason seen since it began, with Starlink cleared once it is.
+    pub fn reasons(&self) -> Reason {
+        self.reasons
+    }
+
+    // [@ANCHOR: seplos_rs_monitor_reconcile]
+    /// The periodic check against the real system. `system_in_emergency` says the emergency target
+    /// is active. A monitor that believes all is normal while the system is in the emergency (a
+    /// restart, a lost flag, a failed hook) either runs the end action now (`Exited`, the exit rule
+    /// holds) or adopts the emergency so the exit rule ends it later.
+    pub fn reconcile(&mut self, o: &Observation, system_in_emergency: bool) -> Option<Transition> {
+        if self.in_emergency || !system_in_emergency {
+            return None;
+        }
+        if may_exit(o) {
+            return Some(Transition::Exited);
+        }
+        self.in_emergency = true;
+        self.reasons = enter_reason(o).unwrap_or_default();
+        None
     }
 
     // [@ANCHOR: seplos_rs_monitor_update]
@@ -124,10 +166,18 @@ impl Monitor {
         if self.in_emergency {
             if may_exit(o) {
                 self.in_emergency = false;
+                self.reasons = Reason::default();
                 return Some(Transition::Exited);
             }
+            if let Some(r) = enter_reason(o) {
+                self.reasons.clock_untrusted |= r.clock_untrusted;
+                self.reasons.not_charging_in_daylight |= r.not_charging_in_daylight;
+                self.reasons.low_charge |= r.low_charge;
+            }
+            self.reasons.starlink_down = o.starlink_down;
         } else if let Some(reason) = enter_reason(o) {
             self.in_emergency = true;
+            self.reasons = reason;
             return Some(Transition::Entered(reason));
         }
         None
@@ -152,6 +202,7 @@ mod tests {
             sun_up: true,
             charging: true,
             clock_trusted: true,
+            starlink_down: false,
         };
         assert_eq!(m.update(&bad), None);
         let good = Observation {
@@ -176,6 +227,7 @@ mod tests {
             clock_trusted: true,
             sun_up,
             charging,
+            starlink_down: false,
         }
     }
 
@@ -312,5 +364,81 @@ mod tests {
             reason(m.update(&obs(40.0, true, false))).as_deref(),
             Some("not-charging-in-daylight")
         );
+    }
+
+    fn down(mut o: Observation) -> Observation {
+        o.starlink_down = true;
+        o
+    }
+
+    // Tests [@ANCHOR: seplos_rs_monitor_update]
+    #[test]
+    fn starlink_down_is_an_emergency_even_with_a_good_battery() {
+        let mut m = Monitor::new();
+        assert_eq!(
+            reason(m.update(&down(obs(95.0, true, true)))).as_deref(),
+            Some("starlink-down")
+        );
+    }
+
+    // Tests [@ANCHOR: seplos_rs_monitor_update]
+    #[test]
+    fn a_charging_battery_cannot_end_a_starlink_emergency() {
+        let mut m = Monitor::new();
+        m.update(&down(obs(50.0, true, true)));
+        assert_eq!(m.update(&down(obs(95.0, true, true))), None);
+        assert!(m.in_emergency());
+        assert_eq!(m.update(&obs(95.0, true, true)), Some(Transition::Exited));
+    }
+
+    // Tests [@ANCHOR: seplos_rs_monitor_update]
+    #[test]
+    fn starlink_recovery_cannot_end_a_low_battery_emergency() {
+        let mut m = Monitor::new();
+        m.update(&down(obs(10.0, true, true)));
+        assert_eq!(m.update(&obs(12.0, true, true)), None);
+        assert!(m.in_emergency());
+        assert_eq!(m.update(&obs(31.0, true, true)), Some(Transition::Exited));
+    }
+
+    // Tests [@ANCHOR: seplos_rs_monitor_reasons]
+    #[test]
+    fn reasons_accumulate_and_starlink_clears_alone() {
+        let mut m = Monitor::new();
+        m.update(&down(obs(50.0, true, true)));
+        assert!(m.reasons().starlink_down && !m.reasons().low_charge);
+        m.update(&down(obs(15.0, true, true)));
+        assert!(m.reasons().starlink_down && m.reasons().low_charge);
+        m.update(&obs(15.0, true, true));
+        assert!(!m.reasons().starlink_down && m.reasons().low_charge);
+        m.update(&obs(35.0, true, true));
+        assert_eq!(m.reasons(), Reason::default());
+    }
+
+    // Tests [@ANCHOR: seplos_rs_monitor_reconcile]
+    #[test]
+    fn reconcile_ends_a_forgotten_emergency_when_the_exit_rule_holds() {
+        let mut m = Monitor::new();
+        assert_eq!(m.reconcile(&obs(80.0, true, true), false), None);
+        assert_eq!(
+            m.reconcile(&obs(80.0, true, true), true),
+            Some(Transition::Exited)
+        );
+        assert!(!m.in_emergency());
+    }
+
+    // Tests [@ANCHOR: seplos_rs_monitor_reconcile]
+    #[test]
+    fn reconcile_adopts_an_emergency_the_exit_rule_does_not_end() {
+        let mut m = Monitor::new();
+        assert_eq!(m.reconcile(&obs(25.0, true, true), true), None);
+        assert!(m.in_emergency());
+        assert_eq!(m.update(&obs(35.0, true, true)), Some(Transition::Exited));
+        // Starlink still down: do not end it either.
+        let mut m = Monitor::new();
+        assert_eq!(m.reconcile(&down(obs(80.0, true, true)), true), None);
+        assert!(m.in_emergency() && m.reasons().starlink_down);
+        // Already in an emergency: nothing to reconcile.
+        assert_eq!(m.reconcile(&obs(80.0, true, true), true), None);
     }
 }

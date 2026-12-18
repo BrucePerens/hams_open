@@ -39,6 +39,11 @@ impl Probe {
         }
     }
 
+    /// Change the time between windows (the Starlink recheck is rarer than the clock probe).
+    pub fn set_interval(&mut self, interval_secs: u64) {
+        self.interval = interval_secs;
+    }
+
     /// True while a probe window is open.
     pub fn probing(&self) -> bool {
         matches!(self.state, Some(State::Probing { .. }))
@@ -46,8 +51,9 @@ impl Probe {
 
     // [@ANCHOR: seplos_rs_probe_tick]
     /// Advance the schedule. Leaving the emergency closes any open window silently: the exit
-    /// action is responsible for restoring the network.
-    pub fn tick(&mut self, now: u64, in_emergency: bool) -> Option<ProbeAction> {
+    /// action is responsible for restoring the network. A new window opens only when `may_open`
+    /// (the Starlink recheck waits for daylight charging); the wait is not lost meanwhile.
+    pub fn tick(&mut self, now: u64, in_emergency: bool, may_open: bool) -> Option<ProbeAction> {
         if !in_emergency {
             self.state = None;
             return None;
@@ -57,7 +63,9 @@ impl Probe {
                 self.state = Some(State::Idle { since: now });
                 None
             }
-            Some(State::Idle { since }) if now.saturating_sub(since) >= self.interval => {
+            Some(State::Idle { since })
+                if may_open && now.saturating_sub(since) >= self.interval =>
+            {
                 self.state = Some(State::Probing { started: now });
                 Some(ProbeAction::Start)
             }
@@ -78,32 +86,45 @@ mod tests {
     #[test]
     fn first_probe_comes_one_interval_after_the_emergency_begins() {
         let mut p = Probe::new(3600, 600);
-        assert_eq!(p.tick(0, true), None);
-        assert_eq!(p.tick(3599, true), None);
-        assert_eq!(p.tick(3600, true), Some(ProbeAction::Start));
+        assert_eq!(p.tick(0, true, true), None);
+        assert_eq!(p.tick(3599, true, true), None);
+        assert_eq!(p.tick(3600, true, true), Some(ProbeAction::Start));
         assert!(p.probing());
     }
 
     #[test]
     fn window_closes_after_its_duration_then_waits_a_full_interval() {
         let mut p = Probe::new(3600, 600);
-        p.tick(0, true);
-        p.tick(3600, true);
-        assert_eq!(p.tick(4199, true), None);
-        assert_eq!(p.tick(4200, true), Some(ProbeAction::End));
-        assert_eq!(p.tick(7799, true), None);
-        assert_eq!(p.tick(7800, true), Some(ProbeAction::Start));
+        p.tick(0, true, true);
+        p.tick(3600, true, true);
+        assert_eq!(p.tick(4199, true, true), None);
+        assert_eq!(p.tick(4200, true, true), Some(ProbeAction::End));
+        assert_eq!(p.tick(7799, true, true), None);
+        assert_eq!(p.tick(7800, true, true), Some(ProbeAction::Start));
+    }
+
+    // Tests [@ANCHOR: seplos_rs_probe_tick]
+    #[test]
+    fn a_window_waits_until_it_may_open_and_the_interval_can_change() {
+        let mut p = Probe::new(3600, 600);
+        p.tick(0, true, false);
+        assert_eq!(p.tick(5000, true, false), None);
+        assert_eq!(p.tick(5001, true, true), Some(ProbeAction::Start));
+        p.tick(5700, true, false);
+        p.set_interval(100);
+        assert_eq!(p.tick(5800, true, false), None);
+        assert_eq!(p.tick(5801, true, true), Some(ProbeAction::Start));
     }
 
     #[test]
     fn leaving_the_emergency_cancels_without_an_end_action() {
         let mut p = Probe::new(3600, 600);
-        p.tick(0, true);
-        p.tick(3600, true);
-        assert_eq!(p.tick(3700, false), None);
+        p.tick(0, true, true);
+        p.tick(3600, true, true);
+        assert_eq!(p.tick(3700, false, true), None);
         assert!(!p.probing());
         // A later emergency starts a fresh interval.
-        assert_eq!(p.tick(5000, true), None);
-        assert_eq!(p.tick(8600, true), Some(ProbeAction::Start));
+        assert_eq!(p.tick(5000, true, true), None);
+        assert_eq!(p.tick(8600, true, true), Some(ProbeAction::Start));
     }
 }

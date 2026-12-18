@@ -6,6 +6,7 @@ use clap::Parser;
 use seplos_rs::clock::{self, Evidence};
 use seplos_rs::emergency::{Monitor, Observation, Transition};
 use seplos_rs::history::{History, Sample, Status};
+use seplos_rs::link::Link;
 use seplos_rs::probe::{Probe, ProbeAction};
 use seplos_rs::{sun, telemetry};
 use std::net::TcpListener;
@@ -85,6 +86,27 @@ struct Args {
     /// File whose presence means "in an emergency", kept so a restarted monitor still ends it.
     #[arg(long, default_value = "/var/lib/seplos_rs/emergency")]
     emergency_file: String,
+    /// URL checked to see whether the internet (Starlink) works; any one answering counts as up.
+    /// Repeat the option to add a second target, so hams.com being down alone cannot cause an
+    /// emergency.
+    #[arg(long, default_value = "https://hams.com/")]
+    net_url: Vec<String>,
+    /// Seconds between internet checks while not in an emergency.
+    #[arg(long, default_value_t = 60)]
+    net_check_interval: u64,
+    /// Seconds without a successful check before Starlink counts as down (an emergency reason).
+    #[arg(long, default_value_t = 15 * 60)]
+    starlink_down_secs: u64,
+    /// While the Starlink reason holds, seconds between probe windows that recheck the internet
+    /// (windows open only while the battery charges in daylight, or the clock is untrusted).
+    #[arg(long, default_value_t = 3 * 3600)]
+    starlink_recheck_secs: u64,
+    /// Seconds between checks of the real system against the monitor's state.
+    #[arg(long, default_value_t = 3600)]
+    reconcile_interval: u64,
+    /// The systemd target the emergency isolates; active means the system is in an emergency.
+    #[arg(long, default_value = "hams-emergency.target")]
+    emergency_target: String,
 }
 
 // [@ANCHOR: seplos_rs_check_hook]
@@ -193,6 +215,27 @@ fn save_last_trusted(path: &str, now: u64) {
     }
 }
 
+// [@ANCHOR: seplos_rs_internet_reachable]
+/// True when any of the URLs answers an HTTPS request within ten seconds.
+fn internet_reachable(urls: &[String]) -> bool {
+    urls.iter().any(|u| {
+        Command::new("curl")
+            .args(["-fsS", "-m", "10", "-o", "/dev/null", u])
+            .stderr(std::process::Stdio::null())
+            .status()
+            .is_ok_and(|s| s.success())
+    })
+}
+
+// [@ANCHOR: seplos_rs_system_in_emergency]
+/// True when the emergency target is active, whatever the monitor remembers.
+fn system_in_emergency(target: &str) -> bool {
+    Command::new("systemctl")
+        .args(["is-active", "--quiet", target])
+        .status()
+        .is_ok_and(|s| s.success())
+}
+
 // [@ANCHOR: seplos_rs_emergency_flag]
 /// Record (file present) or clear (file absent) the emergency state across restarts.
 fn set_emergency_flag(path: &str, on: bool) {
@@ -254,7 +297,13 @@ fn main() {
     let mut last_trusted = load_last_trusted(&args.state_file);
     let mut last_ntp: Option<Instant> = None;
     let mut last_saved: Option<Instant> = None;
+    let mut link = Link::new(0, args.starlink_down_secs);
+    let mut starlink_held = false;
+    let mut last_net_check: Option<Instant> = None;
+    let mut last_reconcile: Option<Instant> = None;
+    let mut day_charging = false;
     loop {
+        let mono = started.elapsed().as_secs();
         let now_f = now_unix_f64();
         let now = now_f as u64;
         let ntp = ntp_synchronized();
@@ -276,6 +325,25 @@ fn main() {
             last_saved = Some(Instant::now());
         }
 
+        // Check the internet while the network is up: normally, or inside a probe window of an
+        // emergency. A success there clears the Starlink reason; an emergency's own end restarts
+        // the countdown (the network was just powered back on).
+        let in_em = monitor.in_emergency();
+        if (!in_em || (probe.probing() && starlink_held))
+            && last_net_check
+                .is_none_or(|t| t.elapsed() >= Duration::from_secs(args.net_check_interval.max(1)))
+        {
+            let ok = internet_reachable(&args.net_url);
+            link.record(mono, ok);
+            last_net_check = Some(Instant::now());
+            if ok {
+                starlink_held = false;
+            }
+        }
+        if !in_em {
+            starlink_held = link.down(mono);
+        }
+
         if port.is_none() {
             match open(&args) {
                 Ok(p) => port = Some(p),
@@ -290,8 +358,22 @@ fn main() {
                         clock_trusted: trusted,
                         sun_up: trusted && sun::is_up(now_f, args.latitude, args.longitude),
                         charging: t.current_amps > args.charge_threshold,
+                        starlink_down: starlink_held,
                     };
-                    let transition = monitor.update(&o);
+                    day_charging = o.sun_up && o.charging;
+                    let reconciled = if last_reconcile
+                        .is_none_or(|t| t.elapsed() >= Duration::from_secs(args.reconcile_interval))
+                    {
+                        last_reconcile = Some(Instant::now());
+                        let r = monitor.reconcile(&o, system_in_emergency(&args.emergency_target));
+                        if monitor.in_emergency() {
+                            set_emergency_flag(&args.emergency_file, true);
+                        }
+                        r
+                    } else {
+                        None
+                    };
+                    let transition = reconciled.or_else(|| monitor.update(&o));
                     {
                         let sample = Sample {
                             unix: now,
@@ -329,6 +411,8 @@ fn main() {
                                 &observation_env("recovered", &o),
                             );
                             set_emergency_flag(&args.emergency_file, false);
+                            link.reset(mono);
+                            starlink_held = false;
                         }
                         None => {}
                     }
@@ -345,7 +429,17 @@ fn main() {
             save_history(&history, &history_path);
             last_history_save = Some(Instant::now());
         }
-        match probe.tick(started.elapsed().as_secs(), monitor.in_emergency()) {
+        probe.set_interval(if starlink_held {
+            args.starlink_recheck_secs
+        } else {
+            args.probe_interval
+        });
+        let may_open = !starlink_held || !trusted || day_charging;
+        match probe.tick(
+            started.elapsed().as_secs(),
+            monitor.in_emergency(),
+            may_open,
+        ) {
             Some(ProbeAction::Start) => run_hook(&args.command_dir, "probe_start", &[]),
             Some(ProbeAction::End) => run_hook(&args.command_dir, "probe_end", &[]),
             None => {}
@@ -398,6 +492,7 @@ mod tests {
             sun_up: true,
             charging: false,
             clock_trusted: true,
+            starlink_down: false,
         }
     }
 
@@ -455,6 +550,15 @@ mod tests {
         assert!(p.exists());
         set_emergency_flag(ps, false);
         assert!(!p.exists());
+    }
+
+    // Tests [@ANCHOR: seplos_rs_internet_reachable]
+    // Tests [@ANCHOR: seplos_rs_system_in_emergency]
+    #[test]
+    fn reachability_and_target_checks_report_failure_cleanly() {
+        assert!(!internet_reachable(&["http://127.0.0.1:9/".to_string()]));
+        assert!(!internet_reachable(&[]));
+        assert!(!system_in_emergency("seplos-rs-no-such.target"));
     }
 
     // Tests [@ANCHOR: seplos_rs_save_history]

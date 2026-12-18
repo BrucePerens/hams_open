@@ -3,8 +3,15 @@
 SEPLOS BMS emergency-state monitor (rules in `HANDOVER.md` and `README.md`).
 
 - [@ANCHOR: seplos_rs_trusted] `clock.rs` `trusted`: The clock is trusted when NTP is synchronised, or an RTC is asserted with a trusted time on file, or an NTP sync was seen within the free-run limit; a clock before the floor date or behind the saved trusted time never is.
-- [@ANCHOR: seplos_rs_monitor_update] `emergency.rs` `Monitor::update`: One observation moves the state: it enters on an untrusted clock, sun up without charging (unless charge is at least 90%), or charge at or below 20%, and leaves only with a trusted clock, sun up, charging or charge at least 90%, and charge at or above 30%; each transition is returned once.
+- [@ANCHOR: seplos_rs_monitor_update] `emergency.rs` `Monitor::update`: One observation moves the state: it enters on an untrusted clock, sun up without charging (unless charge is at least 90%), charge at or below 20%, or the internet unreachable for 15 minutes, and leaves only with the Starlink reason cleared, a trusted clock, sun up, charging or charge at least 90%, and charge at or above 30%; each transition is returned once.
 - [@ANCHOR: seplos_rs_monitor_resume] `emergency.rs` `Monitor::resumed`: A monitor can start already in an emergency (saved by a previous run), so after a restart the exit rule still fires `Exited` once and `emergency_end` runs.
+- [@ANCHOR: seplos_rs_monitor_reasons] `emergency.rs` `Monitor::reasons`: The set of reasons an emergency is on (clock, not charging in daylight, low charge, Starlink down) accumulates while it lasts; Starlink clears alone on a probe success.
+- [@ANCHOR: seplos_rs_monitor_reconcile] `emergency.rs` `Monitor::reconcile`: Hourly the monitor is checked against the real emergency target: a system in emergency that the monitor thinks normal is ended (`Exited`) when the exit rule holds, else adopted so the exit rule ends it later.
+- [@ANCHOR: seplos_rs_link_record] `link.rs` `Link::record`: A successful internet check restarts the countdown; a failure changes nothing.
+- [@ANCHOR: seplos_rs_link_down] `link.rs` `Link::down`: The internet counts as down once no check has succeeded for 15 minutes (configurable).
+- [@ANCHOR: seplos_rs_link_reset] `link.rs` `Link::reset`: The countdown restarts when the network is powered back on at the end of an emergency.
+- [@ANCHOR: seplos_rs_internet_reachable] `main.rs` `internet_reachable`: Any configured URL answering an HTTPS request within ten seconds counts as the internet being up.
+- [@ANCHOR: seplos_rs_system_in_emergency] `main.rs` `system_in_emergency`: The emergency target being active means the system is in an emergency, whatever the monitor remembers.
 - [@ANCHOR: seplos_rs_reason_as_string] `emergency.rs` `Reason::as_string`: The reasons for an emergency, joined into the text passed to the hook as SEPLOS_REASON.
 - [@ANCHOR: seplos_rs_date_from_days] `history.rs` `Date::from_days`: A day count since 1970-01-01 becomes a calendar date (proleptic Gregorian).
 - [@ANCHOR: seplos_rs_date_parse] `history.rs` `Date::parse`: A history file date `YYYY-MM-DD` is read back; anything else is refused.
