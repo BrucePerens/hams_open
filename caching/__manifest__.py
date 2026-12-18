@@ -13,6 +13,7 @@
         "security/ir.model.access.csv",
         "security/config_parameter_rules.xml",
         "views/res_config_settings_views.xml",
+        "views/layout_manifest.xml",
     ],
     "assets": {
         "web.assets_frontend": [
