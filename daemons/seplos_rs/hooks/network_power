@@ -1,9 +1,13 @@
 #!/bin/sh
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Helper for the seplos_rs hooks (not a hook itself): `network_power on|off` switches the network (Starlink dish and router) via the Waveshare relay board.
-# Exits non-zero when a channel could not be switched. Channels come from /etc/seplos_rs/loads.conf (NETWORK_CHANNELS). No-op with a journal warning if not configured yet.
-conf=/etc/seplos_rs/loads.conf
-relay=/usr/local/bin/waveshare-relay
+# [@ANCHOR: seplos_rs_network_cut_polarity]
+# `on` means the network is powered, `off` means it is cut; the relay command for each is set by NETWORK_CUT_STATE in loads.conf (default on: the relay is ON to cut the network,
+# OFF to restore it, so an unpowered relay board leaves the network up). Exits non-zero when a channel could not be switched.
+# Channels come from /etc/seplos_rs/loads.conf (NETWORK_CHANNELS). No-op with a journal warning if not configured yet.
+# SEPLOS_LOADS_CONF and SEPLOS_WAVESHARE_RELAY override the two paths (tests).
+conf="${SEPLOS_LOADS_CONF:-/etc/seplos_rs/loads.conf}"
+relay="${SEPLOS_WAVESHARE_RELAY:-/usr/local/bin/waveshare-relay}"
 state="${1:-}"
 case "$state" in on|off) ;; *) echo "usage: network_power on|off" >&2; exit 2 ;; esac
 warn() { logger -t seplos_rs-hook -p daemon.warning "network_power $state: $*"; echo "network_power $state: $*" >&2; exit 0; }
@@ -11,14 +15,18 @@ warn() { logger -t seplos_rs-hook -p daemon.warning "network_power $state: $*"; 
 [ -r "$conf" ] || warn "$conf missing; doing nothing"
 . "$conf"
 [ -n "${NETWORK_CHANNELS:-}" ] && [ "$NETWORK_CHANNELS" != TBD ] || warn "NETWORK_CHANNELS is TBD in $conf; doing nothing"
+NETWORK_CUT_STATE="${NETWORK_CUT_STATE:-on}"
+case "$NETWORK_CUT_STATE" in on|off) ;; *) logger -t seplos_rs-hook -p daemon.warning "network_power $state: NETWORK_CUT_STATE must be on or off, not $NETWORK_CUT_STATE"; echo "network_power $state: bad NETWORK_CUT_STATE '$NETWORK_CUT_STATE'" >&2; exit 2 ;; esac
+# Relay command: the network is cut by switching the channels to NETWORK_CUT_STATE, restored by the opposite.
+if [ "$state" = off ]; then cmd="$NETWORK_CUT_STATE"; elif [ "$NETWORK_CUT_STATE" = on ]; then cmd=off; else cmd=on; fi
 # Each channel gets three tries; any channel that still fails makes the exit status non-zero, so the daemon runs the hook again.
 rc=0
 for ch in $NETWORK_CHANNELS; do
   ok=0
   for try in 1 2 3; do
-    if "$relay" "$state" "$ch"; then ok=1; break; fi
+    if "$relay" "$cmd" "$ch"; then ok=1; break; fi
     sleep 2
   done
-  [ "$ok" = 1 ] || { logger -t seplos_rs-hook -p daemon.warning "network_power $state: waveshare-relay $state $ch failed 3 times (board absent or unreachable)"; rc=1; }
+  [ "$ok" = 1 ] || { logger -t seplos_rs-hook -p daemon.warning "network_power $state: waveshare-relay $cmd $ch failed 3 times (board absent or unreachable)"; rc=1; }
 done
 exit $rc
