@@ -175,3 +175,26 @@ class TestParkingModels(HamsTransactionCase):
         self.assertFalse(Host._tenant_hosts_exist())
         self.Domain.create({"name": "counted.example"})
         self.assertTrue(Host._tenant_hosts_exist())
+
+    # [@ANCHOR: parking:COMM_test_purge_old_inquiries]
+    def test_the_daily_purge_deletes_only_inquiries_older_than_the_retention(self):
+        # Tests [@ANCHOR: parking:COMM_inquiry_purge_old]
+        # Tests [@ANCHOR: parking:COMM_purge_cron]
+        domain = self.Domain.create({"name": "purge.example", "behavior": "for_sale"})
+        Inquiry = self.env["parking.inquiry"]
+        old = Inquiry.create({"domain_id": domain.id, "email": "a@b.example", "message": "old"})
+        recent = Inquiry.create({"domain_id": domain.id, "email": "a@b.example", "message": "recent"})
+        self.env.cr.execute(
+            "UPDATE parking_inquiry SET create_date = now() - interval '400 days' WHERE id = %s", (old.id,)
+        )
+        self.env.cr.execute(
+            "UPDATE parking_inquiry SET create_date = now() - interval '300 days' WHERE id = %s", (recent.id,)
+        )
+        Inquiry.invalidate_model()
+        uid = self.env["ir.model.data"]._xmlid_to_res_id("parking.user_parking_purge")
+        self.assertGreaterEqual(Inquiry.with_user(uid)._cron_purge_old(), 1)
+        self.assertFalse(old.exists())
+        self.assertTrue(recent.exists())
+        self.env["ir.config_parameter"].set_param("parking.inquiry_retention_days", "100")
+        Inquiry.with_user(uid)._cron_purge_old()
+        self.assertFalse(recent.exists())
