@@ -213,3 +213,17 @@ class TestReportStateOnCreate(HamsTransactionCase):
         self.assertEqual(Report.browse(report.id).state, "new")
         resolved = Report.create({"target_url": "/q", "description": "d", "state": "dismissed"})
         self.assertEqual(resolved.state, "dismissed", "internal and service callers may still set it")
+
+    def test_portal_cannot_name_the_content_owner(self):
+        # Tests [@ANCHOR: content_moderation:create_guest_dedupe]
+        portal = self.env["res.users"].create(
+            {"name": "Owner Reporter", "login": "cvr_owner_reporter", "group_ids": [(6, 0, [self.env.ref("base.group_portal").id])]}
+        )
+        victim = self.env["res.users"].create({"name": "Named Victim", "login": "cvr_named_victim"})
+        Report = self.env["content.violation.report"]
+        report = Report.with_user(portal).create(
+            {"target_url": "/own", "description": "d", "content_owner_id": victim.id, "reported_by_user_id": portal.id}
+        )
+        self.assertFalse(Report.browse(report.id).content_owner_id)
+        kept = Report.create({"target_url": "/own2", "description": "d", "content_owner_id": victim.id})
+        self.assertEqual(kept.content_owner_id, victim, "service callers still set the owner")
