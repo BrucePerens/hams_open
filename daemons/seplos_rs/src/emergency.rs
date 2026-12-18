@@ -151,6 +151,7 @@ pub fn test_eligible(r: Option<&Reading>) -> bool {
     }
 }
 
+// [@ANCHOR: seplos_rs_battery_abort]
 /// A window is cut short when the battery is that low again.
 fn battery_abort(r: &Reading) -> bool {
     if r.clock_trusted {
@@ -196,6 +197,7 @@ impl Controller {
         self.starlink
     }
 
+    // [@ANCHOR: seplos_rs_reason_text]
     /// The reasons as text for `SEPLOS_REASON`.
     pub fn reason_text(&self) -> String {
         let mut p = Vec::new();
@@ -644,7 +646,8 @@ mod tests {
         assert_eq!(h, vec![Hook::End("recovered".into())]);
     }
 
-    // Tests [@ANCHOR: seplos_rs_controller_tick]
+    // Tests [@ANCHOR: seplos_rs_battery_abort]
+    // Tests [@ANCHOR: seplos_rs_reason_text]
     #[test]
     fn low_battery_aborts_a_test_window() {
         let mut c = Controller::new(Config::default(), 0);
