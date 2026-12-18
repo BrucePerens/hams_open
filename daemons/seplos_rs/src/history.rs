@@ -15,6 +15,7 @@ pub const DAYS_KEEP: usize = 366 * 20;
 /// A gap longer than this between polls is not counted as time at the last current.
 const MAX_GAP_SECS: u64 = 600;
 
+// [@ANCHOR: seplos_rs_type_date]
 /// A calendar date.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub struct Date {
@@ -60,6 +61,7 @@ impl std::fmt::Display for Date {
     }
 }
 
+// [@ANCHOR: seplos_rs_type_day]
 /// One day's summary.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Day {
@@ -79,6 +81,7 @@ pub struct Day {
     pub samples: u32,
 }
 
+// [@ANCHOR: seplos_rs_type_sample]
 /// A stored recent sample.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Sample {
@@ -94,6 +97,7 @@ pub struct Sample {
     pub emergency: bool,
 }
 
+// [@ANCHOR: seplos_rs_type_status]
 /// The latest reading, shown at the top of the page.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Status {
@@ -123,6 +127,7 @@ pub struct HeaterEvent {
     pub secs: Option<u64>,
 }
 
+// [@ANCHOR: seplos_rs_type_period]
 /// A summary over several days, for the monthly and annual views.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Period {
@@ -142,6 +147,7 @@ pub struct Period {
     pub emergency_hours: f32,
 }
 
+// [@ANCHOR: seplos_rs_type_history]
 /// All stored history.
 #[derive(Debug, Clone, Default)]
 pub struct History {

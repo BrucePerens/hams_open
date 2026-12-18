@@ -16,6 +16,7 @@ use std::time::Duration;
 const PAGE: &str = include_str!("index.html");
 const MAX_CONNECTIONS: usize = 32;
 
+// [@ANCHOR: seplos_rs_type_response]
 /// A response before it is put on the wire.
 #[derive(Debug, PartialEq)]
 pub struct Response {

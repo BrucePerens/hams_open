@@ -105,3 +105,282 @@ Settings and the camera login are in `/etc/seplos_rs/cameras.env` (template `hoo
 Install: `install -m 0755 site_snapshot /usr/local/bin/`; `install -d -m 0755 /etc/seplos_rs`; `install -m 0600 -o root cameras.env /etc/seplos_rs/` and put the password in; re-install the hooks `emergency_start` and `emergency_end` into `/usr/libexec/seplos_rs/`. Without `site_snapshot` installed the hooks skip the step.
 
 `cameras.env` keys: `user`, `password` (required), `scheme` (`https`), `roof`, `south`, `north`, `indoor` (hosts or `off`), `latitude`, `longitude`, `keep_days` (14), `keep_gb` (2), `night_light` (`ir`, `led`, `none`), `night` (`yes`/`no` overrides the sun), `home_preset` (`Road`), `budget`, `move_wait`, `focus_wait` (seconds). Index line fields: `utc`, `reason`, `night`, `light` (lighting used; `+failed` if it did not take), `shots` (each `camera`, `file`, `small`, `bytes`, `error`), `notes` (for example a light or the roof position that could not be restored). Command line: `reason`, `--config`, `--dir`, `--wait-cameras SECONDS`, `--test-lighting`.
+
+## Data structures
+
+Every type of the daemon, with each field. Types are plain data; none can fail on construction unless its entry says so.
+
+### `Evidence` ([@ANCHOR: seplos_rs_type_evidence])
+
+**Purpose.** The inputs of the clock-trust decision, gathered once per poll and passed by value to `trusted`. Defined in `src/clock.rs`.
+
+| Field | Type | Meaning |
+|---|---|---|
+| `now_unix` | u64 | Wall clock, seconds since the Unix epoch. |
+| `ntp_synchronized` | bool | Whether `timedatectl` reports NTP synchronisation. |
+| `last_trusted_unix` | Option<u64> | Wall time saved the last time the clock was trusted; `None` if never. |
+| `secs_since_ntp_in_process` | Option<u64> | Monotonic seconds since this process last saw an NTP sync; `None` if it has not. |
+| `rtc_backed` | bool | The operator asserts a working battery-backed RTC (`--rtc-backed`). |
+| `max_free_run_secs` | u64 | How long a past NTP sync is believed (`--max-free-run-days` in seconds). |
+
+**Special concerns.** It is `Copy`, has no behaviour and cannot fail; every combination is a valid input. A clock before the build floor or behind `last_trusted_unix` is never trusted whatever the other fields say.
+
+### `Config` ([@ANCHOR: seplos_rs_type_config])
+
+**Purpose.** The timing parameters of the emergency controller, all in seconds except `starlink_enabled`; `Default` gives the production values. Defined in `src/emergency.rs`.
+
+| Field | Type | Meaning |
+|---|---|---|
+| `starlink_down_secs` | u64 | No successful internet check for this long is a Starlink failure (900). |
+| `starlink_enabled` | bool | Whether the Starlink reason exists at all, true only when the network relay is configured so the dish can be cut. |
+| `test_interval` | u64 | Seconds between test windows while the Starlink reason holds (10800). |
+| `test_window` | u64 | Length of one test window (900). |
+| `reconcile_interval` | u64 | Seconds between checks of the real system against the controller state (3600). |
+| `net_check_interval` | u64 | Seconds between internet checks while the network is up (60). |
+| `blind_secs` | u64 | With no battery reading for this long the battery reason is dropped (3600). |
+| `charge_dwell` | u64 | After an emergency ends, the daylight-not-charging criterion cannot enter for this long (3600). |
+| `exit_hold` | u64 | The exit condition must hold this long unbroken before a battery emergency ends (600). |
+| `warmup_secs` | u64 | A freshly powered dish needs this long before it can answer; it is not counted as down (600). |
+| `hook_retry_secs` | u64 | Seconds before a hook that reported failure is run again (60). |
+
+**Special concerns.** No field is validated; zero values make the corresponding timer fire on every poll. The simulator in `tests/sim.rs` builds its own values.
+
+### `Reading` ([@ANCHOR: seplos_rs_type_reading])
+
+**Purpose.** What the controller knows of the battery and the sky at one instant, passed to `Controller::step`. Defined in `src/emergency.rs`.
+
+| Field | Type | Meaning |
+|---|---|---|
+| `soc` | f32 | State of charge, percent. |
+| `charging` | bool | Pack current is above the configured charge threshold. |
+| `clock_trusted` | bool | The system clock can be trusted. |
+| `sun_up` | bool | The sun is up at the installation; meaningless when the clock is untrusted. |
+
+**Special concerns.** The daylight rules look at `sun_up` only when `clock_trusted` is true; with an untrusted clock only `soc` counts.
+
+### `Hook` ([@ANCHOR: seplos_rs_type_hook])
+
+**Purpose.** An action the caller of the controller must perform: run a hook program, carrying the reason text. Defined in `src/emergency.rs`.
+
+| Field | Type | Meaning |
+|---|---|---|
+| `Start(String)` | variant | Run `emergency_start`; the string is passed as `SEPLOS_REASON`. |
+| `End(String)` | variant | Run `emergency_end`; the string is passed as `SEPLOS_REASON`. |
+
+**Special concerns.** The controller never runs a program itself; a hook that fails is returned again after `hook_retry_secs`.
+
+### `Mode` ([@ANCHOR: seplos_rs_type_mode])
+
+**Purpose.** Where the controller is: normal operation, an emergency, or a Starlink test window. Defined in `src/emergency.rs`.
+
+| Field | Type | Meaning |
+|---|---|---|
+| `Normal` | variant | Everything on. |
+| `Emergency` | variant | Loads and the dish off. |
+| `Testing { started }` | variant | A Starlink test window opened at `started` (monotonic seconds, `u64`); the emergency is left for its duration. |
+
+**Special concerns.** Only `Controller` changes the mode; a failed reconcile can move it from Emergency to Normal.
+
+### `Controller` ([@ANCHOR: seplos_rs_type_controller])
+
+**Purpose.** The emergency state machine. It is a pure function of the readings and times it is fed and of the injected `World`, so the simulator can drive it with compressed time. Defined in `src/emergency.rs`.
+
+| Field | Type | Meaning |
+|---|---|---|
+| `cfg` | Config | Timing parameters. |
+| `mode` | Mode | Current mode. |
+| `battery` | bool | The battery reason holds. |
+| `starlink` | bool | The Starlink reason holds. |
+| `link` | Link | Internet reachability countdown. |
+| `last_net` | Option<u64> | Time of the last internet check. |
+| `last_test` | u64 | Time the last test window opened. |
+| `last_reconcile` | Option<u64> | Time of the last reconcile. |
+| `last_reading` | Option<(u64, Reading)> | Latest battery reading and when it came. |
+| `last_exit` | Option<u64> | When the last emergency ended, for the dwell rule. |
+| `clear_since` | Option<u64> | Since when the battery exit condition has held unbroken. |
+| `(further private fields)` |  | Hook retry and warm-up bookkeeping; see `emergency.rs`. |
+
+**Special concerns.** Fields are private; use `Controller::new`, `step` and `reason_text`. It cannot fail: an unknown system state (`None` from the World) leaves the controller unchanged.
+
+### `Date` ([@ANCHOR: seplos_rs_type_date])
+
+**Purpose.** A calendar date, proleptic Gregorian, ordered and printed as `YYYY-MM-DD`. Defined in `src/history.rs`.
+
+| Field | Type | Meaning |
+|---|---|---|
+| `year` | i32 | Year, e.g. 2026. |
+| `month` | u8 | Month 1-12. |
+| `day` | u8 | Day of month 1-31. |
+
+**Special concerns.** `parse` rejects a month or day out of range but does not check month lengths.
+
+### `Day` ([@ANCHOR: seplos_rs_type_day])
+
+**Purpose.** One site-local day summary, the unit of the stored daily history. Defined in `src/history.rs`.
+
+| Field | Type | Meaning |
+|---|---|---|
+| `date` | Date | The site-local date. |
+| `min_soc` | f32 | Lowest state of charge seen, percent. |
+| `max_soc` | f32 | Highest state of charge seen, percent. |
+| `ah_in` | f32 | Amp-hours into the battery. |
+| `ah_out` | f32 | Amp-hours out of the battery. |
+| `emergency_secs` | u32 | Seconds spent in an emergency. |
+| `samples` | u32 | Polls recorded. |
+
+**Special concerns.** A gap longer than 600 s between polls is not counted as time at the last current.
+
+### `Sample` ([@ANCHOR: seplos_rs_type_sample])
+
+**Purpose.** One recent poll, kept in a bounded queue for the history page graph. Defined in `src/history.rs`.
+
+| Field | Type | Meaning |
+|---|---|---|
+| `unix` | u64 | Unix time. |
+| `soc` | f32 | State of charge, percent. |
+| `current` | f32 | Amps, positive when charging. |
+| `voltage` | f32 | Pack voltage. |
+| `emergency` | bool | In an emergency at that time. |
+
+**Special concerns.** Old samples are dropped as new ones arrive.
+
+### `Status` ([@ANCHOR: seplos_rs_type_status])
+
+**Purpose.** The latest reading, shown at the top of the history page. Defined in `src/history.rs`.
+
+| Field | Type | Meaning |
+|---|---|---|
+| `unix` | u64 | Unix time of the reading. |
+| `sample` | Sample | The reading. |
+| `clock_trusted` | bool | Whether the clock was trusted. |
+
+**Special concerns.** Replaced on every poll; not persisted.
+
+### `Period` ([@ANCHOR: seplos_rs_type_period])
+
+**Purpose.** A summary over several days, for the monthly, annual and seasonal views. Defined in `src/history.rs`.
+
+| Field | Type | Meaning |
+|---|---|---|
+| `label` | String | `YYYY-MM`, `YYYY`, or `MM` for the seasonal profile. |
+| `days` | u32 | Days that contributed. |
+| `min_soc` | f32 | Lowest charge on any contributing day. |
+| `avg_min_soc` | f32 | Mean of the daily minimum charge. |
+| `avg_ah_in` | f32 | Mean amp-hours in per day. |
+| `avg_ah_out` | f32 | Mean amp-hours out per day. |
+| `emergency_hours` | f32 | Total hours in emergency. |
+
+**Special concerns.** Built on demand from `Day` records; never stored.
+
+### `History` ([@ANCHOR: seplos_rs_type_history])
+
+**Purpose.** All stored history: the daily summaries, the recent samples and the latest status, for one site. Defined in `src/history.rs`.
+
+| Field | Type | Meaning |
+|---|---|---|
+| `days` | Vec<Day> | Daily summaries, oldest first. |
+| `recent` | VecDeque<Sample> | Recent samples. |
+| `last_unix` | Option<u64> | Time of the last recorded poll. |
+| `utc_offset_secs` | i64 | Site local time minus UTC, to find the local date. |
+| `status` | Option<Status> | Latest reading. |
+
+**Special concerns.** Fields are private; `History::new(utc_offset_secs)` makes an empty one. It is saved and loaded as text under `--history-dir`.
+
+### `Link` ([@ANCHOR: seplos_rs_type_link])
+
+**Purpose.** When the internet (hams.com) last answered, and how long without an answer counts as down. Defined in `src/link.rs`.
+
+| Field | Type | Meaning |
+|---|---|---|
+| `last_ok` | u64 | Monotonic time of the last successful check. |
+| `down_after` | u64 | Seconds without success after which the link is down. |
+
+**Special concerns.** Times are monotonic seconds. `new` believes the link up at the time given.
+
+### `Args` ([@ANCHOR: seplos_rs_type_args])
+
+**Purpose.** The command-line arguments of the daemon, parsed by clap; `--help` prints each one. Defined in `src/main.rs`.
+
+| Field | Type | Meaning |
+|---|---|---|
+| `device` | String | Serial device on the BMS RS-485 port (default /dev/ttyUSB0). |
+| `baud` | u32 | Serial speed (19200). |
+| `address` | u8 | BMS address 0-15 (0). |
+| `pack` | u8 | Battery pack number (1). |
+| `latitude` | f64 | Site latitude, north positive; required. |
+| `longitude` | f64 | Site longitude, east positive; required. |
+| `charge_threshold` | f32 | Amps above which the battery counts as charging (0.5). |
+| `interval` | u64 | Seconds between polls (10). |
+| `command_dir` | String | Directory of the hook programs, run by full path only (/usr/libexec/seplos_rs). |
+| `rtc_backed` | bool | The installation has a battery-backed RTC. |
+| `max_free_run_days` | u64 | Days a past NTP sync is believed (7). |
+| `web_listen` | String | Address and port of the history page, or `off` (127.0.0.1:8080). |
+| `history_dir` | String | Directory of the battery history (/var/lib/seplos_rs). |
+| `state_file` | String | File holding the last trusted time. |
+| `net_target` | Vec<String> | host:port internet probes; repeatable. |
+| `(timing options)` |  | `net_check_interval`, `starlink_down_secs`, `starlink_test_interval`, `starlink_test_window`, `reconcile_interval`, `hook_timeout`, `loads_conf` and `emergency_target`: see the README Use section and `--help`. |
+
+**Special concerns.** A missing required argument or an unparsable value makes clap print the error and exit with status 2 before anything else runs.
+
+### `RealWorld` ([@ANCHOR: seplos_rs_type_real_world])
+
+**Purpose.** The production `World`: it answers the controller by probing the internet and asking systemd. Defined in `src/main.rs`.
+
+| Field | Type | Meaning |
+|---|---|---|
+| `targets` | &[String] | The host:port probes tried by `net_ok`; any one answering counts. |
+| `target` | &str | The systemd emergency target name asked by `system_in_emergency`. |
+
+**Special concerns.** `net_ok` makes TCP connects with a timeout and so can block the poll loop for a few seconds; `system_in_emergency` returns `None` when systemctl cannot say.
+
+### `ProtocolError` ([@ANCHOR: seplos_rs_type_protocol_error])
+
+**Purpose.** Why a SEPLOS frame could not be exchanged or understood; returned by every protocol and telemetry function. Defined in `src/protocol.rs`.
+
+| Field | Type | Meaning |
+|---|---|---|
+| `Io(std::io::Error)` | variant | The serial port failed or timed out. |
+| `BadStart` | variant | The reply did not begin with `~`. |
+| `NotHex` | variant | A non-hex character where hex was required. |
+| `UnsupportedVersion(u8)` | variant | The major protocol version is not 2. |
+| `BadLengthChecksum` | variant | The 4-bit checksum in the LENGTH field is wrong. |
+| `BadChecksum` | variant | The frame checksum is wrong. |
+| `Response(u8)` | variant | The BMS returned a non-zero response code. |
+| `Truncated` | variant | The INFO field is too short for what was asked. |
+
+**Special concerns.** None is retried inside the protocol layer; the poll loop logs the error and tries again at the next interval.
+
+### `Telemetry` ([@ANCHOR: seplos_rs_type_telemetry])
+
+**Purpose.** The battery values the emergency logic needs, decoded from a `TELEMETRY_GET` reply. Defined in `src/telemetry.rs`.
+
+| Field | Type | Meaning |
+|---|---|---|
+| `current_amps` | f32 | Pack current, positive while charging. |
+| `voltage` | f32 | Total pack voltage in volts. |
+| `state_of_charge` | f32 | 0.0 to 100.0 percent. |
+
+**Special concerns.** Decoding fails with `ProtocolError::Truncated` if the reply is short; the values are not range-checked.
+
+### `Reader` ([@ANCHOR: seplos_rs_type_reader])
+
+**Purpose.** A cursor over the ASCII-hex INFO field, used to decode the reply in order. Defined in `src/telemetry.rs`.
+
+| Field | Type | Meaning |
+|---|---|---|
+| `data` | &[u8] | The INFO bytes. |
+| `pos` | usize | Offset of the next byte to take. |
+
+**Special concerns.** Private. `take` fails with `Truncated` instead of reading past the end.
+
+### `Response` ([@ANCHOR: seplos_rs_type_response])
+
+**Purpose.** An HTTP response before it is written to the connection. Defined in `src/web.rs`.
+
+| Field | Type | Meaning |
+|---|---|---|
+| `status` | u16 | HTTP status code (200, 400, 404 or 405). |
+| `content_type` | &'static str | `Content-Type` value. |
+| `body` | String | Body text; not sent for HEAD. |
+
+**Special concerns.** The page is read-only and has no login; `serve` answers 503 beyond 32 concurrent connections.
