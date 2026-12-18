@@ -26,6 +26,8 @@ The clock is trusted when `timedatectl` reports NTP sync; or `--rtc-backed` is g
 and a trusted time is on file; or this process saw an NTP sync within `--max-free-run-days`. A clock earlier than
 2026-11-01, or earlier than the last trusted time saved in `--state-file`, is never trusted.
 
+**Restarts:** the emergency state is kept in `--emergency-file` (default `/var/lib/seplos_rs/emergency`; present = in an emergency). It is written before `emergency_start` and removed after `emergency_end`. A monitor that starts with the file present resumes the emergency and runs `emergency_end` once the exit rule holds, so restarting or stopping the service never leaves the system stuck in the emergency target. Delete the file to forget an emergency.
+
 ### Probe windows
 
 An emergency action may power off the network (the Starlink dish). So that the Pi can still sync its clock, and so a

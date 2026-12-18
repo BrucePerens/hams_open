@@ -20,6 +20,8 @@ user documentation.
 * **Clock trust** (`src/clock.rs`): NTP-synchronised, or `--rtc-backed` with a trusted time on file, or an NTP sync seen
   by this process within `--max-free-run-days` (default 7). A clock before 2026-11-01 or earlier than the last saved
   trusted time (`--state-file`) is never trusted.
+
+**Restarts:** the emergency state is kept in `--emergency-file` (default `/var/lib/seplos_rs/emergency`; present = in an emergency). It is written before `emergency_start` and removed after `emergency_end`. A monitor that starts with the file present resumes the emergency and runs `emergency_end` once the exit rule holds, so restarting or stopping the service never leaves the system stuck in the emergency target. Delete the file to forget an emergency.
 * **Hooks** (`--command-dir`, default `/usr/libexec/seplos_rs`): `emergency_start` (turn off every load except the Pi and
   the solar system: cameras, receivers, transceivers, network), `emergency_end` (turn everything back on), `probe_start`
   and `probe_end` (power only the network). Run by full path from that directory only, never from PATH. Refused unless

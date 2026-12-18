@@ -106,6 +106,13 @@ impl Monitor {
         Self::default()
     }
 
+    // [@ANCHOR: seplos_rs_monitor_resume]
+    /// A monitor that starts in the state saved by a previous run: in an emergency when
+    /// `in_emergency`, so the exit rule can end it and fire `Exited` once.
+    pub fn resumed(in_emergency: bool) -> Self {
+        Self { in_emergency }
+    }
+
     /// Whether the battery is currently in an emergency.
     pub fn in_emergency(&self) -> bool {
         self.in_emergency
@@ -130,6 +137,34 @@ impl Monitor {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    // Tests [@ANCHOR: seplos_rs_monitor_resume]
+    #[test]
+    fn resumed_emergency_ends_once_when_the_exit_rule_holds() {
+        let mut m = Monitor::resumed(true);
+        assert!(m.in_emergency());
+        let bad = Observation {
+            telemetry: crate::telemetry::Telemetry {
+                current_amps: 5.0,
+                voltage: 52.0,
+                state_of_charge: 25.0,
+            },
+            sun_up: true,
+            charging: true,
+            clock_trusted: true,
+        };
+        assert_eq!(m.update(&bad), None);
+        let good = Observation {
+            telemetry: crate::telemetry::Telemetry {
+                state_of_charge: 40.0,
+                ..bad.telemetry
+            },
+            ..bad
+        };
+        assert_eq!(m.update(&good), Some(Transition::Exited));
+        assert_eq!(m.update(&good), None);
+        assert!(!Monitor::resumed(false).in_emergency());
+    }
 
     fn obs(soc: f32, sun_up: bool, charging: bool) -> Observation {
         Observation {

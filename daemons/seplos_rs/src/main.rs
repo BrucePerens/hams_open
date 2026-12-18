@@ -82,6 +82,9 @@ struct Args {
     /// File where the last time the clock was trusted is kept across restarts.
     #[arg(long, default_value = "/var/lib/seplos_rs/last_trusted")]
     state_file: String,
+    /// File whose presence means "in an emergency", kept so a restarted monitor still ends it.
+    #[arg(long, default_value = "/var/lib/seplos_rs/emergency")]
+    emergency_file: String,
 }
 
 // [@ANCHOR: seplos_rs_check_hook]
@@ -190,6 +193,25 @@ fn save_last_trusted(path: &str, now: u64) {
     }
 }
 
+// [@ANCHOR: seplos_rs_emergency_flag]
+/// Record (file present) or clear (file absent) the emergency state across restarts.
+fn set_emergency_flag(path: &str, on: bool) {
+    let r = if on {
+        if let Some(dir) = Path::new(path).parent() {
+            let _ = std::fs::create_dir_all(dir);
+        }
+        std::fs::write(path, "1")
+    } else {
+        match std::fs::remove_file(path) {
+            Err(e) if e.kind() != std::io::ErrorKind::NotFound => Err(e),
+            _ => Ok(()),
+        }
+    };
+    if let Err(e) = r {
+        eprintln!("seplos_rs: cannot update {path}: {e}");
+    }
+}
+
 // [@ANCHOR: seplos_rs_main]
 fn main() {
     let args = Args::parse();
@@ -219,7 +241,14 @@ fn main() {
         }
     }
     let mut last_history_save: Option<Instant> = None;
-    let mut monitor = Monitor::new();
+    let resumed = Path::new(&args.emergency_file).exists();
+    if resumed {
+        eprintln!(
+            "seplos_rs: resuming the emergency from {}",
+            args.emergency_file
+        );
+    }
+    let mut monitor = Monitor::resumed(resumed);
     let mut probe = Probe::new(args.probe_interval, args.probe_duration);
     let mut port = None;
     let mut last_trusted = load_last_trusted(&args.state_file);
@@ -285,6 +314,8 @@ fn main() {
                     }
                     match transition {
                         Some(Transition::Entered(reason)) => {
+                            // Saved first, so a restart during or after the hook still ends it.
+                            set_emergency_flag(&args.emergency_file, true);
                             run_hook(
                                 &args.command_dir,
                                 "emergency_start",
@@ -297,6 +328,7 @@ fn main() {
                                 "emergency_end",
                                 &observation_env("recovered", &o),
                             );
+                            set_emergency_flag(&args.emergency_file, false);
                         }
                         None => {}
                     }
@@ -409,6 +441,20 @@ mod tests {
         script(&d, "probe_start", "#!/bin/sh\ntouch x\n", 0o644);
         run_hook(d.to_str().expect("utf8"), "probe_start", &[]);
         assert!(!d.join("x").exists());
+    }
+
+    // Tests [@ANCHOR: seplos_rs_emergency_flag]
+    #[test]
+    fn emergency_flag_is_set_and_cleared() {
+        let t = scratch();
+        let p = t.path().join("sub").join("emergency");
+        let ps = p.to_str().expect("utf8");
+        set_emergency_flag(ps, false);
+        assert!(!p.exists());
+        set_emergency_flag(ps, true);
+        assert!(p.exists());
+        set_emergency_flag(ps, false);
+        assert!(!p.exists());
     }
 
     // Tests [@ANCHOR: seplos_rs_save_history]
