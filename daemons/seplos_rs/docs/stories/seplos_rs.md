@@ -47,3 +47,4 @@ SEPLOS BMS emergency-state monitor (rules in `HANDOVER.md` and `README.md`).
 - [@ANCHOR: seplos_rs_web_serve] `web.rs` `serve`: Connections are served one short thread each, at most a fixed number at once, and the rest get 503.
 - [@ANCHOR: seplos_rs_web_status_text] `web.rs` `status_text`: Status codes 200, 400, 404 and 405 have their reason phrases.
 - [@ANCHOR: seplos_rs_web_write_response] `web.rs` `write_response`: A response carries content type, length, no-store and a content security policy; HEAD gets no body.
+- [@ANCHOR: seplos_rs_network_cut_polarity] `hooks/network_power`: `network_power off` cuts the network and `on` restores it; the relay command is `NETWORK_CUT_STATE` (default `on`: relay ON cuts, OFF restores), so with the default `off` runs `waveshare-relay on <ch>`.

@@ -66,4 +66,13 @@ against a real battery.
 
 ### Installing on a Pi
 
-`hooks/` holds the two hook programs, the `network_power` helper (the emergency hooks call `/usr/local/sbin/hams-emergency-start|end`; `network_power on|off` switches the network relay channels listed in `/etc/seplos_rs/loads.conf` with `waveshare-relay`, and does nothing with a journal warning while that is TBD), a `loads.conf` template and `seplos_rs.service` (`IgnoreOnIsolate=yes` so the emergency target does not stop it). Cross-build: `cargo build --release --target aarch64-unknown-linux-musl` with `RUSTFLAGS=-Clinker=rust-lld`.
+`hooks/` holds the two hook programs, the `network_power` helper (the emergency hooks call `/usr/local/sbin/hams-emergency-start|end`; `network_power on|off` switches (per `NETWORK_CUT_STATE`, see the table below) the network relay channels listed in `/etc/seplos_rs/loads.conf` with `waveshare-relay`, and does nothing with a journal warning while that is TBD), a `loads.conf` template and `seplos_rs.service` (`IgnoreOnIsolate=yes` so the emergency target does not stop it). Cross-build: `cargo build --release --target aarch64-unknown-linux-musl` with `RUSTFLAGS=-Clinker=rust-lld`.
+
+**Relay polarity and channels (Macdoel, `NETWORK_CUT_STATE`, default `on`).** `NETWORK_CHANNELS="15 16"`: 15 = router, 16 = Victron 48-6 (Starlink, PoE switch, cameras; its enable). Both relays are energized (ON) to cut the network and enable emergency mode, OFF for normal mode. An unpowered relay board is therefore normal mode (router, Starlink, PoE switch and cameras powered), the fail-safe.
+
+| Mode | `network_power` | Waveshare relay (channels 15 and 16) | Network |
+|---|---|---|---|
+| emergency (`emergency_start`) | `off` | `waveshare-relay on 15`, `on 16` (ON) | cut, Victron enabled |
+| normal (`emergency_end`, startup `ExecStartPre network_power on`) | `on` | `waveshare-relay off 15`, `off 16` (OFF) | powered |
+
+`NETWORK_CUT_STATE=off` inverts both rows. `network_power on|off` keeps its meaning (on = network powered) for the daemon; only the relay command inverts.
