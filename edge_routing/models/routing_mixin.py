@@ -98,19 +98,24 @@ class EdgeRoutingMixin(models.AbstractModel):
         else:
             env_svc = self.env
 
-        for model_name in routing_model_names:
-            domain = [("website_slug", "=like", f"{base_slug}%")]
-            if record_id and model_name == self._name:
-                domain.append(("id", "!=", record_id))
+        def read_slugs(operator, value):
+            found = set()
+            for model_name in routing_model_names:
+                domain = [("website_slug", operator, value)]
+                if record_id and model_name == self._name:
+                    domain.append(("id", "!=", record_id))
 
-            try:
-                env_target = env_svc[model_name]
-            except (KeyError, ValueError) as e:  # audit-ignore-catch-all
-                _logger.warning("Error: %s", e)
-                env_target = self.env[model_name]
+                try:
+                    env_target = env_svc[model_name]
+                except (KeyError, ValueError) as e:  # audit-ignore-catch-all
+                    _logger.warning("Error: %s", e)
+                    env_target = self.env[model_name]
 
-            slugs = env_target.with_context(active_test=False).search_read(domain, ["website_slug"])
-            existing_slugs.update(s["website_slug"] for s in slugs if s.get("website_slug"))
+                rows = env_target.with_context(active_test=False).search_read(domain, ["website_slug"])
+                found.update(r["website_slug"] for r in rows if r.get("website_slug"))
+            return found
+
+        existing_slugs.update(read_slugs("=like", f"{base_slug}%"))
 
         slug = base_slug
         counter = 1
@@ -131,7 +136,9 @@ class EdgeRoutingMixin(models.AbstractModel):
                     "SELECT pg_try_advisory_xact_lock(%s)", (lock_hash,)
                 )
                 lock_acquired = self.env.cr.fetchone()[0]
-                if lock_acquired:
+                # A transaction that committed between the read above and
+                # this lock holds the slug without the lock: read it again.
+                if lock_acquired and not read_slugs("=", slug):
                     return slug
 
             slug = f"{base_slug}-{counter}"
