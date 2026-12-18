@@ -1,6 +1,8 @@
 #!/bin/sh
 # SPDX-License-Identifier: AGPL-3.0-or-later
-# seplos_rs hook: emergency_end. Leaves emergency mode, then ends the pager maintenance window if that succeeded.
+# seplos_rs hook: emergency_end. Powers the network (Starlink) on first (also for a Starlink test window), leaves emergency mode, then ends the pager maintenance window if that succeeded.
+dir=$(dirname "$0")
+"$dir/network_power" on
 /usr/local/sbin/hams-emergency-end || exit $?
 /usr/local/bin/pager-duty maintenance end || logger -t seplos_rs-hook -p daemon.warning "emergency_end: pager-duty maintenance end failed"
 exit 0

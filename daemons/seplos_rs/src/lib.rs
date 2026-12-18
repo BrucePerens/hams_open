@@ -6,7 +6,6 @@ pub mod clock;
 pub mod emergency;
 pub mod history;
 pub mod link;
-pub mod probe;
 pub mod protocol;
 pub mod sun;
 pub mod telemetry;

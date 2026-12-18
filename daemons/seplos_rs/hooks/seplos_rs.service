@@ -5,7 +5,7 @@ After=network.target
 IgnoreOnIsolate=yes
 
 [Service]
-ExecStart=/usr/local/bin/seplos_rs --device /dev/ttyUSB0 --latitude 41.83 --longitude -121.92 --command-dir /usr/libexec/seplos_rs --web-listen 127.0.0.1:8080 --history-dir /var/lib/seplos_rs --state-file /var/lib/seplos_rs/last_trusted --emergency-file /var/lib/seplos_rs/emergency
+ExecStart=/usr/local/bin/seplos_rs --device /dev/ttyUSB0 --latitude 41.83 --longitude -121.92 --command-dir /usr/libexec/seplos_rs --web-listen 127.0.0.1:8080 --history-dir /var/lib/seplos_rs --state-file /var/lib/seplos_rs/last_trusted
 Restart=on-failure
 RestartSec=10
 StateDirectory=seplos_rs
