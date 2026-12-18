@@ -22,6 +22,7 @@ from . import test_ncmec_report_double_press
 from . import test_untrusted_text_named_colours
 from . import test_ui_tours
 from . import test_member_menu_item
+from . import test_doc_injection
 from . import test_member_manual
 from . import test_exception_tickets
 from . import test_cron_logged_failures

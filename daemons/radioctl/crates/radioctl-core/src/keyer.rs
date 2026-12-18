@@ -8,6 +8,19 @@
 
 use crate::error::{ErrorKind, RigError};
 use crate::rig::RigHandle;
+use std::future::Future;
+use std::pin::Pin;
+
+// [@ANCHOR: radioctl_core_amp_key]
+/// An amplifier key line that follows one rig's keying (the CM6646 interface's amp-key output).
+/// The rig's handle asserts it before a transmitting command is sent and releases it only after
+/// the rig is known to be unkeyed, so the amplifier is never keyed later than RF nor released
+/// before it. `set_key(true)` that fails refuses the transmit command; a release that fails is
+/// retried by the next unkey. Immediate only: lead and tail times are for the interface firmware.
+pub trait AmpKey: Send + Sync {
+    /// Asserts (`true`) or releases (`false`) the line.
+    fn set_key(&self, on: bool) -> Pin<Box<dyn Future<Output = Result<(), RigError>> + Send + '_>>;
+}
 
 // [@ANCHOR: radioctl_core_keyer_key_line]
 /// The serial control lines.

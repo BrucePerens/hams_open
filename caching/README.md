@@ -117,6 +117,8 @@ The `fetch` event handler in `static/src/sw/sw.js`; it decides, per request, whe
 
 ### `res.config.settings` view `res_config_settings_view_form` [@ANCHOR: COMM_xpath_rendering_caching_settings]
 
+`views/layout_manifest.xml` adds `<link rel="manifest" href="/manifest.json" id="caching_manifest_link">` to `website.layout`; a theme with its own manifest removes it by that id so a page links exactly one. The manifest icon declares the real size of `/web/static/img/logo.png` (180x79). Tests: `tests/test_manifest_route.py`.
+
 `views/res_config_settings_views.xml` inherits `website.res_config_settings_view_form` and, by an XPath after the `website_settings` block, adds a "Caching Service Worker" block with four settings: Safe Quota (`caching_safe_quota_mb`, integer MB), Force Cache Invalidation (shows `caching_invalidation_version` and the button `action_force_cache_invalidation`, "Invalidate Cache Now"), PWA Theme Color (`caching_pwa_theme_color`) and PWA Background Color (`caching_pwa_background_color`). All four are per-website fields. Pressing the button raises the version by one, which changes the cache name served by `/sw.js` and so makes every browser of that website drop its old caches. No arguments; the view is data, not code, and is loaded at install. Test: `tests/test_settings_and_cache.py` (`test_04_xpath_rendering_settings`).
 
 ### Test `test_03_caching_sudo_params` [@ANCHOR: COMM_test_caching_sudo_params]
