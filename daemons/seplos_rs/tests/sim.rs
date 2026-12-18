@@ -64,7 +64,7 @@ impl Seg {
     }
 }
 
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug)]
 struct Scenario {
     segs: Vec<Seg>,
     /// Controller restarts (virtual seconds).
@@ -72,6 +72,23 @@ struct Scenario {
     /// Percent of hook runs that fail until `fail_until`.
     fail_pct: u64,
     fail_until: u64,
+    /// Percent of `systemctl is-active` calls that cannot be run (until `fail_until`).
+    sysctl_fail_pct: u64,
+    /// The network relay is configured (the Starlink reason exists).
+    starlink: bool,
+}
+
+impl Default for Scenario {
+    fn default() -> Self {
+        Self {
+            segs: Vec::new(),
+            restarts: Vec::new(),
+            fail_pct: 0,
+            fail_until: 0,
+            sysctl_fail_pct: 0,
+            starlink: true,
+        }
+    }
 }
 
 struct Rng(u64);
@@ -98,6 +115,7 @@ struct Stats {
     battery_entries: u64,
     starlink_entries: u64,
     degraded_entries: u64,
+    retries: u64,
     log: Vec<(u64, Hook)>,
     final_sys: bool,
 }
@@ -108,32 +126,26 @@ struct Env {
     sys: bool,
     dish_on_since: Option<u64>,
     internet: bool,
+    sysctl_down: bool,
 }
 
 impl World for Env {
     fn net_ok(&mut self) -> bool {
         self.internet && self.dish_on_since.is_some_and(|s| self.t - s >= WARMUP)
     }
-    fn system_in_emergency(&mut self) -> bool {
-        self.sys
+    fn system_in_emergency(&mut self) -> Option<bool> {
+        (!self.sysctl_down).then_some(self.sys)
     }
 }
 
 // The specification, written independently of the controller.
+/// Some battery cause holds (ignoring the dwell after an emergency end).
 fn spec_enter(r: &Seg) -> bool {
-    if r.trusted {
-        r.soc <= 20.0 || (r.sun && !r.charging && r.soc < 90.0)
-    } else {
-        r.soc < 30.0
-    }
+    r.soc < 30.0 || (r.trusted && r.sun && !r.charging && r.soc < 90.0)
 }
 
 fn spec_clear(r: &Seg) -> bool {
-    if r.trusted {
-        r.sun && (r.charging || r.soc >= 90.0) && r.soc >= 30.0
-    } else {
-        r.soc >= 40.0
-    }
+    r.soc >= 40.0 && (!r.trusted || r.soc >= 90.0 || (r.sun && r.charging))
 }
 
 fn seg_at(sc: &Scenario, t: u64) -> Option<Seg> {
@@ -157,21 +169,29 @@ fn total(sc: &Scenario) -> u64 {
 /// 1. Never stuck: while the internet is up and the battery is fine (trusted: daylight, charging
 ///    or full, 40 %+; degraded clock: 40 %+; or no BMS) for 8 hours, the system is not in an emergency.
 /// 2. Entering is justified: a start from normal mode needs a battery cause by the specification,
-///    or the internet really down for 14 minutes (or the system already in the target).
+///    or the internet really down for 13 minutes (or the system already in the target).
 /// 3. Test windows always end, within one window plus a step.
 /// 4. A failed hook never leaves the system out of step with the controller beyond the next
-///    hourly reconcile (either direction).
-/// 5. A Starlink-only start never comes sooner than 14 minutes after a restart or an emergency end.
+///    hourly reconcile (either direction), and never leaves the dish off with the target inactive
+///    beyond it either.
+/// 5. A Starlink-only start never comes sooner than 14 minutes after a restart or an emergency end,
+///    and never when the network relay is not configured.
 /// 6. Full battery (90 %+, trusted clock) never starts a battery emergency from normal mode.
-/// 7. With no BMS answer for over an hour and the internet up, the battery reason is dropped.
+/// 7. With no BMS answer for over an hour the battery reason is dropped.
+/// 8. Daylight-not-charging alone never starts an emergency within an hour of one ending (no flap).
+/// 9. A test window opens only in a Starlink-only emergency.
 fn simulate(name: &str, sc: &Scenario, seed: u64) -> Stats {
-    let cfg = Config::default();
+    let cfg = Config {
+        starlink_enabled: sc.starlink,
+        ..Config::default()
+    };
     let mut st = Stats::default();
     let mut env = Env {
         t: 0,
         sys: false,
         dish_on_since: Some(0),
         internet: true,
+        sysctl_down: false,
     };
     let mut rng = Rng(seed.wrapping_mul(0x9E37_79B9_7F4A_7C15) | 1);
     let mut restarts = sc.restarts.clone();
@@ -182,10 +202,12 @@ fn simulate(name: &str, sc: &Scenario, seed: u64) -> Stats {
     let mut good_since: Option<u64> = None;
     let mut testing_since: Option<u64> = None;
     let mut mismatch_since: Option<u64> = None;
+    let mut dish_bad_since: Option<u64> = None;
     let mut down_since: Option<u64> = None;
     let mut last_down_seen = 0;
     let mut last_run_start = 0;
     let mut quiet_since = 0; // restart or emergency end
+    let mut last_leave: Option<u64> = None;
     let mut blind_since: Option<u64> = None;
     let mut last_fail = 0;
     let mut last_seg: Option<Seg> = None;
@@ -195,11 +217,20 @@ fn simulate(name: &str, sc: &Scenario, seed: u64) -> Stats {
         env.t = t;
         let Some(s) = seg_at(sc, t) else { break };
         env.internet = s.internet;
+        env.sysctl_down = t < sc.fail_until && rng.chance(sc.sysctl_fail_pct);
+        if env.sysctl_down {
+            last_fail = t;
+        }
         if ri < restarts.len() && t >= restarts[ri] {
             ri += 1;
             base = t;
             c = Controller::new(cfg, 0);
             quiet_since = t;
+            last_leave = None;
+            // The service unit's ExecStartPre switches the dish on if it was off.
+            if env.dish_on_since.is_none() {
+                env.dish_on_since = Some(t);
+            }
             testing_since = None;
         }
         if !s.internet {
@@ -229,15 +260,36 @@ fn simulate(name: &str, sc: &Scenario, seed: u64) -> Stats {
         let hooks = c.tick(t - base, reading, &mut env);
         for h in hooks {
             st.log.push((t, h.clone()));
+            if std::env::var("SIMTRACE").is_ok() {
+                eprintln!(
+                    "{t} {h:?} before={before:?} sys={} dish={:?} base={base}",
+                    env.sys, env.dish_on_since
+                );
+            }
+            // How this run of the hook goes. Kinds of failure: nothing happened (reported or
+            // silent), or the relay half-worked (dish state changed, reported).
             let fails = t < sc.fail_until && rng.chance(sc.fail_pct);
+            let mut kind = if fails { rng.below(4) } else { 9 };
+            // A hook that claims success without effect can only be caught through the target, so
+            // that failure is silent only when the target actually changes.
+            if kind == 1 && matches!(h, Hook::End(_)) && !sys_before {
+                kind = 0;
+            }
+            if kind == 1 && matches!(h, Hook::Start(_)) && sys_before {
+                kind = 0;
+            }
             if fails {
                 last_fail = t;
             }
+            let reported_ok = !fails || kind == 1;
             match &h {
                 Hook::Start(why) => {
                     st.starts += 1;
                     if !fails {
                         env.sys = true;
+                        env.dish_on_since = None;
+                    } else if kind >= 2 {
+                        // The relay went off but the target did not come up.
                         env.dish_on_since = None;
                     }
                     if before == Mode::Normal {
@@ -245,7 +297,7 @@ fn simulate(name: &str, sc: &Scenario, seed: u64) -> Stats {
                             t - last_down_seen <= 70 && last_down_seen - last_run_start >= 13 * 60;
                         let battery = last_seg.is_some_and(|l| spec_enter(&l));
                         assert!(
-                            battery || down_long || sys_before,
+                            battery || down_long || sys_before || dish_cold,
                             "{name}: unjustified start {why:?} at {t} (seg {s:?})"
                         );
                         if why.contains("battery") {
@@ -254,13 +306,27 @@ fn simulate(name: &str, sc: &Scenario, seed: u64) -> Stats {
                                 !(s.serial && s.trusted && s.soc >= 90.0),
                                 "{name}: full battery caused a battery emergency at {t}"
                             );
-                            if !s.trusted {
+                            if !s.trusted && !sys_before {
                                 st.degraded_entries += 1;
                                 assert!(s.soc < 30.0 || !s.serial, "{name}: degraded start at {t}");
+                            }
+                            // 8. no flap from the daylight criterion alone
+                            if !sys_before && last_seg.is_some_and(|l| l.soc >= 30.0) {
+                                if let Some(l) = last_leave {
+                                    assert!(
+                                        t - l >= cfg.charge_dwell - STEP,
+                                        "{name}: daylight-only re-entry {} s after leaving at {t}",
+                                        t - l
+                                    );
+                                }
                             }
                         }
                         if why == "starlink-down" {
                             st.starlink_entries += 1;
+                            assert!(
+                                sc.starlink,
+                                "{name}: starlink start without a configured relay at {t}"
+                            );
                             assert!(
                                 t - quiet_since >= 14 * 60,
                                 "{name}: starlink-only start {} s after quiet at {t}",
@@ -268,8 +334,7 @@ fn simulate(name: &str, sc: &Scenario, seed: u64) -> Stats {
                             );
                         }
                     } else if matches!(before, Mode::Testing { .. }) {
-                        let battery =
-                            last_seg.is_some_and(|l| l.soc <= 20.0 || l.soc < 30.0 && !l.trusted);
+                        let battery = last_seg.is_some_and(|l| l.soc <= 20.0);
                         assert!(
                             battery
                                 || t - last_down_seen <= 130
@@ -283,11 +348,19 @@ fn simulate(name: &str, sc: &Scenario, seed: u64) -> Stats {
                     st.ends += 1;
                     if why == "test" {
                         st.windows += 1;
+                        assert!(
+                            (before != Mode::Emergency || !c.battery_reason()) && sc.starlink,
+                            "{name}: test window with the battery reason at {t}"
+                        );
                     }
                     if !fails {
-                        if env.sys {
+                        env.sys = false;
+                        env.dish_on_since = Some(env.dish_on_since.unwrap_or(t));
+                        if sys_before {
                             env.dish_on_since = Some(t);
                         }
+                    } else if kind >= 2 {
+                        // The target ended but the relay would not switch on.
                         env.sys = false;
                     }
                     if why == "recovered" {
@@ -295,6 +368,13 @@ fn simulate(name: &str, sc: &Scenario, seed: u64) -> Stats {
                     }
                 }
             }
+            if !reported_ok || fails {
+                st.retries += u64::from(fails);
+            }
+            c.hook_result(&h, !fails || kind == 1, t - base);
+        }
+        if before != Mode::Normal && c.mode() == Mode::Normal {
+            last_leave = Some(t);
         }
         // 3. windows end
         if let Mode::Testing { started } = c.mode() {
@@ -303,7 +383,7 @@ fn simulate(name: &str, sc: &Scenario, seed: u64) -> Stats {
                 t - (started + base) <= cfg.test_window + 2 * STEP,
                 "{name}: test window open too long at {t}"
             );
-            // Only a failed hook (which restarts the window at the next reconcile) stretches it.
+            // Only a failed hook (which restarts the window at the next retry) stretches it.
             assert!(
                 t - first <= cfg.test_window + 2 * STEP || last_fail >= first,
                 "{name}: test window open too long without a failed hook at {t}"
@@ -311,7 +391,7 @@ fn simulate(name: &str, sc: &Scenario, seed: u64) -> Stats {
         } else {
             testing_since = None;
         }
-        // 4. out of step with the system
+        // 4. out of step with the system, and a stranded dish
         let out_of_step = match c.mode() {
             Mode::Normal => env.sys,
             Mode::Emergency => !env.sys,
@@ -327,6 +407,16 @@ fn simulate(name: &str, sc: &Scenario, seed: u64) -> Stats {
             );
         } else {
             mismatch_since = None;
+        }
+        if !env.sys && env.dish_on_since.is_none() && !matches!(c.mode(), Mode::Testing { .. }) {
+            let since = (*dish_bad_since.get_or_insert(t)).max(last_fail);
+            assert!(
+                t - since <= cfg.reconcile_interval + 2 * STEP,
+                "{name}: dish left off with the target inactive since {since}, now {t} ({:?})",
+                c.mode()
+            );
+        } else if env.dish_on_since.is_some() {
+            dish_bad_since = None;
         }
         // 7. blind
         if let Some(b) = blind_since {
@@ -349,6 +439,10 @@ fn simulate(name: &str, sc: &Scenario, seed: u64) -> Stats {
                     !env.sys,
                     "{name}: stuck in the emergency target at {t}, good since {since} ({:?})",
                     c.mode()
+                );
+                assert!(
+                    env.dish_on_since.is_some(),
+                    "{name}: dish still off at {t}, good since {since}"
                 );
             }
         } else {
@@ -535,6 +629,114 @@ fn restart_storm_while_starlink_is_down_keeps_it_on() {
     assert_eq!(st.starts, 0);
 }
 
+#[test]
+fn weak_sun_morning_does_not_flap() {
+    // 25 % at night, then a weak sun: 60 %, 0.6 A with the loads off (charging), then loads back
+    // on (net discharge) for hours. One emergency, one exit, and no re-entry inside the hour.
+    let st = run_named(
+        "weaksun",
+        vec![
+            Seg::day(H).night().soc(25.0),
+            Seg::day(2 * H).soc(60.0),
+            Seg::day(6 * H).soc(60.0).discharging(),
+        ],
+    );
+    let times: Vec<u64> = st
+        .log
+        .iter()
+        .filter(|(_, h)| matches!(h, Hook::Start(_)))
+        .map(|(t, _)| *t)
+        .collect();
+    assert!(times.len() >= 2, "{times:?}");
+    let exit = st
+        .log
+        .iter()
+        .find(|(_, h)| matches!(h, Hook::End(_)))
+        .map(|(t, _)| *t)
+        .expect("exit");
+    assert!(
+        times[1] >= exit + H - STEP,
+        "re-entered {} s after the exit",
+        times[1] - exit
+    );
+}
+
+#[test]
+fn unconfigured_network_relay_means_no_starlink_emergency() {
+    let sc = Scenario {
+        segs: vec![Seg::day(H), Seg::day(12 * H).net(false)],
+        starlink: false,
+        ..Scenario::default()
+    };
+    let st = simulate("norelay", &sc, 1);
+    assert_eq!(st.starts, 0);
+}
+
+#[test]
+fn no_test_window_while_the_battery_reason_holds() {
+    let st = run_named(
+        "nowindow",
+        vec![
+            Seg::day(H),
+            Seg::day(H).net(false),
+            Seg::day(8 * H).net(false).soc(25.0),
+            Seg::day(6 * H).net(false).soc(60.0),
+        ],
+    );
+    let first = st
+        .log
+        .iter()
+        .find(|(_, h)| matches!(h, Hook::End(r) if r == "test"))
+        .map(|(t, _)| *t)
+        .expect("a window after the battery recovers");
+    assert!(first >= 10 * H, "window at {first}");
+}
+
+#[test]
+fn a_start_that_half_works_never_strands_the_dish() {
+    for seed in 1..80 {
+        let sc = Scenario {
+            segs: vec![
+                Seg::day(2 * H).night().soc(20.0),
+                Seg::day(14 * H).soc(70.0),
+            ],
+            fail_pct: 100,
+            fail_until: 6 * H,
+            ..Scenario::default()
+        };
+        simulate("halfstart", &sc, seed);
+    }
+}
+
+#[test]
+fn relay_failing_transiently_or_for_good_is_retried_and_recovers() {
+    for (pct, until) in [(50, 8 * H), (100, 8 * H), (100, 20 * H)] {
+        for seed in 1..30 {
+            let sc = Scenario {
+                segs: vec![Seg::day(H), Seg::day(5 * H).net(false), Seg::day(30 * H)],
+                fail_pct: pct,
+                fail_until: until,
+                ..Scenario::default()
+            };
+            simulate("relay", &sc, seed);
+        }
+    }
+}
+
+#[test]
+fn systemctl_that_cannot_run_prefers_normal_mode() {
+    for seed in 1..30 {
+        let sc = Scenario {
+            segs: vec![Seg::day(2 * H).night().soc(15.0), Seg::day(20 * H)],
+            fail_pct: 100,
+            sysctl_fail_pct: 100,
+            fail_until: 6 * H,
+            ..Scenario::default()
+        };
+        simulate("sysctl", &sc, seed);
+    }
+}
+
 fn random_scenario(seed: u64) -> Scenario {
     let mut r = Rng(seed.wrapping_mul(0xD1B5_4A32_D192_ED03) | 1);
     let mut segs = Vec::new();
@@ -566,19 +768,28 @@ fn random_scenario(seed: u64) -> Scenario {
     segs.push(calm);
     let n = r.below(4);
     let restarts = (0..n).map(|_| r.below(at + 9 * H)).collect();
-    let fail = r.chance(30);
+    let fail = r.chance(35);
     Scenario {
         segs,
         restarts,
-        fail_pct: if fail { 10 + r.below(80) } else { 0 },
+        fail_pct: if fail { 10 + r.below(90) } else { 0 },
         fail_until: if fail { at } else { 0 },
+        sysctl_fail_pct: if fail { r.below(30) } else { 0 },
+        starlink: r.chance(80),
     }
+}
+
+fn soak_seeds() -> u64 {
+    std::env::var("SOAK_SEEDS")
+        .ok()
+        .and_then(|v| v.parse().ok())
+        .unwrap_or(5000)
 }
 
 #[test]
 fn soak_random_scenarios_hold_every_invariant() {
     let mut all = Stats::default();
-    for seed in 1..=5000 {
+    for seed in 1..=soak_seeds() {
         let sc = random_scenario(seed);
         let st = simulate(&format!("seed {seed}"), &sc, seed);
         // The calm era must end any emergency.
@@ -589,6 +800,7 @@ fn soak_random_scenarios_hold_every_invariant() {
         all.battery_entries += st.battery_entries;
         all.starlink_entries += st.starlink_entries;
         all.degraded_entries += st.degraded_entries;
+        all.retries += st.retries;
     }
     eprintln!("soak coverage: {all:?}");
     assert!(all.windows >= 200, "windows {}", all.windows);

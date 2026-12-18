@@ -97,6 +97,13 @@ struct Args {
     /// Seconds between checks of the real system against the controller's state.
     #[arg(long, default_value_t = 3600)]
     reconcile_interval: u64,
+    /// File naming the relay channels (`NETWORK_CHANNELS`). While it is unset or TBD the dish
+    /// cannot be cut, so the Starlink reason is off.
+    #[arg(long, default_value = "/etc/seplos_rs/loads.conf")]
+    loads_conf: String,
+    /// Seconds a hook may run before it is killed.
+    #[arg(long, default_value_t = 120)]
+    hook_timeout: u64,
     /// The systemd target the emergency isolates; active means the system is in an emergency.
     #[arg(long, default_value = "hams-emergency.target")]
     emergency_target: String,
@@ -141,12 +148,15 @@ fn save_history(history: &Mutex<History>, path: &Path) {
 }
 
 // [@ANCHOR: seplos_rs_run_hook]
-fn run_hook(dir: &str, name: &str, env: &[(&str, String)]) {
+/// Run the hook `name` from `dir` with `env` added; true when it exited 0. A hook still running
+/// after `timeout` is killed through its child handle (never by name), so one hung hook cannot
+/// stall the polling.
+fn run_hook(dir: &str, name: &str, env: &[(&str, String)], timeout: Duration) -> bool {
     let dir = Path::new(dir);
     let path = dir.join(name);
     if let Err(e) = check_hook(dir, &path) {
         eprintln!("seplos_rs: not running {name}: {e}");
-        return;
+        return false;
     }
     eprintln!("seplos_rs: running {}", path.display());
     let mut cmd = Command::new(&path);
@@ -154,10 +164,36 @@ fn run_hook(dir: &str, name: &str, env: &[(&str, String)]) {
     for (k, v) in env {
         cmd.env(k, v);
     }
-    match cmd.status() {
-        Ok(s) if s.success() => {}
-        Ok(s) => eprintln!("seplos_rs: {name} exited with {s}"),
-        Err(e) => eprintln!("seplos_rs: could not run {name}: {e}"),
+    let mut child = match cmd.spawn() {
+        Ok(c) => c,
+        Err(e) => {
+            eprintln!("seplos_rs: could not run {name}: {e}");
+            return false;
+        }
+    };
+    let started = Instant::now();
+    loop {
+        match child.try_wait() {
+            Ok(Some(s)) if s.success() => return true,
+            Ok(Some(s)) => {
+                eprintln!("seplos_rs: {name} exited with {s}");
+                return false;
+            }
+            Ok(None) if started.elapsed() >= timeout => {
+                eprintln!(
+                    "seplos_rs: {name} ran over {} s: killing it",
+                    timeout.as_secs()
+                );
+                let _ = child.kill();
+                let _ = child.wait();
+                return false;
+            }
+            Ok(None) => std::thread::sleep(Duration::from_millis(50)),
+            Err(e) => {
+                eprintln!("seplos_rs: waiting for {name}: {e}");
+                return false;
+            }
+        }
     }
 }
 
@@ -227,12 +263,33 @@ fn internet_reachable(targets: &[String]) -> bool {
 }
 
 // [@ANCHOR: seplos_rs_system_in_emergency]
-/// True when the emergency target is active, whatever the controller remembers.
-fn system_in_emergency(target: &str) -> bool {
-    Command::new("systemctl")
+/// Whether the emergency target is active (`systemctl is-active` exits 0 for active, 3 for
+/// inactive); `None` when systemctl cannot be run or answers anything else.
+fn system_in_emergency(target: &str) -> Option<bool> {
+    match Command::new("systemctl")
         .args(["is-active", "--quiet", target])
         .status()
-        .is_ok_and(|s| s.success())
+        .ok()?
+        .code()?
+    {
+        0 => Some(true),
+        3 => Some(false),
+        _ => None,
+    }
+}
+
+// [@ANCHOR: seplos_rs_network_configured]
+/// Whether `NETWORK_CHANNELS` in the loads file names relay channels, that is the dish can be cut.
+fn network_configured(path: &str) -> bool {
+    std::fs::read_to_string(path).is_ok_and(|t| {
+        t.lines().any(|l| {
+            let l = l.trim();
+            l.strip_prefix("NETWORK_CHANNELS=").is_some_and(|v| {
+                let v = v.trim().trim_matches(['"', '\'']).trim();
+                !v.is_empty() && v != "TBD"
+            })
+        })
+    })
 }
 
 /// The real outside world for the controller.
@@ -245,7 +302,7 @@ impl World for RealWorld<'_> {
     fn net_ok(&mut self) -> bool {
         internet_reachable(self.targets)
     }
-    fn system_in_emergency(&mut self) -> bool {
+    fn system_in_emergency(&mut self) -> Option<bool> {
         system_in_emergency(self.target)
     }
 }
@@ -285,8 +342,15 @@ fn main() {
         test_window: args.starlink_test_window,
         reconcile_interval: args.reconcile_interval,
         net_check_interval: args.net_check_interval,
+        starlink_enabled: network_configured(&args.loads_conf),
         ..Config::default()
     };
+    if !cfg.starlink_enabled {
+        eprintln!(
+            "seplos_rs: NETWORK_CHANNELS is not set in {}: the dish cannot be cut, so the Starlink reason is off",
+            args.loads_conf
+        );
+    }
     let mut controller = Controller::new(cfg, 0);
     let targets: Vec<String> = if args.net_target.is_empty() {
         ["hams.com:443", "1.1.1.1:443", "8.8.8.8:443", "9.9.9.9:443"]
@@ -375,11 +439,13 @@ fn main() {
                 Hook::Start(r) => ("emergency_start", r),
                 Hook::End(r) => ("emergency_end", r),
             };
-            run_hook(
+            let ok = run_hook(
                 &args.command_dir,
                 name,
                 &observation_env(why, telemetry_now.as_ref(), reading.as_ref()),
+                Duration::from_secs(args.hook_timeout),
             );
+            controller.hook_result(&hook, ok, started.elapsed().as_secs());
         }
         if last_history_save.is_none_or(|t| t.elapsed() >= Duration::from_secs(300)) {
             save_history(&history, &history_path);
@@ -473,6 +539,7 @@ mod tests {
             d.to_str().expect("utf8"),
             "emergency_start",
             &observation_env("r", Some(&observation().0), Some(&observation().1)),
+            Duration::from_secs(5),
         );
         assert_eq!(
             std::fs::read_to_string(&out).ok().as_deref(),
@@ -480,7 +547,12 @@ mod tests {
         );
         // A refused hook (not executable) does nothing and does not panic.
         script(&d, "emergency_end", "#!/bin/sh\ntouch x\n", 0o644);
-        run_hook(d.to_str().expect("utf8"), "emergency_end", &[]);
+        assert!(!run_hook(
+            d.to_str().expect("utf8"),
+            "emergency_end",
+            &[],
+            Duration::from_secs(5)
+        ));
         assert!(!d.join("x").exists());
     }
 
@@ -496,7 +568,48 @@ mod tests {
             l.local_addr().expect("addr").to_string()
         ]));
         assert!(!internet_reachable(&[]));
-        assert!(!system_in_emergency("seplos-rs-no-such.target"));
+        assert_ne!(system_in_emergency("seplos-rs-no-such.target"), Some(true));
+    }
+
+    // Tests [@ANCHOR: seplos_rs_run_hook]
+    #[test]
+    fn hook_exit_status_and_timeout() {
+        let t = scratch();
+        let d = t.path().to_path_buf();
+        let dir = d.to_str().expect("utf8");
+        script(&d, "emergency_start", "#!/bin/sh\nexit 0\n", 0o755);
+        script(&d, "emergency_end", "#!/bin/sh\nexit 3\n", 0o755);
+        assert!(run_hook(
+            dir,
+            "emergency_start",
+            &[],
+            Duration::from_secs(5)
+        ));
+        assert!(!run_hook(dir, "emergency_end", &[], Duration::from_secs(5)));
+        // A hung hook is killed at the timeout and reported as failed.
+        script(&d, "probe_x", "#!/bin/sh\nexec sleep 30\n", 0o755);
+        let t0 = Instant::now();
+        assert!(!run_hook(dir, "probe_x", &[], Duration::from_millis(300)));
+        assert!(t0.elapsed() < Duration::from_secs(5));
+    }
+
+    // Tests [@ANCHOR: seplos_rs_network_configured]
+    #[test]
+    fn network_channels_must_be_set() {
+        let t = scratch();
+        let f = t.path().join("loads.conf");
+        let fs = f.to_str().expect("utf8");
+        assert!(!network_configured(fs), "missing file");
+        for (text, want) in [
+            ("NETWORK_CHANNELS=\"TBD\"\n", false),
+            ("# NETWORK_CHANNELS=\"3\"\n", false),
+            ("NETWORK_CHANNELS=\"\"\n", false),
+            ("NETWORK_CHANNELS=\"3 4\"\n", true),
+            ("X=1\nNETWORK_CHANNELS=7\n", true),
+        ] {
+            std::fs::write(&f, text).expect("write");
+            assert_eq!(network_configured(fs), want, "{text}");
+        }
     }
 
     // Tests [@ANCHOR: seplos_rs_save_history]
