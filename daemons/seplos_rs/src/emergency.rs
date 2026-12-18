@@ -247,6 +247,7 @@ impl Controller {
             .is_none_or(|t| now.saturating_sub(t) >= self.cfg.charge_dwell)
     }
 
+    // [@ANCHOR: seplos_rs_left_emergency]
     fn left_emergency(&mut self, now: u64) {
         self.mode = Mode::Normal;
         self.link.reset(now + self.cfg.warmup_secs);
@@ -584,6 +585,7 @@ mod tests {
         assert_eq!(c.mode(), Mode::Normal);
     }
 
+    // Tests [@ANCHOR: seplos_rs_left_emergency]
     // Tests [@ANCHOR: seplos_rs_controller_tick]
     #[test]
     fn weak_sun_morning_cannot_flap_the_emergency() {
