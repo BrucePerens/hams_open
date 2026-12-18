@@ -35,6 +35,7 @@ pub const EXIT_SOC_PERCENT: f32 = 40.0;
 /// A test window is cut short at or below this state of charge, in percent.
 pub const ABORT_SOC_PERCENT: f32 = 20.0;
 
+// [@ANCHOR: seplos_rs_type_config]
 /// Timing, in seconds.
 #[derive(Debug, Clone, Copy)]
 pub struct Config {
@@ -80,6 +81,7 @@ impl Default for Config {
     }
 }
 
+// [@ANCHOR: seplos_rs_type_reading]
 /// What the controller knows of the battery and the sky at one instant.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Reading {
@@ -93,6 +95,7 @@ pub struct Reading {
     pub sun_up: bool,
 }
 
+// [@ANCHOR: seplos_rs_type_hook]
 /// A hook the caller must run, with the reason text for `SEPLOS_REASON`.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Hook {
@@ -110,6 +113,7 @@ pub trait World {
     fn system_in_emergency(&mut self) -> Option<bool>;
 }
 
+// [@ANCHOR: seplos_rs_type_mode]
 /// Where the controller is.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Mode {
@@ -124,6 +128,7 @@ pub enum Mode {
     },
 }
 
+// [@ANCHOR: seplos_rs_type_controller]
 /// The emergency controller.
 #[derive(Debug, Clone)]
 pub struct Controller {
