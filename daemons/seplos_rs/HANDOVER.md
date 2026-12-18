@@ -23,13 +23,13 @@ user documentation.
   by this process within `--max-free-run-days` (default 7). A clock before 2026-11-01 or earlier than the last saved
   trusted time (`--state-file`) is never trusted.
 
-* **Hooks** (`--command-dir`, default `/usr/libexec/seplos_rs`): `emergency_start` (pager maintenance, `hams-emergency-start`, then `network_power off`: the Starlink dish is powered off through the Waveshare relay channels in `/etc/seplos_rs/loads.conf`) and `emergency_end` (`network_power on` first, then `hams-emergency-end`, then end the pager window). `hams-emergency-start` itself only isolates `hams-emergency.target` (it keeps NetworkManager) and applies power saving; it does not cut the dish, so the relay is what makes the Starlink test meaningful. `NETWORK_CHANNELS` in `loads.conf` is still TBD: until it is set `network_power` does nothing, the dish stays on in an emergency, and the Starlink reason is off (nothing to test). Run by full path from that directory only, never from PATH. Refused unless an executable regular file not writable by group/other, in a directory likewise.
-**Relay polarity (Macdoel, `NETWORK_CUT_STATE`, default `on`).** The relay is ON to cut the network and enable emergency mode (it drives the Victron 48-6 enable), OFF for normal mode. An unpowered relay board is therefore normal mode (Starlink, PoE switch and cameras powered), the fail-safe.
+* **Hooks** (`--command-dir`, default `/usr/libexec/seplos_rs`): `emergency_start` (pager maintenance, `hams-emergency-start`, then `network_power off`: the Starlink dish is powered off through the Waveshare relay channels in `/etc/seplos_rs/loads.conf`) and `emergency_end` (`network_power on` first, then `hams-emergency-end`, then end the pager window). `hams-emergency-start` itself only isolates `hams-emergency.target` (it keeps NetworkManager) and applies power saving; it does not cut the dish, so the relay is what makes the Starlink test meaningful. The template `loads.conf` sets `NETWORK_CHANNELS="15 16"` (Macdoel); if it is blank or TBD `network_power` does nothing, the dish stays on in an emergency, and the Starlink reason is off (nothing to test). Run by full path from that directory only, never from PATH. Refused unless an executable regular file not writable by group/other, in a directory likewise.
+**Relay polarity and channels (Macdoel, `NETWORK_CUT_STATE`, default `on`).** `NETWORK_CHANNELS="15 16"`: 15 = router, 16 = Victron 48-6 (Starlink, PoE switch, cameras; its enable). Both relays are energized (ON) to cut the network and enable emergency mode, OFF for normal mode. An unpowered relay board is therefore normal mode (router, Starlink, PoE switch and cameras powered), the fail-safe.
 
-| Mode | `network_power` | Waveshare relay (channel 16) | Network |
+| Mode | `network_power` | Waveshare relay (channels 15 and 16) | Network |
 |---|---|---|---|
-| emergency (`emergency_start`) | `off` | `waveshare-relay on 16` (ON) | cut, Victron enabled |
-| normal (`emergency_end`, startup `ExecStartPre network_power on`) | `on` | `waveshare-relay off 16` (OFF) | powered |
+| emergency (`emergency_start`) | `off` | `waveshare-relay on 15`, `on 16` (ON) | cut, Victron enabled |
+| normal (`emergency_end`, startup `ExecStartPre network_power on`) | `on` | `waveshare-relay off 15`, `off 16` (OFF) | powered |
 
 `NETWORK_CUT_STATE=off` inverts both rows. `network_power on|off` keeps its meaning (on = network powered) for the daemon; only the relay command inverts.
 

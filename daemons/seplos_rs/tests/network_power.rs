@@ -47,10 +47,14 @@ fn default_polarity_cuts_the_network_with_relay_on() -> Res<()> {
 
 #[test]
 fn explicit_on_and_off_polarities() -> Res<()> {
-    let on = "NETWORK_CHANNELS=\"16 17\"\nNETWORK_CUT_STATE=on\n";
+    let on = "NETWORK_CHANNELS=\"15 16\"\nNETWORK_CUT_STATE=on\n";
     assert_eq!(
         run(on, "off")?,
-        (Some(0), vec!["on 16".to_owned(), "on 17".to_owned()])
+        (Some(0), vec!["on 15".to_owned(), "on 16".to_owned()])
+    );
+    assert_eq!(
+        run(on, "on")?,
+        (Some(0), vec!["off 15".to_owned(), "off 16".to_owned()])
     );
     let off = "NETWORK_CHANNELS=\"16\"\nNETWORK_CUT_STATE=off\n";
     assert_eq!(run(off, "off")?, (Some(0), vec!["off 16".to_owned()]));
