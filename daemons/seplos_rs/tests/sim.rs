@@ -69,6 +69,14 @@ struct Scenario {
     segs: Vec<Seg>,
     /// Controller restarts (virtual seconds).
     restarts: Vec<u64>,
+    /// Pi resets: like a restart, but the emergency target is gone too.
+    reboots: Vec<u64>,
+    /// The relay board is unreachable until then: hooks fail and the unit's one-shot
+    /// `ExecStopPost`/`ExecStartPre` cannot release the relays.
+    board_down_until: u64,
+    /// `emergency_end` with reason `max-duration` frees the relays but fails and leaves the
+    /// emergency target active until then.
+    end_stuck_until: u64,
     /// Percent of hook runs that fail until `fail_until`.
     fail_pct: u64,
     fail_until: u64,
@@ -85,6 +93,9 @@ impl Default for Scenario {
         Self {
             segs: Vec::new(),
             restarts: Vec::new(),
+            reboots: Vec::new(),
+            board_down_until: 0,
+            end_stuck_until: 0,
             fail_pct: 0,
             fail_until: 0,
             sysctl_fail_pct: 0,
@@ -156,6 +167,11 @@ fn spec_clear(r: &Seg) -> bool {
     r.soc >= 40.0 && (!r.trusted || r.soc >= 90.0 || r.charging)
 }
 
+/// The relay board is unreachable from the first reboot until `board_down_until`.
+fn board_down_at(sc: &Scenario, t: u64) -> bool {
+    sc.reboots.iter().min().is_some_and(|r| t >= *r) && t < sc.board_down_until
+}
+
 fn seg_at(sc: &Scenario, t: u64) -> Option<Seg> {
     let mut at = 0;
     for s in &sc.segs {
@@ -206,7 +222,8 @@ fn simulate(name: &str, sc: &Scenario, seed: u64) -> Stats {
         sysctl_down: false,
     };
     let mut rng = Rng(seed.wrapping_mul(0x9E37_79B9_7F4A_7C15) | 1);
-    let mut restarts = sc.restarts.clone();
+    let mut restarts: Vec<(u64, bool)> = sc.restarts.iter().map(|r| (*r, false)).collect();
+    restarts.extend(sc.reboots.iter().map(|r| (*r, true)));
     restarts.sort_unstable();
     let mut ri = 0;
     let mut base = 0;
@@ -241,14 +258,20 @@ fn simulate(name: &str, sc: &Scenario, seed: u64) -> Stats {
         if env.sysctl_down {
             last_fail = t;
         }
-        if ri < restarts.len() && t >= restarts[ri] {
+        if ri < restarts.len() && t >= restarts[ri].0 {
+            let reboot = restarts[ri].1;
             ri += 1;
             base = t;
-            c = Controller::new(cfg, 0);
+            // The daemon starts with `emergency_end` pending; a reboot also loses the target.
+            c = Controller::at_start(cfg, 0);
+            if reboot {
+                env.sys = false;
+                last_fail = t;
+            }
             quiet_since = t;
             last_leave = None;
             // The service unit's ExecStopPost and ExecStartPre switch the dish on if it was off.
-            if env.dish_on_since.is_none() {
+            if env.dish_on_since.is_none() && !board_down_at(sc, t) {
                 env.dish_on_since = Some(t);
             }
             testing_since = None;
@@ -305,8 +328,17 @@ fn simulate(name: &str, sc: &Scenario, seed: u64) -> Stats {
             }
             // How this run of the hook goes. Kinds of failure: nothing happened (reported or
             // silent), or the relay half-worked (dish state changed, reported).
-            let fails = t < sc.fail_until && rng.chance(sc.fail_pct);
-            let mut kind = if fails { rng.below(4) } else { 9 };
+            let board_down = board_down_at(sc, t);
+            let sticky =
+                matches!(&h, Hook::End(w) if w == "max-duration") && t < sc.end_stuck_until;
+            let fails = board_down || sticky || (t < sc.fail_until && rng.chance(sc.fail_pct));
+            let mut kind = if board_down || sticky {
+                0
+            } else if fails {
+                rng.below(4)
+            } else {
+                9
+            };
             // A hook that claims success without effect can only be caught through the target, so
             // that failure is silent only when the target actually changes.
             if kind == 1 && matches!(h, Hook::End(_)) && !sys_before {
@@ -402,6 +434,9 @@ fn simulate(name: &str, sc: &Scenario, seed: u64) -> Stats {
                         if sys_before {
                             env.dish_on_since = Some(t);
                         }
+                    } else if sticky {
+                        // The relays are released but ending the target failed.
+                        env.dish_on_since = Some(env.dish_on_since.unwrap_or(t));
                     } else if kind >= 2 {
                         // The target ended but the relay would not switch on.
                         env.sys = false;
@@ -849,6 +884,78 @@ fn a_flat_battery_is_never_released_by_the_backstop() {
 }
 
 #[test]
+fn reboot_with_the_relays_energized_and_the_board_down_releases_them_when_it_returns() {
+    // Night, 45 %: no emergency rule applies after the reset, so only the startup end can free
+    // the relays. The board is unreachable for a while; the one-shot ExecStartPre failed.
+    for (down, seed) in [(300, 1), (1200, 2), (2 * H, 3), (5 * H + 7, 4)] {
+        let reboot = 3 * H;
+        let sc = Scenario {
+            segs: vec![
+                Seg::day(2 * H).night().soc(15.0),
+                Seg::day(H).night().soc(45.0),
+                Seg::day(8 * H).night().soc(45.0),
+            ],
+            reboots: vec![reboot],
+            board_down_until: reboot + down,
+            ..Scenario::default()
+        };
+        let st = simulate("reboot board down", &sc, seed);
+        assert!(!st.final_sys && !st.final_cut, "down for {down}");
+        let freed = st
+            .log
+            .iter()
+            .find(|(t, h)| *t >= reboot + down && matches!(h, Hook::End(_)))
+            .map(|(t, _)| *t)
+            .expect("an end after the board came back");
+        // The retries run every hook_retry_secs, so within one retry (and a step) of its return.
+        assert!(
+            freed <= reboot + down + Config::default().hook_retry_secs + STEP,
+            "freed at {freed}, board back at {}",
+            reboot + down
+        );
+    }
+}
+
+#[test]
+fn reboot_at_night_with_45_percent_does_not_stay_dark() {
+    let sc = Scenario {
+        segs: vec![
+            Seg::day(H).night().soc(15.0),
+            Seg::day(10 * H).night().soc(45.0),
+        ],
+        reboots: vec![H + 100],
+        board_down_until: H + 100 + 10 * 60,
+        ..Scenario::default()
+    };
+    let st = simulate("reboot night", &sc, 9);
+    assert!(!st.final_sys && !st.final_cut);
+}
+
+#[test]
+fn a_backstop_end_that_fails_to_leave_the_target_is_not_undone_by_the_reconcile() {
+    let sc = Scenario {
+        segs: vec![Seg::day(H + 1800), Seg::day(30 * H).soc(60.0).discharging()],
+        end_stuck_until: 29_400,
+        ..Scenario::default()
+    };
+    let st = simulate("stuck end", &sc, 3);
+    let first = st
+        .log
+        .iter()
+        .find(|(_, h)| matches!(h, Hook::End(r) if r == "max-duration"))
+        .map(|(t, _)| *t)
+        .expect("backstop");
+    // No start (re-cut) inside the dwell that follows the backstop end.
+    assert!(
+        !st.log.iter().any(|(t, h)| matches!(h, Hook::Start(_))
+            && *t > first
+            && *t < first + Config::default().charge_dwell),
+        "{:?}",
+        st.log
+    );
+}
+
+#[test]
 fn restarts_at_every_stage_recover() {
     for r in (0..30 * H).step_by(970) {
         let sc = Scenario {
@@ -1094,9 +1201,19 @@ fn random_scenario(seed: u64) -> Scenario {
     let n = r.below(4);
     let restarts = (0..n).map(|_| r.below(at + 9 * H)).collect();
     let fail = r.chance(35);
+    let reboots: Vec<u64> = if r.chance(15) {
+        vec![r.below(at)]
+    } else {
+        Vec::new()
+    };
+    let board_down_until = reboots.first().map_or(0, |b| b + r.below(3 * H));
+    let end_stuck_until = if r.chance(10) { r.below(at) } else { 0 };
     Scenario {
         segs,
         restarts,
+        reboots,
+        board_down_until,
+        end_stuck_until,
         fail_pct: if fail { 10 + r.below(90) } else { 0 },
         fail_until: if fail { at } else { 0 },
         sysctl_fail_pct: if fail { r.below(30) } else { 0 },

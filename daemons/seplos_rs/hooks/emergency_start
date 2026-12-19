@@ -1,9 +1,16 @@
 #!/bin/sh
 # SPDX-License-Identifier: AGPL-3.0-or-later
-# seplos_rs hook: emergency_start. Silences the pager (intentional outage; the flag lasts at most 120 minutes), enters emergency mode, then powers the network (Starlink) off.
-# The network is cut only if hams-emergency-start succeeded: a failed start must never leave the dish off. Exit status: that of hams-emergency-start, else that of network_power off.
-# The opt-in --test revert timer is not used: the emergency must persist. A pager failure never stops the hook.
+# [@ANCHOR: seplos_rs_emergency_start_order]
+# seplos_rs hook: emergency_start. Enters emergency mode, powers the network (Starlink) off, and only then tells the pager (the pager needs the network, so it must never hold up the load shedding).
+# The network is cut only if hams-emergency-start succeeded: a failed start must never leave the dish off. Exit status: that of hams-emergency-start, else that of network_power off. The pager step is last, bounded by `timeout`, and its failure or hang never changes the exit status.
+# The opt-in --test revert timer is not used: the emergency must persist.
+# SEPLOS_EMERGENCY_START, SEPLOS_PAGER_DUTY and SEPLOS_PAGER_TIMEOUT override the two programs and the 30 s limit (tests).
 dir=$(dirname "$0")
-/usr/local/bin/pager-duty maintenance begin --minutes 120 --reason "seplos_rs emergency" || logger -t seplos_rs-hook -p daemon.warning "emergency_start: pager-duty maintenance begin failed"
-/usr/local/sbin/hams-emergency-start || exit $?
-exec "$dir/network_power" off
+"${SEPLOS_EMERGENCY_START:-/usr/local/sbin/hams-emergency-start}"
+rc=$?
+if [ "$rc" -eq 0 ]; then
+  "$dir/network_power" off
+  rc=$?
+fi
+timeout -k 5 "${SEPLOS_PAGER_TIMEOUT:-30}" "${SEPLOS_PAGER_DUTY:-/usr/local/bin/pager-duty}" maintenance begin --minutes 120 --reason "seplos_rs emergency" || logger -t seplos_rs-hook -p daemon.warning "emergency_start: pager-duty maintenance begin failed or timed out"
+exit "$rc"

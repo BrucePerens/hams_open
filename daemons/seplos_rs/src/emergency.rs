@@ -141,6 +141,8 @@ pub struct Controller {
     last_net: Option<u64>,
     last_test: u64,
     last_reconcile: Option<u64>,
+    /// While a failed backstop end is still being retried, the (still active) target is not adopted before this time.
+    no_adopt_until: u64,
     last_reading: Option<(u64, Reading)>,
     last_exit: Option<u64>,
     clear_since: Option<u64>,
@@ -191,11 +193,24 @@ impl Controller {
             last_net: None,
             last_test: now,
             last_reconcile: None,
+            no_adopt_until: 0,
             last_reading: None,
             last_exit: None,
             clear_since: None,
             retry: None,
         }
+    }
+
+    // [@ANCHOR: seplos_rs_controller_at_start]
+    /// A controller for a daemon that has just (re)started at `now`: normal mode with an
+    /// `emergency_end` ("startup") hook pending, so the network is restored by retrying every
+    /// `hook_retry_secs` until it works, whatever the one-shot `ExecStartPre` managed (the relay
+    /// board may not have been reachable yet after a Pi reset). An emergency target that is
+    /// really active is adopted at the first tick, which drops the pending end.
+    pub fn at_start(cfg: Config, now: u64) -> Self {
+        let mut c = Self::new(cfg, now);
+        c.retry = Some((Hook::End("startup".into()), now));
+        c
     }
 
     /// Where the controller is.
@@ -312,7 +327,9 @@ impl Controller {
         {
             self.last_reconcile = Some(now);
             match (self.mode, w.system_in_emergency()) {
-                (Mode::Normal, Some(true)) => {
+                (Mode::Normal, Some(true))
+                    if now >= self.no_adopt_until || (self.retry.is_none() && out.is_empty()) =>
+                {
                     // The system is in an emergency the controller does not know of: adopt it, and
                     // the rules below end it at once when nothing holds.
                     self.mode = Mode::Emergency;
@@ -396,6 +413,9 @@ impl Controller {
                     self.battery = false;
                     self.starlink = false;
                     self.left_emergency(now);
+                    // If the end hook fails and leaves the target active, the hourly reconcile
+                    // (while that hook is still being retried) must not adopt it and cut the network again inside the dwell.
+                    self.no_adopt_until = now + self.cfg.charge_dwell;
                     out.push(Hook::End("max-duration".into()));
                 } else if self.starlink
                     && !self.battery
@@ -1156,5 +1176,79 @@ mod tests {
         assert_eq!(c.failing_hook(), Some(&start[0]));
         c.hook_result(&again[0], true, 120);
         assert_eq!(c.failing_hook(), None);
+    }
+
+    // Tests [@ANCHOR: seplos_rs_controller_at_start]
+    #[test]
+    fn a_started_controller_retries_the_end_until_it_works() {
+        let mut c = Controller::at_start(Config::default(), 0);
+        let mut w = W {
+            net: true,
+            sys: false,
+            unknown: false,
+        };
+        let r = Some(rd(45.0, false, false));
+        assert_eq!(c.tick(0, r, &mut w), vec![]);
+        let again = c.tick(60, r, &mut w);
+        assert_eq!(again, vec![Hook::End("startup".into())]);
+        // The board is still unreachable: it comes again a minute later, and again.
+        c.hook_result(&again[0], false, 60);
+        assert_eq!(c.tick(100, r, &mut w), vec![]);
+        let again = c.tick(120, r, &mut w);
+        assert_eq!(again, vec![Hook::End("startup".into())]);
+        c.hook_result(&again[0], true, 120);
+        assert_eq!(c.tick(300, r, &mut w), vec![], "success clears it");
+    }
+
+    // Tests [@ANCHOR: seplos_rs_controller_at_start]
+    #[test]
+    fn a_started_controller_never_ends_an_emergency_it_adopts() {
+        let mut c = Controller::at_start(Config::default(), 0);
+        let mut w = W {
+            net: true,
+            sys: true,
+            unknown: false,
+        };
+        // Night, 25 %: the target is active and the battery reason holds.
+        let h = c.tick(0, Some(rd(25.0, false, false)), &mut w);
+        assert_eq!(h, vec![Hook::Start("battery".into())]);
+        c.hook_result(&h[0], true, 0);
+        assert_eq!(c.tick(60, Some(rd(25.0, false, false)), &mut w), vec![]);
+        assert_eq!(c.mode(), Mode::Emergency);
+    }
+
+    // Tests [@ANCHOR: seplos_rs_max_emergency]
+    #[test]
+    fn a_backstop_end_whose_hook_failed_is_not_undone_by_the_reconcile() {
+        let cfg = Config {
+            max_emergency_secs: 1000,
+            reconcile_interval: 1200,
+            ..Config::default()
+        };
+        let mut c = Controller::new(cfg, 0);
+        let mut w = W {
+            net: true,
+            sys: false,
+            unknown: false,
+        };
+        let r = Some(rd(60.0, true, false));
+        let h = c.tick(0, r, &mut w);
+        c.hook_result(&h[0], true, 0);
+        w.sys = true;
+        let mut t = 10;
+        let mut hooks = Vec::new();
+        while t < 3000 {
+            for x in c.tick(t, r, &mut w) {
+                // The end hook keeps failing and leaves the target active.
+                c.hook_result(&x, false, t);
+                hooks.push((t, x));
+            }
+            t += 10;
+        }
+        assert!(
+            hooks.iter().all(|(_, h)| matches!(h, Hook::End(_))),
+            "no Start inside the dwell: {hooks:?}"
+        );
+        assert_eq!(c.mode(), Mode::Normal);
     }
 }

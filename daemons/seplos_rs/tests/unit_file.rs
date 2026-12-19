@@ -44,6 +44,17 @@ fn a_start_that_keeps_failing_is_retried_forever() -> Res {
     Ok(())
 }
 
+// Tests [@ANCHOR: seplos_rs_unit_release_on_stop]
+#[test]
+fn the_unit_waits_for_the_network_so_the_startup_release_can_reach_the_board() -> Res {
+    let u = unit()?;
+    assert_eq!(value(&u, "Wants").as_deref(), Some("network-online.target"));
+    assert!(u
+        .lines()
+        .any(|l| l == "After=network.target network-online.target"));
+    Ok(())
+}
+
 // Tests [@ANCHOR: seplos_rs_unit_watchdog]
 #[test]
 fn a_hung_daemon_is_killed_by_the_watchdog() -> Res {

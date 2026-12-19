@@ -376,7 +376,7 @@ fn main() {
             args.loads_conf
         );
     }
-    let mut controller = Controller::new(cfg, 0);
+    let mut controller = Controller::at_start(cfg, 0);
     let targets: Vec<String> = if args.net_target.is_empty() {
         ["hams.com:443", "1.1.1.1:443", "8.8.8.8:443", "9.9.9.9:443"]
             .map(String::from)

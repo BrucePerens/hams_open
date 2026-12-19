@@ -1,6 +1,8 @@
 [Unit]
 Description=SEPLOS BMS emergency-state monitor
-After=network.target
+After=network.target network-online.target
+# The relay board is on the LAN: let it come up before the first release attempt (the daemon also retries the release every minute until it works).
+Wants=network-online.target
 # The emergency isolates hams-emergency.target; this monitor must survive it to end the emergency.
 IgnoreOnIsolate=yes
 # Never give up restarting: the default limit (5 starts in 10 s) would leave a failed unit.
