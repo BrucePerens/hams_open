@@ -132,6 +132,7 @@ pub struct History {
     last_unix: Option<u64>,
     utc_offset_secs: i64,
     status: Option<Status>,
+    hook_fault: Option<String>,
 }
 
 impl History {
@@ -151,6 +152,17 @@ impl History {
     /// Record the latest reading for display, trusted or not.
     pub fn set_status(&mut self, s: Status) {
         self.status = Some(s);
+    }
+
+    // [@ANCHOR: seplos_rs_history_hook_fault]
+    /// The hook that keeps failing (for the page), or `None` when none does.
+    pub fn hook_fault(&self) -> Option<&str> {
+        self.hook_fault.as_deref()
+    }
+
+    /// Set or clear the failing-hook text shown on the page.
+    pub fn set_hook_fault(&mut self, fault: Option<String>) {
+        self.hook_fault = fault;
     }
 
     /// Daily summaries, oldest first.

@@ -69,6 +69,14 @@ struct Scenario {
     segs: Vec<Seg>,
     /// Controller restarts (virtual seconds).
     restarts: Vec<u64>,
+    /// Pi resets: like a restart, but the emergency target is gone too.
+    reboots: Vec<u64>,
+    /// The relay board is unreachable until then: hooks fail and the unit's one-shot
+    /// `ExecStopPost`/`ExecStartPre` cannot release the relays.
+    board_down_until: u64,
+    /// `emergency_end` with reason `max-duration` frees the relays but fails and leaves the
+    /// emergency target active until then.
+    end_stuck_until: u64,
     /// Percent of hook runs that fail until `fail_until`.
     fail_pct: u64,
     fail_until: u64,
@@ -76,6 +84,8 @@ struct Scenario {
     sysctl_fail_pct: u64,
     /// The network relay is configured (the Starlink reason exists).
     starlink: bool,
+    /// Times at which somebody flips the emergency target behind the controller's back.
+    sys_toggles: Vec<u64>,
 }
 
 impl Default for Scenario {
@@ -83,10 +93,14 @@ impl Default for Scenario {
         Self {
             segs: Vec::new(),
             restarts: Vec::new(),
+            reboots: Vec::new(),
+            board_down_until: 0,
+            end_stuck_until: 0,
             fail_pct: 0,
             fail_until: 0,
             sysctl_fail_pct: 0,
             starlink: true,
+            sys_toggles: Vec::new(),
         }
     }
 }
@@ -112,12 +126,17 @@ struct Stats {
     starts: u64,
     ends: u64,
     windows: u64,
+    backstops: u64,
     battery_entries: u64,
     starlink_entries: u64,
     degraded_entries: u64,
     retries: u64,
     log: Vec<(u64, Hook)>,
     final_sys: bool,
+    /// The relays were energized (network cut) at the end.
+    final_cut: bool,
+    /// The longest stretch the relays stayed energized.
+    longest_cut: u64,
 }
 
 /// The fake world: hooks flip `sys` (unless they fail); the dish works `WARMUP` after power on.
@@ -146,6 +165,11 @@ fn spec_enter(r: &Seg) -> bool {
 
 fn spec_clear(r: &Seg) -> bool {
     r.soc >= 40.0 && (!r.trusted || r.soc >= 90.0 || r.charging)
+}
+
+/// The relay board is unreachable from the first reboot until `board_down_until`.
+fn board_down_at(sc: &Scenario, t: u64) -> bool {
+    sc.reboots.iter().min().is_some_and(|r| t >= *r) && t < sc.board_down_until
 }
 
 fn seg_at(sc: &Scenario, t: u64) -> Option<Seg> {
@@ -180,6 +204,10 @@ fn total(sc: &Scenario) -> u64 {
 /// 7. With no BMS answer for over an hour the battery reason is dropped.
 /// 8. Daylight-not-charging alone never starts an emergency within an hour of one ending (no flap).
 /// 9. A test window opens only in a Starlink-only emergency.
+/// 10. The relays are never energized for more than `max_emergency_secs + hook_retry_secs` (a few
+///     steps of slack) while the battery is at 50 % or more and charging, and, the stronger form,
+///     while it is at 50 % or more at all (any stuck state): failed hooks excepted, since a dead
+///     relay board cannot be released by software.
 fn simulate(name: &str, sc: &Scenario, seed: u64) -> Stats {
     let cfg = Config {
         starlink_enabled: sc.starlink,
@@ -194,7 +222,8 @@ fn simulate(name: &str, sc: &Scenario, seed: u64) -> Stats {
         sysctl_down: false,
     };
     let mut rng = Rng(seed.wrapping_mul(0x9E37_79B9_7F4A_7C15) | 1);
-    let mut restarts = sc.restarts.clone();
+    let mut restarts: Vec<(u64, bool)> = sc.restarts.iter().map(|r| (*r, false)).collect();
+    restarts.extend(sc.reboots.iter().map(|r| (*r, true)));
     restarts.sort_unstable();
     let mut ri = 0;
     let mut base = 0;
@@ -210,7 +239,15 @@ fn simulate(name: &str, sc: &Scenario, seed: u64) -> Stats {
     let mut last_leave: Option<u64> = None;
     let mut blind_since: Option<u64> = None;
     let mut last_fail = 0;
+    // A hook that reported success without effect: the controller cannot know until the reconcile.
+    let mut last_lie = 0;
     let mut last_seg: Option<Seg> = None;
+    let mut cut_since: Option<u64> = None;
+    let mut healthy_cut_since: Option<u64> = None;
+    let mut charging_cut_since: Option<u64> = None;
+    let mut toggles = sc.sys_toggles.clone();
+    toggles.sort_unstable();
+    let mut ti = 0;
     let end = total(sc);
     let mut t = 0;
     while t < end {
@@ -221,17 +258,40 @@ fn simulate(name: &str, sc: &Scenario, seed: u64) -> Stats {
         if env.sysctl_down {
             last_fail = t;
         }
-        if ri < restarts.len() && t >= restarts[ri] {
+        if ri < restarts.len() && t >= restarts[ri].0 {
+            let reboot = restarts[ri].1;
             ri += 1;
             base = t;
-            c = Controller::new(cfg, 0);
+            // The daemon starts with `emergency_end` pending; a reboot also loses the target.
+            c = Controller::at_start(cfg, 0);
+            if reboot {
+                env.sys = false;
+                last_fail = t;
+            }
             quiet_since = t;
             last_leave = None;
-            // The service unit's ExecStartPre switches the dish on if it was off.
-            if env.dish_on_since.is_none() {
+            // The service unit's ExecStopPost and ExecStartPre switch the dish on if it was off.
+            if env.dish_on_since.is_none() && !board_down_at(sc, t) {
                 env.dish_on_since = Some(t);
             }
             testing_since = None;
+            // The relays were released for the restart, so the backstop clocks start over.
+            cut_since = None;
+            healthy_cut_since = None;
+            charging_cut_since = None;
+        }
+        if ti < toggles.len() && t >= toggles[ti] {
+            // Someone runs systemctl behind the controller's back; the hourly reconcile must cope.
+            ti += 1;
+            // (Not when a hook that claimed success silently left the relays energized while the
+            // controller is normal: flipping the target then hides the
+            // only sign of it. A hook that lies about success is outside the fault model;
+            // `network_power` exits non-zero when a channel fails.)
+            if !(env.dish_on_since.is_none() && c.mode() == Mode::Normal) {
+                env.sys = !env.sys;
+            }
+            last_fail = t;
+            good_since = None;
         }
         if !s.internet {
             if down_since.is_none() {
@@ -268,8 +328,17 @@ fn simulate(name: &str, sc: &Scenario, seed: u64) -> Stats {
             }
             // How this run of the hook goes. Kinds of failure: nothing happened (reported or
             // silent), or the relay half-worked (dish state changed, reported).
-            let fails = t < sc.fail_until && rng.chance(sc.fail_pct);
-            let mut kind = if fails { rng.below(4) } else { 9 };
+            let board_down = board_down_at(sc, t);
+            let sticky =
+                matches!(&h, Hook::End(w) if w == "max-duration") && t < sc.end_stuck_until;
+            let fails = board_down || sticky || (t < sc.fail_until && rng.chance(sc.fail_pct));
+            let mut kind = if board_down || sticky {
+                0
+            } else if fails {
+                rng.below(4)
+            } else {
+                9
+            };
             // A hook that claims success without effect can only be caught through the target, so
             // that failure is silent only when the target actually changes.
             if kind == 1 && matches!(h, Hook::End(_)) && !sys_before {
@@ -280,6 +349,9 @@ fn simulate(name: &str, sc: &Scenario, seed: u64) -> Stats {
             }
             if fails {
                 last_fail = t;
+            }
+            if fails && kind == 1 {
+                last_lie = t;
             }
             let reported_ok = !fails || kind == 1;
             match &h {
@@ -346,6 +418,9 @@ fn simulate(name: &str, sc: &Scenario, seed: u64) -> Stats {
                 }
                 Hook::End(why) => {
                     st.ends += 1;
+                    if why == "max-duration" {
+                        st.backstops += 1;
+                    }
                     if why == "test" {
                         st.windows += 1;
                         assert!(
@@ -359,11 +434,14 @@ fn simulate(name: &str, sc: &Scenario, seed: u64) -> Stats {
                         if sys_before {
                             env.dish_on_since = Some(t);
                         }
+                    } else if sticky {
+                        // The relays are released but ending the target failed.
+                        env.dish_on_since = Some(env.dish_on_since.unwrap_or(t));
                     } else if kind >= 2 {
                         // The target ended but the relay would not switch on.
                         env.sys = false;
                     }
-                    if why == "recovered" {
+                    if why == "recovered" || why == "max-duration" {
                         quiet_since = t;
                     }
                 }
@@ -418,6 +496,39 @@ fn simulate(name: &str, sc: &Scenario, seed: u64) -> Stats {
         } else if env.dish_on_since.is_some() {
             dish_bad_since = None;
         }
+        // 10. no relay stays energized past the backstop while the battery is healthy
+        if env.dish_on_since.is_none() {
+            let since = *cut_since.get_or_insert(t);
+            st.longest_cut = st.longest_cut.max(t - since);
+        } else {
+            cut_since = None;
+        }
+        let limit = cfg.max_emergency_secs + cfg.hook_retry_secs + 2 * STEP;
+        for (on, since, what) in [
+            (
+                s.serial && s.soc >= 50.0,
+                &mut healthy_cut_since,
+                "at 50 % or more",
+            ),
+            (
+                s.serial && s.soc >= 50.0 && s.charging,
+                &mut charging_cut_since,
+                "charging at 50 % or more",
+            ),
+        ] {
+            if on && env.dish_on_since.is_none() {
+                let from = (*since.get_or_insert(t))
+                    .max(last_fail)
+                    .max(last_lie + cfg.reconcile_interval);
+                assert!(
+                    t.saturating_sub(from) <= limit,
+                    "{name}: relays energized since {from}, now {t}, {what} ({:?})",
+                    c.mode()
+                );
+            } else {
+                *since = None;
+            }
+        }
         // 7. blind
         if let Some(b) = blind_since {
             if t - b > cfg.blind_secs + 2 * STEP {
@@ -451,6 +562,7 @@ fn simulate(name: &str, sc: &Scenario, seed: u64) -> Stats {
         t += STEP;
     }
     st.final_sys = env.sys;
+    st.final_cut = env.dish_on_since.is_none();
     st
 }
 
@@ -543,8 +655,8 @@ fn degraded_clock_uses_charge_only_and_exits_clock_free() {
         "degraded",
         vec![
             Seg::day(3 * H).clock(false).soc(80.0).night(),
-            Seg::day(3 * H).clock(false).soc(25.0).night(),
-            Seg::day(3 * H).clock(false).soc(35.0).night(),
+            Seg::day(2 * H).clock(false).soc(25.0).night(),
+            Seg::day(2 * H).clock(false).soc(35.0).night(),
             Seg::day(3 * H).clock(false).soc(60.0),
         ],
     );
@@ -579,6 +691,267 @@ fn unreadable_bms_prefers_starlink_on() {
             Seg::day(10 * H).serial(false),
             Seg::day(H).serial(false),
         ],
+    );
+}
+
+#[test]
+fn crash_in_an_emergency_adopts_it_and_the_relays_end_released() {
+    // The controller is rebuilt cold (the unit's ExecStopPost released the relays) while the
+    // target is still active: the first tick adopts it and cuts again, and a later end releases.
+    for r in (H..4 * H).step_by(1370) {
+        let sc = Scenario {
+            segs: vec![Seg::day(4 * H).night().soc(15.0), Seg::day(12 * H)],
+            restarts: vec![r],
+            ..Scenario::default()
+        };
+        let st = simulate("crash adopt", &sc, r);
+        assert_eq!(
+            count(&st, |h| matches!(h, Hook::Start(_))),
+            2,
+            "restart at {r}"
+        );
+        assert_eq!(
+            count(&st, |h| matches!(h, Hook::End(_))),
+            1,
+            "restart at {r}"
+        );
+        assert!(!st.final_sys && !st.final_cut);
+    }
+}
+
+#[test]
+fn crash_after_the_battery_recovered_ends_the_adopted_emergency_at_once() {
+    let sc = Scenario {
+        segs: vec![
+            Seg::day(H).night().soc(15.0),
+            Seg::day(30 * 60).soc(70.0),
+            Seg::day(6 * H).soc(70.0),
+        ],
+        restarts: vec![H + 400],
+        ..Scenario::default()
+    };
+    let st = simulate("crash adopt end", &sc, 5);
+    assert_eq!(count(&st, |h| matches!(h, Hook::Start(_))), 1);
+    assert!(count(&st, |h| matches!(h, Hook::End(_))) >= 1);
+    assert!(!st.final_sys && !st.final_cut);
+}
+
+#[test]
+fn relay_board_unreachable_for_hours_is_retried_and_released_when_it_returns() {
+    let sc = Scenario {
+        segs: vec![
+            Seg::day(3 * H).night().soc(15.0),
+            Seg::day(6 * H).soc(70.0),
+            Seg::day(6 * H),
+        ],
+        fail_pct: 100,
+        fail_until: 8 * H,
+        ..Scenario::default()
+    };
+    let st = simulate("board down", &sc, 4);
+    // One run a minute for hours, never a pause longer than the retry interval.
+    assert!(st.retries >= 200, "retries {}", st.retries);
+    assert!(!st.final_sys && !st.final_cut);
+}
+
+#[test]
+fn bms_read_failures_for_hours_in_an_emergency_end_it_after_the_blind_period() {
+    let sc = Scenario {
+        segs: vec![
+            Seg::day(H).night().soc(15.0),
+            Seg::day(5 * H).serial(false),
+            Seg::day(2 * H).night().soc(15.0),
+            Seg::day(10 * H),
+        ],
+        ..Scenario::default()
+    };
+    let st = simulate("bms blind", &sc, 6);
+    let first_end = st
+        .log
+        .iter()
+        .find(|(_, h)| matches!(h, Hook::End(_)))
+        .map(|(t, _)| *t)
+        .expect("an end while blind");
+    // Last reading at the end of hour one; one blind hour later the battery reason is dropped.
+    assert!(
+        (2 * H - STEP..2 * H + 60).contains(&first_end),
+        "ended at {first_end}"
+    );
+    assert_eq!(count(&st, |h| matches!(h, Hook::Start(_))), 2);
+    assert!(!st.final_sys && !st.final_cut);
+}
+
+#[test]
+fn clock_trust_flapping_during_emergencies_never_strands_the_network() {
+    for seed in 1..40_u64 {
+        let mut r = Rng(seed.wrapping_mul(0x2545_F491_4F6C_DD1D) | 1);
+        let mut segs = Vec::new();
+        for i in 0..80 {
+            let seg = Seg::day(300 + r.below(1800))
+                .soc([20.0, 45.0, 60.0, 93.0][r.below(4) as usize])
+                .clock(r.chance(50));
+            segs.push(if i % 3 == 0 { seg.night() } else { seg });
+        }
+        segs.push(Seg::day(9 * H));
+        let st = simulate(
+            "clock jumps",
+            &Scenario {
+                segs,
+                ..Scenario::default()
+            },
+            seed,
+        );
+        assert!(!st.final_sys && !st.final_cut, "seed {seed}");
+    }
+}
+
+#[test]
+fn the_target_flipped_behind_the_controllers_back_is_reconciled() {
+    for seed in 1..40_u64 {
+        let mut r = Rng(seed.wrapping_mul(0x9E37_79B9_7F4A_7C15) | 1);
+        let sc = Scenario {
+            segs: vec![
+                Seg::day(2 * H),
+                Seg::day(4 * H).night().soc(15.0),
+                Seg::day(14 * H),
+            ],
+            sys_toggles: (0..3).map(|_| r.below(8 * H)).collect(),
+            ..Scenario::default()
+        };
+        let st = simulate("target flipped", &sc, seed);
+        assert!(!st.final_sys && !st.final_cut, "seed {seed}");
+    }
+}
+
+#[test]
+fn a_stuck_battery_emergency_is_cycled_by_the_backstop() {
+    // 60 % in daylight with no charge current ever (a covered panel, a dead current sensor): the
+    // exit rule can never hold. Six hours cut, an hour restored, and again only while it persists.
+    let st = run_named(
+        "stuck battery",
+        vec![
+            Seg::day(H),
+            Seg::day(21 * H).soc(60.0).discharging(),
+            Seg::day(9 * H),
+        ],
+    );
+    let ends = count(&st, |h| matches!(h, Hook::End(r) if r == "max-duration"));
+    assert!(ends >= 3, "backstop ends {ends}");
+    assert!(
+        st.longest_cut <= 6 * H + 60 + 2 * STEP,
+        "cut for {}",
+        st.longest_cut
+    );
+    assert!(!st.final_sys && !st.final_cut);
+}
+
+#[test]
+fn a_stuck_starlink_emergency_at_night_is_cycled_by_the_backstop() {
+    let st = run_named(
+        "stuck starlink",
+        vec![
+            Seg::day(H),
+            Seg::day(20 * H).night().soc(60.0).net(false),
+            Seg::day(9 * H),
+        ],
+    );
+    let ends = count(&st, |h| matches!(h, Hook::End(r) if r == "max-duration"));
+    assert!(ends >= 2, "backstop ends {ends}");
+    assert!(
+        st.longest_cut <= 6 * H + 60 + 2 * STEP,
+        "cut for {}",
+        st.longest_cut
+    );
+    assert!(!st.final_sys && !st.final_cut);
+}
+
+#[test]
+fn a_flat_battery_is_never_released_by_the_backstop() {
+    let st = run_named(
+        "flat",
+        vec![
+            Seg::day(H),
+            Seg::day(20 * H).night().soc(25.0),
+            Seg::day(9 * H),
+        ],
+    );
+    // Only the calm era at the end (70 %) may use it, never the flat stretch before.
+    assert!(st
+        .log
+        .iter()
+        .all(|(t, h)| !matches!(h, Hook::End(r) if r == "max-duration") || *t >= 21 * H));
+    assert!(st.longest_cut >= 20 * H - STEP);
+}
+
+#[test]
+fn reboot_with_the_relays_energized_and_the_board_down_releases_them_when_it_returns() {
+    // Night, 45 %: no emergency rule applies after the reset, so only the startup end can free
+    // the relays. The board is unreachable for a while; the one-shot ExecStartPre failed.
+    for (down, seed) in [(300, 1), (1200, 2), (2 * H, 3), (5 * H + 7, 4)] {
+        let reboot = 3 * H;
+        let sc = Scenario {
+            segs: vec![
+                Seg::day(2 * H).night().soc(15.0),
+                Seg::day(H).night().soc(45.0),
+                Seg::day(8 * H).night().soc(45.0),
+            ],
+            reboots: vec![reboot],
+            board_down_until: reboot + down,
+            ..Scenario::default()
+        };
+        let st = simulate("reboot board down", &sc, seed);
+        assert!(!st.final_sys && !st.final_cut, "down for {down}");
+        let freed = st
+            .log
+            .iter()
+            .find(|(t, h)| *t >= reboot + down && matches!(h, Hook::End(_)))
+            .map(|(t, _)| *t)
+            .expect("an end after the board came back");
+        // The retries run every hook_retry_secs, so within one retry (and a step) of its return.
+        assert!(
+            freed <= reboot + down + Config::default().hook_retry_secs + STEP,
+            "freed at {freed}, board back at {}",
+            reboot + down
+        );
+    }
+}
+
+#[test]
+fn reboot_at_night_with_45_percent_does_not_stay_dark() {
+    let sc = Scenario {
+        segs: vec![
+            Seg::day(H).night().soc(15.0),
+            Seg::day(10 * H).night().soc(45.0),
+        ],
+        reboots: vec![H + 100],
+        board_down_until: H + 100 + 10 * 60,
+        ..Scenario::default()
+    };
+    let st = simulate("reboot night", &sc, 9);
+    assert!(!st.final_sys && !st.final_cut);
+}
+
+#[test]
+fn a_backstop_end_that_fails_to_leave_the_target_is_not_undone_by_the_reconcile() {
+    let sc = Scenario {
+        segs: vec![Seg::day(H + 1800), Seg::day(30 * H).soc(60.0).discharging()],
+        end_stuck_until: 29_400,
+        ..Scenario::default()
+    };
+    let st = simulate("stuck end", &sc, 3);
+    let first = st
+        .log
+        .iter()
+        .find(|(_, h)| matches!(h, Hook::End(r) if r == "max-duration"))
+        .map(|(t, _)| *t)
+        .expect("backstop");
+    // No start (re-cut) inside the dwell that follows the backstop end.
+    assert!(
+        !st.log.iter().any(|(t, h)| matches!(h, Hook::Start(_))
+            && *t > first
+            && *t < first + Config::default().charge_dwell),
+        "{:?}",
+        st.log
     );
 }
 
@@ -798,6 +1171,12 @@ fn random_scenario(seed: u64) -> Scenario {
     while at < chaos {
         let dur = 600 + r.below(6 * H);
         let sun = r.chance(50);
+        // One segment in eight is a stuck sensor or a covered panel: 60 %, sun, no charge current.
+        if r.chance(12) {
+            segs.push(Seg::day(dur).soc(60.0).discharging());
+            at += dur;
+            continue;
+        }
         segs.push(Seg {
             dur,
             soc: [
@@ -822,13 +1201,28 @@ fn random_scenario(seed: u64) -> Scenario {
     let n = r.below(4);
     let restarts = (0..n).map(|_| r.below(at + 9 * H)).collect();
     let fail = r.chance(35);
+    let reboots: Vec<u64> = if r.chance(15) {
+        vec![r.below(at)]
+    } else {
+        Vec::new()
+    };
+    let board_down_until = reboots.first().map_or(0, |b| b + r.below(3 * H));
+    let end_stuck_until = if r.chance(10) { r.below(at) } else { 0 };
     Scenario {
         segs,
         restarts,
+        reboots,
+        board_down_until,
+        end_stuck_until,
         fail_pct: if fail { 10 + r.below(90) } else { 0 },
         fail_until: if fail { at } else { 0 },
         sysctl_fail_pct: if fail { r.below(30) } else { 0 },
         starlink: r.chance(80),
+        sys_toggles: if r.chance(20) {
+            (0..1 + r.below(3)).map(|_| r.below(at)).collect()
+        } else {
+            Vec::new()
+        },
     }
 }
 
@@ -847,15 +1241,21 @@ fn soak_random_scenarios_hold_every_invariant() {
         let st = simulate(&format!("seed {seed}"), &sc, seed);
         // The calm era must end any emergency.
         assert!(!st.final_sys, "seed {seed}: ended in an emergency");
+        assert!(
+            !st.final_cut,
+            "seed {seed}: ended with the relays energized"
+        );
         all.starts += st.starts;
         all.ends += st.ends;
         all.windows += st.windows;
+        all.backstops += st.backstops;
         all.battery_entries += st.battery_entries;
         all.starlink_entries += st.starlink_entries;
         all.degraded_entries += st.degraded_entries;
         all.retries += st.retries;
     }
     eprintln!("soak coverage: {all:?}");
+    assert!(all.backstops >= 50, "backstops {}", all.backstops);
     assert!(all.windows >= 200, "windows {}", all.windows);
     assert!(
         all.battery_entries >= 500,

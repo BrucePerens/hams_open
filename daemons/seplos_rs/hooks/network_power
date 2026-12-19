@@ -5,7 +5,7 @@
 # `on` means the network is powered, `off` means it is cut; the relay command for each is set by NETWORK_CUT_STATE in loads.conf (default on: the relay is ON to cut the network,
 # OFF to restore it, so an unpowered relay board leaves the network up). Exits non-zero when a channel could not be switched.
 # Channels come from /etc/seplos_rs/loads.conf (NETWORK_CHANNELS). No-op with a journal warning if not configured yet.
-# SEPLOS_LOADS_CONF and SEPLOS_WAVESHARE_RELAY override the two paths (tests).
+# SEPLOS_LOADS_CONF and SEPLOS_WAVESHARE_RELAY override the two paths, SEPLOS_RELAY_RETRY_SLEEP the 2 s between tries (tests).
 conf="${SEPLOS_LOADS_CONF:-/etc/seplos_rs/loads.conf}"
 relay="${SEPLOS_WAVESHARE_RELAY:-/usr/local/bin/waveshare-relay}"
 state="${1:-}"
@@ -25,7 +25,7 @@ for ch in $NETWORK_CHANNELS; do
   ok=0
   for try in 1 2 3; do
     if "$relay" "$cmd" "$ch"; then ok=1; break; fi
-    sleep 2
+    sleep "${SEPLOS_RELAY_RETRY_SLEEP:-2}"
   done
   [ "$ok" = 1 ] || { logger -t seplos_rs-hook -p daemon.warning "network_power $state: waveshare-relay $cmd $ch failed 3 times (board absent or unreachable)"; rc=1; }
 done

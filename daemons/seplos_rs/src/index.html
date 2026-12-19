@@ -19,6 +19,7 @@ p.note { color:var(--mute); font-size:.9rem; }
 <body>
 <h1>Battery performance</h1>
 <div id="status">Loading…</div>
+<div id="fault" class="bad"></div>
 <nav>
 <button data-view="daily" aria-pressed="true">Daily</button>
 <button data-view="monthly" aria-pressed="false">Monthly</button>
@@ -104,9 +105,12 @@ async function status() {
       (s.emergency ? '<span class="bad">EMERGENCY</span>' : 'normal') + (s.clock_trusted ? '' : ' · <span class="bad">clock not trusted</span>') + ` · updated ${age} s ago`;
   } catch (e) { $('#status').textContent = 'Monitor not responding.'; }
 }
+async function fault() {
+  try { $('#fault').textContent = (await get('/api/fault')) || ''; } catch (e) { /* the status line says the monitor is not responding */ }
+}
 document.querySelectorAll('nav button').forEach(b => b.onclick = () => show(b.dataset.view));
 addEventListener('resize', () => show(current));
-status(); show('daily'); setInterval(status, 15000); setInterval(() => show(current), 300000);
+status(); fault(); show('daily'); setInterval(status, 15000); setInterval(fault, 15000); setInterval(() => show(current), 300000);
 </script>
 </body>
 </html>
