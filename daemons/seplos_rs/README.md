@@ -20,7 +20,7 @@ An emergency has two reasons and ends only when neither holds (details in `HANDO
 Each command runs once per transition, not on every poll. Every `--reconcile-interval` (1 h, and at start) the daemon checks `--emergency-target` (`hams-emergency.target`) with systemd: a system left in the emergency (a restart, a failed `emergency_end`) is adopted and ended once no reason holds; an emergency the system is not in (a failed start) is dropped and `emergency_end` runs so the dish is never left off. With no BMS reading for an hour the battery reason is dropped (prefer Starlink on). A hook that fails (non-zero exit, or still running after `--hook-timeout`, 120 s) is run again after a minute. `cargo test --release --test sim` runs the time-compressed simulator (see `HANDOVER.md`).
 
 "Sun up" means the *useful* sun, computed from `--latitude`/`--longitude` and the system clock: solar
-elevation above 10 degrees (`USEFUL_SUN_ELEVATION_DEG`; below it the panels cannot be expected to out-produce
+elevation above 15 degrees (`USEFUL_SUN_ELEVATION_DEG`; below it the panels cannot be expected to out-produce
 the site load), not geometric sunrise (-0.833 degrees). On 2026-12-19 Macdoel went dark at sunrise with the
 battery at 69% because the old rule fired at geometric sunrise, hours before the panels charged. Leaving an
 emergency needs only a trusted clock, charging and 40% charge: charging itself proves the sun. "Charging" means pack current above `--charge-threshold` (default 0.5 A).

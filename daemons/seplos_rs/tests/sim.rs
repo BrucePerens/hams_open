@@ -675,28 +675,43 @@ fn dawn(name: &str, charge_start: u64) -> Stats {
         let sun = is_useful(day + t as f64, lat, lon);
         let s = Seg {
             sun,
-            ..Seg::day(600).soc(69.0)
+            ..Seg::day(60).soc(69.0)
         };
         segs.push(if t < charge_start { s.discharging() } else { s });
-        t += 600;
+        t += 60;
     }
     run_named(name, segs)
 }
 
 #[test]
 fn dawn_2026_12_19_at_macdoel_is_not_an_emergency() {
-    // The panels start charging at 08:30 local (16:30 UTC), before the sun reaches 10 degrees
-    // (~16:45 UTC): sunrise itself (the incident) and the hour after raise no emergency.
-    let st = dawn("dawn", 16 * H + 30 * 60);
+    // Charging starts at 09:20 local (17:20 UTC), before the sun reaches 15 degrees (17:25 UTC):
+    // sunrise itself (the incident) and the two hours after raise no emergency.
+    let st = dawn("dawn", 17 * H + 20 * 60);
     assert_eq!(st.starts, 0, "{:?}", st.log);
 }
 
 #[test]
-fn dawn_with_charging_later_than_the_useful_sun_does_enter() {
-    // Documents the rule's limit: charging that starts at 09:30 local (17:30 UTC) is 45 minutes
-    // after the sun passes 10 degrees (~16:45 UTC), so the daylight criterion does fire.
-    let st = dawn("dawnlate", 17 * H + 30 * 60);
+fn dawn_with_charging_at_0930_local_has_a_five_minute_gap() {
+    // 15 degrees is passed at 17:25:12 UTC; charging from 17:30 leaves five minutes of useful sun
+    // without charge, and entry is immediate: one (short) emergency. Documents the rule's limit.
+    let st = dawn("dawn0930", 17 * H + 30 * 60);
     assert_eq!(st.starts, 1, "{:?}", st.log);
+}
+
+#[test]
+fn daylight_without_any_charging_enters_once_the_sun_passes_15_degrees() {
+    let st = dawn("nocharge", 24 * H);
+    let first = st
+        .log
+        .iter()
+        .find(|(_, h)| matches!(h, Hook::Start(_)))
+        .map(|(t, _)| *t);
+    let t = first.expect("an emergency");
+    assert!(
+        (17 * H + 25 * 60..17 * H + 27 * 60).contains(&t),
+        "entered at {t}"
+    );
 }
 
 #[test]

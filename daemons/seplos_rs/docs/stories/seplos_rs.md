@@ -7,7 +7,7 @@ SEPLOS BMS emergency-state monitor (rules in `HANDOVER.md` and `README.md`).
 - [@ANCHOR: seplos_rs_link_down] `link.rs` `Link::down`: The internet counts as down once no check has succeeded for 15 minutes (configurable).
 - [@ANCHOR: seplos_rs_link_reset] `link.rs` `Link::reset`: The countdown restarts when the network is powered back on at the end of an emergency.
 - [@ANCHOR: seplos_rs_system_in_emergency] `main.rs` `system_in_emergency`: `systemctl is-active` exit 0 means the emergency target is active, 3 inactive, anything else cannot be told.
-- [@ANCHOR: seplos_rs_battery_enter] `emergency.rs` `battery_enter`: The battery reason begins below 30% charge on any clock, or with a trusted clock in useful sun (above 10 degrees) while not charging and not full, the daylight criterion only when allowed after the post-emergency dwell.
+- [@ANCHOR: seplos_rs_battery_enter] `emergency.rs` `battery_enter`: The battery reason begins below 30% charge on any clock, or with a trusted clock in useful sun (above 15 degrees) while not charging and not full, the daylight criterion only when allowed after the post-emergency dwell.
 - [@ANCHOR: seplos_rs_battery_clear] `emergency.rs` `battery_clear`: The battery reason can end at 40% charge or more, with a trusted clock only when also full or charging; the caller requires it to hold for ten minutes.
 - [@ANCHOR: seplos_rs_test_eligible] `emergency.rs` `test_eligible`: A Starlink test window may open while charging in daylight (untrusted clock: at 30% charge or more), or when no battery reading exists.
 - [@ANCHOR: seplos_rs_battery_abort] `emergency.rs` `battery_abort`: A Starlink test window is cut short and the emergency re-entered when the charge is 20% or less.
@@ -36,7 +36,8 @@ SEPLOS BMS emergency-state monitor (rules in `HANDOVER.md` and `README.md`).
 - [@ANCHOR: seplos_rs_hex4] `protocol.rs` `hex4`: Four ASCII hex characters decode to a 16-bit value.
 - [@ANCHOR: seplos_rs_hex_digit] `protocol.rs` `hex_digit`: One ASCII hex character decodes to 0-15; anything else is refused.
 - [@ANCHOR: seplos_rs_sun_elevation] `sun.rs` `elevation_deg`: Solar elevation from the unix time, latitude and longitude; the sun is up above -0.833 degrees (geometric sunrise).
-- [@ANCHOR: seplos_rs_sun_useful] `sun.rs` `is_useful`: The "useful" sun is above 10 degrees elevation, the threshold for the daylight-not-charging entry and test windows (not geometric sunrise: Macdoel went dark at dawn on 2026-12-19 with 69% charge).
+- [@ANCHOR: seplos_rs_sun_useful] `sun.rs` `is_useful`: The "useful" sun is above 15 degrees elevation, the threshold for the daylight-not-charging entry and test windows (not geometric sunrise: Macdoel went dark at dawn on 2026-12-19 with 69% charge).
+- [@ANCHOR: seplos_rs_sun_reading] `sun.rs` `reading_sun_up`: The `sun_up` of a battery reading is the useful sun (above 15 degrees), and false whenever the clock is untrusted.
 - [@ANCHOR: seplos_rs_telemetry_reader_take] `telemetry.rs` `Reader::take`: The INFO cursor refuses to read past the end.
 - [@ANCHOR: seplos_rs_telemetry_parse] `telemetry.rs` `parse`: Current is a signed two's-complement count of 10 mA (positive while charging), voltage is in 10 mV and state of charge in 0.1%.
 - [@ANCHOR: seplos_rs_telemetry_read] `telemetry.rs` `read`: The BMS at an address is asked for a pack and the answer decoded.

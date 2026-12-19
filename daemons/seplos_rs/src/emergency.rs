@@ -524,7 +524,7 @@ mod tests {
     fn dawn_is_not_an_emergency_until_the_useful_sun() {
         use crate::sun::{elevation_deg, is_useful, USEFUL_SUN_ELEVATION_DEG};
         // 2026-12-19 at Macdoel, battery 69 %, not charging: sunrise (-0.8 deg) and 5 deg are fine.
-        assert_eq!(USEFUL_SUN_ELEVATION_DEG, 10.0);
+        assert_eq!(USEFUL_SUN_ELEVATION_DEG, 15.0);
         let day = 1_797_638_400.0;
         let (lat, lon) = (41.83, -121.92);
         let sunrise = day + 15.5 * 3600.0;
