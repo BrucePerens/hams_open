@@ -295,6 +295,19 @@ updates:
           - "minor"
           - "patch"
   - package-ecosystem: "cargo"
+    directory: "/daemons/starlink_dish"
+    schedule:
+      interval: "weekly"
+    open-pull-requests-limit: 5
+    labels:
+      - "dependencies"
+      - "rust"
+    groups:
+      minor-and-patch:
+        update-types:
+          - "minor"
+          - "patch"
+  - package-ecosystem: "cargo"
     directory: "/daemons/voice_corpus_recorder"
     schedule:
       interval: "weekly"
