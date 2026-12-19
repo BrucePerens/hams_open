@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //! Minimal protobuf wire reader and writer (varint, 64/32-bit, length-delimited).
 
+// [@ANCHOR-BEGIN: starlink_dish_wire]
 /// One decoded field value.
 #[derive(Debug, Clone, PartialEq)]
 pub enum Value<'a> {
@@ -94,3 +95,4 @@ pub fn put_field_bytes(out: &mut Vec<u8>, num: u32, data: &[u8]) {
     put_varint(out, data.len() as u64);
     out.extend_from_slice(data);
 }
+// [@ANCHOR-END: starlink_dish_wire]

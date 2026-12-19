@@ -6,6 +6,7 @@ use std::time::Duration;
 use tokio::net::TcpStream;
 use tokio::time::timeout;
 
+// [@ANCHOR-BEGIN: starlink_dish_grpc_call]
 /// Everything that can go wrong talking to the dish.
 #[derive(Debug)]
 pub enum Error {
@@ -38,7 +39,6 @@ fn tr<E: std::fmt::Display>(e: E) -> Error {
 
 /// Call `path` on `addr` with one request message; returns every reply message of the stream.
 /// `limit` bounds the whole call (connect, request, reply).
-// [@ANCHOR: starlink_dish_grpc_call]
 pub async fn call(
     addr: &str,
     path: &str,
@@ -121,3 +121,4 @@ fn unframe(data: &[u8]) -> Result<Vec<Vec<u8>>, Error> {
     }
     Ok(out)
 }
+// [@ANCHOR-END: starlink_dish_grpc_call]

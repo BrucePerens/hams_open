@@ -59,6 +59,7 @@ const OUTAGE: &[&str] = &[
     "INHIBIT_RF",
 ];
 
+// [@ANCHOR-BEGIN: starlink_dish_snow_melt_mode]
 /// DishConfig.SnowMeltMode.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SnowMelt {
@@ -89,6 +90,8 @@ impl SnowMelt {
         }
     }
 }
+
+// [@ANCHOR-END: starlink_dish_snow_melt_mode]
 
 /// The settings the dish reports (DishConfig); an absent field is the proto default.
 #[derive(Debug, Clone, PartialEq)]
@@ -178,6 +181,7 @@ fn finite(v: f32) -> Option<f32> {
     v.is_finite().then_some(v)
 }
 
+// [@ANCHOR-BEGIN: starlink_dish_reply_helpers]
 fn text(v: &Value) -> String {
     match v {
         Value::Bytes(b) => String::from_utf8_lossy(b).into_owned(),
@@ -223,6 +227,8 @@ fn request(field: u32, body: &[u8]) -> Vec<u8> {
     wire::put_field_bytes(&mut r, field, body);
     r
 }
+
+// [@ANCHOR-END: starlink_dish_reply_helpers]
 
 // [@ANCHOR: starlink_dish_parse_config]
 /// Decode a DishConfig message.
@@ -389,6 +395,7 @@ impl Dish {
         }
     }
 
+    // [@ANCHOR-BEGIN: starlink_dish_status]
     async fn handle(&self, req: Vec<u8>, resp_field: u32) -> Result<Vec<u8>, Error> {
         let mut replies = grpc::call(&self.addr, HANDLE, &req, self.timeout).await?;
         if replies.len() != 1 {
@@ -415,6 +422,8 @@ impl Dish {
         }
         Ok(s)
     }
+
+    // [@ANCHOR-END: starlink_dish_status]
 
     /// `dish_get_config`.
     pub async fn config(&self) -> Result<Config, Error> {
