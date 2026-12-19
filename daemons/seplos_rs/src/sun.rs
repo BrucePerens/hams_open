@@ -43,7 +43,18 @@ pub fn elevation_deg(unix_secs: f64, latitude: f64, longitude: f64) -> f64 {
 /// figure, which allows for atmospheric refraction and the solar radius.
 pub const SUNRISE_ELEVATION_DEG: f64 = -0.833;
 
-/// True if the sun is up at `unix_secs` at the given place.
+/// The sun is "useful" above this elevation: below it the panels cannot be expected to out-produce
+/// the site load (a valley, terrain, snow and a low winter sun keep them idle for hours after
+/// geometric sunrise; on 2026-12-19 Macdoel went dark at sunrise with the battery at 69%).
+pub const USEFUL_SUN_ELEVATION_DEG: f64 = 10.0;
+
+// [@ANCHOR: seplos_rs_sun_useful]
+/// True if the sun is above [`USEFUL_SUN_ELEVATION_DEG`] at `unix_secs` at the given place.
+pub fn is_useful(unix_secs: f64, latitude: f64, longitude: f64) -> bool {
+    elevation_deg(unix_secs, latitude, longitude) > USEFUL_SUN_ELEVATION_DEG
+}
+
+/// True if the sun is up (geometric sunrise) at `unix_secs` at the given place.
 pub fn is_up(unix_secs: f64, latitude: f64, longitude: f64) -> bool {
     elevation_deg(unix_secs, latitude, longitude) > SUNRISE_ELEVATION_DEG
 }
@@ -59,6 +70,21 @@ mod tests {
     #[test]
     fn overhead_at_equinox_noon_on_the_equator() {
         assert!(elevation_deg(EQUINOX_NOON, 0.0, 0.0) > 88.0);
+    }
+
+    // Tests [@ANCHOR: seplos_rs_sun_useful]
+    #[test]
+    fn useful_sun_at_macdoel_on_2026_12_19() {
+        // 2026-12-19 00:00 UTC = 1_797_638_400; sunrise ~15:30 UTC, 10 degrees ~2 h later, peak ~24.7.
+        let day = 1_797_638_400.0;
+        let (lat, lon) = (41.83, -121.92);
+        assert!(is_up(day + 15.6 * 3600.0, lat, lon));
+        assert!(!is_useful(day + 15.6 * 3600.0, lat, lon));
+        assert!(!is_useful(day + 16.5 * 3600.0, lat, lon));
+        assert!(is_useful(day + 20.0 * 3600.0, lat, lon));
+        assert!(!is_useful(day + 12.0 * 3600.0, lat, lon));
+        let peak = elevation_deg(day + 20.0 * 3600.0, lat, lon);
+        assert!((23.0..26.0).contains(&peak), "peak {peak}");
     }
 
     #[test]

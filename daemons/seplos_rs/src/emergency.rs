@@ -8,7 +8,7 @@
 //! about 0 A, which is not a fault). That daylight criterion cannot re-enter within `charge_dwell`
 //! of the last emergency end: in an emergency the loads are off and the measured current is high,
 //! so a weak-sun morning would otherwise flap. It ends once the state of charge is at least
-//! [`EXIT_SOC_PERCENT`] and, with a trusted clock, the battery is full or (sun up and charging),
+//! [`EXIT_SOC_PERCENT`] and, with a trusted clock, the battery is full or charging (charging itself proves the sun, at any elevation),
 //! all continuously for `exit_hold`. With an untrusted clock (degraded mode) the sun is unknowable
 //! and only the charge counts.
 //!
@@ -89,7 +89,8 @@ pub struct Reading {
     pub charging: bool,
     /// The system clock can be trusted.
     pub clock_trusted: bool,
-    /// The sun is up at the installation. Meaningless when the clock is untrusted.
+    /// The *useful* sun is up at the installation (above `sun::USEFUL_SUN_ELEVATION_DEG`, not
+    /// geometric sunrise). Meaningless when the clock is untrusted.
     pub sun_up: bool,
 }
 
@@ -143,7 +144,8 @@ pub struct Controller {
 
 // [@ANCHOR: seplos_rs_battery_enter]
 /// The battery condition that begins an emergency. `daylight_ok` allows the daylight-not-charging
-/// criterion (it is held off for a while after an emergency ends).
+/// criterion (it is held off for a while after an emergency ends). `sun_up` is the *useful* sun
+/// ([`crate::sun::USEFUL_SUN_ELEVATION_DEG`], not geometric sunrise).
 pub fn battery_enter(r: &Reading, daylight_ok: bool) -> bool {
     r.soc < ENTER_SOC_PERCENT
         || (r.clock_trusted && daylight_ok && r.sun_up && !r.charging && r.soc < FULL_SOC_PERCENT)
@@ -152,8 +154,7 @@ pub fn battery_enter(r: &Reading, daylight_ok: bool) -> bool {
 // [@ANCHOR: seplos_rs_battery_clear]
 /// The battery condition that ends the battery reason (it must then hold for `exit_hold`).
 pub fn battery_clear(r: &Reading) -> bool {
-    r.soc >= EXIT_SOC_PERCENT
-        && (!r.clock_trusted || r.soc >= FULL_SOC_PERCENT || (r.sun_up && r.charging))
+    r.soc >= EXIT_SOC_PERCENT && (!r.clock_trusted || r.soc >= FULL_SOC_PERCENT || r.charging)
 }
 
 // [@ANCHOR: seplos_rs_test_eligible]
@@ -518,12 +519,35 @@ mod tests {
         assert!(!battery_enter(&d, true));
     }
 
+    // Tests [@ANCHOR: seplos_rs_battery_enter]
+    #[test]
+    fn dawn_is_not_an_emergency_until_the_useful_sun() {
+        use crate::sun::{elevation_deg, is_useful, USEFUL_SUN_ELEVATION_DEG};
+        // 2026-12-19 at Macdoel, battery 69 %, not charging: sunrise (-0.8 deg) and 5 deg are fine.
+        assert_eq!(USEFUL_SUN_ELEVATION_DEG, 10.0);
+        let day = 1_797_638_400.0;
+        let (lat, lon) = (41.83, -121.92);
+        let sunrise = day + 15.5 * 3600.0;
+        assert!(elevation_deg(sunrise, lat, lon) < 1.0);
+        let sun = |t: f64| is_useful(t, lat, lon);
+        assert!(
+            !battery_enter(&rd(69.0, sun(sunrise), false), true),
+            "sunrise"
+        );
+        assert!(!battery_enter(&rd(69.0, false, false), true), "5 deg");
+        assert!(
+            battery_enter(&rd(69.0, sun(day + 20.0 * 3600.0), false), true),
+            "12+ deg"
+        );
+        assert!(!sun(sunrise + 3600.0));
+    }
+
     // Tests [@ANCHOR: seplos_rs_battery_clear]
     #[test]
     fn battery_clear_rules() {
         assert!(
-            !battery_clear(&rd(45.0, false, true)),
-            "charging at night is not enough"
+            battery_clear(&rd(45.0, false, true)),
+            "charging proves the sun: leaving needs no sun elevation"
         );
         assert!(
             !battery_clear(&rd(45.0, true, false)),
