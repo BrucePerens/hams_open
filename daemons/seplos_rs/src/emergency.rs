@@ -32,6 +32,8 @@ pub const ENTER_SOC_PERCENT: f32 = 30.0;
 pub const FULL_SOC_PERCENT: f32 = 90.0;
 /// A battery emergency ends only at or above this state of charge, in percent.
 pub const EXIT_SOC_PERCENT: f32 = 40.0;
+/// The maximum-duration backstop ends an emergency only at or above this state of charge, in percent.
+pub const BACKSTOP_SOC_PERCENT: f32 = 50.0;
 /// A test window is cut short at or below this state of charge, in percent.
 pub const ABORT_SOC_PERCENT: f32 = 20.0;
 
@@ -60,6 +62,8 @@ pub struct Config {
     pub warmup_secs: u64,
     /// Seconds before a hook that reported failure is run again.
     pub hook_retry_secs: u64,
+    /// An emergency older than this ends when the battery is at least [`BACKSTOP_SOC_PERCENT`].
+    pub max_emergency_secs: u64,
 }
 
 impl Default for Config {
@@ -76,6 +80,7 @@ impl Default for Config {
             exit_hold: 600,
             warmup_secs: 600,
             hook_retry_secs: 60,
+            max_emergency_secs: 6 * 3600,
         }
     }
 }
@@ -197,6 +202,12 @@ impl Controller {
         self.mode
     }
 
+    // [@ANCHOR: seplos_rs_failing_hook]
+    /// The hook that last reported failure and is waiting to be run again, if any.
+    pub fn failing_hook(&self) -> Option<&Hook> {
+        self.retry.as_ref().map(|(h, _)| h)
+    }
+
     /// True in an emergency or a test window (for the history).
     pub fn in_emergency(&self) -> bool {
         self.mode != Mode::Normal
@@ -254,6 +265,14 @@ impl Controller {
         self.last_net = None;
         self.last_exit = Some(now);
         self.clear_since = None;
+    }
+
+    // [@ANCHOR: seplos_rs_max_emergency]
+    /// Whether the emergency has lasted `max_emergency_secs` and the battery is at least
+    /// [`BACKSTOP_SOC_PERCENT`] (needs a current reading).
+    fn backstop_due(&self, now: u64, have: Option<&Reading>) -> bool {
+        now.saturating_sub(self.last_test) >= self.cfg.max_emergency_secs
+            && have.is_some_and(|h| h.soc >= BACKSTOP_SOC_PERCENT)
     }
 
     // [@ANCHOR: seplos_rs_controller_tick]
@@ -368,6 +387,15 @@ impl Controller {
                 if !self.battery && !self.starlink {
                     self.left_emergency(now);
                     out.push(Hook::End("recovered".into()));
+                } else if self.backstop_due(now, have.as_ref()) {
+                    // Backstop for any stuck state: with a healthy battery the network is restored
+                    // after `max_emergency_secs`. `left_emergency` holds the daylight criterion off
+                    // for `charge_dwell` and restarts the Starlink countdown, so the emergency
+                    // comes back only if the conditions genuinely persist.
+                    self.battery = false;
+                    self.starlink = false;
+                    self.left_emergency(now);
+                    out.push(Hook::End("max-duration".into()));
                 } else if self.starlink
                     && !self.battery
                     && now.saturating_sub(self.last_test) >= self.cfg.test_interval
@@ -440,6 +468,14 @@ mod tests {
             net,
             sys,
             unknown: false,
+        }
+    }
+
+    /// The default timing without the maximum-duration backstop, for tests of other rules.
+    fn no_backstop() -> Config {
+        Config {
+            max_emergency_secs: u64::MAX / 2,
+            ..Config::default()
         }
     }
 
@@ -760,7 +796,7 @@ mod tests {
     // Tests [@ANCHOR: seplos_rs_controller_tick]
     #[test]
     fn no_test_window_at_night_or_without_charging() {
-        let mut c = Controller::new(Config::default(), 0);
+        let mut c = Controller::new(no_backstop(), 0);
         let mut w = w(false, false);
         let mut t = 0;
         run(&mut c, &mut t, 1600, Some(rd(95.0, true, true)), &mut w);
@@ -782,7 +818,7 @@ mod tests {
     // Tests [@ANCHOR: seplos_rs_controller_tick]
     #[test]
     fn no_test_window_while_the_battery_reason_holds() {
-        let mut c = Controller::new(Config::default(), 0);
+        let mut c = Controller::new(no_backstop(), 0);
         let mut w = w(false, false);
         let mut t = 0;
         run(&mut c, &mut t, 1600, Some(rd(95.0, true, true)), &mut w);
@@ -939,5 +975,162 @@ mod tests {
         c.hook_result(&Hook::End("recovered".into()), false, 0);
         assert_eq!(c.tick(100, Some(rd(25.0, false, false)), &mut w2), vec![]);
         let _ = start;
+    }
+
+    /// Hooks with the time each ran, over `secs` seconds at 10 s steps.
+    fn timed(
+        c: &mut Controller,
+        t: &mut u64,
+        secs: u64,
+        r: Option<Reading>,
+        w: &mut W,
+    ) -> Vec<(u64, Hook)> {
+        let mut v = Vec::new();
+        let end = *t + secs;
+        while *t < end {
+            let h = c.tick(*t, r, w);
+            for x in &h {
+                w.sys = matches!(x, Hook::Start(_));
+                c.hook_result(x, true, *t);
+                v.push((*t, x.clone()));
+            }
+            *t += 10;
+        }
+        v
+    }
+
+    // Tests [@ANCHOR: seplos_rs_max_emergency]
+    // Tests [@ANCHOR: seplos_rs_controller_tick]
+    #[test]
+    fn a_battery_emergency_that_never_clears_ends_at_the_backstop_with_soc_50() {
+        // 60 % in daylight but never charging: it enters, and nothing in the exit rule can end it.
+        let mut c = Controller::new(Config::default(), 0);
+        let mut w = w(true, false);
+        let mut t = 0;
+        let v = timed(
+            &mut c,
+            &mut t,
+            7 * 3600 + 1800,
+            Some(rd(60.0, true, false)),
+            &mut w,
+        );
+        let ends: Vec<_> = v
+            .iter()
+            .filter(|(_, h)| matches!(h, Hook::End(_)))
+            .collect();
+        assert_eq!(ends.len(), 1, "{v:?}");
+        assert_eq!(ends[0].1, Hook::End("max-duration".into()));
+        assert_eq!(ends[0].0, 6 * 3600);
+        // The daylight criterion cannot re-enter for charge_dwell, so the network stays restored.
+        let starts: Vec<u64> = v
+            .iter()
+            .filter(|(_, h)| matches!(h, Hook::Start(_)))
+            .map(|(t, _)| *t)
+            .collect();
+        assert_eq!(starts.len(), 2, "{v:?}");
+        assert!(starts[1] >= 6 * 3600 + 3600, "re-entered at {}", starts[1]);
+    }
+
+    // Tests [@ANCHOR: seplos_rs_max_emergency]
+    #[test]
+    fn the_backstop_never_ends_an_emergency_below_50_percent() {
+        let mut c = Controller::new(Config::default(), 0);
+        let mut w = w(true, false);
+        let mut t = 0;
+        let v = timed(
+            &mut c,
+            &mut t,
+            12 * 3600,
+            Some(rd(45.0, true, false)),
+            &mut w,
+        );
+        assert!(v.iter().all(|(_, h)| matches!(h, Hook::Start(_))), "{v:?}");
+        // Flat battery at night: a true emergency lasts as long as it lasts.
+        let mut c = Controller::new(Config::default(), 0);
+        let mut w = W {
+            net: true,
+            sys: false,
+            unknown: false,
+        };
+        let mut t = 0;
+        let v = timed(
+            &mut c,
+            &mut t,
+            12 * 3600,
+            Some(rd(20.0, false, false)),
+            &mut w,
+        );
+        assert_eq!(v.len(), 1, "{v:?}");
+    }
+
+    // Tests [@ANCHOR: seplos_rs_max_emergency]
+    #[test]
+    fn a_stuck_starlink_only_emergency_ends_at_the_backstop_and_needs_the_countdown_again() {
+        // Night, 60 %, no charge: no test window may open, so only the backstop can end it.
+        let mut c = Controller::new(Config::default(), 0);
+        let mut w = w(false, false);
+        let mut t = 0;
+        let r = Some(rd(60.0, false, false));
+        let v = timed(&mut c, &mut t, 7 * 3600, r, &mut w);
+        let end = v
+            .iter()
+            .find(|(_, h)| matches!(h, Hook::End(_)))
+            .expect("an end");
+        assert_eq!(end.1, Hook::End("max-duration".into()), "{v:?}");
+        // The dish needs its warm-up and the 15-minute countdown before Starlink can cut again.
+        let again = v
+            .iter()
+            .filter(|(_, h)| matches!(h, Hook::Start(_)))
+            .nth(1)
+            .expect("re-entry while the internet stays down");
+        assert!(
+            again.0 >= end.0 + 25 * 60,
+            "re-entered {} s after the end",
+            again.0 - end.0
+        );
+    }
+
+    // Tests [@ANCHOR: seplos_rs_max_emergency]
+    #[test]
+    fn the_backstop_limit_is_configurable() {
+        let cfg = Config {
+            max_emergency_secs: 3600,
+            ..Config::default()
+        };
+        let mut c = Controller::new(cfg, 0);
+        let mut w = w(true, false);
+        let mut t = 0;
+        let v = timed(
+            &mut c,
+            &mut t,
+            2 * 3600,
+            Some(rd(60.0, true, false)),
+            &mut w,
+        );
+        assert_eq!(
+            v.iter()
+                .find(|(_, h)| matches!(h, Hook::End(_)))
+                .map(|(t, _)| *t),
+            Some(3600)
+        );
+    }
+
+    // Tests [@ANCHOR: seplos_rs_failing_hook]
+    #[test]
+    fn a_failing_hook_is_reported_until_it_works() {
+        let mut c = Controller::new(Config::default(), 0);
+        let mut w = w(true, false);
+        assert_eq!(c.failing_hook(), None);
+        let start = c.tick(0, Some(rd(25.0, false, false)), &mut w);
+        c.hook_result(&start[0], false, 0);
+        assert_eq!(c.failing_hook(), Some(&start[0]));
+        // Still failing after a retry and a second failure: reported every time.
+        w.sys = true;
+        let again = c.tick(60, Some(rd(25.0, false, false)), &mut w);
+        assert_eq!(again, start);
+        c.hook_result(&again[0], false, 60);
+        assert_eq!(c.failing_hook(), Some(&start[0]));
+        c.hook_result(&again[0], true, 120);
+        assert_eq!(c.failing_hook(), None);
     }
 }

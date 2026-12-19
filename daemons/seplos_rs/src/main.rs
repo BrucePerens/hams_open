@@ -101,6 +101,11 @@ struct Args {
     /// cannot be cut, so the Starlink reason is off.
     #[arg(long, default_value = "/etc/seplos_rs/loads.conf")]
     loads_conf: String,
+    /// An emergency older than this many seconds ends when the battery is at 50% or more (the
+    /// network is restored; the daylight criterion cannot re-enter for an hour). A flat battery
+    /// is never ended by it.
+    #[arg(long, default_value_t = 6 * 3600)]
+    max_emergency_secs: u64,
     /// Seconds a hook may run before it is killed.
     #[arg(long, default_value_t = 120)]
     hook_timeout: u64,
@@ -197,6 +202,18 @@ fn run_hook(dir: &str, name: &str, env: &[(&str, String)], timeout: Duration) ->
     }
 }
 
+// [@ANCHOR: seplos_rs_hook_fault_text]
+/// The text the history page shows while `hook` keeps failing since unix time `since`.
+fn hook_fault_text(hook: &Hook, since: u64, retry_secs: u64) -> String {
+    let (name, why) = match hook {
+        Hook::Start(r) => ("emergency_start", r),
+        Hook::End(r) => ("emergency_end", r),
+    };
+    format!(
+        "{name} ({why}) is failing since unix time {since}: the network relay board may be unreachable; retrying every {retry_secs} s"
+    )
+}
+
 // [@ANCHOR: seplos_rs_observation_env]
 fn observation_env(
     reason: &str,
@@ -216,6 +233,13 @@ fn observation_env(
         v.push(("SEPLOS_CLOCK_TRUSTED", flag(r.clock_trusted)));
     }
     v
+}
+
+fn set_fault(history: &Mutex<History>, fault: Option<String>) {
+    history
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+        .set_hook_fault(fault);
 }
 
 fn open(args: &Args) -> Result<Box<dyn serialport::SerialPort>, serialport::Error> {
@@ -343,6 +367,7 @@ fn main() {
         reconcile_interval: args.reconcile_interval,
         net_check_interval: args.net_check_interval,
         starlink_enabled: network_configured(&args.loads_conf),
+        max_emergency_secs: args.max_emergency_secs,
         ..Config::default()
     };
     if !cfg.starlink_enabled {
@@ -363,6 +388,8 @@ fn main() {
     let mut last_trusted = load_last_trusted(&args.state_file);
     let mut last_ntp: Option<Instant> = None;
     let mut last_saved: Option<Instant> = None;
+    let mut fault_since: Option<u64> = None;
+    let notify_socket = std::env::var("NOTIFY_SOCKET").ok();
     loop {
         let now_f = now_unix_f64();
         let now = now_f as u64;
@@ -439,6 +466,13 @@ fn main() {
                 Hook::Start(r) => ("emergency_start", r),
                 Hook::End(r) => ("emergency_end", r),
             };
+            eprintln!("seplos_rs: {name}: reason {why}");
+            if why == "max-duration" {
+                eprintln!(
+                    "seplos_rs: BACKSTOP: the emergency lasted over {} s with the battery at 50% or more; restoring the network",
+                    args.max_emergency_secs
+                );
+            }
             let ok = run_hook(
                 &args.command_dir,
                 name,
@@ -446,10 +480,35 @@ fn main() {
                 Duration::from_secs(args.hook_timeout),
             );
             controller.hook_result(&hook, ok, started.elapsed().as_secs());
+            if !ok {
+                eprintln!(
+                    "seplos_rs: HOOK FAILED: {name}; trying again in {} s",
+                    Config::default().hook_retry_secs
+                );
+            }
+        }
+        // Show a hook that keeps failing on the history page until it works.
+        match controller.failing_hook() {
+            Some(h) => {
+                let since = *fault_since.get_or_insert(now);
+                set_fault(
+                    &history,
+                    Some(hook_fault_text(h, since, Config::default().hook_retry_secs)),
+                );
+            }
+            None => {
+                fault_since = None;
+                set_fault(&history, None);
+            }
         }
         if last_history_save.is_none_or(|t| t.elapsed() >= Duration::from_secs(300)) {
             save_history(&history, &history_path);
             last_history_save = Some(Instant::now());
+        }
+        // A whole poll-and-decide cycle finished: tell the systemd watchdog. A hung cycle never
+        // gets here, so systemd kills the daemon and ExecStopPost releases the relays.
+        if let Err(e) = seplos_rs::notify::notify(notify_socket.as_deref(), "WATCHDOG=1") {
+            eprintln!("seplos_rs: cannot notify systemd: {e}");
         }
         std::thread::sleep(Duration::from_secs(args.interval.max(1)));
     }
@@ -518,6 +577,15 @@ mod tests {
         assert_eq!(get("SEPLOS_CHARGING"), Some("0"));
         // No reading (the BMS did not answer): only the reason.
         assert_eq!(observation_env("x", None, None).len(), 1);
+    }
+
+    // Tests [@ANCHOR: seplos_rs_hook_fault_text]
+    #[test]
+    fn the_fault_text_names_the_hook_and_the_retry() {
+        let t = hook_fault_text(&Hook::End("recovered".into()), 1_800_000_000, 60);
+        assert!(t.contains("emergency_end (recovered)"), "{t}");
+        assert!(t.contains("1800000000") && t.contains("every 60 s"), "{t}");
+        assert!(hook_fault_text(&Hook::Start("battery".into()), 1, 60).contains("emergency_start"));
     }
 
     // Tests [@ANCHOR: seplos_rs_run_hook]

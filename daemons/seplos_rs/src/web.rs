@@ -71,6 +71,10 @@ pub fn respond(path: &str, h: &History) -> Response {
             ),
             None => "null".into(),
         }),
+        "/api/fault" => json(match h.hook_fault() {
+            Some(f) => format!("\"{}\"", f.replace(['\\', '"', '\n'], " ")),
+            None => "null".into(),
+        }),
         "/api/recent" => {
             let mut s = String::from("[");
             for (i, r) in h.recent().enumerate() {
@@ -256,6 +260,22 @@ mod tests {
             .contains("\"label\":\"2026-01\""));
         assert_eq!(respond("/api/status", &h).body, "null");
         assert_eq!(respond("/api/recent", &h).body, "[]");
+    }
+
+    // Tests [@ANCHOR: seplos_rs_history_hook_fault]
+    // Tests [@ANCHOR: seplos_rs_web_respond]
+    #[test]
+    fn a_failing_hook_is_served_on_the_fault_endpoint() {
+        let mut h = History::new(0);
+        assert_eq!(respond("/api/fault", &h).body, "null");
+        h.set_hook_fault(Some("emergency_end \"x\" failing".into()));
+        assert_eq!(h.hook_fault(), Some("emergency_end \"x\" failing"));
+        assert_eq!(
+            respond("/api/fault", &h).body,
+            "\"emergency_end  x  failing\""
+        );
+        h.set_hook_fault(None);
+        assert_eq!(respond("/api/fault", &h).body, "null");
     }
 
     // Tests [@ANCHOR: seplos_rs_web_handle]

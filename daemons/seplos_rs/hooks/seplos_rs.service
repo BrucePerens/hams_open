@@ -3,13 +3,22 @@ Description=SEPLOS BMS emergency-state monitor
 After=network.target
 # The emergency isolates hams-emergency.target; this monitor must survive it to end the emergency.
 IgnoreOnIsolate=yes
+# Never give up restarting: the default limit (5 starts in 10 s) would leave a failed unit.
+# [@ANCHOR: seplos_rs_unit_release_on_stop]
+StartLimitIntervalSec=0
 
 [Service]
 # A start prefers Starlink on: if the dish was left off (a failed emergency_end, then a restart) it comes back; an emergency still in force cuts it again.
 ExecStartPre=-/usr/libexec/seplos_rs/network_power on
 ExecStart=/usr/local/bin/seplos_rs --device /dev/ttyUSB0 --latitude 41.83 --longitude -121.92 --command-dir /usr/libexec/seplos_rs --web-listen 127.0.0.1:8080 --history-dir /var/lib/seplos_rs --state-file /var/lib/seplos_rs/last_trusted
-Restart=on-failure
-RestartSec=10
+# However the daemon stops (stop, crash, kill, watchdog, a start that fails) the relays are released: network restored.
+ExecStopPost=-/usr/libexec/seplos_rs/network_power on
+Restart=always
+RestartSec=5
+# [@ANCHOR: seplos_rs_unit_watchdog]
+# The daemon sends WATCHDOG=1 after each finished poll-and-decide cycle (one cycle can run two 120 s hooks); a hung daemon is killed, then ExecStopPost and Restart run.
+WatchdogSec=600
+NotifyAccess=main
 StateDirectory=seplos_rs
 
 [Install]
