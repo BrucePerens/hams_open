@@ -9,7 +9,7 @@ rust-version = "1.98"
 
 [dependencies]
 p256 = { version = "0.14", default-features = false, features = ["ecdsa", "std", "pem"] }
-sha2 = "0.10"
+sha2 = "0.11"
 base64 = "0.22"
 zstd = "0.14"
 openssl = { version = "0.10", optional = true }
