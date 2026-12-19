@@ -16,10 +16,11 @@ use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 /// Run a command when a SEPLOS battery enters or leaves an emergency state.
 ///
-/// Emergency has two reasons and ends only when neither holds. Battery: the state of charge is 20%
-/// or less, or the sun is up and the battery is not charging (and not full); it ends with the sun
-/// up, charging (or full) and 30%. With an untrusted clock only the charge counts: below 30% in,
-/// 40% out. Starlink: no internet for 15 minutes; emergency mode powers the dish off, so every few
+/// Emergency has two reasons and ends only when neither holds. Battery: the state of charge is below
+/// 30%, or in useful daylight the battery has discharged by more than `--discharge-enter-amps`
+/// at every poll for `--daylight-confirm-secs` (the panels do not carry the load, e.g. snow); it
+/// ends charging (or full) at 40% for 10 minutes. With an untrusted clock only the charge counts:
+/// below 30% in, 40% out. Starlink: no internet for 15 minutes; emergency mode powers the dish off, so every few
 /// hours, while the battery charges in daylight, the emergency is left for a 15 minute test window
 /// and re-entered at its end if the internet is still not there.
 ///
@@ -101,11 +102,18 @@ struct Args {
     /// cannot be cut, so the Starlink reason is off.
     #[arg(long, default_value = "/etc/seplos_rs/loads.conf")]
     loads_conf: String,
-    /// An emergency older than this many seconds ends when the battery is at 50% or more (the
-    /// network is restored; the daylight criterion cannot re-enter for an hour). A flat battery
-    /// is never ended by it.
+    /// An emergency older than this many seconds ends when the battery is at 50% or more and the
+    /// useful sun is up (the network is restored; the daylight test must confirm again for
+    /// `--daylight-confirm-secs` before it re-enters). A flat battery is never ended by it.
     #[arg(long, default_value_t = 6 * 3600)]
     max_emergency_secs: u64,
+    /// In useful daylight the net battery current must stay below minus `--discharge-enter-amps`
+    /// for this many seconds without a break before the panels count as not carrying the load.
+    #[arg(long, default_value_t = 1800)]
+    daylight_confirm_secs: u64,
+    /// Net discharge in amps (a positive number) that counts as the panels not carrying the load.
+    #[arg(long, default_value_t = 1.0)]
+    discharge_enter_amps: f32,
     /// Seconds a hook may run before it is killed.
     #[arg(long, default_value_t = 120)]
     hook_timeout: u64,
@@ -368,6 +376,8 @@ fn main() {
         net_check_interval: args.net_check_interval,
         starlink_enabled: network_configured(&args.loads_conf),
         max_emergency_secs: args.max_emergency_secs,
+        daylight_confirm_secs: args.daylight_confirm_secs,
+        discharge_enter_amps: args.discharge_enter_amps,
         ..Config::default()
     };
     if !cfg.starlink_enabled {
@@ -433,6 +443,7 @@ fn main() {
         let reading = telemetry_now.map(|t| Reading {
             soc: t.state_of_charge,
             charging: t.current_amps > args.charge_threshold,
+            amps: t.current_amps,
             clock_trusted: trusted,
             sun_up: sun::reading_sun_up(trusted, now_f, args.latitude, args.longitude),
         });
@@ -559,6 +570,7 @@ mod tests {
                 soc: 65.5,
                 sun_up: true,
                 charging: false,
+                amps: -3.0,
                 clock_trusted: true,
             },
         )

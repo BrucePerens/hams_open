@@ -3,11 +3,15 @@
 //!
 //! There are two reasons for an emergency, kept as a set; it ends only when neither holds.
 //!
-//! **Battery.** It begins below [`ENTER_SOC_PERCENT`] (any clock), or, with a trusted clock, in
-//! daylight when the battery is not charging and not full (a full battery on float charge draws
-//! about 0 A, which is not a fault). That daylight criterion cannot re-enter within `charge_dwell`
-//! of the last emergency end: in an emergency the loads are off and the measured current is high,
-//! so a weak-sun morning would otherwise flap. It ends once the state of charge is at least
+//! **Battery.** It begins below [`ENTER_SOC_PERCENT`] (any clock), or, with a trusted clock, when
+//! the panels do not carry the load: in useful daylight (see [`crate::sun`]) the battery is not
+//! full (a full battery on float charge draws about 0 A, which is not a fault) and its net
+//! current is a real discharge (below `-discharge_enter_amps`) at *every* poll for
+//! `daylight_confirm_secs` without a break. Any poll that is not a discharge (a cloud brightening,
+//! a missed reading, dusk, an emergency) restarts the count, and the count restarts when an
+//! emergency ends (the loads are only back on from then), so clouds that dip the net current
+//! around zero never enter, and an emergency can re-enter at most `daylight_confirm_secs` after it
+//! ended. It ends once the state of charge is at least
 //! [`EXIT_SOC_PERCENT`] and, with a trusted clock, the battery is full or charging (charging itself proves the sun, at any elevation),
 //! all continuously for `exit_hold`. With an untrusted clock (degraded mode) the sun is unknowable
 //! and only the charge counts.
@@ -37,7 +41,7 @@ pub const BACKSTOP_SOC_PERCENT: f32 = 50.0;
 /// A test window is cut short at or below this state of charge, in percent.
 pub const ABORT_SOC_PERCENT: f32 = 20.0;
 
-/// Timing, in seconds.
+/// Timing, in seconds (and the discharge line, in amps).
 #[derive(Debug, Clone, Copy)]
 pub struct Config {
     /// No successful internet check for this long is a Starlink failure.
@@ -54,15 +58,21 @@ pub struct Config {
     pub net_check_interval: u64,
     /// With no battery reading for this long the battery reason is dropped.
     pub blind_secs: u64,
-    /// After an emergency ends the daylight-not-charging criterion cannot enter for this long.
+    /// After a failed backstop end the still active target is not adopted for this long.
     pub charge_dwell: u64,
+    /// In useful daylight the net battery current must stay below `-discharge_enter_amps` this
+    /// long, continuously, before the panels count as not carrying the load.
+    pub daylight_confirm_secs: u64,
+    /// Net discharge (amps, positive number) that counts as the panels not carrying the load.
+    pub discharge_enter_amps: f32,
     /// The exit condition must hold this long without a break before a battery emergency ends.
     pub exit_hold: u64,
     /// A freshly powered dish needs this long before it can answer; it is not counted as down.
     pub warmup_secs: u64,
     /// Seconds before a hook that reported failure is run again.
     pub hook_retry_secs: u64,
-    /// An emergency older than this ends when the battery is at least [`BACKSTOP_SOC_PERCENT`].
+    /// An emergency older than this ends when the battery is at least [`BACKSTOP_SOC_PERCENT`]
+    /// and the sun is useful (so the daylight test can confirm again the same day).
     pub max_emergency_secs: u64,
 }
 
@@ -77,6 +87,8 @@ impl Default for Config {
             net_check_interval: 60,
             blind_secs: 3600,
             charge_dwell: 3600,
+            daylight_confirm_secs: 1800,
+            discharge_enter_amps: 1.0,
             exit_hold: 600,
             warmup_secs: 600,
             hook_retry_secs: 60,
@@ -92,6 +104,8 @@ pub struct Reading {
     pub soc: f32,
     /// The battery counts as charging (current above the configured threshold).
     pub charging: bool,
+    /// Net battery current in amps (positive charging, negative discharging).
+    pub amps: f32,
     /// The system clock can be trusted.
     pub clock_trusted: bool,
     /// The *useful* sun is up at the installation (above `sun::USEFUL_SUN_ELEVATION_DEG`, not
@@ -144,18 +158,20 @@ pub struct Controller {
     /// While a failed backstop end is still being retried, the (still active) target is not adopted before this time.
     no_adopt_until: u64,
     last_reading: Option<(u64, Reading)>,
-    last_exit: Option<u64>,
+    /// Since when every poll has been a discharge in useful daylight (loads on).
+    discharge_since: Option<u64>,
     clear_since: Option<u64>,
     retry: Option<(Hook, u64)>,
 }
 
 // [@ANCHOR: seplos_rs_battery_enter]
-/// The battery condition that begins an emergency. `daylight_ok` allows the daylight-not-charging
-/// criterion (it is held off for a while after an emergency ends). `sun_up` is the *useful* sun
-/// ([`crate::sun::USEFUL_SUN_ELEVATION_DEG`], not geometric sunrise).
-pub fn battery_enter(r: &Reading, daylight_ok: bool) -> bool {
+/// The battery condition that begins an emergency. `confirmed` says the panels have not carried the
+/// load for `daylight_confirm_secs` (every poll a discharge in useful daylight, see
+/// [`Controller`]). `sun_up` is the *useful* sun ([`crate::sun::USEFUL_SUN_ELEVATION_DEG`], not
+/// geometric sunrise).
+pub fn battery_enter(r: &Reading, confirmed: bool) -> bool {
     r.soc < ENTER_SOC_PERCENT
-        || (r.clock_trusted && daylight_ok && r.sun_up && !r.charging && r.soc < FULL_SOC_PERCENT)
+        || (r.clock_trusted && confirmed && r.sun_up && r.soc < FULL_SOC_PERCENT)
 }
 
 // [@ANCHOR: seplos_rs_battery_clear]
@@ -195,7 +211,7 @@ impl Controller {
             last_reconcile: None,
             no_adopt_until: 0,
             last_reading: None,
-            last_exit: None,
+            discharge_since: None,
             clear_since: None,
             retry: None,
         }
@@ -269,9 +285,10 @@ impl Controller {
             .is_none_or(|t| now.saturating_sub(t) >= self.cfg.net_check_interval.max(1))
     }
 
-    fn daylight_ok(&self, now: u64) -> bool {
-        self.last_exit
-            .is_none_or(|t| now.saturating_sub(t) >= self.cfg.charge_dwell)
+    /// The panels have not carried the load for `daylight_confirm_secs` (a continuous run).
+    fn confirmed(&self, now: u64) -> bool {
+        self.discharge_since
+            .is_some_and(|t| now.saturating_sub(t) >= self.cfg.daylight_confirm_secs)
     }
 
     // [@ANCHOR: seplos_rs_left_emergency]
@@ -279,16 +296,17 @@ impl Controller {
         self.mode = Mode::Normal;
         self.link.reset(now + self.cfg.warmup_secs);
         self.last_net = None;
-        self.last_exit = Some(now);
+        self.discharge_since = None;
         self.clear_since = None;
     }
 
     // [@ANCHOR: seplos_rs_max_emergency]
-    /// Whether the emergency has lasted `max_emergency_secs` and the battery is at least
-    /// [`BACKSTOP_SOC_PERCENT`] (needs a current reading).
+    /// Whether the emergency has lasted `max_emergency_secs`, the battery is at least
+    /// [`BACKSTOP_SOC_PERCENT`] and it is useful daylight on a trusted clock (so the daylight test
+    /// can confirm the cause the same day; at night a restore could only drain the battery).
     fn backstop_due(&self, now: u64, have: Option<&Reading>) -> bool {
         now.saturating_sub(self.last_test) >= self.cfg.max_emergency_secs
-            && have.is_some_and(|h| h.soc >= BACKSTOP_SOC_PERCENT)
+            && have.is_some_and(|h| h.soc >= BACKSTOP_SOC_PERCENT && h.clock_trusted && h.sun_up)
     }
 
     // [@ANCHOR: seplos_rs_controller_tick]
@@ -302,6 +320,19 @@ impl Controller {
             .last_reading
             .filter(|(t, _)| now.saturating_sub(*t) < self.cfg.blind_secs)
             .map(|(_, r)| r);
+        // The discharge run counts only polls in normal mode (loads on) in useful daylight.
+        self.discharge_since = match reading {
+            Some(r)
+                if self.mode == Mode::Normal
+                    && r.clock_trusted
+                    && r.sun_up
+                    && r.soc < FULL_SOC_PERCENT
+                    && r.amps < -self.cfg.discharge_enter_amps =>
+            {
+                self.discharge_since.or(Some(now))
+            }
+            _ => None,
+        };
         let mut out = Vec::new();
         let mut adopted = false;
 
@@ -372,8 +403,8 @@ impl Controller {
                     }
                     self.starlink = self.link.down(now);
                 }
-                let daylight_ok = self.daylight_ok(now);
-                if have.is_some_and(|h| battery_enter(&h, daylight_ok)) {
+                let confirmed = self.confirmed(now);
+                if have.is_some_and(|h| battery_enter(&h, confirmed)) {
                     self.battery = true;
                     self.clear_since = None;
                 }
@@ -384,7 +415,7 @@ impl Controller {
                 }
             }
             Mode::Emergency => {
-                let daylight_ok = self.daylight_ok(now);
+                let confirmed = self.confirmed(now);
                 match have {
                     Some(h) if self.battery => {
                         if battery_clear(&h) {
@@ -397,7 +428,7 @@ impl Controller {
                         }
                     }
                     Some(h) => {
-                        self.battery = battery_enter(&h, daylight_ok);
+                        self.battery = battery_enter(&h, confirmed);
                         self.clear_since = None;
                     }
                     None => self.battery = false,
@@ -407,9 +438,9 @@ impl Controller {
                     out.push(Hook::End("recovered".into()));
                 } else if self.backstop_due(now, have.as_ref()) {
                     // Backstop for any stuck state: with a healthy battery the network is restored
-                    // after `max_emergency_secs`. `left_emergency` holds the daylight criterion off
-                    // for `charge_dwell` and restarts the Starlink countdown, so the emergency
-                    // comes back only if the conditions genuinely persist.
+                    // after `max_emergency_secs`, in useful daylight. `left_emergency` restarts the
+                    // discharge run and the Starlink countdown, so the emergency comes back only
+                    // if the panels still do not carry the load after `daylight_confirm_secs`.
                     self.battery = false;
                     self.starlink = false;
                     self.left_emergency(now);
@@ -504,6 +535,7 @@ mod tests {
         Reading {
             soc,
             charging,
+            amps: if charging { 5.0 } else { -2.0 },
             clock_trusted: true,
             sun_up,
         }
@@ -513,6 +545,7 @@ mod tests {
         Reading {
             soc,
             charging: false,
+            amps: -2.0,
             clock_trusted: false,
             sun_up: false,
         }
@@ -676,15 +709,15 @@ mod tests {
         // Loads off: 0.6 A of weak sun counts as charging, 60 %: the emergency ends.
         let h = run(&mut c, &mut t, 700, Some(rd(60.0, true, true)), &mut w);
         assert_eq!(h, vec![Hook::End("recovered".into())]);
-        // Loads back: net discharge in daylight. No re-entry for the dwell.
+        // Loads back: net discharge in daylight. No re-entry before the confirmation time.
         assert_eq!(
-            run(&mut c, &mut t, 3500, Some(rd(60.0, true, false)), &mut w),
+            run(&mut c, &mut t, 1790, Some(rd(60.0, true, false)), &mut w),
             vec![]
         );
-        // After the dwell the criterion applies again.
-        let h = run(&mut c, &mut t, 200, Some(rd(60.0, true, false)), &mut w);
+        // After the confirmation time the panels count as not carrying the load.
+        let h = run(&mut c, &mut t, 100, Some(rd(60.0, true, false)), &mut w);
         assert_eq!(h, vec![Hook::Start("battery".into())]);
-        // Below 30 % the dwell never applies.
+        // Below 30 % no confirmation is needed.
         let mut c = Controller::new(Config::default(), 0);
         let mut w2 = w2_normal();
         let mut t = 0;
@@ -1064,15 +1097,20 @@ mod tests {
             .collect();
         assert_eq!(ends.len(), 1, "{v:?}");
         assert_eq!(ends[0].1, Hook::End("max-duration".into()));
-        assert_eq!(ends[0].0, 6 * 3600);
-        // The daylight criterion cannot re-enter for charge_dwell, so the network stays restored.
+        // It entered after the 30 minute confirmation; the backstop is 6 h after that.
+        assert_eq!(ends[0].0, 1800 + 6 * 3600);
+        // The panels still do not carry the load: re-entry after one more confirmation time.
         let starts: Vec<u64> = v
             .iter()
             .filter(|(_, h)| matches!(h, Hook::Start(_)))
             .map(|(t, _)| *t)
             .collect();
         assert_eq!(starts.len(), 2, "{v:?}");
-        assert!(starts[1] >= 6 * 3600 + 3600, "re-entered at {}", starts[1]);
+        assert_eq!(starts[0], 1800, "{v:?}");
+        assert!(
+            (1800 + 6 * 3600 + 1800..=1800 + 6 * 3600 + 1820).contains(&starts[1]),
+            "{v:?}"
+        );
     }
 
     // Tests [@ANCHOR: seplos_rs_max_emergency]
@@ -1110,17 +1148,32 @@ mod tests {
     // Tests [@ANCHOR: seplos_rs_max_emergency]
     #[test]
     fn a_stuck_starlink_only_emergency_ends_at_the_backstop_and_needs_the_countdown_again() {
-        // Night, 60 %, no charge: no test window may open, so only the backstop can end it.
+        // Night, 60 %, no charge: no test window may open, and the backstop waits for useful
+        // daylight (a restore at night could not be confirmed and would only drain the battery).
         let mut c = Controller::new(Config::default(), 0);
         let mut w = w(false, false);
         let mut t = 0;
-        let r = Some(rd(60.0, false, false));
-        let v = timed(&mut c, &mut t, 7 * 3600, r, &mut w);
+        let mut v = timed(
+            &mut c,
+            &mut t,
+            7 * 3600,
+            Some(rd(60.0, false, false)),
+            &mut w,
+        );
+        assert!(v.iter().all(|(_, h)| matches!(h, Hook::Start(_))), "{v:?}");
+        v.extend(timed(
+            &mut c,
+            &mut t,
+            3600,
+            Some(rd(60.0, true, false)),
+            &mut w,
+        ));
         let end = v
             .iter()
             .find(|(_, h)| matches!(h, Hook::End(_)))
             .expect("an end");
         assert_eq!(end.1, Hook::End("max-duration".into()), "{v:?}");
+        assert_eq!(end.0, 7 * 3600, "{v:?}");
         // The dish needs its warm-up and the 15-minute countdown before Starlink can cut again.
         let again = v
             .iter()
@@ -1155,7 +1208,7 @@ mod tests {
             v.iter()
                 .find(|(_, h)| matches!(h, Hook::End(_)))
                 .map(|(t, _)| *t),
-            Some(3600)
+            Some(1800 + 3600)
         );
     }
 
@@ -1232,12 +1285,12 @@ mod tests {
             unknown: false,
         };
         let r = Some(rd(60.0, true, false));
-        let h = c.tick(0, r, &mut w);
+        let h = c.tick(0, Some(rd(25.0, true, false)), &mut w);
         c.hook_result(&h[0], true, 0);
         w.sys = true;
         let mut t = 10;
         let mut hooks = Vec::new();
-        while t < 3000 {
+        while t < 2700 {
             for x in c.tick(t, r, &mut w) {
                 // The end hook keeps failing and leaves the target active.
                 c.hook_result(&x, false, t);
@@ -1247,8 +1300,108 @@ mod tests {
         }
         assert!(
             hooks.iter().all(|(_, h)| matches!(h, Hook::End(_))),
-            "no Start inside the dwell: {hooks:?}"
+            "no Start before the confirmation time: {hooks:?}"
         );
         assert_eq!(c.mode(), Mode::Normal);
+    }
+
+    /// Net current per poll, for the debounce tests.
+    fn amps_rd(soc: f32, amps: f32) -> Reading {
+        Reading {
+            amps,
+            charging: amps > 0.5,
+            ..rd(soc, true, false)
+        }
+    }
+
+    // Tests [@ANCHOR: seplos_rs_battery_enter]
+    // Tests [@ANCHOR: seplos_rs_controller_tick]
+    #[test]
+    fn one_low_poll_in_daylight_no_longer_enters_but_half_an_hour_of_discharge_does() {
+        let mut c = Controller::new(Config::default(), 0);
+        let mut w = w(true, false);
+        let mut t = 0;
+        assert_eq!(
+            run(&mut c, &mut t, 10, Some(amps_rd(80.0, -2.0)), &mut w),
+            vec![]
+        );
+        assert_eq!(
+            run(&mut c, &mut t, 1700, Some(amps_rd(80.0, -2.0)), &mut w),
+            vec![]
+        );
+        let h = run(&mut c, &mut t, 200, Some(amps_rd(80.0, -2.0)), &mut w);
+        assert_eq!(h, vec![Hook::Start("battery".into())]);
+    }
+
+    // Tests [@ANCHOR: seplos_rs_controller_tick]
+    #[test]
+    fn any_poll_above_the_line_restarts_the_count_and_the_line_is_exclusive() {
+        let mut c = Controller::new(Config::default(), 0);
+        let mut w = w(true, false);
+        let mut t = 0;
+        for _ in 0..6 {
+            assert_eq!(
+                run(&mut c, &mut t, 1790, Some(amps_rd(80.0, -2.0)), &mut w),
+                vec![]
+            );
+            // One poll at -1.0 A (not below the line) resets.
+            assert_eq!(
+                run(&mut c, &mut t, 10, Some(amps_rd(80.0, -1.0)), &mut w),
+                vec![]
+            );
+        }
+        // A missing reading resets too.
+        run(&mut c, &mut t, 1790, Some(amps_rd(80.0, -2.0)), &mut w);
+        assert_eq!(run(&mut c, &mut t, 10, None, &mut w), vec![]);
+        assert_eq!(
+            run(&mut c, &mut t, 1790, Some(amps_rd(80.0, -2.0)), &mut w),
+            vec![]
+        );
+    }
+
+    // Tests [@ANCHOR: seplos_rs_controller_tick]
+    #[test]
+    fn dusk_resets_the_count_and_night_discharge_never_counts() {
+        let mut c = Controller::new(Config::default(), 0);
+        let mut w = w(true, false);
+        let mut t = 0;
+        run(&mut c, &mut t, 1700, Some(amps_rd(80.0, -2.0)), &mut w);
+        let night = Reading {
+            sun_up: false,
+            ..amps_rd(80.0, -2.0)
+        };
+        assert_eq!(run(&mut c, &mut t, 10, Some(night), &mut w), vec![]);
+        assert_eq!(
+            run(&mut c, &mut t, 1790, Some(amps_rd(80.0, -2.0)), &mut w),
+            vec![]
+        );
+        assert_eq!(run(&mut c, &mut t, 7200, Some(night), &mut w), vec![]);
+    }
+
+    // Tests [@ANCHOR: seplos_rs_max_emergency]
+    #[test]
+    fn the_backstop_waits_for_useful_daylight_and_re_entry_needs_one_confirmation() {
+        let mut c = Controller::new(Config::default(), 0);
+        let mut w = w(true, false);
+        let mut t = 0;
+        let night = Reading {
+            sun_up: false,
+            ..amps_rd(60.0, -0.15)
+        };
+        // Entered at low charge, then held through a night above 50 %: no backstop at night.
+        run(&mut c, &mut t, 100, Some(rd(25.0, false, false)), &mut w);
+        let h = run(&mut c, &mut t, 8 * 3600, Some(night), &mut w);
+        assert_eq!(h, vec![], "no restore at night");
+        // First useful daylight (loads still cut, snow): the backstop fires at once ...
+        let day_off = amps_rd(60.0, -0.15);
+        let h = run(&mut c, &mut t, 20, Some(day_off), &mut w);
+        assert_eq!(h, vec![Hook::End("max-duration".into())]);
+        // ... the loads are back (net -1.7 A), and only after the confirmation time it re-enters.
+        let on = amps_rd(60.0, -1.7);
+        assert_eq!(run(&mut c, &mut t, 1790, Some(on), &mut w), vec![]);
+        assert_eq!(
+            run(&mut c, &mut t, 30, Some(on), &mut w),
+            vec![Hook::Start("battery".into())]
+        );
     }
 }
