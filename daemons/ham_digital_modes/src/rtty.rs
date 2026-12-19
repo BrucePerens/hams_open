@@ -2172,7 +2172,9 @@ mod tests {
             let mono: Vec<i16> = if sample_rate == modulation_rate {
                 mono
             } else {
-                mono.chunks_exact(4)
+                mono.as_chunks::<4>()
+                    .0
+                    .iter()
                     .map(|c| (c.iter().map(|&s| s as i32).sum::<i32>() / 4) as i16)
                     .collect()
             };
