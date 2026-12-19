@@ -158,9 +158,10 @@ impl World for Env {
 }
 
 // The specification, written independently of the controller.
-/// Some battery cause holds (ignoring the dwell after an emergency end).
-fn spec_enter(r: &Seg) -> bool {
-    r.soc < 30.0 || (r.trusted && r.sun && !r.charging && r.soc < 90.0)
+/// Some battery cause holds: low charge, or the panels did not carry the load for the whole
+/// confirmation time (`confirmed`, tracked by the simulator from the polls).
+fn spec_enter(r: &Seg, confirmed: bool) -> bool {
+    r.soc < 30.0 || (r.trusted && r.sun && !r.charging && r.soc < 90.0 && confirmed)
 }
 
 fn spec_clear(r: &Seg) -> bool {
@@ -202,9 +203,10 @@ fn total(sc: &Scenario) -> u64 {
 ///    and never when the network relay is not configured.
 /// 6. Full battery (90 %+, trusted clock) never starts a battery emergency from normal mode.
 /// 7. With no BMS answer for over an hour the battery reason is dropped.
-/// 8. Daylight-not-charging alone never starts an emergency within an hour of one ending (no flap).
+/// 8. Daylight-not-charging alone never starts an emergency within `daylight_confirm_secs` of one
+///    ending, and only after that many seconds of continuous discharge (no flap).
 /// 9. A test window opens only in a Starlink-only emergency.
-/// 10. The relays are never energized for more than `max_emergency_secs + hook_retry_secs` (a few
+/// 10. In useful daylight on a trusted clock, the relays are never energized for more than `max_emergency_secs + hook_retry_secs` (a few
 ///     steps of slack) while the battery is at 50 % or more and charging, and, the stronger form,
 ///     while it is at 50 % or more at all (any stuck state): failed hooks excepted, since a dead
 ///     relay board cannot be released by software.
@@ -242,6 +244,7 @@ fn simulate(name: &str, sc: &Scenario, seed: u64) -> Stats {
     // A hook that reported success without effect: the controller cannot know until the reconcile.
     let mut last_lie = 0;
     let mut last_seg: Option<Seg> = None;
+    let mut disc_run: Option<u64> = None;
     let mut cut_since: Option<u64> = None;
     let mut healthy_cut_since: Option<u64> = None;
     let mut charging_cut_since: Option<u64> = None;
@@ -264,6 +267,7 @@ fn simulate(name: &str, sc: &Scenario, seed: u64) -> Stats {
             base = t;
             // The daemon starts with `emergency_end` pending; a reboot also loses the target.
             c = Controller::at_start(cfg, 0);
+            disc_run = None;
             if reboot {
                 env.sys = false;
                 last_fail = t;
@@ -305,9 +309,23 @@ fn simulate(name: &str, sc: &Scenario, seed: u64) -> Stats {
         let reading = s.serial.then_some(Reading {
             soc: s.soc,
             charging: s.charging,
+            amps: if s.charging { 5.0 } else { -2.0 },
             clock_trusted: s.trusted,
             sun_up: s.sun,
         });
+        // The specification's discharge run: every poll in normal mode a discharge in useful sun.
+        if reading.is_some()
+            && c.mode() == Mode::Normal
+            && s.trusted
+            && s.sun
+            && !s.charging
+            && s.soc < 90.0
+        {
+            disc_run.get_or_insert(t);
+        } else {
+            disc_run = None;
+        }
+        let confirmed = disc_run.is_some_and(|r| t - r + STEP >= cfg.daylight_confirm_secs);
         if s.serial {
             last_seg = Some(s);
             blind_since = None;
@@ -367,7 +385,7 @@ fn simulate(name: &str, sc: &Scenario, seed: u64) -> Stats {
                     if before == Mode::Normal {
                         let down_long =
                             t - last_down_seen <= 70 && last_down_seen - last_run_start >= 13 * 60;
-                        let battery = last_seg.is_some_and(|l| spec_enter(&l));
+                        let battery = last_seg.is_some_and(|l| spec_enter(&l, confirmed));
                         assert!(
                             battery || down_long || sys_before || dish_cold,
                             "{name}: unjustified start {why:?} at {t} (seg {s:?})"
@@ -386,7 +404,7 @@ fn simulate(name: &str, sc: &Scenario, seed: u64) -> Stats {
                             if !sys_before && last_seg.is_some_and(|l| l.soc >= 30.0) {
                                 if let Some(l) = last_leave {
                                     assert!(
-                                        t - l >= cfg.charge_dwell - STEP,
+                                        t - l >= cfg.daylight_confirm_secs - STEP,
                                         "{name}: daylight-only re-entry {} s after leaving at {t}",
                                         t - l
                                     );
@@ -506,12 +524,12 @@ fn simulate(name: &str, sc: &Scenario, seed: u64) -> Stats {
         let limit = cfg.max_emergency_secs + cfg.hook_retry_secs + 2 * STEP;
         for (on, since, what) in [
             (
-                s.serial && s.soc >= 50.0,
+                s.serial && s.soc >= 50.0 && s.sun && s.trusted,
                 &mut healthy_cut_since,
                 "at 50 % or more",
             ),
             (
-                s.serial && s.soc >= 50.0 && s.charging,
+                s.serial && s.soc >= 50.0 && s.sun && s.trusted && s.charging,
                 &mut charging_cut_since,
                 "charging at 50 % or more",
             ),
@@ -609,13 +627,14 @@ fn night_without_charging_never_tests_and_the_wait_is_not_lost() {
             Seg::day(H).net(false),
         ],
     );
-    let first_window = st
+    // No window and no backstop at night; the first daylight (after 12 h) ends it either way.
+    let first_end = st
         .log
         .iter()
-        .find(|(_, h)| matches!(h, Hook::End(r) if r == "test"))
+        .find(|(_, h)| matches!(h, Hook::End(_)))
         .map(|(t, _)| *t)
-        .expect("window");
-    assert!(first_window >= 12 * H, "no window at night: {first_window}");
+        .expect("an end");
+    assert!(first_end >= 12 * H, "no end at night: {first_end}");
 }
 
 #[test]
@@ -855,12 +874,16 @@ fn a_stuck_starlink_emergency_at_night_is_cycled_by_the_backstop() {
             Seg::day(9 * H),
         ],
     );
-    let ends = count(&st, |h| matches!(h, Hook::End(r) if r == "max-duration"));
-    assert!(ends >= 2, "backstop ends {ends}");
+    // The backstop waits for useful daylight: no restore during the 20 night hours.
+    let ends: Vec<u64> = st
+        .log
+        .iter()
+        .filter(|(_, h)| matches!(h, Hook::End(r) if r == "max-duration"))
+        .map(|(t, _)| *t)
+        .collect();
     assert!(
-        st.longest_cut <= 6 * H + 60 + 2 * STEP,
-        "cut for {}",
-        st.longest_cut
+        !ends.is_empty() && ends.iter().all(|t| *t >= 21 * H),
+        "{ends:?}"
     );
     assert!(!st.final_sys && !st.final_cut);
 }
@@ -945,11 +968,11 @@ fn a_backstop_end_that_fails_to_leave_the_target_is_not_undone_by_the_reconcile(
         .find(|(_, h)| matches!(h, Hook::End(r) if r == "max-duration"))
         .map(|(t, _)| *t)
         .expect("backstop");
-    // No start (re-cut) inside the dwell that follows the backstop end.
+    // No start (re-cut) before the discharge has been confirmed again.
     assert!(
         !st.log.iter().any(|(t, h)| matches!(h, Hook::Start(_))
             && *t > first
-            && *t < first + Config::default().charge_dwell),
+            && *t < first + Config::default().daylight_confirm_secs),
         "{:?}",
         st.log
     );
@@ -1028,7 +1051,7 @@ fn weak_sun_morning_does_not_flap() {
         .map(|(t, _)| *t)
         .expect("exit");
     assert!(
-        times[1] >= exit + H - STEP,
+        times[1] >= exit + Config::default().daylight_confirm_secs - STEP,
         "re-entered {} s after the exit",
         times[1] - exit
     );
@@ -1065,15 +1088,15 @@ fn dawn_2026_12_19_at_macdoel_is_not_an_emergency() {
 }
 
 #[test]
-fn dawn_with_charging_at_0930_local_has_a_five_minute_gap() {
+fn dawn_with_charging_at_0930_local_is_not_an_emergency() {
     // 15 degrees is passed at 17:25:12 UTC; charging from 17:30 leaves five minutes of useful sun
-    // without charge, and entry is immediate: one (short) emergency. Documents the rule's limit.
+    // without charge, far short of the confirmation time: no emergency (it used to be one).
     let st = dawn("dawn0930", 17 * H + 30 * 60);
-    assert_eq!(st.starts, 1, "{:?}", st.log);
+    assert_eq!(st.starts, 0, "{:?}", st.log);
 }
 
 #[test]
-fn daylight_without_any_charging_enters_once_the_sun_passes_15_degrees() {
+fn daylight_without_any_charging_enters_half_an_hour_after_the_sun_passes_15_degrees() {
     let st = dawn("nocharge", 24 * H);
     let first = st
         .log
@@ -1082,7 +1105,7 @@ fn daylight_without_any_charging_enters_once_the_sun_passes_15_degrees() {
         .map(|(t, _)| *t);
     let t = first.expect("an emergency");
     assert!(
-        (17 * H + 25 * 60..17 * H + 27 * 60).contains(&t),
+        (17 * H + 55 * 60..17 * H + 58 * 60).contains(&t),
         "entered at {t}"
     );
 }
