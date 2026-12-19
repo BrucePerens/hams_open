@@ -106,3 +106,12 @@ SEPLOS BMS emergency-state monitor (rules in `HANDOVER.md` and `README.md`).
 - [@ANCHOR: seplos_rs_snap_finish] `snapshot.rs` `finish`: The run is appended to the index and the pictures are rotated.
 - [@ANCHOR: seplos_rs_snap_collect] `snapshot.rs` `collect`: Every picture under the snapshot directory is listed with size and age.
 - [@ANCHOR: seplos_rs_site_snapshot_main] `bin/site_snapshot.rs` `main`: Reads the config, optionally waits for the cameras, runs the snapshots or the lighting test, prints the index line and exits 0 only if a picture was saved; bad config exits 2.
+- [@ANCHOR: seplos_rs_status_iso_utc] `status_report.rs` `iso_utc`: A unix time becomes `YYYY-MM-DDTHH:MM:SSZ`, the time form hams.com's status API takes.
+- [@ANCHOR: seplos_rs_status_render] `status_report.rs` `render`: One status report as JSON in the shape of hams.com's `RELAY_STATUS_API.md`: soc, current, voltage (only while the BMS answers), emergency, reason, clock_trusted, relay_15, relay_16 and dish (only when known), uptime_s, last_error, and the event lines.
+- [@ANCHOR: seplos_rs_status_write_spool] `status_report.rs` `write_spool`: A report is written under a `.tmp` name and renamed to `<unix ms>-status.json` in the relay's spool directory; a missing directory writes nothing and is not an error.
+- [@ANCHOR: seplos_rs_status_relay_states] `status_report.rs` `relay_states`: Channels of the Waveshare board are read from its `status --json` output; anything unreadable is unknown.
+- [@ANCHOR: seplos_rs_status_dish_summary] `status_report.rs` `dish_summary`: The dish tool's first non-empty line, at most 64 characters, is the dish summary.
+- [@ANCHOR: seplos_rs_status_capture] `status_report.rs` `capture`: An optional tool is run by full path with a timeout and killed through its handle when it hangs; a missing, failing or hung tool gives nothing.
+- [@ANCHOR: seplos_rs_status_extras] `status_report.rs` `extras`: The board's channels 15 and 16 and the dish summary, each left out when its tool is not installed or fails.
+- [@ANCHOR: seplos_rs_status_schedule_due] `status_report.rs` `Schedule::due`: A report is due at start, every five minutes and when the emergency state changes; a change comes with an "emergency entered: reason" (warning) or "emergency left" (info) event.
+- [@ANCHOR: seplos_rs_report_status] `main.rs` `report_status`: When a report is due the snapshot and extras are rendered into the relay's status spool; a write failure is logged and never stops the monitor.
