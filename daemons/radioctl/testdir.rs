@@ -14,6 +14,7 @@ static COUNTER: AtomicUsize = AtomicUsize::new(0);
 pub struct TestDir(PathBuf);
 
 impl TestDir {
+    #[allow(clippy::expect_used)] // test scaffolding: a scratch directory that cannot be made fails the test
     pub fn new(tag: &str) -> TestDir {
         let n = COUNTER.fetch_add(1, Ordering::Relaxed);
         // temp-dir-helper: `TestDir` removes the tree in its Drop, also while a failing test unwinds
