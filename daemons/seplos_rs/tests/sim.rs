@@ -145,7 +145,7 @@ fn spec_enter(r: &Seg) -> bool {
 }
 
 fn spec_clear(r: &Seg) -> bool {
-    r.soc >= 40.0 && (!r.trusted || r.soc >= 90.0 || (r.sun && r.charging))
+    r.soc >= 40.0 && (!r.trusted || r.soc >= 90.0 || r.charging)
 }
 
 fn seg_at(sc: &Scenario, t: u64) -> Option<Seg> {
@@ -430,7 +430,7 @@ fn simulate(name: &str, sc: &Scenario, seed: u64) -> Stats {
         // 1. never stuck
         let good = s.internet
             && (!s.serial
-                || (s.trusted && s.sun && (s.charging && s.soc >= 40.0 || s.soc >= 90.0))
+                || (s.trusted && (s.sun && s.soc >= 90.0 || s.charging && s.soc >= 40.0))
                 || (!s.trusted && s.soc >= 40.0));
         if good {
             let since = *good_since.get_or_insert(t.max(sc.fail_until));
@@ -658,6 +658,59 @@ fn weak_sun_morning_does_not_flap() {
         times[1] >= exit + H - STEP,
         "re-entered {} s after the exit",
         times[1] - exit
+    );
+}
+
+/// Dawn of 2026-12-19 at Macdoel (41.83 N, 121.92 W; sunrise 15:30 UTC = 07:30 local): battery 69 %
+/// and discharging until `charge_start` (seconds after 00:00 UTC), the sun flag taken from the real
+/// sun position with the useful-sun threshold.
+fn dawn(name: &str, charge_start: u64) -> Stats {
+    use seplos_rs::sun::{is_up, is_useful};
+    let day = 1_797_638_400.0_f64;
+    let (lat, lon) = (41.83, -121.92);
+    assert!(is_up(day + 15.6 * H as f64, lat, lon));
+    let mut segs = vec![Seg::day(15 * H).night().soc(69.0).discharging()];
+    let mut t = 15 * H;
+    while t < 24 * H {
+        let sun = is_useful(day + t as f64, lat, lon);
+        let s = Seg {
+            sun,
+            ..Seg::day(60).soc(69.0)
+        };
+        segs.push(if t < charge_start { s.discharging() } else { s });
+        t += 60;
+    }
+    run_named(name, segs)
+}
+
+#[test]
+fn dawn_2026_12_19_at_macdoel_is_not_an_emergency() {
+    // Charging starts at 09:20 local (17:20 UTC), before the sun reaches 15 degrees (17:25 UTC):
+    // sunrise itself (the incident) and the two hours after raise no emergency.
+    let st = dawn("dawn", 17 * H + 20 * 60);
+    assert_eq!(st.starts, 0, "{:?}", st.log);
+}
+
+#[test]
+fn dawn_with_charging_at_0930_local_has_a_five_minute_gap() {
+    // 15 degrees is passed at 17:25:12 UTC; charging from 17:30 leaves five minutes of useful sun
+    // without charge, and entry is immediate: one (short) emergency. Documents the rule's limit.
+    let st = dawn("dawn0930", 17 * H + 30 * 60);
+    assert_eq!(st.starts, 1, "{:?}", st.log);
+}
+
+#[test]
+fn daylight_without_any_charging_enters_once_the_sun_passes_15_degrees() {
+    let st = dawn("nocharge", 24 * H);
+    let first = st
+        .log
+        .iter()
+        .find(|(_, h)| matches!(h, Hook::Start(_)))
+        .map(|(t, _)| *t);
+    let t = first.expect("an emergency");
+    assert!(
+        (17 * H + 25 * 60..17 * H + 27 * 60).contains(&t),
+        "entered at {t}"
     );
 }
 

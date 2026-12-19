@@ -14,13 +14,16 @@ License: AGPL-3.0-or-later.
 
 An emergency has two reasons and ends only when neither holds (details in `HANDOVER.md`).
 
-* **Battery.** Enters below 30% charge, or (trusted clock) in daylight when the battery is neither charging nor full (90% or more), but that daylight criterion cannot re-enter within an hour of an emergency ending (so a weak-sun morning cannot flap it). Leaves at 40% or more, and with a trusted clock only when also full or (sun up and charging), all for ten minutes without a break. With an untrusted clock (degraded mode) only the charge counts: enters below 30%, leaves at 40% or more.
+* **Battery.** Enters below 30% charge, or (trusted clock) in daylight when the battery is neither charging nor full (90% or more), but that daylight criterion cannot re-enter within an hour of an emergency ending (so a weak-sun morning cannot flap it). Leaves at 40% or more, and with a trusted clock only when also full or charging, all for ten minutes without a break. With an untrusted clock (degraded mode) only the charge counts: enters below 30%, leaves at 40% or more.
 * **Starlink** (only when `NETWORK_CHANNELS` is set in `--loads-conf`, so the dish can really be cut). Enters when none of `--net-target` (default hams.com and three public resolvers, TCP 443; any one answering counts) has answered for 15 minutes (after a 10-minute dish warm-up). Emergency mode powers the dish off, so in a Starlink-only emergency, every `--starlink-test-interval` (3 h), while the battery charges in daylight (degraded clock: charge of 30% or more), the daemon leaves the emergency for a `--starlink-test-window` (15 min). If the internet answers it stays out; otherwise, after one last probe, it re-enters.
 
 Each command runs once per transition, not on every poll. Every `--reconcile-interval` (1 h, and at start) the daemon checks `--emergency-target` (`hams-emergency.target`) with systemd: a system left in the emergency (a restart, a failed `emergency_end`) is adopted and ended once no reason holds; an emergency the system is not in (a failed start) is dropped and `emergency_end` runs so the dish is never left off. With no BMS reading for an hour the battery reason is dropped (prefer Starlink on). A hook that fails (non-zero exit, or still running after `--hook-timeout`, 120 s) is run again after a minute. `cargo test --release --test sim` runs the time-compressed simulator (see `HANDOVER.md`).
 
-"Sun up" is computed from `--latitude`/`--longitude` and the system clock (solar elevation above
--0.833 degrees). "Charging" means pack current above `--charge-threshold` (default 0.5 A).
+"Sun up" means the *useful* sun, computed from `--latitude`/`--longitude` and the system clock: solar
+elevation above 15 degrees (`USEFUL_SUN_ELEVATION_DEG`; below it the panels cannot be expected to out-produce
+the site load), not geometric sunrise (-0.833 degrees). On 2026-12-19 Macdoel went dark at sunrise with the
+battery at 69% because the old rule fired at geometric sunrise, hours before the panels charged. Leaving an
+emergency needs only a trusted clock, charging and 40% charge: charging itself proves the sun. "Charging" means pack current above `--charge-threshold` (default 0.5 A).
 
 ### Clock trust
 

@@ -407,7 +407,7 @@ fn main() {
             soc: t.state_of_charge,
             charging: t.current_amps > args.charge_threshold,
             clock_trusted: trusted,
-            sun_up: trusted && sun::is_up(now_f, args.latitude, args.longitude),
+            sun_up: sun::reading_sun_up(trusted, now_f, args.latitude, args.longitude),
         });
         let mut world = RealWorld {
             targets: &targets,
