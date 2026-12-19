@@ -31,6 +31,7 @@ pub enum DishMode {
 }
 
 impl DishMode {
+    // [@ANCHOR: seplos_rs_dish_mode_name]
     /// Name used by the `starlink-dish` CLI.
     pub fn name(self) -> &'static str {
         match self {
@@ -225,6 +226,15 @@ mod tests {
             clock_trusted: true,
             sun_up,
         }
+    }
+
+    // Tests [@ANCHOR: seplos_rs_dish_mode_name]
+    #[test]
+    fn mode_names_are_the_cli_words() {
+        assert_eq!(
+            (DishMode::Off.name(), DishMode::Auto.name()),
+            ("off", "auto")
+        );
     }
 
     // Tests [@ANCHOR: seplos_rs_heater_decide]

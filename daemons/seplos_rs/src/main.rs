@@ -170,6 +170,7 @@ fn run_hook(dir: &str, name: &str, env: &[(&str, String)], timeout: Duration) ->
     run_hook_output(dir, name, &[], env, timeout, false).is_some()
 }
 
+// [@ANCHOR: seplos_rs_run_hook_output]
 /// [`run_hook`] with arguments; `Some(stdout)` (empty unless `capture`) when it exited 0.
 fn run_hook_output(
     dir: &str,
@@ -803,6 +804,29 @@ mod tests {
         ]));
         assert!(!internet_reachable(&[]));
         assert_ne!(system_in_emergency("seplos-rs-no-such.target"), Some(true));
+    }
+
+    // Tests [@ANCHOR: seplos_rs_run_hook_output]
+    #[test]
+    fn hook_arguments_and_output_are_passed() {
+        let t = scratch();
+        let d = t.path().to_path_buf();
+        let dir = d.to_str().expect("utf8");
+        script(&d, "echo_args", "#!/bin/sh\necho \"$1-$2\"\n", 0o755);
+        let run = |capture| {
+            run_hook_output(
+                dir,
+                "echo_args",
+                &["a", "b"],
+                &[],
+                Duration::from_secs(5),
+                capture,
+            )
+        };
+        assert_eq!(run(true).as_deref(), Some("a-b\n"));
+        assert_eq!(run(false).as_deref(), Some(""));
+        script(&d, "fails", "#!/bin/sh\necho x\nexit 1\n", 0o755);
+        assert!(run_hook_output(dir, "fails", &[], &[], Duration::from_secs(5), true).is_none());
     }
 
     // Tests [@ANCHOR: seplos_rs_run_hook]
