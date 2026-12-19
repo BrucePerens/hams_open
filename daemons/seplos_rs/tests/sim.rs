@@ -8,6 +8,7 @@
 //! soak runs thousands of seeded random scenarios and checks the invariants listed on [`Sim::check`].
 
 use seplos_rs::emergency::{Config, Controller, Hook, Mode, Reading, World};
+use seplos_rs::heater::{Action, DishMode, Heater, HeaterConfig};
 
 const STEP: u64 = 10;
 const WARMUP: u64 = 600;
@@ -86,6 +87,9 @@ struct Scenario {
     starlink: bool,
     /// Times at which somebody flips the emergency target behind the controller's back.
     sys_toggles: Vec<u64>,
+    /// Percent of dish snow-melt set calls that fail (on top of an unpowered dish) until `dish_fail_until`.
+    dish_fail_pct: u64,
+    dish_fail_until: u64,
 }
 
 impl Default for Scenario {
@@ -101,6 +105,8 @@ impl Default for Scenario {
             sysctl_fail_pct: 0,
             starlink: true,
             sys_toggles: Vec::new(),
+            dish_fail_pct: 0,
+            dish_fail_until: 0,
         }
     }
 }
@@ -137,6 +143,12 @@ struct Stats {
     final_cut: bool,
     /// The longest stretch the relays stayed energized.
     longest_cut: u64,
+    /// Every dish heater call: time, action, whether it worked.
+    dish_calls: Vec<(u64, Action, bool)>,
+    /// The successful snow-melt mode changes of the dish: time and new mode.
+    dish_changes: Vec<(u64, DishMode)>,
+    /// The mode the simulated dish ended in.
+    final_dish_mode: Option<DishMode>,
 }
 
 /// The fake world: hooks flip `sys` (unless they fail); the dish works `WARMUP` after power on.
@@ -230,6 +242,17 @@ fn simulate(name: &str, sc: &Scenario, seed: u64) -> Stats {
     let mut ri = 0;
     let mut base = 0;
     let mut c = Controller::new(cfg, 0);
+    // The dish heater policy (on) and its simulated dish: its mode lives in the dish, so it
+    // survives a daemon restart; a set call needs the dish powered and booted and may fail.
+    let hcfg = HeaterConfig {
+        enabled: true,
+        ..HeaterConfig::default()
+    };
+    let mut heater = Heater::new(hcfg, 0);
+    let mut dish_mode = DishMode::Off;
+    let mut drng = Rng(seed.wrapping_mul(0xA24B_AED4_963E_E407) | 1);
+    let mut last_attempt: Option<u64> = None;
+    let mut last_change: Option<u64> = None;
     let mut good_since: Option<u64> = None;
     let mut testing_since: Option<u64> = None;
     let mut mismatch_since: Option<u64> = None;
@@ -267,6 +290,9 @@ fn simulate(name: &str, sc: &Scenario, seed: u64) -> Stats {
             base = t;
             // The daemon starts with `emergency_end` pending; a reboot also loses the target.
             c = Controller::at_start(cfg, 0);
+            heater = Heater::new(hcfg, 0);
+            last_attempt = None;
+            last_change = None;
             disc_run = None;
             if reboot {
                 env.sys = false;
@@ -472,6 +498,61 @@ fn simulate(name: &str, sc: &Scenario, seed: u64) -> Stats {
         if before != Mode::Normal && c.mode() == Mode::Normal {
             last_leave = Some(t);
         }
+        // The dish heater (the same rule as the daemon: left alone in an emergency or while a hook fails).
+        let hbusy = c.in_emergency() || c.failing_hook().is_some();
+        let mono = t - base;
+        match heater.tick(mono, reading, hbusy) {
+            Some(Action::Set(m)) => {
+                // 11. the dish is never called during an emergency or a test window, retries are
+                // at least a minute apart, and a successful change is at least 10 minutes after the last.
+                assert!(
+                    !c.in_emergency(),
+                    "{name}: dish set call in an emergency at {t}"
+                );
+                if let Some(p) = last_attempt {
+                    assert!(t - p >= 60, "{name}: dish retry after {} s at {t}", t - p);
+                }
+                if m == DishMode::Auto {
+                    assert!(
+                        last_seg.is_some_and(|l| l.soc >= hcfg.off_soc),
+                        "{name}: heater Auto at {t} with the battery below {} ({last_seg:?})",
+                        hcfg.off_soc
+                    );
+                }
+                let powered = env.dish_on_since.is_some_and(|d| t - d >= 60);
+                let ok = powered && !(t < sc.dish_fail_until && drng.chance(sc.dish_fail_pct));
+                st.dish_calls.push((t, Action::Set(m), ok));
+                // (Only a failed call is followed by a backoff.)
+                last_attempt = (!ok).then_some(t);
+                let first = heater.applied().is_none();
+                if ok {
+                    if !first {
+                        if let Some(lc) = last_change {
+                            assert!(
+                                t - lc >= hcfg.min_change_secs,
+                                "{name}: dish mode changed {} s after the last change at {t}",
+                                t - lc
+                            );
+                        }
+                        last_change = Some(t);
+                    }
+                    if dish_mode != m {
+                        st.dish_changes.push((t, m));
+                    }
+                    dish_mode = m;
+                }
+                heater.set_done(m, ok, mono);
+            }
+            Some(Action::Status) => {
+                assert!(
+                    !c.in_emergency(),
+                    "{name}: dish status call in an emergency at {t}"
+                );
+                st.dish_calls.push((t, Action::Status, true));
+                heater.status_done(mono);
+            }
+            None => {}
+        }
         // 3. windows end
         if let Mode::Testing { started } = c.mode() {
             let first = *testing_since.get_or_insert(t);
@@ -581,6 +662,7 @@ fn simulate(name: &str, sc: &Scenario, seed: u64) -> Stats {
     }
     st.final_sys = env.sys;
     st.final_cut = env.dish_on_since.is_none();
+    st.final_dish_mode = Some(dish_mode);
     st
 }
 
@@ -1188,6 +1270,7 @@ fn systemctl_that_cannot_run_prefers_normal_mode() {
 
 fn random_scenario(seed: u64) -> Scenario {
     let mut r = Rng(seed.wrapping_mul(0xD1B5_4A32_D192_ED03) | 1);
+    let mut dr = Rng(seed.wrapping_mul(0x2545_F491_4F6C_DD1D) | 1);
     let mut segs = Vec::new();
     let chaos = 12 * H + r.below(24 * H);
     let mut at = 0;
@@ -1246,6 +1329,9 @@ fn random_scenario(seed: u64) -> Scenario {
         } else {
             Vec::new()
         },
+        // (Its own generator, so the other draws of every seed stay as they were.)
+        dish_fail_pct: if dr.chance(40) { 10 + dr.below(90) } else { 0 },
+        dish_fail_until: at,
     }
 }
 
@@ -1276,6 +1362,8 @@ fn soak_random_scenarios_hold_every_invariant() {
         all.starlink_entries += st.starlink_entries;
         all.degraded_entries += st.degraded_entries;
         all.retries += st.retries;
+        all.dish_changes.extend(st.dish_changes.iter().copied());
+        all.dish_calls.extend(st.dish_calls.iter().copied());
     }
     eprintln!("soak coverage: {all:?}");
     assert!(all.backstops >= 50, "backstops {}", all.backstops);
@@ -1295,6 +1383,10 @@ fn soak_random_scenarios_hold_every_invariant() {
         "degraded {}",
         all.degraded_entries
     );
+    // The heater was exercised both ways, and some calls failed.
+    assert!(all.dish_changes.iter().any(|c| c.1 == DishMode::Auto));
+    assert!(all.dish_changes.iter().any(|c| c.1 == DishMode::Off));
+    assert!(all.dish_calls.iter().any(|c| !c.2));
 }
 
 #[test]
@@ -1309,5 +1401,235 @@ fn debug_seed() {
     let st = simulate("debug", &sc, seed);
     for (t, h) in &st.log {
         eprintln!("{t} {h:?}");
+    }
+}
+
+// ---- the dish snow-melt heater (`seplos_rs::heater`), driven by the same simulator ----
+
+/// A night (no sun, no charge) battery that goes slowly through `soc_at(step)` with noise of at
+/// most `noise` percent, one 10 minute segment per step.
+fn noisy_path(steps: u64, noise: f32, soc_at: impl Fn(u64) -> f32, seed: u64) -> Vec<Seg> {
+    let mut r = Rng(seed | 1);
+    (0..steps)
+        .map(|i| {
+            let n = (r.below(2001) as f32 / 1000.0 - 1.0) * noise;
+            Seg::day(600).night().soc(soc_at(i) + n)
+        })
+        .collect()
+}
+
+// Tests [@ANCHOR: seplos_rs_heater_decide]
+// Tests [@ANCHOR: seplos_rs_heater_tick]
+#[test]
+fn the_heater_follows_a_slow_noisy_battery_through_both_thresholds_without_flapping() {
+    for seed in 1..=200 {
+        // 40 % up to 72 % over 16 h, then down to 38 % over 20 h; noise of +-1.5 % on every reading.
+        let segs = noisy_path(
+            216,
+            1.5,
+            |i| {
+                if i < 96 {
+                    40.0 + 32.0 * i as f32 / 96.0
+                } else {
+                    72.0 - 34.0 * (i - 96) as f32 / 120.0
+                }
+            },
+            seed,
+        );
+        let st = run_named_seed("slow", segs, seed);
+        let modes: Vec<DishMode> = st.dish_changes.iter().map(|c| c.1).collect();
+        assert_eq!(
+            modes,
+            [DishMode::Auto, DishMode::Off],
+            "seed {seed}: {:?}",
+            st.dish_changes
+        );
+        assert_eq!(st.final_dish_mode, Some(DishMode::Off));
+    }
+}
+
+fn run_named_seed(name: &str, segs: Vec<Seg>, seed: u64) -> Stats {
+    simulate(
+        name,
+        &Scenario {
+            segs,
+            ..Scenario::default()
+        },
+        seed,
+    )
+}
+
+// Tests [@ANCHOR: seplos_rs_heater_decide]
+#[test]
+fn sunny_charging_turns_the_heater_on_at_50_and_it_stays_to_45() {
+    let st = run_named(
+        "sunny",
+        vec![
+            Seg::day(H).soc(52.0),
+            Seg::day(H).night().soc(47.0),
+            Seg::day(H).night().soc(44.0),
+        ],
+    );
+    let modes: Vec<DishMode> = st.dish_changes.iter().map(|c| c.1).collect();
+    assert_eq!(
+        modes,
+        [DishMode::Auto, DishMode::Off],
+        "{:?}",
+        st.dish_changes
+    );
+    // 52 % without charging in the sun, or 52 % at night, never turns it on.
+    let st = run_named(
+        "not charging",
+        vec![
+            Seg::day(H).night().soc(52.0),
+            Seg::day(H).soc(52.0).discharging(),
+        ],
+    );
+    assert!(st.dish_changes.is_empty(), "{:?}", st.dish_changes);
+}
+
+// Tests [@ANCHOR: seplos_rs_heater_tick]
+#[test]
+fn the_dish_is_never_called_during_an_emergency_and_keeps_its_mode_through_one() {
+    let st = run_named(
+        "emergency",
+        vec![
+            Seg::day(H).soc(80.0),
+            Seg::day(3 * H).soc(25.0).night(),
+            Seg::day(4 * H).soc(75.0),
+        ],
+    );
+    let starts: Vec<u64> = st
+        .log
+        .iter()
+        .filter(|(_, h)| matches!(h, Hook::Start(_)))
+        .map(|(t, _)| *t)
+        .collect();
+    let ends: Vec<u64> = st
+        .log
+        .iter()
+        .filter(|(_, h)| matches!(h, Hook::End(_)))
+        .map(|(t, _)| *t)
+        .collect();
+    assert!(!starts.is_empty() && !ends.is_empty(), "{:?}", st.log);
+    let (from, to) = (starts[0], *ends.last().expect("end"));
+    assert!(
+        st.dish_calls.iter().all(|(t, _, _)| *t < from || *t > to),
+        "calls {:?} between {from} and {to}",
+        st.dish_calls
+    );
+    // Auto before, and 75 % after wants Auto again, which the dish already has: one change only.
+    let modes: Vec<DishMode> = st.dish_changes.iter().map(|c| c.1).collect();
+    assert_eq!(modes, [DishMode::Auto], "{:?}", st.dish_changes);
+    assert_eq!(st.final_dish_mode, Some(DishMode::Auto));
+}
+
+// Tests [@ANCHOR: seplos_rs_heater_set_done]
+#[test]
+fn failed_dish_calls_are_retried_with_backoff_and_succeed_when_the_dish_answers() {
+    let st = simulate(
+        "dish failing",
+        &Scenario {
+            segs: vec![Seg::day(5 * H).soc(70.0)],
+            dish_fail_pct: 100,
+            dish_fail_until: 3 * H,
+            ..Scenario::default()
+        },
+        1,
+    );
+    let sets: Vec<(u64, bool)> = st
+        .dish_calls
+        .iter()
+        .filter(|c| matches!(c.1, Action::Set(_)))
+        .map(|c| (c.0, c.2))
+        .collect();
+    let gaps: Vec<u64> = sets.windows(2).map(|w| w[1].0 - w[0].0).collect();
+    // 60, 120, 240, 480 s, then every 10 minutes (a step of slack for the 10 s poll).
+    for (g, want) in gaps.iter().zip([60, 120, 240, 480, 600, 600]) {
+        assert!(*g >= want && *g <= want + STEP, "gaps {gaps:?}");
+    }
+    let first_ok = sets.iter().find(|c| c.1).expect("a call worked").0;
+    assert!(
+        (3 * H..3 * H + 600 + STEP).contains(&first_ok),
+        "first ok {first_ok}"
+    );
+    assert_eq!(st.final_dish_mode, Some(DishMode::Auto));
+    assert!(sets.iter().filter(|c| !c.1).count() >= 15, "{sets:?}");
+}
+
+// Tests [@ANCHOR: seplos_rs_heater_set_done]
+// Tests [@ANCHOR: seplos_rs_heater_tick]
+#[test]
+fn the_heater_never_flaps_over_fifty_thousand_seeds() {
+    let cfg = HeaterConfig {
+        enabled: true,
+        ..HeaterConfig::default()
+    };
+    for seed in 1..=50_000u64 {
+        let mut r = Rng(seed.wrapping_mul(0x9E37_79B9_7F4A_7C15) | 1);
+        // Half the seeds wander inside the hysteresis band at night (never any reason to heat);
+        // the rest roam everywhere with random sun and charging.
+        let band = seed % 2 == 0;
+        let fail_pct = r.below(60);
+        let mut h = Heater::new(cfg, 0);
+        let mut soc: f32 = if band {
+            52.0
+        } else {
+            20.0 + r.below(80) as f32
+        };
+        let (mut sun, mut charging) = (false, false);
+        let mut last_change: Option<u64> = None;
+        let mut changes = 0;
+        for i in 0..1440u64 {
+            let t = i * 60;
+            soc += (r.below(1001) as f32 / 1000.0 - 0.5) * if band { 1.5 } else { 4.0 };
+            soc = if band {
+                soc.clamp(46.0, 59.0)
+            } else {
+                soc.clamp(0.0, 100.0)
+            };
+            if !band && r.chance(5) {
+                (sun, charging) = (r.chance(50), r.chance(50));
+            }
+            let reading = Reading {
+                soc,
+                charging: charging && sun,
+                amps: 0.0,
+                clock_trusted: true,
+                sun_up: sun,
+            };
+            // Some stretches are emergencies (the dish is cut).
+            let emergency = !band && (i / 120) % 5 == 4;
+            match h.tick(t, Some(reading), emergency) {
+                Some(Action::Set(m)) => {
+                    assert!(!emergency, "seed {seed}: call in an emergency");
+                    let ok = !r.chance(fail_pct);
+                    let first = h.applied().is_none();
+                    if ok && !first {
+                        if let Some(lc) = last_change {
+                            assert!(
+                                t - lc >= cfg.min_change_secs,
+                                "seed {seed}: change after {} s",
+                                t - lc
+                            );
+                        }
+                        last_change = Some(t);
+                        changes += 1;
+                    }
+                    h.set_done(m, ok, t);
+                }
+                Some(Action::Status) => h.status_done(t),
+                None => {}
+            }
+        }
+        assert!(changes <= 1440 * 60 / 600, "seed {seed}: {changes} changes");
+        if band {
+            assert_eq!(
+                h.applied().unwrap_or(DishMode::Off),
+                DishMode::Off,
+                "seed {seed}"
+            );
+            assert_eq!(changes, 0, "seed {seed}");
+        }
     }
 }

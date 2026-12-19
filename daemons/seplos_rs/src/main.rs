@@ -5,12 +5,14 @@
 use clap::Parser;
 use seplos_rs::clock::{self, Evidence};
 use seplos_rs::emergency::{Config, Controller, Hook, Reading, World};
-use seplos_rs::history::{History, Sample, Status};
+use seplos_rs::heater::{Action, DishMode, Heater, HeaterConfig};
+use seplos_rs::history::{HeaterEvent, History, Sample, Status};
 use seplos_rs::telemetry::Telemetry;
 use seplos_rs::{sun, telemetry};
 use std::net::{TcpListener, TcpStream, ToSocketAddrs};
 use std::path::Path;
 use std::process::Command;
+use std::sync::mpsc;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
@@ -165,14 +167,30 @@ fn save_history(history: &Mutex<History>, path: &Path) {
 /// after `timeout` is killed through its child handle (never by name), so one hung hook cannot
 /// stall the polling.
 fn run_hook(dir: &str, name: &str, env: &[(&str, String)], timeout: Duration) -> bool {
+    run_hook_output(dir, name, &[], env, timeout, false).is_some()
+}
+
+/// [`run_hook`] with arguments; `Some(stdout)` (empty unless `capture`) when it exited 0.
+fn run_hook_output(
+    dir: &str,
+    name: &str,
+    args: &[&str],
+    env: &[(&str, String)],
+    timeout: Duration,
+    capture: bool,
+) -> Option<String> {
     let dir = Path::new(dir);
     let path = dir.join(name);
     if let Err(e) = check_hook(dir, &path) {
         eprintln!("seplos_rs: not running {name}: {e}");
-        return false;
+        return None;
     }
     eprintln!("seplos_rs: running {}", path.display());
     let mut cmd = Command::new(&path);
+    cmd.args(args);
+    if capture {
+        cmd.stdout(std::process::Stdio::piped());
+    }
     cmd.env("SEPLOS_EVENT", name);
     for (k, v) in env {
         cmd.env(k, v);
@@ -181,16 +199,22 @@ fn run_hook(dir: &str, name: &str, env: &[(&str, String)], timeout: Duration) ->
         Ok(c) => c,
         Err(e) => {
             eprintln!("seplos_rs: could not run {name}: {e}");
-            return false;
+            return None;
         }
     };
     let started = Instant::now();
     loop {
         match child.try_wait() {
-            Ok(Some(s)) if s.success() => return true,
+            Ok(Some(s)) if s.success() => {
+                let mut out = String::new();
+                if let Some(mut o) = child.stdout.take() {
+                    let _ = std::io::Read::read_to_string(&mut o, &mut out);
+                }
+                return Some(out);
+            }
             Ok(Some(s)) => {
                 eprintln!("seplos_rs: {name} exited with {s}");
-                return false;
+                return None;
             }
             Ok(None) if started.elapsed() >= timeout => {
                 eprintln!(
@@ -199,12 +223,12 @@ fn run_hook(dir: &str, name: &str, env: &[(&str, String)], timeout: Duration) ->
                 );
                 let _ = child.kill();
                 let _ = child.wait();
-                return false;
+                return None;
             }
             Ok(None) => std::thread::sleep(Duration::from_millis(50)),
             Err(e) => {
                 eprintln!("seplos_rs: waiting for {name}: {e}");
-                return false;
+                return None;
             }
         }
     }
@@ -324,6 +348,76 @@ fn network_configured(path: &str) -> bool {
     })
 }
 
+// [@ANCHOR: seplos_rs_conf_value]
+/// The value of `KEY=value` in the loads file (quotes stripped); `None` when absent or empty.
+fn conf_value(path: &str, key: &str) -> Option<String> {
+    let text = std::fs::read_to_string(path).ok()?;
+    text.lines()
+        .filter_map(|l| l.trim().strip_prefix(key)?.strip_prefix('='))
+        .map(|v| v.trim().trim_matches(['"', '\'']).trim().to_string())
+        .rfind(|v| !v.is_empty())
+}
+
+// [@ANCHOR: seplos_rs_heater_config]
+/// The dish heater policy from the loads file: `DISH_HEATER_POLICY=on|off` (default off) and the
+/// thresholds `DISH_HEATER_ON_SOC`, `DISH_HEATER_ON_CHARGING_SOC`, `DISH_HEATER_OFF_SOC`
+/// (percent). Thresholds that are unreadable or not ordered `off < on_charging <= on` fall back to the defaults.
+fn heater_config(path: &str) -> HeaterConfig {
+    let mut c = HeaterConfig {
+        enabled: conf_value(path, "DISH_HEATER_POLICY").is_some_and(|v| v == "on"),
+        ..HeaterConfig::default()
+    };
+    let get = |key: &str, default: f32| {
+        conf_value(path, key)
+            .and_then(|v| v.parse::<f32>().ok())
+            .unwrap_or(default)
+    };
+    let (on, on_charging, off) = (
+        get("DISH_HEATER_ON_SOC", c.on_soc),
+        get("DISH_HEATER_ON_CHARGING_SOC", c.on_charging_soc),
+        get("DISH_HEATER_OFF_SOC", c.off_soc),
+    );
+    if off < on_charging && on_charging <= on && on <= 100.0 && off > 0.0 {
+        (c.on_soc, c.on_charging_soc, c.off_soc) = (on, on_charging, off);
+    } else {
+        eprintln!("seplos_rs: DISH_HEATER_* thresholds must satisfy 0 < off < on_charging <= on <= 100; using the defaults");
+    }
+    c
+}
+
+/// What the dish worker reports back to the poll loop.
+enum Done {
+    Set(DishMode, bool),
+    Status(Option<f32>),
+}
+
+// [@ANCHOR: seplos_rs_heater_worker]
+/// Run the dish calls one at a time off the poll loop, through the `dish_heater` hook
+/// (`dish_heater set auto|off`, `dish_heater power`), each bounded by `timeout`.
+fn heater_worker(
+    dir: &str,
+    timeout: Duration,
+    actions: &mpsc::Receiver<Action>,
+    done: &mpsc::Sender<Done>,
+) {
+    for a in actions {
+        let d = match a {
+            Action::Set(m) => Done::Set(
+                m,
+                run_hook_output(dir, "dish_heater", &["set", m.name()], &[], timeout, false)
+                    .is_some(),
+            ),
+            Action::Status => Done::Status(
+                run_hook_output(dir, "dish_heater", &["power"], &[], timeout, true)
+                    .and_then(|o| o.trim().parse().ok()),
+            ),
+        };
+        if done.send(d).is_err() {
+            return;
+        }
+    }
+}
+
 /// The real outside world for the controller.
 struct RealWorld<'a> {
     targets: &'a [String],
@@ -400,6 +494,19 @@ fn main() {
     let mut last_saved: Option<Instant> = None;
     let mut fault_since: Option<u64> = None;
     let notify_socket = std::env::var("NOTIFY_SOCKET").ok();
+    let heater_cfg = heater_config(&args.loads_conf);
+    let mut heater = Heater::new(heater_cfg, 0);
+    let (action_tx, action_rx) = mpsc::channel();
+    let (done_tx, done_rx) = mpsc::channel();
+    if heater_cfg.enabled {
+        eprintln!("seplos_rs: dish heater policy on: {heater_cfg:?}");
+        let (dir, timeout) = (
+            args.command_dir.clone(),
+            Duration::from_secs(args.hook_timeout),
+        );
+        std::thread::spawn(move || heater_worker(&dir, timeout, &action_rx, &done_tx));
+    }
+    let mut last_soc = 0.0;
     loop {
         let now_f = now_unix_f64();
         let now = now_f as u64;
@@ -496,6 +603,53 @@ fn main() {
                     "seplos_rs: HOOK FAILED: {name}; trying again in {} s",
                     Config::default().hook_retry_secs
                 );
+            }
+        }
+        // The dish heater: report finished dish calls, then ask the policy what to do next. The
+        // calls run on the worker thread, so a slow or dead dish never holds up this loop.
+        let mono = started.elapsed().as_secs();
+        if let Some(r) = reading {
+            last_soc = r.soc;
+        }
+        let mut heater_events = Vec::new();
+        while let Ok(d) = done_rx.try_recv() {
+            match d {
+                Done::Set(m, ok) => {
+                    let ended = heater.set_done(m, ok, mono);
+                    let what = format!("set-{}{}", m.name(), if ok { "" } else { "-failed" });
+                    eprintln!("seplos_rs: dish heater {what} at {last_soc:.1}%");
+                    heater_events.push((what, None, None));
+                    if let Some(secs) = ended {
+                        eprintln!("seplos_rs: dish heating period ended after {secs} s");
+                        heater_events.push(("period".to_string(), None, Some(secs)));
+                    }
+                }
+                Done::Status(power) => {
+                    heater.status_done(mono);
+                    eprintln!("seplos_rs: dish heater status: power {power:?} W at {last_soc:.1}%");
+                    heater_events.push(("status".to_string(), power, None));
+                }
+            }
+        }
+        if !heater_events.is_empty() {
+            let mut h = history
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner);
+            for (what, power_w, secs) in heater_events {
+                h.record_heater(HeaterEvent {
+                    unix: now,
+                    what,
+                    soc: last_soc,
+                    power_w,
+                    secs,
+                });
+            }
+        }
+        // The dish is left alone in an emergency and while a hook is failing (the relays may not be in the state the controller thinks).
+        let busy = controller.in_emergency() || controller.failing_hook().is_some();
+        if let Some(a) = heater.tick(mono, reading, busy) {
+            if action_tx.send(a).is_err() {
+                eprintln!("seplos_rs: the dish heater worker has stopped");
             }
         }
         // Show a hook that keeps failing on the history page until it works.
@@ -689,6 +843,59 @@ mod tests {
             std::fs::write(&f, text).expect("write");
             assert_eq!(network_configured(fs), want, "{text}");
         }
+    }
+
+    // Tests [@ANCHOR: seplos_rs_conf_value]
+    // Tests [@ANCHOR: seplos_rs_heater_config]
+    #[test]
+    fn heater_config_reads_the_loads_file() {
+        let t = scratch();
+        let f = t.path().join("loads.conf");
+        let fs = f.to_str().expect("utf8");
+        assert!(!heater_config(fs).enabled, "missing file: off");
+        std::fs::write(&f, "# DISH_HEATER_POLICY=on\nDISH_HEATER_POLICY=\"off\"\n").expect("write");
+        assert!(!heater_config(fs).enabled);
+        std::fs::write(
+            &f,
+            "DISH_HEATER_POLICY=\"on\"\nDISH_HEATER_ON_SOC=\"70\"\nDISH_HEATER_ON_CHARGING_SOC=55\nDISH_HEATER_OFF_SOC=\"40\"\n",
+        )
+        .expect("write");
+        let c = heater_config(fs);
+        assert!(c.enabled);
+        assert_eq!((c.on_soc, c.on_charging_soc, c.off_soc), (70.0, 55.0, 40.0));
+        // Thresholds out of order fall back to the defaults (the policy stays on).
+        std::fs::write(&f, "DISH_HEATER_POLICY=on\nDISH_HEATER_OFF_SOC=65\n").expect("write");
+        let c = heater_config(fs);
+        assert!(c.enabled);
+        assert_eq!((c.on_soc, c.on_charging_soc, c.off_soc), (60.0, 50.0, 45.0));
+        assert_eq!(conf_value(fs, "DISH_HEATER_OFF_SOC").as_deref(), Some("65"));
+        assert_eq!(conf_value(fs, "NOPE"), None);
+    }
+
+    // Tests [@ANCHOR: seplos_rs_heater_worker]
+    #[test]
+    fn the_worker_runs_dish_calls_through_the_hook_and_reports() {
+        let t = scratch();
+        let d = t.path().to_path_buf();
+        script(
+            &d,
+            "dish_heater",
+            "#!/bin/sh\ncase \"$1 $2\" in \"set auto\") exit 0;; \"set off\") exit 1;; \"power \") echo 33.5;; esac\n",
+            0o755,
+        );
+        let (atx, arx) = mpsc::channel();
+        let (dtx, drx) = mpsc::channel();
+        let dir = d.to_str().expect("utf8").to_string();
+        let w = std::thread::spawn(move || heater_worker(&dir, Duration::from_secs(5), &arx, &dtx));
+        atx.send(Action::Set(DishMode::Auto)).expect("send");
+        atx.send(Action::Set(DishMode::Off)).expect("send");
+        atx.send(Action::Status).expect("send");
+        drop(atx);
+        w.join().expect("worker");
+        let got: Vec<_> = drx.try_iter().collect();
+        assert!(matches!(got[0], Done::Set(DishMode::Auto, true)));
+        assert!(matches!(got[1], Done::Set(DishMode::Off, false)));
+        assert!(matches!(got[2], Done::Status(Some(p)) if (p - 33.5).abs() < 1e-3));
     }
 
     // Tests [@ANCHOR: seplos_rs_save_history]
