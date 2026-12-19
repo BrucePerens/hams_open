@@ -146,11 +146,25 @@ fn dish(m: &Mock) -> Dish {
 }
 
 // Tests [@ANCHOR: starlink_dish_grpc_call]
-// Tests [@ANCHOR: starlink_dish_status]
-// Tests [@ANCHOR: starlink_dish_wire]
-// Tests [@ANCHOR: starlink_dish_reply_helpers]
 // Tests [@ANCHOR: starlink_dish_parse_status]
 // Tests [@ANCHOR: starlink_dish_history_power]
+// Tests [@ANCHOR: starlink_dish_wire_as_f64]
+// Tests [@ANCHOR: starlink_dish_wire_fields]
+// Tests [@ANCHOR: starlink_dish_wire_varint]
+// Tests [@ANCHOR: starlink_dish_wire_put_varint]
+// Tests [@ANCHOR: starlink_dish_wire_put_field_bytes]
+// Tests [@ANCHOR: starlink_dish_grpc_error_display]
+// Tests [@ANCHOR: starlink_dish_grpc_call_inner]
+// Tests [@ANCHOR: starlink_dish_grpc_status]
+// Tests [@ANCHOR: starlink_dish_grpc_unframe]
+// Tests [@ANCHOR: starlink_dish_snow_melt_from_wire]
+// Tests [@ANCHOR: starlink_dish_snow_melt_name]
+// Tests [@ANCHOR: starlink_dish_reply_sub]
+// Tests [@ANCHOR: starlink_dish_reply_text]
+// Tests [@ANCHOR: starlink_dish_reply_payload]
+// Tests [@ANCHOR: starlink_dish_request]
+// Tests [@ANCHOR: starlink_dish_handle]
+// Tests [@ANCHOR: starlink_dish_status]
 #[tokio::test]
 async fn status_reports_connection_alerts_obstruction_config_and_power() {
     let m = start(true, set_ok(0), Duration::ZERO).await;
@@ -168,7 +182,6 @@ async fn status_reports_connection_alerts_obstruction_config_and_power() {
 }
 
 // Tests [@ANCHOR: starlink_dish_parse_config]
-// Tests [@ANCHOR: starlink_dish_snow_melt_mode]
 #[tokio::test]
 async fn config_reads_snow_melt_and_power_save() {
     let m = start(true, set_ok(0), Duration::ZERO).await;

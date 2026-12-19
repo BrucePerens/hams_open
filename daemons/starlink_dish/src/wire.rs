@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //! Minimal protobuf wire reader and writer (varint, 64/32-bit, length-delimited).
 
-// [@ANCHOR-BEGIN: starlink_dish_wire]
 /// One decoded field value.
 #[derive(Debug, Clone, PartialEq)]
 pub enum Value<'a> {
@@ -17,6 +16,7 @@ pub enum Value<'a> {
 
 impl Value<'_> {
     /// The value as a float (float or double fields).
+    // [@ANCHOR: starlink_dish_wire_as_f64]
     pub fn as_f64(&self) -> Option<f64> {
         match self {
             Value::Fixed32(v) => Some(f32::from_bits(*v) as f64),
@@ -27,6 +27,7 @@ impl Value<'_> {
 }
 
 /// Split a message into (field number, value) pairs; None if it is not valid wire format.
+// [@ANCHOR: starlink_dish_wire_fields]
 pub fn fields(mut b: &[u8]) -> Option<Vec<(u32, Value<'_>)>> {
     let mut out = Vec::new();
     while !b.is_empty() {
@@ -63,6 +64,7 @@ pub fn fields(mut b: &[u8]) -> Option<Vec<(u32, Value<'_>)>> {
     Some(out)
 }
 
+// [@ANCHOR: starlink_dish_wire_varint]
 fn varint(b: &[u8]) -> Option<(u64, usize)> {
     let mut v = 0u64;
     for (i, byte) in b.iter().enumerate().take(10) {
@@ -75,6 +77,7 @@ fn varint(b: &[u8]) -> Option<(u64, usize)> {
 }
 
 /// Append a varint.
+// [@ANCHOR: starlink_dish_wire_put_varint]
 pub fn put_varint(out: &mut Vec<u8>, mut v: u64) {
     while v >= 0x80 {
         out.push((v as u8 & 0x7f) | 0x80);
@@ -90,9 +93,9 @@ pub fn put_field_varint(out: &mut Vec<u8>, num: u32, v: u64) {
 }
 
 /// Append a length-delimited field.
+// [@ANCHOR: starlink_dish_wire_put_field_bytes]
 pub fn put_field_bytes(out: &mut Vec<u8>, num: u32, data: &[u8]) {
     put_varint(out, u64::from(num) << 3 | 2);
     put_varint(out, data.len() as u64);
     out.extend_from_slice(data);
 }
-// [@ANCHOR-END: starlink_dish_wire]

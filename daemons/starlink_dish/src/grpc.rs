@@ -6,7 +6,6 @@ use std::time::Duration;
 use tokio::net::TcpStream;
 use tokio::time::timeout;
 
-// [@ANCHOR-BEGIN: starlink_dish_grpc_call]
 /// Everything that can go wrong talking to the dish.
 #[derive(Debug)]
 pub enum Error {
@@ -21,6 +20,7 @@ pub enum Error {
 }
 
 impl std::fmt::Display for Error {
+    // [@ANCHOR: starlink_dish_grpc_error_display]
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
             Error::Transport(m) => write!(f, "transport: {m}"),
@@ -39,6 +39,7 @@ fn tr<E: std::fmt::Display>(e: E) -> Error {
 
 /// Call `path` on `addr` with one request message; returns every reply message of the stream.
 /// `limit` bounds the whole call (connect, request, reply).
+// [@ANCHOR: starlink_dish_grpc_call]
 pub async fn call(
     addr: &str,
     path: &str,
@@ -50,6 +51,7 @@ pub async fn call(
         .map_err(|_| Error::Transport(format!("timed out after {limit:?}")))?
 }
 
+// [@ANCHOR: starlink_dish_grpc_call_inner]
 async fn call_inner(addr: &str, path: &str, request: &[u8]) -> Result<Vec<Vec<u8>>, Error> {
     let tcp = TcpStream::connect(addr).await.map_err(tr)?;
     let (mut send, conn) = h2::client::handshake(tcp).await.map_err(tr)?;
@@ -91,6 +93,7 @@ async fn call_inner(addr: &str, path: &str, request: &[u8]) -> Result<Vec<Vec<u8
     unframe(&data)
 }
 
+// [@ANCHOR: starlink_dish_grpc_status]
 fn grpc_status(h: &http::HeaderMap) -> Option<(u32, String)> {
     let code = h.get("grpc-status")?.to_str().ok()?.parse().ok()?;
     let msg = h
@@ -102,6 +105,7 @@ fn grpc_status(h: &http::HeaderMap) -> Option<(u32, String)> {
 }
 
 /// Split a gRPC body into its messages (5-byte frame headers; compression is refused).
+// [@ANCHOR: starlink_dish_grpc_unframe]
 fn unframe(data: &[u8]) -> Result<Vec<Vec<u8>>, Error> {
     let mut b = Bytes::copy_from_slice(data);
     let mut out = Vec::new();
@@ -121,4 +125,3 @@ fn unframe(data: &[u8]) -> Result<Vec<Vec<u8>>, Error> {
     }
     Ok(out)
 }
-// [@ANCHOR-END: starlink_dish_grpc_call]

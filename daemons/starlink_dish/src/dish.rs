@@ -59,7 +59,6 @@ const OUTAGE: &[&str] = &[
     "INHIBIT_RF",
 ];
 
-// [@ANCHOR-BEGIN: starlink_dish_snow_melt_mode]
 /// DishConfig.SnowMeltMode.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SnowMelt {
@@ -72,6 +71,7 @@ pub enum SnowMelt {
 }
 
 impl SnowMelt {
+    // [@ANCHOR: starlink_dish_snow_melt_from_wire]
     fn from_wire(v: u64) -> Option<SnowMelt> {
         match v {
             0 => Some(SnowMelt::Auto),
@@ -82,6 +82,7 @@ impl SnowMelt {
     }
 
     /// Name used in JSON and the CLI.
+    // [@ANCHOR: starlink_dish_snow_melt_name]
     pub fn name(self) -> &'static str {
         match self {
             SnowMelt::Auto => "auto",
@@ -90,8 +91,6 @@ impl SnowMelt {
         }
     }
 }
-
-// [@ANCHOR-END: starlink_dish_snow_melt_mode]
 
 /// The settings the dish reports (DishConfig); an absent field is the proto default.
 #[derive(Debug, Clone, PartialEq)]
@@ -181,7 +180,7 @@ fn finite(v: f32) -> Option<f32> {
     v.is_finite().then_some(v)
 }
 
-// [@ANCHOR-BEGIN: starlink_dish_reply_helpers]
+// [@ANCHOR: starlink_dish_reply_text]
 fn text(v: &Value) -> String {
     match v {
         Value::Bytes(b) => String::from_utf8_lossy(b).into_owned(),
@@ -189,6 +188,7 @@ fn text(v: &Value) -> String {
     }
 }
 
+// [@ANCHOR: starlink_dish_reply_sub]
 fn sub(msg: &[u8], num: u32) -> Result<Option<&[u8]>, Error> {
     let f = fields(msg).ok_or_else(|| Error::Protocol("bad message".into()))?;
     Ok(f.into_iter().find_map(|(n, v)| match v {
@@ -198,6 +198,7 @@ fn sub(msg: &[u8], num: u32) -> Result<Option<&[u8]>, Error> {
 }
 
 /// Check `Response.status` and return the payload of the wanted response field.
+// [@ANCHOR: starlink_dish_reply_payload]
 fn payload(reply: &[u8], num: u32) -> Result<Vec<u8>, Error> {
     if let Some(st) = sub(reply, 2)? {
         let code = fields(st)
@@ -222,13 +223,12 @@ fn payload(reply: &[u8], num: u32) -> Result<Vec<u8>, Error> {
 }
 
 /// A `Request` carrying one empty or filled sub-message.
+// [@ANCHOR: starlink_dish_request]
 fn request(field: u32, body: &[u8]) -> Vec<u8> {
     let mut r = Vec::new();
     wire::put_field_bytes(&mut r, field, body);
     r
 }
-
-// [@ANCHOR-END: starlink_dish_reply_helpers]
 
 // [@ANCHOR: starlink_dish_parse_config]
 /// Decode a DishConfig message.
@@ -395,7 +395,7 @@ impl Dish {
         }
     }
 
-    // [@ANCHOR-BEGIN: starlink_dish_status]
+    // [@ANCHOR: starlink_dish_handle]
     async fn handle(&self, req: Vec<u8>, resp_field: u32) -> Result<Vec<u8>, Error> {
         let mut replies = grpc::call(&self.addr, HANDLE, &req, self.timeout).await?;
         if replies.len() != 1 {
@@ -405,6 +405,7 @@ impl Dish {
     }
 
     /// `get_status`, plus the history power figures when the dish answers them.
+    // [@ANCHOR: starlink_dish_status]
     pub async fn status(&self) -> Result<Status, Error> {
         let mut s = parse_status(
             &self
@@ -422,8 +423,6 @@ impl Dish {
         }
         Ok(s)
     }
-
-    // [@ANCHOR-END: starlink_dish_status]
 
     /// `dish_get_config`.
     pub async fn config(&self) -> Result<Config, Error> {
