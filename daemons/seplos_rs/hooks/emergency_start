@@ -4,8 +4,14 @@
 # seplos_rs hook: emergency_start. Enters emergency mode, powers the network (Starlink) off, and only then tells the pager (the pager needs the network, so it must never hold up the load shedding).
 # The network is cut only if hams-emergency-start succeeded: a failed start must never leave the dish off. Exit status: that of hams-emergency-start, else that of network_power off. The pager step is last, bounded by `timeout`, and its failure or hang never changes the exit status.
 # The opt-in --test revert timer is not used: the emergency must persist.
-# SEPLOS_EMERGENCY_START, SEPLOS_PAGER_DUTY and SEPLOS_PAGER_TIMEOUT override the two programs and the 30 s limit (tests).
+# SEPLOS_EMERGENCY_START, SEPLOS_PAGER_DUTY and SEPLOS_PAGER_TIMEOUT override the two programs and the 30 s limit (tests); SEPLOS_SITE_SNAPSHOT and SEPLOS_SNAPSHOT_TIMEOUT the snapshot program and its 75 s limit.
+# The first step is a bounded `site_snapshot emergency_start` (about 60 s; the cameras go dark when the network is cut), skipped if it is not installed.
 dir=$(dirname "$0")
+# [@ANCHOR: seplos_rs_snapshot_hooks] Cameras are still powered now: snapshot them before anything is cut. Bounded, and a failure or a missing program never stops the emergency.
+snap="${SEPLOS_SITE_SNAPSHOT:-/usr/local/bin/site_snapshot}"
+if [ -x "$snap" ]; then
+  timeout -k 3 "${SEPLOS_SNAPSHOT_TIMEOUT:-75}" "$snap" emergency_start >/dev/null || logger -t seplos_rs-hook -p daemon.warning "emergency_start: site_snapshot failed or timed out"
+fi
 "${SEPLOS_EMERGENCY_START:-/usr/local/sbin/hams-emergency-start}"
 rc=$?
 if [ "$rc" -eq 0 ]; then
