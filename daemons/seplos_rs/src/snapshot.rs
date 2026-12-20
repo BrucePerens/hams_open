@@ -105,7 +105,7 @@ impl Config {
             light_wait: Duration::from_secs(2),
             night_light: Light::Ir,
             small_width: 1280,
-            home_preset: "Mount Shasta".into(),
+            home_preset: "Road".into(),
             night_override: None,
         }
     }
@@ -113,7 +113,7 @@ impl Config {
     // [@ANCHOR: seplos_rs_snap_config_from_text]
     /// Read `key=value` lines (`user`, `password`, `scheme`, `roof`, `south`, `north`, `indoor`
     /// (a host, or `off`), `latitude`, `longitude`, `keep_days`, `keep_gb`, `night_light`
-    /// (`ir`, `led`, `none`), `night` (`yes`/`no`: ignore the sun), `budget`, `move_wait`, `focus_wait`); unknown keys are ignored.
+    /// (`ir`, `led`, `none`), `night` (`yes`/`no`: ignore the sun), `budget`, `move_wait`, `focus_wait`, `home_preset`); unknown keys are ignored.
     pub fn from_text(text: &str) -> Result<Self, String> {
         let mut c = Self::new("", "");
         let num = |k: &str, v: &str| v.parse::<f64>().map_err(|_| format!("{k}: not a number"));
@@ -139,6 +139,7 @@ impl Config {
                 "keep_gb" => c.keep_bytes = (num(k, v)? * 1e9) as u64,
                 "budget" => c.budget = Duration::from_secs_f64(num(k, v)?),
                 "move_wait" => c.move_wait = Duration::from_secs_f64(num(k, v)?),
+                "home_preset" => c.home_preset = v.into(),
                 "focus_wait" => c.focus_wait = Duration::from_secs_f64(num(k, v)?),
                 "night" => c.night_override = Some(v == "yes"),
                 "night_light" => {
@@ -389,7 +390,7 @@ impl<'a> Client<'a> {
             json_escape(&cfg.user),
             json_escape(&cfg.password)
         );
-        let url = format!("{}://{host}/cgi-bin/api.cgi?cmd=Login", cfg.scheme);
+        let url = format!("{}://{host}/api.cgi?cmd=Login", cfg.scheme);
         let out = curl(&url, Some(&body), deadline).map_err(|e| format!("{host}: {e}"))?;
         let j = compact(&String::from_utf8_lossy(&out));
         let token = object_after(&j, "Token").and_then(|t| string_after(t, "name"));
@@ -408,7 +409,7 @@ impl<'a> Client<'a> {
     /// Send an API command; the compacted answer when its code is 0.
     fn call(&self, cmd: &str, param: &str) -> Result<String, String> {
         let url = format!(
-            "{}://{}/cgi-bin/api.cgi?cmd={cmd}&token={}",
+            "{}://{}/api.cgi?cmd={cmd}&token={}",
             self.cfg.scheme, self.host, self.token
         );
         let body = format!("[{{\"cmd\":\"{cmd}\",\"action\":0,\"param\":{param}}}]");

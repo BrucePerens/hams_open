@@ -90,6 +90,18 @@ fn serve(o: Opts) -> Fake {
                     .split(['&', ' '])
                     .next()
                     .unwrap_or("");
+                let path = line.split(' ').nth(1).unwrap_or("");
+                let want = if cmd == "Snap" {
+                    "/cgi-bin/api.cgi?"
+                } else {
+                    "/api.cgi?"
+                };
+                if !path.starts_with(want) {
+                    let _ = s.write_all(
+                        b"HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\nConnection: close\r\n\r\n",
+                    );
+                    return;
+                }
                 let body = t[head_end.min(t.len())..].to_string();
                 log.lock().unwrap().push(format!("{cmd} {body}"));
                 let json = |v: &str| {
@@ -98,7 +110,7 @@ fn serve(o: Opts) -> Fake {
                 let out: Vec<u8> = match cmd {
                     "Login" if o.login_ok => json("{\"Token\":{\"leaseTime\":3600,\"name\":\"tok123\"}}"),
                     "Login" => b"[{\"cmd\":\"Login\",\"code\":1,\"error\":{\"detail\":\"login failed\",\"rspCode\":-7}}]".to_vec(),
-                    "GetPtzPreset" => json("{\"PtzPreset\" : {\n \"channel\" : 0,\n \"table\" : [\n {\"enable\":1,\"id\":1,\"name\":\"rodent trap\"},\n {\"enable\":1,\"id\":2,\"name\":\"Mount Shasta\"},\n {\"enable\":1,\"id\":3,\"name\":\"Solar panels\"},\n {\"enable\":1,\"id\":4,\"name\":\"Starlink antenna\"}]}}"),
+                    "GetPtzPreset" => json("{\"PtzPreset\" : {\n \"channel\" : 0,\n \"table\" : [\n {\"enable\":1,\"id\":1,\"name\":\"rodent trap\"},\n {\"enable\":1,\"id\":2,\"name\":\"Mount Shasta\"},\n {\"enable\":1,\"id\":3,\"name\":\"Solar panels\"},\n {\"enable\":1,\"id\":4,\"name\":\"Starlink antenna\"},\n {\"enable\":1,\"id\":5,\"name\":\"Road\"}]}}"),
                     "GetIrLights" => json(&format!("{{\"IrLights\":{{\"channel\":0,\"state\":\"{}\"}}}}", ir.lock().unwrap())),
                     "SetIrLights" => {
                         let s = body.split("\"state\":\"").nth(1).and_then(|r| r.split('"').next()).unwrap_or("?");
@@ -198,7 +210,7 @@ fn a_day_run_saves_every_camera_and_returns_the_roof_camera() {
     assert_eq!(r.light, "none");
     assert_eq!(
         goto_ids(&roof),
-        ["4", "3", "2"],
+        ["4", "3", "5"],
         "antenna, panels, then home"
     );
     assert_eq!(roof.count("SetIrLights"), 0);
@@ -261,7 +273,7 @@ fn the_light_is_restored_even_when_the_shot_fails() {
     let r = snapshot::run(&c, "emergency_end");
     assert_eq!(r.saved(), 1, "only the other camera: {:?}", r.shots);
     assert_eq!(*roof.ir.lock().unwrap(), "Off");
-    assert_eq!(goto_ids(&roof).last().map(String::as_str), Some("2"));
+    assert_eq!(goto_ids(&roof).last().map(String::as_str), Some("5"));
 }
 
 #[test]
@@ -321,7 +333,7 @@ fn a_slow_camera_is_cut_off_at_the_budget_and_still_restored() {
         0
     );
     assert_eq!(*roof.ir.lock().unwrap(), "Off");
-    assert_eq!(goto_ids(&roof).last().map(String::as_str), Some("2"));
+    assert_eq!(goto_ids(&roof).last().map(String::as_str), Some("5"));
 }
 
 // Tests [@ANCHOR: seplos_rs_snap_wait_cameras]
@@ -369,7 +381,7 @@ fn test_lighting_takes_the_antenna_under_each_light_and_restores_everything() {
         .find(|l| l.starts_with("SetWhiteLed"))
         .unwrap();
     assert!(last_led.contains("\"state\":0") && last_led.contains("\"mode\":1"));
-    assert_eq!(goto_ids(&roof).last().map(String::as_str), Some("2"));
+    assert_eq!(goto_ids(&roof).last().map(String::as_str), Some("5"));
     assert_eq!(other.commands().len(), 0, "other cameras are not touched");
 }
 
@@ -442,4 +454,21 @@ fn the_program_exits_2_without_a_readable_config() {
         .output()
         .unwrap();
     assert_eq!(out.status.code(), Some(2));
+}
+
+#[test]
+fn the_roof_returns_to_the_configured_home_preset() {
+    let (roof, other) = (serve(good()), serve(good()));
+    let d = tempfile::tempdir().unwrap();
+    let mut c = config(&roof, &other, d.path());
+    assert_eq!(c.home_preset, "Road");
+    c.home_preset = "Mount Shasta".into();
+    snapshot::run(&c, "manual");
+    assert_eq!(goto_ids(&roof).last().map(String::as_str), Some("2"));
+    assert_eq!(
+        Config::from_text("user=a\npassword=b\nhome_preset=Mount Shasta\n")
+            .unwrap()
+            .home_preset,
+        "Mount Shasta"
+    );
 }

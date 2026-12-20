@@ -70,7 +70,7 @@ SEPLOS BMS emergency-state monitor (rules in `HANDOVER.md` and `README.md`).
 - [@ANCHOR: seplos_rs_dish_heater_hook] `hooks/dish_heater`: `dish_heater set auto|off` runs `starlink-dish set-snow-melt <mode> --yes-really` (never `on`) and exits with its status; `dish_heater power` prints the dish power in watts or nothing.
 - [@ANCHOR: seplos_rs_dish_mode_name] `heater.rs` `DishMode::name`: The two modes the policy uses are called `off` and `auto`, the words of the `starlink-dish` CLI (mode `on`, always heating, is never used).
 - [@ANCHOR: seplos_rs_run_hook_output] `main.rs` `run_hook_output`: A hook is run like `run_hook` with arguments, and its standard output is returned when asked for and it exited 0; any failure or timeout gives nothing.
-- [@ANCHOR: seplos_rs_snap_preset_id] `snapshot.rs` `preset_id`: A roof camera preset is found by its saved name in the camera's preset table, so the shots follow what Bruce saved ('Starlink antenna', 'Solar panels', 'Mount Shasta'), not fixed numbers.
+- [@ANCHOR: seplos_rs_snap_preset_id] `snapshot.rs` `preset_id`: A roof camera preset is found by its saved name in the camera's preset table, so the shots follow what Bruce saved ('Starlink antenna', 'Solar panels', 'Road'), not fixed numbers.
 - [@ANCHOR: seplos_rs_snap_set_light] `snapshot.rs` `set_light`: At night the roof camera's IR illuminator (or, by setting, the white LED) is switched on for the shots; each previous setting is read first so it can be put back.
 - [@ANCHOR: seplos_rs_snap_restore_light] `snapshot.rs` `restore_light`: Every light setting that was changed is put back, each step tried even if another failed.
 - [@ANCHOR: seplos_rs_snap_utc_stamp] `snapshot.rs` `utc_stamp`: A unix time becomes `YYYYMMDDTHHMMSSZ` for picture names.
