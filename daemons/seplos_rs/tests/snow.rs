@@ -3,8 +3,11 @@
 //! the site, and a multi-day snow cover on the panels must keep the battery healthy.
 //!
 //! The battery is modelled from the net current: 100 Ah at 52 V (5.2 kWh; an assumption, the
-//! README gives no capacity), a 90 W site load (1.73 A) that is off in an emergency, leaving the
-//! Pi alone at 8 W (0.15 A). The sun is the real sun at Macdoel (41.83 N, 121.92 W) in December.
+//! README gives no capacity) and a 90 W site load (1.73 A) that is off in an emergency, leaving
+//! at most 25 W (0.48 A; an upper bound, unmeasured: Pi, 48-12 V converter, relay box with two
+//! relays energized, switch, Victron standby, LEDs). The BMS reports 0.00 A below about 0.48 A
+//! and so, as modelled here, does not count that draw: the battery's true charge and the charge
+//! the BMS reports (which is all the controller sees) are kept apart. The sun is the real sun at Macdoel (41.83 N, 121.92 W) in December.
 
 use seplos_rs::emergency::{Config, Controller, Hook, Reading, World};
 use seplos_rs::sun;
@@ -13,7 +16,9 @@ const H: u64 = 3600;
 const VOLTS: f64 = 52.0;
 const AH: f64 = 100.0;
 const LOAD_AMPS: f64 = 90.0 / VOLTS;
-const PI_AMPS: f64 = 8.0 / VOLTS;
+const EMERGENCY_AMPS: f64 = 25.0 / VOLTS;
+/// The BMS reads 0.00 A below this. Just above the emergency draw: the worst case.
+const DEADBAND_AMPS: f64 = 0.5;
 /// 2026-12-19 00:00 UTC.
 const DAY0: f64 = 1_797_638_400.0;
 
@@ -84,7 +89,13 @@ fn the_recorded_cloud_pattern_never_enters_an_emergency() {
 
 #[derive(Default, Debug)]
 struct Snow {
+    /// Lowest and last true state of charge (may go negative: the battery is empty).
     min_soc: f64,
+    /// Lowest state of charge the BMS reported.
+    min_bms: f64,
+    /// Seconds from the start until the true charge first reached 30 % and 0 %.
+    below_30: Option<u64>,
+    empty: Option<u64>,
     entries: Vec<u64>,
     backstops: Vec<u64>,
     exits: Vec<u64>,
@@ -93,16 +104,18 @@ struct Snow {
     final_soc: f64,
 }
 
-/// A battery on snow: no solar until `melt` (seconds from the start, `None` = never), 70 % at
+/// A battery on snow: no solar until `melt` (seconds from the start, `None` = never), `soc0` % at
 /// 07:00 local (15:00 UTC) on 2026-12-19, for `days` days.
-fn snow(days: u64, melt: Option<u64>) -> Snow {
+fn snow(soc0: f64, days: u64, melt: Option<u64>) -> Snow {
     let (lat, lon) = (41.83, -121.92);
     let start = 15 * H;
     let mut c = Controller::new(Config::default(), start);
     let mut w = Plant { sys: false };
-    let mut soc = 70.0_f64;
+    let mut soc = soc0;
+    let mut bms = soc0;
     let mut st = Snow {
         min_soc: soc,
+        min_bms: bms,
         loads_on: vec![0; days as usize],
         ..Snow::default()
     };
@@ -116,15 +129,29 @@ fn snow(days: u64, melt: Option<u64>) -> Snow {
         } else {
             0.0
         };
-        let load = if w.sys { PI_AMPS } else { LOAD_AMPS };
+        let load = if w.sys { EMERGENCY_AMPS } else { LOAD_AMPS };
         let amps = solar - load;
-        soc = (soc + amps * 10.0 / (AH * 3600.0) * 100.0).min(100.0);
+        let seen = if amps.abs() < DEADBAND_AMPS {
+            0.0
+        } else {
+            amps
+        };
+        let step = 10.0 / (AH * 3600.0) * 100.0;
+        soc = (soc + amps * step).min(100.0);
+        bms = (bms + seen * step).min(100.0);
         st.min_soc = st.min_soc.min(soc);
+        st.min_bms = st.min_bms.min(bms);
+        if soc <= 30.0 {
+            st.below_30.get_or_insert(rel);
+        }
+        if soc <= 0.0 {
+            st.empty.get_or_insert(rel);
+        }
         if !w.sys {
             st.loads_on[(rel / (24 * H)) as usize] += 10;
         }
         let up = sun::is_useful(DAY0 + t as f64, lat, lon);
-        for h in c.tick(t, Some(reading(soc, amps, up)), &mut w) {
+        for h in c.tick(t, Some(reading(bms, seen, up)), &mut w) {
             match &h {
                 Hook::Start(_) => {
                     w.sys = true;
@@ -148,8 +175,8 @@ fn snow(days: u64, melt: Option<u64>) -> Snow {
 }
 
 #[test]
-fn a_five_day_snow_event_cuts_after_half_an_hour_and_never_drains_below_30_percent() {
-    let st = snow(5, None);
+fn a_five_day_snow_event_cuts_after_half_an_hour_and_the_bms_never_sees_the_drain() {
+    let st = snow(70.0, 5, None);
     eprintln!("{st:#?}");
     // First useful sun at Macdoel is 17:25 UTC = 2 h 25 into the run: entry about 30 min later.
     let first = st.entries[0];
@@ -173,8 +200,9 @@ fn a_five_day_snow_event_cuts_after_half_an_hour_and_never_drains_below_30_perce
             "re-entry {gap} s after the restore"
         );
     }
-    // The battery stays healthy.
-    assert!(st.min_soc > 40.0, "min {}", st.min_soc);
+    // The battery is not empty, but the BMS still reads far above the truth.
+    assert!(st.min_soc > 5.0, "min {}", st.min_soc);
+    assert!(st.min_bms > 60.0, "bms {}", st.min_bms);
     // Each day after the first the loads are on only for about the confirmation time.
     for (d, s) in st.loads_on.iter().enumerate().skip(1) {
         assert!(*s <= 1900, "day {d}: loads on {s} s");
@@ -184,11 +212,44 @@ fn a_five_day_snow_event_cuts_after_half_an_hour_and_never_drains_below_30_perce
 #[test]
 fn snow_that_melts_ends_the_emergency_once_charging_and_stays_normal() {
     // Melt at noon on day 3 (about 5 h after the day-3 re-entry).
-    let st = snow(5, Some(2 * 24 * H + 5 * H));
+    let st = snow(70.0, 5, Some(2 * 24 * H + 5 * H));
     assert!(!st.exits.is_empty(), "no exit: {st:?}");
     let first_exit = st.exits[0];
     assert!(first_exit > 2 * 24 * H + 5 * H);
     // After the exit no re-entry at all: the panels carry the load.
     assert!(st.entries.iter().all(|e| *e < first_exit), "{st:?}");
-    assert!(st.final_soc > 50.0);
+    // The true charge recovers (it is lower than the BMS says after the uncounted emergency).
+    assert!(st.final_soc > st.min_soc + 5.0, "{st:?}");
+}
+
+/// A melt late in a long snow event, when the true charge is nearly gone but the BMS still reads
+/// about 60 %: the exit rule (charging) still restores the site, and clear days recharge it.
+#[test]
+fn a_late_melt_with_a_stale_bms_reading_recovers_on_clear_days() {
+    for melt_day in [3, 4] {
+        let st = snow(70.0, 10, Some(melt_day * 24 * H));
+        eprintln!(
+            "melt day {melt_day}: lowest true {:.1}%, BMS {:.1}%, end {:.1}%, empty {:?}",
+            st.min_soc, st.min_bms, st.final_soc, st.empty
+        );
+        assert!(st.empty.is_none() && st.final_soc > st.min_soc, "{st:?}");
+    }
+}
+
+/// Days of full overcast (no solar at all) a battery survives, by the state of charge at the start
+/// of the first day. Run with `--nocapture` for the table.
+#[test]
+fn four_overcast_december_days_are_survived_from_the_usual_charge() {
+    for (soc0, min_days) in [(90.0, 6.5), (70.0, 5.0), (50.0, 3.5), (35.0, 2.0)] {
+        let st = snow(soc0, 12, None);
+        let days = |t: Option<u64>| t.map(|t| t as f64 / (24 * H) as f64);
+        eprintln!(
+            "start {soc0}%: true charge 30% after {:?} days, empty after {:?} days, lowest BMS {:.0}%, {} restores",
+            days(st.below_30),
+            days(st.empty),
+            st.min_bms,
+            st.backstops.len()
+        );
+        assert!(days(st.empty).is_some_and(|d| d > min_days), "{soc0}");
+    }
 }
