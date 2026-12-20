@@ -9,7 +9,7 @@ the row's counter and, at most once a minute per fingerprint, refreshes the tick
 Where it is called from: ir.http ``_handle_error`` (page controllers and every JSON-RPC / ORM call
 from the web client) and ir.cron ``_callback`` (scheduled jobs, which include the mail queue), mail.mail
 ``_postprocess_sent_message`` (a message that fails to send, which Odoo records on the mail and does
-not raise) and mail.thread ``_routing_handle_bounce``. See ``ir_http_exception.py``,
+not raise), code that swallows a data failure (``data_failure.py``) and mail.thread ``_routing_handle_bounce``. See ``ir_http_exception.py``,
 ``ir_cron_exception.py`` and ``mail_exception.py``.
 
 Safety properties, each tested:
@@ -58,7 +58,7 @@ BROWSER_NEW_TICKETS_PER_HOUR = 10
 # for the same reason.
 RELAY_NEW_TICKETS_PER_HOUR = 10
 # A relay's reports of its own kind are told apart by the source; the ticket title says which.
-TITLE_PREFIXES = {"browser": "Browser exception: ", "relay": "Relay exception: "}
+TITLE_PREFIXES = {"browser": "Browser exception: ", "relay": "Relay exception: ", "data": "Data failure: "}
 CRASH_TITLE_PREFIX = "Relay crash: "
 MAX_EXTRA_UIDS = 4
 # A new ticket pages the on-duty admin (an email and a toast) only when none did in this long; the
@@ -310,6 +310,7 @@ class ExceptionFingerprint(models.Model):
             ("daemon", "External daemon"),
             ("browser", "Browser"),
             ("relay", "Relay"),
+            ("data", "Data read or write failure"),
         ],
         readonly=True,
     )
@@ -405,6 +406,8 @@ class ExceptionFingerprint(models.Model):
                 "a JavaScript error reported by a browser on this site (only the error text, the page path and "
                 "the browser family are sent)"
             )
+        elif self.source == "data":
+            what = "a read or write of data that failed, or came up missing, where the code carried on"
         else:
             what = "an unhandled server exception"
         if self.source == "relay":

@@ -160,6 +160,16 @@ substitute the supervising guardian, or no one; this module alone always lists t
 external daemons have no member. A minor's
 guardian is shown instead of the minor, through the `_contact_user` hook (`ham_communications_consent` in hams_com).
 
+### Data read and write failures
+
+**The override** `[@ANCHOR: hams_helpdesk_data_failure_data_failure]` of `zero_sudo.data.failure` (see the `zero_sudo` README for
+the call) files them through the same pipeline, as source "Data read or write failure".
+`_open_ticket(site, problem, exc, uid)` `[@ANCHOR: hams_helpdesk:data_failure_open_ticket]`: one fingerprint per
+(exception class, `site`, `problem`), so a repeat only raises the occurrence count of one ticket, titled
+"Data failure: ...". The problem text is scrubbed; an exception contributes its class and frames, never its message;
+`uid` is linked as the affected member when it is a real member. Returns True when this call wrote. A failure to write
+is logged at error by the pipeline and not reported again.
+
 ### Browser JavaScript errors
 
 Uncaught JavaScript errors on website, portal and back-office pages are posted by

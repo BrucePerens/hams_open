@@ -85,6 +85,28 @@ When a daemon strictly requires native ERP framework interactions that mandate `
 
 ---
 
+## Reporting data read and write failures (`zero_sudo.data.failure`)
+
+**The model** `[@ANCHOR: zero_sudo:data_failure_model]` is an abstract model with no fields and no access rules: the one call for
+a read or write of data that failed, or came up missing, where the code carries on instead of raising. Normal conditions (a
+new member with no location yet, a lookup whose "not found" is an answer) are not failures and must not call it.
+
+**`_report(site, problem, exc=None, uid=None)`** `[@ANCHOR: zero_sudo:data_failure_report]`. Private (not callable over RPC).
+
+| Argument | Type | Meaning |
+|---|---|---|
+| `site` | str | fixed code identifier `<addon>.<model or file>.<method>`; its first part is the module of the ticket |
+| `problem` | str | fixed phrase from the code, never a value, name, callsign or address |
+| `exc` | Exception or None | the caught exception |
+| `uid` | int or None | affected `res.users` id (default: the current user); the only personal datum recorded |
+
+Returns True when a ticket was written by this call, False when an earlier report of the same failure still covers it or it
+could not be written. Never raises and never reports itself. With `hams_helpdesk` installed the ticket is written on a
+separate database cursor, so a rollback of the caller's transaction does not lose it. Logs a warning line.
+
+**`_open_ticket(site, problem, exc, uid)`** `[@ANCHOR: zero_sudo:data_failure_open_ticket]` is the hook `hams_helpdesk` overrides;
+here it logs an error (there is nowhere to file a ticket) and returns False.
+
 <python_api>
 ## 3. Python API Reference (`zero_sudo.security.utils`)
 

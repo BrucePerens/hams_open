@@ -18,6 +18,7 @@ from . import shift_handoff
 from . import triage_wakeup
 from . import exception_scrub
 from . import exception_fingerprint
+from . import data_failure
 from . import exception_member
 from . import request_input_errors
 from . import ir_http_exception
