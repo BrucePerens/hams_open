@@ -11,7 +11,7 @@ from odoo import models, fields, api, _
 from odoo.exceptions import UserError, AccessError
 import odoo.tools.sql
 from odoo.sql_db import db_connect
-from odoo.addons.zero_sudo import public_rpc
+from .rpc_mark import public_rpc
 
 _logger = logging.getLogger(__name__)
 

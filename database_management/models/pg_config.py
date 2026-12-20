@@ -8,7 +8,7 @@ import re
 import secrets
 import ipaddress
 from odoo import models, fields, _
-from odoo.addons.zero_sudo import public_rpc
+from .rpc_mark import public_rpc
 from odoo.exceptions import UserError
 import psycopg2
 from psycopg2 import sql
