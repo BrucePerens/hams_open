@@ -13,13 +13,21 @@
 //! * in between nothing changes (the hysteresis band), so a battery hovering at a threshold
 //!   cannot make the mode flap;
 //! * during an emergency (the dish is power-cut) or a test window nothing is called, and the
-//!   wish drops to `OFF`; the dish gets `dish_boot_secs` after the emergency ends before it is called.
+//!   wish drops to `OFF`; the dish gets `dish_boot_secs` after the emergency ends before it is called;
+//! * after more than [`STALE_SOC_SECS`] of emergency the state of charge reads high (the BMS
+//!   does not count a draw below about 0.48 A, so most of the emergency draw), and the heater stays
+//!   `OFF` until the battery reads full while charging. A daemon restart forgets this.
 //!
 //! Dish calls are made only when the wish differs from the mode last applied, at most one
 //! change per `min_change_secs` (10 min). A failed call is retried with a doubling backoff (1, 2,
 //! 4, 8 min, then every 10 min). The caller runs each action off the poll loop and reports back.
 
-use crate::emergency::Reading;
+use crate::emergency::{Reading, FULL_SOC_PERCENT};
+
+/// Emergency seconds since the battery was last full beyond which its charge reading is not
+/// believed by the heater: at 25 W at most on about 5 kWh that is up to 12 points too high, and
+/// the margin from [`HeaterConfig::off_soc`] to the 30 % emergency line is 15.
+pub const STALE_SOC_SECS: u64 = 24 * 3600;
 
 /// The two modes this policy uses.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -95,6 +103,9 @@ pub struct Heater {
     in_flight: bool,
     auto_since: Option<u64>,
     next_status: Option<u64>,
+    last_tick: u64,
+    /// Emergency seconds since the battery last read full while charging.
+    uncounted_secs: u64,
 }
 
 impl Heater {
@@ -110,6 +121,8 @@ impl Heater {
             in_flight: false,
             auto_since: None,
             next_status: None,
+            last_tick: now,
+            uncounted_secs: 0,
         }
     }
 
@@ -146,13 +159,23 @@ impl Heater {
         if !self.cfg.enabled {
             return None;
         }
+        let elapsed = now.saturating_sub(self.last_tick);
+        self.last_tick = now;
         if emergency {
+            self.uncounted_secs = self.uncounted_secs.saturating_add(elapsed);
             self.want = DishMode::Off;
             self.quiet_until = now + self.cfg.dish_boot_secs;
             return None;
         }
         if let Some(r) = reading {
-            self.want = Self::decide(&self.cfg, self.want, &r);
+            if r.charging && r.soc >= FULL_SOC_PERCENT {
+                self.uncounted_secs = 0;
+            }
+            self.want = if self.uncounted_secs > STALE_SOC_SECS {
+                DishMode::Off
+            } else {
+                Self::decide(&self.cfg, self.want, &r)
+            };
         }
         if self.in_flight || now < self.quiet_until {
             return None;
@@ -323,6 +346,25 @@ mod tests {
         assert_eq!(gaps, [60, 120, 240, 480, 600, 600]);
         h.set_done(DishMode::Auto, true, t);
         assert_eq!(h.applied(), Some(DishMode::Auto));
+    }
+
+    // Tests [@ANCHOR: seplos_rs_heater_tick]
+    #[test]
+    fn a_long_emergency_keeps_the_heater_off_until_the_battery_is_full_again() {
+        let mut h = Heater::new(on(), 0);
+        let r = |soc, charging| Some(rd(soc, charging, true));
+        // A day of emergency is still believed.
+        assert_eq!(h.tick(STALE_SOC_SECS, r(70.0, false), true), None);
+        h.tick(STALE_SOC_SECS + 200, r(70.0, false), false);
+        assert_eq!(h.want(), DishMode::Auto);
+        // Past it, adding up over separate emergencies, the reading is not.
+        h.tick(STALE_SOC_SECS + 300, r(70.0, false), true);
+        for reading in [r(70.0, true), r(95.0, false), r(89.0, true)] {
+            h.tick(STALE_SOC_SECS + 500, reading, false);
+            assert_eq!(h.want(), DishMode::Off, "{reading:?}");
+        }
+        h.tick(STALE_SOC_SECS + 600, r(90.0, true), false);
+        assert_eq!(h.want(), DishMode::Auto);
     }
 
     #[test]

@@ -335,7 +335,14 @@ fn simulate(name: &str, sc: &Scenario, seed: u64) -> Stats {
         let reading = s.serial.then_some(Reading {
             soc: s.soc,
             charging: s.charging,
-            amps: if s.charging { 5.0 } else { -2.0 },
+            // In an emergency the draw (25 W at most) is below the BMS's deadband: 0.00 A.
+            amps: if s.charging {
+                5.0
+            } else if env.sys {
+                0.0
+            } else {
+                -2.0
+            },
             clock_trusted: s.trusted,
             sun_up: s.sun,
         });
