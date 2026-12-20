@@ -5,6 +5,7 @@
 # License: AGPL-3.0
 
 from . import core_secrets
+from . import data_failure
 from . import module_secrets
 from . import mail_server_secrets
 from . import daemon_utils
