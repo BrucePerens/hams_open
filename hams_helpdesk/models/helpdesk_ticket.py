@@ -1306,6 +1306,7 @@ class HelpdeskTicket(models.Model):
         exist for it, and the writes run as the helpdesk service account."""
         return self._triage_judge(verdict, reason, force_quarantine=False)
 
+    # [@ANCHOR: hams_helpdesk:triage_judge]
     def _triage_judge(self, verdict, reason, force_quarantine):
         """Body of mcp_record_verdict. ``force_quarantine`` is True only for mcp_mark_spam, the explicit
         quarantine action: it moves the ticket whatever ``triage_quarantine_verdicts`` says. It is a private argument so

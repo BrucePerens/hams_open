@@ -65,6 +65,7 @@ class TestTriageVerdict(HamsTransactionCase):
 
     def test_01b_mark_spam_quarantines_even_when_the_setting_leaves_spam_out(self):
         # Tests [@ANCHOR: hams_helpdesk:mcp_mark_spam]
+        # Tests [@ANCHOR: hams_helpdesk:triage_judge]
         self._set_quarantine("phishing")
         ticket = self._ticket()
         self._agent(ticket).mcp_record_verdict("spam", "a verdict alone follows the setting")
