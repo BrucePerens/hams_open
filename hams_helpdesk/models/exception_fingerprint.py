@@ -57,6 +57,8 @@ BROWSER_NEW_TICKETS_PER_HOUR = 10
 # Relay reports come from software on machines we do not control, behind an authenticated link; they get a cap of their own
 # for the same reason.
 RELAY_NEW_TICKETS_PER_HOUR = 10
+# Data read/write failure reports come from many call sites; their own cap keeps a bad release from flooding the helpdesk.
+DATA_NEW_TICKETS_PER_HOUR = 10
 # A relay's reports of its own kind are told apart by the source; the ticket title says which.
 TITLE_PREFIXES = {"browser": "Browser exception: ", "relay": "Relay exception: ", "data": "Data failure: "}
 CRASH_TITLE_PREFIX = "Relay crash: "
@@ -563,10 +565,10 @@ class ExceptionFingerprint(models.Model):
         recent = Ticket.search_count([("ticket_type", "=", TICKET_TYPE), ("create_date", ">=", since)])
         capped_recent = (
             self.search_count([("source", "=", record.source), ("ticket_id", "!=", False), ("create_date", ">=", since)])
-            if record.source in ("browser", "relay")
+            if record.source in ("browser", "relay", "data")
             else 0
         )
-        cap = RELAY_NEW_TICKETS_PER_HOUR if record.source == "relay" else BROWSER_NEW_TICKETS_PER_HOUR
+        cap = {"relay": RELAY_NEW_TICKETS_PER_HOUR, "data": DATA_NEW_TICKETS_PER_HOUR}.get(record.source, BROWSER_NEW_TICKETS_PER_HOUR)
         if recent >= NEW_TICKETS_PER_HOUR or capped_recent >= cap:
             _reporter_logger.warning(
                 "Not opening another server exception ticket: %s already opened in the last hour",

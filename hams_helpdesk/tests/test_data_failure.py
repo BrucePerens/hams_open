@@ -60,3 +60,13 @@ class TestDataFailure(ExceptionTicketCase):
         with self.assertLogs("hams_helpdesk.exception_reporter", level="ERROR") as logs:
             self.assertFalse(self.fail_once())
         self.assertEqual(len(logs.records), 1)
+
+    def test_new_data_tickets_are_capped_per_hour(self):
+        # Tests [@ANCHOR: hams_helpdesk:data_failure_open_ticket]
+        self.safe_patch_object(reporter, "DATA_NEW_TICKETS_PER_HOUR", new=2)
+        for letter in "abc":
+            self.env.flush_all()
+            self.env["zero_sudo.data.failure"]._report(f"hams_helpdesk.test.{letter}", "row missing")
+            self.env.invalidate_all()
+        self.assertEqual(len(self.fingerprints()), 3)
+        self.assertEqual(self.Ticket.search_count([]), 2)

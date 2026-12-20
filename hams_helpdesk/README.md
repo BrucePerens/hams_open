@@ -168,7 +168,8 @@ the call) files them through the same pipeline, as source "Data read or write fa
 (exception class, `site`, `problem`), so a repeat only raises the occurrence count of one ticket, titled
 "Data failure: ...". The problem text is scrubbed; an exception contributes its class and frames, never its message;
 `uid` is linked as the affected member when it is a real member. Returns True when this call wrote. A failure to write
-is logged at error by the pipeline and not reported again.
+is logged at error by the pipeline and not reported again. At most `DATA_NEW_TICKETS_PER_HOUR` (10) new data-failure
+tickets are opened an hour, inside the overall cap; further failures are still counted on their rows.
 
 ### Browser JavaScript errors
 
