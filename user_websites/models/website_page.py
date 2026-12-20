@@ -546,6 +546,18 @@ class WebsitePage(models.Model):
         # i.e. literally "Page") instead of the linked view's real name.
 
         # # Verified by [@ANCHOR: test_website_page_name_backfills_from_view_id]
+        if not (
+            self.env.su
+            or self.env.user.has_group("base.group_system")
+            or self.env.user.has_group(
+                "user_websites.group_user_websites_administrator"
+            )
+            or self.env.user.has_group(
+                "user_websites.group_user_websites_service_account"
+            )
+        ):
+            self = self._fold_context_defaults(vals_list)
+
         for vals in vals_list:
             if not vals.get("name") and vals.get("view_id"):
                 view = self.env["ir.ui.view"].browse(vals["view_id"])

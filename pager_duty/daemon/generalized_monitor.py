@@ -1234,6 +1234,9 @@ def execute_check(check, client=None):
             pct = getattr(cpu_times, "steal", 0)
             if pct > check.get("critical", 90):
                 return False, f"CPU Steal at {pct}%"
+        else:
+            # A mistyped target ("ram", "Disk") must not be a check that is always green.
+            return False, f"Unknown system target {target!r} (disk, memory, cpu, iowait or steal)"
         return True, "OK"
 
     elif ctype == "load":

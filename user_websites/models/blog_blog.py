@@ -171,6 +171,17 @@ class BlogBlog(models.Model):
         # every legitimate caller (internal/portal/admin all hold
         # group_user_websites_user, which grants create=1, via implied_ids).
         self.check_access("create")
+        if not (
+            self.env.su
+            or self.env.user.has_group("base.group_system")
+            or self.env.user.has_group(
+                "user_websites.group_user_websites_administrator"
+            )
+            or self.env.user.has_group(
+                "user_websites.group_user_websites_service_account"
+            )
+        ):
+            self = self._fold_context_defaults(vals_list)
         self._check_proxy_ownership_create(vals_list)
         self._check_blog_quota(vals_list)
         if not (

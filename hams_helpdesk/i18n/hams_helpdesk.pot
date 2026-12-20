@@ -4,10 +4,10 @@
 #
 msgid ""
 msgstr ""
-"Project-Id-Version: Odoo Server 19.0-20261208\n"
+"Project-Id-Version: Odoo Server 19.0-20261220\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-09 12:51+0000\n"
-"PO-Revision-Date: 2026-12-09 12:51+0000\n"
+"POT-Creation-Date: 2026-12-20 08:18+0000\n"
+"PO-Revision-Date: 2026-12-20 08:18+0000\n"
 "Last-Translator: \n"
 "Language-Team: \n"
 "MIME-Version: 1.0\n"
@@ -443,6 +443,12 @@ msgid "Contact name"
 msgstr ""
 
 #. module: hams_helpdesk
+#: model:ir.model.fields,field_description:hams_helpdesk.field_hams_helpdesk_ticket__conversation_html
+#: model_terms:ir.ui.view,arch_db:hams_helpdesk.view_hams_helpdesk_ticket_form
+msgid "Conversation"
+msgstr ""
+
+#. module: hams_helpdesk
 #. odoo-python
 #: code:addons/hams_helpdesk/models/helpdesk_ticket.py:0
 msgid "Could not reach NCMEC's reporting API: %s"
@@ -486,6 +492,11 @@ msgstr ""
 #. module: hams_helpdesk
 #: model:ir.model.fields,field_description:hams_helpdesk.field_hams_helpdesk_ticket__partner_id
 msgid "Customer"
+msgstr ""
+
+#. module: hams_helpdesk
+#: model:ir.model.fields.selection,name:hams_helpdesk.selection__hams_helpdesk_exception_fingerprint__source__data
+msgid "Data read or write failure"
 msgstr ""
 
 #. module: hams_helpdesk
@@ -545,6 +556,7 @@ msgstr ""
 #: model:ir.model.fields,field_description:hams_helpdesk.field_mail_thread__display_name
 #: model:ir.model.fields,field_description:hams_helpdesk.field_res_partner__display_name
 #: model:ir.model.fields,field_description:hams_helpdesk.field_res_users__display_name
+#: model:ir.model.fields,field_description:hams_helpdesk.field_zero_sudo_data_failure__display_name
 msgid "Display Name"
 msgstr ""
 
@@ -576,6 +588,13 @@ msgstr ""
 msgid ""
 "Emailed to %(email)s (no NCMEC API credentials configured) -- not yet filed "
 "with NCMEC itself."
+msgstr ""
+
+#. module: hams_helpdesk
+#: model:ir.model.fields,help:hams_helpdesk.field_hams_helpdesk_ticket__conversation_html
+msgid ""
+"Every email and note of the ticket, oldest first, each body whole and "
+"visible as sanitised HTML."
 msgstr ""
 
 #. module: hams_helpdesk
@@ -805,6 +824,7 @@ msgstr ""
 #: model:ir.model.fields,field_description:hams_helpdesk.field_mail_thread__id
 #: model:ir.model.fields,field_description:hams_helpdesk.field_res_partner__id
 #: model:ir.model.fields,field_description:hams_helpdesk.field_res_users__id
+#: model:ir.model.fields,field_description:hams_helpdesk.field_zero_sudo_data_failure__id
 msgid "ID"
 msgstr ""
 
@@ -1452,6 +1472,11 @@ msgstr ""
 #. module: hams_helpdesk
 #: model:ir.model.fields.selection,name:hams_helpdesk.selection__hams_helpdesk_ticket__ncmec_report_state__report_submitted
 msgid "Report Submitted"
+msgstr ""
+
+#. module: hams_helpdesk
+#: model:ir.model,name:hams_helpdesk.model_zero_sudo_data_failure
+msgid "Report of a data read or write failure"
 msgstr ""
 
 #. module: hams_helpdesk

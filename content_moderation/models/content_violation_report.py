@@ -112,11 +112,14 @@ class ContentViolationReport(models.Model):
     def create(self, vals_list):
         """A guest's second report of the same URL from the same network on the same day returns the
         first report instead of adding another."""
-        if self.env.user.share:
+        if self.env.user.share and not self.env.user.is_service_account:
+            # A service account is not an internal user either (share is set); the report routes and the automatic
+            # strike name the content owner through one.
             # A portal or public caller cannot file a report that is already resolved (F6, ODOO_ACCESS_CONTROL_AUDIT_2026-11-12).
             # Nor can it name the content owner or the target a moderator's strike follows (explain 15 G1): the report routes set those as a service account.
             vals_list = [{k: v for k, v in vals.items() if k not in _SHARE_USER_STRIPPED} for vals in vals_list]
-            self = self.with_context({k: v for k, v in self.env.context.items() if k != "default_state"})
+            stripped = {f"default_{field}" for field in _SHARE_USER_STRIPPED}
+            self = self.with_context({k: v for k, v in self.env.context.items() if k not in stripped})
         Report = self.env["content.violation.report"]
         keys = [False if vals.get("reported_by_user_id") else self._guest_dedupe_key(vals.get("target_url")) for vals in vals_list]
         known = {r.guest_dedupe_key: r for r in Report.search([("guest_dedupe_key", "in", [k for k in keys if k])], limit=len(keys))}

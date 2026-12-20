@@ -102,6 +102,37 @@ class UserWebsitesOwnedMixin(models.AbstractModel):
         )
         return env_svc["res.users"].browse(owner_id) if owner_id else False
 
+    def _fold_context_defaults(self, vals_list):
+        # [@ANCHOR: user_websites:mixin_fold_context_defaults]
+        # Verified by [@ANCHOR: user_websites:test_member_context_defaults]
+        """For a member's create(): move every `default_<field>` of the context into the values that lack it, and return
+        self without those keys. Odoo applies context defaults inside super().create(), after a member's field
+        allow-list, sanitizers and ownership checks, so a default must go through them like a value the member sent."""
+        context = dict(self.env.context)
+        defaults = {key[len("default_"):]: context.pop(key) for key in list(context) if key.startswith("default_")}
+        for vals in vals_list:
+            for field, value in defaults.items():
+                if field in self._fields:
+                    vals.setdefault(field, value)
+        return self.with_context(context)
+
+    def _check_not_suspended_publish(self, vals_list, records=None):
+        # [@ANCHOR: user_websites:mixin_check_not_suspended_publish]
+        # Verified by [@ANCHOR: user_websites:test_suspended_member_cannot_publish_post]
+        """Refuse publishing while the member, or the record's owner or group, is suspended from websites."""
+        if not any(vals.get("is_published") for vals in vals_list):
+            return
+        svc = self.env["zero_sudo.security.utils"]._get_service_env("user_websites.user_websites_service_account")
+        user_ids = {self.env.uid} | {vals["owner_user_id"] for vals in vals_list if vals.get("owner_user_id")}
+        group_ids = {vals["user_websites_group_id"] for vals in vals_list if vals.get("user_websites_group_id")}
+        if records:
+            user_ids |= set(records.mapped("owner_user_id").ids)
+            group_ids |= set(records.mapped("user_websites_group_id").ids)
+        if any(svc["res.users"].browse(list(user_ids)).mapped("is_suspended_from_websites")) or any(
+            svc["user.websites.group"].browse(list(group_ids)).mapped("is_suspended_from_websites")
+        ):
+            raise AccessError(_("A suspended site cannot publish."))
+
     @api.model
     def _check_proxy_ownership_create(self, vals_list):
         # [@ANCHOR: mixin_proxy_ownership_create]
