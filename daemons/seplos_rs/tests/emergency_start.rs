@@ -16,6 +16,11 @@ fn script(dir: &std::path::Path, name: &str, body: &str) -> Res<std::path::PathB
 
 /// Run the hook with fakes; returns (exit code, log lines in the order the steps ran).
 fn run(start_exit: i32, pager: &str) -> Res<(Option<i32>, Vec<String>)> {
+    run_with(start_exit, pager, "")
+}
+
+/// As `run`, with extra shell in the fake `site_snapshot` after it logs.
+fn run_with(start_exit: i32, pager: &str, snap_extra: &str) -> Res<(Option<i32>, Vec<String>)> {
     let dir = tempfile::tempdir()?;
     let d = dir.path();
     let log = d.join("log");
@@ -35,6 +40,11 @@ fn run(start_exit: i32, pager: &str) -> Res<(Option<i32>, Vec<String>)> {
         "hams-emergency-start",
         &format!("echo shed >> {l}\nexit {start_exit}"),
     )?;
+    let snap = script(
+        d,
+        "site_snapshot",
+        &format!("echo \"snap $@\" >> {l}\n{snap_extra}"),
+    )?;
     let relay = script(d, "waveshare-relay", &format!("echo \"relay $@\" >> {l}"))?;
     let pg = script(
         d,
@@ -49,8 +59,10 @@ fn run(start_exit: i32, pager: &str) -> Res<(Option<i32>, Vec<String>)> {
     let st = Command::new("sh")
         .arg(hooks.join("emergency_start"))
         .env("SEPLOS_EMERGENCY_START", es)
+        .env("SEPLOS_SITE_SNAPSHOT", snap)
         .env("SEPLOS_PAGER_DUTY", pg)
         .env("SEPLOS_PAGER_TIMEOUT", "1")
+        .env("SEPLOS_SNAPSHOT_TIMEOUT", "1")
         .env("SEPLOS_LOADS_CONF", conf)
         .env("SEPLOS_WAVESHARE_RELAY", relay)
         .env_remove("NETWORK_CUT_STATE")
@@ -68,7 +80,16 @@ fn run(start_exit: i32, pager: &str) -> Res<(Option<i32>, Vec<String>)> {
 fn loads_are_shed_and_the_network_cut_before_the_pager() -> Res<()> {
     let (code, log) = run(0, "")?;
     assert_eq!(code, Some(0));
-    assert_eq!(log, ["shed", "relay on 15", "relay on 16", "pager-begin"]);
+    assert_eq!(
+        log,
+        [
+            "snap emergency_start",
+            "shed",
+            "relay on 15",
+            "relay on 16",
+            "pager-begin"
+        ]
+    );
     Ok(())
 }
 
@@ -79,7 +100,16 @@ fn a_pager_that_hangs_is_killed_and_does_not_fail_the_hook() -> Res<()> {
     // limit (one second here) must kill it first, and the hook still reports success.
     let (code, log) = run(0, "sleep 5\necho pager-done >> LOG; exit 1")?;
     assert_eq!(code, Some(0));
-    assert_eq!(log, ["shed", "relay on 15", "relay on 16", "pager-begin"]);
+    assert_eq!(
+        log,
+        [
+            "snap emergency_start",
+            "shed",
+            "relay on 15",
+            "relay on 16",
+            "pager-begin"
+        ]
+    );
     Ok(())
 }
 
@@ -89,6 +119,65 @@ fn a_failing_pager_does_not_fail_the_hook_but_a_failed_shed_does() -> Res<()> {
     assert_eq!(run(0, "exit 1")?.0, Some(0));
     let (code, log) = run(3, "")?;
     assert_eq!(code, Some(3), "no network cut after a failed shed");
-    assert_eq!(log, ["shed", "pager-begin"]);
+    assert_eq!(log, ["snap emergency_start", "shed", "pager-begin"]);
+    Ok(())
+}
+
+// Tests [@ANCHOR: seplos_rs_snapshot_hooks]
+#[test]
+fn a_hung_or_failing_snapshot_never_stops_the_emergency() -> Res<()> {
+    let (code, log) = run_with(0, "", "sleep 5\necho snap-done >> LOG_NOT_SET")?;
+    assert_eq!(code, Some(0));
+    assert_eq!(log[0], "snap emergency_start");
+    assert!(log.contains(&"relay on 16".to_string()), "{log:?}");
+    let (code, log) = run_with(0, "", "exit 1")?;
+    assert_eq!(code, Some(0));
+    assert_eq!(log[1], "shed");
+    Ok(())
+}
+
+// Tests [@ANCHOR: seplos_rs_snapshot_hooks]
+#[test]
+fn emergency_end_starts_the_snapshot_in_the_background_after_the_network_is_back() -> Res<()> {
+    let dir = tempfile::tempdir()?;
+    let d = dir.path();
+    let log = d.join("log");
+    let hooks = d.join("hooks");
+    std::fs::create_dir(&hooks)?;
+    for n in ["emergency_end", "network_power"] {
+        std::fs::copy(
+            format!("{}/hooks/{n}", env!("CARGO_MANIFEST_DIR")),
+            hooks.join(n),
+        )?;
+        std::fs::set_permissions(hooks.join(n), std::fs::Permissions::from_mode(0o755))?;
+    }
+    // The snapshot blocks until the test opens the gate (10 s at most): a hook that waited for it would find the log written.
+    let gate = d.join("gate");
+    let snap = script(
+        d,
+        "site_snapshot",
+        &format!(
+            "i=0\nwhile [ ! -e {} ] && [ $i -lt 200 ]; do sleep 0.05; i=$((i+1)); done\necho \"snap $@\" >> {}",
+            gate.display(),
+            log.display()
+        ),
+    )?;
+    Command::new("sh")
+        .arg(hooks.join("emergency_end"))
+        .env("SEPLOS_SITE_SNAPSHOT", snap)
+        .env("SEPLOS_LOADS_CONF", d.join("none"))
+        .env("SEPLOS_EMERGENCY_END", "true")
+        .env("SEPLOS_PAGER_DUTY", "true")
+        .status()?;
+    assert!(!log.exists(), "the hook must not wait for it");
+    std::fs::write(&gate, "")?;
+    let end = std::time::Instant::now() + std::time::Duration::from_secs(5);
+    while !log.exists() && std::time::Instant::now() < end {
+        std::thread::sleep(std::time::Duration::from_millis(50));
+    }
+    assert_eq!(
+        std::fs::read_to_string(&log)?,
+        "snap --wait-cameras 180 emergency_end\n"
+    );
     Ok(())
 }

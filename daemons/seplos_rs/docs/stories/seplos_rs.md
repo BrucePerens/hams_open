@@ -70,3 +70,39 @@ SEPLOS BMS emergency-state monitor (rules in `HANDOVER.md` and `README.md`).
 - [@ANCHOR: seplos_rs_dish_heater_hook] `hooks/dish_heater`: `dish_heater set auto|off` runs `starlink-dish set-snow-melt <mode> --yes-really` (never `on`) and exits with its status; `dish_heater power` prints the dish power in watts or nothing.
 - [@ANCHOR: seplos_rs_dish_mode_name] `heater.rs` `DishMode::name`: The two modes the policy uses are called `off` and `auto`, the words of the `starlink-dish` CLI (mode `on`, always heating, is never used).
 - [@ANCHOR: seplos_rs_run_hook_output] `main.rs` `run_hook_output`: A hook is run like `run_hook` with arguments, and its standard output is returned when asked for and it exited 0; any failure or timeout gives nothing.
+- [@ANCHOR: seplos_rs_snap_preset_id] `snapshot.rs` `preset_id`: A roof camera preset is found by its saved name in the camera's preset table, so the shots follow what Bruce saved ('Starlink antenna', 'Solar panels', 'Mount Shasta'), not fixed numbers.
+- [@ANCHOR: seplos_rs_snap_set_light] `snapshot.rs` `set_light`: At night the roof camera's IR illuminator (or, by setting, the white LED) is switched on for the shots; each previous setting is read first so it can be put back.
+- [@ANCHOR: seplos_rs_snap_restore_light] `snapshot.rs` `restore_light`: Every light setting that was changed is put back, each step tried even if another failed.
+- [@ANCHOR: seplos_rs_snap_utc_stamp] `snapshot.rs` `utc_stamp`: A unix time becomes `YYYYMMDDTHHMMSSZ` for picture names.
+- [@ANCHOR: seplos_rs_snap_save] `snapshot.rs` `save`: A picture is saved as `YYYY/MM/DD/<utc>-<reason>-<camera>.jpg` with a 1280-pixel copy `...-small.jpg` for the status report.
+- [@ANCHOR: seplos_rs_snap_run] `snapshot.rs` `run`: Within the time budget the roof camera is photographed at the Starlink antenna and solar panel presets and each other camera once; failures are recorded, and the roof camera's lights and position are always put back; the run is added to `index.jsonl` and old pictures are rotated.
+- [@ANCHOR: seplos_rs_snap_test_lighting] `snapshot.rs` `test_lighting`: The Starlink antenna is photographed with no added light, IR auto, IR auto with black and white forced, and the white LED, each restored afterwards, so the lighting choices can be compared at night.
+- [@ANCHOR: seplos_rs_snap_rotate] `snapshot.rs` `rotate`: Pictures older than the keep days go, then the oldest until the total is within the size cap; emptied day directories and index lines whose pictures are all gone are removed.
+- [@ANCHOR: seplos_rs_snap_wait_cameras] `snapshot.rs` `wait_for_cameras`: After the network returns the roof camera is tried every few seconds until it accepts a login or the wait is over.
+- [@ANCHOR: seplos_rs_snapshot_hooks] `hooks/emergency_start`, `hooks/emergency_end`: `emergency_start` snapshots the cameras first, bounded to 75 s with failures ignored, before anything is cut; `emergency_end` (which also opens a Starlink test window) starts a snapshot in the background that waits up to 3 minutes for the cameras.
+- [@ANCHOR: seplos_rs_snap_light] `snapshot.rs` `Light`: The roof lighting choices for a shot: none, IR auto, IR auto with black and white forced, white LED.
+- [@ANCHOR: seplos_rs_snap_config] `snapshot.rs` `Config`: Camera hosts and login, site position, rotation limits, time budget, waits and night lighting, read from `cameras.env` over Macdoel defaults.
+- [@ANCHOR: seplos_rs_snap_shot] `snapshot.rs` `Shot`: One picture with its path, downscaled copy path and size, or the error that stopped it.
+- [@ANCHOR: seplos_rs_snap_run_record] `snapshot.rs` `Run`: One run's reason, UTC stamp, lighting used, night flag, pictures and notes; one JSON line of the index.
+- [@ANCHOR: seplos_rs_snap_client] `snapshot.rs` `Client`: A logged-in camera whose every request is cut off at the run's deadline.
+- [@ANCHOR: seplos_rs_snap_saved] `snapshot.rs` `Saved`: The roof camera's IR, day/night and white LED settings before they were changed, used to put them back.
+- [@ANCHOR: seplos_rs_site_snapshot_args] `bin/site_snapshot.rs` `Args`: Reason, config file, snapshot directory, camera wait and the test-lighting switch of the command line.
+- [@ANCHOR: seplos_rs_snap_compact] `snapshot.rs` `compact`: Whitespace outside strings is removed from a camera answer so fields can be searched for.
+- [@ANCHOR: seplos_rs_snap_string_after] `snapshot.rs` `string_after`: The string value of a key in compacted JSON.
+- [@ANCHOR: seplos_rs_snap_int_after] `snapshot.rs` `int_after`: The integer value of a key in compacted JSON.
+- [@ANCHOR: seplos_rs_snap_object_after] `snapshot.rs` `object_after`: The brace-matched object value of a key in compacted JSON.
+- [@ANCHOR: seplos_rs_snap_json_escape] `snapshot.rs` `json_escape`: Quotes, backslashes and control characters are escaped for hand-built JSON.
+- [@ANCHOR: seplos_rs_snap_curl] `snapshot.rs` `curl`: One HTTP request is made through curl, never longer than the time left to the deadline; failure text carries curl's exit code.
+- [@ANCHOR: seplos_rs_snap_login] `snapshot.rs` `login`: A camera login yields a token only when the answer has code 0 and a token name.
+- [@ANCHOR: seplos_rs_snap_call] `snapshot.rs` `call`: An API command is accepted only when the answer has code 0 and no error.
+- [@ANCHOR: seplos_rs_snap_snap] `snapshot.rs` `snap`: A snapshot is accepted only if it starts with the JPEG marker.
+- [@ANCHOR: seplos_rs_snap_light_name] `snapshot.rs` `name`: Light names recorded in the index.
+- [@ANCHOR: seplos_rs_snap_run_json] `snapshot.rs` `to_json`: A run is written as one JSON line.
+- [@ANCHOR: seplos_rs_snap_config_from_text] `snapshot.rs` `from_text`: Settings are read from key=value lines over the Macdoel defaults; a login is required.
+- [@ANCHOR: seplos_rs_snap_clean] `snapshot.rs` `clean`: Reason and camera names are reduced to letters, digits, dash and underscore for file names.
+- [@ANCHOR: seplos_rs_snap_downscale] `snapshot.rs` `downscale`: A JPEG is decoded and written no wider than the given width.
+- [@ANCHOR: seplos_rs_snap_roof] `snapshot.rs` `roof`: The roof camera shot sequence: login, presets, lighting, shots, then lights and position restored.
+- [@ANCHOR: seplos_rs_snap_others] `snapshot.rs` `others`: One frame is taken from each other camera.
+- [@ANCHOR: seplos_rs_snap_finish] `snapshot.rs` `finish`: The run is appended to the index and the pictures are rotated.
+- [@ANCHOR: seplos_rs_snap_collect] `snapshot.rs` `collect`: Every picture under the snapshot directory is listed with size and age.
+- [@ANCHOR: seplos_rs_site_snapshot_main] `bin/site_snapshot.rs` `main`: Reads the config, optionally waits for the cameras, runs the snapshots or the lighting test, prints the index line and exits 0 only if a picture was saved; bad config exits 2.

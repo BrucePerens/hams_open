@@ -1,14 +1,20 @@
 #!/bin/sh
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # seplos_rs hook: emergency_end. Powers the network (Starlink) on first (also for a Starlink test window), leaves emergency mode, then ends the pager maintenance window if that succeeded.
+# SEPLOS_EMERGENCY_END, SEPLOS_PAGER_DUTY, SEPLOS_SITE_SNAPSHOT override the programs (tests).
 # Every step runs even if an earlier one failed; the exit status is non-zero if the network or the emergency end failed, so the daemon runs the hook again.
 dir=$(dirname "$0")
 "$dir/network_power" on
 net=$?
-/usr/local/sbin/hams-emergency-end
+"${SEPLOS_EMERGENCY_END:-/usr/local/sbin/hams-emergency-end}"
 end=$?
 if [ "$end" -eq 0 ]; then
-  /usr/local/bin/pager-duty maintenance end || logger -t seplos_rs-hook -p daemon.warning "emergency_end: pager-duty maintenance end failed"
+  "${SEPLOS_PAGER_DUTY:-/usr/local/bin/pager-duty}" maintenance end || logger -t seplos_rs-hook -p daemon.warning "emergency_end: pager-duty maintenance end failed"
+fi
+# [@ANCHOR: seplos_rs_snapshot_hooks] The cameras boot with the network: snapshot them in the background once they answer (up to 3 minutes), so the hook is not held up.
+snap="${SEPLOS_SITE_SNAPSHOT:-/usr/local/bin/site_snapshot}"
+if [ -x "$snap" ]; then
+  ( "$snap" --wait-cameras 180 emergency_end >/dev/null 2>&1 </dev/null & )
 fi
 [ "$end" -eq 0 ] || exit "$end"
 exit "$net"

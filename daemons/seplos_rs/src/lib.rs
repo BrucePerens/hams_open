@@ -9,6 +9,7 @@ pub mod history;
 pub mod link;
 pub mod notify;
 pub mod protocol;
+pub mod snapshot;
 pub mod sun;
 pub mod telemetry;
 pub mod web;
