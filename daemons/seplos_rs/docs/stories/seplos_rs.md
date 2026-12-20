@@ -76,3 +76,22 @@ SEPLOS BMS emergency-state monitor (rules in `HANDOVER.md` and `README.md`).
 - [@ANCHOR: seplos_rs_snap_client] `snapshot.rs` `Client`: A logged-in camera whose every request is cut off at the run's deadline.
 - [@ANCHOR: seplos_rs_snap_saved] `snapshot.rs` `Saved`: The roof camera's IR, day/night and white LED settings before they were changed, used to put them back.
 - [@ANCHOR: seplos_rs_site_snapshot_args] `bin/site_snapshot.rs` `Args`: Reason, config file, snapshot directory, camera wait and the test-lighting switch of the command line.
+- [@ANCHOR: seplos_rs_snap_compact] `snapshot.rs` `compact`: Whitespace outside strings is removed from a camera answer so fields can be searched for.
+- [@ANCHOR: seplos_rs_snap_string_after] `snapshot.rs` `string_after`: The string value of a key in compacted JSON.
+- [@ANCHOR: seplos_rs_snap_int_after] `snapshot.rs` `int_after`: The integer value of a key in compacted JSON.
+- [@ANCHOR: seplos_rs_snap_object_after] `snapshot.rs` `object_after`: The brace-matched object value of a key in compacted JSON.
+- [@ANCHOR: seplos_rs_snap_json_escape] `snapshot.rs` `json_escape`: Quotes, backslashes and control characters are escaped for hand-built JSON.
+- [@ANCHOR: seplos_rs_snap_curl] `snapshot.rs` `curl`: One HTTP request is made through curl, never longer than the time left to the deadline; failure text carries curl's exit code.
+- [@ANCHOR: seplos_rs_snap_login] `snapshot.rs` `login`: A camera login yields a token only when the answer has code 0 and a token name.
+- [@ANCHOR: seplos_rs_snap_call] `snapshot.rs` `call`: An API command is accepted only when the answer has code 0 and no error.
+- [@ANCHOR: seplos_rs_snap_snap] `snapshot.rs` `snap`: A snapshot is accepted only if it starts with the JPEG marker.
+- [@ANCHOR: seplos_rs_snap_light_name] `snapshot.rs` `name`: Light names recorded in the index.
+- [@ANCHOR: seplos_rs_snap_run_json] `snapshot.rs` `to_json`: A run is written as one JSON line.
+- [@ANCHOR: seplos_rs_snap_config_from_text] `snapshot.rs` `from_text`: Settings are read from key=value lines over the Macdoel defaults; a login is required.
+- [@ANCHOR: seplos_rs_snap_clean] `snapshot.rs` `clean`: Reason and camera names are reduced to letters, digits, dash and underscore for file names.
+- [@ANCHOR: seplos_rs_snap_downscale] `snapshot.rs` `downscale`: A JPEG is decoded and written no wider than the given width.
+- [@ANCHOR: seplos_rs_snap_roof] `snapshot.rs` `roof`: The roof camera shot sequence: login, presets, lighting, shots, then lights and position restored.
+- [@ANCHOR: seplos_rs_snap_others] `snapshot.rs` `others`: One frame is taken from each other camera.
+- [@ANCHOR: seplos_rs_snap_finish] `snapshot.rs` `finish`: The run is appended to the index and the pictures are rotated.
+- [@ANCHOR: seplos_rs_snap_collect] `snapshot.rs` `collect`: Every picture under the snapshot directory is listed with size and age.
+- [@ANCHOR: seplos_rs_site_snapshot_main] `bin/site_snapshot.rs` `main`: Reads the config, optionally waits for the cameras, runs the snapshots or the lighting test, prints the index line and exits 0 only if a picture was saved; bad config exits 2.

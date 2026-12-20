@@ -26,6 +26,7 @@ pub enum Light {
 }
 
 impl Light {
+    // [@ANCHOR: seplos_rs_snap_light_name]
     /// Name recorded in the index.
     pub fn name(self) -> &'static str {
         match self {
@@ -109,6 +110,7 @@ impl Config {
         }
     }
 
+    // [@ANCHOR: seplos_rs_snap_config_from_text]
     /// Read `key=value` lines (`user`, `password`, `scheme`, `roof`, `south`, `north`, `indoor`
     /// (a host, or `off`), `latitude`, `longitude`, `keep_days`, `keep_gb`, `night_light`
     /// (`ir`, `led`, `none`), `night` (`yes`/`no`: ignore the sun), `budget`, `move_wait`, `focus_wait`); unknown keys are ignored.
@@ -197,6 +199,7 @@ impl Run {
         self.shots.iter().filter(|s| s.file.is_some()).count()
     }
 
+    // [@ANCHOR: seplos_rs_snap_run_json]
     /// One JSON line for the index.
     pub fn to_json(&self) -> String {
         let q = |s: &str| format!("\"{}\"", json_escape(s));
@@ -228,6 +231,7 @@ impl Run {
     }
 }
 
+// [@ANCHOR: seplos_rs_snap_json_escape]
 fn json_escape(s: &str) -> String {
     let mut o = String::new();
     for c in s.chars() {
@@ -241,6 +245,7 @@ fn json_escape(s: &str) -> String {
     o
 }
 
+// [@ANCHOR: seplos_rs_snap_compact]
 /// Strip whitespace outside strings so the camera's pretty-printed JSON can be searched.
 fn compact(s: &str) -> String {
     let (mut o, mut in_str, mut esc) = (String::new(), false, false);
@@ -264,6 +269,7 @@ fn compact(s: &str) -> String {
     o
 }
 
+// [@ANCHOR: seplos_rs_snap_string_after]
 fn string_after(j: &str, key: &str) -> Option<String> {
     let at = j.find(&format!("\"{key}\":\""))? + key.len() + 4;
     let mut out = String::new();
@@ -278,6 +284,7 @@ fn string_after(j: &str, key: &str) -> Option<String> {
     None
 }
 
+// [@ANCHOR: seplos_rs_snap_int_after]
 fn int_after(j: &str, key: &str) -> Option<i64> {
     let at = j.find(&format!("\"{key}\":"))? + key.len() + 3;
     let digits: String = j[at..]
@@ -289,6 +296,7 @@ fn int_after(j: &str, key: &str) -> Option<i64> {
     digits.parse().ok()
 }
 
+// [@ANCHOR: seplos_rs_snap_object_after]
 fn object_after<'a>(j: &'a str, key: &str) -> Option<&'a str> {
     let at = j.find(&format!("\"{key}\":{{"))? + key.len() + 3;
     let (mut depth, mut in_str, mut esc) = (0_i32, false, false);
@@ -337,6 +345,7 @@ struct Client<'a> {
     deadline: Instant,
 }
 
+// [@ANCHOR: seplos_rs_snap_curl]
 fn curl(url: &str, body: Option<&str>, deadline: Instant) -> Result<Vec<u8>, String> {
     let left = deadline.saturating_duration_since(Instant::now());
     if left < Duration::from_millis(500) {
@@ -373,6 +382,7 @@ fn answer_ok(j: &str) -> bool {
 }
 
 impl<'a> Client<'a> {
+    // [@ANCHOR: seplos_rs_snap_login]
     fn login(cfg: &'a Config, host: &str, deadline: Instant) -> Result<Self, String> {
         let body = format!(
             "[{{\"cmd\":\"Login\",\"param\":{{\"User\":{{\"Version\":\"0\",\"userName\":\"{}\",\"password\":\"{}\"}}}}}}]",
@@ -394,6 +404,7 @@ impl<'a> Client<'a> {
         }
     }
 
+    // [@ANCHOR: seplos_rs_snap_call]
     /// Send an API command; the compacted answer when its code is 0.
     fn call(&self, cmd: &str, param: &str) -> Result<String, String> {
         let url = format!(
@@ -411,6 +422,7 @@ impl<'a> Client<'a> {
         }
     }
 
+    // [@ANCHOR: seplos_rs_snap_snap]
     fn snap(&self) -> Result<Vec<u8>, String> {
         let rs = SystemTime::now()
             .duration_since(UNIX_EPOCH)
@@ -541,6 +553,7 @@ pub fn utc_stamp(unix: u64) -> String {
     )
 }
 
+// [@ANCHOR: seplos_rs_snap_clean]
 fn clean(s: &str) -> String {
     s.chars()
         .map(|c| {
@@ -589,6 +602,7 @@ fn save(cfg: &Config, run: &Run, camera: &str, jpeg: &[u8]) -> Shot {
     shot
 }
 
+// [@ANCHOR: seplos_rs_snap_downscale]
 fn downscale(jpeg: &[u8], width: u32, to: &Path) -> Result<(), String> {
     let img = image::load_from_memory_with_format(jpeg, image::ImageFormat::Jpeg)
         .map_err(|e| e.to_string())?;
@@ -609,6 +623,7 @@ fn failed(camera: &str, e: String) -> Shot {
     }
 }
 
+// [@ANCHOR: seplos_rs_snap_roof]
 /// Everything about the roof camera in one run: lighting, presets, shots, then restoration.
 /// `shots` are (picture name, preset name).
 fn roof(cfg: &Config, run: &mut Run, deadline: Instant, light: Light, shots: &[(String, &str)]) {
@@ -666,6 +681,7 @@ fn roof(cfg: &Config, run: &mut Run, deadline: Instant, light: Light, shots: &[(
     }
 }
 
+// [@ANCHOR: seplos_rs_snap_others]
 fn others(cfg: &Config, run: &mut Run, deadline: Instant) {
     for (name, host) in &cfg.others {
         let r = Client::login(cfg, host, deadline).and_then(|c| c.snap());
@@ -732,6 +748,7 @@ pub fn test_lighting(cfg: &Config) -> Run {
     r
 }
 
+// [@ANCHOR: seplos_rs_snap_finish]
 fn finish(cfg: &Config, r: &mut Run) {
     let index = cfg.snap_dir.join("index.jsonl");
     let line = format!("{}\n", r.to_json());
@@ -748,6 +765,7 @@ fn finish(cfg: &Config, r: &mut Run) {
     rotate(cfg, unix_now());
 }
 
+// [@ANCHOR: seplos_rs_snap_collect]
 fn collect(dir: &Path, out: &mut Vec<(PathBuf, u64, u64)>) {
     let Ok(rd) = std::fs::read_dir(dir) else {
         return;

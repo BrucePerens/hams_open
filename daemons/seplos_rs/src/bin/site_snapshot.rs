@@ -31,6 +31,7 @@ struct Args {
     test_lighting: bool,
 }
 
+// [@ANCHOR: seplos_rs_site_snapshot_main]
 fn main() {
     let args = Args::parse();
     let text = match std::fs::read_to_string(&args.config) {

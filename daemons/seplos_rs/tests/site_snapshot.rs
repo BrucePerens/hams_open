@@ -162,6 +162,24 @@ fn goto_ids(f: &Fake) -> Vec<String> {
         .collect()
 }
 
+// Tests [@ANCHOR: seplos_rs_snap_compact]
+// Tests [@ANCHOR: seplos_rs_snap_string_after]
+// Tests [@ANCHOR: seplos_rs_snap_int_after]
+// Tests [@ANCHOR: seplos_rs_snap_object_after]
+// Tests [@ANCHOR: seplos_rs_snap_json_escape]
+// Tests [@ANCHOR: seplos_rs_snap_curl]
+// Tests [@ANCHOR: seplos_rs_snap_login]
+// Tests [@ANCHOR: seplos_rs_snap_call]
+// Tests [@ANCHOR: seplos_rs_snap_snap]
+// Tests [@ANCHOR: seplos_rs_snap_light_name]
+// Tests [@ANCHOR: seplos_rs_snap_run_json]
+// Tests [@ANCHOR: seplos_rs_snap_config_from_text]
+// Tests [@ANCHOR: seplos_rs_snap_clean]
+// Tests [@ANCHOR: seplos_rs_snap_downscale]
+// Tests [@ANCHOR: seplos_rs_snap_roof]
+// Tests [@ANCHOR: seplos_rs_snap_others]
+// Tests [@ANCHOR: seplos_rs_snap_finish]
+// Tests [@ANCHOR: seplos_rs_snap_collect]
 // Tests [@ANCHOR: seplos_rs_snap_run]
 // Tests [@ANCHOR: seplos_rs_snap_save]
 // Tests [@ANCHOR: seplos_rs_snap_utc_stamp]
@@ -407,4 +425,14 @@ fn preset_ids_are_found_by_name() {
     assert_eq!(c.others.len(), 2);
     assert_eq!(c.keep_bytes, 1_500_000_000);
     assert!(Config::from_text("user=x\n").is_err());
+}
+
+// Tests [@ANCHOR: seplos_rs_site_snapshot_main]
+#[test]
+fn the_program_exits_2_without_a_readable_config() {
+    let out = std::process::Command::new(env!("CARGO_BIN_EXE_site_snapshot"))
+        .args(["--config", "/nonexistent/cameras.env"])
+        .output()
+        .unwrap();
+    assert_eq!(out.status.code(), Some(2));
 }
