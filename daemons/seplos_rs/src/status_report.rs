@@ -60,6 +60,7 @@ pub fn iso_utc(unix: u64) -> String {
     format!("{date}T{:02}:{:02}:{:02}Z", s / 3600, s % 3600 / 60, s % 60)
 }
 
+// [@ANCHOR: seplos_rs_status_quote]
 /// `text` as a JSON string literal.
 fn quote(text: &str) -> String {
     let mut out = String::with_capacity(text.len() + 2);
@@ -286,6 +287,7 @@ mod tests {
     }
 
     // Tests [@ANCHOR: seplos_rs_status_render]
+    // Tests [@ANCHOR: seplos_rs_status_quote]
     #[test]
     fn the_report_has_the_shape_hams_com_takes() {
         let extras = Extras {
