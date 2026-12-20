@@ -180,6 +180,12 @@ fn goto_ids(f: &Fake) -> Vec<String> {
 // Tests [@ANCHOR: seplos_rs_snap_others]
 // Tests [@ANCHOR: seplos_rs_snap_finish]
 // Tests [@ANCHOR: seplos_rs_snap_collect]
+// Tests [@ANCHOR: seplos_rs_snap_light]
+// Tests [@ANCHOR: seplos_rs_snap_config]
+// Tests [@ANCHOR: seplos_rs_snap_shot]
+// Tests [@ANCHOR: seplos_rs_snap_run_record]
+// Tests [@ANCHOR: seplos_rs_snap_client]
+// Tests [@ANCHOR: seplos_rs_snap_saved]
 // Tests [@ANCHOR: seplos_rs_snap_run]
 // Tests [@ANCHOR: seplos_rs_snap_save]
 // Tests [@ANCHOR: seplos_rs_snap_utc_stamp]
@@ -428,6 +434,7 @@ fn preset_ids_are_found_by_name() {
 }
 
 // Tests [@ANCHOR: seplos_rs_site_snapshot_main]
+// Tests [@ANCHOR: seplos_rs_site_snapshot_args]
 #[test]
 fn the_program_exits_2_without_a_readable_config() {
     let out = std::process::Command::new(env!("CARGO_BIN_EXE_site_snapshot"))
