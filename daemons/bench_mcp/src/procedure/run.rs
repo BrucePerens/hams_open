@@ -931,12 +931,15 @@ pub fn recover_now(insts: &[Instrument]) -> Vec<Value> {
             st["state"] = json!("lost");
             st["ended_unix"] = json!(store::now_unix());
             st["note"] = json!(note);
-            let _ = store::write_json(&dir.join("state.json"), &st);
             let emitted = store::read_json(&dir.join("emitted.json")).unwrap_or_else(|_| json!({}));
             let failure = json!({"kind": "lost", "message": "the server process that ran this run ended while it was active; its instruments were put in their safe state", "pid": pid});
             let result = json!({"run": id, "state": "lost", "ok": false, "value": null, "failure": failure, "emitted": emitted,
                 "safe_state": results, "safe_state_ok": ok, "calls": st["calls"], "hook_violations": []});
-            let _ = store::write_json(&dir.join("result.json"), &result);
+            // The result goes first: a reader that sees "lost" may ask for the result at once. If it cannot be written the run
+            // stays active, and the next server tries again.
+            if store::write_json(&dir.join("result.json"), &result).is_ok() {
+                let _ = store::write_json(&dir.join("state.json"), &st);
+            }
             found.push(json!({"run": id, "safe_state": results}));
         }
     }
