@@ -4,6 +4,7 @@
 
 pub mod clock;
 pub mod emergency;
+pub mod heater;
 pub mod history;
 pub mod link;
 pub mod notify;

@@ -105,6 +105,24 @@ pub struct Status {
     pub clock_trusted: bool,
 }
 
+/// Heater events kept (the oldest drop first).
+pub const HEATER_KEEP: usize = 1000;
+
+/// One Starlink dish heater event: a mode change (or its failure), a power sample, or a finished heating period.
+#[derive(Debug, Clone, PartialEq)]
+pub struct HeaterEvent {
+    /// Unix time.
+    pub unix: u64,
+    /// `set-auto`, `set-off`, `set-auto-failed`, `set-off-failed`, `status` or `period` (no commas).
+    pub what: String,
+    /// State of charge at that time, percent.
+    pub soc: f32,
+    /// Dish power in watts from `starlink-dish status`, when known.
+    pub power_w: Option<f32>,
+    /// For `period`: seconds the heater was allowed (`AUTO`).
+    pub secs: Option<u64>,
+}
+
 /// A summary over several days, for the monthly and annual views.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Period {
@@ -133,6 +151,7 @@ pub struct History {
     utc_offset_secs: i64,
     status: Option<Status>,
     hook_fault: Option<String>,
+    heater: VecDeque<HeaterEvent>,
 }
 
 impl History {
@@ -226,6 +245,20 @@ impl History {
         }
     }
 
+    // [@ANCHOR: seplos_rs_history_heater]
+    /// Add a dish heater event (kept in the history file as an `H` line).
+    pub fn record_heater(&mut self, e: HeaterEvent) {
+        self.heater.push_back(e);
+        while self.heater.len() > HEATER_KEEP {
+            self.heater.pop_front();
+        }
+    }
+
+    /// The stored dish heater events, oldest first.
+    pub fn heater_events(&self) -> impl Iterator<Item = &HeaterEvent> {
+        self.heater.iter()
+    }
+
     // [@ANCHOR: seplos_rs_history_periods]
     /// Summaries grouped by `key(date)`, in key order.
     pub fn periods(&self, key: impl Fn(&Date) -> String) -> Vec<Period> {
@@ -270,6 +303,18 @@ impl History {
                 r.current,
                 r.voltage,
                 u8::from(r.emergency)
+            );
+        }
+        let dash = |v: Option<String>| v.unwrap_or_else(|| "-".into());
+        for e in &self.heater {
+            let _ = writeln!(
+                s,
+                "H,{},{},{:.1},{},{}",
+                e.unix,
+                e.what,
+                e.soc,
+                dash(e.power_w.map(|w| format!("{w:.1}"))),
+                dash(e.secs.map(|v| v.to_string()))
             );
         }
         s
@@ -324,6 +369,17 @@ impl History {
                         });
                     }
                 }
+                ["H", unix, what, soc, power, secs] => {
+                    if let (Ok(unix), Ok(soc)) = (unix.parse(), soc.parse()) {
+                        h.heater.push_back(HeaterEvent {
+                            unix,
+                            what: (*what).to_string(),
+                            soc,
+                            power_w: power.parse().ok(),
+                            secs: secs.parse().ok(),
+                        });
+                    }
+                }
                 _ => {}
             }
         }
@@ -345,6 +401,30 @@ mod tests {
             voltage: 52.0,
             emergency,
         }
+    }
+
+    // Tests [@ANCHOR: seplos_rs_history_heater]
+    #[test]
+    fn heater_events_round_trip_and_are_capped() {
+        let mut h = History::new(0);
+        let ev = |unix, what: &str, power_w, secs| HeaterEvent {
+            unix,
+            what: what.into(),
+            soc: 61.5,
+            power_w,
+            secs,
+        };
+        h.record_heater(ev(100, "set-auto", Some(31.5), None));
+        h.record_heater(ev(200, "period", None, Some(3600)));
+        let back = History::from_text(&h.to_text(), 0);
+        assert_eq!(
+            back.heater_events().cloned().collect::<Vec<_>>(),
+            h.heater_events().cloned().collect::<Vec<_>>()
+        );
+        for i in 0..HEATER_KEEP as u64 + 5 {
+            h.record_heater(ev(i, "status", None, None));
+        }
+        assert_eq!(h.heater_events().count(), HEATER_KEEP);
     }
 
     // Tests [@ANCHOR: seplos_rs_date_from_days]
