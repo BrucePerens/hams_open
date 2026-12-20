@@ -151,12 +151,17 @@ fn emergency_end_starts_the_snapshot_in_the_background_after_the_network_is_back
         )?;
         std::fs::set_permissions(hooks.join(n), std::fs::Permissions::from_mode(0o755))?;
     }
+    // The snapshot blocks until the test opens the gate (10 s at most): a hook that waited for it would find the log written.
+    let gate = d.join("gate");
     let snap = script(
         d,
         "site_snapshot",
-        &format!("sleep 0.3\necho \"snap $@\" >> {}", log.display()),
+        &format!(
+            "i=0\nwhile [ ! -e {} ] && [ $i -lt 200 ]; do sleep 0.05; i=$((i+1)); done\necho \"snap $@\" >> {}",
+            gate.display(),
+            log.display()
+        ),
     )?;
-    let t = std::time::Instant::now();
     Command::new("sh")
         .arg(hooks.join("emergency_end"))
         .env("SEPLOS_SITE_SNAPSHOT", snap)
@@ -164,10 +169,8 @@ fn emergency_end_starts_the_snapshot_in_the_background_after_the_network_is_back
         .env("SEPLOS_EMERGENCY_END", "true")
         .env("SEPLOS_PAGER_DUTY", "true")
         .status()?;
-    assert!(
-        t.elapsed() < std::time::Duration::from_millis(250),
-        "the hook must not wait for it"
-    );
+    assert!(!log.exists(), "the hook must not wait for it");
+    std::fs::write(&gate, "")?;
     let end = std::time::Instant::now() + std::time::Duration::from_secs(5);
     while !log.exists() && std::time::Instant::now() < end {
         std::thread::sleep(std::time::Duration::from_millis(50));
