@@ -34,7 +34,9 @@ on a ticket in the New stage that it was offered in the current run. The tool ca
 elevates [@ANCHOR: hams_helpdesk:mcp_mark_spam], moves it to the Spam / Phishing (Quarantined) stage and posts the agent's
 reason, filtered like every note it writes, as an internal note. "Close" means this reversible quarantine stage: nothing is
 deleted, staff move the ticket back to New to undo it, and the sender is never mailed (a move into the spam stage sends no
-"your issue has been updated" message). A ticket a human has already picked up is refused.
+"your issue has been updated" message). A ticket a human has already picked up is refused. The move happens whatever
+`hams_helpdesk.triage_quarantine_verdicts` says, because the tool is the explicit action (the judging body is
+[@ANCHOR: hams_helpdesk:triage_judge]); only a verdict recorded on its own follows that setting.
 
 **Status:** Verified by `test_07_mcp_mark_spam_moves_a_new_ticket_to_the_spam_stage_with_a_note`,
 `test_08_mcp_mark_spam_refuses_a_ticket_a_human_already_picked_up` and
