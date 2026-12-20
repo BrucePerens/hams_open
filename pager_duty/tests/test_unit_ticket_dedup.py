@@ -56,6 +56,8 @@ class TestUnitTicketDedup(HamsTransactionCase):
         self.addCleanup(reporter._RECENT_WRITES.clear)
         # Not under test here: the shared Redis rate limit would make a rerun within a minute return False.
         self.safe_patch("odoo.addons.pager_duty.models.incident.redis_pool", None)
+        # Earlier tests of a whole-system run can leave committed server_exception tickets: count only new ones.
+        self.earlier_exception_ticket_ids = self.Ticket.search([("ticket_type", "=", "server_exception")]).ids
         self.marker = {"value": "A"}
         self.safe_patch_object(
             type(self.Fingerprint), "_release_marker", side_effect=lambda *args: self.marker["value"]
@@ -92,6 +94,11 @@ class TestUnitTicketDedup(HamsTransactionCase):
 
     def row_for(self, unit):
         return self.rows().filtered(lambda row: row.module == unit)
+
+    def new_exception_tickets(self):
+        return self.Ticket.search(
+            [("ticket_type", "=", "server_exception"), ("id", "not in", self.earlier_exception_ticket_ids)]
+        )
 
     def ticket_titles(self):
         return self.Ticket.search([]).mapped("name")
@@ -183,7 +190,7 @@ class TestUnitTicketDedup(HamsTransactionCase):
         note = both.message_ids[0].body
         self.assertIn(f"#{self.row_for(a).ticket_id.id} ({a})", note)
         self.assertIn(f"#{self.row_for(b).ticket_id.id} ({b})", note)
-        self.assertEqual(len(self.Ticket.search([("ticket_type", "=", "server_exception")])), 3)
+        self.assertEqual(len(self.new_exception_tickets()), 3)
         self.assertFalse([name for name in self.ticket_titles() if "INC-AUTO" in name or "[PAGER]" in name])
 
     def test_one_ticket_whatever_the_kind_or_result_of_the_exception_report(self):
@@ -199,7 +206,7 @@ class TestUnitTicketDedup(HamsTransactionCase):
             row._reporters(),
             ["exception report (unit_failed)", "exception report (consumer_exception)"],
         )
-        self.assertEqual(len(self.Ticket.search([("ticket_type", "=", "server_exception")])), 1)
+        self.assertEqual(len(self.new_exception_tickets()), 1)
 
     def test_a_unit_name_without_a_suffix_is_the_service(self):
         self.pager_report("Systemd Services", ["odoo"])
