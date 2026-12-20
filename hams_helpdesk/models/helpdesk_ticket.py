@@ -1304,6 +1304,13 @@ class HelpdeskTicket(models.Model):
         (the person's decision wins), and neither is one a person already picked up. Same access shape as
         mcp_mark_spam(): the read runs first under the calling identity so the ir.rule allow-list decides which tickets
         exist for it, and the writes run as the helpdesk service account."""
+        return self._triage_judge(verdict, reason, force_quarantine=False)
+
+    # [@ANCHOR: hams_helpdesk:triage_judge]
+    def _triage_judge(self, verdict, reason, force_quarantine):
+        """Body of mcp_record_verdict. ``force_quarantine`` is True only for mcp_mark_spam, the explicit
+        quarantine action: it moves the ticket whatever ``triage_quarantine_verdicts`` says. It is a private argument so
+        no RPC caller can set it."""
         self.ensure_one()
         self._require_triage_caller()
         current = self.read(["stage", "triage_overridden", "ticket_type"])[0]
@@ -1322,7 +1329,7 @@ class HelpdeskTicket(models.Model):
         ticket = self.with_env(hd_env)
         ticket._triage_record_verdict(verdict, text, "agent")
         # An automatic server-exception ticket is a real alarm, never mail to quarantine: the agent only records its read.
-        quarantine = verdict in self._triage_quarantine_verdicts() and current["ticket_type"] != "server_exception"
+        quarantine = (force_quarantine or verdict in self._triage_quarantine_verdicts()) and current["ticket_type"] != "server_exception"
         if quarantine:
             ticket.write({"stage": "spam"})
             # A verdict that arrives after the notice went out stops any further mail about the ticket: nobody follows it.
@@ -1403,7 +1410,8 @@ class HelpdeskTicket(models.Model):
         current = self.read(["stage", "ticket_type"])[0]
         if current["stage"] != "new" or current["ticket_type"] == "server_exception":
             raise UserError(_("Only a ticket in the New stage can be marked as spam by the triage agent."))
-        return self.mcp_record_verdict("spam", reason)
+        # The tool is the explicit action: it quarantines even when the verdict setting leaves "spam" out (explain 13, G05).
+        return self._triage_judge("spam", reason, force_quarantine=True)
 
     # [@ANCHOR: hams_helpdesk:mcp_related_exceptions]
     @public_rpc

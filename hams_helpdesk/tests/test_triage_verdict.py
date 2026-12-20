@@ -63,6 +63,21 @@ class TestTriageVerdict(HamsTransactionCase):
         self.assertTrue(ticket.triage_verdict_at)
         self.assertFalse(ticket.triage_overridden)
 
+    def test_01b_mark_spam_quarantines_even_when_the_setting_leaves_spam_out(self):
+        # Tests [@ANCHOR: hams_helpdesk:mcp_mark_spam]
+        # Tests [@ANCHOR: hams_helpdesk:triage_judge]
+        self._set_quarantine("phishing")
+        ticket = self._ticket()
+        self._agent(ticket).mcp_record_verdict("spam", "a verdict alone follows the setting")
+        self.assertEqual(ticket.stage, "new")
+        self._agent(ticket).mcp_mark_spam("explicit action")
+        self.assertEqual(ticket.stage, "spam")
+        self.assertEqual(ticket.triage_verdict, "spam")
+        other = self._ticket("Empty setting")
+        self._set_quarantine("")
+        self._agent(other).mcp_mark_spam("explicit action")
+        self.assertEqual(other.stage, "spam")
+
     def test_02_real_and_unsure_verdicts_are_recorded_and_leave_the_ticket_alone(self):
         # Tests [@ANCHOR: hams_helpdesk:mcp_record_verdict]
         for verdict in ("real", "unsure"):
