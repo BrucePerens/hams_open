@@ -47,6 +47,12 @@ class CheckRefusalTests(unittest.TestCase):
             self.assertIn(text, msg)
             run.assert_not_called()
 
+    def test_03b_a_system_check_with_an_unknown_target_fails_instead_of_reporting_ok(self):
+        for target in ("ram", "Disk", "io", ""):
+            ok, msg = gm.execute_check({"type": "system", "target": target, "critical": 1})
+            self.assertFalse(ok, target)
+            self.assertIn("Unknown system target", msg)
+
     def test_04_pg_dump_passes_the_password_by_environment_never_in_argv_and_without_a_shell(self):
         (ok, _msg), run = self.run_check({"type": "pg_dump", "target": "db.example.test", "password": "s3cret-pw", "user": "u", "dbname": "d"})
         self.assertTrue(ok)
