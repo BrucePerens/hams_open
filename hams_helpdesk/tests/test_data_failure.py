@@ -2,6 +2,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """``zero_sudo.data.failure`` turns a swallowed read or write failure into one counted ticket."""
 
+from odoo import fields
 from odoo.tests.common import tagged
 
 from odoo.addons.hams_helpdesk.models import exception_fingerprint as reporter
@@ -26,6 +27,7 @@ class TestDataFailure(ExceptionTicketCase):
         self.assertTrue(self.fail_once())
         self.assertFalse(self.fail_once())
         self.clock(1100.0)
+        self.fingerprints().last_written_at = fields.Datetime.now() - reporter.timedelta(seconds=120)
         self.assertTrue(self.fail_once())
         row = self.fingerprints()
         self.assertEqual(len(row), 1)
