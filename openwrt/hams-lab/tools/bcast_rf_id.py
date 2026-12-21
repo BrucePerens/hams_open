@@ -15,6 +15,7 @@ address. Exit status 0 when every flow is covered, 1 otherwise, 2 for unreadable
 """
 
 import argparse
+import math
 import socket
 import struct
 import sys
@@ -129,7 +130,12 @@ def main(argv=None):
     try:
         with open(a.capture, "rb") as f:
             packets = read_pcap(f.read())
-        extra = [float(x) for x in open(a.extra_ids).read().split()] if a.extra_ids else []
+        extra = []
+        if a.extra_ids:
+            with open(a.extra_ids) as f:
+                extra = [float(x) for x in f.read().split()]
+            if not all(math.isfinite(x) for x in extra):
+                raise ValueError("extra ids must be finite numbers")
     except (OSError, ValueError) as e:
         print(f"error: {e}", file=sys.stderr)
         return 2

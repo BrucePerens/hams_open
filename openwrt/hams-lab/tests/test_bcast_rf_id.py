@@ -8,7 +8,7 @@ import struct
 import tempfile
 import unittest
 
-_spec = importlib.util.spec_from_file_location("bcast_rf_id", pathlib.Path(__file__).resolve().parent.parent / "bcast_rf_id.py")
+_spec = importlib.util.spec_from_file_location("bcast_rf_id", pathlib.Path(__file__).resolve().parent.parent / "tools" / "bcast_rf_id.py")
 rid = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(rid)
 
@@ -89,6 +89,12 @@ class RfId(unittest.TestCase):
             f.flush()
             self.assertEqual(rid.main([f.name]), 1)
         self.assertEqual(rid.main(["/nonexistent/x.pcap"]), 2)
+        with tempfile.NamedTemporaryFile(suffix=".pcap") as f, tempfile.NamedTemporaryFile("w", suffix=".txt") as ids:
+            f.write(pcap(self.http(1000, 1005)))
+            f.flush()
+            ids.write("nan\n")
+            ids.flush()
+            self.assertEqual(rid.main([f.name, "--extra-ids", ids.name]), 2)
 
 
 if __name__ == "__main__":
