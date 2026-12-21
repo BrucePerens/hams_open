@@ -23,3 +23,25 @@ class TestSupportMenuItem(HamsTransactionCase):
             .search([("id", "=", item.id)])
         )
         self.assertFalse(visible)
+
+
+@tagged("post_install", "-at_install")
+class TestHelpdeskBackendMenuGroups(HamsTransactionCase):
+    """The back-office Helpdesk app is shown to helpdesk staff only."""
+
+    # [@ANCHOR: test_hams_helpdesk_backend_menu_is_for_helpdesk_staff]
+    # Tests [@ANCHOR: hams_helpdesk:helpdesk_menu_groups]
+    def test_backend_menu_is_hidden_from_internal_users_outside_the_helpdesk(self):
+        root = self.env.ref("hams_helpdesk.menu_hams_helpdesk_root")
+        staff_group = self.env.ref("hams_helpdesk.group_helpdesk_user")
+        self.assertEqual(root.group_ids, staff_group)
+        plain = self.env["res.users"].create({
+            "name": "Plain Staff", "login": "plain_staff_menu_test", "group_ids": [(6, 0, [self.env.ref("base.group_user").id])]})
+        staff = self.env["res.users"].create({
+            "name": "Helpdesk Staff", "login": "helpdesk_staff_menu_test",
+            "group_ids": [(6, 0, [self.env.ref("base.group_user").id, staff_group.id])]})
+        menus = self.env["ir.ui.menu"]
+        self.assertNotIn(root.id, menus.with_user(plain)._visible_menu_ids())
+        self.assertIn(root.id, menus.with_user(staff)._visible_menu_ids())
+        for name in ("menu_hams_helpdesk_tickets", "menu_hams_helpdesk_my_shift"):
+            self.assertNotIn(self.env.ref("hams_helpdesk.%s" % name).id, menus.with_user(plain)._visible_menu_ids())
