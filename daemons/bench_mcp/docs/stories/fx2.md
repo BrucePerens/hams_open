@@ -138,3 +138,11 @@ Counts edges over a gate and reports hertz; flags values above the 100 kHz desig
 
 The board's self-test mask, with named checks.
 
+### `UsbFx2::control_in` [@ANCHOR: fx2_usb_control_in]
+
+A vendor IN control transfer with a one-second timeout; a pipe error is a STALL (a refusal), anything else a link error.
+
+### `UsbFx2::control_out` [@ANCHOR: fx2_usb_control_out]
+
+A vendor OUT control transfer, same error mapping.
+

@@ -570,6 +570,9 @@ fn self_test_names_the_failed_checks() {
 }
 
 // Tests [@ANCHOR: fx2_open_usb]
+// Tests [@ANCHOR: fx2_usb_control_in]
+// Tests [@ANCHOR: fx2_usb_control_out]
+// (the two control calls run only in the ignored hardware test tests/hil_fx2.rs)
 #[test]
 fn a_missing_board_is_a_plain_error_with_the_next_step() {
     let insts = bench(r#","usb_id":"1209:fff0""#);

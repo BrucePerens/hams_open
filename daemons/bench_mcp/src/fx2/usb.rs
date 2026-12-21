@@ -72,6 +72,7 @@ impl Fx2Link for UsbFx2 {
         index: u16,
         len: usize,
     ) -> Result<Vec<u8>, LinkError> {
+        // [@ANCHOR: fx2_usb_control_in]
         let mut b = vec![0u8; len];
         match self
             .handle
@@ -92,6 +93,7 @@ impl Fx2Link for UsbFx2 {
         index: u16,
         data: &[u8],
     ) -> Result<(), LinkError> {
+        // [@ANCHOR: fx2_usb_control_out]
         match self
             .handle
             .write_control(VENDOR_OUT, req, value, index, data, TIMEOUT)
