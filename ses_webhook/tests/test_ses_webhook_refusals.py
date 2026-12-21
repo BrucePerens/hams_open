@@ -21,6 +21,7 @@ class TestSnsRefusals(HamsHttpCase):
         cls.cert_pem = _make_self_signed_cert(cls.private_key)
         cls.domain = cls.env['ses.webhook.domain'].create({
             'name': 'refusals-a.com', 'secret_token': 'refusals_secret', 'company_id': cls.env.company.id,
+            'topic_arn': 'arn:aws:sns:us-east-1:123456789012:test-topic',
         })
 
     def setUp(self):
