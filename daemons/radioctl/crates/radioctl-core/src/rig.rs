@@ -785,6 +785,13 @@ impl RigHandle {
         rx.await.unwrap_or_else(|_| linkdown())
     }
 
+    // [@ANCHOR: radioctl_core_handle_cw_hold]
+    /// How long the rig's keyer is taken to be busy with `text` (the estimate [`RigHandle::send_cw_if`] holds the keying lock
+    /// for): [`cw_duration`] at the speed the rig is believed to be keying at.
+    pub fn cw_hold(&self, text: &str) -> Duration {
+        cw_duration(text, self.cw_wpm(), self.shared.cw_hang)
+    }
+
     // [@ANCHOR: radioctl_core_handle_cw_wpm]
     /// The speed the hold estimate assumes: the configured one, or the keyer speed the rig last
     /// reported or accepted when that is slower (a slower keyer lasts longer, so the lock must).

@@ -248,3 +248,110 @@ async fn an_unkey_in_idle_still_sends_the_off_and_no_lease_is_needed() {
     assert!(control.state().ptt);
     tx.unkey().await.expect("off");
 }
+
+// Tests [@ANCHOR: radioctl_core_tx_actor_send_cw]
+// Tests [@ANCHOR: radioctl_core_tx_actor_kind]
+// Tests [@ANCHOR: radioctl_core_tx_actor_msg]
+// Tests [@ANCHOR: radioctl_core_tx_actor_reply]
+// Tests [@ANCHOR: radioctl_core_tx_actor_actor]
+// Tests [@ANCHOR: radioctl_core_handle_cw_hold]
+#[tokio::test(start_paused = true)]
+async fn morse_takes_the_policy_and_the_lease_and_holds_it_until_the_text_is_over() {
+    let (tx, rig, control, policy, lease) = actor(Duration::from_secs(1));
+    tx.send_cw("cq").await.expect("buffered");
+    assert_eq!(tx.state(), KeyState::Cw);
+    assert_eq!(control.state().cw_sent, ["cq"]);
+    assert!(!control.state().ptt, "the keyer sends it, no PTT-on");
+    assert_eq!(policy.checks.load(Ordering::SeqCst), 1);
+    assert_eq!(lease.log(), ["acquire 1"]);
+
+    sleep(rig.cw_hold("cq") / 2).await;
+    assert_eq!(tx.state(), KeyState::Cw, "still sending");
+    assert_eq!(lease.log(), ["acquire 1"]);
+
+    sleep(rig.cw_hold("cq")).await;
+    assert_eq!(tx.state(), KeyState::Idle);
+    assert_eq!(lease.log(), ["acquire 1", "release 1"]);
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_policy_or_lease_refusal_sends_no_morse() {
+    let (tx, _rig, control, policy, lease) = actor(Duration::from_secs(1));
+    policy.refuse_key.store(true, Ordering::SeqCst);
+    let err = tx.send_cw("cq").await.expect_err("refused");
+    assert_eq!(err.kind, ErrorKind::Rejected);
+    assert!(control.state().cw_sent.is_empty());
+    assert!(!lease.log().iter().any(|l| l.starts_with("acquire")));
+    policy.refuse_key.store(false, Ordering::SeqCst);
+    lease.deny.store(true, Ordering::SeqCst);
+    let err = tx.send_cw("cq").await.expect_err("denied");
+    assert_eq!(err.kind, ErrorKind::Rejected);
+    assert!(control.state().cw_sent.is_empty());
+    assert_eq!(lease.log(), ["release 1", "acquire 2", "release 2"]);
+    assert_eq!(tx.state(), KeyState::Idle);
+}
+
+#[tokio::test(start_paused = true)]
+async fn an_unkey_stops_morse_in_progress_and_gives_the_lease_back() {
+    let (tx, _rig, control, _p, lease) = actor(Duration::from_secs(1));
+    tx.send_cw("cq cq cq de k6bp k6bp").await.expect("buffered");
+    assert_eq!(tx.state(), KeyState::Cw);
+    tx.unkey().await.expect("off");
+    settle().await;
+    assert_eq!(tx.state(), KeyState::Idle);
+    assert!(
+        control.state().cw_sent.is_empty(),
+        "the keyer buffer was cleared"
+    );
+    assert!(control.state().cw_stops >= 1);
+    assert_eq!(lease.log(), ["acquire 1", "release 1"]);
+}
+
+#[tokio::test(start_paused = true)]
+async fn an_unkey_while_morse_is_arming_means_no_text_is_sent() {
+    let (tx, _rig, control, _p, lease) = actor(Duration::from_secs(1));
+    lease.hold.store(true, Ordering::SeqCst);
+    let cw = {
+        let tx = tx.clone();
+        tokio::spawn(async move { tx.send_cw("cq").await })
+    };
+    settle().await;
+    assert_eq!(tx.state(), KeyState::Arming);
+    tx.unkey().await.expect("off");
+    lease.release_hold.notify_waiters();
+    settle().await;
+    let err = cw.await.expect("task").expect_err("superseded");
+    assert_eq!(err.kind, ErrorKind::Superseded);
+    assert!(
+        control.state().cw_sent.is_empty(),
+        "no text reached the keyer"
+    );
+    assert_eq!(tx.state(), KeyState::Idle);
+    assert_eq!(lease.log(), ["acquire 1", "release 1"]);
+}
+
+#[tokio::test(start_paused = true)]
+async fn more_morse_extends_the_hold_and_a_key_waits_for_the_text_to_end() {
+    let (tx, rig, control, _p, lease) = actor(Duration::from_secs(1));
+    tx.send_cw("cq").await.expect("first");
+    let one = rig.cw_hold("cq");
+    sleep(one / 2).await;
+    tx.send_cw("cq").await.expect("second");
+    assert_eq!(lease.log(), ["acquire 1"], "one lease for both texts");
+    // A key during Morse is served after the Morse, not over it.
+    let key = {
+        let tx = tx.clone();
+        tokio::spawn(async move { tx.key().await })
+    };
+    sleep(one).await;
+    assert_eq!(
+        tx.state(),
+        KeyState::Cw,
+        "the first text's end did not end the hold"
+    );
+    assert!(!control.state().ptt);
+    sleep(one * 2).await;
+    key.await.expect("task").expect("keyed after the Morse");
+    assert!(control.state().ptt);
+    tx.unkey().await.expect("off");
+}

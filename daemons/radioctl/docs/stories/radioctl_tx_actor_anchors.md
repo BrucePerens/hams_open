@@ -11,6 +11,7 @@ One owner task per radio for the key state machine, over a `RigHandle`. The mech
 | `Idle` | Not keyed, nothing asked. |
 | `Arming` | A key request is being checked against the policy, leased and written. |
 | `Keyed` | PTT-on was written and the lease is held. |
+| `Cw` | Morse text is being sent through the rig's keyer and the lease is held; PTT-on was not written. |
 | `Unkeying` | A PTT-off is being sent until the rig confirms it. |
 
 **Invariants, ownership and concurrency.** Plain data, copied by value. Only the actor changes it, through a `tokio::sync::watch` channel. `Keyed` is entered only after the policy check, the lease and the PTT-on write all succeeded; the lease is given back only after the PTT-off is confirmed.
@@ -77,6 +78,10 @@ Starts the transmit actor for `rig` on the current tokio runtime (it must be cal
 
 Keys the transmitter: asks the policy, takes the antenna lease, then writes PTT-on with `RigHandle::set_ptt_on_if` using the off counter read when the request started being served. `Ok(())` once the rig is keyed, or at once when it already is (no second lease). A policy or lease refusal is `Rejected` with the reason. An unkey that came while the request was arming is `Superseded`. In every error case PTT-on was never written (or the PTT-off was sent after it) and the lease was given back. A request that arrives while another is arming joins it and gets the same answer. `LinkDown` when the actor has stopped.
 
+### `pub async fn send_cw(&self, text: &str) -> Result<(), RigError>` [@ANCHOR: radioctl:radioctl_core_tx_actor_send_cw]
+
+Sends Morse text through the rig's keyer under the same rules as a key-on. The off counter is read in the handle before anything waits; the actor asks the policy, takes the antenna lease, then writes the text with `RigHandle::send_cw_if` (a rig that had an unkey since refuses it, `Superseded`, nothing written). `Ok(())` once the rig has the text buffered; the state is then `Cw` and the actor holds the lease for `RigHandle::cw_hold` of the text, because no PTT read shows keyer Morse. A second text sent meanwhile goes through the same checks and extends the hold. When the text is over the actor sends the PTT-off and gives the lease back. An unkey stops the Morse (`StopCw`) with the PTT-off; an unkey while the request is arming means nothing is sent. A key request made during Morse waits until the Morse has ended.
+
 ### `pub async fn unkey(&self) -> Result<(), RigError>` [@ANCHOR: radioctl:radioctl_core_tx_actor_unkey]
 
 Unkeys, safe in any state. It first submits PTT-off to the rig itself, which counts as an off request at once, so a key-on that is still waiting on the policy or the lease is refused by the rig even before the actor reads its mailbox; it also tells the actor so it leaves Arming or Keyed and gives the lease back after the off is confirmed. Returns the rig's answer to the PTT-off. An unkey that finds the actor Idle still sends the off.
@@ -112,3 +117,19 @@ Sets Unkeying, sends PTT-off until the rig confirms it, gives the lease back for
 ### `async fn unkey_until_done(&self) -> Result<(), RigError>` [@ANCHOR: radioctl:radioctl_core_tx_actor_unkey_until_done]
 
 Sends PTT-off, and after any failure other than `LinkDown` waits one second and sends it again, until it succeeds. `LinkDown` (the rig actor has stopped) is returned: there is nothing left to unkey through. A rig that never answers is for the watchdog and the lease expiry; the actor keeps asking and keeps the lease meanwhile.
+
+### `type Reply` [@ANCHOR: radioctl:radioctl_core_tx_actor_reply]
+
+The one-shot channel a request is answered on: `Result<(), RigError>`. A dropped sender reads as `LinkDown` in the handle.
+
+### `enum Msg` [@ANCHOR: radioctl:radioctl_core_tx_actor_msg]
+
+The actor's mailbox messages, private. `Key { reply }`, `Unkey { reply }` and `Cw { text, epoch, reply }`; `epoch` is the off counter the handle read when the text was submitted.
+
+### `enum Kind` [@ANCHOR: radioctl:radioctl_core_tx_actor_kind]
+
+What an arming attempt ends in, private. `Ptt` writes PTT-on; `Cw(text)` writes the Morse text to the rig's keyer. Both go through the same policy check, lease and off check.
+
+### `struct Actor<P, L>` [@ANCHOR: radioctl:radioctl_core_tx_actor_actor]
+
+The task's own data, private. `rig`, `policy`, `lease` (shared so a lease call never borrows the actor), `recheck` (period), `rx` (mailbox), `state` (the watch sender), `nonce` (new for each arming attempt), `cw_until` (when the Morse in progress ends, None when none), `ptt` (PTT-on was written for the current hold), `later` (requests that arrived while another was arming, served in order once Idle). Only the actor's task touches it.
