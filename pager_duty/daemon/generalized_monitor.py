@@ -23,6 +23,7 @@ import sys
 import threading
 import time
 import http.client
+import ipaddress
 import urllib.request
 import urllib.error
 import ftplib
@@ -1197,6 +1198,22 @@ def check_freshness(check, now=None, redis_factory=None, client=None):
     return True, f"OK (newest record {_human_age(age)} old, limit {_human_age(max_age)})"
 
 
+# [@ANCHOR: pager_duty:check_tls_context]
+def check_tls_context(target):
+    """The TLS context a login check (smtp_dryrun, imap on 993, pop3 on 995) uses: the default one, which verifies the
+    certificate chain and host name, for any target but loopback. A check on this same machine reaches a server by
+    127.0.0.1 or localhost, whose certificate names another host, so loopback is not verified."""
+    ctx = ssl.create_default_context()
+    try:
+        loopback = ipaddress.ip_address(target).is_loopback
+    except ValueError:
+        loopback = target == "localhost"  # burn-ignore-self-hosted-server: a check of a server on this same host
+    if loopback:
+        ctx.check_hostname = False
+        ctx.verify_mode = ssl.CERT_NONE
+    return ctx
+
+
 def execute_check(check, client=None):
     # [@ANCHOR: daemon_execute_check]
     ctype = check.get("type")
@@ -1280,7 +1297,7 @@ def execute_check(check, client=None):
         password = parse_env(check.get("password", ""))
         try:
             if port == 993:
-                imap = imaplib.IMAP4_SSL(target, port, timeout=5)
+                imap = imaplib.IMAP4_SSL(target, port, timeout=5, ssl_context=check_tls_context(target))
             else:
                 imap = imaplib.IMAP4(target, port, timeout=5)
             if user and password:
@@ -1301,7 +1318,7 @@ def execute_check(check, client=None):
         password = parse_env(check.get("password", ""))
         try:
             if port == 995:
-                pop = poplib.POP3_SSL(target, port, timeout=5)
+                pop = poplib.POP3_SSL(target, port, timeout=5, context=check_tls_context(target))
             else:
                 pop = poplib.POP3(target, port, timeout=5)
             if user and password:
@@ -1921,11 +1938,15 @@ def execute_check(check, client=None):
             return False, "SMTP dry-run requires target host"
         try:
             # Port 465 is implicit TLS: connect with SMTP_SSL and do not issue STARTTLS.
-            smtp_class = smtplib.SMTP_SSL if port == 465 else smtplib.SMTP
-            with smtp_class(target, port, timeout=10) as server:
+            tls = check_tls_context(target)
+            if port == 465:
+                smtp_cm = smtplib.SMTP_SSL(target, port, timeout=10, context=tls)
+            else:
+                smtp_cm = smtplib.SMTP(target, port, timeout=10)
+            with smtp_cm as server:
                 server.ehlo()
                 if port != 465 and (port == 587 or server.has_extn("STARTTLS")):
-                    server.starttls()
+                    server.starttls(context=tls)
                     server.ehlo()
                 if user and password:
                     server.login(user, password)

@@ -6,6 +6,7 @@ import json
 from odoo import fields
 import os
 import socket
+import ssl
 import tempfile
 import time
 from unittest.mock import MagicMock
@@ -1069,3 +1070,28 @@ class TestMonitorExhaustive(HamsTransactionCase):
             self.assertEqual(
                 generalized_monitor.resolve_config_path({**environ, "PAGER_CONFIG_PATH": explicit}), explicit
             )
+
+
+    def test_login_checks_verify_the_server_unless_loopback(self):
+        # Tests [@ANCHOR: pager_duty:check_tls_context]
+        for target in ("mail.example.com", "203.0.113.5", "::2"):
+            ctx = generalized_monitor.check_tls_context(target)
+            self.assertEqual(ctx.verify_mode, ssl.CERT_REQUIRED, target)
+            self.assertTrue(ctx.check_hostname, target)
+        for target in ("127.0.0.1", "::1", "localhost"):  # burn-ignore-self-hosted-server: loopback is the case under test
+            ctx = generalized_monitor.check_tls_context(target)
+            self.assertEqual(ctx.verify_mode, ssl.CERT_NONE, target)
+
+    def test_smtp_dryrun_and_ssl_ports_pass_the_verifying_context(self):
+        # Tests [@ANCHOR: pager_duty:check_tls_context]
+        mock_smtp = self.safe_patch("odoo.addons.pager_duty.daemon.generalized_monitor.smtplib.SMTP")
+        server = mock_smtp.return_value.__enter__.return_value
+        ok, msg = generalized_monitor.execute_check({"type": "smtp_dryrun", "target": "mail.example.com"})
+        self.assertTrue(ok, msg)
+        self.assertEqual(server.starttls.call_args.kwargs["context"].verify_mode, ssl.CERT_REQUIRED)
+        mock_imap = self.safe_patch("odoo.addons.pager_duty.daemon.generalized_monitor.imaplib.IMAP4_SSL")
+        generalized_monitor.execute_check({"type": "imap", "target": "mail.example.com", "port": 993})
+        self.assertEqual(mock_imap.call_args.kwargs["ssl_context"].verify_mode, ssl.CERT_REQUIRED)
+        mock_pop = self.safe_patch("odoo.addons.pager_duty.daemon.generalized_monitor.poplib.POP3_SSL")
+        generalized_monitor.execute_check({"type": "pop3", "target": "mail.example.com", "port": 995})
+        self.assertEqual(mock_pop.call_args.kwargs["context"].verify_mode, ssl.CERT_REQUIRED)
