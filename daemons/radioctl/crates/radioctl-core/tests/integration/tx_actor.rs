@@ -597,3 +597,83 @@ async fn random_schedules_keep_i1_i3_and_leave_nothing_wedged() {
         }
     }
 }
+
+/// The model's I1 counterexamples (hams_open `models/tx_protocol/traces/tx_actor.json`, written by that crate's
+/// `tests/actor_traces.rs`): `(name, events)`.
+fn model_traces() -> Vec<(String, Vec<String>)> {
+    const FILE: &str = include_str!("../../../../models/tx_protocol/traces/tx_actor.json");
+    FILE.split("\"name\": \"")
+        .skip(1)
+        .map(|chunk| {
+            let name = chunk[..chunk.find('"').expect("name end")].to_string();
+            let from = chunk.find("\"events\": [").expect("events") + "\"events\": [".len();
+            let list = &chunk[from..from + chunk[from..].find(']').expect("events end")];
+            let events = list
+                .trim()
+                .trim_matches('"')
+                .split("\", \"")
+                .map(str::to_string)
+                .collect();
+            (name, events)
+        })
+        .collect()
+}
+
+// Tests [@ANCHOR: radioctl_core_tx_actor_key]
+// Tests [@ANCHOR: radioctl_core_tx_actor_unkey]
+#[tokio::test(start_paused = true)]
+async fn the_models_i1_counterexamples_end_unkeyed_on_the_real_actor() {
+    let traces = model_traces();
+    assert!(traces.len() >= 3, "the model's traces were not read");
+    for (name, events) in traces {
+        let (tx, rig, control, _p, lease) = actor(Duration::from_secs(1));
+        let mut last_key = None;
+        let mut last_off = None;
+        let mut keys = Vec::new();
+        for (i, e) in events.iter().enumerate() {
+            let kind = e.split('(').next().expect("event");
+            match kind {
+                // A key request whose antenna lease is not granted until the trace's GrantIn.
+                "UserKey" => {
+                    lease.hold.store(true, Ordering::SeqCst);
+                    let tx = tx.clone();
+                    keys.push(tokio::spawn(async move { tx.key().await }));
+                    last_key = Some(i);
+                    settle().await;
+                }
+                // An off-only layer (the watchdog, the kill switch): straight to the rig, not through the actor.
+                "LocalKill" | "RelayKill" => {
+                    rig.set_ptt(false).await.expect("off");
+                    last_off = Some(i);
+                }
+                "UserUnkey" => {
+                    tx.unkey().await.expect("off");
+                    last_off = Some(i);
+                }
+                "GrantIn" => {
+                    lease.hold.store(false, Ordering::SeqCst);
+                    lease.release_hold.notify_waiters();
+                    settle().await;
+                }
+                // Message delivery, mailbox and port-section steps happen on their own in the real actor.
+                _ => {}
+            }
+        }
+        lease.hold.store(false, Ordering::SeqCst);
+        lease.release_hold.notify_waiters();
+        sleep(Duration::from_secs(3)).await;
+        let (key, off) = (last_key.expect("a key"), last_off.expect("an off"));
+        assert!(
+            off > key,
+            "{name}: the trace ends with an off request after the key"
+        );
+        assert!(
+            !control.state().ptt,
+            "{name}: PTT is on after an off request that came after the key request ({events:?})"
+        );
+        tx.unkey().await.ok();
+        for k in keys {
+            let _ = k.await;
+        }
+    }
+}
