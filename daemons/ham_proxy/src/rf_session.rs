@@ -95,7 +95,12 @@ pub fn connect(
 ) -> Result<RfSession, ProxyError> {
     let slot = take_slot()?;
     limit_idle(&tcp)?;
-    let tls = connector.connect("localhost", tcp)?;
+    // Station certificates from the relay CA carry no host name (peers on the RF leg are identified by callsign, which the connector's
+    // verify callback has already required), so neither the name nor SNI is used.
+    let mut cfg = connector.configure()?;
+    cfg.set_verify_hostname(false);
+    cfg.set_use_server_name_indication(false);
+    let tls = cfg.connect("", tcp)?;
     start(tls, me, slot)
 }
 
