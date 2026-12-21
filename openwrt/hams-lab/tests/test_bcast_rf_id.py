@@ -1,15 +1,16 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """bcast_rf_id on synthetic captures (built here; a real RF capture is the hardware step)."""
 
+import importlib.util
 import pathlib
 import socket
 import struct
-import sys
 import tempfile
 import unittest
 
-sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent))
-import bcast_rf_id as rid  # noqa: E402
+_spec = importlib.util.spec_from_file_location("bcast_rf_id", pathlib.Path(__file__).resolve().parent.parent / "bcast_rf_id.py")
+rid = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(rid)
 
 A, B = "10.1.0.5", "10.2.0.9"
 
