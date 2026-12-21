@@ -102,6 +102,7 @@ pub struct RigService {
 struct GatePolicy;
 
 impl GatePolicy {
+    // [@ANCHOR: radioctld_service_gate_policy_ok]
     fn ok(rig: &RigHandle) -> Result<(), String> {
         if rig.transmit_permit().is_none() {
             return Err("the transmit gate is closed".to_string());
