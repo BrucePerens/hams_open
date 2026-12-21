@@ -51,6 +51,7 @@ fn load_store(c: &Config) -> Result<CertStore, String> {
     )
 }
 
+// [@ANCHOR: hams_node_linkstate_shadow_report]
 /// Shadow run: read BIRD's routes and print the disagreements with the computed routes, once each time they change.
 fn shadow_report<I: Installer>(
     d: &mut Daemon<I>,

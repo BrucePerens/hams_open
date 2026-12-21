@@ -306,3 +306,4 @@ As a node operator, I want the certificate revocation lists to arrive by reliabl
 - [@ANCHOR: hams_net_shadow_compare] The computed routes are compared with BGP's by prefix, device and gateway, in prefix order.
 - [@ANCHOR: hams_net_shadow_describe] Each disagreement is one line of text for the log.
 - [@ANCHOR: hams_net_shadow_report] With `shadow on` the router installs nothing; once a minute it logs a summary and the disagreements, but only when they changed.
+- [@ANCHOR: hams_node_linkstate_shadow_report] The binary reads `ip -6 route show proto bird` once a minute in shadow mode and prints what `report` returns.

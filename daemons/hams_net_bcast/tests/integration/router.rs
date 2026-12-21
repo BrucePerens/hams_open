@@ -408,6 +408,7 @@ fn a_rotated_hub_certificate_restarting_at_the_loaded_seq_still_reloads_the_file
 // Tests [@ANCHOR: hams_net_shadow_compare]
 // Tests [@ANCHOR: hams_net_shadow_describe]
 // Tests [@ANCHOR: hams_net_shadow_report]
+// Tests [@ANCHOR: hams_node_linkstate_shadow_report] (the binary's function only reads `ip` and prints what `report` returns)
 #[test]
 fn shadow_run_computed_routes_equal_the_bgp_routes_of_the_same_topology_and_differences_are_named()
 {
