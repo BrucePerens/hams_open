@@ -76,11 +76,11 @@ Starts the transmit actor for `rig` on the current tokio runtime (it must be cal
 
 ### `pub async fn key(&self) -> Result<(), RigError>` [@ANCHOR: radioctl:radioctl_core_tx_actor_key]
 
-Keys the transmitter: asks the policy, takes the antenna lease, then writes PTT-on with `RigHandle::set_ptt_on_if` using the off counter read when the request started being served. `Ok(())` once the rig is keyed, or at once when it already is (no second lease). A policy or lease refusal is `Rejected` with the reason. An unkey that came while the request was arming is `Superseded`. In every error case PTT-on was never written (or the PTT-off was sent after it) and the lease was given back. A request that arrives while another is arming joins it and gets the same answer. `LinkDown` when the actor has stopped.
+Keys the transmitter: asks the policy, takes the antenna lease, then writes PTT-on with `RigHandle::set_ptt_on_if` using the off counter read when `key` was called (before the request waits for anything). `Ok(())` once the rig is keyed, or at once when it already is (no second lease). A policy or lease refusal is `Rejected` with the reason. An unkey that came while the request was arming is `Superseded`. In every error case PTT-on was never written (or the PTT-off was sent after it) and the lease was given back. A request that arrives while another is arming joins it and gets the same answer. `LinkDown` when the actor has stopped.
 
 ### `pub async fn send_cw(&self, text: &str) -> Result<(), RigError>` [@ANCHOR: radioctl:radioctl_core_tx_actor_send_cw]
 
-Sends Morse text through the rig's keyer under the same rules as a key-on. The off counter is read in the handle before anything waits; the actor asks the policy, takes the antenna lease, then writes the text with `RigHandle::send_cw_if` (a rig that had an unkey since refuses it, `Superseded`, nothing written). `Ok(())` once the rig has the text buffered; the state is then `Cw` and the actor holds the lease for `RigHandle::cw_hold` of the text, because no PTT read shows keyer Morse. A second text sent meanwhile goes through the same checks and extends the hold. When the text is over the actor sends the PTT-off and gives the lease back. An unkey stops the Morse (`StopCw`) with the PTT-off; an unkey while the request is arming means nothing is sent. A key request made during Morse waits until the Morse has ended.
+Sends Morse text through the rig's keyer under the same rules as a key-on. The off counter is read in the handle before anything waits; the actor asks the policy, takes the antenna lease, then writes the text with `RigHandle::send_cw_if` (a rig that had an unkey since refuses it, `Superseded`, nothing written). `Ok(())` once the rig has the text buffered; the state is then `Cw` and the actor holds the lease for `RigHandle::cw_hold` of the text, because no PTT read shows keyer Morse. A second text sent meanwhile goes through the same checks and extends the hold. When the text is over (and PTT-on was never written) the actor gives the lease back; it sends no PTT-off of its own, which would count as an off request and cancel a key request that waited behind the Morse. An unkey stops the Morse (`StopCw`) with the PTT-off; an unkey while the request is arming means nothing is sent. A key request made during Morse waits until the Morse has ended.
 
 ### `pub async fn unkey(&self) -> Result<(), RigError>` [@ANCHOR: radioctl:radioctl_core_tx_actor_unkey]
 
@@ -124,7 +124,7 @@ The one-shot channel a request is answered on: `Result<(), RigError>`. A dropped
 
 ### `enum Msg` [@ANCHOR: radioctl:radioctl_core_tx_actor_msg]
 
-The actor's mailbox messages, private. `Key { reply }`, `Unkey { reply }` and `Cw { text, epoch, reply }`; `epoch` is the off counter the handle read when the text was submitted.
+The actor's mailbox messages, private. `Key { epoch, reply }`, `Unkey { reply }` and `Cw { text, epoch, reply }`; `epoch` is the off counter the handle read when the request was submitted.
 
 ### `enum Kind` [@ANCHOR: radioctl:radioctl_core_tx_actor_kind]
 
@@ -137,3 +137,14 @@ The task's own data, private. `rig`, `policy`, `lease` (shared so a lease call n
 ### `async fn more_cw(&mut self, text, epoch)` [@ANCHOR: radioctl:radioctl_core_tx_actor_more_cw]
 
 More Morse while a hold is in progress, private. Runs the policy check and `send_cw_if` with the epoch the caller read at submit (no second lease: the hold's lease covers it), then moves the hold's end out by `RigHandle::cw_hold` of the text, counted from the end of the text already queued. A refusal leaves the hold as it was. Test: `more_morse_extends_the_hold_and_a_key_waits_for_the_text_to_end (tests/integration/tx_actor.rs)`.
+### `pub struct Timing` [@ANCHOR: radioctl:radioctl_core_tx_actor_timing]
+
+The clocks of a hold (Keyed or Cw). Fields: `recheck` (how often the policy is asked again), `heartbeat` (None, or how often the actor reads the radio's PTT while a lease is held), `heartbeat_misses` (how many unanswered beats in a row give the radio up as dead, default 3), `lease_max` (None, or the longest a lease may be held: the mode's time limit plus a margin). `Timing::new(recheck)` has no heartbeat and no lease limit. A beat that is answered with "not keyed" while the actor believes PTT is on means an off-only layer (the watchdog) unkeyed the radio: the hold ends. A rig that answers a beat `Unsupported` counts as alive. Ending a hold this way is an unkey: the PTT-off is repeated until the rig confirms it and the lease is given back only then (a dead radio keeps its lease, so the antenna switch does not move under a carrier that may still be up). Tests: `a_silent_radio_is_given_up_in_seconds_and_the_lease_stays_until_the_off_is_confirmed`, `the_lease_limit_unkeys_a_carrier_that_outlived_it` (tests/integration/tx_actor.rs).
+
+### `pub fn spawn_with(rig, policy, lease, timing) -> TxHandle` [@ANCHOR: radioctl:radioctl_core_tx_actor_spawn_with]
+
+`spawn` with every clock of `Timing`; `spawn(.., recheck)` is `spawn_with(.., Timing::new(recheck))`.
+
+### `async fn wait_for(at: Option<Instant>)` [@ANCHOR: radioctl:radioctl_core_tx_actor_wait_for]
+
+Sleeps until `at`; never returns when there is none, so a `select!` arm for an unset clock is inert.
