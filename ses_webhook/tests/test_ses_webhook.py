@@ -23,7 +23,7 @@ from odoo.addons.ses_webhook.controllers.webhook_api import (
 )
 
 from odoo.addons.ses_webhook.controllers.webhook_api import SesWebhookController, _processing_failure_description, _verdict
-from odoo.exceptions import AccessError
+from odoo.exceptions import AccessError, ValidationError
 from psycopg2 import IntegrityError
 from odoo.tests.common import tagged
 from odoo.tools import mute_logger
@@ -580,6 +580,42 @@ class TestSesWebhook(HamsHttpCase):
         payload = self._sign({"Type": "Notification", "MessageId": "msg-topic-unpinned", "Message": json.dumps(ses_message)})
         self.assertEqual(self.url_open(url, data=json.dumps(payload).encode('utf-8')).status_code, 200)
         self.assertEqual(mock_process.call_count, 2)
+
+    def test_27a_topic_arn_must_be_an_sns_topic_arn_and_the_form_shows_whether_it_is_proven(self):
+        # Tests [@ANCHOR: ses_webhook:domain_topic_pin_state]
+        # Tests [@ANCHOR: ses_webhook:domain_check_topic_arn]
+        """The pin is checked when it is saved (an ARN of an SNS topic, nothing else), and the domain reports whether real signed
+        deliveries have matched it: unset, unproven (set, nothing delivered yet), proven, or mismatch (a signed delivery came
+        from another topic). The topic of the last signed delivery is shown so it can be copied into the setting."""
+        for bad in ("test-topic", "arn:aws:s3:::bucket", "arn:aws:sns:us-east-1:123:short-account", "arn:aws:sns:us-east-1:123456789012:bad topic"):
+            with self.assertRaises(ValidationError, msg=bad), self.env.cr.savepoint():
+                self.domain_a.topic_arn = bad
+        self.assertEqual(self.domain_a.topic_pin_state, 'unset')
+        self.assertFalse(self.domain_a.last_topic_arn)
+
+        raw_email = b"From: a@test-a.com\nTo: c@d.com\nSubject: Topic\n\nTest"
+        ses_message = {"notificationType": "Received", "content": raw_email.decode('utf-8')}
+        mock_process = self.safe_patch('odoo.addons.mail.models.mail_thread.MailThread.message_process')
+        mock_process.return_value = True
+        url = '/mail/webhook/sns?token=mock_secret_a'
+        topic = "arn:aws:sns:us-east-1:123456789012:expected-topic"
+        self.domain_a.topic_arn = topic
+        self.assertEqual(self.domain_a.topic_pin_state, 'unproven')
+
+        payload = self._sign({"Type": "Notification", "MessageId": "msg-state-bad", "Message": json.dumps(ses_message)})
+        self.assertEqual(self.url_open(url, data=json.dumps(payload).encode('utf-8')).status_code, 403)
+        self.env.invalidate_all()
+        self.assertEqual(self.domain_a.topic_pin_state, 'mismatch')
+        self.assertEqual(self.domain_a.last_topic_arn, "arn:aws:sns:us-east-1:123456789012:test-topic")
+
+        payload = self._sign({"Type": "Notification", "MessageId": "msg-state-good", "Message": json.dumps(ses_message), "TopicArn": topic})
+        self.assertEqual(self.url_open(url, data=json.dumps(payload).encode('utf-8')).status_code, 200)
+        self.env.invalidate_all()
+        self.assertEqual(self.domain_a.topic_pin_state, 'proven')
+        self.assertEqual(self.domain_a.last_topic_arn, topic)
+        # A plain internal user (who may read the domain, not the logs) sees the same state.
+        plain_user = self.env.ref("zero_sudo.odoo_facility_service_internal")
+        self.assertEqual(self.domain_a.with_user(plain_user).topic_pin_state, 'proven')
 
     def test_27b_verdict_reads_the_status_or_empty(self):
         # [@ANCHOR: ses_webhook:test_verdict]
