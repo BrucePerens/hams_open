@@ -1649,7 +1649,7 @@ class TestSesWebhook(HamsHttpCase):
             "login": "ses_webhook_pending_user_a",
             "company_id": self.company_a.id,
             "company_ids": [(6, 0, [self.company_a.id])],
-            "group_ids": [(6, 0, [self.env.ref("base.group_user").id])],
+            "group_ids": [(6, 0, [self.env.ref("base.group_system").id])],
         })
 
         seen_by_a = self.env['ses.webhook.pending_submission'].with_user(user_a).search([])
@@ -1657,3 +1657,11 @@ class TestSesWebhook(HamsHttpCase):
         self.assertNotIn(sub_b, seen_by_a)
         with self.assertRaises(AccessError):
             sub_b.with_user(user_a).read(["sender_email"])
+
+    def test_22b_pending_submissions_are_not_readable_by_every_internal_user(self):
+        """Bruce 2026-12-20 (explain 13, G04): the raw email of an unmatched sender is read by the system group (and, in
+        hams_helpdesk's own ACL, the helpdesk group), not by an ordinary internal user."""
+        plain_user = self.env.ref("zero_sudo.odoo_facility_service_internal")
+        self.assertTrue(plain_user.has_group("base.group_user"))
+        with self.assertRaises(AccessError):
+            self.env['ses.webhook.pending_submission'].with_user(plain_user).search([])
