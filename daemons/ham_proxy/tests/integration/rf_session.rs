@@ -211,6 +211,7 @@ fn stations_whose_certificates_carry_no_host_name_open_a_session() {
 #[test]
 fn the_session_exposes_the_certificate_chain_the_peer_presented() {
     // Tests [@ANCHOR: ham_proxy_rf_peer_chain_pem]
+    // Tests [@ANCHOR: ham_proxy_rf_presented_chain_pem]
     let d = scratch("chain");
     let (ca, srv, cli) = pair(&d);
     let (s, c) = run(&ca, &srv, &cli, |tcp, conn| {
