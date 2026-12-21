@@ -135,8 +135,10 @@ class BackupConfig(models.Model):
 
     _name_uniq_msg = """The backup configuration name must be unique!"""
     _name_uniq = models.Constraint("UNIQUE(name)", _name_uniq_msg)
-    _target_uniq_msg = """The target path must be unique per engine!"""
-    _target_uniq = models.Constraint("UNIQUE(engine, target_path)", _target_uniq_msg)
+    # [@ANCHOR: backup_management:backup_config_target_uniq]
+    # Verified by [@ANCHOR: backup_management:test_target_unique_per_repo]
+    _target_uniq_msg = """The target path must be unique per engine and pgBackRest repository!"""
+    _target_uniq = models.Constraint("UNIQUE(engine, target_path, pgbackrest_repo)", _target_uniq_msg)
     _name_not_empty_msg = """The configuration name cannot be empty."""
     _name_not_empty = models.Constraint("CHECK(LENGTH(TRIM(name)) > 0)", _name_not_empty_msg)
     _target_empty_msg = """The target path cannot be empty."""

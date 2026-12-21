@@ -67,7 +67,7 @@
 | `snapshot_ids` | `One2many` | Snapshots (comodel `backup.snapshot`) |
 
 **Class attributes.** `_name = "backup.config"`; `_description = "Backup Configuration"`; `_inherit = ["mail.thread"]`; `_SECRET_FIELD_GROUPS = "backup_management.group_backup_admin,"
-        "backup_management.group_backup_service_account"`; `_name_uniq_msg = """The backup configuration name must be unique!"""`; `_name_uniq = models.Constraint("UNIQUE(name)", _name_uniq_msg)`; `_target_uniq_msg = """The target path must be unique per engine!"""`; `_target_uniq = models.Constraint("UNIQUE(engine, target_path)", _target_uniq_msg)`.
+        "backup_management.group_backup_service_account"`; `_name_uniq_msg = """The backup configuration name must be unique!"""`; `_name_uniq = models.Constraint("UNIQUE(name)", _name_uniq_msg)`; `_target_uniq_msg = """The target path must be unique per engine and pgBackRest repository!"""`; `_target_uniq = models.Constraint("UNIQUE(engine, target_path, pgbackrest_repo)", _target_uniq_msg)`.
 
 **Invariants, ownership and concurrency.** Odoo runs each request in one database transaction; rows are created, read and changed through the ORM with the caller's access rights, and nothing here is shared between threads except through the database. Constraints and defaults are those in the field list above; no other invariant is stated in the class docstring.
 
