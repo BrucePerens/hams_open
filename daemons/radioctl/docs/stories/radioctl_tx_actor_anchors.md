@@ -145,3 +145,6 @@ The clocks of a hold (Keyed or Cw). Fields: `recheck` (how often the policy is a
 ### `async fn wait_for(at: Option<Instant>)` [@ANCHOR: radioctl:radioctl_core_tx_actor_wait_for]
 
 Sleeps until `at`; never returns when there is none, so a `select!` arm for an unset clock is inert.
+### `async fn more_cw(&mut self, text, epoch)` [@ANCHOR: radioctl:radioctl_core_tx_actor_more_cw]
+
+More Morse while a hold is in progress, private. Runs the policy check and `send_cw_if` with the epoch the caller read at submit (no second lease: the hold's lease covers it), then moves the hold's end out by `RigHandle::cw_hold` of the text, counted from the end of the text already queued. A refusal leaves the hold as it was. Test: `more_morse_extends_the_hold_and_a_key_waits_for_the_text_to_end (tests/integration/tx_actor.rs)`.
