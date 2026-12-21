@@ -597,6 +597,7 @@ class TestSesWebhook(HamsHttpCase):
         for bad in ("test-topic", "arn:aws:s3:::bucket", "arn:aws:sns:us-east-1:123:short-account", "arn:aws:sns:us-east-1:123456789012:bad topic"):
             with self.assertRaises(ValidationError, msg=bad), self.env.cr.savepoint():
                 self.domain_a.topic_arn = bad
+        self.domain_a.topic_arn = False  # setUp pins one, since a domain with none refuses every delivery
         self.assertEqual(self.domain_a.topic_pin_state, 'unset')
         self.assertFalse(self.domain_a.last_topic_arn)
 
