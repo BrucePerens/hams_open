@@ -1,0 +1,114 @@
+# radioctl transmit actor (`crates/radioctl-core/src/tx_actor.rs`)
+
+One owner task per radio for the key state machine, over a `RigHandle`. The mechanism is here; the policy (revocation, band and licence, ownership, power cap, protection) and the antenna-switch owner are supplied through two traits. Design: `docs/proposals/RELAY_RADIO_ACTOR_AND_ANTENNA_LEASES.md` in hams_com, sections 4.1 to 4.3 and migration step 7. Tests: `crates/radioctl-core/tests/integration/tx_actor.rs`.
+
+### `KeyState` [@ANCHOR: radioctl:radioctl_core_tx_actor_key_state]
+
+**Purpose and location.** Where the key state machine is. Defined in `crates/radioctl-core/src/tx_actor.rs` as a pub `enum` deriving Debug, Clone, Copy, PartialEq, Eq.
+
+| Variant | Meaning |
+|---|---|
+| `Idle` | Not keyed, nothing asked. |
+| `Arming` | A key request is being checked against the policy, leased and written. |
+| `Keyed` | PTT-on was written and the lease is held. |
+| `Unkeying` | A PTT-off is being sent until the rig confirms it. |
+
+**Invariants, ownership and concurrency.** Plain data, copied by value. Only the actor changes it, through a `tokio::sync::watch` channel. `Keyed` is entered only after the policy check, the lease and the PTT-on write all succeeded; the lease is given back only after the PTT-off is confirmed.
+
+**Serialized form.** None.
+
+**Functions that touch it.** `TxHandle::state`, `TxHandle::watch`.
+
+**See also:** test `key_takes_the_lease_then_keys_and_unkey_releases_it_after_the_off (tests/integration/tx_actor.rs)`.
+
+### `TxPolicy` [@ANCHOR: radioctl:radioctl_core_tx_actor_policy]
+
+**Purpose and location.** What the caller enforces about transmitting. A pub trait in `crates/radioctl-core/src/tx_actor.rs` with two async methods that answer `Err(reason)` to refuse: `check(&RigHandle)` before a key-on is written, and `recheck(&RigHandle)` about once a second while keyed (a refusal makes the actor unkey).
+
+**Invariants, ownership and concurrency.** `Send + Sync + 'static`; the actor owns its policy and calls it from its one task, so a call never overlaps another call of the same actor. The time limit stays on the rig's watchdog, not here.
+
+**Serialized form.** None.
+
+**Functions that touch it.** `spawn`.
+
+**See also:** test `a_policy_refusal_writes_nothing_and_takes_no_lease (tests/integration/tx_actor.rs)`.
+
+### `LeaseClient` [@ANCHOR: radioctl:radioctl_core_tx_actor_lease_client]
+
+**Purpose and location.** The owner of the antenna path (an external switch's owner task). A pub trait in `crates/radioctl-core/src/tx_actor.rs`: `acquire(nonce)` is asked before PTT-on and `Err(reason)` refuses the key-on; `release(nonce)` returns the path after the PTT-off is confirmed.
+
+**Invariants, ownership and concurrency.** `nonce` is new for each arming attempt, so a late reply to an old attempt can be told apart. `release` is also called for an attempt that was abandoned or refused, when the lease may or may not have been granted, so an implementation must accept a nonce that holds nothing. Every acquire is followed by a release for the same nonce.
+
+**Serialized form.** None.
+
+**Functions that touch it.** `spawn`.
+
+**See also:** test `a_denied_lease_refuses_the_key_on_and_is_given_back (tests/integration/tx_actor.rs)`.
+
+### `NoLease` [@ANCHOR: radioctl:radioctl_core_tx_actor_no_lease]
+
+**Purpose and location.** A `LeaseClient` for a radio with no external switch: the lease is always granted and nothing is held. A pub unit struct in `crates/radioctl-core/src/tx_actor.rs` deriving Debug, Clone, Copy, Default.
+
+**Invariants, ownership and concurrency.** No state, no locks.
+
+**Serialized form.** None.
+
+**Functions that touch it.** `spawn` (as the `lease` argument).
+
+**See also:** test `an_unkey_in_idle_still_sends_the_off_and_no_lease_is_needed (tests/integration/tx_actor.rs)`.
+
+### `TxHandle` [@ANCHOR: radioctl:radioctl_core_tx_actor_handle]
+
+**Purpose and location.** A handle to a radio's transmit actor. A pub struct in `crates/radioctl-core/src/tx_actor.rs` holding a `RigHandle`, the actor's mailbox and a state receiver. Clone it freely; every clone talks to the same actor.
+
+**Invariants, ownership and concurrency.** When the last clone is dropped the actor unkeys (if it was keyed), gives the lease back and ends. The mailbox is unbounded so an unkey never waits for space.
+
+**Serialized form.** None.
+
+**Functions that touch it.** `spawn`, `key`, `unkey`, `state`, `watch`.
+
+**See also:** test `dropping_every_handle_while_keyed_unkeys (tests/integration/tx_actor.rs)`.
+
+### `pub fn spawn<P: TxPolicy, L: LeaseClient>(rig: RigHandle, policy: P, lease: L, recheck: Duration) -> TxHandle` [@ANCHOR: radioctl:radioctl_core_tx_actor_spawn]
+
+Starts the transmit actor for `rig` on the current tokio runtime (it must be called inside one). `recheck` is how often the policy is asked again while keyed (about a second in production). Returns the handle. The actor starts Idle and sends nothing to the rig until asked.
+
+### `pub async fn key(&self) -> Result<(), RigError>` [@ANCHOR: radioctl:radioctl_core_tx_actor_key]
+
+Keys the transmitter: asks the policy, takes the antenna lease, then writes PTT-on with `RigHandle::set_ptt_on_if` using the off counter read when the request started being served. `Ok(())` once the rig is keyed, or at once when it already is (no second lease). A policy or lease refusal is `Rejected` with the reason. An unkey that came while the request was arming is `Superseded`. In every error case PTT-on was never written (or the PTT-off was sent after it) and the lease was given back. A request that arrives while another is arming joins it and gets the same answer. `LinkDown` when the actor has stopped.
+
+### `pub async fn unkey(&self) -> Result<(), RigError>` [@ANCHOR: radioctl:radioctl_core_tx_actor_unkey]
+
+Unkeys, safe in any state. It first submits PTT-off to the rig itself, which counts as an off request at once, so a key-on that is still waiting on the policy or the lease is refused by the rig even before the actor reads its mailbox; it also tells the actor so it leaves Arming or Keyed and gives the lease back after the off is confirmed. Returns the rig's answer to the PTT-off. An unkey that finds the actor Idle still sends the off.
+
+### `pub fn state(&self) -> KeyState` [@ANCHOR: radioctl:radioctl_core_tx_actor_state]
+
+The actor's current state. A plain read of the watch channel; no rig traffic.
+
+### `pub fn watch(&self) -> watch::Receiver<KeyState>` [@ANCHOR: radioctl:radioctl_core_tx_actor_watch]
+
+A receiver that changes whenever the state does, for a caller that wants to wait for Idle or Keyed.
+
+### `async fn arm<P: TxPolicy, L: LeaseClient>(rig: &RigHandle, policy: &P, lease: &L, nonce: u64, epoch: u64) -> Result<(), RigError>` [@ANCHOR: radioctl:radioctl_core_tx_actor_arm]
+
+The arming sequence, in this order: the policy's `check`, the lease's `acquire(nonce)`, then PTT-on with `set_ptt_on_if(epoch)`. A policy or lease refusal is `Rejected` with the reason; the rig's `Superseded` passes through. It stops at the first refusal, so a refused check asks for no lease. The actor drops it when an unkey arrives, which abandons the sequence between any two awaits.
+
+### `async fn run(mut self)` [@ANCHOR: radioctl:radioctl_core_tx_actor_run]
+
+The actor's task. Idle: waits for a message; an Unkey sends PTT-off and answers with the rig's result, a Key goes to `key`. When every handle is gone it unkeys if the state is Keyed (and gives the lease back) and ends.
+
+### `async fn key(&mut self, waiting: Vec<Reply>)` [@ANCHOR: radioctl:radioctl_core_tx_actor_key_request]
+
+One key request, and any that join it while Arming, from Arming through Keyed and Unkeying back to Idle. Takes a new nonce and reads the off counter before any wait. While `arm` runs it also reads the mailbox: another Key joins the waiting set, an Unkey (or every handle gone) abandons the attempt, sends PTT-off until confirmed, gives the lease back, and answers the waiting keys `Superseded`. A refused or failed attempt gives the lease back and answers the waiting keys with the error. A successful one answers them `Ok` and runs `keyed`.
+
+### `async fn keyed(&mut self)` [@ANCHOR: radioctl:radioctl_core_tx_actor_keyed]
+
+The Keyed state. A Key message is answered `Ok` at once; an Unkey message, every handle gone, or a policy `recheck` that refuses (asked every `recheck` interval) ends it: PTT-off until confirmed, lease given back, state Idle, and the Unkey callers answered with the rig's result. The recheck's reason is not reported: the unkey is the effect.
+
+### `async fn unkeying_result(&mut self) -> Result<(), RigError>` [@ANCHOR: radioctl:radioctl_core_tx_actor_unkeying_result]
+
+Sets Unkeying, sends PTT-off until the rig confirms it, gives the lease back for the current nonce, sets Idle, and returns the off result. The lease is returned only after the confirmation.
+
+### `async fn unkey_until_done(&self) -> Result<(), RigError>` [@ANCHOR: radioctl:radioctl_core_tx_actor_unkey_until_done]
+
+Sends PTT-off, and after any failure other than `LinkDown` waits one second and sends it again, until it succeeds. `LinkDown` (the rig actor has stopped) is returned: there is nothing left to unkey through. A rig that never answers is for the watchdog and the lease expiry; the actor keeps asking and keeps the lease meanwhile.

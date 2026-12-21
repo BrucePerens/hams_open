@@ -1,0 +1,250 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+//! The transmit actor against a virtual rig, a fake policy and a fake antenna-switch owner. Time is paused.
+#![allow(clippy::expect_used, clippy::panic)]
+
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::sync::{Arc, Mutex};
+use std::time::Duration;
+
+use radioctl_core::description::RigDescription;
+use radioctl_core::error::ErrorKind;
+use radioctl_core::poll::PollConfig;
+use radioctl_core::rig::{spawn_current, RigHandle, RigOptions, TransmitPermit};
+use radioctl_core::tx_actor::{spawn, KeyState, LeaseClient, NoLease, TxHandle, TxPolicy};
+use radioctl_protocols::civ::CivEngine;
+use radioctl_protocols::io::{spawn_virtual_rig, VirtualRigControl};
+use radioctl_protocols::virtual_rig::VirtualRig;
+use tokio::runtime::Handle;
+use tokio::sync::Notify;
+use tokio::time::sleep;
+
+fn rig() -> (RigHandle, VirtualRigControl) {
+    let desc = RigDescription::ic7300();
+    let v = VirtualRig::from_description(&desc).expect("rig");
+    let (stream, control) = spawn_virtual_rig(&Handle::current(), v, Duration::ZERO);
+    let options = RigOptions {
+        poll: PollConfig {
+            enabled: false,
+            ..PollConfig::default()
+        },
+        ..RigOptions::default()
+    };
+    let handle =
+        spawn_current(CivEngine::new(desc).expect("engine"), stream, options).expect("spawn");
+    handle.open_transmit_gate(TransmitPermit::new("tx actor test"));
+    (handle, control)
+}
+
+#[derive(Clone, Default)]
+struct Policy {
+    refuse_key: Arc<AtomicBool>,
+    refuse_recheck: Arc<AtomicBool>,
+    checks: Arc<AtomicU64>,
+}
+
+impl TxPolicy for Policy {
+    async fn check(&self, _rig: &RigHandle) -> Result<(), String> {
+        self.checks.fetch_add(1, Ordering::SeqCst);
+        if self.refuse_key.load(Ordering::SeqCst) {
+            Err("band closed".into())
+        } else {
+            Ok(())
+        }
+    }
+    async fn recheck(&self, _rig: &RigHandle) -> Result<(), String> {
+        if self.refuse_recheck.load(Ordering::SeqCst) {
+            Err("duty".into())
+        } else {
+            Ok(())
+        }
+    }
+}
+
+/// A switch owner that logs every call and can hold a grant back.
+#[derive(Clone, Default)]
+struct Lease {
+    log: Arc<Mutex<Vec<String>>>,
+    deny: Arc<AtomicBool>,
+    hold: Arc<AtomicBool>,
+    release_hold: Arc<Notify>,
+}
+
+impl Lease {
+    fn log(&self) -> Vec<String> {
+        self.log.lock().expect("log").clone()
+    }
+}
+
+impl LeaseClient for Lease {
+    async fn acquire(&self, nonce: u64) -> Result<(), String> {
+        self.log
+            .lock()
+            .expect("log")
+            .push(format!("acquire {nonce}"));
+        if self.hold.load(Ordering::SeqCst) {
+            self.release_hold.notified().await;
+        }
+        if self.deny.load(Ordering::SeqCst) {
+            return Err("switch moving".into());
+        }
+        Ok(())
+    }
+    async fn release(&self, nonce: u64) {
+        self.log
+            .lock()
+            .expect("log")
+            .push(format!("release {nonce}"));
+    }
+}
+
+async fn settle() {
+    sleep(Duration::from_millis(50)).await;
+}
+
+fn actor(recheck: Duration) -> (TxHandle, RigHandle, VirtualRigControl, Policy, Lease) {
+    let (rig, control) = rig();
+    let policy = Policy::default();
+    let lease = Lease::default();
+    let tx = spawn(rig.clone(), policy.clone(), lease.clone(), recheck);
+    (tx, rig, control, policy, lease)
+}
+
+// Tests [@ANCHOR: radioctl_core_tx_actor_key]
+// Tests [@ANCHOR: radioctl_core_tx_actor_key_state]
+// Tests [@ANCHOR: radioctl_core_tx_actor_key_request]
+// Tests [@ANCHOR: radioctl_core_tx_actor_keyed]
+// Tests [@ANCHOR: radioctl_core_tx_actor_arm]
+// Tests [@ANCHOR: radioctl_core_tx_actor_run]
+// Tests [@ANCHOR: radioctl_core_tx_actor_unkeying_result]
+// Tests [@ANCHOR: radioctl_core_tx_actor_unkey_until_done]
+// Tests [@ANCHOR: radioctl_core_tx_actor_unkey]
+// Tests [@ANCHOR: radioctl_core_tx_actor_state]
+#[tokio::test(start_paused = true)]
+async fn key_takes_the_lease_then_keys_and_unkey_releases_it_after_the_off() {
+    let (tx, _rig, control, _p, lease) = actor(Duration::from_secs(1));
+    assert_eq!(tx.state(), KeyState::Idle);
+    tx.key().await.expect("keyed");
+    assert_eq!(tx.state(), KeyState::Keyed);
+    assert!(control.state().ptt);
+    assert_eq!(lease.log(), ["acquire 1"]);
+
+    // A second key while keyed is already satisfied and takes no second lease.
+    tx.key().await.expect("still keyed");
+    assert_eq!(lease.log(), ["acquire 1"]);
+
+    tx.unkey().await.expect("off");
+    settle().await;
+    assert_eq!(tx.state(), KeyState::Idle);
+    assert!(!control.state().ptt);
+    assert_eq!(lease.log(), ["acquire 1", "release 1"]);
+}
+
+// Tests [@ANCHOR: radioctl_core_tx_actor_policy]
+#[tokio::test(start_paused = true)]
+async fn a_policy_refusal_writes_nothing_and_takes_no_lease() {
+    let (tx, _rig, control, policy, lease) = actor(Duration::from_secs(1));
+    policy.refuse_key.store(true, Ordering::SeqCst);
+    let err = tx.key().await.expect_err("refused");
+    assert_eq!(err.kind, ErrorKind::Rejected);
+    assert!(err.detail.contains("band closed"), "{}", err.detail);
+    assert!(!control.state().ptt);
+    assert_eq!(control.bytes_received(), 0, "nothing reached the rig");
+    assert_eq!(policy.checks.load(Ordering::SeqCst), 1);
+    assert!(
+        !lease.log().iter().any(|l| l.starts_with("acquire")),
+        "no lease was asked for"
+    );
+    assert_eq!(tx.state(), KeyState::Idle);
+}
+
+// Tests [@ANCHOR: radioctl_core_tx_actor_lease_client]
+#[tokio::test(start_paused = true)]
+async fn a_denied_lease_refuses_the_key_on_and_is_given_back() {
+    let (tx, _rig, control, _p, lease) = actor(Duration::from_secs(1));
+    lease.deny.store(true, Ordering::SeqCst);
+    let err = tx.key().await.expect_err("denied");
+    assert_eq!(err.kind, ErrorKind::Rejected);
+    assert!(err.detail.contains("switch moving"), "{}", err.detail);
+    assert!(!control.state().ptt);
+    assert_eq!(lease.log(), ["acquire 1", "release 1"]);
+    assert_eq!(tx.state(), KeyState::Idle);
+}
+
+#[tokio::test(start_paused = true)]
+async fn an_unkey_while_arming_means_ptt_on_is_never_sent() {
+    let (tx, _rig, control, _p, lease) = actor(Duration::from_secs(1));
+    lease.hold.store(true, Ordering::SeqCst);
+    let key = {
+        let tx = tx.clone();
+        tokio::spawn(async move { tx.key().await })
+    };
+    settle().await;
+    assert_eq!(tx.state(), KeyState::Arming);
+    assert!(!control.state().ptt);
+
+    tx.unkey().await.expect("off");
+    // The held grant arrives late: nothing may key.
+    lease.release_hold.notify_waiters();
+    settle().await;
+    let err = key.await.expect("task").expect_err("superseded");
+    assert_eq!(err.kind, ErrorKind::Superseded);
+    assert!(!control.state().ptt, "PTT-on was never sent");
+    assert_eq!(tx.state(), KeyState::Idle);
+    assert_eq!(lease.log(), ["acquire 1", "release 1"]);
+}
+
+// Tests [@ANCHOR: radioctl_core_tx_actor_spawn]
+#[tokio::test(start_paused = true)]
+async fn the_policy_is_rechecked_while_keyed_and_a_refusal_unkeys() {
+    let (tx, _rig, control, policy, lease) = actor(Duration::from_secs(1));
+    tx.key().await.expect("keyed");
+    sleep(Duration::from_millis(2500)).await;
+    assert_eq!(
+        tx.state(),
+        KeyState::Keyed,
+        "a passing recheck leaves the key down"
+    );
+
+    policy.refuse_recheck.store(true, Ordering::SeqCst);
+    sleep(Duration::from_millis(1500)).await;
+    assert_eq!(tx.state(), KeyState::Idle);
+    assert!(!control.state().ptt);
+    assert_eq!(lease.log(), ["acquire 1", "release 1"]);
+}
+
+// Tests [@ANCHOR: radioctl_core_tx_actor_handle]
+#[tokio::test(start_paused = true)]
+async fn dropping_every_handle_while_keyed_unkeys() {
+    let (tx, rig, control, _p, lease) = actor(Duration::from_secs(1));
+    tx.key().await.expect("keyed");
+    assert!(control.state().ptt);
+    drop(tx);
+    settle().await;
+    assert!(!control.state().ptt);
+    assert_eq!(lease.log(), ["acquire 1", "release 1"]);
+    drop(rig);
+}
+
+// Tests [@ANCHOR: radioctl_core_tx_actor_no_lease]
+// Tests [@ANCHOR: radioctl_core_tx_actor_watch]
+#[tokio::test(start_paused = true)]
+async fn an_unkey_in_idle_still_sends_the_off_and_no_lease_is_needed() {
+    let (rig, control) = rig();
+    let tx = spawn(
+        rig.clone(),
+        Policy::default(),
+        NoLease,
+        Duration::from_secs(1),
+    );
+    rig.set_ptt(true)
+        .await
+        .expect("keyed behind the actor's back");
+    assert!(control.state().ptt);
+    let mut watch = tx.watch();
+    tx.unkey().await.expect("off");
+    assert!(!control.state().ptt);
+    assert_eq!(*watch.borrow_and_update(), KeyState::Idle);
+    tx.key().await.expect("keys without a lease");
+    assert!(control.state().ptt);
+    tx.unkey().await.expect("off");
+}
