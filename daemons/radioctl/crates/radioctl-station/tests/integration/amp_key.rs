@@ -246,3 +246,31 @@ async fn the_bank_refuses_a_line_the_chip_does_not_have() {
     bank.write_line(6, true).await.expect("line 6");
     assert!(bank.read_line(6).await.expect("read"));
 }
+
+// Tests [@ANCHOR: radioctl_station_cm6646_hidraw_report]
+// Tests [@ANCHOR: radioctl_station_cm6646_hidraw]
+// Tests [@ANCHOR: radioctl_station_cm6646_hidraw_open]
+// Tests [@ANCHOR: radioctl_station_cm6646_hidraw_write_gpio]
+#[test]
+fn the_hidraw_device_writes_the_cm108_family_report_and_refuses_lines_it_cannot_reach() {
+    use radioctl_station::cm6646::{hidraw_report, HidrawGpio};
+    assert_eq!(hidraw_report(0b0100, 0b0100).expect("on"), [0, 0, 4, 4, 0]);
+    assert_eq!(hidraw_report(0b0100, 0).expect("off"), [0, 0, 0, 4, 0]);
+    // A level bit outside the mask is not driven.
+    assert_eq!(
+        hidraw_report(0b0001, 0b1111).expect("masked"),
+        [0, 0, 1, 1, 0]
+    );
+    assert!(hidraw_report(0b1_0000, 0b1_0000).is_err());
+    // A regular file stands in for the node (the test never opens a real device).
+    let path = std::env::temp_dir().join(format!("hidraw-test-{}", std::process::id()));
+    std::fs::write(&path, b"").expect("create");
+    let dev = HidrawGpio::open(&path).expect("open");
+    dev.write_gpio(0b0010, 0b0010).expect("on");
+    dev.write_gpio(0b0010, 0).expect("off");
+    assert!(dev.write_gpio(0b0100_0000, 0).is_err());
+    let bytes = std::fs::read(&path).expect("read");
+    std::fs::remove_file(&path).ok();
+    assert_eq!(bytes, [0, 0, 2, 2, 0, 0, 0, 0, 2, 0]);
+    assert!(HidrawGpio::open(std::path::Path::new("/nonexistent/hidraw9")).is_err());
+}
