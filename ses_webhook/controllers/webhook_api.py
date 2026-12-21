@@ -315,8 +315,6 @@ def _failed_sender_check(ses_message):
     return ''
 
 
-# Domains already logged as having no expected topic ARN (logged once per process).
-_UNPINNED_TOPIC_LOGGED = set()
 
 
 # [@ANCHOR: ses_webhook:COMM_processing_failure_description]
@@ -426,12 +424,12 @@ class SesWebhookController(http.Controller):
             return request.make_response("Forbidden", status=403)
 
         # The signature proves AWS signed it, not which topic: a token holder could deliver through their
-        # own SNS topic. Pin the signed TopicArn to the domain's configured one; with none set, accept any
-        # topic as before and say so once per domain.
-        if domain.topic_arn and payload.get('TopicArn') != domain.topic_arn:
+        # own SNS topic. The signed TopicArn must equal the domain's configured one; a domain with none set
+        # accepts nothing (Bruce 2026-12-20), so the pin cannot be skipped by leaving it empty.
+        if not domain.topic_arn or payload.get('TopicArn') != domain.topic_arn:
             _logger.warning(
-                "SES Webhook denied: TopicArn %s is not the expected topic for domain %s (MessageId=%s).",
-                payload.get('TopicArn'), domain.name, message_id,
+                "SES Webhook denied: TopicArn %s is not the expected topic for domain %s, whose expected topic is %s (MessageId=%s).",
+                payload.get('TopicArn'), domain.name, domain.topic_arn or 'not set', message_id,
             )
             request.env['ses.webhook.log'].with_user(svc_uid).create({
                 'name': message_id,
@@ -440,12 +438,12 @@ class SesWebhookController(http.Controller):
                 'domain_id': domain.id,
                 'status': 'rejected_topic',
                 'topic_arn': payload.get('TopicArn'),
-                'error_message': 'TopicArn is not the domain\'s expected SNS topic.',
+                'error_message': (
+                    'TopicArn is not the domain\'s expected SNS topic.' if domain.topic_arn
+                    else 'The domain has no expected SNS topic set; set it in the domain form.'
+                ),
             })
             return request.make_response("Forbidden", status=403)
-        if not domain.topic_arn and domain.id not in _UNPINNED_TOPIC_LOGGED:
-            _UNPINNED_TOPIC_LOGGED.add(domain.id)
-            _logger.info("SES Webhook: domain %s has no expected topic ARN set; accepting any SNS topic.", domain.name)
 
         # SNS delivers at least once, and retries when a 2xx is slow: a MessageId already handled for
         # this domain is acknowledged without processing it again (a second message_process would

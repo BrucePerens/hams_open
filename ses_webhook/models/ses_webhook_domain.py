@@ -28,7 +28,7 @@ class SesWebhookDomain(models.Model):
     topic_arn = fields.Char(string='Expected SNS Topic ARN', help="When set, only messages signed for this SNS topic are accepted. Leave empty to accept any topic.")
     last_topic_arn = fields.Char(string='Topic of the Last Signed Delivery', compute='_compute_topic_pin_state')
     topic_pin_state = fields.Selection(
-        [('unset', 'Not set: any SNS topic is accepted'), ('unproven', 'Set, no signed delivery seen yet'),
+        [('unset', 'Not set: every delivery is refused'), ('unproven', 'Set, no signed delivery seen yet'),
          ('proven', 'Proven: the last signed delivery came from this topic'), ('mismatch', 'Mismatch: the last signed delivery came from another topic')],
         string='Topic Pin Check', compute='_compute_topic_pin_state')
     company_id = fields.Many2one('res.company', string='Tenant (Company)', required=True, default=lambda self: self.env.company)

@@ -148,6 +148,7 @@ class TestSesWebhook(HamsHttpCase):
         cls.domain_a = cls.env['ses.webhook.domain'].create({
             'name': 'test-a.com',
             'secret_token': 'mock_secret_a',
+            'topic_arn': 'arn:aws:sns:us-east-1:123456789012:test-topic',
             'company_id': cls.company_a.id
         })
 
@@ -155,6 +156,7 @@ class TestSesWebhook(HamsHttpCase):
         cls.domain_b = cls.env['ses.webhook.domain'].create({
             'name': 'test-b.com',
             'secret_token': 'mock_secret_b',
+            'topic_arn': 'arn:aws:sns:us-east-1:123456789012:test-topic',
             'company_id': cls.company_b.id
         })
 
@@ -166,6 +168,7 @@ class TestSesWebhook(HamsHttpCase):
         cls.domain_c = cls.env['ses.webhook.domain'].create({
             'name': 'test-c.com',
             'secret_token': 'mock_secret_c',
+            'topic_arn': 'arn:aws:sns:us-east-1:123456789012:test-topic',
             'company_id': cls.company_c.id
         })
 
@@ -576,10 +579,14 @@ class TestSesWebhook(HamsHttpCase):
         self.assertEqual(self.url_open(url, data=json.dumps(payload).encode('utf-8')).status_code, 200)
         self.assertEqual(mock_process.call_count, 1)
 
+        # No topic set: refused, with its own log text, even for a validly signed message.
         self.domain_a.topic_arn = False
         payload = self._sign({"Type": "Notification", "MessageId": "msg-topic-unpinned", "Message": json.dumps(ses_message)})
-        self.assertEqual(self.url_open(url, data=json.dumps(payload).encode('utf-8')).status_code, 200)
-        self.assertEqual(mock_process.call_count, 2)
+        self.assertEqual(self.url_open(url, data=json.dumps(payload).encode('utf-8')).status_code, 403)
+        self.assertEqual(mock_process.call_count, 1)
+        log = self.env['ses.webhook.log'].search([('name', '=', 'msg-topic-unpinned')])
+        self.assertEqual(log.status, 'rejected_topic')
+        self.assertIn('no expected SNS topic', log.error_message)
 
     def test_27a_topic_arn_must_be_an_sns_topic_arn_and_the_form_shows_whether_it_is_proven(self):
         # Tests [@ANCHOR: ses_webhook:domain_topic_pin_state]
@@ -590,6 +597,7 @@ class TestSesWebhook(HamsHttpCase):
         for bad in ("test-topic", "arn:aws:s3:::bucket", "arn:aws:sns:us-east-1:123:short-account", "arn:aws:sns:us-east-1:123456789012:bad topic"):
             with self.assertRaises(ValidationError, msg=bad), self.env.cr.savepoint():
                 self.domain_a.topic_arn = bad
+        self.domain_a.topic_arn = False  # setUp pins one, since a domain with none refuses every delivery
         self.assertEqual(self.domain_a.topic_pin_state, 'unset')
         self.assertFalse(self.domain_a.last_topic_arn)
 
@@ -1349,6 +1357,7 @@ class TestSesWebhook(HamsHttpCase):
         domain_d = self.env["ses.webhook.domain"].create({
             "name": "test-d-e2e.com",
             "secret_token": "mock_secret_d_e2e",
+            "topic_arn": "arn:aws:sns:us-east-1:123456789012:test-topic",
             "company_id": self.company_d.id,
         })
 
