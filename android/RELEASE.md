@@ -23,4 +23,4 @@ Sign it with `apksigner` for a sideload, or hand it to F-Droid as is: `fdroid/co
 
 ## Check before a release
 
-    python3 tools/check_release_config.py        # signing only from the environment, no key files, no unjustified permission
+    python3 tools/check_release_config.py --release  # (--release also refuses an empty pinned key list) signing only from the environment, no key files, no unjustified permission
