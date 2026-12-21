@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 """Tests for hams-node-bird with a stand-in for uci (reads KEY=VALUE lines)."""
 
+import re
 import os
 import pathlib
 import shutil
@@ -41,6 +42,13 @@ class BirdTests(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(conf.count("import limit 20000 action restart;"), 2)  # the two route servers
         self.assertEqual(conf.count("import limit 64 action restart;"), 1)  # the RF neighbour: one /60 (31 prefixes) and a /96
+
+    def test_bgp_routes_have_a_higher_kernel_metric_than_the_link_state_routes(self):
+        # link-state routes (hams-node-linkstate, option metric) win while they exist; BGP stays the fallback (HAM-0024 section 14)
+        _, conf, _ = self.render()
+        bird_metric = int(re.search(r"protocol kernel \{\s*metric (\d+);", conf).group(1))
+        linkstate = (pathlib.Path(__file__).resolve().parents[2] / "hams-node-linkstate/files/etc/config/hams_node_linkstate").read_text()
+        self.assertGreater(bird_metric, int(re.search(r"option metric '(\d+)'", linkstate).group(1)))
 
     def test_first_member_router_id_is_not_zero(self):
         result, conf, out = self.render(serial="0")

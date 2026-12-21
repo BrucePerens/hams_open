@@ -23,6 +23,7 @@ pub mod probe;
 pub mod rank;
 pub mod router;
 pub mod routing;
+pub mod shadow;
 pub mod store;
 
 use p256::ecdsa::signature::Verifier;

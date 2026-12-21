@@ -297,3 +297,12 @@ As a node operator, I want the certificate revocation lists to arrive by reliabl
 - [@ANCHOR: hams_node_crl_have] The CRL number and DER held, as `hams-ssh-fetch` or this program left them.
 - [@ANCHOR: hams_node_crl_keep] A received CRL is written as PEM with its number, and FILE rebuilt from both lists.
 - [@ANCHOR: hams_node_crl_write] Every file is replaced in one step.
+
+## Shadow run beside BIRD (HAM-0024 section 14)
+
+- [@ANCHOR: hams_net_shadow_bgp_route] A BGP route of the kernel table is a prefix, a gateway if any and a device.
+- [@ANCHOR: hams_net_shadow_parse_bgp] `ip -6 route show proto bird` is read into BGP routes; lines without a prefix or a device are skipped.
+- [@ANCHOR: hams_net_shadow_diff] A disagreement is a prefix only the router computed, a prefix only BGP has, or one with different first hops.
+- [@ANCHOR: hams_net_shadow_compare] The computed routes are compared with BGP's by prefix, device and gateway, in prefix order.
+- [@ANCHOR: hams_net_shadow_describe] Each disagreement is one line of text for the log.
+- [@ANCHOR: hams_net_shadow_report] With `shadow on` the router installs nothing; once a minute it logs a summary and the disagreements, but only when they changed.
