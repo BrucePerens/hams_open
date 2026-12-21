@@ -37,7 +37,7 @@ class Ammeter(unittest.TestCase):
         self.assertIn("partly right", ad.report(ad.summarise(rows, 5200, 0.48, 25), 0.48, 25))
 
     def test_bad_input(self):
-        for bad, msg in ((["a,b", "0,1"], "header"), (log(["0,1"]), "two samples"), (log(["0,1", "x,2"]), "line 3")):
+        for bad, msg in ((["a,b", "0,1"], "header"), (log(["0,1"]), "two samples"), (log(["0,1", "x,2"]), "line 3"), (log(["0,1", "60,nan"]), "finite"), (log(["inf,1", "60,1"]), "bad time")):
             with self.assertRaisesRegex(ValueError, msg):
                 ad.read_log(bad, 52)
 

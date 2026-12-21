@@ -16,6 +16,7 @@ five minutes are not integrated (they are listed), so a log with holes reports a
 import argparse
 import csv
 import datetime
+import math
 import sys
 
 GAP_S = 300.0
@@ -24,10 +25,15 @@ GAP_S = 300.0
 def parse_time(s):
     s = s.strip()
     try:
-        return float(s)
+        t = float(s)
     except ValueError:
-        d = datetime.datetime.fromisoformat(s.replace("Z", "+00:00"))
-        return (d if d.tzinfo else d.replace(tzinfo=datetime.timezone.utc)).timestamp()
+        t = None
+    if t is not None:
+        if not math.isfinite(t):
+            raise ValueError(f"bad time {s!r}")
+        return t
+    d = datetime.datetime.fromisoformat(s.replace("Z", "+00:00"))
+    return (d if d.tzinfo else d.replace(tzinfo=datetime.timezone.utc)).timestamp()
 
 
 def read_log(lines, default_volts):
@@ -42,7 +48,10 @@ def read_log(lines, default_volts):
             continue
         try:
             v = float(row[2]) if len(head) > 2 and len(row) > 2 and row[2].strip() else default_volts
-            rows.append((parse_time(row[0]), float(row[1]), v))
+            t, a = parse_time(row[0]), float(row[1])
+            if not (math.isfinite(a) and math.isfinite(v)):
+                raise ValueError("amps and volts must be finite numbers")
+            rows.append((t, a, v))
         except (ValueError, IndexError) as e:
             raise ValueError(f"line {n}: {e}") from e
     rows.sort()
