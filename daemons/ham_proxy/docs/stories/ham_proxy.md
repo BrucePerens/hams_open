@@ -287,6 +287,19 @@ Both peers of an integrity-only link on the ham-only network present a certifica
 - [@ANCHOR: ham_proxy_station_load] `Station::load` reads the node's certificate and key and refuses a certificate that fails the rule.
 - [@ANCHOR: ham_proxy_station_present] Internal: sets the station certificate as the client certificate of a connector.
 - [@ANCHOR: ham_proxy_dane_builder] Internal: the DANE client builder with the callsign rule and the station certificate.
+
+### RF link session (`rf_session`, docs/design/RF_LINK_CALLSIGN_SESSION.md)
+
+- [@ANCHOR: ham_proxy_rf_session] `RfSession` is an open session between two Hamlink stations over the mutual callsign-certificate handshake: nothing is encrypted, at most eight are open at once, and the peer's callsign is the one in its certificate.
+- [@ANCHOR: ham_proxy_rf_slot] Internal: `RfSlot` is one of the eight places, a unit struct with no fields (the count is a process-wide atomic); taken before the handshake, given back when the session drops.
+- [@ANCHOR: ham_proxy_rf_session_open] Internal: after the handshake it refuses an encrypting suite, reads the callsign from the peer certificate, exchanges the hello frames (`{"hello":"hamlink-rf/1","callsign":...}`) and closes the session when the hello differs from the certificate.
+- [@ANCHOR: ham_proxy_rf_session_accept] `RfSession::accept(acceptor, tcp, own)` accepts a neighbour with a `ham_acceptor_mutual` acceptor; a listener, callsign-less or no certificate, or an encrypting suite, fails before any application byte.
+- [@ANCHOR: ham_proxy_rf_session_connect] `RfSession::connect(connector, tcp, own)` is the same for the connecting side with a `station_connector`; no host name is checked, the callsign is the identity.
+- [@ANCHOR: ham_proxy_rf_session_send] `send(&json)` writes one length-prefixed JSON object; a frame that carries a password, secret or private key is refused.
+- [@ANCHOR: ham_proxy_rf_session_recv] `recv()` returns the next message; identification frames are recorded, not returned; a frame that is not a JSON object, is over 64 KiB, carries a secret, or an idle minute is an error and the caller drops the session.
+- [@ANCHOR: ham_proxy_rf_session_identify_due] `identify_due()` sends this station's identification once ten minutes have passed since the last (47 CFR 97.119); the caller calls it from its loop.
+- [@ANCHOR: ham_proxy_rf_session_close] `close()` identifies, shuts the session down and returns the station identification log lines (`UTC CALLSIGN -> CALLSIGN session open` ...).
+- [@ANCHOR: ham_proxy_rf_session_frames] `frame_roundtrip` is the frame codec (4-byte big-endian length, JSON object, 64 KiB) for tests.
 - [@ANCHOR: ham_proxy_dane_pinned] Internal: the TLSA pin check shared by `connect_ham_server` and `connect_ham_server_station`.
 
 - [@ANCHOR: ham_proxy_station_enrol_main] `deploy/ham_station_enrol.py --login L --out-dir D` signs in to hams.com as the station owner, posts a certificate request and writes `station.key` (0600), `station.pem` and `ca.pem`; it refuses to overwrite existing files and removes the new key when no certificate is issued (the owner has no verified callsign, or the server refuses).
