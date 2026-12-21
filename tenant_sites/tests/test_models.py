@@ -77,6 +77,17 @@ class TestTenantSitesModels(HamsTransactionCase):
             self.env["tenant.site.host"].create({"name": "relay.main.example", "site_id": self.site.id})
             self.env.flush_all()
 
+    def test_a_custom_domain_cannot_be_a_tenant_or_main_site_hostname(self):
+        self.env["tenant.site.own.host"].create({"name": "main.example"})
+        Domain = self.env["edge.routing.domain"]
+        # cloudflare (a dependency) would create a real custom hostname on create().
+        self.safe_patch_object(type(Domain), "_create_cloudflare_custom_hostname_batch")
+        for name in ("a.tenant.example", "WWW.A.Tenant.Example", "main.example"):
+            with self.assertRaises(ValidationError), self.cr.savepoint():
+                Domain.create({"name": name, "target_slug": "somebody"})
+                self.env.flush_all()
+        self.assertTrue(Domain.create({"name": "free.example", "target_slug": "somebody"}))
+
     # [@ANCHOR: tenant_sites:test_site_website_change_applies_layout]
     def test_moving_a_site_to_another_website_hides_its_sign_in_link(self):
         # Tests [@ANCHOR: tenant_sites:site_write]
