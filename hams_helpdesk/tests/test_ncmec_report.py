@@ -15,12 +15,13 @@ mistake could not reach a real NCMEC endpoint. Two independent, structural safet
 matching this task's own instruction to make a real submission during testing hard by
 construction, not just disciplined.
 """
+from datetime import datetime
 from unittest.mock import MagicMock
 import io
 import urllib.error
 import xml.etree.ElementTree as ET
 
-from odoo import _
+from odoo import _, fields
 from odoo.exceptions import AccessError, UserError
 from odoo.tests.common import tagged
 from odoo.addons.zero_sudo.daemon.ssrf_safe_fetch import SSRFValidationError
@@ -214,6 +215,51 @@ class TestNcmecReport(HamsTransactionCase):
         ticket = self._create_csam_ticket()
         self.assertFalse(ticket.ncmec_legal_hold_applied)
         self.assertFalse(ticket.ncmec_legal_hold_note)
+
+    def _submitted_xml(self, ticket):
+        """Reports the ticket through the (mocked) NCMEC API and returns the XML that was sent."""
+        utils = self.env["zero_sudo.security.utils"]
+        self.safe_patch_object(
+            type(utils),
+            "_get_system_param",
+            lambda self, key, default=None: {
+                "hams_helpdesk.ncmec_api_base_url": _FAKE_NCMEC_BASE_URL,
+                "hams_helpdesk.ncmec_api_username": "test_user",
+                "hams_helpdesk.ncmec_api_password": "test_pass",
+            }.get(key, default),
+            create=True,
+        )
+        mock_response = MagicMock()
+        mock_response.read.return_value = b"<reportResponse><reportId>NCMEC-TEST-9</reportId></reportResponse>"
+        mock_response.__enter__.return_value = mock_response
+        mock_urlopen = self.safe_patch(
+            "odoo.addons.hams_helpdesk.models.helpdesk_ticket._urlopen_ssrf_safe", return_value=mock_response
+        )
+        ticket.with_user(self.system_user).action_ncmec_report()
+        return ET.fromstring(mock_urlopen.call_args.args[0].data)
+
+    def test_incident_time_is_the_recording_start_not_the_filing_time(self):
+        # Tests [@ANCHOR: hams_helpdesk:COMM_ncmec_recording_started_at]
+        # Tests [@ANCHOR: hams_helpdesk:COMM_ncmec_assemble_report_packet]
+        # Tests [@ANCHOR: hams_helpdesk:COMM_ncmec_submit_report_via_api]
+        started = datetime(2026, 11, 2, 3, 4, 5)
+        Ticket = type(self.env["hams_helpdesk.ticket"])
+        self.safe_patch_object(Ticket, "_ncmec_recording_started_at", lambda self: started, create=True)
+        ticket = self._create_csam_ticket(ncmec_recording_uuid="22222222-2222-2222-2222-222222222222")
+        self.assertEqual(ticket.ncmec_incident_time, started)
+        self.assertIn("2026-11-02 03:04:05", ticket.ncmec_report_packet)
+        sent = self._submitted_xml(ticket)
+        self.assertEqual(sent.findtext("incidentSummary/incidentDateTime"), "2026-11-02 03:04:05")
+
+    def test_incident_time_falls_back_to_the_ticket_creation_time_without_a_recording(self):
+        # Tests [@ANCHOR: hams_helpdesk:COMM_ncmec_recording_started_at]
+        ticket = self._create_csam_ticket()
+        self.assertFalse(ticket._ncmec_recording_started_at())
+        self.assertFalse(ticket.ncmec_incident_time)
+        sent = self._submitted_xml(ticket)
+        self.assertEqual(
+            sent.findtext("incidentSummary/incidentDateTime"), fields.Datetime.to_string(ticket.create_date)
+        )
 
     def test_legal_hold_best_effort_records_access_error_gracefully(self):
         # Tests [@ANCHOR: hams_helpdesk:COMM_ncmec_recording_model_installed]
