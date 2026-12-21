@@ -116,7 +116,7 @@ Relays 15 (router) and 16 (Victron 48-6: Starlink, PoE switch, cameras) on the W
 
 ## BMS current deadband (2026-12-19)
 
-The BMS reports 0.00 A for currents below about 0.48 A (smallest nonzero value in 576 history samples; 0.00 with the network loads cut), so its state-of-charge counter probably does not count the emergency draw (Pi, 48-12 V converter, relay box with two relays energized, switch, Victron standby, LEDs; unmeasured) and reads high after a long emergency. To-do (low): install an ammeter at Macdoel. What it does to the rules:
+The BMS reports 0.00 A for currents below about 0.48 A (smallest nonzero value in 576 history samples; 0.00 with the network loads cut), so its state-of-charge counter probably does not count the emergency draw (Pi, 48-12 V converter, relay box with two relays energized, switch, Victron standby, LEDs; unmeasured) and reads high after a long emergency. To-do (low): install an ammeter at Macdoel; `tools/ammeter_draw.py` turns its log (CSV `time,amps[,volts]`, site in the emergency state) into the mean and peak draw and says whether the BMS could see it; the visit steps are in hams_com `docs/runbooks/MACDOEL_VISIT_RUNBOOK.md`. What it does to the rules:
 
 * Entry (net discharge below -1 A, loads on), exit (needs charging above 0.5 A or full), test windows: a 0.00 A reading is neither charging nor a discharge there, no defect.
 * Low-SOC 30% and test abort 20% cannot fire from the emergency draw; there is nothing more to shed then. Backstop (50%+) keeps restoring 30 min a day on a high reading (about 1% of the battery a day, against 12% for the emergency itself).
