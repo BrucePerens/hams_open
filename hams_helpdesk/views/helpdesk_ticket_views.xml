@@ -239,7 +239,9 @@
         <field name="domain">[('stage', '=', 'spam')]</field>
     </record>
 
-    <menuitem id="menu_hams_helpdesk_root" name="Helpdesk" sequence="50"/>
+    <!-- [@ANCHOR: hams_helpdesk:helpdesk_menu_groups] Verified by [@ANCHOR: test_hams_helpdesk_backend_menu_is_for_helpdesk_staff]. The whole Helpdesk app is for helpdesk staff: every child menu inherits this group, so an
+         internal user who cannot read a ticket does not see an app whose every screen is an access error. -->
+    <menuitem id="menu_hams_helpdesk_root" name="Helpdesk" sequence="50" groups="hams_helpdesk.group_helpdesk_user"/>
     <menuitem id="menu_hams_helpdesk_tickets" name="Tickets" parent="menu_hams_helpdesk_root" action="action_hams_helpdesk_ticket" sequence="10"/>
     <menuitem id="menu_hams_helpdesk_tickets_spam_review" name="Spam / Phishing Review" parent="menu_hams_helpdesk_root" action="action_hams_helpdesk_ticket_spam_review" sequence="20"/>
 </odoo>
