@@ -1,13 +1,14 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """aredn_firewall against the stock AREDN 4.26.10.0 firewall file (copied from the release image's /etc/config.mesh/firewall)."""
 
+import importlib.util
 import pathlib
-import sys
 import unittest
 
 HERE = pathlib.Path(__file__).resolve().parent
-sys.path.insert(0, str(HERE.parent))
-import aredn_firewall as af  # noqa: E402
+_spec = importlib.util.spec_from_file_location("aredn_firewall", pathlib.Path(__file__).resolve().parent.parent / "aredn_firewall.py")
+af = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(af)
 
 STOCK = (HERE / "data" / "aredn_4.26.10.0_config.mesh_firewall").read_text()
 
