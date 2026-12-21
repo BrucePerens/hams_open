@@ -29,6 +29,7 @@ counterexample path.
   design and holds. Seconds to run.
 - `tests/traces.rs`, `traces/keying.json`: the keying counterexamples as event lists for the relay's conformance replay (manual
   17 section 6.8). `TX_PROTOCOL_WRITE_TRACES=1` rewrites the file.
+- `tests/actor_traces.rs`, `traces/tx_actor.json`: the I1 counterexamples of the broken variants (no counter check, snapshot at dequeue, off sender bypassing the lock) as event lists. radioctl-core's `tx_actor` tests replay their inputs on the real transmit actor (virtual rig, fake policy and switch owner) and require the radio to end unkeyed. `TX_PROTOCOL_WRITE_TRACES=1` rewrites the file.
 
 ## Changing the protocol
 
