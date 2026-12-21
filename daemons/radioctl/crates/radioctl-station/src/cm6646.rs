@@ -3,9 +3,12 @@
 //! the host over USB HID. The amplifier key line is one of them, a `ptt` channel the rig's handle
 //! drives ([`crate::channel::Switchboard::amp_key`]).
 //!
-//! The bytes of the HID report are the job of a [`HidGpio`] implementation. None ships yet: the
-//! CM6646 datasheet's HID GPIO command is not among the manuals, so this module has the bank, its
-//! line bookkeeping and a virtual device, and no guessed report layout.
+//! The bytes of the HID report are the job of a [`HidGpio`] implementation: [`HidrawGpio`] writes
+//! them to a Linux `/dev/hidrawN` node, [`VirtualHidGpio`] keeps them for tests. The CM6646
+//! datasheet is not among the manuals, so [`HidrawGpio`] uses the report of the C-Media CM108
+//! family (as Hamlib's `cm108.c` documents it): four bytes after the report number, the GPIO
+//! output levels, then the data-direction register, in bits 0 to 3 (GPIO1 to GPIO4). A line above
+//! 3 is refused until the CM6646's own report is confirmed against its datasheet.
 
 use crate::channel::{BoxFuture, ChannelDriver};
 use crate::error::{StationError, StationErrorKind};
@@ -79,6 +82,60 @@ impl ChannelDriver for Cm6646Bank {
 
     fn can_read_back(&self) -> bool {
         false
+    }
+}
+
+// [@ANCHOR: radioctl_station_cm6646_hidraw_report]
+/// The HID output report for lines in `mask` at `levels`: report number 0, a zero byte, the output
+/// levels, the data-direction bits (1 = output), and the S/PDIF byte. Lines 0 to 3 only.
+pub fn hidraw_report(mask: u8, levels: u8) -> Result<[u8; 5], StationError> {
+    if mask & !0x0F != 0 {
+        return Err(StationError::new(
+            StationErrorKind::Config,
+            "the HID report reaches GPIO lines 0 to 3 only (the CM6646's own layout is not confirmed)",
+        ));
+    }
+    Ok([0x00, 0x00, levels & mask, mask, 0x00])
+}
+
+// [@ANCHOR: radioctl_station_cm6646_hidraw]
+/// The interface's GPIO over a Linux hidraw node: each write is one output report, written to
+/// the node. The interface keeps the levels of lines a report does not name.
+pub struct HidrawGpio {
+    node: Mutex<std::fs::File>,
+}
+
+impl HidrawGpio {
+    // [@ANCHOR: radioctl_station_cm6646_hidraw_open]
+    /// Opens the node (`/dev/hidrawN`) for writing; no report is written.
+    pub fn open(path: &std::path::Path) -> Result<HidrawGpio, StationError> {
+        let node = std::fs::OpenOptions::new()
+            .write(true)
+            .open(path)
+            .map_err(|e| {
+                StationError::new(
+                    StationErrorKind::Driver,
+                    format!("cannot open {}: {e}", path.display()),
+                )
+            })?;
+        Ok(HidrawGpio {
+            node: Mutex::new(node),
+        })
+    }
+}
+
+impl HidGpio for HidrawGpio {
+    // [@ANCHOR: radioctl_station_cm6646_hidraw_write_gpio]
+    fn write_gpio(&self, mask: u8, levels: u8) -> Result<(), StationError> {
+        use std::io::Write;
+        let report = hidraw_report(mask, levels)?;
+        let mut node = self.node.lock().unwrap_or_else(|p| p.into_inner());
+        node.write_all(&report).map_err(|e| {
+            StationError::new(
+                StationErrorKind::Driver,
+                format!("hidraw write failed: {e}"),
+            )
+        })
     }
 }
 
