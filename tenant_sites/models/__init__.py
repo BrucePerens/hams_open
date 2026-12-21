@@ -8,3 +8,4 @@ from . import scoped_content
 from . import website
 from . import cloudflare_tunnel
 from . import ir_http
+from . import edge_routing_domain
