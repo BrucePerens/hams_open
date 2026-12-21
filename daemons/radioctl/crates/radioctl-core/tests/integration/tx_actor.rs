@@ -251,6 +251,7 @@ async fn an_unkey_in_idle_still_sends_the_off_and_no_lease_is_needed() {
 
 // Tests [@ANCHOR: radioctl_core_tx_actor_send_cw]
 // Tests [@ANCHOR: radioctl_core_tx_actor_kind]
+// Tests [@ANCHOR: radioctl_core_tx_actor_more_cw]
 // Tests [@ANCHOR: radioctl_core_tx_actor_msg]
 // Tests [@ANCHOR: radioctl_core_tx_actor_reply]
 // Tests [@ANCHOR: radioctl_core_tx_actor_actor]

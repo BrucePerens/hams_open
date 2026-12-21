@@ -399,6 +399,7 @@ impl<P: TxPolicy, L: LeaseClient> Actor<P, L> {
         }
     }
 
+    // [@ANCHOR: radioctl_core_tx_actor_more_cw]
     /// More Morse while a hold is in progress: same policy check and off check, then the hold grows by the text's length.
     async fn more_cw(&mut self, text: &str, epoch: u64) -> Result<(), RigError> {
         self.policy.check(&self.rig).await.map_err(refused)?;

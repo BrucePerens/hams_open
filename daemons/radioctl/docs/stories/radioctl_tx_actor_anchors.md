@@ -133,3 +133,7 @@ What an arming attempt ends in, private. `Ptt` writes PTT-on; `Cw(text)` writes 
 ### `struct Actor<P, L>` [@ANCHOR: radioctl:radioctl_core_tx_actor_actor]
 
 The task's own data, private. `rig`, `policy`, `lease` (shared so a lease call never borrows the actor), `recheck` (period), `rx` (mailbox), `state` (the watch sender), `nonce` (new for each arming attempt), `cw_until` (when the Morse in progress ends, None when none), `ptt` (PTT-on was written for the current hold), `later` (requests that arrived while another was arming, served in order once Idle). Only the actor's task touches it.
+
+### `async fn more_cw(&mut self, text, epoch)` [@ANCHOR: radioctl:radioctl_core_tx_actor_more_cw]
+
+More Morse while a hold is in progress, private. Runs the policy check and `send_cw_if` with the epoch the caller read at submit (no second lease: the hold's lease covers it), then moves the hold's end out by `RigHandle::cw_hold` of the text, counted from the end of the text already queued. A refusal leaves the hold as it was. Test: `more_morse_extends_the_hold_and_a_key_waits_for_the_text_to_end (tests/integration/tx_actor.rs)`.
