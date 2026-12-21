@@ -67,6 +67,20 @@ pub fn make_leaf_eku(
     callsign: Option<&str>,
     eku: &str,
 ) -> (PathBuf, PathBuf) {
+    make_leaf_window(d, ca, name, policy, callsign, eku, None)
+}
+
+/// [`make_leaf_eku`] with a validity window `(not_before, not_after)` as `YYYYMMDDHHMMSSZ` (default: now for two days); a window in the past
+/// makes an expired certificate.
+pub fn make_leaf_window(
+    d: &Path,
+    ca: &(PathBuf, PathBuf),
+    name: &str,
+    policy: Option<&str>,
+    callsign: Option<&str>,
+    eku: &str,
+    window: Option<(&str, &str)>,
+) -> (PathBuf, PathBuf) {
     let (c, k, r) = (
         d.join(format!("{name}.pem")),
         d.join(format!("{name}.key")),
@@ -98,8 +112,13 @@ pub fn make_leaf_eku(
     }
     let ef = d.join(format!("{name}.ext"));
     std::fs::write(&ef, ext).unwrap();
-    run(Command::new("openssl")
-        .args(["x509", "-req", "-days", "2", "-CAcreateserial"])
+    let mut sign = Command::new("openssl");
+    sign.args(["x509", "-req", "-CAcreateserial"]);
+    match window {
+        Some((from, to)) => sign.args(["-not_before", from, "-not_after", to]),
+        None => sign.args(["-days", "2"]),
+    };
+    run(sign
         .arg("-in")
         .arg(&r)
         .arg("-CA")

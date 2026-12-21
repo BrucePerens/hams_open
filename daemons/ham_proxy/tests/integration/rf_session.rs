@@ -207,3 +207,72 @@ fn stations_whose_certificates_carry_no_host_name_open_a_session() {
     assert_eq!(c.peer_callsign(), "W1GW");
     assert_eq!(h.join().unwrap().unwrap().peer_callsign(), "W1NODE");
 }
+
+/// The refusals of section 4 of the design, by name, as every copy of the ham-only rule lists them (hams_com hams_local_relay
+/// `rf_session_tests.rs`, hams_auth_gateway `tests/handshake.rs`): (name, session opens). The relay's test certificates are made with rcgen,
+/// which cannot put two callsigns in one Subject, so `two_callsigns` is not in its table.
+const SECTION4_VECTORS: [(&str, bool); 6] = [
+    ("station", true),
+    ("listener", false),
+    ("no_callsign", false),
+    ("two_callsigns", false),
+    ("untrusted_root", false),
+    ("expired", false),
+];
+
+#[test]
+fn the_section_4_vectors_open_a_session_only_for_a_valid_callsign_certificate() {
+    // Tests [@ANCHOR: ham_proxy_rf_accept]
+    // Tests [@ANCHOR: ham_proxy_rf_start]
+    let d = scratch("sec4");
+    let ca = make_ca(&d.0);
+    let srv = make_leaf(&d.0, &ca, "srv", Some(STATION), Some("W1GW"));
+    let stranger_dir = scratch("sec4_other");
+    let stranger = make_ca(&stranger_dir.0);
+    for (name, opens) in SECTION4_VECTORS {
+        let cli = match name {
+            "station" => make_leaf(&d.0, &ca, name, Some(STATION), Some("W1NODE")),
+            "listener" => make_leaf(&d.0, &ca, name, Some(LISTENER), None),
+            "no_callsign" => make_leaf(&d.0, &ca, name, Some(STATION), None),
+            // openssl config syntax for a second attribute of the same name
+            "two_callsigns" => make_leaf(
+                &d.0,
+                &ca,
+                name,
+                Some(STATION),
+                Some("W1NODE\n1.callsign=W1AW"),
+            ),
+            "untrusted_root" => make_leaf(&d.0, &stranger, name, Some(STATION), Some("W1NODE")),
+            "expired" => crate::common::make_leaf_window(
+                &d.0,
+                &ca,
+                name,
+                Some(STATION),
+                Some("W1NODE"),
+                "serverAuth,clientAuth",
+                Some(("20200101000000Z", "20200102000000Z")),
+            ),
+            other => panic!("unknown vector {other}"),
+        };
+        // A client certificate the acceptor refuses can fail either side of the handshake; the session opens only if both complete.
+        let acc = ham_acceptor_mutual(&srv.0, &srv.1, &ca.0).unwrap();
+        let l = TcpListener::bind("127.0.0.1:0").unwrap();
+        let port = l.local_addr().unwrap().port();
+        let h =
+            thread::spawn(move || rf_session::accept(&acc, l.accept().unwrap().0, "W1GW").is_ok());
+        let client_ok = match Station::load(&cli.0, &cli.1) {
+            Ok(station) => {
+                let conn = station_connector(&ca.0, &station).unwrap();
+                let tcp = TcpStream::connect(("127.0.0.1", port)).unwrap();
+                rf_session::connect(&conn, tcp, "W1NODE").is_ok()
+            }
+            Err(_) => {
+                // The station refuses to load a certificate that fails the rule; nothing connects, so unblock the acceptor.
+                drop(TcpStream::connect(("127.0.0.1", port)).unwrap());
+                false
+            }
+        };
+        let server_ok = h.join().unwrap();
+        assert_eq!(client_ok && server_ok, opens, "{name}");
+    }
+}
