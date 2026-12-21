@@ -29,6 +29,8 @@ class SesWebhookLog(models.Model):
     domain_name = fields.Char(string='Domain Name', compute='_compute_domain_name', store=True, readonly=True)
     company_id = fields.Many2one('res.company', compute='_compute_company_id', store=True, readonly=True)
     error_message = fields.Text(string='Error Message', readonly=True)
+    # The TopicArn of a delivery whose AWS signature verified (empty for a forged one): what the domain's topic pin is proven against.
+    topic_arn = fields.Char(string='SNS Topic ARN', readonly=True)
     raw_payload = fields.Text(string='Raw JSON Payload', readonly=True)
 
     # [@ANCHOR: ses_webhook:log_compute_company_id]

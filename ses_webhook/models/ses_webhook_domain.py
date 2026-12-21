@@ -1,13 +1,16 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 import hashlib
+import re
 import secrets
 from odoo import _, api, fields, models
-from odoo.exceptions import AccessError
+from odoo.exceptions import AccessError, ValidationError
 from odoo.addons.zero_sudo import public_rpc
 
 # The token is a credential (it travels in the URL): only administrators and the webhook service
 # account may read it, not every internal user.
 _TOKEN_GROUPS = 'base.group_system,ses_webhook.group_ses_webhook_service'
+# arn:<partition>:sns:<region>:<12-digit account>:<topic name>
+_TOPIC_ARN_RE = re.compile(r'^arn:aws[a-z-]*:sns:[a-z0-9-]+:[0-9]{12}:[A-Za-z0-9_-]{1,256}$')
 
 
 # [@ANCHOR: ses_webhook_ses_webhook_domain_ses_webhook_domain]
@@ -23,6 +26,11 @@ class SesWebhookDomain(models.Model):
         default=lambda self: self._token_hash(secrets.token_urlsafe(24)),
     )
     topic_arn = fields.Char(string='Expected SNS Topic ARN', help="When set, only messages signed for this SNS topic are accepted. Leave empty to accept any topic.")
+    last_topic_arn = fields.Char(string='Topic of the Last Signed Delivery', compute='_compute_topic_pin_state')
+    topic_pin_state = fields.Selection(
+        [('unset', 'Not set: any SNS topic is accepted'), ('unproven', 'Set, no signed delivery seen yet'),
+         ('proven', 'Proven: the last signed delivery came from this topic'), ('mismatch', 'Mismatch: the last signed delivery came from another topic')],
+        string='Topic Pin Check', compute='_compute_topic_pin_state')
     company_id = fields.Many2one('res.company', string='Tenant (Company)', required=True, default=lambda self: self.env.company)
     log_ids = fields.One2many('ses.webhook.log', 'domain_id', string='Logs')
 
@@ -53,6 +61,34 @@ class SesWebhookDomain(models.Model):
                 'sticky': True,
             },
         }
+
+    # [@ANCHOR: ses_webhook:domain_check_topic_arn]
+    @api.constrains('topic_arn')
+    def _check_topic_arn(self):
+        for domain in self:
+            if domain.topic_arn and not _TOPIC_ARN_RE.match(domain.topic_arn):
+                raise ValidationError(_("The expected topic must be an Amazon SNS topic ARN, like arn:aws:sns:us-east-1:123456789012:name."))
+
+    # [@ANCHOR: ses_webhook:domain_topic_pin_state]
+    @api.depends('topic_arn', 'log_ids.topic_arn')
+    def _compute_topic_pin_state(self):
+        """Compares the topic setting with the TopicArn of the newest delivery whose AWS signature verified, so setting the topic can be proven
+        against real traffic before anything depends on it. The logs are read as the webhook service account: a plain user may read the domain, not the logs."""
+        svc_uid = self.env['zero_sudo.security.utils']._get_service_uid('ses_webhook.user_ses_webhook_service_internal')
+        logs = self.env['ses.webhook.log'].with_user(svc_uid)
+        newest = logs._read_group(
+            [('domain_id', 'in', self.ids), ('topic_arn', '!=', False)], ['domain_id'], ['id:max'],
+        )
+        last_by_domain = {domain.id: logs.browse(log_id).topic_arn for domain, log_id in newest}
+        for domain in self:
+            last = last_by_domain.get(domain.id)
+            domain.last_topic_arn = last or False
+            if not domain.topic_arn:
+                domain.topic_pin_state = 'unset'
+            elif not last:
+                domain.topic_pin_state = 'unproven'
+            else:
+                domain.topic_pin_state = 'proven' if last == domain.topic_arn else 'mismatch'
 
     _name_uniq = models.Constraint("UNIQUE(name)", "The domain name must be unique!")
     _token_uniq = models.Constraint("UNIQUE(secret_token_hash)", "The secret token must be unique!")
