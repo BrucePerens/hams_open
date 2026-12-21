@@ -450,3 +450,21 @@ async fn at_the_lease_limit_a_failed_off_keeps_the_lease() {
     assert_eq!(tx.state(), KeyState::Idle);
     assert_eq!(lease.log(), ["acquire 1", "release 1"]);
 }
+
+#[tokio::test(start_paused = true)]
+async fn a_key_submitted_before_an_unkey_is_refused_even_when_it_is_served_after_it() {
+    let (tx, _rig, control, _p, _lease) = actor(Duration::from_secs(1));
+    tx.send_cw("cq cq cq").await.expect("morse");
+    // This key waits behind the Morse; the unkey after it ends the Morse and must also cancel the key.
+    let key = {
+        let tx = tx.clone();
+        tokio::spawn(async move { tx.key().await })
+    };
+    settle().await;
+    tx.unkey().await.expect("off");
+    settle().await;
+    let err = key.await.expect("task").expect_err("superseded");
+    assert_eq!(err.kind, ErrorKind::Superseded);
+    assert!(!control.state().ptt);
+    assert_eq!(tx.state(), KeyState::Idle);
+}
