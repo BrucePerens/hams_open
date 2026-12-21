@@ -164,6 +164,7 @@ async fn an_unkey_from_another_client_beats_a_key_that_was_already_on_its_way() 
 }
 
 // Tests [@ANCHOR: radioctld_service_gate_policy]
+// Tests [@ANCHOR: radioctld_service_gate_policy_ok]
 #[tokio::test(start_paused = true)]
 async fn closing_the_gate_while_keyed_unkeys_within_a_second() {
     let (service, control, _status) = service();

@@ -154,3 +154,7 @@ The transmit actor's policy for radioctld, private and stateless: the transmit g
 ### `fn tx(&self) -> &TxHandle` [@ANCHOR: radioctl:radioctld_service_tx]
 
 The service's transmit actor, started by the first call (it needs the tokio runtime, which every transmitting command runs in) with `GatePolicy`, no antenna lease and a one-second recheck. Key, unkey, Morse and the departing owner's unkey all go through it. Test: `morse_goes_through_the_actor_and_the_rig_is_unkeyed_when_the_text_is_over (tests/integration/link_down_transmit.rs)`.
+
+### `fn GatePolicy::ok(rig: &RigHandle) -> Result<(), String>` [@ANCHOR: radioctl:radioctld_service_gate_policy_ok]
+
+The one check both policy methods make: the rig's transmit permit is present, else `Err("the transmit gate is closed")`; the link is up, else `Err("the link to the rig is down")`. Reads two flags; touches nothing on the wire. Test: `closing_the_gate_while_keyed_unkeys_within_a_second (tests/integration/link_down_transmit.rs)`.
