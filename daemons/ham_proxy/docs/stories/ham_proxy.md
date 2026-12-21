@@ -305,5 +305,7 @@ Both peers of an integrity-only link on the ham-only network present a certifica
 - [@ANCHOR: ham_proxy_rf_carries_secret] Internal: whether a JSON value has an object key from the fixed secret list at any depth.
 - [@ANCHOR: ham_proxy_rf_take_slot] Internal: takes one of the eight session places or fails when all are taken.
 - [@ANCHOR: ham_proxy_rf_start] Internal: after the handshake, checks the suite, takes the callsign from the certificate, swaps hellos and writes the first record.
+- [@ANCHOR: ham_proxy_rf_presented_chain_pem] Internal: the peer's leaf then the certificates it sent after it, as PEM (a server-side OpenSSL chain omits the leaf, a client-side one holds it).
+- [@ANCHOR: ham_proxy_rf_peer_chain_pem] `RfSession::peer_chain_pem`: the certificates the neighbour presented, leaf first, for the caller to check against its own roots and lists (the relay does, `admit_station`).
 - [@ANCHOR: ham_proxy_rf_write_frame] and [@ANCHOR: ham_proxy_rf_read_frame] Internal: one length-prefixed JSON frame out or in; the reader refuses oversize frames, non-JSON, non-objects and secret-bearing objects.
 - [@ANCHOR: ham_proxy_rf_identify_now] Internal: sends an identification frame and records it.

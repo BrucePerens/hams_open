@@ -52,6 +52,7 @@ fn carries_secret(v: &Value) -> bool {
 pub struct RfSession {
     tls: SslStream<TcpStream>,
     peer: String,
+    chain_pem: String,
     me: String,
     last_id: Instant,
     log: Vec<String>,
@@ -123,9 +124,11 @@ fn start(tls: SslStream<TcpStream>, me: &str, slot: RfSlot) -> Result<RfSession,
         .peer_certificate()
         .ok_or_else(|| bad("no peer certificate"))?;
     let peer = require_callsign_cert(&cert)?;
+    let chain_pem = presented_chain_pem(&tls, &cert)?;
     let mut s = RfSession {
         tls,
         peer,
+        chain_pem,
         me: me.to_ascii_uppercase(),
         last_id: Instant::now(),
         log: Vec::new(),
@@ -148,7 +151,31 @@ fn start(tls: SslStream<TcpStream>, me: &str, slot: RfSlot) -> Result<RfSession,
     Ok(s)
 }
 
+// [@ANCHOR: ham_proxy_rf_presented_chain_pem]
+/// The peer's leaf then the certificates it sent after it (a server-side OpenSSL chain omits the leaf, a client-side one holds it), as PEM.
+fn presented_chain_pem(
+    tls: &SslStream<TcpStream>,
+    leaf: &openssl::x509::X509,
+) -> Result<String, ProxyError> {
+    let leaf_der = leaf.to_der()?;
+    let mut out = String::from_utf8_lossy(&leaf.to_pem()?).into_owned();
+    if let Some(chain) = tls.ssl().peer_cert_chain() {
+        for c in chain {
+            if c.to_der()? != leaf_der {
+                out.push_str(&String::from_utf8_lossy(&c.to_pem()?));
+            }
+        }
+    }
+    Ok(out)
+}
+
 impl RfSession {
+    // [@ANCHOR: ham_proxy_rf_peer_chain_pem]
+    /// The certificates the neighbour presented in the handshake, leaf first, as PEM; the caller checks them against its own roots and lists.
+    pub fn peer_chain_pem(&self) -> &str {
+        &self.chain_pem
+    }
+
     /// The neighbour's callsign, from its certificate.
     pub fn peer_callsign(&self) -> &str {
         &self.peer

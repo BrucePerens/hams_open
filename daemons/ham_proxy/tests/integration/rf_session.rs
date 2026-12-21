@@ -207,3 +207,27 @@ fn stations_whose_certificates_carry_no_host_name_open_a_session() {
     assert_eq!(c.peer_callsign(), "W1GW");
     assert_eq!(h.join().unwrap().unwrap().peer_callsign(), "W1NODE");
 }
+
+#[test]
+fn the_session_exposes_the_certificate_chain_the_peer_presented() {
+    // Tests [@ANCHOR: ham_proxy_rf_peer_chain_pem]
+    // Tests [@ANCHOR: ham_proxy_rf_presented_chain_pem]
+    let d = scratch("chain");
+    let (ca, srv, cli) = pair(&d);
+    let (s, c) = run(&ca, &srv, &cli, |tcp, conn| {
+        rf_session::connect(conn, tcp.try_clone().unwrap(), "W1NODE").unwrap()
+    });
+    let (s, c) = (s.unwrap(), c);
+    // Each side sees the other's leaf first, and no certificate twice.
+    for (sess, leaf) in [(&s, &cli.0), (&c, &srv.0)] {
+        let pem = sess.peer_chain_pem();
+        let first = pem
+            .split_inclusive("-----END CERTIFICATE-----\n")
+            .next()
+            .unwrap();
+        assert_eq!(first.trim(), std::fs::read_to_string(leaf).unwrap().trim());
+        let n = pem.matches("-----BEGIN CERTIFICATE-----").count();
+        let unique: std::collections::HashSet<_> = pem.split("-----END CERTIFICATE-----").collect();
+        assert_eq!(unique.len(), n + 1, "no duplicate certificate");
+    }
+}
