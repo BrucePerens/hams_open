@@ -302,3 +302,8 @@ Both peers of an integrity-only link on the ham-only network present a certifica
 - [@ANCHOR: ham_proxy_rf_identify] and [@ANCHOR: ham_proxy_rf_close] An identification frame goes out every ten minutes and at close; each is recorded as `UTC CALLSIGN id` (47 CFR 97.119).
 - [@ANCHOR: ham_proxy_rf_utc] Internal: the UTC text of the records.
 - [@ANCHOR: ham_proxy_rf_slot] Internal: one of the eight session places, given back when the session or a failed handshake is dropped; it has no fields.
+- [@ANCHOR: ham_proxy_rf_carries_secret] Internal: whether a JSON value has an object key from the fixed secret list at any depth.
+- [@ANCHOR: ham_proxy_rf_take_slot] Internal: takes one of the eight session places or fails when all are taken.
+- [@ANCHOR: ham_proxy_rf_start] Internal: after the handshake, checks the suite, takes the callsign from the certificate, swaps hellos and writes the first record.
+- [@ANCHOR: ham_proxy_rf_write_frame] and [@ANCHOR: ham_proxy_rf_read_frame] Internal: one length-prefixed JSON frame out or in; the reader refuses oversize frames, non-JSON, non-objects and secret-bearing objects.
+- [@ANCHOR: ham_proxy_rf_identify_now] Internal: sends an identification frame and records it.

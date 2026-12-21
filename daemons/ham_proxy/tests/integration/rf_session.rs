@@ -70,6 +70,11 @@ fn two_stations_open_a_session_exchange_messages_identify_and_close() {
     // Tests [@ANCHOR: ham_proxy_rf_close]
     // Tests [@ANCHOR: ham_proxy_rf_utc]
     // Tests [@ANCHOR: ham_proxy_rf_slot]
+    // Tests [@ANCHOR: ham_proxy_rf_take_slot]
+    // Tests [@ANCHOR: ham_proxy_rf_start]
+    // Tests [@ANCHOR: ham_proxy_rf_write_frame]
+    // Tests [@ANCHOR: ham_proxy_rf_read_frame]
+    // Tests [@ANCHOR: ham_proxy_rf_identify_now]
     let d = scratch("ok");
     let (ca, srv, cli) = pair(&d);
     let (s, c) = run(&ca, &srv, &cli, |tcp, conn| {
@@ -174,6 +179,7 @@ fn a_frame_with_a_secret_or_too_large_or_not_json_ends_the_session() {
 
 #[test]
 fn a_message_with_a_secret_is_not_sent() {
+    // Tests [@ANCHOR: ham_proxy_rf_carries_secret]
     // Tests [@ANCHOR: ham_proxy_rf_send]
     let d = scratch("nosend");
     let (ca, srv, cli) = pair(&d);

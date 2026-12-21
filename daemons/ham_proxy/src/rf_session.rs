@@ -36,6 +36,7 @@ fn bad(why: &str) -> ProxyError {
     ProxyError::Tls(format!("rf session: {why}"))
 }
 
+// [@ANCHOR: ham_proxy_rf_carries_secret]
 fn carries_secret(v: &Value) -> bool {
     match v {
         Value::Object(m) => m.iter().any(|(k, x)| {
@@ -98,6 +99,7 @@ pub fn connect(
     start(tls, me, slot)
 }
 
+// [@ANCHOR: ham_proxy_rf_take_slot]
 fn take_slot() -> Result<RfSlot, ProxyError> {
     let slot = RfSlot;
     if OPEN_RF.fetch_add(1, Ordering::Relaxed) >= MAX_RF_SESSIONS {
@@ -107,6 +109,7 @@ fn take_slot() -> Result<RfSlot, ProxyError> {
     Ok(slot)
 }
 
+// [@ANCHOR: ham_proxy_rf_start]
 /// Common tail of both sides.
 fn start(tls: SslStream<TcpStream>, me: &str, slot: RfSlot) -> Result<RfSession, ProxyError> {
     require_integrity_only(&tls)?;
@@ -151,6 +154,7 @@ impl RfSession {
         &self.log
     }
 
+    // [@ANCHOR: ham_proxy_rf_write_frame]
     fn write_frame(&mut self, v: &Value) -> Result<(), ProxyError> {
         let body = serde_json::to_vec(v).map_err(|e| bad(&e.to_string()))?;
         if body.len() > MAX_FRAME {
@@ -166,6 +170,7 @@ impl RfSession {
         Ok(())
     }
 
+    // [@ANCHOR: ham_proxy_rf_read_frame]
     fn read_frame(&mut self) -> Result<Value, ProxyError> {
         let mut len = [0u8; 4];
         self.tls.read_exact(&mut len)?;
@@ -219,6 +224,7 @@ impl RfSession {
         Ok(true)
     }
 
+    // [@ANCHOR: ham_proxy_rf_identify_now]
     fn identify(&mut self) -> Result<(), ProxyError> {
         let id = self.me.clone();
         self.write_frame(&json!({"id": id}))?;
