@@ -47,6 +47,20 @@ android {
         versionName = "0.1.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
+    // Release signing: the upload key stays with its owner and is never in the repository. Set HAMS_ANDROID_KEYSTORE (path), HAMS_ANDROID_KEYSTORE_PASSWORD,
+    // HAMS_ANDROID_KEY_ALIAS and HAMS_ANDROID_KEY_PASSWORD to sign; without them the release build is unsigned (the F-Droid and sideload recipe, see RELEASE.md).
+    val keystore = providers.environmentVariable("HAMS_ANDROID_KEYSTORE").orNull
+    if (keystore != null) {
+        signingConfigs.create("release") {
+            storeFile = file(keystore)
+            storePassword = providers.environmentVariable("HAMS_ANDROID_KEYSTORE_PASSWORD").get()
+            keyAlias = providers.environmentVariable("HAMS_ANDROID_KEY_ALIAS").get()
+            keyPassword = providers.environmentVariable("HAMS_ANDROID_KEY_PASSWORD").get()
+        }
+        buildTypes.getByName("release").signingConfig = signingConfigs.getByName("release")
+    }
+    // Reproducible: no dependency metadata blob (F-Droid refuses it) and no build-time stamps in the APK.
+    dependenciesInfo { includeInApk = false; includeInBundle = false }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
