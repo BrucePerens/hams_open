@@ -449,6 +449,12 @@ class HelpdeskTicket(models.Model):
     ncmec_report_submitted_by_id = fields.Many2one(
         "res.users", string="Reported By", ondelete="set null"
     )
+    ncmec_incident_time = fields.Datetime(
+        string="Incident Time (UTC)",
+        help="When the flagged contact happened: the start of the linked recording, taken once when the ticket is "
+        "created. Empty when no recording could be read; the report then carries the ticket's creation time, "
+        "never the time an admin pressed Report.",
+    )
     ncmec_report_packet = fields.Text(
         string="NCMEC Report Packet",
         help="The full assembled report packet (reported user info, recording playback URL, "
@@ -626,7 +632,9 @@ class HelpdeskTicket(models.Model):
         hd_env = utils._get_service_env("hams_helpdesk.user_helpdesk_service")
         ncmec_tickets = tickets.filtered(lambda t: t.ticket_type == _CSAM_TICKET_TYPE)
         for ticket in ncmec_tickets:
-            ticket.with_env(hd_env)._ncmec_assemble_report_packet()
+            ticket.with_env(hd_env)._ncmec_assemble_report_packet(
+                incident_time=ticket._ncmec_recording_started_at()
+            )
             ticket._ncmec_apply_recording_legal_hold_best_effort()
 
         return tickets
@@ -1825,7 +1833,7 @@ class HelpdeskTicket(models.Model):
 
     # [@ANCHOR: hams_helpdesk:COMM_ncmec_assemble_report_packet]
     # Verified by [@ANCHOR: test_assemble_report_packet_builds_playback_url_and_contact_info]
-    def _ncmec_assemble_report_packet(self):
+    def _ncmec_assemble_report_packet(self, incident_time=False):
         """Builds the whole report packet as structured fields on the ticket itself, per
         section G: "An admin reviewing the ticket should see a fully assembled report, not a
         bare flag they have to go build a case file around themselves." Called once, right
@@ -1878,6 +1886,7 @@ class HelpdeskTicket(models.Model):
             "",
             _("-- QSO Recording --"),
             _("Recording UUID: %s") % (self.ncmec_recording_uuid or _("(none)")),
+            _("Incident time (UTC): %s") % (incident_time or self.create_date or _("unknown")),
             _("Playback URL: %s") % (playback_url or _("(none)")),
             "",
             _("-- hams.com Reporting Contact --"),
@@ -1888,6 +1897,7 @@ class HelpdeskTicket(models.Model):
         self.write(
             {
                 "ncmec_recording_playback_url": playback_url or False,
+                "ncmec_incident_time": incident_time or False,
                 "ncmec_reported_user_id": reported_user.id if reported_user else False,
                 "ncmec_contact_email": contact_email,
                 "ncmec_contact_phone": contact_phone,
@@ -1903,6 +1913,23 @@ class HelpdeskTicket(models.Model):
         to exercise the "model present" branches of _ncmec_apply_recording_legal_hold_best_
         effort without hams_com actually being installed in this hams_open-only test run."""
         return _QSO_RECORDING_MODEL in self.env  # burn-ignore-optional-cross-repo-dep: ham_communications_consent (hams_com) may not be installed -- hams_open/hams_helpdesk must remain installable and testable standalone. See _QSO_RECORDING_MODEL's own module-level comment.
+
+    # [@ANCHOR: hams_helpdesk:COMM_ncmec_recording_started_at]
+    def _ncmec_recording_started_at(self):
+        """Start time of the linked recording (the incident time), read in the ambient env like the legal-hold call.
+        False when there is no recording uuid, the recording model is not installed, no row matches or the caller
+        may not read it: the report then falls back to the ticket's creation time. The own method is the test seam
+        (the recording model lives in hams_com)."""
+        self.ensure_one()
+        if not self.ncmec_recording_uuid or _QSO_RECORDING_MODEL not in self.env:  # burn-ignore-optional-cross-repo-dep: see _QSO_RECORDING_MODEL
+            return False
+        try:
+            recording = self.env[_QSO_RECORDING_MODEL].search(
+                [("recording_uuid", "=", self.ncmec_recording_uuid)], limit=1
+            )
+            return recording.started_at or False
+        except AccessError:
+            return False
 
     # [@ANCHOR: hams_helpdesk:COMM_ncmec_attempt_legal_hold_call]
     def _ncmec_attempt_legal_hold_call(self, model_name):
@@ -2192,8 +2219,9 @@ class HelpdeskTicket(models.Model):
             "Online Enticement of a Child for Sexual Acts, or Child Sex Trafficking, or "
             "Child Pornography (possession, manufacture, and distribution)"
         )
+        # The time of the incident (UTC), not of this filing: the recording's start, else the ticket's creation.
         ET.SubElement(incident_summary, "incidentDateTime").text = fields.Datetime.to_string(
-            fields.Datetime.now()
+            self.ncmec_incident_time or self.create_date or fields.Datetime.now()
         )
         reporter = ET.SubElement(report, "reporter")
         reporting_person = ET.SubElement(reporter, "reportingPerson")
