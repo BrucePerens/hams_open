@@ -208,6 +208,68 @@ fn stations_whose_certificates_carry_no_host_name_open_a_session() {
     assert_eq!(h.join().unwrap().unwrap().peer_callsign(), "W1NODE");
 }
 
+/// An intermediate CA signed by `root`: (certificate, key).
+fn make_intermediate(d: &std::path::Path, root: &Pair) -> Pair {
+    let (c, k, r) = (d.join("int.pem"), d.join("int.key"), d.join("int.csr"));
+    let run = crate::common::run;
+    run(std::process::Command::new("openssl")
+        .args([
+            "req",
+            "-new",
+            "-newkey",
+            "rsa:2048",
+            "-nodes",
+            "-subj",
+            "/CN=test ham issuing ca",
+        ])
+        .arg("-keyout")
+        .arg(&k)
+        .arg("-out")
+        .arg(&r));
+    let ef = d.join("int.ext");
+    std::fs::write(
+        &ef,
+        "basicConstraints=critical,CA:TRUE\nkeyUsage=keyCertSign,cRLSign\n",
+    )
+    .unwrap();
+    run(std::process::Command::new("openssl")
+        .args(["x509", "-req", "-days", "2", "-CAcreateserial"])
+        .arg("-in")
+        .arg(&r)
+        .arg("-CA")
+        .arg(&root.0)
+        .arg("-CAkey")
+        .arg(&root.1)
+        .arg("-extfile")
+        .arg(&ef)
+        .arg("-out")
+        .arg(&c));
+    (c, k)
+}
+
+#[test]
+fn a_station_whose_certificate_file_holds_a_chain_presents_all_of_it() {
+    // Tests [@ANCHOR: ham_proxy_station_load]
+    // Tests [@ANCHOR: ham_proxy_station_present]
+    // The peer trusts only the root; the station leaf is issued by an intermediate that only the file's chain supplies.
+    let d = scratch("stchain");
+    let root = make_ca(&d.0);
+    let int = make_intermediate(&d.0, &root);
+    let srv = make_leaf(&d.0, &root, "srv", Some(STATION), Some("W1GW"));
+    let cli = make_leaf(&d.0, &int, "cli", Some(STATION), Some("W1NODE"));
+    let both = format!(
+        "{}{}",
+        std::fs::read_to_string(&cli.0).unwrap(),
+        std::fs::read_to_string(&int.0).unwrap()
+    );
+    std::fs::write(&cli.0, both).unwrap();
+    let (s, c) = run(&root, &srv, &cli, |tcp, conn| {
+        rf_session::connect(conn, tcp.try_clone().unwrap(), "W1NODE").unwrap()
+    });
+    assert_eq!(s.unwrap().peer_callsign(), "W1NODE");
+    assert_eq!(c.peer_callsign(), "W1GW");
+}
+
 #[test]
 fn the_session_exposes_the_certificate_chain_the_peer_presented() {
     // Tests [@ANCHOR: ham_proxy_rf_peer_chain_pem]

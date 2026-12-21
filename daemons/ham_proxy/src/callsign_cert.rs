@@ -215,6 +215,8 @@ fn enforce(b: &mut SslContextBuilder, mode: SslVerifyMode, chain: bool, client_l
 /// This station's own certificate and key, presented to the peer on the RF leg.
 pub struct Station {
     cert: X509,
+    /// The certificates after the first in the file (the issuing CAs), sent with it so a peer that trusts only the root can build the path.
+    chain: Vec<X509>,
     key: PKey<Private>,
 }
 
@@ -222,10 +224,14 @@ impl Station {
     // [@ANCHOR: ham_proxy_station_load]
     /// Load a PEM certificate (chain) and key; the certificate must itself pass [`require_callsign_cert`].
     pub fn load(cert: &Path, key: &Path) -> Result<Self, ProxyError> {
-        let cert = X509::from_pem(&std::fs::read(cert)?)?;
+        let mut all = X509::stack_from_pem(&std::fs::read(cert)?)?.into_iter();
+        let cert = all
+            .next()
+            .ok_or_else(|| ProxyError::Tls("no certificate in the station file".into()))?;
         require_callsign_cert(&cert)?;
         Ok(Station {
             cert,
+            chain: all.collect(),
             key: PKey::private_key_from_pem(&std::fs::read(key)?)?,
         })
     }
@@ -234,6 +240,9 @@ impl Station {
     /// Present this certificate as the client certificate.
     pub(crate) fn present(&self, b: &mut SslContextBuilder) -> Result<(), ProxyError> {
         b.set_certificate(&self.cert)?;
+        for c in &self.chain {
+            b.add_extra_chain_cert(c.clone())?;
+        }
         b.set_private_key(&self.key)?;
         b.check_private_key()?;
         Ok(())
