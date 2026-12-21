@@ -468,3 +468,132 @@ async fn a_key_submitted_before_an_unkey_is_refused_even_when_it_is_served_after
     assert!(!control.state().ptt);
     assert_eq!(tx.state(), KeyState::Idle);
 }
+
+/// A switch owner for the schedule test: tracks which nonces hold the path and whether any does now.
+#[derive(Clone, Default)]
+struct HeldLease {
+    held: Arc<Mutex<Vec<u64>>>,
+    acquired: Arc<Mutex<Vec<u64>>>,
+    released: Arc<Mutex<Vec<u64>>>,
+    delay_ms: Arc<AtomicU64>,
+}
+
+impl LeaseClient for HeldLease {
+    async fn acquire(&self, nonce: u64) -> Result<(), String> {
+        let d = self.delay_ms.load(Ordering::SeqCst);
+        if d > 0 {
+            sleep(Duration::from_millis(d)).await;
+        }
+        self.acquired.lock().expect("lock").push(nonce);
+        self.held.lock().expect("lock").push(nonce);
+        Ok(())
+    }
+    async fn release(&self, nonce: u64) {
+        self.held.lock().expect("lock").retain(|n| *n != nonce);
+        self.released.lock().expect("lock").push(nonce);
+    }
+}
+
+/// A small seeded generator (the test needs repeatable choices, not quality).
+struct Seed(u64);
+
+impl Seed {
+    fn next(&mut self, below: u64) -> u64 {
+        self.0 ^= self.0 << 13;
+        self.0 ^= self.0 >> 7;
+        self.0 ^= self.0 << 17;
+        self.0 % below
+    }
+}
+
+// Tests [@ANCHOR: radioctl_core_tx_actor_run]
+// Tests [@ANCHOR: radioctl_core_tx_actor_arm]
+#[tokio::test(start_paused = true)]
+async fn random_schedules_keep_i1_i3_and_leave_nothing_wedged() {
+    for seed in 1..=300u64 {
+        let mut rng = Seed(seed.wrapping_mul(0x9E37_79B9_7F4A_7C15) | 1);
+        let (rig, control) = rig();
+        let policy = Policy::default();
+        let lease = HeldLease::default();
+        let tx = spawn_with(
+            rig.clone(),
+            policy.clone(),
+            lease.clone(),
+            Timing {
+                heartbeat: Some(Duration::from_millis(700)),
+                lease_max: Some(Duration::from_secs(8)),
+                ..Timing::new(Duration::from_secs(1))
+            },
+        );
+        let mut tasks = Vec::new();
+        // Submission order: true = a key or Morse request, false = an off request.
+        let mut order: Vec<bool> = Vec::new();
+        for _ in 0..30 {
+            match rng.next(8) {
+                0 | 1 => {
+                    order.push(true);
+                    let tx = tx.clone();
+                    tasks.push(tokio::spawn(async move { tx.key().await }));
+                }
+                2 => {
+                    order.push(true);
+                    let tx = tx.clone();
+                    tasks.push(tokio::spawn(async move { tx.send_cw("cq").await }));
+                }
+                3 | 4 => {
+                    order.push(false);
+                    tx.unkey().await.ok();
+                }
+                5 => {
+                    // An off-only layer (the watchdog): straight to the rig.
+                    order.push(false);
+                    rig.set_ptt(false).await.ok();
+                }
+                6 => policy.refuse_key.store(rng.next(2) == 0, Ordering::SeqCst),
+                _ => lease.delay_ms.store(rng.next(1500), Ordering::SeqCst),
+            }
+            sleep(Duration::from_millis(rng.next(1200))).await;
+            // I3 for the lease: a carrier is never up without the antenna path held.
+            if control.state().ptt {
+                assert!(
+                    !lease.held.lock().expect("lock").is_empty(),
+                    "seed {seed}: PTT on with no lease held"
+                );
+            }
+        }
+        // Let everything in flight finish, then look at I1: after the last off request nothing submitted
+        // before it may be keyed.
+        policy.refuse_key.store(false, Ordering::SeqCst);
+        lease.delay_ms.store(0, Ordering::SeqCst);
+        sleep(Duration::from_secs(12)).await;
+        let key_after_last_off = order
+            .iter()
+            .rposition(|k| !*k)
+            .map_or(order.contains(&true), |i| order[i + 1..].contains(&true));
+        if !key_after_last_off {
+            assert!(
+                !control.state().ptt,
+                "seed {seed}: keyed after the last off request"
+            );
+        }
+        // No wedge: ending it all leaves every actor Idle, no carrier and no lease out.
+        tx.unkey().await.ok();
+        sleep(Duration::from_secs(5)).await;
+        assert_eq!(tx.state(), KeyState::Idle, "seed {seed}");
+        assert!(!control.state().ptt, "seed {seed}");
+        assert!(
+            lease.held.lock().expect("lock").is_empty(),
+            "seed {seed}: a lease is still out"
+        );
+        let released = lease.released.lock().expect("lock").clone();
+        for n in lease.acquired.lock().expect("lock").iter() {
+            assert!(
+                released.contains(n),
+                "seed {seed}: lease {n} was never given back"
+            );
+        }
+        for t in tasks {
+            let _ = t.await;
+        }
+    }
+}
