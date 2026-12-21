@@ -88,3 +88,27 @@ The actor's current state. A plain read of the watch channel; no rig traffic.
 ### `pub fn watch(&self) -> watch::Receiver<KeyState>` [@ANCHOR: radioctl:radioctl_core_tx_actor_watch]
 
 A receiver that changes whenever the state does, for a caller that wants to wait for Idle or Keyed.
+
+### `async fn arm<P: TxPolicy, L: LeaseClient>(rig: &RigHandle, policy: &P, lease: &L, nonce: u64, epoch: u64) -> Result<(), RigError>` [@ANCHOR: radioctl:radioctl_core_tx_actor_arm]
+
+The arming sequence, in this order: the policy's `check`, the lease's `acquire(nonce)`, then PTT-on with `set_ptt_on_if(epoch)`. A policy or lease refusal is `Rejected` with the reason; the rig's `Superseded` passes through. It stops at the first refusal, so a refused check asks for no lease. The actor drops it when an unkey arrives, which abandons the sequence between any two awaits.
+
+### `async fn run(mut self)` [@ANCHOR: radioctl:radioctl_core_tx_actor_run]
+
+The actor's task. Idle: waits for a message; an Unkey sends PTT-off and answers with the rig's result, a Key goes to `key`. When every handle is gone it unkeys if the state is Keyed (and gives the lease back) and ends.
+
+### `async fn key(&mut self, waiting: Vec<Reply>)` [@ANCHOR: radioctl:radioctl_core_tx_actor_key_request]
+
+One key request, and any that join it while Arming, from Arming through Keyed and Unkeying back to Idle. Takes a new nonce and reads the off counter before any wait. While `arm` runs it also reads the mailbox: another Key joins the waiting set, an Unkey (or every handle gone) abandons the attempt, sends PTT-off until confirmed, gives the lease back, and answers the waiting keys `Superseded`. A refused or failed attempt gives the lease back and answers the waiting keys with the error. A successful one answers them `Ok` and runs `keyed`.
+
+### `async fn keyed(&mut self)` [@ANCHOR: radioctl:radioctl_core_tx_actor_keyed]
+
+The Keyed state. A Key message is answered `Ok` at once; an Unkey message, every handle gone, or a policy `recheck` that refuses (asked every `recheck` interval) ends it: PTT-off until confirmed, lease given back, state Idle, and the Unkey callers answered with the rig's result. The recheck's reason is not reported: the unkey is the effect.
+
+### `async fn unkeying_result(&mut self) -> Result<(), RigError>` [@ANCHOR: radioctl:radioctl_core_tx_actor_unkeying_result]
+
+Sets Unkeying, sends PTT-off until the rig confirms it, gives the lease back for the current nonce, sets Idle, and returns the off result. The lease is returned only after the confirmation.
+
+### `async fn unkey_until_done(&self) -> Result<(), RigError>` [@ANCHOR: radioctl:radioctl_core_tx_actor_unkey_until_done]
+
+Sends PTT-off, and after any failure other than `LinkDown` waits one second and sends it again, until it succeeds. `LinkDown` (the rig actor has stopped) is returned: there is nothing left to unkey through. A rig that never answers is for the watchdog and the lease expiry; the actor keeps asking and keeps the lease meanwhile.

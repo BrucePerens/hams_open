@@ -110,6 +110,13 @@ fn actor(recheck: Duration) -> (TxHandle, RigHandle, VirtualRigControl, Policy, 
 }
 
 // Tests [@ANCHOR: radioctl_core_tx_actor_key]
+// Tests [@ANCHOR: radioctl_core_tx_actor_key_state]
+// Tests [@ANCHOR: radioctl_core_tx_actor_key_request]
+// Tests [@ANCHOR: radioctl_core_tx_actor_keyed]
+// Tests [@ANCHOR: radioctl_core_tx_actor_arm]
+// Tests [@ANCHOR: radioctl_core_tx_actor_run]
+// Tests [@ANCHOR: radioctl_core_tx_actor_unkeying_result]
+// Tests [@ANCHOR: radioctl_core_tx_actor_unkey_until_done]
 // Tests [@ANCHOR: radioctl_core_tx_actor_unkey]
 // Tests [@ANCHOR: radioctl_core_tx_actor_state]
 #[tokio::test(start_paused = true)]

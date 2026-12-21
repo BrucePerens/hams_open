@@ -175,6 +175,7 @@ struct Actor<P, L> {
     nonce: u64,
 }
 
+// [@ANCHOR: radioctl_core_tx_actor_arm]
 /// Checks, lease, then PTT-on unless an off was requested since `epoch`.
 async fn arm<P: TxPolicy, L: LeaseClient>(
     rig: &RigHandle,
@@ -193,6 +194,7 @@ impl<P: TxPolicy, L: LeaseClient> Actor<P, L> {
         self.state.send_replace(s);
     }
 
+    // [@ANCHOR: radioctl_core_tx_actor_run]
     async fn run(mut self) {
         while let Some(msg) = self.rx.recv().await {
             match msg {
@@ -209,6 +211,7 @@ impl<P: TxPolicy, L: LeaseClient> Actor<P, L> {
         }
     }
 
+    // [@ANCHOR: radioctl_core_tx_actor_key_request]
     /// One key request (and any that join it while Arming) through Arming, Keyed and Unkeying back to Idle.
     async fn key(&mut self, mut waiting: Vec<Reply>) {
         self.nonce += 1;
@@ -265,6 +268,7 @@ impl<P: TxPolicy, L: LeaseClient> Actor<P, L> {
         }
     }
 
+    // [@ANCHOR: radioctl_core_tx_actor_keyed]
     /// While keyed: answer messages, recheck the policy on a timer, end by unkeying.
     async fn keyed(&mut self) {
         let mut unkey_waiters: Vec<Reply> = Vec::new();
@@ -289,6 +293,7 @@ impl<P: TxPolicy, L: LeaseClient> Actor<P, L> {
         }
     }
 
+    // [@ANCHOR: radioctl_core_tx_actor_unkeying_result]
     async fn unkeying_result(&mut self) -> Result<(), RigError> {
         self.set(KeyState::Unkeying);
         let off = self.unkey_until_done().await;
@@ -297,6 +302,7 @@ impl<P: TxPolicy, L: LeaseClient> Actor<P, L> {
         off
     }
 
+    // [@ANCHOR: radioctl_core_tx_actor_unkey_until_done]
     /// PTT-off, repeated until the rig confirms it. A rig that never answers is the watchdog's and the lease expiry's
     /// concern; the actor keeps asking and keeps the lease meanwhile.
     async fn unkey_until_done(&self) -> Result<(), RigError> {
