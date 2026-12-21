@@ -263,14 +263,22 @@ fn the_hidraw_device_writes_the_cm108_family_report_and_refuses_lines_it_cannot_
     );
     assert!(hidraw_report(0b1_0000, 0b1_0000).is_err());
     // A regular file stands in for the node (the test never opens a real device).
-    let path = std::env::temp_dir().join(format!("hidraw-test-{}", std::process::id()));
+    // The guard removes the file when dropped, including while a failing test unwinds.
+    struct Scratch(std::path::PathBuf);
+    impl Drop for Scratch {
+        fn drop(&mut self) {
+            std::fs::remove_file(&self.0).ok();
+        }
+    }
+    // temp-dir-helper: removed by Scratch::drop
+    let scratch = Scratch(std::env::temp_dir().join(format!("hidraw-test-{}", std::process::id())));
+    let path = scratch.0.clone();
     std::fs::write(&path, b"").expect("create");
     let dev = HidrawGpio::open(&path).expect("open");
     dev.write_gpio(0b0010, 0b0010).expect("on");
     dev.write_gpio(0b0010, 0).expect("off");
     assert!(dev.write_gpio(0b0100_0000, 0).is_err());
     let bytes = std::fs::read(&path).expect("read");
-    std::fs::remove_file(&path).ok();
     assert_eq!(bytes, [0, 0, 2, 2, 0, 0, 0, 0, 2, 0]);
     assert!(HidrawGpio::open(std::path::Path::new("/nonexistent/hidraw9")).is_err());
 }
