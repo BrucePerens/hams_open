@@ -6,7 +6,7 @@ import pathlib
 import unittest
 
 HERE = pathlib.Path(__file__).resolve().parent
-_spec = importlib.util.spec_from_file_location("aredn_firewall", pathlib.Path(__file__).resolve().parent.parent / "aredn_firewall.py")
+_spec = importlib.util.spec_from_file_location("aredn_firewall", pathlib.Path(__file__).resolve().parent.parent / "tools" / "aredn_firewall.py")
 af = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(af)
 
