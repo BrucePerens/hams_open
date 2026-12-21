@@ -190,3 +190,20 @@ fn a_message_with_a_secret_is_not_sent() {
     assert!(c.send(&json!({"x": [{"private_key": "..."}]})).is_err());
     assert!(c.send(&json!([1])).is_err());
 }
+
+#[test]
+fn stations_whose_certificates_carry_no_host_name_open_a_session() {
+    // Tests [@ANCHOR: ham_proxy_rf_connect]
+    let d = scratch("nosan");
+    let srv = crate::common::station_cert_without_san(&d.0, "srv", "W1GW");
+    let cli = crate::common::station_cert_without_san(&d.0, "cli", "W1NODE");
+    let acc = ham_acceptor_mutual(&srv.0, &srv.1, &cli.0).unwrap();
+    let l = TcpListener::bind("127.0.0.1:0").unwrap();
+    let port = l.local_addr().unwrap().port();
+    let h = thread::spawn(move || rf_session::accept(&acc, l.accept().unwrap().0, "W1GW"));
+    let conn = station_connector(&srv.0, &Station::load(&cli.0, &cli.1).unwrap()).unwrap();
+    let tcp = TcpStream::connect(("127.0.0.1", port)).unwrap();
+    let c = rf_session::connect(&conn, tcp, "W1NODE").unwrap();
+    assert_eq!(c.peer_callsign(), "W1GW");
+    assert_eq!(h.join().unwrap().unwrap().peer_callsign(), "W1NODE");
+}
