@@ -8,7 +8,7 @@ import socket
 import threading
 import unittest
 
-_spec = importlib.util.spec_from_file_location("node_limits", pathlib.Path(__file__).resolve().parent.parent / "lab" / "node_limits.py")
+_spec = importlib.util.spec_from_file_location("node_limits", pathlib.Path(__file__).resolve().parent.parent / "tools" / "node_limits.py")
 nl = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(nl)
 
@@ -102,6 +102,10 @@ class NodeLimits(unittest.TestCase):
     def test_timed_out_size_caps_the_limit(self):
         lines = [self.rec("d", 1000, 1.0, 100), self.rec("d", 2000, None, 100)]
         self.assertEqual(nl.limits(nl.parse_records(lines))["d"], 1000)
+
+    def test_non_finite_number_is_refused(self):
+        with self.assertRaises(ValueError):
+            nl.parse_records(['{"model": "a", "names": 5, "reload_s": NaN, "rss_kb": 1, "ram_kb": 1}'])
 
     def test_bad_record_names_its_line(self):
         with self.assertRaisesRegex(ValueError, "line 2"):

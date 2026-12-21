@@ -1,4 +1,4 @@
-# hams-node-hosts lab tools
+# hams-node-hosts tools
 
 `node_limits.py` turns lab measurements into the per-node-model name limit (to-do `hams-net-host-tables-node-hardware-limits`).
 

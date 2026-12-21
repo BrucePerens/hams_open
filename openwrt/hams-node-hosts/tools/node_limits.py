@@ -19,6 +19,7 @@ measured sizes the numbers are interpolated linearly, and the limit never goes p
 import argparse
 import ipaddress
 import json
+import math
 import os
 import random
 import signal
@@ -127,6 +128,8 @@ def parse_records(lines):
             continue
         try:
             r = json.loads(line)
+            if not all(r[k] is None or math.isfinite(float(r[k])) for k in ("reload_s", "rss_kb", "ram_kb", "names")):
+                raise ValueError("non-finite number")
             out.append({"model": str(r["model"]), "names": int(r["names"]),
                         "reload_s": None if r["reload_s"] is None else float(r["reload_s"]),
                         "rss_kb": None if r["rss_kb"] is None else int(r["rss_kb"]),
