@@ -7,7 +7,7 @@ signal and times how long until dnsmasq answers for the last name, and records d
 line per size goes to stdout. `limit` reads those lines (from any number of nodes, also replayed later) and prints
 the per-model name limit under a budget. No record for a model means the default of D10 (8,000 names).
 
-  node_limits.py measure --hosts /tmp/hams-hosts.d/hosts --pid 1234 --server 127.0.0.1:53 --model hap-ac-lite
+  node_limits.py measure --hosts /tmp/hams-hosts.d/hosts --pid 1234 --server <node>:53 --model hap-ac-lite
   node_limits.py limit records.jsonl [--reload-s 5] [--rss-frac 0.1]
 
 Budget (a design choice, change in place): one reload may take at most `reload_s` seconds (the node renders and
@@ -33,7 +33,7 @@ DEFAULT_SIZES = (1000, 2000, 4000, 8000, 16000, 32000)
 
 def canonical_table(n, seed=1):
     """Synthetic hosts file text of n names, as in note section 8: 80% one IPv4 address, 20% two, half also one IPv6."""
-    rng = random.Random(seed)
+    rng = random.Random(seed)  # audit-ignore-weak-random: reproducible synthetic test tables, not security
     lines = []
     for i in range(n):
         name = f"gw{i}.k{i % 997}x.ham"
@@ -79,18 +79,20 @@ def answers(server, name, timeout=0.2):
 def rss_kb(pid):
     """Resident set of a process in kB from /proc, or None."""
     try:
-        for line in open(f"/proc/{pid}/status"):
-            if line.startswith("VmRSS:"):
-                return int(line.split()[1])
+        with open(f"/proc/{pid}/status") as f:
+            for line in f:
+                if line.startswith("VmRSS:"):
+                    return int(line.split()[1])
     except OSError:
-        pass
+        return None
     return None
 
 
 def mem_total_kb():
-    for line in open("/proc/meminfo"):
-        if line.startswith("MemTotal:"):
-            return int(line.split()[1])
+    with open("/proc/meminfo") as f:
+        for line in f:
+            if line.startswith("MemTotal:"):
+                return int(line.split()[1])
     return None
 
 
@@ -190,7 +192,7 @@ def main(argv=None):
     m = sub.add_parser("measure")
     m.add_argument("--hosts", required=True)
     m.add_argument("--pid", type=int, required=True)
-    m.add_argument("--server", default="127.0.0.1:53")
+    m.add_argument("--server", required=True, help="host:port of the node's dnsmasq")
     m.add_argument("--model", required=True)
     m.add_argument("--sizes", type=int, nargs="+", default=list(DEFAULT_SIZES))
     m.set_defaults(fn=cmd_measure)

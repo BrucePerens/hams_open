@@ -4,7 +4,7 @@
 
 Hardware step, on an AREDN node with `hams-node-hosts` running (needs dnsmasq's pid and a writable copy of the hosts file dnsmasq reads):
 
-    python3 node_limits.py measure --hosts /var/run/hams/hosts.d/hosts --pid $(pidof dnsmasq) --model <model> > <model>.jsonl
+    python3 node_limits.py measure --hosts /var/run/hams/hosts.d/hosts --pid $(pidof dnsmasq) --server <node-ip>:53 --model <model> > <model>.jsonl
     python3 node_limits.py limit *.jsonl
 
 Stop `hams-node-hosts` first so it does not rewrite the file during the run. `limit` prints `{default: 8000, models: {...}}`;

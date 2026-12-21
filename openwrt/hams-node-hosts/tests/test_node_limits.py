@@ -1,15 +1,16 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """node_limits: table synthesis, DNS probe against a fake dnsmasq, record parsing and the limit calculation."""
 
+import importlib.util
 import json
 import pathlib
 import socket
-import sys
 import threading
 import unittest
 
-sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "lab"))
-import node_limits as nl  # noqa: E402
+_spec = importlib.util.spec_from_file_location("node_limits", pathlib.Path(__file__).resolve().parent.parent / "lab" / "node_limits.py")
+nl = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(nl)
 
 
 class FakeDnsmasq:
