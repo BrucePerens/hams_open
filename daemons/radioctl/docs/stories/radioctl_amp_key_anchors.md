@@ -49,3 +49,19 @@ A virtual interface for tests: it keeps the levels and every `(mask, levels)` wr
 ### `fn write_gpio(&self, mask: u8, levels: u8) -> Result<(), StationError>` [@ANCHOR: radioctl:radioctl_station_cm6646_virtual_write_gpio]
 
 The virtual device's write: sets the lines in `mask` to the matching bits of `levels`, leaves the others alone, and appends `(mask, levels)` to the log that `writes()` returns. It never fails. A real device would fail when the USB link is gone, and the bank then returns that error without changing its record of the line.
+
+### `pub fn hidraw_report(mask: u8, levels: u8) -> Result<[u8; 5], StationError>` [@ANCHOR: radioctl:radioctl_station_cm6646_hidraw_report]
+
+The HID output report for the lines in `mask` at `levels`: report number 0, a zero byte, the output levels (only lines in the mask), the data-direction bits (1 = output), and the S/PDIF byte. It is the layout of the C-Media CM108 family; the CM6646 datasheet is not in the manuals. Only lines 0 to 3 are reachable, so a mask with a higher bit is a `Config` error until the CM6646's own layout is confirmed.
+
+### `pub struct HidrawGpio` [@ANCHOR: radioctl:radioctl_station_cm6646_hidraw]
+
+The interface's GPIO over a Linux hidraw node. Each write is one output report written to the node; the interface keeps the levels of lines a report does not name.
+
+### `pub fn open(path: &Path) -> Result<HidrawGpio, StationError>` [@ANCHOR: radioctl:radioctl_station_cm6646_hidraw_open]
+
+Opens the node (`/dev/hidrawN`) write-only and writes nothing. A node that cannot be opened is a `Driver` error naming the path.
+
+### `fn write_gpio(&self, mask: u8, levels: u8) -> Result<(), StationError>` [@ANCHOR: radioctl:radioctl_station_cm6646_hidraw_write_gpio]
+
+Builds the report with `hidraw_report` and writes it whole. A line out of reach or a failed write is an error, and the bank then leaves its record of the line unchanged.

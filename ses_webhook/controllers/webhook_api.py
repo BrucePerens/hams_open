@@ -437,6 +437,7 @@ class SesWebhookController(http.Controller):
                 'raw_payload': raw_data,
                 'domain_id': domain.id,
                 'status': 'rejected_topic',
+                'topic_arn': payload.get('TopicArn'),
                 'error_message': (
                     'TopicArn is not the domain\'s expected SNS topic.' if domain.topic_arn
                     else 'The domain has no expected SNS topic set; set it in the domain form.'
@@ -458,6 +459,7 @@ class SesWebhookController(http.Controller):
             'payload_type': payload_type,
             'raw_payload': raw_data,
             'domain_id': domain.id,
+            'topic_arn': payload.get('TopicArn'),
         }
 
         # A failed bounce/complaint suppression must not be acknowledged: SNS would drop the event and the address would be mailed again.

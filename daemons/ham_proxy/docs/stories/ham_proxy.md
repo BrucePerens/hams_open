@@ -292,3 +292,18 @@ Both peers of an integrity-only link on the ham-only network present a certifica
 - [@ANCHOR: ham_proxy_station_enrol_main] `deploy/ham_station_enrol.py --login L --out-dir D` signs in to hams.com as the station owner, posts a certificate request and writes `station.key` (0600), `station.pem` and `ca.pem`; it refuses to overwrite existing files and removes the new key when no certificate is issued (the owner has no verified callsign, or the server refuses).
 - [@ANCHOR: ham_proxy_station_enrol_key_and_csr] Internal: makes the P-256 key with `openssl` (file created 0600 first) and returns its certificate request; the CA ignores the request's subject.
 - [@ANCHOR: ham_proxy_station_enrol_rpc] Internal: one JSON-RPC call with the session cookie; a server error stops the script with the server's message.
+
+## RF link session between stations
+
+`src/rf_session.rs`, tests in `tests/integration/rf_session.rs`; design in hams_com `docs/design/RF_LINK_CALLSIGN_SESSION.md`. Two Hamlink stations on a radio link run the callsign-certificate handshake of `callsign_cert.rs`, then send length-prefixed JSON frames (at most 64 KiB, idle 60 s, at most 8 sessions at once).
+- [@ANCHOR: ham_proxy_rf_session] An open session knows its neighbour's callsign from the certificate; the first frames are hellos that must repeat that callsign, and a mismatch ends the session before anything is acted on.
+- [@ANCHOR: ham_proxy_rf_accept] and [@ANCHOR: ham_proxy_rf_connect] The two sides of the handshake; a listener or callsign-less certificate, an encrypting suite or a ninth session fails before any frame.
+- [@ANCHOR: ham_proxy_rf_send] and [@ANCHOR: ham_proxy_rf_recv] Messages are JSON objects; a frame that is not an object, is oversize or carries a secret-named key (`password`, `passphrase`, `secret`, `secret_key`, `private_key`) is refused on send and ends the session on receipt. Identification frames are recorded and not returned.
+- [@ANCHOR: ham_proxy_rf_identify] and [@ANCHOR: ham_proxy_rf_close] An identification frame goes out every ten minutes and at close; each is recorded as `UTC CALLSIGN id` (47 CFR 97.119).
+- [@ANCHOR: ham_proxy_rf_utc] Internal: the UTC text of the records.
+- [@ANCHOR: ham_proxy_rf_slot] Internal: one of the eight session places, given back when the session or a failed handshake is dropped; it has no fields.
+- [@ANCHOR: ham_proxy_rf_carries_secret] Internal: whether a JSON value has an object key from the fixed secret list at any depth.
+- [@ANCHOR: ham_proxy_rf_take_slot] Internal: takes one of the eight session places or fails when all are taken.
+- [@ANCHOR: ham_proxy_rf_start] Internal: after the handshake, checks the suite, takes the callsign from the certificate, swaps hellos and writes the first record.
+- [@ANCHOR: ham_proxy_rf_write_frame] and [@ANCHOR: ham_proxy_rf_read_frame] Internal: one length-prefixed JSON frame out or in; the reader refuses oversize frames, non-JSON, non-objects and secret-bearing objects.
+- [@ANCHOR: ham_proxy_rf_identify_now] Internal: sends an identification frame and records it.

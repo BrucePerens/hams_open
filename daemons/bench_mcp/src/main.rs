@@ -16,6 +16,7 @@ mod elad;
 mod example;
 #[cfg(test)]
 mod fake_scope;
+mod fx2;
 mod gla;
 mod glasgow;
 mod link;
@@ -220,6 +221,12 @@ const MODULES: &[Module] = &[
         call: example::call,
         tool_defs: example::tool_defs,
         sample: r#""example":{"driver":"example","tier":"full","host":"192.0.2.1"}"#,
+    },
+    Module {
+        prefix: "bench_fx2_",
+        call: fx2::call,
+        tool_defs: fx2::tool_defs,
+        sample: r#""fx2":{"driver":"fx2","tier":"full"}"#,
     },
     Module {
         prefix: "bench_gla_",

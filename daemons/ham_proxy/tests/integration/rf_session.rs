@@ -1,0 +1,192 @@
+#![allow(clippy::unwrap_used, clippy::expect_used)]
+//! The RF link session (hams_com docs/design/RF_LINK_CALLSIGN_SESSION.md): callsign certificates on both sides, hello, frames,
+//! identification.
+use ham_proxy::callsign_cert::{ham_acceptor_mutual, station_connector, Station};
+use ham_proxy::rf_session::{self, RfSession, ID_INTERVAL_SECS, MAX_FRAME};
+use serde_json::{json, Value};
+use std::io::Write;
+use std::net::{TcpListener, TcpStream};
+use std::path::PathBuf;
+use std::thread;
+use std::time::{Duration, Instant};
+
+use crate::common::{make_ca, make_leaf, LISTENER, STATION};
+
+struct Scratch(PathBuf);
+impl Drop for Scratch {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.0);
+    }
+}
+
+// temp-dir-helper: the returned Scratch removes the directory when dropped
+fn scratch(n: &str) -> Scratch {
+    let d = std::env::temp_dir().join(format!("ham_proxy_rf_{n}_{}", std::process::id()));
+    std::fs::create_dir_all(&d).unwrap();
+    Scratch(d)
+}
+
+type Pair = (PathBuf, PathBuf);
+
+/// Server side `srv` (calls itself W1GW) in a thread; the client presents `cli` through `with`. Returns both results.
+fn run<T>(
+    ca: &Pair,
+    srv: &Pair,
+    cli: &Pair,
+    with: impl FnOnce(&mut std::net::TcpStream, &openssl::ssl::SslConnector) -> T,
+) -> (Result<RfSession, ham_proxy::ProxyError>, T) {
+    let acc = ham_acceptor_mutual(&srv.0, &srv.1, &ca.0).unwrap();
+    let l = TcpListener::bind("127.0.0.1:0").unwrap();
+    let port = l.local_addr().unwrap().port();
+    let h = thread::spawn(move || rf_session::accept(&acc, l.accept().unwrap().0, "W1GW"));
+    let conn = station_connector(&ca.0, &Station::load(&cli.0, &cli.1).unwrap()).unwrap();
+    let mut tcp = TcpStream::connect(("127.0.0.1", port)).unwrap();
+    let t = with(&mut tcp, &conn);
+    (h.join().unwrap(), t)
+}
+
+fn pair(d: &Scratch) -> (Pair, Pair, Pair) {
+    let ca = make_ca(&d.0);
+    let srv = make_leaf(&d.0, &ca, "srv", Some(STATION), Some("W1GW"));
+    let cli = make_leaf(&d.0, &ca, "cli", Some(STATION), Some("W1NODE"));
+    (ca, srv, cli)
+}
+
+fn frame(v: &Value) -> Vec<u8> {
+    let b = serde_json::to_vec(v).unwrap();
+    let mut o = (b.len() as u32).to_be_bytes().to_vec();
+    o.extend(b);
+    o
+}
+
+#[test]
+fn two_stations_open_a_session_exchange_messages_identify_and_close() {
+    // Tests [@ANCHOR: ham_proxy_rf_session]
+    // Tests [@ANCHOR: ham_proxy_rf_accept]
+    // Tests [@ANCHOR: ham_proxy_rf_connect]
+    // Tests [@ANCHOR: ham_proxy_rf_send]
+    // Tests [@ANCHOR: ham_proxy_rf_recv]
+    // Tests [@ANCHOR: ham_proxy_rf_identify]
+    // Tests [@ANCHOR: ham_proxy_rf_close]
+    // Tests [@ANCHOR: ham_proxy_rf_utc]
+    // Tests [@ANCHOR: ham_proxy_rf_slot]
+    // Tests [@ANCHOR: ham_proxy_rf_take_slot]
+    // Tests [@ANCHOR: ham_proxy_rf_start]
+    // Tests [@ANCHOR: ham_proxy_rf_write_frame]
+    // Tests [@ANCHOR: ham_proxy_rf_read_frame]
+    // Tests [@ANCHOR: ham_proxy_rf_identify_now]
+    let d = scratch("ok");
+    let (ca, srv, cli) = pair(&d);
+    let (s, c) = run(&ca, &srv, &cli, |tcp, conn| {
+        rf_session::connect(conn, tcp.try_clone().unwrap(), "w1node").unwrap()
+    });
+    let (mut s, mut c) = (s.unwrap(), c);
+    assert_eq!(s.peer_callsign(), "W1NODE");
+    assert_eq!(c.peer_callsign(), "W1GW");
+    assert!(s.records()[0].ends_with("W1GW -> W1NODE session open"));
+    c.send(&json!({"event": "x"})).unwrap();
+    assert_eq!(s.recv().unwrap(), json!({"event": "x"}));
+    // identification is due only after ten minutes
+    let now = Instant::now();
+    assert!(!c.identify_if_due(now).unwrap());
+    assert!(c
+        .identify_if_due(now + Duration::from_secs(ID_INTERVAL_SECS + 1))
+        .unwrap());
+    c.send(&json!({"event": "y"})).unwrap();
+    assert_eq!(s.recv().unwrap(), json!({"event": "y"}));
+    assert!(s.records().iter().any(|r| r.ends_with("W1NODE id")));
+    c.close().unwrap();
+    assert!(s.recv().is_err()); // the closing id is recorded, then the link ends
+    assert_eq!(
+        s.records()
+            .iter()
+            .filter(|r| r.ends_with("W1NODE id"))
+            .count(),
+        2
+    );
+}
+
+#[test]
+fn a_listener_certificate_is_refused_before_any_frame() {
+    // Tests [@ANCHOR: ham_proxy_rf_accept]
+    let d = scratch("swl");
+    let ca = make_ca(&d.0);
+    let srv = make_leaf(&d.0, &ca, "srv", Some(STATION), Some("W1GW"));
+    let swl = make_leaf(&d.0, &ca, "swl", Some(LISTENER), None);
+    assert!(Station::load(&swl.0, &swl.1).is_err());
+    let nocall = make_leaf(&d.0, &ca, "nocall", Some(STATION), None);
+    assert!(Station::load(&nocall.0, &nocall.1).is_err());
+    // A client that skips Station (plain integrity-only connector with a listener certificate) fails the server's check.
+    let acc = ham_acceptor_mutual(&srv.0, &srv.1, &ca.0).unwrap();
+    let l = TcpListener::bind("127.0.0.1:0").unwrap();
+    let port = l.local_addr().unwrap().port();
+    let h = thread::spawn(move || rf_session::accept(&acc, l.accept().unwrap().0, "W1GW").is_err());
+    let b = ham_proxy::ham_connector(&ca.0).unwrap();
+    let tcp = TcpStream::connect(("127.0.0.1", port)).unwrap();
+    let _ = b.connect("localhost", tcp); // no client certificate: the acceptor requires one
+    assert!(h.join().unwrap());
+}
+
+#[test]
+fn a_hello_naming_another_callsign_closes_the_session() {
+    // Tests [@ANCHOR: ham_proxy_rf_accept]
+    let d = scratch("hello");
+    let (ca, srv, cli) = pair(&d);
+    let (s, ()) = run(&ca, &srv, &cli, |tcp, conn| {
+        let mut t = conn.connect("localhost", tcp.try_clone().unwrap()).unwrap();
+        t.write_all(&frame(
+            &json!({"hello": "hamlink-rf/1", "callsign": "K1XYZ"}),
+        ))
+        .unwrap();
+        t.flush().unwrap();
+    });
+    assert!(s.is_err());
+}
+
+#[test]
+fn a_frame_with_a_secret_or_too_large_or_not_json_ends_the_session() {
+    // Tests [@ANCHOR: ham_proxy_rf_recv]
+    // Tests [@ANCHOR: ham_proxy_rf_send]
+    let d = scratch("frames");
+    let (ca, srv, cli) = pair(&d);
+    for bad in 0..3 {
+        let (s, ()) = run(&ca, &srv, &cli, |tcp, conn| {
+            let mut t = conn.connect("localhost", tcp.try_clone().unwrap()).unwrap();
+            t.write_all(&frame(
+                &json!({"hello": "hamlink-rf/1", "callsign": "W1NODE"}),
+            ))
+            .unwrap();
+            let mut hello = [0u8; 4];
+            std::io::Read::read_exact(&mut t, &mut hello).unwrap();
+            let mut body = vec![0u8; u32::from_be_bytes(hello) as usize];
+            std::io::Read::read_exact(&mut t, &mut body).unwrap();
+            match bad {
+                0 => t
+                    .write_all(&frame(&json!({"a": {"Password": "x"}})))
+                    .unwrap(),
+                1 => t
+                    .write_all(&((MAX_FRAME as u32) + 1).to_be_bytes())
+                    .unwrap(),
+                _ => t.write_all(&[0, 0, 0, 3, b'n', b'o', b'!']).unwrap(),
+            }
+            t.flush().unwrap();
+        });
+        // the session is open; reading the bad frame fails. The thread above already finished, so recv sees it at once.
+        let mut s = s.unwrap();
+        assert!(s.recv().is_err(), "case {bad}");
+    }
+}
+
+#[test]
+fn a_message_with_a_secret_is_not_sent() {
+    // Tests [@ANCHOR: ham_proxy_rf_carries_secret]
+    // Tests [@ANCHOR: ham_proxy_rf_send]
+    let d = scratch("nosend");
+    let (ca, srv, cli) = pair(&d);
+    let (_s, c) = run(&ca, &srv, &cli, |tcp, conn| {
+        rf_session::connect(conn, tcp.try_clone().unwrap(), "W1NODE").unwrap()
+    });
+    let mut c = c;
+    assert!(c.send(&json!({"x": [{"private_key": "..."}]})).is_err());
+    assert!(c.send(&json!([1])).is_err());
+}

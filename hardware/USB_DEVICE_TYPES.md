@@ -5,7 +5,7 @@ Every device in the hams family answers the vendor request `GET_INFO` (0x01) on 
 | Type | Name | Firmware source | Host driver | Protocol | Licence |
 |---|---|---|---|---|---|
 | 0x0001 | Station I/O (relay: PTT, push-to-talk, keyline, power switching) | `hardware/fx2_station_io/` | `daemons/radioctl/crates/radioctl-station/src/fx2.rs` | 0.2, `fx2_station_io/README.md` | AGPL-3.0-or-later (software); hardware licence not decided |
-| 0x0002 | Bench instrument (GPIO, general-purpose input/output pins; logic capture; I2C, SPI and UARTs, three common serial chip-to-chip buses; pulses) | planned, `hardware/fx2_bench/` (not written) | planned, `bench_mcp` `bench_fx2_*` tools (not written) | not defined yet | AGPL-3.0-or-later (software) |
+| 0x0002 | Bench instrument (GPIO, general-purpose input/output pins; logic capture; I2C, SPI and UARTs, three common serial chip-to-chip buses; pulses) | `hardware/fx2_bench/` (protocol defined in `PROTOCOL.md`, firmware not written) | `bench_mcp` `bench_fx2_*` tools (`daemons/bench_mcp/src/fx2/`, simulated board only) | `hardware/fx2_bench/PROTOCOL.md` | AGPL-3.0-or-later (software) |
 
 Numbers are provisional placeholders until the pid.codes entry exists. 0x0000 is never a device. A new type takes the next free number.
 

@@ -16,6 +16,7 @@
         "ham_callbook",
         "daemon_key_manager",
         "distributed_redis_cache",
+        "ses_webhook",
     ],
     "data": [
         "security/helpdesk_security.xml",
