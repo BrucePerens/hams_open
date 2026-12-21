@@ -29,6 +29,7 @@ calibration does not pass through the agent's context step by step. There is als
 | `procedure` | The procedure runner (Python) | long multi-step Python programs (CPython 3 with numpy and scipy) that call bench tools through the normal dispatcher, with failure reports, safe-state routines and saved examples | [Procedure runner](#procedure-runner-procedure-driver) |
 | `elad` | ELAD FDM-S2, FDM-DUO and FDM-S1 USB receivers through the `elad_usb` crate; identity, calibration and streaming I/Q verified on an FDM-S2 (after ELAD's loader programmed the FPGA) | list, identify, spectrum CSV, level at a frequency, cf32 I/Q capture; receive only | [ELAD receivers](#elad-receivers-elad-driver) |
 | `example` | A template instrument with a simulated transport | the skeleton a new driver starts from, checked by the contributor tests | [Template instrument](#template-instrument-example-driver) |
+| `fx2` | FX2LP (CY7C68013A) bench board, device type 0x0002 | pin read and bounded write, I2C, SPI, logic capture, pulses, frequency counter, self test over vendor USB control requests; simulated board only, no firmware yet | [FX2 bench](#fx2-bench-board-fx2-driver), `manual/instruments/fx2` |
 
 Across all drivers: safety tiers (`read_only`, `read_config`, `full`) with `dry_run`, confirm arguments and a safe-state
 companion on every tool that actuates; bounded timeouts and retries on every I/O call; the hierarchical **manual** served by the
@@ -66,6 +67,7 @@ Every function and data structure of the crate has a full ADR 0113 entry (purpos
                 "status_group": "239.88.8.1", "data_group": "239.88.8.2"},
       "glasgow": {"driver": "glasgow", "tier": "full", "serial": "<serial from bench_glasgow_list>", "max_volts": 3.6, "max_on_s": 300, "max_trip_a": 0.1, "max_capture_s": 30, "max_capture_mb": 64},
       "ch347": {"driver": "ch347", "tier": "read_config"},
+      "fx2": {"driver": "fx2", "tier": "read_config", "usb_id": "1209:0001", "max_on_ms": 1000},
       "jtag":  {"driver": "usb_blaster", "tier": "read_config"},
       "rig":   {"driver": "radioctl", "tier": "read_only", "rig": "elecraft-kx3"},
       "rotor": {"driver": "rotator", "tier": "read_config", "radioctld_port": 4533, "min_az": 0, "max_az": 360}}}
@@ -399,6 +401,12 @@ Registration, tiers, the volume cap, quiet hours and the reserved VNWA codecs ar
 ## CH347 USB adapter (`ch347` driver)
 
 `src/ch347/` finds a WCH CH347 (VID 1a86, PIDs 55da to 55de) in sysfs and reads its mode from the product id: on the Waveshare board M0 (switches 1 and 2 both OFF, 55da) gives two UARTs, M1 (switch 1 OFF, 2 ON, 55db) UART1 plus I2C and SPI, M2 (1 ON, 2 OFF, 55dc) the HID variant, M3 (both ON, 55dd) UART1 plus JTAG. `bench_ch347_status` (read_only; optional `need`) reports the mode, the serial ports and, for a function the mode lacks, an `operator_instruction` to relay (set the switches, unplug and replug, call status again). `bench_ch347_uart_transact` (read_config) uses the kernel's CDC-ACM ports. Entry: `{"driver": "ch347", "tier": "read_config"}`. The udev rule is `ch347/70-ch347-bench.rules`. Manual: `instruments/ch347` (mode table and header pins). SPI and I2C (mode M1, libusb, `bench_ch347_spi_transfer`, `bench_ch347_i2c_*`) are tested against a simulated chip and, with nothing wired, on the unit in M1 (not-acknowledged I2C and floating-MISO SPI only); JTAG is not driven (the Debian openocd 0.12.0 has no CH347 adapter).
+
+## FX2 bench board (`fx2` driver)
+
+`src/fx2/` drives an FX2LP board running the bench image (device type 0x0002; the relay's station image 0x0001 is refused). Twelve tools `bench_fx2_*`: info, gpio_read, frequency (read_only); safe_state, i2c_scan, i2c_read, capture, self_test (read_config); gpio_write, pulse, spi_transfer, i2c_write (full, each with `dry_run` and `bench_fx2_safe_state` as its companion). Every driving tool declares a maximum on-time per output, keeps the heartbeat alive, and ends by releasing all outputs and reading back that none is enabled. The wire protocol is `hardware/fx2_bench/PROTOCOL.md`; the transport is libusb (`src/fx2/usb.rs`), the tests run against a simulated board (`src/fx2/testkit.rs`). The firmware image is not written yet, so nothing has run on a real board; `tests/hil_fx2.rs` is the owner's read-only check once it exists. Entry: `{"driver": "fx2", "tier": "read_config", "usb_id": "1209:0001", "max_on_ms": 1000, "reserved_pins": [7]}`.
+
+Function stories: `docs/stories/fx2.md`.
 
 ## Template instrument (`example` driver)
 

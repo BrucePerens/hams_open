@@ -10,6 +10,7 @@ One section per build version (`## <version>`), one line per page: `- <page path
 
 ## 0.1.0
 
+- instruments/fx2: the FX2LP bench board (device type 0x0002): info, GPIO read and write, safe state, I2C scan/read/write, SPI, logic capture, pulses, frequency, self test (`bench_fx2_*`); fixtures only (simulated board, no firmware image yet).
 - instruments/ch347/spi-i2c: I2C stream framing corrected (no length field; checked on the unit), `full_duplex` for SPI, unknown or empty arguments refused; measured on the unit in M1 with nothing wired.
 - instruments/ch347/spi-i2c: SPI transfer and I2C scan, read and write on the CH347 in mode M1 through libusb (`bench_ch347_spi_transfer`, `bench_ch347_i2c_*`); fixtures only.
 - instruments/ch347: the WCH CH347 USB adapter (Waveshare USB TO UART/I2C/SPI/JTAG): mode table with DIP switch positions, `bench_ch347_status`, `bench_ch347_uart_transact`; fixtures only (I2C, SPI, JTAG not driven yet).
