@@ -13,6 +13,7 @@ pub mod login;
 pub mod member_local;
 pub mod policy;
 pub mod resolve;
+pub mod rf_session;
 pub mod session;
 pub mod signed_list;
 
