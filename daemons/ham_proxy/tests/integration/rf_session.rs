@@ -220,7 +220,10 @@ fn the_session_exposes_the_certificate_chain_the_peer_presented() {
     // Each side sees the other's leaf first, and no certificate twice.
     for (sess, leaf) in [(&s, &cli.0), (&c, &srv.0)] {
         let pem = sess.peer_chain_pem();
-        let first = pem.split_inclusive("-----END CERTIFICATE-----\n").next().unwrap();
+        let first = pem
+            .split_inclusive("-----END CERTIFICATE-----\n")
+            .next()
+            .unwrap();
         assert_eq!(first.trim(), std::fs::read_to_string(leaf).unwrap().trim());
         let n = pem.matches("-----BEGIN CERTIFICATE-----").count();
         let unique: std::collections::HashSet<_> = pem.split("-----END CERTIFICATE-----").collect();
