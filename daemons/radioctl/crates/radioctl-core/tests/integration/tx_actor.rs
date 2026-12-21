@@ -10,7 +10,9 @@ use radioctl_core::description::RigDescription;
 use radioctl_core::error::ErrorKind;
 use radioctl_core::poll::PollConfig;
 use radioctl_core::rig::{spawn_current, RigHandle, RigOptions, TransmitPermit};
-use radioctl_core::tx_actor::{spawn, KeyState, LeaseClient, NoLease, TxHandle, TxPolicy};
+use radioctl_core::tx_actor::{
+    spawn, spawn_with, KeyState, LeaseClient, NoLease, Timing, TxHandle, TxPolicy,
+};
 use radioctl_protocols::civ::CivEngine;
 use radioctl_protocols::io::{spawn_virtual_rig, VirtualRigControl};
 use radioctl_protocols::virtual_rig::VirtualRig;
@@ -354,4 +356,96 @@ async fn more_morse_extends_the_hold_and_a_key_waits_for_the_text_to_end() {
     key.await.expect("task").expect("keyed after the Morse");
     assert!(control.state().ptt);
     tx.unkey().await.expect("off");
+}
+
+fn timed(timing: Timing) -> (TxHandle, RigHandle, VirtualRigControl, Policy, Lease) {
+    let (rig, control) = rig();
+    let policy = Policy::default();
+    let lease = Lease::default();
+    let tx = spawn_with(rig.clone(), policy.clone(), lease.clone(), timing);
+    (tx, rig, control, policy, lease)
+}
+
+fn beating() -> Timing {
+    Timing {
+        heartbeat: Some(Duration::from_secs(1)),
+        ..Timing::new(Duration::from_secs(100))
+    }
+}
+
+// Tests [@ANCHOR: radioctl_core_tx_actor_timing]
+// Tests [@ANCHOR: radioctl_core_tx_actor_spawn_with]
+// Tests [@ANCHOR: radioctl_core_tx_actor_wait_for]
+#[tokio::test(start_paused = true)]
+async fn a_radio_that_answers_the_heartbeat_stays_keyed() {
+    let (tx, _rig, control, _p, lease) = timed(beating());
+    tx.key().await.expect("keyed");
+    sleep(Duration::from_secs(20)).await;
+    assert_eq!(tx.state(), KeyState::Keyed);
+    assert!(control.state().ptt);
+    assert_eq!(lease.log(), ["acquire 1"]);
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_silent_radio_is_given_up_in_seconds_and_the_lease_stays_until_the_off_is_confirmed() {
+    let (tx, _rig, control, _p, lease) = timed(beating());
+    tx.key().await.expect("keyed");
+    control.drop_replies(10_000);
+    sleep(Duration::from_secs(20)).await;
+    // Given up (three misses) and unkeying, but no answer has confirmed the off: the lease is still out.
+    assert_eq!(tx.state(), KeyState::Unkeying);
+    assert_eq!(
+        lease.log(),
+        ["acquire 1"],
+        "the lease waits for a confirmed off"
+    );
+    control.drop_replies(0);
+    sleep(Duration::from_secs(5)).await;
+    assert_eq!(tx.state(), KeyState::Idle);
+    assert!(!control.state().ptt);
+    assert_eq!(lease.log(), ["acquire 1", "release 1"]);
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_radio_that_reports_it_is_not_keyed_ends_the_hold() {
+    let (tx, rig, control, _p, lease) = timed(beating());
+    tx.key().await.expect("keyed");
+    // An off-only layer (the watchdog) unkeyed the radio behind the actor's back.
+    rig.set_ptt(false).await.expect("off");
+    sleep(Duration::from_secs(3)).await;
+    assert_eq!(tx.state(), KeyState::Idle);
+    assert!(!control.state().ptt);
+    assert_eq!(lease.log(), ["acquire 1", "release 1"]);
+}
+
+#[tokio::test(start_paused = true)]
+async fn the_lease_limit_unkeys_a_carrier_that_outlived_it() {
+    let (tx, _rig, control, _p, lease) = timed(Timing {
+        lease_max: Some(Duration::from_secs(5)),
+        ..Timing::new(Duration::from_secs(100))
+    });
+    tx.key().await.expect("keyed");
+    sleep(Duration::from_secs(4)).await;
+    assert_eq!(tx.state(), KeyState::Keyed);
+    sleep(Duration::from_secs(2)).await;
+    assert_eq!(tx.state(), KeyState::Idle);
+    assert!(!control.state().ptt);
+    assert_eq!(lease.log(), ["acquire 1", "release 1"]);
+}
+
+#[tokio::test(start_paused = true)]
+async fn at_the_lease_limit_a_failed_off_keeps_the_lease() {
+    let (tx, _rig, control, _p, lease) = timed(Timing {
+        lease_max: Some(Duration::from_secs(5)),
+        ..Timing::new(Duration::from_secs(100))
+    });
+    tx.key().await.expect("keyed");
+    control.drop_replies(10_000);
+    sleep(Duration::from_secs(10)).await;
+    assert_eq!(tx.state(), KeyState::Unkeying);
+    assert_eq!(lease.log(), ["acquire 1"]);
+    control.drop_replies(0);
+    sleep(Duration::from_secs(5)).await;
+    assert_eq!(tx.state(), KeyState::Idle);
+    assert_eq!(lease.log(), ["acquire 1", "release 1"]);
 }

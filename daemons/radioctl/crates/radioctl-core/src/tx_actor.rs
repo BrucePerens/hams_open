@@ -26,7 +26,7 @@ use tokio::time::{sleep, sleep_until, Instant};
 
 use crate::error::{ErrorKind, RigError};
 use crate::op::Op;
-use crate::rig::RigHandle;
+use crate::rig::{Freshness, RigHandle};
 
 // [@ANCHOR: radioctl_core_tx_actor_key_state]
 /// Where the key state machine is.
@@ -132,13 +132,51 @@ pub fn spawn<P: TxPolicy, L: LeaseClient>(
     lease: L,
     recheck: Duration,
 ) -> TxHandle {
+    spawn_with(rig, policy, lease, Timing::new(recheck))
+}
+
+// [@ANCHOR: radioctl_core_tx_actor_timing]
+/// The clocks of a hold (Keyed or Cw). Everything but `recheck` is optional and off in [`Timing::new`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Timing {
+    /// How often the policy is asked again.
+    pub recheck: Duration,
+    /// How often the radio is asked whether it is still there (a PTT read) while a lease is held. None: never.
+    pub heartbeat: Option<Duration>,
+    /// How many heartbeats in a row may go unanswered before the actor gives the radio up as dead and unkeys.
+    pub heartbeat_misses: u32,
+    /// The longest a lease may be held (the mode's time limit plus a margin). When it lapses the actor unkeys and keeps the
+    /// lease until the off is confirmed. None: no limit here (the rig's watchdog still has its own).
+    pub lease_max: Option<Duration>,
+}
+
+impl Timing {
+    /// Policy rechecks only: no heartbeat, no lease limit.
+    pub fn new(recheck: Duration) -> Timing {
+        Timing {
+            recheck,
+            heartbeat: None,
+            heartbeat_misses: 3,
+            lease_max: None,
+        }
+    }
+}
+
+// [@ANCHOR: radioctl_core_tx_actor_spawn_with]
+/// [`spawn`] with every clock of [`Timing`].
+pub fn spawn_with<P: TxPolicy, L: LeaseClient>(
+    rig: RigHandle,
+    policy: P,
+    lease: L,
+    timing: Timing,
+) -> TxHandle {
     let (tx, rx) = mpsc::unbounded_channel();
     let (state_tx, state) = watch::channel(KeyState::Idle);
     let actor = Actor {
         rig: rig.clone(),
         policy,
         lease: Arc::new(lease),
-        recheck,
+        timing,
         rx,
         state: state_tx,
         nonce: 0,
@@ -213,7 +251,7 @@ struct Actor<P, L> {
     rig: RigHandle,
     policy: P,
     lease: Arc<L>,
-    recheck: Duration,
+    timing: Timing,
     rx: mpsc::UnboundedReceiver<Msg>,
     state: watch::Sender<KeyState>,
     nonce: u64,
@@ -223,6 +261,15 @@ struct Actor<P, L> {
     ptt: bool,
     /// Requests that arrived while another was arming; served in order once the actor is Idle.
     later: Vec<Msg>,
+}
+
+// [@ANCHOR: radioctl_core_tx_actor_wait_for]
+/// Sleeps until `at`; never, when there is none.
+async fn wait_for(at: Option<Instant>) {
+    match at {
+        Some(t) => sleep_until(t).await,
+        None => std::future::pending().await,
+    }
 }
 
 // [@ANCHOR: radioctl_core_tx_actor_arm]
@@ -354,11 +401,16 @@ impl<P: TxPolicy, L: LeaseClient> Actor<P, L> {
     }
 
     // [@ANCHOR: radioctl_core_tx_actor_keyed]
-    /// While keyed or sending Morse: answer messages, recheck the policy on a timer, end by unkeying (Morse that ends on its
+    /// While keyed or sending Morse: answer messages, recheck the policy on a timer, read the PTT as a heartbeat (a radio that
+    /// stays silent for `heartbeat_misses` beats, or says it is not keyed, ends the hold), end at `lease_max`, end by unkeying (Morse that ends on its
     /// own, with no PTT-on, ends the hold the same way).
     async fn holding(&mut self) {
         let mut unkey_waiters: Vec<Reply> = Vec::new();
-        let mut next_check = Instant::now() + self.recheck;
+        let held_since = Instant::now();
+        let mut next_check = held_since + self.timing.recheck;
+        let mut next_beat = self.timing.heartbeat.map(|p| held_since + p);
+        let mut misses = 0u32;
+        let lease_end = self.timing.lease_max.map(|m| held_since + m);
         loop {
             let cw_end = self.cw_until;
             tokio::select! {
@@ -377,14 +429,34 @@ impl<P: TxPolicy, L: LeaseClient> Actor<P, L> {
                     if self.policy.recheck(&self.rig).await.is_err() {
                         break;
                     }
-                    next_check = Instant::now() + self.recheck;
+                    next_check = Instant::now() + self.timing.recheck;
                 }
-                () = async {
-                    match cw_end {
-                        Some(t) => sleep_until(t).await,
-                        None => std::future::pending().await,
+                () = wait_for(next_beat) => {
+                    // The heartbeat: a PTT read the radio must answer. A radio that answers that it is not keyed while we
+                    // believe it is has been unkeyed by an off-only layer; one that stays silent is given up on.
+                    let period = self.timing.heartbeat.unwrap_or_default();
+                    match self.rig.ptt(Freshness::Fresh).await {
+                        Ok(c) => {
+                            misses = 0;
+                            if self.ptt && !c.value {
+                                break;
+                            }
+                        }
+                        Err(e) if e.kind == ErrorKind::Unsupported => misses = 0,
+                        Err(_) => {
+                            misses += 1;
+                            if misses >= self.timing.heartbeat_misses {
+                                break;
+                            }
+                        }
                     }
-                } => {
+                    next_beat = Some(Instant::now() + period);
+                }
+                () = wait_for(lease_end) => {
+                    // The lease has been out as long as any legitimate transmission: end it.
+                    break;
+                }
+                () = wait_for(cw_end) => {
                     // The text is over; the lease is kept for the PTT-off below.
                     self.cw_until = None;
                     if !self.ptt {

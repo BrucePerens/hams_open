@@ -133,3 +133,15 @@ What an arming attempt ends in, private. `Ptt` writes PTT-on; `Cw(text)` writes 
 ### `struct Actor<P, L>` [@ANCHOR: radioctl:radioctl_core_tx_actor_actor]
 
 The task's own data, private. `rig`, `policy`, `lease` (shared so a lease call never borrows the actor), `recheck` (period), `rx` (mailbox), `state` (the watch sender), `nonce` (new for each arming attempt), `cw_until` (when the Morse in progress ends, None when none), `ptt` (PTT-on was written for the current hold), `later` (requests that arrived while another was arming, served in order once Idle). Only the actor's task touches it.
+
+### `pub struct Timing` [@ANCHOR: radioctl:radioctl_core_tx_actor_timing]
+
+The clocks of a hold (Keyed or Cw). Fields: `recheck` (how often the policy is asked again), `heartbeat` (None, or how often the actor reads the radio's PTT while a lease is held), `heartbeat_misses` (how many unanswered beats in a row give the radio up as dead, default 3), `lease_max` (None, or the longest a lease may be held: the mode's time limit plus a margin). `Timing::new(recheck)` has no heartbeat and no lease limit. A beat that is answered with "not keyed" while the actor believes PTT is on means an off-only layer (the watchdog) unkeyed the radio: the hold ends. A rig that answers a beat `Unsupported` counts as alive. Ending a hold this way is an unkey: the PTT-off is repeated until the rig confirms it and the lease is given back only then (a dead radio keeps its lease, so the antenna switch does not move under a carrier that may still be up). Tests: `a_silent_radio_is_given_up_in_seconds_and_the_lease_stays_until_the_off_is_confirmed`, `the_lease_limit_unkeys_a_carrier_that_outlived_it` (tests/integration/tx_actor.rs).
+
+### `pub fn spawn_with(rig, policy, lease, timing) -> TxHandle` [@ANCHOR: radioctl:radioctl_core_tx_actor_spawn_with]
+
+`spawn` with every clock of `Timing`; `spawn(.., recheck)` is `spawn_with(.., Timing::new(recheck))`.
+
+### `async fn wait_for(at: Option<Instant>)` [@ANCHOR: radioctl:radioctl_core_tx_actor_wait_for]
+
+Sleeps until `at`; never returns when there is none, so a `select!` arm for an unset clock is inert.
