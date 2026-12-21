@@ -670,20 +670,35 @@ mod tests {
         let mut s = radio.take_streams();
         assert_eq!(s.len(), 2);
         assert!(radio.take_streams().is_empty());
+        // UDP over a loaded loopback may drop a datagram; the stream must then say so in `lost_before` (counted in step with the
+        // sequence numbers), and the tone is read from eight consecutive blocks, so a gap restarts the run instead of failing the test.
         let mut last_seq = [None::<u32>; 2];
         for r in 0..2 {
             let mut all = Vec::new();
-            for _ in 0..8 {
+            let mut run = 0;
+            for _ in 0..400 {
+                if run == 8 {
+                    break;
+                }
                 let b = take_block(&mut s[r]).await;
                 assert_eq!(b.stream, r as u8);
-                assert_eq!(b.lost_before, 0);
                 if let Some(prev) = last_seq[r] {
-                    assert_eq!(b.seq, prev + 1, "sequence numbers are consecutive");
+                    assert_eq!(
+                        b.seq,
+                        prev + 1 + b.lost_before,
+                        "sequence numbers are consecutive, or the gap is reported"
+                    );
+                }
+                if b.lost_before != 0 {
+                    all.clear();
+                    run = 0;
                 }
                 last_seq[r] = Some(b.seq);
                 assert_eq!(b.sample_rate_hz, 96_000);
                 all.extend(b.samples);
+                run += 1;
             }
+            assert_eq!(run, 8, "eight consecutive blocks arrived");
             let off = tone_offset_hz(&all, 96_000.0);
             let want = if r == 0 { 500.0 } else { -1500.0 };
             assert!(
@@ -691,7 +706,6 @@ mod tests {
                 "rx{r} tone at {off}, want {want}"
             );
         }
-        assert_eq!(s[0].stats().lost_packets, 0);
         assert_eq!(radio.stray_datagrams(), 0);
         assert!(P2Counters::get(&emu.counters().generals) >= 1);
         assert!(P2Counters::get(&emu.counters().ddc_specific) >= 1);
