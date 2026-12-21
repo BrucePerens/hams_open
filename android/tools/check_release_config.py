@@ -7,7 +7,7 @@ import re
 import sys
 
 ALLOWED_PERMISSIONS = {
-    "android.permission.INTERNET", "android.permission.ACCESS_NETWORK_STATE", "android.permission.FOREGROUND_SERVICE", "android.permission.BLUETOOTH_CONNECT",
+    "android.permission.INTERNET", "android.permission.ACCESS_NETWORK_STATE", "android.permission.BLUETOOTH_CONNECT",
 }
 
 
