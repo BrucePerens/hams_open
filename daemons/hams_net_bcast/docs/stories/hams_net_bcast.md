@@ -311,6 +311,7 @@ As a node operator, I want the certificate revocation lists to arrive by reliabl
 ## Delegated address blocks (`src/delegation.rs`, HAM-0024 section 8)
 
 - [@ANCHOR: hams_net_delegation_proof] The proof of a delegation is a trust anchor's approval or a verified RPKI chain; RPKI outranks the anchor and a deeper chain outranks a shallower one.
+- [@ANCHOR: hams_net_delegation_proof_rank] A proof's rank is (RPKI or not, chain depth); the larger wins.
 - [@ANCHOR: hams_net_delegation] A verified delegation names a block (IPv6 or IPv4), the issuer whose lists may entitle inside it, and its proof.
 - [@ANCHOR: hams_net_delegation_entitled] The answer for a prefix is the delegation that entitles it, a refusal, or no cover.
 - [@ANCHOR: hams_net_delegation_resolve] Among the delegations covering a prefix the best proof wins; equal best proofs of different issuers refuse the prefix and never pick one; one issuer's blocks never conflict.

@@ -25,6 +25,7 @@ fn an_anchor_approved_delegation_entitles_a_prefix_inside_it() {
 }
 
 // Tests [@ANCHOR: hams_net_delegation_proof]
+// Tests [@ANCHOR: hams_net_delegation_proof_rank]
 #[test]
 fn rpki_beats_an_anchor_approval_for_the_same_space() {
     let ds = [

@@ -20,6 +20,7 @@ pub enum Proof {
 }
 
 impl Proof {
+    // [@ANCHOR: hams_net_delegation_proof_rank]
     /// Ordering key, larger wins: RPKI before anchor, then the deeper chain.
     fn rank(&self) -> (u8, u8) {
         match self {
