@@ -826,3 +826,33 @@ async fn a_key_for_a_refused_owner_is_not_answered_ok_by_another_owners_hold() {
     assert!(control.state().ptt);
     tx.key_as(7).await.expect("the holder may ask again");
 }
+
+// Tests [@ANCHOR: radioctl_core_tx_actor_key_request]
+#[tokio::test(start_paused = true)]
+async fn a_key_for_a_refused_owner_is_not_answered_ok_by_another_owners_arming() {
+    let (rig, control) = rig();
+    let policy = OwnerPolicy::default();
+    let lease = Lease::default();
+    lease.hold.store(true, Ordering::SeqCst);
+    let tx = spawn(rig, policy.clone(), lease.clone(), Duration::from_secs(1));
+    let first = {
+        let tx = tx.clone();
+        tokio::spawn(async move { tx.key_as(7).await })
+    };
+    settle().await;
+    let joiner = {
+        let tx = tx.clone();
+        tokio::spawn(async move { tx.key_as(9).await })
+    };
+    settle().await;
+    lease.release_hold.notify_one();
+    first.await.expect("task").expect("owner 7 keyed");
+    let err = joiner
+        .await
+        .expect("task")
+        .expect_err("owner 9 is refused by the policy");
+    assert_eq!(err.kind, ErrorKind::Rejected);
+    assert!(policy.log().contains(&"check 9".to_string()));
+    // the hold of owner 7 goes on
+    assert!(control.state().ptt);
+}
