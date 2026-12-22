@@ -19,7 +19,7 @@ Take the 206 interleaved bits `d[1..206]`. The sync vector `npr[1..207]` is belo
 
 The data bit is the high bit of the tone and the sync bit the low bit. Exception: when the message (after upper-casing and collapsing blanks, an
 ` OOO` flag still included) has a `-` at position 9 or later (1-based, the first `-`) and the character after it is `0`, `1`, `2` or `3`
-(a report of -10 to -39), the sync is inverted: `tone[i] = 2 * d[i] + (1 - npr[i + 1])`.
+(reports -01 to -39, since `-0n` also starts with 0), the sync is inverted: `tone[i] = 2 * d[i] + (1 - npr[i + 1])`.
 
 `npr` (207 values):
 
