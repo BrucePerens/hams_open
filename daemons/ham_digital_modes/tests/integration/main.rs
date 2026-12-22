@@ -57,6 +57,7 @@ mod fuzz_mercury_session;
 mod fuzz_wspr_mercury;
 mod jt4_decode;
 mod jt4_encode;
+mod jt4_oracle;
 mod jt65_decode;
 mod jt65_encode;
 mod jt65_oracle;
