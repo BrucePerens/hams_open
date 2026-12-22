@@ -5,6 +5,7 @@
 //!
 //! The receiver is in `rx` (tone powers, synchronisation search) and `decode` (soft symbols to message).
 
+pub mod decode;
 pub mod rx;
 
 /// Message symbols (six bits each) the 77-bit message becomes.

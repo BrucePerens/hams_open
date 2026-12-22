@@ -65,7 +65,22 @@ symbol's `nsps` samples at `f0 + t x baud x multiplier`. Tone spacing is a whole
 noise plus signal. Sync strength is (mean sync power / mean data power) - 1. The search scans a quarter-symbol time grid and half-baud
 frequency bins of a zero-padded spectrogram, keeps local maxima, and refines each (time to 1/16 symbol, frequency to 1/8 baud) by direct DFT.
 
-## 8. Not yet specified (decoder)
+## 8. Decoder
 
-Soft-symbol metrics, the belief-propagation decoder, the CRC check; then fast-fading metric, AP decoding, averaging over periods and
-the Pileup marker (`#`), which are not examined yet.
+8.1 Likelihoods. A tone of unknown phase in white noise has the Rician likelihood: proportional to I0(2 sqrt(S) r / N) for DFT
+magnitude r, signal power S and noise power N per tone. S and N come from the powers themselves: mean sync-tone power = N + S, mean over
+all tones = N + S/65.
+
+8.2 Belief propagation. The code (section 4) is a chain of 50 three-variable checks: `c[k] xor c[k-1] xor weight[k] * info[input[k]] = 0`,
+with `c[-1] = 0`. Messages are 64-value distributions; a check's output is the xor-convolution of the other two inputs (a Walsh-Hadamard
+transform makes it a product), the weight permutes the values of the information symbol's distribution. The 13th message symbol's low bit
+is zero (sent doubled), which is a prior; the two CRC symbols have no channel evidence. After each round the most likely symbols are tested:
+CRC matches, last message symbol even, and re-encoding the message gives the most likely check symbols.
+
+8.3 Acceptance. A decode is kept only if the code word's tones carry at least 1.5 times the mean tone power (flat evidence otherwise ties
+at value 0, the all-zero code word). Measured with this decoder: sub-mode A, 15 s period, threshold about -21.5 dB in 2500 Hz (12 of 12
+at -20, 4 of 12 at -22, none at -24); published figure about -22 dB.
+
+## 9. Not yet specified
+
+Fast-fading metric (Doppler spread), AP decoding, averaging over periods, the Pileup marker (`#`).

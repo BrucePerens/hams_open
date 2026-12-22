@@ -64,6 +64,7 @@ mod mercury_mfsk_tool;
 mod msk144_codec;
 mod psk31_trailing_gap;
 mod q65_common;
+mod q65_decode;
 mod q65_encode;
 mod q65_rx;
 mod reference_decode;
