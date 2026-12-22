@@ -1,5 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
+import functools
 import re
+from types import SimpleNamespace
 from unittest.mock import patch
 from urllib.parse import urlsplit
 
@@ -7,6 +9,7 @@ from werkzeug.serving import WSGIRequestHandler
 
 from odoo.addons.edge_routing.tests.slug_holder import slug_holder
 from odoo.addons.tenant_sites import utils
+from odoo.addons.tenant_sites.models.ir_http import _rule_module, _tenant_rules
 from odoo.addons.zero_sudo.tests.common import HamsHttpCase
 from odoo.tools import config
 from odoo.tests import tagged
@@ -418,6 +421,19 @@ class TestTenantSitesHttp(HamsHttpCase):
         self.assertTrue(tenant < everything)
         self.assertEqual({path for path in tenant if not utils.tenant_path_allowed(path)}, set())
         self.assertLess(len(tenant), len(everything) // 2)
+
+    # [@ANCHOR: tenant_sites:test_rule_module_of_a_plain_function]
+    def test_rule_module_of_a_plain_function(self):
+        # Tests [@ANCHOR: tenant_sites:rule_module]
+        # Tests [@ANCHOR: tenant_sites:tenant_sitemap_rules]
+        # Gate round 276: a rule whose endpoint function is not an Odoo route wrapper (no `original_endpoint`) raised
+        # AttributeError and made every tenant /sitemap.xml a 500.
+        def plain_endpoint():
+            return None
+
+        rule = SimpleNamespace(rule="/", endpoint=functools.partial(plain_endpoint))
+        self.assertEqual(_rule_module(rule), plain_endpoint.__module__)
+        self.assertIsInstance(list(_tenant_rules(SimpleNamespace(iter_rules=lambda: [rule]))), list)  # does not raise
 
     def _sitemap_paths(self, host):
         response = self.get("/sitemap.xml", host)

@@ -151,7 +151,7 @@ class IrHttp(models.AbstractModel):
             rule, _arguments = adapter.match(path_info=path_info, return_rule=True)
         except (NotFound, MethodNotAllowed):
             return None
-        return rule.endpoint.func.original_endpoint.__module__
+        return _rule_module(rule)
 
     # [@ANCHOR: tenant_sites:COMM_refuse]
     # Verified by [@ANCHOR: tenant_sites:COMM_test_refuse]
@@ -234,11 +234,20 @@ class IrHttp(models.AbstractModel):
 
 
 
+# [@ANCHOR: tenant_sites:rule_module]
+# Verified by [@ANCHOR: tenant_sites:test_rule_module_of_a_plain_function]
+def _rule_module(rule):
+    """The Python module of the controller code a routing rule runs: Odoo's `original_endpoint` of the route when it has one,
+    else the endpoint function's own module (a rule whose function is not an Odoo route wrapper has no `original_endpoint`)."""
+    func = rule.endpoint.func
+    return getattr(func, "original_endpoint", func).__module__  # burn-ignore-introspection: attribute of Odoo's route wrapper, absent on other callables
+
+
 # [@ANCHOR: tenant_sites:tenant_sitemap_rules]
 # Verified by [@ANCHOR: tenant_sites:test_tenant_sitemap_routing_map]
 def _tenant_rules(routing_map):
     """The rules of a werkzeug routing map that a tenant host may answer."""
     for rule in routing_map.iter_rules():
-        module_name = rule.endpoint.func.original_endpoint.__module__
+        module_name = _rule_module(rule)
         if utils.tenant_path_allowed(rule.rule) and utils.tenant_module_allowed(rule.rule, module_name):
             yield rule
