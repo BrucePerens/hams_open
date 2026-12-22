@@ -23,3 +23,6 @@ Each entry restates the function's doc comment and names the test that calls it 
 - `waveform` (mod.rs): The audio of the 85 tones: constant-amplitude tones at f0 + tone * baud * multiplier, phase continuous.
   Verified by `the_tones_sit_where_the_submode_spacing_puts_them` in `daemons/ham_digital_modes/tests/integration/q65_encode.rs`.
   *(Reference: `src/q65/mod.rs` -> `[@ANCHOR: ham_digital_modes:q65_waveform]`)*
+- `field_powers` (mod.rs): Powers of the generator of GF(64) (primitive polynomial x^6 + x + 1), built at compile time into the exp table.
+  Verified by `the_code_words_match_wsjtxs_own_encoder` in `daemons/ham_digital_modes/tests/integration/q65_encode.rs`.
+  *(Reference: `src/q65/mod.rs` -> `[@ANCHOR: ham_digital_modes:q65_field_powers]`)*

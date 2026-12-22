@@ -23,6 +23,7 @@ fn golden() -> Vec<([u8; 13], Vec<u8>)> {
 #[test]
 // Tests [@ANCHOR: q65_encode]
 // Tests [@ANCHOR: q65_crc12]
+// Tests [@ANCHOR: ham_digital_modes:q65_field_powers]
 fn the_code_words_match_wsjtxs_own_encoder() {
     let vectors = golden();
     assert_eq!(vectors.len(), 16);
