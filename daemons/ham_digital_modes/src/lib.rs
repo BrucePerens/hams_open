@@ -23,6 +23,8 @@ pub use ham_codec2::{codec2_1600, codec2_3200};
 #[cfg(feature = "std")]
 pub mod dstar;
 #[cfg(feature = "std")]
+pub mod fano;
+#[cfg(feature = "std")]
 pub mod ft8;
 #[cfg(feature = "std")]
 pub mod ftx;
