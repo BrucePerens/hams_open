@@ -28,4 +28,8 @@ The 200 bits the FICH occupies in a YSF frame after the 40-bit sync: the 96 Gola
 
 Undoes the interleave, runs a hard-decision Viterbi decoder (the code ends in state 0), then `decode_golay`. **Signature:** `pub fn decode_air(air: &[u8; 25]) -> Result<YsfFich, YsfFichError>`.
 
+### Shared convolutional code [@ANCHOR: ham_digital_modes:ysf_conv_encode] [@ANCHOR: ham_digital_modes:ysf_viterbi_decode]
+
+The code's encoder and Viterbi decoder are crate-internal and also used by the header frames (`ysf_header`).
+
 *(Reference: `src/ysf_fich.rs`)*
