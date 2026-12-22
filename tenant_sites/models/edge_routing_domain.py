@@ -8,6 +8,8 @@ SERVICE_XMLID = "tenant_sites.user_tenant_sites_service"
 class TenantSitesRoutingDomain(models.Model):
     _inherit = "edge.routing.domain"
 
+    # [@ANCHOR: tenant_sites:edge_domain_not_a_site_host]
+    # Verified by [@ANCHOR: tenant_sites:test_a_custom_domain_cannot_be_a_tenant_or_main_site_hostname]
     @api.constrains("name")
     def _check_not_a_site_host(self):
         """A member's custom domain must not be a name that a tenant website or the main site already answers for."""
