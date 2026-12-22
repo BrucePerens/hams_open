@@ -12,6 +12,7 @@ mod chain;
 mod coverage_gaps;
 mod crl_sub;
 mod daemon;
+mod delegation;
 mod flood;
 mod fuzz_inputs;
 mod hosts;
