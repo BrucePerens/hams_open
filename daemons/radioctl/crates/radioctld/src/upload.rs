@@ -409,6 +409,7 @@ pub fn decode_body(response: &[u8]) -> Option<(u16, Vec<u8>)> {
     }
 }
 
+// [@ANCHOR: radioctld_upload_host_header]
 /// The `Host` header value: the host, bracketed when it is an IPv6 literal, and `:port` unless the port is
 /// the scheme's default.
 fn host_header(server: &ServerUrl) -> String {
@@ -767,7 +768,7 @@ mod tests {
         }
     }
 
-    // Tests [@ANCHOR: radioctld_upload_exchange]
+    // Tests [@ANCHOR: radioctld_upload_host_header]
     #[test]
     fn host_header_has_port_unless_default_and_brackets_ipv6() {
         let url = |u: &str| host_header(&parse_server(u).unwrap());

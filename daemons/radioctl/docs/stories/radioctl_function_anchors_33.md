@@ -67,6 +67,10 @@ Makes one HTTP request and returns the status and body. `method` is `POST` (with
 
 Performs the request on an already parsed `ServerUrl`: connects TCP, optionally wraps it in TLS (rustls with the bundled web PKI roots; the host name is checked), writes an HTTP/1.1 head with `Host`, `Content-Type: application/json`, `Content-Length`, a `User-Agent` of radioctl-selftest and the version, and `Connection: close`, then the body, and reads the answer until the server closes, at most `max_response + 65,536` bytes (the extra allows for the head). The answer is decoded with `decode_body`. Errors: cannot connect, TLS setup, bad host name, TLS handshake, write failure, or no HTTP answer. It has no timeout of its own; `request` supplies it. Private.
 
+### `fn host_header(server: &ServerUrl) -> String` [@ANCHOR: radioctl:radioctld_upload_host_header]
+
+The value of the `Host` header: the host, in square brackets when it is an IPv6 literal, followed by `:port` unless the port is the scheme's default (443 for https, 80 for http). `exchange` uses it.
+
 ## `crates/radioctld/src/update.rs`
 
 ### `pub fn platform() -> Option<&'static str>` [@ANCHOR: radioctl:radioctld_update_platform]
