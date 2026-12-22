@@ -6,8 +6,8 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Odoo Server 19.0-20261220\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-20 12:26+0000\n"
-"PO-Revision-Date: 2026-12-20 12:26+0000\n"
+"POT-Creation-Date: 2026-12-22 07:15+0000\n"
+"PO-Revision-Date: 2026-12-22 07:15+0000\n"
 "Last-Translator: \n"
 "Language-Team: \n"
 "MIME-Version: 1.0\n"
@@ -88,6 +88,12 @@ msgid "Name"
 msgstr ""
 
 #. module: edge_routing
+#. odoo-python
+#: code:addons/edge_routing/models/domain.py:0
+msgid "No site uses the target slug '%s'."
+msgstr ""
+
+#. module: edge_routing
 #: model:res.groups,name:edge_routing.group_edge_routing_service_account
 msgid "Service Account: Edge Routing"
 msgstr ""
@@ -95,6 +101,11 @@ msgstr ""
 #. module: edge_routing
 #: model:ir.model.fields,field_description:edge_routing.field_edge_routing_domain__target_slug
 msgid "Target Slug"
+msgstr ""
+
+#. module: edge_routing
+#: model:ir.model.fields,field_description:edge_routing.field_edge_routing_domain__target_missing
+msgid "Target Slug Missing"
 msgstr ""
 
 #. module: edge_routing
@@ -145,6 +156,13 @@ msgstr ""
 #. odoo-python
 #: code:addons/edge_routing/models/domain.py:0
 msgid "This target slug is reserved and cannot be used."
+msgstr ""
+
+#. module: edge_routing
+#: model:ir.model.fields,help:edge_routing.field_edge_routing_domain__target_missing
+msgid ""
+"True when no site holds the target slug any more (the slug was freed after "
+"the domain was saved)."
 msgstr ""
 
 #. module: edge_routing
