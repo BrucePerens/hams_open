@@ -4,11 +4,13 @@
 
 use hams_net_bcast::certs::CertStore;
 use hams_net_bcast::daemon::Daemon;
-use hams_net_bcast::iproute::IpRoute;
+use hams_net_bcast::iproute::{Hop, IpRoute};
 use hams_net_bcast::linkconf::{interest, issuer_keys, parse, Config};
 use hams_net_bcast::local_publish;
+use hams_net_bcast::lsdb::Installer;
 use hams_net_bcast::router::Router;
 use hams_net_bcast::routing::parse_hub_list;
+use hams_net_bcast::shadow;
 use std::cell::RefCell;
 use std::net::UdpSocket;
 use std::rc::Rc;
@@ -49,6 +51,26 @@ fn load_store(c: &Config) -> Result<CertStore, String> {
     )
 }
 
+// [@ANCHOR: hams_node_linkstate_shadow_report]
+/// Shadow run: read BIRD's routes and print the disagreements with the computed routes, once each time they change.
+fn shadow_report<I: Installer>(
+    d: &mut Daemon<I>,
+    hops: &std::collections::HashMap<String, Hop>,
+    last: &mut Option<Vec<shadow::Diff>>,
+) {
+    let out = match std::process::Command::new("ip")
+        .args(["-6", "route", "show", "proto", "bird"])
+        .output()
+    {
+        Ok(o) => o,
+        Err(e) => return eprintln!("hams_node_linkstate: shadow: ip: {e}"),
+    };
+    let text = String::from_utf8_lossy(&out.stdout);
+    for line in shadow::report(d.router().installed(), hops, &text, last) {
+        eprintln!("hams_node_linkstate: shadow: {line}");
+    }
+}
+
 // [@ANCHOR: hams_node_linkstate_main]
 fn main() {
     let Some(path) = std::env::args().nth(1) else {
@@ -70,7 +92,13 @@ fn run(path: &str) -> Result<(), String> {
         parse_hub_list(&hubs).map_err(|e| format!("hub list line {}: {}", e.line, e.reason))?;
     let store = Rc::new(RefCell::new(load_store(&c)?));
     let (s1, s2) = (store.clone(), store.clone());
-    let router = Router::new(&c.me, list.clone(), IpRoute::new(c.hops.clone(), c.metric));
+    // shadow: the same installer with a runner that changes nothing, so the kernel keeps only BIRD's routes
+    let ip = if c.shadow {
+        IpRoute::with_runner(c.hops.clone(), c.metric, Box::new(|_| Ok(())))
+    } else {
+        IpRoute::new(c.hops.clone(), c.metric)
+    };
+    let router = Router::new(&c.me, list.clone(), ip);
     let sock = UdpSocket::bind(c.bind).map_err(|e| format!("bind {}: {e}", c.bind))?;
     let t0 = Instant::now();
     let mut d = Daemon::new(
@@ -121,6 +149,8 @@ fn run(path: &str) -> Result<(), String> {
     };
     let mut revoked_written: Option<Vec<u8>> = None;
     let mut last_reload = 0u64;
+    let mut last_shadow = 0u64;
+    let mut last_diffs: Option<Vec<shadow::Diff>> = None;
     loop {
         let now = t0.elapsed().as_secs();
         if now == 0 || now.saturating_sub(last_reload) >= 60 {
@@ -154,6 +184,10 @@ fn run(path: &str) -> Result<(), String> {
                     Err(e) => eprintln!("hams_node_linkstate: {}: {e}", out.display()),
                 }
             }
+        }
+        if c.shadow && now.saturating_sub(last_shadow) >= 60 {
+            last_shadow = now;
+            shadow_report(&mut d, &c.hops, &mut last_diffs);
         }
         for e in d.router().take_errors() {
             eprintln!("hams_node_linkstate: {e}");

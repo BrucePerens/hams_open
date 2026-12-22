@@ -60,6 +60,13 @@ class LinkstateTests(unittest.TestCase):
         self.assertIn("procd_set_param command /usr/sbin/hams_node_linkstate %s" % conf, log)
         self.assertIn("procd_set_param respawn", log)
 
+    def test_shadow_is_written_only_when_set(self):
+        _, conf, _ = self.run_fn("start_service")
+        self.assertNotIn("shadow", conf.read_text())
+        self.uci({"enabled": "1", "me": "k6bp", "shadow": "on", "hubs": "/h", "issuer_keys": "/k"})
+        _, conf, _ = self.run_fn("start_service")
+        self.assertIn("shadow on\n", conf.read_text())
+
     def test_the_cache_paths_are_the_ones_of_hams_node_ssh_none(self):
         self.uci({"enabled": "1", "me": "K6BP", "hubs": "/h", "issuer_keys": "/k", "hams_node_ssh_none.main.anchors": "/c/a.pem"})
         _, conf, _ = self.run_fn("start_service")

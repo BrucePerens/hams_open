@@ -21,7 +21,7 @@ write_conf() {
 	local k v anchors
 	mkdir -p "$(dirname "$CONF")"
 	: > "$CONF"
-	for k in me bind metric hubs issuer_keys interest; do
+	for k in me bind metric shadow hubs issuer_keys interest; do
 		v=$(get $k)
 		[ -n "$v" ] && echo "$k $v" >> "$CONF"
 	done

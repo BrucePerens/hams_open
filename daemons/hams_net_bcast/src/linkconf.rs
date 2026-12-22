@@ -10,6 +10,7 @@
 //! issuer_keys /etc/hams-node/relay_issuer_keys   # relay issuer public keys, 130 hex digits per line
 //! interest /var/lib/hams-node/linkstate/interest # member /60s to install, one per line (optional)
 //! metric 50
+//! shadow on                                    # compute and compare with BIRD's routes (logged), install nothing (optional)
 //! attached K6BP                                # the hub this router peers with: neighbours that are not hubs must present a hub-issued router certificate (optional)
 //! hub_revoked_out /var/lib/hams-node/linkstate/hub-revoked  # where the attached hub's hamlink-hub-revoked file is written for hams-ssh-certs (optional)
 //! present /etc/hams-node/router-chain.pem      # this router's own hub-issued certificate, then its hub certificate (optional)
@@ -63,6 +64,8 @@ pub struct Config {
     pub present: Option<PathBuf>,
     /// Loopback address of the hub operator's publish endpoint ([`crate::local_publish`]).
     pub publish: Option<SocketAddr>,
+    /// Shadow run: compare the computed routes with BIRD's and install none of them.
+    pub shadow: bool,
     /// Route metric.
     pub metric: u32,
     /// Neighbours in file order (their number is their peer id).
@@ -105,7 +108,7 @@ pub fn parse(text: &str) -> Result<Config, String> {
             ["roots", v] => roots.push((*v).into()),
             ["certs", v] => certs.push((*v).into()),
             [k @ ("me" | "bind" | "hubs" | "crls" | "issuer_keys" | "interest" | "metric"
-            | "attached" | "present" | "hub_revoked_out" | "publish"), v] => {
+            | "attached" | "shadow" | "present" | "hub_revoked_out" | "publish"), v] => {
                 if kv.insert(k, v).is_some() {
                     return Err(bad("setting given twice"));
                 }
@@ -146,6 +149,11 @@ pub fn parse(text: &str) -> Result<Config, String> {
                     .ok_or("publish must be a loopback address and port")?,
             ),
             None => None,
+        },
+        shadow: match kv.get("shadow").copied() {
+            None | Some("off") => false,
+            Some("on") => true,
+            Some(_) => return Err("shadow is on or off".into()),
         },
         metric: match kv.get("metric") {
             Some(m) => m.parse().map_err(|_| "bad metric".to_string())?,

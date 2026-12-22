@@ -7,6 +7,7 @@ OpenWrt/AREDN package of `hams_node_linkstate` (`daemons/hams_net_bcast`, HAM-00
   An SDK without built `libgcc`/`libatomic` needs their `pkginfo/*.provides` files (see `../hams-node/README.md`).
 - `files/etc/init.d/hams-node-linkstate`: procd; writes `/var/run/hams/linkstate.conf` from UCI (`list neighbour 'CALL ip:port dev [gateway]'`) at each start.
   Refuses to start without `me` or a neighbour.
+- `option shadow on`: shadow run beside BIRD: the routes are computed and compared with `ip -6 route show proto bird` (differences logged), none installed.
 - `files/etc/config/hams_node_linkstate`: the settings (`daemons/hams_net_bcast/src/linkconf.rs`). `files/etc/hams-node/hamlink-hubs`: the shipped, empty hub list.
   This package ships no trust files. The daemon reads what the node already keeps current: the roots, intermediates and CRL
   of `hams-node-ssh-none` (paths from `hams_node_ssh_none`, default `/etc/hams-ssh/`; filled by `hams-ssh-fetch` from `www.ham`: CA bundle,

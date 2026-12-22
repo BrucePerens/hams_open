@@ -7,6 +7,8 @@ config linkstate 'main'
 	# listen address; the default is 0.0.0.0:8444 (gossip port, UDP, on every link)
 	option bind ''
 	option metric '50'
+	# 'on': compute the routes and log how they differ from BIRD's, install none of them (migration step, HAM-0024 section 14)
+	option shadow ''
 	# the hub list shipped in the package and the relay issuer keys (pins shipped by hams-node), member /60s to install
 	option hubs '/etc/hams-node/hamlink-hubs'
 	option issuer_keys '/etc/hams-node/relay_issuer_keys'
