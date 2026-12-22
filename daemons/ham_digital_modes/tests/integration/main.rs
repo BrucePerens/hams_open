@@ -58,6 +58,7 @@ mod fuzz_wspr_mercury;
 mod jt65_decode;
 mod jt65_encode;
 mod jt65_oracle;
+mod jt9_decode;
 mod jt9_encode;
 mod jtty_decode;
 mod jtty_encode;

@@ -56,3 +56,10 @@ pub fn interleave(bits: &[u8; 206]) -> [u8; 206] {
 pub fn encode_bits(message: &[u8; 12]) -> [u8; 206] {
     interleave(&convolutional_encode(message))
 }
+
+/// Put per-bit values received in transmission order back into encoder order: the inverse of [`interleave`] for soft values.
+// [@ANCHOR: jt_code_deinterleave_llr]
+pub fn deinterleave_llr(received: &[f32; 206]) -> [f32; 206] {
+    let map = interleave_map();
+    std::array::from_fn(|i| received[map[i]])
+}

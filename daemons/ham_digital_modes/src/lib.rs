@@ -34,6 +34,8 @@ pub mod jt65;
 #[cfg(feature = "std")]
 pub mod jt9;
 #[cfg(feature = "std")]
+pub mod jt9_rx;
+#[cfg(feature = "std")]
 pub mod jt_code;
 #[cfg(feature = "std")]
 pub mod jtty;
