@@ -36,6 +36,19 @@ class TestCheckReleaseConfig(unittest.TestCase):
         self.assertTrue(any("upload.jks" in p for p in problems))
         self.assertTrue(any("READ_CONTACTS" in p for p in problems))
 
+    def test_a_release_needs_a_pinned_key(self):
+        tmp = self.copy()
+        pins = tmp / "core/src/main/resources/hams_pinned_keys.txt"
+        pins.parent.mkdir(parents=True)
+        pins.write_text("# only a comment\n\n")
+        self.assertEqual(check_release_config.check(tmp), [])  # a development build may run unpinned
+        self.assertTrue(any("hams_pinned_keys.txt" in p for p in check_release_config.check(tmp, release=True)))
+        self.assertEqual(check_release_config.main([str(tmp), "--release"]), 1)
+        pins.write_text("# comment\nRWQabcdefghijklmnopqrstuvwxyz0123456789ABCDEFGHIJKLMNOPQRSTUV\n")
+        self.assertEqual(check_release_config.check(tmp, release=True), [])
+        pins.unlink()
+        self.assertTrue(any("hams_pinned_keys.txt" in p for p in check_release_config.check(tmp, release=True)))
+
     def test_main_exit_codes(self):
         self.assertEqual(check_release_config.main([str(ANDROID)]), 0)
         tmp = self.copy()
