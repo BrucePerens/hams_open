@@ -565,9 +565,23 @@ mod tests {
     }
 
     async fn setup(mut ecfg: P2EmulatorConfig, ddcs: u8) -> (EmulatorP2, Discovered, RadioPorts) {
-        let ports = loopback_ports(ddcs).expect("free ports");
-        ecfg.ports = ports;
-        let emu = EmulatorP2::start(&Handle::current(), 0, ecfg).expect("emulator binds loopback");
+        // A probed block can still be taken by another process (the range overlaps the ephemeral ports) before the emulator
+        // binds it: ask for a fresh block, a few times, before giving up.
+        let (emu, ports) = {
+            let mut tries = 0;
+            loop {
+                let ports = loopback_ports(ddcs).expect("free ports");
+                ecfg.ports = ports;
+                match EmulatorP2::start(&Handle::current(), 0, ecfg.clone()) {
+                    Ok(emu) => break (emu, ports),
+                    Err(e) if tries < 5 => {
+                        tries += 1;
+                        eprintln!("emulator could not bind the probed ports ({e:?}); trying another block");
+                    }
+                    Err(e) => panic!("emulator binds loopback: {e:?}"),
+                }
+            }
+        };
         let found = discover(
             &Handle::current(),
             &[emu.addr()],
