@@ -5,6 +5,7 @@
 //! WSJT-X is used only as a test oracle (tools/msk144_oracle), never by this module.
 
 pub mod ldpc;
+pub mod rx;
 mod tables;
 
 use crate::ftx::pack77;

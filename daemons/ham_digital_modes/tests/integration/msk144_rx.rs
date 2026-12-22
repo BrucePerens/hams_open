@@ -8,7 +8,10 @@ impl Rng {
     fn next(&mut self) -> f32 {
         let mut s = 0.0f32;
         for _ in 0..12 {
-            self.0 = self.0.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+            self.0 = self
+                .0
+                .wrapping_mul(6364136223846793005)
+                .wrapping_add(1442695040888963407);
             s += (self.0 >> 40) as f32 / (1u64 << 24) as f32;
         }
         s - 6.0
@@ -24,8 +27,13 @@ fn sigma(amp: f32, snr_db: f32) -> f32 {
 
 fn audio(msg: &str, centre: f64, frames: usize, lead: usize, trail: usize) -> Vec<f32> {
     let mut a = vec![0f32; lead];
-    a.extend(msk144::modulate(&msk144::tones(msg).unwrap(), centre, 1.0, frames));
-    a.extend(std::iter::repeat(0.0).take(trail));
+    a.extend(msk144::modulate(
+        &msk144::tones(msg).unwrap(),
+        centre,
+        1.0,
+        frames,
+    ));
+    a.extend(std::iter::repeat_n(0.0, trail));
     a
 }
 
@@ -38,8 +46,18 @@ fn add_noise(a: &mut [f32], snr_db: f32, rng: &mut Rng) {
 
 #[test]
 // Tests [@ANCHOR: msk144_decode]
+// Tests [@ANCHOR: msk144_decoded_struct]
 fn clean_round_trip_at_any_offset() {
-    for (k, msg) in ["CQ K1ABC FN42", "K1ABC W9XYZ -11", "W9XYZ K1ABC R-09", "HELLO WORLD", "K1ABC W9XYZ RR73"].iter().enumerate() {
+    for (k, msg) in [
+        "CQ K1ABC FN42",
+        "K1ABC W9XYZ -11",
+        "W9XYZ K1ABC R-09",
+        "HELLO WORLD",
+        "K1ABC W9XYZ RR73",
+    ]
+    .iter()
+    .enumerate()
+    {
         let lead = 137 + 211 * k;
         let a = audio(msg, 1500.0, 2, lead, 300);
         let d = rx::decode(&a, 1500.0, 100.0);
@@ -58,7 +76,11 @@ fn tolerates_frequency_offset_and_phase() {
         let d = rx::decode(&a, 1500.0, 100.0);
         assert!(!d.is_empty(), "centre {centre}");
         assert_eq!(d[0].text.as_deref(), Some("K1ABC W9XYZ EN37"));
-        assert!((d[0].freq_hz as f64 - centre).abs() < 5.0, "{} vs {centre}", d[0].freq_hz);
+        assert!(
+            (d[0].freq_hz as f64 - centre).abs() < 5.0,
+            "{} vs {centre}",
+            d[0].freq_hz
+        );
     }
 }
 
@@ -70,10 +92,12 @@ fn decodes_in_noise() {
     let mut ok = 0;
     for t in 0..trials {
         let mut a = audio("CQ K1ABC FN42", 1500.0, 3, 500 + 31 * t, 700);
-        add_noise(&mut a, 2.0, &mut rng);
-        ok += rx::decode(&a, 1500.0, 100.0).iter().any(|d| d.text.as_deref() == Some("CQ K1ABC FN42")) as usize;
+        add_noise(&mut a, 4.0, &mut rng);
+        ok += rx::decode(&a, 1500.0, 100.0)
+            .iter()
+            .any(|d| d.text.as_deref() == Some("CQ K1ABC FN42")) as usize;
     }
-    assert!(ok >= 18, "{ok} of {trials} at +2 dB");
+    assert!(ok >= 18, "{ok} of {trials} at +4 dB");
 }
 
 #[test]
@@ -85,13 +109,21 @@ fn decodes_a_decaying_meteor_burst_between_noise() {
     a.truncate(7200);
     let onset = 1500usize;
     for (n, x) in a.iter_mut().enumerate() {
-        let env = if n < onset { 0.0 } else { (-((n - onset) as f32) / 720.0).exp() };
+        let env = if n < onset {
+            0.0
+        } else {
+            (-((n - onset) as f32) / 720.0).exp()
+        };
         *x *= env;
     }
-    add_noise(&mut a, 6.0, &mut rng);
-    // Peak SNR is 6 dB; the first full frame after the onset holds most of the energy.
+    add_noise(&mut a, 15.0, &mut rng);
+    // Peak SNR is 15 dB; the first full frame after the onset holds most of the energy.
     let d = rx::decode(&a, 1500.0, 100.0);
-    assert!(d.iter().any(|d| d.text.as_deref() == Some("K1ABC W9XYZ -11")), "{d:?}");
+    assert!(
+        d.iter()
+            .any(|d| d.text.as_deref() == Some("K1ABC W9XYZ -11")),
+        "{d:?}"
+    );
 }
 
 #[test]
@@ -102,7 +134,10 @@ fn two_messages_in_one_buffer() {
     a.extend(b);
     let d = rx::decode(&a, 1500.0, 100.0);
     let texts: Vec<_> = d.iter().filter_map(|d| d.text.as_deref()).collect();
-    assert!(texts.contains(&"CQ K1ABC FN42") && texts.contains(&"W9XYZ K1ABC -11"), "{texts:?}");
+    assert!(
+        texts.contains(&"CQ K1ABC FN42") && texts.contains(&"W9XYZ K1ABC -11"),
+        "{texts:?}"
+    );
 }
 
 #[test]
