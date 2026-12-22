@@ -54,9 +54,18 @@ Constant-amplitude continuous-phase FSK: for each symbol, `freq = f0 + tone x ba
 `sin(phi)` and `phi` advances by `dphi` after it, carrying across symbols. WSJT-X's modulator also ramps the amplitude at the start and end;
 the ramp is not part of the channel definition.
 
-## 7. Not yet specified (receiver)
+## 7. Receiver
 
-The decoder: synchronisation (the 22 sync places), the per-symbol energy metric (Bessel metric for slow fading, a fast-fading variant
-for Doppler spread), the belief-propagation decoder on the code graph with Walsh-Hadamard transforms, the check on the CRC, AP (a priori)
-decoding and averaging over several periods. The Pileup marker (`#`) is not examined yet. These are read and
-written up when the decoder step is taken.
+Written from the protocol's structure (our own design; no WSJT-X receiver code is read into ours).
+
+7.1 Tone powers. For a hypothesis (start sample, f0) the power of tone `t` in symbol `j` is the squared magnitude of the DFT of the
+symbol's `nsps` samples at `f0 + t x baud x multiplier`. Tone spacing is a whole multiple of the baud, so the tones are orthogonal.
+
+7.2 Synchronisation. Data symbols never use tone 0, so tone-0 power at the 63 data places is the noise level and at the 22 sync places is
+noise plus signal. Sync strength is (mean sync power / mean data power) - 1. The search scans a quarter-symbol time grid and half-baud
+frequency bins of a zero-padded spectrogram, keeps local maxima, and refines each (time to 1/16 symbol, frequency to 1/8 baud) by direct DFT.
+
+## 8. Not yet specified (decoder)
+
+Soft-symbol metrics, the belief-propagation decoder, the CRC check; then fast-fading metric, AP decoding, averaging over periods and
+the Pileup marker (`#`), which are not examined yet.

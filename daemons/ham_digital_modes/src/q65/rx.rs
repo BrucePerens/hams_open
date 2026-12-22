@@ -2,7 +2,8 @@
 //! Q65 receiver front end: tone powers per symbol and the synchronisation search (docs/references/Q65_SPEC.md section 7).
 //! Own implementation written from that spec.
 use super::{
-    samples_per_symbol, submode_multiplier, CHANNEL_SYMBOLS, CODEWORD_SYMBOLS, SAMPLE_RATE, SYNC_POSITIONS,
+    samples_per_symbol, submode_multiplier, CHANNEL_SYMBOLS, CODEWORD_SYMBOLS, SAMPLE_RATE,
+    SYNC_POSITIONS,
 };
 use rustfft::num_complex::Complex32;
 
@@ -53,7 +54,11 @@ pub fn symbol_powers(
         let s0 = start + (j * nsps) as i64;
         for (n, v) in seg.iter_mut().enumerate() {
             let i = s0 + n as i64;
-            *v = if i >= 0 && (i as usize) < audio.len() { audio[i as usize] } else { 0.0 };
+            *v = if i >= 0 && (i as usize) < audio.len() {
+                audio[i as usize]
+            } else {
+                0.0
+            };
         }
         let mut row = [0f32; 65];
         for (t, p) in row.iter_mut().enumerate() {
@@ -130,7 +135,9 @@ pub fn find_candidates(
     min_sync: f64,
     max_candidates: usize,
 ) -> Vec<Candidate> {
-    let Some(nsps) = samples_per_symbol(period_s) else { return Vec::new() };
+    let Some(nsps) = samples_per_symbol(period_s) else {
+        return Vec::new();
+    };
     if submode_multiplier(submode).is_none() || f_max_hz < f_min_hz {
         return Vec::new();
     }
@@ -192,8 +199,18 @@ pub fn find_candidates(
         if sc < min_sync {
             continue;
         }
-        let near = |o: usize| if o >= b_lo && o <= b_hi { best[o].0 } else { f64::MIN };
-        if (b >= 2 && near(b - 2) > sc) || (b >= 1 && near(b - 1) > sc) || near(b + 1) >= sc || near(b + 2) >= sc {
+        let near = |o: usize| {
+            if o >= b_lo && o <= b_hi {
+                best[o].0
+            } else {
+                f64::MIN
+            }
+        };
+        if (b >= 2 && near(b - 2) > sc)
+            || (b >= 1 && near(b - 1) > sc)
+            || near(b + 1) >= sc
+            || near(b + 2) >= sc
+        {
             continue;
         }
         peaks.push((sc, b, k));
@@ -205,14 +222,22 @@ pub fn find_candidates(
     for (_, b, k) in peaks {
         let f_c = f_lo + b as f64 * baud / 2.0;
         let s_c = (k * hop) as i64;
-        let mut top = Candidate { f0_hz: f_c, start: s_c, sync: f64::MIN };
+        let mut top = Candidate {
+            f0_hz: f_c,
+            start: s_c,
+            sync: f64::MIN,
+        };
         for di in -2i64..=2 {
             for dj in -2i64..=2 {
                 let start = s_c + di * (nsps as i64 / 16);
                 let f0 = f_c + dj as f64 * baud / 8.0;
                 let sc = sync_strength(&tone0_powers(audio, start, f0, nsps));
                 if sc > top.sync {
-                    top = Candidate { f0_hz: f0, start, sync: sc };
+                    top = Candidate {
+                        f0_hz: f0,
+                        start,
+                        sync: sc,
+                    };
                 }
             }
         }

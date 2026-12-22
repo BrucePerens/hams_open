@@ -2,8 +2,8 @@
 //! Q65 receiver front end: tone powers and the synchronisation search (docs/references/Q65_SPEC.md section 7).
 use super::q65_common::period_audio;
 use ham_digital_modes::ftx::message::pack77;
-use ham_digital_modes::q65::rx::{find_candidates, symbol_powers, sync_strength};
 use ham_digital_modes::q65::channel_tones;
+use ham_digital_modes::q65::rx::{find_candidates, symbol_powers, sync_strength};
 
 #[test]
 // Tests [@ANCHOR: q65_symbol_powers]
@@ -23,7 +23,9 @@ fn the_loudest_tone_of_each_symbol_is_the_one_sent() {
 #[test]
 // Tests [@ANCHOR: q65_sync_strength]
 fn sync_strength_is_high_for_the_sync_pattern_and_near_zero_for_flat_power() {
-    let sync_places = [1usize, 9, 12, 13, 15, 22, 23, 26, 27, 33, 35, 38, 46, 50, 55, 60, 62, 66, 69, 74, 76, 85];
+    let sync_places = [
+        1usize, 9, 12, 13, 15, 22, 23, 26, 27, 33, 35, 38, 46, 50, 55, 60, 62, 66, 69, 74, 76, 85,
+    ];
     let mut p = vec![1.0f32; 85];
     assert!(sync_strength(&p).abs() < 1e-9);
     for s in sync_places {

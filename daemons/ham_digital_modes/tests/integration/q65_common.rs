@@ -19,7 +19,15 @@ impl Rng {
 
 /// One period of audio (`period_s` seconds at 12 kHz) holding the transmission of `text` with tone 0 at `f0` and its first symbol
 /// `start` samples into the period, plus white noise giving `snr_db` in a 2500 Hz bandwidth (None: no noise).
-pub fn period_audio(text: &str, f0: f64, submode: char, period_s: u32, start: usize, snr_db: Option<f64>, seed: u64) -> Vec<f32> {
+pub fn period_audio(
+    text: &str,
+    f0: f64,
+    submode: char,
+    period_s: u32,
+    start: usize,
+    snr_db: Option<f64>,
+    seed: u64,
+) -> Vec<f32> {
     let tones = channel_tones(&pack77(text).unwrap());
     let w = waveform(&tones, f0, submode, period_s).unwrap();
     let mut out = vec![0f32; period_s as usize * 12_000];
