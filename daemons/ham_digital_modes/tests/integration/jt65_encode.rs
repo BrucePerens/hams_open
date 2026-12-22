@@ -31,6 +31,12 @@ fn golden() -> Vec<(String, Vec<u8>)> {
 // Tests [@ANCHOR: jt65_channel_tones]
 // Tests [@ANCHOR: jt65_rs_encode]
 // Tests [@ANCHOR: jt65_interleave]
+// Tests [@ANCHOR: ham_digital_modes:jt65_char_code]
+// Tests [@ANCHOR: ham_digital_modes:jt65_parse_int]
+// Tests [@ANCHOR: ham_digital_modes:jt65_grid_number]
+// Tests [@ANCHOR: ham_digital_modes:jt65_pack_call]
+// Tests [@ANCHOR: ham_digital_modes:jt65_pack_grid]
+// Tests [@ANCHOR: ham_digital_modes:jt65_pack_normalised]
 fn the_tones_match_wsjtxs_own_encoder() {
     let vectors = golden();
     assert!(vectors.len() >= 28);
@@ -45,6 +51,10 @@ fn the_tones_match_wsjtxs_own_encoder() {
 
 #[test]
 // Tests [@ANCHOR: jt65_rs_encode]
+// Tests [@ANCHOR: ham_digital_modes:jt65_field_powers]
+// Tests [@ANCHOR: ham_digital_modes:jt65_gf_mul]
+// Tests [@ANCHOR: ham_digital_modes:jt65_mul_alpha_power]
+// Tests [@ANCHOR: ham_digital_modes:jt65_generator]
 fn every_code_word_has_the_51_generator_roots() {
     // A word of the code evaluates to zero at alpha^3 .. alpha^53.
     let msg = [5u8, 63, 0, 17, 33, 2, 41, 9, 12, 60, 1, 30];
@@ -102,6 +112,7 @@ fn unsupported_forms_are_refused_not_changed() {
 
 #[test]
 // Tests [@ANCHOR: jt65_pack_message]
+// Tests [@ANCHOR: ham_digital_modes:jt65_pack_text]
 fn case_and_extra_blanks_do_not_matter_and_free_text_keeps_13_characters() {
     assert_eq!(
         encode_message("k1abc  w9xyz en34").unwrap(),
