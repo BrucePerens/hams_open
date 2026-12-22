@@ -311,6 +311,23 @@ pub fn pack_message(message: &str) -> Result<([u8; 12], bool), String> {
     if msg == "RO" || msg == "RRR" || msg == "73" {
         return Err("the one-word shorthand messages RO, RRR and 73 are not supported".to_string());
     }
+    Ok((pack_normalised(&msg)?, flag))
+}
+
+/// The 12 message symbols for a message as JT9 and JT4 pack it: the same packing, but one-word messages are free text and an ` OOO`
+/// after at least two words is dropped.
+// [@ANCHOR: jt65_pack_symbols]
+pub fn pack_symbols(message: &str) -> Result<[u8; 12], String> {
+    let mut msg = normalise(message);
+    if msg.split(' ').count() >= 3 {
+        if let Some(stripped) = msg.strip_suffix(" OOO") {
+            msg = stripped.to_string();
+        }
+    }
+    pack_normalised(&msg)
+}
+
+fn pack_normalised(msg: &str) -> Result<[u8; 12], String> {
     // CQ rewrites: "CQ 5 ..." is "CQ 005", "CQ DX" is a callsign CQ9DX, "CQ xx" (two letters) is a callsign E9xx.
     let mut words: Vec<String> = msg.split(' ').map(str::to_string).collect();
     if words.len() >= 2 && words[0] == "CQ" {
@@ -352,7 +369,7 @@ pub fn pack_message(message: &str) -> Result<([u8; 12], bool), String> {
         };
         Ok(Some((nc1, nc2, ng)))
     })()?;
-    let (nc1, nc2, ng) = structured.unwrap_or_else(|| pack_text(&msg));
+    let (nc1, nc2, ng) = structured.unwrap_or_else(|| pack_text(msg));
     let s = [
         (nc1 >> 22) & 63,
         (nc1 >> 16) & 63,
@@ -367,7 +384,7 @@ pub fn pack_message(message: &str) -> Result<([u8; 12], bool), String> {
         (ng >> 6) & 63,
         ng & 63,
     ];
-    Ok((s.map(|v| v as u8), flag))
+    Ok(s.map(|v| v as u8))
 }
 
 /// The 126 tones of a transmission for 12 message symbols: RS code word, interleave, Gray code, tone symbol+2 where the data go and tone 0
