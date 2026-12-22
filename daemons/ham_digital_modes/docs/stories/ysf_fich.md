@@ -32,4 +32,9 @@ Undoes the interleave, runs a hard-decision Viterbi decoder (the code ends in st
 
 The code's encoder and Viterbi decoder are crate-internal and also used by the header frames (`ysf_header`).
 
+
+### `put_bit` [@ANCHOR: ham_digital_modes:ysf_put_bit]
+
+Set bit `i` (first bit first) of a byte array to 1 when `v` is non-zero. Verified by `air_bits_match_the_oracle` in `daemons/ham_digital_modes/src/ysf_fich.rs`.
+
 *(Reference: `src/ysf_fich.rs`)*

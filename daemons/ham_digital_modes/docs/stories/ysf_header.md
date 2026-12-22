@@ -19,4 +19,9 @@ Reads a text block out of a frame. **Signature:** `pub fn ysf_frame_csd(frame: &
 ### `ysf_callsign_text` [@ANCHOR: ham_digital_modes:ysf_callsign_text]
 Printable text of 10 callsign bytes with the padding removed. **Signature:** `pub fn ysf_callsign_text(bytes: &[u8]) -> String`.
 
+
+### `YsfCsd::offset` [@ANCHOR: ham_digital_modes:ysf_csd_offset]
+
+The byte offset of the first or second text block within the channel data. Verified by `header_frames_match_the_oracle` in `daemons/ham_digital_modes/src/ysf_header.rs`.
+
 *(Reference: `src/ysf_header.rs`)*

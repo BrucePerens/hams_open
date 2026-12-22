@@ -12,4 +12,13 @@ The 24-bit word for 12 data bits (bits above 12 are ignored). **Signature:** `pu
 
 The data bits and how many bit errors were corrected, or `GolayUncorrectable` [@ANCHOR: ham_digital_modes:GolayUncorrectable] when 4 errors are detected. Bits above bit 23 of the input are ignored. **Signature:** `pub fn golay24_decode(word: u32) -> Result<(u16, u8), GolayUncorrectable>`.
 
+
+### `remainder` [@ANCHOR: ham_digital_modes:golay_remainder]
+
+The remainder of a 23-bit value on division by the generator (an 11-bit syndrome). Verified by `every_pattern_of_up_to_three_errors_is_corrected` in `daemons/ham_digital_modes/src/golay.rs`.
+
+### `leaders` [@ANCHOR: ham_digital_modes:golay_leaders]
+
+Error patterns (23 bits, at most 3 set) by syndrome; the code is perfect, so every syndrome has exactly one. Verified by `every_pattern_of_up_to_three_errors_is_corrected` in `daemons/ham_digital_modes/src/golay.rs`.
+
 *(Reference: `src/golay.rs`)*

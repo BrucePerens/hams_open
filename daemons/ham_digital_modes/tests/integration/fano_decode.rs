@@ -60,6 +60,7 @@ fn noiseless_bits_decode_in_one_pass() {
 
 #[test]
 // Tests [@ANCHOR: fano_decode]
+// Tests [@ANCHOR: ham_digital_modes:fano_bit_metric]
 fn soft_decisions_decode_at_5_3_and_1_db() {
     let mut rng = Rng(5);
     for (snr, need) in [(5.0, 20), (3.0, 19), (1.0, 17)] {
