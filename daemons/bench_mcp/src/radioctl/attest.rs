@@ -8,11 +8,13 @@
 //! ```json
 //! "transmit": {"dummy_load": true, "attested_by": "K6BP", "attested_on": "2026-10-29",
 //!              "cabling": "50 ohm dummy load on the rig's antenna port, 10 m of RG-58, no tuner",
-//!              "max_power_w": 5, "max_seconds": 10,
+//!              "valid_days": 365, "max_power_w": 5, "max_seconds": 10,
 //!              "frequency_ranges": [[7000000, 7010000]], "allowed_modes": ["CW", "USB"],
 //!              "max_swr": 2.0, "swr_probe": true, "allow_lowering_power": true,
 //!              "load_check": {"margin_db": 6, "max_spread_db": 6}}
 //! ```
+//!
+//! The attestation lapses `valid_days` after `attested_on` (default 365, at most 366); then the owner re-attests with a new date.
 //!
 //! Compliance with the licence terms for any transmission, even into a dummy load, is the owner's responsibility: the frequency
 //! ranges are the owner's list of frequencies they may use for this.
@@ -123,6 +125,13 @@ pub fn parse_transmit(c: &Value) -> Result<Transmit, String> {
     if on > today {
         return Err("transmit.attested_on is in the future".into());
     }
+    // The attestation lapses after `valid_days` (default 365, at most 366): the owner must look at the cabling again.
+    let valid_days = number(c, "valid_days", 1.0, 366.0)?.unwrap_or(365.0);
+    if (today - on) as f64 > valid_days {
+        return Err(format!(
+            "transmit.attested_on is more than {valid_days} days ago: check the dummy load and re-attest with today's date"
+        ));
+    }
     let max_power_w = number(c, "max_power_w", 0.01, HARD_MAX_POWER_W)?
         .ok_or("transmit.max_power_w is required (watts, above 0)")?;
     let max_seconds = number(c, "max_seconds", 0.1, HARD_MAX_SECONDS)?
@@ -170,6 +179,7 @@ pub fn parse_transmit(c: &Value) -> Result<Transmit, String> {
         "dummy_load",
         "attested_by",
         "attested_on",
+        "valid_days",
         "cabling",
         "max_power_w",
         "max_seconds",
@@ -229,7 +239,7 @@ mod tests {
     use serde_json::json;
 
     pub fn good() -> Value {
-        json!({"dummy_load": true, "attested_by": "K6BP", "attested_on": "2026-10-29", "cabling": "50 ohm dummy load on the antenna port",
+        json!({"dummy_load": true, "attested_by": "K6BP", "attested_on": now_local().0, "cabling": "50 ohm dummy load on the antenna port",
             "max_power_w": 5, "max_seconds": 10, "frequency_ranges": [[7000000, 7010000]], "allowed_modes": ["cw", "USB"]})
     }
 
@@ -298,6 +308,17 @@ mod tests {
             ("load_check", json!({"readings": 1})),
         ] {
             assert!(with(k, v.clone()).is_err(), "{k} {v}");
+        }
+        // The attestation expires: after `valid_days` (default 365, at most 366) the owner must attest again.
+        let old = with("attested_on", json!("2020-01-01")).unwrap_err();
+        assert!(old.contains("re-attest"), "{old}");
+        assert!(with("valid_days", json!(30)).is_ok());
+        let mut short = good();
+        short["attested_on"] = json!("2026-01-01");
+        short["valid_days"] = json!(30);
+        assert!(parse_transmit(&short).unwrap_err().contains("re-attest"));
+        for bad in [json!(0), json!(367), json!("a year")] {
+            assert!(with("valid_days", bad.clone()).is_err(), "{bad}");
         }
         assert!(with(
             "load_check",
