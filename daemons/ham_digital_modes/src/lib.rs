@@ -32,6 +32,8 @@ pub mod ftx;
 pub mod golay;
 pub mod jt4;
 #[cfg(feature = "std")]
+pub mod jt4_rx;
+#[cfg(feature = "std")]
 pub mod jt65;
 #[cfg(feature = "std")]
 pub mod jt9;
