@@ -47,6 +47,13 @@ fn add_noise(a: &mut [f32], snr_db: f32, rng: &mut Rng) {
 #[test]
 // Tests [@ANCHOR: msk144_decode]
 // Tests [@ANCHOR: msk144_decoded_struct]
+// Tests [@ANCHOR: ham_digital_modes:msk144_pulse]
+// Tests [@ANCHOR: ham_digital_modes:msk144_sync_template]
+// Tests [@ANCHOR: ham_digital_modes:msk144_baseband]
+// Tests [@ANCHOR: ham_digital_modes:msk144_correlate]
+// Tests [@ANCHOR: ham_digital_modes:msk144_soft_bits]
+// Tests [@ANCHOR: ham_digital_modes:msk144_frame_soft]
+// Tests [@ANCHOR: ham_digital_modes:msk144_finish]
 fn clean_round_trip_at_any_offset() {
     for (k, msg) in [
         "CQ K1ABC FN42",
@@ -70,6 +77,7 @@ fn clean_round_trip_at_any_offset() {
 
 #[test]
 // Tests [@ANCHOR: msk144_decode]
+// Tests [@ANCHOR: ham_digital_modes:msk144_fine_freq]
 fn tolerates_frequency_offset_and_phase() {
     for (centre, lead) in [(1440.0, 5), (1560.0, 400), (1511.0, 777), (1475.0, 123)] {
         let a = audio("K1ABC W9XYZ EN37", centre, 2, lead, 100);
@@ -102,6 +110,7 @@ fn decodes_in_noise() {
 
 #[test]
 // Tests [@ANCHOR: msk144_decode]
+// Tests [@ANCHOR: ham_digital_modes:msk144_try_frame]
 fn decodes_a_decaying_meteor_burst_between_noise() {
     // A ping: sudden onset, exponential decay of about 60 ms, in a 0.6 s buffer, at a high peak SNR.
     let mut rng = Rng(7);
