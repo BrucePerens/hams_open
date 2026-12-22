@@ -21,6 +21,7 @@
 //! The 120-byte payload is one C4FM frame (sync, FICH and the channel data); decoding it is a separate module.
 
 use std::fmt;
+use std::net::SocketAddr;
 
 pub const YSF_CALL_LEN: usize = 10;
 pub const YSF_POLL_LEN: usize = 14;
@@ -237,13 +238,14 @@ pub enum YsfLinkAction {
 }
 
 /// One client's link to one reflector. It does no I/O and reads no clock: the caller passes the time in
-/// milliseconds and sends what it is told to send. Only packets from the reflector's address should be fed in;
-/// that check belongs to the socket code.
+/// milliseconds and sends what it is told to send. It remembers the reflector's address given to `start` and
+/// ignores datagrams from any other source.
 #[derive(Debug, Clone)]
 // [@ANCHOR: ham_digital_modes:YsfLink]
 pub struct YsfLink {
     callsign: String,
     state: YsfLinkState,
+    reflector_addr: Option<SocketAddr>,
     last_sent_ms: u64,
     last_heard_ms: u64,
 }
@@ -253,6 +255,7 @@ impl YsfLink {
         YsfLink {
             callsign: callsign.to_string(),
             state: YsfLinkState::Unlinked,
+            reflector_addr: None,
             last_sent_ms: 0,
             last_heard_ms: 0,
         }
@@ -262,9 +265,10 @@ impl YsfLink {
         &self.state
     }
 
-    /// Starts linking: returns the poll to send.
+    /// Starts linking to the reflector at `reflector`: returns the poll to send.
     // [@ANCHOR: ham_digital_modes:YsfLink_start]
-    pub fn start(&mut self, now_ms: u64) -> YsfLinkAction {
+    pub fn start(&mut self, now_ms: u64, reflector: SocketAddr) -> YsfLinkAction {
+        self.reflector_addr = Some(reflector);
         self.state = YsfLinkState::Linking;
         self.last_sent_ms = now_ms;
         self.last_heard_ms = now_ms;
@@ -313,10 +317,11 @@ impl YsfLink {
         YsfLinkAction::Nothing
     }
 
-    /// A datagram from the reflector. Anything unparseable, and anything while unlinked, is ignored.
+    /// A datagram from `from`. Anything from another address, anything unparseable and anything while unlinked is
+    /// ignored.
     // [@ANCHOR: ham_digital_modes:YsfLink_on_datagram]
-    pub fn on_datagram(&mut self, now_ms: u64, buf: &[u8]) -> YsfLinkAction {
-        if self.state == YsfLinkState::Unlinked {
+    pub fn on_datagram(&mut self, now_ms: u64, from: SocketAddr, buf: &[u8]) -> YsfLinkAction {
+        if self.state == YsfLinkState::Unlinked || self.reflector_addr != Some(from) {
             return YsfLinkAction::Nothing;
         }
         let Ok(packet) = YsfPacket::parse(buf) else {
@@ -345,6 +350,10 @@ impl YsfLink {
 
 #[cfg(test)]
 mod tests {
+    fn refl() -> std::net::SocketAddr {
+        "192.0.2.1:42000".parse().unwrap()
+    }
+
     // Tests [@ANCHOR: ham_digital_modes:YsfPacket]
     // Tests [@ANCHOR: ham_digital_modes:YsfData]
     // Tests [@ANCHOR: ham_digital_modes:YsfParseError]
@@ -506,20 +515,20 @@ mod tests {
     fn link_goes_from_linking_to_linked_on_the_poll_reply() {
         let mut link = YsfLink::new("K6BP");
         assert_eq!(
-            link.on_datagram(0, b"YSFPUS-Test   "),
+            link.on_datagram(0, refl(), b"YSFPUS-Test   "),
             YsfLinkAction::Nothing
         ); // not started: ignore
         assert_eq!(
-            link.start(1_000),
+            link.start(1_000, refl()),
             YsfLinkAction::Send(b"YSFPK6BP      ".to_vec())
         );
         assert_eq!(*link.state(), YsfLinkState::Linking);
         assert_eq!(
-            link.on_datagram(1_100, &YsfPacket::Data(data(0, false)).encode()),
+            link.on_datagram(1_100, refl(), &YsfPacket::Data(data(0, false)).encode()),
             YsfLinkAction::Nothing
         ); // voice before the reply
         assert_eq!(
-            link.on_datagram(1_200, b"YSFPUS-Test   "),
+            link.on_datagram(1_200, refl(), b"YSFPUS-Test   "),
             YsfLinkAction::Linked("US-Test".into())
         );
         assert_eq!(
@@ -529,15 +538,35 @@ mod tests {
             }
         );
         assert_eq!(
-            link.on_datagram(1_300, b"YSFPUS-Test   "),
+            link.on_datagram(1_300, refl(), b"YSFPUS-Test   "),
             YsfLinkAction::Nothing
         ); // a later reply is a keepalive
-        assert_eq!(link.on_datagram(1_400, b"garbage"), YsfLinkAction::Nothing);
+        assert_eq!(
+            link.on_datagram(1_400, refl(), b"garbage"),
+            YsfLinkAction::Nothing
+        );
         let packet = data(9, false);
         assert_eq!(
-            link.on_datagram(1_500, &YsfPacket::Data(packet.clone()).encode()),
+            link.on_datagram(1_500, refl(), &YsfPacket::Data(packet.clone()).encode()),
             YsfLinkAction::Received(packet)
         );
+    }
+
+    // Tests [@ANCHOR: ham_digital_modes:YsfLink_on_datagram]
+    #[test]
+    fn datagrams_from_another_address_are_ignored() {
+        let other: std::net::SocketAddr = "192.0.2.99:42000".parse().unwrap();
+        let mut link = YsfLink::new("K6BP");
+        link.start(0, refl());
+        assert_eq!(
+            link.on_datagram(10, other, b"YSFPUS-Test   "),
+            YsfLinkAction::Nothing
+        );
+        assert_eq!(*link.state(), YsfLinkState::Linking);
+        link.on_datagram(20, refl(), b"YSFPUS-Test   ");
+        let voice = YsfPacket::Data(data(1, false)).encode();
+        assert_eq!(link.on_datagram(30, other, &voice), YsfLinkAction::Nothing);
+        assert_eq!(link.tick(LINK_TIMEOUT_MS + 20), YsfLinkAction::Lost); // the stranger did not refresh it
     }
 
     // Tests [@ANCHOR: ham_digital_modes:YsfLink_tick]
@@ -545,8 +574,8 @@ mod tests {
     fn link_polls_every_interval_and_is_lost_after_silence() {
         let mut link = YsfLink::new("K6BP");
         assert_eq!(link.tick(10_000), YsfLinkAction::Nothing); // unlinked
-        link.start(0);
-        link.on_datagram(100, b"YSFPUS-Test   ");
+        link.start(0, refl());
+        link.on_datagram(100, refl(), b"YSFPUS-Test   ");
         assert_eq!(link.tick(4_999), YsfLinkAction::Nothing);
         assert_eq!(
             link.tick(5_000),
@@ -557,14 +586,14 @@ mod tests {
             link.tick(10_000),
             YsfLinkAction::Send(b"YSFPK6BP      ".to_vec())
         );
-        link.on_datagram(30_000, b"YSFPUS-Test   "); // the reflector is still there
+        link.on_datagram(30_000, refl(), b"YSFPUS-Test   "); // the reflector is still there
         assert_ne!(link.tick(89_999), YsfLinkAction::Lost);
         assert_eq!(link.tick(90_000), YsfLinkAction::Lost);
         assert_eq!(*link.state(), YsfLinkState::Unlinked);
         assert_eq!(link.tick(95_000), YsfLinkAction::Nothing);
         // A link that never got a reply is lost too.
         let mut link = YsfLink::new("K6BP");
-        link.start(0);
+        link.start(0, refl());
         assert_eq!(link.tick(LINK_TIMEOUT_MS), YsfLinkAction::Lost);
     }
 
@@ -573,7 +602,7 @@ mod tests {
     fn stop_sends_an_unlink_once() {
         let mut link = YsfLink::new("K6BP");
         assert_eq!(link.stop(), YsfLinkAction::Nothing);
-        link.start(0);
+        link.start(0, refl());
         assert_eq!(link.stop(), YsfLinkAction::Send(b"YSFUK6BP      ".to_vec()));
         assert_eq!(*link.state(), YsfLinkState::Unlinked);
         assert_eq!(link.stop(), YsfLinkAction::Nothing);
@@ -629,10 +658,10 @@ mod tests {
             other => panic!("expected a send, got {other:?}"),
         };
         let mut buf = [0u8; 512];
-        send(link.start(0));
+        send(link.start(0, reflector_addr));
         let n = client.recv(&mut buf).unwrap();
         assert_eq!(
-            link.on_datagram(10, &buf[..n]),
+            link.on_datagram(10, reflector_addr, &buf[..n]),
             YsfLinkAction::Linked("US-Test".into())
         );
         let voice = data(4, false);
@@ -641,7 +670,7 @@ mod tests {
             .unwrap();
         let n = client.recv(&mut buf).unwrap();
         assert_eq!(
-            link.on_datagram(20, &buf[..n]),
+            link.on_datagram(20, reflector_addr, &buf[..n]),
             YsfLinkAction::Received(voice.clone())
         );
         send(link.stop());

@@ -32,11 +32,11 @@ One client's link to one reflector, with `YsfLinkState` [@ANCHOR: ham_digital_mo
 
 ### `YsfLink::start` [@ANCHOR: ham_digital_modes:YsfLink_start]
 
-Begins linking and returns the first poll.
+Begins linking to the reflector at the given address and returns the first poll.
 
 ### `YsfLink::on_datagram` [@ANCHOR: ham_digital_modes:YsfLink_on_datagram]
 
-Feeds in a datagram from the reflector. The first poll reply makes the link `Linked`; voice is passed on only once linked; unparseable data and anything while unlinked is ignored.
+Feeds in a datagram and its source address. Datagrams from any address other than the one given to `start` are ignored. The first poll reply makes the link `Linked`; voice is passed on only once linked; unparseable data and anything while unlinked is ignored.
 
 ### `YsfLink::tick` [@ANCHOR: ham_digital_modes:YsfLink_tick]
 
