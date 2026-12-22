@@ -792,7 +792,10 @@ async fn a_key_for_a_refused_owner_is_not_answered_ok_by_another_owners_hold() {
     let policy = OwnerPolicy::default();
     let tx = spawn(rig, policy.clone(), NoLease, Duration::from_secs(1));
     tx.key_as(7).await.expect("keyed");
-    let err = tx.key_as(9).await.expect_err("owner 9 is refused by the policy");
+    let err = tx
+        .key_as(9)
+        .await
+        .expect_err("owner 9 is refused by the policy");
     assert_eq!(err.kind, ErrorKind::Rejected);
     // the hold of owner 7 goes on
     assert!(control.state().ptt);
