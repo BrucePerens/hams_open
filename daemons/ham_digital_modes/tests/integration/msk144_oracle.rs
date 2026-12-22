@@ -16,7 +16,9 @@ const CORPUS: &[&str] = &[
 fn read_wav(path: &std::path::Path) -> Vec<f32> {
     let b = std::fs::read(path).unwrap();
     b[44..]
-        .chunks_exact(2)
+        .as_chunks::<2>()
+        .0
+        .iter()
         .map(|c| i16::from_le_bytes([c[0], c[1]]) as f32)
         .collect()
 }
