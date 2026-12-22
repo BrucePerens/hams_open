@@ -541,7 +541,10 @@ mod tests {
             link.on_datagram(1_300, refl(), b"YSFPUS-Test   "),
             YsfLinkAction::Nothing
         ); // a later reply is a keepalive
-        assert_eq!(link.on_datagram(1_400, refl(), b"garbage"), YsfLinkAction::Nothing);
+        assert_eq!(
+            link.on_datagram(1_400, refl(), b"garbage"),
+            YsfLinkAction::Nothing
+        );
         let packet = data(9, false);
         assert_eq!(
             link.on_datagram(1_500, refl(), &YsfPacket::Data(packet.clone()).encode()),
