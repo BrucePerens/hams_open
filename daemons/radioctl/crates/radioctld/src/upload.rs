@@ -409,6 +409,21 @@ pub fn decode_body(response: &[u8]) -> Option<(u16, Vec<u8>)> {
     }
 }
 
+/// The `Host` header value: the host, bracketed when it is an IPv6 literal, and `:port` unless the port is
+/// the scheme's default.
+fn host_header(server: &ServerUrl) -> String {
+    let host = if server.host.contains(':') {
+        format!("[{}]", server.host)
+    } else {
+        server.host.clone()
+    };
+    if server.port == if server.tls { 443 } else { 80 } {
+        host
+    } else {
+        format!("{host}:{}", server.port)
+    }
+}
+
 // [@ANCHOR: radioctld_upload_exchange]
 /// One request and the status and body it earned; any network trouble is an `Err` with a short
 /// reason. At most `max_response` bytes of answer are read.
@@ -424,7 +439,7 @@ async fn exchange(
     let head = format!(
         "{method} {} HTTP/1.1\r\nHost: {}\r\nContent-Type: application/json\r\nContent-Length: {}\r\nUser-Agent: radioctl-selftest/{}\r\nConnection: close\r\n\r\n",
         server.path,
-        server.host,
+        host_header(server),
         body.len(),
         env!("CARGO_PKG_VERSION")
     );
@@ -752,6 +767,18 @@ mod tests {
         }
     }
 
+    // Tests [@ANCHOR: radioctld_upload_exchange]
+    #[test]
+    fn host_header_has_port_unless_default_and_brackets_ipv6() {
+        let url = |u: &str| host_header(&parse_server(u).unwrap());
+        assert_eq!(url("https://hams.com/x"), "hams.com");
+        assert_eq!(url("https://hams.com:8443/x"), "hams.com:8443");
+        assert_eq!(url("http://127.0.0.1:8080/x"), "127.0.0.1:8080");
+        assert_eq!(url("http://localhost/x"), "localhost");
+        assert_eq!(url("http://[::1]:9/x"), "[::1]:9");
+        assert_eq!(url("http://[::1]:80/x"), "[::1]");
+    }
+
     /// A one-shot HTTP server on loopback that answers `status` and hands back the request.
     async fn fake_server(status: &'static str) -> (String, tokio::task::JoinHandle<String>) {
         let listener = TcpListener::bind("127.0.0.1:0").await.expect("bind");
@@ -805,6 +832,12 @@ mod tests {
         );
         assert!(request.contains("Content-Type: application/json"));
         assert!(request.ends_with("{\"a\":1}"));
+        // The fake server listens on a non-default port: the Host header must carry it.
+        let port = url.rsplit_once(':').unwrap().1.split('/').next().unwrap();
+        assert!(
+            request.contains(&format!("\r\nHost: 127.0.0.1:{port}\r\n")),
+            "{request}"
+        );
         let (url, task) = fake_server("503 Service Unavailable").await;
         assert_eq!(
             post_report(&url, b"{}").await,
