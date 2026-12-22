@@ -117,6 +117,7 @@ pub fn fetch(
     got
 }
 
+// [@ANCHOR: quac_band_fetch_on]
 fn fetch_on(
     band: &mut Band,
     client: &mut Client,

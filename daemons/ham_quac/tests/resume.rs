@@ -49,6 +49,14 @@ fn size(p: &[Vec<u8>]) -> usize {
 // Tests [@ANCHOR: quac_client_on_resume_answer]
 // Tests [@ANCHOR: quac_resume_hello_encode]
 // Tests [@ANCHOR: quac_resume_answer_encode]
+// Tests [@ANCHOR: quac_band_fetch_on]
+// Tests [@ANCHOR: quac_peer_client_resume_hello_for_test]
+// Tests [@ANCHOR: quac_peer_server_remove_ticket]
+// Tests [@ANCHOR: quac_peer_server_resumed_flight]
+// Tests [@ANCHOR: quac_wire_resumeanswer_signed_bytes]
+// Tests [@ANCHOR: quac_wire_resumeanswer_tag_text]
+// Tests [@ANCHOR: quac_wire_resumehello_signed_bytes]
+// Tests [@ANCHOR: quac_wire_resumehello_tag_text]
 #[test]
 fn a_resumed_opening_is_82_bytes_in_one_turnaround_and_issues_no_ticket() {
     let mut w = with_ticket();

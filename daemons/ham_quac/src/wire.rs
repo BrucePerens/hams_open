@@ -682,6 +682,7 @@ pub struct ResumeHello {
 }
 
 impl ResumeHello {
+    // [@ANCHOR: quac_wire_resumehello_signed_bytes]
     /// Every byte before the tag.
     pub fn signed_bytes(&self) -> Vec<u8> {
         let mut o = Vec::new();
@@ -696,6 +697,7 @@ impl ResumeHello {
         o
     }
 
+    // [@ANCHOR: quac_wire_resumehello_tag_text]
     /// The text the tag covers: `QUAC resume`, a zero byte, the version and every byte before the tag.
     pub fn tag_text(&self) -> Vec<u8> {
         let mut t = sig_prefix("QUAC resume");
@@ -754,6 +756,7 @@ pub struct ResumeAnswer {
 }
 
 impl ResumeAnswer {
+    // [@ANCHOR: quac_wire_resumeanswer_signed_bytes]
     /// Every byte before the tag.
     pub fn signed_bytes(&self) -> Vec<u8> {
         let mut o = Vec::new();
@@ -765,6 +768,7 @@ impl ResumeAnswer {
         o
     }
 
+    // [@ANCHOR: quac_wire_resumeanswer_tag_text]
     /// The text the tag covers: the SHA-256 of the whole client hello and every byte of the answer before the tag.
     pub fn tag_text(&self, client_hello_hash: &[u8; 32]) -> Vec<u8> {
         let mut t = client_hello_hash.to_vec();

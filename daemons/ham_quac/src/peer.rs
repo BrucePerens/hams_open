@@ -159,6 +159,7 @@ impl Server {
         self.per_client.clear();
     }
 
+    // [@ANCHOR: quac_peer_server_remove_ticket]
     fn remove_ticket(&mut self, id: &[u8; 8]) {
         if let Some(t) = self.tickets.remove(id) {
             if let Some(v) = self.per_client.get_mut(&(t.callsign, t.fp)) {
@@ -535,6 +536,7 @@ impl Server {
         flight
     }
 
+    // [@ANCHOR: quac_peer_server_resumed_flight]
     /// The answer, the keys of the resumed connection (section 16.3) and, when `act` is set, the response to the request in the hello.
     fn resumed_flight(
         &mut self,
@@ -829,6 +831,7 @@ impl Client {
         self.tickets.get(server).map(|t| t.end)
     }
 
+    // [@ANCHOR: quac_peer_client_resume_hello_for_test]
     /// A resumed hello for `server` with any callsign, time and request, correctly tagged. Only for tests of the server's rules: it
     /// stands for a hello that this client never sends itself (a non-idempotent request, a time that does not rise); production code
     /// never calls it.

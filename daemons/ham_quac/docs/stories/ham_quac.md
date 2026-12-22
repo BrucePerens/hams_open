@@ -3,6 +3,7 @@
 The code of HAM-0029 sections 3 to 6 on a simulated half-duplex band (no socket, no radio, nothing encrypted). Built: hello packets, the client and server hello, packet keys, data packets with 8-byte tags, the replay and amplification rules of sections 5 and 6, and a band that counts bytes and turnarounds. Section 15 (the certificate cache) is built: fingerprints both ways, 'certificate wanted', verification at each use, LRU eviction. Not built of section 15: keeping the cache across restarts, announcing and sending chains on a broadcast link (`0xC4`/`0xC7`), the `/.ham/cert/` fetch and the DNS-record fill. A client whose own cache lost the server certificate between its hello and the answer waits for the timer of section 7.3, which is not built. Section 16 (resumption) is built: ticket issue after a full handshake, the resumed hello and answer, the replay rule from the last client time, the fallback on 'ticket unknown', four tickets per client certificate, the lifetime caps, and class 3 never resumed (this crate has no class 3 at all). `tests/measure.rs` measures the four openings of the table of section 16.5. Not built: acknowledgements, quiet timers and flights (section 7), class 3, attested objects, manifests, the web-browser helper, result 4 (answered by a cache).
 
 - [@ANCHOR: quac_band_band_turnarounds] `Band::turnarounds`: How often the band went from the client to the server and back: the number of turnarounds.
+- [@ANCHOR: quac_band_fetch_on] `fetch_on`: an internal step of the exchange, exercised by every opening in the tests.
 - [@ANCHOR: quac_band_opening_bytes] Hello-packet bytes in one direction, less the request the hellos carried: the 'opening' that the table of HAM-0029 16.5 counts.
 - [@ANCHOR: quac_band_send] The band records every packet of a transmission with its direction, length and whether it is a hello; it counts bytes, turnarounds (client to server and back) and airtime at a given bit rate.
 - [@ANCHOR: quac_cache_admit] A chain enters the cache only after it verifies (chain, validity at the verifier's own time, callsign rule, revocation) and, for a hello, after the hello's signature checked too; a chain that fails is not stored, so a poisoned chain from a broadcast part or a fetch is never used. Entries are kept least recently used first up to the operator's limit.
@@ -29,9 +30,12 @@ The code of HAM-0029 sections 3 to 6 on a simulated half-duplex band (no socket,
 - [@ANCHOR: quac_hello_packets] A hello is cut into packets of at most 1200 bytes, each with the version, the destination and source identifiers, an offset and the total length; the parts may arrive in any order.
 - [@ANCHOR: quac_is_idempotent] GET, HEAD and OPTIONS with no body are idempotent; every other request, and anything malformed, is not.
 - [@ANCHOR: quac_peer_client_emit] `Client::emit`: Sign and cut one hello for `p`, in the large form when `full` is set, and remember it.
+- [@ANCHOR: quac_peer_client_resume_hello_for_test] `Client::resume_hello_for_test`: A resumed hello for `server` with any callsign, time and request, correctly tagged. Only for tests of the server's rules: it
 - [@ANCHOR: quac_peer_server_accept] `Server::accept`: an internal step of the exchange, exercised by every opening in the tests.
 - [@ANCHOR: quac_peer_server_on_client_hello] `Server::on_client_hello`: an internal step of the exchange, exercised by every opening in the tests.
 - [@ANCHOR: quac_peer_server_own_cert_for] `Server::own_cert_for`: The server's certificate for a hello: only its short fingerprint when the client named that same certificate (section 4.2 field 6).
+- [@ANCHOR: quac_peer_server_remove_ticket] `Server::remove_ticket`: an internal step of the exchange, exercised by every opening in the tests.
+- [@ANCHOR: quac_peer_server_resumed_flight] `Server::resumed_flight`: The answer, the keys of the resumed connection (section 16.3) and, when `act` is set, the response to the request in the hello.
 - [@ANCHOR: quac_resume_answer_decode] An answer with a result other than 0 or 1, a short field or trailing bytes is dropped.
 - [@ANCHOR: quac_resume_answer_encode] The answer (0xC6) is the callsign, a result, and for result 0 an 8-byte server nonce and an 8-byte tag over the hash of the whole resumed hello; 38 bytes resumed, 22 bytes for 'ticket unknown' (result 1, unsigned).
 - [@ANCHOR: quac_resume_hello_decode] A resumed hello with a reserved flag bit set, a bad callsign, a short field or trailing bytes is dropped.
@@ -63,6 +67,10 @@ The code of HAM-0029 sections 3 to 6 on a simulated half-duplex band (no socket,
 - [@ANCHOR: quac_wire_reader_take] `Reader::take`: The next `n` bytes.
 - [@ANCHOR: quac_wire_reader_varint] `Reader::varint`: A QUIC variable-length integer (RFC 9000 section 16).
 - [@ANCHOR: quac_wire_reassembly_add] `Reassembly::add`: Add one part. Returns the whole hello once every byte has arrived.
+- [@ANCHOR: quac_wire_resumeanswer_signed_bytes] `ResumeAnswer::signed_bytes`: Every byte before the tag.
+- [@ANCHOR: quac_wire_resumeanswer_tag_text] `ResumeAnswer::tag_text`: The text the tag covers: the SHA-256 of the whole client hello and every byte of the answer before the tag.
+- [@ANCHOR: quac_wire_resumehello_signed_bytes] `ResumeHello::signed_bytes`: Every byte before the tag.
+- [@ANCHOR: quac_wire_resumehello_tag_text] `ResumeHello::tag_text`: The text the tag covers: `QUAC resume`, a zero byte, the version and every byte before the tag.
 - [@ANCHOR: quac_wire_serverhello_signed_bytes] `ServerHello::signed_bytes`: Every byte before the signature.
 - [@ANCHOR: quac_wire_serverhello_signing_text] `ServerHello::signing_text`: The text the signature covers: label, version, the SHA-256 of the whole client hello, and the bytes before the signature.
 - [@ANCHOR: quac_wire_sig_prefix] `sig_prefix`: The text a signature covers first: the label, a zero byte and the version (section 4.1 field 10, 4.2 field 8).
