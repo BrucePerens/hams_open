@@ -46,4 +46,21 @@ Polls every 5 seconds and reports `Lost` after 60 seconds with nothing heard.
 
 Returns the unlink packet once; nothing if already unlinked.
 
+
+### `YsfParseError::fmt` [@ANCHOR: ham_digital_modes:ysf_parse_error_fmt]
+
+The text of a parse error: wrong packet length, not a YSF packet, bad field. Verified by `bad_datagrams_are_refused_without_panicking` in `daemons/ham_digital_modes/src/ysf_reflector.rs`.
+
+### `put_text` [@ANCHOR: ham_digital_modes:ysf_put_text]
+
+A text field of fixed width, space padded on the right; longer text is cut, characters outside printable ASCII become `?`. Verified by `long_and_odd_text_is_cut_and_made_printable` in `daemons/ham_digital_modes/src/ysf_reflector.rs`.
+
+### `get_text` [@ANCHOR: ham_digital_modes:ysf_get_text]
+
+A text field read back: refused if any byte is not printable ASCII, trailing spaces dropped. Verified by `every_packet_kind_round_trips` in `daemons/ham_digital_modes/src/ysf_reflector.rs`.
+
+### `get_number` [@ANCHOR: ham_digital_modes:ysf_get_number]
+
+A decimal number field: refused when empty or holding anything but digits. Verified by `bad_datagrams_are_refused_without_panicking` in `daemons/ham_digital_modes/src/ysf_reflector.rs`.
+
 *(Reference: `src/ysf_reflector.rs`)*

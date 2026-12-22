@@ -18,6 +18,7 @@ fn outputs(state: u32, bit: u8) -> [u8; 2] {
 
 /// Metric of a code bit `c` given the log odds `llr` (positive: a 1 is more likely), as log2(P(c | received) / P(c)) minus the rate:
 /// 0.5 + log2 of the probability the received value gives to `c`.
+// [@ANCHOR: ham_digital_modes:fano_llr_bit_metric]
 fn bit_metric(llr: f32, c: u8) -> f32 {
     let x = if c == 1 { llr } else { -llr };
     // log2(1 / (1 + e^-x)), written to stay finite for large |x|

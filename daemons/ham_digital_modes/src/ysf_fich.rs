@@ -191,6 +191,7 @@ pub(crate) fn bit(bytes: &[u8], i: usize) -> u8 {
     (bytes[i >> 3] >> (7 - (i & 7))) & 1
 }
 
+// [@ANCHOR: ham_digital_modes:ysf_put_bit]
 pub(crate) fn put_bit(bytes: &mut [u8], i: usize, v: u8) {
     if v != 0 {
         bytes[i >> 3] |= 0x80 >> (i & 7);
@@ -420,6 +421,7 @@ mod tests {
 
     // Tests [@ANCHOR: ham_digital_modes:ysf_fich_encode_air]
     // Tests [@ANCHOR: ham_digital_modes:ysf_conv_encode]
+    // Tests [@ANCHOR: ham_digital_modes:ysf_put_bit]
     #[test]
     fn air_bits_match_the_oracle() {
         for ((data, _, _), air) in VECTORS.iter().zip(AIR) {
