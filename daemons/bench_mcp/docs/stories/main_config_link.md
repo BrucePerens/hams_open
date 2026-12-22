@@ -41,10 +41,14 @@ returned anyway and the first tool that writes a file there fails with the opera
 
 ### `product_default_out_dir` [@ANCHOR: bench_mcp_main_product_default_out_dir]
 
-The product's default output directory when `BENCH_MCP_OUT` is not set: `bench_mcp` under the system temporary directory (`std::env::temp_dir()`,
-which honours `TMPDIR`; `/tmp/bench_mcp` on a normal Linux box). It is its own function so a test can check the production value even though tests
+The product's default output directory when `BENCH_MCP_OUT` is not set: `bench_mcp` under the user's state directory (`XDG_STATE_HOME`, else
+`~/.local/state`); with neither, `bench_mcp-<uid>` under the system temporary directory. It is its own function so a test can check the production value even though tests
 are redirected by `default_out_dir`. No arguments; returns a `PathBuf`; creates nothing; cannot fail. Called only by `default_out_dir` (non-test
 build) and by the test that checks the value.
+
+### `ensure_private_dir` [@ANCHOR: bench_mcp_main_ensure_private_dir]
+
+Creates a directory (and missing parents) with mode 0700 and checks that the current user owns it and that group and others cannot write it. Returns `Err(reason)` otherwise. `default_out_dir` (non-test build) runs it on the product default and panics with the reason when it fails, so the server never saves files, keyed-state records or procedures in a directory another user controls; `BENCH_MCP_OUT` is used as given.
 
 ### `default_out_dir` [@ANCHOR: bench_mcp_main_default_out_dir]
 
