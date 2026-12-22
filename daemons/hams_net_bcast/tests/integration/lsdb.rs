@@ -441,3 +441,87 @@ fn the_certificate_chain_on_an_attach_line_reaches_the_resolver() {
         .map(|r| r.hub);
     assert_eq!(owner.as_deref(), Some(C), "gen 2 beats gen 1");
 }
+
+const E: &str = "EEE1";
+
+fn club(member: &str) -> (HubList, Grants) {
+    let list = parse_hub_list(b"hamlink-hubs 1\nhub EEE1 2001:db8:500::/56\n").unwrap();
+    let grants = Grants {
+        hams_com: [p(member)].into(),
+        hub: BTreeMap::new(),
+        owners: [(p(member), OWNER.to_string())].into(),
+    };
+    (list, grants)
+}
+
+fn delegation(
+    issuer: &str,
+    proof: hams_net_bcast::delegation::Proof,
+) -> hams_net_bcast::delegation::Delegation {
+    hams_net_bcast::delegation::Delegation {
+        prefix: p("2001:db8:500::/40"),
+        issuer: issuer.to_string(),
+        proof,
+    }
+}
+
+// Tests [@ANCHOR: hams_net_lsdb_set_issuer]
+// Tests [@ANCHOR: hams_net_lsdb_set_delegations]
+// Tests [@ANCHOR: hams_net_lsdb_hub_entries]
+#[test]
+fn a_second_issuers_hub_and_member_route_beside_hams_coms_only_inside_its_delegation() {
+    use hams_net_bcast::delegation::Proof;
+    let m = "2001:db8:5ff:10::/60"; // inside the club's delegated /40, outside its hub block
+    let files = [
+        (A, "link BBB1 rf 10\n"),
+        (B, "link AAA1 rf 10\nlink EEE1 rf 10\n"),
+        (E, "link BBB1 rf 10\nattach 2001:db8:5ff:10::/60\n"),
+    ];
+    let mut d = db(&files[..2], &[A, B]);
+    d.set_file(E, files[2].1.as_bytes()).unwrap();
+    let (list, grants) = club(m);
+    d.set_issuer("club", list, grants);
+    let want: BTreeSet<Prefix> = [p(m)].into();
+    let routed = |d: &Lsdb| -> Vec<(String, String)> {
+        d.compute(A, &want, &no_keys)
+            .into_iter()
+            .map(|r| (r.prefix.to_string(), r.hub))
+            .collect()
+    };
+    let hams_only = vec![("2001:db8:200::/56".to_string(), B.to_string())];
+    assert_eq!(
+        routed(&d),
+        hams_only,
+        "no delegation: the club's hub and member are ignored"
+    );
+    assert_eq!(d.hub_calls(), vec![A.to_string(), B.to_string()]);
+
+    d.set_delegations(vec![delegation("club", Proof::Anchor)]);
+    let both = vec![
+        ("2001:db8:200::/56".to_string(), B.to_string()),
+        ("2001:db8:500::/56".to_string(), E.to_string()),
+        (m.to_string(), E.to_string()),
+    ];
+    assert_eq!(
+        routed(&d),
+        both,
+        "hams.com's hub and the club's route side by side"
+    );
+    assert!(d.hub_calls().contains(&E.to_string()));
+
+    // another issuer with an equal claim over the same block: refused for both, never picked.
+    d.set_delegations(vec![
+        delegation("club", Proof::Anchor),
+        delegation("other", Proof::Anchor),
+    ]);
+    assert_eq!(routed(&d), hams_only);
+    // an RPKI-proven delegation beats the anchor approval of the other issuer.
+    d.set_delegations(vec![
+        delegation("club", Proof::Rpki { depth: 1 }),
+        delegation("other", Proof::Anchor),
+    ]);
+    assert_eq!(routed(&d), both);
+    // the delegation names another issuer: the club has nothing.
+    d.set_delegations(vec![delegation("other", Proof::Anchor)]);
+    assert_eq!(routed(&d), hams_only);
+}
