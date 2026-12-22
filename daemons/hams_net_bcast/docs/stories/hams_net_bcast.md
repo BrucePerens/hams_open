@@ -94,7 +94,7 @@ The zstd command line (`--patch-from`) and the Rust `zstd` crate are tested agai
 - [@ANCHOR: hams_net_routing_parse] Every line must match its form exactly, so an endpoint address, a port or stray text refuses the file.
 - [@ANCHOR: hams_net_routing_canonical] The canonical file is one fact per line, sorted, LF; parsing it gives the same file back.
 - [@ANCHOR: hams_net_routing_two_way] A link is used only when both hubs list each other.
-- [@ANCHOR: hams_net_routing_hub_list] The `hams.com/hamlink-hubs` file holds `hub` lines (a /56 or /52) and `gateway` lines (a /48 and any SIIT /96).
+- [@ANCHOR: hams_net_routing_hub_list] The `hams.com/hamlink-hubs` file holds `hub` lines (an IPv6 /56 or /52, or an IPv4 /8 to /32 of a delegated block) and `gateway` lines (a /48 and any SIIT /96).
 - [@ANCHOR: hams_net_routing_hub_list_parse] A missing format line or a bad line refuses the whole hub list, so a router keeps the last good one.
 - [@ANCHOR: hams_net_routing_hub_list_canonical] The canonical hub list is the format line `hamlink-hubs 1`, then the sorted lines, LF; a list with no hub left is the format line alone.
 - [@ANCHOR: hams_net_routing_grants] The two grant lists as sets of /60s: what hams.com granted and, per hub, what that hub granted, and the callsign each /60 went to.
