@@ -53,12 +53,9 @@ registry.category("web_tour.tours").add("helpdesk_operator_tour", {
         },
         {
             content: "Wait for the picked user to be set and the dropdown closed",
-            trigger: 'div[name="new_user_id"] input:value("Helpdesk Manager")',
-            run: function() {
-                if (document.querySelector('.o-autocomplete--dropdown-item')) {
-                    throw new Error("autocomplete dropdown still open");
-                }
-            },
+            // The input takes the picked value one render before the dropdown is removed, so both are waited for as the trigger
+            // (a check inside `run` raced that render and failed under load).
+            trigger: 'body:not(:has(.o-autocomplete--dropdown-item)) div[name="new_user_id"] input:value("Helpdesk Manager")',
         },
         {
             content: "Fill Notes",
