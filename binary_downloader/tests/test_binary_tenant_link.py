@@ -189,8 +189,10 @@ class TestBinaryTenantLink(HamsTransactionCase):
 
     def test_a_dot_manifest_name_gives_no_symlink_path(self):
         # Tests [@ANCHOR: binary_tenant_link_compute_symlink_path]
+        # The manifest's own constraint refuses the name "."; the link's guard is the second line of defence for a row that
+        # got past it, so the name is set underneath the ORM.
         dot = self.env["binary.manifest"].with_user(self.manager_svc).create(
-            {"name": ".", "url": "https://example.com/dot", "checksum": "dothash"}
+            {"name": "dotmanifest", "url": "https://example.com/dot", "checksum": "dothash"}
         )
         dv = self.env["binary.version"].with_user(self.manager_svc).create(
             {"manifest_id": dot.id, "version_number": "1.0", "url": "https://example.com/d1", "checksum": "dotv"}
@@ -198,4 +200,7 @@ class TestBinaryTenantLink(HamsTransactionCase):
         link = self.env["binary.tenant.link"].with_user(self.manager_svc).create(
             {"website_id": self.website.id, "manifest_id": dot.id, "active_version_id": dv.id}
         )
+        self.env.cr.execute("UPDATE binary_manifest SET name = '.' WHERE id = %s", (dot.id,))
+        dot.invalidate_recordset(["name"])
+        link.invalidate_recordset(["symlink_path"])
         self.assertFalse(link.symlink_path)
