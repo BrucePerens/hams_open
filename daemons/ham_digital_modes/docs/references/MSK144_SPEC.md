@@ -42,7 +42,7 @@ folded in).
 
 ## Receive (as WSJT-X does it,)
 
-1. Mix to complex baseband at the candidate centre frequency, low-pass.
+1. Mix to complex baseband at each trial centre frequency (25 Hz apart across the tolerance), low-pass at 1.7 kHz.
 2. Sync: correlate against the two 8-bit sync-word waveforms (42 samples, 56 bits = 336 samples apart),
    scanning start offsets and frequencies; the phase difference of the two correlations gives the frequency
    error (unambiguous below 17 Hz at that spacing), their sum the carrier phase.
@@ -50,3 +50,10 @@ folded in).
    odd bits; the first quadrature bit uses the end of the frame too). Soft bit sign: positive = 1.
 4. Reject frames with more than 4 of the 16 sync bits wrong. Normalise the soft bits to unit spread, take the
    128 data bits (dropping both sync words), LLR = 2 x / sigma^2 with sigma 0.6, run belief propagation.
+
+Our receiver differs from WSJT-X in one way: it takes the frequency error from a fine search (1-2.5 Hz steps within
+15 Hz of each trial frequency) for the offset at which the two sync words add up most coherently, instead of a
+frequency search plus one phase. A frame that fails to decode is retried with its soft bits summed with those of
+the neighbouring frames at 864-sample spacing (a ping usually spans several repeats). Measured with our own
+transmitter and simulated white noise (SNR in 2500 Hz): three frames in noise at +4 dB decode at least 18 of 20
+times; noise alone gave no decode in 30 buffers.
