@@ -27,6 +27,12 @@ def linked(html):
 
 @tagged("post_install", "-at_install")
 class TestGlossaryLinker(BaseCase):
+    # [@ANCHOR: test_glossary_linker_links_a_word_after_an_entity]
+    def test_links_a_word_that_follows_an_entity(self):
+        # Tests [@ANCHOR: knowledge:glossary_linker_class]
+        # A word typed right after &nbsp; (or any entity) is a word; only a match that starts inside an entity is refused.
+        self.assertIn("class='glossary-term", linked("<p>Check&nbsp;ionosphere now.</p>"))
+
     # [@ANCHOR: test_glossary_linker_links_first_mention_per_section]
     def test_links_the_first_mention_in_each_section_only(self):
         # Tests [@ANCHOR: knowledge:glossary_linker_link]
