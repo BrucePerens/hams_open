@@ -419,6 +419,7 @@ mod tests {
     }
 
     // Tests [@ANCHOR: ham_digital_modes:ysf_fich_encode_air]
+    // Tests [@ANCHOR: ham_digital_modes:ysf_conv_encode]
     #[test]
     fn air_bits_match_the_oracle() {
         for ((data, _, _), air) in VECTORS.iter().zip(AIR) {
@@ -427,6 +428,7 @@ mod tests {
     }
 
     // Tests [@ANCHOR: ham_digital_modes:ysf_fich_decode_air]
+    // Tests [@ANCHOR: ham_digital_modes:ysf_viterbi_decode]
     #[test]
     fn air_bits_decode_clean_and_with_scattered_bit_errors() {
         for (data, _, _) in VECTORS {
