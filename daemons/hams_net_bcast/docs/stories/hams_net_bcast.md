@@ -307,3 +307,10 @@ As a node operator, I want the certificate revocation lists to arrive by reliabl
 - [@ANCHOR: hams_net_shadow_describe] Each disagreement is one line of text for the log.
 - [@ANCHOR: hams_net_shadow_report] With `shadow on` the router installs nothing; once a minute it logs a summary and the disagreements, but only when they changed.
 - [@ANCHOR: hams_node_linkstate_shadow_report] The binary reads `ip -6 route show proto bird` once a minute in shadow mode and prints what `report` returns.
+
+## Delegated address blocks (`src/delegation.rs`, HAM-0024 section 8)
+
+- [@ANCHOR: hams_net_delegation_proof] The proof of a delegation is a trust anchor's approval or a verified RPKI chain; RPKI outranks the anchor and a deeper chain outranks a shallower one.
+- [@ANCHOR: hams_net_delegation] A verified delegation names a block (IPv6 or IPv4), the issuer whose lists may entitle inside it, and its proof.
+- [@ANCHOR: hams_net_delegation_entitled] The answer for a prefix is the delegation that entitles it, a refusal, or no cover.
+- [@ANCHOR: hams_net_delegation_resolve] Among the delegations covering a prefix the best proof wins; equal best proofs of different issuers refuse the prefix and never pick one; one issuer's blocks never conflict.
