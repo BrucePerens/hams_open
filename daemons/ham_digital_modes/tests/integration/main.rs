@@ -45,6 +45,7 @@ mod ft4_encode;
 mod ft4_live;
 mod ft8_decode;
 mod ftx_codec;
+mod msk144_codec;
 mod ftx_codec_sweep;
 mod ftx_coherent;
 mod ftx_decode_validation;
