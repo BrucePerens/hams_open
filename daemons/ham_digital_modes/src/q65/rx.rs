@@ -96,6 +96,7 @@ pub fn sync_strength(tone0: &[f32]) -> f64 {
 }
 
 /// Tone-0 power in each of the 85 symbols for one hypothesis (the direct DFT, no other tones).
+// [@ANCHOR: dm_q65_rx_tone0_powers]
 fn tone0_powers(audio: &[f32], start: i64, f0_hz: f64, nsps: usize) -> Vec<f32> {
     let w = std::f64::consts::TAU * f0_hz / FS;
     let tw: Vec<Complex32> = (0..nsps)

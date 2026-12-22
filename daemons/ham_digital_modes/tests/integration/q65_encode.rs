@@ -42,6 +42,7 @@ fn the_crc_of_nothing_is_nothing_and_changes_with_any_symbol() {
 
 #[test]
 // Tests [@ANCHOR: q65_message_symbols]
+// Tests [@ANCHOR: dm_q65_mod_field_powers]
 fn the_77_bits_become_twelve_six_bit_symbols_and_a_last_one_doubled() {
     let mut bits = [0u8; 77];
     bits[5] = 1; // symbol 0, least significant bit

@@ -17,6 +17,7 @@ fn gf_inv(a: u8) -> u8 {
     EXP[(63 - log_of(a)) % 63]
 }
 
+// [@ANCHOR: dm_jt65_decode_gf_div]
 fn gf_div(a: u8, b: u8) -> u8 {
     if a == 0 {
         0
@@ -25,6 +26,7 @@ fn gf_div(a: u8, b: u8) -> u8 {
     }
 }
 
+// [@ANCHOR: dm_jt65_decode_poly_mul]
 fn poly_mul(a: &[u8], b: &[u8]) -> Vec<u8> {
     let mut out = vec![0u8; a.len() + b.len() - 1];
     for (i, &x) in a.iter().enumerate() {
@@ -39,6 +41,7 @@ fn poly_eval(p: &[u8], x: u8) -> u8 {
     p.iter().rev().fold(0u8, |acc, &c| gf_mul(acc, x) ^ c)
 }
 
+// [@ANCHOR: dm_jt65_decode_syndromes]
 fn syndromes(word: &[u8; 63]) -> [u8; 51] {
     let mut s = [0u8; 51];
     for (i, si) in s.iter_mut().enumerate() {
@@ -50,6 +53,7 @@ fn syndromes(word: &[u8; 63]) -> [u8; 51] {
 }
 
 /// Berlekamp-Massey: the shortest connection polynomial (lowest power first) that generates the sequence.
+// [@ANCHOR: dm_jt65_decode_berlekamp_massey]
 fn berlekamp_massey(t: &[u8]) -> Vec<u8> {
     let mut c = vec![1u8];
     let mut b = vec![1u8];
@@ -144,6 +148,7 @@ pub fn rs_decode(word: &[u8; 63], erasures: &[usize]) -> Option<([u8; 63], usize
     Some((out, errors))
 }
 
+// [@ANCHOR: dm_jt65_decode_call_char]
 fn call_char(v: u32) -> char {
     match v {
         0..=9 => (b'0' + v as u8) as char,
@@ -153,6 +158,7 @@ fn call_char(v: u32) -> char {
 }
 
 /// The callsign (or CQ, QRZ, DE) a 28-bit number stands for; `None` for the values this implementation does not unpack.
+// [@ANCHOR: dm_jt65_decode_unpack_call]
 fn unpack_call(n: u32) -> Option<String> {
     if n >= NBASE {
         return match n - NBASE {
@@ -198,6 +204,7 @@ fn grid_letter(v: u32) -> char {
 }
 
 /// The grid or report field a 16-bit number stands for.
+// [@ANCHOR: dm_jt65_decode_unpack_grid]
 fn unpack_grid(ng: u32) -> Option<String> {
     if ng < NGBASE {
         let m = 179 - ng / 180;
@@ -305,6 +312,7 @@ pub struct Decoded {
 }
 
 /// Energy at frequency `f` of `len` samples from `start`: the squared magnitude of the correlation with a complex exponential.
+// [@ANCHOR: dm_jt65_decode_tone_energy]
 fn tone_energy(x: &[f32], start: usize, len: usize, f: f64, fs: f64) -> f64 {
     let w = TAU * f / fs;
     let (sn, cs) = w.sin_cos();
@@ -322,6 +330,7 @@ fn tone_energy(x: &[f32], start: usize, len: usize, f: f64, fs: f64) -> f64 {
 }
 
 /// Frame offsets and frequencies of candidate transmissions: (sync strength, first-symbol sample, sync tone Hz, flag).
+// [@ANCHOR: dm_jt65_decode_find_candidates]
 fn find_candidates(
     x: &[f32],
     fs: f64,

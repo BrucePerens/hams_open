@@ -41,6 +41,7 @@ fn noisy(bits: &[u8; 206], eb_n0_db: f64, rng: &mut Rng) -> [f32; 206] {
 
 #[test]
 // Tests [@ANCHOR: fano_decode]
+// Tests [@ANCHOR: dm_fano_bit_metric]
 fn noiseless_bits_decode_in_one_pass() {
     let mut rng = Rng(11);
     for _ in 0..5 {

@@ -33,6 +33,16 @@ fn peaked(code: &[u8], peak: f64) -> [Dist; 63] {
 
 #[test]
 // Tests [@ANCHOR: q65_decode_symbols]
+// Tests [@ANCHOR: dm_q65_decode_xor_conv]
+// Tests [@ANCHOR: dm_q65_decode_wht]
+// Tests [@ANCHOR: dm_q65_decode_tones_present]
+// Tests [@ANCHOR: dm_q65_decode_times]
+// Tests [@ANCHOR: dm_q65_decode_scaled]
+// Tests [@ANCHOR: dm_q65_decode_normalise]
+// Tests [@ANCHOR: dm_q65_decode_log_table]
+// Tests [@ANCHOR: dm_q65_decode_log_i0]
+// Tests [@ANCHOR: dm_q65_decode_gf_mul]
+// Tests [@ANCHOR: dm_q65_decode_argmax]
 fn the_decoder_recovers_every_oracle_code_word() {
     for (msg, code) in golden() {
         assert_eq!(

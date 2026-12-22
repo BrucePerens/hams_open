@@ -9,6 +9,7 @@ pub type Dist = [f64; 64];
 
 const FLOOR: f64 = 1e-15;
 
+// [@ANCHOR: dm_q65_decode_log_table]
 const fn log_table() -> [u8; 64] {
     let mut l = [0u8; 64];
     let mut i = 0;
@@ -20,6 +21,7 @@ const fn log_table() -> [u8; 64] {
 }
 const LOG: [u8; 64] = log_table();
 
+// [@ANCHOR: dm_q65_decode_gf_mul]
 fn gf_mul(a: u8, b: u8) -> u8 {
     if a == 0 || b == 0 {
         0
@@ -28,6 +30,7 @@ fn gf_mul(a: u8, b: u8) -> u8 {
     }
 }
 
+// [@ANCHOR: dm_q65_decode_wht]
 fn wht(a: &mut Dist) {
     let mut h = 1;
     while h < 64 {
@@ -43,6 +46,7 @@ fn wht(a: &mut Dist) {
 }
 
 /// Distribution of the xor of two independent symbols (their probabilities convolved over xor, by Walsh-Hadamard transforms).
+// [@ANCHOR: dm_q65_decode_xor_conv]
 fn xor_conv(a: &Dist, b: &Dist) -> Dist {
     let (mut fa, mut fb) = (*a, *b);
     wht(&mut fa);
@@ -54,6 +58,7 @@ fn xor_conv(a: &Dist, b: &Dist) -> Dist {
     normalise(&mut fa.map(|v| v / 64.0))
 }
 
+// [@ANCHOR: dm_q65_decode_normalise]
 fn normalise(d: &mut Dist) -> Dist {
     let mut s = 0.0;
     for v in d.iter_mut() {
@@ -66,6 +71,7 @@ fn normalise(d: &mut Dist) -> Dist {
     *d
 }
 
+// [@ANCHOR: dm_q65_decode_times]
 fn times(a: &Dist, b: &Dist) -> Dist {
     let mut o = [0.0; 64];
     for i in 0..64 {
@@ -75,6 +81,7 @@ fn times(a: &Dist, b: &Dist) -> Dist {
 }
 
 /// The distribution of `w * x` for a distribution of `x`.
+// [@ANCHOR: dm_q65_decode_scaled]
 fn scaled(p: &Dist, w: u8) -> Dist {
     let mut o = [0.0; 64];
     for x in 0..64u8 {
@@ -83,6 +90,7 @@ fn scaled(p: &Dist, w: u8) -> Dist {
     o
 }
 
+// [@ANCHOR: dm_q65_decode_argmax]
 fn argmax(d: &Dist) -> u8 {
     let mut best = 0;
     for i in 1..64 {
@@ -253,6 +261,7 @@ pub fn symbol_likelihoods(powers: &[[f32; 65]]) -> Option<[Dist; CODEWORD_SYMBOL
 }
 
 /// ln of the modified Bessel function I0.
+// [@ANCHOR: dm_q65_decode_log_i0]
 fn log_i0(x: f64) -> f64 {
     if x < 3.75 {
         let t = (x / 3.75).powi(2);
@@ -269,6 +278,7 @@ fn log_i0(x: f64) -> f64 {
 
 /// Whether the decoded code word's tones really are in the audio: their mean power must be at least 1.5 times the mean over all tones.
 /// Flat evidence (silence, leakage) ties every symbol at value 0 and so decodes to the all-zero code word; this refuses it.
+// [@ANCHOR: dm_q65_decode_tones_present]
 fn tones_present(powers: &[[f32; 65]], msg: &[u8; MESSAGE_SYMBOLS]) -> bool {
     let code = encode(msg);
     let mut next = 0;

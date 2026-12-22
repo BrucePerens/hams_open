@@ -31,6 +31,18 @@ fn golden() -> Vec<(String, Vec<u8>)> {
 // Tests [@ANCHOR: jt65_channel_tones]
 // Tests [@ANCHOR: jt65_rs_encode]
 // Tests [@ANCHOR: jt65_interleave]
+// Tests [@ANCHOR: dm_jt65_mod_parse_int]
+// Tests [@ANCHOR: dm_jt65_mod_pack_text]
+// Tests [@ANCHOR: dm_jt65_mod_pack_normalised]
+// Tests [@ANCHOR: dm_jt65_mod_pack_grid]
+// Tests [@ANCHOR: dm_jt65_mod_pack_call]
+// Tests [@ANCHOR: dm_jt65_mod_mul_alpha_power]
+// Tests [@ANCHOR: dm_jt65_mod_interleave_inverse_for_decode]
+// Tests [@ANCHOR: dm_jt65_mod_grid_number]
+// Tests [@ANCHOR: dm_jt65_mod_gf_mul]
+// Tests [@ANCHOR: dm_jt65_mod_generator]
+// Tests [@ANCHOR: dm_jt65_mod_field_powers]
+// Tests [@ANCHOR: dm_jt65_mod_char_code]
 fn the_tones_match_wsjtxs_own_encoder() {
     let vectors = golden();
     assert!(vectors.len() >= 28);

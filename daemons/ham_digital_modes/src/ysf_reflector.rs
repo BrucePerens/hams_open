@@ -81,6 +81,7 @@ pub enum YsfParseError {
 }
 
 impl fmt::Display for YsfParseError {
+    // [@ANCHOR: dm_ysf_reflector_ysfparseerror_fmt]
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str(match self {
             YsfParseError::BadLength => "wrong packet length",
@@ -94,6 +95,7 @@ impl std::error::Error for YsfParseError {}
 
 /// A text field of fixed width, space padded on the right; longer text is cut, characters outside printable ASCII
 /// become `?`.
+// [@ANCHOR: dm_ysf_reflector_put_text]
 fn put_text(out: &mut Vec<u8>, text: &str, width: usize) {
     let mut bytes: Vec<u8> = text
         .bytes()
@@ -104,6 +106,7 @@ fn put_text(out: &mut Vec<u8>, text: &str, width: usize) {
     out.extend_from_slice(&bytes);
 }
 
+// [@ANCHOR: dm_ysf_reflector_get_text]
 fn get_text(bytes: &[u8]) -> Result<String, YsfParseError> {
     if bytes.iter().any(|b| !(0x20..0x7f).contains(b)) {
         return Err(YsfParseError::BadField);
@@ -111,6 +114,7 @@ fn get_text(bytes: &[u8]) -> Result<String, YsfParseError> {
     Ok(String::from_utf8_lossy(bytes).trim_end().to_string())
 }
 
+// [@ANCHOR: dm_ysf_reflector_get_number]
 fn get_number(bytes: &[u8]) -> Result<u32, YsfParseError> {
     if bytes.is_empty() || bytes.iter().any(|b| !b.is_ascii_digit()) {
         return Err(YsfParseError::BadField);
@@ -369,6 +373,7 @@ mod tests {
     // Tests [@ANCHOR: ham_digital_modes:YsfPacket_encode]
     // Tests [@ANCHOR: ham_digital_modes:YsfPacket_parse]
     #[test]
+    // Tests [@ANCHOR: dm_ysf_reflector_get_number]
     fn every_packet_kind_round_trips() {
         let all = [
             YsfPacket::Poll {
@@ -438,6 +443,7 @@ mod tests {
     }
 
     #[test]
+    // Tests [@ANCHOR: dm_ysf_reflector_ysfparseerror_fmt]
     fn bad_datagrams_are_refused_without_panicking() {
         assert_eq!(YsfPacket::parse(b""), Err(YsfParseError::BadLength));
         assert_eq!(YsfPacket::parse(b"YSF"), Err(YsfParseError::BadLength));
@@ -478,6 +484,8 @@ mod tests {
     }
 
     #[test]
+    // Tests [@ANCHOR: dm_ysf_reflector_put_text]
+    // Tests [@ANCHOR: dm_ysf_reflector_get_text]
     fn long_and_odd_text_is_cut_and_made_printable() {
         let wire = YsfPacket::Poll {
             name: "VERYLONGCALLSIGN".into(),

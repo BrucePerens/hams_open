@@ -47,6 +47,15 @@ fn add_noise(a: &mut [f32], snr_db: f32, rng: &mut Rng) {
 #[test]
 // Tests [@ANCHOR: msk144_decode]
 // Tests [@ANCHOR: msk144_decoded_struct]
+// Tests [@ANCHOR: dm_msk144_rx_try_frame]
+// Tests [@ANCHOR: dm_msk144_rx_sync_template]
+// Tests [@ANCHOR: dm_msk144_rx_soft_bits]
+// Tests [@ANCHOR: dm_msk144_rx_pulse]
+// Tests [@ANCHOR: dm_msk144_rx_frame_soft]
+// Tests [@ANCHOR: dm_msk144_rx_finish]
+// Tests [@ANCHOR: dm_msk144_rx_fine_freq]
+// Tests [@ANCHOR: dm_msk144_rx_correlate]
+// Tests [@ANCHOR: dm_msk144_rx_baseband]
 fn clean_round_trip_at_any_offset() {
     for (k, msg) in [
         "CQ K1ABC FN42",

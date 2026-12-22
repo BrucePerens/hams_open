@@ -20,6 +20,7 @@ const GENERATOR: u32 = 0xC75;
 pub struct GolayUncorrectable;
 
 /// The remainder of a 23-bit value on division by the generator (an 11-bit syndrome).
+// [@ANCHOR: dm_golay_remainder]
 fn remainder(mut value: u32) -> u32 {
     for bit in (11..23).rev() {
         if value & (1 << bit) != 0 {
@@ -30,6 +31,7 @@ fn remainder(mut value: u32) -> u32 {
 }
 
 /// Error patterns (23 bits, at most 3 set) by syndrome; the code is perfect, so every syndrome has exactly one.
+// [@ANCHOR: dm_golay_leaders]
 fn leaders() -> &'static [u32; 2048] {
     static TABLE: OnceLock<[u32; 2048]> = OnceLock::new();
     TABLE.get_or_init(|| {
@@ -109,6 +111,8 @@ mod tests {
 
     // Tests [@ANCHOR: ham_digital_modes:golay24_decode]
     #[test]
+    // Tests [@ANCHOR: dm_golay_remainder]
+    // Tests [@ANCHOR: dm_golay_leaders]
     fn every_pattern_of_up_to_three_errors_is_corrected() {
         for data in [0u16, 0xfff, 0x5a5, 0x0f3, 0x800, 0x001] {
             let word = golay24_encode(data);

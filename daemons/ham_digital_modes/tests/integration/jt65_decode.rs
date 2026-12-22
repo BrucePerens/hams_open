@@ -48,6 +48,15 @@ fn signal(msg: &str, f0: f64) -> Vec<f32> {
 
 #[test]
 // Tests [@ANCHOR: jt65_rs_decode]
+// Tests [@ANCHOR: dm_jt65_decode_unpack_grid]
+// Tests [@ANCHOR: dm_jt65_decode_unpack_call]
+// Tests [@ANCHOR: dm_jt65_decode_tone_energy]
+// Tests [@ANCHOR: dm_jt65_decode_syndromes]
+// Tests [@ANCHOR: dm_jt65_decode_poly_mul]
+// Tests [@ANCHOR: dm_jt65_decode_gf_div]
+// Tests [@ANCHOR: dm_jt65_decode_find_candidates]
+// Tests [@ANCHOR: dm_jt65_decode_call_char]
+// Tests [@ANCHOR: dm_jt65_decode_berlekamp_massey]
 fn corrects_up_to_25_wrong_symbols_and_refuses_26_or_more() {
     let msg = [5u8, 63, 0, 17, 33, 2, 41, 9, 12, 60, 1, 30];
     let word = rs_encode(&msg);

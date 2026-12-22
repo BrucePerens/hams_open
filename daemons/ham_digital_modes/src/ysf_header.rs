@@ -71,6 +71,7 @@ pub enum YsfCsd {
 }
 
 impl YsfCsd {
+    // [@ANCHOR: dm_ysf_header_ysfcsd_offset]
     fn offset(self) -> usize {
         match self {
             YsfCsd::First => 0,
@@ -153,6 +154,7 @@ mod tests {
     // Tests [@ANCHOR: ham_digital_modes:ysf_csd_encode]
     // Tests [@ANCHOR: ham_digital_modes:ysf_frame_set_csd]
     #[test]
+    // Tests [@ANCHOR: dm_ysf_header_ysfcsd_offset]
     fn header_frames_match_the_oracle() {
         for (first, second, hex) in ORACLE {
             let mut frame = YsfFrame {

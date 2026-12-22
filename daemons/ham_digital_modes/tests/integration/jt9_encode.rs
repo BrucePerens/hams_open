@@ -32,6 +32,7 @@ fn golden() -> Vec<(String, Vec<u8>)> {
 // Tests [@ANCHOR: jt_code_encode_bits]
 // Tests [@ANCHOR: jt_code_convolutional_encode]
 // Tests [@ANCHOR: jt_code_interleave]
+// Tests [@ANCHOR: dm_jt_code_interleave_map]
 fn the_tones_match_wsjtxs_own_encoder() {
     let vectors = golden();
     assert!(vectors.len() >= 36);

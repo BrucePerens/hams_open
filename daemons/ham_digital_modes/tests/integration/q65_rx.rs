@@ -7,6 +7,7 @@ use ham_digital_modes::q65::rx::{find_candidates, symbol_powers, sync_strength};
 
 #[test]
 // Tests [@ANCHOR: q65_symbol_powers]
+// Tests [@ANCHOR: dm_q65_rx_tone0_powers]
 fn the_loudest_tone_of_each_symbol_is_the_one_sent() {
     let tones = channel_tones(&pack77("CQ K6BP CM87").unwrap());
     let audio = period_audio("CQ K6BP CM87", 1000.0, 'B', 15, 6000, None, 1);

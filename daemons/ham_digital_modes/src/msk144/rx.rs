@@ -34,6 +34,7 @@ pub struct Decoded {
     pub freq_hz: f32,
 }
 
+// [@ANCHOR: dm_msk144_rx_pulse]
 fn pulse() -> [f32; 12] {
     let mut p = [0f32; 12];
     for (i, v) in p.iter_mut().enumerate() {
@@ -44,6 +45,7 @@ fn pulse() -> [f32; 12] {
 
 /// The 42-sample complex waveform of a sync word: even-numbered bits on the real arm, odd on the
 /// imaginary arm, half a pulse late (the first imaginary half pulse is only its second half).
+// [@ANCHOR: dm_msk144_rx_sync_template]
 fn sync_template() -> [(f32, f32); SYNC_LEN] {
     let p = pulse();
     let s: Vec<f32> = SYNC_WORD.iter().map(|&b| 2.0 * b as f32 - 1.0).collect();
@@ -67,6 +69,7 @@ fn sync_template() -> [(f32, f32); SYNC_LEN] {
 }
 
 /// Mix to baseband at `fc` and low-pass (Hann-windowed sinc, 1 kHz cut-off, zero delay).
+// [@ANCHOR: dm_msk144_rx_baseband]
 fn baseband(x: &[f32], fc: f64) -> Vec<(f32, f32)> {
     let w = std::f64::consts::TAU * fc / SAMPLE_RATE as f64;
     let mixed: Vec<(f32, f32)> = x
@@ -107,6 +110,7 @@ fn baseband(x: &[f32], fc: f64) -> Vec<(f32, f32)> {
 }
 
 /// Sum over `t` of `c[at + i] * conj(t[i])`.
+// [@ANCHOR: dm_msk144_rx_correlate]
 fn correlate(c: &[(f32, f32)], at: usize, t: &[(f32, f32); SYNC_LEN]) -> (f32, f32) {
     let mut a = (0f32, 0f32);
     for i in 0..SYNC_LEN {
@@ -122,6 +126,7 @@ fn mag(a: (f32, f32)) -> f32 {
 }
 
 /// Matched-filter the 864 derotated samples of a frame into 144 soft bits (positive = 1).
+// [@ANCHOR: dm_msk144_rx_soft_bits]
 fn soft_bits(c: &[(f32, f32)]) -> [f32; 144] {
     let p = pulse();
     let mut s = [0f32; 144];
@@ -139,6 +144,7 @@ fn soft_bits(c: &[(f32, f32)]) -> [f32; 144] {
 
 /// Best frequency error (Hz, within `FREQ_SPAN`) of the baseband `c` for a frame starting at `start`,
 /// with the coherence of the two sync words at that error: the offset where they add up most.
+// [@ANCHOR: dm_msk144_rx_fine_freq]
 fn fine_freq(c: &[(f32, f32)], start: usize, tmpl: &[(f32, f32); SYNC_LEN]) -> (f64, f32) {
     let coherent = |df: f64| {
         let w = std::f64::consts::TAU * df / SAMPLE_RATE as f64;
@@ -174,6 +180,7 @@ fn fine_freq(c: &[(f32, f32)], start: usize, tmpl: &[(f32, f32); SYNC_LEN]) -> (
 
 /// The 144 soft bits (positive = 1) of the frame at sample `start` of `c`, a baseband buffer
 /// whose carrier is `df` Hz off; carrier phase comes from the two sync words.
+// [@ANCHOR: dm_msk144_rx_frame_soft]
 fn frame_soft(
     c: &[(f32, f32)],
     start: usize,
@@ -203,6 +210,7 @@ fn frame_soft(
 
 /// Decode 144 soft bits (the sum of one or more frames): check the sync words, scale to unit
 /// spread, run belief propagation on the 128 data bits.
+// [@ANCHOR: dm_msk144_rx_finish]
 fn finish(mut soft: [f32; 144]) -> Option<([u8; 77], usize)> {
     let sync_err = |range: std::ops::Range<usize>| {
         range
@@ -234,6 +242,7 @@ fn finish(mut soft: [f32; 144]) -> Option<([u8; 77], usize)> {
 
 /// Decode the frame at `start`, and failing that the sum of its soft bits with those of the
 /// neighbouring frames (a meteor ping usually spans several repeats of the same message).
+// [@ANCHOR: dm_msk144_rx_try_frame]
 fn try_frame(
     c: &[(f32, f32)],
     start: usize,

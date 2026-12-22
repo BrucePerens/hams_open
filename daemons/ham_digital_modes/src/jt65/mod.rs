@@ -36,6 +36,7 @@ pub(crate) const NBASE: u32 = 262_177_560;
 pub(crate) const NGBASE: u32 = 32_400;
 
 /// Powers of the generator of GF(64) (primitive polynomial x^6 + x + 1): `EXP[i]` is alpha^i for i in 0..63.
+// [@ANCHOR: dm_jt65_mod_field_powers]
 const fn field_powers() -> [u8; 63] {
     let mut exp = [0u8; 63];
     let mut v = 1u16;
@@ -61,6 +62,7 @@ pub(crate) fn log_of(x: u8) -> usize {
 }
 
 /// Product in GF(64).
+// [@ANCHOR: dm_jt65_mod_gf_mul]
 pub(crate) fn gf_mul(a: u8, b: u8) -> u8 {
     if a == 0 || b == 0 {
         0
@@ -70,6 +72,7 @@ pub(crate) fn gf_mul(a: u8, b: u8) -> u8 {
 }
 
 /// `c` times alpha^`e` in GF(64).
+// [@ANCHOR: dm_jt65_mod_mul_alpha_power]
 pub fn mul_alpha_power(c: u8, e: usize) -> u8 {
     if c == 0 {
         0
@@ -79,6 +82,7 @@ pub fn mul_alpha_power(c: u8, e: usize) -> u8 {
 }
 
 /// The 52 coefficients (lowest power first) of the generator polynomial, the product of (x - alpha^k) for k = 3..=53.
+// [@ANCHOR: dm_jt65_mod_generator]
 fn generator() -> [u8; 52] {
     let mut g = [0u8; 52];
     g[0] = 1;
@@ -133,6 +137,7 @@ pub fn interleave(sent: &[u8; 63]) -> [u8; 63] {
 }
 
 /// The code word symbols in transmission order again, from the 63 received (Gray decoded) symbols: the inverse of [`interleave`].
+// [@ANCHOR: dm_jt65_mod_interleave_inverse_for_decode]
 pub(crate) fn interleave_inverse_for_decode(received: &[u8; 63]) -> [u8; 63] {
     let mut out = [0u8; 63];
     for i in 0..7 {
@@ -148,6 +153,7 @@ pub fn gray(n: u8) -> u8 {
     n ^ (n >> 1)
 }
 
+// [@ANCHOR: dm_jt65_mod_char_code]
 fn char_code(c: char) -> Option<u32> {
     match c {
         '0'..='9' => Some(c as u32 - '0' as u32),
@@ -158,6 +164,7 @@ fn char_code(c: char) -> Option<u32> {
 }
 
 /// Pack one callsign into 28 bits; `None` if it is not a standard callsign (so the message is free text).
+// [@ANCHOR: dm_jt65_mod_pack_call]
 fn pack_call(call: &str) -> Result<Option<u32>, String> {
     match call {
         "CQ" => return Ok(Some(NBASE + 1)),
@@ -214,6 +221,7 @@ fn pack_call(call: &str) -> Result<Option<u32>, String> {
     Ok(Some(n))
 }
 
+// [@ANCHOR: dm_jt65_mod_parse_int]
 fn parse_int(s: &str) -> Option<i32> {
     let digits = s.strip_prefix(['+', '-']).unwrap_or(s);
     if digits.is_empty() || !digits.bytes().all(|b| b.is_ascii_digit()) {
@@ -223,6 +231,7 @@ fn parse_int(s: &str) -> Option<i32> {
 }
 
 /// The grid square of a four-character locator as the packed 15-bit number (the centre of its subsquare, longitude west, truncated).
+// [@ANCHOR: dm_jt65_mod_grid_number]
 fn grid_number(g: &[u8]) -> Option<u32> {
     if g.len() != 4
         || !(b'A'..=b'R').contains(&g[0])
@@ -240,6 +249,7 @@ fn grid_number(g: &[u8]) -> Option<u32> {
 }
 
 /// Pack the grid or report field into 15 bits; `None` if it is neither (the message is then free text).
+// [@ANCHOR: dm_jt65_mod_pack_grid]
 fn pack_grid(field: &str) -> Option<u32> {
     match field {
         "" => return Some(NGBASE + 1),
@@ -275,6 +285,7 @@ fn pack_grid(field: &str) -> Option<u32> {
 const TEXT_CHARS: &[u8; 42] = b"0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ +-./?";
 
 /// Pack free text (the first 13 characters) into `nc1`, `nc2` and the 16-bit `ng` with its text flag.
+// [@ANCHOR: dm_jt65_mod_pack_text]
 fn pack_text(msg: &str) -> (u32, u32, u32) {
     let mut codes = [36u32; 13];
     for (i, b) in msg.bytes().take(13).enumerate() {
@@ -327,6 +338,7 @@ pub fn pack_symbols(message: &str) -> Result<[u8; 12], String> {
     pack_normalised(&msg)
 }
 
+// [@ANCHOR: dm_jt65_mod_pack_normalised]
 fn pack_normalised(msg: &str) -> Result<[u8; 12], String> {
     // CQ rewrites: "CQ 5 ..." is "CQ 005", "CQ DX" is a callsign CQ9DX, "CQ xx" (two letters) is a callsign E9xx.
     let mut words: Vec<String> = msg.split(' ').map(str::to_string).collect();

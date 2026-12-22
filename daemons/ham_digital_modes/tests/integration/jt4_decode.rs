@@ -45,6 +45,10 @@ fn signal(msg: &str, f0: f64, m: f64) -> Vec<f32> {
 #[test]
 // Tests [@ANCHOR: jt4_decode_audio]
 // Tests [@ANCHOR: jt4_decoded]
+// Tests [@ANCHOR: dm_jt4_rx_tone_energy]
+// Tests [@ANCHOR: dm_jt4_rx_sync_score]
+// Tests [@ANCHOR: dm_jt4_rx_symbol_energies]
+// Tests [@ANCHOR: dm_jt4_rx_find_candidates]
 fn a_clean_signal_decodes_at_any_offset_and_frequency() {
     let sig = signal("K1ABC W9XYZ EN34", 1270.0, 1.0);
     for off in [12_000usize, 31_234] {

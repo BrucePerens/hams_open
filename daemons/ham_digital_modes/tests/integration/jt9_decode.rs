@@ -59,6 +59,9 @@ fn deinterleaving_soft_values_undoes_the_interleaver() {
 #[test]
 // Tests [@ANCHOR: jt9_decode_audio]
 // Tests [@ANCHOR: jt9_decoded]
+// Tests [@ANCHOR: dm_jt9_rx_tone_energy]
+// Tests [@ANCHOR: dm_jt9_rx_soft_bits]
+// Tests [@ANCHOR: dm_jt9_rx_find_candidates]
 fn a_clean_signal_decodes_at_any_offset_and_frequency() {
     let sig = signal("K1ABC W9XYZ EN34", 1270.0);
     for (off, f0) in [(12_000usize, 1270.0), (31_234, 1270.0)] {

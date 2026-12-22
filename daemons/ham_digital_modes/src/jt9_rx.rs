@@ -32,6 +32,7 @@ fn is_sync(j: usize) -> bool {
 }
 
 /// Energy at frequency `f` of `len` samples from `start`: the squared magnitude of the correlation with a complex exponential.
+// [@ANCHOR: dm_jt9_rx_tone_energy]
 fn tone_energy(x: &[f32], start: usize, len: usize, f: f64, fs: f64) -> f64 {
     let w = TAU * f / fs;
     let (sn, cs) = w.sin_cos();
@@ -49,6 +50,7 @@ fn tone_energy(x: &[f32], start: usize, len: usize, f: f64, fs: f64) -> f64 {
 }
 
 /// Candidate frames: (sync strength, first-symbol sample, sync tone Hz), strongest first, one per 3 Hz.
+// [@ANCHOR: dm_jt9_rx_find_candidates]
 fn find_candidates(
     x: &[f32],
     fs: f64,
@@ -122,6 +124,7 @@ fn find_candidates(
 
 /// Soft bits from the eight data-tone energies of one symbol (tone t = Gray code of the value + 1): log odds for the three bits of the
 /// value, most significant first.
+// [@ANCHOR: dm_jt9_rx_soft_bits]
 fn soft_bits(energies: &[f64; 8], beta: f64) -> [f32; 3] {
     // energies normalised to unit noise mean; log-sum-exp of beta * E over the tones whose value has the bit set or clear
     let mut sum = [[0f64; 2]; 3];

@@ -191,6 +191,7 @@ pub(crate) fn bit(bytes: &[u8], i: usize) -> u8 {
     (bytes[i >> 3] >> (7 - (i & 7))) & 1
 }
 
+// [@ANCHOR: dm_ysf_fich_put_bit]
 pub(crate) fn put_bit(bytes: &mut [u8], i: usize, v: u8) {
     if v != 0 {
         bytes[i >> 3] |= 0x80 >> (i & 7);
@@ -336,6 +337,7 @@ mod tests {
 
     // Tests [@ANCHOR: ham_digital_modes:ysf_crc16]
     #[test]
+    // Tests [@ANCHOR: dm_ysf_fich_put_bit]
     fn crc_matches_the_oracle() {
         for (data, crc, _) in VECTORS {
             assert_eq!(ysf_crc16(&data), crc);
