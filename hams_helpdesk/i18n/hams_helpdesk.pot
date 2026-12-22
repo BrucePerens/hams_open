@@ -6,8 +6,8 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Odoo Server 19.0-20261220\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-20 12:26+0000\n"
-"PO-Revision-Date: 2026-12-20 12:26+0000\n"
+"POT-Creation-Date: 2026-12-22 01:43+0000\n"
+"PO-Revision-Date: 2026-12-22 01:43+0000\n"
 "Last-Translator: \n"
 "Language-Team: \n"
 "MIME-Version: 1.0\n"
@@ -862,6 +862,17 @@ msgstr ""
 #. module: hams_helpdesk
 #: model:ir.model.fields.selection,name:hams_helpdesk.selection__hams_helpdesk_ticket__triage_verdict_source__rules
 msgid "Inbound mail rules"
+msgstr ""
+
+#. module: hams_helpdesk
+#: model:ir.model.fields,field_description:hams_helpdesk.field_hams_helpdesk_ticket__ncmec_incident_time
+msgid "Incident Time (UTC)"
+msgstr ""
+
+#. module: hams_helpdesk
+#. odoo-python
+#: code:addons/hams_helpdesk/models/helpdesk_ticket.py:0
+msgid "Incident time (UTC): %s"
 msgstr ""
 
 #. module: hams_helpdesk
@@ -2133,6 +2144,15 @@ msgstr ""
 msgid ""
 "When opening this row's ticket paged the on-duty admin. Empty when it was "
 "opened silently."
+msgstr ""
+
+#. module: hams_helpdesk
+#: model:ir.model.fields,help:hams_helpdesk.field_hams_helpdesk_ticket__ncmec_incident_time
+msgid ""
+"When the flagged contact happened: the start of the linked recording, taken "
+"once when the ticket is created. Empty when no recording could be read; the "
+"report then carries the ticket's creation time, never the time an admin "
+"pressed Report."
 msgstr ""
 
 #. module: hams_helpdesk

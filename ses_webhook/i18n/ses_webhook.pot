@@ -6,8 +6,8 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Odoo Server 19.0-20261220\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-20 12:26+0000\n"
-"PO-Revision-Date: 2026-12-20 12:26+0000\n"
+"POT-Creation-Date: 2026-12-22 01:43+0000\n"
+"PO-Revision-Date: 2026-12-22 01:43+0000\n"
 "Last-Translator: \n"
 "Language-Team: \n"
 "MIME-Version: 1.0\n"
@@ -162,6 +162,11 @@ msgid "Message ID"
 msgstr ""
 
 #. module: ses_webhook
+#: model:ir.model.fields.selection,name:ses_webhook.selection__ses_webhook_domain__topic_pin_state__mismatch
+msgid "Mismatch: the last signed delivery came from another topic"
+msgstr ""
+
+#. module: ses_webhook
 #: model:ir.model.fields,field_description:ses_webhook.field_ses_webhook_pending_submission__name
 msgid "Name"
 msgstr ""
@@ -170,6 +175,11 @@ msgstr ""
 #. odoo-python
 #: code:addons/ses_webhook/models/ses_webhook_pending_submission.py:0
 msgid "New"
+msgstr ""
+
+#. module: ses_webhook
+#: model:ir.model.fields.selection,name:ses_webhook.selection__ses_webhook_domain__topic_pin_state__unset
+msgid "Not set: every delivery is refused"
 msgstr ""
 
 #. module: ses_webhook
@@ -198,6 +208,11 @@ msgstr ""
 #. odoo-python
 #: code:addons/ses_webhook/models/ses_webhook_pending_submission.py:0
 msgid "Pending submission from %s"
+msgstr ""
+
+#. module: ses_webhook
+#: model:ir.model.fields.selection,name:ses_webhook.selection__ses_webhook_domain__topic_pin_state__proven
+msgid "Proven: the last signed delivery came from this topic"
 msgstr ""
 
 #. module: ses_webhook
@@ -293,6 +308,11 @@ msgid "SES Webhooks"
 msgstr ""
 
 #. module: ses_webhook
+#: model:ir.model.fields,field_description:ses_webhook.field_ses_webhook_log__topic_arn
+msgid "SNS Topic ARN"
+msgstr ""
+
+#. module: ses_webhook
 #: model:ir.model.fields,field_description:ses_webhook.field_ses_webhook_domain__secret_token_hash
 msgid "Secret Token Hash"
 msgstr ""
@@ -305,6 +325,11 @@ msgstr ""
 #. module: ses_webhook
 #: model:res.groups,name:ses_webhook.group_ses_webhook_service
 msgid "Service Account: SES Webhook Processor"
+msgstr ""
+
+#. module: ses_webhook
+#: model:ir.model.fields.selection,name:ses_webhook.selection__ses_webhook_domain__topic_pin_state__unproven
+msgid "Set, no signed delivery seen yet"
 msgstr ""
 
 #. module: ses_webhook
@@ -334,6 +359,14 @@ msgid "The domain name must be unique!"
 msgstr ""
 
 #. module: ses_webhook
+#. odoo-python
+#: code:addons/ses_webhook/models/ses_webhook_domain.py:0
+msgid ""
+"The expected topic must be an Amazon SNS topic ARN, like arn:aws:sns:us-"
+"east-1:123456789012:name."
+msgstr ""
+
+#. module: ses_webhook
 #: model:ir.model.constraint,message:ses_webhook.constraint_ses_webhook_domain_token_uniq
 msgid "The secret token must be unique!"
 msgstr ""
@@ -346,6 +379,16 @@ msgstr ""
 #. module: ses_webhook
 #: model:ir.model.fields,field_description:ses_webhook.field_ses_webhook_pending_submission__token
 msgid "Token"
+msgstr ""
+
+#. module: ses_webhook
+#: model:ir.model.fields,field_description:ses_webhook.field_ses_webhook_domain__topic_pin_state
+msgid "Topic Pin Check"
+msgstr ""
+
+#. module: ses_webhook
+#: model:ir.model.fields,field_description:ses_webhook.field_ses_webhook_domain__last_topic_arn
+msgid "Topic of the Last Signed Delivery"
 msgstr ""
 
 #. module: ses_webhook

@@ -6,8 +6,8 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Odoo Server 19.0-20261220\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-20 12:26+0000\n"
-"PO-Revision-Date: 2026-12-20 12:26+0000\n"
+"POT-Creation-Date: 2026-12-22 01:42+0000\n"
+"PO-Revision-Date: 2026-12-22 01:42+0000\n"
 "Last-Translator: \n"
 "Language-Team: \n"
 "MIME-Version: 1.0\n"
@@ -902,7 +902,7 @@ msgstr ""
 
 #. module: backup_management
 #: model:ir.model.constraint,message:backup_management.constraint_backup_config_target_uniq
-msgid "The target path must be unique per engine!"
+msgid "The target path must be unique per engine and pgBackRest repository!"
 msgstr ""
 
 #. module: backup_management
