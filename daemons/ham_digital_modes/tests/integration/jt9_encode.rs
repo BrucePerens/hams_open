@@ -28,6 +28,7 @@ fn golden() -> Vec<(String, Vec<u8>)> {
 #[test]
 // Tests [@ANCHOR: jt9_encode_message]
 // Tests [@ANCHOR: jt9_channel_tones]
+// Tests [@ANCHOR: jt65_pack_symbols]
 // Tests [@ANCHOR: jt_code_encode_bits]
 // Tests [@ANCHOR: jt_code_convolutional_encode]
 // Tests [@ANCHOR: jt_code_interleave]
