@@ -162,10 +162,12 @@ class TestBinaryTenantLink(HamsTransactionCase):
         link = self._link()
         with self.assertRaises(ValidationError):
             link.write({"active_version_id": foreign.id})
+            self.env.flush_all()
         with self.assertRaises(ValidationError):
             self.env["binary.tenant.link"].with_user(self.manager_svc).create(
                 {"website_id": self.website.id, "manifest_id": other.id, "active_version_id": self.version1.id}
             )
+            self.env.flush_all()
 
     def test_moving_the_link_removes_the_old_symlink_and_applies_the_new_one(self):
         # Tests [@ANCHOR: binary_tenant_link_write]
