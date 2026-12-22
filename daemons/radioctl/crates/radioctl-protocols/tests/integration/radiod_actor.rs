@@ -69,6 +69,13 @@ fn join(group: Ipv4Addr, port: u16) -> UdpSocket {
     UdpSocket::from_std(s.into()).expect("tokio")
 }
 
+/// The passband in the newest command for this test's channel. The 300 ms keep-alive ends with a front-end read (SSRC 0, no
+/// edges), so the newest command of all can be that read; it says nothing about the channel.
+fn last_channel_edges(seen: &Mutex<Vec<Seen>>) -> Option<(f32, f32)> {
+    let seen = seen.lock().unwrap();
+    seen.iter().rev().find(|s| s.ssrc == SSRC).and_then(|s| s.edges)
+}
+
 fn tlv(out: &mut Vec<u8>, t: u8, v: &[u8]) {
     out.push(t);
     out.push(v.len() as u8);
@@ -300,7 +307,7 @@ async fn a_radiod_channel_is_a_receive_only_virtual_rig() {
         Mode::Lsb
     );
     assert_eq!(
-        seen.lock().unwrap().last().and_then(|s| s.edges),
+        last_channel_edges(&seen),
         Some((-3000.0, -50.0)),
         "the mode's own passband"
     );
@@ -309,7 +316,7 @@ async fn a_radiod_channel_is_a_receive_only_virtual_rig() {
         .await
         .expect("width");
     assert_eq!(
-        seen.lock().unwrap().last().and_then(|s| s.edges),
+        last_channel_edges(&seen),
         Some((-2450.0, -50.0))
     );
     assert_eq!(
@@ -465,7 +472,7 @@ async fn synchronous_am_turns_radiods_pll_on_and_reports_its_lock() {
         .await
         .expect("width");
     assert_eq!(
-        seen.lock().unwrap().last().and_then(|s| s.edges),
+        last_channel_edges(&seen),
         Some((-100.0, 2900.0))
     );
     handle
@@ -473,7 +480,7 @@ async fn synchronous_am_turns_radiods_pll_on_and_reports_its_lock() {
         .await
         .expect("narrow width");
     assert_eq!(
-        seen.lock().unwrap().last().and_then(|s| s.edges),
+        last_channel_edges(&seen),
         Some((-100.0, 100.0)),
         "never narrower than 200 Hz, so the carrier is not at an edge"
     );
