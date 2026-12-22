@@ -76,4 +76,21 @@ class TxPolicyTest {
         assertFailsWith<IllegalStateException> { gate.key { error("serial gone") } }
         assertEquals(0, holds.count())
     }
+
+    @Test fun theProcessWideGateSeesTheDisableAppliedByTheDeprecationChannel() {
+        val tnc = VirtualTnc()
+        val iface = RfInterface(tnc, "N0CALL", ProcessTx.gate())
+        val table = PeerTable({ null }, object : WgBackend {
+            override fun addPeer(publicKey: String, endpoint: String, allowedIp: String) {}
+            override fun removePeer(publicKey: String) {}
+        }, LinkType.INTERNET, { 0L }, blocklist = ProcessTx.blocklist)
+        try {
+            DeprecationEnforcer(table, ProcessTx.blocklist).disable()
+            iface.enable()
+            assertFalse(iface.send(packet))
+            assertEquals(0, tnc.received.size)
+        } finally {
+            ProcessTx.blocklist.disabled = false
+        }
+    }
 }
