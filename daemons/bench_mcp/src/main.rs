@@ -54,7 +54,7 @@ use rmcp::transport::stdio;
 use rmcp::{ErrorData as McpError, ServerHandler, ServiceExt};
 use serde_json::{json, Value};
 use std::collections::HashMap;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
 struct ToolSpec {
@@ -294,17 +294,49 @@ pub(crate) fn out_dir() -> PathBuf {
 /// process-wide variable that every other test reads.
 fn out_dir_for(configured: Option<std::ffi::OsString>) -> PathBuf {
     // [@ANCHOR: bench_mcp_main_out_dir_for]
-    let d = configured
-        .map(PathBuf::from)
-        .unwrap_or_else(default_out_dir);
-    let _ = std::fs::create_dir_all(&d);
-    d
+    match configured {
+        Some(path) => {
+            let d = PathBuf::from(path);
+            let _ = std::fs::create_dir_all(&d);
+            d
+        }
+        None => default_out_dir(),
+    }
 }
 
-/// The output directory when nothing configures one: `bench_mcp` under the system temp directory.
+/// Creates `dir` (mode 0700) if missing and checks that it is ours and not writable by group or others.
+fn ensure_private_dir(dir: &Path) -> Result<(), String> {
+    // [@ANCHOR: bench_mcp_main_ensure_private_dir]
+    use std::os::unix::fs::{DirBuilderExt, MetadataExt};
+    std::fs::DirBuilder::new()
+        .recursive(true)
+        .mode(0o700)
+        .create(dir)
+        .map_err(|e| format!("cannot create it: {e}"))?;
+    let meta = std::fs::metadata(dir).map_err(|e| format!("cannot read it: {e}"))?;
+    // SAFETY: geteuid has no arguments and cannot fail.
+    if meta.uid() != unsafe { libc::geteuid() } {
+        return Err("it belongs to another user".into());
+    }
+    if meta.mode() & 0o022 != 0 {
+        return Err("it is writable by group or others".into());
+    }
+    Ok(())
+}
+
+/// The output directory when nothing configures one: `bench_mcp` under the user's state directory (`XDG_STATE_HOME`, else
+/// `~/.local/state`); with neither, a per-user `bench_mcp-<uid>` under the system temp directory.
 fn product_default_out_dir() -> PathBuf {
     // [@ANCHOR: bench_mcp_main_product_default_out_dir]
-    std::env::temp_dir().join("bench_mcp")
+    let state = std::env::var_os("XDG_STATE_HOME")
+        .map(PathBuf::from)
+        .filter(|p| p.is_absolute())
+        .or_else(|| std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".local/state")));
+    match state {
+        Some(s) => s.join("bench_mcp"),
+        // SAFETY: geteuid has no arguments and cannot fail.
+        None => std::env::temp_dir().join(format!("bench_mcp-{}", unsafe { libc::geteuid() })),
+    }
 }
 
 /// What `out_dir_for(None)` returns: the product default, except in the tests, which share one directory that is removed when the test
@@ -317,7 +349,14 @@ fn default_out_dir() -> PathBuf {
     }
     #[cfg(not(test))]
     {
-        product_default_out_dir()
+        let d = product_default_out_dir();
+        if let Err(e) = ensure_private_dir(&d) {
+            panic!(
+                "bench_mcp: refusing the default output directory {}: {e} (set BENCH_MCP_OUT to use another)",
+                d.display()
+            );
+        }
+        d
     }
 }
 
@@ -1429,8 +1468,28 @@ mod tests {
         // Tests [@ANCHOR: bench_mcp_main_product_default_out_dir]
         // Tests [@ANCHOR: bench_mcp_main_default_out_dir]
         let product = product_default_out_dir();
-        assert_eq!(product.parent(), Some(std::env::temp_dir().as_path()));
         assert_eq!(product.file_name().unwrap(), "bench_mcp");
+        assert_ne!(product.parent(), Some(std::env::temp_dir().as_path()));
         assert_eq!(out_dir_for(None), testdir::process_dir());
+    }
+
+    // Tests [@ANCHOR: bench_mcp_main_ensure_private_dir]
+    #[test]
+    fn the_default_directory_is_made_private_and_a_loose_one_is_refused() {
+        use std::os::unix::fs::PermissionsExt;
+        let base = crate::testdir::TestDir::new("bench_mcp_private");
+        let d = base.join("a/state");
+        ensure_private_dir(&d).expect("created");
+        let mode = std::fs::metadata(&d).unwrap().permissions().mode();
+        assert_eq!(mode & 0o777, 0o700);
+        ensure_private_dir(&d).expect("again");
+        for loose in [0o770, 0o707, 0o777] {
+            std::fs::set_permissions(&d, std::fs::Permissions::from_mode(loose)).unwrap();
+            let e = ensure_private_dir(&d).unwrap_err();
+            assert!(e.contains("writable"), "{loose:o}: {e}");
+        }
+        // Owned by another user: /proc is root's.
+        let e = ensure_private_dir(Path::new("/")).unwrap_err();
+        assert!(e.contains("another user") || e.contains("writable"), "{e}");
     }
 }
