@@ -12,6 +12,8 @@ use ham_quac::wire::{
 // Tests [@ANCHOR: quac_band_opening_bytes]
 // Tests [@ANCHOR: quac_client_open]
 // Tests [@ANCHOR: quac_server_handle]
+// Tests [@ANCHOR: quac_band_send]
+// Tests [@ANCHOR: quac_sign]
 #[test]
 fn the_full_opening_is_1505_bytes_and_one_turnaround() {
     let mut w = world();
