@@ -4,6 +4,7 @@
 //! attested objects, manifests and the web-browser helper.
 
 pub mod band;
+pub mod cache;
 pub mod crypto;
 pub mod peer;
 pub mod trust;

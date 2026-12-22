@@ -1,4 +1,5 @@
 //! The opening exchange of HAM-0029 on the simulated band: sizes, replay rules and every fail-closed path of sections 3 to 6.
+#![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 mod common;
 use common::*;
 use ham_quac::band::{fetch, Band, Dir, CLIENT_ADDR};
@@ -19,7 +20,6 @@ use ham_quac::wire::{
 // Tests [@ANCHOR: quac_crypto_keyshare_shared]
 // Tests [@ANCHOR: quac_crypto_hmac]
 // Tests [@ANCHOR: quac_crypto_random]
-// Tests [@ANCHOR: quac_peer_client_build]
 // Tests [@ANCHOR: quac_peer_server_accept]
 // Tests [@ANCHOR: quac_peer_server_on_client_hello]
 // Tests [@ANCHOR: quac_trust_callsign]

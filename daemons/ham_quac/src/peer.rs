@@ -1,15 +1,16 @@
 //! The two ends of an exchange: the server that answers hellos and the client that sends them (HAM-0029 sections 4 to 6).
 //! A packet goes in, the packets to send come out; there is no socket here, so the same code runs on the simulated band and on a real one.
 
+use crate::cache::CertCache;
 use crate::crypto::random;
 use crate::crypto::{expand, extract, sha256, sign, valid_share, verify, KeyShare};
-use crate::trust::{Trust, Verified};
+use crate::trust::{short_fp, Trust, Verified};
 use crate::wire::{
     hello_packets, parse_hello_part, CertRef, Channel, ClientHello, Drop_, Frame, Reassembly,
     Result_, ServerHello, CLIENT_HELLO, DATA, SERVER_HELLO,
 };
 use p256::ecdsa::SigningKey;
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 /// The time window of section 1, in seconds.
 pub const TIME_WINDOW: u64 = 300;
@@ -86,6 +87,7 @@ pub struct Server {
     seen: HashMap<[u8; 33], Seen>,
     conns: HashMap<Addr, Vec<ServerConn>>,
     parts: HashMap<(Addr, Vec<u8>), Reassembly>,
+    cache: CertCache,
 }
 
 impl Server {
@@ -107,6 +109,7 @@ impl Server {
             seen: HashMap::new(),
             conns: HashMap::new(),
             parts: HashMap::new(),
+            cache: CertCache::new(10_000),
         }
     }
 
@@ -118,6 +121,21 @@ impl Server {
     /// The trust store, to add revocation lists.
     pub fn trust_mut(&mut self) -> &mut Trust {
         &mut self.trust
+    }
+
+    /// The certificate cache of section 15.
+    pub fn cache_mut(&mut self) -> &mut CertCache {
+        &mut self.cache
+    }
+
+    // [@ANCHOR: quac_server_add_crl]
+    /// Take in a revocation list and remove the cache entries it names, at once (section 15 point 3). Returns whether the list was taken.
+    pub fn add_crl_pem(&mut self, pem: &[u8], now: u64) -> bool {
+        let taken = self.trust.add_crl_pem(pem);
+        if taken {
+            self.cache.purge(&self.trust, now);
+        }
+        taken
     }
 
     // [@ANCHOR: quac_server_handle]
@@ -142,6 +160,16 @@ impl Server {
         };
         self.parts.remove(&key);
         self.client_hello(from, part.src, &bytes, now)
+    }
+
+    // [@ANCHOR: quac_peer_server_own_cert_for]
+    /// The server's certificate for a hello: only its short fingerprint when the client named that same certificate (section 4.2 field 6).
+    fn own_cert_for(&self, named: Option<[u8; 8]>) -> CertRef {
+        let fp = self.id.chain.first().map(|c| short_fp(c));
+        match (named, fp) {
+            (Some(n), Some(f)) if n == f => CertRef::Fp(f),
+            _ => CertRef::Full(self.id.chain.clone()),
+        }
     }
 
     fn reply(&self, hello_id: &[u8], sh: &ServerHello) -> Vec<Vec<u8>> {
@@ -177,16 +205,26 @@ impl Server {
             // section 6 rule 2: from another address, at most three times what was received
             return fit_budget(&s.flight, 3 * bytes.len());
         }
-        let CertRef::Full(chain) = &ch.cert else {
-            // the certificate cache is section 15
-            return self.reply(hello_id, &ServerHello::cert_wanted(&self.id.callsign));
+        let v = match &ch.cert {
+            CertRef::Full(chain) => {
+                let Ok(v) = self.trust.verify(chain, now) else {
+                    return Vec::new();
+                };
+                if !verify(&v.key, &ch.signing_text(), &ch.signature) {
+                    return Vec::new();
+                }
+                // stored only after the signature has checked too (section 15 point 2)
+                self.cache.store_verified(chain, &v);
+                v
+            }
+            CertRef::Fp(fp) => {
+                // an entry that is missing, bad, or whose key does not verify the signature leads only to "certificate wanted" (section 4.2)
+                match self.cache.lookup(&self.trust, &ch.callsign, fp, now) {
+                    Some(v) if verify(&v.key, &ch.signing_text(), &ch.signature) => v,
+                    _ => return self.reply(hello_id, &ServerHello::cert_wanted(&self.id.callsign)),
+                }
+            }
         };
-        let Ok(v) = self.trust.verify(chain, now) else {
-            return Vec::new();
-        };
-        if !verify(&v.key, &ch.signing_text(), &ch.signature) {
-            return Vec::new();
-        }
         self.accept(from, hello_id, bytes, &ch, &v, now)
     }
 
@@ -247,7 +285,7 @@ impl Server {
             },
             key_share: Some(ks.public),
             time,
-            cert: CertRef::Full(self.id.chain.clone()),
+            cert: self.own_cert_for(ch.server_fp),
             reason: String::new(),
             signature: [0; 64],
         };
@@ -351,12 +389,22 @@ pub enum Event {
     Refused(String),
 }
 
-/// A hello sent and not yet answered.
-pub struct Pending {
-    hello_id: [u8; 4],
+struct Sent {
+    id: [u8; 4],
     bytes: Vec<u8>,
-    key: KeyShare,
     parts: Reassembly,
+}
+
+/// A hello sent and not yet answered. It keeps every hello sent for the one request, so the answer to either is taken
+/// (section 4.2: the client keeps the state of its first hello until one of the two is answered).
+pub struct Pending {
+    key: KeyShare,
+    time: u32,
+    server: String,
+    request: Vec<u8>,
+    server_fp: Option<[u8; 8]>,
+    own_fp_form: bool,
+    sent: Vec<Sent>,
 }
 
 /// The client side of an open connection.
@@ -415,6 +463,11 @@ pub struct Client {
     trust: Trust,
     /// Whether this client has a clock it trusts; without one its hello carries time zero.
     pub has_clock: bool,
+    cache: CertCache,
+    /// Server name to the callsign and short fingerprint of the certificate it answered with.
+    servers: HashMap<String, (String, [u8; 8])>,
+    /// Servers that have held this client's certificate since a verified connection.
+    holds_mine: HashSet<String>,
 }
 
 impl Client {
@@ -424,76 +477,141 @@ impl Client {
             id,
             trust,
             has_clock: true,
+            cache: CertCache::new(10_000),
+            servers: HashMap::new(),
+            holds_mine: HashSet::new(),
         }
     }
 
-    // [@ANCHOR: quac_peer_client_build]
-    fn build(&self, key: KeyShare, time: u32, server: &str, request: &[u8]) -> Pending {
+    /// The certificate cache of section 15.
+    pub fn cache_mut(&mut self) -> &mut CertCache {
+        &mut self.cache
+    }
+
+    /// The trust store, to add revocation lists.
+    pub fn trust_mut(&mut self) -> &mut Trust {
+        &mut self.trust
+    }
+
+    // [@ANCHOR: quac_client_add_crl]
+    /// Take in a revocation list and remove the cache entries it names, at once (section 15 point 3). Returns whether the list was taken.
+    pub fn add_crl_pem(&mut self, pem: &[u8], now: u64) -> bool {
+        let taken = self.trust.add_crl_pem(pem);
+        if taken {
+            self.cache.purge(&self.trust, now);
+        }
+        taken
+    }
+
+    // [@ANCHOR: quac_peer_client_emit]
+    /// Sign and cut one hello for `p`, in the large form when `full` is set, and remember it.
+    fn emit(&self, p: &mut Pending, full: bool) -> Vec<Vec<u8>> {
+        let my_fp = self.id.chain.first().map(|c| short_fp(c)).unwrap_or([0; 8]);
         let mut hello = ClientHello {
             callsign: self.id.callsign.clone(),
-            cert: CertRef::Full(self.id.chain.clone()),
-            key_share: key.public,
-            time,
-            server_name: server.into(),
-            server_fp: None,
+            cert: if full {
+                CertRef::Full(self.id.chain.clone())
+            } else {
+                CertRef::Fp(my_fp)
+            },
+            key_share: p.key.public,
+            time: p.time,
+            server_name: p.server.clone(),
+            server_fp: p.server_fp,
             manifest_hint: None,
-            request: request.to_vec(),
+            request: p.request.clone(),
             signature: [0; 64],
         };
         hello.signature = sign(&self.id.key, &hello.signing_text());
-        Pending {
-            hello_id: random::<4>(),
+        p.own_fp_form = !full;
+        let s = Sent {
+            id: random::<4>(),
             bytes: hello.encode(),
-            key,
             parts: Reassembly::default(),
-        }
-    }
-
-    fn packets(p: &Pending) -> Vec<Vec<u8>> {
-        hello_packets(CLIENT_HELLO, &[], &p.hello_id, &p.bytes)
+        };
+        let packets = hello_packets(CLIENT_HELLO, &[], &s.id, &s.bytes);
+        p.sent.push(s);
+        packets
     }
 
     // [@ANCHOR: quac_client_open]
-    /// The first hello to `server` carrying `request`, and the packets to send. The key share is new for this hello.
+    /// The first hello to `server` carrying `request`, and the packets to send. The key share is new for this hello. The hello names this
+    /// client's certificate by its fingerprint when the server has held it since a verified connection, and names the server's certificate
+    /// when it is cached and still good (section 15 point 7); otherwise it carries the whole certificate.
     pub fn open(&mut self, server: &str, request: &[u8], now: u64) -> (Pending, Vec<Vec<u8>>) {
-        let time = if self.has_clock {
-            u32::try_from(now).unwrap_or(0)
-        } else {
-            0
+        let known = self.servers.get(server).cloned();
+        let server_fp = known
+            .and_then(|(call, fp)| self.cache.lookup(&self.trust, &call, &fp, now).map(|_| fp));
+        let mut p = Pending {
+            key: KeyShare::new(),
+            time: if self.has_clock {
+                u32::try_from(now).unwrap_or(0)
+            } else {
+                0
+            },
+            server: server.into(),
+            request: request.to_vec(),
+            server_fp,
+            own_fp_form: false,
+            sent: Vec::new(),
         };
-        let p = self.build(KeyShare::new(), time, server, request);
-        let pk = Self::packets(&p);
-        (p, pk)
+        let full = !self.holds_mine.contains(server);
+        let packets = self.emit(&mut p, full);
+        (p, packets)
     }
 
     // [@ANCHOR: quac_client_on_packet]
-    /// One UDP payload from the server at the client's time `now`. A server hello that fails any check is dropped (section 4.2).
+    /// One UDP payload from the server at the client's time `now`. A server hello that fails any check is dropped (section 4.2). An
+    /// unsigned "certificate wanted" answer to a hello that named this client's certificate by its fingerprint brings the same hello again
+    /// with the whole certificate (key share, time and request unchanged, hello identifier new, signed again).
     pub fn on_packet(&mut self, p: &mut Pending, packet: &[u8], now: u64) -> Event {
         let Some(part) = parse_hello_part(packet) else {
             return Event::Nothing;
         };
-        if part.ty != SERVER_HELLO || part.dst != p.hello_id {
+        if part.ty != SERVER_HELLO {
             return Event::Nothing;
         }
-        let Some(bytes) = p.parts.add(&part) else {
+        let Some(i) = p.sent.iter().position(|s| s.id[..] == *part.dst) else {
+            return Event::Nothing;
+        };
+        let Some(bytes) = p.sent[i].parts.add(&part) else {
             return Event::Nothing;
         };
         let Some(sh) = ServerHello::decode(&bytes) else {
             return Event::Nothing;
         };
         if sh.result == Result_::CertWanted {
-            return Event::Nothing;
+            if !p.own_fp_form {
+                return Event::Nothing;
+            }
+            self.holds_mine.remove(&p.server);
+            return Event::Resend(self.emit(p, true));
         }
-        let CertRef::Full(chain) = &sh.cert else {
-            return Event::Nothing;
-        };
-        let Ok(v) = self.trust.verify(chain, now) else {
-            return Event::Nothing;
+        let v = match &sh.cert {
+            CertRef::Full(chain) => match self.trust.verify(chain, now) {
+                Ok(v) => v,
+                Err(_) => return Event::Nothing,
+            },
+            // the server answers with a fingerprint only when this client named it
+            CertRef::Fp(fp) if p.server_fp == Some(*fp) => {
+                match self.cache.lookup(&self.trust, &sh.callsign, fp, now) {
+                    Some(v) => v,
+                    None => return Event::Nothing,
+                }
+            }
+            CertRef::Fp(_) => return Event::Nothing,
         };
         if v.callsign != sh.callsign
-            || !verify(&v.key, &sh.signing_text(&sha256(&p.bytes)), &sh.signature)
+            || !verify(
+                &v.key,
+                &sh.signing_text(&sha256(&p.sent[i].bytes)),
+                &sh.signature,
+            )
         {
             return Event::Nothing;
+        }
+        if let CertRef::Full(chain) = &sh.cert {
+            self.cache.store_verified(chain, &v);
         }
         if sh.result == Result_::Refused {
             return Event::Refused(sh.reason);
@@ -504,10 +622,13 @@ impl Client {
         let Some(secret) = p.key.shared(&share) else {
             return Event::Nothing;
         };
-        let mut salt_in = p.bytes.clone();
+        let mut salt_in = p.sent[i].bytes.clone();
         salt_in.extend_from_slice(&bytes);
         let prk = extract(&sha256(&salt_in), &secret);
         let (c2s, s2c) = derive(&prk, b"QUAC client to server", b"QUAC server to client");
+        self.servers
+            .insert(p.server.clone(), (v.callsign.clone(), v.fp));
+        self.holds_mine.insert(p.server.clone());
         Event::Established(ClientConn {
             chan: Channel::new(c2s, s2c),
             server_callsign: v.callsign,

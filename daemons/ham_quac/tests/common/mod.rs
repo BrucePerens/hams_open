@@ -1,7 +1,7 @@
 //! A client K1ABC and a server W1XYZ under one test authority, with certificates of 620 bytes like the member certificate of HAM-0029
 //! section 4.1.
 #![allow(dead_code, clippy::expect_used)]
-use ham_quac::peer::{Client, Server};
+use ham_quac::peer::{Client, Identity, Server};
 pub mod testkit;
 use std::cell::RefCell;
 use std::rc::Rc;
@@ -21,6 +21,23 @@ pub struct World {
     pub client: Client,
     pub server: Server,
     pub acted: Acted,
+    pub cid: Identity,
+    pub sid: Identity,
+}
+
+/// A server of `sid` with an empty cache that started a day before `NOW`, logging into `acted`.
+pub fn server_of(pki: &Pki, sid: &Identity, acted: &Acted) -> Server {
+    let log = acted.clone();
+    Server::new(
+        sid.clone(),
+        pki.trust(),
+        &[SERVER_NAME],
+        NOW - 86400,
+        move |req| {
+            log.borrow_mut().push(req.to_vec());
+            b"200 ok".to_vec()
+        },
+    )
 }
 
 /// Certificates valid from a year before `NOW` to a year after; a server that started a day before `NOW`.
@@ -34,16 +51,14 @@ pub fn world_with(from: u64, client_to: u64, server_to: u64) -> World {
     let cid = pki.issue("K1ABC", 100, from, client_to, Some(620));
     let sid = pki.issue("W1XYZ", 200, from, server_to, Some(620));
     let acted: Acted = Rc::default();
-    let log = acted.clone();
-    let server = Server::new(sid, pki.trust(), &[SERVER_NAME], NOW - 86400, move |req| {
-        log.borrow_mut().push(req.to_vec());
-        b"200 ok".to_vec()
-    });
-    let client = Client::new(cid, pki.trust());
+    let server = server_of(&pki, &sid, &acted);
+    let client = Client::new(cid.clone(), pki.trust());
     World {
         pki,
         client,
         server,
         acted,
+        cid,
+        sid,
     }
 }
