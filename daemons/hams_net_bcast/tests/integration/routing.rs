@@ -142,13 +142,29 @@ fn a_hub_list_round_trips_and_keeps_the_canonical_bytes() {
         "hub K6BP 2001:db8:ab00:4000::/56\n",
         "hamlink-hubs 2\nhub K6BP 2001:db8:ab00:4000::/56\n",
         "hamlink-hubs 1\nhub K6BP 2001:db8:ab00:4000::/60\n",
-        "hamlink-hubs 1\nhub K6BP 10.0.0.0/8\n",
+        "hamlink-hubs 1\nhub K6BP 10.0.0.0/7\n",
+        "hamlink-hubs 1\nhub K6BP 10.0.0.1/24\n",
         "hamlink-hubs 1\ngateway W1AW 2001:db8:ab10::/56\n",
         "hamlink-hubs 1\ngateway W1AW 2001:db8:ab10::/48 2001:db8:ab01::/64\n",
         "hamlink-hubs 1\nlink K6BP rf 10\n",
     ] {
         assert!(parse_hub_list(bad.as_bytes()).is_err(), "accepted {bad:?}");
     }
+}
+
+// Tests [@ANCHOR: hams_net_routing_hub_list_parse]
+#[test]
+fn a_hub_block_may_be_an_ipv4_prefix_of_a_delegated_block() {
+    let l = parse_hub_list(
+        b"hamlink-hubs 1\nhub K6BP 44.1.0.0/16\nhub N0CALL 2001:db8:ab00:5000::/52\n",
+    )
+    .unwrap();
+    assert!(l
+        .hubs
+        .iter()
+        .any(|(c, b)| c == "K6BP" && b.addr.is_ipv4() && b.len == 16));
+    let out = canonical_hub_list(&l);
+    assert_eq!(parse_hub_list(&out).unwrap(), l);
 }
 
 fn grants() -> Grants {

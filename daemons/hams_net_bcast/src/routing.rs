@@ -276,7 +276,7 @@ pub const HUB_LIST_HEADER: &str = "hamlink-hubs 1";
 /// The `hams.com/hamlink-hubs` file: who may announce which block.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct HubList {
-    /// `hub <callsign> <prefix>`, a /56 or /52.
+    /// `hub <callsign> <prefix>`, an IPv6 /56 or /52, or an IPv4 /8 to /32 (a delegated block).
     pub hubs: BTreeSet<(String, Prefix)>,
     /// `gateway <callsign> <prefix /48> [<SIIT /96> ...]`.
     pub gateways: BTreeSet<(String, Prefix, Vec<Prefix>)>,
@@ -300,8 +300,13 @@ pub fn parse_hub_list(bytes: &[u8]) -> Result<HubList, ParseError> {
         match t.as_slice() {
             ["hub", call, prefix] if valid_call(call) => {
                 let p = Prefix::parse(prefix)
-                    .filter(|p| p.addr.is_ipv6() && (p.len == 56 || p.len == 52))
-                    .ok_or(bad("a hub block is an IPv6 /56 or /52"))?;
+                    .filter(|p| match p.addr {
+                        IpAddr::V6(_) => p.len == 56 || p.len == 52,
+                        IpAddr::V4(_) => (8..=32).contains(&p.len),
+                    })
+                    .ok_or(bad(
+                        "a hub block is an IPv6 /56 or /52 or an IPv4 /8 to /32",
+                    ))?;
                 l.hubs.insert((call.to_string(), p));
             }
             ["gateway", call, p48, domains @ ..] if valid_call(call) => {

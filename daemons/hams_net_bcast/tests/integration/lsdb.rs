@@ -525,3 +525,39 @@ fn a_second_issuers_hub_and_member_route_beside_hams_coms_only_inside_its_delega
     d.set_delegations(vec![delegation("other", Proof::Anchor)]);
     assert_eq!(routed(&d), hams_only);
 }
+
+// Tests [@ANCHOR: hams_net_lsdb_compute]
+#[test]
+fn a_delegated_ipv4_hub_block_is_routed_as_an_ipv4_prefix_through_a_neighbour() {
+    use hams_net_bcast::delegation::{Delegation, Proof};
+    let mut d = db(
+        &[
+            (A, "link BBB1 rf 10\n"),
+            (B, "link AAA1 rf 10\nlink EEE1 rf 10\n"),
+        ],
+        &[A, B],
+    );
+    d.set_file(E, b"link BBB1 rf 10\n").unwrap();
+    let list = parse_hub_list(b"hamlink-hubs 1\nhub EEE1 44.1.0.0/16\n").unwrap();
+    d.set_issuer("ardc", list, Grants::default());
+    d.set_delegations(vec![Delegation {
+        prefix: p("44.0.0.0/9"),
+        issuer: "ardc".into(),
+        proof: Proof::Anchor,
+    }]);
+    let r: Vec<_> = d
+        .compute(A, &BTreeSet::new(), &no_keys)
+        .into_iter()
+        .filter(|r| r.prefix.addr.is_ipv4())
+        .collect();
+    assert_eq!(r.len(), 1);
+    assert_eq!(
+        (
+            r[0].prefix.to_string(),
+            r[0].hub.as_str(),
+            r[0].next_hop.as_str(),
+            r[0].cost
+        ),
+        ("44.1.0.0/16".to_string(), E, B, 20)
+    );
+}
