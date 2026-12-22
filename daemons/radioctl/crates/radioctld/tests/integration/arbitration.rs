@@ -425,6 +425,7 @@ async fn a_key_the_rig_never_answers_gives_back_the_claim_and_leaves_the_rig_unk
 }
 
 // Tests [@ANCHOR: radioctld_service_execute]
+// Tests [@ANCHOR: radioctld_service_retunes_or_repowers]
 // Tests [@ANCHOR: radioctld_service_ptt_owner]
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn nobody_but_the_owner_retunes_a_keyed_rig() {

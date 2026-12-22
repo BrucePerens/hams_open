@@ -1004,6 +1004,7 @@ impl RigService {
     }
 }
 
+// [@ANCHOR: radioctld_service_retunes_or_repowers]
 /// Commands that change what a keyed rig transmits: frequency, mode, memory channel, split, RIT/XIT and levels
 /// (RF power among them).
 fn retunes_or_repowers(command: &Command) -> bool {
