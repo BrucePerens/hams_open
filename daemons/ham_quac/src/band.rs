@@ -109,9 +109,26 @@ pub fn fetch(
     request: &[u8],
     now: u64,
 ) -> Option<Vec<u8>> {
-    let (mut pending, mut packets) = client.open(server_name, request, now);
-    band.note_request_in_hello(request.len());
     let mut conn: Option<ClientConn> = None;
+    let got = fetch_on(band, client, server, server_name, request, now, &mut conn);
+    if let Some(c) = &conn {
+        client.keep_ticket(c, now);
+    }
+    got
+}
+
+// [@ANCHOR: quac_band_fetch_on]
+fn fetch_on(
+    band: &mut Band,
+    client: &mut Client,
+    server: &mut Server,
+    server_name: &str,
+    request: &[u8],
+    now: u64,
+    conn: &mut Option<ClientConn>,
+) -> Option<Vec<u8>> {
+    let (mut pending, mut packets) = client.open(server_name, request, now);
+    band.note_request_in_hello(pending.last_request_len());
     for _ in 0..4 {
         band.send(Dir::Up, &packets);
         let mut replies = Vec::new();
@@ -127,7 +144,7 @@ pub fn fetch(
                 }
             } else {
                 match client.on_packet(&mut pending, r, now) {
-                    Event::Established(c) => conn = Some(c),
+                    Event::Established(c) => *conn = Some(*c),
                     Event::Resend(p) => resend = Some(p),
                     Event::Refused(_) => return None,
                     Event::Nothing => {}
@@ -135,8 +152,8 @@ pub fn fetch(
             }
         }
         if let Some(p) = resend {
-            band.note_request_in_hello(request.len());
             packets = p;
+            band.note_request_in_hello(pending.last_request_len());
             continue;
         }
         let c = conn.as_mut()?;

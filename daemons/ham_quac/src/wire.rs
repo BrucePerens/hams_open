@@ -7,6 +7,10 @@ use std::collections::BTreeSet;
 pub const CLIENT_HELLO: u8 = 0xC0;
 /// Type byte of a server hello packet.
 pub const SERVER_HELLO: u8 = 0xC1;
+/// Type byte of a resumed client hello (section 16.3).
+pub const RESUME_HELLO: u8 = 0xC5;
+/// Type byte of a resumed server hello (section 16.3).
+pub const RESUME_ANSWER: u8 = 0xC6;
 /// Type byte of a data packet.
 pub const DATA: u8 = 0x40;
 /// Largest UDP payload (section 1).
@@ -520,6 +524,13 @@ pub enum Frame {
     },
     /// `0x20`: 0 "answer me", 1 "I have nothing more to send".
     Turn(u8),
+    /// `0x22`: a resumption ticket, its identifier and its lifetime in minutes (section 16.1).
+    Ticket {
+        /// The 8-byte ticket identifier.
+        id: [u8; 8],
+        /// The lifetime in minutes.
+        minutes: u16,
+    },
 }
 
 // [@ANCHOR: quac_wire_put_frame]
@@ -527,6 +538,11 @@ fn put_frame(out: &mut Vec<u8>, f: &Frame) {
     match f {
         Frame::Ping => out.push(0x01),
         Frame::Turn(t) => out.extend_from_slice(&[0x20, *t]),
+        Frame::Ticket { id, minutes } => {
+            out.push(0x22);
+            out.extend_from_slice(id);
+            out.extend_from_slice(&minutes.to_be_bytes());
+        }
         Frame::Stream {
             id,
             offset,
@@ -548,6 +564,10 @@ fn get_frame(r: &mut Reader<'_>) -> Option<Frame> {
     match t {
         0x01 => Some(Frame::Ping),
         0x20 => Some(Frame::Turn(r.u8()?)),
+        0x22 => Some(Frame::Ticket {
+            id: r.array()?,
+            minutes: r.u16()?,
+        }),
         0x08..=0x0f => {
             let id = r.varint()?;
             let offset = if t & 4 != 0 { r.varint()? } else { 0 };
@@ -641,5 +661,158 @@ impl Channel {
         }
         self.accepted.insert(n);
         Ok(frames)
+    }
+}
+
+/// The resumed client hello of section 16.3: a ticket and a tag in place of certificates, key share and signature.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ResumeHello {
+    /// The calling station, upper case.
+    pub callsign: String,
+    /// Field 3.
+    pub ticket: [u8; 8],
+    /// Field 4: Unix seconds, or zero.
+    pub time: u32,
+    /// Field 5.
+    pub manifest_hint: Option<[u8; 4]>,
+    /// Field 6: an idempotent request, or empty.
+    pub request: Vec<u8>,
+    /// Field 7.
+    pub tag: [u8; 8],
+}
+
+impl ResumeHello {
+    // [@ANCHOR: quac_wire_resumehello_signed_bytes]
+    /// Every byte before the tag.
+    pub fn signed_bytes(&self) -> Vec<u8> {
+        let mut o = Vec::new();
+        put_short(&mut o, self.callsign.as_bytes());
+        o.push(u8::from(self.manifest_hint.is_some()));
+        o.extend_from_slice(&self.ticket);
+        o.extend_from_slice(&self.time.to_be_bytes());
+        if let Some(h) = &self.manifest_hint {
+            o.extend_from_slice(h);
+        }
+        put_long(&mut o, &self.request);
+        o
+    }
+
+    // [@ANCHOR: quac_wire_resumehello_tag_text]
+    /// The text the tag covers: `QUAC resume`, a zero byte, the version and every byte before the tag.
+    pub fn tag_text(&self) -> Vec<u8> {
+        let mut t = sig_prefix("QUAC resume");
+        t.extend_from_slice(&self.signed_bytes());
+        t
+    }
+
+    // [@ANCHOR: quac_resume_hello_encode]
+    /// The whole hello, tag included.
+    pub fn encode(&self) -> Vec<u8> {
+        let mut o = self.signed_bytes();
+        o.extend_from_slice(&self.tag);
+        o
+    }
+
+    // [@ANCHOR: quac_resume_hello_decode]
+    /// Parse a hello; `None` for anything malformed, including a flag bit that must be zero.
+    pub fn decode(b: &[u8]) -> Option<ResumeHello> {
+        let mut r = Reader::new(b);
+        let callsign = r.short_bytes()?;
+        let flags = r.u8()?;
+        if flags & !1 != 0 || !callsign_ok(callsign) {
+            return None;
+        }
+        let ticket = r.array()?;
+        let time = r.u32()?;
+        let manifest_hint = if flags & 1 != 0 {
+            Some(r.array()?)
+        } else {
+            None
+        };
+        let request = r.long_bytes()?.to_vec();
+        let tag = r.array()?;
+        r.done().then(|| ResumeHello {
+            callsign: String::from_utf8_lossy(callsign).into_owned(),
+            ticket,
+            time,
+            manifest_hint,
+            request,
+            tag,
+        })
+    }
+}
+
+/// The answer to a resumed hello (section 16.3). Result 1, "ticket unknown", ends after the result byte and has no tag.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ResumeAnswer {
+    /// The answering station, upper case.
+    pub callsign: String,
+    /// 0 resumed, 1 ticket unknown.
+    pub resumed: bool,
+    /// The server's nonce, for a resumed answer.
+    pub nonce: [u8; 8],
+    /// The tag, for a resumed answer.
+    pub tag: [u8; 8],
+}
+
+impl ResumeAnswer {
+    // [@ANCHOR: quac_wire_resumeanswer_signed_bytes]
+    /// Every byte before the tag.
+    pub fn signed_bytes(&self) -> Vec<u8> {
+        let mut o = Vec::new();
+        put_short(&mut o, self.callsign.as_bytes());
+        o.push(if self.resumed { 0 } else { 1 });
+        if self.resumed {
+            o.extend_from_slice(&self.nonce);
+        }
+        o
+    }
+
+    // [@ANCHOR: quac_wire_resumeanswer_tag_text]
+    /// The text the tag covers: the SHA-256 of the whole client hello and every byte of the answer before the tag.
+    pub fn tag_text(&self, client_hello_hash: &[u8; 32]) -> Vec<u8> {
+        let mut t = client_hello_hash.to_vec();
+        t.extend_from_slice(&self.signed_bytes());
+        t
+    }
+
+    // [@ANCHOR: quac_resume_answer_encode]
+    /// The whole answer.
+    pub fn encode(&self) -> Vec<u8> {
+        let mut o = self.signed_bytes();
+        if self.resumed {
+            o.extend_from_slice(&self.tag);
+        }
+        o
+    }
+
+    // [@ANCHOR: quac_resume_answer_decode]
+    /// Parse an answer; `None` for anything malformed.
+    pub fn decode(b: &[u8]) -> Option<ResumeAnswer> {
+        let mut r = Reader::new(b);
+        let callsign = r.short_bytes()?;
+        if !callsign_ok(callsign) {
+            return None;
+        }
+        let callsign = String::from_utf8_lossy(callsign).into_owned();
+        match r.u8()? {
+            1 => r.done().then_some(ResumeAnswer {
+                callsign,
+                resumed: false,
+                nonce: [0; 8],
+                tag: [0; 8],
+            }),
+            0 => {
+                let nonce = r.array()?;
+                let tag = r.array()?;
+                r.done().then_some(ResumeAnswer {
+                    callsign,
+                    resumed: true,
+                    nonce,
+                    tag,
+                })
+            }
+            _ => None,
+        }
     }
 }
