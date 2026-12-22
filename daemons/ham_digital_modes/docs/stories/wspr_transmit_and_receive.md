@@ -130,3 +130,9 @@ The call a real receiver makes: `sync_search_and_decode` followed by `unpack_wsp
 The `From<ConfidenceGateError>` conversion that lets `sync_search_and_decode_message` use `?`-style propagation. `WsprMessageError` is the decoder's two failures plus `UnpackFailed`; this conversion maps `GaveUp { cycles }` and `LowConfidence { bits, metric }` to the variants of the same names with their data unchanged.
 
 **Call interface:** `fn from(e: ConfidenceGateError) -> WsprMessageError`; `e` is moved in. **Returns:** the matching variant. **Errors and concerns:** none; total, pure, no allocation. **Data:** `WsprMessageError` has the variants `GaveUp { cycles: u64 }`, `LowConfidence { bits: u128, metric: f64 }` and `UnpackFailed { bits: u128 }`. **See also:** the test tagged `WsprMessageError::from`, which checks that pure noise never produces a confident `Ok`.
+
+### `decode_band` [@ANCHOR: decode_band]
+
+Decodes every WSPR transmission in one capture, because a real band holds many at once and `sync_search_and_decode_message` returns only the strongest. It decodes the strongest, cuts its frequency (plus 6 Hz each side) out of the search range, and searches what remains, until no sync is left. It takes the same eight arguments as `sync_search_and_decode_message` and returns `Vec<BandMessage>` of the successful decodes only, sorted by frequency.
+
+**Returns:** `Vec<BandMessage>` [@ANCHOR: wspr_sync_band_message_struct], each with `callsign`, `grid`, `power_dbm` and `base_hz`. **Errors:** none; a sync that does not decode is skipped. **Special concerns:** one full search per signal, so CPU-bound as `sync_search_and_decode`; no subtraction, so signals within 6 Hz of a stronger one, or two on one frequency, are not both found. **See also:** the test tagged `decode_band`, a simulated band of four stations at different frequencies, offsets and levels in noise.
