@@ -221,7 +221,8 @@ impl DeprecationList {
     // [@ANCHOR: hams_net_core_deprecation_gossip_reply]
     /// The answer to a neighbour's request line: the stored chain of signed documents (the last full list and the deltas after it,
     /// `full|delta FROM BODY SIG` per line) when the held list is newer than theirs, else nothing. Anything that is not a request is
-    /// answered with nothing. A neighbour whose number is in the chain is sent only the deltas after it. Only documents hams.com signed are ever sent.
+    /// answered with nothing. This is the document layer only: the UDP transport (Android `GossipServer`, `hams-node-status serve`) must first see a
+    /// `HAMS-COOKIE` for the requester's address, so a spoofed request never reaches this reply. A neighbour whose number is in the chain is sent only the deltas after it. Only documents hams.com signed are ever sent.
     pub fn gossip_reply(&self, request: &str) -> String {
         let mut words = request.split_whitespace();
         let theirs = match (
