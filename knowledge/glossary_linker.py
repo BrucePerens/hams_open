@@ -153,6 +153,7 @@ def index_keys(index):
 
 
 # [@ANCHOR: knowledge:glossary_linker_class]
+# Verified by [@ANCHOR: test_glossary_linker_links_a_word_after_an_entity]
 class GlossaryLinker:
     """Links the glossary words of HTML text. `rows` is [(name, definition, alias_for)] as GlossaryIndex takes them."""
 
@@ -165,7 +166,7 @@ class GlossaryLinker:
         for key, surfaces in sorted(index_keys(self.index), key=lambda item: (-len(item[0]), item[0])):
             self._surfaces[key] = surfaces
             patterns.append(r"[\s\-]+".join(re.escape(word) for word in key.split()))
-        self._pattern = re.compile(r"(?<![\w\-&#;'’])(?:%s)(?![\w\-]|'s\w|’s\w)" % "|".join(patterns), re.I) if patterns else None
+        self._pattern = re.compile(r"(?<![\w\-&#'’])(?:%s)(?![\w\-]|'s\w|’s\w)" % "|".join(patterns), re.I) if patterns else None
 
     # [@ANCHOR: knowledge:glossary_linker_match_entry]
     def _entry_for(self, text):
