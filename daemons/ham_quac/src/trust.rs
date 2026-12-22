@@ -52,6 +52,7 @@ pub enum Refused {
     NoCallsign,
 }
 
+// [@ANCHOR: quac_trust_short_fp]
 /// The short fingerprint of section 1: the first 8 bytes of the SHA-256 of a certificate.
 pub fn short_fp(der: &[u8]) -> [u8; 8] {
     let mut f = [0u8; 8];
@@ -72,6 +73,7 @@ fn unix(t: &Asn1TimeRef) -> Option<u64> {
     u64::try_from(i64::from(d.days) * 86400 + i64::from(d.secs)).ok()
 }
 
+// [@ANCHOR: quac_trust_callsign]
 fn callsign(c: &X509) -> Option<String> {
     let want = Asn1Object::from_str(CALLSIGN_OID).ok();
     let mut v = c

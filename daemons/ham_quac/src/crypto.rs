@@ -16,6 +16,7 @@ pub fn sha256(data: &[u8]) -> [u8; 32] {
     Sha256::digest(data).into()
 }
 
+// [@ANCHOR: quac_crypto_hmac]
 /// HMAC-SHA256 of the concatenation of `parts` under `key`.
 pub fn hmac(key: &[u8], parts: &[&[u8]]) -> [u8; 32] {
     // an HMAC key may have any length, so `new_from_slice` cannot fail; the all-zero fallback is never reached
@@ -51,6 +52,7 @@ pub fn expand(prk: &[u8; 32], label: &[u8]) -> [u8; 32] {
     hmac(prk, &[label, &[1]])
 }
 
+// [@ANCHOR: quac_crypto_random]
 /// Fresh random bytes from the operating system.
 pub fn random<const N: usize>() -> [u8; N] {
     let mut b = [0u8; N];
@@ -69,6 +71,7 @@ pub struct KeyShare {
 }
 
 impl KeyShare {
+    // [@ANCHOR: quac_crypto_keyshare_new]
     /// A new pair from the system generator.
     pub fn new() -> KeyShare {
         loop {
@@ -80,6 +83,7 @@ impl KeyShare {
         }
     }
 
+    // [@ANCHOR: quac_crypto_keyshare_shared]
     /// The 32-byte x coordinate of the shared point; `None` when `peer` is not a point on the curve.
     pub fn shared(&self, peer: &[u8; 33]) -> Option<[u8; 32]> {
         let pk = PublicKey::from_sec1_bytes(peer).ok()?;

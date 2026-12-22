@@ -130,6 +130,7 @@ impl Server {
         }
     }
 
+    // [@ANCHOR: quac_peer_server_on_client_hello]
     fn on_client_hello(&mut self, from: Addr, packet: &[u8], now: u64) -> Vec<Vec<u8>> {
         let Some(part) = parse_hello_part(packet) else {
             return Vec::new();
@@ -189,6 +190,7 @@ impl Server {
         self.accept(from, hello_id, bytes, &ch, &v, now)
     }
 
+    // [@ANCHOR: quac_peer_server_accept]
     fn accept(
         &mut self,
         from: Addr,
@@ -425,6 +427,7 @@ impl Client {
         }
     }
 
+    // [@ANCHOR: quac_peer_client_build]
     fn build(&self, key: KeyShare, time: u32, server: &str, request: &[u8]) -> Pending {
         let mut hello = ClientHello {
             callsign: self.id.callsign.clone(),

@@ -6,6 +6,5 @@
 pub mod band;
 pub mod crypto;
 pub mod peer;
-pub mod testkit;
 pub mod trust;
 pub mod wire;

@@ -14,6 +14,31 @@ use ham_quac::wire::{
 // Tests [@ANCHOR: quac_server_handle]
 // Tests [@ANCHOR: quac_band_send]
 // Tests [@ANCHOR: quac_sign]
+// Tests [@ANCHOR: quac_band_band_turnarounds]
+// Tests [@ANCHOR: quac_crypto_keyshare_new]
+// Tests [@ANCHOR: quac_crypto_keyshare_shared]
+// Tests [@ANCHOR: quac_crypto_hmac]
+// Tests [@ANCHOR: quac_crypto_random]
+// Tests [@ANCHOR: quac_peer_client_build]
+// Tests [@ANCHOR: quac_peer_server_accept]
+// Tests [@ANCHOR: quac_peer_server_on_client_hello]
+// Tests [@ANCHOR: quac_trust_callsign]
+// Tests [@ANCHOR: quac_trust_short_fp]
+// Tests [@ANCHOR: quac_wire_clienthello_signed_bytes]
+// Tests [@ANCHOR: quac_wire_clienthello_signing_text]
+// Tests [@ANCHOR: quac_wire_reader_array]
+// Tests [@ANCHOR: quac_wire_reader_take]
+// Tests [@ANCHOR: quac_wire_reader_varint]
+// Tests [@ANCHOR: quac_wire_reassembly_add]
+// Tests [@ANCHOR: quac_wire_serverhello_signed_bytes]
+// Tests [@ANCHOR: quac_wire_serverhello_signing_text]
+// Tests [@ANCHOR: quac_wire_get_cert]
+// Tests [@ANCHOR: quac_wire_get_frame]
+// Tests [@ANCHOR: quac_wire_parse_hello_part]
+// Tests [@ANCHOR: quac_wire_put_cert]
+// Tests [@ANCHOR: quac_wire_put_frame]
+// Tests [@ANCHOR: quac_wire_put_varint]
+// Tests [@ANCHOR: quac_wire_sig_prefix]
 #[test]
 fn the_full_opening_is_1505_bytes_and_one_turnaround() {
     let mut w = world();
@@ -222,7 +247,7 @@ fn a_hello_under_a_certificate_expired_at_the_verifiers_time_is_dropped_whatever
 #[test]
 fn a_revoked_certificate_is_dropped_and_a_list_the_authority_did_not_sign_is_ignored() {
     let mut w = world();
-    let other = ham_quac::testkit::Pki::new();
+    let other = common::testkit::Pki::new();
     assert!(!w.server.trust_mut().add_crl_pem(&other.crl(&[100])));
     let (_, pk) = w.client.open(SERVER_NAME, GET, NOW);
     assert!(!w.server.handle(CLIENT_ADDR, &pk[0], NOW).is_empty());

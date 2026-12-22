@@ -1,10 +1,11 @@
 //! A client K1ABC and a server W1XYZ under one test authority, with certificates of 620 bytes like the member certificate of HAM-0029
 //! section 4.1.
-#![allow(dead_code)]
+#![allow(dead_code, clippy::expect_used)]
 use ham_quac::peer::{Client, Server};
-use ham_quac::testkit::Pki;
+pub mod testkit;
 use std::cell::RefCell;
 use std::rc::Rc;
+use testkit::Pki;
 
 pub const NOW: u64 = 1_800_000_000;
 pub const YEAR: u64 = 365 * 86400;

@@ -26,6 +26,7 @@ impl<'a> Reader<'a> {
     pub fn new(b: &'a [u8]) -> Self {
         Reader { b, pos: 0 }
     }
+    // [@ANCHOR: quac_wire_reader_take]
     /// The next `n` bytes.
     pub fn take(&mut self, n: usize) -> Option<&'a [u8]> {
         let end = self.pos.checked_add(n)?;
@@ -46,6 +47,7 @@ impl<'a> Reader<'a> {
         self.take(4)
             .map(|s| u32::from_be_bytes([s[0], s[1], s[2], s[3]]))
     }
+    // [@ANCHOR: quac_wire_reader_array]
     /// A fixed number of bytes.
     pub fn array<const N: usize>(&mut self) -> Option<[u8; N]> {
         let mut a = [0u8; N];
@@ -62,6 +64,7 @@ impl<'a> Reader<'a> {
         let n = usize::from(self.u16()?);
         self.take(n)
     }
+    // [@ANCHOR: quac_wire_reader_varint]
     /// A QUIC variable-length integer (RFC 9000 section 16).
     pub fn varint(&mut self) -> Option<u64> {
         let first = self.u8()?;
@@ -78,6 +81,7 @@ impl<'a> Reader<'a> {
     }
 }
 
+// [@ANCHOR: quac_wire_put_varint]
 /// Append a QUIC variable-length integer.
 pub fn put_varint(out: &mut Vec<u8>, v: u64) {
     match v {
@@ -152,6 +156,7 @@ pub struct HelloPart<'a> {
     pub bytes: &'a [u8],
 }
 
+// [@ANCHOR: quac_wire_parse_hello_part]
 /// Parse a hello packet; `None` for a wrong version, a part that does not fit its hello, or a hello above [`MAX_HELLO`].
 pub fn parse_hello_part(p: &[u8]) -> Option<HelloPart<'_>> {
     let mut r = Reader::new(p);
@@ -182,6 +187,7 @@ pub struct Reassembly {
 }
 
 impl Reassembly {
+    // [@ANCHOR: quac_wire_reassembly_add]
     /// Add one part. Returns the whole hello once every byte has arrived.
     pub fn add(&mut self, part: &HelloPart<'_>) -> Option<Vec<u8>> {
         if self.buf.len() != part.total {
@@ -211,6 +217,7 @@ pub enum CertRef {
     Fp([u8; 8]),
 }
 
+// [@ANCHOR: quac_wire_put_cert]
 fn put_cert(out: &mut Vec<u8>, c: &CertRef) {
     match c {
         CertRef::Fp(f) => out.extend_from_slice(f),
@@ -229,6 +236,7 @@ fn put_cert(out: &mut Vec<u8>, c: &CertRef) {
     }
 }
 
+// [@ANCHOR: quac_wire_get_cert]
 fn get_cert(r: &mut Reader<'_>, full: bool) -> Option<CertRef> {
     if !full {
         return Some(CertRef::Fp(r.array()?));
@@ -241,6 +249,7 @@ fn get_cert(r: &mut Reader<'_>, full: bool) -> Option<CertRef> {
     Some(CertRef::Full(chain))
 }
 
+// [@ANCHOR: quac_wire_sig_prefix]
 /// The text a signature covers first: the label, a zero byte and the version (section 4.1 field 10, 4.2 field 8).
 pub fn sig_prefix(label: &str) -> Vec<u8> {
     let mut v = label.as_bytes().to_vec();
@@ -273,6 +282,7 @@ pub struct ClientHello {
 }
 
 impl ClientHello {
+    // [@ANCHOR: quac_wire_clienthello_signed_bytes]
     /// Every byte before the signature.
     pub fn signed_bytes(&self) -> Vec<u8> {
         let mut o = Vec::new();
@@ -297,6 +307,7 @@ impl ClientHello {
         o
     }
 
+    // [@ANCHOR: quac_wire_clienthello_signing_text]
     /// The text the signature covers.
     pub fn signing_text(&self) -> Vec<u8> {
         let mut t = sig_prefix("QUAC client");
@@ -402,6 +413,7 @@ impl ServerHello {
         }
     }
 
+    // [@ANCHOR: quac_wire_serverhello_signed_bytes]
     /// Every byte before the signature.
     pub fn signed_bytes(&self) -> Vec<u8> {
         let mut o = Vec::new();
@@ -422,6 +434,7 @@ impl ServerHello {
         o
     }
 
+    // [@ANCHOR: quac_wire_serverhello_signing_text]
     /// The text the signature covers: label, version, the SHA-256 of the whole client hello, and the bytes before the signature.
     pub fn signing_text(&self, client_hello_hash: &[u8; 32]) -> Vec<u8> {
         let mut t = sig_prefix("QUAC server");
@@ -509,6 +522,7 @@ pub enum Frame {
     Turn(u8),
 }
 
+// [@ANCHOR: quac_wire_put_frame]
 fn put_frame(out: &mut Vec<u8>, f: &Frame) {
     match f {
         Frame::Ping => out.push(0x01),
@@ -528,6 +542,7 @@ fn put_frame(out: &mut Vec<u8>, f: &Frame) {
     }
 }
 
+// [@ANCHOR: quac_wire_get_frame]
 fn get_frame(r: &mut Reader<'_>) -> Option<Frame> {
     let t = r.u8()?;
     match t {

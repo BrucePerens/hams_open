@@ -80,6 +80,7 @@ impl Band {
         self.log.iter().map(|t| t.len).sum()
     }
 
+    // [@ANCHOR: quac_band_band_turnarounds]
     /// How often the band went from the client to the server and back: the number of turnarounds.
     pub fn turnarounds(&self) -> usize {
         let mut n = 0;

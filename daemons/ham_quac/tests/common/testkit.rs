@@ -1,10 +1,8 @@
 //! Certificates for tests and the simulated band: a throwaway authority, member certificates with a callsign in the Subject, and
 //! revocation lists. Not for production use: the authority key never leaves the process.
 
-#![allow(clippy::expect_used)]
-
-use crate::peer::Identity;
-use crate::trust::{Trust, CALLSIGN_OID};
+use ham_quac::peer::Identity;
+use ham_quac::trust::{Trust, CALLSIGN_OID};
 use openssl::asn1::{Asn1Integer, Asn1Time};
 use openssl::bn::BigNum;
 use openssl::ec::{EcGroup, EcKey};
