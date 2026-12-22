@@ -86,9 +86,15 @@ fn an_inverted_sync_message_and_a_wide_sub_mode_decode() {
 
 #[test]
 // Tests [@ANCHOR: jt4_decode_audio]
-fn decodes_in_noise_at_minus_15_and_minus_20_db() {
+fn decodes_in_noise_at_minus_15_to_minus_22_db() {
     let sig = signal("K1ABC W9XYZ EN34", 1500.0, 1.0);
-    for (seed, snr) in [(1u64, -15.0), (2, -15.0), (3, -20.0), (4, -20.0)] {
+    for (seed, snr) in [
+        (1u64, -15.0),
+        (2, -15.0),
+        (3, -20.0),
+        (51, -22.0),
+        (52, -22.0),
+    ] {
         let audio = channel(&[(&sig, 14_000)], sig.len() + 30_000, snr, seed);
         let d = decode_audio(&audio, FS, 1.0, 1300.0, 1700.0, 3.0);
         assert_eq!(

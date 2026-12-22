@@ -201,6 +201,19 @@ pub fn decode_audio(
         }
         let total: f64 = e.iter().enumerate().map(|(i, v)| sync_score(v, i)).sum();
         let inverted = total < 0.0;
+        // A strong neighbour's leakage makes a candidate whose bits are nearly all one value, which decodes to the all-zero code word; real
+        // bits, wanted or noise, are balanced.
+        let ones = e
+            .iter()
+            .enumerate()
+            .filter(|(i, v)| {
+                let s = (SYNC[i + 1] as usize) ^ usize::from(inverted);
+                v[2 + s] > v[s]
+            })
+            .count();
+        if !(52..=154).contains(&ones) {
+            continue;
+        }
         for beta in [0.5f64, 1.0, 0.25] {
             // noise from the two tones that do not carry the symbol
             let mut noise = 0.0;
