@@ -33,6 +33,8 @@ pub mod jtty;
 #[cfg(feature = "std")]
 pub mod mercury;
 #[cfg(feature = "std")]
+pub mod msk144;
+#[cfg(feature = "std")]
 pub mod psk31;
 #[cfg(feature = "std")]
 pub mod q65;
