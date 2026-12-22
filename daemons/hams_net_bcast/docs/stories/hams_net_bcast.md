@@ -315,3 +315,6 @@ As a node operator, I want the certificate revocation lists to arrive by reliabl
 - [@ANCHOR: hams_net_delegation] A verified delegation names a block (IPv6 or IPv4), the issuer whose lists may entitle inside it, and its proof.
 - [@ANCHOR: hams_net_delegation_entitled] The answer for a prefix is the delegation that entitles it, a refusal, or no cover.
 - [@ANCHOR: hams_net_delegation_resolve] Among the delegations covering a prefix the best proof wins; equal best proofs of different issuers refuse the prefix and never pick one; one issuer's blocks never conflict.
+- [@ANCHOR: hams_net_lsdb_set_issuer] Another issuer's hub list and grant lists are held beside hams.com's, and count only inside a block a delegation gives that issuer.
+- [@ANCHOR: hams_net_lsdb_set_delegations] The verified delegations in force; replaced as a whole.
+- [@ANCHOR: hams_net_lsdb_hub_entries] A hub counts when hams.com lists it, or another issuer lists it inside a block that issuer wins; a refused overlap or no cover leaves it out, and hams.com keeps a callsign both list.

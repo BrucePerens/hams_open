@@ -3,6 +3,7 @@
 //! first over the two-way links; and the install step that makes the kernel table match the result. Pure: the caller feeds files
 //! (already verified by the flood node), resolves member certificates and does the real route changes behind [`Installer`].
 
+use crate::delegation::{entitled, Delegation, Entitled};
 use crate::routing::{
     attach_covered, parse, two_way, winning_claim, Claim, Grants, HubList, ParseError, Prefix,
     RoutingFile,
@@ -43,21 +44,95 @@ pub struct Lsdb {
     files: BTreeMap<String, RoutingFile>,
     /// Neighbours of the local router whose adjacency is down: no path starts over them.
     down: BTreeSet<String>,
+    /// The verified delegations; a second issuer counts only inside a block one of them gives it.
+    delegations: Vec<Delegation>,
+    /// The hub list and grants of each issuer other than hams.com, by issuer name.
+    issuers: BTreeMap<String, (HubList, Grants)>,
+}
+
+/// One hub as the database sees it: its block and the lists of the issuer that entitles it (`None` for hams.com's own).
+struct HubEntry<'a> {
+    block: Prefix,
+    list: &'a HubList,
+    grants: &'a Grants,
+    issuer: Option<&'a str>,
 }
 
 impl Lsdb {
     // [@ANCHOR: hams_net_lsdb_set_hub_list]
     /// A new hub list. Files of hubs no longer listed are dropped.
     pub fn set_hub_list(&mut self, list: HubList) {
-        self.files
-            .retain(|c, _| list.hubs.iter().any(|(h, _)| h == c));
         self.hub_list = list;
+        self.drop_unlisted_files();
+    }
+
+    // [@ANCHOR: hams_net_lsdb_set_issuer]
+    /// The hub list and grant lists of another issuer (a holder of delegated space). Its hubs and members count only inside a
+    /// block a delegation gives that issuer (see [`Lsdb::set_delegations`]); hams.com's own lists are not checked this way.
+    pub fn set_issuer(&mut self, issuer: &str, list: HubList, grants: Grants) {
+        self.issuers.insert(issuer.to_string(), (list, grants));
+        self.drop_unlisted_files();
+    }
+
+    // [@ANCHOR: hams_net_lsdb_set_delegations]
+    /// The verified delegations in force (proof checking is the caller's job, see `delegation`).
+    pub fn set_delegations(&mut self, delegations: Vec<Delegation>) {
+        self.delegations = delegations;
+    }
+
+    /// Files of hubs that no list names any more are dropped.
+    fn drop_unlisted_files(&mut self) {
+        let listed: BTreeSet<&str> = std::iter::once(&self.hub_list)
+            .chain(self.issuers.values().map(|(l, _)| l))
+            .flat_map(|l| l.hubs.iter().map(|(c, _)| c.as_str()))
+            .collect();
+        self.files.retain(|c, _| listed.contains(c.as_str()));
+    }
+
+    // [@ANCHOR: hams_net_lsdb_hub_entries]
+    /// Every hub whose block is entitled: hams.com's list as it stands, and each other issuer's hubs whose block lies in a
+    /// delegation that names that issuer and wins the prefix (a refused overlap or no cover leaves the hub out). A callsign
+    /// already listed by hams.com is not taken from another issuer.
+    fn hub_entries(&self) -> BTreeMap<&str, HubEntry<'_>> {
+        let mut out = BTreeMap::new();
+        for (c, b) in &self.hub_list.hubs {
+            out.insert(
+                c.as_str(),
+                HubEntry {
+                    block: *b,
+                    list: &self.hub_list,
+                    grants: &self.grants,
+                    issuer: None,
+                },
+            );
+        }
+        for (name, (list, grants)) in &self.issuers {
+            for (c, b) in &list.hubs {
+                if !out.contains_key(c.as_str()) && self.issuer_entitles(name, b) {
+                    out.insert(
+                        c.as_str(),
+                        HubEntry {
+                            block: *b,
+                            list,
+                            grants,
+                            issuer: Some(name),
+                        },
+                    );
+                }
+            }
+        }
+        out
+    }
+
+    /// True when the delegations make `issuer` the one that may entitle `prefix`.
+    fn issuer_entitles(&self, issuer: &str, prefix: &Prefix) -> bool {
+        matches!(entitled(&self.delegations, prefix), Entitled::By(d) if d.issuer == issuer)
     }
 
     // [@ANCHOR: hams_net_lsdb_hub_calls]
     /// The callsigns of the hub list in force.
     pub fn hub_calls(&self) -> Vec<String> {
-        self.hub_list.hubs.iter().map(|(c, _)| c.clone()).collect()
+        self.hub_entries().keys().map(|c| c.to_string()).collect()
     }
 
     // [@ANCHOR: hams_net_lsdb_set_grants]
@@ -99,11 +174,10 @@ impl Lsdb {
     // [@ANCHOR: hams_net_lsdb_usable]
     /// Hubs whose file counts: in the hub list, not deprecated, with a file held.
     fn usable(&self) -> BTreeMap<&str, &RoutingFile> {
-        self.hub_list
-            .hubs
-            .iter()
-            .filter(|(c, _)| !self.deprecated_hubs.contains(c))
-            .filter_map(|(c, _)| self.files.get(c).map(|f| (c.as_str(), f)))
+        self.hub_entries()
+            .into_keys()
+            .filter(|c| !self.deprecated_hubs.contains(*c))
+            .filter_map(|c| self.files.get(c).map(|f| (c, f)))
             .collect()
     }
 
@@ -154,17 +228,21 @@ impl Lsdb {
     /// to one with; equal best claims, or no valid claim among several, give no owner.
     fn attachments(&self, keys: &KeyFn<'_>) -> BTreeMap<Prefix, String> {
         let mut claims: BTreeMap<Prefix, Vec<(&str, Option<Claim>)>> = BTreeMap::new();
+        let entries = self.hub_entries();
         for (hub, f) in self.usable() {
+            let Some(e) = entries.get(hub) else { continue };
             for a in &f.attaches {
                 if self.deprecated.contains(&a.member)
-                    || !attach_covered(&self.hub_list, &self.grants, hub, &a.member)
+                    || !attach_covered(e.list, e.grants, hub, &a.member)
+                    || e.issuer
+                        .is_some_and(|i| !self.issuer_entitles(i, &a.member))
                 {
                     continue;
                 }
                 let claim = a.statement.as_ref().and_then(|(gen, sig, fp)| {
                     let (key, not_before, call) = keys(fp, &a.chain)?;
                     // the statement is the grantee's: the certificate's callsign is the one the grant list names for this /60
-                    (self.grants.owners.get(&a.member) == Some(&call)).then_some(())?;
+                    (e.grants.owners.get(&a.member) == Some(&call)).then_some(())?;
                     crate::routing::statement_ok(&key, &a.member, hub, *gen, sig).then(|| Claim {
                         hub: hub.to_string(),
                         not_before,
@@ -195,11 +273,11 @@ impl Lsdb {
     pub fn compute(&self, me: &str, interest: &BTreeSet<Prefix>, keys: &KeyFn<'_>) -> Vec<Route> {
         let paths = self.paths(me);
         let mut out = Vec::new();
-        for (hub, block) in &self.hub_list.hubs {
+        for (hub, e) in self.hub_entries() {
             if let Some((cost, via)) = paths.get(hub) {
                 out.push(Route {
-                    prefix: *block,
-                    hub: hub.clone(),
+                    prefix: e.block,
+                    hub: hub.to_string(),
                     next_hop: via.clone(),
                     cost: *cost,
                 });
