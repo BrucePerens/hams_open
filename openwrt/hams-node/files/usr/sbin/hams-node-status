@@ -177,8 +177,18 @@ do_list() { # the status named a newer list
 
 # The chain goes only to a source that proved it can receive: a request without the cookie for its address (socat's SOCAT_PEERADDR) gets a
 # short HAMS-COOKIE line (about the size of the request), so a spoofed request cannot make this router send a large datagram to a victim.
+# The secret is made once, complete or not at all: written under a private name and linked into place (ln fails if it exists), so no
+# child reads it half written and two first requests at once cannot make two secrets. `listen` makes it at service start.
+make_secret() {
+	[ -s "$state/gossip_secret" ] && return 0
+	head -c 16 /dev/urandom 2>/dev/null | hexdump -v -e '1/1 "%02x"' > "$state/gossip_secret.$$"
+	ln "$state/gossip_secret.$$" "$state/gossip_secret" 2>/dev/null
+	rm -f "$state/gossip_secret.$$"
+	[ -s "$state/gossip_secret" ]
+}
+
 gossip_cookie() {
-	[ -s "$state/gossip_secret" ] || head -c 16 /dev/urandom 2>/dev/null | hexdump -v -e '1/1 "%02x"' > "$state/gossip_secret"
+	make_secret || return 1
 	printf '%s %s' "$(cat "$state/gossip_secret")" "${SOCAT_PEERADDR:--}" | sha256sum | cut -c1-12
 }
 
@@ -248,7 +258,7 @@ run) do_run ;;
 gossip) do_gossip ;;
 serve) do_serve ;;
 # one forked child per request datagram, its output goes back to the sender; -T10 ends a child that never finishes
-listen) exec socat -T10 -b 65536 "UDP6-RECVFROM:$gossip_port,fork,reuseaddr" "EXEC:$0 -s $state serve" ;;
+listen) make_secret; exec socat -T10 -b 65536 "UDP6-RECVFROM:$gossip_port,fork,reuseaddr" "EXEC:$0 -s $state serve" ;;
 start) grep -qF "$job" "$cron" 2>/dev/null || echo "*/2 * * * * $job" >> "$cron"
 	grep -qF "$job_gossip" "$cron" 2>/dev/null || echo "*/2 * * * * $job_gossip" >> "$cron" ;;
 stop) [ -f "$cron" ] && { grep -vF "hams-node-status " "$cron" > "$cron.new"; mv "$cron.new" "$cron"; } ;;

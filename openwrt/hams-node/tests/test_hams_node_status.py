@@ -4,6 +4,7 @@ usign's file layout), wg, ip, ifdown/ifup, the init scripts and the report/traff
 
 import base64
 import hashlib
+import concurrent.futures
 import json
 import os
 import pathlib
@@ -379,6 +380,15 @@ class StatusTests(unittest.TestCase):
         cookie = out.split()[1]
         self.assertEqual(self.serve(other, "HAMS-GOSSIP 0 %s\n" % cookie), (other / "deprecation_chain").read_text())
         self.assertEqual(self.serve(other, "HAMS-GOSSIP 0 %s\n" % cookie, peer="2001:db8::8"), "", "the cookie is for one source address")
+
+    def test_first_requests_at_once_get_the_same_cookie(self):
+        # The secret is made once: two children that find none must not each make their own.
+        other = self.neighbour((self.status(list_seq=2), self.full(2, ENTRY_A)))
+        self.assertFalse((other / "gossip_secret").exists())
+        with concurrent.futures.ThreadPoolExecutor(24) as pool:
+            cookies = set(pool.map(lambda _: self.serve(other, "HAMS-GOSSIP 0\n"), range(48)))
+        self.assertEqual(len(cookies), 1, cookies)
+        self.assertRegex(cookies.pop(), r"^HAMS-COOKIE [0-9a-f]{12}\n$")
 
     def test_serve_sends_only_when_newer_and_ignores_anything_else(self):
         other = self.neighbour((self.status(list_seq=2), self.full(2, ENTRY_A)))
