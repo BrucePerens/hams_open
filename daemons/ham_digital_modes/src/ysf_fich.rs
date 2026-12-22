@@ -187,11 +187,11 @@ impl YsfFich {
 /// Number of bits of the FICH on the air: 100 coded pairs.
 pub const YSF_FICH_AIR_BITS: usize = 200;
 
-fn bit(bytes: &[u8], i: usize) -> u8 {
+pub(crate) fn bit(bytes: &[u8], i: usize) -> u8 {
     (bytes[i >> 3] >> (7 - (i & 7))) & 1
 }
 
-fn put_bit(bytes: &mut [u8], i: usize, v: u8) {
+pub(crate) fn put_bit(bytes: &mut [u8], i: usize, v: u8) {
     if v != 0 {
         bytes[i >> 3] |= 0x80 >> (i & 7);
     }
@@ -213,62 +213,88 @@ fn conv_out(state: u32, d: u32) -> (u32, u32) {
     (d ^ d3 ^ d4, d ^ d1 ^ d2 ^ d4)
 }
 
+/// The rate 1/2, constraint length 5 convolutional code (g1 = 1 + D^3 + D^4, g2 = 1 + D + D^2 + D^4) shared by the
+/// FICH and the header blocks: one code bit pair per input bit, from the all-zero state. `input` has `steps` bits
+/// (packed, first bit first), the last four of them the zero tail.
+// [@ANCHOR: ham_digital_modes:ysf_conv_encode]
+pub(crate) fn ysf_conv_encode(input: &[u8], steps: usize) -> Vec<(u8, u8)> {
+    let mut state = 0u32;
+    (0..steps)
+        .map(|i| {
+            let d = bit(input, i) as u32;
+            let (g1, g2) = conv_out(state, d);
+            state = ((state << 1) | d) & 15;
+            (g1 as u8, g2 as u8)
+        })
+        .collect()
+}
+
+/// Hard-decision Viterbi decoder for that code: `pair(i)` gives the received bit pair of step `i`; the path is
+/// forced to end in state 0 (the zero tail). Returns one input bit (0 or 1) per step.
+// [@ANCHOR: ham_digital_modes:ysf_viterbi_decode]
+pub(crate) fn ysf_viterbi_decode(steps: usize, pair: impl Fn(usize) -> (u8, u8)) -> Vec<u8> {
+    const INF: u32 = u32::MAX / 2;
+    let mut metric = [INF; 16];
+    metric[0] = 0;
+    // For each step and new state, the old state the best path came from.
+    let mut from = vec![[0u8; 16]; steps];
+    for (i, step) in from.iter_mut().enumerate() {
+        let (r1, r2) = pair(i);
+        let (r1, r2) = (r1 as u32, r2 as u32);
+        let mut next = [INF; 16];
+        for old in 0..16u32 {
+            if metric[old as usize] >= INF {
+                continue;
+            }
+            for d in 0..2u32 {
+                let (g1, g2) = conv_out(old, d);
+                let cost = metric[old as usize] + (g1 ^ r1) + (g2 ^ r2);
+                let new = (((old << 1) | d) & 15) as usize;
+                if cost < next[new] {
+                    next[new] = cost;
+                    step[new] = old as u8;
+                }
+            }
+        }
+        metric = next;
+    }
+    let mut bits = vec![0u8; steps];
+    let mut state = 0usize;
+    for i in (0..steps).rev() {
+        bits[i] = (state & 1) as u8;
+        state = from[i][state] as usize;
+    }
+    bits
+}
+
 impl YsfFich {
     /// The 200 bits the FICH occupies on the air (25 bytes, first bit first): the 96 Golay bits and 4 zero bits
-    /// through the rate 1/2, constraint length 5 convolutional code (g1 = 1 + D^3 + D^4, g2 = 1 + D + D^2 + D^4),
-    /// then interleaved as a 5 by 40 block.
+    /// through the convolutional code, then interleaved as a 5 by 40 block.
     // [@ANCHOR: ham_digital_modes:ysf_fich_encode_air]
     pub fn encode_air(&self) -> [u8; 25] {
         let golay = self.encode_golay();
+        let mut input = [0u8; 13];
+        input[..12].copy_from_slice(&golay);
         let mut out = [0u8; 25];
-        let mut state = 0u32;
-        for i in 0..100 {
-            let d = if i < 96 { bit(&golay, i) as u32 } else { 0 };
-            let (g1, g2) = conv_out(state, d);
-            state = ((state << 1) | d) & 15;
+        for (i, (g1, g2)) in ysf_conv_encode(&input, 100).into_iter().enumerate() {
             let n = interleave(i);
-            put_bit(&mut out, n, g1 as u8);
-            put_bit(&mut out, n + 1, g2 as u8);
+            put_bit(&mut out, n, g1);
+            put_bit(&mut out, n + 1, g2);
         }
         out
     }
 
-    /// Read the 200 air bits: undo the interleave, correct bit errors with a hard-decision Viterbi decoder (the
-    /// code ends in state 0), then decode the Golay words and check the CRC.
+    /// Read the 200 air bits: undo the interleave, correct bit errors with the Viterbi decoder, then decode the
+    /// Golay words and check the CRC.
     // [@ANCHOR: ham_digital_modes:ysf_fich_decode_air]
     pub fn decode_air(air: &[u8; 25]) -> Result<YsfFich, YsfFichError> {
-        const INF: u32 = u32::MAX / 2;
-        let mut metric = [INF; 16];
-        metric[0] = 0;
-        // For each step and new state, the old state the best path came from.
-        let mut from = [[0u8; 16]; 100];
-        for (i, step) in from.iter_mut().enumerate() {
+        let bits = ysf_viterbi_decode(100, |i| {
             let n = interleave(i);
-            let (r1, r2) = (bit(air, n) as u32, bit(air, n + 1) as u32);
-            let mut next = [INF; 16];
-            for old in 0..16u32 {
-                if metric[old as usize] >= INF {
-                    continue;
-                }
-                for d in 0..2u32 {
-                    let (g1, g2) = conv_out(old, d);
-                    let cost = metric[old as usize] + (g1 ^ r1) + (g2 ^ r2);
-                    let new = (((old << 1) | d) & 15) as usize;
-                    if cost < next[new] {
-                        next[new] = cost;
-                        step[new] = old as u8;
-                    }
-                }
-            }
-            metric = next;
-        }
+            (bit(air, n), bit(air, n + 1))
+        });
         let mut golay = [0u8; 12];
-        let mut state = 0usize;
-        for i in (0..100).rev() {
-            if i < 96 {
-                put_bit(&mut golay, i, (state & 1) as u8);
-            }
-            state = from[i][state] as usize;
+        for (i, &b) in bits[..96].iter().enumerate() {
+            put_bit(&mut golay, i, b);
         }
         YsfFich::decode_golay(&golay)
     }
