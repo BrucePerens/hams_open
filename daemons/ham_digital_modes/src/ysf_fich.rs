@@ -184,6 +184,96 @@ impl YsfFich {
     }
 }
 
+/// Number of bits of the FICH on the air: 100 coded pairs.
+pub const YSF_FICH_AIR_BITS: usize = 200;
+
+fn bit(bytes: &[u8], i: usize) -> u8 {
+    (bytes[i >> 3] >> (7 - (i & 7))) & 1
+}
+
+fn put_bit(bytes: &mut [u8], i: usize, v: u8) {
+    if v != 0 {
+        bytes[i >> 3] |= 0x80 >> (i & 7);
+    }
+}
+
+/// Where coded pair `i` (0..100) goes on the air: the pair takes bits `n` and `n + 1`.
+fn interleave(i: usize) -> usize {
+    (i / 5) * 2 + (i % 5) * 40
+}
+
+/// The two code bits for input bit `d` with the four previous input bits in `state` (bit 0 the latest).
+fn conv_out(state: u32, d: u32) -> (u32, u32) {
+    let (d1, d2, d3, d4) = (
+        state & 1,
+        (state >> 1) & 1,
+        (state >> 2) & 1,
+        (state >> 3) & 1,
+    );
+    (d ^ d3 ^ d4, d ^ d1 ^ d2 ^ d4)
+}
+
+impl YsfFich {
+    /// The 200 bits the FICH occupies on the air (25 bytes, first bit first): the 96 Golay bits and 4 zero bits
+    /// through the rate 1/2, constraint length 5 convolutional code (g1 = 1 + D^3 + D^4, g2 = 1 + D + D^2 + D^4),
+    /// then interleaved as a 5 by 40 block.
+    // [@ANCHOR: ham_digital_modes:ysf_fich_encode_air]
+    pub fn encode_air(&self) -> [u8; 25] {
+        let golay = self.encode_golay();
+        let mut out = [0u8; 25];
+        let mut state = 0u32;
+        for i in 0..100 {
+            let d = if i < 96 { bit(&golay, i) as u32 } else { 0 };
+            let (g1, g2) = conv_out(state, d);
+            state = ((state << 1) | d) & 15;
+            let n = interleave(i);
+            put_bit(&mut out, n, g1 as u8);
+            put_bit(&mut out, n + 1, g2 as u8);
+        }
+        out
+    }
+
+    /// Read the 200 air bits: undo the interleave, correct bit errors with a hard-decision Viterbi decoder (the
+    /// code ends in state 0), then decode the Golay words and check the CRC.
+    // [@ANCHOR: ham_digital_modes:ysf_fich_decode_air]
+    pub fn decode_air(air: &[u8; 25]) -> Result<YsfFich, YsfFichError> {
+        const INF: u32 = u32::MAX / 2;
+        let mut metric = [INF; 16];
+        metric[0] = 0;
+        // For each step and new state, the old state the best path came from.
+        let mut from = [[0u8; 16]; 100];
+        for (i, step) in from.iter_mut().enumerate() {
+            let n = interleave(i);
+            let (r1, r2) = (bit(air, n) as u32, bit(air, n + 1) as u32);
+            let mut next = [INF; 16];
+            for old in 0..16u32 {
+                if metric[old as usize] >= INF {
+                    continue;
+                }
+                for d in 0..2u32 {
+                    let (g1, g2) = conv_out(old, d);
+                    let cost = metric[old as usize] + (g1 ^ r1) + (g2 ^ r2);
+                    let new = (((old << 1) | d) & 15) as usize;
+                    if cost < next[new] {
+                        next[new] = cost;
+                        step[new] = old as u8;
+                    }
+                }
+            }
+            metric = next;
+        }
+        let mut golay = [0u8; 12];
+        let mut state = 0usize;
+        for i in (0..100).rev() {
+            if i < 96 {
+                put_bit(&mut golay, i, (state & 1) as u8);
+            }
+            state = from[i][state] as usize;
+        }
+        YsfFich::decode_golay(&golay)
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -284,5 +374,61 @@ mod tests {
             (5, 6, 2, 1, 0x55)
         );
         assert!(f.dev() && f.voip());
+    }
+
+    // Frame bytes after the 5 sync bytes, made by the oracle for the same data as VECTORS.
+    const AIR: [&str; 4] = [
+        "00000045aa000003e6a9000002e6a8000003f6a90000013eab",
+        "1347f994251b183f3c8b21dcf78550dee5d5dd7c67400177fc",
+        "eaaaaa042eaaaaa93bc6eaaaab45796aaaabc4e6aaaaab66d3",
+        "3d039afbdfc5e1ef859a484162d2964191fea7eb8332a7ede8",
+    ];
+
+    fn unhex(s: &str) -> [u8; 25] {
+        let mut out = [0u8; 25];
+        for (i, b) in out.iter_mut().enumerate() {
+            *b = u8::from_str_radix(&s[i * 2..i * 2 + 2], 16).unwrap();
+        }
+        out
+    }
+
+    // Tests [@ANCHOR: ham_digital_modes:ysf_fich_encode_air]
+    #[test]
+    fn air_bits_match_the_oracle() {
+        for ((data, _, _), air) in VECTORS.iter().zip(AIR) {
+            assert_eq!(YsfFich { data: *data }.encode_air(), unhex(air));
+        }
+    }
+
+    // Tests [@ANCHOR: ham_digital_modes:ysf_fich_decode_air]
+    #[test]
+    fn air_bits_decode_clean_and_with_scattered_bit_errors() {
+        for (data, _, _) in VECTORS {
+            let fich = YsfFich { data };
+            let air = fich.encode_air();
+            assert_eq!(YsfFich::decode_air(&air), Ok(fich));
+            // Every single error, and a spread of 8 errors well apart.
+            for n in 0..YSF_FICH_AIR_BITS {
+                let mut bad = air;
+                bad[n / 8] ^= 0x80 >> (n % 8);
+                assert_eq!(YsfFich::decode_air(&bad), Ok(fich), "bit {n}");
+            }
+            let mut bad = air;
+            for n in [3usize, 29, 55, 81, 107, 133, 159, 185] {
+                bad[n / 8] ^= 0x80 >> (n % 8);
+            }
+            assert_eq!(YsfFich::decode_air(&bad), Ok(fich));
+        }
+    }
+
+    #[test]
+    fn noise_is_rejected() {
+        let mut air = [0u8; 25];
+        let mut x = 0x1234_5678u32;
+        for b in air.iter_mut() {
+            x = x.wrapping_mul(1664525).wrapping_add(1013904223);
+            *b = (x >> 24) as u8;
+        }
+        assert!(YsfFich::decode_air(&air).is_err());
     }
 }
