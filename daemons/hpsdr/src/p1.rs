@@ -757,6 +757,43 @@ mod tests {
         );
     }
 
+    #[test]
+    fn transmit_builder_applies_the_gate_limits() {
+        // Tests [@ANCHOR: hpsdr_p1_ep2_build_tx]
+        let c = cfg4();
+        let now = Instant::now();
+        let gate = TxGate::new();
+        assert!(gate.open_until(now + Duration::from_secs(1)));
+        gate.narrow_limits(50, &[(7_000_000, 7_300_000)]);
+        let iq = [(1000i16, -2000i16); 126];
+        let req = TxRequest {
+            ptt: true,
+            drive: 200,
+            iq: &iq,
+        };
+        let mut b = Ep2Builder::new();
+        // The drive (C&C address 9) is capped at the gate's limit.
+        let mut drive = None;
+        for _ in 0..16 {
+            let d = b.build_tx(&c, &gate, now, &req).unwrap_or_default();
+            if let Ok(p) = parse_ep2(&d) {
+                for cc in p.cc {
+                    if cc[0] >> 1 == 9 {
+                        drive = Some(cc[1]);
+                    }
+                }
+            }
+        }
+        assert_eq!(drive, Some(50));
+        // A transmit frequency outside the allowed bands is refused.
+        let mut out = cfg4();
+        out.tx_hz = 10_000_000;
+        assert_eq!(
+            b.build_tx(&out, &gate, now, &req),
+            Err(HpsdrError::OutsideLimits)
+        );
+    }
+
     // Tests [@ANCHOR: hpsdr_p1_ep6]
     #[test]
     fn ep6_round_trips_for_one_to_seven_receivers() {
