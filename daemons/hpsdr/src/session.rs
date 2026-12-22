@@ -374,6 +374,38 @@ mod tests {
 
     const WAIT: Duration = Duration::from_secs(5);
 
+    // Tests [@ANCHOR: hpsdr_session_next_datagram]
+    #[test]
+    fn a_key_request_made_while_the_gate_is_closed_is_dropped_not_kept_for_later() {
+        let shared = Shared {
+            cfg: Mutex::new(P1Config::default()),
+            status: Mutex::new(HardwareStatus::default()),
+            tx: Mutex::new(TxState {
+                ptt: true,
+                drive: 200,
+                iq: VecDeque::from(vec![(1, 1); 10]),
+            }),
+            closing: AtomicBool::new(false),
+        };
+        let gate = TxGate::new();
+        let mut b = Ep2Builder::new();
+        let now = Instant::now();
+        let d = next_datagram(&shared, &gate, &mut b, now).expect("a receive datagram");
+        let p = p1::parse_ep2(&d).expect("an EP2 datagram");
+        assert!(p.cc.iter().all(|cc| cc[0] & 1 == 0), "not keyed");
+        assert!(!p.tx_iq_nonzero);
+        {
+            let tx = lock(&shared.tx);
+            assert!(!tx.ptt, "the stale key request is cleared");
+            assert!(tx.iq.is_empty());
+        }
+        // Opening the gate afterwards does not key a request nobody renewed.
+        assert!(gate.open_until(now + Duration::from_secs(1)));
+        let d = next_datagram(&shared, &gate, &mut b, now).expect("a receive datagram");
+        let p = p1::parse_ep2(&d).expect("an EP2 datagram");
+        assert!(p.cc.iter().all(|cc| cc[0] & 1 == 0), "still not keyed");
+    }
+
     fn tone_offset_hz(s: &[Complex], fs: f64) -> f64 {
         let (mut re, mut im) = (0.0f64, 0.0f64);
         for w in s.windows(2) {
