@@ -4,7 +4,8 @@
 //!
 //! Wire format of the header (spec for the extension): `X-Ham-Integrity: v1; ts=<unix>; host=<site>;
 //! sha256=<hex of the body as delivered>; sig=<hex Ed25519 signature>`, signed over the bytes
-//! `"ham-integrity-v1\n{ts}\n{host}\n{sha256}\n"`.
+//! `"ham-integrity-v1\n{ts}\n{host}\n{target}\n{sha256}\n"`, where `{target}` is the request target in origin form
+//! (path and query, as in the request line), so a record cannot be replayed for another page of the same host.
 
 use openssl::hash::{hash, MessageDigest};
 use openssl::pkey::{PKey, Private, Public};
@@ -169,20 +170,22 @@ fn unhex(s: &str) -> Option<Vec<u8>> {
         .collect()
 }
 
-fn message(ts: u64, host: &str, sha: &str) -> Vec<u8> {
-    format!("ham-integrity-v1\n{ts}\n{host}\n{sha}\n").into_bytes()
+fn message(ts: u64, host: &str, target: &str, sha: &str) -> Vec<u8> {
+    format!("ham-integrity-v1\n{ts}\n{host}\n{target}\n{sha}\n").into_bytes()
 }
 
 // [@ANCHOR: ham_proxy_sign_header]
-/// Build the header value for `body` served for `host` at unix time `ts`, signed with an Ed25519 key.
+/// Build the header value for `body` served for `host` and request `target` (origin form) at unix time `ts`, signed with an Ed25519 key.
 pub fn sign_header(
     key: &PKey<Private>,
     host: &str,
+    target: &str,
     ts: u64,
     body: &[u8],
 ) -> Result<String, openssl::error::ErrorStack> {
     let sha = hex(&hash(MessageDigest::sha256(), body)?);
-    let sig = Signer::new_without_digest(key)?.sign_oneshot_to_vec(&message(ts, host, &sha))?;
+    let sig =
+        Signer::new_without_digest(key)?.sign_oneshot_to_vec(&message(ts, host, target, &sha))?;
     Ok(format!(
         "v1; ts={ts}; host={host}; sha256={sha}; sig={}",
         hex(&sig)
@@ -201,16 +204,17 @@ pub enum VerifyError {
     WrongHost,
     /// The timestamp is outside the allowed window (replay of an old page).
     Stale,
-    /// The signature does not verify under the proxy key.
+    /// The signature does not verify under the proxy key (this includes a record issued for another request target).
     BadSignature,
 }
 
 // [@ANCHOR: ham_proxy_verify_header]
-/// Verify a header value against the received body, the host asked for, the proxy key and the clock.
+/// Verify a header value against the received body, the host and request target (origin form) asked for, the proxy key and the clock.
 pub fn verify_header(
     value: &str,
     key: &PKey<Public>,
     host: &str,
+    target: &str,
     body: &[u8],
     now: u64,
     max_age: u64,
@@ -233,7 +237,7 @@ pub fn verify_header(
         .and_then(|s| unhex(&s))
         .ok_or(VerifyError::Malformed)?;
     let ok = Verifier::new_without_digest(key)
-        .and_then(|mut v| v.verify_oneshot(&sig, &message(ts, &h, &sha)))
+        .and_then(|mut v| v.verify_oneshot(&sig, &message(ts, &h, target, &sha)))
         .map_err(|_| VerifyError::BadSignature)?;
     if !ok {
         return Err(VerifyError::BadSignature);
