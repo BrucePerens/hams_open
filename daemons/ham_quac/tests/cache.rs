@@ -54,6 +54,9 @@ fn fp_hello(w: &World, fp: [u8; 8], key_of: &ham_quac::peer::Identity) -> Vec<Ve
 // Tests [@ANCHOR: quac_cache_admit]
 // Tests [@ANCHOR: quac_cache_lookup]
 // Tests [@ANCHOR: quac_client_open]
+// Tests [@ANCHOR: quac_cache_certcache_store_verified]
+// Tests [@ANCHOR: quac_peer_client_emit]
+// Tests [@ANCHOR: quac_peer_server_own_cert_for]
 #[test]
 fn a_second_opening_names_both_certificates_by_fingerprint_and_is_283_bytes() {
     let mut w = world();

@@ -55,6 +55,7 @@ impl CertCache {
         Ok(v)
     }
 
+    // [@ANCHOR: quac_cache_certcache_store_verified]
     /// Store a chain that `v` came from, once the signature that goes with it has been checked too.
     pub fn store_verified(&mut self, chain: &[Vec<u8>], v: &Verified) {
         self.tick += 1;

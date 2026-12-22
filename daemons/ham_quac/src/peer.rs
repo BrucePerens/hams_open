@@ -162,6 +162,7 @@ impl Server {
         self.client_hello(from, part.src, &bytes, now)
     }
 
+    // [@ANCHOR: quac_peer_server_own_cert_for]
     /// The server's certificate for a hello: only its short fingerprint when the client named that same certificate (section 4.2 field 6).
     fn own_cert_for(&self, named: Option<[u8; 8]>) -> CertRef {
         let fp = self.id.chain.first().map(|c| short_fp(c));
@@ -502,6 +503,7 @@ impl Client {
         taken
     }
 
+    // [@ANCHOR: quac_peer_client_emit]
     /// Sign and cut one hello for `p`, in the large form when `full` is set, and remember it.
     fn emit(&self, p: &mut Pending, full: bool) -> Vec<Vec<u8>> {
         let my_fp = self.id.chain.first().map(|c| short_fp(c)).unwrap_or([0; 8]);
