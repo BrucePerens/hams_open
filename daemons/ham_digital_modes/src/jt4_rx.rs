@@ -28,6 +28,7 @@ pub struct Jt4Decoded {
 }
 
 /// Energy at frequency `f` of `len` samples from `start`: the squared magnitude of the correlation with a complex exponential.
+// [@ANCHOR: ham_digital_modes:jt4_tone_energy]
 fn tone_energy(x: &[f32], start: usize, len: usize, f: f64, fs: f64) -> f64 {
     let w = TAU * f / fs;
     let (sn, cs) = w.sin_cos();
@@ -45,6 +46,7 @@ fn tone_energy(x: &[f32], start: usize, len: usize, f: f64, fs: f64) -> f64 {
 }
 
 /// The four tone energies of symbol `i` for a frame starting at sample `t0` with tone 0 at `f0`.
+// [@ANCHOR: ham_digital_modes:jt4_symbol_energies]
 fn symbol_energies(
     x: &[f32],
     fs: f64,
@@ -66,6 +68,7 @@ fn symbol_energies(
 
 /// How well the sync bits fit: the energy in the tones whose low bit matches the sync vector minus the energy in the others, over the
 /// total; positive for the normal sync, negative for the inverted one.
+// [@ANCHOR: ham_digital_modes:jt4_sync_score]
 fn sync_score(e: &[f64; 4], i: usize) -> f64 {
     let s = SYNC[i + 1] as usize;
     let matching = e[s] + e[2 + s];
@@ -74,6 +77,7 @@ fn sync_score(e: &[f64; 4], i: usize) -> f64 {
 }
 
 /// Candidate frames: (|sync score|, first-symbol sample, tone 0 Hz), strongest first, one per 8 Hz.
+// [@ANCHOR: ham_digital_modes:jt4_find_candidates]
 fn find_candidates(
     x: &[f32],
     fs: f64,
