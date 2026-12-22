@@ -2,12 +2,14 @@
 //! A packet goes in, the packets to send come out; there is no socket here, so the same code runs on the simulated band and on a real one.
 
 use crate::cache::CertCache;
-use crate::crypto::random;
-use crate::crypto::{expand, extract, sha256, sign, valid_share, verify, KeyShare};
-use crate::trust::{short_fp, Trust, Verified};
+use crate::crypto::{
+    expand, extract, random, sha256, sign, tag8, tags_equal, valid_share, verify, KeyShare,
+};
+use crate::trust::{short_fp, ChainStatus, Trust, Verified};
 use crate::wire::{
     hello_packets, parse_hello_part, CertRef, Channel, ClientHello, Drop_, Frame, Reassembly,
-    Result_, ServerHello, CLIENT_HELLO, DATA, SERVER_HELLO,
+    Result_, ResumeAnswer, ResumeHello, ServerHello, CLIENT_HELLO, DATA, RESUME_ANSWER,
+    RESUME_HELLO, SERVER_HELLO,
 };
 use p256::ecdsa::SigningKey;
 use std::collections::{HashMap, HashSet};
@@ -16,6 +18,12 @@ use std::collections::{HashMap, HashSet};
 pub const TIME_WINDOW: u64 = 300;
 /// A flight sent again to the address that asked for it: at most this many times (section 5 rule 1).
 pub const MAX_RESENDS: u8 = 4;
+/// The longest ticket lifetime in minutes (45 days, section 16.1 point 4).
+pub const MAX_TICKET_MINUTES: u16 = 64_800;
+/// The default ticket lifetime in minutes (7 days).
+pub const DEFAULT_TICKET_MINUTES: u16 = 10_080;
+/// Live tickets one server keeps for one client certificate (section 16.1 point 3).
+pub const MAX_TICKETS_PER_CLIENT: usize = 4;
 /// Connections one server holds for one address (section 3.2).
 pub const MAX_CONNS_PER_ADDR: usize = 4;
 
@@ -73,6 +81,23 @@ struct ServerConn {
     chan: Channel,
     confirmed: bool,
     streams: HashMap<u64, Vec<u8>>,
+    /// The ticket whose resumed hello made this connection.
+    ticket: Option<[u8; 8]>,
+}
+
+/// What the server keeps for one ticket (section 16.1 point 3).
+struct TicketRec {
+    rs: [u8; 32],
+    callsign: String,
+    fp: [u8; 8],
+    client: ChainStatus,
+    server: ChainStatus,
+    end: u64,
+    last_time: u32,
+    addr: Addr,
+    flight: Vec<Vec<u8>>,
+    resent: u8,
+    confirmed: bool,
 }
 
 /// A server of one station.
@@ -88,6 +113,12 @@ pub struct Server {
     conns: HashMap<Addr, Vec<ServerConn>>,
     parts: HashMap<(Addr, Vec<u8>), Reassembly>,
     cache: CertCache,
+    tickets: HashMap<[u8; 8], TicketRec>,
+    per_client: HashMap<(String, [u8; 8]), Vec<[u8; 8]>>,
+    /// The lifetime of the tickets this server issues, in minutes; zero refuses resumption (an operator setting, section 12.10).
+    pub ticket_minutes: u16,
+    /// The most live tickets held in all.
+    pub max_tickets: usize,
 }
 
 impl Server {
@@ -110,6 +141,29 @@ impl Server {
             conns: HashMap::new(),
             parts: HashMap::new(),
             cache: CertCache::new(10_000),
+            tickets: HashMap::new(),
+            per_client: HashMap::new(),
+            ticket_minutes: DEFAULT_TICKET_MINUTES,
+            max_tickets: 100_000,
+        }
+    }
+
+    /// How many live tickets are held.
+    pub fn ticket_count(&self) -> usize {
+        self.tickets.len()
+    }
+
+    /// Forget every ticket, as a server does that has lost its state.
+    pub fn forget_tickets(&mut self) {
+        self.tickets.clear();
+        self.per_client.clear();
+    }
+
+    fn remove_ticket(&mut self, id: &[u8; 8]) {
+        if let Some(t) = self.tickets.remove(id) {
+            if let Some(v) = self.per_client.get_mut(&(t.callsign, t.fp)) {
+                v.retain(|x| x != id);
+            }
         }
     }
 
@@ -134,6 +188,18 @@ impl Server {
         let taken = self.trust.add_crl_pem(pem);
         if taken {
             self.cache.purge(&self.trust, now);
+            let trust = &self.trust;
+            let dead: Vec<[u8; 8]> = self
+                .tickets
+                .iter()
+                .filter(|(_, t)| {
+                    !trust.status_ok(&t.client, now) || !trust.status_ok(&t.server, now)
+                })
+                .map(|(id, _)| *id)
+                .collect();
+            for id in dead {
+                self.remove_ticket(&id);
+            }
         }
         taken
     }
@@ -142,7 +208,7 @@ impl Server {
     /// One UDP payload from `from` at the server's time `now`. Returns the packets to send back, which are none for everything dropped.
     pub fn handle(&mut self, from: Addr, packet: &[u8], now: u64) -> Vec<Vec<u8>> {
         match packet.first() {
-            Some(&CLIENT_HELLO) => self.on_client_hello(from, packet, now),
+            Some(&CLIENT_HELLO | &RESUME_HELLO) => self.on_client_hello(from, packet, now),
             Some(&DATA) => self.on_data(from, packet),
             _ => Vec::new(),
         }
@@ -159,7 +225,11 @@ impl Server {
             return Vec::new();
         };
         self.parts.remove(&key);
-        self.client_hello(from, part.src, &bytes, now)
+        if part.ty == RESUME_HELLO {
+            self.resume_hello(from, part.src, &bytes, now)
+        } else {
+            self.client_hello(from, part.src, &bytes, now)
+        }
     }
 
     // [@ANCHOR: quac_peer_server_own_cert_for]
@@ -299,9 +369,13 @@ impl Server {
             chan: Channel::new(s2c, c2s),
             confirmed: false,
             streams: HashMap::new(),
+            ticket: None,
         };
         let mut flight = self.reply(hello_id, &sh);
         let mut frames = Vec::new();
+        if let Some(t) = self.issue_ticket(&ch.callsign, v, &prk, now) {
+            frames.push(t);
+        }
         if acted {
             let mut resp = vec![2u8];
             resp.extend_from_slice(&(self.handler)(&ch.request));
@@ -333,6 +407,196 @@ impl Server {
         flight
     }
 
+    // [@ANCHOR: quac_server_issue_ticket]
+    /// After a full handshake with result 0 or 1: the ticket frame, and the state kept for it (section 16.1). None when this server
+    /// refuses resumption or its own chain does not verify. The ticket ends at the earliest of its lifetime and the expiry of either chain.
+    fn issue_ticket(
+        &mut self,
+        callsign: &str,
+        v: &Verified,
+        prk: &[u8; 32],
+        now: u64,
+    ) -> Option<Frame> {
+        if self.ticket_minutes == 0 || self.max_tickets == 0 {
+            return None;
+        }
+        let mine = self.trust.verify(&self.id.chain, now).ok()?;
+        let left = v
+            .status
+            .not_after
+            .min(mine.status.not_after)
+            .saturating_sub(now)
+            / 60;
+        let minutes =
+            u16::try_from(left.min(u64::from(self.ticket_minutes.min(MAX_TICKET_MINUTES)))).ok()?;
+        if minutes == 0 {
+            return None;
+        }
+        self.tickets.retain(|_, t| t.end > now);
+        if self.tickets.len() >= self.max_tickets {
+            return None;
+        }
+        let id = random::<8>();
+        let key = (callsign.to_string(), v.fp);
+        let mine_list = self.per_client.entry(key.clone()).or_default();
+        mine_list.retain(|x| self.tickets.contains_key(x));
+        let drop_old = (mine_list.len() >= MAX_TICKETS_PER_CLIENT).then(|| mine_list.remove(0));
+        mine_list.push(id);
+        if let Some(old) = drop_old {
+            self.tickets.remove(&old);
+        }
+        self.tickets.insert(
+            id,
+            TicketRec {
+                rs: expand(prk, b"QUAC resumption secret"),
+                callsign: callsign.to_string(),
+                fp: v.fp,
+                client: v.status.clone(),
+                server: mine.status,
+                end: now + u64::from(minutes) * 60,
+                last_time: 0,
+                addr: 0,
+                flight: Vec::new(),
+                resent: 0,
+                confirmed: false,
+            },
+        );
+        Some(Frame::Ticket { id, minutes })
+    }
+
+    // [@ANCHOR: quac_server_resume_hello]
+    /// A resumed hello (section 16.3). Unknown ticket: result 1. Wrong tag, another callsign, an ended ticket or a chain no longer good:
+    /// dropped, and the ticket removed when a chain is the reason. A request that is not idempotent is not accepted. A hello with a time
+    /// inside the window and above the last one accepted is new and acted on; the same time from the same address brings the stored flight
+    /// (at most 4 times, none once a packet with a correct tag arrived); anything else is answered with at most three times its size and
+    /// never acted on.
+    fn resume_hello(
+        &mut self,
+        from: Addr,
+        hello_id: &[u8],
+        bytes: &[u8],
+        now: u64,
+    ) -> Vec<Vec<u8>> {
+        let Some(rh) = ResumeHello::decode(bytes) else {
+            return Vec::new();
+        };
+        let Some(t) = self.tickets.get(&rh.ticket) else {
+            let a = ResumeAnswer {
+                callsign: self.id.callsign.clone(),
+                resumed: false,
+                nonce: [0; 8],
+                tag: [0; 8],
+            };
+            return hello_packets(RESUME_ANSWER, hello_id, &[], &a.encode());
+        };
+        if t.callsign != rh.callsign {
+            return Vec::new();
+        }
+        if now >= t.end
+            || !self.trust.status_ok(&t.client, now)
+            || !self.trust.status_ok(&t.server, now)
+        {
+            self.remove_ticket(&rh.ticket);
+            return Vec::new();
+        }
+        let key = expand(&t.rs, b"QUAC resume hello");
+        if !tags_equal(&tag8(&key, &[&rh.tag_text()]), &rh.tag) {
+            return Vec::new();
+        }
+        if !rh.request.is_empty() && !is_idempotent(&rh.request) {
+            return Vec::new();
+        }
+        let fresh = self.has_clock
+            && rh.time != 0
+            && u64::from(rh.time).abs_diff(now) <= TIME_WINDOW
+            && rh.time > t.last_time;
+        if !fresh {
+            if rh.time != 0 && rh.time == t.last_time && from == t.addr {
+                let Some(t) = self.tickets.get_mut(&rh.ticket) else {
+                    return Vec::new();
+                };
+                if t.confirmed || t.resent >= MAX_RESENDS {
+                    return Vec::new();
+                }
+                t.resent += 1;
+                return t.flight.clone();
+            }
+            let flight = self.resumed_flight(from, hello_id, bytes, &rh, false);
+            return fit_budget(&flight, 3 * bytes.len());
+        }
+        let flight = self.resumed_flight(from, hello_id, bytes, &rh, true);
+        if let Some(t) = self.tickets.get_mut(&rh.ticket) {
+            t.last_time = rh.time;
+            t.addr = from;
+            t.flight = flight.clone();
+            t.resent = 0;
+            t.confirmed = false;
+        }
+        flight
+    }
+
+    /// The answer, the keys of the resumed connection (section 16.3) and, when `act` is set, the response to the request in the hello.
+    fn resumed_flight(
+        &mut self,
+        from: Addr,
+        hello_id: &[u8],
+        bytes: &[u8],
+        rh: &ResumeHello,
+        act: bool,
+    ) -> Vec<Vec<u8>> {
+        let Some(rs) = self.tickets.get(&rh.ticket).map(|t| t.rs) else {
+            return Vec::new();
+        };
+        let mut ans = ResumeAnswer {
+            callsign: self.id.callsign.clone(),
+            resumed: true,
+            nonce: random::<8>(),
+            tag: [0; 8],
+        };
+        ans.tag = tag8(
+            &expand(&rs, b"QUAC resume answer"),
+            &[&ans.tag_text(&sha256(bytes))],
+        );
+        let abytes = ans.encode();
+        let mut salt_in = bytes.to_vec();
+        salt_in.extend_from_slice(&abytes);
+        let prk = extract(&sha256(&salt_in), &rs);
+        let (c2s, s2c) = derive(
+            &prk,
+            b"QUAC resume client to server",
+            b"QUAC resume server to client",
+        );
+        let mut conn = ServerConn {
+            chan: Channel::new(s2c, c2s),
+            confirmed: false,
+            streams: HashMap::new(),
+            ticket: Some(rh.ticket),
+        };
+        let mut flight = hello_packets(RESUME_ANSWER, hello_id, &[], &abytes);
+        let frames = if act && !rh.request.is_empty() {
+            let mut resp = vec![2u8];
+            resp.extend_from_slice(&(self.handler)(&rh.request));
+            vec![
+                Frame::Stream {
+                    id: 0,
+                    offset: 0,
+                    fin: true,
+                    data: resp,
+                },
+                Frame::Turn(1),
+            ]
+        } else {
+            vec![Frame::Turn(0)]
+        };
+        flight.push(conn.chan.seal(&frames));
+        let v = self.conns.entry(from).or_default();
+        if v.len() >= MAX_CONNS_PER_ADDR {
+            v.remove(0);
+        }
+        v.push(conn);
+        flight
+    }
+
     // [@ANCHOR: quac_server_on_data]
     fn on_data(&mut self, from: Addr, packet: &[u8]) -> Vec<Vec<u8>> {
         let Some(conns) = self.conns.get_mut(&from) else {
@@ -347,6 +611,9 @@ impl Server {
                 }
                 Ok(frames) => {
                     conns[i].confirmed = true;
+                    if let Some(t) = conns[i].ticket.and_then(|id| self.tickets.get_mut(&id)) {
+                        t.confirmed = true;
+                    }
                     let mut out = Vec::new();
                     for f in frames {
                         if let Frame::Stream { id, fin, data, .. } = f {
@@ -381,10 +648,10 @@ impl Server {
 pub enum Event {
     /// Dropped, or part of a hello that is not complete: keep waiting.
     Nothing,
-    /// Send these packets: a larger hello after "certificate wanted".
+    /// Send these packets: a larger hello after "certificate wanted", or the hello of section 4.1 after "ticket unknown".
     Resend(Vec<Vec<u8>>),
     /// The server hello checked; the connection is open.
-    Established(ClientConn),
+    Established(Box<ClientConn>),
     /// The server refused, with its reason.
     Refused(String),
 }
@@ -393,6 +660,27 @@ struct Sent {
     id: [u8; 4],
     bytes: Vec<u8>,
     parts: Reassembly,
+    /// The bytes of request this hello carries.
+    req_len: usize,
+    /// Whether it is a resumed hello.
+    resumed: bool,
+}
+
+/// What a resumed hello was made from, kept to check its answer.
+struct ResumeUse {
+    rs: [u8; 32],
+    server_callsign: String,
+    server_status: ChainStatus,
+}
+
+/// What the client keeps for one ticket (section 16.1 point 3).
+struct ClientTicket {
+    id: [u8; 8],
+    rs: [u8; 32],
+    server_callsign: String,
+    server_status: ChainStatus,
+    end: u64,
+    last_time: u32,
 }
 
 /// A hello sent and not yet answered. It keeps every hello sent for the one request, so the answer to either is taken
@@ -405,6 +693,14 @@ pub struct Pending {
     server_fp: Option<[u8; 8]>,
     own_fp_form: bool,
     sent: Vec<Sent>,
+    resume: Option<ResumeUse>,
+}
+
+impl Pending {
+    /// The bytes of request carried by the hello sent last.
+    pub fn last_request_len(&self) -> usize {
+        self.sent.last().map_or(0, |s| s.req_len)
+    }
 }
 
 /// The client side of an open connection.
@@ -416,6 +712,13 @@ pub struct ClientConn {
     pub result: Result_,
     next_stream: u64,
     responses: HashMap<u64, Vec<u8>>,
+    server: String,
+    /// The resumption secret of a full handshake; none on a resumed connection, which issues no ticket.
+    rs: Option<[u8; 32]>,
+    server_status: ChainStatus,
+    issued: Option<([u8; 8], u16)>,
+    /// Whether this connection was opened by a resumed hello.
+    pub resumed: bool,
 }
 
 impl ClientConn {
@@ -440,9 +743,16 @@ impl ClientConn {
     /// A data packet from the server. A response begins with its class byte, which is not kept; a packet that fails its check is dropped.
     pub fn on_data(&mut self, packet: &[u8]) -> Result<(), Drop_> {
         for f in self.chan.open(packet)? {
-            if let Frame::Stream { id, data, .. } = f {
-                let r = self.responses.entry(id).or_default();
-                r.extend_from_slice(&data);
+            match f {
+                Frame::Stream { id, data, .. } => self
+                    .responses
+                    .entry(id)
+                    .or_default()
+                    .extend_from_slice(&data),
+                Frame::Ticket { id, minutes } if self.rs.is_some() => {
+                    self.issued = Some((id, minutes))
+                }
+                _ => {}
             }
         }
         Ok(())
@@ -468,6 +778,8 @@ pub struct Client {
     servers: HashMap<String, (String, [u8; 8])>,
     /// Servers that have held this client's certificate since a verified connection.
     holds_mine: HashSet<String>,
+    /// Server name to the ticket of its last full handshake.
+    tickets: HashMap<String, ClientTicket>,
 }
 
 impl Client {
@@ -480,6 +792,7 @@ impl Client {
             cache: CertCache::new(10_000),
             servers: HashMap::new(),
             holds_mine: HashSet::new(),
+            tickets: HashMap::new(),
         }
     }
 
@@ -499,8 +812,76 @@ impl Client {
         let taken = self.trust.add_crl_pem(pem);
         if taken {
             self.cache.purge(&self.trust, now);
+            let trust = &self.trust;
+            self.tickets
+                .retain(|_, t| trust.status_ok(&t.server_status, now));
         }
         taken
+    }
+
+    /// How many tickets are held.
+    pub fn ticket_count(&self) -> usize {
+        self.tickets.len()
+    }
+
+    /// When the ticket for `server` ends (Unix seconds), if one is held.
+    pub fn ticket_end(&self, server: &str) -> Option<u64> {
+        self.tickets.get(server).map(|t| t.end)
+    }
+
+    /// A resumed hello for `server` with any callsign, time and request, correctly tagged. Only for tests of the server's rules: it
+    /// stands for a hello that this client never sends itself (a non-idempotent request, a time that does not rise); production code
+    /// never calls it.
+    #[doc(hidden)]
+    pub fn resume_hello_for_test(
+        &self,
+        server: &str,
+        callsign: &str,
+        time: u32,
+        request: &[u8],
+    ) -> Option<Vec<Vec<u8>>> {
+        let t = self.tickets.get(server)?;
+        let mut rh = ResumeHello {
+            callsign: callsign.into(),
+            ticket: t.id,
+            time,
+            manifest_hint: None,
+            request: request.to_vec(),
+            tag: [0; 8],
+        };
+        rh.tag = tag8(&expand(&t.rs, b"QUAC resume hello"), &[&rh.tag_text()]);
+        Some(hello_packets(
+            RESUME_HELLO,
+            &[],
+            &random::<4>(),
+            &rh.encode(),
+        ))
+    }
+
+    // [@ANCHOR: quac_client_keep_ticket]
+    /// Keep the ticket a full handshake issued (section 16.1): it ends at the earliest of its lifetime and the expiry of either chain.
+    /// A resumed connection issued none.
+    pub fn keep_ticket(&mut self, conn: &ClientConn, now: u64) {
+        let (Some(rs), Some((id, minutes))) = (conn.rs, conn.issued) else {
+            return;
+        };
+        let Ok(mine) = self.trust.verify(&self.id.chain, now) else {
+            return;
+        };
+        let end = (now + u64::from(minutes) * 60)
+            .min(mine.status.not_after)
+            .min(conn.server_status.not_after);
+        self.tickets.insert(
+            conn.server.clone(),
+            ClientTicket {
+                id,
+                rs,
+                server_callsign: conn.server_callsign.clone(),
+                server_status: conn.server_status.clone(),
+                end,
+                last_time: 0,
+            },
+        );
     }
 
     // [@ANCHOR: quac_peer_client_emit]
@@ -528,6 +909,8 @@ impl Client {
             id: random::<4>(),
             bytes: hello.encode(),
             parts: Reassembly::default(),
+            req_len: hello.request.len(),
+            resumed: false,
         };
         let packets = hello_packets(CLIENT_HELLO, &[], &s.id, &s.bytes);
         p.sent.push(s);
@@ -554,10 +937,63 @@ impl Client {
             server_fp,
             own_fp_form: false,
             sent: Vec::new(),
+            resume: None,
         };
+        if let Some(packets) = self.emit_resume(&mut p, now) {
+            return (p, packets);
+        }
         let full = !self.holds_mine.contains(server);
         let packets = self.emit(&mut p, full);
         (p, packets)
+    }
+
+    // [@ANCHOR: quac_client_emit_resume]
+    /// The resumed hello for `p` when a ticket for its server is held and still good at `now`: not past its end, and the server's chain
+    /// not expired or revoked at the client's time (section 16.2). A request that is not idempotent stays out of the hello. The time is
+    /// larger than that of the last hello for the ticket, or zero without a clock.
+    fn emit_resume(&mut self, p: &mut Pending, now: u64) -> Option<Vec<Vec<u8>>> {
+        let t = self.tickets.get_mut(&p.server)?;
+        if now >= t.end || !self.trust.status_ok(&t.server_status, now) {
+            self.tickets.remove(&p.server);
+            return None;
+        }
+        let now32 = u32::try_from(now).unwrap_or(0);
+        let time = if self.has_clock && now32 > t.last_time {
+            now32
+        } else {
+            0
+        };
+        if time != 0 {
+            t.last_time = time;
+        }
+        let mut rh = ResumeHello {
+            callsign: self.id.callsign.clone(),
+            ticket: t.id,
+            time,
+            manifest_hint: None,
+            request: if is_idempotent(&p.request) {
+                p.request.clone()
+            } else {
+                Vec::new()
+            },
+            tag: [0; 8],
+        };
+        rh.tag = tag8(&expand(&t.rs, b"QUAC resume hello"), &[&rh.tag_text()]);
+        p.resume = Some(ResumeUse {
+            rs: t.rs,
+            server_callsign: t.server_callsign.clone(),
+            server_status: t.server_status.clone(),
+        });
+        let s = Sent {
+            id: random::<4>(),
+            bytes: rh.encode(),
+            parts: Reassembly::default(),
+            req_len: rh.request.len(),
+            resumed: true,
+        };
+        let packets = hello_packets(RESUME_HELLO, &[], &s.id, &s.bytes);
+        p.sent.push(s);
+        Some(packets)
     }
 
     // [@ANCHOR: quac_client_on_packet]
@@ -568,15 +1004,22 @@ impl Client {
         let Some(part) = parse_hello_part(packet) else {
             return Event::Nothing;
         };
-        if part.ty != SERVER_HELLO {
+        if part.ty != SERVER_HELLO && part.ty != RESUME_ANSWER {
             return Event::Nothing;
         }
-        let Some(i) = p.sent.iter().position(|s| s.id[..] == *part.dst) else {
+        let Some(i) = p
+            .sent
+            .iter()
+            .position(|s| s.id[..] == *part.dst && s.resumed == (part.ty == RESUME_ANSWER))
+        else {
             return Event::Nothing;
         };
         let Some(bytes) = p.sent[i].parts.add(&part) else {
             return Event::Nothing;
         };
+        if part.ty == RESUME_ANSWER {
+            return self.on_resume_answer(p, i, &bytes, now);
+        }
         let Some(sh) = ServerHello::decode(&bytes) else {
             return Event::Nothing;
         };
@@ -629,12 +1072,63 @@ impl Client {
         self.servers
             .insert(p.server.clone(), (v.callsign.clone(), v.fp));
         self.holds_mine.insert(p.server.clone());
-        Event::Established(ClientConn {
+        Event::Established(Box::new(ClientConn {
             chan: Channel::new(c2s, s2c),
             server_callsign: v.callsign,
             result: sh.result,
             next_stream: 4,
             responses: HashMap::new(),
-        })
+            server: p.server.clone(),
+            rs: Some(expand(&prk, b"QUAC resumption secret")),
+            server_status: v.status,
+            issued: None,
+            resumed: false,
+        }))
+    }
+
+    // [@ANCHOR: quac_client_on_resume_answer]
+    /// The answer to a resumed hello. Result 1 (unsigned, so it may be forged) brings the hello of section 4.1 at once, in the cache form
+    /// when the certificates are cached. Result 0 is taken only with a correct tag from the holder of the resumption secret, naming the
+    /// ticket's server, with the server's chain still good at the client's time.
+    fn on_resume_answer(&mut self, p: &mut Pending, i: usize, bytes: &[u8], now: u64) -> Event {
+        let Some(ans) = ResumeAnswer::decode(bytes) else {
+            return Event::Nothing;
+        };
+        if !ans.resumed {
+            return Event::Resend(self.emit(p, !self.holds_mine.contains(&p.server)));
+        }
+        let Some(u) = p.resume.as_ref() else {
+            return Event::Nothing;
+        };
+        let want = tag8(
+            &expand(&u.rs, b"QUAC resume answer"),
+            &[&ans.tag_text(&sha256(&p.sent[i].bytes))],
+        );
+        if !tags_equal(&want, &ans.tag)
+            || ans.callsign != u.server_callsign
+            || !self.trust.status_ok(&u.server_status, now)
+        {
+            return Event::Nothing;
+        }
+        let mut salt_in = p.sent[i].bytes.clone();
+        salt_in.extend_from_slice(bytes);
+        let prk = extract(&sha256(&salt_in), &u.rs);
+        let (c2s, s2c) = derive(
+            &prk,
+            b"QUAC resume client to server",
+            b"QUAC resume server to client",
+        );
+        Event::Established(Box::new(ClientConn {
+            chan: Channel::new(c2s, s2c),
+            server_callsign: u.server_callsign.clone(),
+            result: Result_::Accepted,
+            next_stream: if p.sent[i].req_len == 0 { 0 } else { 4 },
+            responses: HashMap::new(),
+            server: p.server.clone(),
+            rs: None,
+            server_status: u.server_status.clone(),
+            issued: None,
+            resumed: true,
+        }))
     }
 }

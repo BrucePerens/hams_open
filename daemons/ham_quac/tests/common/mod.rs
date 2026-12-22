@@ -28,7 +28,7 @@ pub struct World {
 /// A server of `sid` with an empty cache that started a day before `NOW`, logging into `acted`.
 pub fn server_of(pki: &Pki, sid: &Identity, acted: &Acted) -> Server {
     let log = acted.clone();
-    Server::new(
+    let mut s = Server::new(
         sid.clone(),
         pki.trust(),
         &[SERVER_NAME],
@@ -37,7 +37,10 @@ pub fn server_of(pki: &Pki, sid: &Identity, acted: &Acted) -> Server {
             log.borrow_mut().push(req.to_vec());
             b"200 ok".to_vec()
         },
-    )
+    );
+    // the tests of the opening and of the certificate cache run without tickets; resumption tests turn them on
+    s.ticket_minutes = 0;
+    s
 }
 
 /// Certificates valid from a year before `NOW` to a year after; a server that started a day before `NOW`.
