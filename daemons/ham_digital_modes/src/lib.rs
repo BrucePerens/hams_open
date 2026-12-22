@@ -56,4 +56,6 @@ pub mod wspr_decode;
 #[cfg(feature = "std")]
 pub mod wspr_sync;
 #[cfg(feature = "std")]
+pub mod ysf_fich;
+#[cfg(feature = "std")]
 pub mod ysf_reflector;
