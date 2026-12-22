@@ -784,3 +784,20 @@ async fn an_unkey_while_arming_still_runs_ended_for_the_owner() {
     assert_eq!(policy.log(), ["check 5", "ended 5"]);
     assert!(!control.state().ptt);
 }
+
+// Tests [@ANCHOR: radioctl_core_tx_actor_keyed]
+#[tokio::test(start_paused = true)]
+async fn a_key_for_a_refused_owner_is_not_answered_ok_by_another_owners_hold() {
+    let (rig, control) = rig();
+    let policy = OwnerPolicy::default();
+    let tx = spawn(rig, policy.clone(), NoLease, Duration::from_secs(1));
+    tx.key_as(7).await.expect("keyed");
+    let err = tx
+        .key_as(9)
+        .await
+        .expect_err("owner 9 is refused by the policy");
+    assert_eq!(err.kind, ErrorKind::Rejected);
+    // the hold of owner 7 goes on
+    assert!(control.state().ptt);
+    tx.key_as(7).await.expect("the holder may ask again");
+}

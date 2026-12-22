@@ -490,8 +490,12 @@ impl<P: TxPolicy, L: LeaseClient> Actor<P, L> {
             let cw_end = self.cw_until;
             tokio::select! {
                 msg = self.rx.recv() => match msg {
-                    // A key while keyed is already satisfied; while only Morse is sent it waits for the Morse to end.
-                    Some(Msg::Key { reply, .. }) if self.ptt => { let _ = reply.send(Ok(())); }
+                    // A key while keyed is already satisfied for the holder; another owner's is checked on its own (it never
+                    // gets an Ok from a hold it does not own). While only Morse is sent it waits for the Morse to end.
+                    Some(Msg::Key { owner, reply, .. }) if self.ptt => {
+                        let r = self.policy.check(&self.rig, owner).await.map_err(refused);
+                        let _ = reply.send(r);
+                    }
                     Some(m @ Msg::Key { .. }) => self.later.push(m),
                     Some(Msg::Cw { text, epoch, owner, reply }) => {
                         let r = self.more_cw(&text, epoch, owner).await;
