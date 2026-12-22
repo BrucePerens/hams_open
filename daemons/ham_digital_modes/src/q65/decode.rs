@@ -1,0 +1,341 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+//! Q65 decoder: soft symbol likelihoods from tone powers, belief propagation on the code's graph over GF(64), and the CRC check
+//! (docs/references/Q65_SPEC.md section 8). Own implementation written from the code's definition in section 4.
+use super::rx::{find_candidates, symbol_powers};
+use super::{crc12, encode, CHECK_INPUT, CHECK_WEIGHT_LOG, CODEWORD_SYMBOLS, EXP, MESSAGE_SYMBOLS};
+
+/// Probabilities of the 64 values of one six-bit symbol.
+pub type Dist = [f64; 64];
+
+const FLOOR: f64 = 1e-15;
+
+const fn log_table() -> [u8; 64] {
+    let mut l = [0u8; 64];
+    let mut i = 0;
+    while i < 63 {
+        l[EXP[i] as usize] = i as u8;
+        i += 1;
+    }
+    l
+}
+const LOG: [u8; 64] = log_table();
+
+fn gf_mul(a: u8, b: u8) -> u8 {
+    if a == 0 || b == 0 {
+        0
+    } else {
+        EXP[(usize::from(LOG[a as usize]) + usize::from(LOG[b as usize])) % 63]
+    }
+}
+
+fn wht(a: &mut Dist) {
+    let mut h = 1;
+    while h < 64 {
+        for i in (0..64).step_by(2 * h) {
+            for j in i..i + h {
+                let (x, y) = (a[j], a[j + h]);
+                a[j] = x + y;
+                a[j + h] = x - y;
+            }
+        }
+        h *= 2;
+    }
+}
+
+/// Distribution of the xor of two independent symbols (their probabilities convolved over xor, by Walsh-Hadamard transforms).
+fn xor_conv(a: &Dist, b: &Dist) -> Dist {
+    let (mut fa, mut fb) = (*a, *b);
+    wht(&mut fa);
+    wht(&mut fb);
+    for i in 0..64 {
+        fa[i] *= fb[i];
+    }
+    wht(&mut fa);
+    normalise(&mut fa.map(|v| v / 64.0))
+}
+
+fn normalise(d: &mut Dist) -> Dist {
+    let mut s = 0.0;
+    for v in d.iter_mut() {
+        *v = v.max(0.0) + FLOOR;
+        s += *v;
+    }
+    for v in d.iter_mut() {
+        *v /= s;
+    }
+    *d
+}
+
+fn times(a: &Dist, b: &Dist) -> Dist {
+    let mut o = [0.0; 64];
+    for i in 0..64 {
+        o[i] = a[i] * b[i];
+    }
+    normalise(&mut o)
+}
+
+/// The distribution of `w * x` for a distribution of `x`.
+fn scaled(p: &Dist, w: u8) -> Dist {
+    let mut o = [0.0; 64];
+    for x in 0..64u8 {
+        o[usize::from(gf_mul(x, w))] = p[usize::from(x)];
+    }
+    o
+}
+
+fn argmax(d: &Dist) -> u8 {
+    let mut best = 0;
+    for i in 1..64 {
+        if d[i] > d[best] {
+            best = i;
+        }
+    }
+    best as u8
+}
+
+/// Decode 63 received symbols given as likelihoods (row `s` is the distribution over the 64 values of channel symbol `s`, in the order
+/// of `encode`'s output: 13 message symbols then 50 check symbols). Runs belief propagation on the code (section 4: check `k` says
+/// `c[k] = c[k-1] xor weight[k] * info[input[k]]`, with 15 information symbols of which the last two, the CRC, are not sent and carry no
+/// channel evidence), at most `iterations` rounds. Returns the 13 message symbols when the most likely symbols form a code word whose CRC
+/// matches (and whose last message symbol has its low bit clear), else `None`.
+// [@ANCHOR: q65_decode_symbols]
+pub fn decode_symbols(
+    like: &[Dist; CODEWORD_SYMBOLS],
+    iterations: usize,
+) -> Option<[u8; MESSAGE_SYMBOLS]> {
+    let uniform = [1.0 / 64.0; 64];
+    let mut delta0 = [FLOOR; 64];
+    delta0[0] = 1.0;
+    let delta0 = normalise(&mut delta0);
+    let w: Vec<u8> = CHECK_WEIGHT_LOG
+        .iter()
+        .map(|&l| EXP[usize::from(l)])
+        .collect();
+    // Channel evidence: the 15 information symbols, then the 50 checks.
+    let mut chan_x = [uniform; 15];
+    for i in 0..MESSAGE_SYMBOLS {
+        chan_x[i] = normalise(&mut like[i].clone());
+    }
+    for (v, p) in chan_x[12].iter_mut().enumerate() {
+        if v & 1 == 1 {
+            *p = FLOOR; // the five-bit last symbol is sent doubled
+        }
+    }
+    chan_x[12] = normalise(&mut chan_x[12].clone());
+    let chan_c: Vec<Dist> = (0..50)
+        .map(|k| normalise(&mut like[MESSAGE_SYMBOLS + k].clone()))
+        .collect();
+    // Messages variable -> check: of c[k] to check k (a), of c[k-1] to check k (b), of x to check k. Check -> variable likewise.
+    let mut mc_a = vec![uniform; 50];
+    let mut mc_b = vec![uniform; 50];
+    mc_b[0] = delta0;
+    let mut mx = vec![uniform; 50];
+    let mut fa = vec![uniform; 50];
+    let mut fb = vec![uniform; 50];
+    let mut fx = vec![uniform; 50];
+    for _ in 0..iterations {
+        // Variable updates.
+        for k in 0..50 {
+            mc_a[k] = if k + 1 < 50 {
+                times(&chan_c[k], &fb[k + 1])
+            } else {
+                chan_c[k]
+            };
+            if k + 1 < 50 {
+                mc_b[k + 1] = times(&chan_c[k], &fa[k]);
+            }
+            let i = usize::from(CHECK_INPUT[k]);
+            let mut m = chan_x[i];
+            for k2 in 0..50 {
+                if k2 != k && usize::from(CHECK_INPUT[k2]) == i {
+                    m = times(&m, &fx[k2]);
+                }
+            }
+            mx[k] = m;
+        }
+        // Check updates.
+        for k in 0..50 {
+            let wx = scaled(&mx[k], w[k]);
+            fa[k] = xor_conv(&mc_b[k], &wx);
+            fb[k] = xor_conv(&mc_a[k], &wx);
+            let u = xor_conv(&mc_a[k], &mc_b[k]);
+            let mut o = [0.0; 64];
+            for x in 0..64u8 {
+                o[usize::from(x)] = u[usize::from(gf_mul(x, w[k]))];
+            }
+            fx[k] = normalise(&mut o);
+        }
+        // Beliefs and the test for a code word.
+        let mut info = [0u8; 15];
+        for i in 0..15 {
+            let mut b = chan_x[i];
+            for k in 0..50 {
+                if usize::from(CHECK_INPUT[k]) == i {
+                    b = times(&b, &fx[k]);
+                }
+            }
+            info[i] = argmax(&b);
+        }
+        let mut msg = [0u8; MESSAGE_SYMBOLS];
+        msg.copy_from_slice(&info[..MESSAGE_SYMBOLS]);
+        if msg[12] & 1 != 0 || crc12(&msg) != [info[13], info[14]] {
+            continue;
+        }
+        let code = encode(&msg);
+        let agree = (0..50).filter(|&k| {
+            let mut b = chan_c[k];
+            b = times(&b, &fa[k]);
+            if k + 1 < 50 {
+                b = times(&b, &fb[k + 1]);
+            }
+            argmax(&b) == code[MESSAGE_SYMBOLS + k]
+        });
+        if agree.count() == 50 {
+            return Some(msg);
+        }
+    }
+    None
+}
+
+/// The 77 message bits (as `ftx::message::pack77` gives them) for 13 message symbols: twelve of six bits, then the top five bits of the
+/// last. A message sent with grid field 32373 comes back as 32403 (RR73), as it was sent.
+// [@ANCHOR: q65_symbols_to_bits]
+pub fn symbols_to_bits(msg: &[u8; MESSAGE_SYMBOLS]) -> [u8; 77] {
+    let mut bits = [0u8; 77];
+    for s in 0..12 {
+        for b in 0..6 {
+            bits[s * 6 + b] = (msg[s] >> (5 - b)) & 1;
+        }
+    }
+    for b in 0..5 {
+        bits[72 + b] = (msg[12] >> (5 - b)) & 1;
+    }
+    bits
+}
+
+/// Likelihoods of the 63 sent symbols from the 85 rows of tone powers. A tone's likelihood is the Rician one for a tone of unknown phase:
+/// proportional to `I0(2 sqrt(S) r / N)` for magnitude `r`, signal power `S` and noise power `N` per tone, estimated from the powers
+/// themselves (the sync tone gives signal plus noise; all tones together give the noise).
+// [@ANCHOR: q65_symbol_likelihoods]
+pub fn symbol_likelihoods(powers: &[[f32; 65]]) -> Option<[Dist; CODEWORD_SYMBOLS]> {
+    if powers.len() != 85 {
+        return None;
+    }
+    let all: f64 = powers.iter().flatten().map(|&p| f64::from(p)).sum::<f64>() / (85.0 * 65.0);
+    let sync: f64 = super::SYNC_POSITIONS
+        .iter()
+        .map(|&p| f64::from(powers[p - 1][0]))
+        .sum::<f64>()
+        / 22.0;
+    let s = ((sync - all) * 65.0 / 64.0).max(0.0);
+    let n = (sync - s).max(s * 1e-4).max(1e-30);
+    if s <= 0.0 {
+        return None;
+    }
+    let g = 2.0 * s.sqrt() / n;
+    let mut out = [[0.0; 64]; CODEWORD_SYMBOLS];
+    let mut next = 0;
+    for (j, row) in powers.iter().enumerate() {
+        if super::SYNC_POSITIONS.contains(&(j + 1)) {
+            continue;
+        }
+        let mut lg = [0.0f64; 64];
+        for t in 0..64 {
+            lg[t] = log_i0(g * f64::from(row[t + 1]).sqrt());
+        }
+        let m = lg.iter().cloned().fold(f64::MIN, f64::max);
+        for t in 0..64 {
+            out[next][t] = (lg[t] - m).exp();
+        }
+        next += 1;
+    }
+    Some(out)
+}
+
+/// ln of the modified Bessel function I0.
+fn log_i0(x: f64) -> f64 {
+    if x < 3.75 {
+        let t = (x / 3.75).powi(2);
+        (1.0 + t
+            * (3.5156229
+                + t * (3.0899424
+                    + t * (1.2067492 + t * (0.2659732 + t * (0.0360768 + t * 0.0045813))))))
+            .ln()
+    } else {
+        x - 0.5 * (std::f64::consts::TAU * x).ln()
+            + (1.0 + 0.125 / x + 0.0703125 / (x * x) + 0.0732421875 / (x * x * x)).ln()
+    }
+}
+
+/// Whether the decoded code word's tones really are in the audio: their mean power must be at least 1.5 times the mean over all tones.
+/// Flat evidence (silence, leakage) ties every symbol at value 0 and so decodes to the all-zero code word; this refuses it.
+fn tones_present(powers: &[[f32; 65]], msg: &[u8; MESSAGE_SYMBOLS]) -> bool {
+    let code = encode(msg);
+    let mut next = 0;
+    let mut sent = 0.0f64;
+    for (j, row) in powers.iter().enumerate() {
+        if !super::SYNC_POSITIONS.contains(&(j + 1)) {
+            sent += f64::from(row[usize::from(code[next]) + 1]);
+            next += 1;
+        }
+    }
+    let all = powers.iter().flatten().map(|&p| f64::from(p)).sum::<f64>() / (85.0 * 65.0);
+    sent / CODEWORD_SYMBOLS as f64 >= 1.5 * all
+}
+
+/// One decoded transmission.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Decoded {
+    pub bits77: [u8; 77],
+    /// Frequency of tone 0, Hz.
+    pub f0_hz: f64,
+    /// First-symbol time relative to the nominal start, seconds.
+    pub dt_s: f64,
+    pub sync: f64,
+}
+
+/// Where and how to look: the period (15, 30, 60, 120 or 300 s), sub-mode A to E, tone-0 frequency range, and how far the start may be
+/// from the nominal one (0.5 s for 15 and 30 s periods, 1 s for longer).
+pub struct SearchParams {
+    pub period_s: u32,
+    pub submode: char,
+    pub f_min_hz: f64,
+    pub f_max_hz: f64,
+    pub dt_max_s: f64,
+}
+
+/// Decode every Q65 transmission found in one period of 12 kHz audio: sync search, tone powers, likelihoods, belief propagation. Each
+/// distinct message is returned once, strongest first.
+// [@ANCHOR: q65_decode_audio]
+pub fn decode_audio(audio: &[f32], p: &SearchParams) -> Vec<Decoded> {
+    let nominal = if p.period_s <= 30 { 0.5 } else { 1.0 };
+    let cands = find_candidates(
+        audio, p.period_s, p.submode, p.f_min_hz, p.f_max_hz, nominal, p.dt_max_s, 0.15, 20,
+    );
+    let mut out: Vec<Decoded> = Vec::new();
+    for c in cands {
+        let Some(powers) = symbol_powers(audio, c.start, c.f0_hz, p.submode, p.period_s) else {
+            continue;
+        };
+        let Some(like) = symbol_likelihoods(&powers) else {
+            continue;
+        };
+        let Some(msg) = decode_symbols(&like, 50) else {
+            continue;
+        };
+        if !tones_present(&powers, &msg) {
+            continue;
+        }
+        let bits77 = symbols_to_bits(&msg);
+        if out.iter().any(|d| d.bits77 == bits77) {
+            continue;
+        }
+        out.push(Decoded {
+            bits77,
+            f0_hz: c.f0_hz,
+            dt_s: c.start as f64 / 12_000.0 - nominal,
+            sync: c.sync,
+        });
+    }
+    out
+}
