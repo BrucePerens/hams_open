@@ -1,0 +1,29 @@
+[package]
+name = "ham_quac"
+version = "0.1.0"
+edition = "2021"
+description = "QUAC (HAM-0029): the opening exchange, MAC-only packets, the simulated band and the opening-size measurements"
+license = "AGPL-3.0-or-later"
+publish = false
+rust-version = "1.98"
+
+[dependencies]
+p256 = { version = "0.14", default-features = false, features = ["ecdsa", "ecdh", "std"] }
+sha2 = "0.11"
+hmac = "0.13"
+openssl = "0.10"
+
+[lints.rust]
+unsafe_code = "forbid"
+missing_docs = "warn"
+
+[lints.clippy]
+unwrap_used = "deny"
+expect_used = "deny"
+panic = "deny"
+
+[profile.dev]
+debug = "line-tables-only"
+
+[profile.dev.package."*"]
+debug = false
