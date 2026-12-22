@@ -4,6 +4,7 @@
 # -*- coding: utf-8 -*-
 # Copyright © Bruce Perens K6BP. Proprietary, Trade-Secret.
 
+import http.client
 import os
 import hashlib
 import tempfile
@@ -180,8 +181,6 @@ class TestExternalAssets(HamsHttpCase):
     # Tests [@ANCHOR: external:HTTP_NO_MASKING]
     def test_04b_http_exception_removes_the_temp_file(self):
         """A read that fails with an HTTPException (IncompleteRead) leaves no tmp file in the asset directory."""
-        import http.client
-
         class Broken(DummyResponse):
             def read(self, *a, **k):
                 raise http.client.IncompleteRead(b"x")
