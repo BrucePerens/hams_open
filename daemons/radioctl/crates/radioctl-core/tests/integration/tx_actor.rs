@@ -334,6 +334,31 @@ async fn an_unkey_while_morse_is_arming_means_no_text_is_sent() {
     assert_eq!(lease.log(), ["acquire 1", "release 1"]);
 }
 
+// Tests [@ANCHOR: radioctl_core_tx_actor_key_request]
+#[tokio::test(start_paused = true)]
+async fn an_unkey_while_morse_is_being_written_stops_the_text_the_rig_already_has() {
+    let (tx, _rig, control, _p, lease) = actor(Duration::from_secs(1));
+    control.set_reply_delay(Duration::from_secs(1));
+    let cw = {
+        let tx = tx.clone();
+        tokio::spawn(async move { tx.send_cw("cq").await })
+    };
+    // The text has reached the rig; its answer has not come back, so the actor is still arming.
+    sleep(Duration::from_millis(200)).await;
+    assert_eq!(tx.state(), KeyState::Arming);
+    tx.unkey().await.expect("off");
+    sleep(Duration::from_secs(3)).await;
+    let err = cw.await.expect("task").expect_err("superseded");
+    assert_eq!(err.kind, ErrorKind::Superseded);
+    assert!(
+        control.state().cw_sent.is_empty(),
+        "the text the rig had buffered was stopped"
+    );
+    assert!(control.state().cw_stops >= 1);
+    assert_eq!(tx.state(), KeyState::Idle);
+    assert_eq!(lease.log(), ["acquire 1", "release 1"]);
+}
+
 #[tokio::test(start_paused = true)]
 async fn more_morse_extends_the_hold_and_a_key_waits_for_the_text_to_end() {
     let (tx, rig, control, _p, lease) = actor(Duration::from_secs(1));
