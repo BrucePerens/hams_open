@@ -423,3 +423,34 @@ async fn a_key_the_rig_never_answers_gives_back_the_claim_and_leaves_the_rig_unk
     assert_eq!(b.ask("T 0").await, "RPRT 0\n");
     daemon.stop().await;
 }
+
+// Tests [@ANCHOR: radioctld_service_execute]
+// Tests [@ANCHOR: radioctld_service_ptt_owner]
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn nobody_but_the_owner_retunes_a_keyed_rig() {
+    let daemon = start(&config_text("", "kx3", "elecraft-kx3.toml", true, false)).await;
+    let mut a = Client::connect(&daemon).await;
+    let mut b = Client::connect(&daemon).await;
+    assert_eq!(a.ask("T 1").await, "RPRT 0\n");
+    eventually("the rig to be keyed", || ptt(&daemon)).await;
+    let before = bytes(&daemon);
+    for line in ["F 7074000", "M USB 2400", "L RFPOWER 0.5", "I 7075000"] {
+        assert_eq!(b.ask(line).await, "RPRT -9\n", "{line} from a non-owner");
+    }
+    sleep(Duration::from_millis(60)).await;
+    assert_eq!(bytes(&daemon), before, "a refused command reached the rig");
+    assert_eq!(b.ask("f").await, "14060000\n", "reads stay open");
+    assert_eq!(
+        a.ask("F 14061000").await,
+        "RPRT 0\n",
+        "the owner may retune"
+    );
+    assert_eq!(b.ask("T 0").await, "RPRT 0\n");
+    eventually("the rig to be unkeyed", || !ptt(&daemon)).await;
+    assert_eq!(
+        b.ask("F 7074000").await,
+        "RPRT 0\n",
+        "after unkey anyone may"
+    );
+    daemon.stop().await;
+}

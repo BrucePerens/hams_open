@@ -7,7 +7,8 @@
 //!   instructions and never across an await.
 //! - One transmitter, one owner, with the splitter's arbiter ([`PttOwner`]): the first client to
 //!   key owns the transmitter; another client's key is refused until the owner unkeys or goes
-//!   away (which unkeys the rig). Unkeying is open to everyone.
+//!   away (which unkeys the rig). Unkeying is open to everyone. While the transmitter has an owner,
+//!   another client's frequency, mode, memory, split, RIT/XIT and level changes are refused too.
 //! - Fail closed: keying and Morse are refused up front while the rig's transmit gate is closed
 //!   or its link is down, before the arbiter is touched and before anything is queued, so a
 //!   refused command never reaches the rig. The gate is opened only by the configuration.
@@ -877,6 +878,13 @@ impl RigService {
     ) -> Result<Body, i32> {
         self.counters.commands.fetch_add(1, Ordering::Relaxed);
         let selected = self.resolve_vfo(vfo)?;
+        // While one client holds the transmitter, no other client may retune or change power or split.
+        if retunes_or_repowers(command) {
+            let owner = locked(&self.owner).owner();
+            if owner.is_some() && owner != Some(client) {
+                return self.refuse(ERJCTED);
+            }
+        }
         match command {
             Command::GetFreq => {
                 let hz = self.frequency(selected).await?;
@@ -994,6 +1002,24 @@ impl RigService {
             Command::Quit => Ok(Body::Close),
         }
     }
+}
+
+/// Commands that change what a keyed rig transmits: frequency, mode, memory channel, split, RIT/XIT and levels
+/// (RF power among them).
+fn retunes_or_repowers(command: &Command) -> bool {
+    matches!(
+        command,
+        Command::SetFreq(_)
+            | Command::SetMode { .. }
+            | Command::SetMem(_)
+            | Command::SetSplitVfo { .. }
+            | Command::SetSplitFreq(_)
+            | Command::SetSplitMode { .. }
+            | Command::SetSplitFreqMode { .. }
+            | Command::SetRit(_)
+            | Command::SetXit(_)
+            | Command::SetLevel(..)
+    )
 }
 
 #[cfg(test)]
