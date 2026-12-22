@@ -20,4 +20,12 @@ The data plus its CRC as four Golay words: 96 bits in 12 bytes, first bit first.
 
 Corrects each word, then checks the CRC; fails with `YsfFichError` [@ANCHOR: ham_digital_modes:YsfFichError] (`Golay` when a word had 4 errors, `Crc` when the CRC did not match). **Signature:** `pub fn decode_golay(bits: &[u8; 12]) -> Result<YsfFich, YsfFichError>`.
 
+### `YsfFich::encode_air` [@ANCHOR: ham_digital_modes:ysf_fich_encode_air]
+
+The 200 bits the FICH occupies in a YSF frame after the 40-bit sync: the 96 Golay bits and 4 zero bits through the rate 1/2, constraint length 5 convolutional code, then a 5 by 40 block interleave. **Signature:** `pub fn encode_air(&self) -> [u8; 25]`.
+
+### `YsfFich::decode_air` [@ANCHOR: ham_digital_modes:ysf_fich_decode_air]
+
+Undoes the interleave, runs a hard-decision Viterbi decoder (the code ends in state 0), then `decode_golay`. **Signature:** `pub fn decode_air(air: &[u8; 25]) -> Result<YsfFich, YsfFichError>`.
+
 *(Reference: `src/ysf_fich.rs`)*
