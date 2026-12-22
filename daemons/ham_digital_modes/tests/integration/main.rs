@@ -62,6 +62,7 @@ mod mercury_data_headers;
 mod mercury_doc_refs;
 mod mercury_mfsk_tool;
 mod psk31_trailing_gap;
+mod q65_encode;
 mod reference_decode;
 mod rtty_processing_gain_harness;
 mod wspr_power_range;

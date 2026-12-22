@@ -33,6 +33,8 @@ pub mod mercury;
 #[cfg(feature = "std")]
 pub mod psk31;
 #[cfg(feature = "std")]
+pub mod q65;
+#[cfg(feature = "std")]
 pub mod rtty;
 #[cfg(feature = "std")]
 pub mod timing_characterizer;
