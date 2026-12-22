@@ -105,9 +105,9 @@ class BinaryDownloaderMixin(models.AbstractModel):
         Downloads a binary, verifies its checksum, extracts it (if archive),
         and places it in the shared hams_bin directory.
         """
-        if platform.system() != "Linux" or platform.machine() not in ("x86_64", "aarch64", "armv7l"):
+        if platform.system() != "Linux" or platform.machine() != "x86_64":
             raise UserError(
-                _("Auto-install of %s is only supported on Linux x86_64/aarch64/armv7l. Please install manually.") % cmd_name
+                _("Auto-install of %s is only supported on Linux x86_64 (every pinned build is x86-64). Please install manually.") % cmd_name
             )
         
         # https:// only here (not "http:// and https://"): the same

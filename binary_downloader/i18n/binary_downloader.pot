@@ -81,8 +81,8 @@ msgstr ""
 #. odoo-python
 #: code:addons/binary_downloader/models/binary_utils.py:0
 msgid ""
-"Auto-install of %s is only supported on Linux x86_64/aarch64/armv7l. Please "
-"install manually."
+"Auto-install of %s is only supported on Linux x86_64 (every pinned build is "
+"x86-64). Please install manually."
 msgstr ""
 
 #. module: binary_downloader
