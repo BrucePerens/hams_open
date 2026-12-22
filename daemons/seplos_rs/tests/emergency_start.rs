@@ -7,8 +7,23 @@ use std::process::Command;
 
 type Res<T> = Result<T, Box<dyn std::error::Error>>;
 
+/// One test thread must not fork while another has a script open for writing: the child would hold the write
+/// descriptor until its exec, and executing that script fails with "Text file busy" (seen only under gate load,
+/// where the window is long). Scripts are written, and processes spawned, under this lock.
+static FORK_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
+/// Spawn under `FORK_LOCK`, wait outside it.
+fn status(cmd: &mut Command) -> Res<std::process::ExitStatus> {
+    let child = {
+        let _g = FORK_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        cmd.spawn()
+    };
+    Ok(child?.wait()?)
+}
+
 fn script(dir: &std::path::Path, name: &str, body: &str) -> Res<std::path::PathBuf> {
     let p = dir.join(name);
+    let _g = FORK_LOCK.lock().unwrap_or_else(|e| e.into_inner());
     std::fs::write(&p, format!("#!/bin/sh\n{body}\n"))?;
     std::fs::set_permissions(&p, std::fs::Permissions::from_mode(0o755))?;
     Ok(p)
@@ -56,17 +71,18 @@ fn run_with(start_exit: i32, pager: &str, snap_extra: &str) -> Res<(Option<i32>,
     )?;
     let conf = d.join("loads.conf");
     std::fs::write(&conf, "NETWORK_CHANNELS=\"15 16\"\n")?;
-    let st = Command::new("sh")
-        .arg(hooks.join("emergency_start"))
-        .env("SEPLOS_EMERGENCY_START", es)
-        .env("SEPLOS_SITE_SNAPSHOT", snap)
-        .env("SEPLOS_PAGER_DUTY", pg)
-        .env("SEPLOS_PAGER_TIMEOUT", "1")
-        .env("SEPLOS_SNAPSHOT_TIMEOUT", "1")
-        .env("SEPLOS_LOADS_CONF", conf)
-        .env("SEPLOS_WAVESHARE_RELAY", relay)
-        .env_remove("NETWORK_CUT_STATE")
-        .status()?;
+    let st = status(
+        Command::new("sh")
+            .arg(hooks.join("emergency_start"))
+            .env("SEPLOS_EMERGENCY_START", es)
+            .env("SEPLOS_SITE_SNAPSHOT", snap)
+            .env("SEPLOS_PAGER_DUTY", pg)
+            .env("SEPLOS_PAGER_TIMEOUT", "1")
+            .env("SEPLOS_SNAPSHOT_TIMEOUT", "1")
+            .env("SEPLOS_LOADS_CONF", conf)
+            .env("SEPLOS_WAVESHARE_RELAY", relay)
+            .env_remove("NETWORK_CUT_STATE"),
+    )?;
     let lines = std::fs::read_to_string(&log)
         .unwrap_or_default()
         .lines()
@@ -151,27 +167,28 @@ fn emergency_end_starts_the_snapshot_in_the_background_after_the_network_is_back
         )?;
         std::fs::set_permissions(hooks.join(n), std::fs::Permissions::from_mode(0o755))?;
     }
-    // The snapshot blocks until the test opens the gate (10 s at most): a hook that waited for it would find the log written.
+    // The snapshot blocks until the test opens the gate (60 s at most): a hook that waited for it would find the log written.
     let gate = d.join("gate");
     let snap = script(
         d,
         "site_snapshot",
         &format!(
-            "i=0\nwhile [ ! -e {} ] && [ $i -lt 200 ]; do sleep 0.05; i=$((i+1)); done\necho \"snap $@\" >> {}",
+            "i=0\nwhile [ ! -e {} ] && [ $i -lt 1200 ]; do sleep 0.05; i=$((i+1)); done\necho \"snap $@\" >> {}",
             gate.display(),
             log.display()
         ),
     )?;
-    Command::new("sh")
-        .arg(hooks.join("emergency_end"))
-        .env("SEPLOS_SITE_SNAPSHOT", snap)
-        .env("SEPLOS_LOADS_CONF", d.join("none"))
-        .env("SEPLOS_EMERGENCY_END", "true")
-        .env("SEPLOS_PAGER_DUTY", "true")
-        .status()?;
+    status(
+        Command::new("sh")
+            .arg(hooks.join("emergency_end"))
+            .env("SEPLOS_SITE_SNAPSHOT", snap)
+            .env("SEPLOS_LOADS_CONF", d.join("none"))
+            .env("SEPLOS_EMERGENCY_END", "true")
+            .env("SEPLOS_PAGER_DUTY", "true"),
+    )?;
     assert!(!log.exists(), "the hook must not wait for it");
     std::fs::write(&gate, "")?;
-    let end = std::time::Instant::now() + std::time::Duration::from_secs(5);
+    let end = std::time::Instant::now() + std::time::Duration::from_secs(60);
     while !log.exists() && std::time::Instant::now() < end {
         std::thread::sleep(std::time::Duration::from_millis(50));
     }
