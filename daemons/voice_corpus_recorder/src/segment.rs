@@ -102,7 +102,7 @@ impl Segment {
 
     /// Finishes the file: a segment shorter than `min_s` is deleted (`Ok(None)`); otherwise the header gets its sizes,
     /// the sidecar is written next to it, and with `flac` the WAV is compressed in a background thread (the sidecar
-    /// names the FLAC when that worked, else the WAV). Returns the sidecar path. `channel` is the channel's latest
+    /// is written first, naming the WAV, and rewritten to name the FLAC when that worked). Returns the sidecar path. `channel` is the channel's latest
     /// state (its level), when the caller has it.
     // [@ANCHOR: vcr_segment_finish]
     pub fn finish(
@@ -146,8 +146,10 @@ impl Segment {
             "audio": file_name(&self.wav),
         });
         let json_path = self.wav.with_extension("json");
+        // The sidecar is written before the background FLAC job starts and names the WAV; a recorder stopped while
+        // `flac` runs (the thread dies with the process) then leaves a WAV with its sidecar, not a WAV with none.
+        std::fs::write(&json_path, serde_json::to_vec_pretty(&side)?)?;
         if !flac {
-            std::fs::write(&json_path, serde_json::to_vec_pretty(&side)?)?;
             return Ok(Some(json_path));
         }
         let (wav, out) = (self.wav.clone(), json_path.clone());
@@ -236,5 +238,19 @@ mod tests {
         assert_eq!(short.finish(&origin, None, 2.0, false).unwrap(), None);
         assert!(!p.exists());
         assert_eq!(file_name(Path::new("/a/b.wav")), "b.wav");
+    }
+    #[test]
+    fn the_sidecar_exists_when_finish_returns_even_with_flac_on() {
+        let dir = crate::testdir::TestDir::new("seg_flac");
+        let origin = Origin {
+            site: "test".into(),
+            receiver: "fake".into(),
+        };
+        let t = 1_795_908_605.0;
+        let mut s = Segment::open(&dir, &chan(), 12_000, t).unwrap();
+        s.write(&vec![100i16; 36_000], t + 3.0).unwrap();
+        let side = s.finish(&origin, None, 2.0, true).unwrap().unwrap();
+        // Only existence: the background job may be rewriting the file (to name the FLAC) at this moment.
+        assert!(side.exists(), "no sidecar when finish returned");
     }
 }
