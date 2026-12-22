@@ -46,6 +46,7 @@ fn signal(msg: &str, f0: f64) -> Vec<f32> {
 
 #[test]
 // Tests [@ANCHOR: jt_code_deinterleave_llr]
+// Tests [@ANCHOR: ham_digital_modes:jt_code_interleave_map]
 fn deinterleaving_soft_values_undoes_the_interleaver() {
     let bits: [u8; 206] = std::array::from_fn(|i| ((i * 7 + 3) % 11) as u8);
     let sent = interleave(&bits);
@@ -59,6 +60,9 @@ fn deinterleaving_soft_values_undoes_the_interleaver() {
 #[test]
 // Tests [@ANCHOR: jt9_decode_audio]
 // Tests [@ANCHOR: jt9_decoded]
+// Tests [@ANCHOR: ham_digital_modes:jt9_tone_energy]
+// Tests [@ANCHOR: ham_digital_modes:jt9_find_candidates]
+// Tests [@ANCHOR: ham_digital_modes:jt9_soft_bits]
 fn a_clean_signal_decodes_at_any_offset_and_frequency() {
     let sig = signal("K1ABC W9XYZ EN34", 1270.0);
     for (off, f0) in [(12_000usize, 1270.0), (31_234, 1270.0)] {

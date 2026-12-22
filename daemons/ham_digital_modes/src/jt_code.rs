@@ -27,6 +27,7 @@ pub fn convolutional_encode(message: &[u8; 12]) -> [u8; 206] {
 }
 
 /// Positions the interleaver sends bit `i` to: the 8-bit bit-reversals of 0..=255 that are below 206, in order.
+// [@ANCHOR: ham_digital_modes:jt_code_interleave_map]
 fn interleave_map() -> [usize; 206] {
     let mut map = [0usize; 206];
     let mut k = 0;
