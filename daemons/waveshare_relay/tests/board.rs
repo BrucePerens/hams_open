@@ -6,7 +6,7 @@ mod common;
 
 use std::time::Duration;
 
-use common::{FakeBoard, Fault};
+use common::{FakeBoard, Fault, Tamper};
 use waveshare_relay::{Action, Error, Flash, Mode, RelayBoard};
 
 fn connect(fake: &FakeBoard, mode: Mode) -> RelayBoard {
@@ -147,4 +147,43 @@ fn a_refused_connection_is_an_io_error() {
         .port();
     let result = RelayBoard::connect("127.0.0.1", port, Mode::Rtu, 1, Duration::from_millis(500));
     assert!(matches!(result, Err(Error::Io(_))));
+}
+
+#[test]
+fn a_reply_that_does_not_match_its_request_is_refused() {
+    // Tests [@ANCHOR: waveshare_transact]
+    // Tests [@ANCHOR: waveshare_read_rtu]
+    // Tests [@ANCHOR: waveshare_read_tcp]
+    // Tests [@ANCHOR: waveshare_write_single]
+    // Tests [@ANCHOR: waveshare_status]
+    // Tests [@ANCHOR: waveshare_version]
+    fn refused<T>(r: Result<T, Error>) -> bool {
+        matches!(r, Err(Error::BadReply(_)))
+    }
+    for (mode, tamper) in [
+        (Mode::Rtu, Tamper::WrongUnit),
+        (Mode::Tcp, Tamper::WrongUnit),
+        (Mode::Tcp, Tamper::WrongTransaction),
+        (Mode::Tcp, Tamper::ProtocolId),
+        (Mode::Rtu, Tamper::NextFunction),
+        (Mode::Tcp, Tamper::NextFunction),
+    ] {
+        let fake = FakeBoard::start(mode, Fault::Tamper(tamper));
+        assert!(
+            refused(connect(&fake, mode).status()),
+            "{mode:?} {tamper:?}"
+        );
+    }
+    // A write whose echo differs from the request did not do what was asked.
+    for mode in [Mode::Rtu, Mode::Tcp] {
+        let fake = FakeBoard::start(mode, Fault::Tamper(Tamper::EchoDiffers));
+        assert!(refused(connect(&fake, mode).set(1, Action::On)), "{mode:?}");
+    }
+    // A read whose byte-count byte disagrees with the frame is refused.
+    let fake = FakeBoard::start(Mode::Tcp, Fault::Tamper(Tamper::CountByte));
+    assert!(refused(connect(&fake, Mode::Tcp).status()));
+    assert!(refused(connect(&fake, Mode::Tcp).version()));
+    // So is a read reply with fewer data bytes than its byte-count byte says.
+    let fake = FakeBoard::start(Mode::Tcp, Fault::Tamper(Tamper::ShortData));
+    assert!(refused(connect(&fake, Mode::Tcp).status()));
 }
