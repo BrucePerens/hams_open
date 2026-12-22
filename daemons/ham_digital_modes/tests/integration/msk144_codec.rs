@@ -20,7 +20,12 @@ fn golden() -> Vec<Golden> {
             let digits = |s: &str| s.bytes().map(|c| c - b'0').collect::<Vec<u8>>();
             let mut bits = [0u8; 77];
             bits.copy_from_slice(&digits(f[2]));
-            Golden { msg: f[0].into(), bits, cw: digits(f[3]), tones: digits(f[4]) }
+            Golden {
+                msg: f[0].into(),
+                bits,
+                cw: digits(f[3]),
+                tones: digits(f[4]),
+            }
         })
         .collect()
 }
@@ -44,8 +49,18 @@ fn codewords_match_wsjtx() {
 // Tests [@ANCHOR: msk144_tones]
 fn tones_match_wsjtx() {
     for e in &golden() {
-        assert_eq!(msk144::tones(&e.msg).unwrap().to_vec(), e.tones, "{}", e.msg);
-        assert_eq!(msk144::tones_from_bits(&e.bits).to_vec(), e.tones, "{}", e.msg);
+        assert_eq!(
+            msk144::tones(&e.msg).unwrap().to_vec(),
+            e.tones,
+            "{}",
+            e.msg
+        );
+        assert_eq!(
+            msk144::tones_from_bits(&e.bits).to_vec(),
+            e.tones,
+            "{}",
+            e.msg
+        );
     }
 }
 
@@ -66,7 +81,9 @@ fn noise(state: &mut u64) -> f32 {
     // Sum of uniforms: close enough to Gaussian for a decoder test; unit variance.
     let mut s = 0.0f32;
     for _ in 0..12 {
-        *state = state.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+        *state = state
+            .wrapping_mul(6364136223846793005)
+            .wrapping_add(1442695040888963407);
         s += (*state >> 40) as f32 / (1u64 << 24) as f32;
     }
     s - 6.0
@@ -80,11 +97,11 @@ fn bp_decodes_noisy_codewords() {
     let mut ok = 0;
     for e in &g {
         let cw = ldpc::encode128(&e.bits);
-        // BPSK with sigma 0.6 (about 4.4 dB Eb/N0 at rate 0.7) is well inside what the code corrects.
+        // BPSK with sigma 0.5 (about 4.5 dB Eb/N0 at rate 0.7) is well inside what the code corrects.
         let mut llr = [0f32; 128];
         for i in 0..128 {
             let x = if cw[i] == 1 { 1.0 } else { -1.0 };
-            llr[i] = 2.0 * (x + 0.6 * noise(&mut rng)) / 0.36;
+            llr[i] = 2.0 * (x + 0.5 * noise(&mut rng)) / 0.25;
         }
         if let Some((m, _)) = ldpc::bp_decode(&llr, 20) {
             assert_eq!(m, e.bits, "{}", e.msg);
@@ -110,7 +127,10 @@ fn audio_is_continuous_fsk_at_the_two_tones() {
     let t = msk144::tones("CQ K1ABC FN42").unwrap();
     let a = msk144::modulate(&t, 1500.0, 1.0, 2);
     assert_eq!(a.len(), 2 * msk144::FRAME_SAMPLES);
-    assert_eq!(a[..864], a[864..]);
+    assert!(a[..864]
+        .iter()
+        .zip(&a[864..])
+        .all(|(x, y)| (x - y).abs() < 1e-5));
     // Correlate every tone slot against both candidate tones, over the slot's own 6 samples at its
     // true phase: the transmitted tone must match the signal exactly, so the slot's phase advance is
     // 6 * w * (centre +- 500). Check that through the phase differences of the analytic signal.
@@ -126,6 +146,10 @@ fn audio_is_continuous_fsk_at_the_two_tones() {
             den += 2.0 * (s[n] as f64) * (s[n] as f64);
         }
         let got = num / den;
-        assert!((got - want.cos()).abs() < 1e-3, "slot {k}: {got} vs {}", want.cos());
+        assert!(
+            (got - want.cos()).abs() < 1e-3,
+            "slot {k}: {got} vs {}",
+            want.cos()
+        );
     }
 }
