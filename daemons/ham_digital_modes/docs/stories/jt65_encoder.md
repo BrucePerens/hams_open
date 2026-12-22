@@ -20,3 +20,36 @@ Each entry restates the function's doc comment and names the test that calls it 
 - `waveform` (mod.rs): The audio of the tones: constant-amplitude phase-continuous tones at f0 + tone * baud * multiplier.
   Verified by `the_audio_is_126_symbols_long_and_the_tones_sit_where_the_spacing_puts_them` in `daemons/ham_digital_modes/tests/integration/jt65_encode.rs`.
   *(Reference: `src/jt65/mod.rs` -> `[@ANCHOR: ham_digital_modes:jt65_waveform]`)*
+- `field_powers` (mod.rs): Powers of the generator of GF(64), built at compile time into the exp table.
+  Verified by `every_code_word_has_the_51_generator_roots` in `daemons/ham_digital_modes/tests/integration/jt65_encode.rs`.
+  *(Reference: `src/jt65/mod.rs` -> `[@ANCHOR: ham_digital_modes:jt65_field_powers]`)*
+- `gf_mul` (mod.rs): Product in GF(64) by the log and exp tables.
+  Verified by `every_code_word_has_the_51_generator_roots` in `daemons/ham_digital_modes/tests/integration/jt65_encode.rs`.
+  *(Reference: `src/jt65/mod.rs` -> `[@ANCHOR: ham_digital_modes:jt65_gf_mul]`)*
+- `mul_alpha_power` (mod.rs): `c` times alpha^`e` in GF(64).
+  Verified by `every_code_word_has_the_51_generator_roots` in `daemons/ham_digital_modes/tests/integration/jt65_encode.rs`.
+  *(Reference: `src/jt65/mod.rs` -> `[@ANCHOR: ham_digital_modes:jt65_mul_alpha_power]`)*
+- `generator` (mod.rs): The 52 coefficients of the Reed-Solomon generator polynomial, the product of (x - alpha^k) for k = 3..=53.
+  Verified by `every_code_word_has_the_51_generator_roots` in `daemons/ham_digital_modes/tests/integration/jt65_encode.rs`.
+  *(Reference: `src/jt65/mod.rs` -> `[@ANCHOR: ham_digital_modes:jt65_generator]`)*
+- `char_code` (mod.rs): The value 0..=36 of a message character (digits, letters, blank) for callsign packing; none for any other character.
+  Verified by `the_tones_match_wsjtxs_own_encoder` in `daemons/ham_digital_modes/tests/integration/jt65_encode.rs`.
+  *(Reference: `src/jt65/mod.rs` -> `[@ANCHOR: ham_digital_modes:jt65_char_code]`)*
+- `parse_int` (mod.rs): A signed decimal integer with an optional sign; none for anything else.
+  Verified by `the_tones_match_wsjtxs_own_encoder` in `daemons/ham_digital_modes/tests/integration/jt65_encode.rs`.
+  *(Reference: `src/jt65/mod.rs` -> `[@ANCHOR: ham_digital_modes:jt65_parse_int]`)*
+- `grid_number` (mod.rs): The grid square of a four-character locator as the packed 15-bit number (centre of its subsquare, longitude west, truncated).
+  Verified by `the_tones_match_wsjtxs_own_encoder` in `daemons/ham_digital_modes/tests/integration/jt65_encode.rs`.
+  *(Reference: `src/jt65/mod.rs` -> `[@ANCHOR: ham_digital_modes:jt65_grid_number]`)*
+- `pack_call` (mod.rs): Pack one callsign into 28 bits; none if it is not a standard callsign (so the message is free text).
+  Verified by `the_tones_match_wsjtxs_own_encoder` in `daemons/ham_digital_modes/tests/integration/jt65_encode.rs`.
+  *(Reference: `src/jt65/mod.rs` -> `[@ANCHOR: ham_digital_modes:jt65_pack_call]`)*
+- `pack_grid` (mod.rs): Pack the grid or report field into 15 bits; none if it is neither (the message is then free text).
+  Verified by `the_tones_match_wsjtxs_own_encoder` in `daemons/ham_digital_modes/tests/integration/jt65_encode.rs`.
+  *(Reference: `src/jt65/mod.rs` -> `[@ANCHOR: ham_digital_modes:jt65_pack_grid]`)*
+- `pack_text` (mod.rs): Pack free text (the first 13 characters) into the two callsign numbers and the 16-bit grid number with its text flag.
+  Verified by `case_and_extra_blanks_do_not_matter_and_free_text_keeps_13_characters` in `daemons/ham_digital_modes/tests/integration/jt65_encode.rs`.
+  *(Reference: `src/jt65/mod.rs` -> `[@ANCHOR: ham_digital_modes:jt65_pack_text]`)*
+- `pack_normalised` (mod.rs): The 12 message symbols for a message already upper-cased and single-spaced, with the CQ rewrites applied.
+  Verified by `the_tones_match_wsjtxs_own_encoder` in `daemons/ham_digital_modes/tests/integration/jt65_encode.rs`.
+  *(Reference: `src/jt65/mod.rs` -> `[@ANCHOR: ham_digital_modes:jt65_pack_normalised]`)*

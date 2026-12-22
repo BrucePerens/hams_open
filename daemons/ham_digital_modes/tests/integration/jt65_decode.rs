@@ -48,6 +48,9 @@ fn signal(msg: &str, f0: f64) -> Vec<f32> {
 
 #[test]
 // Tests [@ANCHOR: jt65_rs_decode]
+// Tests [@ANCHOR: ham_digital_modes:jt65_gf_div]
+// Tests [@ANCHOR: ham_digital_modes:jt65_poly_mul]
+// Tests [@ANCHOR: ham_digital_modes:jt65_syndromes]
 fn corrects_up_to_25_wrong_symbols_and_refuses_26_or_more() {
     let msg = [5u8, 63, 0, 17, 33, 2, 41, 9, 12, 60, 1, 30];
     let word = rs_encode(&msg);
@@ -74,6 +77,7 @@ fn corrects_up_to_25_wrong_symbols_and_refuses_26_or_more() {
 
 #[test]
 // Tests [@ANCHOR: jt65_rs_decode]
+// Tests [@ANCHOR: ham_digital_modes:jt65_berlekamp_massey]
 fn erasures_cost_half_of_what_errors_cost() {
     let msg = [1u8, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12];
     let word = rs_encode(&msg);
@@ -103,6 +107,9 @@ fn erasures_cost_half_of_what_errors_cost() {
 
 #[test]
 // Tests [@ANCHOR: jt65_unpack_message]
+// Tests [@ANCHOR: ham_digital_modes:jt65_call_char]
+// Tests [@ANCHOR: ham_digital_modes:jt65_unpack_call]
+// Tests [@ANCHOR: ham_digital_modes:jt65_unpack_grid]
 fn messages_unpack_to_what_was_packed() {
     for line in include_str!("../fixtures/jt65/tones.txt")
         .lines()
@@ -123,6 +130,9 @@ fn messages_unpack_to_what_was_packed() {
 #[test]
 // Tests [@ANCHOR: jt65_decode_audio]
 // Tests [@ANCHOR: jt65_decoded]
+// Tests [@ANCHOR: ham_digital_modes:jt65_interleave_inverse_for_decode]
+// Tests [@ANCHOR: ham_digital_modes:jt65_tone_energy]
+// Tests [@ANCHOR: ham_digital_modes:jt65_find_candidates]
 fn a_clean_signal_decodes_at_any_offset_and_frequency() {
     let sig = signal("K1ABC W9XYZ EN34", 1270.0);
     for (off, f0) in [(0usize, 1270.0), (12_345, 1270.0)] {
