@@ -73,7 +73,10 @@ fn join(group: Ipv4Addr, port: u16) -> UdpSocket {
 /// edges), so the newest command of all can be that read; it says nothing about the channel.
 fn last_channel_edges(seen: &Mutex<Vec<Seen>>) -> Option<(f32, f32)> {
     let seen = seen.lock().unwrap();
-    seen.iter().rev().find(|s| s.ssrc == SSRC).and_then(|s| s.edges)
+    seen.iter()
+        .rev()
+        .find(|s| s.ssrc == SSRC)
+        .and_then(|s| s.edges)
 }
 
 fn tlv(out: &mut Vec<u8>, t: u8, v: &[u8]) {
@@ -315,10 +318,7 @@ async fn a_radiod_channel_is_a_receive_only_virtual_rig() {
         .execute(Op::SetFilterWidth(Hz(2400)))
         .await
         .expect("width");
-    assert_eq!(
-        last_channel_edges(&seen),
-        Some((-2450.0, -50.0))
-    );
+    assert_eq!(last_channel_edges(&seen), Some((-2450.0, -50.0)));
     assert_eq!(
         observation(handle.execute(Op::GetFilterWidth).await),
         Observation::FilterWidth(Hz(2400))
@@ -471,10 +471,7 @@ async fn synchronous_am_turns_radiods_pll_on_and_reports_its_lock() {
         .execute(Op::SetFilterWidth(Hz(3000)))
         .await
         .expect("width");
-    assert_eq!(
-        last_channel_edges(&seen),
-        Some((-100.0, 2900.0))
-    );
+    assert_eq!(last_channel_edges(&seen), Some((-100.0, 2900.0)));
     handle
         .execute(Op::SetFilterWidth(Hz(50)))
         .await
