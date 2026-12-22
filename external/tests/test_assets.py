@@ -4,6 +4,7 @@
 # -*- coding: utf-8 -*-
 # Copyright © Bruce Perens K6BP. Proprietary, Trade-Secret.
 
+import http.client
 import os
 import hashlib
 import tempfile
@@ -176,6 +177,21 @@ class TestExternalAssets(HamsHttpCase):
         
         with self.assertRaisesRegex(Exception, "Original Exception"), mute_logger('odoo.addons.external.fetch_assets'):
             fetch_assets.download_file("http://dummy", dummy_path, dummy_hash)
+
+    # Tests [@ANCHOR: external:HTTP_NO_MASKING]
+    def test_04b_http_exception_removes_the_temp_file(self):
+        """A read that fails with an HTTPException (IncompleteRead) leaves no tmp file in the asset directory."""
+        class Broken(DummyResponse):
+            def read(self, *a, **k):
+                raise http.client.IncompleteRead(b"x")
+
+        mock_urlopen = self.safe_patch("urllib.request.urlopen")
+        mock_urlopen.return_value = Broken()
+        self.safe_patch("odoo.addons.external.fetch_assets.hash_file", return_value=None)
+        with tempfile.TemporaryDirectory() as d:
+            with self.assertRaises(http.client.IncompleteRead), mute_logger('odoo.addons.external.fetch_assets'):
+                fetch_assets.download_file("http://dummy", os.path.join(d, "asset.js"), "0" * 64)
+            self.assertEqual(os.listdir(d), [])
 
     # Tests [@ANCHOR: external:TRANSFORMERS_MIN]
     def test_05_transformers_min_js(self):
