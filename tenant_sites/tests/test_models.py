@@ -78,7 +78,9 @@ class TestTenantSitesModels(HamsTransactionCase):
             self.env["tenant.site.host"].create({"name": "relay.main.example", "site_id": self.site.id})
             self.env.flush_all()
 
+    # [@ANCHOR: tenant_sites:test_a_custom_domain_cannot_be_a_tenant_or_main_site_hostname]
     def test_a_custom_domain_cannot_be_a_tenant_or_main_site_hostname(self):
+        # Tests [@ANCHOR: tenant_sites:edge_domain_not_a_site_host]
         self.env["tenant.site.own.host"].create({"name": "main.example"})
         Domain = self.env["edge.routing.domain"]
         slug = slug_holder(self.env, "somebody")
