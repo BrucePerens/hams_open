@@ -45,7 +45,8 @@ struct Policy {
 }
 
 impl TxPolicy for Policy {
-    async fn check(&self, _rig: &RigHandle) -> Result<(), String> {
+    type Owner = ();
+    async fn check(&self, _rig: &RigHandle, _owner: ()) -> Result<(), String> {
         self.checks.fetch_add(1, Ordering::SeqCst);
         if self.refuse_key.load(Ordering::SeqCst) {
             Err("band closed".into())
@@ -53,7 +54,7 @@ impl TxPolicy for Policy {
             Ok(())
         }
     }
-    async fn recheck(&self, _rig: &RigHandle) -> Result<(), String> {
+    async fn recheck(&self, _rig: &RigHandle, _owner: ()) -> Result<(), String> {
         if self.refuse_recheck.load(Ordering::SeqCst) {
             Err("duty".into())
         } else {
@@ -676,4 +677,110 @@ async fn the_models_i1_counterexamples_end_unkeyed_on_the_real_actor() {
             let _ = k.await;
         }
     }
+}
+
+/// A policy with an owner type that logs every call, to show the owner reaches the checks and the hooks.
+#[derive(Clone, Default)]
+struct OwnerPolicy {
+    log: Arc<Mutex<Vec<String>>>,
+}
+
+impl OwnerPolicy {
+    fn log(&self) -> Vec<String> {
+        self.log.lock().expect("log").clone()
+    }
+    fn note(&self, what: &str, owner: u8) {
+        self.log
+            .lock()
+            .expect("log")
+            .push(format!("{what} {owner}"));
+    }
+}
+
+impl TxPolicy for OwnerPolicy {
+    type Owner = u8;
+    async fn check(&self, _rig: &RigHandle, owner: u8) -> Result<(), String> {
+        self.note("check", owner);
+        if owner == 9 {
+            return Err("not yours".into());
+        }
+        Ok(())
+    }
+    async fn recheck(&self, _rig: &RigHandle, owner: u8) -> Result<(), String> {
+        self.note("recheck", owner);
+        Ok(())
+    }
+    async fn keyed(&self, owner: u8) {
+        self.note("keyed", owner);
+    }
+    async fn ended(&self, owner: u8) {
+        self.note("ended", owner);
+    }
+}
+
+// Tests [@ANCHOR: radioctl_core_tx_actor_key_as]
+// Tests [@ANCHOR: radioctl_core_tx_actor_policy]
+#[tokio::test(start_paused = true)]
+async fn the_owner_reaches_the_checks_and_the_hooks_run_around_the_carrier() {
+    let (rig, control) = rig();
+    let policy = OwnerPolicy::default();
+    let tx = spawn(rig, policy.clone(), NoLease, Duration::from_secs(1));
+    tx.key_as(7).await.expect("keyed");
+    // keyed ran before the key was answered, so the carrier is already bookkept.
+    assert_eq!(policy.log(), ["check 7", "keyed 7"]);
+    assert!(control.state().ptt);
+    sleep(Duration::from_millis(2500)).await;
+    assert_eq!(
+        policy.log(),
+        ["check 7", "keyed 7", "recheck 7", "recheck 7"]
+    );
+    tx.unkey().await.expect("off");
+    settle().await;
+    assert_eq!(policy.log().last().map(String::as_str), Some("ended 7"));
+    assert!(!control.state().ptt);
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_refused_owner_writes_nothing_and_runs_no_hook() {
+    let (rig, control) = rig();
+    let policy = OwnerPolicy::default();
+    let tx = spawn(rig, policy.clone(), NoLease, Duration::from_secs(1));
+    let err = tx.key_as(9).await.expect_err("refused");
+    assert_eq!(err.kind, ErrorKind::Rejected);
+    assert_eq!(policy.log(), ["check 9"]);
+    assert!(!control.state().ptt);
+}
+
+// Tests [@ANCHOR: radioctl_core_tx_actor_send_cw_as]
+#[tokio::test(start_paused = true)]
+async fn morse_carries_its_owner_to_the_check_and_runs_no_carrier_hook() {
+    let (rig, _control) = rig();
+    let policy = OwnerPolicy::default();
+    let tx = spawn(rig, policy.clone(), NoLease, Duration::from_secs(1));
+    tx.send_cw_as(4, "CQ").await.expect("cw");
+    sleep(Duration::from_secs(30)).await;
+    assert_eq!(policy.log().first().map(String::as_str), Some("check 4"));
+    assert!(!policy
+        .log()
+        .iter()
+        .any(|l| l.starts_with("keyed") || l.starts_with("ended")));
+}
+
+#[tokio::test(start_paused = true)]
+async fn an_unkey_while_arming_still_runs_ended_for_the_owner() {
+    let (rig, control) = rig();
+    let policy = OwnerPolicy::default();
+    let lease = Lease::default();
+    lease.hold.store(true, Ordering::SeqCst);
+    let tx = spawn(rig, policy.clone(), lease.clone(), Duration::from_secs(1));
+    let key = {
+        let tx = tx.clone();
+        tokio::spawn(async move { tx.key_as(5).await })
+    };
+    settle().await;
+    tx.unkey().await.expect("off");
+    let err = key.await.expect("task").expect_err("superseded");
+    assert_eq!(err.kind, ErrorKind::Superseded);
+    assert_eq!(policy.log(), ["check 5", "ended 5"]);
+    assert!(!control.state().ptt);
 }
