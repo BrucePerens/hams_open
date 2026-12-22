@@ -256,7 +256,8 @@ config parsing; a bad block refuses the configuration with the message). Everyth
 |---|---|---|---|
 | `dummy_load` | boolean | yes | Must be exactly `true`. |
 | `attested_by` | string | yes | Non-empty, up to 80 characters, no control characters. |
-| `attested_on` | string | yes | A date `YYYY-MM-DD` (10 characters); a future date is refused (compared with the local date). |
+| `attested_on` | string | yes | A date `YYYY-MM-DD` (10 characters); a future date is refused (compared with the local date), and so is one more than `valid_days` ago. |
+| `valid_days` | number 1 to 366 | no | Days the attestation stays valid after `attested_on`; default 365. Later, `parse_transmit` refuses the block with a message to re-attest. |
 | `cabling` | string | yes | Non-empty, up to 300 characters, no control characters; describes what is connected. |
 | `max_power_w` | number | yes | 0.01 to 200 (watts, the cap for any keyed power). |
 | `max_seconds` | number | yes | 0.1 to 60 (the cap for any keyed interval). |
@@ -271,7 +272,7 @@ config parsing; a bad block refuses the configuration with the message). Everyth
 
 Return value: `Ok(Transmit)`; the struct holds `attested_by`, `attested_on`, `cabling`, `max_power_w`, `max_seconds`, `frequency_ranges: Vec<(f64, f64)>`, `allowed_modes: Vec<String>` (upper-case), `max_swr`, `swr_probe`, `swr_probe_s`,
 `allow_lowering_power`, `operator_alert` and `load: LoadCheck`. Errors (all `Err(String)`, each naming the key): `transmit must be an object`; `transmit.dummy_load must be true: the owner attests that the rig's antenna port is on a dummy load`;
-`transmit.<k> is required (text)`; over-long or control-character text; `transmit.attested_on must be a date like 2026-10-29`; `transmit.attested_on is in the future`; missing or out-of-range numbers (from `number`); the `frequency_ranges` and
+`transmit.<k> is required (text)`; over-long or control-character text; `transmit.attested_on must be a date like 2026-10-29`; `transmit.attested_on is in the future`; `transmit.attested_on is more than N days ago: ... re-attest`; missing or out-of-range numbers (from `number`); the `frequency_ranges` and
 `allowed_modes` messages above; `transmit.load_check must be an object`; `transmit.<k> must be true or false`; and `transmit.<k> is not a known key (<list>)` for any key not in the known list.
 
 Odd result found while documenting: the known-key list (`dummy_load`, `attested_by`, `attested_on`, `cabling`, `max_power_w`, `max_seconds`, `frequency_ranges`, `allowed_modes`, `max_swr`, `swr_probe`, `swr_probe_s`, `allow_lowering_power`, `load_check`) does not
