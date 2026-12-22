@@ -2,6 +2,7 @@
 # Copyright © Bruce Perens K6BP.
 # SPDX-License-Identifier: AGPL-3.0-or-later
 
+from odoo.addons.edge_routing.tests.slug_holder import slug_holder
 from odoo.addons.zero_sudo.tests.common import HamsHttpCase
 from odoo.tests.common import tagged
 
@@ -50,7 +51,7 @@ class TestDomainsApi(HamsHttpCase):
         self.env["edge.routing.domain"].with_user(self.env.ref("base.user_admin")).create(
             {
                 "name": "testdomain1.com",
-                "target_slug": "test-slug-1",
+                "target_slug": slug_holder(self.env, "test-slug-1"),
             }
         )
         self.env.flush_all()

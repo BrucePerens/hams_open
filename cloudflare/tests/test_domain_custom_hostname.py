@@ -16,6 +16,7 @@ from cryptography.fernet import Fernet
 from odoo.exceptions import AccessError
 from odoo.tests.common import tagged
 from odoo.addons.zero_sudo.tests.real_transaction import RealTransactionCase
+from odoo.addons.edge_routing.tests.slug_holder import slug_holder
 
 
 @tagged("post_install", "-at_install")
@@ -28,6 +29,7 @@ class TestDomainCustomHostname(RealTransactionCase):
         )
         mock_fernet.return_value = Fernet(fernet_key)
 
+        self.slug = slug_holder(self.env, "domain-sync-test")
         self.website = self.env["website"].create(
             {"name": "Domain Sync Test Site", "domain": "domain-sync-test.example"}
         )
@@ -52,7 +54,7 @@ class TestDomainCustomHostname(RealTransactionCase):
         domain = self.env["edge.routing.domain"].create(
             {
                 "name": "domain-sync-test.example",
-                "target_slug": "domain-sync-test",
+                "target_slug": self.slug,
             }
         )
         mock_create.assert_called_once_with(
@@ -74,7 +76,7 @@ class TestDomainCustomHostname(RealTransactionCase):
         domain = self.env["edge.routing.domain"].create(
             {
                 "name": "no-such-website.example",
-                "target_slug": "no-such-website",
+                "target_slug": self.slug,
             }
         )
         self.assertTrue(domain.exists())
@@ -90,7 +92,7 @@ class TestDomainCustomHostname(RealTransactionCase):
         domain = self.env["edge.routing.domain"].create(
             {
                 "name": "domain-sync-test.example",
-                "target_slug": "domain-sync-test-2",
+                "target_slug": self.slug,
             }
         )
 
@@ -113,7 +115,7 @@ class TestDomainCustomHostname(RealTransactionCase):
         domain = self.env["edge.routing.domain"].create(
             {
                 "name": "domain-sync-test.example",
-                "target_slug": "domain-sync-test-fail",
+                "target_slug": self.slug,
             }
         )
         mock_delete = self.safe_patch(
@@ -139,7 +141,7 @@ class TestDomainCustomHostname(RealTransactionCase):
         domain = self.env["edge.routing.domain"].create(
             {
                 "name": "domain-sync-test.example",
-                "target_slug": "domain-sync-test-3",
+                "target_slug": self.slug,
             }
         )
         self.assertEqual(domain.ssl_status, "pending_deployment")
@@ -156,7 +158,7 @@ class TestDomainCustomHostname(RealTransactionCase):
         mock_create = self.safe_patch("odoo.addons.cloudflare.models.domain.cf_utils.create_custom_hostname")
         mock_create.return_value = (True, {"id": "hostname_keep", "ssl": {"status": "active"}})
         domain = self.env["edge.routing.domain"].create(
-            {"name": "domain-sync-test.example", "target_slug": "domain-sync-test-acl"}
+            {"name": "domain-sync-test.example", "target_slug": self.slug}
         )
         member = self.env["res.users"].create(
             {"name": "Domain Reader", "login": "domain_reader_acl", "group_ids": [(6, 0, [self.env.ref("base.group_user").id])]}

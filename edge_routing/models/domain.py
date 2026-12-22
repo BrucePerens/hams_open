@@ -29,7 +29,46 @@ class EdgeRoutingDomain(models.Model):
         "Target Slug", required=True, help="The website_slug this domain maps to"
     )
 
+    target_missing = fields.Boolean(
+        "Target Slug Missing", compute="_compute_target_missing",
+        help="True when no site holds the target slug any more (the slug was freed after the domain was saved).",
+    )
+
     _name_uniq = models.Constraint("UNIQUE(name)", "This domain is already mapped!")
+
+    # [@ANCHOR: edge_routing:COMM_domain_slugs_in_use]
+    @api.model
+    def _slugs_in_use(self, slugs):
+        """Which of `slugs` some routing model (member, group, ...) holds now. Read as the edge-routing service
+        account, as the mixin does, because the writer of a domain is not a reader of every site model."""
+        slugs = {s.lower() for s in slugs if s}
+        if not slugs:
+            return set()
+        env_svc = self.env
+        if self.env.registry.loaded:
+            self.env.cr.execute(
+                "SELECT 1 FROM ir_model_data WHERE module=%s AND name=%s",
+                ("edge_routing", "edge_routing_service_account"),
+            )
+            if self.env.cr.fetchone():
+                env_svc = self.env["zero_sudo.security.utils"]._get_service_env(
+                    "edge_routing.edge_routing_service_account"
+                )
+        found = set()
+        for model_name in self.env["edge.routing.mixin"]._get_routing_models():
+            rows = env_svc[model_name].with_context(active_test=False).search_read(
+                [("website_slug", "in", list(slugs))], ["website_slug"]
+            )
+            found.update(r["website_slug"] for r in rows)
+        return found
+
+    # [@ANCHOR: edge_routing:COMM_domain_compute_target_missing]
+    @api.depends("target_slug")
+    def _compute_target_missing(self):
+        # Not stored: a slug can be freed (member renamed, site deleted) long after the domain was saved.
+        in_use = self._slugs_in_use(self.mapped("target_slug"))
+        for record in self:
+            record.target_missing = bool(record.target_slug) and record.target_slug.lower() not in in_use
 
     # [@ANCHOR: edge_routing:COMM_domain_check_name]
     @api.constrains("name", "target_slug")
@@ -45,6 +84,12 @@ class EdgeRoutingDomain(models.Model):
             if record.target_slug and record.target_slug.lower() in reserved:
                 raise exceptions.ValidationError(
                     _("This target slug is reserved and cannot be used.")
+                )
+        in_use = self._slugs_in_use(self.mapped("target_slug"))
+        for record in self:
+            if record.target_slug and record.target_slug.lower() not in in_use:
+                raise exceptions.ValidationError(
+                    _("No site uses the target slug '%s'.") % record.target_slug
                 )
 
     # [@ANCHOR: edge_routing:COMM_domain_push_pagerduty]
@@ -119,6 +164,11 @@ class EdgeRoutingDomain(models.Model):
                 ) from e
 
         unique_domains = list(set(all_domains))
+
+        # A slug freed after its domain was saved leaves the domain pointing at nothing; say so on every push.
+        dangling = env_svc["edge.routing.domain"].search([]).filtered("target_missing").mapped("name")
+        if dangling:
+            _logger.warning("Custom domains whose target slug no site holds any more: %s", ", ".join(sorted(dangling)))
 
         # This POST must carry an `api_identity`: without it EVERY sync is
         # refused by pager_duty's shared-secret gate. The receiving route

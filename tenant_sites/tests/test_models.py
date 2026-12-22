@@ -5,6 +5,7 @@ from unittest.mock import MagicMock
 
 from psycopg2 import IntegrityError
 
+from odoo.addons.edge_routing.tests.slug_holder import slug_holder
 from odoo.addons.zero_sudo.tests.common import HamsTransactionCase
 from odoo.exceptions import AccessError, UserError, ValidationError
 from odoo.tests import tagged
@@ -80,13 +81,14 @@ class TestTenantSitesModels(HamsTransactionCase):
     def test_a_custom_domain_cannot_be_a_tenant_or_main_site_hostname(self):
         self.env["tenant.site.own.host"].create({"name": "main.example"})
         Domain = self.env["edge.routing.domain"]
+        slug = slug_holder(self.env, "somebody")
         # cloudflare (a dependency) would create a real custom hostname on create().
         self.safe_patch_object(type(Domain), "_create_cloudflare_custom_hostname_batch")
         for name in ("a.tenant.example", "WWW.A.Tenant.Example", "main.example"):
             with self.assertRaises(ValidationError), self.cr.savepoint():
-                Domain.create({"name": name, "target_slug": "somebody"})
+                Domain.create({"name": name, "target_slug": slug})
                 self.env.flush_all()
-        self.assertTrue(Domain.create({"name": "free.example", "target_slug": "somebody"}))
+        self.assertTrue(Domain.create({"name": "free.example", "target_slug": slug}))
 
     # [@ANCHOR: tenant_sites:test_site_website_change_applies_layout]
     def test_moving_a_site_to_another_website_hides_its_sign_in_link(self):

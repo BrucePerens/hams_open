@@ -11,3 +11,4 @@ from . import test_routing_mixin
 from . import test_utils
 from . import test_utils_slugify_properties
 from . import test_rpc_exposure
+from . import slug_holder

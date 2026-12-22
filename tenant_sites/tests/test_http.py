@@ -5,6 +5,7 @@ from urllib.parse import urlsplit
 
 from werkzeug.serving import WSGIRequestHandler
 
+from odoo.addons.edge_routing.tests.slug_holder import slug_holder
 from odoo.addons.tenant_sites import utils
 from odoo.addons.zero_sudo.tests.common import HamsHttpCase
 from odoo.tools import config
@@ -462,7 +463,9 @@ class TestTenantSitesHttp(HamsHttpCase):
     def test_main_hostnames_and_member_custom_domains_are_served_as_before(self):
         self.assertEqual(self.get("/web/login", MAIN).status_code, 200)
         self.assertEqual(self.get("/web/login", f"relay.{MAIN}").status_code, 200)
-        self.env["edge.routing.domain"].create({"name": "member.example", "target_slug": "somebody"})
+        self.env["edge.routing.domain"].create(
+            {"name": "member.example", "target_slug": slug_holder(self.env, "somebody")}
+        )
         self.assertEqual(self.get("/web/login", "member.example").status_code, 200)
 
     def test_requests_for_a_host_that_is_not_a_domain_name_are_unchanged(self):
