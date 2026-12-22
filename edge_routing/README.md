@@ -73,8 +73,9 @@ also trigger this cron at once (debounced by the cron's own `_trigger()`). Test:
 using `edge.routing.mixin`) holds now. It reads as the edge-routing service account, as the mixin does, because the
 administrator who saves a domain is not a reader of every site model. `_check_name` uses it: a `target_slug` no site holds is
 refused on create and write ("No site uses the target slug"), after the reserved-word check. Test:
-`tests/test_custom_domains.py::test_08_a_target_slug_no_site_holds_is_rejected`; the helper `tests/slug_holder.py` makes a site
-for tests that map a domain.
+`tests/test_custom_domains.py::test_08_a_target_slug_no_site_holds_is_rejected`; the helper `tests/slug_holder.py` [@ANCHOR: edge_routing:test_slug_holder] makes a site
+for tests that map a domain: `slug_holder(env, slug)` creates a member whose `website_slug` is the given slug and returns the slug
+as stored, because the slug mixin may have numbered it, so a test maps its domain to the returned value, not to the one it asked for.
 
 ### A slug freed after the domain was saved is detected [@ANCHOR: edge_routing:COMM_domain_compute_target_missing]
 

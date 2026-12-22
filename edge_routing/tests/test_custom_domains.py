@@ -129,6 +129,7 @@ class TestCustomDomains(HamsTransactionCase):
 
     def test_08_a_target_slug_no_site_holds_is_rejected(self):
         # Tests [@ANCHOR: edge_routing:COMM_domain_check_name]
+        # Tests [@ANCHOR: edge_routing:test_slug_holder]
         with self.assertRaises(ValidationError):
             self.domain_model.create({"name": "www.nosite.org", "target_slug": "no-site-holds-this"})
             self.env.flush_all()
