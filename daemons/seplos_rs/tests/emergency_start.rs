@@ -189,7 +189,10 @@ fn emergency_end_starts_the_snapshot_in_the_background_after_the_network_is_back
     assert!(!log.exists(), "the hook must not wait for it");
     std::fs::write(&gate, "")?;
     let end = std::time::Instant::now() + std::time::Duration::from_secs(60);
-    while !log.exists() && std::time::Instant::now() < end {
+    // The snapshot creates the log with `>>` and then writes the line: wait for the whole line, not just the file.
+    while !std::fs::read_to_string(&log).is_ok_and(|text| text.ends_with('\n'))
+        && std::time::Instant::now() < end
+    {
         std::thread::sleep(std::time::Duration::from_millis(50));
     }
     assert_eq!(
