@@ -1,10 +1,10 @@
 # FX2LP station I/O firmware and shared core (hams_open)
 
+This license applies only to the documentation herein. Since 17 USC 102(b) limits the scope of copyright, and schematics can not be copyrighted, this license does not limit in any way the construction of an actual hardware device. The licence is AGPL-3.0-or-later.
+
 Status: bring-up image, tested on one real board on 2026-10-30. Licence: AGPL-3.0-or-later
 for the firmware, the shared core, the host tool and the tests (full text in `LICENSE` in this
-directory; every source file carries the SPDX identifier). The schematic and layout licence for the
-reference output stage is not decided yet (an open-hardware licence such as CERN-OHL-S-2.0 is the
-candidate; `hams_com/docs/proposals/HAMS_USB_DEVICE_PROTOCOL.md` section 7). Every device under the
+directory; every source file carries the SPDX identifier). The schematic and layout documents are under the same AGPL-3.0-or-later (Bruce, 2026-12-09), with the preface above; the preface is why the licence does not limit building a device. Every device under the
 USB identifier stays under an OSI-approved open-source licence (the pid.codes promise).
 
 This is the first piece of the "Station I/O" device type of the hams USB device family

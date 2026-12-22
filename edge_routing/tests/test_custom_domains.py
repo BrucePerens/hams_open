@@ -4,8 +4,9 @@
 # This file is part of hams_open, an open source module.
 # License: AGPL-3.0
 
+from odoo.addons.edge_routing.tests.slug_holder import slug_holder
 from odoo.addons.zero_sudo.tests.common import HamsTransactionCase
-from odoo.exceptions import ValidationError
+from odoo.exceptions import UserError, ValidationError
 from odoo.tests import tagged
 from odoo.addons.edge_routing.utils import RESERVED_SLUGS, reserved_slug_words
 
@@ -57,13 +58,13 @@ class TestCustomDomains(HamsTransactionCase):
         # that method was deleted because it had no production caller left. Real custom-domain
         # traffic is routed by Odoo core's website.domain, not this table's own lookup.
         domain = self.domain_model.create(
-            {"name": "WWW.TESTCLUB.ORG ", "target_slug": "testclub"}
+            {"name": "WWW.TESTCLUB.ORG ", "target_slug": slug_holder(self.env, "testclub")}
         )
 
         self.assertEqual(domain.name, "www.testclub.org")
         self.assertEqual(domain.target_slug, "testclub")
 
-        domain.write({"target_slug": "newslug"})
+        domain.write({"target_slug": slug_holder(self.env, "newslug")})
         self.assertEqual(domain.target_slug, "newslug")
 
         domain_id = domain.id
@@ -102,7 +103,7 @@ class TestCustomDomains(HamsTransactionCase):
 
     def test_05_reserved_target_slug_is_rejected_on_write(self):
         domain = self.domain_model.create(
-            {"name": "www.testclub4.org", "target_slug": "testclub4"}
+            {"name": "www.testclub4.org", "target_slug": slug_holder(self.env, "testclub4")}
         )
         with self.assertRaises(ValidationError):
             domain.write({"target_slug": "arrl"})
@@ -125,3 +126,36 @@ class TestCustomDomains(HamsTransactionCase):
             with self.assertRaises(ValidationError, msg=word):
                 self.domain_model.create({"name": "www.live-word.org", "target_slug": word})
                 self.env.flush_all()
+
+    def test_08_a_target_slug_no_site_holds_is_rejected(self):
+        # Tests [@ANCHOR: edge_routing:COMM_domain_check_name]
+        with self.assertRaises(ValidationError):
+            self.domain_model.create({"name": "www.nosite.org", "target_slug": "no-site-holds-this"})
+            self.env.flush_all()
+        domain = self.domain_model.create(
+            {"name": "www.hasite.org", "target_slug": slug_holder(self.env, "hasite")}
+        )
+        with self.assertRaises(ValidationError):
+            domain.write({"target_slug": "no-site-holds-this"})
+            self.env.flush_all()
+
+    def test_09_a_target_slug_matches_without_regard_to_case(self):
+        slug = slug_holder(self.env, "mixedcase")
+        domain = self.domain_model.create({"name": "www.mixedcase.org", "target_slug": slug.upper()})
+        self.assertFalse(domain.target_missing)
+
+    def test_10_a_slug_freed_after_the_domain_was_saved_is_detected(self):
+        # Tests [@ANCHOR: edge_routing:COMM_domain_compute_target_missing]
+        # Tests [@ANCHOR: edge_routing:COMM_domain_push_pagerduty]
+        slug = slug_holder(self.env, "willfree")
+        holder = self.env["res.users"].search([("website_slug", "=", slug)])
+        domain = self.domain_model.create({"name": "www.willfree.org", "target_slug": slug})
+        self.assertFalse(domain.target_missing)
+        holder.write({"website_slug": "renamed-away"})
+        domain.invalidate_recordset()
+        self.assertTrue(domain.target_missing)
+        # The push says so; with no identity configured it then stops (the check runs before the POST).
+        self.env["ir.config_parameter"].set_param("pager_duty.domain_api_identity", "")
+        with self.assertLogs("odoo.addons.edge_routing.models.domain", "WARNING") as logs, self.assertRaises(UserError):
+            self.domain_model.push_all_to_pager_duty()
+        self.assertIn("www.willfree.org", "\n".join(logs.output))

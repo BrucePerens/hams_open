@@ -66,3 +66,19 @@ instead: it authorizes this one action without widening the model's ACL. Without
 "Forbidden server action", while a test calling the method directly would still pass. Domain create, write and unlink
 also trigger this cron at once (debounced by the cron's own `_trigger()`). Test:
 `tests/test_domain_push.py::test_cron_actually_runs_through_the_real_scheduler_path` runs it through `ir.actions.server.run`.
+
+### A custom domain's target slug must be held by a site [@ANCHOR: edge_routing:COMM_domain_slugs_in_use]
+
+`edge.routing.domain._slugs_in_use(slugs)` returns which of the given slugs a routing model (member, group or any other model
+using `edge.routing.mixin`) holds now. It reads as the edge-routing service account, as the mixin does, because the
+administrator who saves a domain is not a reader of every site model. `_check_name` uses it: a `target_slug` no site holds is
+refused on create and write ("No site uses the target slug"), after the reserved-word check. Test:
+`tests/test_custom_domains.py::test_08_a_target_slug_no_site_holds_is_rejected`; the helper `tests/slug_holder.py` makes a site
+for tests that map a domain.
+
+### A slug freed after the domain was saved is detected [@ANCHOR: edge_routing:COMM_domain_compute_target_missing]
+
+A site can be renamed or deleted after a domain was mapped to its slug, which no constraint sees. `target_missing` is a computed,
+not stored, Boolean that is true when no site holds the target slug now; `push_all_to_pager_duty` logs a warning naming every
+such domain on each push (a domain change and the daily cron both push). The domain is left in place: the administrator decides.
+Test: `tests/test_custom_domains.py::test_10_a_slug_freed_after_the_domain_was_saved_is_detected`.

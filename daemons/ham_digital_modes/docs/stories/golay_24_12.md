@@ -1,0 +1,15 @@
+# Story: extended Golay (24, 12) code (ham_digital_modes)
+
+As the author of a mode that protects its headers with the extended Golay code (Yaesu System Fusion's FICH is the first), I want one tested encoder and decoder, so that each mode's module only maps its bits onto the code.
+
+The code takes 12 data bits to a 24-bit word, corrects any 3 bit errors and detects 4. The word layout is systematic: bits 23..12 are the data, 11..1 the cyclic-code remainder, bit 0 the overall parity. A mode whose wire order differs maps the bits in its own module.
+
+### `golay24_encode` [@ANCHOR: ham_digital_modes:golay24_encode]
+
+The 24-bit word for 12 data bits (bits above 12 are ignored). **Signature:** `pub fn golay24_encode(data: u16) -> u32`.
+
+### `golay24_decode` [@ANCHOR: ham_digital_modes:golay24_decode]
+
+The data bits and how many bit errors were corrected, or `GolayUncorrectable` [@ANCHOR: ham_digital_modes:GolayUncorrectable] when 4 errors are detected. Bits above bit 23 of the input are ignored. **Signature:** `pub fn golay24_decode(word: u32) -> Result<(u16, u8), GolayUncorrectable>`.
+
+*(Reference: `src/golay.rs`)*

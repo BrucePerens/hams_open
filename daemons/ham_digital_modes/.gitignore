@@ -19,3 +19,7 @@ tests/fixtures/*
 # kept out of git despite being cleared -- OSR's own license makes that
 # extra caution unnecessary here). See tests/fixtures/osr_speech/README.md.
 !tests/fixtures/osr_speech/
+# Q65 code words made by the test oracle in tools/q65_oracle (numbers only, no third-party code).
+!tests/fixtures/q65/
+!tests/fixtures/jt65/
+!tests/fixtures/jt9/

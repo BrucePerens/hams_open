@@ -68,7 +68,7 @@ radio to the `rf_ifaces` set of both tables (a test pins them); installing the p
 setting) or when `iw dev` reports it as a mesh point or IBSS. It goes into zone `hamrf` (WireGuard and encrypted-service ports refused,
 Part 97), `hams_node_bird.main.rf_live` becomes 1 while one is up (routes carry the RF community), a station ID reminder is written to
 `/var/run/hams-node/station_id_reminder` and the system log, and the link-local neighbours seen on RF interfaces are listed in
-`/var/run/hams-node/rf_neighbours` (`hams-node-rf list`). The RF neighbours that have a direct BGP session (`hams-node-bird`) are written to `/etc/hams-node/gossip_neighbours` for the deprecation-list gossip; `hams-node-rf` itself leaves that file alone.
+`/var/run/hams-node/rf_neighbours` (`hams-node-rf list`). The same neighbours are written to `/etc/hams-node/gossip_neighbours` (`ADDRESS%INTERFACE`) for the deprecation-list gossip. There is no BGP between nodes: RF-island and hub-to-hub routing is `hams-node-linkstate`.
 
 ## Firewall: the home LAN is outbound-only (hams-node-fw)
 
@@ -338,7 +338,7 @@ full list when the delta does not line up; documents are ordered by sequence num
 wrongly signed ones are refused. Each listed peer is evicted and each listed prefix gets an `unreachable` route. Format and endpoints:
 `docs/proposals/IPV6_DEPRECATION_LIST.md` in hams_com.
 
-Gossip (works with hams.com unreachable): the init script `hams-node-status` runs `hams-node-status listen` (`socat` on UDP 8444, the Hamlink broadcast port, one request datagram and one reply datagram; opened in
+Gossip (works with hams.com unreachable): the init script `hams-node-status` runs `hams-node-status listen` (`socat` on UDP 8444, the Hamlink broadcast port, one request datagram and one reply datagram; a request without a cookie gets only a 12-hex `HAMS-COOKIE` for the sender's address, and the chain goes to `HAMS-GOSSIP SEQ COOKIE`, so a spoofed request cannot reflect a large datagram;  opened in
 `hams_node_fw`; it is not an encrypted service, so it may also face RF links). A neighbour sends `HAMS-GOSSIP SEQ`; when the held list is newer
 the router answers with the stored chain (`deprecation_chain`: the last full list and the deltas after it, exactly as hams.com signed them,
 one per line, at most 60 lines and 60000 bytes). Nothing listens on tcp 5710 any more; the same port carries the exchange on the Internet and on RF. The cron line `hams-node-status gossip` (every 2 minutes, with `run`) asks up to 8 neighbours (the on-demand peers' routers at

@@ -1,7 +1,9 @@
 # FX2LP bench instrument: wire protocol 0.2, device type 0x0002
 
+This license applies only to the documentation herein. Since 17 USC 102(b) limits the scope of copyright, and schematics can not be copyrighted, this license does not limit in any way the construction of an actual hardware device. The licence is AGPL-3.0-or-later.
+
 Status: DEFINITION. No firmware implements this yet; the host driver (`daemons/bench_mcp/src/fx2/`) and its simulator follow
-it exactly. Licence: AGPL-3.0-or-later (hardware documents carry the preface in `../USB_DEVICE_TYPES.md`).
+it exactly. Licence: AGPL-3.0-or-later.
 
 All requests are vendor requests (bmRequestType vendor, device) on endpoint zero, at most 64 data bytes, all integers little
 endian. 0xA0..0xAF are Cypress's and never used. A request the firmware refuses (bad argument, wrong order, a pin it may not

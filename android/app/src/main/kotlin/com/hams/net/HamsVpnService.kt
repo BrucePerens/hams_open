@@ -8,7 +8,7 @@ import android.net.Uri
 import android.net.VpnService
 import android.os.Build
 import android.os.ParcelFileDescriptor
-import com.hams.net.core.Blocklist
+import com.hams.net.core.ProcessTx
 import com.hams.net.core.DeprecationRuntime
 import com.hams.net.core.DirectoryClient
 import com.hams.net.core.HamRouting
@@ -55,7 +55,7 @@ class HamsVpnService : VpnService() {
             override fun write(packet: ByteArray) { loop?.sink?.write(packet) }
         }
         val engine = TunnelEngine(KeyVault.privateKey(this), datagrams, toTun)
-        val blocklist = Blocklist()
+        val blocklist = ProcessTx.blocklist
         val directory = DirectoryClient(Portal::post)
         val table = PeerTable({ directory.lookup(it) }, engine, LinkType.INTERNET, { System.currentTimeMillis() / 1000 }, blocklist = blocklist)
         engine.table = table
