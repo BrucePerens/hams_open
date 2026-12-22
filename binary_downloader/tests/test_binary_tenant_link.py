@@ -5,6 +5,9 @@
 # This file is part of the HAMS project and is licensed under the AGPL-3.0-or-later license.
 # See the LICENSE file in the project root for full license information.
 import os
+import tempfile
+from odoo import tools
+from odoo.exceptions import ValidationError
 from odoo.tests.common import tagged
 from odoo.addons.zero_sudo.tests.common import HamsTransactionCase
 
@@ -141,4 +144,56 @@ class TestBinaryTenantLink(HamsTransactionCase):
             }
         )
         link._compute_symlink_path()
+        self.assertFalse(link.symlink_path)
+
+    def _link(self):
+        return self.env["binary.tenant.link"].with_user(self.manager_svc).create(
+            {"website_id": self.website.id, "manifest_id": self.manifest.id, "active_version_id": self.version1.id}
+        )
+
+    def test_a_version_of_another_manifest_is_refused(self):
+        # Tests [@ANCHOR: binary_tenant_link_check_version_matches_manifest]
+        other = self.env["binary.manifest"].with_user(self.manager_svc).create(
+            {"name": "tenant_link_other_bin", "url": "https://example.com/o", "checksum": "otherhash"}
+        )
+        foreign = self.env["binary.version"].with_user(self.manager_svc).create(
+            {"manifest_id": other.id, "version_number": "9.0", "url": "https://example.com/9.0", "checksum": "fake9"}
+        )
+        link = self._link()
+        with self.assertRaises(ValidationError):
+            link.write({"active_version_id": foreign.id})
+        with self.assertRaises(ValidationError):
+            self.env["binary.tenant.link"].with_user(self.manager_svc).create(
+                {"website_id": self.website.id, "manifest_id": other.id, "active_version_id": self.version1.id}
+            )
+
+    def test_moving_the_link_removes_the_old_symlink_and_applies_the_new_one(self):
+        # Tests [@ANCHOR: binary_tenant_link_write]
+        site2 = self.env["website"].create({"name": "Second Tenant"})
+        link = self._link()
+        with tempfile.TemporaryDirectory() as tmp:
+            previous = tools.config.options.get("data_dir")
+            tools.config.options["data_dir"] = tmp
+            self.addCleanup(tools.config.options.__setitem__, "data_dir", previous)
+            link.invalidate_recordset(["symlink_path"])
+            old = link.symlink_path
+            os.makedirs(os.path.dirname(old))
+            os.symlink("/nonexistent", old)
+            self.mock_apply_symlink.reset_mock()
+            link.write({"website_id": site2.id})
+            self.assertFalse(os.path.lexists(old), "the old symlink is removed")
+            self.assertNotEqual(link.symlink_path, old)
+            self.mock_apply_symlink.assert_called()
+
+    def test_a_dot_manifest_name_gives_no_symlink_path(self):
+        # Tests [@ANCHOR: binary_tenant_link_compute_symlink_path]
+        dot = self.env["binary.manifest"].with_user(self.manager_svc).create(
+            {"name": ".", "url": "https://example.com/dot", "checksum": "dothash"}
+        )
+        dv = self.env["binary.version"].with_user(self.manager_svc).create(
+            {"manifest_id": dot.id, "version_number": "1.0", "url": "https://example.com/d1", "checksum": "dotv"}
+        )
+        link = self.env["binary.tenant.link"].with_user(self.manager_svc).create(
+            {"website_id": self.website.id, "manifest_id": dot.id, "active_version_id": dv.id}
+        )
         self.assertFalse(link.symlink_path)
