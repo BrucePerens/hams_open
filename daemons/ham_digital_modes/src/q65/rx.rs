@@ -124,6 +124,7 @@ fn tone0_powers(audio: &[f32], start: i64, f0_hz: f64, nsps: usize) -> Vec<f32> 
 /// quarter-symbol grid over a spectrogram with half-baud bins and scores each place with `sync_strength`; the best `max_candidates` local
 /// maxima above `min_sync` are refined on a finer grid by direct DFT. Strongest first. Starts before sample 0 are not searched.
 // [@ANCHOR: q65_find_candidates]
+#[allow(clippy::too_many_arguments)]
 pub fn find_candidates(
     audio: &[f32],
     period_s: u32,
@@ -178,7 +179,7 @@ pub fn find_candidates(
     let hi = nominal + (dt_max_s * FS) as i64;
     let k_lo = (lo as usize).div_ceil(hop);
     let k_hi = (hi.max(0) as usize) / hop;
-    let b_lo = (((f_min_hz - f_lo) / (baud / 2.0)).floor() as usize).max(0);
+    let b_lo = ((f_min_hz - f_lo) / (baud / 2.0)).floor() as usize;
     let b_hi = (((f_max_hz - f_lo) / (baud / 2.0)).ceil() as usize).min(nbins - 1);
     let mut best: Vec<(f64, usize)> = vec![(f64::MIN, 0); nbins]; // per bin: best score and its start index
     for b in b_lo..=b_hi {
