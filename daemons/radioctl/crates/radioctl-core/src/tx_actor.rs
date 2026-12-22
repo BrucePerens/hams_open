@@ -48,8 +48,8 @@ pub enum KeyState {
 /// What the caller enforces about transmitting. Both checks answer `Err(reason)` to refuse.
 ///
 /// `Owner` is who a request is made for (the relay's session owner); it travels with the request, reaches both checks and the
-/// two hooks, and is `()` for a policy that has no use for it. A key request that joins one already arming is answered with
-/// the arming one's owner.
+/// two hooks, and is `()` for a policy that has no use for it. A key request that joins one already arming is checked
+/// for its own owner first, then answered with the arming one's.
 pub trait TxPolicy: Send + Sync + 'static {
     /// The per-request context. [`TxHandle::key`] and [`TxHandle::send_cw`] use its default.
     type Owner: Copy + Default + Send + Sync + 'static;
@@ -410,7 +410,14 @@ impl<P: TxPolicy, L: LeaseClient> Actor<P, L> {
                 tokio::select! {
                     result = &mut attempt => break Some(result),
                     msg = self.rx.recv() => match msg {
-                        Some(Msg::Key { reply, .. }) if matches!(kind, Kind::Ptt) => waiting.push(reply),
+                        // A key that joins the arming is checked on its own, as one joining a hold is: it never gets an Ok
+                        // from an arming for an owner the policy would refuse it for.
+                        Some(Msg::Key { owner: joiner, reply, .. }) if matches!(kind, Kind::Ptt) => {
+                            match self.policy.check(&self.rig, joiner).await {
+                                Ok(()) => waiting.push(reply),
+                                Err(reason) => { let _ = reply.send(Err(refused(reason))); }
+                            }
+                        }
                         Some(m @ (Msg::Key { .. } | Msg::Cw { .. })) => self.later.push(m),
                         Some(Msg::Unkey { reply }) => { unkey_waiters.push(reply); break None; }
                         None => break None,
