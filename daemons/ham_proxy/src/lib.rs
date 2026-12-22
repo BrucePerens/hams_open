@@ -238,6 +238,24 @@ fn unambiguous_head(head: &str) -> bool {
 
 // [@ANCHOR: ham_proxy_request_target]
 /// (lower-case host without port, port (default 443), path) of a request head; `None` unless the host is a plain DNS name.
+// [@ANCHOR: ham_proxy_origin_target]
+/// The request target of a request head in origin form (path and query): what the integrity record is signed for. An
+/// absolute-form target loses its scheme and authority; a head with no target gives "/".
+fn origin_target(head: &[u8]) -> String {
+    let head = String::from_utf8_lossy(head);
+    let t = head
+        .lines()
+        .next()
+        .and_then(|l| l.split(' ').nth(1))
+        .unwrap_or("/");
+    match t.split_once("://") {
+        Some((_, rest)) => rest
+            .find('/')
+            .map_or("/".to_string(), |i| rest[i..].to_string()),
+        None => t.to_string(),
+    }
+}
+
 fn request_target(head: &str) -> Option<(String, String, String)> {
     if !unambiguous_head(head) {
         return None;
@@ -339,6 +357,7 @@ pub fn transform_html(
     head: &str,
     body: &[u8],
     host: &str,
+    target: &str,
     key: Option<&PKey<Private>>,
     ts: u64,
 ) -> Vec<u8> {
@@ -372,7 +391,7 @@ pub fn transform_html(
     };
     let mut extra = Vec::new();
     if let Some(k) = key {
-        if let Ok(v) = indicator::sign_header(k, host, ts, &page) {
+        if let Ok(v) = indicator::sign_header(k, host, target, ts, &page) {
             extra.push((indicator::HEADER, v));
         }
     }
@@ -506,7 +525,7 @@ pub fn serve_one_policed(
     let up_tcp = resolve::connect_upstream(site_addr)?;
     let mut up = site.connect(site_name, up_tcp)?;
     up.write_all(&body::with_body(&request_identity(&head), body.as_deref()))?;
-    relay_response(&mut up, &mut ham, site_name, key)?;
+    relay_response(&mut up, &mut ham, site_name, &origin_target(&head), key)?;
     ham.shutdown().ok();
     Ok(())
 }
@@ -517,6 +536,7 @@ pub(crate) fn relay_response<U: Read, H: Write>(
     up: &mut U,
     ham: &mut H,
     site_name: &str,
+    target: &str,
     key: Option<&PKey<Private>>,
 ) -> Result<(), ProxyError> {
     let mut buf = Vec::new();
@@ -544,7 +564,7 @@ pub(crate) fn relay_response<U: Read, H: Write>(
     let out = if body.len() > MAX_HTML {
         http_response("502 Bad Gateway", &[], indicator::BLOCK_PAGE.as_bytes())
     } else {
-        transform_html(&head_txt, &body, site_name, key, now())
+        transform_html(&head_txt, &body, site_name, target, key, now())
     };
     ham.write_all(&out)?;
     Ok(())

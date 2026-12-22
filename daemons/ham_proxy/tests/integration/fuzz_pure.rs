@@ -160,6 +160,7 @@ fn html_scanning_survives_hostile_pages_and_never_lets_a_password_through() {
             "HTTP/1.1 200 OK\r\nContent-Type: text/html",
             &page,
             "site.example",
+            "/",
             None,
             1,
         );
@@ -212,7 +213,7 @@ fn transform_html_refuses_hostile_response_framing() {
         "HTTP/1.1",
         "\r\n\r\n",
     ] {
-        let out = transform_html(head, page, "h", None, 1);
+        let out = transform_html(head, page, "h", "/", None, 1);
         assert!(out.starts_with(b"HTTP/1.1 "), "{head:?}");
     }
 }
@@ -223,7 +224,7 @@ fn integrity_headers_from_the_wire_are_total() {
     // Tests [@ANCHOR: ham_proxy_unhex]
     let k = PKey::generate_ed25519().unwrap();
     let public = PKey::public_key_from_der(&k.public_key_to_der().unwrap()).unwrap();
-    let good = ham_proxy::indicator::sign_header(&k, "h", 100, b"body").unwrap();
+    let good = ham_proxy::indicator::sign_header(&k, "h", "/", 100, b"body").unwrap();
     let mut r = Rng(0x5EED);
     for i in 0..ROUNDS * 2 {
         let v = mutate(
@@ -232,7 +233,7 @@ fn integrity_headers_from_the_wire_are_total() {
             b"; ts=18446744073709551615; sig=zz; host=",
         );
         let v = String::from_utf8_lossy(&v).to_string();
-        if verify_header(&v, &public, "h", b"body", 100, 60).is_ok() {
+        if verify_header(&v, &public, "h", "/", b"body", 100, 60).is_ok() {
             assert_eq!(
                 v.to_ascii_lowercase(),
                 good,
@@ -240,7 +241,7 @@ fn integrity_headers_from_the_wire_are_total() {
             );
         }
     }
-    let _ = verify_header(&good, &public, "h", b"body", 0, 0);
+    let _ = verify_header(&good, &public, "h", "/", b"body", 0, 0);
 }
 
 /// A request head built from lines, with client-supplied `X-Ham-*` headers in every spelling a lenient parser might accept.

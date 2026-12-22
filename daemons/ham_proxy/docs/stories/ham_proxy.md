@@ -14,7 +14,8 @@ A ham client connects with integrity-only TLS; the proxy relays one request to a
 - [@ANCHOR: ham_proxy_decode_refs] Numeric character references in attribute values are decoded before comparing.
 - [@ANCHOR: ham_proxy_parse_attrs] The password check reads each `<input>` tag's attributes (quoted values, `>` inside quotes, character references, first `type` wins); the login marker counts only as an attribute name.
 - [@ANCHOR: ham_proxy_dechunk] Decodes a chunked body so the HTML can be rewritten.
-- [@ANCHOR: ham_proxy_sign_header] Builds the `X-Ham-Integrity` value (Ed25519 over version, ts, host, body sha256).
+- [@ANCHOR: ham_proxy_sign_header] Builds the `X-Ham-Integrity` value (Ed25519 over version, ts, host, request target in origin form, body sha256).
+- [@ANCHOR: ham_proxy_origin_target] The request target of a request head in origin form (path and query): what a record is signed for; an absolute-form target loses scheme and authority.
 - [@ANCHOR: ham_proxy_verify_header] Verifies it: signature, body hash, host, age.
 - [@ANCHOR: ham_proxy_unhex] Hex decoding of the signature field.
 - [@ANCHOR: ham_proxy_request_identity] The request sent to the site has any `Accept-Encoding` replaced by `identity`, so HTML arrives uncompressed and can be inspected.
@@ -61,7 +62,7 @@ A `.ham` server is identified by a DANE-EE TLSA record in the signed `.ham` zone
 - [@ANCHOR: ham_proxy_inject] `inject(html)`: puts the banner after the opening `<body>` tag (or at the start) unless it is already there.
 - [@ANCHOR: ham_proxy_has_unhandled_password] True if some password input is not marked as handled by the signature login.
 - [@ANCHOR: ham_proxy_unhex] Decodes a hex string (the header's hash and signature fields); `None` if malformed.
-- [@ANCHOR: ham_proxy_sign_header] `sign_header(...)`: builds the `X-Ham-Integrity` value for a body, host and time, signed with Ed25519.
+- [@ANCHOR: ham_proxy_sign_header] `sign_header(...)`: builds the `X-Ham-Integrity` value for a body, host, request target and time, signed with Ed25519; `verify_header` takes the same target, so a record for `/b` is refused for `/a`.
 - [@ANCHOR: ham_proxy_verify_header] `verify_header(...)`: checks a header value against the received body, host, proxy key and clock.
 - [@ANCHOR: ham_proxy_verify_error] `VerifyError`: `Malformed` not a v1 header; `BodyChanged` the page was modified; `WrongHost` issued for another host; `Stale` timestamp outside the window; `BadSignature` the signature fails under the proxy key.
 - [@ANCHOR: ham_proxy_dechunk] `dechunk(body)`: decodes a chunked body; `None` if malformed.
