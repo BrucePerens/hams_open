@@ -37,6 +37,7 @@ fn sync_strength_is_high_for_the_sync_pattern_and_near_zero_for_flat_power() {
 
 #[test]
 // Tests [@ANCHOR: q65_find_candidates]
+// Tests [@ANCHOR: ham_digital_modes:q65_tone0_powers]
 fn the_search_finds_a_signal_off_the_nominal_time_and_frequency_in_noise() {
     // 1234.7 Hz, 0.27 s late (start 6000 + 3240), 15 s period, sub-mode A, -15 dB in 2500 Hz.
     let audio = period_audio("CQ K6BP CM87", 1234.7, 'A', 15, 6000 + 3240, Some(-15.0), 7);

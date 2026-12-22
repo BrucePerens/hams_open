@@ -23,3 +23,36 @@ Each entry restates the function's doc comment and names the test that calls it 
 - `decode_audio` (decode.rs): Decode every transmission in one period of audio: sync search, tone powers, likelihoods, belief propagation; each message once, strongest first.
   Verified by `a_clean_transmission_round_trips` in `daemons/ham_digital_modes/tests/integration/q65_decode.rs`.
   *(Reference: `src/q65/decode.rs` -> `[@ANCHOR: ham_digital_modes:q65_decode_audio]`)*
+- `log_table` (decode.rs): The discrete log table of GF(64), built at compile time from the exp table.
+  Verified by `the_decoder_recovers_every_oracle_code_word` in `daemons/ham_digital_modes/tests/integration/q65_decode.rs`.
+  *(Reference: `src/q65/decode.rs` -> `[@ANCHOR: ham_digital_modes:q65_log_table]`)*
+- `gf_mul` (decode.rs): Product in GF(64) by the log and exp tables.
+  Verified by `the_decoder_recovers_every_oracle_code_word` in `daemons/ham_digital_modes/tests/integration/q65_decode.rs`.
+  *(Reference: `src/q65/decode.rs` -> `[@ANCHOR: ham_digital_modes:q65_gf_mul]`)*
+- `wht` (decode.rs): In-place Walsh-Hadamard transform of a 64-value distribution.
+  Verified by `the_decoder_recovers_every_oracle_code_word` in `daemons/ham_digital_modes/tests/integration/q65_decode.rs`.
+  *(Reference: `src/q65/decode.rs` -> `[@ANCHOR: ham_digital_modes:q65_wht]`)*
+- `xor_conv` (decode.rs): Distribution of the xor of two independent symbols (their probabilities convolved over xor, by Walsh-Hadamard transforms).
+  Verified by `the_decoder_recovers_every_oracle_code_word` in `daemons/ham_digital_modes/tests/integration/q65_decode.rs`.
+  *(Reference: `src/q65/decode.rs` -> `[@ANCHOR: ham_digital_modes:q65_xor_conv]`)*
+- `normalise` (decode.rs): A distribution floored just above zero and scaled to sum to one.
+  Verified by `the_decoder_recovers_every_oracle_code_word` in `daemons/ham_digital_modes/tests/integration/q65_decode.rs`.
+  *(Reference: `src/q65/decode.rs` -> `[@ANCHOR: ham_digital_modes:q65_normalise]`)*
+- `times` (decode.rs): The pointwise product of two distributions, normalised.
+  Verified by `the_decoder_recovers_every_oracle_code_word` in `daemons/ham_digital_modes/tests/integration/q65_decode.rs`.
+  *(Reference: `src/q65/decode.rs` -> `[@ANCHOR: ham_digital_modes:q65_times]`)*
+- `scaled` (decode.rs): The distribution of `w * x` for a distribution of `x`.
+  Verified by `the_decoder_recovers_every_oracle_code_word` in `daemons/ham_digital_modes/tests/integration/q65_decode.rs`.
+  *(Reference: `src/q65/decode.rs` -> `[@ANCHOR: ham_digital_modes:q65_scaled]`)*
+- `argmax` (decode.rs): The most likely symbol value of a distribution.
+  Verified by `the_decoder_recovers_every_oracle_code_word` in `daemons/ham_digital_modes/tests/integration/q65_decode.rs`.
+  *(Reference: `src/q65/decode.rs` -> `[@ANCHOR: ham_digital_modes:q65_argmax]`)*
+- `log_i0` (decode.rs): ln of the modified Bessel function I0.
+  Verified by `likelihoods_favour_the_tone_that_was_sent_and_need_85_symbols_and_a_signal` in `daemons/ham_digital_modes/tests/integration/q65_decode.rs`.
+  *(Reference: `src/q65/decode.rs` -> `[@ANCHOR: ham_digital_modes:q65_log_i0]`)*
+- `tones_present` (decode.rs): Whether the decoded code word's tones really are in the audio: their mean power must be at least 1.5 times the mean over all tones; refuses flat evidence.
+  Verified by `plain_noise_decodes_to_nothing` in `daemons/ham_digital_modes/tests/integration/q65_decode.rs`.
+  *(Reference: `src/q65/decode.rs` -> `[@ANCHOR: ham_digital_modes:q65_tones_present]`)*
+- `tone0_powers` (rx.rs): Tone-0 power in each of the 85 symbols for one hypothesis (the direct DFT, no other tones).
+  Verified by `the_search_finds_a_signal_off_the_nominal_time_and_frequency_in_noise` in `daemons/ham_digital_modes/tests/integration/q65_rx.rs`.
+  *(Reference: `src/q65/rx.rs` -> `[@ANCHOR: ham_digital_modes:q65_tone0_powers]`)*

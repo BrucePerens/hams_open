@@ -34,6 +34,7 @@ pub(crate) const CHECK_WEIGHT_LOG: [u8; 50] = [
 ];
 
 /// Powers of the generator of GF(64) (primitive polynomial x^6 + x + 1): `EXP[i]` is alpha^i for i in 0..63.
+// [@ANCHOR: ham_digital_modes:q65_field_powers]
 const fn field_powers() -> [u8; 63] {
     let mut exp = [0u8; 63];
     let mut v = 1u16;

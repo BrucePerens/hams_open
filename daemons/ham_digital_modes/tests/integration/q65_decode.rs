@@ -33,6 +33,14 @@ fn peaked(code: &[u8], peak: f64) -> [Dist; 63] {
 
 #[test]
 // Tests [@ANCHOR: q65_decode_symbols]
+// Tests [@ANCHOR: ham_digital_modes:q65_log_table]
+// Tests [@ANCHOR: ham_digital_modes:q65_gf_mul]
+// Tests [@ANCHOR: ham_digital_modes:q65_wht]
+// Tests [@ANCHOR: ham_digital_modes:q65_xor_conv]
+// Tests [@ANCHOR: ham_digital_modes:q65_normalise]
+// Tests [@ANCHOR: ham_digital_modes:q65_times]
+// Tests [@ANCHOR: ham_digital_modes:q65_scaled]
+// Tests [@ANCHOR: ham_digital_modes:q65_argmax]
 fn the_decoder_recovers_every_oracle_code_word() {
     for (msg, code) in golden() {
         assert_eq!(
@@ -83,6 +91,7 @@ fn the_bits_come_back_from_the_symbols() {
 
 #[test]
 // Tests [@ANCHOR: q65_symbol_likelihoods]
+// Tests [@ANCHOR: ham_digital_modes:q65_log_i0]
 fn likelihoods_favour_the_tone_that_was_sent_and_need_85_symbols_and_a_signal() {
     let text = "CQ K6BP CM87";
     let audio = period_audio(text, 1000.0, 'A', 15, 6000, Some(-10.0), 3);
@@ -145,6 +154,7 @@ fn offsets_in_time_and_frequency_and_every_sub_mode_decode_in_noise() {
 
 #[test]
 // Tests [@ANCHOR: q65_decode_audio]
+// Tests [@ANCHOR: ham_digital_modes:q65_tones_present]
 fn plain_noise_decodes_to_nothing() {
     let audio = period_audio("CQ K6BP CM87", 1500.0, 'A', 15, 6000, Some(-60.0), 4);
     let mut rng = Rng(99);
