@@ -55,6 +55,7 @@ mod fuzz_ftx;
 mod fuzz_mercury_session;
 mod fuzz_wspr_mercury;
 mod jt65_encode;
+mod jt65_oracle;
 mod jtty_decode;
 mod jtty_encode;
 mod jtty_garbage;
