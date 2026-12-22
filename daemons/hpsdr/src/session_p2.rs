@@ -323,7 +323,9 @@ async fn run(mut t: Task) {
                 }
             }
             r = t.sock.recv_from(&mut buf) => {
-                if let Ok((len, from)) = r {
+                // Only the radio's own address: the socket is not connected (the radio answers from several ports), so
+                // another host's datagram would otherwise be read as status or I/Q.
+                if let Some((len, from)) = r.ok().filter(|(_, from)| from.ip() == t.target.ip) {
                     handle_datagram(&buf[..len], from.port(), &t.shared, &t.senders, &t.counters, &mut trackers);
                 }
             }
@@ -859,6 +861,40 @@ mod tests {
         radio.stop().await.expect("stop");
         assert_eq!(P2Counters::get(&c.ptt_frames), 0);
         assert_eq!(P2Counters::get(&c.duc_packets), 0);
+        emu.stop();
+    }
+
+    // Tests [@ANCHOR: hpsdr_session_p2_run]
+    #[tokio::test]
+    async fn datagrams_from_another_address_than_the_radio_are_ignored() {
+        let (emu, d, ports) = setup(P2EmulatorConfig::default(), 1).await;
+        let radio = Radio2::start(
+            &Handle::current(),
+            &d,
+            cfg_with(ports, vec![7_100_000], Rate::K48),
+            TxGate::new(),
+            SessionOptions::default(),
+        )
+        .await
+        .expect("start");
+        let local = radio.sock.local_addr().expect("local address");
+        // Another host on the network (127.0.0.2 is a different address from the emulated radio's 127.0.0.1) sends from a port
+        // below the first DDC port: a datagram the session would count as stray if it looked at it at all.
+        let from_port = ports.ddc0 - 1;
+        let other = std::net::UdpSocket::bind((std::net::Ipv4Addr::new(127, 0, 0, 2), from_port))
+            .expect("second loopback address");
+        for _ in 0..5 {
+            other
+                .send_to(&[0u8; 8], (std::net::Ipv4Addr::LOCALHOST, local.port()))
+                .expect("send");
+        }
+        tokio::time::sleep(Duration::from_millis(300)).await;
+        assert_eq!(
+            radio.stray_datagrams(),
+            0,
+            "a datagram from an address that is not the radio's is dropped before it is looked at"
+        );
+        radio.stop().await.expect("stop");
         emu.stop();
     }
 
