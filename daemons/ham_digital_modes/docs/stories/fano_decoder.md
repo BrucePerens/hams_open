@@ -7,4 +7,4 @@ Each entry restates the function's doc comment and names the test that calls it 
   *(Reference: `src/fano.rs` -> `[@ANCHOR: ham_digital_modes:fano_decode]`)*
 - `bit_metric` (fano.rs): Metric of a code bit `c` given the log odds `llr`: log2(P(c | received) / P(c)) minus the rate.
   Verified by `soft_decisions_decode_at_5_3_and_1_db` in `daemons/ham_digital_modes/tests/integration/fano_decode.rs`.
-  *(Reference: `src/fano.rs` -> `[@ANCHOR: ham_digital_modes:fano_bit_metric]`)*
+  *(Reference: `src/fano.rs` -> `[@ANCHOR: ham_digital_modes:fano_llr_bit_metric]`)*
