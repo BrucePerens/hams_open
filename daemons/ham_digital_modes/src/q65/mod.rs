@@ -3,7 +3,9 @@
 //! (docs/references/Q65_SPEC.md). Own implementation written from that spec; WSJT-X's code is read for the
 //! spec and used only as a test oracle (`tools/q65_oracle`), never copied.
 //!
-//! The decoder is a separate step.
+//! The receiver is in `rx` (tone powers, synchronisation search) and `decode` (soft symbols to message).
+
+pub mod rx;
 
 /// Message symbols (six bits each) the 77-bit message becomes.
 pub const MESSAGE_SYMBOLS: usize = 13;
@@ -21,11 +23,11 @@ pub const SAMPLE_RATE: u32 = 12_000;
 /// For symbol `i` of the 15 information symbols (13 message + 2 CRC), which one each check adds in, and its weight as a power of the
 /// field's generator. One row per check symbol; the code's definition (docs/references/Q65_SPEC.md section 4). These two tables are the
 /// published definition of the QRA(15,65) code: a bare numeric table is a fact of the code, not an expression (17 USC 102(b)).
-const CHECK_INPUT: [u8; 50] = [
+pub(crate) const CHECK_INPUT: [u8; 50] = [
     13, 1, 3, 4, 8, 12, 9, 14, 10, 5, 0, 7, 1, 11, 8, 9, 12, 6, 3, 10, 7, 5, 2, 13, 12, 4, 8, 0, 1,
     11, 2, 9, 14, 5, 6, 13, 7, 12, 11, 2, 9, 0, 10, 4, 7, 14, 8, 11, 3, 6,
 ];
-const CHECK_WEIGHT_LOG: [u8; 50] = [
+pub(crate) const CHECK_WEIGHT_LOG: [u8; 50] = [
     0, 14, 0, 0, 13, 37, 0, 27, 56, 62, 29, 0, 52, 34, 62, 4, 3, 22, 25, 0, 22, 0, 20, 10, 0, 43,
     53, 60, 0, 0, 0, 62, 0, 5, 0, 61, 36, 31, 61, 59, 10, 0, 29, 39, 25, 18, 0, 14, 11, 50,
 ];
@@ -45,7 +47,7 @@ const fn field_powers() -> [u8; 63] {
     }
     exp
 }
-const EXP: [u8; 63] = field_powers();
+pub(crate) const EXP: [u8; 63] = field_powers();
 
 /// Discrete log in GF(64) of a non-zero element.
 fn log_of(x: u8) -> usize {
