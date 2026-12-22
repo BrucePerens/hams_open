@@ -1,0 +1,23 @@
+# Story: Yaesu System Fusion FICH (ham_digital_modes)
+
+As the author of the YSF receiver, I want the frame information header (FICH) read and written bit-exactly, so that the relay can show the DG-ID and frame position of every YSF frame and later send frames a radio accepts.
+
+The FICH carries 32 data bits (frame information, call mode, block and frame counters, data type, DG-ID) and a CRC-16. The 48 bits are cut into four 12-bit groups, each protected by an extended Golay (24, 12) word. Up to 3 bit errors per word are corrected. The vectors in the tests were made with the open MMDVM implementation, used as a test oracle only.
+
+### `ysf_crc16` [@ANCHOR: ham_digital_modes:ysf_crc16]
+
+CRC-16 with polynomial 0x1021, start value 0, inverted at the end. **Signature:** `pub fn ysf_crc16(data: &[u8]) -> u16`.
+
+### `YsfFich` [@ANCHOR: ham_digital_modes:YsfFich]
+
+The 4 data bytes with a getter and setter per field (FI, CS, CM, BN, BT, frame number, frame total, dev, MR, VoIP, DT, DG-ID).
+
+### `YsfFich::encode_golay` [@ANCHOR: ham_digital_modes:ysf_fich_encode_golay]
+
+The data plus its CRC as four Golay words: 96 bits in 12 bytes, first bit first. **Signature:** `pub fn encode_golay(&self) -> [u8; 12]`.
+
+### `YsfFich::decode_golay` [@ANCHOR: ham_digital_modes:ysf_fich_decode_golay]
+
+Corrects each word, then checks the CRC; fails with `YsfFichError` [@ANCHOR: ham_digital_modes:YsfFichError] (`Golay` when a word had 4 errors, `Crc` when the CRC did not match). **Signature:** `pub fn decode_golay(bits: &[u8; 12]) -> Result<YsfFich, YsfFichError>`.
+
+*(Reference: `src/ysf_fich.rs`)*
