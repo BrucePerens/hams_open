@@ -46,11 +46,35 @@ pub enum KeyState {
 
 // [@ANCHOR: radioctl_core_tx_actor_policy]
 /// What the caller enforces about transmitting. Both checks answer `Err(reason)` to refuse.
+///
+/// `Owner` is who a request is made for (the relay's session owner); it travels with the request, reaches both checks and the
+/// two hooks, and is `()` for a policy that has no use for it. A key request that joins one already arming is answered with
+/// the arming one's owner.
 pub trait TxPolicy: Send + Sync + 'static {
+    /// The per-request context. [`TxHandle::key`] and [`TxHandle::send_cw`] use its default.
+    type Owner: Copy + Default + Send + Sync + 'static;
     /// Asked before a key-on is written (revocation, band and licence, ownership, power cap, protection).
-    fn check(&self, rig: &RigHandle) -> impl Future<Output = Result<(), String>> + Send;
+    fn check(
+        &self,
+        rig: &RigHandle,
+        owner: Self::Owner,
+    ) -> impl Future<Output = Result<(), String>> + Send;
     /// Asked about once a second while keyed; an `Err` makes the actor unkey.
-    fn recheck(&self, rig: &RigHandle) -> impl Future<Output = Result<(), String>> + Send;
+    fn recheck(
+        &self,
+        rig: &RigHandle,
+        owner: Self::Owner,
+    ) -> impl Future<Output = Result<(), String>> + Send;
+    /// Called once the PTT-on is written and the hold begins, before the key request is answered: the caller's own
+    /// bookkeeping for a carrier (a watchdog armed, a duty meter begun). Not called for Morse.
+    fn keyed(&self, _owner: Self::Owner) -> impl Future<Output = ()> + Send {
+        async {}
+    }
+    /// Called once the PTT-off is confirmed, before the lease is given back, for every hold that wrote a PTT-on, and for an
+    /// arming that was abandoned (its PTT-on may have been written), so it must be safe without a [`TxPolicy::keyed`].
+    fn ended(&self, _owner: Self::Owner) -> impl Future<Output = ()> + Send {
+        async {}
+    }
 }
 
 // [@ANCHOR: radioctl_core_tx_actor_lease_client]
@@ -83,9 +107,10 @@ const OFF_RETRY: Duration = Duration::from_secs(1);
 type Reply = oneshot::Sender<Result<(), RigError>>;
 
 // [@ANCHOR: radioctl_core_tx_actor_msg]
-enum Msg {
+enum Msg<O> {
     Key {
         epoch: u64,
+        owner: O,
         reply: Reply,
     },
     Unkey {
@@ -94,6 +119,7 @@ enum Msg {
     Cw {
         text: String,
         epoch: u64,
+        owner: O,
         reply: Reply,
     },
 }
@@ -110,9 +136,9 @@ enum Kind {
 /// A handle to a radio's transmit actor. Clone it freely; every clone talks to the same actor. When the last clone is
 /// dropped the actor unkeys (if keyed) and ends.
 #[derive(Clone)]
-pub struct TxHandle {
+pub struct TxHandle<O = ()> {
     rig: RigHandle,
-    tx: mpsc::UnboundedSender<Msg>,
+    tx: mpsc::UnboundedSender<Msg<O>>,
     state: watch::Receiver<KeyState>,
 }
 
@@ -132,7 +158,7 @@ pub fn spawn<P: TxPolicy, L: LeaseClient>(
     policy: P,
     lease: L,
     recheck: Duration,
-) -> TxHandle {
+) -> TxHandle<P::Owner> {
     spawn_with(rig, policy, lease, Timing::new(recheck))
 }
 
@@ -170,7 +196,7 @@ pub fn spawn_with<P: TxPolicy, L: LeaseClient>(
     policy: P,
     lease: L,
     timing: Timing,
-) -> TxHandle {
+) -> TxHandle<P::Owner> {
     let (tx, rx) = mpsc::unbounded_channel();
     let (state_tx, state) = watch::channel(KeyState::Idle);
     let actor = Actor {
@@ -184,22 +210,33 @@ pub fn spawn_with<P: TxPolicy, L: LeaseClient>(
         cw_until: None,
         ptt: false,
         later: Vec::new(),
+        owner: P::Owner::default(),
     };
     tokio::spawn(actor.run());
     TxHandle { rig, tx, state }
 }
 
-impl TxHandle {
+impl<O: Copy + Default + Send + 'static> TxHandle<O> {
     // [@ANCHOR: radioctl_core_tx_actor_key]
     /// Keys the transmitter: checks the policy, takes the antenna lease, writes PTT-on. Returns `Ok(())` once the rig is
     /// keyed (or already was). A policy or lease refusal is `Rejected` with the reason; an [`TxHandle::unkey`] that came
     /// after this call was made is `Superseded`; nothing was written to the rig in either case.
     pub async fn key(&self) -> Result<(), RigError> {
+        self.key_as(O::default()).await
+    }
+
+    // [@ANCHOR: radioctl_core_tx_actor_key_as]
+    /// [`TxHandle::key`] for `owner`, who reaches the policy's checks and hooks.
+    pub async fn key_as(&self, owner: O) -> Result<(), RigError> {
         // The off counter as of now, before anything waits (an unkey made after this makes the rig refuse the PTT-on).
         let epoch = self.rig.off_epoch();
         let (reply, answer) = oneshot::channel();
         self.tx
-            .send(Msg::Key { epoch, reply })
+            .send(Msg::Key {
+                epoch,
+                owner,
+                reply,
+            })
             .map_err(|_| gone())?;
         answer.await.map_err(|_| gone())?
     }
@@ -226,12 +263,19 @@ impl TxHandle {
     /// text (`Superseded`, nothing written). Returns once the rig has the text buffered; the actor then holds the lease for
     /// the text's estimated length, or until an unkey (which also stops the Morse), and gives it back after the PTT-off.
     pub async fn send_cw(&self, text: &str) -> Result<(), RigError> {
+        self.send_cw_as(O::default(), text).await
+    }
+
+    // [@ANCHOR: radioctl_core_tx_actor_send_cw_as]
+    /// [`TxHandle::send_cw`] for `owner`, who reaches the policy's check.
+    pub async fn send_cw_as(&self, owner: O, text: &str) -> Result<(), RigError> {
         let epoch = self.rig.off_epoch();
         let (reply, answer) = oneshot::channel();
         self.tx
             .send(Msg::Cw {
                 text: text.to_string(),
                 epoch,
+                owner,
                 reply,
             })
             .map_err(|_| gone())?;
@@ -252,12 +296,12 @@ impl TxHandle {
 }
 
 // [@ANCHOR: radioctl_core_tx_actor_actor]
-struct Actor<P, L> {
+struct Actor<P: TxPolicy, L> {
     rig: RigHandle,
     policy: P,
     lease: Arc<L>,
     timing: Timing,
-    rx: mpsc::UnboundedReceiver<Msg>,
+    rx: mpsc::UnboundedReceiver<Msg<P::Owner>>,
     state: watch::Sender<KeyState>,
     nonce: u64,
     /// Morse text still being sent ends at this instant (None: no Morse in progress).
@@ -265,7 +309,9 @@ struct Actor<P, L> {
     /// PTT-on was written for the current hold.
     ptt: bool,
     /// Requests that arrived while another was arming; served in order once the actor is Idle.
-    later: Vec<Msg>,
+    later: Vec<Msg<P::Owner>>,
+    /// Who the current hold is for.
+    owner: P::Owner,
 }
 
 // [@ANCHOR: radioctl_core_tx_actor_wait_for]
@@ -285,9 +331,10 @@ async fn arm<P: TxPolicy, L: LeaseClient>(
     lease: &L,
     nonce: u64,
     epoch: u64,
+    owner: P::Owner,
     kind: &Kind,
 ) -> Result<(), RigError> {
-    policy.check(rig).await.map_err(refused)?;
+    policy.check(rig, owner).await.map_err(refused)?;
     lease.acquire(nonce).await.map_err(refused)?;
     match kind {
         Kind::Ptt => rig.set_ptt_on_if(epoch).await,
@@ -316,11 +363,21 @@ impl<P: TxPolicy, L: LeaseClient> Actor<P, L> {
                     let r = self.rig.set_ptt(false).await;
                     let _ = reply.send(r);
                 }
-                Msg::Key { epoch, reply } => {
-                    self.request(Kind::Ptt, epoch, vec![reply]).await;
+                Msg::Key {
+                    epoch,
+                    owner,
+                    reply,
+                } => {
+                    self.request(Kind::Ptt, epoch, owner, vec![reply]).await;
                 }
-                Msg::Cw { text, epoch, reply } => {
-                    self.request(Kind::Cw(text), epoch, vec![reply]).await;
+                Msg::Cw {
+                    text,
+                    epoch,
+                    owner,
+                    reply,
+                } => {
+                    self.request(Kind::Cw(text), epoch, owner, vec![reply])
+                        .await;
                 }
             }
         }
@@ -333,13 +390,21 @@ impl<P: TxPolicy, L: LeaseClient> Actor<P, L> {
     // [@ANCHOR: radioctl_core_tx_actor_key_request]
     /// One key or Morse request (and any key request that joins it while Arming) through Arming, Keyed or Cw and Unkeying back
     /// to Idle. `epoch` is the off counter read when the caller submitted it.
-    async fn request(&mut self, kind: Kind, epoch: u64, mut waiting: Vec<Reply>) {
+    async fn request(&mut self, kind: Kind, epoch: u64, owner: P::Owner, mut waiting: Vec<Reply>) {
         self.nonce += 1;
         let nonce = self.nonce;
         self.set(KeyState::Arming);
         let mut unkey_waiters: Vec<Reply> = Vec::new();
         let armed = {
-            let attempt = arm(&self.rig, &self.policy, &*self.lease, nonce, epoch, &kind);
+            let attempt = arm(
+                &self.rig,
+                &self.policy,
+                &*self.lease,
+                nonce,
+                epoch,
+                owner,
+                &kind,
+            );
             tokio::pin!(attempt);
             loop {
                 tokio::select! {
@@ -358,10 +423,13 @@ impl<P: TxPolicy, L: LeaseClient> Actor<P, L> {
                 match &kind {
                     Kind::Ptt => {
                         self.ptt = true;
+                        self.owner = owner;
                         self.cw_until = None;
+                        self.policy.keyed(owner).await;
                     }
                     Kind::Cw(text) => {
                         self.ptt = false;
+                        self.owner = owner;
                         self.cw_until = Some(Instant::now() + self.rig.cw_hold(text));
                     }
                 }
@@ -391,6 +459,9 @@ impl<P: TxPolicy, L: LeaseClient> Actor<P, L> {
                     let _ = self.rig.execute(Op::StopCw).await;
                 }
                 let off = self.unkey_until_done().await;
+                if matches!(kind, Kind::Ptt) {
+                    self.policy.ended(owner).await;
+                }
                 self.lease.release(nonce).await;
                 self.set(KeyState::Idle);
                 let superseded = RigError::new(ErrorKind::Superseded, "unkeyed while arming");
@@ -422,15 +493,15 @@ impl<P: TxPolicy, L: LeaseClient> Actor<P, L> {
                     // A key while keyed is already satisfied; while only Morse is sent it waits for the Morse to end.
                     Some(Msg::Key { reply, .. }) if self.ptt => { let _ = reply.send(Ok(())); }
                     Some(m @ Msg::Key { .. }) => self.later.push(m),
-                    Some(Msg::Cw { text, epoch, reply }) => {
-                        let r = self.more_cw(&text, epoch).await;
+                    Some(Msg::Cw { text, epoch, owner, reply }) => {
+                        let r = self.more_cw(&text, epoch, owner).await;
                         let _ = reply.send(r);
                     }
                     Some(Msg::Unkey { reply }) => { unkey_waiters.push(reply); break; }
                     None => break,
                 },
                 () = sleep_until(next_check) => {
-                    if self.policy.recheck(&self.rig).await.is_err() {
+                    if self.policy.recheck(&self.rig, self.owner).await.is_err() {
                         break;
                     }
                     next_check = Instant::now() + self.timing.recheck;
@@ -482,8 +553,8 @@ impl<P: TxPolicy, L: LeaseClient> Actor<P, L> {
 
     // [@ANCHOR: radioctl_core_tx_actor_more_cw]
     /// More Morse while a hold is in progress: same policy check and off check, then the hold grows by the text's length.
-    async fn more_cw(&mut self, text: &str, epoch: u64) -> Result<(), RigError> {
-        self.policy.check(&self.rig).await.map_err(refused)?;
+    async fn more_cw(&mut self, text: &str, epoch: u64, owner: P::Owner) -> Result<(), RigError> {
+        self.policy.check(&self.rig, owner).await.map_err(refused)?;
         self.rig.send_cw_if(epoch, text).await?;
         let from = self
             .cw_until
@@ -502,8 +573,11 @@ impl<P: TxPolicy, L: LeaseClient> Actor<P, L> {
             // Morse still in the keyer when the hold ends early: stop it with the PTT-off.
             let _ = self.rig.execute(Op::StopCw).await;
         }
-        self.ptt = false;
+        let was_keyed = std::mem::replace(&mut self.ptt, false);
         let off = self.unkey_until_done().await;
+        if was_keyed {
+            self.policy.ended(self.owner).await;
+        }
         self.lease.release(self.nonce).await;
         self.set(KeyState::Idle);
         off

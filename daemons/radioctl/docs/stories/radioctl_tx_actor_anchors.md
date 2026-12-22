@@ -24,7 +24,7 @@ One owner task per radio for the key state machine, over a `RigHandle`. The mech
 
 ### `TxPolicy` [@ANCHOR: radioctl:radioctl_core_tx_actor_policy]
 
-**Purpose and location.** What the caller enforces about transmitting. A pub trait in `crates/radioctl-core/src/tx_actor.rs` with two async methods that answer `Err(reason)` to refuse: `check(&RigHandle)` before a key-on is written, and `recheck(&RigHandle)` about once a second while keyed (a refusal makes the actor unkey).
+**Purpose and location.** What the caller enforces about transmitting. A pub trait in `crates/radioctl-core/src/tx_actor.rs` with an `Owner` type (who the request is for, `()` when unused) and two async methods that answer `Err(reason)` to refuse: `check(&RigHandle, owner)` before a key-on is written, and `recheck(&RigHandle, owner)` about once a second while keyed (a refusal makes the actor unkey). Two hooks default to nothing: `keyed(owner)` runs once PTT-on is written, before the key request is answered, and `ended(owner)` once the PTT-off is confirmed (also for an arming that was abandoned), both before the lease goes back; neither runs for Morse.
 
 **Invariants, ownership and concurrency.** `Send + Sync + 'static`; the actor owns its policy and calls it from its one task, so a call never overlaps another call of the same actor. The time limit stays on the rig's watchdog, not here.
 
@@ -81,6 +81,14 @@ Keys the transmitter: asks the policy, takes the antenna lease, then writes PTT-
 ### `pub async fn send_cw(&self, text: &str) -> Result<(), RigError>` [@ANCHOR: radioctl:radioctl_core_tx_actor_send_cw]
 
 Sends Morse text through the rig's keyer under the same rules as a key-on. The off counter is read in the handle before anything waits; the actor asks the policy, takes the antenna lease, then writes the text with `RigHandle::send_cw_if` (a rig that had an unkey since refuses it, `Superseded`, nothing written). `Ok(())` once the rig has the text buffered; the state is then `Cw` and the actor holds the lease for `RigHandle::cw_hold` of the text, because no PTT read shows keyer Morse. A second text sent meanwhile goes through the same checks and extends the hold. When the text is over (and PTT-on was never written) the actor gives the lease back; it sends no PTT-off of its own, which would count as an off request and cancel a key request that waited behind the Morse. An unkey stops the Morse (`StopCw`) with the PTT-off; an unkey while the request is arming means nothing is sent. A key request made during Morse waits until the Morse has ended.
+
+### `pub async fn key_as(&self, owner: O) -> Result<(), RigError>` [@ANCHOR: radioctl:radioctl_core_tx_actor_key_as]
+
+`key` for a request made on behalf of `owner`: the owner travels in the key message to the policy's `check`, is kept for the hold so `recheck` and the `keyed`/`ended` hooks see it, and is dropped when the hold ends. A key request that joins one already arming gets the arming one's owner. `key` is `key_as(O::default())`.
+
+### `pub async fn send_cw_as(&self, owner: O, text: &str) -> Result<(), RigError>` [@ANCHOR: radioctl:radioctl_core_tx_actor_send_cw_as]
+
+`send_cw` for `owner`, who reaches the policy's `check` (a text sent while a hold is in progress is checked for its own owner). `send_cw` is `send_cw_as(O::default(), text)`.
 
 ### `pub async fn unkey(&self) -> Result<(), RigError>` [@ANCHOR: radioctl:radioctl_core_tx_actor_unkey]
 

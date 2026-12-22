@@ -115,10 +115,11 @@ impl GatePolicy {
 }
 
 impl TxPolicy for GatePolicy {
-    async fn check(&self, rig: &RigHandle) -> Result<(), String> {
+    type Owner = ();
+    async fn check(&self, rig: &RigHandle, _owner: ()) -> Result<(), String> {
         GatePolicy::ok(rig)
     }
-    async fn recheck(&self, rig: &RigHandle) -> Result<(), String> {
+    async fn recheck(&self, rig: &RigHandle, _owner: ()) -> Result<(), String> {
         GatePolicy::ok(rig)
     }
 }
