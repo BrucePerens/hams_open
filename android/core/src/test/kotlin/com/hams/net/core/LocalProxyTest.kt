@@ -59,4 +59,27 @@ class LocalProxyTest {
         assertTrue("w1aw.ham" in lookups)
         assertEquals(listOf("2001:db8:1230::/60"), wg.added)
     }
+
+    @Test fun aBracketThatDoesNotCloseAndAPortOutOfRangeAreBadRequests() {
+        assertTrue(ask("CONNECT [::1:443 HTTP/1.1\r\n\r\n").startsWith("HTTP/1.1 400"))
+        assertTrue(ask("CONNECT localhost:70000 HTTP/1.1\r\n\r\n").startsWith("HTTP/1.1 400"))
+        assertTrue(ask("CONNECT localhost:0 HTTP/1.1\r\n\r\n").startsWith("HTTP/1.1 400"))
+        assertTrue(ask("GET http://localhost:x/ HTTP/1.1\r\n\r\n").startsWith("HTTP/1.1 400"))
+        assertEquals("::1" to 8080, proxy.hostPort("[::1]:8080", 80))
+        assertEquals("a.ham" to 80, proxy.hostPort("a.ham", 80))
+    }
+
+    @Test fun aPlainRequestIsForwardedWithConnectionClose() {
+        // a browser may reuse the proxy connection for a later request to another host; the pipe is bound to the first origin
+        assertEquals(
+            "GET http://a.ham/ HTTP/1.1\r\nHost: a.ham\r\nConnection: close\r\n\r\n",
+            proxy.closeAfterOne("GET http://a.ham/ HTTP/1.1\r\nHost: a.ham\r\nProxy-Connection: keep-alive\r\nconnection: keep-alive\r\n\r\n"),
+        )
+        ServerSocket(0, 1, java.net.InetAddress.getByName("127.0.0.1")).use { origin ->
+            val seen = java.util.concurrent.LinkedBlockingQueue<String>()
+            Thread { origin.accept().use { s -> seen.put(ByteArray(512).let { b -> String(b, 0, s.getInputStream().read(b), Charsets.ISO_8859_1) }); s.getOutputStream().write("pong".toByteArray()) } }.start()
+            ask("GET http://localhost:${origin.localPort}/ HTTP/1.1\r\nConnection: keep-alive\r\n\r\n")
+            assertTrue(seen.poll(10, java.util.concurrent.TimeUnit.SECONDS)!!.contains("Connection: close"))
+        }
+    }
 }
