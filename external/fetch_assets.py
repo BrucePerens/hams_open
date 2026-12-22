@@ -66,9 +66,12 @@ def download_file(url, dest_path, expected_hash):
             shutil.move(tmp_path, dest_path)
         except (urllib.error.URLError, ValueError, OSError) as e:
             _logger.error("Failed to download %s: %s", url, e)
+            raise
+        finally:
+            # Any failure (also http.client.IncompleteRead, which is neither OSError nor URLError) must not leave the tmp file
+            # in the asset directory; after a successful move it no longer exists.
             if os.path.exists(tmp_path):
                 os.remove(tmp_path)
-            raise
 
 
 def download_and_transform_file(url, dest_path, transform_fn, expected_hash):
