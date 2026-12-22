@@ -6,9 +6,12 @@
 //! `CQ xx`, free text, and the ` OOO` flag. Not supported (an error, never a different message): callsigns with a prefix or suffix
 //! (`/`) or longer than six characters, and the one-word shorthand messages `RO`, `RRR` and `73`.
 //!
-//! The decoder is a separate step.
+//! The decoder is in `decode.rs`.
 
 use std::f64::consts::TAU;
+
+mod decode;
+pub use decode::*;
 
 /// Message symbols (six bits each).
 pub const MESSAGE_SYMBOLS: usize = 12;
@@ -20,7 +23,7 @@ pub const CHANNEL_SYMBOLS: usize = 126;
 pub const BAUD: f64 = 11025.0 / 4096.0;
 
 /// The sync pattern: 1 where the sync tone is sent in the normal phase, 0 where a data symbol is sent.
-const SYNC_PATTERN: [u8; 126] = [
+pub(crate) const SYNC_PATTERN: [u8; 126] = [
     1, 0, 0, 1, 1, 0, 0, 0, 1, 1, 1, 1, 1, 1, 0, 1, 0, 1, 0, 0, 0, 1, 0, 1, 1, 0, 0, 1, 0, 0, 0, 1,
     1, 1, 0, 0, 1, 1, 1, 1, 0, 1, 1, 0, 1, 1, 1, 1, 0, 0, 0, 1, 1, 0, 1, 0, 1, 0, 1, 1, 0, 0, 1, 1,
     0, 1, 0, 1, 0, 1, 0, 0, 1, 0, 0, 0, 0, 0, 0, 1, 1, 0, 0, 0, 0, 0, 0, 0, 1, 1, 0, 1, 0, 0, 1, 0,
@@ -28,9 +31,9 @@ const SYNC_PATTERN: [u8; 126] = [
 ];
 
 /// Callsign base: 37*36*10*27*27*27.
-const NBASE: u32 = 262_177_560;
+pub(crate) const NBASE: u32 = 262_177_560;
 /// Grid base: 180*180.
-const NGBASE: u32 = 32_400;
+pub(crate) const NGBASE: u32 = 32_400;
 
 /// Powers of the generator of GF(64) (primitive polynomial x^6 + x + 1): `EXP[i]` is alpha^i for i in 0..63.
 const fn field_powers() -> [u8; 63] {
@@ -124,6 +127,17 @@ pub fn interleave(sent: &[u8; 63]) -> [u8; 63] {
     for i in 0..7 {
         for j in 0..9 {
             out[j + 9 * i] = sent[i + 7 * j];
+        }
+    }
+    out
+}
+
+/// The code word symbols in transmission order again, from the 63 received (Gray decoded) symbols: the inverse of [`interleave`].
+pub(crate) fn interleave_inverse_for_decode(received: &[u8; 63]) -> [u8; 63] {
+    let mut out = [0u8; 63];
+    for i in 0..7 {
+        for j in 0..9 {
+            out[i + 7 * j] = received[j + 9 * i];
         }
     }
     out
