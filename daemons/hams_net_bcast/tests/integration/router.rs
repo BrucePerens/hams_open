@@ -488,6 +488,7 @@ fn shadow_run_computed_routes_equal_the_bgp_routes_of_the_same_topology_and_diff
 }
 
 // Tests [@ANCHOR: hams_net_router_set_delegations]
+// Tests [@ANCHOR: hams_net_lsdb_remove_issuer]
 // Tests [@ANCHOR: hams_net_flood_issuer_list_channel]
 // Tests [@ANCHOR: hams_net_flood_issuer_grants_channel]
 // Tests [@ANCHOR: hams_net_flood_set_issuers]
