@@ -14,7 +14,8 @@ class RfBoundary {
     private val encryptedTcp = setOf(22, 443, 853, 993, 995, 465, 8883, 1194)
     private val plainTcp = setOf(80, 2022, 8443)
     private val plainUdp = setOf(53, 8444)
-    private val flows = mutableSetOf<String>()
+    private val flows = LinkedHashSet<String>()  // oldest first; at most MAX_FLOWS
+    internal val flowCount: Int @Synchronized get() = flows.size
     var refusedEncrypted = 0L; private set
     var refusedOther = 0L; private set
 
@@ -57,6 +58,12 @@ class RfBoundary {
         if (key in flows) return null
         if (!allowedNew) return RfRefusal.NOT_ALLOWED
         flows += key
+        if (flows.size > MAX_FLOWS) flows.remove(flows.first())
         return null
+    }
+
+    companion object {
+        /** The most flows remembered; past it the oldest is forgotten (it is allowed again by its next first packet). */
+        const val MAX_FLOWS = 4096
     }
 }
