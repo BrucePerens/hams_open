@@ -1,0 +1,252 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+//! CRC-24 and the LDPC(240,101) / LDPC(240,74) codes of FST4 and FST4W: encoders and belief-propagation decoders
+//! (docs/references/FST4_SPEC.md, "Code word").
+
+use super::tables::{GENERATOR_101, GENERATOR_74, MN_101, MN_74, NM_101, NM_74, NRW_101, NRW_74};
+use crate::ftx::ft4::scramble;
+use std::sync::OnceLock;
+
+/// Code word length of both codes.
+pub const N: usize = 240;
+/// Message bits of FST4 (a 77-bit FT8 message) and of FST4W (a 50-bit WSPR-style message).
+pub const MSG_101: usize = 77;
+pub const MSG_74: usize = 50;
+const POLY: u32 = 0x65B;
+
+/// CRC-24 of `bits` (one bit per element, 0 or 1): polynomial 0x100065B, zero initial value, plain division of the bits followed
+/// by 24 zero bits.
+// [@ANCHOR: fst4_crc24]
+pub fn crc24(bits: &[u8]) -> u32 {
+    let mut rem = 0u32;
+    for i in 0..bits.len() + 24 {
+        let bit = bits.get(i).map_or(0, |&b| b as u32 & 1);
+        let feedback = rem & 0x80_0000 != 0;
+        rem = ((rem << 1) | bit) & 0xFF_FFFF;
+        if feedback {
+            rem ^= POLY;
+        }
+    }
+    rem
+}
+
+/// True if `info` (message bits followed by their 24 CRC bits, MSB first) carries a correct CRC.
+// [@ANCHOR: fst4_crc_ok]
+pub fn crc_ok(info: &[u8]) -> bool {
+    let n = info.len() - 24;
+    let got = info[n..].iter().fold(0u32, |a, &b| (a << 1) | b as u32 & 1);
+    crc24(&info[..n]) == got
+}
+
+/// One of the two codes, tables expanded for use.
+struct Code {
+    /// Information bits (message + CRC): 101 or 74.
+    k: usize,
+    /// Parity bit `i` is the XOR of the information bits in `rows[i]` (bit `j` of the mask is information bit `j`).
+    rows: Vec<u128>,
+    /// Bits of each check, 0-based.
+    checks: Vec<Vec<usize>>,
+    /// For each bit, its three checks, 0-based, and the position of the bit in each check's list.
+    bit_checks: Vec<[(usize, usize); 3]>,
+}
+
+/// Expand a code's generator rows and parity-check tables.
+// [@ANCHOR: fst4_code_tables]
+fn build(gen: &[&str], mn: &[[u8; 3]], nm: &[&[u8]], nrw: &[u8], k: usize) -> Code {
+    let rows = gen
+        .iter()
+        .map(|row| {
+            let mut mask = 0u128;
+            for j in 0..k {
+                let digit = row.as_bytes()[j / 4] as char;
+                let v = digit.to_digit(16).expect("hex digit");
+                if (v >> (3 - j % 4)) & 1 == 1 {
+                    mask |= 1 << j;
+                }
+            }
+            mask
+        })
+        .collect();
+    let checks: Vec<Vec<usize>> = nm
+        .iter()
+        .zip(nrw)
+        .map(|(r, &n)| r[..n as usize].iter().map(|&b| b as usize - 1).collect())
+        .collect();
+    let bit_checks = mn
+        .iter()
+        .enumerate()
+        .map(|(b, c3)| {
+            let mut out = [(0, 0); 3];
+            for (o, &c) in out.iter_mut().zip(c3) {
+                let c = c as usize - 1;
+                *o = (
+                    c,
+                    checks[c]
+                        .iter()
+                        .position(|&x| x == b)
+                        .expect("bit in check"),
+                );
+            }
+            out
+        })
+        .collect();
+    Code {
+        k,
+        rows,
+        checks,
+        bit_checks,
+    }
+}
+
+fn code_101() -> &'static Code {
+    static C: OnceLock<Code> = OnceLock::new();
+    C.get_or_init(|| {
+        let nm: Vec<&[u8]> = NM_101.iter().map(|r| &r[..]).collect();
+        build(&GENERATOR_101, &MN_101, &nm, &NRW_101, 101)
+    })
+}
+
+fn code_74() -> &'static Code {
+    static C: OnceLock<Code> = OnceLock::new();
+    C.get_or_init(|| {
+        let nm: Vec<&[u8]> = NM_74.iter().map(|r| &r[..]).collect();
+        build(&GENERATOR_74, &MN_74, &nm, &NRW_74, 74)
+    })
+}
+
+/// Systematic encode: the information bits, then one parity bit per generator row.
+// [@ANCHOR: fst4_encode_info]
+fn encode_info(code: &Code, info: &[u8]) -> [u8; N] {
+    let mut word = 0u128;
+    for (j, &b) in info.iter().enumerate() {
+        word |= ((b & 1) as u128) << j;
+    }
+    let mut cw = [0u8; N];
+    cw[..code.k].copy_from_slice(info);
+    for (i, &row) in code.rows.iter().enumerate() {
+        cw[code.k + i] = ((row & word).count_ones() & 1) as u8;
+    }
+    cw
+}
+
+/// The information bits of an FST4 message: the 77 message bits XORed with the scrambling vector, then their CRC-24 (101 bits).
+// [@ANCHOR: fst4_info101]
+pub fn info101(msg: &[u8; MSG_101]) -> [u8; 101] {
+    let mut info = [0u8; 101];
+    info[..77].copy_from_slice(&scramble(msg));
+    let crc = crc24(&info[..77]);
+    for i in 0..24 {
+        info[77 + i] = ((crc >> (23 - i)) & 1) as u8;
+    }
+    info
+}
+
+/// The information bits of an FST4W message: the 50 message bits, then their CRC-24 (74 bits).
+// [@ANCHOR: fst4_info74]
+pub fn info74(msg: &[u8; MSG_74]) -> [u8; 74] {
+    let mut info = [0u8; 74];
+    info[..50].copy_from_slice(msg);
+    let crc = crc24(&info[..50]);
+    for i in 0..24 {
+        info[50 + i] = ((crc >> (23 - i)) & 1) as u8;
+    }
+    info
+}
+
+/// The 240-bit LDPC(240,101) code word of an FST4 message: scrambled message, CRC-24, 139 parity bits.
+// [@ANCHOR: fst4_encode101]
+pub fn encode101(msg: &[u8; MSG_101]) -> [u8; N] {
+    encode_info(code_101(), &info101(msg))
+}
+
+/// The 240-bit LDPC(240,74) code word of an FST4W message: message, CRC-24, 166 parity bits.
+// [@ANCHOR: fst4_encode74]
+pub fn encode74(msg: &[u8; MSG_74]) -> [u8; N] {
+    encode_info(code_74(), &info74(msg))
+}
+
+/// Sum-product decode of 240 log-likelihood ratios (positive = bit 1) with the given code, up to `max_iter` iterations; the first
+/// word that satisfies every check and the CRC is returned as its information bits with the number of its bits that disagree
+/// with the hard decisions of the input. Gives up early when the number of unsatisfied checks stops falling (as WSJT-X does).
+// [@ANCHOR: fst4_bp_info]
+fn bp_info(code: &Code, llr: &[f32; N], max_iter: usize) -> Option<(Vec<u8>, usize)> {
+    let m = code.checks.len();
+    // Check-to-bit messages, per bit and slot; bit-to-check messages, per check and position.
+    let mut tov = vec![[0.0f32; 3]; N];
+    let mut toc: Vec<Vec<f32>> = code.checks.iter().map(|c| vec![0.0; c.len()]).collect();
+    let mut zn = [0.0f32; N];
+    let (mut last_bad, mut stalled) = (usize::MAX, 0);
+    for iter in 0..=max_iter {
+        for b in 0..N {
+            zn[b] = llr[b] + tov[b].iter().sum::<f32>();
+        }
+        let mut cw = [0u8; N];
+        for b in 0..N {
+            cw[b] = (zn[b] > 0.0) as u8;
+        }
+        let bad = code
+            .checks
+            .iter()
+            .filter(|c| c.iter().map(|&b| cw[b] as u32).sum::<u32>() & 1 == 1)
+            .count();
+        if bad == 0 && crc_ok(&cw[..code.k]) {
+            let hard = (0..N).filter(|&b| (llr[b] > 0.0) != (cw[b] == 1)).count();
+            return Some((cw[..code.k].to_vec(), hard));
+        }
+        if iter == max_iter {
+            break;
+        }
+        if iter > 0 {
+            if bad < last_bad {
+                stalled = 0;
+            } else {
+                stalled += 1;
+            }
+            if stalled >= 5 && iter >= 10 && bad > 15 {
+                break;
+            }
+        }
+        last_bad = bad;
+        // Bit-to-check: the bit's total belief minus what that check told it.
+        for c in 0..m {
+            for (s, &b) in code.checks[c].iter().enumerate() {
+                let slot = code.bit_checks[b]
+                    .iter()
+                    .position(|&(cc, _)| cc == c)
+                    .unwrap();
+                toc[c][s] = zn[b] - tov[b][slot];
+            }
+        }
+        // Check-to-bit (tanh rule; our LLRs are log(P1/P0), hence the signs).
+        for b in 0..N {
+            for k in 0..3 {
+                let (c, pos) = code.bit_checks[b][k];
+                let prod: f32 = toc[c]
+                    .iter()
+                    .enumerate()
+                    .filter(|&(s, _)| s != pos)
+                    .map(|(_, &t)| (-t / 2.0).tanh())
+                    .product();
+                tov[b][k] = -2.0 * prod.clamp(-0.999_999, 0.999_999).atanh();
+            }
+        }
+    }
+    None
+}
+
+/// Decode an FST4 word: the 77 message bits and the count of bits that disagree with the hard decisions of the input, or `None`.
+// [@ANCHOR: fst4_bp_decode101]
+pub fn bp_decode101(llr: &[f32; N], max_iter: usize) -> Option<([u8; MSG_101], usize)> {
+    let (info, hard) = bp_info(code_101(), llr, max_iter)?;
+    let mut m = [0u8; MSG_101];
+    m.copy_from_slice(&info[..77]);
+    Some((scramble(&m), hard))
+}
+
+/// Decode an FST4W word: the 50 message bits and the count of bits that disagree with the hard decisions of the input, or `None`.
+// [@ANCHOR: fst4_bp_decode74]
+pub fn bp_decode74(llr: &[f32; N], max_iter: usize) -> Option<([u8; MSG_74], usize)> {
+    let (info, hard) = bp_info(code_74(), llr, max_iter)?;
+    let mut m = [0u8; MSG_74];
+    m.copy_from_slice(&info[..50]);
+    Some((m, hard))
+}
