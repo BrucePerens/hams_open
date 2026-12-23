@@ -1078,6 +1078,8 @@ pub struct BandMessage {
     pub grid: String,
     pub power_dbm: i32,
     pub base_hz: f64,
+    /// Signal-to-noise ratio in dB in a 2500 Hz bandwidth (WSPR's reporting convention), rounded; `None` when it could not be measured.
+    pub snr_db: Option<i32>,
 }
 
 /// Half-width, in Hz, of the frequency stretch `decode_band()` rules out
@@ -1123,11 +1125,21 @@ pub fn decode_band(
         };
         let base_hz = match result {
             Ok((callsign, grid, power_dbm, base_hz)) => {
+                let snr_db = band_message_snr_db(
+                    samples,
+                    sample_rate,
+                    base_hz,
+                    max_start_sample,
+                    &callsign,
+                    &grid,
+                    power_dbm,
+                );
                 found.push(BandMessage {
                     callsign,
                     grid,
                     power_dbm,
                     base_hz,
+                    snr_db,
                 });
                 base_hz
             }
@@ -1153,6 +1165,101 @@ pub fn decode_band(
     }
     found.sort_by(|a, b| a.base_hz.total_cmp(&b.base_hz));
     found
+}
+
+/// Signal-to-noise ratio, in dB over a 2500 Hz bandwidth (the figure WSPR
+/// spots report), of a signal already decoded: the message's own 162
+/// symbols are known, so the tone power at the transmitted tone, less the
+/// noise power in the other three tone bins, is the signal, and the mean
+/// noise power per 1.4648 Hz bin is scaled up to 2500 Hz. Rounded to a
+/// whole dB. `None` when the buffer is too short, `base_hz` is out of
+/// range, or the signal is not above the noise.
+// [@ANCHOR: estimate_snr_db]
+pub fn estimate_snr_db(
+    samples: &[i16],
+    sample_rate: u32,
+    base_hz: f64,
+    start_sample: usize,
+    symbols: &[u8],
+) -> Option<i32> {
+    if symbols.len() != WSPR_NUM_SYMBOLS {
+        return None;
+    }
+    let mags = extract_all_four_tone_magnitudes(samples, sample_rate, base_hz, start_sample)?;
+    let (mut sig, mut noise) = (0.0f64, 0.0f64);
+    for (i, &tone) in symbols.iter().enumerate() {
+        let tone = tone as usize;
+        if tone > 3 {
+            return None;
+        }
+        for (t, m) in mags[i].iter().enumerate() {
+            if t == tone {
+                sig += m * m;
+            } else {
+                noise += m * m;
+            }
+        }
+    }
+    let n = WSPR_NUM_SYMBOLS as f64;
+    let noise_per_bin = noise / (3.0 * n);
+    let signal = sig / n - noise_per_bin;
+    if !(noise_per_bin > 0.0 && signal > 0.0) {
+        return None;
+    }
+    let db = 10.0 * (signal / (noise_per_bin * 2500.0 / WSPR_SYMBOL_RATE_HZ)).log10();
+    Some(db.round() as i32)
+}
+
+/// SNR for one decoded message: finds its start time with a narrow sync search around `base_hz`.
+fn band_message_snr_db(
+    samples: &[i16],
+    sample_rate: u32,
+    base_hz: f64,
+    max_start_sample: usize,
+    callsign: &str,
+    grid: &str,
+    power_dbm: i32,
+) -> Option<i32> {
+    let sync = find_sync(
+        samples,
+        sample_rate,
+        base_hz - 1.0,
+        base_hz + 1.0,
+        max_start_sample,
+        f64::NEG_INFINITY,
+    )?;
+    let symbols = crate::wspr::wspr_encode_symbols(callsign, grid, power_dbm)?;
+    estimate_snr_db(samples, sample_rate, base_hz, sync.start_sample, &symbols)
+}
+
+/// The messages of one capture as the JSON list `ham.wspr.spot.ingest_spots`
+/// takes: one object per message with `tx_call`, `tx_grid`, `snr_db`,
+/// `power_dbm`, `freq_hz` (the receiver's `dial_hz` plus the audio
+/// frequency, rounded) and `heard_at` (the slot start, an ISO 8601 UTC
+/// time on an even minute, given by the caller). Messages whose SNR could
+/// not be measured are left out, as the server requires an integer.
+// [@ANCHOR: spots_json]
+pub fn spots_json(messages: &[BandMessage], dial_hz: u64, heard_at: &str) -> String {
+    let mut out = String::from("[");
+    let mut first = true;
+    for m in messages {
+        let Some(snr) = m.snr_db else { continue };
+        if !first {
+            out.push(',');
+        }
+        first = false;
+        out.push_str(&format!(
+            "{{\"tx_call\":\"{}\",\"tx_grid\":\"{}\",\"snr_db\":{},\"power_dbm\":{},\"freq_hz\":{},\"heard_at\":\"{}\"}}",
+            m.callsign,
+            m.grid,
+            snr,
+            m.power_dbm,
+            dial_hz + m.base_hz.round() as u64,
+            heard_at.replace('\\', "").replace('"', ""),
+        ));
+    }
+    out.push(']');
+    out
 }
 
 #[cfg(test)]
@@ -3259,5 +3366,78 @@ mod tests {
         assert_eq!(heard[1].grid, "CM87");
         assert_eq!(heard[2].power_dbm, 23);
         assert!((heard[3].base_hz - 1561.0).abs() < 2.0);
+    }
+
+    // Tests [@ANCHOR: estimate_snr_db]
+    #[test]
+    fn estimate_snr_db_tracks_the_noise_added() {
+        let sample_rate = 12000u32;
+        let audio = wspr_encode_audio("K1ABC", "FN42", 37, 1500.0, sample_rate).unwrap();
+        let symbols = wspr_encode_symbols("K1ABC", "FN42", 37).unwrap();
+        // White noise over the 6 kHz Nyquist band: the 2500 Hz figure is 10*log10(6000/2500) = 3.8 dB above it.
+        for (total_db, seed) in [(-10.0, 1u64), (-20.0, 2), (-26.0, 3)] {
+            let noisy = add_awgn(&audio, total_db, seed);
+            let got = estimate_snr_db(&noisy, sample_rate, 1500.0, 0, &symbols).unwrap();
+            let want = total_db + 3.8;
+            assert!(
+                (got as f64 - want).abs() <= 2.5,
+                "{total_db}: got {got}, want about {want}"
+            );
+        }
+        assert_eq!(
+            estimate_snr_db(&audio[..1000], sample_rate, 1500.0, 0, &symbols),
+            None
+        );
+        assert_eq!(
+            estimate_snr_db(&audio, sample_rate, 1500.0, 0, &symbols[..10]),
+            None
+        );
+    }
+
+    // Tests [@ANCHOR: spots_json]
+    #[test]
+    fn spots_json_is_what_ingest_spots_takes() {
+        let msg = |call: &str, snr| BandMessage {
+            callsign: call.into(),
+            grid: "FN42".into(),
+            power_dbm: 37,
+            base_hz: 1499.6,
+            snr_db: snr,
+        };
+        let json = spots_json(
+            &[msg("K1ABC", Some(-12)), msg("W1AW", None)],
+            14_095_600,
+            "2026-12-22T16:02:00Z",
+        );
+        assert_eq!(
+            json,
+            r#"[{"tx_call":"K1ABC","tx_grid":"FN42","snr_db":-12,"power_dbm":37,"freq_hz":14097100,"heard_at":"2026-12-22T16:02:00Z"}]"#
+        );
+        assert_eq!(spots_json(&[], 14_095_600, "x"), "[]");
+    }
+
+    // Tests [@ANCHOR: decode_band]
+    #[test]
+    fn decode_band_reports_each_stations_snr() {
+        let sample_rate = 12000u32;
+        let spsym = samples_per_symbol(sample_rate);
+        let audio = wspr_encode_audio("K1ABC", "FN42", 37, 1480.0, sample_rate).unwrap();
+        let mut padded = vec![0i16; spsym];
+        padded.extend_from_slice(&audio);
+        padded.extend_from_slice(&[0i16; 4]);
+        let noisy = add_awgn(&padded, -20.0, 5);
+        let heard = decode_band(
+            &noisy,
+            sample_rate,
+            1400.0,
+            1600.0,
+            4 * spsym,
+            MIN_SYNC_SCORE,
+            2_000_000,
+            crate::wspr_decode::MIN_ACCEPTABLE_METRIC,
+        );
+        assert_eq!(heard.len(), 1, "{heard:?}");
+        let snr = heard[0].snr_db.expect("measurable");
+        assert!((snr as f64 - (-20.0 + 3.8)).abs() <= 3.0, "{snr}");
     }
 }
