@@ -444,6 +444,21 @@ impl World for RealWorld<'_> {
     }
 }
 
+/// A cold pack takes no charge, so a site in an emergency can stay dark until the sun has warmed it.
+const COLD_PACK_C: f32 = 5.0;
+
+// [@ANCHOR: seplos_rs_cold_stall_note]
+/// The one-line note for an emergency that cannot end because the pack is below 5 C and not charging; `None` otherwise.
+/// Information only: nothing acts on it.
+fn cold_stall_note(emergency: bool, t: Option<&Telemetry>, charging: bool) -> Option<String> {
+    let cold = t?.temp_min.filter(|c| *c < COLD_PACK_C)?;
+    (emergency && !charging).then(|| {
+        format!(
+            "emergency cannot end: pack at {cold:.1} C (below {COLD_PACK_C:.0} C) and not charging; waiting for it to warm"
+        )
+    })
+}
+
 // [@ANCHOR: seplos_rs_report_status]
 /// Writes a status report into the relay's spool when one is due (every 5 minutes and at each emergency change). Never stops the
 /// monitor: a spool that cannot be written is only logged.
@@ -562,6 +577,7 @@ fn main() {
         std::thread::spawn(move || heater_worker(&dir, timeout, &action_rx, &done_tx));
     }
     let mut last_soc = 0.0;
+    let mut cold_noted = false;
     let mut schedule = seplos_rs::status_report::Schedule::default();
     let mut last_error = String::new();
     loop {
@@ -642,6 +658,15 @@ fn main() {
                 h.record(sample);
             }
         }
+        let cold = cold_stall_note(
+            controller.in_emergency(),
+            telemetry_now.as_ref(),
+            reading.is_some_and(|r| r.charging),
+        );
+        if let (Some(note), false) = (&cold, cold_noted) {
+            eprintln!("seplos_rs: {note}");
+        }
+        cold_noted = cold.is_some();
         for hook in hooks {
             let (name, why) = match &hook {
                 Hook::Start(r) => ("emergency_start", r),
@@ -792,6 +817,25 @@ mod tests {
         assert!(check_hook(&d, &d.join("missing")).is_err());
         std::fs::set_permissions(&d, std::fs::Permissions::from_mode(0o775)).expect("chmod");
         assert!(check_hook(&d, &ok).is_err());
+    }
+
+    // Tests [@ANCHOR: seplos_rs_cold_stall_note]
+    #[test]
+    fn a_cold_uncharging_pack_in_an_emergency_gets_one_note() {
+        let t = |c: Option<f32>| Telemetry {
+            current_amps: 0.0,
+            voltage: 52.0,
+            state_of_charge: 35.0,
+            temp_min: c,
+            temp_max: c,
+        };
+        let note = cold_stall_note(true, Some(&t(Some(-3.0))), false);
+        assert!(note.is_some_and(|n| n.contains("-3.0 C") && n.contains("not charging")));
+        assert_eq!(cold_stall_note(true, Some(&t(Some(-3.0))), true), None);
+        assert_eq!(cold_stall_note(false, Some(&t(Some(-3.0))), false), None);
+        assert_eq!(cold_stall_note(true, Some(&t(Some(5.0))), false), None);
+        assert_eq!(cold_stall_note(true, Some(&t(None)), false), None);
+        assert_eq!(cold_stall_note(true, None, false), None);
     }
 
     fn observation() -> (Telemetry, Reading) {
