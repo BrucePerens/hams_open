@@ -219,3 +219,13 @@ fn residual_unreported_rig_side_keying_defeats_i2() {
     cfg.ext_unreported = 1;
     assert!(violated(cfg, I2));
 }
+
+#[test]
+// Tests [@ANCHOR: radioctl_models_recovery]
+fn the_recovery_pass_explores_the_same_states_as_the_checker() {
+    // recovery() keeps its own graph (compactly, to stay small in memory); its state count must equal the checker's on the same model.
+    let cfg = Cfg::recovery();
+    let c = run(cfg.clone());
+    let r = recovery(&Proto::new(cfg));
+    assert_eq!(r.states, c.unique_state_count());
+}
