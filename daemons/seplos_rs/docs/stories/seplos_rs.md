@@ -116,3 +116,4 @@ SEPLOS BMS emergency-state monitor (rules in `HANDOVER.md` and `README.md`).
 - [@ANCHOR: seplos_rs_status_schedule_due] `status_report.rs` `Schedule::due`: A report is due at start, every five minutes and when the emergency state changes; a change comes with an "emergency entered: reason" (warning) or "emergency left" (info) event.
 - [@ANCHOR: seplos_rs_report_status] `main.rs` `report_status`: When a report is due the snapshot and extras are rendered into the relay's status spool; a write failure is logged and never stops the monitor.
 - [@ANCHOR: seplos_rs_status_quote] `status_report.rs` `quote`: Text becomes a JSON string literal with quotes, backslashes, newlines and control characters escaped.
+- [@ANCHOR: seplos_rs_cold_stall_note] `main.rs` `cold_stall_note`: While an emergency is on, the pack is below 5 C and it is not charging, the monitor logs one line saying the emergency cannot end until the pack warms; it is information only and nothing acts on it.
