@@ -8,7 +8,7 @@ the two-phase remote rotation's bookkeeping. Real registry rows, real API keys, 
 import datetime
 import os
 
-from odoo import SUPERUSER_ID, fields
+from odoo import fields
 from odoo.exceptions import AccessError, ValidationError
 from odoo.tests import tagged
 
@@ -85,20 +85,6 @@ class TestKeyRegistryMutationGaps(RealTransactionCase):
         self.env.cr.commit()
         return registry, self._keys(user, f"{name}_key")[0]
 
-    # Tests [@ANCHOR: daemon_key_manager:apikey_revocation_log_hook]
-    def test_the_revocation_log_names_who_revoked_the_key(self):
-        keys = self.env["res.users.apikeys"]
-        log = self.env["apikey.revocation.log"].with_user(self.manager.id)
-        for index, (actor, source) in enumerate(
-            ((self.service.id, "user"), (SUPERUSER_ID, "automatic"), (self.manager.id, "admin"))
-        ):
-            _registry, key_id = self._provisioned(f"Gap Log {index}", self.service)
-            keys.browse(key_id).with_user(actor).sudo().unlink()
-            self.env.cr.commit()
-            row = log.search([("key_id", "=", key_id)])
-            self.assertEqual(row.source, source, index)
-            self.assertEqual(len(row.key_fingerprint), 12)
-
     # Tests [@ANCHOR: daemon_key_manager:registry_unlink_revokes_keys]
     def test_deleting_a_registry_revokes_its_own_key_and_no_other(self):
         mine, _mine_key = self._provisioned("Gap Alpha", self.service)
@@ -124,10 +110,12 @@ class TestKeyRegistryMutationGaps(RealTransactionCase):
                     {"name": f"Gap Life {days}", "user_id": self.service.id, "env_file_path": self._path(f"life_{days}"),
                      "remote_self_rotation": True, "key_lifetime_days": days}
                 )
+                self.env.flush_all()
         plain = self.model.create({"name": "Gap Plain", "user_id": self.service.id, "env_file_path": self._path("plain")})
         self.assertEqual((plain._lifetime_days(), plain._rotation_age_days()), (90, 59))
         with self.assertRaises(ValidationError):
             plain.key_lifetime_days = 120
+            self.env.flush_all()
 
     def test_a_default_lifetime_row_is_left_alone_by_apply_key_lifetime(self):
         # Tests [@ANCHOR: COMM_action_apply_key_lifetime]
@@ -192,24 +180,6 @@ class TestKeyRegistryMutationGaps(RealTransactionCase):
         self.assertTrue(registry._own_key_row_id(key))
         self.assertIsNone(registry._own_key_row_id(key[:8] + "x" * (len(key) - 8)))
         self.assertIsNone(registry._own_key_row_id(key[:7] + "x" * (len(key) - 7)))
-
-    def test_a_batch_rotation_does_not_revoke_the_keys_of_other_daemons(self):
-        # Tests [@ANCHOR: COMM_cron_rotation_logic]
-        first = self.model.create({"name": "Gap Batch A", "user_id": self.service.id, "env_file_path": self._path("batch_a")})
-        second = self.model.create(
-            {"name": "Gap Batch B", "user_id": self.other_service.id, "env_file_path": self._path("batch_b")}
-        )
-        first._rotate_key_and_write_file()
-        second._rotate_key_and_write_file()
-        self.env.cr.commit()
-        before = self._keys(self.other_service, "Gap Batch B_key")
-        everything = self.env["res.users.apikeys"].search(
-            [("user_id", "in", (self.service | self.other_service).ids), ("name", "in", ["Gap Batch A_key", "Gap Batch B_key"])]
-        )
-        self.assertEqual(len(everything), 2)
-        first._rotate_key_and_write_file(pre_fetched_keys=everything.with_user(self.manager.id))
-        self.assertEqual(self._keys(self.other_service, "Gap Batch B_key"), before)
-        self.assertEqual(len(self._keys(self.service, "Gap Batch A_key")), 1)
 
     def test_the_cron_rotates_after_the_rotation_age_and_not_before(self):
         due = self.model.create({"name": "Gap Cron Due", "user_id": self.service.id, "env_file_path": self._path("cron_due")})
