@@ -7,7 +7,11 @@ import kotlin.test.assertNull
 
 private class FakeWg : WgBackend {
     val calls = mutableListOf<String>()
-    override fun addPeer(publicKey: String, endpoint: String, allowedIp: String) { calls += "add $publicKey $endpoint $allowedIp" }
+    var refuse = false
+    override fun addPeer(publicKey: String, endpoint: String, allowedIp: String): Boolean {
+        calls += "add $publicKey $endpoint $allowedIp"
+        return !refuse
+    }
     override fun removePeer(publicKey: String) { calls += "remove $publicKey" }
 }
 
@@ -64,6 +68,19 @@ class PeerTableTest {
         now += 60
         t.expire()
         assertEquals(0, t.refusedCount)
+    }
+
+    @Test fun aPeerTheBackendRefusesIsNotRecordedAndIsRefusedForAMinute() {
+        wg.refuse = true
+        val t = table()
+        assertNull(t.onPacket("2001:db8:1230::1"))
+        assertEquals(emptyList(), t.peerNetworks())
+        now += 59
+        assertNull(t.onPacket("2001:db8:1230::1"))
+        assertEquals(1, asked)  // not asked again within the minute
+        wg.refuse = false
+        now += 1
+        assertEquals("KEYA", t.onPacket("2001:db8:1230::1"))
     }
 
     @Test fun recordNotCoveringTheAddressIsRefused() {

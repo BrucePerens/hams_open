@@ -10,7 +10,7 @@ import kotlin.test.assertTrue
 class LocalProxyTest {
     private class Wg : WgBackend {
         val added = mutableListOf<String>()
-        override fun addPeer(publicKey: String, endpoint: String, allowedIp: String) { added += allowedIp }
+        override fun addPeer(publicKey: String, endpoint: String, allowedIp: String): Boolean { added += allowedIp; return true }
         override fun removePeer(publicKey: String) {}
     }
 

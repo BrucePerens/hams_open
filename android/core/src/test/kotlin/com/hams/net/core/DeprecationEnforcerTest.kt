@@ -11,7 +11,7 @@ import kotlin.test.assertTrue
 class DeprecationEnforcerTest {
     private class Wg : WgBackend {
         val calls = mutableListOf<String>()
-        override fun addPeer(publicKey: String, endpoint: String, allowedIp: String) { calls += "add $publicKey" }
+        override fun addPeer(publicKey: String, endpoint: String, allowedIp: String): Boolean { calls += "add $publicKey"; return true }
         override fun removePeer(publicKey: String) { calls += "remove $publicKey" }
     }
 

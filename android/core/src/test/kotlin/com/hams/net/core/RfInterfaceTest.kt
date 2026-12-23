@@ -55,7 +55,7 @@ class RfInterfaceTest {
         RfPolicy.requireUnencrypted(LinkType.INTERNET, LinkSuite.WIREGUARD)
         assertFailsWith<IllegalArgumentException> {
             PeerTable({ null }, object : WgBackend {
-                override fun addPeer(publicKey: String, endpoint: String, allowedIp: String) {}
+                override fun addPeer(publicKey: String, endpoint: String, allowedIp: String) = true
                 override fun removePeer(publicKey: String) {}
             }, rf.link, { 0L })
         }
