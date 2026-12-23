@@ -16,7 +16,7 @@ Transmit safety in this batch: this is the layer that decides whether switching 
 
 ### `pub fn new(def: StationDef, board: Arc<Switchboard>, keyed: Vec<Arc<dyn KeyedSource>>, ready: Option<Arc<dyn Readiness>>) -> Result<Station, StationError>` [@ANCHOR: radioctl:radioctl_station_station_new]
 
-Builds a station. `def` is the owned station definition; `board` is a shared switchboard that must have every channel of `def`; `keyed` is the list of keyed-state sources the interlock consults (owned); `ready` is an optional source that says whether a device has answered after power-on. It validates `def` (errors from `validate`), checks that every channel of `def` exists on the board, and refuses an amplifier powered through a `Mediated` channel (one that goes through another system such as Home Assistant) unless the device declares `external_deadman`, with a `Config` error. Nothing is switched, no I/O, not async.
+Builds a station. `def` is the owned station definition; `board` is a shared switchboard that must have every channel of `def`; `keyed` is the list of keyed-state sources the interlock consults (owned); `ready` is an optional source that says whether a device has answered after power-on. It validates `def` (errors from `validate`), checks that every channel of `def` exists on the board, and refuses an amplifier powered through a `Mediated` channel (one that goes through another system) unless the device declares `external_deadman`, with a `Config` error. Nothing is switched, no I/O, not async.
 
 ### `pub fn power_assurance(&self, device: &DeviceId) -> Option<Assurance>` [@ANCHOR: radioctl:radioctl_station_station_power_assurance]
 

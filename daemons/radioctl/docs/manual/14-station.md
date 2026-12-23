@@ -38,42 +38,17 @@ it.
 The minimum off time of a power channel counts from a commanded or observed turn-off only, so a radio
 found off at start-up can be switched on at once.
 
-## Assurance levels and the Home Assistant driver
+## Assurance levels
 
 Each channel driver reports how far the station can rely on it (`Assurance`): `HardwareDeadMan`
 (the device stops itself if the host goes silent), `HostSupervised` (the default), `Recorded` (the
 board acknowledged the write but cannot report its state; the state is the driver's own record),
-`Mediated` (another system sits between the station and the device). The Home Assistant driver is
-`Mediated`:
+`Mediated` (another system sits between the station and the device). For a `Mediated` driver:
 
-- a `ptt` channel on a `Mediated` driver is refused;
+- a `ptt` channel on it is refused;
 - an amplifier powered through one is refused by `Station::new` unless its device declares
   `external_deadman = true`, the owner's statement that a hardware dead-man or a plug-level auto-off
-  exists independently;
-- state comes from `state_changed` events (a `get_states` snapshot first); while the session is down
-  or an entity is `unavailable`, `unknown` or missing, the state is **unknown**, the switchboard keeps
-  no confirmed value and every step that needs the channel confirmed refuses. A command is still sent
-  while the state is unknown, because an off must always be tried;
-- the long-lived access token comes from a `SecretStore` by name, never from configuration; its
-  `Secret` wrapper has a redacted `Debug` and the token is never in an error, a log or the audit log;
-- the address is a private IP literal (no names, no internet) and the link is plain HTTP and
-  WebSocket unless the configuration gives TLS trust: the owner's CA, or the SHA-256 fingerprint of the
-  server's certificate (verification is never off);
-- every service call and session event goes to an `AuditLog`.
-
-### Install note: an amplifier behind Home Assistant
-
-Home Assistant sits between the station and the plug, so radioctl cannot stop the amplifier itself if the
-host, the network or Home Assistant goes down while the transmitter is keyed. Before you list an amplifier
-on a Home Assistant channel:
-
-1. Put an independent stop in front of the amplifier: a smart plug whose own firmware switches off after
-   a fixed time (set the auto-off a little longer than your longest transmission), or an amplifier with its
-   own timeout or SWR and drive protection.
-2. Test it: key the rig, pull the network cable from the Home Assistant host, and confirm the amplifier
-   drops out on its own.
-3. Only then set `external_deadman = true` on the device. That line is your statement that step 1 exists;
-   radioctl cannot check it, and without it `Station::new` refuses the amplifier.
+  exists independently.
 
 ### Relay boards whose status is not readable (SainSmart 16-channel)
 
