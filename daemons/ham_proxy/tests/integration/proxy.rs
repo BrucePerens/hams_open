@@ -187,6 +187,7 @@ fn tls12_null_sha256_is_refused() {
 #[test]
 fn loopback_listener_serves_plain_http_to_the_local_helper() {
     // Tests [@ANCHOR: ham_proxy_serve_one_loopback]
+    // Tests [@ANCHOR: ham_proxy_serve_ham]
     let d = tmpdir("loop");
     let (c, k) = make_cert(d.path());
     let site_addr = start_site(&c, &k);

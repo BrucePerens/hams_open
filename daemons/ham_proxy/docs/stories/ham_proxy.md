@@ -78,6 +78,7 @@ A `.ham` server is identified by a DANE-EE TLSA record in the signed `.ham` zone
 
 Site gateway (`--gateway`, tests `tests/integration/gateway.rs`):
 
+- [@ANCHOR: ham_proxy_serve_ham] The shared body of `serve_one_policed` and `serve_one_loopback`: policy check, request read, login, upstream relay and close, given the ham-side stream and the link name to log.
 - [@ANCHOR: ham_proxy_serve_one_loopback] `serve_one_loopback(...)`: as `serve_one_policed` over plain HTTP, only for a loopback peer (else `NotLoopback`); it is how the browser helper on the same machine reaches the proxy, because Python's `ssl` cannot select the RFC 9150 suites. The log names the link `LOOPBACK`. The binary starts it with `--loopback-listen 127.0.0.1:PORT` (a non-loopback address is refused).
 - [@ANCHOR: ham_proxy_policy_permits] and [@ANCHOR: ham_proxy_policy_replace] are the policy's host-and-path check and the swap-in of a freshly verified list; [@ANCHOR: ham_proxy_request_target] reads host, port and path from the request head in gateway mode, where `serve_one_policed` takes the site from the request and refuses (before any upstream connection) a site or path that is not permitted.
 - [@ANCHOR: ham_proxy_unambiguous_head] Gateway mode accepts only `METHOD /path HTTP/1.x` with CRLF line ends, token header names and exactly one `Host`; absolute-form and `CONNECT` targets, duplicate or folded `Host` headers get `BadRequest`.

@@ -500,6 +500,8 @@ impl HamLink for TcpStream {
     }
 }
 
+// [@ANCHOR: ham_proxy_serve_ham]
+/// Everything after the ham-side handshake, for a TLS stream or a loopback plain one.
 #[allow(clippy::too_many_arguments)]
 fn serve_ham<H: HamLink>(
     mut ham: H,
