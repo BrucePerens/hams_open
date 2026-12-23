@@ -6,6 +6,7 @@
 //! This file is the transmit side: message to 160 tones, and the tones to audio. `ldpc` has the code.
 
 pub mod ldpc;
+pub mod rx;
 pub mod tables;
 
 use crate::ftx::message::{grid_index, grid_text, pack_call28, unpack_call28};
