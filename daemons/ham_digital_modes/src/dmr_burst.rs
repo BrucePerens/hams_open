@@ -12,7 +12,7 @@ use crate::dmr_rs::{
 };
 
 /// The 48 bit sync patterns, with whether each carries data (true) or voice.
-const SYNCS: [(DmrSync, u64, bool); 8] = [
+pub(crate) const SYNCS: [(DmrSync, u64, bool); 8] = [
     (DmrSync::BsAudio, 0x755f_d7df_75f7, false),
     (DmrSync::BsData, 0xdff5_7d75_df5d, true),
     (DmrSync::MsAudio, 0x7f7d_5dd5_7dfd, false),

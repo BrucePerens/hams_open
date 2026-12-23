@@ -25,6 +25,8 @@ pub mod dmr_burst;
 #[cfg(feature = "std")]
 pub mod dmr_crc;
 #[cfg(feature = "std")]
+pub mod dmr_demod;
+#[cfg(feature = "std")]
 pub mod dmr_fec;
 #[cfg(feature = "std")]
 pub mod dmr_homebrew;
