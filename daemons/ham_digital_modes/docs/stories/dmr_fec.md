@@ -1,6 +1,6 @@
 # Story: DMR Hamming codes and the CACH (ham_digital_modes)
 
-As the author of the DMR receiver, I want the standard's small error-correcting codes and the CACH split as one tested module, so that the burst decoder only maps its bits onto them. Written from ETSI TS 102 361-1; words have the first transmitted bit most significant, data bits first, then parity (systematic). BPTC (196, 96) and the burst decoder are not here yet. The parity equations, generator rows and CACH bit rule were checked against the open MMDVM sources (read for the facts only, nothing copied); `the_slot_type_of_a_published_terminator_burst_is_colour_code_1_terminator_with_lc` uses a burst the MMDVM firmware publishes.
+As the author of the DMR receiver, I want the standard's small error-correcting codes and the CACH split as one tested module, so that the burst decoder only maps its bits onto them. Written from ETSI TS 102 361-1; words have the first transmitted bit most significant, data bits first, then parity (systematic). BPTC (196, 96) is here; the burst decoder is not yet. The parity equations, generator rows and CACH bit rule were checked against the open MMDVM sources (read for the facts only, nothing copied); `the_slot_type_of_a_published_terminator_burst_is_colour_code_1_terminator_with_lc` uses a burst the MMDVM firmware publishes.
 
 ### `DmrFecUncorrectable` [@ANCHOR: ham_digital_modes:DmrFecUncorrectable]
 
@@ -49,3 +49,15 @@ The data of the unique nearest codeword within the correctable errors, else `Dmr
 ### `dmr_slot_type_decode` [@ANCHOR: ham_digital_modes:dmr_slot_type_decode]
 
 Colour code and data type from the 20 slot type bits. **Signature:** `pub fn dmr_slot_type_decode(word: u32) -> Result<(u8, u8), DmrFecUncorrectable>`. Verified by `the_slot_type_of_a_published_terminator_burst_is_colour_code_1_terminator_with_lc`.
+
+### `bptc_196_96_encode` [@ANCHOR: ham_digital_modes:bptc_196_96_encode]
+
+The 196 transmitted bits (25 bytes, last 4 bits zero) of a BPTC block for 12 data bytes: a 13 by 15 matrix with Hamming (15, 11) rows and Hamming (13, 9) columns, interleaved by `a * 181 mod 196`; the bits are the first 98 and last 98 payload bits of a burst. **Signature:** `pub fn bptc_196_96_encode(data: &[u8; 12]) -> [u8; 25]`. Verified by `bptc_encoding_matches_the_open_mmdvm_encoder`: five blocks encoded by the open MMDVM encoder (compiled and run for the facts, nothing copied).
+
+### `bptc_196_96_decode` [@ANCHOR: ham_digital_modes:bptc_196_96_decode]
+
+The 12 data bytes of a BPTC block. Columns and data rows are corrected in up to five passes; the block is refused (`DmrFecUncorrectable`) if a row or column check still fails. **Signature:** `pub fn bptc_196_96_decode(raw: &[u8; 25]) -> Result<[u8; 12], DmrFecUncorrectable>`. Verified by `bptc_decoding_corrects_any_single_bit_error_and_scattered_errors`, `bptc_decoding_refuses_a_block_it_cannot_repair` and `bptc_decodes_the_link_control_of_a_published_terminator_burst`.
+
+### `bptc_data_position` [@ANCHOR: ham_digital_modes:bptc_data_position]
+
+Where the n-th of the 96 data bits sits in the 13 by 15 matrix: row 0 holds 8 (after R(3) and the reserved R(0..2)), rows 1 to 8 hold 11 each, so parity never carries data. Verified by `the_96_data_bits_sit_in_the_first_nine_rows_clear_of_the_reserved_bits`.
