@@ -27,3 +27,6 @@ called them on. Fox slot choice, queueing and repeat counts are operator softwar
 
 `src/ftx/fox.rs`: `waveform(texts, nfreq)`. The test round-trips three slots through our own FT8 receiver at
 48 kHz. SuperFox (WSJT-X 2.7+) is the separate next step.
+
+Oracle check (2026-12-23): `tools/fox_oracle` builds WSJT-X's own `foxgen_for_state`/`foxfilt`; `tests/integration/fox_oracle.rs`
+shows our waveform within 1e-3 of it per sample for 1 to 5 slots.
