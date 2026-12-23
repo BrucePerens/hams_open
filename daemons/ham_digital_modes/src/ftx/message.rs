@@ -164,7 +164,7 @@ fn call_field(words: &[&str]) -> Option<(u32, Option<u8>, usize)> {
 }
 
 // [@ANCHOR: ftx_grid_index]
-fn grid_index(g: &str) -> Option<u32> {
+pub(crate) fn grid_index(g: &str) -> Option<u32> {
     let b = g.as_bytes();
     if b.len() != 4 || !(b'A'..=b'R').contains(&b[0]) || !(b'A'..=b'R').contains(&b[1]) {
         return None;
@@ -179,7 +179,7 @@ fn grid_index(g: &str) -> Option<u32> {
 }
 
 // [@ANCHOR: ftx_grid_text]
-fn grid_text(i: u32) -> String {
+pub(crate) fn grid_text(i: u32) -> String {
     let (d2, r) = (i % 10, i / 10);
     let (d1, r) = (r % 10, r / 10);
     format!(
