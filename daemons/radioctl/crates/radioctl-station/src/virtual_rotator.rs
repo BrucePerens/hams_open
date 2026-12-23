@@ -44,6 +44,8 @@ pub struct VirtualRotator {
     pub silent: bool,
     /// Rot2Prog replies carry digit bytes 0 to 9 (as Hamlib reads them) instead of ASCII digits.
     pub raw_digits: bool,
+    /// The rotation speed level a GS-232 `Xn` set (0 until one is).
+    speed: u8,
     /// The bearing a DCU's `AP1` set, which `AM1` starts.
     pending: f32,
     received: Vec<String>,
@@ -80,6 +82,7 @@ impl VirtualRotator {
             silent: false,
             raw_digits: true,
             pending: 0.0,
+            speed: 0,
             received: Vec::new(),
             buffer: Vec::new(),
         }
@@ -103,6 +106,12 @@ impl VirtualRotator {
     pub fn state(&mut self, now: Duration) -> RotatorState {
         self.advance(now);
         self.state
+    }
+
+    // [@ANCHOR: radioctl_station_vrot_speed]
+    /// The rotation speed level set by `Xn`, 0 when none has been.
+    pub fn speed(&self) -> u8 {
+        self.speed
     }
 
     // [@ANCHOR: radioctl_station_vrot_received]
@@ -341,6 +350,15 @@ impl VirtualRotator {
                 _ => b"?>\r\n".to_vec(),
             };
         }
+        if let Some(level) = text.strip_prefix('X') {
+            return match level.parse::<u8>() {
+                Ok(l) if (1..=self.desc.speed_levels).contains(&l) => {
+                    self.speed = l;
+                    Vec::new()
+                }
+                _ => b"?>\r\n".to_vec(),
+            };
+        }
         match text {
             "C2" => format!(
                 "+0{:03}+0{:03}\r\n",
@@ -476,6 +494,29 @@ mod tests {
     // Tests [@ANCHOR: radioctl_station_vrot_feed]
     // Tests [@ANCHOR: radioctl_station_vrot_received]
     // Tests [@ANCHOR: radioctl_station_vrot_rotctld]
+    // Tests [@ANCHOR: radioctl_station_vrot_speed]
+    #[test]
+    fn a_gs232b_takes_x1_to_x4_and_a_gs232a_does_not() {
+        let mut b = VirtualRotator::new(
+            RotatorDescription::builtin()
+                .into_iter()
+                .find(|d| d.id == "yaesu-g-5500-gs232b")
+                .unwrap(),
+        );
+        assert_eq!(b.speed(), 0);
+        assert!(b.feed(b"X3\r", Duration::ZERO).is_empty());
+        assert_eq!(b.speed(), 3);
+        assert_eq!(b.feed(b"X5\r", Duration::ZERO), b"?>\r\n");
+        assert_eq!(b.speed(), 3);
+        let mut a = VirtualRotator::new(
+            RotatorDescription::builtin()
+                .into_iter()
+                .find(|d| d.id == "yaesu-g-450-gs232a")
+                .unwrap(),
+        );
+        assert_eq!(a.feed(b"X1\r", Duration::ZERO), b"?>\r\n");
+    }
+
     #[test]
     fn it_slews_at_the_description_rate_and_refuses_what_is_out_of_travel() {
         let mut r = rot("generic-rotctld"); // 3 degrees per second

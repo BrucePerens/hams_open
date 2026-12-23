@@ -95,6 +95,9 @@ pub struct RotatorDescription {
     /// controller's own value, which is used to read it).
     #[serde(default)]
     pub pulses_per_degree: Option<u8>,
+    /// How many rotation speeds the controller takes (GS-232B `X1` to `X4`: 4); 0 when it has no speed command.
+    #[serde(default)]
+    pub speed_levels: u8,
     /// Whether any of this has been checked on the rotator.
     #[serde(default)]
     pub verified: bool,
@@ -155,6 +158,9 @@ impl RotatorDescription {
                 || self.el_max > 180.0)
         {
             return bad("GS-232 carries azimuth 0 to 450 and elevation 0 to 180".into());
+        }
+        if self.speed_levels > 0 && self.protocol != RotatorProtocol::Gs232 {
+            return bad("only a GS-232 description has speed levels".into());
         }
         if self.protocol == RotatorProtocol::Dcu
             && (self.has_elevation || self.az_min < 0.0 || self.az_max > 360.0)
@@ -246,6 +252,11 @@ pub enum RotOp {
     Stop,
     /// Go to the park position.
     Park,
+    /// Set the rotation speed, 1 (slowest) to the description's `speed_levels` (fastest).
+    SetSpeed {
+        /// The speed level.
+        level: u8,
+    },
 }
 
 // [@ANCHOR: radioctl_station_rotator_rot_expect]
@@ -324,6 +335,19 @@ fn target(desc: &RotatorDescription, op: &RotOp) -> Result<Option<(f32, f32)>, S
                 format!("{} has no park position", desc.id),
             )
         }),
+        RotOp::SetSpeed { level } => {
+            if (1..=desc.speed_levels).contains(&level) {
+                Ok(None)
+            } else {
+                Err(rot_err(
+                    StationErrorKind::Refused,
+                    format!(
+                        "{} takes speed levels 1 to {}, not {level}",
+                        desc.id, desc.speed_levels
+                    ),
+                ))
+            }
+        }
         RotOp::GetPosition | RotOp::Stop => Ok(None),
     }
 }
@@ -511,6 +535,10 @@ impl RotatorEngine for Gs232Engine {
     fn encode(&self, op: &RotOp) -> Result<Encoded, StationError> {
         let pos = target(&self.desc, op)?;
         Ok(match (op, pos) {
+            (RotOp::SetSpeed { level }, _) => Encoded {
+                bytes: format!("X{level}\r").into_bytes(),
+                expect: RotExpect::Nothing,
+            },
             (RotOp::SetPosition { .. } | RotOp::Park, Some((az, el))) => Encoded {
                 bytes: format!("W{:03} {:03}\r", az.round() as i32, el.round() as i32).into_bytes(),
                 expect: RotExpect::Nothing,
@@ -968,6 +996,15 @@ impl Rotator {
         self.park_at(self.stop_epoch()).await
     }
 
+    // [@ANCHOR: radioctl_station_rotator_set_speed]
+    /// Sets the rotation speed, 1 (slowest) to the description's `speed_levels` (GS-232B `X1` to `X4`). Refused, with nothing
+    /// written, when the rotator has no speed command or the level is outside 1 to `speed_levels`.
+    pub async fn set_speed(&self, level: u8) -> Result<(), StationError> {
+        self.transact(RotOp::SetSpeed { level }, None)
+            .await
+            .map(|_| ())
+    }
+
     // [@ANCHOR: radioctl_station_rotator_park_at]
     /// [`Rotator::park`] at stop epoch `epoch` (see [`Rotator::set_position_at`]).
     pub async fn park_at(&self, epoch: u64) -> Result<(), StationError> {
@@ -1203,6 +1240,28 @@ mod tests {
         // No park position, no park.
         let none = RotctldEngine::new(desc("generic-rotctld"));
         assert!(none.encode(&RotOp::Park).is_err());
+    }
+
+    // Tests [@ANCHOR: radioctl_station_gs232_encode]
+    // Tests [@ANCHOR: radioctl_station_rot_resolve]
+    #[test]
+    fn gs232_speed_is_x1_to_x4_and_only_where_the_description_has_levels() {
+        let e = Gs232Engine::new(desc("yaesu-g-5500-gs232b"));
+        for l in 1..=4u8 {
+            let enc = e.encode(&RotOp::SetSpeed { level: l }).unwrap();
+            assert_eq!(enc.bytes, format!("X{l}\r").into_bytes());
+            assert_eq!(enc.expect, RotExpect::Nothing);
+        }
+        for l in [0u8, 5] {
+            let err = e.encode(&RotOp::SetSpeed { level: l }).unwrap_err();
+            assert_eq!(err.kind, StationErrorKind::Refused);
+        }
+        let a = Gs232Engine::new(desc("yaesu-g-450-gs232a"));
+        assert!(a.encode(&RotOp::SetSpeed { level: 1 }).is_err());
+        let mut bad = desc("generic-rotctld");
+        bad.speed_levels = 2;
+        assert!(bad.validate().is_err());
+        assert!(desc("yaesu-g-5500-gs232b").validate().is_ok());
     }
 
     // Tests [@ANCHOR: radioctl_station_rotctld_new]

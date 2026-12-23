@@ -100,6 +100,10 @@ Lets simulated time pass up to `now`, an elapsed duration measured from the same
 
 Advances the simulation to `now` (see `advance`) and returns a copy of the `RotatorState`: current azimuth and elevation, and the target azimuth and elevation, in degrees. `&mut self` because it advances time. Cannot fail, no I/O, no locks. Calling twice with the same `now` returns the same state.
 
+### `pub fn speed(&self) -> u8` [@ANCHOR: radioctl:radioctl_station_vrot_speed]
+
+The rotation speed level the last accepted GS-232 `Xn` set, 0 if none has been. `Xn` is accepted only when `n` is from 1 to the description's `speed_levels`; otherwise the rotator answers `?>`. The level does not change the virtual slew rate. No arguments besides `self`, no I/O, cannot fail.
+
 ### `pub fn received(&self) -> &[String]` [@ANCHOR: radioctl:radioctl_station_vrot_received]
 
 Returns every command line the rotator has received so far, in arrival order, as a borrowed slice. Lines are trimmed, empty lines are not recorded, and a line is recorded even when it is refused or the rotator is silent. Tests use it to check what the engine sent. No arguments besides `self`, no I/O, no lock, cannot fail.
