@@ -6,6 +6,7 @@
 //! This file is the transmit side: message to 160 tones, and the tones to audio. `ldpc` has the code.
 
 pub mod ldpc;
+pub mod rx;
 pub mod tables;
 
 use crate::ftx::message::{grid_index, grid_text, pack_call28, unpack_call28};
@@ -173,9 +174,10 @@ pub fn modulate(tones: &[u8; CHANNEL_SYMBOLS], nsps: usize, f0: f64) -> Vec<f32>
         out.push(phase.sin() as f32);
         let (q, r) = (s / nsps, s % nsps);
         let mut dev = 0.0;
-        for j in q.saturating_sub(1)..(q + 2).min(CHANNEL_SYMBOLS) {
+        let (first, last) = (q.saturating_sub(1), (q + 2).min(CHANNEL_SYMBOLS));
+        for (j, &tone) in tones.iter().enumerate().take(last).skip(first) {
             let d = (q + 1 - j) * nsps + r;
-            dev += tones[j] as f64 * shape[d];
+            dev += tone as f64 * shape[d];
         }
         phase += carrier + step * dev;
         if phase >= pi2 {
@@ -183,9 +185,8 @@ pub fn modulate(tones: &[u8; CHANNEL_SYMBOLS], nsps: usize, f0: f64) -> Vec<f32>
         }
     }
     let quarter = nsps / 4;
-    for i in 0..=quarter {
-        let w = ((1.0 - (pi2 * i as f64 / (nsps as f64 / 2.0)).cos()) / 2.0) as f32;
-        out[i] *= w;
+    for (i, o) in out.iter_mut().enumerate().take(quarter + 1) {
+        *o *= ((1.0 - (pi2 * i as f64 / (nsps as f64 / 2.0)).cos()) / 2.0) as f32;
     }
     let tail = (CHANNEL_SYMBOLS - 1) * nsps + 3 * nsps / 4;
     for i in 0..=quarter {
