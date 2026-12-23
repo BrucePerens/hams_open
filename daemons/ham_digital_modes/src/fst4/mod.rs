@@ -3,6 +3,7 @@
 //! (docs/references/FST4_SPEC.md). Own implementation written from that spec; WSJT-X's code is read for the spec and
 //! used only as a test oracle (`tools/fst4_oracle`), never copied.
 
+pub mod ldpc;
 pub mod tables;
 
 /// Channel symbols per transmission: 40 sync and 120 data.
