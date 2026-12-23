@@ -5,6 +5,7 @@
 //!
 //! The receiver is in `rx` (tone powers, synchronisation search) and `decode` (soft symbols to message).
 
+pub mod ap;
 pub mod decode;
 pub mod fading_tables;
 pub mod rx;

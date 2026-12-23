@@ -387,7 +387,7 @@ pub fn symbol_likelihoods_fading(
 /// distinct message is returned once, strongest first.
 // [@ANCHOR: q65_decode_audio]
 pub fn decode_audio(audio: &[f32], p: &SearchParams) -> Vec<Decoded> {
-    decode_with(audio, p, |_, powers| symbol_likelihoods(powers))
+    decode_with(audio, p, &[], |_, powers| symbol_likelihoods(powers))
 }
 
 /// `decode_audio` for a signal with Doppler spread (EME, auroral or ionospheric paths): the likelihoods come from the fast-fading
@@ -399,10 +399,19 @@ pub fn decode_audio_fading(
     b90ts: f64,
     model: FadingModel,
 ) -> Vec<Decoded> {
-    decode_with(audio, p, |c, _| {
+    decode_with(audio, p, &[], |c, _| {
         let e = super::rx::bin_energies(audio, c.start, c.f0_hz, p.submode, p.period_s)?;
         symbol_likelihoods_fading(&e, p.submode, b90ts, model)
     })
+}
+
+/// `decode_audio` with a priori decoding: a candidate the plain decode cannot read is tried again with each mask of `ap_masks(ap)`
+/// (CQ, own call, own and his call, RRR, 73, RR73) forbidding the symbol values that contradict the known bits. A message found
+/// this way is only accepted if its tones are really in the audio, as for the plain decode.
+// [@ANCHOR: q65_decode_audio_ap]
+pub fn decode_audio_ap(audio: &[f32], p: &SearchParams, ap: &super::ap::ApContext) -> Vec<Decoded> {
+    let masks: Vec<_> = super::ap::ap_masks(ap).into_iter().map(|m| m.1).collect();
+    decode_with(audio, p, &masks, |_, powers| symbol_likelihoods(powers))
 }
 
 /// The search shared by `decode_audio` and `decode_audio_fading`: candidates from the sync search, then the caller's likelihoods, belief
@@ -411,6 +420,7 @@ pub fn decode_audio_fading(
 fn decode_with(
     audio: &[f32],
     p: &SearchParams,
+    aps: &[super::ap::ApMask],
     likelihoods: impl Fn(&super::rx::Candidate, &[[f32; 65]]) -> Option<[Dist; CODEWORD_SYMBOLS]>,
 ) -> Vec<Decoded> {
     let nominal = if p.period_s <= 30 { 0.5 } else { 1.0 };
@@ -425,7 +435,11 @@ fn decode_with(
         let Some(like) = likelihoods(&c, &powers) else {
             continue;
         };
-        let Some(msg) = decode_symbols(&like, 50) else {
+        // The plain decode first, then each a priori mask in turn.
+        let Some(msg) = decode_symbols(&like, 50).or_else(|| {
+            aps.iter()
+                .find_map(|m| decode_symbols(&super::ap::apply_ap(&like, m), 50))
+        }) else {
             continue;
         };
         if !tones_present(&powers, &msg) {
