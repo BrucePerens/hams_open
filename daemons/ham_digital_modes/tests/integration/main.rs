@@ -44,6 +44,7 @@ mod fano_decode;
 mod fst4_codec;
 mod fst4_encode;
 mod fst4_golden;
+mod fst4_rx;
 mod fst4_tables;
 mod ft4_decode;
 mod ft4_encode;
