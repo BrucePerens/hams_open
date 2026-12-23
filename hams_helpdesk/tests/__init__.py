@@ -57,3 +57,4 @@ from . import test_portal_anonymous_routes
 from . import test_ticket_conversation_inline
 from . import test_rpc_exposure
 from . import test_ses_pending_submission_access
+from . import test_inbound_body_stored_as_html
