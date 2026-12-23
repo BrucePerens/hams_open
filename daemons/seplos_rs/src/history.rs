@@ -90,6 +90,10 @@ pub struct Sample {
     pub current: f32,
     /// Pack voltage.
     pub voltage: f32,
+    /// Lowest battery temperature, degrees C, when the BMS sent one.
+    pub temp_min: Option<f32>,
+    /// Highest battery temperature, degrees C.
+    pub temp_max: Option<f32>,
     /// In an emergency at that time.
     pub emergency: bool,
 }
@@ -294,18 +298,20 @@ impl History {
                 d.date, d.min_soc, d.max_soc, d.ah_in, d.ah_out, d.emergency_secs, d.samples
             );
         }
+        let dash = |v: Option<String>| v.unwrap_or_else(|| "-".into());
         for r in &self.recent {
             let _ = writeln!(
                 s,
-                "S,{},{:.1},{:.2},{:.2},{}",
+                "S,{},{:.1},{:.2},{:.2},{},{},{}",
                 r.unix,
                 r.soc,
                 r.current,
                 r.voltage,
-                u8::from(r.emergency)
+                u8::from(r.emergency),
+                dash(r.temp_min.map(|v| format!("{v:.1}"))),
+                dash(r.temp_max.map(|v| format!("{v:.1}")))
             );
         }
-        let dash = |v: Option<String>| v.unwrap_or_else(|| "-".into());
         for e in &self.heater {
             let _ = writeln!(
                 s,
@@ -356,7 +362,7 @@ impl History {
                         });
                     }
                 }
-                ["S", unix, soc, cur, volt, em] => {
+                ["S", unix, soc, cur, volt, em, rest @ ..] if rest.len() <= 2 => {
                     if let (Ok(unix), Ok(soc), Ok(current), Ok(voltage)) =
                         (unix.parse(), soc.parse(), cur.parse(), volt.parse())
                     {
@@ -365,6 +371,8 @@ impl History {
                             soc,
                             current,
                             voltage,
+                            temp_min: rest.first().and_then(|v| v.parse().ok()),
+                            temp_max: rest.get(1).and_then(|v| v.parse().ok()),
                             emergency: *em == "1",
                         });
                     }
@@ -399,6 +407,8 @@ mod tests {
             soc,
             current,
             voltage: 52.0,
+            temp_min: Some(-3.5),
+            temp_max: None,
             emergency,
         }
     }
@@ -425,6 +435,26 @@ mod tests {
             h.record_heater(ev(i, "status", None, None));
         }
         assert_eq!(h.heater_events().count(), HEATER_KEEP);
+    }
+
+    // Tests [@ANCHOR: seplos_rs_history_to_text]
+    // Tests [@ANCHOR: seplos_rs_history_from_text]
+    #[test]
+    fn sample_temperatures_round_trip_and_old_lines_still_load() {
+        let mut h = History::new(0);
+        h.record(s(100, 50.0, 1.0, false));
+        let back = History::from_text(&h.to_text(), 0);
+        let r = back.recent().next().copied();
+        assert_eq!(
+            r.map(|r| (r.temp_min, r.temp_max)),
+            Some((Some(-3.5), None))
+        );
+        let old = History::from_text("S,100,50.0,1.00,52.00,0\n", 0);
+        let r = old.recent().next().copied();
+        assert_eq!(
+            r.map(|r| (r.soc, r.temp_min, r.temp_max)),
+            Some((50.0, None, None))
+        );
     }
 
     // Tests [@ANCHOR: seplos_rs_date_from_days]

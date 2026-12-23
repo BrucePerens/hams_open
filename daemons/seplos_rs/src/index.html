@@ -61,10 +61,12 @@ const views = {
     const [recent, days] = await Promise.all([get('/api/recent'), get('/api/daily')]);
     $('#view').innerHTML =
       section('Last 48 hours: state of charge (%) and current (A)', 'c1', 'Current is positive while charging. Samples every five minutes.', [['--a', 'State of charge %'], ['--b', 'Current A']]) +
+      section('Last 48 hours: battery temperature (degrees C)', 'c4', 'Lowest and highest of the cell and BMS readings. A cold bank cannot charge until the sun has warmed it.', [['--b', 'Lowest C'], ['--a', 'Highest C']]) +
       section('Last 90 days: lowest and highest state of charge (%)', 'c2', '', [['--b', 'Lowest %'], ['--a', 'Highest %']]) +
       section('Last 90 days: amp-hours in and out per day', 'c3', 'Winter days put fewer amp-hours in; watch the gap close or reverse.', [['--c', 'Ah in'], ['--b', 'Ah out']]);
     const t = (u) => new Date(u * 1000).toLocaleString([], { weekday: 'short', hour: '2-digit', minute: '2-digit' });
     chart($('#c1'), recent.map(r => t(r[0])), [{ color: css('--a'), values: recent.map(r => r[1]) }, { color: css('--b'), values: recent.map(r => r[2]) }], { min: Math.min(0, ...recent.map(r => r[2])), max: 100 });
+    chart($('#c4'), recent.map(r => t(r[0])), [{ color: css('--b'), values: recent.map(r => r[5]) }, { color: css('--a'), values: recent.map(r => r[6]) }], { min: Math.min(0, ...recent.map(r => r[5] ?? 0)), max: Math.max(10, ...recent.map(r => r[6] ?? 0)) });
     chart($('#c2'), days.map(d => d.date.slice(5)), [{ color: css('--b'), values: days.map(d => d.min_soc) }, { color: css('--a'), values: days.map(d => d.max_soc) }], { min: 0, max: 100 });
     chart($('#c3'), days.map(d => d.date.slice(5)), [{ type: 'bar', color: css('--c'), values: days.map(d => d.ah_in) }, { type: 'bar', color: css('--b'), values: days.map(d => d.ah_out) }]);
   },
@@ -101,7 +103,7 @@ async function status() {
     const s = await get('/api/status');
     if (!s) { $('#status').textContent = 'No reading yet.'; return; }
     const age = Math.max(0, Math.round(Date.now() / 1000 - s.unix));
-    $('#status').innerHTML = `<b>${s.soc.toFixed(1)}%</b> · ${s.current.toFixed(1)} A · ${s.voltage.toFixed(1)} V · ` +
+    $('#status').innerHTML = `<b>${s.soc.toFixed(1)}%</b> · ${s.current.toFixed(1)} A · ${s.voltage.toFixed(1)} V · ` + (s.temp_min == null ? '' : `${s.temp_min.toFixed(1)} to ${s.temp_max.toFixed(1)} C · `) +
       (s.emergency ? '<span class="bad">EMERGENCY</span>' : 'normal') + (s.clock_trusted ? '' : ' · <span class="bad">clock not trusted</span>') + ` · updated ${age} s ago`;
   } catch (e) { $('#status').textContent = 'Monitor not responding.'; }
 }

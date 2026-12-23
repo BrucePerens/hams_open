@@ -468,6 +468,7 @@ fn report_status(
     };
     let snapshot = sr::Snapshot {
         battery: t.map(|t| (t.state_of_charge, t.current_amps, t.voltage)),
+        temps: t.and_then(|t| t.temp_min.zip(t.temp_max)),
         emergency,
         reason,
         clock_trusted: trusted,
@@ -625,6 +626,8 @@ fn main() {
                 soc: t.state_of_charge,
                 current: t.current_amps,
                 voltage: t.voltage,
+                temp_min: t.temp_min,
+                temp_max: t.temp_max,
                 emergency: controller.in_emergency(),
             };
             let mut h = history
@@ -797,6 +800,8 @@ mod tests {
                 current_amps: -3.0,
                 voltage: 52.8,
                 state_of_charge: 65.5,
+                temp_min: Some(2.0),
+                temp_max: Some(4.0),
             },
             Reading {
                 soc: 65.5,
@@ -1043,6 +1048,8 @@ mod tests {
             current_amps: -3.0,
             voltage: 52.8,
             state_of_charge: 65.5,
+            temp_min: Some(2.0),
+            temp_max: Some(4.0),
         };
         report_status(&args, &mut schedule, &controller, Some(&t), true, 10, "");
         report_status(&args, &mut schedule, &controller, Some(&t), true, 15, "");
@@ -1053,7 +1060,9 @@ mod tests {
         assert_eq!(files.len(), 1, "the second poll is not due");
         let text = std::fs::read_to_string(files[0].path()).expect("read");
         assert!(
-            text.contains("\"soc\":65.5") && text.contains("\"emergency\":false"),
+            text.contains("\"soc\":65.5")
+                && text.contains("\"temp_min\":2.0")
+                && text.contains("\"emergency\":false"),
             "{text}"
         );
         assert!(!text.contains("dish"), "no dish tool, no key");

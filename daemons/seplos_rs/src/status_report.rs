@@ -28,6 +28,8 @@ pub struct Event {
 pub struct Snapshot {
     /// Battery readings: state of charge %, current A (negative discharging), voltage V.
     pub battery: Option<(f32, f32, f32)>,
+    /// Lowest and highest battery temperature, degrees C, when the BMS sent any.
+    pub temps: Option<(f32, f32)>,
     /// In an emergency or a test window.
     pub emergency: bool,
     /// Why (`battery`, `starlink-down`, joined by `+`); empty when not in an emergency.
@@ -90,6 +92,13 @@ pub fn render(now: u64, s: &Snapshot, extras: &Extras, events: &[Event]) -> Stri
         ] {
             if value.is_finite() {
                 metrics.push(format!("\"{key}\":{value:.places$}"));
+            }
+        }
+    }
+    if let Some((lo, hi)) = s.temps {
+        for (key, value) in [("temp_min", lo), ("temp_max", hi)] {
+            if value.is_finite() {
+                metrics.push(format!("\"{key}\":{value:.1}"));
             }
         }
     }
@@ -270,6 +279,7 @@ mod tests {
     fn snap() -> Snapshot {
         Snapshot {
             battery: Some((71.46, -12.254, 52.4)),
+            temps: Some((-4.96, 3.0)),
             emergency: false,
             reason: String::new(),
             clock_trusted: true,
@@ -309,7 +319,7 @@ mod tests {
             concat!(
                 r#"{"time":"2026-12-19T10:05:00Z","kind":"status","versions":{"seplos_rs":""#,
                 env!("CARGO_PKG_VERSION"),
-                r#""},"metrics":{"soc":71.5,"current":-12.25,"voltage":52.40,"emergency":false,"reason":"","clock_trusted":true,"#,
+                r#""},"metrics":{"soc":71.5,"current":-12.25,"voltage":52.40,"temp_min":-5.0,"temp_max":3.0,"emergency":false,"reason":"","clock_trusted":true,"#,
                 r#""relay_15":false,"relay_16":true,"dish":"online","uptime_s":864000,"last_error":""},"#,
                 r#""events":[{"time":"2026-12-19T10:05:00Z","level":"warning","text":"say \"hi\"\n"}]}"#
             )
@@ -317,6 +327,7 @@ mod tests {
         // No BMS answer and no tools: those keys are simply absent.
         let bare = Snapshot {
             battery: None,
+            temps: None,
             emergency: true,
             reason: "battery+starlink-down".into(),
             last_error: "read failed".into(),
