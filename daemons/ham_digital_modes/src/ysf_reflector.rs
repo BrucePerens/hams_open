@@ -317,6 +317,17 @@ impl YsfLink {
         YsfLinkAction::Nothing
     }
 
+    /// Voice or data to the reflector. Nothing is produced unless the link is `Linked` and the caller says the
+    /// transmit gate is held (the same gate the relay's other links honour); the caller's `gateway` is set to ours.
+    // [@ANCHOR: ham_digital_modes:YsfLink_send_data]
+    pub fn send_data(&mut self, mut data: YsfData, tx_gate_held: bool) -> YsfLinkAction {
+        if !tx_gate_held || !matches!(self.state, YsfLinkState::Linked { .. }) {
+            return YsfLinkAction::Nothing;
+        }
+        data.gateway = self.callsign.clone();
+        YsfLinkAction::Send(YsfPacket::Data(data).encode())
+    }
+
     /// A datagram from `from`. Anything from another address, anything unparseable and anything while unlinked is
     /// ignored.
     // [@ANCHOR: ham_digital_modes:YsfLink_on_datagram]
@@ -377,6 +388,34 @@ mod tests {
             end,
             payload,
         }
+    }
+
+    // Tests [@ANCHOR: ham_digital_modes:YsfLink_send_data]
+    #[test]
+    fn no_voice_goes_out_without_the_gate_or_before_linked() {
+        let mut link = YsfLink::new("K6BP");
+        assert_eq!(link.send_data(data(1, false), true), YsfLinkAction::Nothing); // not linked
+        link.start(0, refl());
+        assert_eq!(link.send_data(data(1, false), true), YsfLinkAction::Nothing); // still linking
+        let reply = YsfPacket::Poll {
+            name: "US-Test".into(),
+        }
+        .encode();
+        link.on_datagram(1, refl(), &reply);
+        assert_eq!(
+            link.send_data(data(1, false), false),
+            YsfLinkAction::Nothing
+        ); // gate not held
+        let mut d = data(2, true);
+        d.gateway = "XXXX".into();
+        let YsfLinkAction::Send(bytes) = link.send_data(d, true) else {
+            panic!()
+        };
+        let Ok(YsfPacket::Data(sent)) = YsfPacket::parse(&bytes) else {
+            panic!()
+        };
+        assert_eq!(sent.gateway, "K6BP");
+        assert!(sent.end);
     }
 
     // Tests [@ANCHOR: ham_digital_modes:YsfPacket_encode]
