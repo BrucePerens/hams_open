@@ -1,6 +1,6 @@
 ! Test harness (ours): decode one Q65 period with WSJT-X's own decoder.
 !   q65_decode_pcm <raw-int16-file> <period seconds> <sub-mode 0-4 for A-E> <fa> <fb> <f_rx> <tol>
-! Prints one line per decode: text|freq Hz|dt s|snr dB
+! Prints one line per decode: text|freq Hz|dt s|snr dB|copied (the spare 78th bit, Pileup's #)
 module q65_driver_out
   use q65_decode
 contains
@@ -16,7 +16,7 @@ contains
     integer, intent(in) :: nused
     integer, intent(in) :: ntrperiod
     integer, intent(in) :: iflagdec
-    write(*,'(a,"|",f8.2,"|",f6.2,"|",i4)') trim(decoded), freq, dt, nsnr
+    write(*,'(a,"|",f8.2,"|",f6.2,"|",i4,"|",i1)') trim(decoded), freq, dt, nsnr, iflagdec
   end subroutine
 end module
 program q65_decode_pcm

@@ -100,6 +100,16 @@ the messages `CQ K1ABC FN42`, `MY KA1ABC RRR`, `MY HIS RRR|73|RR73` packed as in
 then each mask. Checked against WSJT-X's `q65_ap` with `tools/q65_oracle/q65_ap_vectors` (`tests/fixtures/q65/ap_masks.txt`). Measured: at -23.5 dB
 (15 s, A) 0 of 10 plain and 9 of 10 with AP.
 
+8.6 Averaging. For N periods of a repeated transmission at the same time and frequency, the likelihood of a tone is the product over the
+periods of its Rician likelihood (section 8.1), with signal and noise power estimated from the powers pooled over the periods; candidates
+are found in every period and ranked by the sync strength of the averaged tone-0 powers. Measured (15 s, A, 4 periods): at -23 dB one period
+decodes 0 of 6 and four periods 6 of 6; at -23.5 dB, 4 of 6.
+
+8.7 Pileup marker. The spare 78th bit is the low bit of the doubled last message symbol (section 3). It is normally 0; Q65 Pileup sets it
+to 1 as the "copied last transmission" indication, shown as `#`. The CRC and check symbols cover it like any other bit of the symbol. A
+receiver that accepts it frees the last symbol's even-value prior (section 8.2); the decode reports it as `copied`. Checked both ways
+against WSJT-X (`q65sim`'s twelfth argument; its decoder's `iflagdec`).
+
 ## 9. Not yet specified
 
-Averaging over periods, the Pileup marker (`#`).
+Nothing for the receiver and transmitter in this document; the relay and console are not wired to Q65.

@@ -94,7 +94,7 @@ pub fn ap_masks(ctx: &ApContext) -> Vec<(u8, ApMask)> {
 // [@ANCHOR: q65_apply_ap]
 pub fn apply_ap(like: &[Dist; CODEWORD_SYMBOLS], ap: &ApMask) -> [Dist; CODEWORD_SYMBOLS] {
     let mut out = *like;
-    for s in 0..MESSAGE_SYMBOLS {
+    for (s, row) in out.iter_mut().enumerate().take(MESSAGE_SYMBOLS) {
         let (mut m, mut v) = (0usize, 0usize);
         for b in 0..6 {
             m = (m << 1) | usize::from(ap.mask[6 * s + b]);
@@ -103,7 +103,7 @@ pub fn apply_ap(like: &[Dist; CODEWORD_SYMBOLS], ap: &ApMask) -> [Dist; CODEWORD
         if m == 0 {
             continue;
         }
-        for (x, p) in out[s].iter_mut().enumerate() {
+        for (x, p) in row.iter_mut().enumerate() {
             if (x ^ v) & m != 0 {
                 *p = 0.0;
             }

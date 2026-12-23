@@ -65,6 +65,13 @@ fn log_of(x: u8) -> usize {
 /// WSJT-X does for Q65, so every station reads the same symbols.
 // [@ANCHOR: q65_message_symbols]
 pub fn message_symbols(bits77: &[u8; 77]) -> [u8; MESSAGE_SYMBOLS] {
+    message_symbols_copied(bits77, false)
+}
+
+/// `message_symbols` with the spare 78th bit (the low bit of the last symbol, normally 0) set to `copied`: Q65 Pileup's "copied last
+/// transmission" indication, shown as `#`.
+// [@ANCHOR: q65_message_symbols_copied]
+pub fn message_symbols_copied(bits77: &[u8; 77], copied: bool) -> [u8; MESSAGE_SYMBOLS] {
     let mut bits = *bits77;
     let grid = bits[59..74]
         .iter()
@@ -80,7 +87,7 @@ pub fn message_symbols(bits77: &[u8; 77]) -> [u8; MESSAGE_SYMBOLS] {
             .iter()
             .fold(0u8, |a, &b| (a << 1) | (b & 1));
     }
-    out[12] = bits[72..77].iter().fold(0u8, |a, &b| (a << 1) | (b & 1)) << 1;
+    out[12] = (bits[72..77].iter().fold(0u8, |a, &b| (a << 1) | (b & 1)) << 1) | u8::from(copied);
     out
 }
 
@@ -128,7 +135,13 @@ pub fn encode(message: &[u8; MESSAGE_SYMBOLS]) -> [u8; CODEWORD_SYMBOLS] {
 /// The 85 tones of a transmission: tone 0 at the sync positions, and tone `symbol + 1` for each of the 63 code symbols in order.
 // [@ANCHOR: q65_channel_tones]
 pub fn channel_tones(bits77: &[u8; 77]) -> [u8; CHANNEL_SYMBOLS] {
-    let code = encode(&message_symbols(bits77));
+    channel_tones_copied(bits77, false)
+}
+
+/// `channel_tones` for a message sent with the Pileup copied bit set as `copied` says.
+// [@ANCHOR: q65_channel_tones_copied]
+pub fn channel_tones_copied(bits77: &[u8; 77], copied: bool) -> [u8; CHANNEL_SYMBOLS] {
+    let code = encode(&message_symbols_copied(bits77, copied));
     let mut tones = [0u8; CHANNEL_SYMBOLS];
     let mut next = 0;
     for (i, tone) in tones.iter_mut().enumerate() {

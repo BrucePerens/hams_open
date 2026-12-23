@@ -77,4 +77,19 @@ Each entry restates the function's doc comment and names the test that calls it 
 - `decode_audio_ap` (decode.rs): `decode_audio` with a priori decoding: a candidate the plain decode cannot read is tried again with each mask of `ap_masks`, and a result is accepted only if its tones are really in the audio. Reaches about 2 dB below the plain decoder when the message is a reply between known calls.
   Verified by `ap_decodes_signals_the_plain_decoder_misses` in `daemons/ham_digital_modes/tests/integration/q65_ap.rs`.
   *(Reference: `src/q65/decode.rs` -> `[@ANCHOR: ham_digital_modes:q65_decode_audio_ap]`)*
+- `message_symbols_copied` (mod.rs): The 13 message symbols with the spare 78th bit (the low bit of the last symbol, normally zero) set to the given value; the Pileup "copied last transmission" indication. `message_symbols` is this with the bit clear, so the other twelve symbols and the grid rewrite are the same.
+  Verified by `the_copied_bit_is_the_low_bit_of_the_last_symbol_and_changes_only_that_symbol_and_the_checks` in `daemons/ham_digital_modes/tests/integration/q65_average.rs`.
+  *(Reference: `src/q65/mod.rs` -> `[@ANCHOR: ham_digital_modes:q65_message_symbols_copied]`)*
+- `channel_tones_copied` (mod.rs): The 85 tones of a transmission sent with the Pileup copied bit set as given; `channel_tones` is this with the bit clear. The bit changes the last message symbol, the CRC and the check symbols.
+  Verified by `the_copied_bit_is_the_low_bit_of_the_last_symbol_and_changes_only_that_symbol_and_the_checks` in `daemons/ham_digital_modes/tests/integration/q65_average.rs`.
+  *(Reference: `src/q65/mod.rs` -> `[@ANCHOR: ham_digital_modes:q65_channel_tones_copied]`)*
+- `decode_symbols_spare` (decode.rs): `decode_symbols` that, when told the spare bit is free, accepts a last message symbol with its low bit set instead of treating that as a prior and a failure; used for Pileup, where the bit carries the copied indication.
+  Verified by `pileup_decoding_reports_the_copied_bit_and_plain_decoding_refuses_it` in `daemons/ham_digital_modes/tests/integration/q65_average.rs`.
+  *(Reference: `src/q65/decode.rs` -> `[@ANCHOR: ham_digital_modes:q65_decode_symbols_spare]`)*
+- `symbol_likelihoods_periods` (decode.rs): Likelihoods of the 64 tones in each of the 63 data symbols from several periods of the same transmission: signal and noise power estimated from the powers pooled over the periods, and each tone's likelihood the product over the periods of its Rician likelihood.
+  Verified by `averaging_four_periods_reads_what_one_cannot` in `daemons/ham_digital_modes/tests/integration/q65_average.rs`.
+  *(Reference: `src/q65/decode.rs` -> `[@ANCHOR: ham_digital_modes:q65_symbol_likelihoods_periods]`)*
+- `decode_periods` (decode.rs): Decode Q65 from one or more periods of a repeated transmission: candidates from every period (the same place counts once), tone powers averaged for ranking, per-period likelihoods multiplied, belief propagation, optional a priori masks and the Pileup bit reported in `Decoded::copied`; each message once, strongest first.
+  Verified by `averaging_four_periods_reads_what_one_cannot` in `daemons/ham_digital_modes/tests/integration/q65_average.rs`.
+  *(Reference: `src/q65/decode.rs` -> `[@ANCHOR: ham_digital_modes:q65_decode_periods]`)*
 

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //! Shared helpers of the Q65 receiver tests: a transmission placed in a period of audio, with white noise at a stated SNR.
 use ham_digital_modes::ftx::message::pack77;
-use ham_digital_modes::q65::{channel_tones, waveform};
+use ham_digital_modes::q65::{channel_tones_copied, waveform};
 
 pub struct Rng(pub u64);
 impl Rng {
@@ -28,7 +28,22 @@ pub fn period_audio(
     snr_db: Option<f64>,
     seed: u64,
 ) -> Vec<f32> {
-    let tones = channel_tones(&pack77(text).unwrap());
+    period_audio_copied(text, false, f0, submode, period_s, start, snr_db, seed)
+}
+
+/// `period_audio` with the Pileup "copied last transmission" bit (the spare 78th bit) set as `copied` says.
+#[allow(clippy::too_many_arguments)]
+pub fn period_audio_copied(
+    text: &str,
+    copied: bool,
+    f0: f64,
+    submode: char,
+    period_s: u32,
+    start: usize,
+    snr_db: Option<f64>,
+    seed: u64,
+) -> Vec<f32> {
+    let tones = channel_tones_copied(&pack77(text).unwrap(), copied);
     let w = waveform(&tones, f0, submode, period_s).unwrap();
     let mut out = vec![0f32; period_s as usize * 12_000];
     for (i, v) in w.iter().enumerate() {

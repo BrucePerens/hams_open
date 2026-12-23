@@ -5,7 +5,7 @@ with gcc, gfortran, cmake and ninja: `q65_vectors`, a small driver around WSJT-X
 of 13 six-bit message symbols, prints the 63 channel symbols), and `q65sim`, WSJT-X's own Q65 signal simulator (its FFT is stubbed
 out, so run it without Doppler spread), and `q65_decode_pcm`, WSJT-X's own Q65 decoder (its `decode_pcm`) behind a small driver of ours
 (`q65_decode_pcm.f90`: raw little-endian 16-bit file, period, sub-mode 0-4, band, receive frequency, tolerance; prints
-`message|frequency|dt|snr` per decode). WSJT-X is GPL-3.0: it is read, built and run here and never copied, linked into product code, packaged or installed.
+`message|frequency|dt|snr|copied` per decode). WSJT-X is GPL-3.0: it is read, built and run here and never copied, linked into product code, packaged or installed.
 
     git clone https://github.com/WSJTX/wsjtx /tmp/wsjtx && git -C /tmp/wsjtx checkout v3.3.0-beta11
     tools/q65_oracle/build.sh /tmp/wsjtx /tmp/q65_oracle
