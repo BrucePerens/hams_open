@@ -21,6 +21,8 @@
 pub mod ambe;
 pub use ham_codec2::{codec2_1600, codec2_3200};
 #[cfg(feature = "std")]
+pub mod dmr_crc;
+#[cfg(feature = "std")]
 pub mod dmr_fec;
 #[cfg(feature = "std")]
 pub mod dmr_homebrew;
