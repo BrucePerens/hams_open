@@ -236,6 +236,108 @@ pub fn dmr_cach_encode(c: &DmrCach) -> u32 {
     out
 }
 
+/// Bit `i` of a packed array, first bit most significant.
+fn bit_of(bytes: &[u8], i: usize) -> u8 {
+    bytes[i / 8] >> (7 - i % 8) & 1
+}
+
+/// The 196 BPTC bits of a burst's two payload halves in matrix order (the first bit, R(3), is not used).
+const BPTC_BITS: usize = 196;
+/// Data bit positions in the 13 by 15 matrix, row by row: 8 bits in row 0 (after R(3) and the three reserved bits R(0..2)),
+/// then 11 in each of rows 1 to 8.
+fn bptc_data_position(n: usize) -> usize {
+    if n < 8 {
+        4 + n
+    } else {
+        let (row, col) = ((n - 8) / 11 + 1, (n - 8) % 11);
+        1 + row * 15 + col
+    }
+}
+
+/// The matrix (de-interleaved) bit at index `a` comes from transmitted bit `a * 181 mod 196`.
+fn bptc_matrix(raw: &[u8; 25]) -> [u8; BPTC_BITS] {
+    std::array::from_fn(|a| bit_of(raw, a * 181 % BPTC_BITS))
+}
+
+/// BPTC (196, 96): the 12 bytes of a link control or data header become a 13 by 15 matrix (rows Hamming (15, 11), columns
+/// Hamming (13, 9)), interleaved by `a * 181 mod 196`. Returns the 196 transmitted bits, first bit most significant, 25 bytes
+/// with the last 4 bits zero. The bits are the burst's first 98 and last 98 payload bits in that order.
+// [@ANCHOR: ham_digital_modes:bptc_196_96_encode]
+pub fn bptc_196_96_encode(data: &[u8; 12]) -> [u8; 25] {
+    let mut m = [0u8; BPTC_BITS];
+    for n in 0..96 {
+        m[bptc_data_position(n)] = bit_of(data, n);
+    }
+    let word = |m: &[u8; BPTC_BITS], idx: &dyn Fn(usize) -> usize, k: u32| {
+        (0..k as usize).fold(0u32, |w, i| w << 1 | m[idx(i)] as u32)
+    };
+    for r in 0..9 {
+        let w = HAMMING_15_11.encode(word(&m, &|i| 1 + r * 15 + i, 11));
+        for i in 0..15 {
+            m[1 + r * 15 + i] = (w >> (14 - i) & 1) as u8;
+        }
+    }
+    for c in 0..15 {
+        let w = HAMMING_13_9.encode(word(&m, &|i| 1 + c + i * 15, 9));
+        for i in 0..13 {
+            m[1 + c + i * 15] = (w >> (12 - i) & 1) as u8;
+        }
+    }
+    let mut out = [0u8; 25];
+    for (a, &bit) in m.iter().enumerate() {
+        let t = a * 181 % BPTC_BITS;
+        out[t / 8] |= bit << (7 - t % 8);
+    }
+    out
+}
+
+/// The 12 data bytes of a BPTC (196, 96) block, correcting what the row and column codes can (up to five passes over the 15
+/// columns and 9 data rows); `DmrFecUncorrectable` when the matrix still fails a check afterwards.
+// [@ANCHOR: ham_digital_modes:bptc_196_96_decode]
+pub fn bptc_196_96_decode(raw: &[u8; 25]) -> Result<[u8; 12], DmrFecUncorrectable> {
+    let mut m = bptc_matrix(raw);
+    // The 15 columns (13 bits each) and 9 rows (15 bits each) as (code, start, step, length).
+    let lines: Vec<(DmrHamming, usize, usize, usize)> = (0..15)
+        .map(|c| (HAMMING_13_9, 1 + c, 15, 13))
+        .chain((0..9).map(|r| (HAMMING_15_11, 1 + r * 15, 1, 15)))
+        .collect();
+    let read = |m: &[u8; BPTC_BITS], (_, start, step, len): (DmrHamming, usize, usize, usize)| {
+        (0..len).fold(0u32, |w, i| w << 1 | m[start + i * step] as u32)
+    };
+    let mut changed = true;
+    for _ in 0..5 {
+        if !changed {
+            break;
+        }
+        changed = false;
+        for &line in &lines {
+            let (code, start, step, len) = line;
+            let w = read(&m, line);
+            if let Ok((data, _)) = code.decode(w) {
+                let fixed = code.encode(data);
+                if fixed != w {
+                    changed = true;
+                    for i in 0..len {
+                        m[start + i * step] = (fixed >> (len - 1 - i) & 1) as u8;
+                    }
+                }
+            }
+        }
+    }
+    for &line in &lines {
+        let (code, ..) = line;
+        let w = read(&m, line);
+        if code.decode(w) != Ok((w >> (code.bits() - code.k), 0)) {
+            return Err(DmrFecUncorrectable);
+        }
+    }
+    let mut out = [0u8; 12];
+    for n in 0..96 {
+        out[n / 8] |= m[bptc_data_position(n)] << (7 - n % 8);
+    }
+    Ok(out)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -406,6 +508,95 @@ mod tests {
         assert_eq!(
             dmr_slot_type_decode(word ^ 0b100_0000_0100_0000_0000),
             Ok((1, 2))
+        );
+    }
+
+    /// 12 data bytes and the 196 BPTC bits (25 bytes, last 4 bits zero) that the open MMDVM encoder gives for them.
+    const BPTC_VECTORS: [(&str, &str); 5] = [
+        (
+            "000000000000000000000000",
+            "00000000000000000000000000000000000000000000000000",
+        ),
+        (
+            "0102030405060708090a0b0c",
+            "06d105f900e810530122d2408782b38cbc209230f9c1427040",
+        ),
+        (
+            "ff00ff00ff00ff00ff00ff00",
+            "6a9256b7a9724abda46a1b5422a95e5eb1a5661a9825c95e70",
+        ),
+        (
+            "800000000000000000000001",
+            "40058000002c0008013000c0018006001880300000000a0100",
+        ),
+        (
+            "0010200054315a3c0000007b",
+            "2222102c1ce4617802e08601c11388050326260074904141e0",
+        ),
+    ];
+
+    fn unhex<const N: usize>(s: &str) -> [u8; N] {
+        let mut out = [0u8; N];
+        for (i, b) in out.iter_mut().enumerate() {
+            *b = u8::from_str_radix(&s[2 * i..2 * i + 2], 16).unwrap();
+        }
+        out
+    }
+
+    // Tests [@ANCHOR: ham_digital_modes:bptc_196_96_encode]
+    #[test]
+    fn bptc_encoding_matches_the_open_mmdvm_encoder() {
+        for (data, raw) in BPTC_VECTORS {
+            assert_eq!(bptc_196_96_encode(&unhex(data)), unhex::<25>(raw), "{data}");
+        }
+    }
+
+    // Tests [@ANCHOR: ham_digital_modes:bptc_196_96_decode]
+    #[test]
+    fn bptc_decoding_corrects_any_single_bit_error_and_scattered_errors() {
+        for (data, raw) in BPTC_VECTORS {
+            let (data, raw) = (unhex::<12>(data), unhex::<25>(raw));
+            assert_eq!(bptc_196_96_decode(&raw), Ok(data));
+            for bit in 0..196 {
+                let mut bad = raw;
+                bad[bit / 8] ^= 0x80 >> (bit % 8);
+                assert_eq!(bptc_196_96_decode(&bad), Ok(data), "bit {bit}");
+            }
+            // One error in each of three different rows and columns.
+            let mut bad = raw;
+            for bit in [5usize, 40 + 16, 100 + 33] {
+                bad[bit / 8] ^= 0x80 >> (bit % 8);
+            }
+            assert_eq!(bptc_196_96_decode(&bad), Ok(data));
+        }
+    }
+
+    #[test]
+    fn bptc_decoding_refuses_a_block_it_cannot_repair() {
+        let mut bad = unhex::<25>(BPTC_VECTORS[1].1);
+        for b in &mut bad[..12] {
+            *b ^= 0x5a;
+        }
+        assert_eq!(bptc_196_96_decode(&bad), Err(DmrFecUncorrectable));
+    }
+
+    #[test]
+    fn bptc_decodes_the_link_control_of_a_published_terminator_burst() {
+        // The same MMDVM firmware burst as above: its two 98-bit halves (bits 0..98 and 166..264) are one BPTC block, and
+        // the link control is all zero with the RS parity bytes masked by 0x99 (terminator with LC).
+        let b: [u8; 33] = [
+            0x00, 0xCC, 0x01, 0x80, 0x01, 0x94, 0x01, 0x48, 0x08, 0xB0, 0x08, 0x80, 0x04, 0xAD,
+            0xFF, 0x57, 0xD7, 0x5D, 0xF5, 0xD9, 0x65, 0x90, 0x01, 0x78, 0x00, 0xD0, 0x08, 0x40,
+            0x14, 0x00, 0x0D, 0x80, 0x15,
+        ];
+        let bit = |i: usize| b[i / 8] >> (7 - i % 8) & 1;
+        let mut raw = [0u8; 25];
+        for (n, i) in (0..98).chain(166..264).enumerate() {
+            raw[n / 8] |= bit(i) << (7 - n % 8);
+        }
+        assert_eq!(
+            bptc_196_96_decode(&raw),
+            Ok([0, 0, 0, 0, 0, 0, 0, 0, 0, 0x99, 0x99, 0x99])
         );
     }
 }
