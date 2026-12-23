@@ -314,10 +314,105 @@ pub struct SearchParams {
     pub dt_max_s: f64,
 }
 
+/// Fading shape of the fast-fading metric: how the energy of a tone spreads over neighbouring bins.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum FadingModel {
+    Gaussian,
+    Lorentzian,
+}
+
+/// Es/No at which the metric is tuned for Rayleigh and Gaussian channels: 2.8 dB per information bit, 6 bits a symbol, rate 13/63.
+const ES_NO_METRIC: f64 = 6.0 * 13.0 / 63.0 * 1.9054607179632475;
+/// Symbol time of the 6912-sample symbol the weight tables were made for, seconds.
+const TABLE_SYMBOL_S: f64 = 0.576;
+
+/// Likelihoods of the 63 sent symbols under fast fading (Doppler spread comparable to the keying rate), from `bin_energies`' layout
+/// (63 symbols of `64 * (2 + m)` bin energies). Each tone's log-likelihood is the sum over the bins around its centre of the bin
+/// energy times a weight `h Es/No / (1 + h Es/No) / No`, where `h` are the tap weights of the fading shape for the spread
+/// bandwidth `b90ts` (90 % energy bandwidth times symbol time, seconds-Hz) and `Es/No` is the tuned value raised for the spread
+/// (8 dB at 240 Hz in 6912-sample-symbol units); `No` follows from the mean of all the energies. `None` for a wrong length, a
+/// sub-mode outside A to E or a non-positive `b90ts`.
+// [@ANCHOR: q65_symbol_likelihoods_fading]
+pub fn symbol_likelihoods_fading(
+    energies: &[f32],
+    submode: char,
+    b90ts: f64,
+    model: FadingModel,
+) -> Option<[Dist; CODEWORD_SYMBOLS]> {
+    let per_tone = super::submode_multiplier(submode)? as usize;
+    let per_sym = 64 * (2 + per_tone);
+    if energies.len() != per_sym * CODEWORD_SYMBOLS || b90ts <= 0.0 || b90ts.is_nan() {
+        return None;
+    }
+    let b90 = b90ts / TABLE_SYMBOL_S;
+    let idx = ((b90.ln() / 1.09f64.ln() - 0.499) as i64).clamp(0, 63) as usize;
+    let taps = match model {
+        FadingModel::Gaussian => super::fading_tables::GAUSS[idx],
+        FadingModel::Lorentzian => super::fading_tables::LORENTZ[idx],
+    };
+    let es_no = ES_NO_METRIC * 10f64.powf(0.1 * 8.0 * b90.ln() / 240f64.ln());
+    let mean = energies.iter().map(|&e| f64::from(e)).sum::<f64>() / energies.len() as f64;
+    let noise = mean / (1.0 + es_no / per_sym as f64);
+    let weight: Vec<f64> = taps
+        .iter()
+        .map(|&h| {
+            let x = f64::from(h) * es_no;
+            x / (1.0 + x) / noise
+        })
+        .collect();
+    let half = taps.len() - 1;
+    let mut out = [[0.0; 64]; CODEWORD_SYMBOLS];
+    for (n, row) in out.iter_mut().enumerate() {
+        let sym = &energies[n * per_sym..(n + 1) * per_sym];
+        let mut lg = [0.0f64; 64];
+        let mut top = 0.0f64;
+        for (t, l) in lg.iter_mut().enumerate() {
+            let first = 64 + t * per_tone - half;
+            let bins = &sym[first..=first + 2 * half];
+            let mut sum = weight[half] * f64::from(bins[half]);
+            for j in 0..half {
+                sum += weight[j] * (f64::from(bins[j]) + f64::from(bins[2 * half - j]));
+            }
+            *l = sum;
+            top = top.max(sum);
+        }
+        for (t, v) in row.iter_mut().enumerate() {
+            *v = (lg[t] - top).clamp(-85.0, 85.0).exp();
+        }
+    }
+    Some(out)
+}
+
 /// Decode every Q65 transmission found in one period of 12 kHz audio: sync search, tone powers, likelihoods, belief propagation. Each
 /// distinct message is returned once, strongest first.
 // [@ANCHOR: q65_decode_audio]
 pub fn decode_audio(audio: &[f32], p: &SearchParams) -> Vec<Decoded> {
+    decode_with(audio, p, |_, powers| symbol_likelihoods(powers))
+}
+
+/// `decode_audio` for a signal with Doppler spread (EME, auroral or ionospheric paths): the likelihoods come from the fast-fading
+/// metric (`symbol_likelihoods_fading`) for spread bandwidth `b90ts` and shape `model`.
+// [@ANCHOR: q65_decode_audio_fading]
+pub fn decode_audio_fading(
+    audio: &[f32],
+    p: &SearchParams,
+    b90ts: f64,
+    model: FadingModel,
+) -> Vec<Decoded> {
+    decode_with(audio, p, |c, _| {
+        let e = super::rx::bin_energies(audio, c.start, c.f0_hz, p.submode, p.period_s)?;
+        symbol_likelihoods_fading(&e, p.submode, b90ts, model)
+    })
+}
+
+/// The search shared by `decode_audio` and `decode_audio_fading`: candidates from the sync search, then the caller's likelihoods, belief
+/// propagation, the tones-present check and the removal of repeats.
+// [@ANCHOR: q65_decode_with]
+fn decode_with(
+    audio: &[f32],
+    p: &SearchParams,
+    likelihoods: impl Fn(&super::rx::Candidate, &[[f32; 65]]) -> Option<[Dist; CODEWORD_SYMBOLS]>,
+) -> Vec<Decoded> {
     let nominal = if p.period_s <= 30 { 0.5 } else { 1.0 };
     let cands = find_candidates(
         audio, p.period_s, p.submode, p.f_min_hz, p.f_max_hz, nominal, p.dt_max_s, 0.15, 20,
@@ -327,7 +422,7 @@ pub fn decode_audio(audio: &[f32], p: &SearchParams) -> Vec<Decoded> {
         let Some(powers) = symbol_powers(audio, c.start, c.f0_hz, p.submode, p.period_s) else {
             continue;
         };
-        let Some(like) = symbol_likelihoods(&powers) else {
+        let Some(like) = likelihoods(&c, &powers) else {
             continue;
         };
         let Some(msg) = decode_symbols(&like, 50) else {

@@ -1,6 +1,7 @@
 #!/bin/bash
 # Builds the Q65 test oracles from WSJT-X's own sources (never shipped, never linked into product code):
 #   q65_vectors  codeword of 13 six-bit message symbols (stdin lines), from WSJT-X's own q65_encode
+#   q65_ff_vectors  WSJT-X's fast-fading metric on made-up energies (q65_ff_vectors.c)
 #   q65sim       WSJT-X's own Q65 signal simulator (wav files in the cwd)
 #   q65_decode_pcm  WSJT-X's own Q65 decoder on a raw 16-bit file, behind our small driver (q65_decode_pcm.f90)
 # Usage: build.sh <wsjtx-source> <out-dir>. Source: https://github.com/WSJTX/wsjtx at v3.3.0-beta11. Needs gcc, gfortran, cmake, ninja
@@ -9,6 +10,8 @@ set -euo pipefail
 W=$(cd "$1/lib" && pwd); mkdir -p "$2"; OUT=$(cd "$2" && pwd); HERE=$(cd "$(dirname "$0")" && pwd)
 Q="$W/qra/q65"
 gcc -O1 -I"$Q" -o "$OUT/q65_vectors" "$HERE/q65_vectors.c" "$Q/q65.c" "$Q/qracodes.c" "$Q/qra15_65_64_irr_e23.c" \
+    "$Q/npfwht.c" "$Q/pdmath.c" "$Q/normrnd.c" -lm
+gcc -O1 -I"$Q" -o "$OUT/q65_ff_vectors" "$HERE/q65_ff_vectors.c" "$Q/q65.c" "$Q/qracodes.c" "$Q/qra15_65_64_irr_e23.c" \
     "$Q/npfwht.c" "$Q/pdmath.c" "$Q/normrnd.c" -lm
 
 # The sources q65sim needs (found by following module uses and calls), built with a four2a stand-in.

@@ -56,3 +56,15 @@ Each entry restates the function's doc comment and names the test that calls it 
 - `tone0_powers` (rx.rs): Tone-0 power in each of the 85 symbols for one hypothesis (the direct DFT, no other tones).
   Verified by `the_search_finds_a_signal_off_the_nominal_time_and_frequency_in_noise` in `daemons/ham_digital_modes/tests/integration/q65_rx.rs`.
   *(Reference: `src/q65/rx.rs` -> `[@ANCHOR: ham_digital_modes:q65_tone0_powers]`)*
+- `bin_energies` (rx.rs): The energies the fast-fading metric reads, for a transmission at a given start sample and tone-0 frequency: for each of the 63 data symbols, 64 x (2 + m) bins one baud apart (m = the sub-mode's tone spacing in bauds), data tone 0 centred on bin 64, each the squared magnitude of the one-symbol rectangular-window DFT at that bin's frequency, made with one FFT per symbol. Returns None for a period or sub-mode that does not exist.
+  Verified by `decodes_symbol_by_symbol_fading_signal` in `daemons/ham_digital_modes/tests/integration/q65_fading.rs`.
+  *(Reference: `src/q65/rx.rs` -> `[@ANCHOR: ham_digital_modes:q65_bin_energies]`)*
+- `symbol_likelihoods_fading` (decode.rs): Likelihoods of the 64 tones in each of the 63 data symbols under fast fading, from the bin energies of `bin_energies`: each tone's log-likelihood is the weighted sum of the energies of the bins around its centre, with weights from the Gaussian or Lorentzian tap tables for the given spread bandwidth times symbol time and the tuned Es/No raised for the spread; the noise level comes from the mean of all energies. Returns None for a wrong length, an unknown sub-mode or a non-positive spread.
+  Verified by `fast_fading_metric_matches_wsjtx` in `daemons/ham_digital_modes/tests/integration/q65_fading.rs`.
+  *(Reference: `src/q65/decode.rs` -> `[@ANCHOR: ham_digital_modes:q65_symbol_likelihoods_fading]`)*
+- `decode_audio_fading` (decode.rs): Decode every transmission in one period of audio that has Doppler spread (EME, aurora, ionospheric paths): the same search, belief propagation and checks as `decode_audio` but with the fast-fading likelihoods for a given spread bandwidth times symbol time and fading shape; each message once, strongest first.
+  Verified by `decodes_symbol_by_symbol_fading_signal` in `daemons/ham_digital_modes/tests/integration/q65_fading.rs`.
+  *(Reference: `src/q65/decode.rs` -> `[@ANCHOR: ham_digital_modes:q65_decode_audio_fading]`)*
+- `decode_with` (decode.rs): The search shared by `decode_audio` and `decode_audio_fading`: candidates from the sync search, then the likelihoods the caller supplies, belief propagation, the tones-present check and the removal of repeated messages, in the order of strongest sync first.
+  Verified by `decodes_symbol_by_symbol_fading_signal` in `daemons/ham_digital_modes/tests/integration/q65_fading.rs`.
+  *(Reference: `src/q65/decode.rs` -> `[@ANCHOR: ham_digital_modes:q65_decode_with]`)*

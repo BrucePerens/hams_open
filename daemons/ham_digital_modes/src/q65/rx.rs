@@ -248,3 +248,49 @@ pub fn find_candidates(
     out.sort_by(|a, b| b.sync.total_cmp(&a.sync));
     out
 }
+
+/// Energies of the data tones' neighbourhoods for the fast-fading metric: for each of the 63 data symbols, `64 * (2 + m)` bins
+/// (`m` the tone spacing in bauds: 1, 2, 4, 8, 16) spaced one baud apart, the centre of data tone 0 being bin 64, so each tone has 64
+/// bins of margin either side and tone `t` is centred on bin `64 + t * m`. A bin's energy is the squared magnitude of the
+/// rectangular-window DFT over one symbol at its frequency (one FFT per symbol after shifting tone 0 to zero frequency). `None` for a
+/// period or sub-mode that does not exist.
+// [@ANCHOR: q65_bin_energies]
+pub fn bin_energies(
+    audio: &[f32],
+    start: i64,
+    f0_hz: f64,
+    submode: char,
+    period_s: u32,
+) -> Option<Vec<f32>> {
+    let nsps = samples_per_symbol(period_s)?;
+    let m = submode_multiplier(submode)? as i64;
+    let per_sym = 64 * (2 + m as usize);
+    let w = std::f64::consts::TAU * f0_hz / FS;
+    let shift: Vec<Complex32> = (0..nsps)
+        .map(|n| {
+            let ph = (w * n as f64) % std::f64::consts::TAU;
+            Complex32::new(ph.cos() as f32, -ph.sin() as f32)
+        })
+        .collect();
+    let fft = rustfft::FftPlanner::<f32>::new().plan_fft_forward(nsps);
+    let mut out = Vec::with_capacity(CODEWORD_SYMBOLS * per_sym);
+    let mut buf = vec![Complex32::new(0.0, 0.0); nsps];
+    for j in (0..CHANNEL_SYMBOLS).filter(|&j| !is_sync(j)) {
+        let s0 = start + (j * nsps) as i64;
+        for (n, v) in buf.iter_mut().enumerate() {
+            let i = s0 + n as i64;
+            let x = if i >= 0 && (i as usize) < audio.len() {
+                audio[i as usize]
+            } else {
+                0.0
+            };
+            *v = shift[n] * x;
+        }
+        fft.process(&mut buf);
+        for b in 0..per_sym as i64 {
+            let k = (m + b - 64).rem_euclid(nsps as i64) as usize;
+            out.push(buf[k].norm_sqr());
+        }
+    }
+    Some(out)
+}
