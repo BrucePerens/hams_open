@@ -16,6 +16,7 @@ fn gf_tables() -> &'static ([u8; 255], [u8; 256]) {
     T.get_or_init(build_tables)
 }
 
+// [@ANCHOR: ham_digital_modes:dmr_rs_build_tables]
 fn build_tables() -> ([u8; 255], [u8; 256]) {
     let (mut exp, mut log) = ([0u8; 255], [0u8; 256]);
     let mut x = 1u16;
@@ -30,6 +31,7 @@ fn build_tables() -> ([u8; 255], [u8; 256]) {
     (exp, log)
 }
 
+// [@ANCHOR: ham_digital_modes:dmr_rs_mul]
 fn mul(a: u8, b: u8) -> u8 {
     if a == 0 || b == 0 {
         return 0;
@@ -163,5 +165,30 @@ mod tests {
             dmr_rs129_decode(&w, RS129_MASK_TERMINATOR_LC),
             Ok(([0; 9], 0))
         );
+    }
+
+    // Tests [@ANCHOR: ham_digital_modes:dmr_rs_build_tables]
+    #[test]
+    fn the_field_tables_walk_all_255_nonzero_elements() {
+        let (exp, log) = build_tables();
+        assert_eq!((exp[0], exp[7], exp[8]), (1, 0x80, 0x1d));
+        let mut seen = [false; 256];
+        for (i, &e) in exp.iter().enumerate() {
+            assert!(!seen[e as usize] && e != 0, "alpha is primitive");
+            seen[e as usize] = true;
+            assert_eq!(log[e as usize] as usize, i);
+        }
+    }
+
+    // Tests [@ANCHOR: ham_digital_modes:dmr_rs_mul]
+    #[test]
+    fn multiplication_is_the_field_product() {
+        assert_eq!(mul(2, 0x80), 0x1d);
+        assert_eq!(mul(0, 77), 0);
+        for a in 1..=255u8 {
+            assert_eq!(mul(a, 1), a);
+            assert_eq!(mul(a, 3), mul(3, a));
+            assert_eq!(mul(a, 3), a ^ mul(a, 2), "3 = 2 + 1");
+        }
     }
 }
