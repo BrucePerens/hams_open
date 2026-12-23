@@ -5,6 +5,7 @@
 
 pub mod crc;
 pub mod fox;
+pub mod hound;
 pub mod ft4;
 pub mod ft4_rx;
 pub mod ft8_rx;
