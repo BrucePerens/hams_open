@@ -83,6 +83,7 @@ impl<I: Installer> Router<I> {
         self.follow();
     }
 
+    // [@ANCHOR: hams_net_router_follow]
     /// Follow the channels of every entitled hub and of every delegated issuer, and forget what belonged to those that left.
     fn follow(&mut self) {
         let calls = self.db.hub_calls();
@@ -114,6 +115,7 @@ impl<I: Installer> Router<I> {
         self.following = (calls, issuers);
     }
 
+    // [@ANCHOR: hams_net_router_issuers]
     /// The distinct issuers the delegations name, other than hams.com itself.
     fn issuers(&self) -> Vec<String> {
         let mut v: Vec<String> = self

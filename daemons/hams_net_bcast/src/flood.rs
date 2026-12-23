@@ -297,6 +297,8 @@ impl Node {
         self.refollow();
     }
 
+    // [@ANCHOR: hams_net_flood_refollow]
+    /// Recompute the followed channels from the hubs and issuers and drop what is no longer followed.
     fn refollow(&mut self) {
         let hubs: Vec<&str> = self.hubs.iter().map(|h| h.as_str()).collect();
         let old_route = std::mem::replace(

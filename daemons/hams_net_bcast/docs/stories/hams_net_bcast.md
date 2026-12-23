@@ -322,4 +322,7 @@ As a node operator, I want the certificate revocation lists to arrive by reliabl
 - [@ANCHOR: hams_net_flood_issuer_grants_channel] A delegated issuer's member grant channel is `(issuer, "hamlink-grants")`.
 - [@ANCHOR: hams_net_flood_set_issuers] The node follows the two list channels of each delegated issuer beside the hams.com lists; channels of an issuer no longer named are dropped.
 - [@ANCHOR: hams_net_router_set_delegations] A router given verified delegations follows each issuer's lists, loads them into the database, and routes that issuer's hubs inside the delegated blocks; withdrawing the delegation withdraws the routes.
+- [@ANCHOR: hams_net_flood_refollow] Whenever the hubs or the issuers change, the followed channels are recomputed and stored files, pending fetches and `seq` records of channels no longer followed are dropped.
+- [@ANCHOR: hams_net_router_follow] The router tells the node to follow every entitled hub and delegated issuer, and forgets lists and loaded-file records of those that left.
+- [@ANCHOR: hams_net_router_issuers] The issuers named by the delegations other than hams.com, each once.
 - [@ANCHOR: hams_net_lsdb_hub_entries] A hub counts when hams.com lists it, or another issuer lists it inside a block that issuer wins; a refused overlap or no cover leaves it out, and hams.com keeps a callsign both list.
