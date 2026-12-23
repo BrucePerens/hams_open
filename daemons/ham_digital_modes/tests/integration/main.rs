@@ -48,6 +48,7 @@ mod fst4_oracle;
 mod fst4_rx;
 mod fst4_tables;
 mod ft4_decode;
+mod fox_encode;
 mod ft4_encode;
 mod ft4_live;
 mod ft8_decode;
