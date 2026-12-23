@@ -27,6 +27,8 @@ pub mod dstar;
 #[cfg(feature = "std")]
 pub mod fano;
 #[cfg(feature = "std")]
+pub mod fst4;
+#[cfg(feature = "std")]
 pub mod ft8;
 #[cfg(feature = "std")]
 pub mod ftx;

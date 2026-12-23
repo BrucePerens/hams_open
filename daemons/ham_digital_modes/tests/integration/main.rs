@@ -41,6 +41,8 @@ mod ambe_tia_102_baba_chip_hamming_labeling;
 mod ambe_tia_102_baba_cross_validation;
 mod ambe_tia_102_baba_oracle_encoder_validation;
 mod fano_decode;
+mod fst4_golden;
+mod fst4_tables;
 mod ft4_decode;
 mod ft4_encode;
 mod ft4_live;
