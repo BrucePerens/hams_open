@@ -20,7 +20,7 @@
 //! ## Scope, deliberately narrower than a real reference decoder
 //!
 //! Per advisor review before this was written: **single-strongest-signal
-//! only, no decode-and-subtract loop, and frequency drift fixed at
+//! only per search (`decode_band()` repeats the search over the rest of the band; there is no decode-and-subtract loop), and frequency drift fixed at
 //! zero.** `weakmon`'s own `process()` runs two passes (decode, then
 //! subtract every decode found and decode again) specifically to pull
 //! multiple *simultaneous, overlapping* WSPR transmissions out of one
@@ -1067,6 +1067,92 @@ pub fn sync_search_and_decode_message(
             .ok_or(WsprMessageError::UnpackFailed { bits }),
         Err(e) => Err(e.into()),
     })
+}
+
+/// One message `decode_band()` pulled out of a crowded capture: the
+/// decoded Type-1 fields and the audio frequency its lowest tone sat at.
+// [@ANCHOR: wspr_sync_band_message_struct]
+#[derive(Debug, Clone, PartialEq)]
+pub struct BandMessage {
+    pub callsign: String,
+    pub grid: String,
+    pub power_dbm: i32,
+    pub base_hz: f64,
+}
+
+/// Half-width, in Hz, of the frequency stretch `decode_band()` rules out
+/// around each signal it has found (a WSPR signal's four tones span
+/// about 4.4 Hz above its base frequency).
+const BAND_GUARD_HZ: f64 = 6.0;
+
+/// Decodes every WSPR transmission in `[freq_lo_hz, freq_hi_hz]` of one
+/// capture, not just the strongest: the strongest signal is found with
+/// `sync_search_and_decode_message()`, its frequency stretch (plus
+/// `BAND_GUARD_HZ` each side) is cut out of the search range, and the
+/// remaining sub-ranges are searched the same way, until none holds a
+/// sync. Only successful decodes are returned, sorted by frequency.
+/// Signals closer together than the guard are not separated (the
+/// weaker is lost); it does not subtract signals, so two on the same
+/// frequency at different times are not both found.
+// [@ANCHOR: decode_band]
+#[allow(clippy::too_many_arguments)] // Same knobs as sync_search_and_decode_message().
+pub fn decode_band(
+    samples: &[i16],
+    sample_rate: u32,
+    freq_lo_hz: f64,
+    freq_hi_hz: f64,
+    max_start_sample: usize,
+    min_sync_score: f64,
+    max_cycles: u64,
+    min_acceptable_metric: f64,
+) -> Vec<BandMessage> {
+    let mut found = Vec::new();
+    let mut ranges = vec![(freq_lo_hz, freq_hi_hz)];
+    while let Some((lo, hi)) = ranges.pop() {
+        let Some(result) = sync_search_and_decode_message(
+            samples,
+            sample_rate,
+            lo,
+            hi,
+            max_start_sample,
+            min_sync_score,
+            max_cycles,
+            min_acceptable_metric,
+        ) else {
+            continue;
+        };
+        let base_hz = match result {
+            Ok((callsign, grid, power_dbm, base_hz)) => {
+                found.push(BandMessage {
+                    callsign,
+                    grid,
+                    power_dbm,
+                    base_hz,
+                });
+                base_hz
+            }
+            Err(_) => {
+                // A sync was found but did not decode: still cut it out so the
+                // search moves on. find_sync()'s frequency is not surfaced on
+                // failure here, so retry the sync alone for it.
+                match find_sync(
+                    samples,
+                    sample_rate,
+                    lo,
+                    hi,
+                    max_start_sample,
+                    min_sync_score,
+                ) {
+                    Some(sync) => sync.base_hz,
+                    None => continue,
+                }
+            }
+        };
+        ranges.push((lo, base_hz - BAND_GUARD_HZ));
+        ranges.push((base_hz + BAND_GUARD_HZ, hi));
+    }
+    found.sort_by(|a, b| a.base_hz.total_cmp(&b.base_hz));
+    found
 }
 
 #[cfg(test)]
@@ -3131,5 +3217,47 @@ mod tests {
         assert!(values.iter().all(|&v| v == 2.0));
         assert!(amplitude.iter().all(|&a| (a - 2.0).abs() < 1e-12));
         assert!(noise.iter().all(|&n| n == 1e-9));
+    }
+
+    // Tests [@ANCHOR: decode_band]
+    // Tests [@ANCHOR: wspr_sync_band_message_struct]
+    /// Simulated band: four stations at different frequencies, start
+    /// offsets and levels, plus white noise, in one 12 kHz capture. Every
+    /// one must come out of `decode_band()`.
+    #[test]
+    fn decode_band_finds_every_station_in_a_simulated_band() {
+        let sample_rate = 12000u32;
+        let spsym = samples_per_symbol(sample_rate);
+        let stations = [
+            ("K1ABC", "FN42", 37, 1420.0, 0usize, 0.18),
+            ("W6XYZ", "CM87", 30, 1462.0, spsym, 0.10),
+            ("DL1ABC", "JO62", 23, 1503.0, 2 * spsym, 0.14),
+            ("VK2ABC", "QF56", 10, 1561.0, 3 * spsym, 0.12),
+        ];
+        let total = required_window_samples(sample_rate) + 5 * spsym;
+        let mut mix = vec![0i32; total];
+        for (call, grid, power, hz, offset, amp) in stations {
+            let audio = wspr_encode_audio(call, grid, power, hz, sample_rate).unwrap();
+            for (i, s) in audio.iter().enumerate() {
+                mix[offset + i] += (*s as f64 * amp) as i32;
+            }
+        }
+        let band: Vec<i16> = mix.iter().map(|&v| v.clamp(-32768, 32767) as i16).collect();
+        let noisy = add_awgn(&band, -3.0, 11);
+        let heard = decode_band(
+            &noisy,
+            sample_rate,
+            1400.0,
+            1600.0,
+            4 * spsym,
+            MIN_SYNC_SCORE,
+            2_000_000,
+            crate::wspr_decode::MIN_ACCEPTABLE_METRIC,
+        );
+        let calls: Vec<&str> = heard.iter().map(|m| m.callsign.as_str()).collect();
+        assert_eq!(calls, ["K1ABC", "W6XYZ", "DL1ABC", "VK2ABC"], "{heard:?}");
+        assert_eq!(heard[1].grid, "CM87");
+        assert_eq!(heard[2].power_dbm, 23);
+        assert!((heard[3].base_hz - 1561.0).abs() < 2.0);
     }
 }
