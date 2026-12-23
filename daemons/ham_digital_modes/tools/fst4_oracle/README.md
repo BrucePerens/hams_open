@@ -1,8 +1,10 @@
 # FST4 / FST4W oracle (test only)
 
-`build.sh <wsjtx-source> <out>` builds two programs from the official source (https://github.com/WSJTX/wsjtx, tag v3.3.0-beta11)
+`build.sh <wsjtx-source> <out>` builds three programs from the official source (https://github.com/WSJTX/wsjtx, tag v3.3.0-beta11)
 with gfortran: `fst4_vectors`, a small harness around WSJT-X's own `genfst4`, and `fst4sim`, WSJT-X's own FST4/FST4W signal
-simulator. WSJT-X is GPL-3.0: it is read, built and run here and never copied, linked into product code, packaged or installed.
+simulator, and `dec/fst4_decode_pcm`, WSJT-X's own FST4/FST4W decoder (its `decode_pcm`) behind a small driver of ours
+(`fst4_decode_pcm.f90`: raw little-endian 16-bit file, period, 0/1 for FST4/FST4W, band, receive frequency, tolerance; prints
+`message|frequency|dt|snr` per decode). WSJT-X is GPL-3.0: it is read, built and run here and never copied, linked into product code, packaged or installed.
 
     git clone https://github.com/WSJTX/wsjtx /tmp/wsjtx && git -C /tmp/wsjtx checkout v3.3.0-beta11
     tools/fst4_oracle/build.sh /tmp/wsjtx /tmp/fst4_oracle
@@ -19,7 +21,8 @@ receiver:
 
     FST4_ORACLE_DIR=/tmp/fst4_oracle cargo test --release --test integration fst4_oracle -- --nocapture
 
-Without `FST4_ORACLE_DIR` those tests print a notice and pass.
+`our_receiver_reads_fst4sim_signals` decodes `fst4sim`'s wav files with our receiver; `wsjtx_decodes_our_transmissions` writes our
+transmissions in noise and has WSJT-X's decoder read them. Without `FST4_ORACLE_DIR` those tests print a notice and pass.
 
 `tests/fst4_data/fst4_15s_k1abc_w9xyz_en34_f1500.i16` is the 115200 signal samples (little-endian 16-bit, 12 kHz, no noise, scaled so
 the peak is 32767) of `fst4sim "K1ABC W9XYZ EN34" 15 1500 0.0 0 0 1 99 F`, from sample 6000 (0.5 s) on; `tests/integration/fst4_encode.rs`
