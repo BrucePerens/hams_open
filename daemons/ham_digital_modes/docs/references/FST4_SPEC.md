@@ -97,13 +97,27 @@ factors).
    sets is divided by its rms over the 320 bits and the data symbols' 240 bits taken, times 2.83, as log-likelihood ratios (positive = 1).
 7. **Decode.** Belief propagation (30 iterations, early stop when the unsatisfied checks stop falling) on the sets in the order 1, 2, 4,
    8 symbols; the first word whose CRC-24 holds is the message (FST4: unscrambled 77 bits through the FT8 message unpacker; FST4W: the
-   50 bits through the type 1 unpacker). WSJT-X additionally runs ordered-statistics decoding and a-priori passes; we do not, which costs
-   about 2 dB of sensitivity (measured below).
+   50 bits through the type 1 unpacker). If belief propagation fails on the 8-symbol set, ordered-statistics decoding (below) is tried on it.
+   WSJT-X additionally runs a-priori passes (known calls), which we do not.
 8. **Report.** Frequency of tone 0 (`fc + offset - 1.5 baud`), time offset from the nominal start, and signal to noise ratio in 2500 Hz from
    the mean power at the sent tones against the mean at the other three, as a ratio in a bandwidth of one baud.
 
-Measured with our own transmitter and simulated white noise (SNR in 2500 Hz), BP only: FST4-60 decodes 9 of 10 at -26 dB and 1 of 10 at -28 dB;
-FST4-15 decodes 20 of 20 at -18 dB and 12 of 20 at -19 dB; noise alone gave no decode.
+### Ordered-statistics decoding
+
+The code words are the 2^77 (FST4) or 2^50 (FST4W) words of the message bits: the CRC bits follow from the message, so the generator matrix
+over the message bits (one row per message bit: the code word of that unit message, scrambled for FST4; the scrambling is a constant
+offset removed afterwards) has 77 or 50 rows. The 240 bits are ranked by |LLR|, the matrix is reduced by Gauss-Jordan elimination so the
+most reliable independent columns become an identity, and all words that differ from the hard decisions of those columns in none, one or two
+of them are compared with the received hard decisions by the sum of |LLR| over the bits that differ; the closest word is the candidate.
+Because every candidate is a valid word (the CRC holds by construction), the CRC cannot reject a wrong one: the candidate is accepted only if
+at most 48 of its 240 bits differ from the received hard decisions, and the receiver also requires the sent tones' power to stand 0.3 (-5 dB, in a
+bandwidth of one baud) above the other tones' (a true signal at the edge of sensitivity, -28 dB in FST4-60, is at about +1 dB there); without
+that second test noise gave a false decode in a 60 s period. Measured: with the 48-bit limit alone, pure noise gave no false decode in 1200 periods of 15 s (each tried as FST4 and as FST4W) at limits of
+46 and 48, 1 in 120 periods at 54 and 8 in 120 at 60; with both tests (limit 48), none in 100 periods of 60 s. FST4-60 at -27 dB decoded 2 of
+8 with a limit of 40 and 5 of 8 with 48 or 54.
+
+Measured with our own transmitter and simulated white noise (SNR in 2500 Hz): FST4-60 decodes 8 of 8 at -26 dB, 5 of 8 at -27 dB and 1 of 8
+at -28 dB; FST4-15 decodes 20 of 20 at -18 dB (belief propagation alone: 12 of 20 at -19 dB); noise alone gave no decode.
 
 ## Oracle comparison
 
@@ -111,5 +125,5 @@ FST4-15 decodes 20 of 20 at -18 dB and 12 of 20 at -19 dB; noise alone gave no d
 60 and 120 s, FST4W at 15, 60 and 120 s): WSJT-X's `fst4sim` signals decode with our receiver, with frequency within 1 Hz, time within
 0.1 s and our signal to noise estimate within 3 dB of what the simulator was told; our transmissions in noise decode with WSJT-X's own
 decoder (`decode_pcm`) at the stated frequency. Both directions agree on every case. In a sweep of FST4-60 with our transmitter, eight
-noise seeds per level, WSJT-X decodes 8/8 at -26 dB, 7/8 at -27, 2/8 at -28 and 1/8 at -29; ours (without ordered-statistics decoding)
-7/8 at -26, 1/8 at -27 and none at -28.
+noise seeds per level, WSJT-X decodes 8/8 at -26 dB, 7/8 at -27, 2/8 at -28 and 1/8 at -29; ours
+8/8 at -26, 5/8 at -27, 1/8 at -28 and none at -29 (about 1 dB behind).

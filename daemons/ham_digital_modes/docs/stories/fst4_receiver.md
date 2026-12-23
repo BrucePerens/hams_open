@@ -27,8 +27,8 @@ Each entry restates the function's doc comment and names the test that calls it 
   Verified by `decodes_a_clean_signal_in_every_period_up_to_120_seconds` in `daemons/ham_digital_modes/tests/integration/fst4_rx.rs`.
   *(Reference: `src/fst4/rx.rs` -> `[@ANCHOR: ham_digital_modes:fst4_data_llrs]`)*
 - `decode` (rx.rs): Decode every FST4 (or FST4W) transmission with tone 0 between `f_lo` and `f_hi` Hz in one T/R period of 12 kHz audio (`period_s` seconds; shorter audio is padded with silence). Strongest candidates first, at most 20 tried; each is tried with soft bits from groups of 1, 2, 4 and 8 symbols in turn. Empty for a period FST4 does not have.
-  Verified by `decodes_a_clean_signal_in_every_period_up_to_120_seconds` in `daemons/ham_digital_modes/tests/integration/fst4_rx.rs`.
+  Verified by `our_receiver_reads_fst4sim_signals` in `daemons/ham_digital_modes/tests/integration/fst4_oracle.rs`.
   *(Reference: `src/fst4/rx.rs` -> `[@ANCHOR: ham_digital_modes:fst4_decode]`)*
-- `snr_db` (rx.rs): Signal to noise ratio in 2500 Hz from the correlations and the tones that were sent: mean power at the sent tone against mean power at the three others (noise only), as a ratio in a bandwidth of one baud, converted to 2500 Hz.
+- `tone_snr` (rx.rs): Signal to noise ratio in a bandwidth of one baud from the correlations and the tones that were sent: mean power at the sent tone minus the mean at the three others (noise only), over the latter; at least 1e-3.
   Verified by `decodes_in_noise_and_reports_the_signal_to_noise_ratio` in `daemons/ham_digital_modes/tests/integration/fst4_rx.rs`.
-  *(Reference: `src/fst4/rx.rs` -> `[@ANCHOR: ham_digital_modes:fst4_snr_db]`)*
+  *(Reference: `src/fst4/rx.rs` -> `[@ANCHOR: ham_digital_modes:fst4_tone_snr]`)*
