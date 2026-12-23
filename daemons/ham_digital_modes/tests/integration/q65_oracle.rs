@@ -142,3 +142,90 @@ fn wsjtx_decodes_our_transmissions() {
     }
     let _ = std::fs::remove_dir_all(&work);
 }
+
+#[test]
+// Tests [@ANCHOR: q65_decode_periods]
+fn pileup_copied_bit_agrees_with_wsjtx_both_ways() {
+    use ham_digital_modes::q65::decode::{decode_periods, Options};
+    let Ok(dir) = std::env::var("Q65_ORACLE_DIR") else {
+        println!("Q65_ORACLE_DIR not set: oracle test skipped");
+        return;
+    };
+    let dir = PathBuf::from(dir);
+    let work: PathBuf =
+        std::env::temp_dir().join(format!("q65_oracle_pile_{}", std::process::id()));
+    std::fs::create_dir_all(&work).unwrap();
+    let msg = "K1ABC W9XYZ -15";
+    for copied in [false, true] {
+        // WSJT-X's simulator sends the bit (12th argument); our receiver reads it.
+        let out = Command::new(dir.join("q65sim"))
+            .current_dir(&work)
+            .args([
+                msg, "A", "1500", "0", "0.3", "0", "1", "60", "1", "1", "-14",
+            ])
+            .arg(if copied { "1" } else { "0" })
+            .output()
+            .unwrap();
+        assert!(out.status.success());
+        let audio = read_wav(&work.join("000000_0000.wav"));
+        let p = SearchParams {
+            period_s: 60,
+            submode: 'A',
+            f_min_hz: 1000.0,
+            f_max_hz: 2000.0,
+            dt_max_s: 1.0,
+        };
+        let d = decode_periods(
+            &[&audio],
+            &p,
+            &Options {
+                ap: None,
+                pileup: true,
+            },
+        );
+        let m = d.iter().find(|m| m.bits77 == pack77(msg).unwrap());
+        assert_eq!(
+            m.map(|m| m.copied),
+            Some(copied),
+            "q65sim copied {copied}: {d:?}"
+        );
+        // Our transmission with the bit; WSJT-X's decoder reports it.
+        let audio = super::q65_common::period_audio_copied(
+            msg,
+            copied,
+            1500.0,
+            'A',
+            60,
+            12_000,
+            Some(-14.0),
+            5,
+        );
+        let scale = (100.0 / ((0.5 * 6000.0 / (2500.0 * 10f64.powf(-1.4))).sqrt())) as f32;
+        let raw: Vec<u8> = audio
+            .iter()
+            .flat_map(|&x| ((x * scale).round().clamp(-32768.0, 32767.0) as i16).to_le_bytes())
+            .collect();
+        let file = work.join("tx.raw");
+        std::fs::write(&file, raw).unwrap();
+        let out = Command::new(dir.join("q65_decode_pcm"))
+            .args([
+                file.to_str().unwrap(),
+                "60",
+                "0",
+                "1000",
+                "2000",
+                "1500",
+                "100",
+            ])
+            .output()
+            .unwrap();
+        let text = String::from_utf8_lossy(&out.stdout);
+        let line = text
+            .lines()
+            .find(|l| l.split('|').next().map(str::trim) == Some(msg))
+            .unwrap_or_else(|| panic!("WSJT-X did not decode copied {copied}: {text}"));
+        let flag = line.split('|').nth(4).unwrap().trim();
+        assert_eq!(flag, if copied { "1" } else { "0" }, "{line}");
+    }
+    let _ = std::fs::remove_dir_all(&work);
+}
