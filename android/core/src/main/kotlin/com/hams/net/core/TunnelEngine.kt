@@ -34,23 +34,24 @@ class TunnelEngine(private val privateKey: ByteArray, private val net: Datagrams
     val publicKey: ByteArray get() = wgPublicKey(privateKey)
 
     @Synchronized
-    override fun addPeer(publicKey: String, endpoint: String, allowedIp: String) {
-        val network = Ipv6Prefix.parse(allowedIp) ?: return
+    override fun addPeer(publicKey: String, endpoint: String, allowedIp: String): Boolean {
+        val network = Ipv6Prefix.parse(allowedIp) ?: return false
         val key = try {
             Base64.getDecoder().decode(publicKey)
         } catch (e: IllegalArgumentException) {
-            return
+            return false
         }
         val at = endpoint.lastIndexOf(':')
-        val port = endpoint.substring(at + 1).toIntOrNull() ?: return
-        if (at < 1 || port !in 1..65535) return
+        val port = endpoint.substring(at + 1).toIntOrNull() ?: return false
+        if (at < 1 || port !in 1..65535) return false
         val host = endpoint.substring(0, at).removeSurrounding("[", "]")
         val session = try {
             WgSession(privateKey, key, nextIndex++.toUInt())
         } catch (e: uniffi.hams_net_ffi.NetException) {
-            return
+            return false
         }
         peers[publicKey] = Peer(session, InetSocketAddress(host, port), network)
+        return true
     }
 
     @Synchronized
