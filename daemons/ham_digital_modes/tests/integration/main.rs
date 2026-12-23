@@ -42,6 +42,7 @@ mod ambe_tia_102_baba_cross_validation;
 mod ambe_tia_102_baba_oracle_encoder_validation;
 mod fano_decode;
 mod fox_encode;
+mod fox_hound;
 mod fox_oracle;
 mod fst4_codec;
 mod fst4_encode;

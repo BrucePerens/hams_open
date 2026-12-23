@@ -20,10 +20,25 @@ Facts only, no code copied; WSJT-X is a test oracle only. Messages are the FT8 c
    zero beyond the skirts.
 5. Normalize to peak 1 again. The Fox transmits on an even 15 s slot, starting 0.5 s in, like any FT8.
 
-Hounds call anywhere in 1000 to 4000 Hz and answer the Fox's report 350 Hz above the frequency the Fox
-called them on. Fox slot choice, queueing and repeat counts are operator software, not signal format.
+Hounds call anywhere in 1000 to 4000 Hz. Fox slot choice, queueing and repeat counts are operator software, not signal format.
+
+## Hound (read from WSJT-X `HoundTransmissionPolicy.cpp` and `DecodedMessageReaction.cpp`, 2026-12-23)
+
+(The DXpedQuickStart prose says Hounds answer 350 Hz above where the Fox called them; the code does otherwise,
+and we follow the code.)
+
+1. The Hound calls `FOX HOUND GRID` on a frequency of 1000 to 3000 Hz (WSJT-X moves a Hound whose Tx frequency
+   is below 999 Hz to a random one in 1000..2999 when it starts calling).
+2. A message from the Fox to the Hound with a signed report (`HOUND FOX -13`, or the second half of
+   `OTHER RR73; HOUND <FOX> -13`) makes the Hound send Tx3 `FOX HOUND R-nn`, `nn` being its own measured SNR of
+   the Fox, on the Fox's audio frequency (the frequency the report was decoded at; the Fox listens below 1000 Hz).
+3. If a repeat of that reply is needed it goes 300 Hz up from a Fox at or below 600 Hz, else 300 Hz down.
+4. `HOUND RR73; ...` (first half addressed to the Hound) or `HOUND FOX RR73` after a reply completes the QSO:
+   log it and stop transmitting. Messages from other stations or about other Hounds are ignored.
 
 ## Our code
+
+`src/ftx/hound.rs`: `Hound` (`on_decode`, `tx_frequency`, `call_text`).
 
 `src/ftx/fox.rs`: `waveform(texts, nfreq)`. The test round-trips three slots through our own FT8 receiver at
 48 kHz. SuperFox (WSJT-X 2.7+) is the separate next step.
