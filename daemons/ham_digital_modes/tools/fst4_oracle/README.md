@@ -20,3 +20,7 @@ receiver:
     FST4_ORACLE_DIR=/tmp/fst4_oracle cargo test --release --test integration fst4_oracle -- --nocapture
 
 Without `FST4_ORACLE_DIR` those tests print a notice and pass.
+
+`tests/fst4_data/fst4_15s_k1abc_w9xyz_en34_f1500.i16` is the 115200 signal samples (little-endian 16-bit, 12 kHz, no noise, scaled so
+the peak is 32767) of `fst4sim "K1ABC W9XYZ EN34" 15 1500 0.0 0 0 1 99 F`, from sample 6000 (0.5 s) on; `tests/integration/fst4_encode.rs`
+compares our audio with it.
