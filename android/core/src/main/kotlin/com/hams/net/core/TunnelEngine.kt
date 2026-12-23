@@ -70,17 +70,20 @@ class TunnelEngine(private val privateKey: ByteArray, private val net: Datagrams
         }
     }
 
-    /** A datagram received from `from`. */
+    /** A datagram received from `from`. Two members may share an endpoint (the directory does not forbid it), so each peer at it tries the datagram until one session accepts it. */
     fun fromNetwork(from: InetSocketAddress, datagram: ByteArray) {
-        val peer = synchronized(this) { peers.values.firstOrNull { it.endpoint == from } } ?: return
-        try {
-            val received = peer.session.decapsulate(datagram)
-            for (d in received.replies) net.send(peer.endpoint, d)
-            val packet = received.packet ?: return
-            val source = Ipv6Packet.source(packet) ?: return
-            if (peer.network.contains(source)) tun.write(packet)
-        } catch (e: uniffi.hams_net_ffi.NetException) {
-            // not a valid datagram from this peer
+        val candidates = synchronized(this) { peers.values.filter { it.endpoint == from } }
+        for (peer in candidates) {
+            try {
+                val received = peer.session.decapsulate(datagram)
+                for (d in received.replies) net.send(peer.endpoint, d)
+                val packet = received.packet ?: return
+                val source = Ipv6Packet.source(packet) ?: return
+                if (peer.network.contains(source)) tun.write(packet)
+                return
+            } catch (e: uniffi.hams_net_ffi.NetException) {
+                // not a valid datagram from this peer: the next one at this endpoint may own it
+            }
         }
     }
 

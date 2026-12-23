@@ -90,4 +90,25 @@ class TunnelEngineTest {
         assertTrue(written.isEmpty())
         assertNotNull(Ipv6Packet.destination(v6(mine, peerAddress, ByteArray(0))))
     }
+
+    @Test fun twoPeersAtTheSameEndpointEachGetTheirOwnDatagrams() {
+        val theirs2 = ByteArray(32) { (it + 150).toByte() }
+        val remote2 = WgSession(theirs2, wgPublicKey(ours), 8u)
+        val second = PeerRecord("2001:db8:1240::/60", Base64.getEncoder().encodeToString(wgPublicKey(theirs2)), "127.0.0.1:51820")
+        val first = record!!
+        val shared = PeerTable({ if (it.startsWith("2001:db8:1240:")) second else first }, engine, LinkType.INTERNET, { 0L })
+        engine.table = shared
+        engine.fromTun(v6(mine, peerAddress, "a".toByteArray()))
+        pump()
+        sent.clear()
+        engine.fromTun(v6(mine, "2001:db8:1240::1", "b".toByteArray()))
+        repeat(4) {
+            val out = sent.toList(); sent.clear()
+            for ((_, d) in out) for (reply in remote2.decapsulate(d).replies) engine.fromNetwork(endpoint, reply)
+        }
+        val good = v6("2001:db8:1240::1", mine, "from the second".toByteArray())
+        engine.fromNetwork(endpoint, remote2.encapsulate(good)[0])
+        assertEquals(1, written.size)
+        assertContentEquals(good, written[0])
+    }
 }
