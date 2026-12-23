@@ -31,6 +31,9 @@ class PeerTable(
     private val peers = mutableMapOf<String, Entry>()
     private val refused = mutableMapOf<String, Long>()
 
+    /** How many refused destinations are remembered (for tests). */
+    internal val refusedCount: Int @Synchronized get() = refused.size
+
     init {
         require(link == LinkType.INTERNET) { "a WireGuard peer is only made on an internet link, not on $link" }
     }
@@ -73,9 +76,10 @@ class PeerTable(
         for (key in peers.keys.toList()) evict(key)
     }
 
-    /** Removes every peer idle for longer than the idle time; returns their public keys. */
+    /** Removes every peer idle for longer than the idle time, and forgets refused destinations older than REFUSED_SECONDS; returns the removed public keys. */
     @Synchronized fun expire(): List<String> {
         val now = clock()
+        refused.values.removeAll { now - it >= REFUSED_SECONDS }
         val gone = peers.filter { now - it.value.last > idle }.keys.toList()
         for (key in gone) {
             wg.removePeer(key)

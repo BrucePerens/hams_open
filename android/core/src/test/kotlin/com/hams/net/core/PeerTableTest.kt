@@ -57,6 +57,15 @@ class PeerTableTest {
         assertEquals(2, asked)
     }
 
+    @Test fun refusedDestinationsAreForgottenOnExpire() {
+        val t = table(answer = null)
+        for (i in 1..50) t.onPacket("2001:db8:9::$i")
+        assertEquals(50, t.refusedCount)
+        now += 60
+        t.expire()
+        assertEquals(0, t.refusedCount)
+    }
+
     @Test fun recordNotCoveringTheAddressIsRefused() {
         val t = table()
         assertNull(t.onPacket("2001:db8:9999::1"))
