@@ -320,14 +320,15 @@ async fn gs232_speed_levels_go_out_as_x1_to_x4_and_bad_ones_are_refused_unwritte
         let e = rot.set_speed(level).await.unwrap_err();
         assert_eq!(e.kind, StationErrorKind::Refused, "{level}");
     }
-    // A rotator without a speed command refuses too, and writes nothing.
+    // The azimuth-only GS-232A description takes it too (manual: Xn is the azimuth speed), and level 5 is refused unwritten.
     let a = desc("yaesu-g-450-gs232a", 500.0, 1500);
     let (az_only, ctl_a) = over_net(&a).await;
+    az_only.set_speed(2).await.unwrap();
     assert_eq!(
-        az_only.set_speed(2).await.unwrap_err().kind,
+        az_only.set_speed(5).await.unwrap_err().kind,
         StationErrorKind::Refused
     );
-    sleep(Duration::from_millis(100)).await;
+    az_only.position().await.unwrap();
+    assert_eq!(ctl_a.received()[0], "X2");
     assert_eq!(control.received().len(), before);
-    assert!(ctl_a.received().is_empty());
 }

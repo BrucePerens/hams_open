@@ -102,7 +102,7 @@ Advances the simulation to `now` (see `advance`) and returns a copy of the `Rota
 
 ### `pub fn speed(&self) -> u8` [@ANCHOR: radioctl:radioctl_station_vrot_speed]
 
-The rotation speed level the last accepted GS-232 `Xn` set, 0 if none has been. `Xn` is accepted only when `n` is from 1 to the description's `speed_levels`; otherwise the rotator answers `?>`. The level does not change the virtual slew rate. No arguments besides `self`, no I/O, cannot fail.
+The rotation speed level the last accepted GS-232 `Xn` set (Yaesu GS-232A manual p. 16: azimuth speed 1 to 4, no reply but the CR), 0 if none has been. `Xn` is accepted only when `n` is from 1 to the description's `speed_levels`; otherwise the rotator answers `?>`. The level does not change the virtual slew rate. No arguments besides `self`, no I/O, cannot fail.
 
 ### `pub fn received(&self) -> &[String]` [@ANCHOR: radioctl:radioctl_station_vrot_received]
 

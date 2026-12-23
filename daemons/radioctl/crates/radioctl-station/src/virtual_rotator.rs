@@ -496,7 +496,7 @@ mod tests {
     // Tests [@ANCHOR: radioctl_station_vrot_rotctld]
     // Tests [@ANCHOR: radioctl_station_vrot_speed]
     #[test]
-    fn a_gs232b_takes_x1_to_x4_and_a_gs232a_does_not() {
+    fn a_gs232_takes_x1_to_x4_and_one_without_levels_does_not() {
         let mut b = VirtualRotator::new(
             RotatorDescription::builtin()
                 .into_iter()
@@ -508,13 +508,15 @@ mod tests {
         assert_eq!(b.speed(), 3);
         assert_eq!(b.feed(b"X5\r", Duration::ZERO), b"?>\r\n");
         assert_eq!(b.speed(), 3);
-        let mut a = VirtualRotator::new(
-            RotatorDescription::builtin()
-                .into_iter()
-                .find(|d| d.id == "yaesu-g-450-gs232a")
-                .unwrap(),
-        );
-        assert_eq!(a.feed(b"X1\r", Duration::ZERO), b"?>\r\n");
+        let mut d = RotatorDescription::builtin()
+            .into_iter()
+            .find(|d| d.id == "yaesu-g-450-gs232a")
+            .unwrap();
+        let mut a = VirtualRotator::new(d.clone());
+        assert!(a.feed(b"X1\r", Duration::ZERO).is_empty());
+        d.speed_levels = 0;
+        let mut none = VirtualRotator::new(d);
+        assert_eq!(none.feed(b"X1\r", Duration::ZERO), b"?>\r\n");
     }
 
     #[test]

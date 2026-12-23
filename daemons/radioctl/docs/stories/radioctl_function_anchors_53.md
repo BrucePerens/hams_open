@@ -96,7 +96,7 @@ The number of Stops asked for so far (`Rotator::stop` bumps it before it waits f
 
 ### `pub async fn set_speed(&self, level: u8) -> Result<(), StationError>` [@ANCHOR: radioctl:radioctl_station_rotator_set_speed]
 
-Sets the rotation speed, 1 (slowest) to the description's `speed_levels` (a GS-232B has 4: `X1` to `X4`), and returns once the command is written (the controller sends no reply). Errors: `Refused`, with nothing written, if the rotator has no speed command (`speed_levels` 0) or `level` is 0 or above `speed_levels`; `Driver` for a down link or write failure. Async, under the transport mutex; setting the same level again is harmless. A Stop does not affect it.
+Sets the rotation speed, 1 (slowest) to the description's `speed_levels` (a GS-232 has 4: `X1` slowest to `X4` fastest; per the Yaesu GS-232A manual, p. 16 command list and p. 19 table, `Xn` sets the azimuth speed only, there is no elevation equivalent, it may be issued during rotation and takes effect at once, and the controller echoes nothing but a carriage return), and returns once the command is written (the controller sends no reply). Errors: `Refused`, with nothing written, if the rotator has no speed command (`speed_levels` 0) or `level` is 0 or above `speed_levels`; `Driver` for a down link or write failure. Async, under the transport mutex; setting the same level again is harmless. A Stop does not affect it.
 
 ### `pub async fn park_at(&self, epoch: u64) -> Result<(), StationError>` [@ANCHOR: radioctl:radioctl_station_rotator_park_at]
 

@@ -95,7 +95,7 @@ pub struct RotatorDescription {
     /// controller's own value, which is used to read it).
     #[serde(default)]
     pub pulses_per_degree: Option<u8>,
-    /// How many rotation speeds the controller takes (GS-232B `X1` to `X4`: 4); 0 when it has no speed command.
+    /// How many rotation speeds the controller takes (GS-232 `X1` to `X4`: 4, azimuth speed); 0 when it has no speed command.
     #[serde(default)]
     pub speed_levels: u8,
     /// Whether any of this has been checked on the rotator.
@@ -997,7 +997,7 @@ impl Rotator {
     }
 
     // [@ANCHOR: radioctl_station_rotator_set_speed]
-    /// Sets the rotation speed, 1 (slowest) to the description's `speed_levels` (GS-232B `X1` to `X4`). Refused, with nothing
+    /// Sets the rotation speed, 1 (slowest) to the description's `speed_levels` (GS-232 `X1` to `X4`, azimuth speed). Refused, with nothing
     /// written, when the rotator has no speed command or the level is outside 1 to `speed_levels`.
     pub async fn set_speed(&self, level: u8) -> Result<(), StationError> {
         self.transact(RotOp::SetSpeed { level }, None)
@@ -1256,8 +1256,17 @@ mod tests {
             let err = e.encode(&RotOp::SetSpeed { level: l }).unwrap_err();
             assert_eq!(err.kind, StationErrorKind::Refused);
         }
+        // The GS-232A manual (page 16) has Xn too, for azimuth, so the azimuth-only description takes it as well.
         let a = Gs232Engine::new(desc("yaesu-g-450-gs232a"));
-        assert!(a.encode(&RotOp::SetSpeed { level: 1 }).is_err());
+        assert_eq!(
+            a.encode(&RotOp::SetSpeed { level: 4 }).unwrap().bytes,
+            b"X4\r"
+        );
+        let mut none = desc("yaesu-g-450-gs232a");
+        none.speed_levels = 0;
+        assert!(Gs232Engine::new(none)
+            .encode(&RotOp::SetSpeed { level: 1 })
+            .is_err());
         let mut bad = desc("generic-rotctld");
         bad.speed_levels = 2;
         assert!(bad.validate().is_err());
