@@ -1,7 +1,6 @@
-//! `bench ADDR CA PATH CONNS THREADS [tls12]`: integrity-only HTTPS GETs against ADDR (the proxy under test),
+//! `bench ADDR CA PATH CONNS THREADS`: integrity-only HTTPS GETs against ADDR (the proxy under test),
 //! one connection per request. Prints requests/s and MB/s. Same client for every proxy being compared.
 use ham_proxy::ham_connector;
-use openssl::ssl::{SslConnector, SslMethod, SslVersion};
 use std::io::{Read, Write};
 use std::net::TcpStream;
 use std::path::Path;
@@ -12,19 +11,11 @@ use std::time::Instant;
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let a: Vec<String> = std::env::args().collect();
     if a.len() < 6 {
-        return Err("usage: bench ADDR CA PATH CONNS THREADS [tls12]".into());
+        return Err("usage: bench ADDR CA PATH CONNS THREADS".into());
     }
     let (addr, ca, path) = (a[1].clone(), a[2].clone(), a[3].clone());
     let (conns, threads): (usize, usize) = (a[4].parse()?, a[5].parse()?);
-    let conn = if a.get(6).map(String::as_str) == Some("tls12") {
-        let mut b = SslConnector::builder(SslMethod::tls_client())?;
-        b.set_max_proto_version(Some(SslVersion::TLS1_2))?;
-        b.set_cipher_list("NULL-SHA256:@SECLEVEL=0")?;
-        b.set_ca_file(Path::new(&ca))?;
-        b.build()
-    } else {
-        ham_connector(Path::new(&ca))?
-    };
+    let conn = ham_connector(Path::new(&ca))?;
     let conn = Arc::new(conn);
     let t0 = Instant::now();
     let hs: Vec<_> = (0..threads)
