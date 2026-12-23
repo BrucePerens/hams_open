@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //! Q65 receiver against WSJT-X itself (tools/q65_oracle; test oracle only): its simulator `q65sim` writes wav files that our receiver
 //! decodes. Set Q65_ORACLE_DIR to the build output directory; without it the test prints a notice and passes.
+use super::q65_common::period_audio;
 use ham_digital_modes::ftx::message::pack77;
 use ham_digital_modes::q65::decode::{decode_audio, SearchParams};
 use std::path::{Path, PathBuf};
@@ -90,6 +91,56 @@ fn our_receiver_reads_q65sim_signals() {
             .unwrap_or_else(|| panic!("{period} s {sub} {msg} at {snr} dB: {d:?}"));
         assert!((m.f0_hz - 1500.0).abs() < 2.0, "{} vs 1500", m.f0_hz);
         assert!((m.dt_s - 0.3).abs() < 0.15, "dt {}", m.dt_s);
+    }
+    let _ = std::fs::remove_dir_all(&work);
+}
+
+#[test]
+// Tests [@ANCHOR: q65_waveform]
+// Tests [@ANCHOR: q65_channel_tones]
+fn wsjtx_decodes_our_transmissions() {
+    let Ok(dir) = std::env::var("Q65_ORACLE_DIR") else {
+        println!("Q65_ORACLE_DIR not set: oracle test skipped");
+        return;
+    };
+    let work: PathBuf = std::env::temp_dir().join(format!("q65_oracle_tx_{}", std::process::id()));
+    std::fs::create_dir_all(&work).unwrap();
+    for (period, sub, msg, snr) in CASES {
+        let start = if period <= 30 { 6_000 } else { 12_000 };
+        // Noise of about 100 counts rms, as the simulator makes, and the signal that many dB above it.
+        let audio = period_audio(msg, 1500.0, sub, period, start, Some(snr), 77);
+        let rms =
+            (audio.iter().map(|&x| f64::from(x).powi(2)).sum::<f64>() / audio.len() as f64).sqrt();
+        let scale = (100.0 / ((0.5 * 6000.0 / (2500.0 * 10f64.powf(snr / 10.0))).sqrt())) as f32;
+        let raw: Vec<u8> = audio
+            .iter()
+            .flat_map(|&x| ((x * scale).round().clamp(-32768.0, 32767.0) as i16).to_le_bytes())
+            .collect();
+        let file = work.join("tx.raw");
+        std::fs::write(&file, raw).unwrap();
+        let out = Command::new(PathBuf::from(&dir).join("q65_decode_pcm"))
+            .args([
+                file.to_str().unwrap(),
+                &period.to_string(),
+                &(u32::from(sub) - u32::from('A')).to_string(),
+                "1000",
+                "2000",
+                "1500",
+                "100",
+            ])
+            .output()
+            .unwrap();
+        let text = String::from_utf8_lossy(&out.stdout);
+        println!("{period} s {sub} {msg:?} at {snr} dB: {text}");
+        let line = text
+            .lines()
+            .find(|l| l.split('|').next().map(str::trim) == Some(msg))
+            .unwrap_or_else(|| {
+                panic!("WSJT-X did not decode {period} s {sub} {msg:?} at {snr} dB: {text}")
+            });
+        let f: Vec<&str> = line.split('|').collect();
+        let freq: f64 = f[1].trim().parse().unwrap();
+        assert!((freq - 1500.0).abs() < 2.0, "{line}");
     }
     let _ = std::fs::remove_dir_all(&work);
 }
