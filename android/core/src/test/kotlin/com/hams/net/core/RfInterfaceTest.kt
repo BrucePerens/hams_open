@@ -74,6 +74,18 @@ class RfInterfaceTest {
         assertEquals(1, frames.size)
         assertContentEquals(byteArrayOf(7), frames[0].payload)
     }
+
+    @Test fun aFrameLongerThanAnyTncSendsIsDroppedAndTheNextOneDecodes() {
+        val d = KissDecoder()
+        val endless = ByteArray(KissDecoder.MAX_FRAME + 1000) { 1 }
+        assertEquals(0, d.feed(byteArrayOf(0xC0.toByte(), 0) + endless + byteArrayOf(0xC0.toByte())).size)
+        assertTrue(d.bufferedBytes <= KissDecoder.MAX_FRAME + 1)
+        val frames = d.feed(Kiss.encode(byteArrayOf(7)))
+        assertEquals(1, frames.size)
+        assertContentEquals(byteArrayOf(7), frames[0].payload)
+        val big = d.feed(Kiss.encode(ByteArray(KissDecoder.MAX_FRAME - 1) { 2 }))
+        assertEquals(1, big.size)  // a frame of exactly the limit (command byte included) still passes
+    }
 }
 
 class RfInterfaceBoundaryTest {

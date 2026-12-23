@@ -27,9 +27,15 @@ object Kiss {
 
 class KissFrame(val port: Int, val command: Int, val payload: ByteArray)
 
-/** Rebuilds frames from serial bytes in any chunking; a bad escape drops that frame. */
+/** Rebuilds frames from serial bytes in any chunking; a bad escape, or a frame past MAX_FRAME bytes, drops that frame. */
 class KissDecoder {
+    companion object {
+        /** The largest legal frame a TNC sends: about 1500 bytes of packet plus the command byte, with room to spare. */
+        const val MAX_FRAME = 1600
+    }
+
     private val buf = ByteArrayOutputStream()
+    internal val bufferedBytes: Int get() = buf.size()
     private var escaped = false
     private var bad = false
 
@@ -47,16 +53,21 @@ class KissDecoder {
             } else if (escaped) {
                 escaped = false
                 when (b) {
-                    Kiss.TFEND -> buf.write(Kiss.FEND)
-                    Kiss.TFESC -> buf.write(Kiss.FESC)
+                    Kiss.TFEND -> add(Kiss.FEND)
+                    Kiss.TFESC -> add(Kiss.FESC)
                     else -> bad = true
                 }
             } else if (b == Kiss.FESC) {
                 escaped = true
             } else {
-                buf.write(b)
+                add(b)
             }
         }
         return frames
+    }
+
+    private fun add(b: Int) {
+        if (bad) return
+        if (buf.size() >= MAX_FRAME) { bad = true; buf.reset() } else buf.write(b)
     }
 }
