@@ -19,10 +19,10 @@ use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 /// Run a command when a SEPLOS battery enters or leaves an emergency state.
 ///
 /// Emergency has two reasons and ends only when neither holds. Battery: the state of charge is below
-/// 30%, or in useful daylight the battery has discharged by more than `--discharge-enter-amps`
+/// 40%, or in useful daylight the battery has discharged by more than `--discharge-enter-amps`
 /// at every poll for `--daylight-confirm-secs` (the panels do not carry the load, e.g. snow); it
-/// ends charging (or full) at 40% for 10 minutes. With an untrusted clock only the charge counts:
-/// below 30% in, 40% out. Starlink: no internet for 15 minutes; emergency mode powers the dish off, so every few
+/// ends charging (or full) at 50% for 10 minutes. With an untrusted clock only the charge counts:
+/// below 40% in, 50% out. Starlink: no internet for 15 minutes; emergency mode powers the dish off, so every few
 /// hours, while the battery charges in daylight, the emergency is left for a 15 minute test window
 /// and re-entered at its end if the internet is still not there.
 ///
@@ -104,7 +104,7 @@ struct Args {
     /// cannot be cut, so the Starlink reason is off.
     #[arg(long, default_value = "/etc/seplos_rs/loads.conf")]
     loads_conf: String,
-    /// An emergency older than this many seconds ends when the battery is at 50% or more and the
+    /// An emergency older than this many seconds ends when the battery is at 60% or more and the
     /// useful sun is up (the network is restored; the daylight test must confirm again for
     /// `--daylight-confirm-secs` before it re-enters). A flat battery is never ended by it.
     #[arg(long, default_value_t = 6 * 3600)]
@@ -650,7 +650,7 @@ fn main() {
             eprintln!("seplos_rs: {name}: reason {why}");
             if why == "max-duration" {
                 eprintln!(
-                    "seplos_rs: BACKSTOP: the emergency lasted over {} s with the battery at 50% or more; restoring the network",
+                    "seplos_rs: BACKSTOP: the emergency lasted over {} s with the battery at 60% or more; restoring the network",
                     args.max_emergency_secs
                 );
             }

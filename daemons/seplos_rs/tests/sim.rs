@@ -173,11 +173,11 @@ impl World for Env {
 /// Some battery cause holds: low charge, or the panels did not carry the load for the whole
 /// confirmation time (`confirmed`, tracked by the simulator from the polls).
 fn spec_enter(r: &Seg, confirmed: bool) -> bool {
-    r.soc < 30.0 || (r.trusted && r.sun && !r.charging && r.soc < 90.0 && confirmed)
+    r.soc < 40.0 || (r.trusted && r.sun && !r.charging && r.soc < 90.0 && confirmed)
 }
 
 fn spec_clear(r: &Seg) -> bool {
-    r.soc >= 40.0 && (!r.trusted || r.soc >= 90.0 || r.charging)
+    r.soc >= 50.0 && (!r.trusted || r.soc >= 90.0 || r.charging)
 }
 
 /// The relay board is unreachable from the first reboot until `board_down_until`.
@@ -204,7 +204,7 @@ fn total(sc: &Scenario) -> u64 {
 ///
 /// Invariants, checked every tick:
 /// 1. Never stuck: while the internet is up and the battery is fine (trusted: daylight, charging
-///    or full, 40 %+; degraded clock: 40 %+; or no BMS) for 8 hours, the system is not in an emergency.
+///    or full, 50 %+; degraded clock: 50 %+; or no BMS) for 8 hours, the system is not in an emergency.
 /// 2. Entering is justified: a start from normal mode needs a battery cause by the specification,
 ///    or the internet really down for 13 minutes (or the system already in the target).
 /// 3. Test windows always end, within one window plus a step.
@@ -219,8 +219,8 @@ fn total(sc: &Scenario) -> u64 {
 ///    ending, and only after that many seconds of continuous discharge (no flap).
 /// 9. A test window opens only in a Starlink-only emergency.
 /// 10. In useful daylight on a trusted clock, the relays are never energized for more than `max_emergency_secs + hook_retry_secs` (a few
-///     steps of slack) while the battery is at 50 % or more and charging, and, the stronger form,
-///     while it is at 50 % or more at all (any stuck state): failed hooks excepted, since a dead
+///     steps of slack) while the battery is at 60 % or more and charging, and, the stronger form,
+///     while it is at 60 % or more at all (any stuck state): failed hooks excepted, since a dead
 ///     relay board cannot be released by software.
 fn simulate(name: &str, sc: &Scenario, seed: u64) -> Stats {
     let cfg = Config {
@@ -431,10 +431,10 @@ fn simulate(name: &str, sc: &Scenario, seed: u64) -> Stats {
                             );
                             if !s.trusted && !sys_before {
                                 st.degraded_entries += 1;
-                                assert!(s.soc < 30.0 || !s.serial, "{name}: degraded start at {t}");
+                                assert!(s.soc < 40.0 || !s.serial, "{name}: degraded start at {t}");
                             }
                             // 8. no flap from the daylight criterion alone
-                            if !sys_before && last_seg.is_some_and(|l| l.soc >= 30.0) {
+                            if !sys_before && last_seg.is_some_and(|l| l.soc >= 40.0) {
                                 if let Some(l) = last_leave {
                                     assert!(
                                         t - l >= cfg.daylight_confirm_secs - STEP,
@@ -457,7 +457,7 @@ fn simulate(name: &str, sc: &Scenario, seed: u64) -> Stats {
                             );
                         }
                     } else if matches!(before, Mode::Testing { .. }) {
-                        let battery = last_seg.is_some_and(|l| l.soc <= 20.0);
+                        let battery = last_seg.is_some_and(|l| l.soc <= 30.0);
                         assert!(
                             battery
                                 || t - last_down_seen <= 130
@@ -612,14 +612,14 @@ fn simulate(name: &str, sc: &Scenario, seed: u64) -> Stats {
         let limit = cfg.max_emergency_secs + cfg.hook_retry_secs + 2 * STEP;
         for (on, since, what) in [
             (
-                s.serial && s.soc >= 50.0 && s.sun && s.trusted,
+                s.serial && s.soc >= 60.0 && s.sun && s.trusted,
                 &mut healthy_cut_since,
-                "at 50 % or more",
+                "at 60 % or more",
             ),
             (
-                s.serial && s.soc >= 50.0 && s.sun && s.trusted && s.charging,
+                s.serial && s.soc >= 60.0 && s.sun && s.trusted && s.charging,
                 &mut charging_cut_since,
-                "charging at 50 % or more",
+                "charging at 60 % or more",
             ),
         ] {
             if on && env.dish_on_since.is_none() {
@@ -647,8 +647,8 @@ fn simulate(name: &str, sc: &Scenario, seed: u64) -> Stats {
         // 1. never stuck
         let good = s.internet
             && (!s.serial
-                || (s.trusted && (s.sun && s.soc >= 90.0 || s.charging && s.soc >= 40.0))
-                || (!s.trusted && s.soc >= 40.0));
+                || (s.trusted && (s.sun && s.soc >= 90.0 || s.charging && s.soc >= 50.0))
+                || (!s.trusted && s.soc >= 50.0));
         if good {
             let since = *good_since.get_or_insert(t.max(sc.fail_until));
             if t >= since + 8 * H {
@@ -734,7 +734,7 @@ fn low_battery_at_night_recovers_in_daylight() {
             Seg::day(H).night().soc(60.0),
             Seg::day(3 * H).night().soc(18.0),
             Seg::day(3 * H).soc(25.0),
-            Seg::day(3 * H).soc(45.0),
+            Seg::day(3 * H).soc(55.0),
         ],
     );
     assert_eq!(count(&st, |h| matches!(h, Hook::Start(_))), 1);
@@ -1293,8 +1293,8 @@ fn random_scenario(seed: u64) -> Scenario {
         segs.push(Seg {
             dur,
             soc: [
-                5.0, 15.0, 20.0, 25.0, 30.0, 35.0, 45.0, 60.0, 89.0, 93.0, 100.0,
-            ][r.below(11) as usize],
+                5.0, 15.0, 20.0, 25.0, 30.0, 35.0, 45.0, 55.0, 60.0, 89.0, 93.0, 100.0,
+            ][r.below(12) as usize],
             sun,
             charging: sun && r.chance(70),
             trusted: r.chance(80),
@@ -1430,15 +1430,15 @@ fn noisy_path(steps: u64, noise: f32, soc_at: impl Fn(u64) -> f32, seed: u64) ->
 #[test]
 fn the_heater_follows_a_slow_noisy_battery_through_both_thresholds_without_flapping() {
     for seed in 1..=200 {
-        // 40 % up to 72 % over 16 h, then down to 38 % over 20 h; noise of +-1.5 % on every reading.
+        // 42 % up to 72 % over 16 h, then down to 42 % over 20 h (above the 40 % emergency line); noise of +-1.5 % on every reading.
         let segs = noisy_path(
             216,
             1.5,
             |i| {
                 if i < 96 {
-                    40.0 + 32.0 * i as f32 / 96.0
+                    42.0 + 30.0 * i as f32 / 96.0
                 } else {
-                    72.0 - 34.0 * (i - 96) as f32 / 120.0
+                    72.0 - 30.0 * (i - 96) as f32 / 120.0
                 }
             },
             seed,

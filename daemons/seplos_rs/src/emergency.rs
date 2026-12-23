@@ -31,15 +31,15 @@
 use crate::link::Link;
 
 /// An emergency begins below this state of charge, in percent (any clock).
-pub const ENTER_SOC_PERCENT: f32 = 30.0;
+pub const ENTER_SOC_PERCENT: f32 = 40.0;
 /// At or above this state of charge the battery counts as full: no charge current is expected.
 pub const FULL_SOC_PERCENT: f32 = 90.0;
 /// A battery emergency ends only at or above this state of charge, in percent.
-pub const EXIT_SOC_PERCENT: f32 = 40.0;
+pub const EXIT_SOC_PERCENT: f32 = 50.0;
 /// The maximum-duration backstop ends an emergency only at or above this state of charge, in percent.
-pub const BACKSTOP_SOC_PERCENT: f32 = 50.0;
+pub const BACKSTOP_SOC_PERCENT: f32 = 60.0;
 /// A test window is cut short at or below this state of charge, in percent.
-pub const ABORT_SOC_PERCENT: f32 = 20.0;
+pub const ABORT_SOC_PERCENT: f32 = 30.0;
 
 /// Timing, in seconds (and the discharge line, in amps).
 #[derive(Debug, Clone, Copy)]
@@ -182,7 +182,7 @@ pub fn battery_clear(r: &Reading) -> bool {
 
 // [@ANCHOR: seplos_rs_test_eligible]
 /// Whether a Starlink test window may open: charging in daylight (degraded clock: charge of at
-/// least 30 %), or no reading at all (cannot decide, so prefer Starlink on).
+/// least 40 %), or no reading at all (cannot decide, so prefer Starlink on).
 pub fn test_eligible(r: Option<&Reading>) -> bool {
     match r {
         None => true,
@@ -590,10 +590,10 @@ mod tests {
             "held off after an end"
         );
         assert!(
-            battery_enter(&rd(29.9, false, false), false),
-            "below 30 always enters"
+            battery_enter(&rd(39.9, false, false), false),
+            "below 40 always enters"
         );
-        assert!(!battery_enter(&rd(30.0, false, false), true));
+        assert!(!battery_enter(&rd(40.0, false, false), true));
         assert!(
             !battery_enter(&rd(93.4, true, false), true),
             "full on float"
@@ -601,8 +601,8 @@ mod tests {
         assert!(!battery_enter(&rd(90.0, true, false), true));
         assert!(battery_enter(&rd(89.9, true, false), true));
         // Degraded: only the charge counts, never the sun or the current.
-        assert!(!battery_enter(&degraded(30.0), true));
-        assert!(battery_enter(&degraded(29.9), true));
+        assert!(!battery_enter(&degraded(40.0), true));
+        assert!(battery_enter(&degraded(39.9), true));
         let mut d = degraded(80.0);
         d.sun_up = true;
         assert!(!battery_enter(&d, true));
@@ -635,21 +635,21 @@ mod tests {
     #[test]
     fn battery_clear_rules() {
         assert!(
-            battery_clear(&rd(45.0, false, true)),
+            battery_clear(&rd(55.0, false, true)),
             "charging proves the sun: leaving needs no sun elevation"
         );
         assert!(
-            !battery_clear(&rd(45.0, true, false)),
+            !battery_clear(&rd(55.0, true, false)),
             "sun without charging"
         );
-        assert!(!battery_clear(&rd(39.9, true, true)));
-        assert!(battery_clear(&rd(40.0, true, true)));
+        assert!(!battery_clear(&rd(49.9, true, true)));
+        assert!(battery_clear(&rd(50.0, true, true)));
         assert!(
             battery_clear(&rd(93.0, true, false)),
             "full needs no current"
         );
-        assert!(!battery_clear(&degraded(39.9)));
-        assert!(battery_clear(&degraded(40.0)));
+        assert!(!battery_clear(&degraded(49.9)));
+        assert!(battery_clear(&degraded(50.0)));
     }
 
     // Tests [@ANCHOR: seplos_rs_test_eligible]
@@ -660,8 +660,8 @@ mod tests {
         assert!(test_eligible(Some(&rd(95.0, true, false))));
         assert!(!test_eligible(Some(&rd(50.0, false, true))));
         assert!(!test_eligible(Some(&rd(50.0, true, false))));
-        assert!(test_eligible(Some(&degraded(30.0))));
-        assert!(!test_eligible(Some(&degraded(29.0))));
+        assert!(test_eligible(Some(&degraded(40.0))));
+        assert!(!test_eligible(Some(&degraded(39.0))));
     }
 
     // Tests [@ANCHOR: seplos_rs_controller_tick]
@@ -677,23 +677,23 @@ mod tests {
         let h = run(&mut c, &mut t, 100, Some(rd(25.0, false, false)), &mut w);
         assert_eq!(h, vec![Hook::Start("battery".into())]);
         assert_eq!(
-            run(&mut c, &mut t, 100, Some(rd(35.0, true, true)), &mut w),
+            run(&mut c, &mut t, 100, Some(rd(45.0, true, true)), &mut w),
             vec![]
         );
         // Enough charge, but the condition must hold for ten minutes without a break.
         assert_eq!(
-            run(&mut c, &mut t, 500, Some(rd(45.0, true, true)), &mut w),
+            run(&mut c, &mut t, 500, Some(rd(55.0, true, true)), &mut w),
             vec![]
         );
         assert_eq!(
-            run(&mut c, &mut t, 10, Some(rd(45.0, true, false)), &mut w),
+            run(&mut c, &mut t, 10, Some(rd(55.0, true, false)), &mut w),
             vec![]
         );
         assert_eq!(
-            run(&mut c, &mut t, 500, Some(rd(45.0, true, true)), &mut w),
+            run(&mut c, &mut t, 500, Some(rd(55.0, true, true)), &mut w),
             vec![]
         );
-        let h = run(&mut c, &mut t, 200, Some(rd(45.0, true, true)), &mut w);
+        let h = run(&mut c, &mut t, 200, Some(rd(55.0, true, true)), &mut w);
         assert_eq!(h, vec![Hook::End("recovered".into())]);
         assert_eq!(c.mode(), Mode::Normal);
     }
@@ -717,7 +717,7 @@ mod tests {
         // After the confirmation time the panels count as not carrying the load.
         let h = run(&mut c, &mut t, 100, Some(rd(60.0, true, false)), &mut w);
         assert_eq!(h, vec![Hook::Start("battery".into())]);
-        // Below 30 % no confirmation is needed.
+        // Below 40 % no confirmation is needed.
         let mut c = Controller::new(Config::default(), 0);
         let mut w2 = w2_normal();
         let mut t = 0;
@@ -938,19 +938,19 @@ mod tests {
         let mut w = w(true, false);
         let mut t = 0;
         assert_eq!(
-            run(&mut c, &mut t, 500, Some(degraded(35.0)), &mut w),
+            run(&mut c, &mut t, 500, Some(degraded(45.0)), &mut w),
             vec![]
         );
         assert_eq!(
-            run(&mut c, &mut t, 100, Some(degraded(25.0)), &mut w),
+            run(&mut c, &mut t, 100, Some(degraded(35.0)), &mut w),
             vec![Hook::Start("battery".into())]
         );
         assert_eq!(
-            run(&mut c, &mut t, 700, Some(degraded(35.0)), &mut w),
+            run(&mut c, &mut t, 700, Some(degraded(45.0)), &mut w),
             vec![]
         );
         assert_eq!(
-            run(&mut c, &mut t, 700, Some(degraded(40.0)), &mut w),
+            run(&mut c, &mut t, 700, Some(degraded(50.0)), &mut w),
             vec![Hook::End("recovered".into())]
         );
     }
@@ -1001,7 +1001,7 @@ mod tests {
             "the dish is cut again after a restart switched it on"
         );
         assert_eq!(c.mode(), Mode::Emergency);
-        let h = run(&mut c, &mut 10, 800, Some(rd(45.0, true, true)), &mut w);
+        let h = run(&mut c, &mut 10, 800, Some(rd(55.0, true, true)), &mut w);
         assert_eq!(h, vec![Hook::End("recovered".into())]);
     }
 
@@ -1388,7 +1388,7 @@ mod tests {
             sun_up: false,
             ..amps_rd(60.0, -0.15)
         };
-        // Entered at low charge, then held through a night above 50 %: no backstop at night.
+        // Entered at low charge, then held through a night above 60 %: no backstop at night.
         run(&mut c, &mut t, 100, Some(rd(25.0, false, false)), &mut w);
         let h = run(&mut c, &mut t, 8 * 3600, Some(night), &mut w);
         assert_eq!(h, vec![], "no restore at night");
