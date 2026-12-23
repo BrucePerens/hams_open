@@ -2,7 +2,7 @@
 
 A ham client connects with integrity-only TLS; the proxy relays one request to an Internet site over verified, encrypting TLS and streams the answer back.
 
-- [@ANCHOR: ham_proxy_ham_acceptor] `ham_acceptor(cert, key)` builds a server that offers only `TLS_SHA256_SHA256`, `TLS_SHA384_SHA384` and `NULL-SHA256` (security level 0, required by OpenSSL for NULL suites).
+- [@ANCHOR: ham_proxy_ham_acceptor] `ham_acceptor(cert, key)` builds a server that offers only `TLS_SHA256_SHA256` and `TLS_SHA384_SHA384`, TLS 1.3 only (security level 0, required by OpenSSL for NULL suites).
 - [@ANCHOR: ham_proxy_require_integrity_only] After the handshake the negotiated suite must be one of those three, otherwise `ProxyError::EncryptedLink`.
 - [@ANCHOR: ham_proxy_site_connector] The site side is a normal verified TLS client (default suites; optional extra CA file).
 - [@ANCHOR: ham_proxy_serve_one] One ham connection: handshake, read one request head (at most 64 KiB, ends at a blank line), send it to the site, stream the response back until the site closes. HTML responses are buffered instead and passed through `transform_html` (below); all other responses stay byte for byte.
@@ -21,11 +21,11 @@ A ham client connects with integrity-only TLS; the proxy relays one request to a
 - [@ANCHOR: ham_proxy_request_identity] The request sent to the site has any `Accept-Encoding` replaced by `identity`, so HTML arrives uncompressed and can be inspected.
 - [@ANCHOR: ham_proxy_transform_html] HTML on a ham link gets the "signed, not encrypted" banner exactly once, a page with an `<input type=password>` not marked `data-ham-login` is replaced by a 403 block page pointing at the signature login, and with a signing key the response carries `X-Ham-Integrity: v1; ts; host; sha256; sig` (Ed25519), checked by `indicator::verify_header` (tamper, wrong host, stale, wrong key all fail).
 
-Tested: the request and response are readable on the ham-side wire; TLS 1.2 `NULL-SHA256` works; a client that offers encrypting suites is refused.
+Tested: the request and response are readable on the ham-side wire; TLS 1.2 `NULL-SHA256` is refused; a client that offers encrypting suites is refused.
 
 Internals:
 
-- [@ANCHOR: ham_proxy_null_only] Shared setup for both ends of a ham link: TLS 1.2 minimum, the `NULL-SHA256` cipher string at security level 0, and the two RFC 9150 TLS 1.3 suites. An OpenSSL without those suites (older than 3.4) is limited to TLS 1.2, so the link is `NULL-SHA256`.
+- [@ANCHOR: ham_proxy_null_only] Shared setup for both ends of a ham link: TLS 1.3 minimum, security level 0, and the two RFC 9150 TLS 1.3 suites. An OpenSSL without those suites (older than 3.4) fails here; there is no TLS 1.2 fallback.
 - [@ANCHOR: ham_proxy_ham_connector] `ham_connector(ca)` is the matching ham-side client (used by tests and the benchmark): same suites, verifies the proxy certificate against `ca`.
 - [@ANCHOR: ham_proxy_read_head] Reads from the ham until the blank line that ends a request head, returning the bytes that followed it (the start of a body) separately; fails with `BadRequest` after 64 KiB or an early close.
 - [@ANCHOR: ham_proxy_body_read] A request body framed by `Content-Length` or `Transfer-Encoding: chunked` (not both, not several lengths) is read up to 1 MiB, `Expect: 100-continue` is answered, and it is sent to the site with one `Content-Length`; anything else is refused with `BadRequest`.
@@ -78,6 +78,7 @@ A `.ham` server is identified by a DANE-EE TLSA record in the signed `.ham` zone
 
 Site gateway (`--gateway`, tests `tests/integration/gateway.rs`):
 
+- [@ANCHOR: ham_proxy_serve_one_loopback] `serve_one_loopback(...)`: as `serve_one_policed` over plain HTTP, only for a loopback peer (else `NotLoopback`); it is how the browser helper on the same machine reaches the proxy, because Python's `ssl` cannot select the RFC 9150 suites. The log names the link `LOOPBACK`. The binary starts it with `--loopback-listen 127.0.0.1:PORT` (a non-loopback address is refused).
 - [@ANCHOR: ham_proxy_policy_permits] and [@ANCHOR: ham_proxy_policy_replace] are the policy's host-and-path check and the swap-in of a freshly verified list; [@ANCHOR: ham_proxy_request_target] reads host, port and path from the request head in gateway mode, where `serve_one_policed` takes the site from the request and refuses (before any upstream connection) a site or path that is not permitted.
 - [@ANCHOR: ham_proxy_unambiguous_head] Gateway mode accepts only `METHOD /path HTTP/1.x` with CRLF line ends, token header names and exactly one `Host`; absolute-form and `CONNECT` targets, duplicate or folded `Host` headers get `BadRequest`.
 - [@ANCHOR: ham_proxy_load_key] and [@ANCHOR: ham_proxy_load_list] are the binary's key file and per-connection list loading (a bad list gives the empty whitelist).

@@ -169,7 +169,8 @@ fn encrypting_client_is_refused() {
 }
 
 #[test]
-fn tls12_null_sha256_also_works() {
+fn tls12_null_sha256_is_refused() {
+    // Tests [@ANCHOR: ham_proxy_null_only]
     let d = tmpdir("t12");
     let (c, k) = make_cert(d.path());
     let proxy = start_proxy(&c, &k, start_site(&c, &k));
@@ -177,18 +178,33 @@ fn tls12_null_sha256_also_works() {
     b.set_ca_file(&c).unwrap();
     b.set_max_proto_version(Some(SslVersion::TLS1_2)).unwrap();
     b.set_cipher_list("NULL-SHA256:@SECLEVEL=0").unwrap();
-    let mut s = b
+    assert!(b
         .build()
         .connect("localhost", TcpStream::connect(proxy).unwrap())
-        .unwrap();
-    assert_eq!(
-        ham_proxy::require_integrity_only(&s).unwrap(),
-        "NULL-SHA256"
-    );
+        .is_err());
+}
+
+#[test]
+fn loopback_listener_serves_plain_http_to_the_local_helper() {
+    // Tests [@ANCHOR: ham_proxy_serve_one_loopback]
+    let d = tmpdir("loop");
+    let (c, k) = make_cert(d.path());
+    let site_addr = start_site(&c, &k);
+    let conn = site_connector(Some(&c)).unwrap();
+    let l = TcpListener::bind("127.0.0.1:0").unwrap();
+    let addr = l.local_addr().unwrap();
+    ham_proxy::resolve::allow_private_upstream();
+    thread::spawn(move || {
+        for s in l.incoming().flatten() {
+            let _ =
+                ham_proxy::serve_one_loopback(s, &conn, &site_addr, "localhost", None, None, None);
+        }
+    });
+    let mut s = TcpStream::connect(addr).unwrap();
     s.write_all(b"GET / HTTP/1.0\r\n\r\n").unwrap();
     let mut out = String::new();
     s.read_to_string(&mut out).unwrap();
-    assert!(out.ends_with("site-body-xyz"));
+    assert!(out.ends_with("site-body-xyz"), "{out}");
 }
 
 #[test]
