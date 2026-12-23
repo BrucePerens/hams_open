@@ -25,6 +25,8 @@ pub mod dmr_fec;
 #[cfg(feature = "std")]
 pub mod dmr_homebrew;
 #[cfg(feature = "std")]
+pub mod dmr_rs;
+#[cfg(feature = "std")]
 pub mod dstar;
 #[cfg(feature = "std")]
 pub mod fano;
