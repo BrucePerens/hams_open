@@ -1129,6 +1129,7 @@ pub fn recovery(model: &Proto) -> Recovery {
     }
 }
 
+// [@ANCHOR: radioctl_models_explore]
 /// Breadth-first walk of every reachable state. Returns the state count, the protocol edges as (to, from), which states are
 /// settled, and the state numbered `want`. Memory is the cost here (the so2r graph is ten million states, each with heap parts, and
 /// a copy of each in a Vec plus a Vec<Vec<u32>> of predecessors took 6 GB and swapped on a loaded box: a test that looked hung):
