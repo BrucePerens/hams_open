@@ -22,3 +22,7 @@ The remainder of a 23-bit value on division by the generator (an 11-bit syndrome
 Error patterns (23 bits, at most 3 set) by syndrome; the code is perfect, so every syndrome has exactly one. Verified by `every_pattern_of_up_to_three_errors_is_corrected` in `daemons/ham_digital_modes/src/golay.rs`.
 
 *(Reference: `src/golay.rs`)*
+
+### `golay23_decode` [@ANCHOR: ham_digital_modes:golay23_decode]
+
+The data bits and the number of bit errors corrected of a plain 23-bit Golay word (no parity bit). The code is perfect: every word decodes, up to 3 errors correctly. **Signature:** `pub fn golay23_decode(word: u32) -> (u16, u8)`.

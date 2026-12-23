@@ -75,6 +75,18 @@ pub fn golay24_decode(word: u32) -> Result<(u16, u8), GolayUncorrectable> {
     Ok(((corrected >> 11) as u16, errors as u8))
 }
 
+/// The 12 data bits and the number of bit errors corrected of a plain 23-bit Golay word (no parity bit). The code is
+/// perfect, so every 23-bit word decodes: up to 3 errors are corrected, more decode to some other codeword.
+// [@ANCHOR: ham_digital_modes:golay23_decode]
+pub fn golay23_decode(word: u32) -> (u16, u8) {
+    let received = word & 0x7f_ffff;
+    let pattern = leaders()[remainder(received) as usize];
+    (
+        ((received ^ pattern) >> 11) as u16,
+        pattern.count_ones() as u8,
+    )
+}
+
 #[cfg(test)]
 mod tests {
     // Tests [@ANCHOR: ham_digital_modes:GolayUncorrectable]
@@ -178,5 +190,24 @@ mod tests {
             golay24_decode(golay24_encode(0x321) | 0xff00_0000),
             Ok((0x321, 0))
         );
+    }
+
+    // Tests [@ANCHOR: ham_digital_modes:golay23_decode]
+    #[test]
+    fn the_23_bit_code_corrects_up_to_three_errors_anywhere() {
+        for data in [0u16, 0x5a5, 0xfff] {
+            let word = golay24_encode(data) >> 1;
+            assert_eq!(golay23_decode(word), (data, 0));
+            for a in 0..23 {
+                assert_eq!(golay23_decode(word ^ (1 << a)), (data, 1));
+                for b in a + 1..23 {
+                    assert_eq!(golay23_decode(word ^ (1 << a) ^ (1 << b)), (data, 2));
+                    for c in b + 1..23 {
+                        let bad = word ^ (1 << a) ^ (1 << b) ^ (1 << c);
+                        assert_eq!(golay23_decode(bad), (data, 3));
+                    }
+                }
+            }
+        }
     }
 }
