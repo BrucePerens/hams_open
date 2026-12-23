@@ -73,3 +73,5 @@ pub mod ysf_frame;
 pub mod ysf_header;
 #[cfg(feature = "std")]
 pub mod ysf_reflector;
+#[cfg(feature = "std")]
+pub mod ysf_voice;
