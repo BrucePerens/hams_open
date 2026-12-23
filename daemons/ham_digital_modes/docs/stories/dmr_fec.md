@@ -57,3 +57,7 @@ The 196 transmitted bits (25 bytes, last 4 bits zero) of a BPTC block for 12 dat
 ### `bptc_196_96_decode` [@ANCHOR: ham_digital_modes:bptc_196_96_decode]
 
 The 12 data bytes of a BPTC block. Columns and data rows are corrected in up to five passes; the block is refused (`DmrFecUncorrectable`) if a row or column check still fails. **Signature:** `pub fn bptc_196_96_decode(raw: &[u8; 25]) -> Result<[u8; 12], DmrFecUncorrectable>`. Verified by `bptc_decoding_corrects_any_single_bit_error_and_scattered_errors`, `bptc_decoding_refuses_a_block_it_cannot_repair` and `bptc_decodes_the_link_control_of_a_published_terminator_burst`.
+
+### `bptc_data_position` [@ANCHOR: ham_digital_modes:bptc_data_position]
+
+Where the n-th of the 96 data bits sits in the 13 by 15 matrix: row 0 holds 8 (after R(3) and the reserved R(0..2)), rows 1 to 8 hold 11 each, so parity never carries data. Verified by `the_96_data_bits_sit_in_the_first_nine_rows_clear_of_the_reserved_bits`.

@@ -245,6 +245,7 @@ fn bit_of(bytes: &[u8], i: usize) -> u8 {
 const BPTC_BITS: usize = 196;
 /// Data bit positions in the 13 by 15 matrix, row by row: 8 bits in row 0 (after R(3) and the three reserved bits R(0..2)),
 /// then 11 in each of rows 1 to 8.
+// [@ANCHOR: ham_digital_modes:bptc_data_position]
 fn bptc_data_position(n: usize) -> usize {
     if n < 8 {
         4 + n
@@ -597,6 +598,20 @@ mod tests {
         assert_eq!(
             bptc_196_96_decode(&raw),
             Ok([0, 0, 0, 0, 0, 0, 0, 0, 0, 0x99, 0x99, 0x99])
+        );
+    }
+
+    // Tests [@ANCHOR: ham_digital_modes:bptc_data_position]
+    #[test]
+    fn the_96_data_bits_sit_in_the_first_nine_rows_clear_of_the_reserved_bits() {
+        let pos: Vec<usize> = (0..96).map(bptc_data_position).collect();
+        assert_eq!(pos[0], 4, "row 0 starts after R(3) and R(0..2)");
+        assert_eq!(pos[8], 16, "row 1 starts at its first data bit");
+        assert_eq!(pos[95], 131);
+        assert!(pos.windows(2).all(|w| w[0] < w[1]));
+        assert!(
+            pos.iter().all(|p| (p - 1) % 15 < 11),
+            "never a row parity bit"
         );
     }
 }
