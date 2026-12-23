@@ -91,7 +91,7 @@ fn decodes_a_clean_signal_in_every_period_up_to_120_seconds() {
 
 #[test]
 // Tests [@ANCHOR: fst4_decode]
-// Tests [@ANCHOR: fst4_snr_db]
+// Tests [@ANCHOR: fst4_tone_snr]
 fn decodes_in_noise_and_reports_the_signal_to_noise_ratio() {
     // Our receiver (belief propagation, no ordered-statistics step) decodes nine in ten at about -26 dB in 60 s and -18.5 dB in 15 s;
     // the levels here leave a margin.
@@ -121,6 +121,27 @@ fn decodes_in_noise_and_reports_the_signal_to_noise_ratio() {
         }
         assert!(got >= 5, "period {period} at {snr} dB: {got} of 6");
     }
+}
+
+#[test]
+// Tests [@ANCHOR: fst4_decode]
+fn ordered_statistics_decoding_extends_the_reach_to_minus_27_db_in_60_seconds() {
+    // Belief propagation alone decodes one in eight at this level with these noise seeds; with the ordered-statistics step five in eight.
+    let tx = tx_fst4("K1ABC W9XYZ EN34", 60, 1500.0);
+    let got = (0..8)
+        .filter(|&seed| {
+            fst4::rx::decode(
+                &noisy(&tx, -27.0, 1000 + seed),
+                60,
+                Mode::Fst4,
+                1000.0,
+                2000.0,
+            )
+            .iter()
+            .any(|m| m.text == "K1ABC W9XYZ EN34")
+        })
+        .count();
+    assert!(got >= 4, "{got} of 8");
 }
 
 #[test]
@@ -169,7 +190,8 @@ fn noise_alone_and_odd_inputs_decode_to_nothing() {
         for seed in 0..3 {
             let a = noisy(&vec![0.0; period as usize * 12000], -30.0, seed);
             // (the "signal" is zero, so this is noise of the amplitude a -30 dB signal would have)
-            assert!(fst4::rx::decode(&a, period, Mode::Fst4, 500.0, 3000.0).is_empty());
+            let d = fst4::rx::decode(&a, period, Mode::Fst4, 500.0, 3000.0);
+            assert!(d.is_empty(), "period {period} seed {seed}: {d:?}");
             assert!(fst4::rx::decode(&a, period, Mode::Fst4w, 500.0, 3000.0).is_empty());
         }
     }

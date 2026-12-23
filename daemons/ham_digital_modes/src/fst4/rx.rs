@@ -3,7 +3,7 @@
 //! sync words, multi-symbol soft bits and belief-propagation decoding (docs/references/FST4_SPEC.md, "Receive"). Own implementation
 //! written from that spec.
 
-use super::ldpc::{bp_decode101, bp_decode74};
+use super::ldpc::{bp_decode101, bp_decode74, osd_decode101, osd_decode74};
 use super::{
     symbol_samples, unpack_wspr, CHANNEL_SYMBOLS, GRAY, SAMPLE_RATE, SYNC1, SYNC2, SYNC_AT,
 };
@@ -12,6 +12,10 @@ use rustfft::num_complex::Complex32;
 use rustfft::FftPlanner;
 
 const FS: f64 = SAMPLE_RATE as f64;
+const OSD_ORDER: usize = 2;
+const OSD_MAX_ERRORS: usize = 48;
+/// Smallest signal to noise ratio (in a bandwidth of one baud, as a power ratio) of the sent tones for an ordered-statistics decode to count.
+const OSD_MIN_TONE_SNR: f64 = 0.3;
 
 /// Which of the two modes to listen for.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -392,25 +396,38 @@ pub fn decode(audio: &[f32], period_s: u32, mode: Mode, f_lo: f64, f_hi: f64) ->
         let cs = symbol_correlations(&c2, &sync, nss, fs2);
         for nsym in [1, 2, 4, 8] {
             let llr = data_llrs(&bit_metrics(&cs, nsym));
-            let text = match mode {
+            let mut text = match mode {
                 Mode::Fst4 => bp_decode101(&llr, 30).and_then(|(m, _)| unpack77(&m)),
                 Mode::Fst4w => bp_decode74(&llr, 30).and_then(|(m, _)| unpack_wspr(&m)),
             };
+            let mut by_osd = false;
+            if text.is_none() && nsym == 8 {
+                by_osd = true;
+                text = match mode {
+                    Mode::Fst4 => osd_decode101(&llr, OSD_ORDER, OSD_MAX_ERRORS)
+                        .and_then(|(m, _)| unpack77(&m)),
+                    Mode::Fst4w => osd_decode74(&llr, OSD_ORDER, OSD_MAX_ERRORS)
+                        .and_then(|(m, _)| unpack_wspr(&m)),
+                };
+            }
             let Some(text) = text else { continue };
+            let tones = match mode {
+                Mode::Fst4 => super::tones(&text),
+                Mode::Fst4w => super::tones_wspr(&text),
+            };
+            let Some(tones) = tones else { continue };
+            let ratio = tone_snr(&cs, &tones);
+            // Ordered-statistics decoding has no CRC to reject a wrong word; a real signal has its tones above the noise.
+            if by_osd && ratio < OSD_MIN_TONE_SNR {
+                continue;
+            }
             if !found.iter().any(|d| d.text == text) {
                 found.push(Decode {
                     text,
                     freq_hz: fc + sync.offset_hz - 1.5 * baud,
                     dt_s: sync.start as f64 / fs2 - lead,
-                    snr_db: 0.0,
+                    snr_db: (10.0 * (ratio * baud / 2500.0).log10()) as f32,
                 });
-                let tones = match mode {
-                    Mode::Fst4 => super::tones(&found.last().unwrap().text),
-                    Mode::Fst4w => super::tones_wspr(&found.last().unwrap().text),
-                };
-                if let Some(t) = tones {
-                    found.last_mut().unwrap().snr_db = snr_db(&cs, &t, baud);
-                }
             }
             break;
         }
@@ -418,10 +435,10 @@ pub fn decode(audio: &[f32], period_s: u32, mode: Mode, f_lo: f64, f_hi: f64) ->
     found
 }
 
-/// Signal to noise ratio in 2500 Hz from the correlations and the tones that were sent: mean power at the sent tone against mean
-/// power at the three others (noise only), as a ratio in a bandwidth of one baud, converted to 2500 Hz.
-// [@ANCHOR: fst4_snr_db]
-fn snr_db(cs: &[[Complex32; 4]], tones: &[u8; CHANNEL_SYMBOLS], baud: f64) -> f32 {
+/// Signal to noise ratio in a bandwidth of one baud from the correlations and the tones that were sent: mean power at the sent tone minus
+/// the mean at the three others (noise only), over the latter; at least 1e-3.
+// [@ANCHOR: fst4_tone_snr]
+fn tone_snr(cs: &[[Complex32; 4]], tones: &[u8; CHANNEL_SYMBOLS]) -> f64 {
     let (mut sig, mut noise) = (0.0f64, 0.0f64);
     for (c, &t) in cs.iter().zip(tones) {
         for (i, v) in c.iter().enumerate() {
@@ -434,6 +451,5 @@ fn snr_db(cs: &[[Complex32; 4]], tones: &[u8; CHANNEL_SYMBOLS], baud: f64) -> f3
     }
     let n = CHANNEL_SYMBOLS as f64;
     let (sig, noise) = (sig / n, noise / (3.0 * n));
-    let ratio = ((sig - noise) / noise).max(1e-3);
-    (10.0 * (ratio * baud / 2500.0).log10()) as f32
+    ((sig - noise) / noise).max(1e-3)
 }
