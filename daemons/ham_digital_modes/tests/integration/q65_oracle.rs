@@ -109,8 +109,6 @@ fn wsjtx_decodes_our_transmissions() {
         let start = if period <= 30 { 6_000 } else { 12_000 };
         // Noise of about 100 counts rms, as the simulator makes, and the signal that many dB above it.
         let audio = period_audio(msg, 1500.0, sub, period, start, Some(snr), 77);
-        let rms =
-            (audio.iter().map(|&x| f64::from(x).powi(2)).sum::<f64>() / audio.len() as f64).sqrt();
         let scale = (100.0 / ((0.5 * 6000.0 / (2500.0 * 10f64.powf(snr / 10.0))).sqrt())) as f32;
         let raw: Vec<u8> = audio
             .iter()
