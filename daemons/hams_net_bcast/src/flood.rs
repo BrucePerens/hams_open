@@ -52,10 +52,27 @@ pub fn hub_revoked_channel(callsign: &str) -> ChannelId {
     channel_id(callsign, "hamlink-hub-revoked")
 }
 
+// [@ANCHOR: hams_net_flood_issuer_list_channel]
+/// The hub list channel of a delegated issuer `(issuer, "hamlink-hubs")`.
+pub fn issuer_list_channel(issuer: &str) -> ChannelId {
+    channel_id(issuer, "hamlink-hubs")
+}
+
+// [@ANCHOR: hams_net_flood_issuer_grants_channel]
+/// The member-grant channel of a delegated issuer `(issuer, "hamlink-grants")`.
+pub fn issuer_grants_channel(issuer: &str) -> ChannelId {
+    channel_id(issuer, "hamlink-grants")
+}
+
 // [@ANCHOR: hams_net_flood_followed]
-/// Every channel a router follows for these hubs: the two hams.com lists, and per hub its routing and grant channels.
-fn followed(hubs: &[&str]) -> HashSet<ChannelId> {
+/// Every channel a router follows for these hubs and delegated issuers: the two hams.com lists, each issuer's two lists, and per
+/// hub its routing and grant channels.
+fn followed(hubs: &[&str], issuers: &[String]) -> HashSet<ChannelId> {
     let mut v: HashSet<ChannelId> = [hub_list_channel(), member_grants_channel()].into();
+    for i in issuers {
+        v.insert(issuer_list_channel(i));
+        v.insert(issuer_grants_channel(i));
+    }
     for h in hubs {
         v.insert(route_channel(h));
         v.insert(hub_grants_channel(h));
@@ -238,6 +255,8 @@ struct Pending {
 pub struct Node {
     peers: BTreeSet<Peer>,
     allowed: HashSet<ChannelId>,
+    hubs: Vec<String>,
+    issuers: Vec<String>,
     /// The routing channels among `allowed`: only these age out (the lists change rarely and stay until replaced).
     route: HashSet<ChannelId>,
     seqs: SeqTable,
@@ -252,7 +271,9 @@ impl Node {
     pub fn new(hubs: &[&str]) -> Node {
         Node {
             peers: BTreeSet::new(),
-            allowed: followed(hubs),
+            allowed: followed(hubs, &[]),
+            hubs: hubs.iter().map(|h| h.to_string()).collect(),
+            issuers: Vec::new(),
             route: hubs.iter().map(|h| route_channel(h)).collect(),
             seqs: SeqTable::default(),
             held: HashMap::new(),
@@ -264,11 +285,25 @@ impl Node {
     // [@ANCHOR: hams_net_flood_set_hubs]
     /// Replace the followed hubs (a new hub list); the two hams.com lists are always followed. Channels no longer listed are dropped from the store, and their `seq` records with them (also for a hub whose file aged out).
     pub fn set_hubs(&mut self, hubs: &[&str]) {
+        self.hubs = hubs.iter().map(|h| h.to_string()).collect();
+        self.refollow();
+    }
+
+    // [@ANCHOR: hams_net_flood_set_issuers]
+    /// Also follow the hub list and grant channels of these delegated issuers (not hams.com); channels of an issuer no longer
+    /// named are dropped like those of a hub that left the list.
+    pub fn set_issuers(&mut self, issuers: &[&str]) {
+        self.issuers = issuers.iter().map(|i| i.to_string()).collect();
+        self.refollow();
+    }
+
+    fn refollow(&mut self) {
+        let hubs: Vec<&str> = self.hubs.iter().map(|h| h.as_str()).collect();
         let old_route = std::mem::replace(
             &mut self.route,
             hubs.iter().map(|h| route_channel(h)).collect(),
         );
-        self.allowed = followed(hubs);
+        self.allowed = followed(&hubs, &self.issuers);
         let (allowed, seqs) = (&self.allowed, &mut self.seqs);
         for c in self
             .held

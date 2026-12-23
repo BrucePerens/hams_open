@@ -317,4 +317,9 @@ As a node operator, I want the certificate revocation lists to arrive by reliabl
 - [@ANCHOR: hams_net_delegation_resolve] Among the delegations covering a prefix the best proof wins; equal best proofs of different issuers refuse the prefix and never pick one; one issuer's blocks never conflict.
 - [@ANCHOR: hams_net_lsdb_set_issuer] Another issuer's hub list and grant lists are held beside hams.com's, and count only inside a block a delegation gives that issuer.
 - [@ANCHOR: hams_net_lsdb_set_delegations] The verified delegations in force; replaced as a whole.
+- [@ANCHOR: hams_net_lsdb_remove_issuer] An issuer whose delegation ended is forgotten, with the files of hubs only it listed.
+- [@ANCHOR: hams_net_flood_issuer_list_channel] A delegated issuer's hub list channel is `(issuer, "hamlink-hubs")`.
+- [@ANCHOR: hams_net_flood_issuer_grants_channel] A delegated issuer's member grant channel is `(issuer, "hamlink-grants")`.
+- [@ANCHOR: hams_net_flood_set_issuers] The node follows the two list channels of each delegated issuer beside the hams.com lists; channels of an issuer no longer named are dropped.
+- [@ANCHOR: hams_net_router_set_delegations] A router given verified delegations follows each issuer's lists, loads them into the database, and routes that issuer's hubs inside the delegated blocks; withdrawing the delegation withdraws the routes.
 - [@ANCHOR: hams_net_lsdb_hub_entries] A hub counts when hams.com lists it, or another issuer lists it inside a block that issuer wins; a refused overlap or no cover leaves it out, and hams.com keeps a callsign both list.
