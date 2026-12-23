@@ -41,8 +41,7 @@ fn our_receiver_reads_q65sim_signals() {
         println!("Q65_ORACLE_DIR not set: oracle test skipped");
         return;
     };
-    let work: PathBuf =
-        std::env::temp_dir().join(format!("q65_oracle_sim_{}", std::process::id()));
+    let work: PathBuf = std::env::temp_dir().join(format!("q65_oracle_sim_{}", std::process::id()));
     std::fs::create_dir_all(&work).unwrap();
     for (period, sub, msg, snr) in CASES {
         let out = Command::new(PathBuf::from(&dir).join("q65sim"))
