@@ -104,3 +104,12 @@ factors).
 
 Measured with our own transmitter and simulated white noise (SNR in 2500 Hz), BP only: FST4-60 decodes 9 of 10 at -26 dB and 1 of 10 at -28 dB;
 FST4-15 decodes 20 of 20 at -18 dB and 12 of 20 at -19 dB; noise alone gave no decode.
+
+## Oracle comparison
+
+`tests/integration/fst4_oracle.rs` (needs `tools/fst4_oracle` built, see its README) runs both directions for seven cases (FST4 at 15, 30,
+60 and 120 s, FST4W at 15, 60 and 120 s): WSJT-X's `fst4sim` signals decode with our receiver, with frequency within 1 Hz, time within
+0.1 s and our signal to noise estimate within 3 dB of what the simulator was told; our transmissions in noise decode with WSJT-X's own
+decoder (`decode_pcm`) at the stated frequency. Both directions agree on every case. In a sweep of FST4-60 with our transmitter, eight
+noise seeds per level, WSJT-X decodes 8/8 at -26 dB, 7/8 at -27, 2/8 at -28 and 1/8 at -29; ours (without ordered-statistics decoding)
+7/8 at -26, 1/8 at -27 and none at -28.
