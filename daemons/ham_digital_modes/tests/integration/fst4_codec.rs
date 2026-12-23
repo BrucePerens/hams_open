@@ -132,3 +132,68 @@ fn bp_decodes_noisy_code_words_and_rejects_noise() {
         assert!(ldpc::bp_decode74(&llr, 30).is_none());
     }
 }
+
+#[test]
+// Tests [@ANCHOR: fst4_osd_info]
+// Tests [@ANCHOR: fst4_osd_decode101]
+// Tests [@ANCHOR: fst4_osd_decode74]
+fn ordered_statistics_decoding_corrects_what_bp_cannot_and_refuses_noise() {
+    let mut rng = 99u64;
+    let (mut ok, mut total, mut bp_failed) = (0, 0, 0);
+    for e in &golden() {
+        // Heavy noise: about one bit in seven is wrong, past what belief propagation reliably corrects.
+        let llr = llrs(&e.cw, 0.9, &mut rng);
+        total += 1;
+        let bp = if e.wspr {
+            ldpc::bp_decode74(&llr, 40).is_some()
+        } else {
+            ldpc::bp_decode101(&llr, 40).is_some()
+        };
+        bp_failed += !bp as usize;
+        let got = if e.wspr {
+            ldpc::osd_decode74(&llr, 2, 48).map(|(m, errors)| (m.to_vec() == msg50(e), errors))
+        } else {
+            ldpc::osd_decode101(&llr, 2, 48).map(|(m, errors)| (m == msg77(e), errors))
+        };
+        if let Some((right, errors)) = got {
+            assert!(right, "{}: wrong message", e.msg);
+            assert!(errors > 10 && errors <= 48, "{}: {errors}", e.msg);
+            ok += 1;
+        }
+    }
+    assert!(ok >= total - 4, "{ok} of {total}");
+    assert!(
+        bp_failed >= 1 || ok == total,
+        "belief propagation alone had nothing to fail on"
+    );
+    // Order 0 is enough for a clean word; the error limit is enforced.
+    let e = &golden()[0];
+    let clean: Vec<f32> =
+        e.cw.iter()
+            .map(|&b| if b == 1 { 4.0 } else { -4.0 })
+            .collect();
+    let clean: [f32; 240] = clean.try_into().unwrap();
+    assert_eq!(ldpc::osd_decode101(&clean, 0, 0), Some((msg77(e), 0)));
+    let mut off = clean;
+    // Five bits wrong but doubtful (small LLRs), so they fall outside the most reliable set.
+    for l in off.iter_mut().take(5) {
+        *l = -*l * 0.1;
+    }
+    assert!(
+        ldpc::osd_decode101(&off, 2, 3).is_none(),
+        "five errors exceed a limit of three"
+    );
+    assert_eq!(
+        ldpc::osd_decode101(&off, 2, 5).map(|(m, _)| m),
+        Some(msg77(e))
+    );
+    // Noise alone decodes to nothing at the receiver's limit of 48.
+    for _ in 0..100 {
+        let mut llr = [0f32; 240];
+        for l in llr.iter_mut() {
+            *l = 2.0 * noise(&mut rng) / 0.5;
+        }
+        assert!(ldpc::osd_decode101(&llr, 2, 48).is_none());
+        assert!(ldpc::osd_decode74(&llr, 2, 48).is_none());
+    }
+}

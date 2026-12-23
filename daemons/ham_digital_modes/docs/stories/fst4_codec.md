@@ -35,3 +35,12 @@ Each entry restates the function's doc comment and names the test that calls it 
 - `bp_decode74` (ldpc.rs): Decode an FST4W word: the 50 message bits and the count of bits that disagree with the hard decisions of the input, or `None`.
   Verified by `bp_decodes_noisy_code_words_and_rejects_noise` in `daemons/ham_digital_modes/tests/integration/fst4_codec.rs`.
   *(Reference: `src/fst4/ldpc.rs` -> `[@ANCHOR: ham_digital_modes:fst4_bp_decode74]`)*
+- `osd_info` (ldpc.rs): Ordered-statistics decode: the 240 bits are ranked by the size of their LLR, the generator matrix of the code over its `kmsg` message bits is reduced so that the most reliable independent bits are the information set, and every word that differs from the hard decisions of that set in at most `order` (0, 1 or 2) of those bits is compared with the received hard decisions by the summed |LLR| of the bits that differ. The closest word is returned (as its scrambled message bits) with the number of its bits that disagree with the hard decisions of the input, provided that number is at most `max_errors`: a word a hundred or so bits from the received one is what the closest of a few thousand unrelated code words looks like, so it is not a decode.
+  Verified by `ordered_statistics_decoding_corrects_what_bp_cannot_and_refuses_noise` in `daemons/ham_digital_modes/tests/integration/fst4_codec.rs`.
+  *(Reference: `src/fst4/ldpc.rs` -> `[@ANCHOR: ham_digital_modes:fst4_osd_info]`)*
+- `osd_decode101` (ldpc.rs): Ordered-statistics decode of an FST4 word (see `osd_info`), order 0, 1 or 2: the 77 message bits and the count of bits that disagree with the hard decisions of the input.
+  Verified by `ordered_statistics_decoding_corrects_what_bp_cannot_and_refuses_noise` in `daemons/ham_digital_modes/tests/integration/fst4_codec.rs`.
+  *(Reference: `src/fst4/ldpc.rs` -> `[@ANCHOR: ham_digital_modes:fst4_osd_decode101]`)*
+- `osd_decode74` (ldpc.rs): Ordered-statistics decode of an FST4W word (see `osd_info`), order 0, 1 or 2: the 50 message bits and the count of bits that disagree with the hard decisions of the input.
+  Verified by `ordered_statistics_decoding_corrects_what_bp_cannot_and_refuses_noise` in `daemons/ham_digital_modes/tests/integration/fst4_codec.rs`.
+  *(Reference: `src/fst4/ldpc.rs` -> `[@ANCHOR: ham_digital_modes:fst4_osd_decode74]`)*
