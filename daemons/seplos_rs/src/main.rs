@@ -754,6 +754,14 @@ mod tests {
 
     use std::os::unix::fs::PermissionsExt;
 
+    /// Tests that write a hook script and run it hold this for their whole length. While one test has
+    /// the script open for writing, another test's fork would carry that descriptor into its child
+    /// until the child execs, and the first test's exec fails with "Text file busy" (ETXTBSY).
+    fn serial() -> std::sync::MutexGuard<'static, ()> {
+        static LOCK: Mutex<()> = Mutex::new(());
+        LOCK.lock().unwrap_or_else(|e| e.into_inner())
+    }
+
     /// A fresh 0755 directory, removed when dropped.
     fn scratch() -> tempfile::TempDir {
         let t = tempfile::tempdir().expect("tempdir");
@@ -771,6 +779,7 @@ mod tests {
     // Tests [@ANCHOR: seplos_rs_check_hook]
     #[test]
     fn hook_permissions() {
+        let _serial = serial();
         let t = scratch();
         let d = t.path().to_path_buf();
         let ok = script(&d, "ok", "#!/bin/sh\n", 0o755);
@@ -826,6 +835,7 @@ mod tests {
     // Tests [@ANCHOR: seplos_rs_run_hook]
     #[test]
     fn hook_runs_with_environment() {
+        let _serial = serial();
         let t = scratch();
         let d = t.path().to_path_buf();
         let out = d.join("out");
@@ -877,6 +887,7 @@ mod tests {
     // Tests [@ANCHOR: seplos_rs_run_hook_output]
     #[test]
     fn hook_arguments_and_output_are_passed() {
+        let _serial = serial();
         let t = scratch();
         let d = t.path().to_path_buf();
         let dir = d.to_str().expect("utf8");
@@ -900,6 +911,7 @@ mod tests {
     // Tests [@ANCHOR: seplos_rs_run_hook]
     #[test]
     fn hook_exit_status_and_timeout() {
+        let _serial = serial();
         let t = scratch();
         let d = t.path().to_path_buf();
         let dir = d.to_str().expect("utf8");
@@ -967,6 +979,7 @@ mod tests {
     // Tests [@ANCHOR: seplos_rs_heater_worker]
     #[test]
     fn the_worker_runs_dish_calls_through_the_hook_and_reports() {
+        let _serial = serial();
         let t = scratch();
         let d = t.path().to_path_buf();
         script(
