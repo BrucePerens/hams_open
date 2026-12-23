@@ -4,6 +4,7 @@
 //! oracles (tools/ftx_oracle), never by this module.
 
 pub mod crc;
+pub mod fox;
 pub mod ft4;
 pub mod ft4_rx;
 pub mod ft8_rx;
