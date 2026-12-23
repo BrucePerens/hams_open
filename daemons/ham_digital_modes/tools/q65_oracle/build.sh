@@ -2,6 +2,7 @@
 # Builds the Q65 test oracles from WSJT-X's own sources (never shipped, never linked into product code):
 #   q65_vectors  codeword of 13 six-bit message symbols (stdin lines), from WSJT-X's own q65_encode
 #   q65_ff_vectors  WSJT-X's fast-fading metric on made-up energies (q65_ff_vectors.c)
+#   q65_ap_vectors  WSJT-X's a priori masks for AP types 1 to 6 (q65_ap_vectors.f90)
 #   q65sim       WSJT-X's own Q65 signal simulator (wav files in the cwd)
 #   q65_decode_pcm  WSJT-X's own Q65 decoder on a raw 16-bit file, behind our small driver (q65_decode_pcm.f90)
 # Usage: build.sh <wsjtx-source> <out-dir>. Source: https://github.com/WSJTX/wsjtx at v3.3.0-beta11. Needs gcc, gfortran, cmake, ninja
@@ -36,7 +37,9 @@ mkdir -p "$OUT/sim"; cd "$OUT/sim"
   echo "target_link_libraries(q65sim wf fftw3f fftw3 m)"
   echo "add_executable(q65_decode_pcm $HERE/q65_decode_pcm.f90)"
   echo "target_link_libraries(q65_decode_pcm wf fftw3f fftw3 m)"
+  echo "add_executable(q65_ap_vectors $HERE/q65_ap_vectors.f90)"
+  echo "target_link_libraries(q65_ap_vectors wf fftw3f fftw3 m)"
 } > CMakeLists.txt
 cmake -G Ninja . > /dev/null && ninja > /dev/null
-cp q65sim q65_decode_pcm "$OUT/"
+cp q65sim q65_decode_pcm q65_ap_vectors "$OUT/"
 echo "oracles: $OUT/q65_vectors, $OUT/q65sim, $OUT/q65_decode_pcm"

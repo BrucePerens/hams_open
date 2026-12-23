@@ -82,6 +82,7 @@ mod msk144_codec;
 mod msk144_oracle;
 mod msk144_rx;
 mod psk31_trailing_gap;
+mod q65_ap;
 mod q65_common;
 mod q65_decode;
 mod q65_encode;

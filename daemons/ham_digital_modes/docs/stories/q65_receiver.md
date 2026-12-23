@@ -68,3 +68,13 @@ Each entry restates the function's doc comment and names the test that calls it 
 - `decode_with` (decode.rs): The search shared by `decode_audio` and `decode_audio_fading`: candidates from the sync search, then the likelihoods the caller supplies, belief propagation, the tones-present check and the removal of repeated messages, in the order of strongest sync first.
   Verified by `decodes_symbol_by_symbol_fading_signal` in `daemons/ham_digital_modes/tests/integration/q65_fading.rs`.
   *(Reference: `src/q65/decode.rs` -> `[@ANCHOR: ham_digital_modes:q65_decode_with]`)*
+- `ap_masks` (ap.rs): The a priori masks that apply to an operator's context, as (type, mask) pairs: CQ (type 1), own call (2), own and his call (3), and own and his call with RRR, 73 or RR73 (4 to 6). Each mask marks which of the 78 payload bits are known and their values, taken by packing the same messages with `pack77`; types 2 to 6 need standard calls, 3 to 6 his call, pileup mode leaves bit 78 free in type 3, and CQ-only asks for type 1 alone.
+  Verified by `masks_match_wsjtx` in `daemons/ham_digital_modes/tests/integration/q65_ap.rs`.
+  *(Reference: `src/q65/ap.rs` -> `[@ANCHOR: ham_digital_modes:q65_ap_masks]`)*
+- `apply_ap` (ap.rs): The likelihoods of the 63 channel symbols with every value that contradicts a known bit set to zero; message symbol s holds payload bits 6s to 6s+5 and the check symbols are not changed. Used by the a priori decode to force the decoder toward messages that start with the known calls.
+  Verified by `a_mask_zeroes_only_the_values_it_forbids` in `daemons/ham_digital_modes/tests/integration/q65_ap.rs`.
+  *(Reference: `src/q65/ap.rs` -> `[@ANCHOR: ham_digital_modes:q65_apply_ap]`)*
+- `decode_audio_ap` (decode.rs): `decode_audio` with a priori decoding: a candidate the plain decode cannot read is tried again with each mask of `ap_masks`, and a result is accepted only if its tones are really in the audio. Reaches about 2 dB below the plain decoder when the message is a reply between known calls.
+  Verified by `ap_decodes_signals_the_plain_decoder_misses` in `daemons/ham_digital_modes/tests/integration/q65_ap.rs`.
+  *(Reference: `src/q65/decode.rs` -> `[@ANCHOR: ham_digital_modes:q65_decode_audio_ap]`)*
+
