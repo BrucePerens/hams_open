@@ -169,7 +169,6 @@ pub fn encode74(msg: &[u8; MSG_74]) -> [u8; N] {
 /// with the hard decisions of the input. Gives up early when the number of unsatisfied checks stops falling (as WSJT-X does).
 // [@ANCHOR: fst4_bp_info]
 fn bp_info(code: &Code, llr: &[f32; N], max_iter: usize) -> Option<(Vec<u8>, usize)> {
-    let m = code.checks.len();
     // Check-to-bit messages, per bit and slot; bit-to-check messages, per check and position.
     let mut tov = vec![[0.0f32; 3]; N];
     let mut toc: Vec<Vec<f32>> = code.checks.iter().map(|c| vec![0.0; c.len()]).collect();
@@ -207,26 +206,25 @@ fn bp_info(code: &Code, llr: &[f32; N], max_iter: usize) -> Option<(Vec<u8>, usi
         }
         last_bad = bad;
         // Bit-to-check: the bit's total belief minus what that check told it.
-        for c in 0..m {
-            for (s, &b) in code.checks[c].iter().enumerate() {
+        for (c, (row, bits)) in toc.iter_mut().zip(&code.checks).enumerate() {
+            for (t, &b) in row.iter_mut().zip(bits) {
                 let slot = code.bit_checks[b]
                     .iter()
                     .position(|&(cc, _)| cc == c)
                     .unwrap();
-                toc[c][s] = zn[b] - tov[b][slot];
+                *t = zn[b] - tov[b][slot];
             }
         }
         // Check-to-bit (tanh rule; our LLRs are log(P1/P0), hence the signs).
-        for b in 0..N {
-            for k in 0..3 {
-                let (c, pos) = code.bit_checks[b][k];
+        for (b, messages) in tov.iter_mut().enumerate() {
+            for (msg, &(c, pos)) in messages.iter_mut().zip(&code.bit_checks[b]) {
                 let prod: f32 = toc[c]
                     .iter()
                     .enumerate()
                     .filter(|&(s, _)| s != pos)
                     .map(|(_, &t)| (-t / 2.0).tanh())
                     .product();
-                tov[b][k] = -2.0 * prod.clamp(-0.999_999, 0.999_999).atanh();
+                *msg = -2.0 * prod.clamp(-0.999_999, 0.999_999).atanh();
             }
         }
     }
