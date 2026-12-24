@@ -84,6 +84,7 @@ mod mercury_mfsk_tool;
 mod msk144_codec;
 mod msk144_oracle;
 mod msk144_rx;
+mod msk40_short;
 mod psk31_trailing_gap;
 mod q65_ap;
 mod q65_average;
