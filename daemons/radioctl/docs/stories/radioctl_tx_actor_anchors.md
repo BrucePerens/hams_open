@@ -34,6 +34,8 @@ One owner task per radio for the key state machine, over a `RigHandle`. The mech
 
 **See also:** test `a_policy_refusal_writes_nothing_and_takes_no_lease (tests/integration/tx_actor.rs)`.
 
+`keying` runs after the lease is granted and before the PTT-on is written, so a watchdog can be armed ahead of the carrier; an `Err` refuses the key-on, and `ended` follows any failed or abandoned key-on.
+
 ### `LeaseClient` [@ANCHOR: radioctl:radioctl_core_tx_actor_lease_client]
 
 **Purpose and location.** The owner of the antenna path (an external switch's owner task). A pub trait in `crates/radioctl-core/src/tx_actor.rs`: `acquire(nonce)` is asked before PTT-on and `Err(reason)` refuses the key-on; `release(nonce)` returns the path after the PTT-off is confirmed.
