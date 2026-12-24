@@ -90,6 +90,7 @@ fn noise(n: usize, sigma: f32, seed: &mut u64) -> Vec<f32> {
 // Tests [@ANCHOR: msk40_decode_frame]
 // Tests [@ANCHOR: msk40_decode_audio]
 // Tests [@ANCHOR: msk40_text_for]
+// Tests [@ANCHOR: msk40_pulse]
 // Tests [@ANCHOR: msk40_short_frame_struct]
 fn loopback_decodes_every_report() {
     let calls = "K1ABC W9XYZ";

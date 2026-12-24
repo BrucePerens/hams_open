@@ -35,6 +35,9 @@ Each entry restates the function's doc comment and names the test that calls it 
 - `decode_audio` (short.rs): Find the best short frame in `samples` (12 kHz audio, tones at `centre_hz` -/+ 500 Hz): mix to baseband, try every start sample and keep the decode with the fewest hard errors (earliest on a tie). Returns the start sample with the frame. This is a plain sweep, not WSJT-X's search.
   Verified by `loopback_survives_noise_and_a_frequency_offset` in `daemons/ham_digital_modes/tests/integration/msk40_short.rs`.
   *(Reference: `src/msk144/short.rs` -> `[@ANCHOR: ham_digital_modes:msk40_decode_audio]`)*
+- `pulse` (short.rs): The 12-sample half-sine pulse of one short-frame bit (the matched filter and the sync word template).
+  Verified by `loopback_decodes_every_report` in `daemons/ham_digital_modes/tests/integration/msk40_short.rs`.
+  *(Reference: `src/msk144/short.rs` -> `[@ANCHOR: ham_digital_modes:msk40_pulse]`)*
 
 ## `ShortFrame` [@ANCHOR: ham_digital_modes:msk40_short_frame_struct]
 

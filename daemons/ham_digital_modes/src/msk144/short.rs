@@ -272,6 +272,8 @@ pub fn bp_decode(llr: &[f32; 32], max_iter: usize) -> Option<u16> {
     None
 }
 
+/// The 12-sample half-sine pulse of one short-frame bit (the matched filter and the sync word template).
+// [@ANCHOR: msk40_pulse]
 fn pulse() -> [f32; 12] {
     let mut p = [0f32; 12];
     for (i, v) in p.iter_mut().enumerate() {
