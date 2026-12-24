@@ -197,6 +197,9 @@ pub struct VirtualRig {
     /// CI-V: true while VFO B is the selected VFO (command 07 01); `03`, `05` and `25 00` act on
     /// the selected VFO and `25 01` on the other.
     civ_b_selected: bool,
+    /// CI-V test faults on PTT ([`VirtualRig::set_ptt_faults`]).
+    ptt_stuck: bool,
+    ptt_nak: bool,
     /// Whether the Sub band is the selected one (`07 D1`) and whether dual watch is on (`07 C1`), on a model with `civ.main_sub`.
     civ_sub_selected: bool,
     civ_dual_watch: bool,
@@ -321,6 +324,8 @@ impl VirtualRig {
             wire,
             scope: desc.scope.as_ref().map(ScopeSim::new),
             civ_b_selected: false,
+            ptt_stuck: false,
+            ptt_nak: false,
             civ_sub_selected: false,
             kenwood_sub_selected: false,
             civ_dual_watch: false,
@@ -514,6 +519,13 @@ impl VirtualRig {
             }
             _ => None,
         }
+    }
+
+    // [@ANCHOR: radioctl_virtual_rig_set_ptt_faults]
+    /// CI-V faults for tests: `stuck` answers a PTT-off with OK and stays keyed; `nak` keys and answers PTT-on with a refusal.
+    pub fn set_ptt_faults(&mut self, stuck: bool, nak: bool) {
+        self.ptt_stuck = stuck;
+        self.ptt_nak = nak;
     }
 
     // [@ANCHOR: radioctl_virtual_front_panel]
@@ -856,7 +868,13 @@ impl VirtualRig {
             }
             (0x1C, [0x00]) => CivReply::Data(0x1C, vec![0x00, u8::from(self.state.ptt)]),
             (0x1C, [0x00, state]) => {
-                self.state.ptt = *state != 0;
+                let on = *state != 0;
+                if on || !self.ptt_stuck {
+                    self.state.ptt = on;
+                }
+                if on && self.ptt_nak {
+                    return CivReply::Ng;
+                }
                 CivReply::Ok
             }
             (0x17, [0xFF]) => {
