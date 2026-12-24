@@ -326,3 +326,8 @@ As a node operator, I want the certificate revocation lists to arrive by reliabl
 - [@ANCHOR: hams_net_router_follow] The router tells the node to follow every entitled hub and delegated issuer, and forgets lists and loaded-file records of those that left.
 - [@ANCHOR: hams_net_router_issuers] The issuers named by the delegations other than hams.com, each once.
 - [@ANCHOR: hams_net_lsdb_hub_entries] A hub counts when hams.com lists it, or another issuer lists it inside a block that issuer wins; a refused overlap or no cover leaves it out, and hams.com keeps a callsign both list.
+- [@ANCHOR: hams_net_own_publish] A hub configured with its member key publishes its own routing file when the bytes differ from the held one and at least every 24 hours; a refused try waits 60 seconds.
+- [@ANCHOR: hams_net_own_publish_sign] The file is signed with the member certificate key; `seq` is the larger of the Unix time and the held `seq` plus one, so a restarted hub is not behind its neighbours.
+- [@ANCHOR: hams_net_routing_sign_route_head] The routing file is handed over as a head signed over an empty payload beside the whole file.
+- [@ANCHOR: hams_net_daemon_live_links] A link is listed while the neighbour's frames have arrived within the dead interval.
+- [@ANCHOR: hams_net_linkconf_own] Publishing needs the hub's block, the key, the certificate chain and the links with kind and cost; without a key nothing is published.
