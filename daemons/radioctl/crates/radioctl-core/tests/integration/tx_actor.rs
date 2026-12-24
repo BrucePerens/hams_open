@@ -1092,13 +1092,15 @@ async fn a_refused_piece_ends_the_message_and_writes_no_more() {
     let (tx, _rig, control, policy, _l) = morse();
     policy.allow.store(1, Ordering::SeqCst);
     let message = queued(&tx);
-    settle().await;
-    let written = control.bytes_received();
     assert_eq!(message.await.expect("task"), Err(ErrorKind::Rejected));
     assert_eq!(count(&policy.ended), 1);
     assert_eq!(tx.state(), KeyState::Idle);
-    // Only the stop followed the refusal.
-    assert!(control.bytes_received() - written < 10);
+    assert_eq!(
+        count(&policy.asked),
+        2,
+        "nothing was asked, or sent, after the refusal"
+    );
+    assert!(!control.state().ptt);
 }
 
 // Tests [@ANCHOR: radioctl_core_tx_actor_stop_cw]
@@ -1245,4 +1247,62 @@ async fn a_re_key_writes_ptt_again_and_moves_the_hold_to_its_owner() {
         [("keyed", 1), ("rekeyed", 2), ("recheck", 2)]
     );
     tx.unkey().await.expect("off");
+}
+
+/// A rig whose own transmit watchdog allows `max_transmit`.
+fn watched_rig(max_transmit: Duration) -> (RigHandle, VirtualRigControl) {
+    let desc = RigDescription::ic7300();
+    let v = VirtualRig::from_description(&desc).expect("rig");
+    let (stream, control) = spawn_virtual_rig(&Handle::current(), v, Duration::ZERO);
+    let options = RigOptions {
+        poll: PollConfig {
+            enabled: false,
+            ..PollConfig::default()
+        },
+        max_transmit,
+        ..RigOptions::default()
+    };
+    let handle =
+        spawn_current(CivEngine::new(desc).expect("engine"), stream, options).expect("spawn");
+    handle.open_transmit_gate(TransmitPermit::new("tx actor test"));
+    (handle, control)
+}
+
+// Tests [@ANCHOR: radioctl_core_tx_actor_release_after_morse]
+#[tokio::test(start_paused = true)]
+async fn back_to_back_morse_does_not_run_into_the_rigs_transmit_watchdog() {
+    let (probe, _control) = rig();
+    let one = probe.cw_hold("E");
+    let (rig, _control) = watched_rig(one * 3);
+    let tx = spawn(rig.clone(), Policy::default(), NoLease, one * 100);
+    let started = tokio::time::Instant::now();
+    for _ in 0..8 {
+        tx.send_cw_queued((), vec!["E".into()]).await.expect("sent");
+    }
+    assert!(
+        started.elapsed() > one * 6,
+        "well past the watchdog's limit"
+    );
+    assert_eq!(rig.stats().watchdog_unkeys, 0);
+}
+
+// Tests [@ANCHOR: radioctl_core_tx_actor_release_after_morse]
+#[tokio::test(start_paused = true)]
+async fn the_watchdog_still_unkeys_a_transmitter_stuck_on_after_morse() {
+    let (probe, _control) = rig();
+    let one = probe.cw_hold("E");
+    let (rig, control) = watched_rig(one * 3);
+    let tx = spawn(rig.clone(), Policy::default(), NoLease, one * 100);
+    let message = {
+        let tx = tx.clone();
+        tokio::spawn(async move { tx.send_cw_queued((), vec!["E".into()]).await })
+    };
+    settle().await;
+    // The radio sticks in transmit during the message.
+    control.front_panel(PanelChange::Ptt(true));
+    message.await.expect("task").expect("sent");
+    assert!(control.state().ptt, "still transmitting after the message");
+    sleep(one * 4).await;
+    assert!(!control.state().ptt, "the watchdog unkeyed it");
+    assert_eq!(rig.stats().watchdog_unkeys, 1);
 }
