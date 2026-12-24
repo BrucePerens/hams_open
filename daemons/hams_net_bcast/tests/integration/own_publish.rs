@@ -79,6 +79,7 @@ fn wait_for(port: u16, file: &str) -> Message {
 }
 
 // Tests [@ANCHOR: hams_net_own_publish]
+// Tests [@ANCHOR: hams_net_own_publish_step]
 // Tests [@ANCHOR: hams_net_own_publish_sign]
 // Tests [@ANCHOR: hams_net_routing_sign_route_head]
 // Tests [@ANCHOR: hams_net_daemon_live_links]

@@ -41,6 +41,7 @@ impl<'a> OwnPublisher<'a> {
         }
     }
 
+    // [@ANCHOR: hams_net_own_publish_step]
     /// Publish if due; looks once a second. `now` is the daemon's monotonic second.
     pub fn step<I: Installer>(&mut self, d: &mut Daemon<I>, now: u64) -> Result<(), String> {
         if self.checked == Some(now) || now < self.retry_at {
