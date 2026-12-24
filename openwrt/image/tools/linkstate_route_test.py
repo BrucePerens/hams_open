@@ -32,6 +32,11 @@ LINKS = {
 }
 
 
+def pkcs8(key):
+    """The throwaway CA writes SEC1 keys; the daemon reads PKCS#8, as hams_hub_grants does."""
+    return subprocess.run(["openssl", "pkcs8", "-topk8", "-nocrypt", "-in", str(key)], check=True, capture_output=True, text=True).stdout
+
+
 def configs(call):
     nbrs, _ = LINKS[call]
     conf = "me %s\nbind 0.0.0.0:7374\nhubs /mnt/hubs\nroots /mnt/root.pem\ncerts /mnt/operating.pem\ncrls /tmp/no-crl-held\nissuer_keys /mnt/issuer_keys\npublish 127.0.0.1:7375\n" % call
@@ -73,7 +78,7 @@ def main():
                 chain = cert.read_text() + ca.intermediates.read_text()
                 data = d / call
                 data.mkdir()
-                for name, text in {"ls.conf": conf, "bird.conf": bird, "member.key": key.read_text(), "member.pem": chain, "hubs": hubs, "issuer_keys": point + "\n",
+                for name, text in {"ls.conf": conf, "bird.conf": bird, "member.key": pkcs8(key), "member.pem": chain, "hubs": hubs, "issuer_keys": point + "\n",
                                    "root.pem": pathlib.Path(ca.anchors).read_text(), "operating.pem": ca.intermediates.read_text()}.items():
                     (data / name).write_text(text)
                 guests[call] = Guest(call, image, data_disk(d, data), d, ["socket,id=ID," + s for s in socks[call]], 0x20 + i)
