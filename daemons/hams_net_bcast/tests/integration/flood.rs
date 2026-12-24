@@ -466,6 +466,7 @@ fn issuer_msg(ns: &str, file: &[u8]) -> Message {
 }
 
 // [@ANCHOR: hams_net_flood_set_rf]
+// [@ANCHOR: hams_net_flood_rf_filter]
 #[test]
 fn a_key_channel_is_not_sent_on_rf_but_the_same_content_under_a_callsign_is() {
     let mut n = Node::new(&[]);
