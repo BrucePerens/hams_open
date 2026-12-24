@@ -129,6 +129,36 @@ enum Msg<O> {
         owner: O,
         reply: Reply,
     },
+    Retune {
+        while_keyed: bool,
+        reply: oneshot::Sender<Result<RetunePermit<O>, RigError>>,
+    },
+    RetuneEnd,
+}
+
+// [@ANCHOR: radioctl_core_tx_actor_retune_permit]
+/// The radio held for a retune, a mode change or a split change ([`TxHandle::retune`]). While it lives no key-on or Morse
+/// starts and the policy is not rechecked; an unkey is served as always. Dropping it ends the retune.
+pub struct RetunePermit<O = ()> {
+    tx: mpsc::WeakUnboundedSender<Msg<O>>,
+}
+
+impl<O> std::fmt::Debug for RetunePermit<O> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("RetunePermit")
+    }
+}
+
+impl<O> Drop for RetunePermit<O> {
+    fn drop(&mut self) {
+        if let Some(tx) = self.tx.upgrade() {
+            let _ = tx.send(Msg::RetuneEnd);
+        }
+    }
+}
+
+fn busy_retuning() -> RigError {
+    refused("the radio is being retuned".to_string())
 }
 
 // [@ANCHOR: radioctl_core_tx_actor_kind]
@@ -218,6 +248,8 @@ pub fn spawn_with<P: TxPolicy, L: LeaseClient>(
         ptt: false,
         later: Vec::new(),
         owner: P::Owner::default(),
+        retuning: false,
+        own: tx.downgrade(),
     };
     tokio::spawn(actor.run());
     TxHandle { rig, tx, state }
@@ -289,6 +321,18 @@ impl<O: Copy + Default + Send + 'static> TxHandle<O> {
         answer.await.map_err(|_| gone())?
     }
 
+    // [@ANCHOR: radioctl_core_tx_actor_retune]
+    /// Asks for the radio for a retune, a mode change or a split change, so that no key-on is checked against one frequency
+    /// and written on another. `Rejected` while a key-on is arming, Morse is being sent, another permit is held, or the rig is
+    /// keyed and `while_keyed` is false. An unkey in progress is waited out.
+    pub async fn retune(&self, while_keyed: bool) -> Result<RetunePermit<O>, RigError> {
+        let (reply, answer) = oneshot::channel();
+        self.tx
+            .send(Msg::Retune { while_keyed, reply })
+            .map_err(|_| gone())?;
+        answer.await.map_err(|_| gone())?
+    }
+
     // [@ANCHOR: radioctl_core_tx_actor_state]
     /// The actor's current state.
     pub fn state(&self) -> KeyState {
@@ -319,6 +363,10 @@ struct Actor<P: TxPolicy, L> {
     later: Vec<Msg<P::Owner>>,
     /// Who the current hold is for.
     owner: P::Owner,
+    /// A [`RetunePermit`] is out.
+    retuning: bool,
+    /// For making permits without keeping the actor alive.
+    own: mpsc::WeakUnboundedSender<Msg<P::Owner>>,
 }
 
 // [@ANCHOR: radioctl_core_tx_actor_wait_for]
@@ -377,6 +425,11 @@ impl<P: TxPolicy, L: LeaseClient> Actor<P, L> {
                     let r = self.rig.set_ptt(false).await;
                     let _ = reply.send(r);
                 }
+                Msg::Retune { reply, .. } => self.answer_retune(!self.retuning, reply),
+                Msg::RetuneEnd => self.retuning = false,
+                Msg::Key { reply, .. } | Msg::Cw { reply, .. } if self.retuning => {
+                    let _ = reply.send(Err(busy_retuning()));
+                }
                 Msg::Key {
                     epoch,
                     owner,
@@ -399,6 +452,23 @@ impl<P: TxPolicy, L: LeaseClient> Actor<P, L> {
         if matches!(*self.state.borrow(), KeyState::Keyed | KeyState::Cw) {
             let _ = self.unkeying_result().await;
         }
+    }
+
+    // [@ANCHOR: radioctl_core_tx_actor_answer_retune]
+    fn answer_retune(
+        &mut self,
+        grant: bool,
+        reply: oneshot::Sender<Result<RetunePermit<P::Owner>, RigError>>,
+    ) {
+        if !grant {
+            let _ = reply.send(Err(refused("the radio is busy".to_string())));
+            return;
+        }
+        self.retuning = true;
+        // A caller that gave up drops the permit here, which ends the retune.
+        let _ = reply.send(Ok(RetunePermit {
+            tx: self.own.clone(),
+        }));
     }
 
     // [@ANCHOR: radioctl_core_tx_actor_key_request]
@@ -436,6 +506,10 @@ impl<P: TxPolicy, L: LeaseClient> Actor<P, L> {
                         }
                         Some(m @ (Msg::Key { .. } | Msg::Cw { .. })) => self.later.push(m),
                         Some(Msg::Unkey { reply }) => { unkey_waiters.push(reply); break None; }
+                        Some(Msg::Retune { reply, .. }) => {
+                            let _ = reply.send(Err(refused("the radio is keying".to_string())));
+                        }
+                        Some(Msg::RetuneEnd) => self.retuning = false,
                         None => break None,
                     },
                 }
@@ -519,6 +593,13 @@ impl<P: TxPolicy, L: LeaseClient> Actor<P, L> {
                 msg = self.rx.recv() => match msg {
                     // A key while keyed is already satisfied for the holder; another owner's is checked on its own (it never
                     // gets an Ok from a hold it does not own). While only Morse is sent it waits for the Morse to end.
+                    Some(Msg::Retune { while_keyed, reply }) => {
+                        self.answer_retune(while_keyed && self.ptt && !self.retuning, reply);
+                    }
+                    Some(Msg::RetuneEnd) => self.retuning = false,
+                    Some(Msg::Key { reply, .. } | Msg::Cw { reply, .. }) if self.retuning => {
+                        let _ = reply.send(Err(busy_retuning()));
+                    }
                     Some(Msg::Key { owner, reply, .. }) if self.ptt => {
                         let r = self.policy.check(&self.rig, owner).await.map_err(refused);
                         let _ = reply.send(r);
@@ -532,7 +613,8 @@ impl<P: TxPolicy, L: LeaseClient> Actor<P, L> {
                     None => break,
                 },
                 () = sleep_until(next_check) => {
-                    if self.policy.recheck(&self.rig, self.owner).await.is_err() {
+                    // Not judged half-way through a retune: the next beat sees where the radio ended up.
+                    if !self.retuning && self.policy.recheck(&self.rig, self.owner).await.is_err() {
                         break;
                     }
                     next_check = Instant::now() + self.timing.recheck;
