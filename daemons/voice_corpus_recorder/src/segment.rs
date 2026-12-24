@@ -5,7 +5,7 @@
 use crate::detect::Active;
 use crate::utc;
 use serde_json::json;
-use std::fs::File;
+use std::fs::{File, OpenOptions};
 use std::io::{BufWriter, Seek, SeekFrom, Write};
 use std::path::{Path, PathBuf};
 
@@ -63,12 +63,22 @@ impl Segment {
             .join(&channel.band);
         std::fs::create_dir_all(&dir)?;
         let khz = channel.dial_hz / 1000.0;
-        let wav = dir.join(format!(
-            "{}_{khz:.1}_{}.wav",
-            utc::stamp(now),
-            channel.sideband.name()
-        ));
-        let mut file = BufWriter::new(File::create(&wav)?);
+        let stem = format!("{}_{khz:.1}_{}", utc::stamp(now), channel.sideband.name());
+        // A second signal on the same dial in the same second must not truncate the first one's file: take
+        // `_2`, `_3`, ... when the name (as WAV, FLAC or sidecar) is already there.
+        let mut n = 1;
+        let (wav, mut file) = loop {
+            let name = if n == 1 { stem.clone() } else { format!("{stem}_{n}") };
+            let wav = dir.join(format!("{name}.wav"));
+            if !wav.with_extension("flac").exists() && !wav.with_extension("json").exists() {
+                match OpenOptions::new().write(true).create_new(true).open(&wav) {
+                    Ok(f) => break (wav, BufWriter::new(f)),
+                    Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => {}
+                    Err(e) => return Err(e),
+                }
+            }
+            n += 1;
+        };
         file.write_all(&wav_header(rate, 0))?;
         Ok(Segment {
             wav,
@@ -238,6 +248,18 @@ mod tests {
         assert_eq!(short.finish(&origin, None, 2.0, false).unwrap(), None);
         assert!(!p.exists());
         assert_eq!(file_name(Path::new("/a/b.wav")), "b.wav");
+    }
+    #[test]
+    fn two_segments_in_the_same_second_get_different_files() {
+        let dir = crate::testdir::TestDir::new("seg_same");
+        let t = 1_795_908_605.0;
+        let mut a = Segment::open(&dir, &chan(), 12_000, t).unwrap();
+        a.write(&[7i16; 100], t + 1.0).unwrap();
+        let b = Segment::open(&dir, &chan(), 12_000, t).unwrap();
+        assert_ne!(a.wav, b.wav);
+        assert!(b.wav.to_string_lossy().ends_with("_usb_2.wav"));
+        a.file.flush().unwrap();
+        assert_eq!(std::fs::metadata(&a.wav).unwrap().len(), 44 + 200);
     }
     #[test]
     fn the_sidecar_exists_when_finish_returns_even_with_flac_on() {
