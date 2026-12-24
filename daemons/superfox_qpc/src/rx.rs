@@ -23,6 +23,7 @@ pub const SPS: usize = 1024;
 /// Tone spacing in Hz.
 pub const BAUD: f32 = RATE / SPS as f32;
 
+// [@ANCHOR: superfox_qpc_config]
 /// What to search, and how hard.
 #[derive(Clone, Copy, Debug)]
 pub struct Config {
@@ -37,6 +38,7 @@ pub struct Config {
 }
 
 impl Default for Config {
+    // [@ANCHOR: superfox_qpc_config_default]
     fn default() -> Self {
         Config {
             f0: 750.0,
@@ -53,6 +55,7 @@ pub const MIN_SCORE: f32 = 3.2;
 /// Mean sync tone energy, in noise units, below which only the small lists are tried.
 const WEAK_SYNC: f32 = 2.3;
 
+// [@ANCHOR: superfox_qpc_decoded]
 /// A decoded frame.
 #[derive(Clone, Debug)]
 pub struct Decoded {
@@ -66,6 +69,7 @@ pub struct Decoded {
     pub score: f32,
 }
 
+// [@ANCHOR: superfox_qpc_fft]
 /// In-place radix-2 FFT of a power-of-two length.
 fn fft(re: &mut [f32], im: &mut [f32]) {
     let n = re.len();
@@ -101,6 +105,7 @@ fn fft(re: &mut [f32], im: &mut [f32]) {
     }
 }
 
+// [@ANCHOR: superfox_qpc_spectrum]
 /// `audio[start..start + SPS]` mixed down by `freq` (zeros outside the recording), zero padded to `size`.
 fn spectrum(audio: &[f32], start: isize, freq: f32, size: usize) -> (Vec<f32>, Vec<f32>) {
     let (mut re, mut im) = (vec![0.0; size], vec![0.0; size]);
@@ -122,6 +127,7 @@ fn spectrum(audio: &[f32], start: isize, freq: f32, size: usize) -> (Vec<f32>, V
     (re, im)
 }
 
+// [@ANCHOR: superfox_qpc_tone_energy]
 /// Energy of one tone over one symbol.
 fn tone_energy(audio: &[f32], start: isize, freq: f32) -> f32 {
     let step = -std::f64::consts::TAU * f64::from(freq) / f64::from(RATE);
@@ -138,6 +144,7 @@ fn tone_energy(audio: &[f32], start: isize, freq: f32) -> f32 {
     (re * re + im * im) as f32
 }
 
+// [@ANCHOR: superfox_qpc_frame_energies]
 /// [`tone_energy`] for many frequencies at once, in single precision.
 fn frame_energies(audio: &[f32], start: isize, freqs: &[f32]) -> Vec<f32> {
     const LANES: usize = 8;
@@ -168,6 +175,7 @@ fn frame_energies(audio: &[f32], start: isize, freqs: &[f32]) -> Vec<f32> {
     out
 }
 
+// [@ANCHOR: superfox_qpc_sync_score]
 fn sync_score(audio: &[f32], start: isize, freq: f32) -> f32 {
     SYNC_POSITIONS
         .iter()
@@ -175,6 +183,7 @@ fn sync_score(audio: &[f32], start: isize, freq: f32) -> f32 {
         .sum()
 }
 
+// [@ANCHOR: superfox_qpc_candidate]
 /// A time and frequency where the sync tones may be.
 #[derive(Clone, Copy, Debug)]
 pub struct Candidate {
@@ -184,6 +193,7 @@ pub struct Candidate {
     pub sync: f32,
 }
 
+// [@ANCHOR: superfox_qpc_find_sync]
 /// The best few sync positions, refined, strongest first.
 pub fn find_sync(audio: &[f32], cfg: &Config, count: usize) -> Vec<Candidate> {
     const STEP: isize = 128;
@@ -251,12 +261,14 @@ pub fn find_sync(audio: &[f32], cfg: &Config, count: usize) -> Vec<Candidate> {
     peaks
 }
 
+// [@ANCHOR: superfox_qpc_energies_struct]
 /// Tone energies of the 151 symbols at a candidate, in units of the noise energy per bin.
 pub struct Energies {
     /// `e[symbol][tone]`, tone 0 is sync.
     pub e: Vec<[f32; Q + 1]>,
 }
 
+// [@ANCHOR: superfox_qpc_energies]
 /// Measures [`Energies`].
 pub fn energies(audio: &[f32], start: isize, freq: f32) -> Energies {
     let mut e: Vec<[f32; Q + 1]> = (0..TX_SYMBOLS)
@@ -274,6 +286,7 @@ pub fn energies(audio: &[f32], start: isize, freq: f32) -> Energies {
     Energies { e }
 }
 
+// [@ANCHOR: superfox_qpc_model]
 /// How bin energies are turned into probabilities.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Model {
@@ -285,6 +298,7 @@ pub enum Model {
     Tracked,
 }
 
+// [@ANCHOR: superfox_qpc_ln_i0]
 fn ln_i0(z: f32) -> f32 {
     // Abramowitz and Stegun 9.8.1 and 9.8.2
     if z < 3.75 {
@@ -307,6 +321,7 @@ fn ln_i0(z: f32) -> f32 {
     }
 }
 
+// [@ANCHOR: superfox_qpc_channel_probabilities]
 /// Per code symbol probabilities of the 128 values.
 pub fn channel_probabilities(en: &Energies, model: Model) -> Vec<Dist> {
     let sync: Vec<(f32, f32)> = SYNC_POSITIONS
@@ -347,6 +362,7 @@ pub fn channel_probabilities(en: &Energies, model: Model) -> Vec<Dist> {
     out
 }
 
+// [@ANCHOR: superfox_qpc_score]
 /// Mean energy of the tones a word would have sent.  Noise alone gives about 1 for an arbitrary word.
 pub fn score(en: &Energies, info: &[u8; K]) -> f32 {
     let x = encode(info);
@@ -357,6 +373,7 @@ pub fn score(en: &Energies, info: &[u8; K]) -> f32 {
         / CODE_SYMBOLS as f32
 }
 
+// [@ANCHOR: superfox_qpc_decode_audio]
 /// Decodes one period of 12 kHz audio.
 pub fn decode_audio(audio: &[f32], cfg: &Config) -> Option<Decoded> {
     let peaks = find_sync(audio, cfg, 3);

@@ -10,10 +10,12 @@ use std::f64::consts::{PI, TAU};
 /// Samples in a 15 s period.
 pub const PERIOD: usize = 180_000;
 
+// [@ANCHOR: superfox_qpc_rng]
 /// SplitMix64 (public domain, Steele, Lea and Flood / S. Vigna).
 pub struct Rng(pub u64);
 
 impl Rng {
+    // [@ANCHOR: superfox_qpc_rng_next]
     pub fn next_u64(&mut self) -> u64 {
         self.0 = self.0.wrapping_add(0x9e37_79b9_7f4a_7c15);
         let mut z = self.0;
@@ -21,16 +23,19 @@ impl Rng {
         z = (z ^ (z >> 27)).wrapping_mul(0x94d0_49bb_1331_11eb);
         z ^ (z >> 31)
     }
+    // [@ANCHOR: superfox_qpc_rng_uniform]
     /// Uniform in (0, 1].
     pub fn uniform(&mut self) -> f64 {
         ((self.next_u64() >> 11) + 1) as f64 / (1u64 << 53) as f64
     }
+    // [@ANCHOR: superfox_qpc_rng_gauss]
     /// Standard normal (Box-Muller).
     pub fn gauss(&mut self) -> f64 {
         (-2.0 * self.uniform().ln()).sqrt() * (TAU * self.uniform()).cos()
     }
 }
 
+// [@ANCHOR: superfox_qpc_fading]
 /// A two path channel: equal mean power, independent Rayleigh fading with a Gaussian Doppler spectrum.
 #[derive(Clone, Copy, Debug)]
 pub struct Fading {
@@ -40,12 +45,14 @@ pub struct Fading {
     pub spread: f64,
 }
 
+// [@ANCHOR: superfox_qpc_path]
 /// One path's gain over time, as a sum of sinusoids with normally distributed frequencies.
 struct Path {
     parts: Vec<(f64, f64)>,
 }
 
 impl Path {
+    // [@ANCHOR: superfox_qpc_path_new]
     fn new(rng: &mut Rng, spread: f64) -> Path {
         Path {
             parts: (0..64)
@@ -53,6 +60,7 @@ impl Path {
                 .collect(),
         }
     }
+    // [@ANCHOR: superfox_qpc_path_gain]
     fn gain(&self, t: f64) -> (f64, f64) {
         let norm = 1.0 / (2.0 * self.parts.len() as f64).sqrt();
         self.parts.iter().fold((0.0, 0.0), |(re, im), &(f, p)| {
@@ -62,6 +70,7 @@ impl Path {
     }
 }
 
+// [@ANCHOR: superfox_qpc_erf]
 fn erf(x: f64) -> f64 {
     // Abramowitz and Stegun 7.1.26
     let t = 1.0 / (1.0 + 0.327_591_1 * x.abs());
@@ -73,6 +82,7 @@ fn erf(x: f64) -> f64 {
     y.copysign(x)
 }
 
+// [@ANCHOR: superfox_qpc_phases]
 /// Phase of the Gaussian FSK signal (BT 8, modulation index 1) at every sample, tone 0 at `f0`.
 fn phases(tones: &[u8; TX_SYMBOLS], f0: f64) -> Vec<f64> {
     let k = PI * (2.0 / 2f64.ln()).sqrt() * 8.0;
@@ -95,6 +105,7 @@ fn phases(tones: &[u8; TX_SYMBOLS], f0: f64) -> Vec<f64> {
         .collect()
 }
 
+// [@ANCHOR: superfox_qpc_period]
 /// One period of audio: the tones (or nothing) starting `0.5 + dt` seconds in, faded, in unit variance noise,
 /// scaled to 16 bit samples.
 pub fn period(
@@ -154,6 +165,7 @@ pub fn period(
         .collect()
 }
 
+// [@ANCHOR: superfox_qpc_wav]
 /// A minimal mono 16 bit 12 kHz WAV file with a 44 byte header.
 pub fn wav(samples: &[i16]) -> Vec<u8> {
     let data = samples.len() as u32 * 2;

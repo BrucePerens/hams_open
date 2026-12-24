@@ -38,8 +38,8 @@ and a public domain release.
 
 ### What was not looked at
 
-The author of this crate never opened, printed, searched or copied any file in WSJT-X's `lib/superfox/qpc/`
-directory, nor the `qpc_*.f90` files beside it in `lib/superfox/`, nor `lib/superfox/superfox_qpc_2.txt`, and did not
+The author of this crate never opened, printed, searched or copied any file in WSJT-X's qpc directory (under its superfox sources)
+, nor the qpc_*.f90 files beside it, nor superfox_qpc_2.txt, and did not
 fetch any of them from the web. Source and data for the tables were never displayed.
 
 One fact for honesty: the coordinating AI session that assigned this work had printed part of the WSJT-X table while
@@ -48,7 +48,7 @@ fetching its license notice. It gave none of it to the author of this crate, who
 ### What was looked at
 
 * A short signal and message description written earlier in this repository from WSJT-X sources outside `qpc/`
-  (`daemons/ham_digital_modes/docs/references/SUPERFOX_SPEC.md`, pull request 4582). It states the signal layout,
+  (SUPERFOX_SPEC.md, pull request 4582). It states the signal layout,
   the CRC, the symbol order, and that the code is a 128 point polar transform over XOR of symbols with 50
   information positions taken from a table and the first output symbol punctured. It contains no positions.
 * File names in WSJT-X's `CMake/` lists; `sfrx.f90`, `sfrx_sub.f90` and `sfoxsim.f90` (to run those programs as
@@ -89,3 +89,346 @@ interoperates.
 ## Benchmark against WSJT-X
 
 RESULTS_PLACEHOLDER
+
+## Reference
+
+### `polar_transform(v)` (src/lib.rs)
+
+[@ANCHOR: superfox_qpc_polar_transform]
+
+Argument `v`: 128 symbols, changed in place. No return value, no errors. Replaces `v[j]` by the XOR of `v[i]` over every index `i` whose one bits are all one bits of `j`. It is linear over XOR and is its own inverse, which the decoder and `recover.py` rely on. Pure, no locks, no allocation.
+
+### `encode(info) -> [u8; 128]` (src/lib.rs)
+
+[@ANCHOR: superfox_qpc_encode]
+
+Argument `info`: the 50 information symbols, message order; bit 7 of each is discarded. Returns all 128 code symbols, of which `[0]` is always zero and is never sent. No errors. Pure. Puts `info[k]` at `INFO_POSITIONS[k]`, zeros elsewhere, and applies the polar transform.
+
+### `tones(info) -> [u8; 151]` (src/lib.rs)
+
+[@ANCHOR: superfox_qpc_tones]
+
+Argument `info`: as for `encode`. Returns the tone number, 0 to 128, of each transmitted symbol in order: 0 at the 24 sync positions, otherwise the next code symbol plus one. No errors. Pure. It makes numbers only; nothing here can key a transmitter.
+
+### `mix(a, b, c)` (src/crc.rs)
+
+[@ANCHOR: superfox_qpc_lookup3_mix]
+
+The mixing step of Bob Jenkins' public domain lookup3 hash, applied in place to its three 32 bit words between blocks of twelve bytes. All arithmetic wraps. No return value and no errors; used only by `hashlittle`.
+
+### `finish(a, b, c) -> u32` (src/crc.rs)
+
+[@ANCHOR: superfox_qpc_lookup3_finish]
+
+The final scrambling step of lookup3: takes the three state words after the last block has been added and returns the hash value. All arithmetic wraps. Pure, no errors; used only by `hashlittle`.
+
+### `hashlittle(data, initval) -> u32` (src/crc.rs)
+
+[@ANCHOR: superfox_qpc_hashlittle]
+
+lookup3's `hashlittle`, reading bytes little endian, for any length including zero. `data` is the bytes to hash and `initval` the caller's starting value. Returns the 32 bit hash. Pure, no errors, no alignment requirements.
+
+### `crc21(payload) -> u32` (src/crc.rs)
+
+[@ANCHOR: superfox_qpc_crc21]
+
+Argument: the 47 payload symbols, each 0 to 127, in message bit order. Returns the low 21 bits of `hashlittle(payload, 571)`, the check SuperFox sends. Pure, no errors.
+
+### `info_from_payload(payload) -> [u8; 50]` (src/crc.rs)
+
+[@ANCHOR: superfox_qpc_info_from_payload]
+
+Builds the information symbols: CRC bits 0..7, 7..14 and 14..21 in places 0 to 2, then the payload from its last symbol to its first. Input symbols are 0 to 127. Pure, no errors.
+
+### `check(info) -> Option<[u8; 47]>` (src/crc.rs)
+
+[@ANCHOR: superfox_qpc_crc_check]
+
+Takes 50 information symbols, puts the payload back in message order and recomputes the CRC. Returns the payload when all three CRC symbols agree, `None` otherwise. A random word passes with probability about 2^-21. Pure.
+
+### `type Dist = [f32; 128]` (src/decode.rs)
+
+[@ANCHOR: superfox_qpc_dist]
+
+One code symbol's distribution: element `v` is proportional to the likelihood that the symbol sent was `v`. Values are non-negative; any positive scale is accepted on input. Inside the decoder they are normalised to sum to one and floored at 1e-20.
+
+### `wht(v)` (src/decode.rs)
+
+[@ANCHOR: superfox_qpc_wht]
+
+In place Walsh-Hadamard transform of 128 values, unnormalised. Transforming two distributions, multiplying them element by element and transforming again gives their XOR convolution times 128. No errors; no allocation.
+
+### `normalize(v)` (src/decode.rs)
+
+[@ANCHOR: superfox_qpc_normalize]
+
+Scales a distribution to sum to one and raises every element to at least 1e-20, so that logarithms stay finite and rounding noise from the transform cannot go negative. A vector whose sum is not positive becomes uniform.
+
+### `struct Survivor` (src/decode.rs)
+
+[@ANCHOR: superfox_qpc_survivor]
+
+| field | meaning |
+|---|---|
+| `parent` | index of the input path this one grew from |
+| `x` | the node's decided codeword, `len` symbols |
+| `metric` | natural log of the path's probability so far |
+
+Owned by the recursion step that made it and dropped when its parent node has combined it.
+
+### `struct Decoder` (src/decode.rs)
+
+[@ANCHOR: superfox_qpc_decoder]
+
+| field | meaning |
+|---|---|
+| `list` | most paths kept at an information symbol, at least 1 |
+| `info` | for each of the 128 `u` indices, whether it carries information (else it is zero) |
+
+Built afresh for every `list_decode` call and never changed.
+
+### `Decoder::node(offset, len, paths, metrics) -> Vec<Survivor>` (src/decode.rs)
+
+[@ANCHOR: superfox_qpc_decoder_node]
+
+Decodes the subtree for `u[offset..offset+len]` (`len` a power of two). `paths[p]` holds `len` distributions seen by path `p`, `metrics[p]` its log probability. Returns at most `list` survivors, each naming its parent path. Recursive, depth 7; allocates per node; no locks. Ties are broken by path and symbol number, so results are deterministic.
+
+### `list_decode(channel, list) -> Vec<[u8; 50]>` (src/decode.rs)
+
+[@ANCHOR: superfox_qpc_list_decode]
+
+`channel`: exactly 127 distributions, one per sent code symbol (panics otherwise). `list`: paths kept, 0 treated as 1. Returns up to `list` candidate information words, most probable first, without any CRC test. Time grows about in proportion to `list`. Pure and deterministic.
+
+### `decode(channel, list) -> Option<[u8; 50]>` (src/decode.rs)
+
+[@ANCHOR: superfox_qpc_decode]
+
+Runs `list_decode` and returns the most probable candidate whose CRC is right, or `None`. Same arguments and panic. Each candidate examined risks a false accept of about 2^-21, so a large list on pure noise should be backed by an energy test, as `decode_audio` does.
+
+### `struct Config` (src/rx.rs)
+
+[@ANCHOR: superfox_qpc_config]
+
+| field | type, unit | meaning | default |
+|---|---|---|---|
+| `f0` | f32, Hz | expected sync tone frequency | 750 |
+| `ftol` | f32, Hz | search half width | 10 |
+| `max_list` | usize | largest list tried | 256 |
+| `min_score` | f32, noise energies | acceptance threshold | 3.2 |
+
+Plain copyable value with no invariants beyond positive numbers; not serialised.
+
+### `Config::default()` (src/rx.rs)
+
+[@ANCHOR: superfox_qpc_config_default]
+
+Returns the values in the table of `struct Config`, which are the ones every benchmark figure in this file was measured with. No arguments, no errors.
+
+### `struct Decoded` (src/rx.rs)
+
+[@ANCHOR: superfox_qpc_decoded]
+
+| field | meaning |
+|---|---|
+| `info` | the 50 information symbols |
+| `payload` | the 47 payload symbols, message order |
+| `freq` | sync tone frequency used, Hz |
+| `dt` | start of symbol 1, seconds after the nominal 0.5 s |
+| `score` | mean energy of the word's tones in noise units |
+
+Returned by value; `info` always passes the CRC.
+
+### `fft(re, im)` (src/rx.rs)
+
+[@ANCHOR: superfox_qpc_fft]
+
+In place radix 2 complex fast Fourier transform, forward sign, unnormalised. Both slices have the same power of two length. No return value. Twiddle factors are computed as it goes; no allocation.
+
+### `spectrum(audio, start, freq, size) -> (re, im)` (src/rx.rs)
+
+[@ANCHOR: superfox_qpc_spectrum]
+
+Mixes the 1024 samples beginning at `start` (which may lie outside the recording; missing samples are zero) down by `freq` Hz, pads with zeros to `size` (a power of two, at least 1024) and transforms. Bin `k` is then `freq + k * 12000 / size`.
+
+### `tone_energy(audio, start, freq) -> f32` (src/rx.rs)
+
+[@ANCHOR: superfox_qpc_tone_energy]
+
+Energy of the single frequency `freq` (Hz) over the 1024 samples beginning at `start`, computed directly in double precision. Samples outside the recording count as zero. Pure, no errors.
+
+### `frame_energies(audio, start, freqs) -> Vec<f32>` (src/rx.rs)
+
+[@ANCHOR: superfox_qpc_frame_energies]
+
+`tone_energy` for a whole list of frequencies, eight side by side in single precision so that the compiler can use vector instructions. Returns one energy per frequency in the order given. Used by the coarse sync search only.
+
+### `sync_score(audio, start, freq) -> f32` (src/rx.rs)
+
+[@ANCHOR: superfox_qpc_sync_score]
+
+Sum over the 24 sync symbols of the energy at `freq` Hz, for a transmission whose first symbol starts at sample `start`. Larger is more likely. Pure; used to refine candidates.
+
+### `struct Candidate` (src/rx.rs)
+
+[@ANCHOR: superfox_qpc_candidate]
+
+| field | meaning |
+|---|---|
+| `start` | sample at which symbol 1 starts, may be negative |
+| `freq` | sync tone frequency, Hz |
+| `sync` | summed sync tone energy, raw units, comparable only within one recording |
+
+A copyable value made by `find_sync`.
+
+### `find_sync(audio, cfg, count) -> Vec<Candidate>` (src/rx.rs)
+
+[@ANCHOR: superfox_qpc_find_sync]
+
+Searches starts from 0.9 s early to 1.5 s late in steps of 128 samples and frequencies `cfg.f0 +- cfg.ftol` in eighths of a tone spacing, keeps up to `count` distinct peaks, refines each twice and returns them strongest first. `audio` is one 12 kHz period in any scale.
+
+### `struct Energies` (src/rx.rs)
+
+[@ANCHOR: superfox_qpc_energies_struct]
+
+| field | meaning |
+|---|---|
+| `e` | 151 rows (symbols) of 129 energies (tones; tone 0 is sync), each divided by the noise energy per bin |
+
+Owned by the caller, built by `energies`, never changed afterwards.
+
+### `energies(audio, start, freq) -> Energies` (src/rx.rs)
+
+[@ANCHOR: superfox_qpc_energies]
+
+Measures every tone of every symbol for a transmission starting at sample `start` with its sync tone at `freq` Hz. The noise energy is one value for the frame, the median of all bins divided by ln 2. No errors.
+
+### `enum Model` (src/rx.rs)
+
+[@ANCHOR: superfox_qpc_model]
+
+| variant | likelihood of a bin with normalised energy E at signal energy S |
+|---|---|
+| `Steady` | I0(2 sqrt(E S)) |
+| `Rayleigh` | exp(E S / (1 + S)) |
+| `Tracked` | geometric mean of the two, with S following the sync symbols around each symbol |
+
+### `ln_i0(z) -> f32` (src/rx.rs)
+
+[@ANCHOR: superfox_qpc_ln_i0]
+
+Natural logarithm of the modified Bessel function I0 for `z >= 0`, from the polynomial approximations 9.8.1 and 9.8.2 of Abramowitz and Stegun. Pure; no errors.
+
+### `channel_probabilities(energies, model) -> Vec<Dist>` (src/rx.rs)
+
+[@ANCHOR: superfox_qpc_channel_probabilities]
+
+Returns 127 distributions, one per code symbol, scaled so the largest element of each is 1. The signal energy is estimated from the sync symbols (at least 0.3 in noise units). See `enum Model` for the formulas. Pure.
+
+### `score(energies, info) -> f32` (src/rx.rs)
+
+[@ANCHOR: superfox_qpc_score]
+
+Re-encodes `info` and returns the mean normalised energy of the 127 tones that word would have sent. An arbitrary word in noise gives about 1; a right word gives about 1 plus the signal energy. Pure.
+
+### `decode_audio(audio, cfg) -> Option<Decoded>` (src/rx.rs)
+
+[@ANCHOR: superfox_qpc_decode_audio]
+
+The whole receiver for one period. Tries the strongest sync place with lists of 1 and 8, then up to seven places with 32, then five with `cfg.max_list`, each with three models, and returns the first word passing the CRC and `cfg.min_score`. Where sync is weak (mean below 2.3) the two large stages are skipped. `None` otherwise. Single threaded; up to a few CPU seconds on a hopeless frame.
+
+### `struct Rng` (src/sim.rs)
+
+[@ANCHOR: superfox_qpc_rng]
+
+| field | meaning |
+|---|---|
+| `0` | the 64 bit SplitMix state; setting it is seeding |
+
+The same seed always gives the same messages, fading and noise, which makes every benchmark trial repeatable. Not for cryptography.
+
+### `Rng::next_u64() -> u64` (src/sim.rs)
+
+[@ANCHOR: superfox_qpc_rng_next]
+
+Advances the SplitMix64 state and returns the next 64 pseudo random bits. No errors. The sequence is fixed by the seed on every platform, since only wrapping integer arithmetic is used.
+
+### `Rng::uniform() -> f64` (src/sim.rs)
+
+[@ANCHOR: superfox_qpc_rng_uniform]
+
+Returns a pseudo random number uniform in (0, 1], with 53 bits of precision. Zero is excluded so that the Box-Muller logarithm is always finite. Advances the state once.
+
+### `Rng::gauss() -> f64` (src/sim.rs)
+
+[@ANCHOR: superfox_qpc_rng_gauss]
+
+Returns a standard normal deviate (mean 0, variance 1) by the Box-Muller method, using two uniform numbers for each result. Used for noise and for Doppler frequencies.
+
+### `struct Fading` (src/sim.rs)
+
+[@ANCHOR: superfox_qpc_fading]
+
+| field | unit | meaning |
+|---|---|---|
+| `delay` | seconds | lag of the second path |
+| `spread` | Hz | Doppler spread, twice the standard deviation |
+
+Both paths have equal mean power. The mean signal power equals the unfaded one.
+
+### `struct Path` (src/sim.rs)
+
+[@ANCHOR: superfox_qpc_path]
+
+| field | meaning |
+|---|---|
+| `parts` | 64 pairs of (Doppler frequency in Hz, phase in radians) |
+
+Their sum is one path's complex gain over time, approximately Rayleigh with a Gaussian spectrum and mean squared magnitude one half.
+
+### `Path::new(rng, spread) -> Path` (src/sim.rs)
+
+[@ANCHOR: superfox_qpc_path_new]
+
+Draws the 64 sinusoids of one fading path: frequencies normal with standard deviation `spread / 2` Hz, phases uniform. Consumes numbers from `rng`, so call order matters for reproducibility.
+
+### `Path::gain(t) -> (re, im)` (src/sim.rs)
+
+[@ANCHOR: superfox_qpc_path_gain]
+
+The complex gain of the path at time `t` seconds from the start of the transmission: the normalised sum of its sinusoids. Pure; no errors.
+
+### `erf(x) -> f64` (src/sim.rs)
+
+[@ANCHOR: superfox_qpc_erf]
+
+The error function, by approximation 7.1.26 of Abramowitz and Stegun (error below 2e-7). Used for the Gaussian frequency pulse. Pure.
+
+### `phases(tones, f0) -> Vec<f64>` (src/sim.rs)
+
+[@ANCHOR: superfox_qpc_phases]
+
+Phase in radians at every 12 kHz sample of the 151 symbol Gaussian FSK signal, bandwidth time product 8, modulation index 1, with tone 0 at `f0` Hz. Returns 151 x 1024 values.
+
+### `period(tones, snr_db, f0, dt, fading, rng) -> Vec<i16>` (src/sim.rs)
+
+[@ANCHOR: superfox_qpc_period]
+
+One 15 s period (180000 samples). `tones` None means noise only. The signal starts at `0.5 + dt` s with 1/8 symbol raised cosine ramps and mean power `snr_db` relative to noise in 2500 Hz. `fading` None means a steady signal with a random phase. Noise has unit variance before scaling by 1000. Samples outside the period are dropped. Writes no files.
+
+### `wav(samples) -> Vec<u8>` (src/sim.rs)
+
+[@ANCHOR: superfox_qpc_wav]
+
+Returns a complete mono, 16 bit, 12000 samples per second WAV file image with the plain 44 byte header that WSJT-X's command line receiver expects. No errors.
+
+### `sfsim` (src/bin/sfsim.rs)
+
+[@ANCHOR: superfox_qpc_sfsim]
+
+Command line: `--seed N --snr DB --channel awgn|DELAY_MS,SPREAD_HZ|noise|wrong OUT.wav`. Writes one period and prints its 50 information symbols, or `none`. Panics with a message on a bad argument or unwritable file.
+
+### `sfdecode` (src/bin/sfdecode.rs)
+
+[@ANCHOR: superfox_qpc_sfdecode]
+
+Command line: `[--f0 HZ] [--ftol HZ] [--list L] [--min-score X] FILE.wav ...`. Prints one line per file, `ok <50 symbols> score= freq= dt=` or `none`. Files must be 16 bit mono 12 kHz with a 44 byte header; anything else panics or decodes nothing.

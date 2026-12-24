@@ -58,7 +58,7 @@ def main():
 
     if any(oracle(a.oracle, [[0] * K])[0]):
         sys.exit("zero message does not give the zero codeword")
-    positions = []
+    positions: list[int] = []
     for value in (1, 2, 4, 8, 16, 32, 64, 127):
         units = [[value if j == i else 0 for j in range(K)] for i in range(K)]
         found = []

@@ -46,6 +46,7 @@ pub const SYNC_POSITIONS: [usize; 24] = [
     1, 2, 4, 7, 11, 16, 22, 29, 37, 39, 42, 43, 45, 48, 52, 57, 63, 70, 78, 80, 83, 84, 86, 89,
 ];
 
+// [@ANCHOR: superfox_qpc_polar_transform]
 /// `x[j] = XOR of u[i] over all i with i & j == i`.  Applying it twice returns the input.
 pub fn polar_transform(v: &mut [u8; N]) {
     let mut half = 1;
@@ -59,6 +60,7 @@ pub fn polar_transform(v: &mut [u8; N]) {
     }
 }
 
+// [@ANCHOR: superfox_qpc_encode]
 /// All 128 code symbols for 50 information symbols (each below 128).  `[0]` is always 0 and is not sent.
 pub fn encode(info: &[u8; K]) -> [u8; N] {
     let mut v = [0u8; N];
@@ -69,6 +71,7 @@ pub fn encode(info: &[u8; K]) -> [u8; N] {
     v
 }
 
+// [@ANCHOR: superfox_qpc_tones]
 /// The tone number (0..=128) of each of the 151 transmitted symbols.
 pub fn tones(info: &[u8; K]) -> [u8; TX_SYMBOLS] {
     let x = encode(info);

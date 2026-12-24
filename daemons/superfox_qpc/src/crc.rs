@@ -11,6 +11,7 @@ use crate::K;
 /// Payload symbols in a message (329 bits).
 pub const PAYLOAD: usize = 47;
 
+// [@ANCHOR: superfox_qpc_lookup3_mix]
 fn mix(a: &mut u32, b: &mut u32, c: &mut u32) {
     for (r1, r2, r3) in [(4, 6, 8), (16, 19, 4)] {
         *a = a.wrapping_sub(*c) ^ c.rotate_left(r1);
@@ -22,6 +23,7 @@ fn mix(a: &mut u32, b: &mut u32, c: &mut u32) {
     }
 }
 
+// [@ANCHOR: superfox_qpc_lookup3_finish]
 fn finish(mut a: u32, mut b: u32, mut c: u32) -> u32 {
     for (x, r) in [14, 11, 25, 16, 4, 14, 24].into_iter().enumerate() {
         match x % 3 {
@@ -33,6 +35,7 @@ fn finish(mut a: u32, mut b: u32, mut c: u32) -> u32 {
     c
 }
 
+// [@ANCHOR: superfox_qpc_hashlittle]
 /// `hashlittle` of lookup3, byte-at-a-time form.
 pub fn hashlittle(data: &[u8], initval: u32) -> u32 {
     let start = 0xdead_beefu32
@@ -62,11 +65,13 @@ pub fn hashlittle(data: &[u8], initval: u32) -> u32 {
     )
 }
 
+// [@ANCHOR: superfox_qpc_crc21]
 /// The 21-bit CRC of a payload.
 pub fn crc21(payload: &[u8; PAYLOAD]) -> u32 {
     hashlittle(payload, 571) & 0x1f_ffff
 }
 
+// [@ANCHOR: superfox_qpc_info_from_payload]
 /// The 50 information symbols for a payload.
 pub fn info_from_payload(payload: &[u8; PAYLOAD]) -> [u8; K] {
     let crc = crc21(payload);
@@ -80,6 +85,7 @@ pub fn info_from_payload(payload: &[u8; PAYLOAD]) -> [u8; K] {
     info
 }
 
+// [@ANCHOR: superfox_qpc_crc_check]
 /// The payload of 50 information symbols if their CRC is right.
 pub fn check(info: &[u8; K]) -> Option<[u8; PAYLOAD]> {
     let mut payload = [0u8; PAYLOAD];

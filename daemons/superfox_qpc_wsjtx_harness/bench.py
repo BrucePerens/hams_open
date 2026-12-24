@@ -22,6 +22,7 @@ import tempfile
 WAV = "000000_000001.wav"
 
 
+# [@ANCHOR: superfox_bench_run]
 def run(cmd, cwd):
     with tempfile.TemporaryFile("w+") as out:
         p = subprocess.Popen(cmd, cwd=cwd, stdout=out, stderr=subprocess.DEVNULL)
@@ -33,10 +34,12 @@ def run(cmd, cwd):
         return out.read(), usage.ru_utime + usage.ru_stime
 
 
+# [@ANCHOR: superfox_bench_lines_of]
 def lines_of(text):
     return sorted(line.split("~", 1)[1].strip() for line in text.splitlines() if "~" in line)
 
 
+# [@ANCHOR: superfox_bench_trial]
 def trial(a, seed, snr):
     d = tempfile.mkdtemp(dir=a.work)
     try:
@@ -63,6 +66,7 @@ def trial(a, seed, snr):
         shutil.rmtree(d)
 
 
+# [@ANCHOR: superfox_bench_wilson]
 def wilson(k, n):
     z = 1.959964
     p = k / n
@@ -71,6 +75,7 @@ def wilson(k, n):
     return f"{p:.4f} [{max(0, mid - half):.4f},{min(1, mid + half):.4f}]"
 
 
+# [@ANCHOR: superfox_bench_main]
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--oracle", required=True)

@@ -7,6 +7,7 @@
 
 use superfox_qpc::{crc, sim, tones, SYNC_POSITIONS};
 
+// [@ANCHOR: superfox_qpc_sfsim]
 fn main() {
     let mut args = std::env::args().skip(1);
     let (mut seed, mut snr, mut channel, mut out) = (1u64, -12.0f64, "awgn".to_string(), None);

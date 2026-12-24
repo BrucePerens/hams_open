@@ -25,11 +25,13 @@
 
 use crate::{crc, polar_transform, INFO_POSITIONS, K, N, Q};
 
+// [@ANCHOR: superfox_qpc_dist]
 /// One symbol's distribution over the 128 values.
 pub type Dist = [f32; Q];
 
 const FLOOR: f32 = 1e-20;
 
+// [@ANCHOR: superfox_qpc_wht]
 fn wht(v: &mut Dist) {
     let mut h = 1;
     while h < Q {
@@ -45,6 +47,7 @@ fn wht(v: &mut Dist) {
     }
 }
 
+// [@ANCHOR: superfox_qpc_normalize]
 fn normalize(v: &mut Dist) {
     let sum: f32 = v.iter().sum();
     if sum > 0.0 {
@@ -54,6 +57,7 @@ fn normalize(v: &mut Dist) {
     }
 }
 
+// [@ANCHOR: superfox_qpc_survivor]
 /// A surviving path of a node: which input path it grew from, its codeword for this node, and its metric.
 struct Survivor {
     parent: usize,
@@ -61,12 +65,14 @@ struct Survivor {
     metric: f32,
 }
 
+// [@ANCHOR: superfox_qpc_decoder]
 struct Decoder {
     list: usize,
     info: [bool; N],
 }
 
 impl Decoder {
+    // [@ANCHOR: superfox_qpc_decoder_node]
     /// `paths[p]` is the distribution of each of this node's `len` code symbols as seen by path `p`.
     fn node(
         &self,
@@ -164,6 +170,7 @@ impl Decoder {
     }
 }
 
+// [@ANCHOR: superfox_qpc_list_decode]
 /// The list of candidate information words, most probable first, for the 127 sent symbols' distributions.
 pub fn list_decode(channel: &[Dist], list: usize) -> Vec<[u8; K]> {
     assert_eq!(channel.len(), N - 1, "one distribution per sent symbol");
@@ -192,6 +199,7 @@ pub fn list_decode(channel: &[Dist], list: usize) -> Vec<[u8; K]> {
         .collect()
 }
 
+// [@ANCHOR: superfox_qpc_decode]
 /// The most probable listed word whose CRC is right.
 pub fn decode(channel: &[Dist], list: usize) -> Option<[u8; K]> {
     list_decode(channel, list)

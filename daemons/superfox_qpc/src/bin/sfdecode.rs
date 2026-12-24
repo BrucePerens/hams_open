@@ -4,6 +4,7 @@
 
 use superfox_qpc::rx::{decode_audio, Config};
 
+// [@ANCHOR: superfox_qpc_sfdecode]
 fn main() {
     let mut cfg = Config::default();
     let mut args = std::env::args().skip(1);
