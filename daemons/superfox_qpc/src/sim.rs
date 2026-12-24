@@ -165,6 +165,16 @@ pub fn period(
         .collect()
 }
 
+// [@ANCHOR: superfox_qpc_add_carrier]
+/// Adds a steady sine wave of `freq` Hz whose power is `snr_db` relative to the noise in 2500 Hz.
+pub fn add_carrier(audio: &mut [i16], snr_db: f64, freq: f64) {
+    let amp = 1000.0 * (2.0 * 10f64.powf(snr_db / 10.0) * 2500.0 / (f64::from(RATE) / 2.0)).sqrt();
+    for (i, v) in audio.iter_mut().enumerate() {
+        let x = f64::from(*v) + amp * (TAU * freq * i as f64 / f64::from(RATE)).sin();
+        *v = x.clamp(-32768.0, 32767.0) as i16;
+    }
+}
+
 // [@ANCHOR: superfox_qpc_wav]
 /// A minimal mono 16 bit 12 kHz WAV file with a 44 byte header.
 pub fn wav(samples: &[i16]) -> Vec<u8> {

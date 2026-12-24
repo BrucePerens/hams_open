@@ -88,7 +88,85 @@ interoperates.
 
 ## Benchmark against WSJT-X
 
-RESULTS_PLACEHOLDER
+Measured 2026-12-24 against `sfrx`, the command line form of WSJT-X v3.3.0-beta11's SuperFox receiver, built from
+the official source. Both programs read the **same WAV file** of one 15 s period and are run one after the other.
+This compares whole receivers (sync search, demodulation and decoding), not the two code decoders alone: `sfrx` cannot
+be handed symbol energies without reading code that this work did not read.
+
+* **SNR** is mean signal power over noise power in 2500 Hz (WSJT-X's convention).
+* Signals: random messages, sync tone 750 +- 5 Hz, start +- 0.5 s; both search 750 +- 10 Hz. `1,0.5` and `2,1` are
+  two equal Rayleigh fading paths with that delay in ms and Doppler spread in Hz (`src/sim.rs`).
+* Success for `sfrx` is printing the same message lines as for that message unimpaired; for us, all 50 symbols right.
+* Parameters were chosen on seeds below 1,000,000. The seeds in this table (1.1e9 and up) were not used for that.
+* 95 percent Wilson intervals. CPU is user plus system time, mean per period, on a 16 core, 32 thread machine that
+  other work kept at a load average of 40 to 85 throughout (14 trials at a time). Compare the two columns with each
+  other; the absolute values are inflated by the load.
+
+| channel | SNR dB | trials | WSJT-X decodes | ours decodes | only ours / only WSJT-X | CPU s WSJT-X / ours |
+|---|---|---|---|---|---|---|
+| AWGN | -16 | 600 | 96.8% [95.1, 98.0] | 100.0% [99.4, 100.0] | 19 / 0 | 0.21 / 0.07 |
+| AWGN | -16.5 | 600 | 77.7% [74.2, 80.8] | 99.8% [99.1, 100.0] | 133 / 0 | 0.85 / 0.09 |
+| AWGN | -17 | 600 | 29.7% [26.2, 33.4] | 94.8% [92.8, 96.3] | 391 / 0 | 2.71 / 0.34 |
+| AWGN | -17.5 | 600 | 2.5% [1.5, 4.1] | 52.3% [48.3, 56.3] | 299 / 0 | 3.90 / 1.43 |
+| AWGN | -18 | 600 | 0.0% [0.0, 0.6] | 10.5% [8.3, 13.2] | 63 / 0 | 3.94 / 2.20 |
+| AWGN | -18.5 | 600 | 0.0% [0.0, 0.6] | 0.3% [0.1, 1.2] | 2 / 0 | 3.98 / 2.38 |
+| 1,0.5 | -12 | 500 | 99.4% [98.2, 99.8] | 100.0% [99.2, 100.0] | 3 / 0 | 0.12 / 0.07 |
+| 1,0.5 | -14 | 500 | 81.2% [77.5, 84.4] | 96.4% [94.4, 97.7] | 76 / 0 | 0.81 / 0.19 |
+| 1,0.5 | -15 | 500 | 57.2% [52.8, 61.5] | 80.8% [77.1, 84.0] | 118 / 0 | 1.79 / 0.60 |
+| 1,0.5 | -16 | 500 | 25.2% [21.6, 29.2] | 50.4% [46.0, 54.8] | 126 / 0 | 3.15 / 1.42 |
+| 1,0.5 | -17 | 500 | 5.8% [4.1, 8.2] | 17.6% [14.5, 21.2] | 59 / 0 | 4.02 / 2.26 |
+| 2,1 | -13 | 500 | 97.6% [95.9, 98.6] | 99.8% [98.9, 100.0] | 11 / 0 | 0.20 / 0.09 |
+| 2,1 | -14 | 500 | 85.6% [82.2, 88.4] | 97.6% [95.9, 98.6] | 60 / 0 | 0.70 / 0.17 |
+| 2,1 | -15 | 500 | 54.6% [50.2, 58.9] | 83.2% [79.7, 86.2] | 143 / 0 | 1.86 / 0.53 |
+| 2,1 | -16 | 500 | 15.6% [12.7, 19.0] | 46.2% [41.9, 50.6] | 153 / 0 | 3.20 / 1.38 |
+| 2,1 | -17 | 500 | 2.2% [1.2, 3.9] | 11.0% [8.6, 14.1] | 44 / 0 | 3.68 / 2.11 |
+
+Interpolated SNR for 50% decoding (WSJT-X, ours): AWGN -16.8, -17.5 (**0.7 dB** better); `1,0.5` fading -15.2, -16.0
+(**0.8 dB**); `2,1` fading -15.1, -15.9 (**0.8 dB**).
+
+**False decodes** (something printed that was not sent): none by ours in 3000 periods of noise, 3000 periods of right
+sync tones with random data, or any trial above (95% upper bound 0.13% for each set of 3000). WSJT-X printed none on
+noise and 3 in 3000 on the random data signals.
+
+**CPU.** In this run ours used less on average at every point of the table, on the random data signals (2.3 s against
+3.8 s) and on noise (0.09 s against 0.52 s).
+
+**Signals and channel simulator from WSJT-X** (`sfoxsim`, so nothing of our generator or random numbers is involved;
+one fixed message, its own noise):
+
+| channel | SNR dB | files | WSJT-X decodes | ours decodes |
+|---|---|---|---|---|
+| AWGN | -16 | 500 | 480 | 500 |
+| AWGN | -17 | 500 | 167 | 474 |
+| MM (its mid latitude moderate) | -13 | 300 | 298 | 300 |
+| MM | -15 | 300 | 204 | 286 |
+
+**An interfering carrier** among the data tones (`sfsim --channel carrierDB`; level relative to the SuperFox signal;
+seeds from 700000, which are tuning seeds, not held out):
+
+| carrier | SNR dB | trials | WSJT-X decodes | ours decodes |
+|---|---|---|---|---|
+| 0 dB | -14 | 100 | 100 | 99 |
+| +20 dB | -14 | 100 | 100 | 97 |
+| 0 dB | -16.5 | 200 | 96 | 197 |
+| +20 dB | -16.5 | 200 | 154 | 169 |
+
+So with a carrier and a fairly strong signal (-14 dB) WSJT-X decoded a few periods that ours missed. The carrier
+handling was added after the main table was measured; it leaves a frame without a carrier as it was, and rerunning two
+of the table's points (AWGN -17.5 and `2,1` -16) gave the same counts.
+
+### Not measured
+
+Off air recordings; overlapping FT8 or other wide signals; drifting frequency or sound card clock error; the WSJT-X
+desktop program, whose settings and prior knowledge may differ from `sfrx`. These are measurements of simulations.
+
+### Running it again
+
+```
+../superfox_qpc_wsjtx_harness/build_wsjtx_oracle.sh /tmp/wsjtx /tmp/oracle
+cargo build --release
+../superfox_qpc_wsjtx_harness/heldout.sh /tmp/oracle target/release /tmp/work      # about 70 minutes
+```
 
 ## Reference
 
@@ -432,3 +510,10 @@ Command line: `--seed N --snr DB --channel awgn|DELAY_MS,SPREAD_HZ|noise|wrong O
 [@ANCHOR: superfox_qpc_sfdecode]
 
 Command line: `[--f0 HZ] [--ftol HZ] [--list L] [--min-score X] FILE.wav ...`. Prints one line per file, `ok <50 symbols> score= freq= dt=` or `none`. Files must be 16 bit mono 12 kHz with a 44 byte header; anything else panics or decodes nothing.
+
+### `add_carrier(audio, snr_db, freq)` (src/sim.rs)
+
+[@ANCHOR: superfox_qpc_add_carrier]
+
+Adds an interfering steady sine wave of `freq` Hz to 16 bit samples made by `period`, with power `snr_db` relative to
+the noise in 2500 Hz; sums outside the 16 bit range are clipped. Used by the interference measurement. No errors.

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: CC0-1.0
-//! `sfsim --seed S --snr DB --channel awgn|DELAY_MS,SPREAD_HZ|noise|wrong OUTFILE.wav`
+//! `sfsim --seed S --snr DB --channel awgn|DELAY_MS,SPREAD_HZ|noise|wrong|carrierDB OUTFILE.wav`
 //!
 //! Writes one period and prints its 50 information symbols (or `none` for noise / a signal that is not a
 //! codeword).  The message, frequency (750 +- 5 Hz), time offset (+- 0.5 s), fading and noise all come from the
@@ -31,6 +31,7 @@ fn main() {
     let mut fading = None;
     match channel.as_str() {
         "awgn" | "noise" => {}
+        c if c.starts_with("carrier") => {}
         "wrong" => {
             for (n, t) in symbols.iter_mut().enumerate() {
                 if !SYNC_POSITIONS.contains(&(n + 1)) {
@@ -47,7 +48,16 @@ fn main() {
         }
     }
     let signal = (channel != "noise").then_some(&symbols);
-    let audio = sim::period(signal, snr, f0, dt, fading, &mut rng);
+    let mut audio = sim::period(signal, snr, f0, dt, fading, &mut rng);
+    // `carrierDB`: a steady carrier DB above the SuperFox signal, somewhere among its data tones
+    if let Some(level) = channel.strip_prefix("carrier") {
+        let level: f64 = level.parse().expect("carrierDB");
+        sim::add_carrier(
+            &mut audio,
+            snr + level,
+            f0 + 12000.0 / 1024.0 * (1.0 + 127.0 * rng.uniform()),
+        );
+    }
     std::fs::write(&out, sim::wav(&audio)).expect("write wav");
     if channel == "noise" || channel == "wrong" {
         println!("none");

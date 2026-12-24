@@ -269,6 +269,9 @@ pub struct Energies {
 }
 
 // [@ANCHOR: superfox_qpc_energies]
+/// A tone whose own noise estimate is this many times the frame's holds a carrier.
+const CARRIER: f32 = 1.8;
+
 /// Measures [`Energies`].
 pub fn energies(audio: &[f32], start: isize, freq: f32) -> Energies {
     let mut e: Vec<[f32; Q + 1]> = (0..TX_SYMBOLS)
@@ -283,6 +286,16 @@ pub fn energies(audio: &[f32], start: isize, freq: f32) -> Energies {
     let noise =
         (*all.select_nth_unstable_by(mid, f32::total_cmp).1 / std::f32::consts::LN_2).max(1e-12);
     e.iter_mut().flatten().for_each(|v| *v /= noise);
+    // A tone that is loud in most symbols is a carrier, not SuperFox: scale it down to the noise level.  The median
+    // of noise alone over 151 symbols does not reach the threshold, so a clean frame is left exactly as it was.
+    for k in 1..=Q {
+        let mut column: Vec<f32> = e.iter().map(|row| row[k]).collect();
+        let mid = column.len() / 2;
+        let level = *column.select_nth_unstable_by(mid, f32::total_cmp).1 / std::f32::consts::LN_2;
+        if level > CARRIER {
+            e.iter_mut().for_each(|row| row[k] /= level);
+        }
+    }
     Energies { e }
 }
 
