@@ -170,3 +170,39 @@ Dropping it ends the retune.
 ### `fn answer_retune` [@ANCHOR: radioctl:radioctl_core_tx_actor_answer_retune]
 
 Grants or refuses a retune; a caller that gave up ends its own retune.
+
+### `send_cw_queued` [@ANCHOR: radioctl:radioctl_core_tx_actor_send_cw_queued]
+
+Sends a long Morse message piece by piece, checked before each, and returns when it has been keyed out.
+
+### `stop_cw` [@ANCHOR: radioctl:radioctl_core_tx_actor_stop_cw]
+
+Stops the Morse, queued or being sent; a PTT carrier stays up.
+
+### `job` [@ANCHOR: radioctl:radioctl_core_tx_actor_job]
+
+A queued message: the pieces still to write and who waits.
+
+### `next_job` [@ANCHOR: radioctl:radioctl_core_tx_actor_next_job]
+
+The next queued message still waited for, unless a retune holds the radio.
+
+### `start_job` [@ANCHOR: radioctl:radioctl_core_tx_actor_start_job]
+
+Arms an idle radio with a message's first piece.
+
+### `ride` [@ANCHOR: radioctl:radioctl_core_tx_actor_ride]
+
+Writes a queued message under a PTT hold without ending it.
+
+### `piece` [@ANCHOR: radioctl:radioctl_core_tx_actor_piece]
+
+Checks, writes and times one piece.
+
+### `finish_job` [@ANCHOR: radioctl:radioctl_core_tx_actor_finish_job]
+
+Ends the message: stops the keyer on failure, tells the policy, answers the caller.
+
+### `end_queued` [@ANCHOR: radioctl:radioctl_core_tx_actor_end_queued]
+
+An unkey or stop ends every waiting message.
