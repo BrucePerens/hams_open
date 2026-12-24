@@ -95,5 +95,6 @@ mod q65_oracle;
 mod q65_rx;
 mod reference_decode;
 mod rtty_processing_gain_harness;
+mod superfox_oracle;
 mod wspr_power_range;
 mod wspr_real_off_air_capture;

@@ -14,6 +14,7 @@ pub mod ldpc;
 pub mod message;
 pub mod rx;
 mod sections;
+pub mod superfox_msg;
 mod tables;
 
 pub use message::{pack77, unpack77};
