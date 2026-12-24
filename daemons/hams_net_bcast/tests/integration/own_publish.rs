@@ -14,6 +14,7 @@ use std::time::{Duration, Instant};
 const BASE: &str = "me K6BP\nhubs /h\nroots /r\ncrls /c\ncerts /x\nissuer_keys /i\nneighbour K7XYZ 192.0.2.1 wg0\n";
 
 // Tests [@ANCHOR: hams_net_linkconf_parse]
+// Tests [@ANCHOR: hams_net_linkconf_own]
 #[test]
 fn the_publishing_settings_are_read_and_checked() {
     let c = parse(&format!(
@@ -78,6 +79,8 @@ fn wait_for(port: u16, file: &str) -> Message {
 }
 
 // Tests [@ANCHOR: hams_net_own_publish]
+// Tests [@ANCHOR: hams_net_own_publish_sign]
+// Tests [@ANCHOR: hams_net_routing_sign_route_head]
 // Tests [@ANCHOR: hams_net_daemon_live_links]
 // Tests [@ANCHOR: hams_node_linkstate_run]
 #[test]
