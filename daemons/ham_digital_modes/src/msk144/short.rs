@@ -282,6 +282,7 @@ fn pulse() -> [f32; 12] {
 
 /// A decoded short frame: the call-pair hash and the report index it carried, and how many of its
 /// 32 codeword bits disagreed with the hard decisions of the received signal.
+// [@ANCHOR: msk40_short_frame_struct]
 #[derive(Clone, Debug, PartialEq)]
 pub struct ShortFrame {
     pub hash: u16,

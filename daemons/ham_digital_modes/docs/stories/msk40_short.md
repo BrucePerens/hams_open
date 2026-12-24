@@ -35,3 +35,15 @@ Each entry restates the function's doc comment and names the test that calls it 
 - `decode_audio` (short.rs): Find the best short frame in `samples` (12 kHz audio, tones at `centre_hz` -/+ 500 Hz): mix to baseband, try every start sample and keep the decode with the fewest hard errors (earliest on a tie). Returns the start sample with the frame. This is a plain sweep, not WSJT-X's search.
   Verified by `loopback_survives_noise_and_a_frequency_offset` in `daemons/ham_digital_modes/tests/integration/msk40_short.rs`.
   *(Reference: `src/msk144/short.rs` -> `[@ANCHOR: ham_digital_modes:msk40_decode_audio]`)*
+
+## `ShortFrame` [@ANCHOR: ham_digital_modes:msk40_short_frame_struct]
+
+**Purpose.** One short frame found by `decode_frame` or `decode_audio`.
+
+**Definition.** `pub struct ShortFrame` (struct) in `daemons/ham_digital_modes/src/msk144/short.rs`.
+
+| Field | Type | Meaning |
+|---|---|---|
+| `hash` | `u16` | The 12-bit hash of the call pair the frame carried. |
+| `report` | `usize` | Index (0 to 15) into `REPORTS` of the report the frame carried. |
+| `hard_errors` | `usize` | How many of the 32 codeword bits disagreed with the hard decisions of the received signal. |
