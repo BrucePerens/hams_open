@@ -191,6 +191,10 @@ Arms an idle radio with a message's first piece.
 
 Writes a queued message under a PTT hold without ending it.
 
+### `cw_hold` [@ANCHOR: radioctl:radioctl_core_tx_actor_cw_hold]
+
+**Purpose.** How long the actor times a piece of Morse: the policy's `TxPolicy::cw_time` when the caller knows the speed, else `RigHandle::cw_hold`, which assumes the slowest speed it has been told of (5 words per minute by default) plus its hang. **Why.** A caller that sends a long message piece by piece at a speed it set would otherwise leave long silences between the pieces.
+
 ### `piece` [@ANCHOR: radioctl:radioctl_core_tx_actor_piece]
 
 Checks, writes and times one piece.
