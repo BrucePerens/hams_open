@@ -327,6 +327,42 @@ class Helpers(unittest.TestCase):
             self.assertIn("not readable", json.loads((d / "o/index.json").read_text())["report"]["aredn"]["error"])
 
 
+class SeriesSwap(unittest.TestCase):
+    # Tests [@ANCHOR: wrt_repo:main]
+    def test_a_series_that_fails_part_way_leaves_the_served_one_alone(self):
+        with tempfile.TemporaryDirectory() as d:
+            d = pathlib.Path(d)
+            (d / "src/openwrt").mkdir(parents=True)
+            (d / "u.sec.pub").write_text("pub")
+            subprocess.run(["openssl", "ecparam", "-name", "prime256v1", "-genkey", "-noout", "-out", str(d / "k.pem")],
+                           check=True, stderr=subprocess.DEVNULL)
+            served = d / "o/openwrt/25.12/x86_64"
+            served.mkdir(parents=True)
+            (served / "old.apk").write_text("old")
+            (d / "releases.html").write_text('<a href="25.12.6/">x</a>')
+
+            def stops_after_all(_fmt, _files, out, *_keys):
+                if not out.endswith("all"):
+                    raise RuntimeError("stopped")
+                os.makedirs(out)
+
+            def built(_rel, _src, work, _names, _jobs):
+                os.makedirs(os.path.join(work, "built"))
+                return os.path.join(work, "built")
+
+            for name, value in (("OPENWRT", (d / "releases.html").as_uri()), ("build_openwrt_packages", built),
+                                ("publish_feed", stops_after_all), ("arch_targets", lambda _j: {}),
+                                ("build_arch_packages", lambda *a: (str(d), {})),
+                                ("fetch", lambda url: '<a href="x86_64/">x</a>' if url.endswith("/packages/")
+                                 else '<a href="25.12.6/">x</a>')):
+                self.addCleanup(setattr, br, name, getattr(br, name))
+                setattr(br, name, value)
+            self.assertEqual(br.main(["--src", str(d / "src"), "--out", str(d / "o"), "--work", str(d / "w"), "--no-aredn",
+                                      "--apk-key", str(d / "k.pem"), "--usign-key", str(d / "u.sec")]), 0)
+            self.assertEqual((served / "old.apk").read_text(), "old")
+            self.assertIn("stopped", json.loads((d / "o/index.json").read_text())["report"]["openwrt/25.12"]["error"])
+
+
 class OpensslRustPackageDepends(unittest.TestCase):
     def test_packages_linking_vendored_openssl_depend_on_libatomic(self):
         """On 32-bit mips, arm and powerpc those binaries need libatomic.so.1, and the SDK refuses to package them without the dependency."""

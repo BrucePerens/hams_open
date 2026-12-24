@@ -491,7 +491,9 @@ def main(argv=None):
         try:
             built = build_openwrt_packages(rel, a.src, work, names, a.jobs)
             fmt = package_format(rel)
-            sdir = os.path.join(a.out, "openwrt", series)
+            # Built beside the served directory and swapped in only when every architecture is done: a run that is
+            # killed or fails part way leaves the old series as it was, never a partial one for the upload.
+            sdir = os.path.join(a.work, "staging-" + series)
             shutil.rmtree(sdir, ignore_errors=True)
             publish_feed(fmt, built, os.path.join(sdir, "all"), tools, a.apk_key, a.usign_key)
             archs = [h.rstrip("/") for h in hrefs(fetch("%s%s/packages/" % (OPENWRT, rel))) if h.endswith("/")]
@@ -515,6 +517,10 @@ def main(argv=None):
                 shutil.rmtree(awork, ignore_errors=True)
                 publish_feed(fmt, files, os.path.join(sdir, arch), tools, a.apk_key, a.usign_key)
                 shutil.rmtree(files, ignore_errors=True)
+            served = os.path.join(a.out, "openwrt", series)
+            shutil.rmtree(served, ignore_errors=True)
+            os.makedirs(os.path.dirname(served), exist_ok=True)
+            shutil.move(sdir, served)
             state.setdefault("openwrt", {})[series] = {"release": rel, "tree": tree}
             state.setdefault("report", {})["openwrt/" + series] = {"release": rel, "format": fmt, "arches": archs, "skipped": skipped, "arch_missing": {k: v for k, v in arch_missing.items() if v},
                                                                   "missing": missing(built, names)}
