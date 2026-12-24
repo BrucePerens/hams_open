@@ -266,10 +266,13 @@ impl Message {
     /// (low seven bits first) and then the payload symbols last to first.
     // [@ANCHOR: ftx_superfox_symbols]
     pub fn to_symbols(&self) -> Option<[u8; 50]> {
-        let bits = self.to_bits()?;
+        Some(Self::symbols_from_bits(&self.to_bits()?))
+    }
+
+    fn symbols_from_bits(bits: &[u8; BITS]) -> [u8; 50] {
         let mut p = [0u8; 47];
         for (i, s) in p.iter_mut().enumerate() {
-            *s = get(&bits, 7 * i, 7) as u8;
+            *s = get(bits, 7 * i, 7) as u8;
         }
         let crc = crc21(&p);
         let mut out = [0u8; 50];
@@ -279,7 +282,7 @@ impl Message {
         for i in 0..47 {
             out[3 + i] = p[46 - i];
         }
-        Some(out)
+        out
     }
 
     /// The message in 50 symbols (see `to_symbols`); `None` if the CRC fails or the type is not one
@@ -317,7 +320,11 @@ impl Message {
                 for k in 0..4 {
                     let code = get(&bits, 280 + 5 * k, 5) as i32;
                     if let Some(c) = hound_call(6 + k) {
-                        reports.push((c, code - 18));
+                        if code == RR73 as i32 {
+                            rr73.push(c);
+                        } else {
+                            reports.push((c, code - 18));
+                        }
                     }
                 }
                 Some(Message {
@@ -546,5 +553,14 @@ mod tests {
                 }
             }
         }
+    }
+
+    #[test]
+    // Tests [@ANCHOR: ftx_superfox_from_symbols]
+    fn a_type_0_report_of_31_is_rr73() {
+        let mut bits = hounds(&[], &[("W9XYZ", -14)], None).to_bits().unwrap();
+        put(&mut bits, 280, 5, 31);
+        let m = Message::from_symbols(&Message::symbols_from_bits(&bits)).unwrap();
+        assert_eq!(m.lines()[0], "W9XYZ KH1DX RR73");
     }
 }

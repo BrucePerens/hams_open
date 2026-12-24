@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //! Our SuperFox message symbols against WSJT-X's own packer (tools/sfox_oracle; test oracle only).
-//! Set SFOX_ORACLE_DIR to the build output directory; without it the test prints a notice and passes.
+//! Set SFOX_ORACLE_DIR to the build output directory; the test is ignored by default and fails without it.
 use ham_digital_modes::ftx::superfox_msg::{Body, Message};
 use std::process::Command;
 
@@ -41,13 +41,11 @@ fn oracle_line(m: &Message) -> (String, String) {
 }
 
 #[test]
+#[ignore = "needs SFOX_ORACLE_DIR (tools/sfox_oracle/build.sh output)"]
 // Tests [@ANCHOR: ftx_superfox_symbols]
 // Tests [@ANCHOR: ftx_superfox_crc21]
 fn superfox_symbols_match_wsjtx_sfox_pack() {
-    let Ok(dir) = std::env::var("SFOX_ORACLE_DIR") else {
-        println!("SFOX_ORACLE_DIR not set: oracle test skipped");
-        return;
-    };
+    let dir = std::env::var("SFOX_ORACLE_DIR").expect("set SFOX_ORACLE_DIR");
     let cases = [
         hounds(&["K1ABC"], &[], None, false, 0),
         hounds(&["K1ABC", "W9XYZ"], &[("G4AAA", -14)], None, true, 123_456),

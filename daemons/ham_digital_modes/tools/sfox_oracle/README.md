@@ -7,6 +7,6 @@ with gfortran, cmake and ninja: WSJT-X's own `sfox_pack_for_state` behind a smal
     tools/sfox_oracle/build.sh /tmp/wsjtx /tmp/sfox_oracle
     /tmp/sfox_oracle/sfox_pack "KH1DX K1ABC W9XYZ -14" "    123456" 1 ""   # pieces, 4 filler + 6-digit number, MoreCQs, free text
 
-    SFOX_ORACLE_DIR=/tmp/sfox_oracle cargo test --test integration superfox_oracle
+    SFOX_ORACLE_DIR=/tmp/sfox_oracle cargo test --test integration superfox_oracle -- --ignored
 
-Without `SFOX_ORACLE_DIR` the test prints a notice and passes.
+The test is `#[ignore]` and fails without `SFOX_ORACLE_DIR`.
