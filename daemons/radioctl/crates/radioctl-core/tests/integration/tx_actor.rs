@@ -1469,3 +1469,55 @@ async fn a_panic_in_any_hook_leaves_the_rig_unkeyed_and_the_actor_serving() {
         tx.unkey().await.expect("off");
     }
 }
+
+struct Busy;
+
+impl TxPolicy for Busy {
+    type Owner = ();
+    async fn check(&self, _rig: &RigHandle, _owner: ()) -> Result<(), String> {
+        Ok(())
+    }
+    async fn recheck(&self, _rig: &RigHandle, _owner: ()) -> Result<(), String> {
+        Ok(())
+    }
+    fn refuses_when_busy(&self) -> bool {
+        true
+    }
+}
+
+// Tests [@ANCHOR: radioctl_core_tx_actor_key_hold_at]
+// Tests [@ANCHOR: radioctl_core_tx_actor_send_cw_queued_at]
+#[tokio::test(start_paused = true)]
+async fn a_request_stamped_before_an_unkey_is_refused() {
+    let (tx, rig, control, _p, _lease) = actor(Duration::from_secs(1));
+    let stamp = rig.off_epoch();
+    tx.unkey().await.expect("off");
+    let key = tx.key_hold_at(stamp, ()).await.expect_err("stale key");
+    assert_eq!(key.kind, ErrorKind::Superseded);
+    let cw = tx.send_cw_queued_at(stamp, (), vec!["e".into()]).await;
+    assert_eq!(cw.expect_err("stale Morse").kind, ErrorKind::Superseded);
+    assert!(!control.state().ptt);
+    assert!(control.state().cw_sent.is_empty());
+}
+
+// Tests [@ANCHOR: radioctl_core_tx_actor_unkey_nowait]
+#[tokio::test(start_paused = true)]
+async fn an_unkey_notice_ends_the_hold() {
+    let (tx, _rig, control, _p, lease) = actor(Duration::from_secs(100));
+    tx.key().await.expect("keyed");
+    tx.unkey_nowait();
+    settle().await;
+    assert!(!control.state().ptt);
+    assert_eq!(tx.state(), KeyState::Idle);
+    assert_eq!(lease.log(), ["acquire 1", "release 1"]);
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_policy_may_refuse_a_key_while_morse_is_sent() {
+    let (rig, control) = rig();
+    let tx = spawn(rig, Busy, NoLease, Duration::from_secs(1));
+    tx.send_cw("cq cq cq").await.expect("morse");
+    let err = tx.key().await.expect_err("busy");
+    assert_eq!(err.kind, ErrorKind::Rejected);
+    assert!(!control.state().ptt);
+}
