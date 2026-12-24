@@ -1521,3 +1521,30 @@ async fn a_policy_may_refuse_a_key_while_morse_is_sent() {
     assert_eq!(err.kind, ErrorKind::Rejected);
     assert!(!control.state().ptt);
 }
+
+/// A policy that knows how long its Morse takes (the relay knows the message's speed; the rig handle only assumes one).
+#[derive(Clone, Default)]
+struct TimedPolicy;
+
+impl TxPolicy for TimedPolicy {
+    type Owner = ();
+    async fn check(&self, _rig: &RigHandle, _owner: ()) -> Result<(), String> {
+        Ok(())
+    }
+    async fn recheck(&self, _rig: &RigHandle, _owner: ()) -> Result<(), String> {
+        Ok(())
+    }
+    fn cw_time(&self, _owner: (), _text: &str) -> Option<Duration> {
+        Some(Duration::from_millis(100))
+    }
+}
+
+// Tests [@ANCHOR: radioctl_core_tx_actor_cw_hold]
+#[tokio::test(start_paused = true)]
+async fn the_policys_morse_time_times_every_piece() {
+    let (rig, _control) = rig();
+    let tx = spawn(rig, TimedPolicy, NoLease, Duration::from_secs(1));
+    let from = tokio::time::Instant::now();
+    tx.send_cw_queued((), pieces()).await.expect("sent");
+    assert_eq!(from.elapsed().as_millis(), 300);
+}

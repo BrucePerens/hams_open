@@ -84,6 +84,11 @@ pub trait TxPolicy: Send + Sync + 'static {
     ) -> impl Future<Output = Result<(), String>> + Send {
         self.check(rig, owner)
     }
+    /// How long the rig's keyer is busy with `text`, when the caller knows (it set the keyer speed). None: the rig handle's own
+    /// estimate ([`RigHandle::cw_hold`]), which assumes the slowest speed it has been told of.
+    fn cw_time(&self, _owner: Self::Owner, _text: &str) -> Option<Duration> {
+        None
+    }
     /// Called once the first piece of a queued Morse message is with the rig's keyer.
     fn cw_started(&self, _owner: Self::Owner) -> impl Future<Output = ()> + Send {
         async {}
@@ -703,6 +708,13 @@ impl<P: TxPolicy, L: LeaseClient> Actor<P, L> {
         self.state.send_replace(s);
     }
 
+    // [@ANCHOR: radioctl_core_tx_actor_cw_hold]
+    fn cw_hold(&self, owner: P::Owner, text: &str) -> Duration {
+        self.policy
+            .cw_time(owner, text)
+            .unwrap_or_else(|| self.rig.cw_hold(text))
+    }
+
     // [@ANCHOR: radioctl_core_tx_actor_run]
     async fn run(mut self) {
         loop {
@@ -971,7 +983,7 @@ impl<P: TxPolicy, L: LeaseClient> Actor<P, L> {
             return Err(morse_stopped());
         }
         self.rig.send_cw_if(job.epoch, &text).await?;
-        self.cw_until = Some(Instant::now() + self.rig.cw_hold(&text));
+        self.cw_until = Some(Instant::now() + self.cw_hold(job.owner, &text));
         Ok(())
     }
 
@@ -1119,7 +1131,7 @@ impl<P: TxPolicy, L: LeaseClient> Actor<P, L> {
                     Kind::Cw(text) | Kind::CwPiece(text) => {
                         self.ptt = false;
                         self.owner = owner;
-                        self.cw_until = Some(Instant::now() + self.rig.cw_hold(text));
+                        self.cw_until = Some(Instant::now() + self.cw_hold(owner, text));
                     }
                 }
                 self.set(if self.ptt {
@@ -1393,7 +1405,7 @@ impl<P: TxPolicy, L: LeaseClient> Actor<P, L> {
         let from = self
             .cw_until
             .map_or_else(Instant::now, |t| t.max(Instant::now()));
-        self.cw_until = Some(from + self.rig.cw_hold(text));
+        self.cw_until = Some(from + self.cw_hold(owner, text));
         if !self.ptt {
             self.set(KeyState::Cw);
         }
