@@ -68,3 +68,6 @@ Each entry restates the function's doc comment and names the test that calls it 
 - `get_text` (superfox_msg.rs): Read the two free-text fields back, trailing dots and spaces removed.
   Verified by `messages_round_trip_through_the_symbols` in `daemons/ham_digital_modes/src/ftx/superfox_msg.rs`.
   *(Reference: `src/ftx/superfox_msg.rs` -> `[@ANCHOR: ham_digital_modes:ftx_superfox_sf_get_text]`)*
+- `Message::symbols_from_bits` (superfox_msg.rs): The 50 symbols, CRC first, of 329 payload bits.
+  Verified by `a_type_0_report_of_31_is_rr73` in `daemons/ham_digital_modes/src/ftx/superfox_msg.rs`.
+  *(Reference: `src/ftx/superfox_msg.rs` -> `[@ANCHOR: ham_digital_modes:ftx_superfox_symbols_from_bits]`)*

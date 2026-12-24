@@ -269,6 +269,8 @@ impl Message {
         Some(Self::symbols_from_bits(&self.to_bits()?))
     }
 
+    /// The 50 symbols (CRC first) of 329 payload bits.
+    // [@ANCHOR: ftx_superfox_symbols_from_bits]
     fn symbols_from_bits(bits: &[u8; BITS]) -> [u8; 50] {
         let mut p = [0u8; 47];
         for (i, s) in p.iter_mut().enumerate() {
@@ -557,6 +559,7 @@ mod tests {
 
     #[test]
     // Tests [@ANCHOR: ftx_superfox_from_symbols]
+    // Tests [@ANCHOR: ftx_superfox_symbols_from_bits]
     fn a_type_0_report_of_31_is_rr73() {
         let mut bits = hounds(&[], &[("W9XYZ", -14)], None).to_bits().unwrap();
         put(&mut bits, 280, 5, 31);
