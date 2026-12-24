@@ -43,12 +43,14 @@ pub struct Message {
     pub signature: u32,
 }
 
+// [@ANCHOR: ftx_superfox_sf_put]
 fn put(bits: &mut [u8; BITS], pos: usize, len: usize, v: u64) {
     for i in 0..len {
         bits[pos + i] = ((v >> (len - 1 - i)) & 1) as u8;
     }
 }
 
+// [@ANCHOR: ftx_superfox_sf_get]
 fn get(bits: &[u8; BITS], pos: usize, len: usize) -> u64 {
     (0..len).fold(0, |a, i| (a << 1) | bits[pos + i] as u64)
 }
@@ -155,6 +157,7 @@ fn call28(call: &str) -> Option<u32> {
     (unpack_call28(n)? == call).then_some(n)
 }
 
+// [@ANCHOR: ftx_superfox_sf_put_text]
 fn put_text(bits: &mut [u8; BITS], pos: usize, text: &str) -> Option<()> {
     let t = text.trim_end();
     if t.is_empty() || t.len() > 26 {
@@ -168,6 +171,7 @@ fn put_text(bits: &mut [u8; BITS], pos: usize, text: &str) -> Option<()> {
     Some(())
 }
 
+// [@ANCHOR: ftx_superfox_sf_get_text]
 fn get_text(bits: &[u8; BITS], pos: usize) -> Option<String> {
     let mut s = String::new();
     for k in 0..2 {
@@ -449,6 +453,10 @@ mod tests {
     // Tests [@ANCHOR: ftx_superfox_from_symbols]
     // Tests [@ANCHOR: ftx_superfox_pack_bits]
     // Tests [@ANCHOR: ftx_superfox_body]
+    // Tests [@ANCHOR: ftx_superfox_sf_put]
+    // Tests [@ANCHOR: ftx_superfox_sf_get]
+    // Tests [@ANCHOR: ftx_superfox_sf_put_text]
+    // Tests [@ANCHOR: ftx_superfox_sf_get_text]
     // Tests [@ANCHOR: ftx_superfox_message]
     fn messages_round_trip_through_the_symbols() {
         let cases = [

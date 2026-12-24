@@ -56,3 +56,15 @@ Each entry restates the function's doc comment and names the test that calls it 
 - `unpack_grid` (superfox_msg.rs): The locator of a 15-bit grid number.
   Verified by `every_grid_round_trips` in `daemons/ham_digital_modes/src/ftx/superfox_msg.rs`.
   *(Reference: `src/ftx/superfox_msg.rs` -> `[@ANCHOR: ham_digital_modes:ftx_superfox_unpack_grid]`)*
+- `put` (superfox_msg.rs): Write a value into bits of the payload, most significant bit first.
+  Verified by `messages_round_trip_through_the_symbols` in `daemons/ham_digital_modes/src/ftx/superfox_msg.rs`.
+  *(Reference: `src/ftx/superfox_msg.rs` -> `[@ANCHOR: ham_digital_modes:ftx_superfox_sf_put]`)*
+- `get` (superfox_msg.rs): Read bits of the payload as a number.
+  Verified by `messages_round_trip_through_the_symbols` in `daemons/ham_digital_modes/src/ftx/superfox_msg.rs`.
+  *(Reference: `src/ftx/superfox_msg.rs` -> `[@ANCHOR: ham_digital_modes:ftx_superfox_sf_get]`)*
+- `put_text` (superfox_msg.rs): Write up to 26 characters of free text as two 71-bit fields, padded with dots.
+  Verified by `messages_round_trip_through_the_symbols` in `daemons/ham_digital_modes/src/ftx/superfox_msg.rs`.
+  *(Reference: `src/ftx/superfox_msg.rs` -> `[@ANCHOR: ham_digital_modes:ftx_superfox_sf_put_text]`)*
+- `get_text` (superfox_msg.rs): Read the two free-text fields back, trailing dots and spaces removed.
+  Verified by `messages_round_trip_through_the_symbols` in `daemons/ham_digital_modes/src/ftx/superfox_msg.rs`.
+  *(Reference: `src/ftx/superfox_msg.rs` -> `[@ANCHOR: ham_digital_modes:ftx_superfox_sf_get_text]`)*
