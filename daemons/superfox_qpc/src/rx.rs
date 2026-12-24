@@ -37,7 +37,7 @@ pub struct Config {
 
 impl Default for Config {
     fn default() -> Self {
-        Config { f0: 750.0, ftol: 10.0, max_list: 64, min_score: MIN_SCORE }
+        Config { f0: 750.0, ftol: 10.0, max_list: 256, min_score: MIN_SCORE }
     }
 }
 
@@ -288,7 +288,7 @@ pub fn decode_audio(audio: &[f32], cfg: &Config) -> Option<Decoded> {
 
     const MODELS: [Model; 3] = [Model::Steady, Model::Tracked, Model::Rayleigh];
     // (list size, how many places): cheap and likely first
-    for (list, spread) in [(1, 1), (8, 1), (16, measured.len()), (cfg.max_list, 3)] {
+    for (list, spread) in [(1, 1), (8, 1), (32, measured.len()), (cfg.max_list, 5)] {
         if list > cfg.max_list {
             continue;
         }
