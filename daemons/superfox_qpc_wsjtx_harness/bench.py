@@ -99,7 +99,8 @@ def main():
                 only_ours = sum(x["ours_ok"] and not x["wsjtx_ok"] for x in r)
                 only_wsjtx = sum(x["wsjtx_ok"] and not x["ours_ok"] for x in r)
                 text += f" | only_ours={only_ours} only_wsjtx={only_wsjtx}"
-            print(text, flush=True)
+            load = os.getloadavg()
+            print(f"{text} | load after={load[0]:.0f} (5 min {load[1]:.0f}) jobs={a.jobs}", flush=True)
 
 
 if __name__ == "__main__":

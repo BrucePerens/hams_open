@@ -8,7 +8,11 @@ fn main() {
     let mut cfg = Config::default();
     let mut args = std::env::args().skip(1);
     while let Some(a) = args.next() {
-        let mut value = || args.next().and_then(|v| v.parse::<f32>().ok()).expect("a number after the option");
+        let mut value = || {
+            args.next()
+                .and_then(|v| v.parse::<f32>().ok())
+                .expect("a number after the option")
+        };
         match a.as_str() {
             "--f0" => cfg.f0 = value(),
             "--ftol" => cfg.ftol = value(),
@@ -17,9 +21,20 @@ fn main() {
             file => {
                 let bytes = std::fs::read(file).expect("read wav");
                 // 16 bit mono 12 kHz with the usual 44 byte header
-                let audio: Vec<f32> = bytes[44..].chunks_exact(2).map(|c| f32::from(i16::from_le_bytes([c[0], c[1]]))).collect();
+                let audio: Vec<f32> = bytes[44..]
+                    .as_chunks::<2>()
+                    .0
+                    .iter()
+                    .map(|&c| f32::from(i16::from_le_bytes(c)))
+                    .collect();
                 match decode_audio(&audio, &cfg) {
-                    Some(d) => println!("ok {} score={:.2} freq={:.2} dt={:.3}", d.info.map(|s| s.to_string()).join(" "), d.score, d.freq, d.dt),
+                    Some(d) => println!(
+                        "ok {} score={:.2} freq={:.2} dt={:.3}",
+                        d.info.map(|s| s.to_string()).join(" "),
+                        d.score,
+                        d.freq,
+                        d.dt
+                    ),
                     None => println!("none"),
                 }
             }

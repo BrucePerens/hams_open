@@ -35,12 +35,18 @@ fn finish(mut a: u32, mut b: u32, mut c: u32) -> u32 {
 
 /// `hashlittle` of lookup3, byte-at-a-time form.
 pub fn hashlittle(data: &[u8], initval: u32) -> u32 {
-    let start = 0xdead_beefu32.wrapping_add(data.len() as u32).wrapping_add(initval);
+    let start = 0xdead_beefu32
+        .wrapping_add(data.len() as u32)
+        .wrapping_add(initval);
     let (mut a, mut b, mut c) = (start, start, start);
     if data.is_empty() {
         return c;
     }
-    let word = |t: &[u8], i: usize| (0..4).fold(0u32, |w, k| w | (u32::from(*t.get(i + k).unwrap_or(&0)) << (8 * k)));
+    let word = |t: &[u8], i: usize| {
+        (0..4).fold(0u32, |w, k| {
+            w | (u32::from(*t.get(i + k).unwrap_or(&0)) << (8 * k))
+        })
+    };
     let mut rest = data;
     while rest.len() > 12 {
         a = a.wrapping_add(word(rest, 0));
@@ -49,7 +55,11 @@ pub fn hashlittle(data: &[u8], initval: u32) -> u32 {
         mix(&mut a, &mut b, &mut c);
         rest = &rest[12..];
     }
-    finish(a.wrapping_add(word(rest, 0)), b.wrapping_add(word(rest, 4)), c.wrapping_add(word(rest, 8)))
+    finish(
+        a.wrapping_add(word(rest, 0)),
+        b.wrapping_add(word(rest, 4)),
+        c.wrapping_add(word(rest, 8)),
+    )
 }
 
 /// The 21-bit CRC of a payload.

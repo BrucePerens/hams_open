@@ -14,6 +14,7 @@
 
 use crate::decode::{list_decode, Dist};
 use crate::{crc, encode, CODE_SYMBOLS, K, Q, SYNC_POSITIONS, TX_SYMBOLS};
+use std::cell::OnceCell;
 
 /// Samples per second expected.
 pub const RATE: f32 = 12000.0;
@@ -37,12 +38,20 @@ pub struct Config {
 
 impl Default for Config {
     fn default() -> Self {
-        Config { f0: 750.0, ftol: 10.0, max_list: 256, min_score: MIN_SCORE }
+        Config {
+            f0: 750.0,
+            ftol: 10.0,
+            max_list: 256,
+            min_score: MIN_SCORE,
+        }
     }
 }
 
 /// Default acceptance threshold; see the README's false decode measurements.
 pub const MIN_SCORE: f32 = 3.2;
+
+/// Mean sync tone energy, in noise units, below which only the small lists are tried.
+const WEAK_SYNC: f32 = 2.3;
 
 /// A decoded frame.
 #[derive(Clone, Debug)]
@@ -100,7 +109,11 @@ fn spectrum(audio: &[f32], start: isize, freq: f32, size: usize) -> (Vec<f32>, V
     let (mut s, mut c) = (0.0f64, 1.0f64);
     for i in 0..SPS {
         let t = start + i as isize;
-        let v = if t >= 0 && (t as usize) < audio.len() { audio[t as usize] } else { 0.0 };
+        let v = if t >= 0 && (t as usize) < audio.len() {
+            audio[t as usize]
+        } else {
+            0.0
+        };
         re[i] = v * c as f32;
         im[i] = v * s as f32;
         (s, c) = (s * dc + c * ds, c * dc - s * ds);
@@ -125,8 +138,41 @@ fn tone_energy(audio: &[f32], start: isize, freq: f32) -> f32 {
     (re * re + im * im) as f32
 }
 
+/// [`tone_energy`] for many frequencies at once, in single precision.
+fn frame_energies(audio: &[f32], start: isize, freqs: &[f32]) -> Vec<f32> {
+    const LANES: usize = 8;
+    let mut out = Vec::with_capacity(freqs.len() + LANES);
+    for group in freqs.chunks(LANES) {
+        let (mut ds, mut dc) = ([0.0f32; LANES], [1.0f32; LANES]);
+        for (k, &f) in group.iter().enumerate() {
+            let step = -std::f64::consts::TAU * f64::from(f) / f64::from(RATE);
+            (ds[k], dc[k]) = (step.sin() as f32, step.cos() as f32);
+        }
+        let (mut s, mut c) = ([0.0f32; LANES], [1.0f32; LANES]);
+        let (mut re, mut im) = ([0.0f32; LANES], [0.0f32; LANES]);
+        for i in 0..SPS {
+            let t = start + i as isize;
+            let v = if t >= 0 && (t as usize) < audio.len() {
+                audio[t as usize]
+            } else {
+                0.0
+            };
+            for k in 0..LANES {
+                re[k] += v * c[k];
+                im[k] += v * s[k];
+                (s[k], c[k]) = (s[k] * dc[k] + c[k] * ds[k], c[k] * dc[k] - s[k] * ds[k]);
+            }
+        }
+        out.extend((0..group.len()).map(|k| re[k] * re[k] + im[k] * im[k]));
+    }
+    out
+}
+
 fn sync_score(audio: &[f32], start: isize, freq: f32) -> f32 {
-    SYNC_POSITIONS.iter().map(|&p| tone_energy(audio, start + ((p - 1) * SPS) as isize, freq)).sum()
+    SYNC_POSITIONS
+        .iter()
+        .map(|&p| tone_energy(audio, start + ((p - 1) * SPS) as isize, freq))
+        .sum()
 }
 
 /// A time and frequency where the sync tones may be.
@@ -143,24 +189,38 @@ pub fn find_sync(audio: &[f32], cfg: &Config, count: usize) -> Vec<Candidate> {
     const STEP: isize = 128;
     let bin = BAUD / 8.0;
     let bins = (cfg.ftol / bin).ceil() as isize;
-    let starts: Vec<isize> = (-(4800 / STEP)..=(24000 / STEP)).map(|i| i * STEP).collect();
+    let starts: Vec<isize> = (-(4800 / STEP)..=(24000 / STEP))
+        .map(|i| i * STEP)
+        .collect();
     let last = starts[starts.len() - 1] + (88 * SPS) as isize;
     let first = starts[0];
     // power of every frame at the few frequencies of interest
+    let freqs: Vec<f32> = (-bins..=bins).map(|b| cfg.f0 + b as f32 * bin).collect();
     let frames: Vec<Vec<f32>> = (0..=(last - first) / STEP)
-        .map(|i| (-bins..=bins).map(|b| tone_energy(audio, first + i * STEP, cfg.f0 + b as f32 * bin)).collect())
+        .map(|i| frame_energies(audio, first + i * STEP, &freqs))
         .collect();
+
     let mut all: Vec<Candidate> = Vec::new();
     for (i, &start) in starts.iter().enumerate() {
-        for b in 0..(2 * bins + 1) as usize {
-            let sync = SYNC_POSITIONS.iter().map(|&p| frames[i + (p - 1) * SPS / STEP as usize][b]).sum();
-            all.push(Candidate { start, freq: cfg.f0 + (b as isize - bins) as f32 * bin, sync });
+        for (b, df) in (-bins..=bins).enumerate() {
+            let sync = SYNC_POSITIONS
+                .iter()
+                .map(|&p| frames[i + (p - 1) * SPS / STEP as usize][b])
+                .sum();
+            all.push(Candidate {
+                start,
+                freq: cfg.f0 + df as f32 * bin,
+                sync,
+            });
         }
     }
     all.sort_by(|a, b| b.sync.total_cmp(&a.sync));
     let mut peaks: Vec<Candidate> = Vec::new();
     for c in all {
-        if peaks.iter().all(|p| (p.start - c.start).abs() > 512 || (p.freq - c.freq).abs() > BAUD / 2.0) {
+        if peaks
+            .iter()
+            .all(|p| (p.start - c.start).abs() > 512 || (p.freq - c.freq).abs() > BAUD / 2.0)
+        {
             peaks.push(c);
             if peaks.len() == count {
                 break;
@@ -174,7 +234,12 @@ pub fn find_sync(audio: &[f32], cfg: &Config, count: usize) -> Vec<Candidate> {
                 for j in -2..=2 {
                     let (start, freq) = (base.start + i * dt, base.freq + j as f32 * df);
                     let sync = sync_score(audio, start, freq);
-                    if sync > p.sync || (i, j) == (-2, -2) && p.start == base.start && p.freq == base.freq && dt == 32 {
+                    if sync > p.sync
+                        || (i, j) == (-2, -2)
+                            && p.start == base.start
+                            && p.freq == base.freq
+                            && dt == 32
+                    {
                         // the first evaluation replaces the coarse (differently computed) score
                         *p = Candidate { start, freq, sync };
                     }
@@ -203,7 +268,8 @@ pub fn energies(audio: &[f32], start: isize, freq: f32) -> Energies {
     // noise bins are exponentially distributed: mean = median / ln 2.  One estimate for the frame.
     let mut all: Vec<f32> = e.iter().flatten().copied().collect();
     let mid = all.len() / 2;
-    let noise = (*all.select_nth_unstable_by(mid, f32::total_cmp).1 / std::f32::consts::LN_2).max(1e-12);
+    let noise =
+        (*all.select_nth_unstable_by(mid, f32::total_cmp).1 / std::f32::consts::LN_2).max(1e-12);
     e.iter_mut().flatten().for_each(|v| *v /= noise);
     Energies { e }
 }
@@ -223,17 +289,30 @@ fn ln_i0(z: f32) -> f32 {
     // Abramowitz and Stegun 9.8.1 and 9.8.2
     if z < 3.75 {
         let t = (z / 3.75) * (z / 3.75);
-        (1.0 + t * (3.515_623 + t * (3.089_942_4 + t * (1.206_749_2 + t * (0.265_973_2 + t * (0.036_076_8 + t * 0.004_581_3)))))).ln()
+        (1.0 + t
+            * (3.515_623
+                + t * (3.089_942_4
+                    + t * (1.206_749_2 + t * (0.265_973_2 + t * (0.036_076_8 + t * 0.004_581_3))))))
+            .ln()
     } else {
         let t = 3.75 / z;
-        let p = 0.398_942_3 + t * (0.013_285_9 + t * (0.002_253_2 + t * (-0.001_575_6 + t * (0.009_162_8 + t * (-0.020_577_1 + t * (0.026_355_4 + t * (-0.016_476_3 + t * 0.003_923_8)))))));
+        let p = 0.398_942_3
+            + t * (0.013_285_9
+                + t * (0.002_253_2
+                    + t * (-0.001_575_6
+                        + t * (0.009_162_8
+                            + t * (-0.020_577_1
+                                + t * (0.026_355_4 + t * (-0.016_476_3 + t * 0.003_923_8)))))));
         z - 0.5 * z.ln() + p.ln()
     }
 }
 
 /// Per code symbol probabilities of the 128 values.
 pub fn channel_probabilities(en: &Energies, model: Model) -> Vec<Dist> {
-    let sync: Vec<(f32, f32)> = SYNC_POSITIONS.iter().map(|&p| ((p - 1) as f32, en.e[p - 1][0] - 1.0)).collect();
+    let sync: Vec<(f32, f32)> = SYNC_POSITIONS
+        .iter()
+        .map(|&p| ((p - 1) as f32, en.e[p - 1][0] - 1.0))
+        .collect();
     let mean = (sync.iter().map(|s| s.1).sum::<f32>() / sync.len() as f32).max(0.5);
     let mut out = Vec::with_capacity(CODE_SYMBOLS);
     for n in 0..TX_SYMBOLS {
@@ -272,7 +351,10 @@ pub fn channel_probabilities(en: &Energies, model: Model) -> Vec<Dist> {
 pub fn score(en: &Energies, info: &[u8; K]) -> f32 {
     let x = encode(info);
     let data = (0..TX_SYMBOLS).filter(|n| !SYNC_POSITIONS.contains(&(n + 1)));
-    data.zip(&x[1..]).map(|(n, &s)| en.e[n][usize::from(s) + 1]).sum::<f32>() / CODE_SYMBOLS as f32
+    data.zip(&x[1..])
+        .map(|(n, &s)| en.e[n][usize::from(s) + 1])
+        .sum::<f32>()
+        / CODE_SYMBOLS as f32
 }
 
 /// Decodes one period of 12 kHz audio.
@@ -284,22 +366,41 @@ pub fn decode_audio(audio: &[f32], cfg: &Config) -> Option<Decoded> {
         places.push((best.start + dt, best.freq + df));
     }
     places.extend(peaks.iter().skip(1).map(|p| (p.start, p.freq)));
-    let measured: Vec<(isize, f32, Energies)> = places.into_iter().map(|(s, f)| (s, f, energies(audio, s, f))).collect();
+    // Where the sync tones are barely above the noise (noise alone averages about 1.8 at the best of the places
+    // searched and stayed below 2.4 in 600 trials) the large lists are not worth their time: they are skipped.
+    let sync0 = energies(audio, best.start, best.freq);
+    let weak = SYNC_POSITIONS
+        .iter()
+        .map(|&p| sync0.e[p - 1][0])
+        .sum::<f32>()
+        / (SYNC_POSITIONS.len() as f32)
+        < WEAK_SYNC;
+    // a place is measured when it is first tried: most frames decode at the first
+    let measured: Vec<OnceCell<Energies>> = places.iter().map(|_| OnceCell::new()).collect();
 
     const MODELS: [Model; 3] = [Model::Steady, Model::Tracked, Model::Rayleigh];
     // (list size, how many places): cheap and likely first
-    for (list, spread) in [(1, 1), (8, 1), (32, measured.len()), (cfg.max_list, 5)] {
-        if list > cfg.max_list {
+    for (list, spread) in [(1, 1), (8, 1), (32, places.len()), (cfg.max_list, 5)] {
+        if list > cfg.max_list || (weak && list > 8) {
             continue;
         }
-        for (start, freq, en) in measured.iter().take(spread) {
+        for (&(start, freq), cell) in places.iter().zip(&measured).take(spread) {
+            let en = cell.get_or_init(|| energies(audio, start, freq));
             for model in MODELS {
                 for word in list_decode(&channel_probabilities(en, model), list) {
-                    let Some(payload) = crc::check(&word) else { continue };
+                    let Some(payload) = crc::check(&word) else {
+                        continue;
+                    };
                     let value = score(en, &word);
                     if value >= cfg.min_score {
-                        let dt = *start as f32 / RATE - 0.5;
-                        return Some(Decoded { info: word, payload, freq: *freq, dt, score: value });
+                        let dt = start as f32 / RATE - 0.5;
+                        return Some(Decoded {
+                            info: word,
+                            payload,
+                            freq,
+                            dt,
+                            score: value,
+                        });
                     }
                 }
             }

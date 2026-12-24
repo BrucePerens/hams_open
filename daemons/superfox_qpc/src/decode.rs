@@ -68,13 +68,23 @@ struct Decoder {
 
 impl Decoder {
     /// `paths[p]` is the distribution of each of this node's `len` code symbols as seen by path `p`.
-    fn node(&self, offset: usize, len: usize, paths: &[Vec<Dist>], metrics: &[f32]) -> Vec<Survivor> {
+    fn node(
+        &self,
+        offset: usize,
+        len: usize,
+        paths: &[Vec<Dist>],
+        metrics: &[f32],
+    ) -> Vec<Survivor> {
         if !self.info[offset..offset + len].iter().any(|&i| i) {
             return paths
                 .iter()
                 .zip(metrics)
                 .enumerate()
-                .map(|(parent, (d, &m))| Survivor { parent, x: vec![0; len], metric: m + d.iter().map(|d| d[0].ln()).sum::<f32>() })
+                .map(|(parent, (d, &m))| Survivor {
+                    parent,
+                    x: vec![0; len],
+                    metric: m + d.iter().map(|d| d[0].ln()).sum::<f32>(),
+                })
                 .collect();
         }
         if len == 1 {
@@ -85,13 +95,22 @@ impl Decoder {
                 }
             }
             let keep = self.list.min(all.len());
-            let order = |a: &(f32, usize, u8), b: &(f32, usize, u8)| b.0.total_cmp(&a.0).then(a.1.cmp(&b.1)).then(a.2.cmp(&b.2));
+            let order = |a: &(f32, usize, u8), b: &(f32, usize, u8)| {
+                b.0.total_cmp(&a.0).then(a.1.cmp(&b.1)).then(a.2.cmp(&b.2))
+            };
             if keep < all.len() {
                 all.select_nth_unstable_by(keep - 1, order);
                 all.truncate(keep);
             }
             all.sort_unstable_by(order);
-            return all.into_iter().map(|(metric, parent, s)| Survivor { parent, x: vec![s], metric }).collect();
+            return all
+                .into_iter()
+                .map(|(metric, parent, s)| Survivor {
+                    parent,
+                    x: vec![s],
+                    metric,
+                })
+                .collect();
         }
         let half = len / 2;
         // c = left ^ right
@@ -135,7 +154,11 @@ impl Decoder {
                 let mut x = Vec::with_capacity(len);
                 x.extend_from_slice(&s.x);
                 x.extend(s.x.iter().zip(&c.x).map(|(d, c)| d ^ c));
-                Survivor { parent: c.parent, x, metric: s.metric }
+                Survivor {
+                    parent: c.parent,
+                    x,
+                    metric: s.metric,
+                }
             })
             .collect()
     }
@@ -153,7 +176,10 @@ pub fn list_decode(channel: &[Dist], list: usize) -> Vec<[u8; K]> {
     }
     let mut info = [false; N];
     INFO_POSITIONS.iter().for_each(|&p| info[p] = true);
-    let decoder = Decoder { list: list.max(1), info };
+    let decoder = Decoder {
+        list: list.max(1),
+        info,
+    };
     let mut out = decoder.node(0, N, &[root], &[0.0]);
     out.sort_by(|a, b| b.metric.total_cmp(&a.metric));
     out.into_iter()
@@ -168,5 +194,7 @@ pub fn list_decode(channel: &[Dist], list: usize) -> Vec<[u8; K]> {
 
 /// The most probable listed word whose CRC is right.
 pub fn decode(channel: &[Dist], list: usize) -> Option<[u8; K]> {
-    list_decode(channel, list).into_iter().find(|w| crc::check(w).is_some())
+    list_decode(channel, list)
+        .into_iter()
+        .find(|w| crc::check(w).is_some())
 }

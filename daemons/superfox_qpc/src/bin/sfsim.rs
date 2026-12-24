@@ -39,7 +39,10 @@ fn main() {
         }
         other => {
             let (d, s) = other.split_once(',').expect("channel: DELAY_MS,SPREAD_HZ");
-            fading = Some(sim::Fading { delay: d.parse::<f64>().expect("delay") / 1000.0, spread: s.parse().expect("spread") });
+            fading = Some(sim::Fading {
+                delay: d.parse::<f64>().expect("delay") / 1000.0,
+                spread: s.parse().expect("spread"),
+            });
         }
     }
     let signal = (channel != "noise").then_some(&symbols);
