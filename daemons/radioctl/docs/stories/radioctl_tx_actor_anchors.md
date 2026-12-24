@@ -170,3 +170,7 @@ Dropping it ends the retune.
 ### `fn answer_retune` [@ANCHOR: radioctl:radioctl_core_tx_actor_answer_retune]
 
 Grants or refuses a retune; a caller that gave up ends its own retune.
+
+### `RetunePermit::drop` [@ANCHOR: radioctl:radioctl_core_tx_actor_retune_permit_drop]
+
+Tells the actor the retune is over.

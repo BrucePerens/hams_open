@@ -947,6 +947,7 @@ async fn a_ptt_on_whose_reply_is_lost_leaves_the_rig_unkeyed_and_tells_the_polic
 
 // Tests [@ANCHOR: radioctl_core_tx_actor_retune]
 // Tests [@ANCHOR: radioctl_core_tx_actor_retune_permit]
+// Tests [@ANCHOR: radioctl_core_tx_actor_retune_permit_drop]
 // Tests [@ANCHOR: radioctl_core_tx_actor_answer_retune]
 #[tokio::test(start_paused = true)]
 async fn a_retune_permit_holds_off_key_ons_and_morse_until_it_is_dropped() {
