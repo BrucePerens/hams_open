@@ -206,3 +206,7 @@ Ends the message: stops the keyer on failure, tells the policy, answers the call
 ### `end_queued` [@ANCHOR: radioctl:radioctl_core_tx_actor_end_queued]
 
 An unkey or stop ends every waiting message.
+
+### `RetunePermit::drop` [@ANCHOR: radioctl:radioctl_core_tx_actor_retune_permit_drop]
+
+Tells the actor the retune is over.

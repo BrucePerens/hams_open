@@ -172,6 +172,7 @@ impl<O> std::fmt::Debug for RetunePermit<O> {
 }
 
 impl<O> Drop for RetunePermit<O> {
+    // [@ANCHOR: radioctl_core_tx_actor_retune_permit_drop]
     fn drop(&mut self) {
         if let Some(tx) = self.tx.upgrade() {
             let _ = tx.send(Msg::RetuneEnd);
