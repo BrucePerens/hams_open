@@ -1408,3 +1408,64 @@ async fn a_refused_ptt_on_is_followed_by_a_confirmed_off_before_the_lease_goes_b
     assert_eq!(*policy.0.lock().expect("log"), ["ended"]);
     assert_eq!(lease.log(), ["acquire 1", "release 1"]);
 }
+
+/// Panics in the named hook, once.
+#[derive(Clone, Default)]
+struct PanicPolicy(Arc<Mutex<Option<&'static str>>>);
+
+impl PanicPolicy {
+    fn hit(&self, hook: &str) {
+        let armed = self.0.lock().expect("armed").take_if(|h| *h == hook);
+        assert!(armed.is_none(), "policy hook {hook} panics on purpose");
+    }
+}
+
+impl TxPolicy for PanicPolicy {
+    type Owner = ();
+    async fn check(&self, _rig: &RigHandle, _owner: ()) -> Result<(), String> {
+        self.hit("check");
+        Ok(())
+    }
+    async fn recheck(&self, _rig: &RigHandle, _owner: ()) -> Result<(), String> {
+        self.hit("recheck");
+        Ok(())
+    }
+    async fn keying(&self, _owner: ()) -> Result<(), String> {
+        self.hit("keying");
+        Ok(())
+    }
+    async fn keyed(&self, _owner: ()) {
+        self.hit("keyed");
+    }
+    async fn ended(&self, _owner: ()) {
+        self.hit("ended");
+    }
+}
+
+// Tests [@ANCHOR: radioctl_core_tx_actor_caught]
+#[tokio::test(start_paused = true)]
+async fn a_panic_in_any_hook_leaves_the_rig_unkeyed_and_the_actor_serving() {
+    for hook in ["check", "keying", "keyed", "recheck", "ended"] {
+        let (rig, control) = rig();
+        let (policy, lease) = (PanicPolicy::default(), Lease::default());
+        let tx = spawn(rig, policy.clone(), lease.clone(), Duration::from_secs(1));
+        *policy.0.lock().expect("armed") = Some(hook);
+        let first = tx.key().await;
+        match hook {
+            "check" | "keying" | "keyed" => assert!(first.is_err(), "{hook}"),
+            "recheck" => sleep(Duration::from_secs(3)).await,
+            _ => tx.unkey().await.expect("off"),
+        }
+        settle().await;
+        assert!(!control.state().ptt, "{hook}");
+        assert_eq!(tx.state(), KeyState::Idle, "{hook}");
+        let log = lease.log();
+        if hook == "check" {
+            assert_eq!(log, ["release 1"], "{hook}");
+        } else {
+            assert_eq!(log, ["acquire 1", "release 1"], "{hook}");
+        }
+        tx.key().await.expect("the actor is still there");
+        tx.unkey().await.expect("off");
+    }
+}

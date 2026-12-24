@@ -274,3 +274,7 @@ Adds an unkey to the outstanding off and ends the wait for a retry.
 ### `async fn off_done(&mut self, off)` [@ANCHOR: radioctl:radioctl_core_tx_actor_off_done]
 
 Confirmed: `ended` if due, the lease returned, Idle. Not confirmed: queued Morse ended, `off_failed` told once, retry later. Waiting unkeys are answered either way.
+
+### `async fn caught(broken, call)` [@ANCHOR: radioctl:radioctl_core_tx_actor_caught]
+
+Every call into the policy or the lease client runs through this. A panic is caught, refuses what was asked, and ends any hold with the usual PTT-off; the actor goes on serving. A release or `ended` that panics is skipped. It needs `panic = "unwind"`; a process built to abort on panic relies on its own panic hook.
