@@ -19,7 +19,7 @@
 
 use std::collections::VecDeque;
 use std::future::Future;
-use std::sync::Arc;
+use std::sync::{Arc, LazyLock};
 use std::time::Duration;
 
 use tokio::sync::{mpsc, oneshot, watch};
@@ -128,6 +128,18 @@ impl LeaseClient for NoLease {
         Ok(())
     }
     async fn release(&self, _nonce: u64) {}
+}
+
+// [@ANCHOR: radioctl_core_tx_actor_emergency_cw_stops]
+/// Counts the calls of [`stop_all_cw`]; every actor watches it.
+static EMERGENCY_CW_STOPS: LazyLock<watch::Sender<u64>> = LazyLock::new(|| watch::Sender::new(0));
+
+// [@ANCHOR: radioctl_core_tx_actor_stop_all_cw]
+/// Stops the Morse of every transmit actor in the process: for an emergency path that may not be able to reach its list of
+/// radios. Needs no handle and no runtime, never waits and never keys. Each actor tells its keyer to stop and ends the
+/// messages queued or being sent; a PTT carrier stays up.
+pub fn stop_all_cw() {
+    EMERGENCY_CW_STOPS.send_modify(|n| *n += 1);
 }
 
 /// How long the actor waits between PTT-off attempts that failed.
@@ -289,6 +301,7 @@ pub fn spawn_with<P: TxPolicy, L: LeaseClient>(
     let (held_tx, held) = watch::channel(0);
     let actor = Actor {
         held: held_tx,
+        stops: EMERGENCY_CW_STOPS.subscribe(),
         holds: 0,
         rig: rig.clone(),
         policy,
@@ -490,6 +503,8 @@ struct Actor<P: TxPolicy, L> {
     held: watch::Sender<u64>,
     /// PTT holds numbered so far.
     holds: u64,
+    /// Changes when [`stop_all_cw`] is called.
+    stops: watch::Receiver<u64>,
     /// For making permits without keeping the actor alive.
     own: mpsc::WeakUnboundedSender<Msg<P::Owner>>,
 }
@@ -541,15 +556,26 @@ impl<P: TxPolicy, L: LeaseClient> Actor<P, L> {
     // [@ANCHOR: radioctl_core_tx_actor_run]
     async fn run(mut self) {
         loop {
+            if self.emergency_stopped() {
+                self.end_queued();
+                let _ = self.rig.execute(Op::StopCw).await;
+            }
             let msg = if !self.later.is_empty() {
                 self.later.remove(0)
             } else if let Some(job) = self.next_job() {
                 self.start_job(job).await;
                 continue;
             } else {
-                match self.rx.recv().await {
-                    Some(m) => m,
-                    None => break,
+                tokio::select! {
+                    msg = self.rx.recv() => match msg {
+                        Some(m) => m,
+                        None => break,
+                    },
+                    Ok(()) = self.stops.changed() => {
+                        // Handled at the top of the loop.
+                        self.stops.mark_changed();
+                        continue;
+                    }
                 }
             };
             match msg {
@@ -653,6 +679,9 @@ impl<P: TxPolicy, L: LeaseClient> Actor<P, L> {
             .check_chunk(&self.rig, job.owner)
             .await
             .map_err(refused)?;
+        if self.stops.has_changed().unwrap_or(false) {
+            return Err(morse_stopped());
+        }
         self.rig.send_cw_if(job.epoch, &text).await?;
         self.cw_until = Some(Instant::now() + self.rig.cw_hold(&text));
         Ok(())
@@ -736,6 +765,11 @@ impl<P: TxPolicy, L: LeaseClient> Actor<P, L> {
             loop {
                 tokio::select! {
                     result = &mut attempt => break Some(result),
+                    // Morse being armed is abandoned; a PTT key-on goes on, and the stop is seen once it holds.
+                    Ok(()) = self.stops.changed(), if !matches!(kind, Kind::Ptt) => {
+                        self.stops.mark_changed();
+                        break None;
+                    }
                     msg = self.rx.recv() => match msg {
                         // A key that joins the arming is checked on its own, as one joining a hold is: it never gets an Ok
                         // from an arming for an owner the policy would refuse it for.
@@ -857,6 +891,9 @@ impl<P: TxPolicy, L: LeaseClient> Actor<P, L> {
         let mut misses = 0u32;
         let lease_end = self.timing.lease_max.map(|m| held_since + m);
         loop {
+            if self.emergency_stopped() && self.stop_morse(true).await {
+                return;
+            }
             self.ride().await;
             let cw_end = self.cw_until;
             tokio::select! {
@@ -904,19 +941,15 @@ impl<P: TxPolicy, L: LeaseClient> Actor<P, L> {
                     }
                     Some(Msg::CwQueued(job)) => self.queue.push_back(job),
                     Some(Msg::StopCw { reply }) => {
-                        self.end_queued();
-                        self.finish_job(Err(morse_stopped())).await;
-                        self.cw_until = None;
+                        let over = self.stop_morse(false).await;
                         let _ = reply.send(Ok(0));
-                        if !self.ptt {
-                            self.set(KeyState::Unkeying);
-                            self.lease.release(self.nonce).await;
-                            self.set(KeyState::Idle);
+                        if over {
                             return;
                         }
                     }
                     None => break,
                 },
+                Ok(()) = self.stops.changed() => self.stops.mark_changed(),
                 () = sleep_until(next_check) => {
                     // Not judged half-way through a retune: the next beat sees where the radio ended up.
                     if !self.retuning && self.policy.recheck(&self.rig, self.owner).await.is_err() {
@@ -997,6 +1030,35 @@ impl<P: TxPolicy, L: LeaseClient> Actor<P, L> {
         self.new_hold();
         self.policy.rekeyed(owner).await;
         Ok(self.holds)
+    }
+
+    // [@ANCHOR: radioctl_core_tx_actor_emergency_stopped]
+    /// True once after each [`stop_all_cw`].
+    fn emergency_stopped(&mut self) -> bool {
+        let stopped = self.stops.has_changed().unwrap_or(false);
+        if stopped {
+            self.stops.borrow_and_update();
+        }
+        stopped
+    }
+
+    // [@ANCHOR: radioctl_core_tx_actor_stop_morse]
+    /// Ends the Morse of a hold, queued or being sent; `tell_rig` when the keyer has not been told yet. True when the hold was
+    /// Morse alone and so is over.
+    async fn stop_morse(&mut self, tell_rig: bool) -> bool {
+        self.end_queued();
+        if tell_rig {
+            let _ = self.rig.execute(Op::StopCw).await;
+        }
+        self.finish_job(Err(morse_stopped())).await;
+        self.cw_until = None;
+        if self.ptt {
+            return false;
+        }
+        self.set(KeyState::Unkeying);
+        self.lease.release(self.nonce).await;
+        self.set(KeyState::Idle);
+        true
     }
 
     // [@ANCHOR: radioctl_core_tx_actor_more_cw]
