@@ -94,6 +94,11 @@ pub trait TxPolicy: Send + Sync + 'static {
     fn keyed(&self, _owner: Self::Owner) -> impl Future<Output = ()> + Send {
         async {}
     }
+    /// Called when a key request made while keyed has keyed the carrier again: the hold is `owner`'s from now, under a new
+    /// number. [`TxPolicy::keyed`] is not called again, so a time limit started there runs on from the first key-on.
+    fn rekeyed(&self, _owner: Self::Owner) -> impl Future<Output = ()> + Send {
+        async {}
+    }
     /// Called once the PTT-off is confirmed, before the lease is given back, for every hold that wrote a PTT-on, and for an
     /// arming that was abandoned or whose PTT-on failed, so it must be safe without a [`TxPolicy::keying`] or
     /// [`TxPolicy::keyed`].
@@ -714,6 +719,8 @@ impl<P: TxPolicy, L: LeaseClient> Actor<P, L> {
         self.set(KeyState::Arming);
         let mut unkey_waiters: Vec<Reply> = Vec::new();
         let mut keying = false;
+        // The last key request that joined the arming: the hold is its owner's.
+        let mut joined = None;
         let armed = {
             let attempt = arm(
                 &self.rig,
@@ -734,7 +741,10 @@ impl<P: TxPolicy, L: LeaseClient> Actor<P, L> {
                         // from an arming for an owner the policy would refuse it for.
                         Some(Msg::Key { owner: joiner, reply, .. }) if matches!(kind, Kind::Ptt) => {
                             match self.policy.check(&self.rig, joiner).await {
-                                Ok(()) => waiting.push(reply),
+                                Ok(()) => {
+                                    joined = Some(joiner);
+                                    waiting.push(reply);
+                                }
                                 Err(reason) => { let _ = reply.send(Err(refused(reason))); }
                             }
                         }
@@ -772,6 +782,10 @@ impl<P: TxPolicy, L: LeaseClient> Actor<P, L> {
                         self.cw_until = None;
                         self.new_hold();
                         self.policy.keyed(owner).await;
+                        if let Some(joiner) = joined {
+                            self.owner = joiner;
+                            self.policy.rekeyed(joiner).await;
+                        }
                     }
                     Kind::Cw(text) | Kind::CwPiece(text) => {
                         self.ptt = false;
@@ -847,8 +861,6 @@ impl<P: TxPolicy, L: LeaseClient> Actor<P, L> {
             let cw_end = self.cw_until;
             tokio::select! {
                 msg = self.rx.recv() => match msg {
-                    // A key while keyed is already satisfied for the holder; another owner's is checked on its own (it never
-                    // gets an Ok from a hold it does not own). While only Morse is sent it waits for the Morse to end.
                     Some(Msg::Retune { while_keyed, reply }) => {
                         self.answer_retune(while_keyed && self.ptt && !self.retuning, reply);
                     }
@@ -856,9 +868,18 @@ impl<P: TxPolicy, L: LeaseClient> Actor<P, L> {
                     Some(Msg::Key { reply, .. } | Msg::Cw { reply, .. }) if self.retuning => {
                         let _ = reply.send(Err(busy_retuning()));
                     }
-                    Some(Msg::Key { owner, reply, .. }) if self.ptt => {
-                        let r = self.policy.check(&self.rig, owner).await.map_err(refused);
-                        let _ = reply.send(r.map(|()| *self.held.borrow()));
+                    // A key while keyed keys again for whoever asked. While only Morse is sent it waits for the Morse to end.
+                    Some(Msg::Key { owner, epoch, reply }) if self.ptt => {
+                        let r = self.rekey(epoch, owner).await;
+                        // Refused or overtaken by an off: the carrier is as it was. Any other failure of the write may
+                        // have left the rig in either state, so the hold ends.
+                        let lost = r.as_ref().is_err_and(|e| {
+                            !matches!(e.kind, ErrorKind::Rejected | ErrorKind::Superseded)
+                        });
+                        let _ = reply.send(r);
+                        if lost {
+                            break;
+                        }
                     }
                     Some(m @ Msg::Key { .. }) => self.later.push(m),
                     Some(Msg::Cw { reply, .. }) if self.job.is_some() => {
@@ -964,6 +985,18 @@ impl<P: TxPolicy, L: LeaseClient> Actor<P, L> {
         if let Some(r) = hold_waiter {
             let _ = r.send(off.map(|()| true));
         }
+    }
+
+    // [@ANCHOR: radioctl_core_tx_actor_rekey]
+    /// A key request while keyed: checked for its owner, PTT-on written again, and the hold becomes that owner's under a new
+    /// number, so an unkey naming the old hold no longer cuts it.
+    async fn rekey(&mut self, epoch: u64, owner: P::Owner) -> Result<u64, RigError> {
+        self.policy.check(&self.rig, owner).await.map_err(refused)?;
+        self.rig.set_ptt_on_if(epoch).await?;
+        self.owner = owner;
+        self.new_hold();
+        self.policy.rekeyed(owner).await;
+        Ok(self.holds)
     }
 
     // [@ANCHOR: radioctl_core_tx_actor_more_cw]

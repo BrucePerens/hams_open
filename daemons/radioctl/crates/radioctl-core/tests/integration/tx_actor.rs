@@ -15,7 +15,7 @@ use radioctl_core::tx_actor::{
 };
 use radioctl_protocols::civ::CivEngine;
 use radioctl_protocols::io::{spawn_virtual_rig, VirtualRigControl};
-use radioctl_protocols::virtual_rig::VirtualRig;
+use radioctl_protocols::virtual_rig::{PanelChange, VirtualRig};
 use tokio::runtime::Handle;
 use tokio::sync::Notify;
 use tokio::time::sleep;
@@ -1183,4 +1183,66 @@ async fn an_unkey_naming_a_hold_cuts_only_that_hold() {
         lease.log(),
         ["acquire 1", "release 1", "acquire 2", "release 2"]
     );
+}
+
+/// Logs who each check, recheck and hook was for.
+#[derive(Clone, Default)]
+struct RekeyPolicy {
+    log: Arc<Mutex<Vec<(&'static str, u32)>>>,
+}
+
+impl RekeyPolicy {
+    fn note(&self, what: &'static str, owner: u32) {
+        self.log.lock().expect("log").push((what, owner));
+    }
+}
+
+impl TxPolicy for RekeyPolicy {
+    type Owner = u32;
+    async fn check(&self, _rig: &RigHandle, owner: u32) -> Result<(), String> {
+        if owner == 9 {
+            Err("not yours".into())
+        } else {
+            Ok(())
+        }
+    }
+    async fn recheck(&self, _rig: &RigHandle, owner: u32) -> Result<(), String> {
+        self.note("recheck", owner);
+        Ok(())
+    }
+    async fn keyed(&self, owner: u32) {
+        self.note("keyed", owner);
+    }
+    async fn rekeyed(&self, owner: u32) {
+        self.note("rekeyed", owner);
+    }
+}
+
+// Tests [@ANCHOR: radioctl_core_tx_actor_rekey]
+// Tests [@ANCHOR: radioctl_core_tx_actor_policy]
+#[tokio::test(start_paused = true)]
+async fn a_re_key_writes_ptt_again_and_moves_the_hold_to_its_owner() {
+    let (rig, control) = rig();
+    let policy = RekeyPolicy::default();
+    let tx = spawn(rig, policy.clone(), NoLease, Duration::from_secs(1));
+    let first = tx.key_hold_as(1).await.expect("keyed");
+    // The rig was unkeyed by hand: asking again keys it again.
+    control.front_panel(PanelChange::Ptt(false));
+    let second = tx.key_hold_as(2).await.expect("re-keyed");
+    assert!(control.state().ptt);
+    assert_ne!(first, second);
+    assert_eq!(
+        tx.unkey_hold(first).await,
+        Ok(false),
+        "the old hold is gone"
+    );
+    assert!(tx.key_as(9).await.is_err());
+    sleep(Duration::from_millis(1500)).await;
+    assert!(control.state().ptt, "a refused re-key leaves the carrier");
+    assert_eq!(tx.hold(), Some(second));
+    assert_eq!(
+        *policy.log.lock().expect("log"),
+        [("keyed", 1), ("rekeyed", 2), ("recheck", 2)]
+    );
+    tx.unkey().await.expect("off");
 }

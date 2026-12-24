@@ -226,3 +226,7 @@ Unkeys only if the named hold is still up, decided by the actor.
 ### `new_hold` [@ANCHOR: radioctl:radioctl_core_tx_actor_new_hold]
 
 Numbers a new hold.
+
+### `rekey` [@ANCHOR: radioctl:radioctl_core_tx_actor_rekey]
+
+A key request while keyed writes PTT-on again and moves the hold to its owner.
