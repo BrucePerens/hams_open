@@ -121,17 +121,14 @@ definition = "station.toml"     # relative to this file: [[channels]], [[band_ro
 
 [[station.driver]]              # one per `driver = "..."` the channels name
 name = "bank"
-kind = "shelly"                 # or "tasmota" (address, relays) or "virtual" (name only: records, switches nothing)
-address = "192.168.1.50"        # a private network address, never the public internet
-relays = 4                      # 1 to 32; line n of a channel is relay n, from 0
+kind = "virtual"                # records, switches nothing
 ```
 
 | Key | Default | Range | Meaning |
 |---|---|---|---|
 | `station.definition` | required | a file | The station definition. Checked by `--check`: it parses, every channel's `driver` has a `[[station.driver]]`, every channel's `rig` is a `[[rig]]`. |
 | `station.driver.name` | required | text | The name a channel gives in `driver`; unique. |
-| `station.driver.kind` | required | `virtual`, `shelly`, `tasmota` | `shelly` is a Shelly Gen2 relay bank, `tasmota` a Tasmota one, both over HTTP on a private address. Serial relay boards are not hosted yet. |
-| `station.driver.address`, `relays` | required for `shelly`, `tasmota` | address; 1 to 32 | The device and how many relays it has. |
+| `station.driver.kind` | required | `virtual` | An in-memory bank that records and switches nothing. No relay hardware is hosted by the daemon yet. |
 
 Not verified against a real selector or amplifier: tested on a virtual TS-590SG and a virtual bank.
 

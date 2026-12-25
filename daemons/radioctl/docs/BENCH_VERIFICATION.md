@@ -19,7 +19,7 @@ Do before the day (each takes minutes; none needs a transmitter):
    comes first** and the VNWA only after the sampler's output is measured to be well below its limit (A3).
 4. **Decide, in chat, and tell the AI:** (a) the FlexRadio 6300 is receive-only until you say otherwise: say if it may transmit into a dummy load
    (C7); (b) confirm or replace the `bench_scope_self_cal` entry in `FULL_WITHOUT_SAFE_STATE` in `bench_mcp/src/checklist.rs` (E4); (c) which of
-   the optional items you have (power meter or coupler, K1EL WinKeyer, a Pi with a USB audio adapter, Shelly/Tasmota/Waveshare boards, a rotator
+   the optional items you have (power meter or coupler, K1EL WinKeyer, a Pi with a USB audio adapter, Waveshare boards, a rotator
    controller): section 3 marks each.
 5. **KX3:** the right cable (it had the wrong one on 2026-10-30), or leave the KX3 for another day (B13).
 6. **Do not probe `/dev/ttyUSB0` on the dev box.** It is the SainSmart 16-relay board (CH340, `1a86:7523`); the ATM6301 supply is also a CH340. Every
@@ -82,7 +82,7 @@ and anything that unplugs or switches a radio. A hand stays on the radio's power
 | K1EL WinKeyer hardware, or a USB-serial adapter with its key line looped to an input line | R1 | two readings, see R1 |
 | Pi (pi400-1 / pi500-1) with a USB audio adapter | R2, U3 | |
 | Windows laptop with real Chrome and an interactive logon; mac1 | R3, U1, U2 | |
-| Shelly Plus 1, a Tasmota relay, Waveshare Modbus RTU relay + USB-RS485 | R10 to R12 | none confirmed in hand |
+| Waveshare Modbus RTU relay + USB-RS485 | R10 to R12 | none confirmed in hand |
 | Rotator controller (GS-232) with a rotator, Hamlib 4.6 machine | R14 to R16 | |
 | Terminator, spare adapters, hand mic or key | C5 | |
 

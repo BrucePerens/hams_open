@@ -17,9 +17,7 @@ called by `--check` through `main::load` and again by `HostedStation::start`.
 ### `fn build_driver(kind: &StationDriverKind) -> Result<Arc<dyn ChannelDriver>, String>` [@ANCHOR: radioctl:radioctld_station_build_driver]
 
 Makes the channel driver of one `[[station.driver]]`: `Virtual` is an in-memory `VirtualBank` (records, switches
-nothing); `Shelly` and `Tasmota` are an `HttpRelay` for `address` (an IP literal on a private network, optional port,
-default 80) with `relays` relays (1 to 32). Errors: the address is not private or not an IP literal, or the relay count
-is out of range. Nothing is sent to the device.
+nothing). Nothing is sent to any device.
 
 ### `struct HostedStation` [@ANCHOR: radioctl:radioctld_station_hosted]
 
@@ -64,10 +62,10 @@ structs `StationSection` and `StationDriverSection` carry `[@ANCHOR: radioctl:ra
 | `StationConfig.definition` | `PathBuf` | The definition file; a relative path is taken from the configuration file's directory. |
 | `StationConfig.drivers` | `Vec<StationDriverConfig>` | The driver banks. |
 | `StationDriverConfig.name` | `String` | Name channels give in `driver`; unique. |
-| `StationDriverConfig.kind` | `StationDriverKind` | `Virtual`; `Shelly { address: String, relays: u32 }`; `Tasmota { address: String, relays: u32 }` (relays 1 to 32, checked at parse). |
+| `StationDriverConfig.kind` | `StationDriverKind` | `Virtual`. |
 
 ### `fn station_config(section: StationSection, base_dir: &Path) -> Result<StationConfig, String>` [@ANCHOR: radioctl:radioctld_config_station_config]
 
-Validates a `[station]` section: relay counts of 1 to 32 and unique driver names (`config: station driver "x" is used
-twice`, `... relays = N is outside 1..=32`), resolves the definition path against `base_dir`. Pure; the file itself is
+Validates a `[station]` section: unique driver names (`config: station driver "x" is used
+twice`), resolves the definition path against `base_dir`. Pure; the file itself is
 read later by `load_definition`.

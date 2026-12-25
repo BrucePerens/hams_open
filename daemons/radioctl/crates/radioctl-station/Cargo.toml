@@ -1,6 +1,6 @@
 [package]
 name = "radioctl-station"
-description = "radioctl station control: external switches, power sequencing, interlocks, powered-off radio records, Modbus coil relay and HTTP relay drivers"
+description = "radioctl station control: external switches, power sequencing, interlocks, powered-off radio records, Modbus coil relay drivers"
 version.workspace = true
 edition.workspace = true
 license.workspace = true

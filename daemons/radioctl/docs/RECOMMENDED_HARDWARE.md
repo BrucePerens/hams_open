@@ -74,33 +74,9 @@ All entries: meets the criteria on paper, not yet tested by us. Verified by us o
 
 | Role | Product | Status |
 |---|---|---|
-| LAN switch | Shelly Plus 1 (Gen2) | Recommended |
-| Open-firmware relay | Tasmota-flashed relay | Acceptable |
 | Modbus RTU relay (RS485) | Waveshare Modbus RTU Relay (8 ch) | Acceptable |
 | Modbus RTU relay (RS485) | Waveshare Modbus RTU Relay 16CH | Acceptable |
 | Raspberry Pi GPIO relay | Waveshare RPi Relay Board (3 ch) | Acceptable, low-consequence only |
-
-### Shelly Plus 1 (Gen2): Recommended
-
-- Read-back: `Switch.GetStatus` returns `output` (boolean) ([Switch docs](https://shelly-api-docs.shelly.cloud/gen2/ComponentsAndServices/Switch)).
-- Power-up state: config `initial_state` = `off`, `on`, `restore_last` or `match_input`. Set it to `off` ([Switch docs](https://shelly-api-docs.shelly.cloud/gen2/ComponentsAndServices/Switch)).
-- Failsafe: `auto_off` with `auto_off_delay` (seconds); status shows `timer_started_at` and `timer_duration` while a timer runs ([Switch docs](https://shelly-api-docs.shelly.cloud/gen2/ComponentsAndServices/Switch)).
-- Local API: HTTP RPC, for example `GET /rpc/Switch.Set?id=0&on=true` ([Switch docs](https://shelly-api-docs.shelly.cloud/gen2/ComponentsAndServices/Switch)).
-- Cloud: can work standalone on a local Wi-Fi network; cloud is optional ([Shelly KB](https://kb.shelly.cloud/knowledge-base/shelly-plus-1)).
-- Rating: 16 A AC / 10 A DC; 240 V AC / 30 V DC; potential-free contact ([Shelly KB](https://kb.shelly.cloud/knowledge-base/shelly-plus-1)).
-- radioctl-station: supported by its Gen2 RPC driver (board `shelly-gen2-1ch`).
-- Gaps: Wi-Fi only (no wired); firmware is closed; whether the auto-off timer survives a reboot is unconfirmed; the Pro 1 was not checked.
-
-### Tasmota-flashed relay: Acceptable
-
-- Open firmware; the product depends on the hardware you flash, so pick one with an isolated relay rated for the load. We name no specific device.
-- Read-back: `Power` without a parameter returns the state; HTTP form `http://<ip>/cm?cmnd=Power` ([Tasmota commands](https://tasmota.github.io/docs/Commands/)).
-- Power-up state: `PowerOnState` 0 = off. The default is 3 (restore last saved state), so it must be changed ([Tasmota commands](https://tasmota.github.io/docs/Commands/)).
-- Failsafe: `PulseTime<x>` turns a relay off after a set time following `Power<x> ON` ([Tasmota commands](https://tasmota.github.io/docs/Commands/)).
-- Local control: the commands page describes direct HTTP, console and serial access and mentions no cloud requirement.
-- Web UI password travels in plain text in the HTTP query ([Tasmota commands](https://tasmota.github.io/docs/Commands/)): private LAN only.
-- radioctl-station: Tasmota HTTP driver (board `tasmota-4ch`, `Power1` to `Power4`).
-- Unconfirmed: whether `PulseTime` is re-armed after a Wi-Fi drop or reboot.
 
 ### Waveshare Modbus RTU Relay (8 ch) and 16CH: Acceptable
 
