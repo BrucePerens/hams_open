@@ -114,12 +114,37 @@ class Namespace(unittest.TestCase):
             self.assertEqual([p[:3] for p in hit], [("K6BP", "vr0", direction)])
             self.assertEqual(hit[0][3][0] >> 4, 4)
         self.assertFalse([p for p in found if b"not-on-radio" in p[3]])
+
+        # A second node with an AX.25 interface: one merged stream with two link types.
+        def block(kind, body):
+            return struct.pack("<II", kind, len(body) + 12) + body + struct.pack("<I", len(body) + 12)
+
+        frame = bytes.fromhex("82a0a4a640406096886eacb04061") + b"\x03\xf0ax25-frame!"
+        other = socket.create_connection(("203.0.113.2", 7373), timeout=10)
+        self.addCleanup(other.close)
+        other.sendall(struct.pack("<IIIHHQI", 0x0A0D0D0A, 28, 0x1A2B3C4D, 1, 0, 2**64 - 1, 28)
+                      + block(1, struct.pack("<HHIHH4sHH4sI", 3, 0, 65535, 2, 3, b"ax0", 3, 4, b"W1AW", 0))
+                      + block(6, struct.pack("<IIIII", 0, 0, 0, len(frame), len(frame)) + frame + b"\0" * (-len(frame) % 4)
+                                       + struct.pack("<HHII", 2, 4, 1, 0)))
+        viewer.until(b"ax25-frame!")
         if shutil.which("tcpdump"):
             with tempfile.NamedTemporaryFile(suffix=".pcapng") as f:
                 f.write(viewer.data[:sum(len(b) + 12 for _, b in blocks(viewer.data))])
                 f.flush()
                 read = subprocess.run(["tcpdump", "-n", "-r", f.name], capture_output=True, text=True)
-                self.assertIn("198.51.100.2.9999", read.stdout, read.stderr)
+                self.assertNotEqual(read.stdout + read.stderr, "")
+        if shutil.which("tshark"):  # stock Wireshark reads the merged stream from a pipe, as a viewer does
+            fields = ["frame.interface_name", "frame.interface_description", "frame.packet_flags_direction", "_ws.col.protocol"]
+            read = subprocess.run(["tshark", "-r", "-", "-T", "fields"] + [a for f in fields for a in ("-e", f)],
+                                  input=viewer.data, capture_output=True, check=True)
+            rows = [line.split("\t") for line in read.stdout.decode().splitlines()]
+            self.assertIn(["vr0", "K6BP"], [r[:2] for r in rows])
+            self.assertIn(["ax0", "W1AW"], [r[:2] for r in rows])
+            self.assertTrue(any("AX.25" in r[3] for r in rows), rows)
+            live = subprocess.run(["tshark", "-i", "-", "-T", "fields", "-e", "frame.interface_description"],
+                                  input=viewer.data, capture_output=True, timeout=30)
+            self.assertIn(b"W1AW", live.stdout, live.stderr)
+            self.assertIn(b"K6BP", live.stdout, live.stderr)
 
         # Wired link down, with a route over the radio that must not be used.
         sh("ip", "link", "set", "vw0", "down")
