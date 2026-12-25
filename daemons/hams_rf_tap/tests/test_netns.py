@@ -72,15 +72,24 @@ class Viewer:
 
 
 class Namespace(unittest.TestCase):
-    # Tests [@ANCHOR: hams_rf_tap_collector_init] [@ANCHOR: hams_rf_tap_collector_send] [@ANCHOR: hams_rf_tap_collector_node]
-    # Tests [@ANCHOR: hams_rf_tap_collector_viewer] [@ANCHOR: hams_rf_tap_collector_main] [@ANCHOR: hams_rf_tap_collector_cli]
-    # Tests [@ANCHOR: hams_rf_tap_option] [@ANCHOR: hams_rf_tap_block] [@ANCHOR: hams_rf_tap_header]
-    # Tests [@ANCHOR: hams_rf_tap_packet_block] [@ANCHOR: hams_rf_tap_ring_push] [@ANCHOR: hams_rf_tap_ring_next]
-    # Tests [@ANCHOR: hams_rf_tap_ring_push] [@ANCHOR: hams_rf_tap_ring_next] [@ANCHOR: hams_rf_tap_header]
-    # Tests [@ANCHOR: hams_rf_tap_packet_block] [@ANCHOR: hams_rf_tap_args] [@ANCHOR: hams_rf_tap_capture]
-    # Tests [@ANCHOR: hams_rf_tap_stream] [@ANCHOR: hams_rf_tap_main] [@ANCHOR: hams_rf_tap_check]
-    # Tests [@ANCHOR: hams_rf_tap_open] [@ANCHOR: hams_rf_tap_recv] [@ANCHOR: hams_rf_tap_lost]
-    # Tests [@ANCHOR: hams_rf_tap_connect_one] [@ANCHOR: hams_rf_tap_connect]
+    # Tests [@ANCHOR: hams_rf_tap_collector_init]
+    # Tests [@ANCHOR: hams_rf_tap_collector_send]
+    # Tests [@ANCHOR: hams_rf_tap_collector_node]
+    # Tests [@ANCHOR: hams_rf_tap_collector_viewer]
+    # Tests [@ANCHOR: hams_rf_tap_collector_main]
+    # Tests [@ANCHOR: hams_rf_tap_collector_cli]
+    # Tests [@ANCHOR: hams_rf_tap_option]
+    # Tests [@ANCHOR: hams_rf_tap_block]
+    # Tests [@ANCHOR: hams_rf_tap_args]
+    # Tests [@ANCHOR: hams_rf_tap_capture]
+    # Tests [@ANCHOR: hams_rf_tap_stream]
+    # Tests [@ANCHOR: hams_rf_tap_main]
+    # Tests [@ANCHOR: hams_rf_tap_check]
+    # Tests [@ANCHOR: hams_rf_tap_open]
+    # Tests [@ANCHOR: hams_rf_tap_recv]
+    # Tests [@ANCHOR: hams_rf_tap_lost]
+    # Tests [@ANCHOR: hams_rf_tap_connect_one]
+    # Tests [@ANCHOR: hams_rf_tap_connect]
     def test_tap(self):
         if os.environ.get("RF_TAP_INSIDE"):
             return self.inside()

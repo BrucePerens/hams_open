@@ -169,7 +169,8 @@ mod tests {
         }
     }
 
-    // Tests [@ANCHOR: hams_rf_tap_ring_push] [@ANCHOR: hams_rf_tap_ring_next]
+    // Tests [@ANCHOR: hams_rf_tap_ring_push]
+    // Tests [@ANCHOR: hams_rf_tap_ring_next]
     #[test]
     fn ring_drops_oldest_and_reports_the_gap() {
         let r = Ring::new(3 * (36 + OVERHEAD));
@@ -183,7 +184,8 @@ mod tests {
         assert!(r.next(5, Duration::ZERO).is_none());
     }
 
-    // Tests [@ANCHOR: hams_rf_tap_header] [@ANCHOR: hams_rf_tap_packet_block]
+    // Tests [@ANCHOR: hams_rf_tap_header]
+    // Tests [@ANCHOR: hams_rf_tap_packet_block]
     #[test]
     fn blocks_are_aligned_and_carry_their_length() {
         let mut stream = header("K6BP", &["wlan0".into(), "ax0".into()]);
