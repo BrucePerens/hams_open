@@ -8,7 +8,7 @@ it into the conntrack mark so the rest of the flow skips the queue."""
 DEFAULTS = {
     "queue": 97,  # nfnetlink_queue number the inspector binds (hams_flow_inspect --queue)
     "tcp_ports": [80, 2022, 8443],  # plain HTTP, hams.com ssh, ham:// TLS; the HAM-0003 allow-list
-    "udp_ports": [53, 8444],  # DNS, and the reliable broadcast port
+    "udp_ports": [53, 8443, 8444],  # DNS, QUAC (HAM-0029), and the reliable broadcast port
     "pass_bit": 0x80000000,
     "rf_ifaces": [],  # hams-node-fw adds a radio to the set at run time
 }
