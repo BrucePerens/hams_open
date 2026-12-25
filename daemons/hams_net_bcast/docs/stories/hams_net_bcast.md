@@ -142,6 +142,7 @@ The zstd command line (`--patch-from`) and the Rust `zstd` crate are tested agai
 - [@ANCHOR: hams_net_flood_serve_seq] A router serves the current file only for the seq it holds.
 - [@ANCHOR: hams_net_flood_serve_delta] A router serves the delta only for the one version it holds, in delta format.
 - [@ANCHOR: hams_net_flood_handle] A frame from a neighbour is verified, stored or queued for fetch, and forwarded to every neighbour but the sender; a different root hash is answered with list pages, and only newer heads are asked for.
+- [@ANCHOR: hams_net_flood_handle_any] The protocol handling behind `handle`: every frame kind is processed here, and `handle` then applies the RF filter to what it returns.
 - [@ANCHOR: hams_net_flood_pages] A list is sent in pages of 45 (channel, seq) pairs, one frame each.
 - [@ANCHOR: hams_net_flood_push] A message on a channel not in the hub list is dropped; routing channels skip the future-issued_at check.
 - [@ANCHOR: hams_net_flood_tick] Each tick drops hubs silent for 3 days (local monotonic clock), says hello, and retries every pending fetch from the next neighbour that showed that seq.
@@ -326,3 +327,5 @@ As a node operator, I want the certificate revocation lists to arrive by reliabl
 - [@ANCHOR: hams_net_router_follow] The router tells the node to follow every entitled hub and delegated issuer, and forgets lists and loaded-file records of those that left.
 - [@ANCHOR: hams_net_router_issuers] The issuers named by the delegations other than hams.com, each once.
 - [@ANCHOR: hams_net_lsdb_hub_entries] A hub counts when hams.com lists it, or another issuer lists it inside a block that issuer wins; a refused overlap or no cover leaves it out, and hams.com keeps a callsign both list.
+- [@ANCHOR: hams_net_flood_set_rf] A neighbour marked as reached over RF is never sent a `key:` channel (push, file or list entry); the same content published under a licensed callsign's namespace is sent, so a holder without a callsign reaches RF only through a licensed station.
+- [@ANCHOR: hams_net_flood_rf_filter] The RF filter is applied to every frame the flood node returns.
