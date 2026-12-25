@@ -287,6 +287,7 @@ impl Flow {
         Ok(got)
     }
 
+    // [@ANCHOR: quac_flow_awaiting_answer]
     /// The other end is sending on `id`, so it has had all of this end's stream `id`: those parts are not sent again.
     fn awaiting_answer(&mut self, id: u64) {
         if self.server || !self.awaiting.contains(&id) {
@@ -496,6 +497,8 @@ impl Flow {
         out
     }
 
+    // [@ANCHOR: quac_flow_requeue]
+    /// Put frames that could not be sent back at the head of the queue.
     fn requeue(&mut self, frames: Vec<Frame>) {
         for f in frames.into_iter().rev() {
             if matches!(f, Frame::Stream { .. } | Frame::Ticket { .. }) {
@@ -560,6 +563,7 @@ impl Flow {
     }
 }
 
+// [@ANCHOR: quac_covers]
 /// Whether `arrived` delivered everything `f` would.
 fn covers(arrived: &Frame, f: &Frame) -> bool {
     match (arrived, f) {

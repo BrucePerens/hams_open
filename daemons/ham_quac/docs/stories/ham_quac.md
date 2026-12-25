@@ -111,3 +111,7 @@ The code of HAM-0029 sections 3 to 6 on a simulated half-duplex band (no socket,
 - [@ANCHOR: quac_wire_put_ack] ACK frames are written as RFC 9000 section 19.3, delay zero.
 - [@ANCHOR: quac_wire_get_ack] An ACK whose ranges would go below zero is a fault.
 - [@ANCHOR: quac_channel_ranges] The accepted packet numbers as ranges, highest first, within 1024 of the highest.
+- [@ANCHOR: quac_server_respond] A response is one stream, class byte 2 first, at position 0.
+- [@ANCHOR: quac_flow_awaiting_answer] A response arriving shows that the request arrived, so the request is not sent again.
+- [@ANCHOR: quac_flow_requeue] Frames held back by the new-address limit go back to the head of the queue.
+- [@ANCHOR: quac_covers] A copy counts as delivered when the acknowledged part held every byte of it.

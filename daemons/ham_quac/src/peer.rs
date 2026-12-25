@@ -616,6 +616,7 @@ impl Server {
         self.first_flight(flow, hello, Some(rh.ticket), turn)
     }
 
+    // [@ANCHOR: quac_server_respond]
     /// The response to `request` on the stream `id`, after its class byte.
     fn respond(&mut self, id: u64, request: &[u8]) -> Frame {
         let mut data = vec![2u8];
