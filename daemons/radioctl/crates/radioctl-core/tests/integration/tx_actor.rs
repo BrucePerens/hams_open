@@ -856,3 +856,91 @@ async fn a_key_for_a_refused_owner_is_not_answered_ok_by_another_owners_arming()
     // the hold of owner 7 goes on
     assert!(control.state().ptt);
 }
+
+/// A policy that logs its hooks with the rig's PTT as it was at each.
+#[derive(Clone)]
+struct HookPolicy {
+    control: Arc<VirtualRigControl>,
+    log: Arc<Mutex<Vec<(&'static str, bool)>>>,
+    refuse_keying: Arc<AtomicBool>,
+}
+
+impl HookPolicy {
+    fn note(&self, what: &'static str) {
+        let ptt = self.control.state().ptt;
+        self.log.lock().expect("log").push((what, ptt));
+    }
+}
+
+impl TxPolicy for HookPolicy {
+    type Owner = ();
+    async fn check(&self, _rig: &RigHandle, _owner: ()) -> Result<(), String> {
+        Ok(())
+    }
+    async fn recheck(&self, _rig: &RigHandle, _owner: ()) -> Result<(), String> {
+        Ok(())
+    }
+    async fn keying(&self, _owner: ()) -> Result<(), String> {
+        self.note("keying");
+        if self.refuse_keying.load(Ordering::SeqCst) {
+            Err("no watchdog".into())
+        } else {
+            Ok(())
+        }
+    }
+    async fn ended(&self, _owner: ()) {
+        self.note("ended");
+    }
+}
+
+fn hooked() -> (TxHandle, Arc<VirtualRigControl>, HookPolicy, Lease) {
+    let (rig, control) = rig();
+    let control = Arc::new(control);
+    let policy = HookPolicy {
+        control: control.clone(),
+        log: Arc::default(),
+        refuse_keying: Arc::default(),
+    };
+    let lease = Lease::default();
+    let tx = spawn(rig, policy.clone(), lease.clone(), Duration::from_secs(1));
+    (tx, control, policy, lease)
+}
+
+// Tests [@ANCHOR: radioctl_core_tx_actor_policy]
+#[tokio::test(start_paused = true)]
+async fn the_keying_hook_runs_before_ptt_on_and_its_refusal_keeps_the_rig_unkeyed() {
+    let (tx, control, policy, lease) = hooked();
+    tx.key().await.expect("keyed");
+    assert_eq!(*policy.log.lock().expect("log"), [("keying", false)]);
+    tx.unkey().await.expect("off");
+    settle().await;
+
+    policy.log.lock().expect("log").clear();
+    policy.refuse_keying.store(true, Ordering::SeqCst);
+    let err = tx.key().await.expect_err("refused");
+    assert_eq!(err.kind, ErrorKind::Rejected);
+    settle().await;
+    assert!(!control.state().ptt);
+    assert_eq!(
+        *policy.log.lock().expect("log"),
+        [("keying", false), ("ended", false)]
+    );
+    assert_eq!(lease.log().last().map(String::as_str), Some("release 2"));
+}
+
+// Tests [@ANCHOR: radioctl_core_tx_actor_key_request]
+#[tokio::test(start_paused = true)]
+async fn a_ptt_on_whose_reply_is_lost_leaves_the_rig_unkeyed_and_tells_the_policy() {
+    let (tx, control, policy, lease) = hooked();
+    control.drop_replies(1);
+    let err = tx.key().await.expect_err("the reply was lost");
+    assert_ne!(err.kind, ErrorKind::Superseded);
+    sleep(Duration::from_secs(10)).await;
+    assert!(!control.state().ptt, "the rig is left unkeyed");
+    assert_eq!(tx.state(), KeyState::Idle);
+    assert_eq!(
+        policy.log.lock().expect("log").last(),
+        Some(&("ended", false))
+    );
+    assert_eq!(lease.log(), ["acquire 1", "release 1"]);
+}

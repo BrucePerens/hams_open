@@ -65,13 +65,20 @@ pub trait TxPolicy: Send + Sync + 'static {
         rig: &RigHandle,
         owner: Self::Owner,
     ) -> impl Future<Output = Result<(), String>> + Send;
+    /// Called after the lease is granted and before the PTT-on is written: what must already be in place when a carrier
+    /// starts (a watchdog armed). `Err(reason)` refuses the key-on with nothing written. [`TxPolicy::ended`] follows if the
+    /// key-on then fails or is abandoned. Not called for Morse.
+    fn keying(&self, _owner: Self::Owner) -> impl Future<Output = Result<(), String>> + Send {
+        async { Ok(()) }
+    }
     /// Called once the PTT-on is written and the hold begins, before the key request is answered: the caller's own
     /// bookkeeping for a carrier (a watchdog armed, a duty meter begun). Not called for Morse.
     fn keyed(&self, _owner: Self::Owner) -> impl Future<Output = ()> + Send {
         async {}
     }
     /// Called once the PTT-off is confirmed, before the lease is given back, for every hold that wrote a PTT-on, and for an
-    /// arming that was abandoned (its PTT-on may have been written), so it must be safe without a [`TxPolicy::keyed`].
+    /// arming that was abandoned or whose PTT-on failed, so it must be safe without a [`TxPolicy::keying`] or
+    /// [`TxPolicy::keyed`].
     fn ended(&self, _owner: Self::Owner) -> impl Future<Output = ()> + Send {
         async {}
     }
@@ -324,7 +331,9 @@ async fn wait_for(at: Option<Instant>) {
 }
 
 // [@ANCHOR: radioctl_core_tx_actor_arm]
-/// Checks, lease, then PTT-on or the Morse text, unless an off was requested since `epoch`.
+/// Checks, lease, then PTT-on or the Morse text, unless an off was requested since `epoch`. `keying` is set once a PTT key-on
+/// has reached the policy's [`TxPolicy::keying`] hook: from then on a failure needs the policy told.
+#[allow(clippy::too_many_arguments)]
 async fn arm<P: TxPolicy, L: LeaseClient>(
     rig: &RigHandle,
     policy: &P,
@@ -333,11 +342,16 @@ async fn arm<P: TxPolicy, L: LeaseClient>(
     epoch: u64,
     owner: P::Owner,
     kind: &Kind,
+    keying: &mut bool,
 ) -> Result<(), RigError> {
     policy.check(rig, owner).await.map_err(refused)?;
     lease.acquire(nonce).await.map_err(refused)?;
     match kind {
-        Kind::Ptt => rig.set_ptt_on_if(epoch).await,
+        Kind::Ptt => {
+            *keying = true;
+            policy.keying(owner).await.map_err(refused)?;
+            rig.set_ptt_on_if(epoch).await
+        }
         Kind::Cw(text) => rig.send_cw_if(epoch, text).await,
     }
 }
@@ -395,6 +409,7 @@ impl<P: TxPolicy, L: LeaseClient> Actor<P, L> {
         let nonce = self.nonce;
         self.set(KeyState::Arming);
         let mut unkey_waiters: Vec<Reply> = Vec::new();
+        let mut keying = false;
         let armed = {
             let attempt = arm(
                 &self.rig,
@@ -404,6 +419,7 @@ impl<P: TxPolicy, L: LeaseClient> Actor<P, L> {
                 epoch,
                 owner,
                 &kind,
+                &mut keying,
             );
             tokio::pin!(attempt);
             loop {
@@ -452,11 +468,15 @@ impl<P: TxPolicy, L: LeaseClient> Actor<P, L> {
             }
             Some(Err(e)) => {
                 // Refused or failed: the lease may have been granted before the PTT-on failed.
-                self.lease.release(nonce).await;
-                self.set(KeyState::Idle);
                 for r in waiting.drain(..) {
                     let _ = r.send(Err(e.clone()));
                 }
+                if keying {
+                    // Nothing to unkey here: the rig actor itself unkeys after a transmit command that was not answered.
+                    self.policy.ended(owner).await;
+                }
+                self.lease.release(nonce).await;
+                self.set(KeyState::Idle);
             }
             None => {
                 // The attempt was dropped mid-way. The off goes out so a PTT-on that was already queued is undone, and
