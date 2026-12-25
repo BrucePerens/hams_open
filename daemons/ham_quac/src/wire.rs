@@ -508,11 +508,13 @@ impl ServerHello {
     }
 }
 
-/// A frame of a data packet (section 3.3). ACK, RESET_STREAM, STOP_SENDING, DATAGRAM and WANT are not built.
+/// A frame of a data packet (section 3.3). RESET_STREAM, STOP_SENDING, DATAGRAM and WANT are not built.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Frame {
     /// `0x01`.
     Ping,
+    /// `0x02`: the ranges of packet numbers received, `(lowest, highest)`, highest range first (RFC 9000 section 19.3).
+    Ack(Vec<(u32, u32)>),
     /// `0x08` to `0x0f`.
     Stream {
         /// The stream number.
@@ -539,10 +541,45 @@ pub enum Frame {
     },
 }
 
+// [@ANCHOR: quac_wire_put_ack]
+fn put_ack(out: &mut Vec<u8>, ranges: &[(u32, u32)]) {
+    let Some(((lo, hi), rest)) = ranges.split_first() else {
+        return;
+    };
+    out.push(0x02);
+    put_varint(out, u64::from(*hi));
+    out.push(0); // the delay, sent as zero
+    put_varint(out, rest.len() as u64);
+    put_varint(out, u64::from(hi - lo));
+    let mut low = *lo;
+    for (l, h) in rest {
+        put_varint(out, u64::from(low - h - 2));
+        put_varint(out, u64::from(h - l));
+        low = *l;
+    }
+}
+
+// [@ANCHOR: quac_wire_get_ack]
+fn get_ack(r: &mut Reader<'_>) -> Option<Frame> {
+    let hi = u32::try_from(r.varint()?).ok()?;
+    r.varint()?;
+    let count = r.varint()?;
+    let lo = hi.checked_sub(u32::try_from(r.varint()?).ok()?)?;
+    let mut ranges = vec![(lo, hi)];
+    let mut low = lo;
+    for _ in 0..count {
+        let h = low.checked_sub(u32::try_from(r.varint()?).ok()?.checked_add(2)?)?;
+        low = h.checked_sub(u32::try_from(r.varint()?).ok()?)?;
+        ranges.push((low, h));
+    }
+    Some(Frame::Ack(ranges))
+}
+
 // [@ANCHOR: quac_wire_put_frame]
 fn put_frame(out: &mut Vec<u8>, f: &Frame) {
     match f {
         Frame::Ping => out.push(0x01),
+        Frame::Ack(ranges) => put_ack(out, ranges),
         Frame::PathChallenge(d) => {
             out.push(0x1a);
             out.extend_from_slice(d);
@@ -577,6 +614,7 @@ fn get_frame(r: &mut Reader<'_>) -> Option<Frame> {
     let t = r.u8()?;
     match t {
         0x01 => Some(Frame::Ping),
+        0x02 => get_ack(r),
         0x1a => Some(Frame::PathChallenge(r.array()?)),
         0x1b => Some(Frame::PathResponse(r.array()?)),
         0x20 => Some(Frame::Turn(r.u8()?)),
@@ -651,6 +689,33 @@ impl Channel {
     /// The connection identifier, the same at both ends for the life of the connection.
     pub fn id(&self) -> [u8; 4] {
         self.id
+    }
+
+    /// Whether any packet from the other end has been accepted.
+    pub fn has_accepted(&self) -> bool {
+        !self.accepted.is_empty()
+    }
+
+    /// The number the next sealed packet will have.
+    pub fn next_number(&self) -> u32 {
+        self.next
+    }
+
+    // [@ANCHOR: quac_channel_ranges]
+    /// The ranges of packet numbers accepted at or above `floor`, highest first; no more than 1024 below the highest.
+    pub fn ranges(&self, floor: u32) -> Vec<(u32, u32)> {
+        let Some(high) = self.accepted.last() else {
+            return Vec::new();
+        };
+        let floor = floor.max(high.saturating_sub(1024));
+        let mut out: Vec<(u32, u32)> = Vec::new();
+        for &n in self.accepted.range(floor..).rev() {
+            match out.last_mut() {
+                Some((lo, _)) if *lo == n + 1 => *lo = n,
+                _ => out.push((n, n)),
+            }
+        }
+        out
     }
 
     // [@ANCHOR: quac_channel_sealed_len]

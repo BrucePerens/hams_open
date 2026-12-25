@@ -174,7 +174,7 @@ fn a_replayed_hello_is_not_retransmitted_once_a_packet_with_a_correct_tag_arrive
     let Event::Established(mut conn) = w.client.on_packet(&mut p, &flight[0], NOW) else {
         panic!("not established")
     };
-    let (_, req) = conn.send_request(GET);
+    let req = conn.send_request(GET).1.remove(0);
     assert!(!w.server.handle(CLIENT_ADDR, &req, NOW).is_empty());
     assert!(w.server.handle(CLIENT_ADDR, &pk[0], NOW).is_empty());
 }
