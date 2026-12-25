@@ -411,6 +411,12 @@ What one tone's column holds besides noise: other signals present in a fraction 
 
 Natural logarithm of how much likelier the energy `e` is in that column, `(1 - p) exp(-e) + (p / a) exp(-e / a)`, than in noise alone, `exp(-e)`. Exactly zero when `p` is zero. The likelihoods and the score subtract it, so a loud tone means little where loud tones are common.
 
+### `Energies::smeared(weight) -> Energies` (src/rx.rs)
+
+[@ANCHOR: superfox_qpc_energies_smeared]
+
+For a channel whose Doppler spread puts the signal into the neighbouring tones: adds `weight` times each neighbour to every data tone and divides by `1 + 2 weight`, so that noise still averages one. Interference estimates are dropped, since such a signal looks like interference to them. Tone 0 is unchanged.
+
 ### `energies(audio, start, freq, drift) -> Energies` (src/rx.rs)
 
 [@ANCHOR: superfox_qpc_energies]
@@ -445,11 +451,17 @@ Returns 127 distributions, one per code symbol, scaled so the largest element of
 
 Re-encodes `info` and returns the mean normalised energy of the 127 tones that word would have sent, each less its column's `Interference::excess` (and not below zero). An arbitrary word in noise gives about 1; a right word gives about 1 plus the signal energy. Pure.
 
+### `accept(energies, model, list, cfg, start, freq) -> Option<Decoded>` (src/rx.rs)
+
+[@ANCHOR: superfox_qpc_accept]
+
+List decodes one set of energies with one model and returns the first word, most probable first, whose CRC is right and whose `score` is at least `cfg.min_score`. `start` and `freq` only go into the result.
+
 ### `decode_audio(audio, cfg) -> Option<Decoded>` (src/rx.rs)
 
 [@ANCHOR: superfox_qpc_decode_audio]
 
-The whole receiver for one period. First removes strong carriers. Tries the strongest sync place with a list of 1, then it and the same place with the drift `find_drift` suggests with 8, then up to ten places (nearby, other peaks, and drifts of -3 and 3 Hz) with 32, then six with `cfg.max_list`, each with three models, and returns the first word passing the CRC and `cfg.min_score`. Where sync is weak (mean below 2.3) the two large stages are skipped. `None` otherwise. Single threaded; up to a few CPU seconds on a hopeless frame.
+The whole receiver for one period. First removes strong carriers. Tries the strongest sync place with a list of 1, then it and the same place with the drift `find_drift` suggests with 8, then up to ten places (nearby, other peaks, and drifts of -3 and 3 Hz) with 32, then six with `cfg.max_list`, with one cheap look at smeared energies (list 32) before the list of 32, and after all of them a last resort of smeared energies with `cfg.max_list`; each with three models, and returns the first word passing the CRC and `cfg.min_score`. Where sync is weak (mean below 2.3) the two large stages are skipped. `None` otherwise. Single threaded; up to a few CPU seconds on a hopeless frame.
 
 ### `struct Rng` (src/sim.rs)
 

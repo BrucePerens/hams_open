@@ -299,6 +299,32 @@ pub struct Energies {
     pub other: [Interference; Q + 1],
 }
 
+impl Energies {
+    // [@ANCHOR: superfox_qpc_energies_smeared]
+    /// Each tone with `weight` of both its neighbours added (and the sum scaled back to unit noise), forgetting what
+    /// else was heard.
+    fn smeared(&self, weight: f32) -> Energies {
+        let e = self
+            .e
+            .iter()
+            .map(|row| {
+                std::array::from_fn(|k| {
+                    if k == 0 {
+                        return row[0];
+                    }
+                    let near = row.get(k + 1).copied().unwrap_or(1.0)
+                        + if k > 1 { row[k - 1] } else { 1.0 };
+                    (row[k] + weight * near) / (1.0 + 2.0 * weight)
+                })
+            })
+            .collect();
+        Energies {
+            e,
+            other: [Interference::default(); Q + 1],
+        }
+    }
+}
+
 // [@ANCHOR: superfox_qpc_interference]
 /// Other signals in one tone's column: present in a fraction `p` of the symbols, with mean energy `a`.
 #[derive(Clone, Copy, Debug, Default)]
@@ -555,6 +581,36 @@ fn subtract_tone(audio: &mut [f32], freq: f32) {
     }
 }
 
+// Neighbour weights for widely spread signals; chosen on seeds below 1000000.
+const EARLY_WEIGHT: f32 = 0.5;
+const FALLBACK_PLACES: usize = 1;
+const FALLBACK_WEIGHTS: [f32; 2] = [0.4, 0.8];
+
+// [@ANCHOR: superfox_qpc_accept]
+/// The first listed word with a right CRC and enough energy behind it.
+fn accept(
+    en: &Energies,
+    model: Model,
+    list: usize,
+    cfg: &Config,
+    start: isize,
+    freq: f32,
+) -> Option<Decoded> {
+    list_decode(&channel_probabilities(en, model), list)
+        .into_iter()
+        .find_map(|info| {
+            let payload = crc::check(&info)?;
+            let score = score(en, &info);
+            (score >= cfg.min_score).then_some(Decoded {
+                info,
+                payload,
+                freq,
+                dt: start as f32 / RATE - 0.5,
+                score,
+            })
+        })
+}
+
 // [@ANCHOR: superfox_qpc_decode_audio]
 /// Decodes one period of 12 kHz audio.
 pub fn decode_audio(audio: &[f32], cfg: &Config) -> Option<Decoded> {
@@ -586,27 +642,39 @@ pub fn decode_audio(audio: &[f32], cfg: &Config) -> Option<Decoded> {
 
     const MODELS: [Model; 3] = [Model::Steady, Model::Tracked, Model::Rayleigh];
     // (list size, how many places): cheap and likely first
-    for (list, spread) in [(1, 1), (8, 2), (32, places.len()), (cfg.max_list, 6)] {
+    for (stage, (list, spread)) in [(1, 1), (8, 2), (32, places.len()), (cfg.max_list, 6)]
+        .into_iter()
+        .enumerate()
+    {
         if list > cfg.max_list || (weak && list > 8) {
             continue;
+        }
+        // a cheap look for a widely spread signal before the large searches
+        if stage == 2 {
+            let en = energies(audio, best.start, best.freq, 0.0).smeared(EARLY_WEIGHT);
+            if let Some(found) = accept(&en, Model::Rayleigh, 32, cfg, best.start, best.freq) {
+                return Some(found);
+            }
         }
         for (&(start, freq, drift), cell) in places.iter().zip(&measured).take(spread) {
             let en = cell.get_or_init(|| energies(audio, start, freq, drift));
             for model in MODELS {
-                for word in list_decode(&channel_probabilities(en, model), list) {
-                    let Some(payload) = crc::check(&word) else {
-                        continue;
-                    };
-                    let value = score(en, &word);
-                    if value >= cfg.min_score {
-                        let dt = start as f32 / RATE - 0.5;
-                        return Some(Decoded {
-                            info: word,
-                            payload,
-                            freq,
-                            dt,
-                            score: value,
-                        });
+                if let Some(found) = accept(en, model, list, cfg, start, freq) {
+                    return Some(found);
+                }
+            }
+        }
+    }
+    // Last resort: a channel that spreads the signal over neighbouring tones, which also looks like interference.
+    // Run only when everything above has failed, so it can add decodes but not take any away.
+    if !weak && cfg.max_list > 8 {
+        for &(start, freq, drift) in places.iter().take(FALLBACK_PLACES) {
+            let raw = energies(audio, start, freq, drift);
+            for weight in FALLBACK_WEIGHTS {
+                let en = raw.smeared(weight);
+                for model in [Model::Rayleigh, Model::Steady] {
+                    if let Some(found) = accept(&en, model, cfg.max_list, cfg, start, freq) {
+                        return Some(found);
                     }
                 }
             }
