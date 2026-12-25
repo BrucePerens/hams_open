@@ -5,6 +5,7 @@
 //! WSJT-X is used only as a test oracle (tools/msk144_oracle), never by this module.
 
 pub mod ldpc;
+pub mod msk40;
 pub mod rx;
 mod tables;
 
@@ -59,9 +60,15 @@ pub fn tones(text: &str) -> Option<[u8; FRAME_TONES]> {
 /// `centre - 500` and `centre + 500` Hz, 6 samples per tone at 12 kHz, peak amplitude `amp`.
 // [@ANCHOR: msk144_modulate]
 pub fn modulate(tones: &[u8; FRAME_TONES], centre_hz: f64, amp: f32, frames: usize) -> Vec<f32> {
+    modulate_tones(tones, centre_hz, amp, frames)
+}
+
+/// The same for a frame of any length (the 40-tone short-message frame).
+// [@ANCHOR: msk144_modulate_tones]
+pub fn modulate_tones(tones: &[u8], centre_hz: f64, amp: f32, frames: usize) -> Vec<f32> {
     let w = std::f64::consts::TAU / SAMPLE_RATE as f64;
     let mut phi = 0.0f64;
-    let mut out = Vec::with_capacity(frames * FRAME_SAMPLES);
+    let mut out = Vec::with_capacity(frames * tones.len() * SAMPLES_PER_TONE);
     for _ in 0..frames {
         for &t in tones.iter() {
             let dphi = w * (centre_hz + if t == 1 { 500.0 } else { -500.0 });

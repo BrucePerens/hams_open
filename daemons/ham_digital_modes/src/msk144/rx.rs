@@ -9,7 +9,7 @@ use crate::ftx::unpack77;
 /// Samples between the start of the first and the start of the second sync word.
 const SYNC_GAP: usize = 56 * 6;
 /// Length of the sync-word waveform, in samples.
-const SYNC_LEN: usize = 42;
+pub(super) const SYNC_LEN: usize = 42;
 const FIR_TAPS: usize = 31;
 /// Most sync words that may be wrong (of 16) for a frame to be tried; most hard errors accepted.
 const MAX_BAD_SYNC: usize = 4;
@@ -18,9 +18,9 @@ const BP_ITERATIONS: usize = 15;
 /// Strongest sync peaks tried per call (the CRC rejects the false ones).
 const MAX_PEAKS: usize = 40;
 /// Sync peaks closer than this many samples count as one.
-const PEAK_SEPARATION: usize = 12;
+pub(super) const PEAK_SEPARATION: usize = 12;
 /// Half-width in Hz of the fine frequency search around each trial frequency (they are 25 Hz apart).
-const FREQ_SPAN: f64 = 15.0;
+pub(super) const FREQ_SPAN: f64 = 15.0;
 
 /// One decoded frame.
 // [@ANCHOR: msk144_decoded_struct]
@@ -35,7 +35,7 @@ pub struct Decoded {
 }
 
 // [@ANCHOR: ham_digital_modes:msk144_pulse]
-fn pulse() -> [f32; 12] {
+pub(super) fn pulse() -> [f32; 12] {
     let mut p = [0f32; 12];
     for (i, v) in p.iter_mut().enumerate() {
         *v = (i as f32 * std::f32::consts::PI / 12.0).sin();
@@ -47,8 +47,14 @@ fn pulse() -> [f32; 12] {
 /// imaginary arm, half a pulse late (the first imaginary half pulse is only its second half).
 // [@ANCHOR: ham_digital_modes:msk144_sync_template]
 fn sync_template() -> [(f32, f32); SYNC_LEN] {
+    sync_template_for(&SYNC_WORD)
+}
+
+/// The same for any 8-bit sync word (MSK40 uses a different one).
+// [@ANCHOR: ham_digital_modes:msk144_sync_template_for]
+pub(super) fn sync_template_for(word: &[u8; 8]) -> [(f32, f32); SYNC_LEN] {
     let p = pulse();
-    let s: Vec<f32> = SYNC_WORD.iter().map(|&b| 2.0 * b as f32 - 1.0).collect();
+    let s: Vec<f32> = word.iter().map(|&b| 2.0 * b as f32 - 1.0).collect();
     let mut re = [0f32; SYNC_LEN];
     let mut im = [0f32; SYNC_LEN];
     for i in 0..6 {
@@ -70,7 +76,7 @@ fn sync_template() -> [(f32, f32); SYNC_LEN] {
 
 /// Mix to baseband at `fc` and low-pass (Hann-windowed sinc, 1 kHz cut-off, zero delay).
 // [@ANCHOR: ham_digital_modes:msk144_baseband]
-fn baseband(x: &[f32], fc: f64) -> Vec<(f32, f32)> {
+pub(super) fn baseband(x: &[f32], fc: f64) -> Vec<(f32, f32)> {
     let w = std::f64::consts::TAU * fc / SAMPLE_RATE as f64;
     let mixed: Vec<(f32, f32)> = x
         .iter()
@@ -111,7 +117,7 @@ fn baseband(x: &[f32], fc: f64) -> Vec<(f32, f32)> {
 
 /// Sum over `t` of `c[at + i] * conj(t[i])`.
 // [@ANCHOR: ham_digital_modes:msk144_correlate]
-fn correlate(c: &[(f32, f32)], at: usize, t: &[(f32, f32); SYNC_LEN]) -> (f32, f32) {
+pub(super) fn correlate(c: &[(f32, f32)], at: usize, t: &[(f32, f32); SYNC_LEN]) -> (f32, f32) {
     let mut a = (0f32, 0f32);
     for i in 0..SYNC_LEN {
         let (x, y) = (c[at + i], t[i]);
@@ -121,21 +127,29 @@ fn correlate(c: &[(f32, f32)], at: usize, t: &[(f32, f32); SYNC_LEN]) -> (f32, f
     a
 }
 
-fn mag(a: (f32, f32)) -> f32 {
+pub(super) fn mag(a: (f32, f32)) -> f32 {
     (a.0 * a.0 + a.1 * a.1).sqrt()
 }
 
 /// Matched-filter the 864 derotated samples of a frame into 144 soft bits (positive = 1).
 // [@ANCHOR: ham_digital_modes:msk144_soft_bits]
 fn soft_bits(c: &[(f32, f32)]) -> [f32; 144] {
-    let p = pulse();
     let mut s = [0f32; 144];
+    s.copy_from_slice(&soft_bits_n(c));
+    s
+}
+
+/// The same for a frame of any whole number of bit pairs (`c.len() / 6` soft bits): the MSK40 frame
+/// is 240 samples, 40 bits.
+// [@ANCHOR: ham_digital_modes:msk144_soft_bits_n]
+pub(super) fn soft_bits_n(c: &[(f32, f32)]) -> Vec<f32> {
+    let p = pulse();
+    let n = c.len();
+    let mut s = vec![0f32; n / 6];
     s[0] = (0..6).map(|i| c[i].1 * p[6 + i]).sum::<f32>()
-        + (0..6)
-            .map(|i| c[FRAME_SAMPLES - 6 + i].1 * p[i])
-            .sum::<f32>();
+        + (0..6).map(|i| c[n - 6 + i].1 * p[i]).sum::<f32>();
     s[1] = (0..12).map(|i| c[i].0 * p[i]).sum::<f32>();
-    for i in 1..72 {
+    for i in 1..n / 12 {
         s[2 * i] = (0..12).map(|k| c[i * 12 - 6 + k].1 * p[k]).sum();
         s[2 * i + 1] = (0..12).map(|k| c[i * 12 + k].0 * p[k]).sum();
     }
@@ -146,6 +160,17 @@ fn soft_bits(c: &[(f32, f32)]) -> [f32; 144] {
 /// with the coherence of the two sync words at that error: the offset where they add up most.
 // [@ANCHOR: ham_digital_modes:msk144_fine_freq]
 fn fine_freq(c: &[(f32, f32)], start: usize, tmpl: &[(f32, f32); SYNC_LEN]) -> (f64, f32) {
+    fine_freq_gap(c, start, tmpl, SYNC_GAP)
+}
+
+/// The same with the second sync word `gap` samples after the first (MSK40: 240, the next frame).
+// [@ANCHOR: ham_digital_modes:msk144_fine_freq_gap]
+pub(super) fn fine_freq_gap(
+    c: &[(f32, f32)],
+    start: usize,
+    tmpl: &[(f32, f32); SYNC_LEN],
+    gap: usize,
+) -> (f64, f32) {
     let coherent = |df: f64| {
         let w = std::f64::consts::TAU * df / SAMPLE_RATE as f64;
         let ramp = |at: usize| -> (f32, f32) {
@@ -163,7 +188,7 @@ fn fine_freq(c: &[(f32, f32)], start: usize, tmpl: &[(f32, f32); SYNC_LEN]) -> (
             }
             a
         };
-        let (a, b) = (ramp(start), ramp(start + SYNC_GAP));
+        let (a, b) = (ramp(start), ramp(start + gap));
         mag((a.0 + b.0, a.1 + b.1))
     };
     let mut best = (0.0, -1.0f32);
