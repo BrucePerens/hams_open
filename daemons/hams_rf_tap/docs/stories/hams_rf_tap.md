@@ -21,3 +21,9 @@ are copies the kernel dropped ([@ANCHOR: hams_rf_tap_lost]). Radio traffic is ne
 Inside: each block and option is framed ([@ANCHOR: hams_rf_tap_block], [@ANCHOR: hams_rf_tap_option]); socket errors are
 reported ([@ANCHOR: hams_rf_tap_check]); each address of a collector's name is tried ([@ANCHOR: hams_rf_tap_connect_one]); the
 collector starts empty ([@ANCHOR: hams_rf_tap_collector_init]) from its command line ([@ANCHOR: hams_rf_tap_collector_cli]).
+
+## A Winlink login is not given away
+
+The digits of a Winlink `;PR:` response in a TCP or UDP payload are `X` in the copy, never in the traffic, and the packet says
+so ([@ANCHOR: hams_rf_tap_redact], [@ANCHOR: hams_rf_tap_scan_mask], [@ANCHOR: hams_rf_tap_flow_mask],
+[@ANCHOR: hams_rf_tap_ip_parts], [@ANCHOR: hams_rf_tap_adjust_checksum]).

@@ -1,4 +1,6 @@
 //! RF tap (HAM-0031): pcapng blocks and the bounded in-memory buffer between capture and the collectors.
+pub mod redact;
+
 use std::collections::VecDeque;
 use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
@@ -61,6 +63,8 @@ pub struct Packet {
     pub outbound: bool,
     /// Packets the kernel dropped from the capture just before this one.
     pub lost: u64,
+    /// Something in `data` was masked (`redact`).
+    pub redacted: bool,
     /// The IP packet.
     pub data: Vec<u8>,
 }
@@ -84,6 +88,9 @@ pub fn packet_block(p: &Packet, dropped: u64) -> Vec<u8> {
     option(&mut body, 2, &direction.to_le_bytes());
     if dropped > 0 {
         option(&mut body, 4, &dropped.to_le_bytes());
+    }
+    if p.redacted {
+        option(&mut body, 1, b"redacted: Winlink ;PR: response");
     }
     option(&mut body, 0, &[]);
     block(6, &body)
@@ -165,6 +172,7 @@ mod tests {
             micros: 0x1_0000_0002,
             outbound: n % 2 == 1,
             lost: 0,
+            redacted: false,
             data: vec![n; 36],
         }
     }
@@ -190,6 +198,7 @@ mod tests {
     fn blocks_are_aligned_and_carry_their_length() {
         let mut stream = header("K6BP", &["wlan0".into(), "ax0".into()]);
         let mut p = packet(1);
+        p.redacted = true;
         p.data.push(9);
         stream.extend(packet_block(&p, 7));
         let mut kinds = Vec::new();
@@ -203,5 +212,7 @@ mod tests {
             at += len;
         }
         assert_eq!(kinds, [0x0A0D_0D0A, 1, 1, 6]);
+        let note = b"redacted: Winlink ;PR: response";
+        assert!(stream.windows(note.len()).any(|w| w == note));
     }
 }
