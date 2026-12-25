@@ -56,7 +56,9 @@ QUAC rows are the real stack, one connection per neighbour, one after another. T
 
 Do not move reliable broadcast to QUAC for throughput. Fetch: without loss QUAC saves 4 to 8% airtime on 64 KB (up to 30% time on
 4 KB resumed); with 10% loss its time is worse at 300 and 1200 (64 KB: +39% and +11%), though airtime stays 5 to 9% lower, so the
-cost is idle waiting on its quiet timers (inference, not traced). Push: QUAC costs more than today's datagram in every case.
+cost is idle waiting on its quiet timers (inference, not traced). Push: QUAC costs more airtime than today's datagram in every case (open
+connection about +25 to 30%; cold about 5 times). With loss at 1200 and 9600 some QUAC rows finish sooner, only because today's
+repair waits for a 60 s hello (modelled).
 The large gain for several neighbours is a real radio broadcast (about 1/5 of the airtime at 5), which QUAC cannot give.
 Worth a separate look: QUAC's loss timers and one-packet flight at 300 bit/s.
 
