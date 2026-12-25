@@ -8,5 +8,6 @@ pub mod cache;
 pub mod crypto;
 pub mod peer;
 pub mod recovery;
+pub mod session;
 pub mod trust;
 pub mod wire;
