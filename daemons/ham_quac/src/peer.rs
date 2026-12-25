@@ -8,7 +8,7 @@ use crate::crypto::{
 use crate::trust::{short_fp, ChainStatus, Trust, Verified};
 use crate::wire::{
     hello_packets, parse_hello_part, CertRef, Channel, ClientHello, Drop_, Frame, Reassembly,
-    Result_, ResumeAnswer, ResumeHello, ServerHello, CLIENT_HELLO, DATA, RESUME_ANSWER,
+    Result_, ResumeAnswer, ResumeHello, ServerHello, CLIENT_HELLO, DATA_TO_SERVER, RESUME_ANSWER,
     RESUME_HELLO, SERVER_HELLO,
 };
 use p256::ecdsa::SigningKey;
@@ -26,6 +26,8 @@ pub const DEFAULT_TICKET_MINUTES: u16 = 10_080;
 pub const MAX_TICKETS_PER_CLIENT: usize = 4;
 /// Connections one server holds for one address (section 3.2).
 pub const MAX_CONNS_PER_ADDR: usize = 4;
+/// Until a new address has answered its challenge, at most this many times the bytes received from it are sent to it (section 7.6).
+pub const PATH_LIMIT: usize = 3;
 
 /// What answers a request: the bytes of the request in, the bytes of the response out.
 pub type Handler = Box<dyn FnMut(&[u8]) -> Vec<u8>>;
@@ -58,6 +60,102 @@ fn derive(prk: &[u8; 32], c2s: &[u8], s2c: &[u8]) -> ([u8; 32], [u8; 32]) {
     (expand(prk, c2s), expand(prk, s2c))
 }
 
+// [@ANCHOR: quac_peer_connection_id]
+/// The 4-byte connection identifier of section 3.2, from the pseudo-random key of the connection (section 4.3 or 16.3).
+fn connection_id(prk: &[u8; 32]) -> [u8; 4] {
+    let mut id = [0u8; 4];
+    id.copy_from_slice(&expand(prk, b"QUAC connection identifier")[..4]);
+    id
+}
+
+/// Where one end sends the other's packets, and whether that address has been proven (section 7.6).
+#[derive(Default)]
+struct Path {
+    addr: Option<Addr>,
+    /// The data of the challenge that the address has not yet answered.
+    challenge: Option<[u8; 8]>,
+    received: usize,
+    sent: usize,
+    /// Frames waiting for the address to be proven.
+    held: Vec<Frame>,
+    /// A challenge of the other end that the next packet answers.
+    answer: Option<[u8; 8]>,
+}
+
+impl Path {
+    fn at(addr: Addr) -> Path {
+        Path {
+            addr: Some(addr),
+            ..Path::default()
+        }
+    }
+
+    // [@ANCHOR: quac_path_arrived]
+    /// A packet of `len` bytes with a good tag and a new number came from `from`. Only the newest packet moves the path, and a move
+    /// replaces any challenge still unanswered. The first address a client hears from is taken as it is.
+    fn arrived(&mut self, from: Addr, len: usize, newest: bool) {
+        if self.addr == Some(from) {
+            self.received += len;
+        } else if newest {
+            if self.addr.is_some() {
+                self.challenge = Some(random::<8>());
+                self.received = len;
+                self.sent = 0;
+            }
+            self.addr = Some(from);
+        }
+    }
+
+    // [@ANCHOR: quac_path_frame]
+    /// The two path frames. An answer proves the address only when it repeats the challenge now outstanding.
+    fn frame(&mut self, f: &Frame) {
+        match f {
+            Frame::PathChallenge(d) => self.answer = Some(*d),
+            Frame::PathResponse(d) if self.challenge == Some(*d) => self.challenge = None,
+            _ => {}
+        }
+    }
+
+    /// Whether held frames may go now.
+    fn released(&self) -> bool {
+        self.challenge.is_none() && !self.held.is_empty()
+    }
+
+    // [@ANCHOR: quac_path_seal]
+    /// The packet to send now with the held frames, then `frames`, then the turn frame `turn`, the path frames first. When the address
+    /// is not yet proven and the whole packet is over the limit, the other frames are held and only the path frames and "answer me" go;
+    /// none when even that is over the limit.
+    fn seal(&mut self, chan: &mut Channel, frames: Vec<Frame>, turn: u8) -> Option<Vec<u8>> {
+        let mut head = Vec::new();
+        if let Some(d) = self.challenge {
+            head.push(Frame::PathChallenge(d));
+        }
+        if let Some(d) = self.answer {
+            head.push(Frame::PathResponse(d));
+        }
+        let mut body = std::mem::take(&mut self.held);
+        body.extend(frames);
+        let mut all = head.clone();
+        all.extend(body.iter().cloned());
+        all.push(Frame::Turn(turn));
+        if self.challenge.is_some() {
+            let room = (PATH_LIMIT * self.received).saturating_sub(self.sent);
+            if chan.sealed_len(&all) > room {
+                self.held = body;
+                all = head;
+                all.push(Frame::Turn(0));
+                if chan.sealed_len(&all) > room {
+                    return None;
+                }
+            }
+        }
+        self.answer = None;
+        let p = chan.seal(&all);
+        self.sent += p.len();
+        Some(p)
+    }
+}
+
 fn fit_budget(flight: &[Vec<u8>], budget: usize) -> Vec<Vec<u8>> {
     let mut used = 0;
     flight
@@ -72,6 +170,8 @@ fn fit_budget(flight: &[Vec<u8>], budget: usize) -> Vec<Vec<u8>> {
 
 struct Seen {
     addr: Addr,
+    /// The identifier of the connection this hello made.
+    conn: [u8; 4],
     at: u64,
     flight: Vec<Vec<u8>>,
     resent: u8,
@@ -79,6 +179,9 @@ struct Seen {
 
 struct ServerConn {
     chan: Channel,
+    path: Path,
+    /// The order of creation, for the limit of connections for one address.
+    born: u64,
     confirmed: bool,
     streams: HashMap<u64, Vec<u8>>,
     /// The ticket whose resumed hello made this connection.
@@ -110,7 +213,9 @@ pub struct Server {
     pub has_clock: bool,
     started: u64,
     seen: HashMap<[u8; 33], Seen>,
-    conns: HashMap<Addr, Vec<ServerConn>>,
+    /// Connections by identifier; two may share one by chance, and the tag tells them apart.
+    conns: HashMap<[u8; 4], Vec<ServerConn>>,
+    made: u64,
     parts: HashMap<(Addr, Vec<u8>), Reassembly>,
     cache: CertCache,
     tickets: HashMap<[u8; 8], TicketRec>,
@@ -139,6 +244,7 @@ impl Server {
             started: now,
             seen: HashMap::new(),
             conns: HashMap::new(),
+            made: 0,
             parts: HashMap::new(),
             cache: CertCache::new(10_000),
             tickets: HashMap::new(),
@@ -168,9 +274,36 @@ impl Server {
         }
     }
 
-    /// How many connections are held for `from`.
+    /// How many connections are held whose path is now `from`.
     pub fn connections(&self, from: Addr) -> usize {
-        self.conns.get(&from).map_or(0, Vec::len)
+        self.conns
+            .values()
+            .flatten()
+            .filter(|c| c.path.addr == Some(from))
+            .count()
+    }
+
+    // [@ANCHOR: quac_server_add_conn]
+    /// Keep a new connection, dropping the oldest of its address when that address holds [`MAX_CONNS_PER_ADDR`].
+    fn add_conn(&mut self, mut conn: ServerConn) {
+        let from = conn.path.addr;
+        let same = || {
+            self.conns
+                .values()
+                .flatten()
+                .filter(|c| c.path.addr == from)
+        };
+        if same().count() >= MAX_CONNS_PER_ADDR {
+            if let Some(oldest) = same().map(|c| c.born).min() {
+                self.conns.retain(|_, v| {
+                    v.retain(|c| c.born != oldest);
+                    !v.is_empty()
+                });
+            }
+        }
+        self.made += 1;
+        conn.born = self.made;
+        self.conns.entry(conn.chan.id()).or_default().push(conn);
     }
 
     /// The trust store, to add revocation lists.
@@ -208,10 +341,17 @@ impl Server {
     // [@ANCHOR: quac_server_handle]
     /// One UDP payload from `from` at the server's time `now`. Returns the packets to send back, which are none for everything dropped.
     pub fn handle(&mut self, from: Addr, packet: &[u8], now: u64) -> Vec<Vec<u8>> {
+        self.handle_routed(from, packet, now).1
+    }
+
+    // [@ANCHOR: quac_server_handle_routed]
+    /// As [`Server::handle`], with the address to send the packets to: after a move, or for a late packet from an old address, it is the
+    /// connection's current path and not `from`.
+    pub fn handle_routed(&mut self, from: Addr, packet: &[u8], now: u64) -> (Addr, Vec<Vec<u8>>) {
         match packet.first() {
-            Some(&CLIENT_HELLO | &RESUME_HELLO) => self.on_client_hello(from, packet, now),
-            Some(&DATA) => self.on_data(from, packet),
-            _ => Vec::new(),
+            Some(&CLIENT_HELLO | &RESUME_HELLO) => (from, self.on_client_hello(from, packet, now)),
+            Some(&DATA_TO_SERVER) => self.on_data(from, packet),
+            _ => (from, Vec::new()),
         }
     }
 
@@ -265,7 +405,7 @@ impl Server {
             if s.addr == from {
                 let confirmed = self
                     .conns
-                    .get(&from)
+                    .get(&s.conn)
                     .is_some_and(|v| v.iter().any(|c| c.confirmed));
                 if s.resent >= MAX_RESENDS || confirmed {
                     return Vec::new();
@@ -366,8 +506,11 @@ impl Server {
         salt_in.extend_from_slice(&shello);
         let prk = extract(&sha256(&salt_in), &secret);
         let (c2s, s2c) = derive(&prk, b"QUAC client to server", b"QUAC server to client");
+        let cid = connection_id(&prk);
         let mut conn = ServerConn {
-            chan: Channel::new(s2c, c2s),
+            chan: Channel::server(s2c, c2s, cid),
+            path: Path::at(from),
+            born: 0,
             confirmed: false,
             streams: HashMap::new(),
             ticket: None,
@@ -395,16 +538,13 @@ impl Server {
             ch.key_share,
             Seen {
                 addr: from,
+                conn: cid,
                 at: now,
                 flight: flight.clone(),
                 resent: 0,
             },
         );
-        let v = self.conns.entry(from).or_default();
-        if v.len() >= MAX_CONNS_PER_ADDR {
-            v.remove(0);
-        }
-        v.push(conn);
+        self.add_conn(conn);
         flight
     }
 
@@ -569,7 +709,9 @@ impl Server {
             b"QUAC resume server to client",
         );
         let mut conn = ServerConn {
-            chan: Channel::new(s2c, c2s),
+            chan: Channel::server(s2c, c2s, connection_id(&prk)),
+            path: Path::at(from),
+            born: 0,
             confirmed: false,
             streams: HashMap::new(),
             ticket: Some(rh.ticket),
@@ -591,58 +733,71 @@ impl Server {
             vec![Frame::Turn(0)]
         };
         flight.push(conn.chan.seal(&frames));
-        let v = self.conns.entry(from).or_default();
-        if v.len() >= MAX_CONNS_PER_ADDR {
-            v.remove(0);
-        }
-        v.push(conn);
+        self.add_conn(conn);
         flight
     }
 
     // [@ANCHOR: quac_server_on_data]
-    fn on_data(&mut self, from: Addr, packet: &[u8]) -> Vec<Vec<u8>> {
-        let Some(conns) = self.conns.get_mut(&from) else {
-            return Vec::new();
+    fn on_data(&mut self, from: Addr, packet: &[u8]) -> (Addr, Vec<Vec<u8>>) {
+        let none = (from, Vec::new());
+        let Some(cid) = packet.get(1..5).and_then(|b| <[u8; 4]>::try_from(b).ok()) else {
+            return none;
+        };
+        let Some(conns) = self.conns.get_mut(&cid) else {
+            return none;
         };
         for i in 0..conns.len() {
             match conns[i].chan.open(packet) {
                 Err(Drop_::Silent) => continue,
                 Err(Drop_::Fault) => {
                     conns.remove(i);
-                    return Vec::new();
+                    return none;
                 }
-                Ok(frames) => {
-                    conns[i].confirmed = true;
-                    if let Some(t) = conns[i].ticket.and_then(|id| self.tickets.get_mut(&id)) {
+                Ok((newest, frames)) => {
+                    let conn = &mut conns[i];
+                    conn.confirmed = true;
+                    if let Some(t) = conn.ticket.and_then(|id| self.tickets.get_mut(&id)) {
                         t.confirmed = true;
                     }
+                    conn.path.arrived(from, packet.len(), newest);
                     let mut out = Vec::new();
+                    let mut asked = false;
                     for f in frames {
-                        if let Frame::Stream { id, fin, data, .. } = f {
-                            let buf = conns[i].streams.entry(id).or_default();
-                            buf.extend_from_slice(&data);
-                            if fin {
-                                let req = std::mem::take(buf);
-                                let mut resp = vec![2u8];
-                                resp.extend_from_slice(&(self.handler)(&req));
-                                out.push(Frame::Stream {
-                                    id,
-                                    offset: 0,
-                                    fin: true,
-                                    data: resp,
-                                });
+                        conn.path.frame(&f);
+                        match f {
+                            Frame::Turn(0) => asked = true,
+                            Frame::Stream { id, fin, data, .. } => {
+                                let buf = conn.streams.entry(id).or_default();
+                                buf.extend_from_slice(&data);
+                                if fin {
+                                    let req = std::mem::take(buf);
+                                    let mut resp = vec![2u8];
+                                    resp.extend_from_slice(&(self.handler)(&req));
+                                    out.push(Frame::Stream {
+                                        id,
+                                        offset: 0,
+                                        fin: true,
+                                        data: resp,
+                                    });
+                                }
                             }
+                            _ => {}
                         }
                     }
-                    if out.is_empty() {
-                        return Vec::new();
+                    let to = conn.path.addr.unwrap_or(from);
+                    // the path frames travel with what there is to say; alone only when the client asked for an answer
+                    if out.is_empty()
+                        && conn.path.held.is_empty()
+                        && !(asked && conn.path.answer.is_some())
+                    {
+                        return (to, Vec::new());
                     }
-                    out.push(Frame::Turn(1));
-                    return vec![conns[i].chan.seal(&out)];
+                    let p = conn.path.seal(&mut conn.chan, out, 1);
+                    return (to, p.into_iter().collect());
                 }
             }
         }
-        Vec::new()
+        none
     }
 }
 
@@ -708,6 +863,7 @@ impl Pending {
 /// The client side of an open connection.
 pub struct ClientConn {
     chan: Channel,
+    path: Path,
     /// The callsign in the server's certificate.
     pub server_callsign: String,
     /// The result of the server hello.
@@ -725,27 +881,52 @@ pub struct ClientConn {
 
 impl ClientConn {
     // [@ANCHOR: quac_client_conn_send_request]
-    /// A packet that carries `request` on a new stream; returns the stream number and the packet.
+    /// A packet that carries `request` on a new stream; returns the stream number and the packet. The packet is empty when the server's
+    /// address is new and not yet proven and not even a challenge may be sent; the request then waits.
     pub fn send_request(&mut self, request: &[u8]) -> (u64, Vec<u8>) {
         let id = self.next_stream;
         self.next_stream += 4;
-        let p = self.chan.seal(&[
-            Frame::Stream {
-                id,
-                offset: 0,
-                fin: true,
-                data: request.to_vec(),
-            },
-            Frame::Turn(0),
-        ]);
-        (id, p)
+        (id, self.send_stream(id, 0, true, request))
+    }
+
+    // [@ANCHOR: quac_client_conn_send_stream]
+    /// A packet with a part of the stream `id`, for a request larger than one packet; as [`ClientConn::send_request`] otherwise.
+    pub fn send_stream(&mut self, id: u64, offset: u64, fin: bool, data: &[u8]) -> Vec<u8> {
+        let f = Frame::Stream {
+            id,
+            offset,
+            fin,
+            data: data.to_vec(),
+        };
+        self.path
+            .seal(&mut self.chan, vec![f], 0)
+            .unwrap_or_default()
+    }
+
+    // [@ANCHOR: quac_client_conn_ping]
+    /// A packet with nothing but `PING`, to send at once when this end learns that its own address has changed (section 7.6).
+    pub fn ping(&mut self) -> Vec<u8> {
+        self.path
+            .seal(&mut self.chan, vec![Frame::Ping], 0)
+            .unwrap_or_default()
+    }
+
+    /// The address the server's newest packet came from, where packets to it go.
+    pub fn peer(&self) -> Option<Addr> {
+        self.path.addr
     }
 
     // [@ANCHOR: quac_client_conn_on_data]
-    /// A data packet from the server. A response begins with its class byte, which is not kept; a packet that fails its check is dropped.
-    pub fn on_data(&mut self, packet: &[u8]) -> Result<(), Drop_> {
-        for f in self.chan.open(packet)? {
+    /// A data packet from the server at `from`; returns the packet to send back, if any, to [`ClientConn::peer`]. A response begins with
+    /// its class byte, which is not kept; a packet that fails its check is dropped.
+    pub fn on_data(&mut self, from: Addr, packet: &[u8]) -> Result<Option<Vec<u8>>, Drop_> {
+        let (newest, frames) = self.chan.open(packet)?;
+        self.path.arrived(from, packet.len(), newest);
+        let mut asked = false;
+        for f in frames {
+            self.path.frame(&f);
             match f {
+                Frame::Turn(0) => asked = true,
                 Frame::Stream { id, data, .. } => self
                     .responses
                     .entry(id)
@@ -757,7 +938,11 @@ impl ClientConn {
                 _ => {}
             }
         }
-        Ok(())
+        if (asked && self.path.answer.is_some()) || self.path.released() {
+            let turn = u8::from(self.path.held.is_empty());
+            return Ok(self.path.seal(&mut self.chan, Vec::new(), turn));
+        }
+        Ok(None)
     }
 
     /// The response on `stream` without its class byte.
@@ -1076,7 +1261,8 @@ impl Client {
             .insert(p.server.clone(), (v.callsign.clone(), v.fp));
         self.holds_mine.insert(p.server.clone());
         Event::Established(Box::new(ClientConn {
-            chan: Channel::new(c2s, s2c),
+            chan: Channel::client(c2s, s2c, connection_id(&prk)),
+            path: Path::default(),
             server_callsign: v.callsign,
             result: sh.result,
             next_stream: 4,
@@ -1122,7 +1308,8 @@ impl Client {
             b"QUAC resume server to client",
         );
         Event::Established(Box::new(ClientConn {
-            chan: Channel::new(c2s, s2c),
+            chan: Channel::client(c2s, s2c, connection_id(&prk)),
+            path: Path::default(),
             server_callsign: u.server_callsign.clone(),
             result: Result_::Accepted,
             next_stream: if p.sent[i].req_len == 0 { 0 } else { 4 },

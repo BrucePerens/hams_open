@@ -2,7 +2,7 @@
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 mod common;
 use common::*;
-use ham_quac::band::{fetch, Band, Dir, CLIENT_ADDR};
+use ham_quac::band::{fetch, Band, Dir, CLIENT_ADDR, SERVER_ADDR};
 use ham_quac::peer::{Client, Event};
 use ham_quac::wire::{parse_hello_part, ResumeAnswer, RESUME_ANSWER};
 
@@ -180,7 +180,7 @@ fn a_replayed_resumed_hello_is_not_sent_again_once_a_packet_with_a_correct_tag_a
         panic!("not resumed")
     };
     assert!(conn.resumed);
-    conn.on_data(&flight[1]).unwrap();
+    conn.on_data(SERVER_ADDR, &flight[1]).unwrap();
     assert_eq!(conn.response(0), Some(&b"200 ok"[..]));
     let (_, req) = conn.send_request(GET);
     assert!(!w.server.handle(CLIENT_ADDR, &req, NOW + 11).is_empty());

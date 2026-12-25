@@ -6,6 +6,8 @@ use crate::wire::{CLIENT_HELLO, DATA};
 
 /// The address the simulated client calls from.
 pub const CLIENT_ADDR: u64 = 1;
+/// The address of the simulated server.
+pub const SERVER_ADDR: u64 = 2;
 
 /// Which end transmitted.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -140,7 +142,7 @@ fn fetch_on(
         for r in &replies {
             if r.first() == Some(&DATA) {
                 if let Some(c) = conn.as_mut() {
-                    let _ = c.on_data(r);
+                    let _ = c.on_data(SERVER_ADDR, r);
                 }
             } else {
                 match client.on_packet(&mut pending, r, now) {
@@ -166,7 +168,7 @@ fn fetch_on(
         let back = server.handle(CLIENT_ADDR, &p, now);
         band.send(Dir::Down, &back);
         for r in &back {
-            let _ = c.on_data(r);
+            let _ = c.on_data(SERVER_ADDR, r);
         }
         return c.response(id).map(<[u8]>::to_vec);
     }
