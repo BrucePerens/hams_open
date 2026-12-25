@@ -16,12 +16,13 @@ get() { uci -q get "hams_node_linkstate.main.$1"; }
 cache() { local v; v=$(uci -q get "hams_node_ssh_none.main.$1"); echo "${v:-/etc/hams-ssh/$2}"; }
 
 neighbour_line() { echo "neighbour $1" >> "$CONF"; }
+link_line() { echo "link $1" >> "$CONF"; }
 
 write_conf() {
 	local k v anchors
 	mkdir -p "$(dirname "$CONF")"
 	: > "$CONF"
-	for k in me bind metric shadow hubs issuer_keys interest; do
+	for k in me bind metric shadow hubs issuer_keys interest block key chain; do
 		v=$(get $k)
 		[ -n "$v" ] && echo "$k $v" >> "$CONF"
 	done
@@ -37,6 +38,7 @@ write_conf() {
 	} >> "$CONF"
 	config_load hams_node_linkstate
 	config_list_foreach main neighbour neighbour_line
+	config_list_foreach main link link_line
 }
 
 start_service() {

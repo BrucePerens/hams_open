@@ -16,6 +16,7 @@
 /// Earliest believable time: 2026-11-01T00:00:00Z. A clock before this has not been set.
 pub const BUILD_FLOOR_UNIX: u64 = 1_793_491_200;
 
+// [@ANCHOR: seplos_rs_type_evidence]
 /// Everything the trust decision depends on.
 #[derive(Debug, Clone, Copy)]
 pub struct Evidence {

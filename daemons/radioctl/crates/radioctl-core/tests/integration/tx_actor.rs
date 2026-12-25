@@ -1339,6 +1339,8 @@ fn off_watched() -> (TxHandle, Arc<VirtualRigControl>, OffPolicy, Lease) {
 // Tests [@ANCHOR: radioctl_core_tx_actor_off_done]
 // Tests [@ANCHOR: radioctl_core_tx_actor_join_off]
 // Tests [@ANCHOR: radioctl_core_tx_actor_off_waiter]
+// Tests [@ANCHOR: radioctl_core_tx_actor_off_waiter_answer]
+// Tests [@ANCHOR: radioctl_core_tx_actor_off_attempt]
 // Tests [@ANCHOR: radioctl_core_tx_actor_owed]
 // Tests [@ANCHOR: radioctl_core_tx_actor_owed_turn]
 // Tests [@ANCHOR: radioctl_virtual_rig_set_ptt_faults]
