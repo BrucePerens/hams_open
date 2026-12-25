@@ -251,6 +251,10 @@ Ends a Morse-only hold and asks the rig whether it receives, which disarms the r
 
 A hold whose PTT-off is not confirmed: lease nonce, owner, hold number, whether `ended` is due, the attempt in flight, the next retry and the unkeys waiting for its result.
 
+### `type OffAttempt` [@ANCHOR: radioctl:radioctl_core_tx_actor_off_attempt]
+
+The off attempt under way (`try_off`), boxed so the actor can poll it beside its mailbox.
+
 ### `enum OffWaiter` [@ANCHOR: radioctl:radioctl_core_tx_actor_off_waiter]
 
 An `unkey` or `unkey_hold` caller, answered with the next off result.
