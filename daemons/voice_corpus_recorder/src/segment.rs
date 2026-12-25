@@ -68,7 +68,11 @@ impl Segment {
         // `_2`, `_3`, ... when the name (as WAV, FLAC or sidecar) is already there.
         let mut n = 1;
         let (wav, mut file) = loop {
-            let name = if n == 1 { stem.clone() } else { format!("{stem}_{n}") };
+            let name = if n == 1 {
+                stem.clone()
+            } else {
+                format!("{stem}_{n}")
+            };
             let wav = dir.join(format!("{name}.wav"));
             if !wav.with_extension("flac").exists() && !wav.with_extension("json").exists() {
                 match OpenOptions::new().write(true).create_new(true).open(&wav) {
