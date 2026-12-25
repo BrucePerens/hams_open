@@ -27,7 +27,7 @@ Takes the output of `sfrx` and returns, sorted, the message text of each decoded
 
 [@ANCHOR: superfox_bench_trial]
 
-One paired trial in its own temporary directory: makes the period, runs both decoders one after the other on it, and returns success, false decode and CPU time for each. Raises if `sfrx` cannot decode the unimpaired message.
+One paired trial in its own temporary directory: makes the period (with any `--sim-arg` impairments), runs both decoders one after the other on it, ours first on odd seeds and second on even ones, and returns success, false decode and CPU time for each. Raises if `sfrx` cannot decode the unimpaired message.
 
 ### `wilson(k, n) -> str` (bench.py)
 
@@ -39,4 +39,4 @@ Formats the proportion `k / n` with its 95 percent Wilson score interval, which 
 
 [@ANCHOR: superfox_bench_main]
 
-Parses the options, runs the trials for each SNR on a thread pool and prints one line per SNR with both decoders' success rates, false decodes, mean CPU time, discordant pair counts and the machine's load average.
+Parses the options, runs the trials for each SNR on a thread pool and prints one line per SNR with both decoders' success rates, false decodes, mean CPU time, discordant pair counts the first seeds only WSJT-X decoded, and the machine's load average.

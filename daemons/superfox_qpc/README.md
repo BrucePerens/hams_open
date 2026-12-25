@@ -340,11 +340,17 @@ Energy of the single frequency `freq` (Hz) over the 1024 samples beginning at `s
 
 `tone_energy` for a whole list of frequencies, eight side by side in single precision so that the compiler can use vector instructions. Returns one energy per frequency in the order given. Used by the coarse sync search only.
 
-### `sync_score(audio, start, freq) -> f32` (src/rx.rs)
+### `symbol_freq(freq, drift, n) -> f32` (src/rx.rs)
+
+[@ANCHOR: superfox_qpc_symbol_freq]
+
+The sync tone frequency during symbol `n` (0 to 150) of a transmission centred on `freq` Hz that drifts linearly by `drift` Hz. Pure.
+
+### `sync_score(audio, start, freq, drift) -> f32` (src/rx.rs)
 
 [@ANCHOR: superfox_qpc_sync_score]
 
-Sum over the 24 sync symbols of the energy at `freq` Hz, for a transmission whose first symbol starts at sample `start`. Larger is more likely. Pure; used to refine candidates.
+Sum over the 24 sync symbols of the energy at `freq` Hz, for a transmission whose first symbol starts at sample `start` and whose frequency moves `drift` Hz over the frame. Larger is more likely. Pure; used to refine candidates.
 
 ### `struct Candidate` (src/rx.rs)
 
@@ -362,7 +368,25 @@ A copyable value made by `find_sync`.
 
 [@ANCHOR: superfox_qpc_find_sync]
 
-Searches starts from 0.9 s early to 1.5 s late in steps of 128 samples and frequencies `cfg.f0 +- cfg.ftol` in eighths of a tone spacing, keeps up to `count` distinct peaks, refines each twice and returns them strongest first. `audio` is one 12 kHz period in any scale.
+Searches starts from 1.1 s early to 1.5 s late in steps of 128 samples and frequencies `cfg.f0 +- cfg.ftol` in eighths of a tone spacing, keeps up to `count` distinct peaks, refines each twice and returns them strongest first. `audio` is one 12 kHz period in any scale.
+
+### `find_drift(audio, candidate) -> (freq, drift)` (src/rx.rs)
+
+[@ANCHOR: superfox_qpc_find_drift]
+
+Tries drifts of -10 to 10 Hz in 1 Hz steps, with the centre frequency within 0.8 Hz of the candidate's, and returns the pair under which the sync tones carry the most energy.
+
+### `remove_carriers(audio) -> Cow<[f32]>` (src/rx.rs)
+
+[@ANCHOR: superfox_qpc_remove_carriers]
+
+Looks for frequencies whose median energy over the recording's 1024 sample blocks is more than 30 times the noise: a steady carrier, never a SuperFox tone, which is present in few blocks. Each (at most 8, strongest first) has its frequency refined and is subtracted. Returns the input itself when there is none. No errors. Carriers below the threshold are left to the column scaling of `energies`.
+
+### `subtract_tone(audio, freq)` (src/rx.rs)
+
+[@ANCHOR: superfox_qpc_subtract_tone]
+
+Removes from each 1024 sample block, in place, the least squares fit of a sinusoid of `freq` Hz with its own amplitude and phase. No errors.
 
 ### `struct Energies` (src/rx.rs)
 
@@ -371,14 +395,27 @@ Searches starts from 0.9 s early to 1.5 s late in steps of 128 samples and frequ
 | field | meaning |
 |---|---|
 | `e` | 151 rows (symbols) of 129 energies (tones; tone 0 is sync), each divided by the noise energy per bin |
+| `other` | for each of the 129 tones, the `Interference` found in its column (none for tone 0) |
 
 Owned by the caller, built by `energies`, never changed afterwards.
 
-### `energies(audio, start, freq) -> Energies` (src/rx.rs)
+### `struct Interference` (src/rx.rs)
+
+[@ANCHOR: superfox_qpc_interference]
+
+What one tone's column holds besides noise: other signals present in a fraction `p` of the symbols with mean energy `a` (noise units). Found by counting the symbols above 5 that noise and the wanted signal (at most 3.5 percent of them) do not explain. An overlapping FT8 station or a carrier gives a large `p`; a clean column gives zero.
+
+### `Interference::excess(e) -> f32` (src/rx.rs)
+
+[@ANCHOR: superfox_qpc_interference_excess]
+
+Natural logarithm of how much likelier the energy `e` is in that column, `(1 - p) exp(-e) + (p / a) exp(-e / a)`, than in noise alone, `exp(-e)`. Exactly zero when `p` is zero. The likelihoods and the score subtract it, so a loud tone means little where loud tones are common.
+
+### `energies(audio, start, freq, drift) -> Energies` (src/rx.rs)
 
 [@ANCHOR: superfox_qpc_energies]
 
-Measures every tone of every symbol for a transmission starting at sample `start` with its sync tone at `freq` Hz. The noise energy is one value for the frame, the median of all bins divided by ln 2. No errors.
+Measures every tone of every symbol for a transmission starting at sample `start` with its sync tone at `freq` Hz in the middle of the frame, moving `drift` Hz from start to end. The noise energy is one value for the frame, the median of all bins divided by ln 2. A column whose own median is more than 1.8 times that is scaled down to it, and each column's `Interference` is estimated. No errors.
 
 ### `enum Model` (src/rx.rs)
 
@@ -400,19 +437,19 @@ Natural logarithm of the modified Bessel function I0 for `z >= 0`, from the poly
 
 [@ANCHOR: superfox_qpc_channel_probabilities]
 
-Returns 127 distributions, one per code symbol, scaled so the largest element of each is 1. The signal energy is estimated from the sync symbols (at least 0.3 in noise units). See `enum Model` for the formulas. Pure.
+Returns 127 distributions, one per code symbol, scaled so the largest element of each is 1. The signal energy is estimated from the sync symbols (at least 0.3 in noise units). See `enum Model` for the formulas; `Interference::excess` of each tone is subtracted from its logarithm. Pure.
 
 ### `score(energies, info) -> f32` (src/rx.rs)
 
 [@ANCHOR: superfox_qpc_score]
 
-Re-encodes `info` and returns the mean normalised energy of the 127 tones that word would have sent. An arbitrary word in noise gives about 1; a right word gives about 1 plus the signal energy. Pure.
+Re-encodes `info` and returns the mean normalised energy of the 127 tones that word would have sent, each less its column's `Interference::excess` (and not below zero). An arbitrary word in noise gives about 1; a right word gives about 1 plus the signal energy. Pure.
 
 ### `decode_audio(audio, cfg) -> Option<Decoded>` (src/rx.rs)
 
 [@ANCHOR: superfox_qpc_decode_audio]
 
-The whole receiver for one period. Tries the strongest sync place with lists of 1 and 8, then up to seven places with 32, then five with `cfg.max_list`, each with three models, and returns the first word passing the CRC and `cfg.min_score`. Where sync is weak (mean below 2.3) the two large stages are skipped. `None` otherwise. Single threaded; up to a few CPU seconds on a hopeless frame.
+The whole receiver for one period. First removes strong carriers. Tries the strongest sync place with a list of 1, then it and the same place with the drift `find_drift` suggests with 8, then up to ten places (nearby, other peaks, and drifts of -3 and 3 Hz) with 32, then six with `cfg.max_list`, each with three models, and returns the first word passing the CRC and `cfg.min_score`. Where sync is weak (mean below 2.3) the two large stages are skipped. `None` otherwise. Single threaded; up to a few CPU seconds on a hopeless frame.
 
 ### `struct Rng` (src/sim.rs)
 
@@ -481,11 +518,11 @@ The complex gain of the path at time `t` seconds from the start of the transmiss
 
 The error function, by approximation 7.1.26 of Abramowitz and Stegun (error below 2e-7). Used for the Gaussian frequency pulse. Pure.
 
-### `phases(tones, f0) -> Vec<f64>` (src/sim.rs)
+### `phases(tones, sps, bt, f0, drift) -> Vec<f64>` (src/sim.rs)
 
 [@ANCHOR: superfox_qpc_phases]
 
-Phase in radians at every 12 kHz sample of the 151 symbol Gaussian FSK signal, bandwidth time product 8, modulation index 1, with tone 0 at `f0` Hz. Returns 151 x 1024 values.
+Phase in radians at every 12 kHz sample of a Gaussian FSK signal of `sps` samples per symbol, bandwidth time product `bt`, modulation index 1, with tone 0 at `f0` Hz, moving `drift` Hz from the first sample to the last. Returns `tones.len() * sps` values.
 
 ### `period(tones, snr_db, f0, dt, fading, rng) -> Vec<i16>` (src/sim.rs)
 
@@ -503,13 +540,58 @@ Returns a complete mono, 16 bit, 12000 samples per second WAV file image with th
 
 [@ANCHOR: superfox_qpc_sfsim]
 
-Command line: `--seed N --snr DB --channel awgn|DELAY_MS,SPREAD_HZ|noise|wrong OUT.wav`. Writes one period and prints its 50 information symbols, or `none`. Panics with a message on a bad argument or unwritable file.
+Command line: `--seed N --snr DB --channel awgn|DELAY_MS,SPREAD_HZ|noise|wrong|carrierDB OUT.wav`, and impairments `--foff HZ`, `--toff S`, `--drift HZ`, `--carriers N,DB`, `--ft8 N,DB`, `--ft8fade`, `--errors N`, `--erasures N` (see `src/bin/sfsim.rs`). Impairments draw from a second generator, so a seed's message, noise and fading stay the same. Writes one period and prints its 50 information symbols, or `none`. Panics with a message on a bad argument or unwritable file.
 
 ### `sfdecode` (src/bin/sfdecode.rs)
 
 [@ANCHOR: superfox_qpc_sfdecode]
 
 Command line: `[--f0 HZ] [--ftol HZ] [--list L] [--min-score X] FILE.wav ...`. Prints one line per file, `ok <50 symbols> score= freq= dt=` or `none`. Files must be 16 bit mono 12 kHz with a 44 byte header; anything else panics or decodes nothing.
+
+### `envelope(i, len, sps) -> f64` (src/sim.rs)
+
+[@ANCHOR: superfox_qpc_envelope]
+
+Amplitude factor at sample `i` of a transmission of `len` samples: raised cosine ramps of an eighth of a symbol at both ends, one elsewhere.
+
+### `amplitude(snr_db) -> f64` (src/sim.rs)
+
+[@ANCHOR: superfox_qpc_amplitude]
+
+The sine amplitude that puts a signal `snr_db` above unit variance noise, measured in 2500 Hz.
+
+### `struct Extra` (src/sim.rs)
+
+[@ANCHOR: superfox_qpc_extra]
+
+| field | meaning |
+|---|---|
+| `drift` | linear frequency change over the transmission, Hz |
+| `mute` | symbols during which nothing is sent |
+
+### `Extra::default()` (src/sim.rs)
+
+[@ANCHOR: superfox_qpc_extra_default]
+
+No drift, nothing muted.
+
+### `period_with(tones, snr_db, f0, dt, fading, extra, rng) -> Vec<i16>` (src/sim.rs)
+
+[@ANCHOR: superfox_qpc_period_with]
+
+`period` with the impairments of `Extra`; `period` calls it with the default, and gives the same samples.
+
+### `add_signal(out, phase, env, amp, start, fading, rng)` (src/sim.rs)
+
+[@ANCHOR: superfox_qpc_add_signal]
+
+Adds a transmission to `out` from sample `start` (which may be outside it), with a random phase or through the two path channel.
+
+### `add_ft8(audio, snr_db, freq, dt, fading, rng)` (src/sim.rs)
+
+[@ANCHOR: superfox_qpc_add_ft8]
+
+Adds an FT8 transmission with random data symbols and the standard Costas arrays, lowest tone at `freq` Hz, starting `0.5 + dt` s in. It is interference for tests, not an FT8 encoder: the data is not a codeword.
 
 ### `add_carrier(audio, snr_db, freq)` (src/sim.rs)
 

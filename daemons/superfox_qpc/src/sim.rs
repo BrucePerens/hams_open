@@ -3,7 +3,7 @@
 //!
 //! Signal to noise ratio is mean signal power over noise power in 2500 Hz, the WSJT-X convention.
 
-use crate::rx::{BAUD, RATE, SPS};
+use crate::rx::{RATE, SPS};
 use crate::TX_SYMBOLS;
 use std::f64::consts::{PI, TAU};
 
@@ -83,26 +83,68 @@ fn erf(x: f64) -> f64 {
 }
 
 // [@ANCHOR: superfox_qpc_phases]
-/// Phase of the Gaussian FSK signal (BT 8, modulation index 1) at every sample, tone 0 at `f0`.
-fn phases(tones: &[u8; TX_SYMBOLS], f0: f64) -> Vec<f64> {
-    let k = PI * (2.0 / 2f64.ln()).sqrt() * 8.0;
+/// Phase of a Gaussian FSK signal (modulation index 1, bandwidth time product `bt`) at every sample, tone 0 at
+/// `f0` and moving `drift` Hz from the first sample to the last.
+fn phases(tones: &[u8], sps: usize, bt: f64, f0: f64, drift: f64) -> Vec<f64> {
+    let k = PI * (2.0 / 2f64.ln()).sqrt() * bt;
+    let baud = f64::from(RATE) / sps as f64;
+    let len = tones.len() * sps;
     let mut phase = 0.0;
-    (0..TX_SYMBOLS * SPS)
+    (0..len)
         .map(|i| {
-            let x = i as f64 / SPS as f64; // in symbols
+            let x = i as f64 / sps as f64; // in symbols
             let n = x as isize;
             let tone: f64 = (n - 1..=n + 1)
                 .map(|m| {
-                    let v = f64::from(tones[m.clamp(0, TX_SYMBOLS as isize - 1) as usize]);
+                    let v = f64::from(tones[m.clamp(0, tones.len() as isize - 1) as usize]);
                     let d = x - m as f64 - 0.5;
                     v * 0.5 * (erf(k * (d + 0.5)) - erf(k * (d - 0.5)))
                 })
                 .sum();
             let now = phase;
-            phase = (phase + TAU * (f0 + f64::from(BAUD) * tone) / f64::from(RATE)) % TAU;
+            let f = f0 + drift * (i as f64 / len as f64 - 0.5);
+            phase = (phase + TAU * (f + baud * tone) / f64::from(RATE)) % TAU;
             now
         })
         .collect()
+}
+
+// [@ANCHOR: superfox_qpc_envelope]
+/// Raised cosine ramps of 1/8 symbol at both ends of a transmission of `len` samples.
+fn envelope(i: usize, len: usize, sps: usize) -> f64 {
+    let ramp = sps / 8;
+    let edge = i.min(len - 1 - i);
+    if edge < ramp {
+        0.5 * (1.0 - (PI * edge as f64 / ramp as f64).cos())
+    } else {
+        1.0
+    }
+}
+
+// [@ANCHOR: superfox_qpc_amplitude]
+/// Sine amplitude, in units of the noise's standard deviation, of a signal `snr_db` above the noise in 2500 Hz.
+fn amplitude(snr_db: f64) -> f64 {
+    (2.0 * 10f64.powf(snr_db / 10.0) * 2500.0 / (f64::from(RATE) / 2.0)).sqrt()
+}
+
+// [@ANCHOR: superfox_qpc_extra]
+/// Impairments of the wanted transmission beyond the channel.
+#[derive(Clone, Copy, Debug)]
+pub struct Extra {
+    /// Frequency change over the transmission, Hz (linear, centred on `f0`).
+    pub drift: f64,
+    /// Symbols during which nothing is sent.
+    pub mute: [bool; TX_SYMBOLS],
+}
+
+impl Default for Extra {
+    // [@ANCHOR: superfox_qpc_extra_default]
+    fn default() -> Self {
+        Extra {
+            drift: 0.0,
+            mute: [false; TX_SYMBOLS],
+        }
+    }
 }
 
 // [@ANCHOR: superfox_qpc_period]
@@ -116,59 +158,121 @@ pub fn period(
     fading: Option<Fading>,
     rng: &mut Rng,
 ) -> Vec<i16> {
+    period_with(tones, snr_db, f0, dt, fading, &Extra::default(), rng)
+}
+
+// [@ANCHOR: superfox_qpc_period_with]
+/// [`period`] with further impairments.
+pub fn period_with(
+    tones: Option<&[u8; TX_SYMBOLS]>,
+    snr_db: f64,
+    f0: f64,
+    dt: f64,
+    fading: Option<Fading>,
+    extra: &Extra,
+    rng: &mut Rng,
+) -> Vec<i16> {
     let mut out = vec![0.0f64; PERIOD];
     if let Some(tones) = tones {
-        let amp = (2.0 * 10f64.powf(snr_db / 10.0) * 2500.0 / (f64::from(RATE) / 2.0)).sqrt();
-        let phase = phases(tones, f0);
-        let ramp = SPS / 8;
+        let amp = amplitude(snr_db);
+        let phase = phases(tones, SPS, 8.0, f0, extra.drift);
         let env = |i: usize| {
-            let edge = i.min(phase.len() - 1 - i);
-            if edge < ramp {
-                0.5 * (1.0 - (PI * edge as f64 / ramp as f64).cos())
+            if extra.mute[i / SPS] {
+                0.0
             } else {
-                1.0
+                envelope(i, phase.len(), SPS)
             }
         };
         let start = ((0.5 + dt) * f64::from(RATE)).round() as isize;
-        match fading {
-            None => {
-                let theta = rng.uniform() * TAU;
-                for (i, p) in phase.iter().enumerate() {
-                    let t = start + i as isize;
-                    if t >= 0 && (t as usize) < PERIOD {
-                        out[t as usize] += amp * env(i) * (p + theta).cos();
-                    }
-                }
-            }
-            Some(f) => {
-                let lag = (f.delay * f64::from(RATE)).round() as isize;
-                for delay in [0, lag] {
-                    let path = Path::new(rng, f.spread);
-                    let mut gain = (0.0, 0.0);
-                    for (i, p) in phase.iter().enumerate() {
-                        if i % 120 == 0 {
-                            gain = path.gain(i as f64 / f64::from(RATE)); // 10 ms steps
-                        }
-                        let t = start + delay + i as isize;
-                        if t >= 0 && (t as usize) < PERIOD {
-                            let (s, c) = p.sin_cos();
-                            // each path's mean squared gain is one half: total mean power as unfaded
-                            out[t as usize] += amp * env(i) * (gain.0 * c - gain.1 * s);
-                        }
-                    }
-                }
-            }
-        }
+        add_signal(&mut out, &phase, env, amp, start, fading, rng);
     }
     out.iter()
         .map(|&v| ((v + rng.gauss()) * 1000.0).clamp(-32768.0, 32767.0) as i16)
         .collect()
 }
 
+// [@ANCHOR: superfox_qpc_add_signal]
+/// Adds a transmission with these phases to `out`, from sample `start`, through the channel.
+fn add_signal(
+    out: &mut [f64],
+    phase: &[f64],
+    env: impl Fn(usize) -> f64,
+    amp: f64,
+    start: isize,
+    fading: Option<Fading>,
+    rng: &mut Rng,
+) {
+    match fading {
+        None => {
+            let theta = rng.uniform() * TAU;
+            for (i, p) in phase.iter().enumerate() {
+                let t = start + i as isize;
+                if t >= 0 && (t as usize) < out.len() {
+                    out[t as usize] += amp * env(i) * (p + theta).cos();
+                }
+            }
+        }
+        Some(f) => {
+            let lag = (f.delay * f64::from(RATE)).round() as isize;
+            for delay in [0, lag] {
+                let path = Path::new(rng, f.spread);
+                let mut gain = (0.0, 0.0);
+                for (i, p) in phase.iter().enumerate() {
+                    if i % 120 == 0 {
+                        gain = path.gain(i as f64 / f64::from(RATE)); // 10 ms steps
+                    }
+                    let t = start + delay + i as isize;
+                    if t >= 0 && (t as usize) < out.len() {
+                        let (s, c) = p.sin_cos();
+                        // each path's mean squared gain is one half: total mean power as unfaded
+                        out[t as usize] += amp * env(i) * (gain.0 * c - gain.1 * s);
+                    }
+                }
+            }
+        }
+    }
+}
+
+// [@ANCHOR: superfox_qpc_add_ft8]
+/// Adds an FT8 transmission with random data (the published waveform: 79 symbols of 1920 samples, 6.25 Hz tone
+/// spacing, BT 2, Costas arrays at symbols 0, 36 and 72), lowest tone at `freq` Hz, `snr_db` above the noise in
+/// 2500 Hz of audio made by [`period`].
+pub fn add_ft8(
+    audio: &mut [i16],
+    snr_db: f64,
+    freq: f64,
+    dt: f64,
+    fading: Option<Fading>,
+    rng: &mut Rng,
+) {
+    const COSTAS: [u8; 7] = [3, 1, 4, 0, 6, 5, 2];
+    const SPS8: usize = 1920;
+    let tones: [u8; 79] = std::array::from_fn(|n| match n % 36 {
+        k if k < 7 => COSTAS[k],
+        _ => (rng.next_u64() & 7) as u8,
+    });
+    let phase = phases(&tones, SPS8, 2.0, freq, 0.0);
+    let mut out = vec![0.0f64; audio.len()];
+    let start = ((0.5 + dt) * f64::from(RATE)).round() as isize;
+    let env = |i: usize| envelope(i, phase.len(), SPS8);
+    add_signal(
+        &mut out,
+        &phase,
+        env,
+        1000.0 * amplitude(snr_db),
+        start,
+        fading,
+        rng,
+    );
+    for (v, x) in audio.iter_mut().zip(&out) {
+        *v = (f64::from(*v) + x).clamp(-32768.0, 32767.0) as i16;
+    }
+}
+
 // [@ANCHOR: superfox_qpc_add_carrier]
 /// Adds a steady sine wave of `freq` Hz whose power is `snr_db` relative to the noise in 2500 Hz.
 pub fn add_carrier(audio: &mut [i16], snr_db: f64, freq: f64) {
-    let amp = 1000.0 * (2.0 * 10f64.powf(snr_db / 10.0) * 2500.0 / (f64::from(RATE) / 2.0)).sqrt();
+    let amp = 1000.0 * amplitude(snr_db);
     for (i, v) in audio.iter_mut().enumerate() {
         let x = f64::from(*v) + amp * (TAU * freq * i as f64 / f64::from(RATE)).sin();
         *v = x.clamp(-32768.0, 32767.0) as i16;

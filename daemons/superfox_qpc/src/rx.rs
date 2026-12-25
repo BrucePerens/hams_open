@@ -14,6 +14,7 @@
 
 use crate::decode::{list_decode, Dist};
 use crate::{crc, encode, CODE_SYMBOLS, K, Q, SYNC_POSITIONS, TX_SYMBOLS};
+use std::borrow::Cow;
 use std::cell::OnceCell;
 
 /// Samples per second expected.
@@ -175,12 +176,40 @@ fn frame_energies(audio: &[f32], start: isize, freqs: &[f32]) -> Vec<f32> {
     out
 }
 
+// [@ANCHOR: superfox_qpc_symbol_freq]
+/// The sync tone frequency during symbol `n` (from 0) of a transmission that moves `drift` Hz from start to end.
+fn symbol_freq(freq: f32, drift: f32, n: usize) -> f32 {
+    freq + drift * (n as f32 / (TX_SYMBOLS - 1) as f32 - 0.5)
+}
+
 // [@ANCHOR: superfox_qpc_sync_score]
-fn sync_score(audio: &[f32], start: isize, freq: f32) -> f32 {
+fn sync_score(audio: &[f32], start: isize, freq: f32, drift: f32) -> f32 {
     SYNC_POSITIONS
         .iter()
-        .map(|&p| tone_energy(audio, start + ((p - 1) * SPS) as isize, freq))
+        .map(|&p| {
+            tone_energy(
+                audio,
+                start + ((p - 1) * SPS) as isize,
+                symbol_freq(freq, drift, p - 1),
+            )
+        })
         .sum()
+}
+
+// [@ANCHOR: superfox_qpc_find_drift]
+/// The linear frequency drift, and centre frequency near `c.freq`, under which the sync tones are strongest.
+fn find_drift(audio: &[f32], c: Candidate) -> (f32, f32) {
+    let mut best = (c.freq, 0.0, c.sync);
+    for d in -10..=10i8 {
+        for j in -2..=2i8 {
+            let (freq, drift) = (c.freq + 0.4 * f32::from(j), f32::from(d));
+            let sync = sync_score(audio, c.start, freq, drift);
+            if sync > best.2 {
+                best = (freq, drift, sync);
+            }
+        }
+    }
+    (best.0, best.1)
 }
 
 // [@ANCHOR: superfox_qpc_candidate]
@@ -199,7 +228,7 @@ pub fn find_sync(audio: &[f32], cfg: &Config, count: usize) -> Vec<Candidate> {
     const STEP: isize = 128;
     let bin = BAUD / 8.0;
     let bins = (cfg.ftol / bin).ceil() as isize;
-    let starts: Vec<isize> = (-(4800 / STEP)..=(24000 / STEP))
+    let starts: Vec<isize> = (-(7200 / STEP)..=(24000 / STEP))
         .map(|i| i * STEP)
         .collect();
     let last = starts[starts.len() - 1] + (88 * SPS) as isize;
@@ -243,7 +272,7 @@ pub fn find_sync(audio: &[f32], cfg: &Config, count: usize) -> Vec<Candidate> {
             for i in -2..=2isize {
                 for j in -2..=2 {
                     let (start, freq) = (base.start + i * dt, base.freq + j as f32 * df);
-                    let sync = sync_score(audio, start, freq);
+                    let sync = sync_score(audio, start, freq, 0.0);
                     if sync > p.sync
                         || (i, j) == (-2, -2)
                             && p.start == base.start
@@ -266,16 +295,45 @@ pub fn find_sync(audio: &[f32], cfg: &Config, count: usize) -> Vec<Candidate> {
 pub struct Energies {
     /// `e[symbol][tone]`, tone 0 is sync.
     pub e: Vec<[f32; Q + 1]>,
+    /// For every tone, what else was heard there besides noise.
+    pub other: [Interference; Q + 1],
 }
+
+// [@ANCHOR: superfox_qpc_interference]
+/// Other signals in one tone's column: present in a fraction `p` of the symbols, with mean energy `a`.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct Interference {
+    pub p: f32,
+    pub a: f32,
+}
+
+impl Interference {
+    // [@ANCHOR: superfox_qpc_interference_excess]
+    /// How many times (natural log) likelier an energy `e` is here than in noise alone.
+    fn excess(self, e: f32) -> f32 {
+        if self.p <= 0.0 {
+            return 0.0;
+        }
+        let quiet = (1.0 - self.p).ln();
+        let loud = (self.p / self.a).ln() + e * (1.0 - 1.0 / self.a);
+        quiet.max(loud) + (-(quiet - loud).abs()).exp().ln_1p()
+    }
+}
+
+/// Energy (noise units) above which a bin counts as loud when looking for other signals.
+const LOUD: f32 = 5.0;
+/// The fraction of loud symbols that noise and the wanted signal explain.
+const LOUD_BY_CHANCE: f32 = 0.035;
 
 // [@ANCHOR: superfox_qpc_energies]
 /// A tone whose own noise estimate is this many times the frame's holds a carrier.
 const CARRIER: f32 = 1.8;
 
 /// Measures [`Energies`].
-pub fn energies(audio: &[f32], start: isize, freq: f32) -> Energies {
+pub fn energies(audio: &[f32], start: isize, freq: f32, drift: f32) -> Energies {
     let mut e: Vec<[f32; Q + 1]> = (0..TX_SYMBOLS)
         .map(|n| {
+            let freq = symbol_freq(freq, drift, n);
             let (re, im) = spectrum(audio, start + (n * SPS) as isize, freq, SPS);
             std::array::from_fn(|k| re[k] * re[k] + im[k] * im[k])
         })
@@ -296,7 +354,20 @@ pub fn energies(audio: &[f32], start: isize, freq: f32) -> Energies {
             e.iter_mut().for_each(|row| row[k] /= level);
         }
     }
-    Energies { e }
+    let other = std::array::from_fn(|k| {
+        let loud = e.iter().map(|row| row[k]).filter(|&v| v > LOUD);
+        let (n, sum) = loud.fold((0.0f32, 0.0f32), |(n, sum), v| (n + 1.0, sum + v));
+        let p = n / TX_SYMBOLS as f32 - LOUD_BY_CHANCE;
+        if k == 0 || p <= 0.0 {
+            Interference::default()
+        } else {
+            Interference {
+                p: p.min(0.95),
+                a: (sum / n - LOUD).max(3.0),
+            }
+        }
+    });
+    Energies { e, other }
 }
 
 // [@ANCHOR: superfox_qpc_model]
@@ -362,12 +433,13 @@ pub fn channel_probabilities(en: &Energies, model: Model) -> Vec<Dist> {
         };
         let logs: Dist = std::array::from_fn(|v| {
             let e = en.e[n][v + 1];
-            match model {
+            let signal = match model {
                 Model::Rayleigh => e * snr / (1.0 + snr),
                 Model::Steady => ln_i0(2.0 * (e * snr).sqrt()),
                 // half steady, half fading: the estimate is noisy
                 Model::Tracked => 0.5 * (ln_i0(2.0 * (e * snr).sqrt()) + e * snr / (1.0 + snr)),
-            }
+            };
+            signal - en.other[v + 1].excess(e)
         });
         let max = logs.iter().copied().fold(f32::MIN, f32::max);
         out.push(std::array::from_fn(|v| (logs[v] - max).exp()));
@@ -381,24 +453,128 @@ pub fn score(en: &Energies, info: &[u8; K]) -> f32 {
     let x = encode(info);
     let data = (0..TX_SYMBOLS).filter(|n| !SYNC_POSITIONS.contains(&(n + 1)));
     data.zip(&x[1..])
-        .map(|(n, &s)| en.e[n][usize::from(s) + 1])
+        .map(|(n, &s)| {
+            let (e, other) = (en.e[n][usize::from(s) + 1], en.other[usize::from(s) + 1]);
+            (e - other.excess(e)).max(0.0)
+        })
         .sum::<f32>()
         / CODE_SYMBOLS as f32
+}
+
+// [@ANCHOR: superfox_qpc_remove_carriers]
+/// A tone this many times the noise in the median block of the recording is a carrier to be subtracted.
+const STRONG_CARRIER: f32 = 30.0;
+
+/// Finds steady carriers (loud in most of the 1024 sample blocks of the recording, which no SuperFox tone is) and
+/// subtracts each from the audio, block by block, so that its leakage does not reach other tones.  Audio without
+/// one is returned as it is.
+pub fn remove_carriers(audio: &[f32]) -> Cow<'_, [f32]> {
+    const SIZE: usize = 2 * SPS;
+    const BIN: f32 = RATE / SIZE as f32;
+    let mut out = Cow::Borrowed(audio);
+    let blocks = audio.len() / SPS;
+    if blocks < 8 {
+        return out;
+    }
+    let median = |v: &mut [f32]| {
+        let mid = v.len() / 2;
+        *v.select_nth_unstable_by(mid, f32::total_cmp).1
+    };
+    // strongest first, one at a time: the leakage of a strong one hides weaker ones
+    for _ in 0..8 {
+        let mut columns = vec![0.0f32; SIZE / 2 * blocks];
+        for b in 0..blocks {
+            let (re, im) = spectrum(&out, (b * SPS) as isize, 0.0, SIZE);
+            for k in 0..SIZE / 2 {
+                columns[k * blocks + b] = re[k] * re[k] + im[k] * im[k];
+            }
+        }
+        let mut level: Vec<f32> = columns.chunks_mut(blocks).map(median).collect();
+        let (peak, top) = level
+            .iter()
+            .copied()
+            .enumerate()
+            .skip(1)
+            .take(SIZE / 2 - 2)
+            .max_by(|a, b| a.1.total_cmp(&b.1))
+            .unwrap_or((1, 0.0));
+        let noise = median(&mut level);
+        if top <= STRONG_CARRIER * noise.max(1e-12) {
+            break;
+        }
+        // the frequency of most energy within half a bin of the peak, by golden section search
+        let energy = |freq: f32| -> f32 {
+            (0..blocks)
+                .map(|b| tone_energy(&out, (b * SPS) as isize, freq))
+                .sum()
+        };
+        let (mut lo, mut hi) = ((peak as f32 - 0.7) * BIN, (peak as f32 + 0.7) * BIN);
+        for _ in 0..14 {
+            let (a, b) = (hi - 0.618 * (hi - lo), lo + 0.618 * (hi - lo));
+            if energy(a) > energy(b) {
+                hi = b;
+            } else {
+                lo = a;
+            }
+        }
+        subtract_tone(out.to_mut(), 0.5 * (lo + hi));
+    }
+    out
+}
+
+// [@ANCHOR: superfox_qpc_subtract_tone]
+/// Subtracts from every block the sinusoid of `freq` Hz that fits it best (least squares).
+fn subtract_tone(audio: &mut [f32], freq: f32) {
+    let step = std::f64::consts::TAU * f64::from(freq) / f64::from(RATE);
+    let (ds, dc) = step.sin_cos();
+    for block in audio.chunks_mut(SPS) {
+        let (mut s, mut c) = (0.0f64, 1.0f64);
+        let waves: Vec<(f64, f64)> = (0..block.len())
+            .map(|_| {
+                let now = (c, s);
+                (s, c) = (s * dc + c * ds, c * dc - s * ds);
+                now
+            })
+            .collect();
+        let (mut cc, mut ss, mut cs, mut xc, mut xs) = (0.0, 0.0, 0.0, 0.0, 0.0);
+        for (&x, &(c, s)) in block.iter().zip(&waves) {
+            cc += c * c;
+            ss += s * s;
+            cs += c * s;
+            xc += f64::from(x) * c;
+            xs += f64::from(x) * s;
+        }
+        let det = cc * ss - cs * cs;
+        if det < 1e-6 {
+            continue;
+        }
+        let (a, b) = ((xc * ss - xs * cs) / det, (xs * cc - xc * cs) / det);
+        for (x, &(c, s)) in block.iter_mut().zip(&waves) {
+            *x -= (a * c + b * s) as f32;
+        }
+    }
 }
 
 // [@ANCHOR: superfox_qpc_decode_audio]
 /// Decodes one period of 12 kHz audio.
 pub fn decode_audio(audio: &[f32], cfg: &Config) -> Option<Decoded> {
+    let audio = &*remove_carriers(audio);
     let peaks = find_sync(audio, cfg, 3);
     let best = *peaks.first()?;
-    let mut places = vec![(best.start, best.freq)];
+    // (start, frequency, drift): the best sync place, the same with the drift its sync tones suggest, then near by
+    let (drift_freq, drift) = find_drift(audio, best);
+    let mut places = vec![
+        (best.start, best.freq, 0.0),
+        (best.start, drift_freq, drift),
+    ];
     for (dt, df) in [(64, 0.0), (-64, 0.0), (0, 0.8), (0, -0.8)] {
-        places.push((best.start + dt, best.freq + df));
+        places.push((best.start + dt, best.freq + df, 0.0));
     }
-    places.extend(peaks.iter().skip(1).map(|p| (p.start, p.freq)));
+    places.extend(peaks.iter().skip(1).map(|p| (p.start, p.freq, 0.0)));
+    places.extend([-3.0, 3.0].map(|d| (best.start, best.freq, d)));
     // Where the sync tones are barely above the noise (noise alone averages about 1.8 at the best of the places
     // searched and stayed below 2.4 in 600 trials) the large lists are not worth their time: they are skipped.
-    let sync0 = energies(audio, best.start, best.freq);
+    let sync0 = energies(audio, best.start, best.freq, 0.0);
     let weak = SYNC_POSITIONS
         .iter()
         .map(|&p| sync0.e[p - 1][0])
@@ -410,12 +586,12 @@ pub fn decode_audio(audio: &[f32], cfg: &Config) -> Option<Decoded> {
 
     const MODELS: [Model; 3] = [Model::Steady, Model::Tracked, Model::Rayleigh];
     // (list size, how many places): cheap and likely first
-    for (list, spread) in [(1, 1), (8, 1), (32, places.len()), (cfg.max_list, 5)] {
+    for (list, spread) in [(1, 1), (8, 2), (32, places.len()), (cfg.max_list, 6)] {
         if list > cfg.max_list || (weak && list > 8) {
             continue;
         }
-        for (&(start, freq), cell) in places.iter().zip(&measured).take(spread) {
-            let en = cell.get_or_init(|| energies(audio, start, freq));
+        for (&(start, freq, drift), cell) in places.iter().zip(&measured).take(spread) {
+            let en = cell.get_or_init(|| energies(audio, start, freq, drift));
             for model in MODELS {
                 for word in list_decode(&channel_probabilities(en, model), list) {
                     let Some(payload) = crc::check(&word) else {

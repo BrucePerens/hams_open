@@ -83,3 +83,46 @@ fn receiver_decodes_a_noisy_period_and_rejects_noise() {
     assert_eq!(found.info, info);
     assert!(rx::decode_audio(&audio(None), &rx::Config::default()).is_none());
 }
+
+#[test]
+fn receiver_decodes_under_strong_carriers_and_overlapping_ft8() {
+    let info = sample_info();
+    let symbols = tones(&info);
+    let decodes = |snr, interfere: &dyn Fn(&mut Vec<i16>, &mut sim::Rng)| {
+        let mut rng = sim::Rng(3);
+        let mut audio = sim::period(Some(&symbols), snr, 751.0, 0.1, None, &mut rng);
+        interfere(&mut audio, &mut rng);
+        let audio: Vec<f32> = audio.into_iter().map(f32::from).collect();
+        rx::decode_audio(&audio, &rx::Config::default()).map(|d| d.info)
+    };
+    // 30 dB above the SuperFox signal, one between bins among the data tones
+    assert_eq!(
+        decodes(-14.0, &|audio, _| sim::add_carrier(audio, 16.0, 1203.7)),
+        Some(info)
+    );
+    // three FT8 stations, each 20 dB above it
+    let ft8 = |audio: &mut Vec<i16>, rng: &mut sim::Rng| {
+        for freq in [900.0, 1300.0, 1800.0] {
+            sim::add_ft8(audio, 8.0, freq, 0.0, None, rng);
+        }
+    };
+    assert_eq!(decodes(-12.0, &ft8), Some(info));
+}
+
+#[test]
+fn receiver_follows_a_drifting_signal() {
+    let info = sample_info();
+    let symbols = tones(&info);
+    let extra = sim::Extra {
+        drift: 8.0,
+        ..Default::default()
+    };
+    let mut rng = sim::Rng(5);
+    let audio: Vec<f32> =
+        sim::period_with(Some(&symbols), -14.0, 750.0, 0.0, None, &extra, &mut rng)
+            .into_iter()
+            .map(f32::from)
+            .collect();
+    let found = rx::decode_audio(&audio, &rx::Config::default()).expect("decodes");
+    assert_eq!(found.info, info);
+}
