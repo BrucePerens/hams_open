@@ -59,6 +59,7 @@ def trial(a, seed, snr):
         result = {"ours_cpu": ours_cpu, "ours_ok": truth != ["none"] and ours == truth,
                   "ours_false": ours is not None and ours != truth}
         if not a.no_wsjtx:
+            assert theirs is not None
             text, cpu = theirs
             got = lines_of(text)
             want = None

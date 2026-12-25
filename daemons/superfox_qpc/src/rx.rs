@@ -351,10 +351,10 @@ const LOUD: f32 = 5.0;
 /// The fraction of loud symbols that noise and the wanted signal explain.
 const LOUD_BY_CHANCE: f32 = 0.035;
 
-// [@ANCHOR: superfox_qpc_energies]
 /// A tone whose own noise estimate is this many times the frame's holds a carrier.
 const CARRIER: f32 = 1.8;
 
+// [@ANCHOR: superfox_qpc_energies]
 /// Measures [`Energies`].
 pub fn energies(audio: &[f32], start: isize, freq: f32, drift: f32) -> Energies {
     let mut e: Vec<[f32; Q + 1]> = (0..TX_SYMBOLS)
@@ -487,10 +487,10 @@ pub fn score(en: &Energies, info: &[u8; K]) -> f32 {
         / CODE_SYMBOLS as f32
 }
 
-// [@ANCHOR: superfox_qpc_remove_carriers]
 /// A tone this many times the noise in the median block of the recording is a carrier to be subtracted.
 const STRONG_CARRIER: f32 = 30.0;
 
+// [@ANCHOR: superfox_qpc_remove_carriers]
 /// Finds steady carriers (loud in most of the 1024 sample blocks of the recording, which no SuperFox tone is) and
 /// subtracts each from the audio, block by block, so that its leakage does not reach other tones.  Audio without
 /// one is returned as it is.
