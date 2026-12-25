@@ -418,7 +418,16 @@ async fn a_key_the_rig_never_answers_gives_back_the_claim_and_leaves_the_rig_unk
         .expect("virtual rig")
         .drop_replies(0);
     eventually("the rig to end unkeyed", || !ptt(&daemon)).await;
-    assert_eq!(b.ask("T 1").await, "RPRT 0\n", "B may key: nobody holds it");
+    // Refused until a read-back has confirmed the off; then B may key, as nobody holds it.
+    let mut reply = b.ask("T 1").await;
+    for _ in 0..50 {
+        if reply == "RPRT 0\n" {
+            break;
+        }
+        sleep(Duration::from_millis(200)).await;
+        reply = b.ask("T 1").await;
+    }
+    assert_eq!(reply, "RPRT 0\n", "B may key: nobody holds it");
     eventually("B's key to reach the rig", || ptt(&daemon)).await;
     assert_eq!(b.ask("T 0").await, "RPRT 0\n");
     daemon.stop().await;

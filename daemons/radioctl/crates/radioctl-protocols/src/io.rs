@@ -193,6 +193,12 @@ impl VirtualRigControl {
         *lock(&self.shared.delay) = delay;
     }
 
+    // [@ANCHOR: radioctl_virtual_io_set_ptt_faults]
+    /// [`VirtualRig::set_ptt_faults`].
+    pub fn set_ptt_faults(&self, stuck: bool, nak: bool) {
+        lock(&self.shared.rig).set_ptt_faults(stuck, nak);
+    }
+
     // [@ANCHOR: radioctl_virtual_io_drop_replies]
     /// Loses the next `count` answers on the way back (as a corrupted frame would be), the
     /// commands themselves still taking effect.

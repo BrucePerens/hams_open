@@ -129,6 +129,14 @@ Simulates a change made at the radio itself, not over the wire: `PanelChange` is
 
 Changes how long answers take, from the next command on. `delay` is a `Duration` added to each reply's due time (together with any jitter). Replies already queued keep the delay they were given. Takes effect through a mutex, so it is safe from any thread. Cannot fail. A large delay is how tests make a command time out.
 
+### `pub fn set_ptt_faults(&self, stuck: bool, nak: bool)` [@ANCHOR: radioctl:radioctl_virtual_io_set_ptt_faults]
+
+Test faults on the virtual rig's PTT, as `VirtualRig::set_ptt_faults`.
+
+### `pub fn set_ptt_faults(&mut self, stuck: bool, nak: bool)` [@ANCHOR: radioctl:radioctl_virtual_rig_set_ptt_faults]
+
+CI-V only, for tests. `stuck`: a PTT-off is answered OK and the rig stays keyed. `nak`: a PTT-on keys the rig and is answered with a refusal. No real radio is involved.
+
 ### `pub fn drop_replies(&self, count: usize)` [@ANCHOR: radioctl:radioctl_virtual_io_drop_replies]
 
 Loses the next `count` answers on the way back, as a corrupted frame would be, while the commands still take effect on the rig. The counter is stored (it replaces, not adds to, any earlier count) and each answer that is non-empty consumes one. Replies that are empty (the command had no answer) do not consume the count. Fault injection for the timing and retry policy of the actor. Cannot fail.

@@ -19,11 +19,12 @@
 
 use std::collections::VecDeque;
 use std::future::Future;
+use std::pin::Pin;
 use std::sync::{Arc, LazyLock};
 use std::time::Duration;
 
 use tokio::sync::{mpsc, oneshot, watch};
-use tokio::time::{sleep, sleep_until, Instant};
+use tokio::time::{sleep_until, Instant};
 
 use crate::error::{ErrorKind, RigError};
 use crate::op::Op;
@@ -99,6 +100,11 @@ pub trait TxPolicy: Send + Sync + 'static {
     fn rekeyed(&self, _owner: Self::Owner) -> impl Future<Output = ()> + Send {
         async {}
     }
+    /// Called when a PTT-off could not be confirmed (the write failed, or the radio still reports PTT on): the caller closes
+    /// whatever lets it transmit. The actor keeps asking; [`TxPolicy::ended`] follows once a read shows the radio unkeyed.
+    fn off_failed(&self, _owner: Self::Owner, _reason: &str) -> impl Future<Output = ()> + Send {
+        async {}
+    }
     /// Called once the PTT-off is confirmed, before the lease is given back, for every hold that wrote a PTT-on, and for an
     /// arming that was abandoned or whose PTT-on failed, so it must be safe without a [`TxPolicy::keying`] or
     /// [`TxPolicy::keyed`].
@@ -144,6 +150,60 @@ pub fn stop_all_cw() {
 
 /// How long the actor waits between PTT-off attempts that failed.
 const OFF_RETRY: Duration = Duration::from_secs(1);
+
+// [@ANCHOR: radioctl_core_tx_actor_owed]
+/// A hold whose PTT-off is not yet confirmed, and what it still owes.
+struct Owed<O> {
+    nonce: u64,
+    owner: O,
+    /// The number the hold had (zero: it never had one).
+    hold: u64,
+    /// [`TxPolicy::ended`] is due.
+    ended: bool,
+    /// An attempt has failed: the policy has been told, and requests are refused rather than kept waiting.
+    failed: bool,
+    /// The off and read-back in flight; none while waiting for `retry_at`.
+    attempt: Option<OffAttempt>,
+    retry_at: Instant,
+    waiters: Vec<OffWaiter>,
+}
+
+// [@ANCHOR: radioctl_core_tx_actor_off_attempt]
+/// The off attempt under way: `try_off`, boxed so the actor can poll it beside its mailbox.
+type OffAttempt = Pin<Box<dyn Future<Output = Result<(), RigError>> + Send>>;
+
+// [@ANCHOR: radioctl_core_tx_actor_off_waiter]
+/// Who is told how an off went.
+enum OffWaiter {
+    Unkey(Reply),
+    Hold(oneshot::Sender<Result<bool, RigError>>),
+}
+
+impl OffWaiter {
+    // [@ANCHOR: radioctl_core_tx_actor_off_waiter_answer]
+    fn answer(self, off: &Result<(), RigError>) {
+        match self {
+            OffWaiter::Unkey(r) => drop(r.send(off.clone().map(|()| 0))),
+            OffWaiter::Hold(r) => drop(r.send(off.clone().map(|()| true))),
+        }
+    }
+}
+
+// [@ANCHOR: radioctl_core_tx_actor_try_off]
+/// One PTT-off, read back.
+async fn try_off(rig: RigHandle) -> Result<(), RigError> {
+    rig.set_ptt(false).await?;
+    match rig.ptt(Freshness::Fresh).await {
+        Ok(read) if read.value => Err(refused("the radio still reports PTT on".to_string())),
+        Ok(_) => Ok(()),
+        Err(e) if e.kind == ErrorKind::Unsupported => Ok(()),
+        Err(e) => Err(e),
+    }
+}
+
+fn unconfirmed_off() -> RigError {
+    refused("the last PTT-off is not confirmed".to_string())
+}
 
 // [@ANCHOR: radioctl_core_tx_actor_reply]
 /// The answer to a request. The number is the PTT hold a key request was answered with; zero for everything else.
@@ -312,6 +372,8 @@ pub fn spawn_with<P: TxPolicy, L: LeaseClient>(
         nonce: 0,
         cw_until: None,
         ptt: false,
+        owed: None,
+        closed: false,
         later: Vec::new(),
         owner: P::Owner::default(),
         retuning: false,
@@ -362,15 +424,18 @@ impl<O: Copy + Default + Send + 'static> TxHandle<O> {
     // [@ANCHOR: radioctl_core_tx_actor_unkey]
     /// Unkeys. The PTT-off is submitted to the rig first, which counts as an off request at once (a key-on still waiting on
     /// the policy or the lease is then refused by the rig even before the actor sees this call), and the actor is told so
-    /// it leaves Arming or Keyed. Returns when the rig has confirmed the off. Safe in any state.
+    /// it leaves Arming or Keyed. Returns `Ok` once a read shows the rig unkeyed (a rig whose PTT cannot be read is believed),
+    /// and the error otherwise; the actor then goes on trying by itself. Safe in any state.
     pub async fn unkey(&self) -> Result<(), RigError> {
         let (reply, answer) = oneshot::channel();
         // A stopped actor cannot be told; the off below still goes out.
         let told = self.tx.send(Msg::Unkey { reply }).is_ok();
         let off = self.rig.set_ptt(false).await;
         if told {
-            // The actor's own answer carries its off result; ours already confirmed one, so a stopped actor is fine here.
-            let _ = answer.await;
+            // The actor's answer is the one that was read back; ours stands for a stopped actor.
+            if let Ok(confirmed) = answer.await {
+                return confirmed.map(|_| ());
+            }
         }
         off
     }
@@ -489,6 +554,10 @@ struct Actor<P: TxPolicy, L> {
     cw_until: Option<Instant>,
     /// PTT-on was written for the current hold.
     ptt: bool,
+    /// A PTT-off the radio has not confirmed; while it is there nothing keys and the lease stays out.
+    owed: Option<Owed<P::Owner>>,
+    /// Every handle is gone.
+    closed: bool,
     /// Requests that arrived while another was arming; served in order once the actor is Idle.
     later: Vec<Msg<P::Owner>>,
     /// Who the current hold is for.
@@ -520,7 +589,8 @@ async fn wait_for(at: Option<Instant>) {
 
 // [@ANCHOR: radioctl_core_tx_actor_arm]
 /// Checks, lease, then PTT-on or the Morse text, unless an off was requested since `epoch`. `keying` is set once a PTT key-on
-/// has reached the policy's [`TxPolicy::keying`] hook: from then on a failure needs the policy told.
+/// has reached the policy's [`TxPolicy::keying`] hook: from then on a failure needs the policy told. `wrote` is set once the
+/// PTT-on goes to the rig: from then on a failure needs a confirmed off.
 #[allow(clippy::too_many_arguments)]
 async fn arm<P: TxPolicy, L: LeaseClient>(
     rig: &RigHandle,
@@ -531,6 +601,7 @@ async fn arm<P: TxPolicy, L: LeaseClient>(
     owner: P::Owner,
     kind: &Kind,
     keying: &mut bool,
+    wrote: &mut bool,
 ) -> Result<(), RigError> {
     match kind {
         Kind::CwPiece(_) => policy.check_chunk(rig, owner).await,
@@ -542,6 +613,7 @@ async fn arm<P: TxPolicy, L: LeaseClient>(
         Kind::Ptt => {
             *keying = true;
             policy.keying(owner).await.map_err(refused)?;
+            *wrote = true;
             rig.set_ptt_on_if(epoch).await
         }
         Kind::Cw(text) | Kind::CwPiece(text) => rig.send_cw_if(epoch, text).await,
@@ -559,6 +631,12 @@ impl<P: TxPolicy, L: LeaseClient> Actor<P, L> {
             if self.emergency_stopped() {
                 self.end_queued();
                 let _ = self.rig.execute(Op::StopCw).await;
+            }
+            if self.owed.is_some() {
+                if self.owed_turn().await {
+                    continue;
+                }
+                break;
             }
             let msg = if !self.later.is_empty() {
                 self.later.remove(0)
@@ -589,8 +667,8 @@ impl<P: TxPolicy, L: LeaseClient> Actor<P, L> {
                 }
                 Msg::Unkey { reply } => {
                     self.end_queued();
-                    let r = self.rig.set_ptt(false).await;
-                    let _ = reply.send(r.map(|()| 0));
+                    let owed = self.owe(0, false, vec![OffWaiter::Unkey(reply)]);
+                    self.begin_off(owed);
                 }
                 Msg::Retune { reply, .. } => self.answer_retune(!self.retuning, reply),
                 Msg::RetuneEnd => self.retuning = false,
@@ -616,9 +694,131 @@ impl<P: TxPolicy, L: LeaseClient> Actor<P, L> {
                 }
             }
         }
-        // Every handle is gone: nothing may stay keyed.
-        if matches!(*self.state.borrow(), KeyState::Keyed | KeyState::Cw) {
-            let _ = self.unkeying_result().await;
+    }
+
+    // [@ANCHOR: radioctl_core_tx_actor_owed_turn]
+    /// One request, or one step of the off, while a PTT-off is unconfirmed. The off runs beside the mailbox. Until an attempt
+    /// has failed, what would transmit or retune waits; after that it is refused. False when the actor should end: every
+    /// handle is gone and so is the link.
+    async fn owed_turn(&mut self) -> bool {
+        let Some(owed) = self.owed.as_mut() else {
+            return true;
+        };
+        let (failed, retry_at, hold) = (owed.failed, owed.retry_at, owed.hold);
+        // What was kept waiting is refused once an attempt has failed.
+        let msg = if failed && !self.later.is_empty() {
+            Some(self.later.remove(0))
+        } else {
+            tokio::select! {
+                msg = self.rx.recv(), if !self.closed => {
+                    self.closed = msg.is_none();
+                    msg
+                }
+                off = async { match owed.attempt.as_mut() {
+                    Some(a) => a.await,
+                    None => std::future::pending().await,
+                } } => {
+                    let link_gone = off.as_ref().is_err_and(|e| e.kind == ErrorKind::LinkDown);
+                    self.off_done(off).await;
+                    // The lease stays out: nothing has shown the radio unkeyed.
+                    return !(link_gone && self.closed);
+                }
+                () = sleep_until(retry_at), if owed.attempt.is_none() => {
+                    owed.attempt = Some(Box::pin(try_off(self.rig.clone())));
+                    None
+                }
+            }
+        };
+        match msg {
+            Some(Msg::Unkey { reply }) => self.join_off(OffWaiter::Unkey(reply)),
+            Some(Msg::UnkeyHold { hold: named, reply }) => {
+                if named != 0 && named == hold {
+                    self.join_off(OffWaiter::Hold(reply));
+                } else {
+                    let _ = reply.send(Ok(false));
+                }
+            }
+            Some(Msg::RetuneEnd) => self.retuning = false,
+            Some(Msg::StopCw { reply }) => {
+                self.end_queued();
+                let _ = reply.send(Ok(0));
+            }
+            Some(m) if !failed => self.later.push(m),
+            Some(Msg::Key { reply, .. } | Msg::Cw { reply, .. }) => {
+                let _ = reply.send(Err(unconfirmed_off()));
+            }
+            Some(Msg::CwQueued(job)) => {
+                let _ = job.reply.send(Err(unconfirmed_off()));
+            }
+            Some(Msg::Retune { reply, .. }) => {
+                let _ = reply.send(Err(unconfirmed_off()));
+            }
+            None => {}
+        }
+        true
+    }
+
+    fn owe(&self, hold: u64, ended: bool, waiters: Vec<OffWaiter>) -> Owed<P::Owner> {
+        Owed {
+            nonce: self.nonce,
+            owner: self.owner,
+            hold,
+            ended,
+            failed: false,
+            attempt: None,
+            retry_at: Instant::now(),
+            waiters,
+        }
+    }
+
+    // [@ANCHOR: radioctl_core_tx_actor_begin_off]
+    /// Starts the PTT-off that ends a hold. [`Actor::owed_turn`] finishes it while the mailbox goes on being served.
+    fn begin_off(&mut self, mut owed: Owed<P::Owner>) {
+        self.set(KeyState::Unkeying);
+        owed.attempt = Some(Box::pin(try_off(self.rig.clone())));
+        self.owed = Some(owed);
+    }
+
+    // [@ANCHOR: radioctl_core_tx_actor_join_off]
+    /// Another unkey while one is outstanding: it is told the next result, and an idle wait for the retry ends now.
+    fn join_off(&mut self, waiter: OffWaiter) {
+        if let Some(owed) = self.owed.as_mut() {
+            owed.waiters.push(waiter);
+            if owed.attempt.is_none() {
+                owed.attempt = Some(Box::pin(try_off(self.rig.clone())));
+            }
+        }
+    }
+
+    // [@ANCHOR: radioctl_core_tx_actor_off_done]
+    /// Confirmed: the policy is told and the lease given back. Not confirmed: the policy hears [`TxPolicy::off_failed`] (the
+    /// first time) and the off is tried again later. A rig with no PTT-off to send counts as confirmed.
+    async fn off_done(&mut self, off: Result<(), RigError>) {
+        let Some(mut owed) = self.owed.take() else {
+            return;
+        };
+        let waiters = std::mem::take(&mut owed.waiters);
+        match &off {
+            Err(e) if e.kind != ErrorKind::Unsupported => {
+                if !owed.failed {
+                    owed.failed = true;
+                    self.end_queued();
+                    self.policy.off_failed(owed.owner, &e.to_string()).await;
+                }
+                owed.attempt = None;
+                owed.retry_at = Instant::now() + OFF_RETRY;
+                self.owed = Some(owed);
+            }
+            _ => {
+                if owed.ended {
+                    self.policy.ended(owed.owner).await;
+                }
+                self.lease.release(owed.nonce).await;
+                self.set(KeyState::Idle);
+            }
+        }
+        for w in waiters {
+            w.answer(&off);
         }
     }
 
@@ -748,6 +948,7 @@ impl<P: TxPolicy, L: LeaseClient> Actor<P, L> {
         self.set(KeyState::Arming);
         let mut unkey_waiters: Vec<Reply> = Vec::new();
         let mut keying = false;
+        let mut wrote = false;
         // The last key request that joined the arming: the hold is its owner's.
         let mut joined = None;
         let armed = {
@@ -760,6 +961,7 @@ impl<P: TxPolicy, L: LeaseClient> Actor<P, L> {
                 owner,
                 &kind,
                 &mut keying,
+                &mut wrote,
             );
             tokio::pin!(attempt);
             loop {
@@ -847,12 +1049,19 @@ impl<P: TxPolicy, L: LeaseClient> Actor<P, L> {
                 for r in waiting.drain(..).chain(job.take().map(|j| j.reply)) {
                     let _ = r.send(Err(e.clone()));
                 }
-                if keying {
-                    // Nothing to unkey here: the rig actor itself unkeys after a transmit command that was not answered.
-                    self.policy.ended(owner).await;
+                // A PTT-on that reached the rig and failed, a refusal included, leaves its state unknown. `Superseded` alone
+                // says nothing was written.
+                if wrote && e.kind != ErrorKind::Superseded {
+                    self.owner = owner;
+                    let owed = self.owe(0, true, Vec::new());
+                    self.begin_off(owed);
+                } else {
+                    if keying {
+                        self.policy.ended(owner).await;
+                    }
+                    self.lease.release(nonce).await;
+                    self.set(KeyState::Idle);
                 }
-                self.lease.release(nonce).await;
-                self.set(KeyState::Idle);
             }
             None => {
                 // The attempt was dropped mid-way. The off goes out so a PTT-on that was already queued is undone, and
@@ -861,18 +1070,13 @@ impl<P: TxPolicy, L: LeaseClient> Actor<P, L> {
                 if matches!(kind, Kind::Cw(_) | Kind::CwPiece(_)) {
                     let _ = self.rig.execute(Op::StopCw).await;
                 }
-                let off = self.unkey_until_done().await;
-                if matches!(kind, Kind::Ptt) {
-                    self.policy.ended(owner).await;
-                }
-                self.lease.release(nonce).await;
-                self.set(KeyState::Idle);
+                self.owner = owner;
+                let waiters = unkey_waiters.drain(..).map(OffWaiter::Unkey).collect();
+                let owed = self.owe(0, matches!(kind, Kind::Ptt), waiters);
+                self.begin_off(owed);
                 let superseded = RigError::new(ErrorKind::Superseded, "unkeyed while arming");
                 for r in waiting.drain(..).chain(job.take().map(|j| j.reply)) {
                     let _ = r.send(Err(superseded.clone()));
-                }
-                for r in unkey_waiters.drain(..) {
-                    let _ = r.send(off.clone().map(|()| 0));
                 }
             }
         }
@@ -1009,13 +1213,9 @@ impl<P: TxPolicy, L: LeaseClient> Actor<P, L> {
                 }
             }
         }
-        let off = self.unkeying_result().await;
-        for r in unkey_waiters {
-            let _ = r.send(off.clone().map(|()| 0));
-        }
-        if let Some(r) = hold_waiter {
-            let _ = r.send(off.map(|()| true));
-        }
+        let waiters = unkey_waiters.into_iter().map(OffWaiter::Unkey);
+        let waiters = waiters.chain(hold_waiter.map(OffWaiter::Hold)).collect();
+        self.unkeying(waiters).await;
     }
 
     // [@ANCHOR: radioctl_core_tx_actor_rekey]
@@ -1084,7 +1284,7 @@ impl<P: TxPolicy, L: LeaseClient> Actor<P, L> {
     }
 
     // [@ANCHOR: radioctl_core_tx_actor_unkeying_result]
-    async fn unkeying_result(&mut self) -> Result<(), RigError> {
+    async fn unkeying(&mut self, waiters: Vec<OffWaiter>) {
         self.set(KeyState::Unkeying);
         let sending = self.job.is_some();
         self.finish_job(Err(morse_stopped())).await;
@@ -1093,26 +1293,9 @@ impl<P: TxPolicy, L: LeaseClient> Actor<P, L> {
             let _ = self.rig.execute(Op::StopCw).await;
         }
         let was_keyed = std::mem::replace(&mut self.ptt, false);
+        let hold = if was_keyed { *self.held.borrow() } else { 0 };
         self.held.send_replace(0);
-        let off = self.unkey_until_done().await;
-        if was_keyed {
-            self.policy.ended(self.owner).await;
-        }
-        self.lease.release(self.nonce).await;
-        self.set(KeyState::Idle);
-        off
-    }
-
-    // [@ANCHOR: radioctl_core_tx_actor_unkey_until_done]
-    /// PTT-off, repeated until the rig confirms it. A rig that never answers is the watchdog's and the lease expiry's
-    /// concern; the actor keeps asking and keeps the lease meanwhile.
-    async fn unkey_until_done(&self) -> Result<(), RigError> {
-        loop {
-            match self.rig.set_ptt(false).await {
-                Ok(()) => return Ok(()),
-                Err(e) if e.kind == ErrorKind::LinkDown => return Err(e),
-                Err(_) => sleep(OFF_RETRY).await,
-            }
-        }
+        let owed = self.owe(hold, was_keyed, waiters);
+        self.begin_off(owed);
     }
 }

@@ -119,7 +119,6 @@ fn actor(recheck: Duration) -> (TxHandle, RigHandle, VirtualRigControl, Policy, 
 // Tests [@ANCHOR: radioctl_core_tx_actor_arm]
 // Tests [@ANCHOR: radioctl_core_tx_actor_run]
 // Tests [@ANCHOR: radioctl_core_tx_actor_unkeying_result]
-// Tests [@ANCHOR: radioctl_core_tx_actor_unkey_until_done]
 // Tests [@ANCHOR: radioctl_core_tx_actor_unkey]
 // Tests [@ANCHOR: radioctl_core_tx_actor_state]
 #[tokio::test(start_paused = true)]
@@ -346,8 +345,10 @@ async fn an_unkey_while_morse_is_being_written_stops_the_text_the_rig_already_ha
     // The text has reached the rig; its answer has not come back, so the actor is still arming.
     sleep(Duration::from_millis(200)).await;
     assert_eq!(tx.state(), KeyState::Arming);
-    tx.unkey().await.expect("off");
-    sleep(Duration::from_secs(3)).await;
+    // This slow a radio may not answer the read-back in time: the unkey may say so, and the actor goes on.
+    let _ = tx.unkey().await;
+    control.set_reply_delay(Duration::ZERO);
+    sleep(Duration::from_secs(5)).await;
     let err = cw.await.expect("task").expect_err("superseded");
     assert_eq!(err.kind, ErrorKind::Superseded);
     assert!(
@@ -1305,4 +1306,107 @@ async fn the_watchdog_still_unkeys_a_transmitter_stuck_on_after_morse() {
     sleep(one * 4).await;
     assert!(!control.state().ptt, "the watchdog unkeyed it");
     assert_eq!(rig.stats().watchdog_unkeys, 1);
+}
+
+#[derive(Clone, Default)]
+struct OffPolicy(Arc<Mutex<Vec<&'static str>>>);
+
+impl TxPolicy for OffPolicy {
+    type Owner = ();
+    async fn check(&self, _rig: &RigHandle, _owner: ()) -> Result<(), String> {
+        Ok(())
+    }
+    async fn recheck(&self, _rig: &RigHandle, _owner: ()) -> Result<(), String> {
+        Ok(())
+    }
+    async fn off_failed(&self, _owner: (), _reason: &str) {
+        self.0.lock().expect("log").push("off_failed");
+    }
+    async fn ended(&self, _owner: ()) {
+        self.0.lock().expect("log").push("ended");
+    }
+}
+
+fn off_watched() -> (TxHandle, Arc<VirtualRigControl>, OffPolicy, Lease) {
+    let (rig, control) = rig();
+    let (policy, lease) = (OffPolicy::default(), Lease::default());
+    let tx = spawn(rig, policy.clone(), lease.clone(), Duration::from_secs(1));
+    (tx, Arc::new(control), policy, lease)
+}
+
+// Tests [@ANCHOR: radioctl_core_tx_actor_try_off]
+// Tests [@ANCHOR: radioctl_core_tx_actor_begin_off]
+// Tests [@ANCHOR: radioctl_core_tx_actor_off_done]
+// Tests [@ANCHOR: radioctl_core_tx_actor_join_off]
+// Tests [@ANCHOR: radioctl_core_tx_actor_off_waiter]
+// Tests [@ANCHOR: radioctl_core_tx_actor_off_waiter_answer]
+// Tests [@ANCHOR: radioctl_core_tx_actor_off_attempt]
+// Tests [@ANCHOR: radioctl_core_tx_actor_owed]
+// Tests [@ANCHOR: radioctl_core_tx_actor_owed_turn]
+// Tests [@ANCHOR: radioctl_virtual_rig_set_ptt_faults]
+// Tests [@ANCHOR: radioctl_virtual_io_set_ptt_faults]
+#[tokio::test(start_paused = true)]
+async fn an_off_the_radio_does_not_obey_is_reported_keeps_the_lease_and_leaves_the_actor_answering()
+{
+    let (tx, control, policy, lease) = off_watched();
+    tx.key().await.expect("keyed");
+    let hold = tx.hold().expect("hold");
+    control.set_ptt_faults(true, false);
+    let err = tx.unkey().await.expect_err("still keyed");
+    assert!(
+        err.detail.contains("still reports PTT on"),
+        "{}",
+        err.detail
+    );
+    assert_eq!(tx.state(), KeyState::Unkeying);
+    // Served at once while the off is outstanding.
+    let refused = tx
+        .key()
+        .await
+        .expect_err("no key-on over an unconfirmed off");
+    assert_eq!(refused.kind, ErrorKind::Rejected);
+    assert!(tx.send_cw("e").await.is_err());
+    assert!(tx.retune(true).await.is_err());
+    assert!(
+        tx.unkey_hold(hold).await.is_err(),
+        "the same hold is retried"
+    );
+    sleep(Duration::from_secs(5)).await;
+    assert_eq!(lease.log(), ["acquire 1"]);
+    assert_eq!(*policy.0.lock().expect("log"), ["off_failed"]);
+    control.set_ptt_faults(false, false);
+    sleep(Duration::from_secs(2)).await;
+    assert_eq!(tx.state(), KeyState::Idle);
+    assert!(!control.state().ptt);
+    assert_eq!(lease.log(), ["acquire 1", "release 1"]);
+    assert_eq!(*policy.0.lock().expect("log"), ["off_failed", "ended"]);
+}
+
+#[tokio::test(start_paused = true)]
+async fn an_off_never_confirmed_keeps_the_lease_after_every_handle_is_gone() {
+    let (tx, control, _policy, lease) = off_watched();
+    tx.key().await.expect("keyed");
+    control.set_ptt_faults(true, false);
+    control.drop_replies(10_000);
+    assert!(tx.unkey().await.is_err());
+    drop(tx);
+    sleep(Duration::from_secs(30)).await;
+    assert_eq!(
+        lease.log(),
+        ["acquire 1"],
+        "nothing showed the radio unkeyed"
+    );
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_refused_ptt_on_is_followed_by_a_confirmed_off_before_the_lease_goes_back() {
+    let (tx, control, policy, lease) = off_watched();
+    control.set_ptt_faults(false, true);
+    let err = tx.key().await.expect_err("refused by the rig");
+    assert_eq!(err.kind, ErrorKind::Rejected);
+    settle().await;
+    assert!(!control.state().ptt, "the off followed the refusal");
+    assert_eq!(tx.state(), KeyState::Idle);
+    assert_eq!(*policy.0.lock().expect("log"), ["ended"]);
+    assert_eq!(lease.log(), ["acquire 1", "release 1"]);
 }
