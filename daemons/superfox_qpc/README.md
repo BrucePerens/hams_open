@@ -17,6 +17,8 @@ This is probably all legally moot, since 17 USC 102(b) [and similar law in other
 
 Bruce Perens, K6BP
 
+Case law behind the 17 USC 102(b) paragraph, for and against: [LEGAL_NOTE.md](LEGAL_NOTE.md). It is not legal advice.
+
 ## Using it
 
 ```
