@@ -77,7 +77,7 @@ fn gossip_and_probe_text_passes_and_other_traffic_does_not() {
         assert!(datagram(ok), "{ok:?}");
     }
     // a WireGuard handshake initiation, a QUIC long header, an ssh banner and near misses
-    let mut wireguard = vec![0u8; 148];
+    let mut wireguard = [0u8; 148];
     wireguard[0] = 1;
     let mut quic = [0x41u8; 1200];
     quic[0] = 0xc3;
