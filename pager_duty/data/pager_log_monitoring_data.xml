@@ -69,5 +69,14 @@
             <field name="regex">FATAL:\s+</field>
             <field name="severity">medium</field>
         </record>
+        <record id="pager_log_pattern_postgresql_schema_error" model="pager.log.pattern">
+            <!-- A query naming something the schema does not have, or SQL that does not parse: a code bug. The
+                 reason is only in PostgreSQL's log (Odoo's "bad query" line also covers retried serialization
+                 failures and handled constraint errors). Sessions of the "postgres" role are excluded: those are
+                 an administrator's hand-typed queries. Medium: tracked, not paged on each occurrence. -->
+            <field name="name">PostgreSQL Schema Error</field>
+            <field name="regex">^(?!.*\] postgres@).*ERROR:\s+(syntax error at|column (reference )?\S+( of relation \S+)? (does not exist|is ambiguous)|relation \S+ does not exist|function .+ does not exist|operator does not exist)</field>
+            <field name="severity">medium</field>
+        </record>
     </data>
 </odoo>
