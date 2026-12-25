@@ -171,6 +171,8 @@ struct Owed<O> {
     waiters: Vec<OffWaiter>,
 }
 
+// [@ANCHOR: radioctl_core_tx_actor_off_attempt]
+/// The off attempt under way: `try_off`, boxed so the actor can poll it beside its mailbox.
 type OffAttempt = Pin<Box<dyn Future<Output = Result<(), RigError>> + Send>>;
 
 // [@ANCHOR: radioctl_core_tx_actor_off_waiter]
