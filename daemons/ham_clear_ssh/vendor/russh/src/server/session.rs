@@ -83,6 +83,8 @@ pub enum Msg {
         address: String,
         port: u32,
     },
+    /// hams.com patch: send SSH_MSG_DEBUG (station identification)
+    Debug(String),
     Disconnect {
         reason: crate::Disconnect,
         description: String,
@@ -480,6 +482,14 @@ impl Handle {
             .await
             .map_err(|_| Error::SendError)
     }
+
+    /// hams.com patch: send SSH_MSG_DEBUG with `always_display` set.
+    pub async fn send_debug(&self, message: String) -> Result<(), Error> {
+        self.sender
+            .send(Msg::Debug(message))
+            .await
+            .map_err(|_| Error::SendError)
+    }
 }
 
 impl Session {
@@ -620,6 +630,7 @@ impl Session {
             } => {
                 self.cancel_tcpip_forward(&address, port, reply_channel)?;
             }
+            Msg::Debug(message) => self.common.debug(true, &message, "")?,
             Msg::Disconnect {
                 reason,
                 description,

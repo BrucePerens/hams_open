@@ -364,6 +364,18 @@ pub(crate) trait Select {
         )
         .is_ok();
 
+        // hams.com patch: nothing is encrypted, so strict key exchange (Terrapin, CVE-2023-48795) is required.
+        if pref.cipher.contains(&cipher::NONE)
+            && matches!(cause, KexCause::Initial)
+            && !(strict_kex_requested && strict_kex_provided)
+        {
+            return Err(Error::NoCommonAlgo {
+                kind: AlgorithmKind::Kex,
+                ours: vec!["kex-strict (required with cipher none)".to_string()],
+                theirs: kex_list.iter().map(|x| x.to_string()).collect(),
+            });
+        }
+
         if strict_kex_requested && strict_kex_provided {
             debug!("strict kex enabled")
         }

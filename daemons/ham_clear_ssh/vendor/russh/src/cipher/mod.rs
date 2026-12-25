@@ -51,6 +51,11 @@ pub(crate) mod block;
 pub(crate) mod cbc;
 pub(crate) mod chacha20poly1305;
 pub(crate) mod clear;
+// hams.com patch: `none` keeps the MAC
+#[cfg(any(feature = "cipher-aes-ctr", feature = "cipher-aes-cbc"))]
+pub(crate) mod mac_only;
+#[cfg(not(any(feature = "cipher-aes-ctr", feature = "cipher-aes-cbc")))]
+compile_error!("ham_clear_ssh's russh needs the cipher-aes-ctr feature (it provides the MAC code)");
 #[cfg(feature = "cipher-aes-gcm")]
 pub(crate) mod gcm;
 
@@ -168,7 +173,7 @@ pub(crate) static CIPHERS: LazyLock<HashMap<&'static Name, &(dyn Cipher + Send +
     LazyLock::new(|| {
         let mut h: HashMap<&'static Name, &(dyn Cipher + Send + Sync)> = HashMap::new();
         h.insert(&CLEAR, &_CLEAR);
-        h.insert(&NONE, &_CLEAR);
+        h.insert(&NONE, &mac_only::MacOnly {});
         #[cfg(feature = "cipher-3des")]
         h.insert(&TRIPLE_DES_CBC, &_3DES_CBC);
         #[cfg(feature = "cipher-aes-ctr")]

@@ -250,6 +250,8 @@ pub enum Msg {
     GetServerSigAlgs {
         reply_channel: oneshot::Sender<Option<Vec<Algorithm>>>,
     },
+    /// hams.com patch: send SSH_MSG_DEBUG (station identification)
+    Debug(String),
     /// Send a keepalive packet to the remote
     Keepalive {
         want_reply: bool,
@@ -1141,6 +1143,14 @@ impl<H: Handler> Handle<H> {
         Ok(())
     }
 
+    /// hams.com patch: send SSH_MSG_DEBUG with `always_display` set.
+    pub async fn send_debug(&self, message: String) -> Result<(), Error> {
+        self.sender
+            .send(Msg::Debug(message))
+            .await
+            .map_err(|_| Error::SendError)
+    }
+
     /// Send a keepalive package to the remote peer.
     pub async fn send_keepalive(&self, want_reply: bool) -> Result<(), Error> {
         self.sender
@@ -1895,6 +1905,7 @@ impl Session {
             Msg::GetServerSigAlgs { reply_channel } => {
                 let _ = reply_channel.send(self.server_sig_algs.clone());
             }
+            Msg::Debug(message) => self.common.debug(true, &message, "")?,
             Msg::Keepalive { want_reply } => {
                 let _ = self.send_keepalive(want_reply);
             }
