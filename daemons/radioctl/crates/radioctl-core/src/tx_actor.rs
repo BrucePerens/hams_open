@@ -17,6 +17,7 @@
 //! change: the key-on is abandoned and the PTT-off is sent. Off-only layers (the watchdog, sweeps, a deadman) stay outside
 //! and send PTT-off through the rig handle directly; they never wait for this actor.
 
+use std::collections::VecDeque;
 use std::future::Future;
 use std::sync::Arc;
 use std::time::Duration;
@@ -65,6 +66,23 @@ pub trait TxPolicy: Send + Sync + 'static {
         rig: &RigHandle,
         owner: Self::Owner,
     ) -> impl Future<Output = Result<(), String>> + Send;
+    /// Asked before each piece of a queued Morse message ([`TxHandle::send_cw_queued`]), the first included, and for one that
+    /// rides a carrier already up.
+    fn check_chunk(
+        &self,
+        rig: &RigHandle,
+        owner: Self::Owner,
+    ) -> impl Future<Output = Result<(), String>> + Send {
+        self.check(rig, owner)
+    }
+    /// Called once the first piece of a queued Morse message is with the rig's keyer.
+    fn cw_started(&self, _owner: Self::Owner) -> impl Future<Output = ()> + Send {
+        async {}
+    }
+    /// Called once for every [`TxPolicy::cw_started`], when the message is over however it ended.
+    fn cw_ended(&self, _owner: Self::Owner) -> impl Future<Output = ()> + Send {
+        async {}
+    }
     /// Called after the lease is granted and before the PTT-on is written: what must already be in place when a carrier
     /// starts (a watchdog armed). `Err(reason)` refuses the key-on with nothing written. [`TxPolicy::ended`] follows if the
     /// key-on then fails or is abandoned. Not called for Morse.
@@ -129,6 +147,10 @@ enum Msg<O> {
         owner: O,
         reply: Reply,
     },
+    CwQueued(Job<O>),
+    StopCw {
+        reply: Reply,
+    },
     Retune {
         while_keyed: bool,
         reply: oneshot::Sender<Result<RetunePermit<O>, RigError>>,
@@ -158,6 +180,10 @@ impl<O> Drop for RetunePermit<O> {
     }
 }
 
+fn morse_stopped() -> RigError {
+    RigError::new(ErrorKind::Superseded, "the Morse was stopped")
+}
+
 fn busy_retuning() -> RigError {
     refused("the radio is being retuned".to_string())
 }
@@ -168,6 +194,17 @@ fn busy_retuning() -> RigError {
 enum Kind {
     Ptt,
     Cw(String),
+    /// The first piece of a queued message, checked with [`TxPolicy::check_chunk`].
+    CwPiece(String),
+}
+
+// [@ANCHOR: radioctl_core_tx_actor_job]
+/// A queued Morse message: what is still to be written, and who waits for its end.
+struct Job<O> {
+    pieces: VecDeque<String>,
+    epoch: u64,
+    owner: O,
+    reply: Reply,
 }
 
 // [@ANCHOR: radioctl_core_tx_actor_handle]
@@ -250,6 +287,8 @@ pub fn spawn_with<P: TxPolicy, L: LeaseClient>(
         later: Vec::new(),
         owner: P::Owner::default(),
         retuning: false,
+        queue: VecDeque::new(),
+        job: None,
         own: tx.downgrade(),
     };
     tokio::spawn(actor.run());
@@ -334,6 +373,39 @@ impl<O: Copy + Default + Send + 'static> TxHandle<O> {
         answer.await.map_err(|_| gone())?
     }
 
+    // [@ANCHOR: radioctl_core_tx_actor_send_cw_queued]
+    /// Sends a long Morse message piece by piece, and returns when the last piece has been keyed out. A message waits its turn
+    /// behind another one, a retune or a Morse hold, and rides a PTT carrier that is already up without ending it. Before each
+    /// piece [`TxPolicy::check_chunk`] is asked; a refusal stops the keyer and ends the message. An unkey or
+    /// [`TxHandle::stop_cw`] made after this call ends it, queued or sending (`Superseded`). Dropping the future takes it out of
+    /// the queue, or ends it at the next piece; a caller that bounds the wait does so with a timeout on this.
+    pub async fn send_cw_queued(&self, owner: O, pieces: Vec<String>) -> Result<(), RigError> {
+        let epoch = self.rig.off_epoch();
+        let (reply, answer) = oneshot::channel();
+        self.tx
+            .send(Msg::CwQueued(Job {
+                pieces: pieces.into(),
+                epoch,
+                owner,
+                reply,
+            }))
+            .map_err(|_| gone())?;
+        answer.await.map_err(|_| gone())?
+    }
+
+    // [@ANCHOR: radioctl_core_tx_actor_stop_cw]
+    /// Stops the Morse: the rig's keyer is told at once, and every message queued or being sent ends `Superseded`. A PTT
+    /// carrier stays up.
+    pub async fn stop_cw(&self) -> Result<(), RigError> {
+        let (reply, answer) = oneshot::channel();
+        let told = self.tx.send(Msg::StopCw { reply }).is_ok();
+        let stopped = self.rig.execute(Op::StopCw).await.map(|_| ());
+        if told {
+            let _ = answer.await;
+        }
+        stopped
+    }
+
     // [@ANCHOR: radioctl_core_tx_actor_state]
     /// The actor's current state.
     pub fn state(&self) -> KeyState {
@@ -366,6 +438,10 @@ struct Actor<P: TxPolicy, L> {
     owner: P::Owner,
     /// A [`RetunePermit`] is out.
     retuning: bool,
+    /// Queued Morse messages waiting their turn.
+    queue: VecDeque<Job<P::Owner>>,
+    /// The queued message being sent.
+    job: Option<Job<P::Owner>>,
     /// For making permits without keeping the actor alive.
     own: mpsc::WeakUnboundedSender<Msg<P::Owner>>,
 }
@@ -393,7 +469,11 @@ async fn arm<P: TxPolicy, L: LeaseClient>(
     kind: &Kind,
     keying: &mut bool,
 ) -> Result<(), RigError> {
-    policy.check(rig, owner).await.map_err(refused)?;
+    match kind {
+        Kind::CwPiece(_) => policy.check_chunk(rig, owner).await,
+        Kind::Ptt | Kind::Cw(_) => policy.check(rig, owner).await,
+    }
+    .map_err(refused)?;
     lease.acquire(nonce).await.map_err(refused)?;
     match kind {
         Kind::Ptt => {
@@ -401,7 +481,7 @@ async fn arm<P: TxPolicy, L: LeaseClient>(
             policy.keying(owner).await.map_err(refused)?;
             rig.set_ptt_on_if(epoch).await
         }
-        Kind::Cw(text) => rig.send_cw_if(epoch, text).await,
+        Kind::Cw(text) | Kind::CwPiece(text) => rig.send_cw_if(epoch, text).await,
     }
 }
 
@@ -413,16 +493,25 @@ impl<P: TxPolicy, L: LeaseClient> Actor<P, L> {
     // [@ANCHOR: radioctl_core_tx_actor_run]
     async fn run(mut self) {
         loop {
-            let msg = if self.later.is_empty() {
+            let msg = if !self.later.is_empty() {
+                self.later.remove(0)
+            } else if let Some(job) = self.next_job() {
+                self.start_job(job).await;
+                continue;
+            } else {
                 match self.rx.recv().await {
                     Some(m) => m,
                     None => break,
                 }
-            } else {
-                self.later.remove(0)
             };
             match msg {
+                Msg::CwQueued(job) => self.queue.push_back(job),
+                Msg::StopCw { reply } => {
+                    self.end_queued();
+                    let _ = reply.send(Ok(()));
+                }
                 Msg::Unkey { reply } => {
+                    self.end_queued();
                     let r = self.rig.set_ptt(false).await;
                     let _ = reply.send(r);
                 }
@@ -436,7 +525,8 @@ impl<P: TxPolicy, L: LeaseClient> Actor<P, L> {
                     owner,
                     reply,
                 } => {
-                    self.request(Kind::Ptt, epoch, owner, vec![reply]).await;
+                    self.request(Kind::Ptt, epoch, owner, vec![reply], None)
+                        .await;
                 }
                 Msg::Cw {
                     text,
@@ -444,7 +534,7 @@ impl<P: TxPolicy, L: LeaseClient> Actor<P, L> {
                     owner,
                     reply,
                 } => {
-                    self.request(Kind::Cw(text), epoch, owner, vec![reply])
+                    self.request(Kind::Cw(text), epoch, owner, vec![reply], None)
                         .await;
                 }
             }
@@ -452,6 +542,90 @@ impl<P: TxPolicy, L: LeaseClient> Actor<P, L> {
         // Every handle is gone: nothing may stay keyed.
         if matches!(*self.state.borrow(), KeyState::Keyed | KeyState::Cw) {
             let _ = self.unkeying_result().await;
+        }
+    }
+
+    // [@ANCHOR: radioctl_core_tx_actor_next_job]
+    /// The next queued message somebody still waits for, unless a retune holds the radio.
+    fn next_job(&mut self) -> Option<Job<P::Owner>> {
+        if self.retuning {
+            return None;
+        }
+        while let Some(job) = self.queue.pop_front() {
+            if !job.reply.is_closed() && !job.pieces.is_empty() {
+                return Some(job);
+            }
+            if job.pieces.is_empty() {
+                let _ = job.reply.send(Ok(()));
+            }
+        }
+        None
+    }
+
+    // [@ANCHOR: radioctl_core_tx_actor_start_job]
+    /// A queued message on an idle radio: arms with its first piece.
+    async fn start_job(&mut self, mut job: Job<P::Owner>) {
+        let Some(first) = job.pieces.pop_front() else {
+            return;
+        };
+        let (epoch, owner) = (job.epoch, job.owner);
+        self.request(Kind::CwPiece(first), epoch, owner, Vec::new(), Some(job))
+            .await;
+    }
+
+    // [@ANCHOR: radioctl_core_tx_actor_ride]
+    /// A queued message while a PTT carrier is up: it is written under that hold and never ends it.
+    async fn ride(&mut self) {
+        while self.ptt && self.job.is_none() && self.cw_until.is_none() {
+            let Some(mut job) = self.next_job() else {
+                return;
+            };
+            match self.piece(&mut job).await {
+                Ok(()) => {
+                    self.policy.cw_started(job.owner).await;
+                    self.job = Some(job);
+                }
+                Err(e) => {
+                    let _ = job.reply.send(Err(e));
+                }
+            }
+        }
+    }
+
+    // [@ANCHOR: radioctl_core_tx_actor_piece]
+    /// Checks and writes the next piece of `job`, and times it.
+    async fn piece(&mut self, job: &mut Job<P::Owner>) -> Result<(), RigError> {
+        let Some(text) = job.pieces.pop_front() else {
+            return Ok(());
+        };
+        self.policy
+            .check_chunk(&self.rig, job.owner)
+            .await
+            .map_err(refused)?;
+        self.rig.send_cw_if(job.epoch, &text).await?;
+        self.cw_until = Some(Instant::now() + self.rig.cw_hold(&text));
+        Ok(())
+    }
+
+    // [@ANCHOR: radioctl_core_tx_actor_finish_job]
+    /// Ends the message being sent: a keyer that still has text is stopped, the policy is told, the caller answered.
+    async fn finish_job(&mut self, result: Result<(), RigError>) {
+        let Some(job) = self.job.take() else {
+            return;
+        };
+        if result.is_err() {
+            let _ = self.rig.execute(Op::StopCw).await;
+            self.cw_until = None;
+        }
+        self.policy.cw_ended(job.owner).await;
+        let _ = job.reply.send(result);
+    }
+
+    // [@ANCHOR: radioctl_core_tx_actor_end_queued]
+    /// Answers every queued message `Superseded` (an unkey or a stop-Morse).
+    fn end_queued(&mut self) {
+        for job in self.queue.drain(..) {
+            let _ = job.reply.send(Err(morse_stopped()));
         }
     }
 
@@ -475,7 +649,14 @@ impl<P: TxPolicy, L: LeaseClient> Actor<P, L> {
     // [@ANCHOR: radioctl_core_tx_actor_key_request]
     /// One key or Morse request (and any key request that joins it while Arming) through Arming, Keyed or Cw and Unkeying back
     /// to Idle. `epoch` is the off counter read when the caller submitted it.
-    async fn request(&mut self, kind: Kind, epoch: u64, owner: P::Owner, mut waiting: Vec<Reply>) {
+    async fn request(
+        &mut self,
+        kind: Kind,
+        epoch: u64,
+        owner: P::Owner,
+        mut waiting: Vec<Reply>,
+        mut job: Option<Job<P::Owner>>,
+    ) {
         self.nonce += 1;
         let nonce = self.nonce;
         self.set(KeyState::Arming);
@@ -506,7 +687,17 @@ impl<P: TxPolicy, L: LeaseClient> Actor<P, L> {
                             }
                         }
                         Some(m @ (Msg::Key { .. } | Msg::Cw { .. })) => self.later.push(m),
-                        Some(Msg::Unkey { reply }) => { unkey_waiters.push(reply); break None; }
+                        Some(Msg::Unkey { reply }) => {
+                            self.queue.drain(..).for_each(|j| { let _ = j.reply.send(Err(morse_stopped())); });
+                            unkey_waiters.push(reply);
+                            break None;
+                        }
+                        Some(Msg::CwQueued(j)) => self.queue.push_back(j),
+                        // Morse being armed is refused by the rig (the stop moved the off counter); what waits behind it ends here.
+                        Some(Msg::StopCw { reply }) => {
+                            self.queue.drain(..).for_each(|j| { let _ = j.reply.send(Err(morse_stopped())); });
+                            let _ = reply.send(Ok(()));
+                        }
                         Some(Msg::Retune { reply, .. }) => {
                             let _ = reply.send(Err(refused("the radio is keying".to_string())));
                         }
@@ -525,7 +716,7 @@ impl<P: TxPolicy, L: LeaseClient> Actor<P, L> {
                         self.cw_until = None;
                         self.policy.keyed(owner).await;
                     }
-                    Kind::Cw(text) => {
+                    Kind::Cw(text) | Kind::CwPiece(text) => {
                         self.ptt = false;
                         self.owner = owner;
                         self.cw_until = Some(Instant::now() + self.rig.cw_hold(text));
@@ -539,11 +730,15 @@ impl<P: TxPolicy, L: LeaseClient> Actor<P, L> {
                 for r in waiting.drain(..) {
                     let _ = r.send(Ok(()));
                 }
+                if let Some(job) = job.take() {
+                    self.policy.cw_started(owner).await;
+                    self.job = Some(job);
+                }
                 self.holding().await;
             }
             Some(Err(e)) => {
                 // Refused or failed: the lease may have been granted before the PTT-on failed.
-                for r in waiting.drain(..) {
+                for r in waiting.drain(..).chain(job.take().map(|j| j.reply)) {
                     let _ = r.send(Err(e.clone()));
                 }
                 if keying {
@@ -557,7 +752,7 @@ impl<P: TxPolicy, L: LeaseClient> Actor<P, L> {
                 // The attempt was dropped mid-way. The off goes out so a PTT-on that was already queued is undone, and
                 // Morse that was already buffered is stopped.
                 self.set(KeyState::Unkeying);
-                if matches!(kind, Kind::Cw(_)) {
+                if matches!(kind, Kind::Cw(_) | Kind::CwPiece(_)) {
                     let _ = self.rig.execute(Op::StopCw).await;
                 }
                 let off = self.unkey_until_done().await;
@@ -567,7 +762,7 @@ impl<P: TxPolicy, L: LeaseClient> Actor<P, L> {
                 self.lease.release(nonce).await;
                 self.set(KeyState::Idle);
                 let superseded = RigError::new(ErrorKind::Superseded, "unkeyed while arming");
-                for r in waiting.drain(..) {
+                for r in waiting.drain(..).chain(job.take().map(|j| j.reply)) {
                     let _ = r.send(Err(superseded.clone()));
                 }
                 for r in unkey_waiters.drain(..) {
@@ -589,6 +784,7 @@ impl<P: TxPolicy, L: LeaseClient> Actor<P, L> {
         let mut misses = 0u32;
         let lease_end = self.timing.lease_max.map(|m| held_since + m);
         loop {
+            self.ride().await;
             let cw_end = self.cw_until;
             tokio::select! {
                 msg = self.rx.recv() => match msg {
@@ -606,11 +802,31 @@ impl<P: TxPolicy, L: LeaseClient> Actor<P, L> {
                         let _ = reply.send(r);
                     }
                     Some(m @ Msg::Key { .. }) => self.later.push(m),
+                    Some(Msg::Cw { reply, .. }) if self.job.is_some() => {
+                        let _ = reply.send(Err(refused("a Morse message is being sent".to_string())));
+                    }
                     Some(Msg::Cw { text, epoch, owner, reply }) => {
                         let r = self.more_cw(&text, epoch, owner).await;
                         let _ = reply.send(r);
                     }
-                    Some(Msg::Unkey { reply }) => { unkey_waiters.push(reply); break; }
+                    Some(Msg::Unkey { reply }) => {
+                        self.end_queued();
+                        unkey_waiters.push(reply);
+                        break;
+                    }
+                    Some(Msg::CwQueued(job)) => self.queue.push_back(job),
+                    Some(Msg::StopCw { reply }) => {
+                        self.end_queued();
+                        self.finish_job(Err(morse_stopped())).await;
+                        self.cw_until = None;
+                        let _ = reply.send(Ok(()));
+                        if !self.ptt {
+                            self.set(KeyState::Unkeying);
+                            self.lease.release(self.nonce).await;
+                            self.set(KeyState::Idle);
+                            return;
+                        }
+                    }
                     None => break,
                 },
                 () = sleep_until(next_check) => {
@@ -650,6 +866,21 @@ impl<P: TxPolicy, L: LeaseClient> Actor<P, L> {
                     // request that waited behind the Morse is served (an off of our own would count as an off request
                     // after it and cancel it). With PTT on the hold goes on.
                     self.cw_until = None;
+                    if let Some(mut job) = self.job.take() {
+                        let next = if job.reply.is_closed() {
+                            Err(morse_stopped())
+                        } else if job.pieces.is_empty() {
+                            Ok(false)
+                        } else {
+                            self.piece(&mut job).await.map(|()| true)
+                        };
+                        self.job = Some(job);
+                        match next {
+                            Ok(true) => continue,
+                            Ok(false) => self.finish_job(Ok(())).await,
+                            Err(e) => self.finish_job(Err(e)).await,
+                        }
+                    }
                     if !self.ptt {
                         self.set(KeyState::Unkeying);
                         self.lease.release(self.nonce).await;
@@ -683,7 +914,9 @@ impl<P: TxPolicy, L: LeaseClient> Actor<P, L> {
     // [@ANCHOR: radioctl_core_tx_actor_unkeying_result]
     async fn unkeying_result(&mut self) -> Result<(), RigError> {
         self.set(KeyState::Unkeying);
-        if self.cw_until.take().is_some() {
+        let sending = self.job.is_some();
+        self.finish_job(Err(morse_stopped())).await;
+        if self.cw_until.take().is_some() && !sending {
             // Morse still in the keyer when the hold ends early: stop it with the PTT-off.
             let _ = self.rig.execute(Op::StopCw).await;
         }

@@ -999,3 +999,160 @@ async fn a_retune_is_refused_while_arming_and_while_morse_is_sent() {
     assert!(tx.retune(true).await.is_err(), "morse");
     tx.unkey().await.expect("off");
 }
+
+/// Refuses pieces from the `allow`th on, and counts the Morse hooks.
+#[derive(Clone)]
+struct PiecePolicy {
+    allow: Arc<AtomicU64>,
+    asked: Arc<AtomicU64>,
+    started: Arc<AtomicU64>,
+    ended: Arc<AtomicU64>,
+}
+
+impl TxPolicy for PiecePolicy {
+    type Owner = ();
+    async fn check(&self, _rig: &RigHandle, _owner: ()) -> Result<(), String> {
+        Ok(())
+    }
+    async fn recheck(&self, _rig: &RigHandle, _owner: ()) -> Result<(), String> {
+        Ok(())
+    }
+    async fn check_chunk(&self, _rig: &RigHandle, _owner: ()) -> Result<(), String> {
+        if self.asked.fetch_add(1, Ordering::SeqCst) < self.allow.load(Ordering::SeqCst) {
+            Ok(())
+        } else {
+            Err("duty".into())
+        }
+    }
+    async fn cw_started(&self, _owner: ()) {
+        self.started.fetch_add(1, Ordering::SeqCst);
+    }
+    async fn cw_ended(&self, _owner: ()) {
+        self.ended.fetch_add(1, Ordering::SeqCst);
+    }
+}
+
+fn pieces() -> Vec<String> {
+    vec!["E".into(), "E".into(), "E".into()]
+}
+
+fn morse() -> (TxHandle, RigHandle, VirtualRigControl, PiecePolicy, Lease) {
+    let (rig, control) = rig();
+    let policy = PiecePolicy {
+        allow: Arc::new(AtomicU64::new(u64::MAX)),
+        asked: Arc::default(),
+        started: Arc::default(),
+        ended: Arc::default(),
+    };
+    let lease = Lease::default();
+    let tx = spawn(
+        rig.clone(),
+        policy.clone(),
+        lease.clone(),
+        Duration::from_secs(1),
+    );
+    (tx, rig, control, policy, lease)
+}
+
+fn queued(tx: &TxHandle) -> tokio::task::JoinHandle<Result<(), ErrorKind>> {
+    let tx = tx.clone();
+    tokio::spawn(async move { tx.send_cw_queued((), pieces()).await.map_err(|e| e.kind) })
+}
+
+fn count(n: &AtomicU64) -> u64 {
+    n.load(Ordering::SeqCst)
+}
+
+// Tests [@ANCHOR: radioctl_core_tx_actor_send_cw_queued]
+// Tests [@ANCHOR: radioctl_core_tx_actor_job]
+// Tests [@ANCHOR: radioctl_core_tx_actor_next_job]
+// Tests [@ANCHOR: radioctl_core_tx_actor_start_job]
+// Tests [@ANCHOR: radioctl_core_tx_actor_piece]
+// Tests [@ANCHOR: radioctl_core_tx_actor_finish_job]
+#[tokio::test(start_paused = true)]
+async fn queued_messages_are_checked_piece_by_piece_and_take_turns() {
+    let (tx, _rig, _control, policy, lease) = morse();
+    let first = queued(&tx);
+    let second = queued(&tx);
+    assert_eq!(first.await.expect("task"), Ok(()));
+    assert_eq!(count(&policy.ended), 1);
+    assert_eq!(second.await.expect("task"), Ok(()));
+    assert_eq!(count(&policy.asked), 6);
+    assert_eq!((count(&policy.started), count(&policy.ended)), (2, 2));
+    assert_eq!(tx.state(), KeyState::Idle);
+    assert_eq!(
+        lease.log(),
+        ["acquire 1", "release 1", "acquire 2", "release 2"]
+    );
+}
+
+// Tests [@ANCHOR: radioctl_core_tx_actor_piece]
+#[tokio::test(start_paused = true)]
+async fn a_refused_piece_ends_the_message_and_writes_no_more() {
+    let (tx, _rig, control, policy, _l) = morse();
+    policy.allow.store(1, Ordering::SeqCst);
+    let message = queued(&tx);
+    settle().await;
+    let written = control.bytes_received();
+    assert_eq!(message.await.expect("task"), Err(ErrorKind::Rejected));
+    assert_eq!(count(&policy.ended), 1);
+    assert_eq!(tx.state(), KeyState::Idle);
+    // Only the stop followed the refusal.
+    assert!(control.bytes_received() - written < 10);
+}
+
+// Tests [@ANCHOR: radioctl_core_tx_actor_stop_cw]
+// Tests [@ANCHOR: radioctl_core_tx_actor_end_queued]
+#[tokio::test(start_paused = true)]
+async fn an_unkey_or_a_stop_ends_the_message_being_sent_and_those_waiting() {
+    for unkey in [true, false] {
+        let (tx, _rig, _control, policy, _l) = morse();
+        let first = queued(&tx);
+        let second = queued(&tx);
+        settle().await;
+        assert_eq!(tx.state(), KeyState::Cw);
+        if unkey {
+            tx.unkey().await.expect("off");
+        } else {
+            tx.stop_cw().await.expect("stopped");
+        }
+        assert_eq!(first.await.expect("task"), Err(ErrorKind::Superseded));
+        assert_eq!(second.await.expect("task"), Err(ErrorKind::Superseded));
+        settle().await;
+        assert_eq!(count(&policy.asked), 1, "no further piece");
+        assert_eq!(tx.state(), KeyState::Idle);
+    }
+}
+
+// Tests [@ANCHOR: radioctl_core_tx_actor_ride]
+#[tokio::test(start_paused = true)]
+async fn a_message_rides_a_carrier_without_ending_it() {
+    let (tx, _rig, control, policy, lease) = morse();
+    tx.key().await.expect("keyed");
+    queued(&tx).await.expect("task").expect("sent");
+    assert!(control.state().ptt, "the carrier stays up");
+    assert_eq!(tx.state(), KeyState::Keyed);
+    assert_eq!(count(&policy.ended), 1);
+    assert_eq!(lease.log(), ["acquire 1"]);
+    let message = queued(&tx);
+    settle().await;
+    tx.stop_cw().await.expect("stopped");
+    assert_eq!(message.await.expect("task"), Err(ErrorKind::Superseded));
+    assert!(control.state().ptt, "a stop leaves the carrier");
+    tx.unkey().await.expect("off");
+}
+
+// Tests [@ANCHOR: radioctl_core_tx_actor_next_job]
+#[tokio::test(start_paused = true)]
+async fn a_message_waits_for_a_retune_and_one_given_up_is_not_sent() {
+    let (tx, _rig, control, policy, _l) = morse();
+    let permit = tx.retune(false).await.expect("idle");
+    let given_up = tokio::time::timeout(Duration::from_secs(1), tx.send_cw_queued((), pieces()));
+    assert!(given_up.await.is_err());
+    let message = queued(&tx);
+    settle().await;
+    assert_eq!(control.bytes_received(), 0);
+    drop(permit);
+    assert_eq!(message.await.expect("task"), Ok(()));
+    assert_eq!(count(&policy.started), 1);
+}
