@@ -55,18 +55,12 @@ These bind the member states; how each applies the rule to a particular table is
 ## The other side
 
 * **CDN v. Kapes**, 197 F.3d 1256 (9th Cir. 1999). Held that coin prices a publisher arrived at by its own judgment
-  were original enough for copyright. A table of positions chosen with judgment could be argued the same way.
+  were original enough for copyright.
   Limit: about price estimates, not values a system needs in order to interoperate.
   https://openjurist.org/197/f3d/1256
 * **Mitel v. Iqtel**, 124 F.3d 1366 (10th Cir. 1997). Declined to follow Lotus's blanket rule that a method of
   operation can contain no protectable expression, but still denied relief because the command codes were largely
   unoriginal and otherwise scenes a faire. https://openjurist.org/124/f3d/1366
-
-## Two points about the approved paragraph
-
-1. "Would not allow the copyrighting of these code tables in any case" is stronger than these authorities show. The
-   paragraph's "probably" and "legally moot" carry that uncertainty; Kapes is the main argument the other way.
-2. "Required by WIPO treaties": WCT art. 2 is a WIPO treaty; TRIPS, which states the same rule, is a WTO one.
 
 Also: copyright is not the only question. Contract or license terms and patents are separate, and this note does not
 cover them.
