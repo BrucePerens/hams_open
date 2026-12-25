@@ -263,6 +263,11 @@ Purpose: the "Install Now" button on a manifest. `binary.manifest.action_install
 
 Behaviour: calls `ensure_executable(self.name)`, which resolves the manifest (current company, then global), downloads and verifies the file into `<data_dir>/hams_bin/` if it is not already there. Returns a client action: a "Success" notification ("Installation of X completed successfully.") followed by a page reload. Errors from `ensure_executable` (`UserError`) are passed on. Blocking for the length of the download. Tests: `test_07_action_install` and `test_12_action_install_permissions` in `tests/test_binary_manifest.py`, UI tour `test_binary_install_tour`.
 
+### `binary.manifest.write` [@ANCHOR: binary_downloader:binary_manifest_write]
+Purpose: a rename of a manifest moves its tenants' symlinks. The link path is computed from the manifest name, so when `name` is written `write()` finds the manifest's tenant links (as the service account), removes each old symlink and applies the link again at the new path. A write that does not touch `name` is the plain write.
+
+Special concerns: only a manager can rename a manifest. A NUL byte in a name never gets this far: PostgreSQL refuses it.
+
 ### `COMM_binary_unlink` [@ANCHOR: binary_downloader:binary_manifest_unlink]
 Purpose: delete a manifest without breaking anything that still shares its file. `binary.manifest.unlink()` takes no arguments and returns `True`. It runs as the service account, builds the `(name, checksum)` key of each record being deleted, asks `_count_binary_file_references` how many manifest and version rows map to the same file, subtracts the rows being deleted in this same call, and calls `_unlink_binary_file` only for files nothing else references, then does the standard unlink.
 

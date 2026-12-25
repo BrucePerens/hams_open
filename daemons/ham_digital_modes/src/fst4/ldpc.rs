@@ -248,3 +248,169 @@ pub fn bp_decode74(llr: &[f32; N], max_iter: usize) -> Option<([u8; MSG_74], usi
     m.copy_from_slice(&info[..50]);
     Some((m, hard))
 }
+
+type Bits = [u64; 4];
+
+fn bit(v: &Bits, i: usize) -> bool {
+    (v[i / 64] >> (i % 64)) & 1 == 1
+}
+
+fn xor_into(a: &mut Bits, b: &Bits) {
+    for (x, y) in a.iter_mut().zip(b) {
+        *x ^= y;
+    }
+}
+
+/// The code words of the `kmsg` unit messages (scrambled message bits for FST4), as 240-bit vectors: the generator matrix of the code
+/// over its true message bits (the CRC bits follow from the message).
+fn message_generator(code: &Code, kmsg: usize) -> Vec<[u8; N]> {
+    (0..kmsg)
+        .map(|j| {
+            let mut info = vec![0u8; code.k];
+            info[j] = 1;
+            let crc = crc24(&info[..kmsg]);
+            for i in 0..24 {
+                info[kmsg + i] = ((crc >> (23 - i)) & 1) as u8;
+            }
+            encode_info(code, &info)
+        })
+        .collect()
+}
+
+/// Ordered-statistics decode: the 240 bits are ranked by the size of their LLR, the generator matrix of the code over its `kmsg` message
+/// bits is reduced so that the most reliable independent bits are the information set, and every word that differs from the hard decisions
+/// of that set in at most `order` (0, 1 or 2) of those bits is compared with the received hard decisions by the summed |LLR| of the bits that
+/// differ. The closest word is returned (as its scrambled message bits) with the number of its bits that disagree with the hard decisions of
+/// the input, provided that number is at most `max_errors`: a word a hundred or so bits from the received one is what the closest of a few
+/// thousand unrelated code words looks like, so it is not a decode.
+// [@ANCHOR: fst4_osd_info]
+fn osd_info(
+    code: &Code,
+    kmsg: usize,
+    llr: &[f32; N],
+    order: usize,
+    max_errors: usize,
+) -> Option<(Vec<u8>, usize)> {
+    let k = kmsg;
+    let mut perm: Vec<usize> = (0..N).collect();
+    perm.sort_by(|&a, &b| llr[b].abs().total_cmp(&llr[a].abs()));
+    let mut m: Vec<Bits> = message_generator(code, k)
+        .iter()
+        .map(|g| {
+            let mut v = [0u64; 4];
+            for (c, &o) in perm.iter().enumerate() {
+                if g[o] == 1 {
+                    v[c / 64] |= 1 << (c % 64);
+                }
+            }
+            v
+        })
+        .collect();
+    // Gauss-Jordan elimination: the first k independent columns become the identity.
+    let mut piv = Vec::with_capacity(k);
+    for c in 0..N {
+        let r = piv.len();
+        if r == k {
+            break;
+        }
+        let Some(p) = (r..k).find(|&i| bit(&m[i], c)) else {
+            continue;
+        };
+        m.swap(r, p);
+        let pivot = m[r];
+        for (i, row) in m.iter_mut().enumerate() {
+            if i != r && bit(row, c) {
+                xor_into(row, &pivot);
+            }
+        }
+        piv.push(c);
+    }
+    if piv.len() < k {
+        return None;
+    }
+    let mut hard = [0u64; 4];
+    let mut w = [0f32; N];
+    for (c, &o) in perm.iter().enumerate() {
+        if llr[o] > 0.0 {
+            hard[c / 64] |= 1 << (c % 64);
+        }
+        w[c] = llr[o].abs();
+    }
+    let mut base = [0u64; 4];
+    for (t, &c) in piv.iter().enumerate() {
+        if bit(&hard, c) {
+            xor_into(&mut base, &m[t]);
+        }
+    }
+    let mut best: Option<(f32, Bits, usize)> = None;
+    let mut consider = |word: &Bits| {
+        let mut diff = *word;
+        xor_into(&mut diff, &hard);
+        let (mut weight, mut errors) = (0.0f32, 0usize);
+        for (wi, &x) in diff.iter().enumerate() {
+            let mut x = x;
+            while x != 0 {
+                weight += w[wi * 64 + x.trailing_zeros() as usize];
+                errors += 1;
+                x &= x - 1;
+            }
+        }
+        if best.as_ref().is_none_or(|b| weight < b.0) {
+            best = Some((weight, *word, errors));
+        }
+    };
+    consider(&base);
+    if order >= 1 {
+        for (t1, row1) in m.iter().enumerate() {
+            let mut w1 = base;
+            xor_into(&mut w1, row1);
+            consider(&w1);
+            if order >= 2 {
+                for row2 in &m[t1 + 1..] {
+                    let mut w2 = w1;
+                    xor_into(&mut w2, row2);
+                    consider(&w2);
+                }
+            }
+        }
+    }
+    let (_, word, errors) = best?;
+    if errors > max_errors {
+        return None;
+    }
+    let mut info = vec![0u8; k];
+    for (c, &o) in perm.iter().enumerate() {
+        if o < k {
+            info[o] = bit(&word, c) as u8;
+        }
+    }
+    Some((info, errors))
+}
+
+/// Ordered-statistics decode of an FST4 word (see `osd_info`), order 0, 1 or 2: the 77 message bits and the count of bits that disagree with
+/// the hard decisions of the input.
+// [@ANCHOR: fst4_osd_decode101]
+pub fn osd_decode101(
+    llr: &[f32; N],
+    order: usize,
+    max_errors: usize,
+) -> Option<([u8; MSG_101], usize)> {
+    let (info, hard) = osd_info(code_101(), MSG_101, llr, order.min(2), max_errors)?;
+    let mut m = [0u8; MSG_101];
+    m.copy_from_slice(&info);
+    Some((scramble(&m), hard))
+}
+
+/// Ordered-statistics decode of an FST4W word (see `osd_info`), order 0, 1 or 2: the 50 message bits and the count of bits that disagree with
+/// the hard decisions of the input.
+// [@ANCHOR: fst4_osd_decode74]
+pub fn osd_decode74(
+    llr: &[f32; N],
+    order: usize,
+    max_errors: usize,
+) -> Option<([u8; MSG_74], usize)> {
+    let (info, hard) = osd_info(code_74(), MSG_74, llr, order.min(2), max_errors)?;
+    let mut m = [0u8; MSG_74];
+    m.copy_from_slice(&info);
+    Some((m, hard))
+}

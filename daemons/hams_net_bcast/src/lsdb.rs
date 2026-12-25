@@ -74,6 +74,13 @@ impl Lsdb {
         self.drop_unlisted_files();
     }
 
+    // [@ANCHOR: hams_net_lsdb_remove_issuer]
+    /// Forget an issuer's lists (its delegation ended).
+    pub fn remove_issuer(&mut self, issuer: &str) {
+        self.issuers.remove(issuer);
+        self.drop_unlisted_files();
+    }
+
     // [@ANCHOR: hams_net_lsdb_set_delegations]
     /// The verified delegations in force (proof checking is the caller's job, see `delegation`).
     pub fn set_delegations(&mut self, delegations: Vec<Delegation>) {

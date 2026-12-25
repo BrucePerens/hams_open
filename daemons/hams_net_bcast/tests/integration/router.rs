@@ -486,3 +486,62 @@ fn shadow_run_computed_routes_equal_the_bgp_routes_of_the_same_topology_and_diff
     let changed = hams_net_bcast::shadow::report(installed, &hops, "", &mut last);
     assert_eq!(changed.len(), 3, "{changed:?}");
 }
+
+// Tests [@ANCHOR: hams_net_router_set_delegations]
+// Tests [@ANCHOR: hams_net_flood_refollow]
+// Tests [@ANCHOR: hams_net_router_follow]
+// Tests [@ANCHOR: hams_net_router_issuers]
+// Tests [@ANCHOR: hams_net_lsdb_remove_issuer]
+// Tests [@ANCHOR: hams_net_flood_issuer_list_channel]
+// Tests [@ANCHOR: hams_net_flood_issuer_grants_channel]
+// Tests [@ANCHOR: hams_net_flood_set_issuers]
+#[test]
+fn a_delegated_issuers_channels_are_followed_and_its_hub_routes_in() {
+    use hams_net_bcast::delegation::{Delegation, Proof};
+    let mut n = Net::new();
+    let a: &[u8] =
+        b"hub AAA1 2001:db8:100::/56\nlink BBB1 rf 10\nlink CCC1 tunnel 100\nlink DDD1 rf 10\n";
+    let d: &[u8] = b"hub DDD1 2001:db8:900::/56\nlink AAA1 rf 10\n";
+    n.publish(0, msg("AAA1", "hamlink-route", 1, None, a));
+    n.publish(1, msg("BBB1", "hamlink-route", 1, None, B_FILE));
+    n.publish(2, msg("CCC1", "hamlink-route", 1, None, C_FILE));
+    // before any delegation the club's channels are not followed: nothing is stored or routed
+    n.publish(
+        2,
+        msg(
+            "club",
+            "hamlink-hubs",
+            1,
+            None,
+            b"hamlink-hubs 1\nhub DDD1 2001:db8:900::/56\n",
+        ),
+    );
+    n.publish(2, msg("DDD1", "hamlink-route", 1, None, d));
+    assert!(!n.table(0).contains_key("2001:db8:900::/56"));
+    // hams.com delegates 2001:db8:900::/48 to the club (router 0 verified it); the channels are fetched from a neighbour
+    let deleg = vec![Delegation {
+        prefix: Prefix::parse("2001:db8:900::/48").unwrap(),
+        issuer: "club".into(),
+        proof: Proof::Anchor,
+    }];
+    for r in 0..3 {
+        n.r[r].set_delegations(deleg.clone());
+    }
+    n.publish(
+        2,
+        msg(
+            "club",
+            "hamlink-hubs",
+            2,
+            None,
+            b"hamlink-hubs 1\nhub DDD1 2001:db8:900::/56\n",
+        ),
+    );
+    n.publish(2, msg("DDD1", "hamlink-route", 2, None, d));
+    assert_eq!(n.table(0)["2001:db8:900::/56"], "DDD1");
+    // the delegation is withdrawn: the club's hub stops routing
+    n.r[0].set_delegations(vec![]);
+    n.r[0].tick(&no_keys, 1000);
+    assert!(!n.table(0).contains_key("2001:db8:900::/56"));
+    assert!(n.r[0].take_errors().is_empty());
+}

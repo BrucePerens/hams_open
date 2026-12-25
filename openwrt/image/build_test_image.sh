@@ -1,22 +1,25 @@
 #!/bin/sh
 # SPDX-License-Identifier: GPL-2.0-or-later
 # Reproducible x86-64 test image: official OpenWrt Image Builder + our signed feed (../feed) with a throwaway key.
-# Usage: build_test_image.sh -a APK_DIR -w WORKDIR [-n NEWER_APK_DIR] [-t TESTFILES_DIR] [-d ECC_DROPBEAR_DIR]     (APK_DIR holds the hams-node, hams-node-bird, -dns, -fw and luci-app-hams-node .apk files)
+# Usage: build_test_image.sh -a APK_DIR -w WORKDIR [-n NEWER_APK_DIR] [-t TESTFILES_DIR] [-d ECC_DROPBEAR_DIR] [-l LINKSTATE_BIN]     (APK_DIR holds the hams-node, hams-node-bird, -dns, -fw and luci-app-hams-node .apk files)
 # -d DIR: the dropbear apk with ECDSA from build_ecc_dropbear.sh; it goes into the feed and wins over the stock dropbear (higher release), so the image's dropbear accepts ECDSA P-256 member-certificate keys.
+# -l BIN: the static x86-64 musl hams_node_linkstate (cargo build --release --features vendored --target x86_64-unknown-linux-musl); it goes into the image with the
+# hams-node-linkstate package's init script, config and hub list, at the paths the package installs (no x86-64 SDK is needed for an apk).
 # Result: WORKDIR/hams-test.img (raw, boots with QEMU; see tools/smoke_test.py). No root needed. Nothing is published.
 # The official feeds have no jool-tools-siit / kmod-jool-siit, which hams-node depends on; empty stand-ins are
 # built into the same test feed so the apk dependency check passes (the SIIT step itself is not exercised).
 set -eu
 VERSION=${OPENWRT_VERSION:-25.12.5}
 here=$(cd "$(dirname "$0")" && pwd -P)
-apkdir= work= newer= testfiles= eccdir=
-while getopts a:w:n:t:d: opt; do
+apkdir= work= newer= testfiles= eccdir= lsbin=
+while getopts a:w:n:t:d:l: opt; do
 	case $opt in
 	a) apkdir=$OPTARG ;;
 	w) work=$OPTARG ;;
 	n) newer=$OPTARG ;;
 	t) testfiles=$OPTARG ;;
 	d) eccdir=$OPTARG ;;
+	l) lsbin=$OPTARG ;;
 	*) exit 2 ;;
 	esac
 done
@@ -60,6 +63,14 @@ cp "$work/feed/hams-feed-public.pem" "$work/files/etc/apk/keys/"
 ls "$apkdir"/hams-node-mtls-*.apk >/dev/null 2>&1 && MTLS_PKGS="hams-node-mtls nginx-ssl openssl-util" || MTLS_PKGS=
 # -t DIR: extra files for the image root (the mTLS test puts its test CA and owner there)
 [ -z "$testfiles" ] || cp -r "$testfiles"/. "$work/files/"
+if [ -n "$lsbin" ]; then
+	pkg=$here/../hams-node-linkstate/files
+	mkdir -p "$work/files/usr/sbin" "$work/files/etc/init.d" "$work/files/etc/config" "$work/files/etc/hams-node"
+	install -m 755 "$lsbin" "$work/files/usr/sbin/hams_node_linkstate"
+	install -m 755 "$pkg/etc/init.d/hams-node-linkstate" "$work/files/etc/init.d/"
+	install -m 644 "$pkg/etc/config/hams_node_linkstate" "$work/files/etc/config/"
+	install -m 644 "$pkg/etc/hams-node/hamlink-hubs" "$work/files/etc/hams-node/"
+fi
 
 # With -n, the image also carries a local signed update feed (/root/update-feed: the APK_DIR packages plus the newer ones from NEWER_APK_DIR,
 # signed with the same throwaway key) and its public key, for the hams-node-update checks of tools/smoke_test.py. NEWER_APK_DIR holds the

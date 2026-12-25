@@ -4,14 +4,17 @@
 //! oracles (tools/ftx_oracle), never by this module.
 
 pub mod crc;
+pub mod fox;
 pub mod ft4;
 pub mod ft4_rx;
 pub mod ft8_rx;
 pub mod hash;
+pub mod hound;
 pub mod ldpc;
 pub mod message;
 pub mod rx;
 mod sections;
+pub mod superfox_msg;
 mod tables;
 
 pub use message::{pack77, unpack77};

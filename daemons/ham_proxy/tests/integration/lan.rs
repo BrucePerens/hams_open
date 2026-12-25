@@ -239,7 +239,7 @@ fn connect_is_terminated_with_a_leaf_from_the_node_ca_and_goes_upstream_integrit
     let log = String::from_utf8(lan.log.lock().unwrap().clone()).unwrap();
     assert!(log.contains("W1AW -> example.org"), "{log}");
     assert!(
-        log.contains("TLS_SHA") || log.contains("NULL-SHA256"),
+        log.contains("TLS_SHA"),
         "the log names an integrity-only suite: {log}"
     );
 }

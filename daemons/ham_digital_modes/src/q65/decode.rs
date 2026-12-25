@@ -111,6 +111,17 @@ pub fn decode_symbols(
     like: &[Dist; CODEWORD_SYMBOLS],
     iterations: usize,
 ) -> Option<[u8; MESSAGE_SYMBOLS]> {
+    decode_symbols_spare(like, iterations, false)
+}
+
+/// `decode_symbols` that, with `spare_free`, accepts a last message symbol with its low bit set (the Pileup copied bit) instead of
+/// requiring it to be clear.
+// [@ANCHOR: q65_decode_symbols_spare]
+pub fn decode_symbols_spare(
+    like: &[Dist; CODEWORD_SYMBOLS],
+    iterations: usize,
+    spare_free: bool,
+) -> Option<[u8; MESSAGE_SYMBOLS]> {
     let uniform = [1.0 / 64.0; 64];
     let mut delta0 = [FLOOR; 64];
     delta0[0] = 1.0;
@@ -125,7 +136,7 @@ pub fn decode_symbols(
         chan_x[i] = normalise(&mut like[i].clone());
     }
     for (v, p) in chan_x[12].iter_mut().enumerate() {
-        if v & 1 == 1 {
+        if v & 1 == 1 && !spare_free {
             *p = FLOOR; // the five-bit last symbol is sent doubled
         }
     }
@@ -186,7 +197,7 @@ pub fn decode_symbols(
         }
         let mut msg = [0u8; MESSAGE_SYMBOLS];
         msg.copy_from_slice(&info[..MESSAGE_SYMBOLS]);
-        if msg[12] & 1 != 0 || crc12(&msg) != [info[13], info[14]] {
+        if (msg[12] & 1 != 0 && !spare_free) || crc12(&msg) != [info[13], info[14]] {
             continue;
         }
         let code = encode(&msg);
@@ -226,15 +237,33 @@ pub fn symbols_to_bits(msg: &[u8; MESSAGE_SYMBOLS]) -> [u8; 77] {
 /// themselves (the sync tone gives signal plus noise; all tones together give the noise).
 // [@ANCHOR: q65_symbol_likelihoods]
 pub fn symbol_likelihoods(powers: &[[f32; 65]]) -> Option<[Dist; CODEWORD_SYMBOLS]> {
-    if powers.len() != 85 {
+    symbol_likelihoods_periods(&[powers.to_vec()])
+}
+
+/// `symbol_likelihoods` for several periods of the same transmission: signal and noise power are estimated from the powers pooled over
+/// the periods, and a tone's likelihood is the product over the periods of its Rician likelihood (the sum of the logarithms).
+// [@ANCHOR: q65_symbol_likelihoods_periods]
+pub fn symbol_likelihoods_periods(periods: &[Vec<[f32; 65]>]) -> Option<[Dist; CODEWORD_SYMBOLS]> {
+    if periods.is_empty() || periods.iter().any(|p| p.len() != 85) {
         return None;
     }
-    let all: f64 = powers.iter().flatten().map(|&p| f64::from(p)).sum::<f64>() / (85.0 * 65.0);
-    let sync: f64 = super::SYNC_POSITIONS
+    let n_per = periods.len() as f64;
+    let all: f64 = periods
         .iter()
-        .map(|&p| f64::from(powers[p - 1][0]))
+        .flatten()
+        .flatten()
+        .map(|&p| f64::from(p))
         .sum::<f64>()
-        / 22.0;
+        / (85.0 * 65.0 * n_per);
+    let sync: f64 = periods
+        .iter()
+        .flat_map(|p| {
+            super::SYNC_POSITIONS
+                .iter()
+                .map(|&q| f64::from(p[q - 1][0]))
+        })
+        .sum::<f64>()
+        / (22.0 * n_per);
     let s = ((sync - all) * 65.0 / 64.0).max(0.0);
     let n = (sync - s).max(s * 1e-4).max(1e-30);
     if s <= 0.0 {
@@ -243,13 +272,15 @@ pub fn symbol_likelihoods(powers: &[[f32; 65]]) -> Option<[Dist; CODEWORD_SYMBOL
     let g = 2.0 * s.sqrt() / n;
     let mut out = [[0.0; 64]; CODEWORD_SYMBOLS];
     let mut next = 0;
-    for (j, row) in powers.iter().enumerate() {
+    for j in 0..85 {
         if super::SYNC_POSITIONS.contains(&(j + 1)) {
             continue;
         }
         let mut lg = [0.0f64; 64];
-        for t in 0..64 {
-            lg[t] = log_i0(g * f64::from(row[t + 1]).sqrt());
+        for p in periods {
+            for t in 0..64 {
+                lg[t] += log_i0(g * f64::from(p[j][t + 1]).sqrt());
+            }
         }
         let m = lg.iter().cloned().fold(f64::MIN, f64::max);
         for t in 0..64 {
@@ -302,6 +333,8 @@ pub struct Decoded {
     /// First-symbol time relative to the nominal start, seconds.
     pub dt_s: f64,
     pub sync: f64,
+    /// The Pileup "copied last transmission" bit (the spare 78th bit); only ever set when decoding with `Options::pileup`.
+    pub copied: bool,
 }
 
 /// Where and how to look: the period (15, 30, 60, 120 or 300 s), sub-mode A to E, tone-0 frequency range, and how far the start may be
@@ -314,23 +347,207 @@ pub struct SearchParams {
     pub dt_max_s: f64,
 }
 
+/// Fading shape of the fast-fading metric: how the energy of a tone spreads over neighbouring bins.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum FadingModel {
+    Gaussian,
+    Lorentzian,
+}
+
+/// Es/No at which the metric is tuned for Rayleigh and Gaussian channels: 2.8 dB per information bit, 6 bits a symbol, rate 13/63.
+const ES_NO_METRIC: f64 = 6.0 * 13.0 / 63.0 * 1.9054607179632475;
+/// Symbol time of the 6912-sample symbol the weight tables were made for, seconds.
+const TABLE_SYMBOL_S: f64 = 0.576;
+
+/// Likelihoods of the 63 sent symbols under fast fading (Doppler spread comparable to the keying rate), from `bin_energies`' layout
+/// (63 symbols of `64 * (2 + m)` bin energies). Each tone's log-likelihood is the sum over the bins around its centre of the bin
+/// energy times a weight `h Es/No / (1 + h Es/No) / No`, where `h` are the tap weights of the fading shape for the spread
+/// bandwidth `b90ts` (90 % energy bandwidth times symbol time, seconds-Hz) and `Es/No` is the tuned value raised for the spread
+/// (8 dB at 240 Hz in 6912-sample-symbol units); `No` follows from the mean of all the energies. `None` for a wrong length, a
+/// sub-mode outside A to E or a non-positive `b90ts`.
+// [@ANCHOR: q65_symbol_likelihoods_fading]
+pub fn symbol_likelihoods_fading(
+    energies: &[f32],
+    submode: char,
+    b90ts: f64,
+    model: FadingModel,
+) -> Option<[Dist; CODEWORD_SYMBOLS]> {
+    let per_tone = super::submode_multiplier(submode)? as usize;
+    let per_sym = 64 * (2 + per_tone);
+    if energies.len() != per_sym * CODEWORD_SYMBOLS || b90ts <= 0.0 || b90ts.is_nan() {
+        return None;
+    }
+    let b90 = b90ts / TABLE_SYMBOL_S;
+    let idx = ((b90.ln() / 1.09f64.ln() - 0.499) as i64).clamp(0, 63) as usize;
+    let taps = match model {
+        FadingModel::Gaussian => super::fading_tables::GAUSS[idx],
+        FadingModel::Lorentzian => super::fading_tables::LORENTZ[idx],
+    };
+    let es_no = ES_NO_METRIC * 10f64.powf(0.1 * 8.0 * b90.ln() / 240f64.ln());
+    let mean = energies.iter().map(|&e| f64::from(e)).sum::<f64>() / energies.len() as f64;
+    let noise = mean / (1.0 + es_no / per_sym as f64);
+    let weight: Vec<f64> = taps
+        .iter()
+        .map(|&h| {
+            let x = f64::from(h) * es_no;
+            x / (1.0 + x) / noise
+        })
+        .collect();
+    let half = taps.len() - 1;
+    let mut out = [[0.0; 64]; CODEWORD_SYMBOLS];
+    for (n, row) in out.iter_mut().enumerate() {
+        let sym = &energies[n * per_sym..(n + 1) * per_sym];
+        let mut lg = [0.0f64; 64];
+        let mut top = 0.0f64;
+        for (t, l) in lg.iter_mut().enumerate() {
+            let first = 64 + t * per_tone - half;
+            let bins = &sym[first..=first + 2 * half];
+            let mut sum = weight[half] * f64::from(bins[half]);
+            for j in 0..half {
+                sum += weight[j] * (f64::from(bins[j]) + f64::from(bins[2 * half - j]));
+            }
+            *l = sum;
+            top = top.max(sum);
+        }
+        for (t, v) in row.iter_mut().enumerate() {
+            *v = (lg[t] - top).clamp(-85.0, 85.0).exp();
+        }
+    }
+    Some(out)
+}
+
 /// Decode every Q65 transmission found in one period of 12 kHz audio: sync search, tone powers, likelihoods, belief propagation. Each
 /// distinct message is returned once, strongest first.
 // [@ANCHOR: q65_decode_audio]
 pub fn decode_audio(audio: &[f32], p: &SearchParams) -> Vec<Decoded> {
+    decode_periods(&[audio], p, &Options::default())
+}
+
+/// `decode_audio` for a signal with Doppler spread (EME, auroral or ionospheric paths): the likelihoods come from the fast-fading
+/// metric (`symbol_likelihoods_fading`) for spread bandwidth `b90ts` and shape `model`.
+// [@ANCHOR: q65_decode_audio_fading]
+pub fn decode_audio_fading(
+    audio: &[f32],
+    p: &SearchParams,
+    b90ts: f64,
+    model: FadingModel,
+) -> Vec<Decoded> {
+    decode_with(&[audio], p, &[], false, |c, _| {
+        let e = super::rx::bin_energies(audio, c.start, c.f0_hz, p.submode, p.period_s)?;
+        symbol_likelihoods_fading(&e, p.submode, b90ts, model)
+    })
+}
+
+/// `decode_audio` with a priori decoding: a candidate the plain decode cannot read is tried again with each mask of `ap_masks(ap)`
+/// (CQ, own call, own and his call, RRR, 73, RR73) forbidding the symbol values that contradict the known bits. A message found
+/// this way is only accepted if its tones are really in the audio, as for the plain decode.
+// [@ANCHOR: q65_decode_audio_ap]
+pub fn decode_audio_ap(audio: &[f32], p: &SearchParams, ap: &super::ap::ApContext) -> Vec<Decoded> {
+    let o = Options {
+        ap: Some(ap),
+        pileup: false,
+    };
+    decode_periods(&[audio], p, &o)
+}
+
+/// What else to try besides the plain decode.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct Options<'a> {
+    /// A priori decoding for these calls (see `decode_audio_ap`).
+    pub ap: Option<&'a super::ap::ApContext>,
+    /// Pileup: accept the spare 78th bit set and report it in `Decoded::copied`.
+    pub pileup: bool,
+}
+
+/// Decode Q65 from several periods of the same transmission, repeated: the tone powers at each candidate's time and frequency are
+/// averaged over the periods before the likelihoods are made (non-coherent averaging, about 1.5 dB for 4 periods at the threshold),
+/// and candidates come from every period, ranked by their sync strength in the averaged powers. One period is `decode_audio`;
+/// `options` adds a priori decoding and the Pileup bit. Each distinct message is returned once, strongest first.
+// [@ANCHOR: q65_decode_periods]
+pub fn decode_periods(periods: &[&[f32]], p: &SearchParams, options: &Options) -> Vec<Decoded> {
+    let masks: Vec<_> = options
+        .ap
+        .map(|a| super::ap::ap_masks(a).into_iter().map(|m| m.1).collect())
+        .unwrap_or_default();
+    decode_with(periods, p, &masks, options.pileup, |_, per| {
+        symbol_likelihoods_periods(per)
+    })
+}
+
+/// A candidate, its tone powers in each period, and those averaged over the periods.
+type Ranked = (super::rx::Candidate, Vec<Vec<[f32; 65]>>, Vec<[f32; 65]>);
+
+/// The search shared by the `decode_` entry points: candidates from the sync search of every period (the same place seen in two periods
+/// counts once), the tone powers averaged over the periods, the caller's likelihoods, belief propagation, the tones-present check and
+/// the removal of repeats.
+// [@ANCHOR: q65_decode_with]
+fn decode_with(
+    periods: &[&[f32]],
+    p: &SearchParams,
+    aps: &[super::ap::ApMask],
+    spare_free: bool,
+    likelihoods: impl Fn(&super::rx::Candidate, &[Vec<[f32; 65]>]) -> Option<[Dist; CODEWORD_SYMBOLS]>,
+) -> Vec<Decoded> {
     let nominal = if p.period_s <= 30 { 0.5 } else { 1.0 };
-    let cands = find_candidates(
-        audio, p.period_s, p.submode, p.f_min_hz, p.f_max_hz, nominal, p.dt_max_s, 0.15, 20,
-    );
+    let Some(nsps) = super::samples_per_symbol(p.period_s) else {
+        return Vec::new();
+    };
+    let baud = 12_000.0 / nsps as f64;
+    let mut cands: Vec<super::rx::Candidate> = Vec::new();
+    for audio in periods {
+        for c in find_candidates(
+            audio, p.period_s, p.submode, p.f_min_hz, p.f_max_hz, nominal, p.dt_max_s, 0.15, 20,
+        ) {
+            let same = |o: &super::rx::Candidate| {
+                (o.f0_hz - c.f0_hz).abs() < baud / 2.0
+                    && (o.start - c.start).abs() < (nsps / 4) as i64
+            };
+            if !cands.iter().any(same) {
+                cands.push(c);
+            }
+        }
+    }
+    // Powers averaged over the periods; with several periods, rank by the sync strength of the averaged powers.
+    let mut ranked: Vec<Ranked> = Vec::new();
+    for mut c in cands {
+        let per: Vec<Vec<[f32; 65]>> = periods
+            .iter()
+            .filter_map(|audio| symbol_powers(audio, c.start, c.f0_hz, p.submode, p.period_s))
+            .collect();
+        if per.is_empty() {
+            continue;
+        }
+        let mut powers = per[0].clone();
+        for other in &per[1..] {
+            for (a, b) in powers.iter_mut().zip(other) {
+                for (x, y) in a.iter_mut().zip(b) {
+                    *x += *y;
+                }
+            }
+        }
+        let n = per.len() as f32;
+        for row in powers.iter_mut() {
+            for x in row.iter_mut() {
+                *x /= n;
+            }
+        }
+        if per.len() > 1 {
+            let t0: Vec<f32> = powers.iter().map(|r| r[0]).collect();
+            c.sync = super::rx::sync_strength(&t0);
+        }
+        ranked.push((c, per, powers));
+    }
+    ranked.sort_by(|a, b| b.0.sync.total_cmp(&a.0.sync));
     let mut out: Vec<Decoded> = Vec::new();
-    for c in cands {
-        let Some(powers) = symbol_powers(audio, c.start, c.f0_hz, p.submode, p.period_s) else {
+    for (c, per, powers) in ranked {
+        let Some(like) = likelihoods(&c, &per) else {
             continue;
         };
-        let Some(like) = symbol_likelihoods(&powers) else {
-            continue;
-        };
-        let Some(msg) = decode_symbols(&like, 50) else {
+        // The plain decode first, then each a priori mask in turn.
+        let Some(msg) = decode_symbols_spare(&like, 50, spare_free).or_else(|| {
+            aps.iter()
+                .find_map(|m| decode_symbols_spare(&super::ap::apply_ap(&like, m), 50, spare_free))
+        }) else {
             continue;
         };
         if !tones_present(&powers, &msg) {
@@ -345,6 +562,7 @@ pub fn decode_audio(audio: &[f32], p: &SearchParams) -> Vec<Decoded> {
             f0_hz: c.f0_hz,
             dt_s: c.start as f64 / 12_000.0 - nominal,
             sync: c.sync,
+            copied: msg[12] & 1 == 1,
         });
     }
     out

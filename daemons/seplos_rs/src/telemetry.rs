@@ -14,6 +14,10 @@ pub struct Telemetry {
     pub voltage: f32,
     /// State of charge, 0.0 to 100.0 percent.
     pub state_of_charge: f32,
+    /// Lowest of the cell and BMS temperature readings, degrees C; `None` when the BMS sent none.
+    pub temp_min: Option<f32>,
+    /// Highest of the same readings, degrees C.
+    pub temp_max: Option<f32>,
 }
 
 // [@ANCHOR: seplos_rs_type_reader]
@@ -53,7 +57,14 @@ pub fn parse(info: &[u8]) -> Result<Telemetry, ProtocolError> {
     let cells = usize::from(r.u8()?);
     r.take(cells * 4)?;
     let temps = usize::from(r.u8()?);
-    r.take(temps * 4)?;
+    // Each reading is in tenths of a kelvin: 2981 is 25.0 C.
+    let mut temp_min: Option<f32> = None;
+    let mut temp_max: Option<f32> = None;
+    for _ in 0..temps {
+        let c = (f32::from(r.u16()?) - 2731.0) / 10.0;
+        temp_min = Some(temp_min.map_or(c, |m| m.min(c)));
+        temp_max = Some(temp_max.map_or(c, |m| m.max(c)));
+    }
     // Two's-complement 16-bit, in units of 10 mA.
     let current = f32::from(r.u16()? as i16) / 100.0;
     let voltage = f32::from(r.u16()?) / 100.0;
@@ -65,6 +76,8 @@ pub fn parse(info: &[u8]) -> Result<Telemetry, ProtocolError> {
         current_amps: current,
         voltage,
         state_of_charge: soc,
+        temp_min,
+        temp_max,
     })
 }
 
@@ -124,6 +137,78 @@ mod tests {
         // -3.00 A is 0xFED4 as a 16-bit two's-complement count of 10 mA.
         let t = parse(&sample(0xFED4, 200)).ok();
         assert_eq!(t.map(|t| t.current_amps), Some(-3.0));
+    }
+
+    // Tests [@ANCHOR: seplos_rs_telemetry_parse]
+    #[test]
+    fn temperatures_are_decoded_to_the_lowest_and_highest_degrees_c() {
+        // 25.0 C is 2981; the sample has six of them. Replace the first with -5.0 C (2681) and the last with 31.5 C (3046).
+        let mut s = String::from_utf8(sample(0, 500)).expect("ascii");
+        let first = 4 + 2 + 16 * 4 + 2;
+        s.replace_range(first..first + 4, "0A79");
+        let last = first + 5 * 4;
+        s.replace_range(last..last + 4, "0BE6");
+        let t = parse(s.as_bytes()).ok();
+        assert_eq!(
+            t.map(|t| (t.temp_min, t.temp_max)),
+            Some((Some(-5.0), Some(31.5)))
+        );
+    }
+
+    // Tests [@ANCHOR: seplos_rs_telemetry_parse]
+    #[test]
+    fn no_temperature_readings_give_none() {
+        let t = parse(b"00010000000000000000000000000000").ok();
+        assert_eq!(t.map(|t| (t.temp_min, t.temp_max)), Some((None, None)));
+    }
+
+    /// A reply with the given temperature counts (raw tenths-kelvin) and nothing else of interest.
+    fn with_temps(raw: &[u16]) -> Vec<u8> {
+        let mut s = String::from("0001");
+        s.push_str("01");
+        s.push_str(&h4(3300));
+        s.push_str(&format!("{:02X}", raw.len()));
+        for v in raw {
+            s.push_str(&h4(*v));
+        }
+        s.push_str(&h4(0));
+        s.push_str(&h4(5280));
+        s.push_str(&h4(10000));
+        s.push_str("04");
+        s.push_str(&h4(10000));
+        s.push_str(&h4(500));
+        s.push_str(&h4(10000));
+        s.into_bytes()
+    }
+
+    fn range(raw: &[u16]) -> Option<(Option<f32>, Option<f32>)> {
+        parse(&with_temps(raw))
+            .ok()
+            .map(|t| (t.temp_min, t.temp_max))
+    }
+
+    // Tests [@ANCHOR: seplos_rs_telemetry_parse]
+    #[test]
+    fn zero_one_or_several_temperature_fields_decode() {
+        assert_eq!(range(&[]), Some((None, None)));
+        assert_eq!(range(&[2981]), Some((Some(25.0), Some(25.0))));
+        assert_eq!(
+            range(&[2981, 2831, 3046, 2981]),
+            Some((Some(10.0), Some(31.5)))
+        );
+    }
+
+    // Tests [@ANCHOR: seplos_rs_telemetry_parse]
+    #[test]
+    fn temperatures_below_freezing_and_at_the_zero_c_boundary() {
+        // 2731 tenths kelvin is exactly 0.0 C; one tenth less is -0.1 C.
+        assert_eq!(range(&[2731]), Some((Some(0.0), Some(0.0))));
+        assert_eq!(range(&[2730]), Some((Some(-0.1), Some(-0.1))));
+        assert_eq!(range(&[2731, 2730]), Some((Some(-0.1), Some(0.0))));
+        // All below zero: min and max are both negative, and ordered by value, not magnitude.
+        assert_eq!(range(&[2431, 2631, 2531]), Some((Some(-30.0), Some(-10.0))));
+        // The lowest the 16-bit field can say.
+        assert_eq!(range(&[0]), Some((Some(-273.1), Some(-273.1))));
     }
 
     // Tests [@ANCHOR: seplos_rs_telemetry_reader_take]

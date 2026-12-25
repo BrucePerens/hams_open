@@ -48,6 +48,8 @@ class ShiftHandoffWizard(models.TransientModel):
         body += markupsafe.Markup("<b>Relinquished By:</b> {}<br/>").format(old_name)
         body += markupsafe.Markup("<b>Accepted By:</b> {}<br/>").format(self.new_user_id.name)
         body += markupsafe.Markup("<b>Operator Briefing:</b><br/><i>{}</i>").format(self.handoff_notes or "")
+        # The new operator reads what the ticket is about in the email itself: Subject, From and the problem text.
+        body += ticket._ticket_text_for_email()
 
         # This operator briefing (who relinquished/
         # accepted the ticket, plus the free-text handoff_notes an agent

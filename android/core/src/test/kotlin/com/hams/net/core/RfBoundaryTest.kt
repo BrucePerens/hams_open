@@ -54,4 +54,11 @@ class RfBoundaryTest {
         assertNull(b.check(Pkt.tcp(80, src = 5000)))
         assertEquals(RfRefusal.NOT_ALLOWED, b.check(Pkt.tcp(9000, src = 5000)))
     }
+
+    @Test fun theFlowTableIsCappedAndKeepsTheNewestFlows() {
+        val b = RfBoundary()
+        for (src in 1..(RfBoundary.MAX_FLOWS + 500)) assertNull(b.check(Pkt.tcp(80, src = src)))
+        assertEquals(RfBoundary.MAX_FLOWS, b.flowCount)
+        assertNull(b.check(Pkt.tcp(80, src = RfBoundary.MAX_FLOWS + 500)))  // the newest flow still passes
+    }
 }

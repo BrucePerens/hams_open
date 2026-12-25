@@ -76,7 +76,6 @@ All entries: meets the criteria on paper, not yet tested by us. Verified by us o
 |---|---|---|
 | LAN switch | Shelly Plus 1 (Gen2) | Recommended |
 | Open-firmware relay | Tasmota-flashed relay | Acceptable |
-| Home Assistant switch | any HA `switch` entity | Acceptable |
 | Modbus RTU relay (RS485) | Waveshare Modbus RTU Relay (8 ch) | Acceptable |
 | Modbus RTU relay (RS485) | Waveshare Modbus RTU Relay 16CH | Acceptable |
 | Raspberry Pi GPIO relay | Waveshare RPi Relay Board (3 ch) | Acceptable, low-consequence only |
@@ -102,14 +101,6 @@ All entries: meets the criteria on paper, not yet tested by us. Verified by us o
 - Web UI password travels in plain text in the HTTP query ([Tasmota commands](https://tasmota.github.io/docs/Commands/)): private LAN only.
 - radioctl-station: Tasmota HTTP driver (board `tasmota-4ch`, `Power1` to `Power4`).
 - Unconfirmed: whether `PulseTime` is re-armed after a Wi-Fi drop or reboot.
-
-### Home Assistant switch: Acceptable
-
-- A `switch` entity has states `on`, `off`, `unavailable`, `unknown` and actions `turn_on`, `turn_off`, `toggle` ([HA switch](https://www.home-assistant.io/integrations/switch/)).
-- radioctl-station has a Home Assistant driver (private address, plain HTTP and WebSocket).
-- Safety is only as good as the integration under the entity: power-up state, failsafe and read-back are the device's, not Home Assistant's.
-- Unconfirmed: which integrations report real device state rather than an assumed one; the HA page does not say.
-- Prefer the device's own driver (Shelly, Tasmota) when radioctl has one.
 
 ### Waveshare Modbus RTU Relay (8 ch) and 16CH: Acceptable
 

@@ -199,6 +199,26 @@ class BinaryManifest(models.Model):
         )
 
 
+    # [@ANCHOR: binary_manifest_write]
+    def write(self, vals):
+        """A rename moves the tenant symlinks of this manifest's links: the link path is computed from the name, so the old symlink
+        is removed and the link applied again at the new path (the same move `binary.tenant.link.write` makes for a changed website)."""
+        if "name" not in vals:
+            return super().write(vals)
+        svc_uid = self.env["zero_sudo.security.utils"]._get_service_uid(
+            "binary_downloader.user_binary_downloader_service"
+        )
+        links = self.env["binary.tenant.link"].with_user(svc_uid).search([("manifest_id", "in", self.ids)])
+        old_paths = {link.id: link.symlink_path for link in links}
+        res = super().write(vals)
+        links.invalidate_recordset(["symlink_path"])
+        for link in links:
+            old = old_paths.get(link.id)
+            if old and old != link.symlink_path and os.path.islink(old):
+                os.unlink(old)  # audit-ignore-path  # fmt: skip
+            link.apply_symlink()
+        return res
+
     # [@ANCHOR: binary_manifest_unlink]
     def unlink(self):
         svc_uid = self.env["zero_sudo.security.utils"]._get_service_uid(

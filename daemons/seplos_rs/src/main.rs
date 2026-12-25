@@ -20,10 +20,10 @@ use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 /// Run a command when a SEPLOS battery enters or leaves an emergency state.
 ///
 /// Emergency has two reasons and ends only when neither holds. Battery: the state of charge is below
-/// 30%, or in useful daylight the battery has discharged by more than `--discharge-enter-amps`
+/// 40%, or in useful daylight the battery has discharged by more than `--discharge-enter-amps`
 /// at every poll for `--daylight-confirm-secs` (the panels do not carry the load, e.g. snow); it
-/// ends charging (or full) at 40% for 10 minutes. With an untrusted clock only the charge counts:
-/// below 30% in, 40% out. Starlink: no internet for 15 minutes; emergency mode powers the dish off, so every few
+/// ends charging (or full) at 50% for 10 minutes. With an untrusted clock only the charge counts:
+/// below 40% in, 50% out. Starlink: no internet for 15 minutes; emergency mode powers the dish off, so every few
 /// hours, while the battery charges in daylight, the emergency is left for a 15 minute test window
 /// and re-entered at its end if the internet is still not there.
 ///
@@ -105,7 +105,7 @@ struct Args {
     /// cannot be cut, so the Starlink reason is off.
     #[arg(long, default_value = "/etc/seplos_rs/loads.conf")]
     loads_conf: String,
-    /// An emergency older than this many seconds ends when the battery is at 50% or more and the
+    /// An emergency older than this many seconds ends when the battery is at 60% or more and the
     /// useful sun is up (the network is restored; the daylight test must confirm again for
     /// `--daylight-confirm-secs` before it re-enters). A flat battery is never ended by it.
     #[arg(long, default_value_t = 6 * 3600)]
@@ -120,6 +120,16 @@ struct Args {
     /// Seconds a hook may run before it is killed.
     #[arg(long, default_value_t = 120)]
     hook_timeout: u64,
+    /// The relay's status spool: a status report is written here every 5 minutes and at every emergency change, and the relay
+    /// sends it to hams.com. Nothing is written while the directory does not exist.
+    #[arg(long, default_value = "/var/lib/hams-local-relay/status-spool")]
+    status_spool: String,
+    /// The Waveshare relay tool, run for `status --json` to report channels 15 and 16 (skipped when absent).
+    #[arg(long, default_value = "/usr/local/bin/waveshare-relay")]
+    waveshare_relay: String,
+    /// The dish tool, run as `status` for a one-line dish summary in the report (skipped when absent).
+    #[arg(long, default_value = "/usr/local/bin/starlink-dish")]
+    starlink_dish: String,
     /// The systemd target the emergency isolates; active means the system is in an emergency.
     #[arg(long, default_value = "hams-emergency.target")]
     emergency_target: String,
@@ -436,6 +446,65 @@ impl World for RealWorld<'_> {
     }
 }
 
+/// A cold pack takes no charge, so a site in an emergency can stay dark until the sun has warmed it.
+const COLD_PACK_C: f32 = 5.0;
+
+// [@ANCHOR: seplos_rs_cold_stall_note]
+/// The one-line note for an emergency that cannot end because the pack is below 5 C and not charging; `None` otherwise.
+/// Information only: nothing acts on it.
+fn cold_stall_note(emergency: bool, t: Option<&Telemetry>, charging: bool) -> Option<String> {
+    let cold = t?.temp_min.filter(|c| *c < COLD_PACK_C)?;
+    (emergency && !charging).then(|| {
+        format!(
+            "emergency cannot end: pack at {cold:.1} C (below {COLD_PACK_C:.0} C) and not charging; waiting for it to warm"
+        )
+    })
+}
+
+// [@ANCHOR: seplos_rs_report_status]
+/// Writes a status report into the relay's spool when one is due (every 5 minutes and at each emergency change). Never stops the
+/// monitor: a spool that cannot be written is only logged.
+fn report_status(
+    args: &Args,
+    schedule: &mut seplos_rs::status_report::Schedule,
+    controller: &Controller,
+    t: Option<&Telemetry>,
+    trusted: bool,
+    uptime_s: u64,
+    last_error: &str,
+) {
+    use seplos_rs::status_report as sr;
+    let emergency = controller.in_emergency();
+    let reason = if emergency {
+        controller.reason_text()
+    } else {
+        String::new()
+    };
+    let Some(event) = schedule.due(emergency, &reason) else {
+        return;
+    };
+    let snapshot = sr::Snapshot {
+        battery: t.map(|t| (t.state_of_charge, t.current_amps, t.voltage)),
+        temps: t.and_then(|t| t.temp_min.zip(t.temp_max)),
+        emergency,
+        reason,
+        clock_trusted: trusted,
+        uptime_s,
+        last_error: last_error.to_string(),
+    };
+    let extras = sr::extras(&args.waveshare_relay, &args.starlink_dish);
+    let now = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map_or(0, |d| d.as_millis() as u64);
+    let report = sr::render(now / 1000, &snapshot, &extras, event.as_slice());
+    if let Err(e) = sr::write_spool(Path::new(&args.status_spool), now, &report) {
+        eprintln!(
+            "seplos_rs: cannot write a status report to {}: {e}",
+            args.status_spool
+        );
+    }
+}
+
 // [@ANCHOR: seplos_rs_main]
 fn main() {
     let args = Args::parse();
@@ -510,6 +579,9 @@ fn main() {
         std::thread::spawn(move || heater_worker(&dir, timeout, &action_rx, &done_tx));
     }
     let mut last_soc = 0.0;
+    let mut cold_noted = false;
+    let mut schedule = seplos_rs::status_report::Schedule::default();
+    let mut last_error = String::new();
     loop {
         let now_f = now_unix_f64();
         let now = now_f as u64;
@@ -543,9 +615,13 @@ fn main() {
         let mut telemetry_now = None;
         if let Some(p) = port.as_mut() {
             match telemetry::read(p, args.address, args.pack) {
-                Ok(t) => telemetry_now = Some(t),
+                Ok(t) => {
+                    telemetry_now = Some(t);
+                    last_error.clear();
+                }
                 Err(e) => {
                     eprintln!("seplos_rs: read failed: {e}");
+                    last_error = format!("read failed: {e}");
                     port = None;
                 }
             }
@@ -568,6 +644,8 @@ fn main() {
                 soc: t.state_of_charge,
                 current: t.current_amps,
                 voltage: t.voltage,
+                temp_min: t.temp_min,
+                temp_max: t.temp_max,
                 emergency: controller.in_emergency(),
             };
             let mut h = history
@@ -582,6 +660,15 @@ fn main() {
                 h.record(sample);
             }
         }
+        let cold = cold_stall_note(
+            controller.in_emergency(),
+            telemetry_now.as_ref(),
+            reading.is_some_and(|r| r.charging),
+        );
+        if let (Some(note), false) = (&cold, cold_noted) {
+            eprintln!("seplos_rs: {note}");
+        }
+        cold_noted = cold.is_some();
         for hook in hooks {
             let (name, why) = match &hook {
                 Hook::Start(r) => ("emergency_start", r),
@@ -590,7 +677,7 @@ fn main() {
             eprintln!("seplos_rs: {name}: reason {why}");
             if why == "max-duration" {
                 eprintln!(
-                    "seplos_rs: BACKSTOP: the emergency lasted over {} s with the battery at 50% or more; restoring the network",
+                    "seplos_rs: BACKSTOP: the emergency lasted over {} s with the battery at 60% or more; restoring the network",
                     args.max_emergency_secs
                 );
             }
@@ -655,6 +742,15 @@ fn main() {
                 eprintln!("seplos_rs: the dish heater worker has stopped");
             }
         }
+        report_status(
+            &args,
+            &mut schedule,
+            &controller,
+            telemetry_now.as_ref(),
+            trusted,
+            started.elapsed().as_secs(),
+            &last_error,
+        );
         // Show a hook that keeps failing on the history page until it works.
         match controller.failing_hook() {
             Some(h) => {
@@ -688,6 +784,14 @@ mod tests {
 
     use std::os::unix::fs::PermissionsExt;
 
+    /// Tests that write a hook script and run it hold this for their whole length. While one test has
+    /// the script open for writing, another test's fork would carry that descriptor into its child
+    /// until the child execs, and the first test's exec fails with "Text file busy" (ETXTBSY).
+    fn serial() -> std::sync::MutexGuard<'static, ()> {
+        static LOCK: Mutex<()> = Mutex::new(());
+        LOCK.lock().unwrap_or_else(|e| e.into_inner())
+    }
+
     /// A fresh 0755 directory, removed when dropped.
     fn scratch() -> tempfile::TempDir {
         let t = tempfile::tempdir().expect("tempdir");
@@ -705,6 +809,7 @@ mod tests {
     // Tests [@ANCHOR: seplos_rs_check_hook]
     #[test]
     fn hook_permissions() {
+        let _serial = serial();
         let t = scratch();
         let d = t.path().to_path_buf();
         let ok = script(&d, "ok", "#!/bin/sh\n", 0o755);
@@ -716,12 +821,33 @@ mod tests {
         assert!(check_hook(&d, &ok).is_err());
     }
 
+    // Tests [@ANCHOR: seplos_rs_cold_stall_note]
+    #[test]
+    fn a_cold_uncharging_pack_in_an_emergency_gets_one_note() {
+        let t = |c: Option<f32>| Telemetry {
+            current_amps: 0.0,
+            voltage: 52.0,
+            state_of_charge: 35.0,
+            temp_min: c,
+            temp_max: c,
+        };
+        let note = cold_stall_note(true, Some(&t(Some(-3.0))), false);
+        assert!(note.is_some_and(|n| n.contains("-3.0 C") && n.contains("not charging")));
+        assert_eq!(cold_stall_note(true, Some(&t(Some(-3.0))), true), None);
+        assert_eq!(cold_stall_note(false, Some(&t(Some(-3.0))), false), None);
+        assert_eq!(cold_stall_note(true, Some(&t(Some(5.0))), false), None);
+        assert_eq!(cold_stall_note(true, Some(&t(None)), false), None);
+        assert_eq!(cold_stall_note(true, None, false), None);
+    }
+
     fn observation() -> (Telemetry, Reading) {
         (
             Telemetry {
                 current_amps: -3.0,
                 voltage: 52.8,
                 state_of_charge: 65.5,
+                temp_min: Some(2.0),
+                temp_max: Some(4.0),
             },
             Reading {
                 soc: 65.5,
@@ -760,6 +886,7 @@ mod tests {
     // Tests [@ANCHOR: seplos_rs_run_hook]
     #[test]
     fn hook_runs_with_environment() {
+        let _serial = serial();
         let t = scratch();
         let d = t.path().to_path_buf();
         let out = d.join("out");
@@ -811,6 +938,7 @@ mod tests {
     // Tests [@ANCHOR: seplos_rs_run_hook_output]
     #[test]
     fn hook_arguments_and_output_are_passed() {
+        let _serial = serial();
         let t = scratch();
         let d = t.path().to_path_buf();
         let dir = d.to_str().expect("utf8");
@@ -834,6 +962,7 @@ mod tests {
     // Tests [@ANCHOR: seplos_rs_run_hook]
     #[test]
     fn hook_exit_status_and_timeout() {
+        let _serial = serial();
         let t = scratch();
         let d = t.path().to_path_buf();
         let dir = d.to_str().expect("utf8");
@@ -901,6 +1030,7 @@ mod tests {
     // Tests [@ANCHOR: seplos_rs_heater_worker]
     #[test]
     fn the_worker_runs_dish_calls_through_the_hook_and_reports() {
+        let _serial = serial();
         let t = scratch();
         let d = t.path().to_path_buf();
         script(
@@ -940,5 +1070,47 @@ mod tests {
             load_last_trusted(p.to_str().expect("utf8")),
             Some(1_800_000_000)
         );
+    }
+    // Tests [@ANCHOR: seplos_rs_report_status]
+    #[test]
+    fn a_report_is_written_to_the_spool_once_and_then_only_when_due() {
+        let spool = scratch();
+        let args = Args::parse_from([
+            "seplos_rs",
+            "--latitude",
+            "41",
+            "--longitude",
+            "-122",
+            "--status-spool",
+            spool.path().to_str().expect("utf8"),
+            "--waveshare-relay",
+            "/nonexistent/board",
+            "--starlink-dish",
+            "/nonexistent/dish",
+        ]);
+        let controller = Controller::new(Config::default(), 0);
+        let mut schedule = seplos_rs::status_report::Schedule::default();
+        let t = Telemetry {
+            current_amps: -3.0,
+            voltage: 52.8,
+            state_of_charge: 65.5,
+            temp_min: Some(2.0),
+            temp_max: Some(4.0),
+        };
+        report_status(&args, &mut schedule, &controller, Some(&t), true, 10, "");
+        report_status(&args, &mut schedule, &controller, Some(&t), true, 15, "");
+        let files: Vec<_> = std::fs::read_dir(spool.path())
+            .expect("dir")
+            .flatten()
+            .collect();
+        assert_eq!(files.len(), 1, "the second poll is not due");
+        let text = std::fs::read_to_string(files[0].path()).expect("read");
+        assert!(
+            text.contains("\"soc\":65.5")
+                && text.contains("\"temp_min\":2.0")
+                && text.contains("\"emergency\":false"),
+            "{text}"
+        );
+        assert!(!text.contains("dish"), "no dish tool, no key");
     }
 }

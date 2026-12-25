@@ -276,7 +276,7 @@ The zstd command line (`--patch-from`) and the Rust `zstd` crate are tested agai
 - [@ANCHOR: hams_net_probe_check_http] `check_http` fetches the probe path over TCP; connect, read and answer failures are named.
 - [@ANCHOR: hams_net_probe_main] `hams_net_probe serve|check` runs both legs against a peer behind another AREDN node and exits 0 only when both pass.
 
-Lab procedure (not yet run: no lab AREDN node is available to agents). On host A behind node 1: `hams_net_probe serve 8444 8080`. On host B behind node 2: `hams_net_probe check <A's mesh IP> 8444 8080`. A `udp FAIL` or `http FAIL` line names the leg. Stock AREDN accepts from the mesh at the node itself only ping, TCP 2222, 8080, 80 and UDP 698; the forwarding rules for traffic to a LAN host were not read, so whichever of UDP 8444 and the HTTP port fail must get a forward or port-map rule on node 1 (and the same on node 2 for the reverse direction); record the working configuration here once a lab run passes.
+Lab run, 2026-12-24, two stock AREDN 4.26.10.0 x86-64 nodes in QEMU joined by a DtD link (`openwrt/hams-lab/tools/aredn_reach_test.py`): `serve 8444 8444` on one relay, `check <peer> 8444 8444` on the other. With the stock default LAN mode (direct) both legs pass with no node configuration. With the node in NAT mode both fail until it has port forwards for UDP and TCP 8444 to the relay, then pass. The table of settings is in `openwrt/hams-lab/README.md`.
 
 ## The CRL subscriber (`crl_sub`, program `hams_node_crl`)
 
@@ -317,4 +317,12 @@ As a node operator, I want the certificate revocation lists to arrive by reliabl
 - [@ANCHOR: hams_net_delegation_resolve] Among the delegations covering a prefix the best proof wins; equal best proofs of different issuers refuse the prefix and never pick one; one issuer's blocks never conflict.
 - [@ANCHOR: hams_net_lsdb_set_issuer] Another issuer's hub list and grant lists are held beside hams.com's, and count only inside a block a delegation gives that issuer.
 - [@ANCHOR: hams_net_lsdb_set_delegations] The verified delegations in force; replaced as a whole.
+- [@ANCHOR: hams_net_lsdb_remove_issuer] An issuer whose delegation ended is forgotten, with the files of hubs only it listed.
+- [@ANCHOR: hams_net_flood_issuer_list_channel] A delegated issuer's hub list channel is `(issuer, "hamlink-hubs")`.
+- [@ANCHOR: hams_net_flood_issuer_grants_channel] A delegated issuer's member grant channel is `(issuer, "hamlink-grants")`.
+- [@ANCHOR: hams_net_flood_set_issuers] The node follows the two list channels of each delegated issuer beside the hams.com lists; channels of an issuer no longer named are dropped.
+- [@ANCHOR: hams_net_router_set_delegations] A router given verified delegations follows each issuer's lists, loads them into the database, and routes that issuer's hubs inside the delegated blocks; withdrawing the delegation withdraws the routes.
+- [@ANCHOR: hams_net_flood_refollow] Whenever the hubs or the issuers change, the followed channels are recomputed and stored files, pending fetches and `seq` records of channels no longer followed are dropped.
+- [@ANCHOR: hams_net_router_follow] The router tells the node to follow every entitled hub and delegated issuer, and forgets lists and loaded-file records of those that left.
+- [@ANCHOR: hams_net_router_issuers] The issuers named by the delegations other than hams.com, each once.
 - [@ANCHOR: hams_net_lsdb_hub_entries] A hub counts when hams.com lists it, or another issuer lists it inside a block that issuer wins; a refused overlap or no cover leaves it out, and hams.com keeps a callsign both list.

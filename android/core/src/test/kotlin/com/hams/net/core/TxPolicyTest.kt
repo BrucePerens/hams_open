@@ -81,7 +81,7 @@ class TxPolicyTest {
         val tnc = VirtualTnc()
         val iface = RfInterface(tnc, "N0CALL", ProcessTx.gate())
         val table = PeerTable({ null }, object : WgBackend {
-            override fun addPeer(publicKey: String, endpoint: String, allowedIp: String) {}
+            override fun addPeer(publicKey: String, endpoint: String, allowedIp: String) = true
             override fun removePeer(publicKey: String) {}
         }, LinkType.INTERNET, { 0L }, blocklist = ProcessTx.blocklist)
         try {

@@ -21,7 +21,17 @@
 pub mod ambe;
 pub use ham_codec2::{codec2_1600, codec2_3200};
 #[cfg(feature = "std")]
+pub mod dmr_burst;
+#[cfg(feature = "std")]
+pub mod dmr_crc;
+#[cfg(feature = "std")]
+pub mod dmr_demod;
+#[cfg(feature = "std")]
+pub mod dmr_fec;
+#[cfg(feature = "std")]
 pub mod dmr_homebrew;
+#[cfg(feature = "std")]
+pub mod dmr_rs;
 #[cfg(feature = "std")]
 pub mod dstar;
 #[cfg(feature = "std")]
@@ -66,6 +76,8 @@ pub mod wspr_decode;
 #[cfg(feature = "std")]
 pub mod wspr_sync;
 #[cfg(feature = "std")]
+pub mod ysf_dch;
+#[cfg(feature = "std")]
 pub mod ysf_fich;
 #[cfg(feature = "std")]
 pub mod ysf_frame;
@@ -73,3 +85,7 @@ pub mod ysf_frame;
 pub mod ysf_header;
 #[cfg(feature = "std")]
 pub mod ysf_reflector;
+#[cfg(feature = "std")]
+pub mod ysf_vd1;
+#[cfg(feature = "std")]
+pub mod ysf_voice;

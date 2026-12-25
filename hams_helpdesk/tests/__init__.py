@@ -11,6 +11,7 @@ from . import test_helpdesk_personas
 from . import test_public_post_fuzz
 from . import test_inbound_spam_filter
 from . import test_mail_ingest
+from . import test_ticket_email_full_text
 from . import test_inbound_mail_inspection
 from . import test_ai_reader_sites
 from . import test_triage_wakeup
@@ -57,3 +58,4 @@ from . import test_portal_anonymous_routes
 from . import test_ticket_conversation_inline
 from . import test_rpc_exposure
 from . import test_ses_pending_submission_access
+from . import test_inbound_body_stored_as_html

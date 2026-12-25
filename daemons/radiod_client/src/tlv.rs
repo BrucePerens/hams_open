@@ -415,6 +415,42 @@ mod tests {
     }
 
     // Tests [@ANCHOR: radiod_client_tlv_parse]
+    // Tests [@ANCHOR: radiod_client_tlv_entry_bool]
+    // Tests [@ANCHOR: radiod_client_tlv_entry_socket]
+    // Tests [@ANCHOR: radiod_client_tlv_entry_f32_vec]
+    #[test]
+    fn mutation_audit_edges_of_parse_and_entry_values() {
+        // A final entry that fills the datagram exactly, with no EOL, is accepted (short and long form).
+        let (_, e) = parse(&[0, 5, 1, 7]).unwrap_or_else(|_| (Kind::Status, vec![]));
+        assert_eq!((e.len(), e[0].value), (1, &[7u8][..]));
+        let (_, e) = parse(&[0, 5, 0x81, 0x00]).unwrap_or_else(|_| (Kind::Status, vec![]));
+        assert_eq!((e.len(), e[0].value.len()), (1, 0));
+        // Bit 6 of the long-form byte is not part of the length-of-length.
+        assert_eq!(parse(&[0, 5, 0xc1, 0, 0]).err(), Some(TlvError::BadLength));
+        // Any non-zero integer is true, not only 1.
+        assert_eq!(Entry { ty: 1, value: &[2] }.bool(), Ok(true));
+        // IPv6 socket port is big-endian.
+        let mut v = vec![0u8; 15];
+        v.push(1);
+        v.extend([0x13, 0x8c]);
+        assert_eq!(
+            Entry { ty: 1, value: &v }
+                .socket()
+                .ok()
+                .flatten()
+                .map(|a| a.port()),
+            Some(5004)
+        );
+        // A float vector must be a whole number of four-byte floats.
+        assert!(Entry {
+            ty: 1,
+            value: &[0, 0]
+        }
+        .f32_vec()
+        .is_err());
+    }
+
+    // Tests [@ANCHOR: radiod_client_tlv_parse]
     #[test]
     fn long_form_length() {
         let mut pkt = vec![0u8, ty::BIN_DATA, 0x82, 0x01, 0x00];

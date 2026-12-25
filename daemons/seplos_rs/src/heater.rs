@@ -26,7 +26,8 @@ use crate::emergency::{Reading, FULL_SOC_PERCENT};
 
 /// Emergency seconds since the battery was last full beyond which its charge reading is not
 /// believed by the heater: at 25 W at most on about 5 kWh that is up to 12 points too high, and
-/// the margin from [`HeaterConfig::off_soc`] to the 30 % emergency line is 15.
+/// the margin from [`HeaterConfig::off_soc`] to the 40 % emergency line is only 5 since 2026-12-23,
+/// which is why a reading older than this is not believed (the heater goes off).
 pub const STALE_SOC_SECS: u64 = 24 * 3600;
 
 /// The two modes this policy uses.

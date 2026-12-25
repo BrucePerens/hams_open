@@ -70,3 +70,60 @@ The tones outside the frame count as 0 and the pulse sums are not renormalised a
 the amplitude rises with `(1 - cos(2 pi i / (nsps / 2))) / 2`, i = 0.., and over the last (from sample `159 nsps + 3 nsps / 4`,
 `nsps/4 + 1` samples) falls with `(1 + cos(2 pi i / (nsps / 2))) / 2`. WSJT-X renders the Gaussian with fast table
 approximations; the audio agrees with the formula above to better than 1e-3 of full scale.
+
+## Receive (our own design; WSJT-X's differs in detail)
+
+Input is one whole T/R period of 12 kHz audio (`period` x 12000 samples). `ndown` is 18, 42, 108, 205, 512, 1664, 3360 for periods
+15 ... 1800 s, giving `nss = nsps / ndown` of 40, 40, 36, 40, 42, 40, 40 samples per symbol after down-conversion (WSJT-X uses the same
+factors).
+
+1. **Spectrum.** One forward FFT of the whole period (zero padded or cut to a multiple of `ndown`).
+2. **Candidates.** On a grid a quarter baud apart over the search band (frequency of tone 0), the score is the sum of the spectrum's power
+   in four windows one baud wide centred on the four tone frequencies. Local maxima (within 1.5 baud) more than 8 % above the median score
+   are kept, best 20, strongest first.
+3. **Baseband.** For a candidate the centre of the four tones is `f0 + 1.5 baud`. The bins within half of `12000 / ndown` Hz of it are
+   moved to zero, tapered over the outer tenth of the band and transformed back: complex samples at `12000 / ndown` Hz.
+4. **Sync search.** The two sync words are generated as phase-continuous baseband (tone `t` at `(t - 1.5)` baud, 8 `nss` samples each).
+   For every trial start (from the start of the record to 2 s after the nominal start, a quarter symbol apart) and offset
+   (+-1/2 baud, 1/16 baud apart) the score is the sum over the five sync words of the magnitude of the coherent (8-symbol) correlation;
+   the best is refined to one sample and 1/64 baud. WSJT-X does the same sum of five coherent magnitudes.
+5. **Symbol correlations.** The baseband is rotated by the offset; for each of the 160 symbols the correlation with each of the four tone
+   waveforms (`e^{j 2 pi (t - 1.5) n / nss}` over one symbol) is taken. With modulation index 1 the carrier phase advances by half a cycle
+   in every symbol whichever tone is sent, so each correlation is multiplied by `(-1)^k` (symbol `k`) and neighbouring symbols add
+   coherently.
+6. **Soft bits.** For groups of 1, 2, 4 and 8 symbols (starting at multiples of the group size) and for every tone sequence of the group
+   (4^n of them), the magnitude of the sum of the sequence's correlations; for each of the group's `2n` bits, the largest magnitude over
+   sequences with the bit at 1 minus the largest over those with it at 0 (the Gray label of a tone gives its two bits). Each of the four
+   sets is divided by its rms over the 320 bits and the data symbols' 240 bits taken, times 2.83, as log-likelihood ratios (positive = 1).
+7. **Decode.** Belief propagation (30 iterations, early stop when the unsatisfied checks stop falling) on the sets in the order 1, 2, 4,
+   8 symbols; the first word whose CRC-24 holds is the message (FST4: unscrambled 77 bits through the FT8 message unpacker; FST4W: the
+   50 bits through the type 1 unpacker). If belief propagation fails on the 8-symbol set, ordered-statistics decoding (below) is tried on it.
+   WSJT-X additionally runs a-priori passes (known calls), which we do not.
+8. **Report.** Frequency of tone 0 (`fc + offset - 1.5 baud`), time offset from the nominal start, and signal to noise ratio in 2500 Hz from
+   the mean power at the sent tones against the mean at the other three, as a ratio in a bandwidth of one baud.
+
+### Ordered-statistics decoding
+
+The code words are the 2^77 (FST4) or 2^50 (FST4W) words of the message bits: the CRC bits follow from the message, so the generator matrix
+over the message bits (one row per message bit: the code word of that unit message, scrambled for FST4; the scrambling is a constant
+offset removed afterwards) has 77 or 50 rows. The 240 bits are ranked by |LLR|, the matrix is reduced by Gauss-Jordan elimination so the
+most reliable independent columns become an identity, and all words that differ from the hard decisions of those columns in none, one or two
+of them are compared with the received hard decisions by the sum of |LLR| over the bits that differ; the closest word is the candidate.
+Because every candidate is a valid word (the CRC holds by construction), the CRC cannot reject a wrong one: the candidate is accepted only if
+at most 48 of its 240 bits differ from the received hard decisions, and the receiver also requires the sent tones' power to stand 0.3 (-5 dB, in a
+bandwidth of one baud) above the other tones' (a true signal at the edge of sensitivity, -28 dB in FST4-60, is at about +1 dB there); without
+that second test noise gave a false decode in a 60 s period. Measured: with the 48-bit limit alone, pure noise gave no false decode in 1200 periods of 15 s (each tried as FST4 and as FST4W) at limits of
+46 and 48, 1 in 120 periods at 54 and 8 in 120 at 60; with both tests (limit 48), none in 100 periods of 60 s. FST4-60 at -27 dB decoded 2 of
+8 with a limit of 40 and 5 of 8 with 48 or 54.
+
+Measured with our own transmitter and simulated white noise (SNR in 2500 Hz): FST4-60 decodes 8 of 8 at -26 dB, 5 of 8 at -27 dB and 1 of 8
+at -28 dB; FST4-15 decodes 20 of 20 at -18 dB (belief propagation alone: 12 of 20 at -19 dB); noise alone gave no decode.
+
+## Oracle comparison
+
+`tests/integration/fst4_oracle.rs` (needs `tools/fst4_oracle` built, see its README) runs both directions for seven cases (FST4 at 15, 30,
+60 and 120 s, FST4W at 15, 60 and 120 s): WSJT-X's `fst4sim` signals decode with our receiver, with frequency within 1 Hz, time within
+0.1 s and our signal to noise estimate within 3 dB of what the simulator was told; our transmissions in noise decode with WSJT-X's own
+decoder (`decode_pcm`) at the stated frequency. Both directions agree on every case. In a sweep of FST4-60 with our transmitter, eight
+noise seeds per level, WSJT-X decodes 8/8 at -26 dB, 7/8 at -27, 2/8 at -28 and 1/8 at -29; ours
+8/8 at -26, 5/8 at -27, 1/8 at -28 and none at -29 (about 1 dB behind).
