@@ -89,83 +89,175 @@ interoperates.
 ## Benchmark against WSJT-X
 
 Measured 2026-12-24 against `sfrx`, the command line form of WSJT-X v3.3.0-beta11's SuperFox receiver, built from
-the official source. Both programs read the **same WAV file** of one 15 s period and are run one after the other.
-This compares whole receivers (sync search, demodulation and decoding), not the two code decoders alone: `sfrx` cannot
-be handed symbol energies without reading code that this work did not read.
+the official source. Both programs read the **same WAV file** of one 15 s period, one straight after the other, in
+alternating order. This compares whole receivers. All signals but the last table are simulated by this crate
+(`src/sim.rs`); none are off air recordings.
 
 * **SNR** is mean signal power over noise power in 2500 Hz (WSJT-X's convention).
-* Signals: random messages, sync tone 750 +- 5 Hz, start +- 0.5 s; both search 750 +- 10 Hz. `1,0.5` and `2,1` are
-  two equal Rayleigh fading paths with that delay in ms and Doppler spread in Hz (`src/sim.rs`).
+* Signals: random messages, sync tone 750 +- 5 Hz, start +- 0.5 s unless stated; both search 750 +- 10 Hz. `1,0.5`
+  is two equal Rayleigh fading paths, 1 ms apart, 0.5 Hz Doppler spread.
 * Success for `sfrx` is printing the same message lines as for that message unimpaired; for us, all 50 symbols right.
-* Parameters were chosen on seeds below 1,000,000. The seeds in this table (1.1e9 and up) were not used for that.
-* 95 percent Wilson intervals. CPU is user plus system time, mean per period, on a 16 core, 32 thread machine that
-  other work kept at a load average of 40 to 85 throughout (14 trials at a time). Compare the two columns with each
-  other; the absolute values are inflated by the load.
+* The receiver's parameters were chosen on seeds below 1,000,000. The tables use seeds from 2.2e9, first used after
+  the receiver was frozen. Two earlier held out runs (seeds from 1.1e9 and 2.1e9) led to changes; the second showed
+  WSJT-X far ahead on the disturbed channel `7,10` (97.5% against 78.5% at -8 dB), which the neighbouring tone
+  energies (`Energies::smeared`) fixed.
+* CPU is user plus system time, mean per period, on a 16 core, 32 thread machine at a load average of about 60 to 80.
+  Compare the two columns with each other; the absolute values are inflated by the load.
+* In the code decoder table each receiver's own demodulator still turns audio into probabilities, so it is not a
+  comparison of the two polar decoders alone: `sfrx` cannot be handed probabilities without reading code that this
+  work did not read.
 
-| channel | SNR dB | trials | WSJT-X decodes | ours decodes | only ours / only WSJT-X | CPU s WSJT-X / ours |
+### Noise and fading
+
+| channel | SNR dB | trials | WSJT-X | ours | only ours / only WSJT-X | CPU s WSJT-X / ours |
 |---|---|---|---|---|---|---|
-| AWGN | -16 | 600 | 96.8% [95.1, 98.0] | 100.0% [99.4, 100.0] | 19 / 0 | 0.21 / 0.07 |
-| AWGN | -16.5 | 600 | 77.7% [74.2, 80.8] | 99.8% [99.1, 100.0] | 133 / 0 | 0.85 / 0.09 |
-| AWGN | -17 | 600 | 29.7% [26.2, 33.4] | 94.8% [92.8, 96.3] | 391 / 0 | 2.71 / 0.34 |
-| AWGN | -17.5 | 600 | 2.5% [1.5, 4.1] | 52.3% [48.3, 56.3] | 299 / 0 | 3.90 / 1.43 |
-| AWGN | -18 | 600 | 0.0% [0.0, 0.6] | 10.5% [8.3, 13.2] | 63 / 0 | 3.94 / 2.20 |
-| AWGN | -18.5 | 600 | 0.0% [0.0, 0.6] | 0.3% [0.1, 1.2] | 2 / 0 | 3.98 / 2.38 |
-| 1,0.5 | -12 | 500 | 99.4% [98.2, 99.8] | 100.0% [99.2, 100.0] | 3 / 0 | 0.12 / 0.07 |
-| 1,0.5 | -14 | 500 | 81.2% [77.5, 84.4] | 96.4% [94.4, 97.7] | 76 / 0 | 0.81 / 0.19 |
-| 1,0.5 | -15 | 500 | 57.2% [52.8, 61.5] | 80.8% [77.1, 84.0] | 118 / 0 | 1.79 / 0.60 |
-| 1,0.5 | -16 | 500 | 25.2% [21.6, 29.2] | 50.4% [46.0, 54.8] | 126 / 0 | 3.15 / 1.42 |
-| 1,0.5 | -17 | 500 | 5.8% [4.1, 8.2] | 17.6% [14.5, 21.2] | 59 / 0 | 4.02 / 2.26 |
-| 2,1 | -13 | 500 | 97.6% [95.9, 98.6] | 99.8% [98.9, 100.0] | 11 / 0 | 0.20 / 0.09 |
-| 2,1 | -14 | 500 | 85.6% [82.2, 88.4] | 97.6% [95.9, 98.6] | 60 / 0 | 0.70 / 0.17 |
-| 2,1 | -15 | 500 | 54.6% [50.2, 58.9] | 83.2% [79.7, 86.2] | 143 / 0 | 1.86 / 0.53 |
-| 2,1 | -16 | 500 | 15.6% [12.7, 19.0] | 46.2% [41.9, 50.6] | 153 / 0 | 3.20 / 1.38 |
-| 2,1 | -17 | 500 | 2.2% [1.2, 3.9] | 11.0% [8.6, 14.1] | 44 / 0 | 3.68 / 2.11 |
+| awgn | -16 | 300 | 97.7% | 100.0% | 7 / 0 | 0.17 / 0.12 |
+| awgn | -16.5 | 300 | 78.7% | 100.0% | 64 / 0 | 0.88 / 0.14 |
+| awgn | -17 | 300 | 30.7% | 93.7% | 189 / 0 | 2.66 / 0.53 |
+| awgn | -17.5 | 300 | 2.7% | 55.3% | 158 / 0 | 4.09 / 2.03 |
+| awgn | -18 | 300 | 0.0% | 12.7% | 38 / 0 | 4.38 / 3.56 |
+| 1,0.5 | -13 | 300 | 96.7% | 99.7% | 9 / 0 | 0.23 / 0.14 |
+| 1,0.5 | -14 | 300 | 82.3% | 96.0% | 41 / 0 | 0.81 / 0.28 |
+| 1,0.5 | -15 | 300 | 55.3% | 79.3% | 72 / 0 | 1.98 / 0.98 |
+| 1,0.5 | -16 | 300 | 25.0% | 50.0% | 75 / 0 | 3.28 / 2.17 |
+| 1,0.5 | -17 | 300 | 5.0% | 17.7% | 38 / 0 | 3.92 / 3.11 |
+| 2,1 | -13 | 300 | 96.3% | 99.7% | 10 / 0 | 0.24 / 0.14 |
+| 2,1 | -14 | 300 | 86.0% | 96.0% | 30 / 0 | 0.62 / 0.28 |
+| 2,1 | -15 | 300 | 52.7% | 82.7% | 90 / 0 | 1.97 / 0.81 |
+| 2,1 | -16 | 300 | 16.0% | 48.7% | 98 / 0 | 3.29 / 1.92 |
+| 2,1 | -17 | 300 | 3.0% | 13.3% | 31 / 0 | 3.96 / 3.32 |
+| 0,0.1 | -12 | 300 | 77.3% | 86.3% | 27 / 0 | 0.96 / 0.62 |
+| 0,0.1 | -14 | 300 | 53.3% | 68.0% | 44 / 0 | 1.90 / 1.27 |
+| 0,0.1 | -16 | 300 | 26.3% | 38.3% | 36 / 0 | 2.86 / 2.21 |
+| 0.5,0.1 | -12 | 300 | 87.7% | 92.3% | 14 / 0 | 0.61 / 0.42 |
+| 0.5,0.1 | -14 | 300 | 62.0% | 74.7% | 39 / 1 | 1.68 / 1.04 |
+| 0.5,0.1 | -16 | 300 | 30.7% | 42.7% | 36 / 0 | 2.83 / 2.10 |
+| 4,2 | -12 | 300 | 100.0% | 100.0% | 0 / 0 | 0.10 / 0.12 |
+| 4,2 | -14 | 300 | 87.3% | 99.3% | 36 / 0 | 0.60 / 0.17 |
+| 4,2 | -16 | 300 | 11.7% | 40.0% | 85 / 0 | 4.00 / 2.70 |
+| 7,10 | -8 | 300 | 98.0% | 99.7% | 5 / 0 | 0.28 / 0.20 |
+| 7,10 | -10 | 300 | 93.0% | 99.0% | 20 / 2 | 0.53 / 0.25 |
+| 7,10 | -12 | 300 | 38.7% | 97.0% | 175 / 0 | 1.77 / 0.49 |
+| 0,5 | -12 | 300 | 98.7% | 100.0% | 4 / 0 | 0.14 / 0.12 |
+| 0,5 | -13 | 300 | 94.3% | 100.0% | 17 / 0 | 0.28 / 0.12 |
+| 0,5 | -14 | 300 | 63.7% | 97.7% | 102 / 0 | 1.55 / 0.30 |
 
-Interpolated SNR for 50% decoding (WSJT-X, ours): AWGN -16.8, -17.5 (**0.7 dB** better); `1,0.5` fading -15.2, -16.0
-(**0.8 dB**); `2,1` fading -15.1, -15.9 (**0.8 dB**).
+### Steady carriers (`N,DB`: N carriers anywhere in 500 to 2700 Hz, each DB above the SuperFox signal)
 
-**False decodes** (something printed that was not sent): none by ours in 3000 periods of noise, 3000 periods of right
-sync tones with random data, or any trial above (95% upper bound 0.13% for each set of 3000). WSJT-X printed none on
-noise and 3 in 3000 on the random data signals.
+| carriers | SNR dB | trials | WSJT-X | ours | only ours / only WSJT-X | CPU s WSJT-X / ours |
+|---|---|---|---|---|---|---|
+| 1,0 | -14 | 300 | 99.7% | 99.7% | 0 / 0 | 0.09 / 0.11 |
+| 1,0 | -16 | 300 | 88.3% | 99.3% | 33 / 0 | 0.45 / 0.14 |
+| 1,20 | -14 | 300 | 99.3% | 99.7% | 1 / 0 | 0.12 / 0.17 |
+| 1,20 | -16 | 300 | 96.7% | 99.7% | 9 / 0 | 0.23 / 0.16 |
+| 1,30 | -14 | 300 | 98.7% | 100.0% | 4 / 0 | 0.16 / 0.17 |
+| 1,30 | -16 | 300 | 89.3% | 99.7% | 31 / 0 | 0.51 / 0.18 |
+| 1,40 | -14 | 300 | 81.3% | 99.3% | 54 / 0 | 0.82 / 0.16 |
+| 1,40 | -16 | 300 | 70.3% | 99.3% | 87 / 0 | 1.28 / 0.16 |
+| 3,20 | -14 | 300 | 58.0% | 97.7% | 121 / 2 | 1.76 / 0.30 |
+| 3,20 | -16 | 300 | 37.3% | 97.0% | 179 / 0 | 2.44 / 0.30 |
+| 8,20 | -14 | 300 | 1.3% | 97.0% | 287 / 0 | 3.83 / 0.50 |
+| 8,20 | -16 | 300 | 1.0% | 94.0% | 279 / 0 | 3.78 / 0.60 |
 
-**CPU.** In this run ours used less on average at every point of the table, on the random data signals (2.3 s against
-3.8 s) and on noise (0.09 s against 0.52 s).
+### Overlapping FT8 (`N,DB`: N FT8 transmissions between 50 Hz below the sync tone and the top of the signal, each DB above it)
 
-**Signals and channel simulator from WSJT-X** (`sfoxsim`, so nothing of our generator or random numbers is involved;
-one fixed message, its own noise):
+| FT8 | SNR dB | trials | WSJT-X | ours | only ours / only WSJT-X | CPU s WSJT-X / ours |
+|---|---|---|---|---|---|---|
+| 1,0 | -12 | 300 | 100.0% | 100.0% | 0 / 0 | 0.10 / 0.12 |
+| 1,0 | -14 | 300 | 100.0% | 100.0% | 0 / 0 | 0.09 / 0.12 |
+| 1,10 | -12 | 300 | 96.3% | 96.3% | 0 / 0 | 0.11 / 0.26 |
+| 1,10 | -14 | 300 | 96.3% | 96.3% | 0 / 0 | 0.11 / 0.26 |
+| 1,20 | -12 | 300 | 96.0% | 96.7% | 2 / 0 | 0.14 / 0.43 |
+| 1,20 | -14 | 300 | 94.3% | 96.3% | 6 / 0 | 0.21 / 0.44 |
+| 1,30 | -12 | 300 | 1.0% | 94.7% | 281 / 0 | 3.96 / 0.66 |
+| 1,30 | -14 | 300 | 1.0% | 94.0% | 279 / 0 | 4.00 / 0.67 |
+| 3,10 | -12 | 300 | 0.0% | 87.0% | 261 / 0 | 3.68 / 0.62 |
+| 3,10 | -14 | 300 | 0.0% | 87.3% | 262 / 0 | 3.66 / 0.59 |
+| 3,20 | -12 | 300 | 0.0% | 83.7% | 251 / 0 | 3.52 / 1.01 |
+| 3,20 | -14 | 300 | 0.0% | 69.3% | 208 / 0 | 3.55 / 1.56 |
+| 8,10 | -12 | 300 | 0.0% | 72.3% | 217 / 0 | 3.09 / 1.25 |
+| 8,10 | -14 | 300 | 0.0% | 24.0% | 72 / 0 | 2.92 / 2.67 |
+| 20,5 | -12 | 300 | 0.0% | 0.7% | 2 / 0 | 2.75 / 3.86 |
+| 20,5 | -14 | 300 | 0.0% | 0.0% | 0 / 0 | 2.85 / 4.10 |
+
+### Overlapping FT8 that fades as well (1 ms, 0.5 Hz)
+
+| case | SNR dB | trials | WSJT-X | ours | only ours / only WSJT-X | CPU s WSJT-X / ours |
+|---|---|---|---|---|---|---|
+| awgn 3,10 fading FT8 | -12 | 300 | 0.3% | 89.0% | 266 / 0 | 3.94 / 0.54 |
+| awgn 3,10 fading FT8 | -14 | 300 | 0.0% | 89.0% | 267 / 0 | 3.72 / 0.52 |
+| awgn 8,10 fading FT8 | -12 | 300 | 0.0% | 73.0% | 219 / 0 | 3.26 / 1.21 |
+| awgn 8,10 fading FT8 | -14 | 300 | 0.0% | 45.3% | 136 / 0 | 3.26 / 2.45 |
+| 2,1 3,10 fading FT8 | -11 | 300 | 0.0% | 85.3% | 256 / 0 | 3.71 / 0.69 |
+| 2,1 3,10 fading FT8 | -13 | 300 | 0.0% | 77.7% | 233 / 0 | 3.73 / 1.06 |
+
+### Frequency and time offsets and drift (drift: linear change over the transmission, Hz)
+
+| case | SNR dB | trials | WSJT-X | ours | only ours / only WSJT-X | CPU s WSJT-X / ours |
+|---|---|---|---|---|---|---|
+| awgn --drift=2 | -15 | 300 | 99.7% | 100.0% | 1 / 0 | 0.11 / 0.11 |
+| awgn --drift=2 | -17 | 300 | 18.0% | 93.0% | 225 / 0 | 3.09 / 0.53 |
+| awgn --drift=4 | -15 | 300 | 97.7% | 100.0% | 7 / 0 | 0.20 / 0.12 |
+| awgn --drift=4 | -17 | 300 | 12.3% | 87.0% | 224 / 0 | 3.47 / 0.75 |
+| awgn --drift=8 | -15 | 300 | 74.7% | 100.0% | 76 / 0 | 1.12 / 0.11 |
+| awgn --drift=8 | -17 | 300 | 0.3% | 74.0% | 221 / 0 | 3.85 / 1.18 |
+| awgn --drift=12 | -15 | 300 | 34.3% | 100.0% | 197 / 0 | 2.76 / 0.14 |
+| awgn --drift=12 | -17 | 300 | 0.0% | 41.3% | 124 / 0 | 4.08 / 2.33 |
+| awgn --foff=9.5 | -16 | 300 | 97.7% | 100.0% | 7 / 0 | 0.21 / 0.12 |
+| awgn --toff=1.0 | -16 | 300 | 96.0% | 100.0% | 12 / 0 | 0.24 / 0.12 |
+| 2,1 --drift=4 --foff=9.5 --toff=1.0 | -14 | 300 | 75.0% | 96.3% | 64 / 0 | 1.15 / 0.32 |
+
+### The code decoders, as nearly alone as a black box allows: strong signal (-8 dB), N of the 127 data symbols sent as a wrong tone (errors) or not sent (erasures)
+
+| damage | SNR dB | trials | WSJT-X | ours | only ours / only WSJT-X | CPU s WSJT-X / ours |
+|---|---|---|---|---|---|---|
+| 25 errors | -8 | 300 | 99.7% | 100.0% | 1 / 0 | 0.13 / 0.12 |
+| 30 errors | -8 | 300 | 99.0% | 99.7% | 2 / 0 | 0.18 / 0.15 |
+| 34 errors | -8 | 300 | 95.3% | 98.0% | 10 / 2 | 0.38 / 0.28 |
+| 38 errors | -8 | 300 | 89.3% | 92.7% | 22 / 12 | 0.58 / 0.55 |
+| 42 errors | -8 | 300 | 69.0% | 72.7% | 37 / 26 | 1.34 / 1.41 |
+| 45 erasures | -8 | 300 | 99.3% | 100.0% | 2 / 0 | 0.12 / 0.11 |
+| 55 erasures | -8 | 300 | 91.0% | 99.3% | 25 / 0 | 0.46 / 0.23 |
+| 60 erasures | -8 | 300 | 71.3% | 96.0% | 76 / 2 | 1.27 / 0.56 |
+| 65 erasures | -8 | 300 | 51.0% | 85.0% | 105 / 3 | 2.08 / 1.11 |
+| 70 erasures | -8 | 300 | 12.0% | 49.7% | 121 / 8 | 3.60 / 2.43 |
+
+### Signals, noise and channel simulator all from WSJT-X (`sfoxsim`; one fixed message)
+
+`sfoxsim` makes the same noise every run, so these files are not held out; parameters were not chosen on them.
 
 | channel | SNR dB | files | WSJT-X decodes | ours decodes |
 |---|---|---|---|---|
-| AWGN | -16 | 500 | 480 | 500 |
-| AWGN | -17 | 500 | 167 | 474 |
-| MM (its mid latitude moderate) | -13 | 300 | 298 | 300 |
-| MM | -15 | 300 | 204 | 286 |
+| AW | -16 | 500 | 480 | 500 |
+| AW | -17 | 500 | 167 | 474 |
+| MM | -15 | 300 | 204 | 288 |
+| MM | -13 | 300 | 298 | 300 |
 
-**An interfering carrier** among the data tones (`sfsim --channel carrierDB`; level relative to the SuperFox signal;
-seeds from 700000, which are tuning seeds, not held out):
+### False decodes and remaining losses
 
-| carrier | SNR dB | trials | WSJT-X decodes | ours decodes |
-|---|---|---|---|---|
-| 0 dB | -14 | 100 | 100 | 99 |
-| +20 dB | -14 | 100 | 100 | 97 |
-| 0 dB | -16.5 | 200 | 96 | 197 |
-| +20 dB | -16.5 | 200 | 154 | 169 |
+* **Ours printed 2 wrong messages in about 27,000 periods holding a signal** (`1,0.5` at -15 dB and `7,10` at -8 dB);
+  WSJT-X printed none. Both passed the CRC and the energy test with high scores. The first also happens with the
+  receiver as it was before the interference work. The second is from the drift and interference attempts: a list
+  decoder tries thousands of words on a frame that resists, and each has about one chance in two million of passing
+  the CRC. **Not fixed.**
+* No false decodes by either on 3000 periods of noise, 3000 of right sync tones with random data, and 1500 each of
+  both with three FT8 stations or three carriers.
+* Ours used **more CPU** than WSJT-X with a single FT8 station overlapping (about 0.26 to 0.44 s against 0.11 to
+  0.21 s), with twenty (about 4 s against 2.8 s), slightly more on noise with FT8 (0.79 s against 0.63 s) and a little
+  more on several strong, clean signals (hundredths of a second).
+* With twenty FT8 stations 5 dB above the signal neither receiver decodes usefully (ours 2 of 600, WSJT-X 0).
+* Some single periods are decoded by WSJT-X and not by us, chiefly in the symbol error test (at 42 errors, 26 periods
+  only by WSJT-X and 37 only by ours).
 
-So with a carrier and a fairly strong signal (-14 dB) WSJT-X decoded a few periods that ours missed. The carrier
-handling was added after the main table was measured; it leaves a frame without a carrier as it was, and rerunning two
-of the table's points (AWGN -17.5 and `2,1` -16) gave the same counts.
-
-### Not measured
-
-Off air recordings; overlapping FT8 or other wide signals; drifting frequency or sound card clock error; the WSJT-X
-desktop program, whose settings and prior knowledge may differ from `sfrx`. These are measurements of simulations.
+Not measured: off air recordings; sound card clock error; other wide modes than FT8; the WSJT-X desktop program,
+whose settings and prior knowledge may differ from `sfrx`.
 
 ### Running it again
 
 ```
 ../superfox_qpc_wsjtx_harness/build_wsjtx_oracle.sh /tmp/wsjtx /tmp/oracle
 cargo build --release
-../superfox_qpc_wsjtx_harness/heldout.sh /tmp/oracle target/release /tmp/work      # about 70 minutes
+../superfox_qpc_wsjtx_harness/heldout.sh /tmp/oracle target/release /tmp/work      # about 5 hours on a loaded machine
 ```
 
 ## Reference
