@@ -418,7 +418,10 @@ fn the_timers_and_flights_follow_the_speed_and_a_loss_halves_the_flight() {
         [quiet_ms(9600), quiet_ms(1200), quiet_ms(300)],
         [5000, 16_000, 64_000]
     );
-    assert_eq!([idle_ms(9600), idle_ms(300)], [120_000, 256_000]);
+    assert_eq!(
+        [idle_ms(9600), idle_ms(1200), idle_ms(300)],
+        [120_000, 384_000, 1_536_000]
+    );
     assert_eq!(
         [
             flight_packets(300),
@@ -437,27 +440,17 @@ fn the_timers_and_flights_follow_the_speed_and_a_loss_halves_the_flight() {
     }
 }
 
-/// HAM-0029 section 14 test 12. With the values of sections 7.3 and 7.5 as written, a connection at 300 bits per second has time
-/// for only one repeat before the idle timeout (quiet 64 s, a sender waits 128 s then 256 s, idle 256 s), so some runs end there.
-/// Every run that ends, ends that way, and no run ever delivers wrong bytes.
+/// HAM-0029 section 14 test 12.
 #[test]
 fn the_exchange_runs_at_300_bits_per_second_with_one_packet_in_ten_lost() {
-    let mut whole = 0;
     for seed in 1..=100u64 {
         let loss = Loss::Random {
             percent: 10,
             state: seed.wrapping_mul(0x9E37_79B9_7F4A_7C15),
         };
-        let (link, _, done) = attempt(300, loss, 3000, 1500, 0);
+        let (link, _) = transfer(300, loss, 3000, 1500, 0);
         assert_eq!(link.collisions, 0, "seed {seed}");
-        if done {
-            whole += 1;
-        } else {
-            assert!(link.now >= idle_ms(300), "seed {seed}: gave up early");
-        }
     }
-    println!("300 bps, 1 packet in 10 lost: {whole} of 100 exchanges whole");
-    assert!(whole >= 60);
 }
 
 // Tests [@ANCHOR: quac_flow_poll]
@@ -474,7 +467,7 @@ fn a_connection_that_hears_nothing_fails_at_the_idle_timeout() {
     let id = link.request(&get(b"more"));
     assert!(!link.run(id, |_, _| {}));
     assert!(link.conn.as_ref().unwrap().is_dead());
-    assert!(link.now - start >= 120_000);
+    assert!(link.now - start >= idle_ms(9600));
 }
 
 /// The added airtime: what loss and moves cost over the same transfer without them, and what acknowledgements cost.
@@ -500,14 +493,15 @@ fn measure_the_added_airtime() {
                     state: seed.wrapping_mul(0x9E37_79B9_7F4A_7C15),
                 };
                 let (link, moves, done) = attempt(bps, loss, body, upload, every);
-                if done {
-                    runs += 1;
-                    bytes += link.bytes as u64;
-                    ms += link.now;
-                    moved += moves as u64;
-                }
+                assert!(
+                    done,
+                    "{bps} bps {name}, seed {seed}: the connection gave up"
+                );
+                runs += 1;
+                bytes += link.bytes as u64;
+                ms += link.now;
+                moved += moves as u64;
             }
-            let runs = runs.max(1);
             let air = Band::airtime((bytes / runs) as usize, bps);
             println!(
                 "{bps} bps {name}: {} bytes, {air:.1} s airtime, {} s elapsed, {} moves, {runs} whole",

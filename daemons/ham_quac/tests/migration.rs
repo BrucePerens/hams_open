@@ -5,6 +5,7 @@ mod common;
 use common::*;
 use ham_quac::band::{CLIENT_ADDR, SERVER_ADDR};
 use ham_quac::peer::{ClientConn, Event, Server, PATH_LIMIT};
+use ham_quac::recovery::{EXEMPT_BYTES, EXEMPT_PACKETS};
 
 const BIG: usize = 900;
 
@@ -207,4 +208,30 @@ fn the_client_follows_a_server_that_moves_and_limits_what_it_sends_there() {
         conn.on_data(77, r).unwrap();
     }
     assert_eq!(conn.response(id), Some(&big[..]));
+}
+
+// Tests [@ANCHOR: quac_flow_control]
+// Tests [@ANCHOR: quac_flow_moved]
+#[test]
+fn beyond_the_limit_only_a_few_small_packets_go_to_an_unproven_address() {
+    let (_w, mut server, mut conn) = connected(false);
+    let (_, p) = conn.send_request(b"page");
+    let down = server.handle(CLIENT_ADDR, &p[0], NOW);
+    // a copy of the server's packet comes from a stranger's address, and the client goes on having reasons to speak
+    conn.on_data(77, &down[0]).unwrap();
+    let spent: usize = conn
+        .send_request(&[b'q'; 4000])
+        .1
+        .iter()
+        .map(Vec::len)
+        .sum();
+    // its timers, until it gives the connection up
+    let (mut now, mut probes) = (0, 0);
+    while !conn.is_dead() {
+        probes += conn.poll(now).iter().map(Vec::len).sum::<usize>();
+        now += 1000;
+    }
+    let beyond = usize::from(EXEMPT_PACKETS) * EXEMPT_BYTES;
+    assert!(probes > 0);
+    assert!(spent + probes <= PATH_LIMIT * down[0].len() + beyond);
 }

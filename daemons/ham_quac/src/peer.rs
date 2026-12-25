@@ -736,7 +736,7 @@ impl Server {
             .flatten()
             .filter_map(|c| {
                 let to = c.flow.path.addr?;
-                Some((to, c.flow.control(Some(Frame::Ping), true)))
+                Some((to, c.flow.moved()))
             })
             .collect()
     }
@@ -880,7 +880,7 @@ impl ClientConn {
     // [@ANCHOR: quac_client_conn_ping]
     /// A packet with `PING`, to send at once when this end learns that its own address has changed (section 7.6).
     pub fn ping(&mut self) -> Vec<Vec<u8>> {
-        self.flow.control(Some(Frame::Ping), true)
+        self.flow.moved()
     }
 
     /// The address the server's newest packet came from, where packets to it go.

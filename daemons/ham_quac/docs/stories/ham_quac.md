@@ -85,7 +85,7 @@ The code of HAM-0029 sections 3 to 6 on a simulated half-duplex band (no socket,
 - [@ANCHOR: quac_server_handle_routed] The server says where its packets go: the connection's current path, also when the packet that caused them came late from an old address.
 - [@ANCHOR: quac_quiet_ms] The starting quiet time is 5 seconds, or twice the airtime of a full packet if longer: 16 s at 1200 and 64 s at 300 bits per second.
 - [@ANCHOR: quac_backoff_ms] Each failure doubles the wait, up to 60 seconds or 4 quiet times.
-- [@ANCHOR: quac_idle_ms] A connection that hears nothing for 120 seconds, or 4 quiet times, is over.
+- [@ANCHOR: quac_idle_ms] A connection that hears nothing for 120 seconds, or 24 quiet times, is over: six tries at any speed.
 - [@ANCHOR: quac_flight_packets] A flight is at most the full packets that fit 30 seconds of airtime, at least 1 and at most 16.
 - [@ANCHOR: quac_stream_add] Stream parts are placed by their offset, in any order, repeated or overlapping; the stream is given out once, whole.
 - [@ANCHOR: quac_flow_receive] A data packet updates the path, the acknowledgements, the streams and the turn state.
@@ -95,7 +95,7 @@ The code of HAM-0029 sections 3 to 6 on a simulated half-duplex band (no socket,
 - [@ANCHOR: quac_flow_answer] Nothing is sent until the other end's TURN; then a flight when it asked for an answer or there is data.
 - [@ANCHOR: quac_flow_ack_frame] The acknowledgement lists every range received, from the last one the other end is known to have had.
 - [@ANCHOR: quac_flow_build] A flight keeps to the packet, byte and new-address limits, with the acknowledgement first and TURN last.
-- [@ANCHOR: quac_flow_control] Acknowledgements after a quiet time, probes and PING are one small packet, sent even when the new-address limit is spent.
+- [@ANCHOR: quac_flow_control] Acknowledgements after a quiet time, probes and PING are one small packet. Beyond the new-address limit at most 8 of them, of at most 64 bytes, go until an address is proven or this end's own changes.
 - [@ANCHOR: quac_flow_seal] Each sent packet's stream parts and ticket are kept until acknowledged.
 - [@ANCHOR: quac_flow_poll] A receiver with a gap says what it has after the quiet time; a sender that asked sends only TURN after twice that; a server waits a quarter quiet time longer than a client, and sends nothing on its own to an unproven first address.
 - [@ANCHOR: quac_split_stream] A stream part too long for the room is cut, keeping each piece's stream position.
@@ -115,3 +115,4 @@ The code of HAM-0029 sections 3 to 6 on a simulated half-duplex band (no socket,
 - [@ANCHOR: quac_flow_awaiting_answer] A response arriving shows that the request arrived, so the request is not sent again.
 - [@ANCHOR: quac_flow_requeue] Frames held back by the new-address limit go back to the head of the queue.
 - [@ANCHOR: quac_covers] A copy counts as delivered when the acknowledged part held every byte of it.
+- [@ANCHOR: quac_flow_moved] A change of this end's own address sends PING with a new allowance.

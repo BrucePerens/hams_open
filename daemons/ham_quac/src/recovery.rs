@@ -10,6 +10,11 @@ pub type Addr = u64;
 
 /// Until a new address has answered its challenge, at most this many times the bytes received from it are sent to it (section 7.6).
 pub const PATH_LIMIT: usize = 3;
+/// Small packets that may go to an unproven address beyond [`PATH_LIMIT`], counted from the last address proven or
+/// the last change of this end's own address (section 7.6).
+pub const EXEMPT_PACKETS: u8 = 8;
+/// The largest such packet in bytes.
+pub const EXEMPT_BYTES: usize = 64;
 /// The most packets in a flight (section 7.3).
 pub const MAX_FLIGHT: usize = 16;
 /// The default flight airtime limit in seconds (section 7.3).
@@ -31,9 +36,10 @@ pub fn backoff_ms(first: u64, failures: u32, bps: u32) -> u64 {
 }
 
 // [@ANCHOR: quac_idle_ms]
-/// The idle timeout: 120 seconds, or 4 times the starting quiet time if that is longer (section 7.5).
+/// The idle timeout: 120 seconds, or 24 times the starting quiet time if that is longer (section 7.5), which leaves a sender that
+/// waits 2, 4, 4, ... quiet times room for six tries.
 pub fn idle_ms(bps: u32) -> u64 {
-    (4 * quiet_ms(bps)).max(120_000)
+    (24 * quiet_ms(bps)).max(120_000)
 }
 
 // [@ANCHOR: quac_flight_packets]
@@ -51,6 +57,8 @@ pub(crate) struct Path {
     challenge: Option<[u8; 8]>,
     received: usize,
     sent: usize,
+    /// Packets sent beyond the limit since an address was last proven or this end's own last changed.
+    exempt: u8,
     /// A challenge of the other end that the next packet answers.
     answer: Option<[u8; 8]>,
 }
@@ -84,7 +92,10 @@ impl Path {
     fn frame(&mut self, f: &Frame) {
         match f {
             Frame::PathChallenge(d) => self.answer = Some(*d),
-            Frame::PathResponse(d) if self.challenge == Some(*d) => self.challenge = None,
+            Frame::PathResponse(d) if self.challenge == Some(*d) => {
+                self.challenge = None;
+                self.exempt = 0;
+            }
             _ => {}
         }
     }
@@ -384,16 +395,47 @@ impl Flow {
         (!ranges.is_empty()).then_some(Frame::Ack(ranges))
     }
 
+    // [@ANCHOR: quac_flow_moved]
+    /// This end's own address has changed: the `PING` of section 7.6 rule 5, with a new allowance for an unproven address.
+    pub(crate) fn moved(&mut self) -> Vec<Vec<u8>> {
+        self.path.exempt = 0;
+        self.control(Some(Frame::Ping), true)
+    }
+
     // [@ANCHOR: quac_flow_control]
     /// One small packet that says "answer me": the acknowledgement when `ack` is set, the path frames, `extra` and `TURN`. Queued data
-    /// waits. It is sent even to an address not yet proven whose limit is spent: otherwise an end that changes address while the other's
-    /// new address is unproven could never be heard again.
+    /// waits. When the limit of an unproven address is spent it is still sent, or an end that changes address meanwhile could never be
+    /// heard again; but at most [`EXEMPT_PACKETS`] such packets of at most [`EXEMPT_BYTES`] bytes until an address is proven or this
+    /// end's own changes, neither of which a copied packet can bring about, so it cannot turn this end on a stranger. The oldest ranges of the acknowledgement are left out to fit.
     pub(crate) fn control(&mut self, extra: Option<Frame>, ack: bool) -> Vec<Vec<u8>> {
-        let mut frames: Vec<Frame> = self.ack_frame().filter(|_| ack).into_iter().collect();
-        frames.extend(self.path.frames().0);
-        frames.extend(extra);
-        frames.push(Frame::Turn(0));
-        vec![self.seal(frames, true)]
+        let mut ranges = if ack {
+            self.chan.ranges(self.ack_floor)
+        } else {
+            Vec::new()
+        };
+        let (path, room) = self.path.frames();
+        let over = loop {
+            let mut frames = Vec::new();
+            if !ranges.is_empty() {
+                frames.push(Frame::Ack(ranges.clone()));
+            }
+            frames.extend(path.iter().cloned());
+            frames.extend(extra.clone());
+            frames.push(Frame::Turn(0));
+            let len = self.chan.sealed_len(&frames);
+            if len <= room {
+                return vec![self.seal(frames, true)];
+            }
+            if len <= EXEMPT_BYTES || ranges.len() <= 1 {
+                break frames;
+            }
+            ranges.pop();
+        };
+        if self.path.exempt >= EXEMPT_PACKETS || self.chan.sealed_len(&over) > EXEMPT_BYTES {
+            return Vec::new();
+        }
+        self.path.exempt += 1;
+        vec![self.seal(over, true)]
     }
 
     // [@ANCHOR: quac_flow_seal]
