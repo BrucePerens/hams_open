@@ -1,6 +1,6 @@
 # RF packet inspector (HAM-0023)
 
-Reads the start of each flow toward RF on an allowed port from nftables NFQUEUE and drops what is not RFC 9150 TLS (8443), ssh with cipher none (2022) or plain HTTP and DNS (80, 53). Fails closed toward RF; never queues a packet that does not touch an RF interface. Specified in hams_com `ham_rfc/rfcs/HAM-0023-rf-packet-inspector.md`; the runbook is `docs/RUNBOOK.md`.
+Reads the start of each flow toward RF on an allowed port from nftables NFQUEUE and drops what is not RFC 9150 TLS (8443), ssh with cipher none (2022) or plain HTTP and DNS (80, 53), and on UDP 8444 drops what is not a readable broadcast datagram. Fails closed toward RF; never queues a packet that does not touch an RF interface. Specified in hams_com `ham_rfc/rfcs/HAM-0023-rf-packet-inspector.md`; the runbook is `docs/RUNBOOK.md`.
 
 - [@ANCHOR: hams_flow_inspect_client_hello] A ClientHello is accepted only if its whole cipher-suite list is TLS_SHA256_SHA256 (0xC0B4) and TLS_SHA384_SHA384 (0xC0B5); TLS 1.2 NULL suites and every other suite are refused as soon as they are seen, and a hello not yet complete is "more".
 - [@ANCHOR: hams_flow_inspect_server_hello] A ServerHello (or HelloRetryRequest) must select one of those two suites.
@@ -13,7 +13,15 @@ Reads the start of each flow toward RF on an allowed port from nftables NFQUEUE 
 - [@ANCHOR: ham_inspect:render_inspect_table] The nft table `inet hams_inspect` that queues flows touching `rf_ifaces` on the inspected ports, with no bypass, and copies the pass bit into the conntrack mark.
 - [@ANCHOR: hams_flow_inspect_parse_ip] IPv4/IPv6 and TCP/UDP header fields of a queued packet; fragments, extension headers and other protocols are refused.
 - [@ANCHOR: hams_flow_inspect_decide] The per-packet decision before counting.
-- [@ANCHOR: hams_flow_inspect_decide_udp] A DNS datagram is judged on its own.
+- [@ANCHOR: hams_flow_inspect_decide_udp] A DNS or broadcast datagram is judged on its own; an 8444 flow is never marked, so each of its datagrams is judged.
+- [@ANCHOR: hams_flow_inspect_bcast] A UDP 8444 datagram passes only when it parses whole as a format sent there: `SUB`/cookie, link-state frame, signed message, deprecation gossip, or the reachability probe's ping.
+- [@ANCHOR: hams_flow_inspect_bcast_control] The relay `SUB` (33 bytes, tag 1) and cookie (25 bytes, tag 2).
+- [@ANCHOR: hams_flow_inspect_bcast_gossip] A gossip request, cookie or reply of signed-document lines.
+- [@ANCHOR: hams_flow_inspect_bcast_frame] A link-state frame with the sender's callsign and a kind 0 to 6.
+- [@ANCHOR: hams_flow_inspect_bcast_certs] The certificate frame: at most four length-prefixed certificates.
+- [@ANCHOR: hams_flow_inspect_bcast_sized] One length-prefixed field.
+- [@ANCHOR: hams_flow_inspect_bcast_message] A signed broadcast message with no missing or trailing bytes.
+- [@ANCHOR: hams_flow_inspect_bcast_message_fields] The message's fields in order.
 - [@ANCHOR: hams_flow_inspect_describe] `src port > dst port` text for the log.
 - [@ANCHOR: hams_flow_inspect_addr_text] An address as text.
 - [@ANCHOR: hams_flow_inspect_kind_name] The counter and log name of a flow kind.
