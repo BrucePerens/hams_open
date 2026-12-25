@@ -4,6 +4,7 @@
 use crate::protocol::{self, ProtocolError};
 use std::io::{Read, Write};
 
+// [@ANCHOR: seplos_rs_type_telemetry]
 /// The battery values the emergency logic needs.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Telemetry {
@@ -19,6 +20,7 @@ pub struct Telemetry {
     pub temp_max: Option<f32>,
 }
 
+// [@ANCHOR: seplos_rs_type_reader]
 /// Cursor over the ASCII-hex INFO field.
 struct Reader<'a> {
     data: &'a [u8],

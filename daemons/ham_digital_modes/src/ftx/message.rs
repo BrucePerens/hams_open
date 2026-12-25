@@ -274,7 +274,7 @@ fn pack_standard(words: &[&str]) -> Option<[u8; 77]> {
 
 /// Free text: up to 13 characters of ` 0-9A-Z+-./?`, as a base-42 number in 71 bits, right-justified.
 // [@ANCHOR: ftx_pack_free_text]
-fn pack_free_text(text: &str) -> Option<[u8; 77]> {
+pub(crate) fn pack_free_text(text: &str) -> Option<[u8; 77]> {
     if text.len() > 13 || !text.chars().all(|c| FREE_TEXT.contains(c)) {
         return None;
     }
@@ -692,7 +692,7 @@ pub fn unpack77_with(bits: &[u8; 77], hashes: &mut Hashes) -> Option<String> {
 }
 
 // [@ANCHOR: ftx_unpack_free_text]
-fn unpack_free_text(bits: &[u8; 77]) -> Option<String> {
+pub(crate) fn unpack_free_text(bits: &[u8; 77]) -> Option<String> {
     let mut n: u128 = (0..71).fold(0, |a, i| (a << 1) | bits[i] as u128);
     let mut s = vec![' '; 13];
     for i in (0..13).rev() {
