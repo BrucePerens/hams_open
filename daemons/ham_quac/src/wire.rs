@@ -11,8 +11,10 @@ pub const SERVER_HELLO: u8 = 0xC1;
 pub const RESUME_HELLO: u8 = 0xC5;
 /// Type byte of a resumed server hello (section 16.3).
 pub const RESUME_ANSWER: u8 = 0xC6;
-/// Type byte of a data packet.
+/// Type byte of a data packet from the server.
 pub const DATA: u8 = 0x40;
+/// Type byte of a data packet to the server: it carries the connection identifier (section 3.2).
+pub const DATA_TO_SERVER: u8 = 0x42;
 /// Largest UDP payload (section 1).
 pub const MAX_PACKET: usize = 1200;
 /// Largest hello (section 1).
@@ -522,6 +524,10 @@ pub enum Frame {
         /// The bytes.
         data: Vec<u8>,
     },
+    /// `0x1a`: eight random bytes the other end has to send back (RFC 9000 section 19.17).
+    PathChallenge([u8; 8]),
+    /// `0x1b`: the bytes of a challenge, sent back (RFC 9000 section 19.18).
+    PathResponse([u8; 8]),
     /// `0x20`: 0 "answer me", 1 "I have nothing more to send".
     Turn(u8),
     /// `0x22`: a resumption ticket, its identifier and its lifetime in minutes (section 16.1).
@@ -537,6 +543,14 @@ pub enum Frame {
 fn put_frame(out: &mut Vec<u8>, f: &Frame) {
     match f {
         Frame::Ping => out.push(0x01),
+        Frame::PathChallenge(d) => {
+            out.push(0x1a);
+            out.extend_from_slice(d);
+        }
+        Frame::PathResponse(d) => {
+            out.push(0x1b);
+            out.extend_from_slice(d);
+        }
         Frame::Turn(t) => out.extend_from_slice(&[0x20, *t]),
         Frame::Ticket { id, minutes } => {
             out.push(0x22);
@@ -563,6 +577,8 @@ fn get_frame(r: &mut Reader<'_>) -> Option<Frame> {
     let t = r.u8()?;
     match t {
         0x01 => Some(Frame::Ping),
+        0x1a => Some(Frame::PathChallenge(r.array()?)),
+        0x1b => Some(Frame::PathResponse(r.array()?)),
         0x20 => Some(Frame::Turn(r.u8()?)),
         0x22 => Some(Frame::Ticket {
             id: r.array()?,
@@ -600,29 +616,63 @@ pub enum Drop_ {
     Fault,
 }
 
-/// The two MAC keys of one connection and the packet numbers of both directions.
+/// The two MAC keys of one connection, its identifier and the packet numbers of both directions.
 pub struct Channel {
     send_key: [u8; 32],
     recv_key: [u8; 32],
+    id: [u8; 4],
+    to_server: bool,
     next: u32,
     accepted: BTreeSet<u32>,
 }
 
 impl Channel {
-    /// A channel that sends under `send_key` and accepts under `recv_key`.
-    pub fn new(send_key: [u8; 32], recv_key: [u8; 32]) -> Channel {
+    fn new(send_key: [u8; 32], recv_key: [u8; 32], id: [u8; 4], to_server: bool) -> Channel {
         Channel {
             send_key,
             recv_key,
+            id,
+            to_server,
             next: 0,
             accepted: BTreeSet::new(),
         }
     }
 
+    /// The client's end: it sends the identifier `id` in every packet.
+    pub fn client(send_key: [u8; 32], recv_key: [u8; 32], id: [u8; 4]) -> Channel {
+        Channel::new(send_key, recv_key, id, true)
+    }
+
+    /// The server's end: it expects the identifier `id` in every packet.
+    pub fn server(send_key: [u8; 32], recv_key: [u8; 32], id: [u8; 4]) -> Channel {
+        Channel::new(send_key, recv_key, id, false)
+    }
+
+    /// The connection identifier, the same at both ends for the life of the connection.
+    pub fn id(&self) -> [u8; 4] {
+        self.id
+    }
+
+    // [@ANCHOR: quac_channel_sealed_len]
+    /// The length of the packet [`Channel::seal`] would make of these frames.
+    pub fn sealed_len(&self, frames: &[Frame]) -> usize {
+        let mut p = Vec::new();
+        for f in frames {
+            put_frame(&mut p, f);
+        }
+        p.len() + 13 + if self.to_server { 4 } else { 0 }
+    }
+
     // [@ANCHOR: quac_channel_seal]
-    /// A data packet with these frames: type, number, frames, tag (section 3.2).
+    /// A data packet with these frames: type, identifier (to the server only), number, frames, tag (section 3.2).
     pub fn seal(&mut self, frames: &[Frame]) -> Vec<u8> {
-        let mut p = vec![DATA];
+        let mut p = if self.to_server {
+            let mut p = vec![DATA_TO_SERVER];
+            p.extend_from_slice(&self.id);
+            p
+        } else {
+            vec![DATA]
+        };
         p.extend_from_slice(&self.next.to_be_bytes());
         self.next = self.next.wrapping_add(1);
         for f in frames {
@@ -635,32 +685,35 @@ impl Channel {
 
     // [@ANCHOR: quac_channel_open]
     /// Check and read a data packet. A wrong tag, a number already accepted, or one more than 1024 below the highest accepted is dropped
-    /// silently; an unknown frame under a correct tag is a fault.
-    pub fn open(&mut self, p: &[u8]) -> Result<Vec<Frame>, Drop_> {
-        if p.len() < 13 || p[0] != DATA {
+    /// silently; an unknown frame under a correct tag is a fault. The flag is true when the number is the highest yet accepted: only such
+    /// a packet may move the path (section 7.6).
+    pub fn open(&mut self, p: &[u8]) -> Result<(bool, Vec<Frame>), Drop_> {
+        // what arrives at this end has an identifier when this end is the server
+        let (ty, head) = if self.to_server {
+            (DATA, 1)
+        } else {
+            (DATA_TO_SERVER, 5)
+        };
+        if p.len() < head + 12 || p[0] != ty || (head == 5 && p[1..5] != self.id) {
             return Err(Drop_::Silent);
         }
         let (body, tag) = p.split_at(p.len() - 8);
         if !tags_equal(&tag8(&self.recv_key, &[body]), tag) {
             return Err(Drop_::Silent);
         }
-        let n = u32::from_be_bytes([p[1], p[2], p[3], p[4]]);
-        if self.accepted.contains(&n)
-            || self
-                .accepted
-                .last()
-                .is_some_and(|h| n.saturating_add(1024) < *h)
-        {
+        let mut r = Reader::new(body);
+        r.pos = head;
+        let n = r.u32().ok_or(Drop_::Silent)?;
+        let high = self.accepted.last().copied();
+        if self.accepted.contains(&n) || high.is_some_and(|h| n.saturating_add(1024) < h) {
             return Err(Drop_::Silent);
         }
-        let mut r = Reader::new(body);
-        r.pos = 5;
         let mut frames = Vec::new();
         while !r.done() {
             frames.push(get_frame(&mut r).ok_or(Drop_::Fault)?);
         }
         self.accepted.insert(n);
-        Ok(frames)
+        Ok((high.is_none_or(|h| n > h), frames))
     }
 }
 
