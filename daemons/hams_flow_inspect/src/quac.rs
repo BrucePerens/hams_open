@@ -49,6 +49,7 @@ pub struct Table {
 struct Cursor<'a>(&'a [u8]);
 
 impl<'a> Cursor<'a> {
+    // [@ANCHOR: hams_flow_inspect_quac_take]
     fn take(&mut self, n: usize) -> Option<&'a [u8]> {
         let s = self.0.get(..n)?;
         self.0 = &self.0[n..];
@@ -61,6 +62,7 @@ impl<'a> Cursor<'a> {
         self.take(4)
             .map(|s| u32::from_be_bytes([s[0], s[1], s[2], s[3]]))
     }
+    // [@ANCHOR: hams_flow_inspect_quac_varint]
     /// A QUIC variable-length integer (RFC 9000 section 16).
     fn varint(&mut self) -> Option<u64> {
         let first = self.u8()?;
@@ -73,6 +75,7 @@ impl<'a> Cursor<'a> {
     fn skip(&mut self, n: u64) -> Option<()> {
         self.take(usize::try_from(n).ok()?).map(|_| ())
     }
+    // [@ANCHOR: hams_flow_inspect_quac_varints]
     fn varints(&mut self, n: u64) -> Option<()> {
         for _ in 0..n {
             self.varint()?;
@@ -153,6 +156,7 @@ fn hello(p: &[u8]) -> bool {
     parse().is_some()
 }
 
+// [@ANCHOR: hams_flow_inspect_quac_data]
 /// The identifier (toward the server), the packet number, and whether the frames parse. The last 8 bytes are the tag.
 fn data(p: &[u8]) -> Option<(Option<[u8; 4]>, u32)> {
     let mut c = Cursor(p.get(..p.len().checked_sub(8)?)?);

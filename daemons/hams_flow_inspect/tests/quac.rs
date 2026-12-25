@@ -142,6 +142,10 @@ fn hello(ty: u8) -> Vec<u8> {
 // Tests [@ANCHOR: hams_flow_inspect_quac_packet]
 // Tests [@ANCHOR: hams_flow_inspect_quac_hello]
 // Tests [@ANCHOR: hams_flow_inspect_quac_sweep]
+// Tests [@ANCHOR: hams_flow_inspect_quac_take]
+// Tests [@ANCHOR: hams_flow_inspect_quac_varint]
+// Tests [@ANCHOR: hams_flow_inspect_quac_varints]
+// Tests [@ANCHOR: hams_flow_inspect_quac_data]
 #[test]
 fn the_rules_of_admission() {
     let now = Instant::now();

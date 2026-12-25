@@ -18,6 +18,10 @@ Reads the start of each flow toward RF on an allowed port from nftables NFQUEUE 
 - [@ANCHOR: hams_flow_inspect_quac_packet] UDP 8443: a direction is admitted by its hello, or, for a connection that changed address, by two data packets with frames that parse, small rising numbers and (toward the server) one identifier; class 3 types are dropped every time.
 - [@ANCHOR: hams_flow_inspect_quac_hello] A hello packet must carry the QUAC version and lengths that fit.
 - [@ANCHOR: hams_flow_inspect_quac_frames] A data packet's frames are those of HAM-0029 3.3, whole, with nothing left over.
+- [@ANCHOR: hams_flow_inspect_quac_data] A data packet is split into identifier, number and frames; its last 8 bytes are the tag, which the inspector cannot check.
+- [@ANCHOR: hams_flow_inspect_quac_take] Every read stops at the end of the datagram.
+- [@ANCHOR: hams_flow_inspect_quac_varint] Numbers in frames are QUIC variable-length integers.
+- [@ANCHOR: hams_flow_inspect_quac_varints] A counted list of such numbers must be there in full.
 - [@ANCHOR: hams_flow_inspect_quac_sweep] An admitted flow is kept for 600 idle seconds, others for 30.
 - [@ANCHOR: hams_flow_inspect_end] Each end of a UDP 8443 flow is keyed by family, address and port.
 - [@ANCHOR: hams_flow_inspect_bcast_control] The relay `SUB` (33 bytes, tag 1) and cookie (25 bytes, tag 2).
