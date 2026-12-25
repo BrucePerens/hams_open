@@ -13,6 +13,9 @@ sha2 = "0.11"
 hmac = "0.13"
 openssl = "0.10"
 
+[dev-dependencies]
+hams_net_bcast = { path = "../hams_net_bcast", default-features = false }
+
 [lints.rust]
 unsafe_code = "forbid"
 missing_docs = "warn"
