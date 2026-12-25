@@ -13,7 +13,7 @@ endef
 
 define Package/hams-rf-tap/description
   Copies every IP packet on the node's radio interfaces to public collectors over the wired internet. What is sent or
-  received by radio is public and recorded; never send a password or a bearer token over the radio.
+  received by radio is public and recorded; never send a secret (a login or a bearer token) over the radio.
 endef
 
 define Package/hams-rf-tap/conffiles
