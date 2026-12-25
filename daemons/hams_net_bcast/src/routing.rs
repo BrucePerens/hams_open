@@ -552,7 +552,16 @@ pub fn sign_grant_list(
     issued_at: u64,
     list: &[u8],
 ) -> Message {
-    sign_grant(key, fingerprint, hub, seq, issued_at, list, list.to_vec())
+    sign_grant(
+        GRANTS_CHANNEL,
+        key,
+        fingerprint,
+        hub,
+        seq,
+        issued_at,
+        list,
+        list.to_vec(),
+    )
 }
 
 // [@ANCHOR: hams_net_routing_present_chain]
@@ -576,11 +585,44 @@ pub fn sign_grant_head(
     issued_at: u64,
     list: &[u8],
 ) -> Message {
-    sign_grant(key, fingerprint, hub, seq, issued_at, list, vec![])
+    sign_grant(
+        GRANTS_CHANNEL,
+        key,
+        fingerprint,
+        hub,
+        seq,
+        issued_at,
+        list,
+        vec![],
+    )
+}
+
+// [@ANCHOR: hams_net_routing_sign_route_head]
+/// The head (empty payload, as `POST /bcast/<channel>` takes it) of a hub's routing file on `(hub call, "hamlink-route")`.
+pub fn sign_route_head(
+    key: &SigningKey,
+    fingerprint: [u8; 32],
+    hub: &str,
+    seq: u64,
+    issued_at: u64,
+    file: &[u8],
+) -> Message {
+    sign_grant(
+        "hamlink-route",
+        key,
+        fingerprint,
+        hub,
+        seq,
+        issued_at,
+        file,
+        vec![],
+    )
 }
 
 // [@ANCHOR: hams_net_routing_sign_grant]
+#[allow(clippy::too_many_arguments)]
 fn sign_grant(
+    channel: &str,
     key: &SigningKey,
     fingerprint: [u8; 32],
     hub: &str,
@@ -590,9 +632,9 @@ fn sign_grant(
     payload: Vec<u8>,
 ) -> Message {
     let mut m = Message {
-        channel: channel_id(hub, GRANTS_CHANNEL),
+        channel: channel_id(hub, channel),
         namespace: hub.into(),
-        name: GRANTS_CHANNEL.into(),
+        name: channel.into(),
         seq,
         issued_at,
         pub_call: hub.into(),

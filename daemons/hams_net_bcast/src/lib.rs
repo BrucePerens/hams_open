@@ -20,6 +20,7 @@ pub mod kernel;
 pub mod linkconf;
 pub mod local_publish;
 pub mod lsdb;
+pub mod own_publish;
 pub mod probe;
 pub mod rank;
 pub mod router;
