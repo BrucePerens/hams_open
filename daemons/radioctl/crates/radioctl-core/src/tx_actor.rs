@@ -129,7 +129,8 @@ impl LeaseClient for NoLease {
 const OFF_RETRY: Duration = Duration::from_secs(1);
 
 // [@ANCHOR: radioctl_core_tx_actor_reply]
-type Reply = oneshot::Sender<Result<(), RigError>>;
+/// The answer to a request. The number is the PTT hold a key request was answered with; zero for everything else.
+type Reply = oneshot::Sender<Result<u64, RigError>>;
 
 // [@ANCHOR: radioctl_core_tx_actor_msg]
 enum Msg<O> {
@@ -148,6 +149,10 @@ enum Msg<O> {
         reply: Reply,
     },
     CwQueued(Job<O>),
+    UnkeyHold {
+        hold: u64,
+        reply: oneshot::Sender<Result<bool, RigError>>,
+    },
     StopCw {
         reply: Reply,
     },
@@ -215,6 +220,8 @@ pub struct TxHandle<O = ()> {
     rig: RigHandle,
     tx: mpsc::UnboundedSender<Msg<O>>,
     state: watch::Receiver<KeyState>,
+    /// The number of the PTT hold that is up (zero: none).
+    held: watch::Receiver<u64>,
 }
 
 fn refused(reason: String) -> RigError {
@@ -274,7 +281,10 @@ pub fn spawn_with<P: TxPolicy, L: LeaseClient>(
 ) -> TxHandle<P::Owner> {
     let (tx, rx) = mpsc::unbounded_channel();
     let (state_tx, state) = watch::channel(KeyState::Idle);
+    let (held_tx, held) = watch::channel(0);
     let actor = Actor {
+        held: held_tx,
+        holds: 0,
         rig: rig.clone(),
         policy,
         lease: Arc::new(lease),
@@ -292,7 +302,12 @@ pub fn spawn_with<P: TxPolicy, L: LeaseClient>(
         own: tx.downgrade(),
     };
     tokio::spawn(actor.run());
-    TxHandle { rig, tx, state }
+    TxHandle {
+        rig,
+        tx,
+        state,
+        held,
+    }
 }
 
 impl<O: Copy + Default + Send + 'static> TxHandle<O> {
@@ -307,6 +322,12 @@ impl<O: Copy + Default + Send + 'static> TxHandle<O> {
     // [@ANCHOR: radioctl_core_tx_actor_key_as]
     /// [`TxHandle::key`] for `owner`, who reaches the policy's checks and hooks.
     pub async fn key_as(&self, owner: O) -> Result<(), RigError> {
+        self.key_hold_as(owner).await.map(|_| ())
+    }
+
+    // [@ANCHOR: radioctl_core_tx_actor_key_hold_as]
+    /// [`TxHandle::key_as`], answering with the number of the PTT hold, for [`TxHandle::unkey_hold`].
+    pub async fn key_hold_as(&self, owner: O) -> Result<u64, RigError> {
         // The off counter as of now, before anything waits (an unkey made after this makes the rig refuse the PTT-on).
         let epoch = self.rig.off_epoch();
         let (reply, answer) = oneshot::channel();
@@ -358,6 +379,24 @@ impl<O: Copy + Default + Send + 'static> TxHandle<O> {
                 reply,
             })
             .map_err(|_| gone())?;
+        answer.await.map_err(|_| gone())?.map(|_| ())
+    }
+
+    // [@ANCHOR: radioctl_core_tx_actor_hold]
+    /// The number of the PTT hold that is up now, if one is.
+    pub fn hold(&self) -> Option<u64> {
+        Some(*self.held.borrow()).filter(|h| *h != 0)
+    }
+
+    // [@ANCHOR: radioctl_core_tx_actor_unkey_hold]
+    /// Unkeys only if `hold` is still the PTT hold that is up, as decided by the actor, so a late request from a timer or a
+    /// gone client cannot cut a carrier someone has keyed since. `Ok(true)` once that hold's off is confirmed; `Ok(false)`
+    /// with nothing written when it is not the hold that is up.
+    pub async fn unkey_hold(&self, hold: u64) -> Result<bool, RigError> {
+        let (reply, answer) = oneshot::channel();
+        self.tx
+            .send(Msg::UnkeyHold { hold, reply })
+            .map_err(|_| gone())?;
         answer.await.map_err(|_| gone())?
     }
 
@@ -390,7 +429,7 @@ impl<O: Copy + Default + Send + 'static> TxHandle<O> {
                 reply,
             }))
             .map_err(|_| gone())?;
-        answer.await.map_err(|_| gone())?
+        answer.await.map_err(|_| gone())?.map(|_| ())
     }
 
     // [@ANCHOR: radioctl_core_tx_actor_stop_cw]
@@ -442,6 +481,10 @@ struct Actor<P: TxPolicy, L> {
     queue: VecDeque<Job<P::Owner>>,
     /// The queued message being sent.
     job: Option<Job<P::Owner>>,
+    /// Publishes the number of the PTT hold that is up.
+    held: watch::Sender<u64>,
+    /// PTT holds numbered so far.
+    holds: u64,
     /// For making permits without keeping the actor alive.
     own: mpsc::WeakUnboundedSender<Msg<P::Owner>>,
 }
@@ -506,14 +549,17 @@ impl<P: TxPolicy, L: LeaseClient> Actor<P, L> {
             };
             match msg {
                 Msg::CwQueued(job) => self.queue.push_back(job),
+                Msg::UnkeyHold { reply, .. } => {
+                    let _ = reply.send(Ok(false));
+                }
                 Msg::StopCw { reply } => {
                     self.end_queued();
-                    let _ = reply.send(Ok(()));
+                    let _ = reply.send(Ok(0));
                 }
                 Msg::Unkey { reply } => {
                     self.end_queued();
                     let r = self.rig.set_ptt(false).await;
-                    let _ = reply.send(r);
+                    let _ = reply.send(r.map(|()| 0));
                 }
                 Msg::Retune { reply, .. } => self.answer_retune(!self.retuning, reply),
                 Msg::RetuneEnd => self.retuning = false,
@@ -556,7 +602,7 @@ impl<P: TxPolicy, L: LeaseClient> Actor<P, L> {
                 return Some(job);
             }
             if job.pieces.is_empty() {
-                let _ = job.reply.send(Ok(()));
+                let _ = job.reply.send(Ok(0));
             }
         }
         None
@@ -618,7 +664,7 @@ impl<P: TxPolicy, L: LeaseClient> Actor<P, L> {
             self.cw_until = None;
         }
         self.policy.cw_ended(job.owner).await;
-        let _ = job.reply.send(result);
+        let _ = job.reply.send(result.map(|()| 0));
     }
 
     // [@ANCHOR: radioctl_core_tx_actor_end_queued]
@@ -644,6 +690,12 @@ impl<P: TxPolicy, L: LeaseClient> Actor<P, L> {
         let _ = reply.send(Ok(RetunePermit {
             tx: self.own.clone(),
         }));
+    }
+
+    // [@ANCHOR: radioctl_core_tx_actor_new_hold]
+    fn new_hold(&mut self) {
+        self.holds += 1;
+        self.held.send_replace(self.holds);
     }
 
     // [@ANCHOR: radioctl_core_tx_actor_key_request]
@@ -693,10 +745,14 @@ impl<P: TxPolicy, L: LeaseClient> Actor<P, L> {
                             break None;
                         }
                         Some(Msg::CwQueued(j)) => self.queue.push_back(j),
+                        // The hold being armed has no number yet, so nobody can be naming it.
+                        Some(Msg::UnkeyHold { reply, .. }) => {
+                            let _ = reply.send(Ok(false));
+                        }
                         // Morse being armed is refused by the rig (the stop moved the off counter); what waits behind it ends here.
                         Some(Msg::StopCw { reply }) => {
                             self.queue.drain(..).for_each(|j| { let _ = j.reply.send(Err(morse_stopped())); });
-                            let _ = reply.send(Ok(()));
+                            let _ = reply.send(Ok(0));
                         }
                         Some(Msg::Retune { reply, .. }) => {
                             let _ = reply.send(Err(refused("the radio is keying".to_string())));
@@ -714,6 +770,7 @@ impl<P: TxPolicy, L: LeaseClient> Actor<P, L> {
                         self.ptt = true;
                         self.owner = owner;
                         self.cw_until = None;
+                        self.new_hold();
                         self.policy.keyed(owner).await;
                     }
                     Kind::Cw(text) | Kind::CwPiece(text) => {
@@ -727,8 +784,9 @@ impl<P: TxPolicy, L: LeaseClient> Actor<P, L> {
                 } else {
                     KeyState::Cw
                 });
+                let hold = *self.held.borrow();
                 for r in waiting.drain(..) {
-                    let _ = r.send(Ok(()));
+                    let _ = r.send(Ok(hold));
                 }
                 if let Some(job) = job.take() {
                     self.policy.cw_started(owner).await;
@@ -766,7 +824,7 @@ impl<P: TxPolicy, L: LeaseClient> Actor<P, L> {
                     let _ = r.send(Err(superseded.clone()));
                 }
                 for r in unkey_waiters.drain(..) {
-                    let _ = r.send(off.clone());
+                    let _ = r.send(off.clone().map(|()| 0));
                 }
             }
         }
@@ -778,6 +836,7 @@ impl<P: TxPolicy, L: LeaseClient> Actor<P, L> {
     /// own, with no PTT-on, just gives the lease back.
     async fn holding(&mut self) {
         let mut unkey_waiters: Vec<Reply> = Vec::new();
+        let mut hold_waiter = None;
         let held_since = Instant::now();
         let mut next_check = held_since + self.timing.recheck;
         let mut next_beat = self.timing.heartbeat.map(|p| held_since + p);
@@ -799,7 +858,7 @@ impl<P: TxPolicy, L: LeaseClient> Actor<P, L> {
                     }
                     Some(Msg::Key { owner, reply, .. }) if self.ptt => {
                         let r = self.policy.check(&self.rig, owner).await.map_err(refused);
-                        let _ = reply.send(r);
+                        let _ = reply.send(r.map(|()| *self.held.borrow()));
                     }
                     Some(m @ Msg::Key { .. }) => self.later.push(m),
                     Some(Msg::Cw { reply, .. }) if self.job.is_some() => {
@@ -807,7 +866,15 @@ impl<P: TxPolicy, L: LeaseClient> Actor<P, L> {
                     }
                     Some(Msg::Cw { text, epoch, owner, reply }) => {
                         let r = self.more_cw(&text, epoch, owner).await;
-                        let _ = reply.send(r);
+                        let _ = reply.send(r.map(|()| 0));
+                    }
+                    Some(Msg::UnkeyHold { hold, reply }) => {
+                        if self.ptt && hold == *self.held.borrow() {
+                            self.end_queued();
+                            hold_waiter = Some(reply);
+                            break;
+                        }
+                        let _ = reply.send(Ok(false));
                     }
                     Some(Msg::Unkey { reply }) => {
                         self.end_queued();
@@ -819,7 +886,7 @@ impl<P: TxPolicy, L: LeaseClient> Actor<P, L> {
                         self.end_queued();
                         self.finish_job(Err(morse_stopped())).await;
                         self.cw_until = None;
-                        let _ = reply.send(Ok(()));
+                        let _ = reply.send(Ok(0));
                         if !self.ptt {
                             self.set(KeyState::Unkeying);
                             self.lease.release(self.nonce).await;
@@ -892,7 +959,10 @@ impl<P: TxPolicy, L: LeaseClient> Actor<P, L> {
         }
         let off = self.unkeying_result().await;
         for r in unkey_waiters {
-            let _ = r.send(off.clone());
+            let _ = r.send(off.clone().map(|()| 0));
+        }
+        if let Some(r) = hold_waiter {
+            let _ = r.send(off.map(|()| true));
         }
     }
 
@@ -921,6 +991,7 @@ impl<P: TxPolicy, L: LeaseClient> Actor<P, L> {
             let _ = self.rig.execute(Op::StopCw).await;
         }
         let was_keyed = std::mem::replace(&mut self.ptt, false);
+        self.held.send_replace(0);
         let off = self.unkey_until_done().await;
         if was_keyed {
             self.policy.ended(self.owner).await;

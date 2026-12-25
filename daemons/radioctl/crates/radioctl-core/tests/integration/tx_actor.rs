@@ -1156,3 +1156,31 @@ async fn a_message_waits_for_a_retune_and_one_given_up_is_not_sent() {
     assert_eq!(message.await.expect("task"), Ok(()));
     assert_eq!(count(&policy.started), 1);
 }
+
+// Tests [@ANCHOR: radioctl_core_tx_actor_key_hold_as]
+// Tests [@ANCHOR: radioctl_core_tx_actor_hold]
+// Tests [@ANCHOR: radioctl_core_tx_actor_unkey_hold]
+// Tests [@ANCHOR: radioctl_core_tx_actor_new_hold]
+#[tokio::test(start_paused = true)]
+async fn an_unkey_naming_a_hold_cuts_only_that_hold() {
+    let (tx, _rig, control, _p, lease) = actor(Duration::from_secs(1));
+    assert_eq!(tx.hold(), None);
+    let first = tx.key_hold_as(()).await.expect("keyed");
+    assert_eq!(tx.hold(), Some(first));
+    tx.unkey().await.expect("off");
+    assert_eq!(tx.hold(), None);
+    let second = tx.key_hold_as(()).await.expect("keyed again");
+    assert_ne!(first, second);
+    let written = control.bytes_received();
+    assert_eq!(tx.unkey_hold(first).await, Ok(false));
+    assert!(control.state().ptt, "a newer hold stays up");
+    assert_eq!(control.bytes_received(), written, "nothing was written");
+    assert_eq!(tx.unkey_hold(second).await, Ok(true));
+    assert!(!control.state().ptt);
+    assert_eq!(tx.state(), KeyState::Idle);
+    assert_eq!(tx.unkey_hold(second).await, Ok(false));
+    assert_eq!(
+        lease.log(),
+        ["acquire 1", "release 1", "acquire 2", "release 2"]
+    );
+}

@@ -210,3 +210,19 @@ An unkey or stop ends every waiting message.
 ### `RetunePermit::drop` [@ANCHOR: radioctl:radioctl_core_tx_actor_retune_permit_drop]
 
 Tells the actor the retune is over.
+
+### `key_hold_as` [@ANCHOR: radioctl:radioctl_core_tx_actor_key_hold_as]
+
+Keys and answers with the number of the PTT hold.
+
+### `hold` [@ANCHOR: radioctl:radioctl_core_tx_actor_hold]
+
+The number of the PTT hold that is up.
+
+### `unkey_hold` [@ANCHOR: radioctl:radioctl_core_tx_actor_unkey_hold]
+
+Unkeys only if the named hold is still up, decided by the actor.
+
+### `new_hold` [@ANCHOR: radioctl:radioctl_core_tx_actor_new_hold]
+
+Numbers a new hold.
