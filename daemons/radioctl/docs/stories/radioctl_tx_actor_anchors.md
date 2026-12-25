@@ -286,3 +286,17 @@ Confirmed: `ended` if due, the lease returned, Idle. Not confirmed: queued Morse
 ### `async fn caught(broken, call)` [@ANCHOR: radioctl:radioctl_core_tx_actor_caught]
 
 Every call into the policy or the lease client runs through this. A panic is caught, refuses what was asked, and ends any hold with the usual PTT-off; the actor goes on serving. A release or `ended` that panics is skipped. It needs `panic = "unwind"`; a process built to abort on panic relies on its own panic hook.
+
+### `pub async fn key_hold_at(&self, epoch, owner)` [@ANCHOR: radioctl:radioctl_core_tx_actor_key_hold_at]
+
+`key_hold_as` with the off epoch the caller read when the request arrived; an unkey since then refuses the key.
+
+### `pub fn unkey_nowait(&self)` [@ANCHOR: radioctl:radioctl_core_tx_actor_unkey_nowait]
+
+Posts an unkey without waiting or a runtime, for an emergency path that has sent its own PTT-off and needs the hold ended.
+
+### `pub async fn send_cw_queued_at(&self, epoch, owner, pieces)` [@ANCHOR: radioctl:radioctl_core_tx_actor_send_cw_queued_at]
+
+`send_cw_queued` with the caller's off epoch.
+
+`TxPolicy::refuses_when_busy` (default false): true refuses a key that finds Morse alone being sent or a PTT-off in flight, instead of queueing it.

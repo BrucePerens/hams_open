@@ -58,6 +58,11 @@ pub enum KeyState {
 pub trait TxPolicy: Send + Sync + 'static {
     /// The per-request context. [`TxHandle::key`] and [`TxHandle::send_cw`] use its default.
     type Owner: Copy + Default + Send + Sync + 'static;
+    /// True when a key request that finds Morse alone being sent, or a PTT-off in flight, is refused at once (`Rejected`)
+    /// instead of waiting its turn.
+    fn refuses_when_busy(&self) -> bool {
+        false
+    }
     /// Asked before a key-on is written (revocation, band and licence, ownership, power cap, protection).
     fn check(
         &self,
@@ -300,6 +305,10 @@ fn morse_stopped() -> RigError {
     RigError::new(ErrorKind::Superseded, "the Morse was stopped")
 }
 
+fn busy_morse() -> RigError {
+    refused("Morse is being sent".to_string())
+}
+
 fn busy_retuning() -> RigError {
     refused("the radio is being retuned".to_string())
 }
@@ -444,7 +453,13 @@ impl<O: Copy + Default + Send + 'static> TxHandle<O> {
     /// [`TxHandle::key_as`], answering with the number of the PTT hold, for [`TxHandle::unkey_hold`].
     pub async fn key_hold_as(&self, owner: O) -> Result<u64, RigError> {
         // The off counter as of now, before anything waits (an unkey made after this makes the rig refuse the PTT-on).
-        let epoch = self.rig.off_epoch();
+        self.key_hold_at(self.rig.off_epoch(), owner).await
+    }
+
+    // [@ANCHOR: radioctl_core_tx_actor_key_hold_at]
+    /// [`TxHandle::key_hold_as`] for a request that was made earlier: `epoch` is [`RigHandle::off_epoch`] as read when it
+    /// arrived, so an unkey since then refuses it.
+    pub async fn key_hold_at(&self, epoch: u64, owner: O) -> Result<u64, RigError> {
         let (reply, answer) = oneshot::channel();
         self.tx
             .send(Msg::Key {
@@ -473,6 +488,15 @@ impl<O: Copy + Default + Send + 'static> TxHandle<O> {
             }
         }
         off
+    }
+
+    // [@ANCHOR: radioctl_core_tx_actor_unkey_nowait]
+    /// Tells the actor to unkey, without waiting and without a runtime: for a panic hook, a signal path or a sweep that has
+    /// sent its own PTT-off and needs the hold ended. The actor sends the off again, reads it back and settles the hold.
+    pub fn unkey_nowait(&self) {
+        let (reply, _) = oneshot::channel();
+        // A stopped actor holds nothing to end.
+        let _ = self.tx.send(Msg::Unkey { reply });
     }
 
     // [@ANCHOR: radioctl_core_tx_actor_send_cw]
@@ -537,7 +561,18 @@ impl<O: Copy + Default + Send + 'static> TxHandle<O> {
     /// [`TxHandle::stop_cw`] made after this call ends it, queued or sending (`Superseded`). Dropping the future takes it out of
     /// the queue, or ends it at the next piece; a caller that bounds the wait does so with a timeout on this.
     pub async fn send_cw_queued(&self, owner: O, pieces: Vec<String>) -> Result<(), RigError> {
-        let epoch = self.rig.off_epoch();
+        self.send_cw_queued_at(self.rig.off_epoch(), owner, pieces)
+            .await
+    }
+
+    // [@ANCHOR: radioctl_core_tx_actor_send_cw_queued_at]
+    /// [`TxHandle::send_cw_queued`] for a request that was made earlier, as [`TxHandle::key_hold_at`].
+    pub async fn send_cw_queued_at(
+        &self,
+        epoch: u64,
+        owner: O,
+        pieces: Vec<String>,
+    ) -> Result<(), RigError> {
         let (reply, answer) = oneshot::channel();
         self.tx
             .send(Msg::CwQueued(Job {
@@ -788,6 +823,9 @@ impl<P: TxPolicy, L: LeaseClient> Actor<P, L> {
             Some(Msg::StopCw { reply }) => {
                 self.end_queued();
                 let _ = reply.send(Ok(0));
+            }
+            Some(Msg::Key { reply, .. }) if !failed && self.policy.refuses_when_busy() => {
+                let _ = reply.send(Err(refused("the radio is unkeying".to_string())));
             }
             Some(m) if !failed => self.later.push(m),
             Some(Msg::Key { reply, .. } | Msg::Cw { reply, .. }) => {
@@ -1190,6 +1228,9 @@ impl<P: TxPolicy, L: LeaseClient> Actor<P, L> {
                         if lost {
                             break;
                         }
+                    }
+                    Some(Msg::Key { reply, .. }) if self.policy.refuses_when_busy() => {
+                        let _ = reply.send(Err(busy_morse()));
                     }
                     Some(m @ Msg::Key { .. }) => self.later.push(m),
                     Some(Msg::Cw { reply, .. }) if self.job.is_some() => {
