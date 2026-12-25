@@ -448,6 +448,7 @@ impl Node {
         self.rf_filter(out)
     }
 
+    // [@ANCHOR: hams_net_flood_handle_any]
     fn handle_any(
         &mut self,
         from: Peer,

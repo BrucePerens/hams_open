@@ -165,6 +165,7 @@ fn flood_reaches_every_node_once_per_link() {
 // Tests [@ANCHOR: hams_net_flood_root]
 // Tests [@ANCHOR: hams_net_flood_pages]
 // Tests [@ANCHOR: hams_net_flood_handle]
+// Tests [@ANCHOR: hams_net_flood_handle_any]
 // Tests [@ANCHOR: hams_net_flood_remove_peer]
 // Tests [@ANCHOR: hams_net_flood_tick]
 #[test]
