@@ -219,6 +219,8 @@ fn gone(pids: &[String]) {
     panic!("orphaned: {pids:?}");
 }
 
+// Tests [@ANCHOR: quac_start_program]
+// Tests [@ANCHOR: quac_session_server_refuse]
 #[test]
 fn nothing_is_started_without_a_grant() {
     for (grants, open) in [
@@ -242,6 +244,7 @@ fn nothing_is_started_without_a_grant() {
     }
 }
 
+// Tests [@ANCHOR: quac_peer_server_accept]
 #[test]
 fn a_session_start_in_a_hello_is_not_acted_on() {
     let mut w = world();
@@ -256,6 +259,14 @@ fn a_session_start_in_a_hello_is_not_acted_on() {
     assert!(acted.borrow().is_empty());
 }
 
+// Tests [@ANCHOR: quac_client_conn_open_session]
+// Tests [@ANCHOR: quac_session_client_open]
+// Tests [@ANCHOR: quac_session_server_input]
+// Tests [@ANCHOR: quac_session_client_input]
+// Tests [@ANCHOR: quac_session_server_close]
+// Tests [@ANCHOR: quac_session_client_text]
+// Tests [@ANCHOR: quac_flow_send_live]
+// Tests [@ANCHOR: quac_flow_offer]
 #[test]
 fn a_shell_runs_and_reports_its_exit_status_and_both_stations_identify() {
     let mut l = Link::new(&[Grant::Shell]);
@@ -278,6 +289,8 @@ fn a_shell_runs_and_reports_its_exit_status_and_both_stations_identify() {
     assert_eq!(ids, 2, "at the start and at the end: {:?}", l.events);
 }
 
+// Tests [@ANCHOR: quac_session_client_end_of_input]
+// Tests [@ANCHOR: quac_client_conn_session]
 #[test]
 fn error_output_is_apart_without_a_terminal_and_end_of_input_ends_the_program() {
     let mut l = Link::new(&[Grant::Exec]);
@@ -292,6 +305,8 @@ fn error_output_is_apart_without_a_terminal_and_end_of_input_ends_the_program() 
     assert!(l.events.contains(&SessionEvent::Error("err\n".into())));
 }
 
+// Tests [@ANCHOR: quac_session_client_resize]
+// Tests [@ANCHOR: quac_session_client_interrupt]
 #[test]
 fn resize_and_interrupt_reach_the_program() {
     let mut l = Link::new(&[Grant::Exec]);
@@ -310,6 +325,9 @@ fn resize_and_interrupt_reach_the_program() {
     assert_eq!(l.exit(), Some(Exit::Status(7)));
 }
 
+// Tests [@ANCHOR: quac_stream_drain]
+// Tests [@ANCHOR: quac_session_server_pump]
+// Tests [@ANCHOR: quac_server_conn_pump]
 #[test]
 fn lost_packets_lose_no_text() {
     for (lose, seed) in [(10, 3), (10, 5), (25, 7), (25, 11), (35, 13), (35, 17)] {
@@ -332,6 +350,9 @@ fn lost_packets_lose_no_text() {
     }
 }
 
+// Tests [@ANCHOR: quac_flow_session_timers]
+// Tests [@ANCHOR: quac_flow_ping_after]
+// Tests [@ANCHOR: quac_flow_deadline]
 #[test]
 fn an_idle_session_is_kept_by_ping_and_identifies_every_nine_minutes() {
     let mut l = Link::new(&[Grant::Shell]);
@@ -352,6 +373,7 @@ fn an_idle_session_is_kept_by_ping_and_identifies_every_nine_minutes() {
     l.until(|l| l.output().contains("still here"));
 }
 
+// Tests [@ANCHOR: quac_flow_last_words]
 #[test]
 fn a_dropped_connection_leaves_no_process() {
     let mut l = Link::new(&[Grant::Shell]);
@@ -378,6 +400,8 @@ fn a_dropped_connection_leaves_no_process() {
         .any(|e| matches!(e, SessionEvent::Identified(_))));
 }
 
+// Tests [@ANCHOR: quac_session_client_close]
+// Tests [@ANCHOR: quac_server_revoke]
 #[test]
 fn closing_revoking_and_stopping_the_server_leave_no_process() {
     for how in 0..3 {

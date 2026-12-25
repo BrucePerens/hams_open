@@ -148,6 +148,7 @@ pub enum Grant {
 }
 
 impl Grant {
+    // [@ANCHOR: quac_session_grant_allows]
     pub(crate) fn allows(&self, kind: &Kind) -> bool {
         match (self, kind) {
             (Grant::Shell, Kind::Shell) | (Grant::Exec, Kind::Exec) => true,
@@ -235,6 +236,7 @@ pub enum SessionEvent {
     Closed,
 }
 
+// [@ANCHOR: quac_session_record]
 fn record(ty: u8, body: &[u8]) -> Vec<u8> {
     let n = u16::try_from(body.len()).unwrap_or(u16::MAX);
     let mut r = vec![ty];
@@ -247,6 +249,7 @@ pub(crate) fn ident_record(callsign: &str) -> Vec<u8> {
     record(IDENT, format!("DE {callsign}").as_bytes())
 }
 
+// [@ANCHOR: quac_session_text_records]
 /// Records of `text`, cut between characters.
 fn text_records(ty: u8, mut text: &str) -> Vec<u8> {
     let mut out = Vec::new();
@@ -333,6 +336,7 @@ impl ServerSession {
         flow.send_live(id, bytes, true);
     }
 
+    // [@ANCHOR: quac_session_server_refuse]
     fn refuse(&mut self, flow: &mut Flow, id: u64, why: Refusal, words: &str) {
         let mut body = vec![why as u8];
         body.extend_from_slice(words.as_bytes());
@@ -450,12 +454,14 @@ impl ClientSession {
         !self.closed
     }
 
+    // [@ANCHOR: quac_session_client_text]
     pub(crate) fn text(&self, flow: &mut Flow, id: u64, text: &str) {
         if !self.closed {
             flow.send_live(id, text_records(INPUT, text), false);
         }
     }
 
+    // [@ANCHOR: quac_session_client_resize]
     pub(crate) fn resize(&self, flow: &mut Flow, id: u64, cols: u16, rows: u16) {
         if !self.closed {
             let mut body = cols.to_be_bytes().to_vec();
@@ -464,12 +470,14 @@ impl ClientSession {
         }
     }
 
+    // [@ANCHOR: quac_session_client_interrupt]
     pub(crate) fn interrupt(&self, flow: &mut Flow, id: u64) {
         if !self.closed {
             flow.send_live(id, record(INTERRUPT, &[]), false);
         }
     }
 
+    // [@ANCHOR: quac_session_client_end_of_input]
     pub(crate) fn end_of_input(&self, flow: &mut Flow, id: u64) {
         if !self.closed {
             flow.send_live(id, record(END_OF_INPUT, &[]), false);
@@ -523,5 +531,53 @@ impl ClientSession {
             self.events.push(SessionEvent::Closed);
             self.close(flow, id);
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    // Tests [@ANCHOR: quac_session_utf8]
+    // Tests [@ANCHOR: quac_session_record]
+    // Tests [@ANCHOR: quac_session_text_records]
+    // Tests [@ANCHOR: quac_session_records_next]
+    #[test]
+    fn text_is_cut_between_characters_and_a_split_character_waits() {
+        let text = "\u{e9}".repeat(MAX_TEXT);
+        let mut records = Records(text_records(OUTPUT, &text));
+        let mut back = String::new();
+        while let Some((ty, body)) = records.next() {
+            assert!(ty == OUTPUT && body.len() <= MAX_TEXT);
+            back.push_str(std::str::from_utf8(&body).unwrap_or("cut"));
+        }
+        assert_eq!(back, text);
+        let mut held = Vec::new();
+        assert_eq!(utf8(&mut held, b"a\xe2\x82"), "a");
+        assert_eq!(utf8(&mut held, b"\xac\xffb"), "\u{20ac}\u{fffd}b");
+        assert!(held.is_empty());
+    }
+
+    // Tests [@ANCHOR: quac_session_open_encode]
+    // Tests [@ANCHOR: quac_session_open_decode]
+    // Tests [@ANCHOR: quac_session_grant_allows]
+    #[test]
+    fn an_open_request_survives_the_wire_and_a_bad_one_is_refused() {
+        let open = Open {
+            kind: Kind::Program("bbs".into()),
+            args: vec!["-n".into()],
+            character: true,
+            ..Open::shell()
+        };
+        let Some(mut bytes) = open.encode() else {
+            return assert!(open.args.is_empty(), "not encoded");
+        };
+        let back = Open::decode(&bytes);
+        assert!(back.is_some_and(|b| b.kind == open.kind && b.args == open.args && b.character));
+        bytes.push(0);
+        assert!(Open::decode(&bytes).is_none());
+        assert!(Grant::Program("bbs".into()).allows(&open.kind));
+        assert!(!Grant::Program("sh".into()).allows(&open.kind));
+        assert!(!Grant::Shell.allows(&Kind::Exec));
     }
 }

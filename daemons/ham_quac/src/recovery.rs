@@ -320,6 +320,7 @@ impl Flow {
         !self.queue.is_empty()
     }
 
+    // [@ANCHOR: quac_flow_offer]
     /// The flight to start now, if there is something to send and this end may.
     pub(crate) fn offer(&mut self) -> Vec<Vec<u8>> {
         if self.ready() && self.pending() {
@@ -334,6 +335,7 @@ impl Flow {
         self.written.iter().find(|(_, w)| !w.1).map(|(id, _)| *id)
     }
 
+    // [@ANCHOR: quac_flow_ping_after]
     /// The quiet after which a session sends `PING` (section 7.5): half the idle timeout; the server waits longer, so that the
     /// two ends do not transmit together.
     fn ping_after(&self) -> u64 {
@@ -774,6 +776,7 @@ impl Flow {
         out
     }
 
+    // [@ANCHOR: quac_flow_deadline]
     /// When [`Flow::poll`] next has something to do, in milliseconds.
     pub(crate) fn deadline(&self) -> Option<u64> {
         let idle = self.last_heard.map(|t| t + idle_ms(self.bps));

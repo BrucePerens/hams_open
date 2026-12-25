@@ -136,3 +136,14 @@ The code of HAM-0029 sections 3 to 6 on a simulated half-duplex band (no socket,
 - [@ANCHOR: quac_stream_drain] A session stream is handed on as far as it has arrived without a gap; repeats are not handed on twice.
 - [@ANCHOR: quac_flow_session_timers] With a session open an end identifies every nine minutes, also when idle, and sends PING after half the idle timeout of quiet (the server a little later). The PING names no station.
 - [@ANCHOR: quac_flow_last_words] When the idle timeout ends a session, one last packet names the station.
+- [@ANCHOR: quac_flow_deadline] With a session open the next timer is the earliest of the quiet timer, the idle timeout, the PING and the identification.
+- [@ANCHOR: quac_flow_offer] A flight is started unasked only when this end is not in the middle of hearing one and has no question out.
+- [@ANCHOR: quac_flow_ping_after] The client sends PING after half the idle timeout of quiet, the server after five eighths.
+- [@ANCHOR: quac_session_client_end_of_input] End of input is a record of its own.
+- [@ANCHOR: quac_session_client_interrupt] Interrupt is a record of its own.
+- [@ANCHOR: quac_session_client_resize] A new terminal size is sent as columns and rows.
+- [@ANCHOR: quac_session_client_text] Input is sent as UTF-8 records cut between characters.
+- [@ANCHOR: quac_session_grant_allows] A grant allows only its own kind, and a program grant only its own name.
+- [@ANCHOR: quac_session_server_refuse] A refusal gives a reason and words and ends the stream.
+- [@ANCHOR: quac_session_record] A record is a type, a two-byte length and the body.
+- [@ANCHOR: quac_session_text_records] Text is cut into records of at most 512 bytes, between characters.
