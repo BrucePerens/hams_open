@@ -70,6 +70,7 @@ fn valid_callsign(s: &str) -> bool {
 }
 
 impl Cert {
+    // [@ANCHOR: ham_clear_ssh_cert_parse]
     /// The hams.com fields of one certificate. No chain check here.
     pub(crate) fn parse(der: &[u8]) -> Result<Cert, String> {
         let (_, cert) =
@@ -126,6 +127,7 @@ impl Cert {
     }
 }
 
+// [@ANCHOR: ham_clear_ssh_to_pem]
 pub(crate) fn to_pem(der: &[u8]) -> String {
     const T: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
     let mut b64 = String::new();
@@ -179,6 +181,7 @@ impl Trust {
         Self::from_bundle(HAMS_ROOT_A)
     }
 
+    // [@ANCHOR: ham_clear_ssh_trust_from_bundle]
     /// From a CA bundle (PEM): its self-signed certificates become the roots, the others intermediates.
     pub fn from_bundle(bundle_pem: &str) -> Result<Self, Error> {
         let mut trust = Trust::default();
@@ -191,6 +194,7 @@ impl Trust {
         Ok(trust)
     }
 
+    // [@ANCHOR: ham_clear_ssh_trust_add_ca]
     /// Adds CA certificates (PEM): a self-signed one becomes a trusted root, any other an intermediate. Only give it files you
     /// got from hams.com or your own test CA.
     pub fn add_ca(&mut self, pem: &str) -> Result<(), Error> {
@@ -205,6 +209,7 @@ impl Trust {
         Ok(())
     }
 
+    // [@ANCHOR: ham_clear_ssh_trust_with_helpers]
     pub(crate) fn with_helpers(&self, helpers: &[CertificateDer<'static>]) -> Self {
         let mut trust = self.clone();
         trust
@@ -213,6 +218,7 @@ impl Trust {
         trust
     }
 
+    // [@ANCHOR: ham_clear_ssh_trust_add_crls]
     /// Adds revocation lists (PEM, any number). Empty text means none: nothing is revoked (HAM-0007). Text that is present
     /// but unreadable is an error.
     pub fn add_crls(&mut self, pem: &str) -> Result<(), Error> {
@@ -234,6 +240,7 @@ impl Trust {
         Ok(())
     }
 
+    // [@ANCHOR: ham_clear_ssh_trust_load]
     /// Loads a CA bundle file and, when given and present, a revocation list file.
     pub fn load(bundle: impl AsRef<Path>, crl: Option<&Path>) -> Result<Self, Error> {
         let mut trust = Self::from_bundle(&std::fs::read_to_string(bundle)?)?;

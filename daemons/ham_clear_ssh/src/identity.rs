@@ -42,6 +42,7 @@ impl Identity {
         Self::from_pem(&pem, &pem, None)
     }
 
+    // [@ANCHOR: ham_clear_ssh_identity_from_pem]
     /// The same from PEM text held in memory.
     pub fn from_pem(
         cert_pem: &str,
@@ -92,6 +93,7 @@ impl Identity {
     }
 }
 
+// [@ANCHOR: ham_clear_ssh_decode_key]
 fn decode_key(pem: &str, passphrase: Option<&str>) -> Result<PrivateKey, Error> {
     // "EC PRIVATE KEY" (SEC1, what `openssl ecparam -genkey` writes) is not read by russh.
     if let Some(start) = pem.find("-----BEGIN EC PRIVATE KEY-----") {

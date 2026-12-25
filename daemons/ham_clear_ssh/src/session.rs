@@ -144,6 +144,7 @@ impl<S> Replay<S> {
 }
 
 impl<S: AsyncRead + Unpin> AsyncRead for Replay<S> {
+    // [@ANCHOR: ham_clear_ssh_replay_read]
     fn poll_read(
         mut self: std::pin::Pin<&mut Self>,
         cx: &mut std::task::Context<'_>,
@@ -162,6 +163,7 @@ impl<S: AsyncRead + Unpin> AsyncRead for Replay<S> {
 }
 
 impl<S: AsyncWrite + Unpin> AsyncWrite for Replay<S> {
+    // [@ANCHOR: ham_clear_ssh_replay_write]
     fn poll_write(
         mut self: std::pin::Pin<&mut Self>,
         cx: &mut std::task::Context<'_>,
@@ -273,6 +275,7 @@ pub async fn connect(
     .await
 }
 
+// [@ANCHOR: ham_clear_ssh_connect_stream]
 /// Connects over any reliable byte stream (TCP, a serial link, an AX.25 connection, a pipe).
 pub async fn connect_stream<S>(
     identity: &Identity,
@@ -367,6 +370,7 @@ impl Client {
         Ok(self.handle.channel_open_session().await?)
     }
 
+    // [@ANCHOR: ham_clear_ssh_client_exec]
     /// Runs one command and collects its output.
     pub async fn exec(&self, command: &str) -> Result<Output, Error> {
         let mut channel = self.channel().await?;
@@ -388,6 +392,7 @@ impl Client {
         Ok(out)
     }
 
+    // [@ANCHOR: ham_clear_ssh_client_shell]
     /// Opens a session with no command (the server's shell, or whatever the server does with it) as a byte stream.
     pub async fn shell(&self) -> Result<ChannelStream<client::Msg>, Error> {
         let channel = self.channel().await?;
@@ -395,6 +400,7 @@ impl Client {
         Ok(channel.into_stream())
     }
 
+    // [@ANCHOR: ham_clear_ssh_client_close]
     /// Ends the connection; the disconnect message carries `DE <call>`.
     pub async fn close(self) -> Result<(), Error> {
         self.handle
@@ -429,6 +435,7 @@ struct ServerHandler {
 }
 
 impl ServerHandler {
+    // [@ANCHOR: ham_clear_ssh_server_login_ok]
     fn login_ok(&self, user: &str, key: &PublicKey) -> server::Auth {
         if user == self.peer.account() && key.key_data() == self.peer.key.key_data() {
             server::Auth::Accept
@@ -437,6 +444,7 @@ impl ServerHandler {
         }
     }
 
+    // [@ANCHOR: ham_clear_ssh_server_start]
     fn start(
         &mut self,
         id: ChannelId,
@@ -479,6 +487,7 @@ impl server::Handler for ServerHandler {
         Ok(self.login_ok(user, key.public_key))
     }
 
+    // [@ANCHOR: ham_clear_ssh_server_identify]
     async fn auth_succeeded(&mut self, session: &mut server::Session) -> Result<(), Self::Error> {
         let (handle, message, interval) = (session.handle(), self.message.clone(), self.interval);
         // Ends by itself when the connection is gone.
@@ -494,6 +503,7 @@ impl server::Handler for ServerHandler {
         Ok(())
     }
 
+    // [@ANCHOR: ham_clear_ssh_server_channel_open]
     async fn channel_open_session(
         &mut self,
         channel: Channel<server::Msg>,
@@ -552,6 +562,7 @@ pub struct Session {
 }
 
 impl Session {
+    // [@ANCHOR: ham_clear_ssh_session_exit]
     /// Sends the exit status and closes the session. When it was the last one open, the connection ends with `DE <call>`,
     /// as `hams-dropbear` does.
     pub async fn exit(mut self, status: u32) -> Result<(), Error> {

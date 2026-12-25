@@ -31,6 +31,7 @@ pub enum Error {
 }
 
 impl std::fmt::Display for Error {
+    // [@ANCHOR: ham_clear_ssh_error_display]
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
             Error::Io(e) => write!(f, "{e}"),

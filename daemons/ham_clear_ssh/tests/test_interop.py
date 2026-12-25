@@ -3,12 +3,30 @@
 same private namespace as the hams-ssh end to end test (no root, nothing on the real network). Needs cargo, openssl, gcc, unshare and, once, the Dropbear tarball.
 Run: python3 -m unittest daemons/ham_clear_ssh/tests/test_interop.py (CARGO_TARGET_DIR is honoured)."""
 
+# Tests [@ANCHOR: ham_clear_ssh_trust_with_helpers]
+# Tests [@ANCHOR: ham_clear_ssh_verify]
+# Tests [@ANCHOR: ham_clear_ssh_trust_add_crls]
+# Tests [@ANCHOR: ham_clear_ssh_trust_load]
+# Tests [@ANCHOR: ham_clear_ssh_config]
+# Tests [@ANCHOR: ham_clear_ssh_expected_server]
+# Tests [@ANCHOR: ham_clear_ssh_connect]
+# Tests [@ANCHOR: ham_clear_ssh_connect_stream]
+# Tests [@ANCHOR: ham_clear_ssh_client]
+# Tests [@ANCHOR: ham_clear_ssh_client_exec]
+# Tests [@ANCHOR: ham_clear_ssh_client_shell]
+# Tests [@ANCHOR: ham_clear_ssh_client_close]
+# Tests [@ANCHOR: ham_clear_ssh_server_start]
+# Tests [@ANCHOR: ham_clear_ssh_server_channel_open]
+# Tests [@ANCHOR: ham_clear_ssh_session]
+# Tests [@ANCHOR: ham_clear_ssh_session_exit]
+
 import os
 import pathlib
 import subprocess
 import sys
 import time
 import unittest
+from typing import Any
 
 CRATE = pathlib.Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(CRATE.parents[1] / "openwrt" / "hams-ssh" / "tests"))
@@ -19,6 +37,8 @@ GREETING = "Hello K6BP, you asked for: whoami\n"
 
 
 class Interop(unittest.TestCase):
+    ns: e2e.Namespace
+    example: str
     scenario = e2e.HamsSshEndToEnd.scenario
 
     @classmethod
@@ -28,7 +48,9 @@ class Interop(unittest.TestCase):
         cls.example = str(target / "debug" / "examples" / "clear_ssh")
         e2e.HamsSshEndToEnd.setUpClass.__func__(cls)
 
-    tearDownClass = classmethod(e2e.HamsSshEndToEnd.tearDownClass.__func__)
+    @classmethod
+    def tearDownClass(cls):
+        e2e.HamsSshEndToEnd.tearDownClass.__func__(cls)
 
     def world(self, crl=None, **kw):
         world = self.scenario(**kw)
@@ -91,7 +113,7 @@ class Interop(unittest.TestCase):
         self.assertNotIn("CLEAR_", result.stdout)
 
     def test_our_client_refuses_bad_servers(self):
-        cases = {
+        cases: dict[str, dict[str, Any]] = {
             "listener": {"node_kw": {"policy": throwaway_ca.POLICY_SWL}},
             "no callsign": {"node_kw": {"callsign": None}},
             "expired": {"node_kw": {"start": e2e.NOW - 5 * e2e.DAY, "end": e2e.NOW - e2e.DAY}},
@@ -124,7 +146,8 @@ class Interop(unittest.TestCase):
         self.assertEqual(result.stdout, GREETING, result.stderr + (world.root / "ours.log").read_text())
 
     def test_our_server_refuses_bad_clients(self):
-        for label, kw in {"listener": {"member_kw": {"policy": throwaway_ca.POLICY_SWL}}, "no callsign": {"member_callsign": None}, "expired": {"member_kw": {"start": e2e.NOW - 5 * e2e.DAY, "end": e2e.NOW - e2e.DAY}}}.items():
+        bad: dict[str, dict[str, Any]] = {"listener": {"member_kw": {"policy": throwaway_ca.POLICY_SWL}}, "no callsign": {"member_callsign": None}, "expired": {"member_kw": {"start": e2e.NOW - 5 * e2e.DAY, "end": e2e.NOW - e2e.DAY}}}
+        for label, kw in bad.items():
             with self.subTest(label):
                 world = self.world(**kw)
                 server, log = self.serve_ours(self.ours(world, "node") + [world.root])

@@ -1,6 +1,23 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //! What a peer that does not follow the rules gets from our server: only public-key login, only cipher `none` with a MAC, and
 //! only with strict key exchange. Throwaway keys and CA, in memory.
+// Tests [@ANCHOR: ham_clear_ssh_identity]
+// Tests [@ANCHOR: ham_clear_ssh_identity_from_pem]
+// Tests [@ANCHOR: ham_clear_ssh_decode_key]
+// Tests [@ANCHOR: ham_clear_ssh_error_display]
+// Tests [@ANCHOR: ham_clear_ssh_trust]
+// Tests [@ANCHOR: ham_clear_ssh_to_pem]
+// Tests [@ANCHOR: ham_clear_ssh_cert_parse]
+// Tests [@ANCHOR: ham_clear_ssh_trust_from_bundle]
+// Tests [@ANCHOR: ham_clear_ssh_trust_add_ca]
+// Tests [@ANCHOR: ham_clear_ssh_peer]
+// Tests [@ANCHOR: ham_clear_ssh_algorithms]
+// Tests [@ANCHOR: ham_clear_ssh_exchange]
+// Tests [@ANCHOR: ham_clear_ssh_replay_read]
+// Tests [@ANCHOR: ham_clear_ssh_replay_write]
+// Tests [@ANCHOR: ham_clear_ssh_accept]
+// Tests [@ANCHOR: ham_clear_ssh_server_login_ok]
+// Tests [@ANCHOR: ham_clear_ssh_server_identify]
 
 use rcgen::{
     BasicConstraints, CertificateParams, CertifiedIssuer, DnType, ExtendedKeyUsagePurpose, IsCa,
