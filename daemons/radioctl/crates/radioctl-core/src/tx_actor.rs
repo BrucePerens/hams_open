@@ -181,6 +181,7 @@ enum OffWaiter {
 }
 
 impl OffWaiter {
+    // [@ANCHOR: radioctl_core_tx_actor_off_waiter_answer]
     fn answer(self, off: &Result<(), RigError>) {
         match self {
             OffWaiter::Unkey(r) => drop(r.send(off.clone().map(|()| 0))),
