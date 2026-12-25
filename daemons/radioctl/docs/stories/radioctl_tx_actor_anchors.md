@@ -158,3 +158,19 @@ The clocks of a hold (Keyed or Cw). Fields: `recheck` (how often the policy is a
 ### `async fn wait_for(at: Option<Instant>)` [@ANCHOR: radioctl:radioctl_core_tx_actor_wait_for]
 
 Sleeps until `at`; never returns when there is none, so a `select!` arm for an unset clock is inert.
+
+### `pub async fn retune(&self, while_keyed: bool) -> Result<RetunePermit<O>, RigError>` [@ANCHOR: radioctl:radioctl_core_tx_actor_retune]
+
+Holds the radio for a frequency, mode or split change, so a key-on is never checked against one frequency and written on another.
+
+### `pub struct RetunePermit` [@ANCHOR: radioctl:radioctl_core_tx_actor_retune_permit]
+
+Dropping it ends the retune.
+
+### `fn answer_retune` [@ANCHOR: radioctl:radioctl_core_tx_actor_answer_retune]
+
+Grants or refuses a retune; a caller that gave up ends its own retune.
+
+### `RetunePermit::drop` [@ANCHOR: radioctl:radioctl_core_tx_actor_retune_permit_drop]
+
+Tells the actor the retune is over.

@@ -944,3 +944,58 @@ async fn a_ptt_on_whose_reply_is_lost_leaves_the_rig_unkeyed_and_tells_the_polic
     );
     assert_eq!(lease.log(), ["acquire 1", "release 1"]);
 }
+
+// Tests [@ANCHOR: radioctl_core_tx_actor_retune]
+// Tests [@ANCHOR: radioctl_core_tx_actor_retune_permit]
+// Tests [@ANCHOR: radioctl_core_tx_actor_retune_permit_drop]
+// Tests [@ANCHOR: radioctl_core_tx_actor_answer_retune]
+#[tokio::test(start_paused = true)]
+async fn a_retune_permit_holds_off_key_ons_and_morse_until_it_is_dropped() {
+    let (tx, _rig, control, _p, lease) = actor(Duration::from_secs(1));
+    let permit = tx.retune(false).await.expect("idle radio");
+    assert_eq!(tx.key().await.expect_err("held").kind, ErrorKind::Rejected);
+    assert!(tx.send_cw("CQ").await.is_err());
+    assert!(tx.retune(false).await.is_err(), "one retune at a time");
+    assert!(!control.state().ptt);
+    assert_eq!(control.bytes_received(), 0, "nothing reached the rig");
+    assert!(lease.log().is_empty());
+    tx.unkey().await.expect("an unkey is never held up");
+    drop(permit);
+    tx.key().await.expect("keys after the retune");
+    tx.unkey().await.expect("off");
+}
+
+// Tests [@ANCHOR: radioctl_core_tx_actor_retune]
+#[tokio::test(start_paused = true)]
+async fn a_retune_on_the_air_is_the_callers_choice_and_pauses_the_recheck() {
+    let (tx, _rig, control, policy, _l) = actor(Duration::from_secs(1));
+    tx.key().await.expect("keyed");
+    assert!(tx.retune(false).await.is_err());
+    let permit = tx.retune(true).await.expect("on the air");
+    policy.refuse_recheck.store(true, Ordering::SeqCst);
+    sleep(Duration::from_secs(3)).await;
+    assert!(control.state().ptt, "not judged during the retune");
+    assert!(tx.key().await.is_err(), "no re-key during a retune");
+    drop(permit);
+    sleep(Duration::from_millis(1500)).await;
+    assert!(!control.state().ptt, "judged once the retune is over");
+}
+
+// Tests [@ANCHOR: radioctl_core_tx_actor_retune]
+#[tokio::test(start_paused = true)]
+async fn a_retune_is_refused_while_arming_and_while_morse_is_sent() {
+    let (tx, _rig, _control, _p, lease) = actor(Duration::from_secs(1));
+    lease.hold.store(true, Ordering::SeqCst);
+    let key = {
+        let tx = tx.clone();
+        tokio::spawn(async move { tx.key().await })
+    };
+    settle().await;
+    assert!(tx.retune(true).await.is_err(), "arming");
+    tx.unkey().await.expect("off");
+    let _ = key.await.expect("task");
+    lease.hold.store(false, Ordering::SeqCst);
+    tx.send_cw("CQ CQ CQ").await.expect("morse");
+    assert!(tx.retune(true).await.is_err(), "morse");
+    tx.unkey().await.expect("off");
+}
