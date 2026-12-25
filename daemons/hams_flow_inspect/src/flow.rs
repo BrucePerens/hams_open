@@ -1,4 +1,5 @@
 //! Follows flows and gives each packet a decision (HAM-0023, "Flow handling").
+use crate::bcast;
 use crate::hello::{self, Check};
 use std::collections::HashMap;
 use std::time::{Duration, Instant};
@@ -293,7 +294,14 @@ impl Inspector {
     // [@ANCHOR: hams_flow_inspect_decide_udp]
     fn udp(p: &Pkt<'_>) -> Decision {
         if p.dport != 53 && p.sport != 53 {
-            return Decision::Drop("-", "unexpected port");
+            if p.dport != 8444 && p.sport != 8444 {
+                return Decision::Drop("-", "unexpected port");
+            }
+            // never marked: every datagram of a long-lived broadcast flow is judged
+            return match bcast::datagram(p.payload) {
+                true => Decision::Accept,
+                false => Decision::Drop("bcast", "bad content"),
+            };
         }
         match hello::dns(p.payload) {
             Check::Ok => Decision::AcceptMark,
