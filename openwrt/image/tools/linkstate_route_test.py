@@ -4,17 +4,13 @@
 
 Three OpenWrt x86-64 hub guests in a line, K6BP - K7XYZ - N0CALL (QEMU, no root; `-netdev user,restrict=on`, so hams.com and everything else is unreachable; the links are
 QEMU socket netdevs, nothing encrypted). Each runs real BIRD (eBGP to its neighbours over link-local addresses, exporting its own /56; written by this test, because no
-product configuration has BGP between hubs) and the image's `hams_node_linkstate` in shadow mode. Each hub's routing file is signed with a THROWAWAY test CA made here
-and posted to the hub's own publish endpoint (the daemon does not originate it). IMAGE: build_test_image.sh -l BIN with HAMS_IMAGE_PACKAGES="bird2 ip-full".
+product configuration has BGP between hubs) and the image's `hams_node_linkstate` in shadow mode. Each hub's daemon signs and publishes
+its own routing file with a certificate of a THROWAWAY test CA made here. IMAGE: build_test_image.sh -l BIN with HAMS_IMAGE_PACKAGES="bird2 ip-full".
 Checks: the daemon's shadow report says 2 computed, 2 BGP, 0 differ on all three; then, shadow off, the kernel forwards on the link-state route (proto 201, metric 50)
 with BIRD's (metric 100) still there. Exit 0 = all passed."""
 
-import base64
-import hashlib
-import json
 import os
 import pathlib
-import struct
 import subprocess
 import sys
 import tempfile
@@ -36,25 +32,9 @@ LINKS = {
 }
 
 
-def lp(data):
-    return struct.pack(">H", len(data)) + data
-
-
-def publish_request(call, routing, key, chain_pem, leaf_der):
-    """The HTTP request (the daemon needs a Content-Length, which uclient-fetch --post-file does not send) of the POST that publishes `routing` as `call`'s routing file, seq 1: a signed head (the form of hams_net_bcast encode) beside the file."""
-    name = b"hamlink-route"
-    channel = hashlib.sha256(b"hams-bcast-v1\0" + call.encode() + b"\0" + name).digest()[:16]
-    stamp = struct.pack(">QQ", 1, int(time.time()))
-    fingerprint = hashlib.sha256(leaf_der).digest()
-    file_sha = hashlib.sha256(routing).digest()
-    signed = b"hams-bcast-msg-v1\0" + channel + stamp + lp(call.encode()) + file_sha + b"\0" + fingerprint + hashlib.sha256(b"").digest()
-    sig = subprocess.run(["openssl", "dgst", "-sha256", "-sign", str(key)], input=signed, check=True, capture_output=True).stdout
-    head = channel + lp(call.encode()) + lp(name) + stamp + lp(call.encode()) + file_sha + b"\0" + fingerprint + lp(sig) + struct.pack(">I", 0)
-    body = json.dumps({"chain_pem": chain_pem, "head": base64.b64encode(head).decode(), "file": base64.b64encode(routing).decode()}, separators=(",", ":"))
-    return "POST /bcast/%s HTTP/1.0\r\nContent-Length: %d\r\n\r\n%s" % (channel.hex(), len(body), body)
-
-
-POST = "(cat /mnt/request; sleep 3) | nc 127.0.0.1 7375"
+def pkcs8(key):
+    """The throwaway CA writes SEC1 keys; the daemon reads PKCS#8, as hams_hub_grants does."""
+    return subprocess.run(["openssl", "pkcs8", "-topk8", "-nocrypt", "-in", str(key)], check=True, capture_output=True, text=True).stdout
 
 
 def configs(call):
@@ -68,8 +48,8 @@ def configs(call):
         mine = next(m[2] for m in LINKS[call][1] if m[0] == dev)
         bird += "protocol bgp to_%s { local %s as %d; neighbor %s%%'%s' as %d; ipv6 { import all; export all; next hop self; }; }\n" % (
             n, mine, 4200000001 + i, ll, dev, 4200000001 + CALLS.index(n))
-    routing = "hub %s %s\n" % (call, BLOCKS[call]) + "".join("link %s rf 10\n" % n for n, *_ in nbrs)
-    return conf, bird, "".join(sorted(routing.splitlines(True))).encode()
+    conf += "block %s\nkey /mnt/member.key\nchain /mnt/member.pem\n" % BLOCKS[call] + "".join("link %s rf 10\n" % n for n, *_ in nbrs)
+    return conf, bird
 
 
 def main():
@@ -93,14 +73,12 @@ def main():
             socks = {"K6BP": ["listen=127.0.0.1:%d" % PORT], "K7XYZ": ["connect=127.0.0.1:%d" % PORT, "listen=127.0.0.1:%d" % (PORT + 1)],
                      "N0CALL": ["connect=127.0.0.1:%d" % (PORT + 1)]}
             for i, call in enumerate(CALLS):
-                conf, bird, routing = configs(call)
+                conf, bird = configs(call)
                 cert, key = certs[call]
                 chain = cert.read_text() + ca.intermediates.read_text()
-                der = subprocess.run(["openssl", "x509", "-in", str(cert), "-outform", "DER"], check=True, capture_output=True).stdout
-                request = publish_request(call, routing, key, chain, der)
                 data = d / call
                 data.mkdir()
-                for name, text in {"ls.conf": conf, "bird.conf": bird, "request": request, "hubs": hubs, "issuer_keys": point + "\n",
+                for name, text in {"ls.conf": conf, "bird.conf": bird, "member.key": pkcs8(key), "member.pem": chain, "hubs": hubs, "issuer_keys": point + "\n",
                                    "root.pem": pathlib.Path(ca.anchors).read_text(), "operating.pem": ca.intermediates.read_text()}.items():
                     (data / name).write_text(text)
                 guests[call] = Guest(call, image, data_disk(d, data), d, ["socket,id=ID," + s for s in socks[call]], 0x20 + i)
@@ -120,9 +98,6 @@ def main():
                 check("%s: BIRD starts" % call, "b=0" in out, out)
                 g.run("{ cat /mnt/ls.conf; echo shadow on; } > /tmp/ls.conf; (/usr/sbin/hams_node_linkstate /tmp/ls.conf > /tmp/ls.log 2>&1 &); sleep 2", 20)
             time.sleep(5)
-            for call, g in guests.items():
-                out, rc = g.run(POST, 30)
-                check("%s: its routing file is accepted" % call, " 201 Created" in out, out)
             want = "2 computed, 2 BGP, 0 differ"
             end = time.time() + 200
             for call, g in guests.items():
@@ -139,9 +114,6 @@ def main():
             # cut-over: the computed routes are installed and preferred; BIRD's stay
             for g in guests.values():
                 g.run("kill $(pgrep hams_node_linkstate); sleep 1; (/usr/sbin/hams_node_linkstate /mnt/ls.conf > /tmp/ls.log 2>&1 &); sleep 3", 20)
-            for call, g in guests.items():
-                out, rc = g.run(POST, 30)
-                print("%s republish: %s" % (call, out.strip()), flush=True)  # 422 when a neighbour already gave the daemon its own file back
             others = {c: [BLOCKS[o].split("::")[0] + "::1" for o in CALLS if o != c] for c in CALLS}
             for call, g in guests.items():
                 cmd = "; ".join("ip -6 route get fibmatch %s" % a for a in others[call])
