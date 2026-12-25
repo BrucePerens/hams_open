@@ -1003,9 +1003,7 @@ impl<P: TxPolicy, L: LeaseClient> Actor<P, L> {
                         }
                     }
                     if !self.ptt {
-                        self.set(KeyState::Unkeying);
-                        self.lease.release(self.nonce).await;
-                        self.set(KeyState::Idle);
+                        self.release_after_morse().await;
                         return;
                     }
                 }
@@ -1055,10 +1053,19 @@ impl<P: TxPolicy, L: LeaseClient> Actor<P, L> {
         if self.ptt {
             return false;
         }
+        self.release_after_morse().await;
+        true
+    }
+
+    // [@ANCHOR: radioctl_core_tx_actor_release_after_morse]
+    /// Ends a hold of Morse alone: no PTT-on was written, so no PTT-off is (it would count as an off request and cancel what
+    /// waits). The text armed the rig's transmit watchdog, which only the rig showing that it receives disarms: it is asked.
+    /// A rig stuck transmitting says so, or says nothing, and the watchdog stays armed to unkey it.
+    async fn release_after_morse(&mut self) {
         self.set(KeyState::Unkeying);
+        let _ = self.rig.ptt(Freshness::Fresh).await;
         self.lease.release(self.nonce).await;
         self.set(KeyState::Idle);
-        true
     }
 
     // [@ANCHOR: radioctl_core_tx_actor_more_cw]

@@ -246,3 +246,7 @@ True once after each process-wide stop.
 ### `stop_morse` [@ANCHOR: radioctl:radioctl_core_tx_actor_stop_morse]
 
 Ends the Morse of a hold, queued or being sent.
+
+### `release_after_morse` [@ANCHOR: radioctl:radioctl_core_tx_actor_release_after_morse]
+
+Ends a Morse-only hold and asks the rig whether it receives, which disarms the rig's transmit watchdog; a stuck transmitter leaves it armed.
