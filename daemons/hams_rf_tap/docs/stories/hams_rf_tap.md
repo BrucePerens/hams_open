@@ -17,3 +17,7 @@ Packets wait in a fixed amount of RAM ([@ANCHOR: hams_rf_tap_ring_push], [@ANCHO
 written to disk. A packet leaves a collector's queue only when that collector acknowledges it
 ([@ANCHOR: hams_rf_tap_stream]). When more arrives than fits, the oldest goes and the gap is counted in the stream, as
 are copies the kernel dropped ([@ANCHOR: hams_rf_tap_lost]). Radio traffic is never delayed: the tap only reads copies.
+
+Inside: each block and option is framed ([@ANCHOR: hams_rf_tap_block], [@ANCHOR: hams_rf_tap_option]); socket errors are
+reported ([@ANCHOR: hams_rf_tap_check]); each address of a collector's name is tried ([@ANCHOR: hams_rf_tap_connect_one]); the
+collector starts empty ([@ANCHOR: hams_rf_tap_collector_init]) from its command line ([@ANCHOR: hams_rf_tap_collector_cli]).

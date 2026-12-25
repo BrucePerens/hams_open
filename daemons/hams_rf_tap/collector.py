@@ -17,6 +17,7 @@ SECTION = struct.pack("<IIIHHQI", SHB, 28, 0x1A2B3C4D, 1, 0, 2**64 - 1, 28)
 
 
 class Collector:
+    # [@ANCHOR: hams_rf_tap_collector_init]
     def __init__(self):
         self.interfaces = {}  # IDB block (callsign and interface name) -> number in the merged stream
         self.viewers = set()
@@ -83,6 +84,7 @@ async def serve(listen, nodes, viewers):
     await asyncio.gather(*(s.serve_forever() for s in servers))
 
 
+# [@ANCHOR: hams_rf_tap_collector_cli]
 def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--listen", default=None, help="address to listen on (default: all)")

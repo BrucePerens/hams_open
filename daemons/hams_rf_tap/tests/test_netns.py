@@ -72,6 +72,15 @@ class Viewer:
 
 
 class Namespace(unittest.TestCase):
+    # Tests [@ANCHOR: hams_rf_tap_collector_init] [@ANCHOR: hams_rf_tap_collector_send] [@ANCHOR: hams_rf_tap_collector_node]
+    # Tests [@ANCHOR: hams_rf_tap_collector_viewer] [@ANCHOR: hams_rf_tap_collector_main] [@ANCHOR: hams_rf_tap_collector_cli]
+    # Tests [@ANCHOR: hams_rf_tap_option] [@ANCHOR: hams_rf_tap_block] [@ANCHOR: hams_rf_tap_header]
+    # Tests [@ANCHOR: hams_rf_tap_packet_block] [@ANCHOR: hams_rf_tap_ring_push] [@ANCHOR: hams_rf_tap_ring_next]
+    # Tests [@ANCHOR: hams_rf_tap_ring_push] [@ANCHOR: hams_rf_tap_ring_next] [@ANCHOR: hams_rf_tap_header]
+    # Tests [@ANCHOR: hams_rf_tap_packet_block] [@ANCHOR: hams_rf_tap_args] [@ANCHOR: hams_rf_tap_capture]
+    # Tests [@ANCHOR: hams_rf_tap_stream] [@ANCHOR: hams_rf_tap_main] [@ANCHOR: hams_rf_tap_check]
+    # Tests [@ANCHOR: hams_rf_tap_open] [@ANCHOR: hams_rf_tap_recv] [@ANCHOR: hams_rf_tap_lost]
+    # Tests [@ANCHOR: hams_rf_tap_connect_one] [@ANCHOR: hams_rf_tap_connect]
     def test_tap(self):
         if os.environ.get("RF_TAP_INSIDE"):
             return self.inside()
@@ -95,6 +104,7 @@ class Namespace(unittest.TestCase):
             sh(*there, "ip", "addr", "add", net + ".2/24", "dev", peer)
             sh(*there, "ip", "link", "set", peer, "up")
         collector = subprocess.Popen(there + [sys.executable, str(HERE.parent / "collector.py")], stdout=subprocess.PIPE, text=True)
+        assert collector.stdout is not None
         self.addCleanup(collector.stdout.close)
         self.addCleanup(collector.wait)
         self.addCleanup(collector.kill)
@@ -135,9 +145,9 @@ class Namespace(unittest.TestCase):
                 self.assertNotEqual(read.stdout + read.stderr, "")
         if shutil.which("tshark"):  # stock Wireshark reads the merged stream from a pipe, as a viewer does
             fields = ["frame.interface_name", "frame.interface_description", "frame.packet_flags_direction", "_ws.col.protocol"]
-            read = subprocess.run(["tshark", "-r", "-", "-T", "fields"] + [a for f in fields for a in ("-e", f)],
+            shown = subprocess.run(["tshark", "-r", "-", "-T", "fields"] + [a for f in fields for a in ("-e", f)],
                                   input=viewer.data, capture_output=True, check=True)
-            rows = [line.split("\t") for line in read.stdout.decode().splitlines()]
+            rows = [line.split("\t") for line in shown.stdout.decode().splitlines()]
             self.assertIn(["vr0", "K6BP"], [r[:2] for r in rows])
             self.assertIn(["ax0", "W1AW"], [r[:2] for r in rows])
             self.assertTrue(any("AX.25" in r[3] for r in rows), rows)

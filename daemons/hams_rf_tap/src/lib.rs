@@ -8,6 +8,7 @@ pub const LINKTYPE_RAW: u16 = 101;
 /// Largest packet kept.
 pub const SNAPLEN: usize = 65535;
 
+// [@ANCHOR: hams_rf_tap_option]
 fn option(out: &mut Vec<u8>, code: u16, value: &[u8]) {
     out.extend_from_slice(&code.to_le_bytes());
     out.extend_from_slice(&(value.len() as u16).to_le_bytes());
@@ -15,6 +16,7 @@ fn option(out: &mut Vec<u8>, code: u16, value: &[u8]) {
     out.resize(out.len().next_multiple_of(4), 0);
 }
 
+// [@ANCHOR: hams_rf_tap_block]
 fn block(kind: u32, body: &[u8]) -> Vec<u8> {
     let len = (body.len() + 12) as u32;
     let mut out = Vec::with_capacity(len as usize);

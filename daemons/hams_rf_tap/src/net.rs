@@ -6,6 +6,7 @@ use std::io;
 use std::net::{SocketAddr, TcpStream, ToSocketAddrs};
 use std::os::fd::{AsRawFd, FromRawFd, OwnedFd};
 
+// [@ANCHOR: hams_rf_tap_check]
 fn check(r: libc::c_int) -> io::Result<libc::c_int> {
     if r < 0 {
         Err(io::Error::last_os_error())
@@ -120,6 +121,7 @@ impl Capture {
     }
 }
 
+// [@ANCHOR: hams_rf_tap_connect_one]
 fn connect_one(addr: SocketAddr, uplink: &str) -> io::Result<TcpStream> {
     let domain = if addr.is_ipv4() {
         libc::AF_INET
