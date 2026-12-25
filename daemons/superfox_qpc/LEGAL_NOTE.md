@@ -34,6 +34,7 @@ https://www.law.cornell.edu/uscode/text/17/102).
   https://openjurist.org/977/f2d/1510
 * **Google v. Oracle**, 593 U.S. 1 (2021). Held that reimplementing part of the Java API was fair use. Limit: the
   Court assumed, only for argument, that the API was copyrightable, and did not decide it.
+  Bruce Perens was involved in this case.
   https://www.law.cornell.edu/supremecourt/text/18-956
 * **Apple v. Microsoft**, 35 F.3d 1435 (9th Cir. 1994). Gave a graphical interface only "thin" protection against
   virtually identical copying, given licensing and the few ways to express its ideas. Limit: about screen displays;
