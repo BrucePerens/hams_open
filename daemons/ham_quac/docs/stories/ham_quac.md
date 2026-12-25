@@ -1,6 +1,6 @@
 # QUAC (HAM-0029), the opening exchange and MAC-only packets
 
-The code of HAM-0029 sections 3 to 6 on a simulated half-duplex band (no socket, no radio, nothing encrypted). Built: hello packets, the client and server hello, packet keys, data packets with 8-byte tags, the replay and amplification rules of sections 5 and 6, and a band that counts bytes and turnarounds. Section 15 (the certificate cache) is built: fingerprints both ways, 'certificate wanted', verification at each use, LRU eviction. Not built of section 15: keeping the cache across restarts, announcing and sending chains on a broadcast link (`0xC4`/`0xC7`), the `/.ham/cert/` fetch and the DNS-record fill. A client whose own cache lost the server certificate between its hello and the answer waits for the hello timer of section 7.3. Section 16 (resumption) is built: ticket issue after a full handshake, the resumed hello and answer, the replay rule from the last client time, the fallback on 'ticket unknown', four tickets per client certificate, the lifetime caps, and class 3 never resumed (this crate has no class 3 at all). `tests/measure.rs` measures the four openings of the table of section 16.5. Section 7.6 (changes of address) is built: the connection identifier, moving the path, the three-times limit, the path challenge and the server's PING. Section 7 is built: stream positions, acknowledgements, sending lost data again, turns, flights and quiet timers (`tests/loss.rs`). Not built: RESET_STREAM, STOP_SENDING, datagrams, WANT, the idle PING of WebTransport, class 3, attested objects, manifests, the web-browser helper, result 4 (answered by a cache), and any socket or radio driver.
+The code of HAM-0029 sections 3 to 6 on a simulated half-duplex band (no socket, no radio, nothing encrypted). Built: hello packets, the client and server hello, packet keys, data packets with 8-byte tags, the replay and amplification rules of sections 5 and 6, and a band that counts bytes and turnarounds. Section 15 (the certificate cache) is built: fingerprints both ways, 'certificate wanted', verification at each use, LRU eviction. Not built of section 15: keeping the cache across restarts, announcing and sending chains on a broadcast link (`0xC4`/`0xC7`), the `/.ham/cert/` fetch and the DNS-record fill. A client whose own cache lost the server certificate between its hello and the answer waits for the hello timer of section 7.3. Section 16 (resumption) is built: ticket issue after a full handshake, the resumed hello and answer, the replay rule from the last client time, the fallback on 'ticket unknown', four tickets per client certificate, the lifetime caps, and class 3 never resumed (this crate has no class 3 at all). `tests/measure.rs` measures the four openings of the table of section 16.5. Section 7.6 (changes of address) is built: the connection identifier, moving the path, the three-times limit, the path challenge and the server's PING. Section 7 is built: stream positions, acknowledgements, sending lost data again, turns, flights and quiet timers (`tests/loss.rs`). Section 17 (text sessions) is built (`tests/session.rs`), with the idle PING and the nine-minute identification of a session. Not built: RESET_STREAM, STOP_SENDING, datagrams, WANT, WebTransport, class 3, attested objects, manifests, the web-browser helper, result 4 (answered by a cache), and any socket or radio driver.
 
 - [@ANCHOR: quac_band_band_turnarounds] `Band::turnarounds`: How often the band went from the client to the server and back: the number of turnarounds.
 - [@ANCHOR: quac_band_fetch_on] `fetch_on`: an internal step of the exchange, exercised by every opening in the tests.
@@ -116,3 +116,34 @@ The code of HAM-0029 sections 3 to 6 on a simulated half-duplex band (no socket,
 - [@ANCHOR: quac_flow_requeue] Frames held back by the new-address limit go back to the head of the queue.
 - [@ANCHOR: quac_covers] A copy counts as delivered when the acknowledged part held every byte of it.
 - [@ANCHOR: quac_flow_moved] A change of this end's own address sends PING with a new allowance.
+- [@ANCHOR: quac_session_open_encode] The open request is the kind (shell, exec, registered program), flags for character mode and a terminal, columns, rows, the terminal type, the program name and the arguments.
+- [@ANCHOR: quac_session_open_decode] An open request with an unknown kind or flag, a name or argument list that does not fit the kind, text that is not UTF-8, a short field or trailing bytes is refused.
+- [@ANCHOR: quac_session_records_next] A session stream is a run of records of a type, a two-byte length and a body; a record is taken only when whole.
+- [@ANCHOR: quac_session_utf8] Output is UTF-8 text: a character split between two reads waits for its end, other bad bytes are replaced.
+- [@ANCHOR: quac_session_server_input] The server acts on the client records in order. A session starts only from an open record on a stream of a tagged data packet; a broken record ends the session.
+- [@ANCHOR: quac_session_server_pump] At most about one flight of program output is taken at a time, so an endless writer waits and an interrupt is heard after one flight.
+- [@ANCHOR: quac_session_server_close] Ending a session drops the program, which kills it, and closes the stream with the station identification.
+- [@ANCHOR: quac_session_client_open] The client writes the stream type and the open record on a new stream, never in a hello.
+- [@ANCHOR: quac_session_client_close] Closing sends the station identification and the end of the stream.
+- [@ANCHOR: quac_session_client_input] The client turns the server records into events and closes its side when the server closes.
+- [@ANCHOR: quac_start_program] Nothing is started unless the verified callsign was granted that shell, exec or program; the default is nothing.
+- [@ANCHOR: quac_server_revoke] Taking a callsign's grants away ends its connections and so its programs.
+- [@ANCHOR: quac_server_conn_pump] Program output is taken only when nothing else waits to be sent.
+- [@ANCHOR: quac_client_conn_open_session] A session takes a new stream and marks the connection as one to keep alive and identify on.
+- [@ANCHOR: quac_client_conn_session] Session input, resize, interrupt, end of input and close go at once unless this end is waiting for the other.
+- [@ANCHOR: quac_flow_send_live] Session bytes are written at rising stream positions and nothing follows the end.
+- [@ANCHOR: quac_stream_whole] A request stream is handed on once every byte up to its end is here.
+- [@ANCHOR: quac_stream_drain] A session stream is handed on as far as it has arrived without a gap; repeats are not handed on twice.
+- [@ANCHOR: quac_flow_session_timers] With a session open an end identifies every nine minutes, also when idle, and sends PING after half the idle timeout of quiet (the server a little later). The PING names no station.
+- [@ANCHOR: quac_flow_last_words] When the idle timeout ends a session, one last packet names the station.
+- [@ANCHOR: quac_flow_deadline] With a session open the next timer is the earliest of the quiet timer, the idle timeout, the PING and the identification.
+- [@ANCHOR: quac_flow_offer] A flight is started unasked only when this end is not in the middle of hearing one and has no question out.
+- [@ANCHOR: quac_flow_ping_after] The client sends PING after half the idle timeout of quiet, the server after five eighths.
+- [@ANCHOR: quac_session_client_end_of_input] End of input is a record of its own.
+- [@ANCHOR: quac_session_client_interrupt] Interrupt is a record of its own.
+- [@ANCHOR: quac_session_client_resize] A new terminal size is sent as columns and rows.
+- [@ANCHOR: quac_session_client_text] Input is sent as UTF-8 records cut between characters.
+- [@ANCHOR: quac_session_grant_allows] A grant allows only its own kind, and a program grant only its own name.
+- [@ANCHOR: quac_session_server_refuse] A refusal gives a reason and words and ends the stream.
+- [@ANCHOR: quac_session_record] A record is a type, a two-byte length and the body.
+- [@ANCHOR: quac_session_text_records] Text is cut into records of at most 512 bytes, between characters.

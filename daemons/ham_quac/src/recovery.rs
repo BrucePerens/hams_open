@@ -2,6 +2,7 @@
 //! flights and the quiet timers (HAM-0029 section 7), and the path of section 7.6. No socket and no clock: the driver gives the time.
 
 use crate::crypto::random;
+use crate::session::{ident_record, PREFIX};
 use crate::wire::{put_varint, Channel, Drop_, Frame, MAX_PACKET};
 use std::collections::{BTreeMap, HashMap, HashSet, VecDeque};
 
@@ -21,6 +22,8 @@ pub const MAX_FLIGHT: usize = 16;
 pub const FLIGHT_SECONDS: u64 = 30;
 /// The link speed assumed until the driver gives one, in bits per second.
 pub const DEFAULT_BPS: u32 = 9600;
+/// A station with an open text session identifies this often, in milliseconds: nine minutes, inside the ten of 47 CFR 97.119.
+pub const ID_MS: u64 = 540_000;
 
 // [@ANCHOR: quac_quiet_ms]
 /// The starting quiet time in milliseconds: 5 seconds, or twice the airtime of one full packet if that is longer (section 7.3).
@@ -124,12 +127,14 @@ impl Path {
 struct Inbound {
     parts: BTreeMap<u64, Vec<u8>>,
     end: Option<u64>,
+    /// The bytes already handed on from a stream that is read as it arrives.
+    taken: u64,
 }
 
 impl Inbound {
     // [@ANCHOR: quac_stream_add]
-    /// Take in a part at `offset`; returns the whole stream once every byte up to its end is here. Parts may repeat and overlap.
-    fn add(&mut self, offset: u64, fin: bool, data: Vec<u8>) -> Option<Vec<u8>> {
+    /// Take in a part at `offset`. Parts may repeat and overlap.
+    fn add(&mut self, offset: u64, fin: bool, data: Vec<u8>) {
         if fin {
             self.end = offset.checked_add(data.len() as u64);
         }
@@ -137,6 +142,11 @@ impl Inbound {
         if data.len() > held.len() {
             *held = data;
         }
+    }
+
+    // [@ANCHOR: quac_stream_whole]
+    /// The whole stream, once every byte up to its end is here.
+    fn whole(&mut self) -> Option<Vec<u8>> {
         let end = self.end?;
         let mut at = 0;
         for (o, d) in &self.parts {
@@ -156,6 +166,25 @@ impl Inbound {
         whole.truncate(end as usize);
         Some(whole)
     }
+
+    // [@ANCHOR: quac_stream_drain]
+    /// The bytes that follow what was handed on before, as far as they are here without a gap, and whether the end is reached.
+    fn drain(&mut self) -> (Vec<u8>, bool) {
+        let mut out = Vec::new();
+        while let Some(part) = self.parts.first_entry() {
+            let at = *part.key();
+            if at > self.taken {
+                break;
+            }
+            let data = part.remove();
+            let skip = usize::try_from(self.taken - at).unwrap_or(usize::MAX);
+            if let Some(new) = data.get(skip..) {
+                out.extend_from_slice(new);
+                self.taken += new.len() as u64;
+            }
+        }
+        (out, self.end.is_some_and(|end| self.taken >= end))
+    }
 }
 
 /// What one accepted packet brought.
@@ -163,10 +192,12 @@ impl Inbound {
 pub(crate) struct Received {
     /// Streams that are now complete.
     pub(crate) streams: Vec<(u64, Vec<u8>)>,
+    /// What has newly arrived in order on text session streams, and whether that ends the stream.
+    pub(crate) live: Vec<(u64, Vec<u8>, bool)>,
     /// A ticket.
     pub(crate) ticket: Option<([u8; 8], u16)>,
     /// The `TURN` frame, if the packet ended the other end's flight.
-    turn: Option<u8>,
+    pub(crate) turn: Option<u8>,
 }
 
 /// One end of the data of a connection.
@@ -189,6 +220,17 @@ pub(crate) struct Flow {
     window: usize,
     recv: HashMap<u64, Inbound>,
     done: HashSet<u64>,
+    /// Text session streams, which are read as they arrive and are never "answered".
+    pub(crate) live: HashSet<u64>,
+    /// How much has been written on each of them, and which this end has closed.
+    written: BTreeMap<u64, (u64, bool)>,
+    /// This end's callsign, for the identification of a session.
+    pub(crate) callsign: String,
+    /// A session is open: keep the connection with `PING` and identify.
+    pub(crate) session: bool,
+    identified: Option<u64>,
+    /// The time of the last packet heard before the `PING` sent for that quiet.
+    pinged: Option<u64>,
     /// Streams this end has asked on and has no complete answer for (client only).
     pub(crate) awaiting: HashSet<u64>,
     /// Part of a flight has arrived and not its `TURN` frame.
@@ -219,6 +261,12 @@ impl Flow {
             window: flight_packets(bps),
             recv: HashMap::new(),
             done: HashSet::new(),
+            live: HashSet::new(),
+            written: BTreeMap::new(),
+            callsign: String::new(),
+            session: false,
+            identified: None,
+            pinged: None,
             awaiting: HashSet::new(),
             partial: false,
             asked: false,
@@ -242,6 +290,107 @@ impl Flow {
     /// Queue a part of a stream (or a ticket) for the next flight.
     pub(crate) fn push(&mut self, f: Frame) {
         self.queue.push_back(f);
+    }
+
+    // [@ANCHOR: quac_flow_send_live]
+    /// Queue more of a session stream; nothing after its end.
+    pub(crate) fn send_live(&mut self, id: u64, data: Vec<u8>, fin: bool) {
+        let (at, closed) = self.written.entry(id).or_default();
+        if *closed || (data.is_empty() && !fin) {
+            return;
+        }
+        let offset = *at;
+        *at += data.len() as u64;
+        *closed = fin;
+        self.queue.push_back(Frame::Stream {
+            id,
+            offset,
+            fin,
+            data,
+        });
+    }
+
+    /// Whether this end may start a flight: it is not in the middle of hearing one and has no question out.
+    pub(crate) fn ready(&self) -> bool {
+        !self.partial && !self.asked
+    }
+
+    /// Whether anything waits to be sent.
+    pub(crate) fn pending(&self) -> bool {
+        !self.queue.is_empty()
+    }
+
+    // [@ANCHOR: quac_flow_offer]
+    /// The flight to start now, if there is something to send and this end may.
+    pub(crate) fn offer(&mut self) -> Vec<Vec<u8>> {
+        if self.ready() && self.pending() {
+            self.flight()
+        } else {
+            Vec::new()
+        }
+    }
+
+    /// The first session stream this end can still write on.
+    fn open_stream(&self) -> Option<u64> {
+        self.written.iter().find(|(_, w)| !w.1).map(|(id, _)| *id)
+    }
+
+    // [@ANCHOR: quac_flow_ping_after]
+    /// The quiet after which a session sends `PING` (section 7.5): half the idle timeout; the server waits longer, so that the
+    /// two ends do not transmit together.
+    fn ping_after(&self) -> u64 {
+        idle_ms(self.bps) * if self.server { 5 } else { 4 } / 8
+    }
+
+    // [@ANCHOR: quac_flow_session_timers]
+    /// The timers a text session adds: identification every nine minutes, also on an idle link, and `PING` after half the idle
+    /// timeout of quiet. A `PING` names no station, so it does not count as identification.
+    fn session_timers(&mut self, now: u64) -> Vec<Vec<u8>> {
+        let identified = *self.identified.get_or_insert(now);
+        // data a session wrote while this end could not transmit
+        if !self.live.is_empty() {
+            let flight = self.offer();
+            if !flight.is_empty() {
+                return flight;
+            }
+        }
+        if !self.session {
+            return Vec::new();
+        }
+        if now.saturating_sub(identified) >= ID_MS && self.ready() {
+            if let Some(id) = self.open_stream() {
+                self.identified = Some(now);
+                self.send_live(id, ident_record(&self.callsign.clone()), false);
+                return self.flight();
+            }
+        }
+        if let Some(heard) = self.last_heard {
+            if self.ready() && self.pinged != Some(heard) && now >= heard + self.ping_after() {
+                self.pinged = Some(heard);
+                return self.control(Some(Frame::Ping), true);
+            }
+        }
+        Vec::new()
+    }
+
+    // [@ANCHOR: quac_flow_last_words]
+    /// The connection of a session has timed out: one last transmission that names this station (47 CFR 97.119(a), the end of a
+    /// communication). Nothing waits for an answer to it.
+    fn last_words(&mut self) -> Vec<Vec<u8>> {
+        let Some(id) = self.open_stream().filter(|_| self.session) else {
+            return Vec::new();
+        };
+        let data = ident_record(&self.callsign);
+        let offset = self.written.get(&id).map_or(0, |w| w.0);
+        self.control(
+            Some(Frame::Stream {
+                id,
+                offset,
+                fin: true,
+                data,
+            }),
+            false,
+        )
     }
 
     // [@ANCHOR: quac_flow_receive]
@@ -277,7 +426,29 @@ impl Flow {
                     if self.done.contains(&id) {
                         continue;
                     }
-                    if let Some(whole) = self.recv.entry(id).or_default().add(offset, fin, bytes) {
+                    let inbound = self.recv.entry(id).or_default();
+                    inbound.add(offset, fin, bytes);
+                    // a client opens a session with its first two bytes
+                    if self.server
+                        && !self.live.contains(&id)
+                        && inbound.taken == 0
+                        && inbound
+                            .parts
+                            .get(&0)
+                            .is_some_and(|p| p.starts_with(&PREFIX))
+                    {
+                        self.live.insert(id);
+                    }
+                    if self.live.contains(&id) {
+                        let (new, end) = inbound.drain();
+                        if end {
+                            self.recv.remove(&id);
+                            self.done.insert(id);
+                        }
+                        if !new.is_empty() || end {
+                            got.live.push((id, new, end));
+                        }
+                    } else if let Some(whole) = inbound.whole() {
                         self.recv.remove(&id);
                         self.done.insert(id);
                         self.awaiting.remove(&id);
@@ -515,8 +686,13 @@ impl Flow {
                 break;
             }
         }
+        let session = plan
+            .iter()
+            .flatten()
+            .any(|f| matches!(f, Frame::Stream { id, .. } if self.live.contains(id)));
         let turn = turn.unwrap_or_else(|| {
-            let ask = self.path.challenge.is_some()
+            let ask = session
+                || self.path.challenge.is_some()
                 || !self.queue.is_empty()
                 || (!self.server && !self.awaiting.is_empty());
             u8::from(!ask)
@@ -563,7 +739,11 @@ impl Flow {
         if now.saturating_sub(self.last_heard.unwrap_or(now)) >= idle_ms(self.bps) {
             self.dead = true;
             self.deadline = None;
-            return Vec::new();
+            return self.last_words();
+        }
+        let due = self.session_timers(now);
+        if !due.is_empty() {
+            return due;
         }
         let gap = self.partial || self.recv.values().any(|r| !r.parts.is_empty());
         if self.stir {
@@ -596,12 +776,25 @@ impl Flow {
         out
     }
 
+    // [@ANCHOR: quac_flow_deadline]
     /// When [`Flow::poll`] next has something to do, in milliseconds.
     pub(crate) fn deadline(&self) -> Option<u64> {
         let idle = self.last_heard.map(|t| t + idle_ms(self.bps));
-        self.deadline
-            .filter(|_| !self.dead)
-            .map(|d| d.min(idle.unwrap_or(d)))
+        if self.dead {
+            return None;
+        }
+        if !self.session {
+            return self.deadline.map(|d| d.min(idle.unwrap_or(d)));
+        }
+        let ping = self
+            .last_heard
+            .filter(|h| self.ready() && self.pinged != Some(*h))
+            .map(|h| h + self.ping_after());
+        let ident = self.identified.filter(|_| self.ready()).map(|t| t + ID_MS);
+        [self.deadline, idle, ping, ident]
+            .into_iter()
+            .flatten()
+            .min()
     }
 }
 
