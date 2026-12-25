@@ -4,7 +4,8 @@
 
 use crate::flood::{decode_frame, encode_frame, Out, Peer, Wire, LOCAL};
 use crate::lsdb::{Installer, KeyFn};
-use crate::router::{Router, RF_DEAD_SECS};
+use crate::router::{Liveness, Router, RF_DEAD_SECS};
+use crate::routing::LinkKind;
 use crate::{sha256, ChannelId, Message, Signer};
 use std::io;
 use std::net::{SocketAddr, UdpSocket};
@@ -40,6 +41,8 @@ pub struct Daemon<I: Installer> {
     nbrs: Vec<Neighbour>,
     up: Vec<bool>,
     heard: Vec<u64>,
+    /// When a frame from the neighbour last counted (`None`: never).
+    frame_at: Vec<Option<u64>>,
     resolve: Resolve,
     keys: Keys,
     last_tick: u64,
@@ -73,6 +76,7 @@ impl<I: Installer> Daemon<I> {
             nbrs,
             up: vec![false; n],
             heard: vec![now; n],
+            frame_at: vec![None; n],
             resolve,
             keys,
             last_tick: now,
@@ -159,6 +163,25 @@ impl<I: Installer> Daemon<I> {
         self.router.node().serve_head(channel).cloned()
     }
 
+    // [@ANCHOR: hams_net_daemon_live_links]
+    /// The liveness of the neighbours in `links` for the hub's own routing file: one is up while its frames arrive (a frame over a
+    /// tunnel also shows its handshake is fresh).
+    pub fn live_links(&self, links: &[(String, LinkKind, u32)], now: u64) -> Liveness {
+        let mut live = Liveness::default();
+        for (call, _, _) in links {
+            let at = self
+                .nbrs
+                .iter()
+                .zip(&self.frame_at)
+                .find_map(|(n, at)| (n.call == *call).then_some(*at).flatten());
+            if let Some(at) = at {
+                live.rf_hello(call, at);
+                live.tunnel_handshake_age(call, Some(now.saturating_sub(at)));
+            }
+        }
+        live
+    }
+
     /// The UDP address the socket is bound to.
     pub fn local_addr(&self) -> io::Result<SocketAddr> {
         self.sock.local_addr()
@@ -216,6 +239,7 @@ impl<I: Installer> Daemon<I> {
                     } else if !ok && self.required[p] && !self.gated[p] {
                         self.gated[p] = true;
                         self.up[p] = false;
+                        self.frame_at[p] = None;
                         self.router.remove_peer(p as Peer);
                         self.router.set_neighbour_down(&self.nbrs[p].call, true);
                     }
@@ -226,6 +250,7 @@ impl<I: Installer> Daemon<I> {
                 continue;
             }
             self.bring_up(p, now);
+            self.frame_at[p] = Some(now);
             let outs = self
                 .router
                 .handle(p as Peer, wire, &*self.resolve, &*self.keys, now);

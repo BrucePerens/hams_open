@@ -13,7 +13,7 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 
 /// Scratch directory removed when dropped.
-struct Scratch(PathBuf);
+pub(crate) struct Scratch(pub(crate) PathBuf);
 impl Drop for Scratch {
     fn drop(&mut self) {
         let _ = std::fs::remove_dir_all(&self.0);
@@ -21,7 +21,7 @@ impl Drop for Scratch {
 }
 
 // temp-dir-helper: the returned Scratch removes the directory when dropped
-fn scratch(n: &str) -> Scratch {
+pub(crate) fn scratch(n: &str) -> Scratch {
     let d = std::env::temp_dir().join(format!("hams_net_bcast_certs_{n}_{}", std::process::id()));
     std::fs::create_dir_all(&d).unwrap();
     Scratch(d)
@@ -41,7 +41,7 @@ fn run(dir: &Path, args: &[&str]) {
 }
 
 /// A root in `d` named `root` (`root.pem`, `root.key`) with its CA database.
-fn make_root(d: &Path, root: &str) {
+pub(crate) fn make_root(d: &Path, root: &str) {
     run(
         d,
         &[
@@ -73,7 +73,7 @@ fn make_root(d: &Path, root: &str) {
 }
 
 /// A P-256 leaf `name` with callsign `call`, signed by `root`.
-fn make_leaf(d: &Path, root: &str, name: &str, call: &str) {
+pub(crate) fn make_leaf(d: &Path, root: &str, name: &str, call: &str) {
     std::fs::write(
         d.join(format!("{name}.req")),
         format!("oid_section=oids\n[oids]\ncallsign=1.3.6.1.4.1.66926.1.1\n[req]\ndistinguished_name=dn\nprompt=no\n[dn]\ncallsign={call}\nCN={name}\n"),
