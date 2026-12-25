@@ -8,6 +8,7 @@ use hams_net_bcast::iproute::{Hop, IpRoute};
 use hams_net_bcast::linkconf::{interest, issuer_keys, parse, Config};
 use hams_net_bcast::local_publish;
 use hams_net_bcast::lsdb::Installer;
+use hams_net_bcast::own_publish::OwnPublisher;
 use hams_net_bcast::router::Router;
 use hams_net_bcast::routing::parse_hub_list;
 use hams_net_bcast::shadow;
@@ -147,6 +148,7 @@ fn run(path: &str) -> Result<(), String> {
         }
         None => None,
     };
+    let mut own = c.own.as_ref().map(|o| OwnPublisher::new(&c.me, o));
     let mut revoked_written: Option<Vec<u8>> = None;
     let mut last_reload = 0u64;
     let mut last_shadow = 0u64;
@@ -175,6 +177,11 @@ fn run(path: &str) -> Result<(), String> {
         d.step(now).map_err(|e| e.to_string())?;
         if let Some(l) = &publish {
             local_publish::serve(l, &mut d, now);
+        }
+        if let Some(o) = &mut own {
+            if let Err(e) = o.step(&mut d, now) {
+                eprintln!("hams_node_linkstate: own routing file: {e}");
+            }
         }
         if let (Some(hub), Some(out)) = (&c.attached, &c.hub_revoked_out) {
             let held = d.router().hub_revoked_file(hub).map(<[u8]>::to_vec);

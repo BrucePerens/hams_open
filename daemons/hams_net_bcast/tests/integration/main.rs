@@ -25,6 +25,8 @@ mod kernel;
 mod linkconf;
 mod lsdb;
 mod node_hosts;
+#[cfg(feature = "x509")]
+mod own_publish;
 mod probe;
 mod publish_and_admission;
 mod rank;
