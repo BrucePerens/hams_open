@@ -92,6 +92,7 @@ mod q65_decode;
 mod q65_encode;
 mod q65_fading;
 mod q65_oracle;
+mod q65_periods;
 mod q65_rx;
 mod reference_decode;
 mod rtty_processing_gain_harness;
