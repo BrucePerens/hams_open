@@ -276,7 +276,7 @@ The zstd command line (`--patch-from`) and the Rust `zstd` crate are tested agai
 - [@ANCHOR: hams_net_probe_check_http] `check_http` fetches the probe path over TCP; connect, read and answer failures are named.
 - [@ANCHOR: hams_net_probe_main] `hams_net_probe serve|check` runs both legs against a peer behind another AREDN node and exits 0 only when both pass.
 
-Lab procedure (not yet run: no lab AREDN node is available to agents). On host A behind node 1: `hams_net_probe serve 8444 8080`. On host B behind node 2: `hams_net_probe check <A's mesh IP> 8444 8080`. A `udp FAIL` or `http FAIL` line names the leg. Stock AREDN accepts from the mesh at the node itself only ping, TCP 2222, 8080, 80 and UDP 698; the forwarding rules for traffic to a LAN host were not read, so whichever of UDP 8444 and the HTTP port fail must get a forward or port-map rule on node 1 (and the same on node 2 for the reverse direction); record the working configuration here once a lab run passes.
+Lab run, 2026-12-24, two stock AREDN 4.26.10.0 x86-64 nodes in QEMU joined by a DtD link (`openwrt/hams-lab/tools/aredn_reach_test.py`): `serve 8444 8444` on one relay, `check <peer> 8444 8444` on the other. With the stock default LAN mode (direct) both legs pass with no node configuration. With the node in NAT mode both fail until it has port forwards for UDP and TCP 8444 to the relay, then pass. The table of settings is in `openwrt/hams-lab/README.md`.
 
 ## The CRL subscriber (`crl_sub`, program `hams_node_crl`)
 
