@@ -51,6 +51,7 @@ pub enum Error {
 }
 
 impl std::fmt::Display for Error {
+    // [@ANCHOR: ham_clear_tls_error_text]
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
             Error::Io(e) => write!(f, "network: {e}"),
@@ -66,6 +67,7 @@ impl std::fmt::Display for Error {
 impl std::error::Error for Error {}
 
 impl From<io::Error> for Error {
+    // [@ANCHOR: ham_clear_tls_error_from_io]
     fn from(e: io::Error) -> Self {
         // rustls reports its own failures through complete_io as an io::Error.
         match e.get_ref().and_then(|i| i.downcast_ref::<rustls::Error>()) {
@@ -105,6 +107,7 @@ impl Identity {
     }
 
     /// From the one file holding chain and key.
+    // [@ANCHOR: ham_clear_tls_identity_file]
     pub fn from_pem_file(path: impl AsRef<Path>) -> Result<Self, Error> {
         let path = path.as_ref();
         let pem =
@@ -127,6 +130,7 @@ struct Check {
 }
 
 impl Check {
+    // [@ANCHOR: ham_clear_tls_check_peer]
     fn peer(
         &self,
         leaf: &CertificateDer<'_>,
@@ -243,6 +247,7 @@ impl Endpoint {
         Endpoint { identity, trust }
     }
 
+    // [@ANCHOR: ham_clear_tls_provider]
     fn check(&self) -> Arc<Check> {
         // Deprecated by rustls only for lacking post-quantum key exchange, which protects secrecy; this link has none.
         #[allow(deprecated)]
@@ -343,6 +348,7 @@ impl<S: Read + Write> Stream<S> {
     }
 
     /// The negotiated suite number: 0xC0B4 or 0xC0B5.
+    // [@ANCHOR: ham_clear_tls_suite_number]
     pub fn suite(&self) -> u16 {
         let suite = match &self.side {
             Side::Client(t) => t.conn.negotiated_cipher_suite(),
@@ -352,6 +358,7 @@ impl<S: Read + Write> Stream<S> {
     }
 
     /// The transport underneath, for timeouts and the peer address.
+    // [@ANCHOR: ham_clear_tls_get_ref]
     pub fn get_ref(&self) -> &S {
         match &self.side {
             Side::Client(t) => &t.sock,
@@ -377,6 +384,7 @@ impl<S: Read + Write> Stream<S> {
 }
 
 impl<S: Read + Write> Read for Stream<S> {
+    // [@ANCHOR: ham_clear_tls_stream_read]
     fn read(&mut self, buf: &mut [u8]) -> io::Result<usize> {
         match &mut self.side {
             Side::Client(t) => t.read(buf),
@@ -386,6 +394,7 @@ impl<S: Read + Write> Read for Stream<S> {
 }
 
 impl<S: Read + Write> Write for Stream<S> {
+    // [@ANCHOR: ham_clear_tls_stream_write]
     fn write(&mut self, buf: &[u8]) -> io::Result<usize> {
         match &mut self.side {
             Side::Client(t) => t.write(buf),
@@ -393,6 +402,7 @@ impl<S: Read + Write> Write for Stream<S> {
         }
     }
 
+    // [@ANCHOR: ham_clear_tls_stream_flush]
     fn flush(&mut self) -> io::Result<()> {
         match &mut self.side {
             Side::Client(t) => t.flush(),

@@ -98,3 +98,58 @@ hidden. `Error::EncryptError` only if the layer has no key.
 [@ANCHOR: ham_clear_tls_record_read]
 `Layer::decrypt(msg, seq)`: splits off the HMAC, compares in constant time, and returns the text. A short record or wrong HMAC is
 `Error::DecryptError`, which ends the connection.
+
+## Smaller functions
+
+### Loading from a file
+[@ANCHOR: ham_clear_tls_identity_file]
+`Identity::from_pem_file(path)`: reads the whole file and calls `from_pem`; `Error::Config` names the path if it cannot be read.
+
+### Building the verifier
+[@ANCHOR: ham_clear_tls_provider]
+`Endpoint::check() -> Arc<Check>`: rustls' ring provider with its suite list replaced by the two RFC 9150 suites, plus a copy of the
+trust. Made afresh for each connection.
+
+### Judging a peer in the handshake
+[@ANCHOR: ham_clear_tls_check_peer]
+`Check::peer(leaf, rest, now)`: `Trust::verify`, with a refusal returned as `rustls::Error::General` carrying the reason, which
+makes rustls send an alert and end the handshake.
+
+### Error text
+[@ANCHOR: ham_clear_tls_error_text]
+`Display` for `Error`: a prefix (`network`, `TLS`, `configuration`) and the cause, or the wanted and actual callsigns.
+
+### TLS failures hidden in I/O errors
+[@ANCHOR: ham_clear_tls_error_from_io]
+`From<io::Error>`: rustls' handshake driver wraps its own errors in `io::Error`; they are unwrapped to `Error::Tls`, anything else
+is `Error::Io`.
+
+### Suite number
+[@ANCHOR: ham_clear_tls_suite_number]
+`Stream::suite() -> u16`: the negotiated suite's IANA number.
+
+### Transport access
+[@ANCHOR: ham_clear_tls_get_ref]
+`Stream::get_ref() -> &S`: the transport, for timeouts and addresses. Writing to it directly would corrupt the TLS stream.
+
+### Reading
+[@ANCHOR: ham_clear_tls_stream_read]
+`Read::read`: verified plaintext; blocks on the transport; 0 after the peer's `close_notify`; `UnexpectedEof` if the transport
+closed without one; `InvalidData` for a damaged record.
+
+### Writing
+[@ANCHOR: ham_clear_tls_stream_write]
+`Write::write`: queues and sends the bytes as TLS records, readable on the wire.
+
+### Flushing
+[@ANCHOR: ham_clear_tls_stream_flush]
+`Write::flush`: sends anything still queued.
+
+### Taking a secret
+[@ANCHOR: ham_clear_tls_take]
+`take(handle) -> Option<Vec<u8>>`: see store and take above; `None` for an unknown or wrong-length handle.
+
+### Building a suite
+[@ANCHOR: ham_clear_tls_build_suite]
+`build(id, base, alg, aead) -> Option<SupportedCipherSuite>`: a TLS 1.3 suite numbered `id` with the hash and HKDF of `base`; `None`
+only if `base` is not a TLS 1.3 suite. Leaks two small boxes, once per process.

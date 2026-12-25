@@ -80,6 +80,12 @@ fn meet(
 // Tests [@ANCHOR: ham_clear_tls_connect]
 // Tests [@ANCHOR: ham_clear_tls_accept]
 // Tests [@ANCHOR: ham_clear_tls_record_write]
+// Tests [@ANCHOR: ham_clear_tls_close]
+// Tests [@ANCHOR: ham_clear_tls_stream_read]
+// Tests [@ANCHOR: ham_clear_tls_stream_write]
+// Tests [@ANCHOR: ham_clear_tls_record_mac]
+// Tests [@ANCHOR: ham_clear_tls_check_peer]
+// Tests [@ANCHOR: ham_clear_tls_provider]
 #[test]
 fn data_passes_both_ways_in_clear_text_between_verified_stations() {
     let ca = Ca::new().unwrap();
@@ -139,6 +145,7 @@ fn refusal(result: Result<Stream<TcpStream>, Error>) -> String {
 
 // Tests [@ANCHOR: ham_clear_tls_verify_peer]
 // Tests [@ANCHOR: ham_clear_tls_read_leaf]
+// Tests [@ANCHOR: ham_clear_tls_error_text]
 #[test]
 fn a_server_refuses_certificates_that_name_no_licensed_station() {
     let ca = Ca::new().unwrap();
@@ -207,6 +214,7 @@ fn the_caller_gets_the_station_it_asked_for_or_nothing() {
 
 // Tests [@ANCHOR: ham_clear_tls_trust]
 // Tests [@ANCHOR: ham_clear_tls_identity]
+// Tests [@ANCHOR: ham_clear_tls_error_from_io]
 #[test]
 fn the_built_in_root_loads_and_refuses_a_foreign_chain() {
     let ca = Ca::new().unwrap();
@@ -290,6 +298,11 @@ const SUITES: [(&str, u16); 2] = [("TLS_SHA256_SHA256", 0xC0B4), ("TLS_SHA384_SH
 
 // Tests [@ANCHOR: ham_clear_tls_suites]
 // Tests [@ANCHOR: ham_clear_tls_expand]
+// Tests [@ANCHOR: ham_clear_tls_handle]
+// Tests [@ANCHOR: ham_clear_tls_take]
+// Tests [@ANCHOR: ham_clear_tls_expand_label]
+// Tests [@ANCHOR: ham_clear_tls_build_suite]
+// Tests [@ANCHOR: ham_clear_tls_suite_number]
 #[test]
 fn openssl_calls_us() {
     if !openssl_has_suites() {
@@ -395,6 +408,38 @@ fn we_call_openssl() {
         assert_eq!(&got, b"from openssl\n");
         std::fs::remove_dir_all(files.dir).unwrap();
     }
+}
+
+// Tests [@ANCHOR: ham_clear_tls_identity_file]
+// Tests [@ANCHOR: ham_clear_tls_get_ref]
+// Tests [@ANCHOR: ham_clear_tls_stream_flush]
+#[test]
+fn a_certificate_loads_from_its_file_and_a_closed_link_ends_cleanly() {
+    let ca = Ca::new().unwrap();
+    let path = std::path::Path::new(env!("CARGO_TARGET_TMPDIR")).join("identity-file.pem");
+    std::fs::write(&path, ca.member("N0CLI").unwrap().pem).unwrap();
+    let client = Endpoint::new(
+        Identity::from_pem_file(&path).unwrap(),
+        Trust::with_root_pem(ca.root_pem().as_bytes()).unwrap(),
+    );
+    std::fs::remove_file(&path).unwrap();
+    assert!(Identity::from_pem_file(&path).is_err());
+    let (c, s) = meet(
+        &client,
+        &station(&ca, &ca.station("N0SRV").unwrap().pem),
+        None,
+    );
+    let (mut c, mut s) = (c.unwrap(), s.unwrap());
+    assert_eq!(
+        s.get_ref().peer_addr().unwrap(),
+        c.get_ref().local_addr().unwrap()
+    );
+    c.write_all(b"73").unwrap();
+    c.flush().unwrap();
+    c.close().unwrap();
+    let mut all = Vec::new();
+    s.read_to_end(&mut all).unwrap();
+    assert_eq!(all, b"73");
 }
 
 // An encrypting suite is never agreed to.

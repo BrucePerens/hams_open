@@ -44,6 +44,7 @@ fn store(alg: hmac::Algorithm, secret: &[u8]) -> [u8; HANDLE] {
 }
 
 /// Pick up the secret behind a handle.
+// [@ANCHOR: ham_clear_tls_take]
 fn take(handle: &[u8]) -> Option<Vec<u8>> {
     let handle: [u8; HANDLE] = handle.try_into().ok()?;
     let mut map = SECRETS.lock().unwrap_or_else(PoisonError::into_inner);
@@ -241,6 +242,7 @@ impl Hkdf for HandleHkdf {
 }
 
 /// Build one suite from the hash and HKDF of the rustls ring suite of the same hash.
+// [@ANCHOR: ham_clear_tls_build_suite]
 fn build(
     id: u16,
     base: SupportedCipherSuite,
