@@ -12,7 +12,8 @@
 //! # Ok::<(), ham_clear_tls::Error>(())
 //! ```
 //!
-//! Never send a password or other secret over this link.
+//! **Everything sent is publicly readable and recorded** (hams.com publishes all radio traffic to a public internet firehose).
+//! Never send passwords, bearer tokens or session cookies; authenticate with certificates or per-request signatures.
 
 mod suites;
 mod verify;

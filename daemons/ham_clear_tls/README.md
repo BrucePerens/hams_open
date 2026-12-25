@@ -10,6 +10,15 @@ It uses the two cipher suites of [RFC 9150](https://www.rfc-editor.org/rfc/rfc91
 which authenticate with HMAC and encrypt nothing. No other suite is ever offered or accepted, so the library cannot encrypt by
 accident or by a peer's request. It needs no internet connection to work. It is built on unmodified [rustls](https://github.com/rustls/rustls).
 
+## Everything you send is public and recorded
+
+**Treat every byte as published.** All radio-frequency traffic on the hams.com network is published to a public internet firehose:
+anyone, anywhere, can read it, and it is recorded. A radio receiver can do the same with any transmission of yours.
+
+An application using this link **must never send passwords, bearer tokens, API keys or session cookies**: whoever reads them can use
+them. Authenticate with certificates (this link already tells you the peer's callsign) or with a signature made for each request.
+Do not send anything else you would not put on a public page.
+
 ## Part 97: why this may go on the air
 
 47 CFR 97.113(a)(4) forbids "messages encoded for the purpose of obscuring their meaning". This link obscures nothing: the bytes of
@@ -22,7 +31,7 @@ This is the authors' engineering explanation, not a ruling by the FCC or legal a
 * **Identify your station** (97.119) as you would in any mode. The certificate sent at the start of a connection is not a substitute
   for identifying every ten minutes and at the end; your program or your modem protocol has to do that.
 * Everything you carry over the link must still be legal content (no business traffic, third-party rules, and so on).
-* **Never send a password**, session cookie or other secret over it: every listener receives it too.
+* **Never send a password, bearer token, session cookie or other secret** over it (see above).
 * Outside the United States, check your own rules.
 * On the internet or a wired LAN, if you want secrecy, use ordinary TLS, not this.
 
