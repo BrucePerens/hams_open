@@ -19,8 +19,11 @@
 
 use std::collections::VecDeque;
 use std::future::Future;
+use std::panic::AssertUnwindSafe;
 use std::pin::Pin;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, LazyLock};
+use std::task::Poll;
 use std::time::Duration;
 
 use tokio::sync::{mpsc, oneshot, watch};
@@ -205,6 +208,37 @@ fn unconfirmed_off() -> RigError {
     refused("the last PTT-off is not confirmed".to_string())
 }
 
+// [@ANCHOR: radioctl_core_tx_actor_caught]
+/// Runs a call into the caller's policy or lease client, so that a panic there cannot take the actor, and the only thing that
+/// will unkey the rig, with it. A panic sets `broken`, which ends any hold, and is answered `None`.
+async fn caught<F: Future>(broken: &AtomicBool, call: F) -> Option<F::Output> {
+    let mut call = std::pin::pin!(call);
+    std::future::poll_fn(move |cx| {
+        match std::panic::catch_unwind(AssertUnwindSafe(|| call.as_mut().poll(cx))) {
+            Ok(poll) => poll.map(Some),
+            Err(_) => {
+                broken.store(true, Ordering::Release);
+                Poll::Ready(None)
+            }
+        }
+    })
+    .await
+}
+
+/// [`caught`] for the calls that can refuse: a panic refuses.
+async fn caught_refusal(
+    broken: &AtomicBool,
+    call: impl Future<Output = Result<(), String>>,
+) -> Result<(), String> {
+    caught(broken, call)
+        .await
+        .unwrap_or_else(|| Err("the transmit policy panicked".to_string()))
+}
+
+fn policy_panicked() -> RigError {
+    RigError::new(ErrorKind::Cancelled, "the transmit policy panicked")
+}
+
 // [@ANCHOR: radioctl_core_tx_actor_reply]
 /// The answer to a request. The number is the PTT hold a key request was answered with; zero for everything else.
 type Reply = oneshot::Sender<Result<u64, RigError>>;
@@ -374,6 +408,7 @@ pub fn spawn_with<P: TxPolicy, L: LeaseClient>(
         ptt: false,
         owed: None,
         closed: false,
+        broken: AtomicBool::new(false),
         later: Vec::new(),
         owner: P::Owner::default(),
         retuning: false,
@@ -558,6 +593,8 @@ struct Actor<P: TxPolicy, L> {
     owed: Option<Owed<P::Owner>>,
     /// Every handle is gone.
     closed: bool,
+    /// A policy or lease call has panicked since the last request began.
+    broken: AtomicBool,
     /// Requests that arrived while another was arming; served in order once the actor is Idle.
     later: Vec<Msg<P::Owner>>,
     /// Who the current hold is for.
@@ -602,17 +639,26 @@ async fn arm<P: TxPolicy, L: LeaseClient>(
     kind: &Kind,
     keying: &mut bool,
     wrote: &mut bool,
+    broken: &AtomicBool,
 ) -> Result<(), RigError> {
     match kind {
-        Kind::CwPiece(_) => policy.check_chunk(rig, owner).await,
-        Kind::Ptt | Kind::Cw(_) => policy.check(rig, owner).await,
+        Kind::CwPiece(_) => {
+            caught_refusal(broken, async { policy.check_chunk(rig, owner).await }).await
+        }
+        Kind::Ptt | Kind::Cw(_) => {
+            caught_refusal(broken, async { policy.check(rig, owner).await }).await
+        }
     }
     .map_err(refused)?;
-    lease.acquire(nonce).await.map_err(refused)?;
+    caught_refusal(broken, async { lease.acquire(nonce).await })
+        .await
+        .map_err(refused)?;
     match kind {
         Kind::Ptt => {
             *keying = true;
-            policy.keying(owner).await.map_err(refused)?;
+            caught_refusal(broken, async { policy.keying(owner).await })
+                .await
+                .map_err(refused)?;
             *wrote = true;
             rig.set_ptt_on_if(epoch).await
         }
@@ -803,7 +849,10 @@ impl<P: TxPolicy, L: LeaseClient> Actor<P, L> {
                 if !owed.failed {
                     owed.failed = true;
                     self.end_queued();
-                    self.policy.off_failed(owed.owner, &e.to_string()).await;
+                    caught(&self.broken, async {
+                        self.policy.off_failed(owed.owner, &e.to_string()).await
+                    })
+                    .await;
                 }
                 owed.attempt = None;
                 owed.retry_at = Instant::now() + OFF_RETRY;
@@ -811,9 +860,9 @@ impl<P: TxPolicy, L: LeaseClient> Actor<P, L> {
             }
             _ => {
                 if owed.ended {
-                    self.policy.ended(owed.owner).await;
+                    caught(&self.broken, async { self.policy.ended(owed.owner).await }).await;
                 }
-                self.lease.release(owed.nonce).await;
+                caught(&self.broken, async { self.lease.release(owed.nonce).await }).await;
                 self.set(KeyState::Idle);
             }
         }
@@ -859,7 +908,10 @@ impl<P: TxPolicy, L: LeaseClient> Actor<P, L> {
             };
             match self.piece(&mut job).await {
                 Ok(()) => {
-                    self.policy.cw_started(job.owner).await;
+                    caught(&self.broken, async {
+                        self.policy.cw_started(job.owner).await
+                    })
+                    .await;
                     self.job = Some(job);
                 }
                 Err(e) => {
@@ -875,10 +927,11 @@ impl<P: TxPolicy, L: LeaseClient> Actor<P, L> {
         let Some(text) = job.pieces.pop_front() else {
             return Ok(());
         };
-        self.policy
-            .check_chunk(&self.rig, job.owner)
-            .await
-            .map_err(refused)?;
+        caught_refusal(&self.broken, async {
+            self.policy.check_chunk(&self.rig, job.owner).await
+        })
+        .await
+        .map_err(refused)?;
         if self.stops.has_changed().unwrap_or(false) {
             return Err(morse_stopped());
         }
@@ -897,7 +950,10 @@ impl<P: TxPolicy, L: LeaseClient> Actor<P, L> {
             let _ = self.rig.execute(Op::StopCw).await;
             self.cw_until = None;
         }
-        self.policy.cw_ended(job.owner).await;
+        caught(&self.broken, async {
+            self.policy.cw_ended(job.owner).await
+        })
+        .await;
         let _ = job.reply.send(result.map(|()| 0));
     }
 
@@ -943,6 +999,7 @@ impl<P: TxPolicy, L: LeaseClient> Actor<P, L> {
         mut waiting: Vec<Reply>,
         mut job: Option<Job<P::Owner>>,
     ) {
+        self.broken.store(false, Ordering::Release);
         self.nonce += 1;
         let nonce = self.nonce;
         self.set(KeyState::Arming);
@@ -962,6 +1019,7 @@ impl<P: TxPolicy, L: LeaseClient> Actor<P, L> {
                 &kind,
                 &mut keying,
                 &mut wrote,
+                &self.broken,
             );
             tokio::pin!(attempt);
             loop {
@@ -976,7 +1034,7 @@ impl<P: TxPolicy, L: LeaseClient> Actor<P, L> {
                         // A key that joins the arming is checked on its own, as one joining a hold is: it never gets an Ok
                         // from an arming for an owner the policy would refuse it for.
                         Some(Msg::Key { owner: joiner, reply, .. }) if matches!(kind, Kind::Ptt) => {
-                            match self.policy.check(&self.rig, joiner).await {
+                            match caught_refusal(&self.broken, async { self.policy.check(&self.rig, joiner).await }).await {
                                 Ok(()) => {
                                     joined = Some(joiner);
                                     waiting.push(reply);
@@ -1017,10 +1075,10 @@ impl<P: TxPolicy, L: LeaseClient> Actor<P, L> {
                         self.owner = owner;
                         self.cw_until = None;
                         self.new_hold();
-                        self.policy.keyed(owner).await;
+                        caught(&self.broken, async { self.policy.keyed(owner).await }).await;
                         if let Some(joiner) = joined {
                             self.owner = joiner;
-                            self.policy.rekeyed(joiner).await;
+                            caught(&self.broken, async { self.policy.rekeyed(joiner).await }).await;
                         }
                     }
                     Kind::Cw(text) | Kind::CwPiece(text) => {
@@ -1035,11 +1093,16 @@ impl<P: TxPolicy, L: LeaseClient> Actor<P, L> {
                     KeyState::Cw
                 });
                 let hold = *self.held.borrow();
+                let keyed = if self.broken.load(Ordering::Acquire) {
+                    Err(policy_panicked())
+                } else {
+                    Ok(hold)
+                };
                 for r in waiting.drain(..) {
-                    let _ = r.send(Ok(hold));
+                    let _ = r.send(keyed.clone());
                 }
                 if let Some(job) = job.take() {
-                    self.policy.cw_started(owner).await;
+                    caught(&self.broken, async { self.policy.cw_started(owner).await }).await;
                     self.job = Some(job);
                 }
                 self.holding().await;
@@ -1057,9 +1120,9 @@ impl<P: TxPolicy, L: LeaseClient> Actor<P, L> {
                     self.begin_off(owed);
                 } else {
                     if keying {
-                        self.policy.ended(owner).await;
+                        caught(&self.broken, async { self.policy.ended(owner).await }).await;
                     }
-                    self.lease.release(nonce).await;
+                    caught(&self.broken, async { self.lease.release(nonce).await }).await;
                     self.set(KeyState::Idle);
                 }
             }
@@ -1095,10 +1158,16 @@ impl<P: TxPolicy, L: LeaseClient> Actor<P, L> {
         let mut misses = 0u32;
         let lease_end = self.timing.lease_max.map(|m| held_since + m);
         loop {
+            if self.broken.load(Ordering::Acquire) {
+                break;
+            }
             if self.emergency_stopped() && self.stop_morse(true).await {
                 return;
             }
             self.ride().await;
+            if self.broken.load(Ordering::Acquire) {
+                break;
+            }
             let cw_end = self.cw_until;
             tokio::select! {
                 msg = self.rx.recv() => match msg {
@@ -1156,7 +1225,7 @@ impl<P: TxPolicy, L: LeaseClient> Actor<P, L> {
                 Ok(()) = self.stops.changed() => self.stops.mark_changed(),
                 () = sleep_until(next_check) => {
                     // Not judged half-way through a retune: the next beat sees where the radio ended up.
-                    if !self.retuning && self.policy.recheck(&self.rig, self.owner).await.is_err() {
+                    if !self.retuning && caught_refusal(&self.broken, async { self.policy.recheck(&self.rig, self.owner).await }).await.is_err() {
                         break;
                     }
                     next_check = Instant::now() + self.timing.recheck;
@@ -1222,11 +1291,17 @@ impl<P: TxPolicy, L: LeaseClient> Actor<P, L> {
     /// A key request while keyed: checked for its owner, PTT-on written again, and the hold becomes that owner's under a new
     /// number, so an unkey naming the old hold no longer cuts it.
     async fn rekey(&mut self, epoch: u64, owner: P::Owner) -> Result<u64, RigError> {
-        self.policy.check(&self.rig, owner).await.map_err(refused)?;
+        caught_refusal(&self.broken, async {
+            self.policy.check(&self.rig, owner).await
+        })
+        .await
+        .map_err(refused)?;
         self.rig.set_ptt_on_if(epoch).await?;
         self.owner = owner;
         self.new_hold();
-        self.policy.rekeyed(owner).await;
+        caught(&self.broken, async { self.policy.rekeyed(owner).await })
+            .await
+            .ok_or_else(policy_panicked)?;
         Ok(self.holds)
     }
 
@@ -1264,14 +1339,18 @@ impl<P: TxPolicy, L: LeaseClient> Actor<P, L> {
     async fn release_after_morse(&mut self) {
         self.set(KeyState::Unkeying);
         let _ = self.rig.ptt(Freshness::Fresh).await;
-        self.lease.release(self.nonce).await;
+        caught(&self.broken, async { self.lease.release(self.nonce).await }).await;
         self.set(KeyState::Idle);
     }
 
     // [@ANCHOR: radioctl_core_tx_actor_more_cw]
     /// More Morse while a hold is in progress: same policy check and off check, then the hold grows by the text's length.
     async fn more_cw(&mut self, text: &str, epoch: u64, owner: P::Owner) -> Result<(), RigError> {
-        self.policy.check(&self.rig, owner).await.map_err(refused)?;
+        caught_refusal(&self.broken, async {
+            self.policy.check(&self.rig, owner).await
+        })
+        .await
+        .map_err(refused)?;
         self.rig.send_cw_if(epoch, text).await?;
         let from = self
             .cw_until
