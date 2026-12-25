@@ -2,7 +2,7 @@
 //! Channel drivers and the switchboard: commanded and confirmed state for every channel, events
 //! on every change, break-before-make selectors, momentary pulses and debounced inputs.
 //!
-//! A driver is a bank of numbered binary lines (a relay board, a Shelly, an FX2 port). The
+//! A driver is a bank of numbered binary lines (a relay board, an FX2 port). The
 //! switchboard turns typed channels into line operations and never trusts a write: where the
 //! driver can read back it does, and a read-back that differs is a `Mismatch` event and an error.
 //! Where a driver cannot read back, the channel reports commanded state only.
@@ -57,7 +57,7 @@ pub enum Assurance {
     /// safe state whenever the link opens, because nothing in the board stops it misbehaving.
     Recorded,
     /// The host talks to the device directly and supervises it, but nothing in the device stops
-    /// it if the host dies (a relay board, a Shelly without its auto-off timer).
+    /// it if the host dies (a relay board, a smart plug without an auto-off timer).
     HostSupervised,
     /// The device itself has a dead-man that acts when the host goes silent (the FX2 firmware).
     HardwareDeadMan,

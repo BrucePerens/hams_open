@@ -290,7 +290,7 @@ A station that hosts selectors or amplifier lines (`[station]` in `radioctld`) n
 purpose while a rig is keyed. A switch holds a process-wide lock for its whole duration, so keying that
 goes through radioctl (PTT, CW from any client) waits until the switch is done, and the switch waits for
 keying already in progress; and before every relay write of the switch the keyed state of every rig is
-read again from the rig, so a switch that takes seconds (a network relay, a settle time) does not go on
+read again from the rig, so a switch that takes seconds (a slow relay, a settle time) does not go on
 under RF that began meanwhile; it stops, leaving the ways it opened open, and is retried.
 
 CW sent from the rig's keyer (`SendCw`) is covered for its whole length, not just until the rig
