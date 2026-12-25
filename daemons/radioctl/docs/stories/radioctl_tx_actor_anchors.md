@@ -230,3 +230,19 @@ Numbers a new hold.
 ### `rekey` [@ANCHOR: radioctl:radioctl_core_tx_actor_rekey]
 
 A key request while keyed writes PTT-on again and moves the hold to its owner.
+
+### `emergency_cw_stops` [@ANCHOR: radioctl:radioctl_core_tx_actor_emergency_cw_stops]
+
+Counts the process-wide stops.
+
+### `stop_all_cw` [@ANCHOR: radioctl:radioctl_core_tx_actor_stop_all_cw]
+
+Stops the Morse of every actor in the process without a handle; never waits, never keys.
+
+### `emergency_stopped` [@ANCHOR: radioctl:radioctl_core_tx_actor_emergency_stopped]
+
+True once after each process-wide stop.
+
+### `stop_morse` [@ANCHOR: radioctl:radioctl_core_tx_actor_stop_morse]
+
+Ends the Morse of a hold, queued or being sent.
