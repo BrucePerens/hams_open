@@ -16,6 +16,7 @@ pub const DEVICE_BATTERY: u8 = 0x46;
 /// Protocol version 2.0 as sent on the wire.
 pub const PROTOCOL_VERSION: u8 = 0x20;
 
+// [@ANCHOR: seplos_rs_type_protocol_error]
 /// Why a frame could not be exchanged or understood.
 #[derive(Debug)]
 pub enum ProtocolError {
