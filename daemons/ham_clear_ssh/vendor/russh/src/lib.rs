@@ -6,6 +6,8 @@
 )]
 #![allow(clippy::single_match, clippy::upper_case_acronyms)]
 #![allow(macro_expanded_macro_exports_accessed_by_absolute_paths)]
+// hams.com patch: third-party code, not held to this repository's lints (our changed lines are covered by ham_clear_ssh's tests).
+#![allow(warnings, clippy::all)]
 // length checked
 // Copyright 2016 Pierre-Étienne Meunier
 //

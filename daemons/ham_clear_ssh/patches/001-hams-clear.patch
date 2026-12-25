@@ -159,6 +159,19 @@ index b23e9f337..ccfe7882e 100644
              Msg::Keepalive { want_reply } => {
                  let _ = self.send_keepalive(want_reply);
              }
+diff --git a/daemons/ham_clear_ssh/vendor/russh/src/lib.rs b/daemons/ham_clear_ssh/vendor/russh/src/lib.rs
+index e7667e5ea..40ac4b05f 100644
+--- a/daemons/ham_clear_ssh/vendor/russh/src/lib.rs
++++ b/daemons/ham_clear_ssh/vendor/russh/src/lib.rs
+@@ -6,6 +6,8 @@
+ )]
+ #![allow(clippy::single_match, clippy::upper_case_acronyms)]
+ #![allow(macro_expanded_macro_exports_accessed_by_absolute_paths)]
++// hams.com patch: third-party code, not held to this repository's lints (our changed lines are covered by ham_clear_ssh's tests).
++#![allow(warnings, clippy::all)]
+ // length checked
+ // Copyright 2016 Pierre-Étienne Meunier
+ //
 diff --git a/daemons/ham_clear_ssh/vendor/russh/src/negotiation.rs b/daemons/ham_clear_ssh/vendor/russh/src/negotiation.rs
 index 0186f3743..97fad41c4 100644
 --- a/daemons/ham_clear_ssh/vendor/russh/src/negotiation.rs
