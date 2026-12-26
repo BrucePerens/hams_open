@@ -50,7 +50,11 @@ def forward(server_port, chunks):
                 if sock not in peers:
                     continue
                 other, from_client = peers[sock]
-                data = sock.recv(1400)
+                # an endpoint that exits with unread data resets instead of closing; both mean that side is done
+                try:
+                    data = sock.recv(1400)
+                except ConnectionResetError:
+                    data = b""
                 if not data:
                     del peers[sock]
                     try:
@@ -59,7 +63,10 @@ def forward(server_port, chunks):
                         peers.pop(other, None)
                     continue
                 chunks.append((from_client, data))
-                other.sendall(data)
+                try:
+                    other.sendall(data)
+                except (BrokenPipeError, ConnectionResetError):
+                    pass  # it left; the capture keeps what was sent to it, and its own socket reports the end
         client.close()
         server.close()
         listener.close()
