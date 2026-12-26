@@ -47,7 +47,7 @@ class StubPortal(private val peerPublicKey: String, private val peerEndpoint: St
                     JSONObject().put("status", "success").put("token", "device-token-1").put("deprecation_key", deprecationKey)
                         .put("prefix60", "2001:db8:1210::/60").put("ham_prefix", "2001:db8:1200::/40").put("ham_name", "n0call.ham")
                 }
-            "/api/ipv6/directory/lookup" ->
+            "/api/ipv6/directory/device_lookup" ->
                 JSONObject().put("status", "success").put("prefix60", "2001:db8:1230::/60").put("public_key", peerPublicKey).put("endpoint", peerEndpoint)
             else -> null
         }
