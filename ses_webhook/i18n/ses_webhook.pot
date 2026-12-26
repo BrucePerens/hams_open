@@ -427,8 +427,8 @@ msgstr ""
 #. module: ses_webhook
 #: model:ir.model.fields,help:ses_webhook.field_ses_webhook_domain__topic_arn
 msgid ""
-"When set, only messages signed for this SNS topic are accepted. Leave empty "
-"to accept any topic."
+"Only messages signed for this SNS topic are accepted. While empty, every "
+"delivery is refused."
 msgstr ""
 
 #. module: ses_webhook
