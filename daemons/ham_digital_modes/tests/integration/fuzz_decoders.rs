@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //! Property tests standing in for fuzzing: no input may panic or hang a decoder. Random Codec2
 //! frames in long sequences (decoder state carries over), AMBE code vectors outside their bit
-//! widths, FEC words, D-STAR headers, and arbitrary audio into the PSK31 and RTTY decoders.
+//! widths, FEC words, D-STAR headers, and arbitrary audio into the RTTY decoder (PSK31: `ham_psk31`).
 //! Bounded for CI (16 cases); a long run: `PROPTEST_CASES=20000 cargo test --test integration fuzz_decoders::`.
 #![allow(clippy::expect_used)]
 
@@ -12,7 +12,6 @@ use ham_digital_modes::ambe::general::fec as general_fec;
 use ham_digital_modes::codec2_1600;
 use ham_digital_modes::codec2_3200;
 use ham_digital_modes::dstar::{dstar_checksum, dstar_checksum_verify, DStarHeader};
-use ham_digital_modes::psk31::{psk31_decode_bits, Psk31Decoder};
 use ham_digital_modes::rtty::RttyDecoder;
 use proptest::prelude::*;
 
@@ -91,19 +90,6 @@ proptest! {
         let _ = header.pack();
         let _ = dstar_checksum(data);
         let _ = dstar_checksum_verify(data);
-    }
-
-    #[test]
-    fn psk31_survives_any_audio(
-        bits in proptest::collection::vec(any::<bool>(), 0..400),
-        samples in proptest::collection::vec(any::<i16>(), 0..6000),
-        carrier in 300.0f64..3000.0,
-        rate in prop_oneof![Just(8000u32), Just(11025), Just(44100), Just(48000)],
-    ) {
-        let _ = psk31_decode_bits(&bits);
-        let mut dec = Psk31Decoder::new(carrier, rate);
-        let _ = dec.feed(&samples);
-        let _ = dec.feed(&samples[..samples.len() / 2]);
     }
 
     #[test]

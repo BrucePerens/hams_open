@@ -37,7 +37,7 @@
 //! Real ham QSO text (callsigns, RST reports, "CQ DE") never needs them.
 //!
 //! **Scope, matching this exact codebase's own established precedent for
-//! `psk31.rs`** (see that file's own module doc: "This deliberately does
+//! `ham_psk31`** (see that file's own module doc: "This deliberately does
 //! NOT do full carrier/timing acquisition or tracking... What's
 //! implemented is a real, working demodulator for a signal at a known
 //! frequency and baud rate"): `rtty_demodulate`/`RttyDecoder` are real,
@@ -51,7 +51,7 @@
 //! synthetic-signal round-trip tests -- see that harness's own module
 //! doc comment for the measured before/after comparison against the
 //! original single-window/absolute-energy-floor design it replaced.
-//! Unlike `psk31.rs`'s own carrier (still fixed-frequency, a real disclosed
+//! Unlike `ham_psk31`'s own carrier (still fixed-frequency, a real disclosed
 //! limitation there), this module now does real bounded carrier-frequency
 //! tracking: `AFC_OFFSETS_HZ`/`TrigBank` evaluate every candidate edge
 //! against a small bank of nearby carrier-frequency hypotheses and lock
@@ -1290,7 +1290,7 @@ mod tests {
     fn round_trips_at_a_different_mark_frequency() {
         // Confirms the mark_hz parameter is actually used end to end,
         // not hardcoded anywhere in the pipeline -- the same "prove the
-        // parameter matters" discipline psk31.rs's own tests apply.
+        // parameter matters" discipline ham_psk31's own tests apply.
         let text = "TEST 123";
         let sample_rate = 48000u32;
         let mono = rtty_modulate(text, 1500.0, sample_rate);
@@ -1317,7 +1317,7 @@ mod tests {
     }
 
     /// A real negative-case check, matching this codebase's own
-    /// established convention (`psk31.rs`, `Psk31Decoder`'s own tests) of
+    /// established convention (`ham_psk31`, `Psk31Decoder`'s own tests) of
     /// never assuming noise is harmless without checking directly: pure
     /// random noise must not panic, hang, or produce an unbounded output
     /// string. **Real behavior change from the original design**: the old
@@ -2022,7 +2022,7 @@ mod tests {
         // Irregular chunk sizes (including some smaller than one bit
         // period), deliberately not aligned to any character/bit
         // boundary -- the same adversarial chunking
-        // psk31.rs's own streaming test uses.
+        // ham_psk31's own streaming test uses.
         let mut chunk_sizes = [37, 200, 5, 811, 1, 400, 63].iter().cycle();
         let mut pos = 0;
         while pos < mono.len() {
