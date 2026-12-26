@@ -6,7 +6,10 @@
 pub mod band;
 pub mod cache;
 pub mod crypto;
+pub mod files;
 pub mod peer;
 pub mod recovery;
+pub mod session;
+pub mod transfer;
 pub mod trust;
 pub mod wire;

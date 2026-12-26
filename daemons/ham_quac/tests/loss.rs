@@ -381,6 +381,7 @@ fn transfer(bps: u32, loss: Loss, body: usize, upload: usize, every: usize) -> (
 // Tests [@ANCHOR: quac_wire_put_ack]
 // Tests [@ANCHOR: quac_wire_get_ack]
 // Tests [@ANCHOR: quac_channel_ranges]
+// Tests [@ANCHOR: quac_stream_whole]
 #[test]
 fn transfers_both_ways_complete_through_repeated_moves_with_one_packet_in_ten_lost() {
     for seed in 1..=40u64 {

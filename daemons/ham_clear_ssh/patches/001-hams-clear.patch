@@ -1,0 +1,233 @@
+diff --git a/daemons/ham_clear_ssh/vendor/russh/src/cipher/mac_only.rs b/daemons/ham_clear_ssh/vendor/russh/src/cipher/mac_only.rs
+new file mode 100644
+index 000000000..249fdbcb1
+--- /dev/null
++++ b/daemons/ham_clear_ssh/vendor/russh/src/cipher/mac_only.rs
+@@ -0,0 +1,94 @@
++// hams.com: added by ham_clear_ssh (patches/001-hams-clear.patch). Not part of upstream russh.
++//! The `none` cipher of RFC 4253 6.3 with the negotiated MAC still on every packet. Upstream russh maps `none` to its
++//! pre-key-exchange `Clear` cipher, which computes and checks no MAC.
++
++use crate::mac::{Mac, MacAlgorithm};
++use crate::Error;
++
++pub struct MacOnly {}
++
++pub struct Key {
++    mac: Box<dyn Mac + Send>,
++}
++
++impl super::Cipher for MacOnly {
++    fn needs_mac(&self) -> bool {
++        true
++    }
++
++    fn key_len(&self) -> usize {
++        0
++    }
++
++    fn make_opening_key(
++        &self,
++        _: &[u8],
++        _: &[u8],
++        mac_key: &[u8],
++        mac: &dyn MacAlgorithm,
++    ) -> Box<dyn super::OpeningKey + Send> {
++        Box::new(Key {
++            mac: mac.make_mac(mac_key),
++        })
++    }
++
++    fn make_sealing_key(
++        &self,
++        _: &[u8],
++        _: &[u8],
++        mac_key: &[u8],
++        mac: &dyn MacAlgorithm,
++    ) -> Box<dyn super::SealingKey + Send> {
++        Box::new(Key {
++            mac: mac.make_mac(mac_key),
++        })
++    }
++}
++
++impl super::OpeningKey for Key {
++    fn decrypt_packet_length(&self, _seqn: u32, packet_length: &[u8]) -> [u8; 4] {
++        let mut out = [0; 4];
++        out.copy_from_slice(packet_length);
++        out
++    }
++
++    fn tag_len(&self) -> usize {
++        self.mac.mac_len()
++    }
++
++    fn open<'a>(&mut self, seqn: u32, data_and_tag: &'a mut [u8]) -> Result<&'a [u8], Error> {
++        let end = data_and_tag
++            .len()
++            .checked_sub(self.mac.mac_len())
++            .ok_or(Error::PacketAuth)?;
++        let (data, tag) = data_and_tag.split_at(end);
++        if !self.mac.verify(seqn, data, tag) {
++            return Err(Error::PacketAuth);
++        }
++        data.get(4..).ok_or(Error::PacketAuth)
++    }
++}
++
++impl super::SealingKey for Key {
++    fn padding_length(&self, payload: &[u8]) -> usize {
++        let block_size = 8;
++        let padding_len = block_size - ((5 + payload.len()) % block_size);
++        if padding_len < 4 {
++            padding_len + block_size
++        } else {
++            padding_len
++        }
++    }
++
++    fn fill_padding(&self, padding_out: &mut [u8]) {
++        padding_out.fill(0);
++    }
++
++    fn tag_len(&self) -> usize {
++        self.mac.mac_len()
++    }
++
++    fn seal(&mut self, seqn: u32, data: &mut [u8], tag_out: &mut [u8]) {
++        self.mac.compute(seqn, data, tag_out);
++    }
++}
+diff --git a/daemons/ham_clear_ssh/vendor/russh/src/cipher/mod.rs b/daemons/ham_clear_ssh/vendor/russh/src/cipher/mod.rs
+index 17a0318e8..72a11a6f8 100644
+--- a/daemons/ham_clear_ssh/vendor/russh/src/cipher/mod.rs
++++ b/daemons/ham_clear_ssh/vendor/russh/src/cipher/mod.rs
+@@ -51,6 +51,11 @@ pub(crate) mod block;
+ pub(crate) mod cbc;
+ pub(crate) mod chacha20poly1305;
+ pub(crate) mod clear;
++// hams.com patch: `none` keeps the MAC
++#[cfg(any(feature = "cipher-aes-ctr", feature = "cipher-aes-cbc"))]
++pub(crate) mod mac_only;
++#[cfg(not(any(feature = "cipher-aes-ctr", feature = "cipher-aes-cbc")))]
++compile_error!("ham_clear_ssh's russh needs the cipher-aes-ctr feature (it provides the MAC code)");
+ #[cfg(feature = "cipher-aes-gcm")]
+ pub(crate) mod gcm;
+ 
+@@ -168,7 +173,7 @@ pub(crate) static CIPHERS: LazyLock<HashMap<&'static Name, &(dyn Cipher + Send +
+     LazyLock::new(|| {
+         let mut h: HashMap<&'static Name, &(dyn Cipher + Send + Sync)> = HashMap::new();
+         h.insert(&CLEAR, &_CLEAR);
+-        h.insert(&NONE, &_CLEAR);
++        h.insert(&NONE, &mac_only::MacOnly {});
+         #[cfg(feature = "cipher-3des")]
+         h.insert(&TRIPLE_DES_CBC, &_3DES_CBC);
+         #[cfg(feature = "cipher-aes-ctr")]
+diff --git a/daemons/ham_clear_ssh/vendor/russh/src/client/mod.rs b/daemons/ham_clear_ssh/vendor/russh/src/client/mod.rs
+index b23e9f337..ccfe7882e 100644
+--- a/daemons/ham_clear_ssh/vendor/russh/src/client/mod.rs
++++ b/daemons/ham_clear_ssh/vendor/russh/src/client/mod.rs
+@@ -250,6 +250,8 @@ pub enum Msg {
+     GetServerSigAlgs {
+         reply_channel: oneshot::Sender<Option<Vec<Algorithm>>>,
+     },
++    /// hams.com patch: send SSH_MSG_DEBUG (station identification)
++    Debug(String),
+     /// Send a keepalive packet to the remote
+     Keepalive {
+         want_reply: bool,
+@@ -1141,6 +1143,14 @@ impl<H: Handler> Handle<H> {
+         Ok(())
+     }
+ 
++    /// hams.com patch: send SSH_MSG_DEBUG with `always_display` set.
++    pub async fn send_debug(&self, message: String) -> Result<(), Error> {
++        self.sender
++            .send(Msg::Debug(message))
++            .await
++            .map_err(|_| Error::SendError)
++    }
++
+     /// Send a keepalive package to the remote peer.
+     pub async fn send_keepalive(&self, want_reply: bool) -> Result<(), Error> {
+         self.sender
+@@ -1895,6 +1905,7 @@ impl Session {
+             Msg::GetServerSigAlgs { reply_channel } => {
+                 let _ = reply_channel.send(self.server_sig_algs.clone());
+             }
++            Msg::Debug(message) => self.common.debug(true, &message, "")?,
+             Msg::Keepalive { want_reply } => {
+                 let _ = self.send_keepalive(want_reply);
+             }
+diff --git a/daemons/ham_clear_ssh/vendor/russh/src/lib.rs b/daemons/ham_clear_ssh/vendor/russh/src/lib.rs
+index e7667e5ea..40ac4b05f 100644
+--- a/daemons/ham_clear_ssh/vendor/russh/src/lib.rs
++++ b/daemons/ham_clear_ssh/vendor/russh/src/lib.rs
+@@ -6,6 +6,8 @@
+ )]
+ #![allow(clippy::single_match, clippy::upper_case_acronyms)]
+ #![allow(macro_expanded_macro_exports_accessed_by_absolute_paths)]
++// hams.com patch: third-party code, not held to this repository's lints (our changed lines are covered by ham_clear_ssh's tests).
++#![allow(warnings, clippy::all)]
+ // length checked
+ // Copyright 2016 Pierre-Étienne Meunier
+ //
+diff --git a/daemons/ham_clear_ssh/vendor/russh/src/negotiation.rs b/daemons/ham_clear_ssh/vendor/russh/src/negotiation.rs
+index 0186f3743..97fad41c4 100644
+--- a/daemons/ham_clear_ssh/vendor/russh/src/negotiation.rs
++++ b/daemons/ham_clear_ssh/vendor/russh/src/negotiation.rs
+@@ -364,6 +364,18 @@ pub(crate) trait Select {
+         )
+         .is_ok();
+ 
++        // hams.com patch: nothing is encrypted, so strict key exchange (Terrapin, CVE-2023-48795) is required.
++        if pref.cipher.contains(&cipher::NONE)
++            && matches!(cause, KexCause::Initial)
++            && !(strict_kex_requested && strict_kex_provided)
++        {
++            return Err(Error::NoCommonAlgo {
++                kind: AlgorithmKind::Kex,
++                ours: vec!["kex-strict (required with cipher none)".to_string()],
++                theirs: kex_list.iter().map(|x| x.to_string()).collect(),
++            });
++        }
++
+         if strict_kex_requested && strict_kex_provided {
+             debug!("strict kex enabled")
+         }
+diff --git a/daemons/ham_clear_ssh/vendor/russh/src/server/session.rs b/daemons/ham_clear_ssh/vendor/russh/src/server/session.rs
+index bcb5c842a..c2a06d1d4 100644
+--- a/daemons/ham_clear_ssh/vendor/russh/src/server/session.rs
++++ b/daemons/ham_clear_ssh/vendor/russh/src/server/session.rs
+@@ -83,6 +83,8 @@ pub enum Msg {
+         address: String,
+         port: u32,
+     },
++    /// hams.com patch: send SSH_MSG_DEBUG (station identification)
++    Debug(String),
+     Disconnect {
+         reason: crate::Disconnect,
+         description: String,
+@@ -480,6 +482,14 @@ impl Handle {
+             .await
+             .map_err(|_| Error::SendError)
+     }
++
++    /// hams.com patch: send SSH_MSG_DEBUG with `always_display` set.
++    pub async fn send_debug(&self, message: String) -> Result<(), Error> {
++        self.sender
++            .send(Msg::Debug(message))
++            .await
++            .map_err(|_| Error::SendError)
++    }
+ }
+ 
+ impl Session {
+@@ -620,6 +630,7 @@ impl Session {
+             } => {
+                 self.cancel_tcpip_forward(&address, port, reply_channel)?;
+             }
++            Msg::Debug(message) => self.common.debug(true, &message, "")?,
+             Msg::Disconnect {
+                 reason,
+                 description,

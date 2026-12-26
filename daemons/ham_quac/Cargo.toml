@@ -27,3 +27,7 @@ debug = "line-tables-only"
 
 [profile.dev.package."*"]
 debug = false
+
+[dev-dependencies]
+tempfile = "3"
+rustix = { version = "1", features = ["fs", "process", "pty", "termios"] }

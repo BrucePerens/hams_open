@@ -5,8 +5,13 @@ use crate::cache::CertCache;
 use crate::crypto::{
     expand, extract, random, sha256, sign, tag8, tags_equal, valid_share, verify, KeyShare,
 };
+use crate::files::{FileService, Upload, FILE_PATH};
 use crate::recovery::{backoff_ms, quiet_ms, Flow, Path, DEFAULT_BPS};
 pub use crate::recovery::{Addr, PATH_LIMIT};
+use crate::session::{
+    ClientSession, Grant, Open, Program, Refusal, ServerSession, SessionEvent, SessionHost,
+    MAX_SESSIONS, PREFIX,
+};
 use crate::trust::{short_fp, ChainStatus, Trust, Verified};
 use crate::wire::{
     hello_packets, parse_hello_part, CertRef, Channel, ClientHello, Drop_, Frame, Reassembly,
@@ -14,7 +19,7 @@ use crate::wire::{
     RESUME_ANSWER, RESUME_HELLO, SERVER_HELLO,
 };
 use p256::ecdsa::SigningKey;
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeMap, HashMap, HashSet};
 
 /// The time window of section 1, in seconds.
 pub const TIME_WINDOW: u64 = 300;
@@ -93,6 +98,25 @@ struct ServerConn {
     confirmed: bool,
     /// The ticket whose resumed hello made this connection.
     ticket: Option<[u8; 8]>,
+    /// The verified callsign and certificate status of the client.
+    caller: (String, ChainStatus),
+    sessions: BTreeMap<u64, ServerSession>,
+    uploads: BTreeMap<u64, Upload>,
+}
+
+impl ServerConn {
+    // [@ANCHOR: quac_server_conn_pump]
+    /// Take what the programs have to say when nothing else waits to be sent; true when something new was queued.
+    fn pump(&mut self) -> bool {
+        if self.flow.pending() {
+            return false;
+        }
+        for (id, s) in &mut self.sessions {
+            s.pump(&mut self.flow, *id);
+        }
+        self.flow.session = self.sessions.values().any(ServerSession::running);
+        self.flow.pending()
+    }
 }
 
 /// What the server keeps for one ticket (section 16.1 point 3).
@@ -108,6 +132,27 @@ struct TicketRec {
     flight: Vec<Vec<u8>>,
     resent: u8,
     confirmed: bool,
+}
+
+// [@ANCHOR: quac_start_program]
+/// Authorization of section 17: nothing is started that the verified callsign was not granted.
+fn start_program(
+    grants: Option<&Vec<Grant>>,
+    host: &mut Option<Box<dyn SessionHost>>,
+    caller: &str,
+    running: usize,
+    open: &Open,
+) -> Result<Box<dyn Program>, (Refusal, String)> {
+    if !grants.is_some_and(|g| g.iter().any(|g| g.allows(&open.kind))) {
+        return Err((Refusal::NotAuthorized, "not authorized".into()));
+    }
+    if running >= MAX_SESSIONS {
+        return Err((Refusal::Busy, "too many sessions".into()));
+    }
+    let Some(host) = host else {
+        return Err((Refusal::Failed, "no session host".into()));
+    };
+    host.open(caller, open).map_err(|e| (Refusal::Failed, e))
 }
 
 /// A server of one station.
@@ -133,6 +178,10 @@ pub struct Server {
     pub max_tickets: usize,
     /// The speed of the link in bits per second, which sets the timers and the flights of section 7.3.
     pub link_bps: u32,
+    /// What each callsign may start in a text session; empty, so nothing.
+    grants: HashMap<String, Vec<Grant>>,
+    host: Option<Box<dyn SessionHost>>,
+    files: Option<FileService>,
 }
 
 impl Server {
@@ -161,7 +210,47 @@ impl Server {
             ticket_minutes: DEFAULT_TICKET_MINUTES,
             max_tickets: 100_000,
             link_bps: DEFAULT_BPS,
+            grants: HashMap::new(),
+            host: None,
+            files: None,
         }
+    }
+
+    /// Serve files (section 18) for the callsigns that `files` grants.
+    pub fn set_file_service(&mut self, files: FileService) {
+        self.files = Some(files);
+    }
+
+    /// The bytes held of request streams not yet complete or not yet in order, on all connections.
+    pub fn buffered(&self) -> usize {
+        self.conns
+            .values()
+            .flatten()
+            .map(|c| c.flow.buffered())
+            .sum()
+    }
+
+    /// What starts the programs of text sessions.
+    pub fn set_session_host(&mut self, host: impl SessionHost + 'static) {
+        self.host = Some(Box::new(host));
+    }
+
+    /// Let `callsign`, as its certificate has it, start what `grant` names.
+    pub fn allow(&mut self, callsign: &str, grant: Grant) {
+        self.grants.entry(callsign.into()).or_default().push(grant);
+    }
+
+    // [@ANCHOR: quac_server_revoke]
+    /// Take every grant from `callsign` and end its sessions and connections.
+    pub fn revoke(&mut self, callsign: &str) {
+        self.grants.remove(callsign);
+        if let Some(f) = self.files.as_mut() {
+            f.revoke(callsign);
+        }
+        self.conns.retain(|_, v| {
+            v.retain(|c| c.caller.0 != callsign);
+            !v.is_empty()
+        });
     }
 
     /// How many live tickets are held.
@@ -247,6 +336,11 @@ impl Server {
             for id in dead {
                 self.remove_ticket(&id);
             }
+            let trust = &self.trust;
+            self.conns.retain(|_, v| {
+                v.retain(|c| trust.status_ok(&c.caller.1, now));
+                !v.is_empty()
+            });
         }
         taken
     }
@@ -395,7 +489,10 @@ impl Server {
             && ch.time != 0
             && u64::from(ch.time).abs_diff(now) <= TIME_WINDOW
             && now.saturating_sub(self.started) >= 2 * TIME_WINDOW;
-        let acted = !ch.request.is_empty() && (is_idempotent(&ch.request) || fresh_clock);
+        // a session start never rides in a hello, which can be replayed (section 17)
+        let acted = !ch.request.is_empty()
+            && !ch.request.starts_with(&PREFIX)
+            && (is_idempotent(&ch.request) || fresh_clock);
         let ks = KeyShare::new();
         let Some(secret) = ks.shared(&ch.key_share) else {
             return Vec::new();
@@ -427,11 +524,12 @@ impl Server {
         }
         let mut turn = Some(0);
         if acted {
-            flow.push(self.respond(0, &ch.request));
+            flow.push(self.respond(&ch.callsign, 0, &ch.request));
             turn = None;
         }
         let hello = self.reply(hello_id, &sh);
-        let flight = self.first_flight(flow, hello, None, turn);
+        let caller = (ch.callsign.clone(), v.status.clone());
+        let flight = self.first_flight(flow, hello, None, turn, caller);
         self.seen.insert(
             ch.key_share,
             Seen {
@@ -583,7 +681,11 @@ impl Server {
         rh: &ResumeHello,
         act: bool,
     ) -> Vec<Vec<u8>> {
-        let Some(rs) = self.tickets.get(&rh.ticket).map(|t| t.rs) else {
+        let Some((rs, caller)) = self
+            .tickets
+            .get(&rh.ticket)
+            .map(|t| (t.rs, (t.callsign.clone(), t.client.clone())))
+        else {
             return Vec::new();
         };
         let mut ans = ResumeAnswer {
@@ -609,18 +711,24 @@ impl Server {
         let mut flow = Flow::new(chan, Path::at(from), self.link_bps, true);
         let mut turn = Some(0);
         if act && !rh.request.is_empty() {
-            flow.push(self.respond(0, &rh.request));
+            flow.push(self.respond(&caller.0, 0, &rh.request));
             turn = None;
         }
         let hello = hello_packets(RESUME_ANSWER, hello_id, &[], &abytes);
-        self.first_flight(flow, hello, Some(rh.ticket), turn)
+        self.first_flight(flow, hello, Some(rh.ticket), turn, caller)
     }
 
     // [@ANCHOR: quac_server_respond]
     /// The response to `request` on the stream `id`, after its class byte.
-    fn respond(&mut self, id: u64, request: &[u8]) -> Frame {
+    fn respond(&mut self, caller: &str, id: u64, request: &[u8]) -> Frame {
         let mut data = vec![2u8];
-        data.extend_from_slice(&(self.handler)(request));
+        let file = request.split(|b| *b == b' ').nth(1).is_some_and(|p| {
+            p.starts_with(FILE_PATH.as_bytes()) && p.get(FILE_PATH.len()) == Some(&b'/')
+        });
+        match &self.files {
+            Some(f) if file => data.extend(f.answer(caller, request)),
+            _ => data.extend_from_slice(&(self.handler)(request)),
+        }
         Frame::Stream {
             id,
             offset: 0,
@@ -638,7 +746,9 @@ impl Server {
         mut flight: Vec<Vec<u8>>,
         ticket: Option<[u8; 8]>,
         turn: Option<u8>,
+        caller: (String, ChainStatus),
     ) -> Vec<Vec<u8>> {
+        flow.callsign = self.id.callsign.clone();
         let used: usize = flight.iter().map(Vec::len).sum();
         let packets = flow.window().saturating_sub(flight.len()).max(1);
         let bytes = (flow.window() * MAX_PACKET).saturating_sub(used);
@@ -648,6 +758,9 @@ impl Server {
             born: 0,
             confirmed: false,
             ticket,
+            caller,
+            sessions: BTreeMap::new(),
+            uploads: BTreeMap::new(),
         });
         flight
     }
@@ -674,13 +787,50 @@ impl Server {
                         t.confirmed = true;
                     }
                     let requests = std::mem::take(&mut got.streams);
+                    let caller = conns[i].caller.0.clone();
                     let responses: Vec<Frame> = requests
                         .into_iter()
-                        .map(|(id, req)| self.respond(id, &req))
+                        .map(|(id, req)| self.respond(&caller, id, &req))
                         .collect();
                     let Some(conn) = self.conns.get_mut(&cid).and_then(|v| v.get_mut(i)) else {
                         return none;
                     };
+                    let turn = got.turn.is_some();
+                    for (id, bytes, fin) in std::mem::take(&mut got.live) {
+                        if conn.flow.uploads.contains(&id) {
+                            let up = conn.uploads.entry(id).or_default();
+                            let answer = match &self.files {
+                                Some(f) => f.feed(&conn.caller.0, up, &bytes, fin),
+                                None => Some(b"HTTP/1.1 404\r\n\r\n".to_vec()),
+                            };
+                            if let Some(answer) = answer {
+                                conn.uploads.remove(&id);
+                                conn.flow.close_inbound(id);
+                                let mut data = vec![2u8];
+                                data.extend(answer);
+                                conn.flow.push(Frame::Stream {
+                                    id,
+                                    offset: 0,
+                                    fin: true,
+                                    data,
+                                });
+                            }
+                            continue;
+                        }
+                        let running = conn.sessions.values().filter(|s| s.running()).count();
+                        let (grants, host) = (self.grants.get(&conn.caller.0), &mut self.host);
+                        let caller = &conn.caller.0;
+                        let mut start =
+                            |open: &Open| start_program(grants, host, caller, running, open);
+                        conn.sessions
+                            .entry(id)
+                            .or_insert_with(ServerSession::new)
+                            .input(&mut conn.flow, id, &bytes, fin, &mut start);
+                    }
+                    conn.flow.session = conn.sessions.values().any(ServerSession::running);
+                    if turn {
+                        conn.pump();
+                    }
                     for f in responses {
                         conn.flow.push(f);
                     }
@@ -699,7 +849,10 @@ impl Server {
         let mut out = Vec::new();
         self.conns.retain(|_, v| {
             v.retain_mut(|c| {
-                let flight = c.flow.poll(now);
+                let mut flight = c.flow.poll(now);
+                if flight.is_empty() && !c.flow.dead() && c.flow.ready() && c.pump() {
+                    flight = c.flow.offer();
+                }
                 if let (false, Some(to)) = (flight.is_empty(), c.flow.path.addr) {
                     out.push((to, flight));
                 }
@@ -852,6 +1005,7 @@ pub struct ClientConn {
     issued: Option<([u8; 8], u16)>,
     /// Whether this connection was opened by a resumed hello.
     pub resumed: bool,
+    sessions: BTreeMap<u64, ClientSession>,
 }
 
 impl ClientConn {
@@ -877,6 +1031,62 @@ impl ClientConn {
         self.flow.flight()
     }
 
+    // [@ANCHOR: quac_client_conn_open_session]
+    /// Start a text session (section 17) on a new stream; returns the stream number and the flight. The request travels in a
+    /// tagged data packet, never in a hello. None when the request is too large to write.
+    pub fn open_session(&mut self, open: &Open) -> Option<(u64, Vec<Vec<u8>>)> {
+        let id = self.next_stream;
+        let session = ClientSession::open(&mut self.flow, id, open)?;
+        self.next_stream += 4;
+        self.sessions.insert(id, session);
+        self.flow.session = true;
+        Some((id, self.flow.offer()))
+    }
+
+    // [@ANCHOR: quac_client_conn_session]
+    fn session(
+        &mut self,
+        id: u64,
+        act: impl FnOnce(&mut ClientSession, &mut Flow, u64),
+    ) -> Vec<Vec<u8>> {
+        if let Some(s) = self.sessions.get_mut(&id) {
+            act(s, &mut self.flow, id);
+        }
+        self.flow.offer()
+    }
+
+    /// Text for the program. The packets to send now; none when it has to wait for the other end's flight, after which it goes.
+    pub fn session_input(&mut self, id: u64, text: &str) -> Vec<Vec<u8>> {
+        self.session(id, |s, f, id| s.text(f, id, text))
+    }
+
+    /// The terminal has a new size.
+    pub fn session_resize(&mut self, id: u64, cols: u16, rows: u16) -> Vec<Vec<u8>> {
+        self.session(id, |s, f, id| s.resize(f, id, cols, rows))
+    }
+
+    /// Interrupt the program.
+    pub fn session_interrupt(&mut self, id: u64) -> Vec<Vec<u8>> {
+        self.session(id, |s, f, id| s.interrupt(f, id))
+    }
+
+    /// No more input.
+    pub fn session_end_of_input(&mut self, id: u64) -> Vec<Vec<u8>> {
+        self.session(id, |s, f, id| s.end_of_input(f, id))
+    }
+
+    /// Close the session; the server ends the program.
+    pub fn session_close(&mut self, id: u64) -> Vec<Vec<u8>> {
+        self.session(id, |s, f, id| s.close(f, id))
+    }
+
+    /// What has happened in the session since the last call.
+    pub fn session_events(&mut self, id: u64) -> Vec<SessionEvent> {
+        self.sessions
+            .get_mut(&id)
+            .map_or_else(Vec::new, |s| std::mem::take(&mut s.events))
+    }
+
     // [@ANCHOR: quac_client_conn_ping]
     /// A packet with `PING`, to send at once when this end learns that its own address has changed (section 7.6).
     pub fn ping(&mut self) -> Vec<Vec<u8>> {
@@ -896,6 +1106,12 @@ impl ClientConn {
         for (id, bytes) in std::mem::take(&mut got.streams) {
             self.responses.insert(id, bytes);
         }
+        for (id, bytes, fin) in std::mem::take(&mut got.live) {
+            if let Some(s) = self.sessions.get_mut(&id) {
+                s.input(&mut self.flow, id, &bytes, fin);
+            }
+        }
+        self.flow.session = self.sessions.values().any(ClientSession::running);
         if got.ticket.is_some() && self.rs.is_some() {
             self.issued = got.ticket;
         }
@@ -924,6 +1140,18 @@ impl ClientConn {
     /// Whether nothing has arrived for the idle timeout (section 7.5): the connection is over.
     pub fn is_dead(&self) -> bool {
         self.flow.dead()
+    }
+
+    // [@ANCHOR: quac_client_conn_partial]
+    /// What has arrived in order of the response on `stream`, from byte `at` of the stream (byte 0 is the class byte).
+    pub fn partial(&self, stream: u64, at: u64) -> Vec<u8> {
+        match self.responses.get(&stream) {
+            Some(r) => usize::try_from(at)
+                .ok()
+                .and_then(|a| r.get(a..))
+                .map_or_else(Vec::new, <[u8]>::to_vec),
+            None => self.flow.peek(stream, at),
+        }
     }
 
     /// The whole response on `stream`, once it is complete, without its class byte.
@@ -1268,6 +1496,7 @@ impl Client {
             server_status: v.status,
             issued: None,
             resumed: false,
+            sessions: BTreeMap::new(),
         }))
     }
 
@@ -1277,6 +1506,7 @@ impl Client {
     fn client_flow(&self, chan: Channel, asked: bool) -> Flow {
         let mut flow = Flow::new(chan, Path::default(), self.link_bps, false);
         flow.partial = true;
+        flow.callsign = self.id.callsign.clone();
         if asked {
             flow.awaiting.insert(0);
         }
@@ -1327,6 +1557,7 @@ impl Client {
             server_status: u.server_status.clone(),
             issued: None,
             resumed: true,
+            sessions: BTreeMap::new(),
         }))
     }
 }
