@@ -1,7 +1,7 @@
 //! Writes the QUAC sample capture of `wireshark/samples/` from the real client and server, with throwaway certificates. No radio and no
 //! socket. `cargo run --example wireshark_capture -- OUTPUT.pcapng`
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic, dead_code)]
-#[path = "../../../wireshark/samples/pcapng.rs"]
+#[path = "support/pcapng.rs"]
 mod pcapng;
 #[path = "support/pty_host.rs"]
 mod pty_host;

@@ -200,6 +200,6 @@ The code of HAM-0029 sections 3 to 6 on a simulated half-duplex band (no socket,
 ## Sample captures for Wireshark
 
 `examples/wireshark_capture.rs` records this crate's traffic for the plug-ins in `wireshark/`. Its pcapng writer
-(`wireshark/samples/pcapng.rs`, tested here) starts a capture named for the stations (`[@ANCHOR: wireshark_pcapng_new]`), adds datagrams
+(`examples/support/pcapng.rs`) starts a capture named for the stations (`[@ANCHOR: wireshark_pcapng_new]`), adds datagrams
 (`[@ANCHOR: wireshark_pcapng_udp]`) and saves the file (`[@ANCHOR: wireshark_pcapng_save]`), from padded blocks
 (`[@ANCHOR: wireshark_pcapng_block]`) and options (`[@ANCHOR: wireshark_pcapng_option]`).

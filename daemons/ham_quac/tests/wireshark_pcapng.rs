@@ -1,6 +1,6 @@
-//! The pcapng writer of the Wireshark sample captures (`wireshark/samples/pcapng.rs`).
+//! The pcapng writer of the Wireshark sample captures (`examples/support/pcapng.rs`).
 #![allow(clippy::unwrap_used)]
-#[path = "../../../wireshark/samples/pcapng.rs"]
+#[path = "../examples/support/pcapng.rs"]
 mod pcapng;
 
 // [@ANCHOR: test_wireshark_pcapng_blocks]

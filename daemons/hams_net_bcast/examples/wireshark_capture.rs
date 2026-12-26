@@ -2,7 +2,7 @@
 //! message, and the routing, grant, hub-list and CRL channels. The relay's `SUB` and cookie datagrams and the gossip lines are written
 //! out here as HAM-0006 and HAM-0025 give them. Test keys, no radio and no socket. `cargo run --example wireshark_capture -- OUT.pcapng`
 #![allow(clippy::unwrap_used, clippy::expect_used)]
-#[path = "../../../wireshark/samples/pcapng.rs"]
+#[path = "../../ham_quac/examples/support/pcapng.rs"]
 mod pcapng;
 
 use hams_net_bcast::flood::{encode_frame, Wire};
