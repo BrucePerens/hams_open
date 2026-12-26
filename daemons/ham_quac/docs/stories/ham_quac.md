@@ -179,3 +179,20 @@ The code of HAM-0029 sections 3 to 6 on a simulated half-duplex band (no socket,
 - [@ANCHOR: quac_cp_download] A fetched part is kept beside the target until the whole file is checked.
 - [@ANCHOR: quac_cp_grant] `--allow CALL:/PREFIX/:ro|rw` grants; nothing is granted without it.
 - [@ANCHOR: quac_cp_serve] `quac_cp serve` serves one directory over UDP.
+- [@ANCHOR: quac_cp_options_parse] Options are `--name value`; an unknown one is refused.
+- [@ANCHOR: quac_cp_options_number] A numeric option that is not a number is refused.
+- [@ANCHOR: quac_cp_id_of] A socket address is turned into the library's opaque address.
+- [@ANCHOR: quac_cp_receive] One datagram, or none when the wait passes.
+- [@ANCHOR: quac_cp_transmit] A datagram that does not leave is reported and treated as lost.
+- [@ANCHOR: quac_cp_run] `serve NAME` serves; anything else is a client command.
+- [@ANCHOR: quac_cp_main] A failure is printed and the exit status is 1.
+- [@ANCHOR: quac_files_reply] A response is a status line, headers, an empty line and the body.
+- [@ANCHOR: quac_files_try_answer] The method picks the operation; an unknown one is refused.
+- [@ANCHOR: quac_files_try_feed] The headers of an upload are collected first, then its bytes are appended.
+- [@ANCHOR: quac_files_drop_partials] A new upload of a path discards that caller's other partial uploads of it.
+- [@ANCHOR: quac_files_check_version] The file must still be the version named, or absent when the upload says it is new.
+- [@ANCHOR: quac_flow_push] A long stream part is queued in pieces, with the end only on the last.
+- [@ANCHOR: quac_transfer_request] A file request is a request line and headers in the form of section 8.1.
+- [@ANCHOR: quac_transfer_refused] A refusal is said in words with its status.
+- [@ANCHOR: quac_transfer_first] The response to the request of the hello is taken once.
+- [@ANCHOR: quac_transfer_send_request] A request goes on the next stream of the connection.

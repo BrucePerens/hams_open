@@ -314,6 +314,7 @@ impl Flow {
         self.dead
     }
 
+    // [@ANCHOR: quac_flow_push]
     /// Queue a part of a stream (or a ticket) for the next flight.
     pub(crate) fn push(&mut self, f: Frame) {
         let Frame::Stream {

@@ -42,6 +42,7 @@ struct Options {
 }
 
 impl Options {
+    // [@ANCHOR: quac_cp_options_parse]
     fn parse(mut args: impl Iterator<Item = String>) -> Result<Options, String> {
         let mut o = Options::default();
         while let Some(a) = args.next() {
@@ -70,6 +71,7 @@ impl Options {
             .ok_or_else(|| format!("--{name} is needed"))
     }
 
+    // [@ANCHOR: quac_cp_options_number]
     fn number(&self, name: &str, or: u64) -> Result<u64, String> {
         match self.one.get(name) {
             Some(v) => v.parse().map_err(|_| format!("--{name}: not a number")),
@@ -118,12 +120,14 @@ struct Udp {
     started: Instant,
 }
 
+// [@ANCHOR: quac_cp_id_of]
 fn id_of(a: SocketAddr) -> Addr {
     let mut h = DefaultHasher::new();
     a.hash(&mut h);
     h.finish()
 }
 
+// [@ANCHOR: quac_cp_receive]
 fn receive(socket: &UdpSocket, wait_ms: u64) -> Option<(SocketAddr, Vec<u8>)> {
     let wait = Duration::from_millis(wait_ms.max(1));
     if socket.set_read_timeout(Some(wait)).is_err() {
@@ -136,6 +140,7 @@ fn receive(socket: &UdpSocket, wait_ms: u64) -> Option<(SocketAddr, Vec<u8>)> {
         .map(|(n, from)| (from, buf[..n].to_vec()))
 }
 
+// [@ANCHOR: quac_cp_transmit]
 fn transmit(socket: &UdpSocket, to: SocketAddr, packets: &[Vec<u8>]) {
     for p in packets {
         // a packet that does not leave is a lost packet, which the protocol recovers
@@ -329,6 +334,7 @@ fn serve(o: &Options, name: &str) -> Result<(), String> {
     }
 }
 
+// [@ANCHOR: quac_cp_run]
 fn run() -> Result<(), String> {
     let o = Options::parse(std::env::args().skip(1))?;
     match o.rest.as_slice() {
@@ -337,6 +343,7 @@ fn run() -> Result<(), String> {
     }
 }
 
+// [@ANCHOR: quac_cp_main]
 fn main() {
     if let Err(e) = run() {
         eprintln!("quac_cp: {e}");
@@ -408,6 +415,10 @@ mod tests {
 
     // Tests [@ANCHOR: quac_cp_copy]
     // Tests [@ANCHOR: quac_cp_serve]
+    // Tests [@ANCHOR: quac_cp_options_parse]
+    // Tests [@ANCHOR: quac_cp_options_number]
+    // Tests [@ANCHOR: quac_cp_run]
+    // Tests [@ANCHOR: quac_cp_main]
     #[test]
     fn a_command_without_what_it_needs_stops_before_any_socket() {
         let e = client_command(&options(&["ls"])).expect_err("usage");
@@ -418,6 +429,9 @@ mod tests {
 
     // Tests [@ANCHOR: quac_cp_identity]
     // Tests [@ANCHOR: quac_cp_download]
+    // Tests [@ANCHOR: quac_cp_id_of]
+    // Tests [@ANCHOR: quac_cp_receive]
+    // Tests [@ANCHOR: quac_cp_transmit]
     #[test]
     fn pem_files_give_an_identity_and_a_fetch_leaves_the_file_and_no_part() {
         use openssl::{bn, ec, nid::Nid, x509::X509};
@@ -425,7 +439,8 @@ mod tests {
         let now = unix_now();
         let cid = pki.issue("K1ABC", 2, now - 1000, now + 1000, None);
         let sid = pki.issue("W1XYZ", 3, now - 1000, now + 1000, None);
-        let dir = std::env::temp_dir().join(format!("quac_cp-{}", std::process::id()));
+        let scratch = tempfile::tempdir().expect("dir");
+        let dir = scratch.path();
         std::fs::create_dir_all(dir.join("root")).expect("dir");
         let at = |n: &str| dir.join(n).to_string_lossy().into_owned();
         let cert = X509::from_der(&cid.chain[0]).expect("der");
@@ -467,10 +482,9 @@ mod tests {
             .expect("connect");
         download(&mut r, "/a", &at("copy")).expect("fetch");
         assert_eq!(std::fs::read(at("copy")).expect("copy"), vec![7u8; 30_000]);
-        let left = std::fs::read_dir(&dir).expect("dir").flatten();
+        let left = std::fs::read_dir(dir).expect("dir").flatten();
         assert!(!left
             .into_iter()
             .any(|e| e.file_name().to_string_lossy().contains("part")));
-        std::fs::remove_dir_all(&dir).expect("remove");
     }
 }

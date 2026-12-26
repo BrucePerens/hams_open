@@ -30,6 +30,7 @@ pub struct Remote<'a, P: Port> {
     hello_stream: Option<u64>,
 }
 
+// [@ANCHOR: quac_transfer_request]
 fn request(method: &str, path: &str, headers: &[(&str, String)]) -> Vec<u8> {
     let mut r = format!("{method} {FILE_PATH}{} HTTP/1.1\r\n", escape(path));
     for (k, v) in headers {
@@ -72,6 +73,7 @@ fn response(bytes: &[u8]) -> Result<Response, String> {
     })
 }
 
+// [@ANCHOR: quac_transfer_refused]
 fn refused(code: u16) -> String {
     let why = match code {
         403 => "not permitted",
@@ -184,6 +186,7 @@ impl<'a, P: Port> Remote<'a, P> {
         }
     }
 
+    // [@ANCHOR: quac_transfer_first]
     /// The response to the `HEAD` or listing that the hello carried (or, when it was not carried, sent now).
     fn first(&mut self, path: &str, headers: &[(&str, String)]) -> Result<Response, String> {
         let stream = match self.hello_stream.take() {
@@ -196,6 +199,7 @@ impl<'a, P: Port> Remote<'a, P> {
         self.wait(stream, &mut |_| {})
     }
 
+    // [@ANCHOR: quac_transfer_send_request]
     fn send(&mut self, request: &[u8]) -> u64 {
         let (id, packets) = self.conn.send_request(request);
         self.port.send(packets);

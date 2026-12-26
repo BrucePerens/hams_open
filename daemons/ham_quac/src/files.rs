@@ -66,6 +66,7 @@ impl<'a> Message<'a> {
     }
 }
 
+// [@ANCHOR: quac_files_reply]
 fn reply(status: u16, headers: &[(&str, String)], body: &[u8]) -> Vec<u8> {
     let mut r = format!("HTTP/1.1 {status}\r\n");
     for (k, v) in headers {
@@ -187,6 +188,7 @@ impl FileService {
         self.try_answer(caller, request).unwrap_or_else(status)
     }
 
+    // [@ANCHOR: quac_files_try_answer]
     fn try_answer(&self, caller: &str, request: &[u8]) -> Result<Vec<u8>, u16> {
         let m = Message::parse(request).ok_or(400u16)?;
         let mut line = m.line.split(' ');
@@ -297,6 +299,7 @@ impl FileService {
         }
     }
 
+    // [@ANCHOR: quac_files_try_feed]
     fn try_feed(
         &self,
         caller: &str,
@@ -389,6 +392,7 @@ impl FileService {
         })
     }
 
+    // [@ANCHOR: quac_files_drop_partials]
     fn drop_partials(&self, like: &Path) {
         let who = |p: &Path| {
             p.file_name()
@@ -409,6 +413,7 @@ impl FileService {
         }
     }
 
+    // [@ANCHOR: quac_files_check_version]
     fn check_version(&self, file: &Path, replaces: Option<&str>) -> Result<(), u16> {
         let now = self.current(file)?.map(|d| hex(&sha256(&d)));
         if now.as_deref() == replaces {
@@ -466,8 +471,10 @@ mod tests {
     // Tests [@ANCHOR: quac_files_hex]
     #[test]
     fn stale_uploads_wrong_bytes_and_paths_out_of_the_directory_are_refused() {
-        let root = std::env::temp_dir().join(format!("ham_quac-rules-{}", std::process::id()));
-        fs::create_dir_all(&root).unwrap_or_default();
+        let dir = tempfile::tempdir().map_err(|e| e.to_string());
+        assert!(dir.is_ok(), "{dir:?}");
+        let Ok(dir) = dir else { return };
+        let root = dir.path().to_path_buf();
         let mut f = FileService::new(&root);
         f.allow(
             "K1ABC",
@@ -496,6 +503,5 @@ mod tests {
             std::os::unix::fs::symlink(std::env::temp_dir(), root.join("out")).unwrap_or_default();
             assert!(is(&put(&f, "/out/x", b"", new, b""), "403"));
         }
-        fs::remove_dir_all(&root).unwrap_or_default();
     }
 }

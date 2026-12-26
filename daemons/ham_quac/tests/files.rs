@@ -92,10 +92,12 @@ impl Port for Band {
     }
 }
 
+// temp-dir-helper: removed when the value is dropped
 struct Dir(PathBuf);
 
 impl Dir {
     fn new(name: &str) -> Dir {
+        // temp-dir-ignore: inside the helper that removes it
         let d = std::env::temp_dir().join(format!("ham_quac-{}-{name}", std::process::id()));
         std::fs::create_dir_all(&d).expect("test directory");
         Dir(d)
@@ -193,6 +195,16 @@ fn get(w: &mut World, band: &mut Band, path: &str, part: &mut Vec<u8>) -> Result
 // Tests [@ANCHOR: quac_client_conn_partial]
 // Tests [@ANCHOR: quac_flow_partial_stream]
 // Tests [@ANCHOR: quac_flow_close_inbound]
+// Tests [@ANCHOR: quac_files_reply]
+// Tests [@ANCHOR: quac_files_try_answer]
+// Tests [@ANCHOR: quac_files_try_feed]
+// Tests [@ANCHOR: quac_files_drop_partials]
+// Tests [@ANCHOR: quac_files_check_version]
+// Tests [@ANCHOR: quac_flow_push]
+// Tests [@ANCHOR: quac_transfer_request]
+// Tests [@ANCHOR: quac_transfer_refused]
+// Tests [@ANCHOR: quac_transfer_first]
+// Tests [@ANCHOR: quac_transfer_send_request]
 #[test]
 fn put_list_get_and_delete_with_one_packet_in_ten_lost() {
     let (mut w, mut band, dir) = setup("roundtrip");
