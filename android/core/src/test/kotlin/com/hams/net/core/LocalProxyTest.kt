@@ -21,7 +21,7 @@ class LocalProxyTest {
         JSONObject().put("result", JSONObject().put("status", "success").put("prefix60", "2001:db8:1230::/60")
             .put("public_key", "KEY").put("endpoint", "127.0.0.1:51820")).toString()
     }
-    private val directory = DirectoryClient(post)
+    private val directory = DirectoryClient("tok", post)
     private val table = PeerTable({ directory.lookup(it) }, wg, LinkType.INTERNET, { 0L })
     private val routing = HamRouting(Ipv6Prefix.parse("2001:db8:1200::/40")!!, setOf("localhost"))
     private val proxy = LocalProxy(routing, HamResolver(directory, table)).also { it.start() }

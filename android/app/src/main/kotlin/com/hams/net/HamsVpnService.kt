@@ -56,7 +56,7 @@ class HamsVpnService : VpnService() {
         }
         val engine = TunnelEngine(KeyVault.privateKey(this), datagrams, toTun)
         val blocklist = ProcessTx.blocklist
-        val directory = DirectoryClient(Portal::post)
+        val directory = DirectoryClient(enrolment.token, Portal::post)
         val table = PeerTable({ directory.lookup(it) }, engine, LinkType.INTERNET, { System.currentTimeMillis() / 1000 }, blocklist = blocklist)
         engine.table = table
         val localProxy = LocalProxy(routing, HamResolver(directory, table)).also { it.start() }

@@ -81,7 +81,7 @@ class EnrolAndTunnelTest {
         for (r in portal.raw) for (f in forms) assertTrue(f !in r, "private key sent to the portal")
         assertEquals(148, first.length)
         assertEquals(1, first.data[0].toInt())
-        assertTrue("/api/ipv6/directory/lookup n1abc.ham" in portal.seen, portal.seen.toString())
+        assertTrue("/api/ipv6/directory/device_lookup n1abc.ham" in portal.seen, portal.seen.toString())
 
         // 5. The peer answers the handshake and then receives the queued first packet: a TCP SYN toward the member's router address.
         val remote = WgSession(theirs, wgPublicKey(privateOfApp()), 9u)
