@@ -183,6 +183,12 @@ upstream commits in `engines/README.md`.
 | `dst2csv.f90`, `dst2ascii.f90` | `engines/voacapl/voacapl/itshfbc/bin/dst/` | GPL-3.0 | Output converters, not the engine; unmodified source kept. The build script builds them with the rest; the daemon does not run them. |
 | ITURHFProp, P.533, P.372 and the P.1239 / ionospheric data | `engines/iturhfprop/` | ITU-R Study Group 3 terms: usable by implementers "free from any copyright assertions", provided as is (`iturhfprop/README.upstream.md`, end of file) | No licence file and no non-commercial clause; the data files have no separate terms. |
 
+## `daemons/superfox_qpc/` (CC0-1.0, 2026-12-24)
+
+A public domain exception: the SuperFox error correcting code, with its own `LICENSE` (CC0 1.0) and SPDX headers. It
+must not depend on or copy AGPL or GPL code. CC0 grants no patent rights. Its test harness,
+`daemons/superfox_qpc_wsjtx_harness/`, is GPL-3.0-or-later because one driver there is linked with WSJT-X.
+
 ## Unlabeled files
 
 Just under half of this repo's Python files (226 of 461) carry no `SPDX-License-Identifier` at
