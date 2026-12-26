@@ -746,7 +746,12 @@ mod admission {
             ).unwrap();
             d.require_admission(&[0], Box::new(admitted));
             let mut buf = [0u8; 4096];
+            // Daemon::new greeted the neighbour above; on a loaded box the kernel may deliver that datagram late, so wait for quiet
+            // (not just an empty queue) before the checked part, or the greeting is mistaken for an answer to a bad frame.
+            sb.set_nonblocking(false).unwrap();
+            sb.set_read_timeout(Some(std::time::Duration::from_millis(100))).unwrap();
             while sb.recv_from(&mut buf).is_ok() {}
+            sb.set_nonblocking(true).unwrap();
             for (chain, other_station) in frames {
                 let station = if other_station { "N0BODY" } else { "KJ6NEW" };
                 sb.send_to(&encode_frame(station, &Wire::Cert { chain }), aa).unwrap();

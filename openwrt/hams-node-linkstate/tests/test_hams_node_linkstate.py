@@ -19,7 +19,7 @@ procd_close_instance() { echo procd_close_instance >> "$FAKE/log"; }
 procd_set_param() { echo "procd_set_param $*" >> "$FAKE/log"; }
 procd_add_reload_trigger() { :; }
 config_load() { :; }
-config_list_foreach() { [ -n "$NEIGHBOURS" ] && printf '%s\n' "$NEIGHBOURS" | while read -r n; do "$3" "$n"; done; }
+config_list_foreach() { case $2 in neighbour) l=$NEIGHBOURS;; *) l=$LINKS;; esac; [ -z "$l" ] || printf '%s\n' "$l" | while read -r n; do "$3" "$n"; done; }
 . "$SCRIPT"
 "$@"
 """
@@ -40,11 +40,11 @@ class LinkstateTests(unittest.TestCase):
         p.write_text('#!/bin/sh\ncase "$3" in %s esac\nexit 0\n' % cases)
         p.chmod(0o755)
 
-    def run_fn(self, fn, neighbours="K7XYZ 192.0.2.1:7374 wg0 fe80::2"):
+    def run_fn(self, fn, neighbours="K7XYZ 192.0.2.1:7374 wg0 fe80::2", links=""):
         conf = self.root / "linkstate.conf"
         env = dict(os.environ, PATH="%s:%s" % (self.root / "bin", os.environ["PATH"]), FAKE=str(self.root), SCRIPT=str(INITD),
                    HAMS_NODE_LINKSTATE_CONF=str(conf), HAMS_NODE_LINKSTATE_STATE=str(self.root / "state"), HAMS_NODE_LINKSTATE_BIN="/usr/sbin/hams_node_linkstate",
-                   NEIGHBOURS=neighbours)
+                   NEIGHBOURS=neighbours, LINKS=links)
         (self.root / "log").unlink(missing_ok=True)
         r = subprocess.run(["sh", "-c", HARNESS, "sh", fn], env=env, capture_output=True, text=True, cwd=self.root)
         log = self.root / "log"
@@ -59,6 +59,21 @@ class LinkstateTests(unittest.TestCase):
             "certs /etc/hams-ssh/intermediates.pem", "neighbour K7XYZ 192.0.2.1:7374 wg0 fe80::2"])
         self.assertIn("procd_set_param command /usr/sbin/hams_node_linkstate %s" % conf, log)
         self.assertIn("procd_set_param respawn", log)
+
+    def test_the_publishing_settings_and_links_are_written_and_the_daemon_accepts_them(self):
+        self.uci({"enabled": "1", "me": "k6bp", "hubs": "/nonexistent/hubs", "issuer_keys": "/k", "block": "2001:db8:100::/56",
+                  "key": "/m.key", "chain": "/m.pem"})
+        _, conf, _ = self.run_fn("start_service", links="K7XYZ tunnel 100")
+        for line in ("block 2001:db8:100::/56", "key /m.key", "chain /m.pem", "link K7XYZ tunnel 100"):
+            self.assertIn(line + "\n", conf.read_text())
+        r = subprocess.run([self.build(), str(conf)], capture_output=True, text=True, timeout=30)
+        self.assertIn("/nonexistent/hubs", r.stderr)
+
+    def build(self):
+        build = subprocess.run(["cargo", "build", "--bin", "hams_node_linkstate"], cwd=CRATE, capture_output=True, text=True)
+        self.assertEqual(build.returncode, 0, build.stderr[-500:])
+        target = subprocess.run(["cargo", "metadata", "--format-version=1", "--no-deps"], cwd=CRATE, capture_output=True, text=True)
+        return str(pathlib.Path(json.loads(target.stdout)["target_directory"]) / "debug" / "hams_node_linkstate")
 
     def test_shadow_is_written_only_when_set(self):
         _, conf, _ = self.run_fn("start_service")
@@ -133,12 +148,9 @@ class LinkstateTests(unittest.TestCase):
         self.assertIn("option enabled '0'", cfg)
 
     def test_the_real_daemon_accepts_the_written_file(self):
-        build = subprocess.run(["cargo", "build", "--bin", "hams_node_linkstate"], cwd=CRATE, capture_output=True, text=True)
-        self.assertEqual(build.returncode, 0, build.stderr[-500:])
+        exe = self.build()
         _, conf, _ = self.run_fn("start_service")
-        target = subprocess.run(["cargo", "metadata", "--format-version=1", "--no-deps"], cwd=CRATE, capture_output=True, text=True)
-        exe = pathlib.Path(json.loads(target.stdout)["target_directory"]) / "debug" / "hams_node_linkstate"
-        r = subprocess.run([str(exe), str(conf)], capture_output=True, text=True, timeout=30)
+        r = subprocess.run([exe, str(conf)], capture_output=True, text=True, timeout=30)
         self.assertEqual(r.returncode, 1)
         self.assertIn("/nonexistent/hubs", r.stderr)  # past the configuration, stopped at the first file
 

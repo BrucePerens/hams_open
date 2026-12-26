@@ -142,6 +142,7 @@ The zstd command line (`--patch-from`) and the Rust `zstd` crate are tested agai
 - [@ANCHOR: hams_net_flood_serve_seq] A router serves the current file only for the seq it holds.
 - [@ANCHOR: hams_net_flood_serve_delta] A router serves the delta only for the one version it holds, in delta format.
 - [@ANCHOR: hams_net_flood_handle] A frame from a neighbour is verified, stored or queued for fetch, and forwarded to every neighbour but the sender; a different root hash is answered with list pages, and only newer heads are asked for.
+- [@ANCHOR: hams_net_flood_handle_any] The protocol handling behind `handle`: every frame kind is processed here, and `handle` then applies the RF filter to what it returns.
 - [@ANCHOR: hams_net_flood_pages] A list is sent in pages of 45 (channel, seq) pairs, one frame each.
 - [@ANCHOR: hams_net_flood_push] A message on a channel not in the hub list is dropped; routing channels skip the future-issued_at check.
 - [@ANCHOR: hams_net_flood_tick] Each tick drops hubs silent for 3 days (local monotonic clock), says hello, and retries every pending fetch from the next neighbour that showed that seq.
@@ -276,7 +277,7 @@ The zstd command line (`--patch-from`) and the Rust `zstd` crate are tested agai
 - [@ANCHOR: hams_net_probe_check_http] `check_http` fetches the probe path over TCP; connect, read and answer failures are named.
 - [@ANCHOR: hams_net_probe_main] `hams_net_probe serve|check` runs both legs against a peer behind another AREDN node and exits 0 only when both pass.
 
-Lab procedure (not yet run: no lab AREDN node is available to agents). On host A behind node 1: `hams_net_probe serve 8444 8080`. On host B behind node 2: `hams_net_probe check <A's mesh IP> 8444 8080`. A `udp FAIL` or `http FAIL` line names the leg. Stock AREDN accepts from the mesh at the node itself only ping, TCP 2222, 8080, 80 and UDP 698; the forwarding rules for traffic to a LAN host were not read, so whichever of UDP 8444 and the HTTP port fail must get a forward or port-map rule on node 1 (and the same on node 2 for the reverse direction); record the working configuration here once a lab run passes.
+Lab run, 2026-12-24, two stock AREDN 4.26.10.0 x86-64 nodes in QEMU joined by a DtD link (`openwrt/hams-lab/tools/aredn_reach_test.py`): `serve 8444 8444` on one relay, `check <peer> 8444 8444` on the other. With the stock default LAN mode (direct) both legs pass with no node configuration. With the node in NAT mode both fail until it has port forwards for UDP and TCP 8444 to the relay, then pass. The table of settings is in `openwrt/hams-lab/README.md`.
 
 ## The CRL subscriber (`crl_sub`, program `hams_node_crl`)
 
@@ -326,3 +327,11 @@ As a node operator, I want the certificate revocation lists to arrive by reliabl
 - [@ANCHOR: hams_net_router_follow] The router tells the node to follow every entitled hub and delegated issuer, and forgets lists and loaded-file records of those that left.
 - [@ANCHOR: hams_net_router_issuers] The issuers named by the delegations other than hams.com, each once.
 - [@ANCHOR: hams_net_lsdb_hub_entries] A hub counts when hams.com lists it, or another issuer lists it inside a block that issuer wins; a refused overlap or no cover leaves it out, and hams.com keeps a callsign both list.
+- [@ANCHOR: hams_net_own_publish] A hub configured with its member key publishes its own routing file when the bytes differ from the held one and at least every 24 hours; a refused try waits 60 seconds.
+- [@ANCHOR: hams_net_own_publish_sign] The file is signed with the member certificate key; `seq` is the larger of the Unix time and the held `seq` plus one, so a restarted hub is not behind its neighbours.
+- [@ANCHOR: hams_net_routing_sign_route_head] The routing file is handed over as a head signed over an empty payload beside the whole file.
+- [@ANCHOR: hams_net_daemon_live_links] A link is listed while the neighbour's frames have arrived within the dead interval.
+- [@ANCHOR: hams_net_linkconf_own] Publishing needs the hub's block, the key, the certificate chain and the links with kind and cost; without a key nothing is published.
+- [@ANCHOR: hams_net_own_publish_step] Due is decided once a second from the neighbours heard, the held file and the time of the last publication.
+- [@ANCHOR: hams_net_flood_set_rf] A neighbour marked as reached over RF is never sent a `key:` channel (push, file or list entry); the same content published under a licensed callsign's namespace is sent, so a holder without a callsign reaches RF only through a licensed station.
+- [@ANCHOR: hams_net_flood_rf_filter] The RF filter is applied to every frame the flood node returns.

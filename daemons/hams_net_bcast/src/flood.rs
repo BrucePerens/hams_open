@@ -264,6 +264,8 @@ pub struct Node {
     pending: HashMap<ChannelId, Pending>,
     /// Highest `seq` each neighbour has shown for a channel (a push or a list entry).
     shown: HashMap<ChannelId, HashMap<Peer, u64>>,
+    /// Neighbours reached over RF: a `key:` channel (a holder without a callsign) is never sent to these.
+    rf: HashSet<Peer>,
 }
 
 impl Node {
@@ -279,7 +281,50 @@ impl Node {
             held: HashMap::new(),
             pending: HashMap::new(),
             shown: HashMap::new(),
+            rf: HashSet::new(),
         }
+    }
+
+    // [@ANCHOR: hams_net_flood_set_rf]
+    /// Mark neighbour `p` as reached over RF (or not). Channels of the `key:` namespace stay off RF; the same content published under a licensed
+    /// callsign's namespace is sent (third-party address blocks, HAM-0024 section 8).
+    pub fn set_rf(&mut self, p: Peer, rf: bool) {
+        if rf {
+            self.rf.insert(p);
+        } else {
+            self.rf.remove(&p);
+        }
+    }
+
+    // [@ANCHOR: hams_net_flood_rf_filter]
+    /// Drop from `out` what may not go to an RF neighbour: a `key:` channel's push, file or list entry.
+    fn rf_filter(&self, out: Vec<Out>) -> Vec<Out> {
+        let off_rf = |c: &ChannelId| {
+            self.held
+                .get(c)
+                .map(|s| &s.msg)
+                .or_else(|| self.pending.get(c).map(|p| &p.msg))
+                .is_some_and(|m| m.namespace.starts_with("key:"))
+        };
+        out.into_iter()
+            .filter_map(|mut o| {
+                if !self.rf.contains(&o.to) {
+                    return Some(o);
+                }
+                match &mut o.wire {
+                    Wire::Push(m) if m.namespace.starts_with("key:") => return None,
+                    Wire::File { channel, .. } if off_rf(channel) => return None,
+                    Wire::List { entries } => {
+                        entries.retain(|(c, _)| !off_rf(c));
+                        if entries.is_empty() {
+                            return None;
+                        }
+                    }
+                    _ => {}
+                }
+                Some(o)
+            })
+            .collect()
     }
 
     // [@ANCHOR: hams_net_flood_set_hubs]
@@ -393,6 +438,18 @@ impl Node {
     /// One frame from a neighbour (or [`LOCAL`] for a hub's own new message). `resolve` turns the message's certificate
     /// fingerprint into a [`Signer`] (chain and CRL are the caller's checks); `now` is the caller's monotonic seconds.
     pub fn handle(
+        &mut self,
+        from: Peer,
+        w: Wire,
+        resolve: &dyn Fn(&Message) -> Option<Signer>,
+        now: u64,
+    ) -> Vec<Out> {
+        let out = self.handle_any(from, w, resolve, now);
+        self.rf_filter(out)
+    }
+
+    // [@ANCHOR: hams_net_flood_handle_any]
+    fn handle_any(
         &mut self,
         from: Peer,
         w: Wire,

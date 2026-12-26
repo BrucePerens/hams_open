@@ -16,7 +16,6 @@
 //! - [`channel`]: channel drivers, the virtual bank, the switchboard (commanded and confirmed
 //!   state, break-before-make selectors, momentary pulses, debounced inputs).
 //! - [`modbus`]: sans-IO Modbus framing and the coil relay driver (ASCII and RTU).
-//! - [`http_relay`]: Shelly Gen2 and Tasmota channel drivers.
 //! - [`lifecycle`]: the radio lifecycle state machine (sans-IO).
 //! - [`manager`]: lifecycle per radio, power button, reconnect with backoff, start-up reconcile.
 //! - [`power_meter`]: external RF power meters (Elecraft KPA500 and KPA1500 reads), the freshness-checked
@@ -35,7 +34,6 @@ pub mod cm6646;
 pub mod error;
 pub mod fx2;
 pub mod gpio_map;
-pub mod http_relay;
 pub mod lifecycle;
 pub mod manager;
 pub mod modbus;

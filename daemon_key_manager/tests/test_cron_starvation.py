@@ -53,3 +53,60 @@ class TestCronFailingRegistriesDoNotStarveOthers(RealTransactionCase):
             "ten registries that fail on every run kept the eleventh out of the cron's batch",
         )
         self.assertTrue(all(reg.last_rotation_failed_at for reg in failing))
+
+
+@tagged("post_install", "-at_install")
+class TestCronRetriggersOnlyAfterAFullBatchThatMadeProgress(RealTransactionCase):
+    def setUp(self):
+        super().setUp()
+        manager = self.env.ref("daemon_key_manager.user_daemon_key_manager_service")
+        self.model = self.env["daemon.key.registry"].with_user(manager.id)
+        self.user = self.env["res.users"].create(
+            {"name": "Retrigger Svc", "login": "retrigger_svc", "is_service_account": True}
+        )
+        # Every other registry is made not due, so each test decides how many the batch holds.
+        others = self.model.search([])
+        others.write({"last_rotated": fields.Datetime.now()})
+        self.triggers = []
+        self.safe_patch_object(
+            type(self.env["ir.cron"]), "_trigger", lambda cron, at=None: self.triggers.append(cron.id)
+        )
+        self.env.cr.commit()
+
+        def cleanup():
+            self.model.search([("user_id", "=", self.user.id)]).unlink()
+            self.user.unlink()
+            self.env.cr.commit()
+
+        self.addCleanup(cleanup)
+
+    def _run_cron(self, due, rotation_works):
+        self.model.create([
+            {"name": f"Retrigger {i:02d}", "user_id": self.user.id,
+             "env_file_path": f"/opt/hams/etc/keys/retrigger_{i:02d}.env"}
+            for i in range(due)
+        ])
+        self.env.cr.commit()
+
+        def fake_rotate(reg, pre_fetched_keys=None):
+            if not rotation_works:
+                raise OSError("key file is not writable")
+            reg.last_rotated = fields.Datetime.now()
+
+        self.safe_patch_object(type(self.model), "_rotate_key_and_write_file", fake_rotate)
+        self.model._cron_rotate_all_keys()
+
+    def test_a_full_batch_with_progress_triggers_the_cron_again(self):
+        # Tests [@ANCHOR: COMM_cron_rotation_logic]
+        self._run_cron(10, rotation_works=True)
+        self.assertEqual(self.triggers, [self.env.ref("daemon_key_manager.ir_cron_rotate_daemon_keys").id])
+
+    def test_a_full_batch_that_all_failed_does_not_trigger_again(self):
+        # Tests [@ANCHOR: COMM_cron_rotation_logic]
+        self._run_cron(10, rotation_works=False)
+        self.assertEqual(self.triggers, [])
+
+    def test_a_short_batch_does_not_trigger_again(self):
+        # Tests [@ANCHOR: COMM_cron_rotation_logic]
+        self._run_cron(9, rotation_works=True)
+        self.assertEqual(self.triggers, [])

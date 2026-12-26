@@ -109,30 +109,31 @@ fn a_hello_split_over_packets_arrives_whole_in_any_order() {
 #[test]
 fn packets_with_a_wrong_tag_a_repeated_number_or_the_wrong_direction_are_dropped_silently() {
     let (a, b) = ([1u8; 32], [2u8; 32]);
-    let mut tx = Channel::new(a, b);
-    let mut rx = Channel::new(b, a);
+    let id = [7u8; 4];
+    let mut tx = Channel::client(a, b, id);
+    let mut rx = Channel::server(b, a, id);
     let p = tx.seal(&[Frame::Ping]);
-    assert_eq!(rx.open(&p), Ok(vec![Frame::Ping]));
+    assert_eq!(rx.open(&p), Ok((true, vec![Frame::Ping])));
     // the same number again
     assert!(rx.open(&p).is_err());
     // a changed byte
     let mut bad = tx.seal(&[Frame::Ping]);
-    bad[5] ^= 1;
+    bad[9] ^= 1;
     assert!(rx.open(&bad).is_err());
     // a packet sent back to its own sender (the two directions have different keys)
     let own = tx.seal(&[Frame::Ping]);
     assert!(tx.open(&own).is_err());
     // an unknown frame under a correct tag is a fault, not a silent drop
-    let mut fault = vec![0x40, 0, 0, 0, 9, 0x7f];
+    let mut fault = vec![0x42, 7, 7, 7, 7, 0, 0, 0, 9, 0x7f];
     fault.extend_from_slice(&ham_quac::crypto::tag8(&a, &[&fault]));
     assert_eq!(rx.open(&fault), Err(ham_quac::wire::Drop_::Fault));
     // a number more than 1024 below the highest accepted
-    let mut hi = Channel::new(a, b);
+    let mut hi = Channel::client(a, b, id);
     for _ in 0..1030 {
         hi.seal(&[Frame::Ping]);
     }
     assert!(rx.open(&hi.seal(&[Frame::Ping])).is_ok());
-    let mut lo = Channel::new(a, b);
+    let mut lo = Channel::client(a, b, id);
     assert!(rx.open(&lo.seal(&[Frame::Ping])).is_err());
 }
 
@@ -173,7 +174,7 @@ fn a_replayed_hello_is_not_retransmitted_once_a_packet_with_a_correct_tag_arrive
     let Event::Established(mut conn) = w.client.on_packet(&mut p, &flight[0], NOW) else {
         panic!("not established")
     };
-    let (_, req) = conn.send_request(GET);
+    let req = conn.send_request(GET).1.remove(0);
     assert!(!w.server.handle(CLIENT_ADDR, &req, NOW).is_empty());
     assert!(w.server.handle(CLIENT_ADDR, &pk[0], NOW).is_empty());
 }

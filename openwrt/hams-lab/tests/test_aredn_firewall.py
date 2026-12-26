@@ -41,9 +41,12 @@ class Stock(unittest.TestCase):
         self.assertTrue(cmds[-1].startswith("uci commit firewall"))
 
     def test_commands_for_a_relay_behind_the_node(self):
-        cmds = af.needed(self.fw, [("udp", 8444)], behind="10.9.8.7", zones=("wifi", "dtdlink"))
-        self.assertEqual(sum(c == "uci add firewall redirect" for c in cmds), 2)
-        self.assertIn("uci set firewall.@redirect[-1].dest_ip='10.9.8.7'", cmds)
+        cmds = af.needed(self.fw, [("udp", 8444), ("tcp", 8444)], behind="172.27.0.10", zones=("wifi", "dtdlink"))
+        self.assertEqual(cmds, [
+            "uci -c /etc/config.mesh set setup.ports=ports",
+            "uci -c /etc/config.mesh add_list setup.ports.port='wifi:udp:8444:172.27.0.10:8444:1'",
+            "uci -c /etc/config.mesh add_list setup.ports.port='wifi:tcp:8444:172.27.0.10:8444:1'",
+            "uci -c /etc/config.mesh commit setup", "/usr/local/bin/node-setup", "reboot"])
 
 
 class Synthetic(unittest.TestCase):

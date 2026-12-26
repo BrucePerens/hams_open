@@ -34,6 +34,8 @@ One owner task per radio for the key state machine, over a `RigHandle`. The mech
 
 **See also:** test `a_policy_refusal_writes_nothing_and_takes_no_lease (tests/integration/tx_actor.rs)`.
 
+`keying` runs after the lease is granted and before the PTT-on is written, so a watchdog can be armed ahead of the carrier; an `Err` refuses the key-on, and `ended` follows any failed or abandoned key-on.
+
 ### `LeaseClient` [@ANCHOR: radioctl:radioctl_core_tx_actor_lease_client]
 
 **Purpose and location.** The owner of the antenna path (an external switch's owner task). A pub trait in `crates/radioctl-core/src/tx_actor.rs`: `acquire(nonce)` is asked before PTT-on and `Err(reason)` refuses the key-on; `release(nonce)` returns the path after the PTT-off is confirmed.
@@ -118,13 +120,9 @@ One key request, and any that join it while Arming, from Arming through Keyed an
 
 The Keyed state. A Key message is answered `Ok` at once; an Unkey message, every handle gone, or a policy `recheck` that refuses (asked every `recheck` interval) ends it: PTT-off until confirmed, lease given back, state Idle, and the Unkey callers answered with the rig's result. The recheck's reason is not reported: the unkey is the effect.
 
-### `async fn unkeying_result(&mut self) -> Result<(), RigError>` [@ANCHOR: radioctl:radioctl_core_tx_actor_unkeying_result]
+### `async fn unkeying(&mut self, waiters)` [@ANCHOR: radioctl:radioctl_core_tx_actor_unkeying_result]
 
-Sets Unkeying, sends PTT-off until the rig confirms it, gives the lease back for the current nonce, sets Idle, and returns the off result. The lease is returned only after the confirmation.
-
-### `async fn unkey_until_done(&self) -> Result<(), RigError>` [@ANCHOR: radioctl:radioctl_core_tx_actor_unkey_until_done]
-
-Sends PTT-off, and after any failure other than `LinkDown` waits one second and sends it again, until it succeeds. `LinkDown` (the rig actor has stopped) is returned: there is nothing left to unkey through. A rig that never answers is for the watchdog and the lease expiry; the actor keeps asking and keeps the lease meanwhile.
+Ends the Morse, then `begin_off`. The lease is returned only after a read-back shows the radio unkeyed.
 
 ### `type Reply` [@ANCHOR: radioctl:radioctl_core_tx_actor_reply]
 
@@ -156,3 +154,149 @@ The clocks of a hold (Keyed or Cw). Fields: `recheck` (how often the policy is a
 ### `async fn wait_for(at: Option<Instant>)` [@ANCHOR: radioctl:radioctl_core_tx_actor_wait_for]
 
 Sleeps until `at`; never returns when there is none, so a `select!` arm for an unset clock is inert.
+
+### `pub async fn retune(&self, while_keyed: bool) -> Result<RetunePermit<O>, RigError>` [@ANCHOR: radioctl:radioctl_core_tx_actor_retune]
+
+Holds the radio for a frequency, mode or split change, so a key-on is never checked against one frequency and written on another.
+
+### `pub struct RetunePermit` [@ANCHOR: radioctl:radioctl_core_tx_actor_retune_permit]
+
+Dropping it ends the retune.
+
+### `fn answer_retune` [@ANCHOR: radioctl:radioctl_core_tx_actor_answer_retune]
+
+Grants or refuses a retune; a caller that gave up ends its own retune.
+
+### `send_cw_queued` [@ANCHOR: radioctl:radioctl_core_tx_actor_send_cw_queued]
+
+Sends a long Morse message piece by piece, checked before each, and returns when it has been keyed out.
+
+### `stop_cw` [@ANCHOR: radioctl:radioctl_core_tx_actor_stop_cw]
+
+Stops the Morse, queued or being sent; a PTT carrier stays up.
+
+### `job` [@ANCHOR: radioctl:radioctl_core_tx_actor_job]
+
+A queued message: the pieces still to write and who waits.
+
+### `next_job` [@ANCHOR: radioctl:radioctl_core_tx_actor_next_job]
+
+The next queued message still waited for, unless a retune holds the radio.
+
+### `start_job` [@ANCHOR: radioctl:radioctl_core_tx_actor_start_job]
+
+Arms an idle radio with a message's first piece.
+
+### `ride` [@ANCHOR: radioctl:radioctl_core_tx_actor_ride]
+
+Writes a queued message under a PTT hold without ending it.
+
+### `piece` [@ANCHOR: radioctl:radioctl_core_tx_actor_piece]
+
+Checks, writes and times one piece.
+
+### `finish_job` [@ANCHOR: radioctl:radioctl_core_tx_actor_finish_job]
+
+Ends the message: stops the keyer on failure, tells the policy, answers the caller.
+
+### `end_queued` [@ANCHOR: radioctl:radioctl_core_tx_actor_end_queued]
+
+An unkey or stop ends every waiting message.
+
+### `RetunePermit::drop` [@ANCHOR: radioctl:radioctl_core_tx_actor_retune_permit_drop]
+
+Tells the actor the retune is over.
+
+### `key_hold_as` [@ANCHOR: radioctl:radioctl_core_tx_actor_key_hold_as]
+
+Keys and answers with the number of the PTT hold.
+
+### `hold` [@ANCHOR: radioctl:radioctl_core_tx_actor_hold]
+
+The number of the PTT hold that is up.
+
+### `unkey_hold` [@ANCHOR: radioctl:radioctl_core_tx_actor_unkey_hold]
+
+Unkeys only if the named hold is still up, decided by the actor.
+
+### `new_hold` [@ANCHOR: radioctl:radioctl_core_tx_actor_new_hold]
+
+Numbers a new hold.
+
+### `rekey` [@ANCHOR: radioctl:radioctl_core_tx_actor_rekey]
+
+A key request while keyed writes PTT-on again and moves the hold to its owner.
+
+### `emergency_cw_stops` [@ANCHOR: radioctl:radioctl_core_tx_actor_emergency_cw_stops]
+
+Counts the process-wide stops.
+
+### `stop_all_cw` [@ANCHOR: radioctl:radioctl_core_tx_actor_stop_all_cw]
+
+Stops the Morse of every actor in the process without a handle; never waits, never keys.
+
+### `emergency_stopped` [@ANCHOR: radioctl:radioctl_core_tx_actor_emergency_stopped]
+
+True once after each process-wide stop.
+
+### `stop_morse` [@ANCHOR: radioctl:radioctl_core_tx_actor_stop_morse]
+
+Ends the Morse of a hold, queued or being sent.
+
+### `release_after_morse` [@ANCHOR: radioctl:radioctl_core_tx_actor_release_after_morse]
+
+Ends a Morse-only hold and asks the rig whether it receives, which disarms the rig's transmit watchdog; a stuck transmitter leaves it armed.
+
+### `struct Owed<O>` [@ANCHOR: radioctl:radioctl_core_tx_actor_owed]
+
+A hold whose PTT-off is not confirmed: lease nonce, owner, hold number, whether `ended` is due, the attempt in flight, the next retry and the unkeys waiting for its result.
+
+### `type OffAttempt` [@ANCHOR: radioctl:radioctl_core_tx_actor_off_attempt]
+
+The off attempt under way (`try_off`), boxed so the actor can poll it beside its mailbox.
+
+### `enum OffWaiter` [@ANCHOR: radioctl:radioctl_core_tx_actor_off_waiter]
+
+An `unkey` or `unkey_hold` caller, answered with the next off result.
+
+### `fn answer(self, off)` [@ANCHOR: radioctl:radioctl_core_tx_actor_off_waiter_answer]
+
+Sends one waiting caller the off result: the error if the off was not confirmed, else 0 for `unkey` or true for `unkey_hold`.
+
+### `async fn try_off(rig: RigHandle) -> Result<(), RigError>` [@ANCHOR: radioctl:radioctl_core_tx_actor_try_off]
+
+PTT-off followed by a fresh PTT read. A read showing PTT on, or no answer, is an error. A rig whose PTT cannot be read is believed.
+
+### `async fn owed_turn(&mut self) -> bool` [@ANCHOR: radioctl:radioctl_core_tx_actor_owed_turn]
+
+While an off is unconfirmed the off runs beside the mailbox. Before the first failure, key, Morse and retune requests wait; after it they are refused. Retries every second. Ends the actor, lease still out, only when every handle is gone and the link is down.
+
+### `fn begin_off(&mut self, owed)` [@ANCHOR: radioctl:radioctl_core_tx_actor_begin_off]
+
+Sets Unkeying and starts the first off with its read-back.
+
+### `fn join_off(&mut self, waiter)` [@ANCHOR: radioctl:radioctl_core_tx_actor_join_off]
+
+Adds an unkey to the outstanding off and ends the wait for a retry.
+
+### `async fn off_done(&mut self, off)` [@ANCHOR: radioctl:radioctl_core_tx_actor_off_done]
+
+Confirmed: `ended` if due, the lease returned, Idle. Not confirmed: queued Morse ended, `off_failed` told once, retry later. Waiting unkeys are answered either way.
+
+### `async fn caught(broken, call)` [@ANCHOR: radioctl:radioctl_core_tx_actor_caught]
+
+Every call into the policy or the lease client runs through this. A panic is caught, refuses what was asked, and ends any hold with the usual PTT-off; the actor goes on serving. A release or `ended` that panics is skipped. It needs `panic = "unwind"`; a process built to abort on panic relies on its own panic hook.
+
+### `pub async fn key_hold_at(&self, epoch, owner)` [@ANCHOR: radioctl:radioctl_core_tx_actor_key_hold_at]
+
+`key_hold_as` with the off epoch the caller read when the request arrived; an unkey since then refuses the key.
+
+### `pub fn unkey_nowait(&self)` [@ANCHOR: radioctl:radioctl_core_tx_actor_unkey_nowait]
+
+Posts an unkey without waiting or a runtime, for an emergency path that has sent its own PTT-off and needs the hold ended.
+
+### `pub async fn send_cw_queued_at(&self, epoch, owner, pieces)` [@ANCHOR: radioctl:radioctl_core_tx_actor_send_cw_queued_at]
+
+`send_cw_queued` with the caller's off epoch.
+
+`TxPolicy::refuses_when_busy` (default false): true refuses a key that finds Morse alone being sent or a PTT-off in flight, instead of queueing it.

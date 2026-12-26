@@ -62,6 +62,10 @@ RF packet inspector (`daemons/hams_flow_inspect`), the nft table `hams_inspect`,
 picks `<rust-target>/hams_flow_inspect` by the SDK's ARCH and the compile fails naming the missing file. `hams-node-fw ensure -r` and the boundary init add each
 radio to the `rf_ifaces` set of both tables (a test pins them); installing the package starts it.
 
+`hams-rf-tap` (`pkg/hams-rf-tap.mk`, HAM-0031) copies every IP packet on the radio interfaces to the public collectors listed in `/etc/config/hams_node_rf_tap`,
+over the wired uplink only. It is not part of `hams-gateway`; it runs once a callsign and a collector are set. Build with `daemons/hams_rf_tap/tools/cross_build.sh` and pass
+`HAMS_RF_TAP_DIST=<its target/dist>`. Everything sent or received by radio is public and recorded; never send a password or a bearer token over the radio.
+
 ## RF detection (hams-node-rf)
 
 `hams-node-rf scan` runs at boot and on every interface up/down. An interface is RF when listed in `hams_node_fw.main.rf_iface` (the one

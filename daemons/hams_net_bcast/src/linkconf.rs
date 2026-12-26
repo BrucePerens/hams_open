@@ -16,10 +16,15 @@
 //! present /etc/hams-node/router-chain.pem      # this router's own hub-issued certificate, then its hub certificate (optional)
 //! publish 127.0.0.1:7375                       # a hub's own publish endpoint for hams_hub_grants / hams_hub_issue (loopback only, optional)
 //! neighbour K7XYZ 192.0.2.1 wg0 fe80::2     # the port, when written, follows the address; default 8444
+//! block 2001:db8:100::/56                     # with `key` and `chain`: publish this hub's own routing file (optional)
+//! key /etc/hams-node/member.key               # the hub operator's member certificate key, P-256, PKCS#8 PEM
+//! chain /etc/hams-node/member-chain.pem       # that certificate, then its CAs
+//! link K7XYZ rf 10                            # a link listed in the routing file while the neighbour is heard: rf|tunnel, cost (default 10|100)
 //! ```
 
 use crate::daemon::Neighbour;
 use crate::iproute::{Hop, METRIC};
+use crate::routing::{LinkKind, Prefix};
 use std::collections::HashMap;
 use std::net::{IpAddr, SocketAddr};
 use std::path::PathBuf;
@@ -34,6 +39,20 @@ fn socket_addr(s: &str) -> Option<SocketAddr> {
             .ok()
             .map(|ip| SocketAddr::new(ip, GOSSIP_PORT))
     })
+}
+
+// [@ANCHOR: hams_net_linkconf_own]
+/// What a hub needs to publish its own routing file.
+#[derive(Debug)]
+pub struct Own {
+    /// The hub's block, as the hub list gives it.
+    pub block: Prefix,
+    /// The member certificate key (PKCS#8 PEM).
+    pub key: PathBuf,
+    /// The certificate and its CAs (PEM, leaf first).
+    pub chain: PathBuf,
+    /// The links to list while up: neighbour, kind, cost.
+    pub links: Vec<(String, LinkKind, u32)>,
 }
 
 // [@ANCHOR: hams_net_linkconf]
@@ -72,6 +91,8 @@ pub struct Config {
     pub neighbours: Vec<Neighbour>,
     /// How to reach each neighbour, by callsign.
     pub hops: HashMap<String, Hop>,
+    /// Publishing of the hub's own routing file (`key` set).
+    pub own: Option<Own>,
 }
 
 // [@ANCHOR: hams_net_linkconf_parse]
@@ -81,6 +102,7 @@ pub fn parse(text: &str) -> Result<Config, String> {
     let mut kv: HashMap<&str, &str> = HashMap::new();
     let (mut roots, mut certs): (Vec<PathBuf>, Vec<PathBuf>) = (Vec::new(), Vec::new());
     let (mut neighbours, mut hops) = (Vec::new(), HashMap::new());
+    let mut links: Vec<(String, LinkKind, u32)> = Vec::new();
     for (i, raw) in text.lines().enumerate() {
         let line = raw.split('#').next().unwrap_or("").trim();
         if line.is_empty() {
@@ -105,10 +127,23 @@ pub fn parse(text: &str) -> Result<Config, String> {
                 );
                 neighbours.push(Neighbour { call, addr });
             }
+            ["link", call, kind, cost @ ..] if cost.len() <= 1 => {
+                let (kind, default) = match *kind {
+                    "rf" => (LinkKind::Rf, 10),
+                    "tunnel" => (LinkKind::Tunnel, 100),
+                    _ => return Err(bad("a link is rf or tunnel")),
+                };
+                let cost = match cost {
+                    [c] => c.parse().map_err(|_| bad("bad link cost"))?,
+                    _ => default,
+                };
+                links.push((call.to_ascii_uppercase(), kind, cost));
+            }
             ["roots", v] => roots.push((*v).into()),
             ["certs", v] => certs.push((*v).into()),
             [k @ ("me" | "bind" | "hubs" | "crls" | "issuer_keys" | "interest" | "metric"
-            | "attached" | "shadow" | "present" | "hub_revoked_out" | "publish"), v] => {
+            | "attached" | "shadow" | "present" | "hub_revoked_out" | "publish" | "block"
+            | "key" | "chain"), v] => {
                 if kv.insert(k, v).is_some() {
                     return Err(bad("setting given twice"));
                 }
@@ -126,6 +161,21 @@ pub fn parse(text: &str) -> Result<Config, String> {
             if roots.is_empty() { "roots" } else { "certs" }
         ));
     }
+    if let Some((c, ..)) = links.iter().find(|l| !hops.contains_key(&l.0)) {
+        return Err(format!("link {c} is not a neighbour"));
+    }
+    let own = match kv.get("key") {
+        Some(key) => Some(Own {
+            block: Prefix::parse(need("block")?).ok_or("block is not a prefix")?,
+            key: (*key).into(),
+            chain: need("chain")?.into(),
+            links,
+        }),
+        None if kv.contains_key("block") || kv.contains_key("chain") || !links.is_empty() => {
+            return Err("block, chain and link need key".into())
+        }
+        None => None,
+    };
     Ok(Config {
         me: need("me")?.to_ascii_uppercase(),
         bind: match kv.get("bind") {
@@ -161,6 +211,7 @@ pub fn parse(text: &str) -> Result<Config, String> {
         },
         neighbours,
         hops,
+        own,
     })
 }
 

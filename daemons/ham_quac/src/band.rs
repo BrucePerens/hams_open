@@ -6,6 +6,8 @@ use crate::wire::{CLIENT_HELLO, DATA};
 
 /// The address the simulated client calls from.
 pub const CLIENT_ADDR: u64 = 1;
+/// The address of the simulated server.
+pub const SERVER_ADDR: u64 = 2;
 
 /// Which end transmitted.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -140,7 +142,7 @@ fn fetch_on(
         for r in &replies {
             if r.first() == Some(&DATA) {
                 if let Some(c) = conn.as_mut() {
-                    let _ = c.on_data(r);
+                    let _ = c.on_data(SERVER_ADDR, r);
                 }
             } else {
                 match client.on_packet(&mut pending, r, now) {
@@ -161,12 +163,18 @@ fn fetch_on(
             return Some(r.to_vec());
         }
         // the server did not act on the request in the hello: send it again as an ordinary stream (section 5 rule 3)
-        let (id, p) = c.send_request(request);
-        band.send(Dir::Up, std::slice::from_ref(&p));
-        let back = server.handle(CLIENT_ADDR, &p, now);
-        band.send(Dir::Down, &back);
-        for r in &back {
-            let _ = c.on_data(r);
+        let (id, mut up) = c.send_request(request);
+        while !up.is_empty() {
+            band.send(Dir::Up, &up);
+            let mut back = Vec::new();
+            for p in &up {
+                back.extend(server.handle(CLIENT_ADDR, p, now));
+            }
+            band.send(Dir::Down, &back);
+            up = Vec::new();
+            for r in &back {
+                up.extend(c.on_data(SERVER_ADDR, r).unwrap_or_default());
+            }
         }
         return c.response(id).map(<[u8]>::to_vec);
     }

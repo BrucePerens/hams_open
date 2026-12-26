@@ -580,7 +580,7 @@ Own README: [`crates/radioctl-station/README.md`](crates/radioctl-station/README
 - Radio manager with power button, reconnect backoff, event stream and start-up reconcile; lifecycle states Off, PoweringOn, Booting, Ready, Degraded, Unreachable.
 - `ActorLinks` respawns dead rig actors and runs the unkey pass; `min_off_ms` counts from an observed turn-off only.
 - `DescriptionSpawner` wires the radio manager to real transports and engines.
-- Drivers: Modbus coil relay (SainSmart 16ch), Shelly/Tasmota HTTP, with assurance levels and a secret store.
+- Drivers: Modbus coil relay (SainSmart 16ch), with assurance levels and a secret store.
 - Amplifier and tuner channels: operate/standby, tune pulse, fault input.
 - Rotators: `rotctld` and GS-232 engines, bounded command handle, virtual rotator.
 - Keyed-state interlock (decided by Bruce, 2026-10-31; emergency operations are never blocked):

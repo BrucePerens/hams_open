@@ -70,7 +70,7 @@ fn sync_template() -> [(f32, f32); SYNC_LEN] {
 
 /// Mix to baseband at `fc` and low-pass (Hann-windowed sinc, 1 kHz cut-off, zero delay).
 // [@ANCHOR: ham_digital_modes:msk144_baseband]
-fn baseband(x: &[f32], fc: f64) -> Vec<(f32, f32)> {
+pub(super) fn baseband(x: &[f32], fc: f64) -> Vec<(f32, f32)> {
     let w = std::f64::consts::TAU * fc / SAMPLE_RATE as f64;
     let mixed: Vec<(f32, f32)> = x
         .iter()

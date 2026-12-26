@@ -15,3 +15,10 @@ config linkstate 'main'
 	option interest ''
 	# one per neighbour: 'CALL ip:port dev [gateway]'
 	# list neighbour 'K7XYZ 192.0.2.1 wg0 fe80::2'
+	# publish this hub's own routing file: its block (as in the hub list), the member certificate key (P-256, PKCS#8 PEM) and that
+	# certificate with its CAs (leaf first). Without a key nothing is published.
+	option block ''
+	option key ''
+	option chain ''
+	# one per neighbour to list in the routing file while it is heard: 'CALL rf|tunnel [cost]' (cost 10 rf, 100 tunnel)
+	# list link 'K7XYZ tunnel 100'

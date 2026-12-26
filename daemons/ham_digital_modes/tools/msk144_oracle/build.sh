@@ -4,7 +4,7 @@
 # or shipped with product code.
 #   build.sh <wsjtx-source-dir> <out-dir>
 # Source: git clone https://github.com/WSJTX/wsjtx && git checkout v3.3.0-beta11
-# Needs gfortran and gcc. Output: <out-dir>/msk144_frames "MESSAGE" and <out-dir>/msk144sim (WSJT-X's own simulator).
+# Needs gfortran and gcc. Output: <out-dir>/msk144_frames "MESSAGE", <out-dir>/msk40_frames "<CALL1 CALL2> RPT" [10000+ig] and <out-dir>/msk144sim (WSJT-X's own simulator).
 set -euo pipefail
 W=$(cd "$1/lib" && pwd); mkdir -p "$2"; OUT=$(cd "$2" && pwd); HERE=$(cd "$(dirname "$0")" && pwd)
 cd "$OUT"
@@ -15,5 +15,6 @@ for f in hashing crc first_call_tsan chkcall fmtmsg 77bit/packjt77_schema 77bit/
 done
 gcc -O1 -w -I"$W" -c "$W/wsprd/nhash.c" "$W/gran.c" "$W/lookup3.c" "$HERE/tsan_stub.c"
 gfortran $F "$HERE/msk144_frames.f90" ./*.o -o msk144_frames
+gfortran $F "$HERE/msk40_frames.f90" ./*.o -o msk40_frames
 gfortran $F "$W/msk144sim.f90" ./*.o -o msk144sim
 echo "oracle harness: $OUT/msk144_frames \"MESSAGE\""

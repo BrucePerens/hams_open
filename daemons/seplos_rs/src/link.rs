@@ -4,6 +4,7 @@
 //! The caller checks hams.com now and then and tells [`Link`] each result; the link counts as down
 //! once no check has succeeded for the threshold (15 minutes). Times are monotonic seconds.
 
+// [@ANCHOR: seplos_rs_type_link]
 /// When the internet (hams.com) last answered.
 #[derive(Debug, Clone, Copy)]
 pub struct Link {

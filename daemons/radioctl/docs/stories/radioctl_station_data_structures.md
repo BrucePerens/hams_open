@@ -146,7 +146,7 @@
 |---|---|---|
 | `Mediated` | `Mediated` | The command reaches the device through another system that can be down, slow or stale. Never a PTT (push to talk) path, and an amplifier behind it needs an independent stop. |
 | `Recorded` | `Recorded` | The host talks to the device directly and the device acknowledged the write, but it cannot report its state (a relay board whose status read is not trusted): the state is the station's own record of acknowledged writes, never a confirmation. The driver sets a known safe state whenever the link opens, because nothing in the board stops it misbehaving. |
-| `HostSupervised` | `HostSupervised` | The host talks to the device directly and supervises it, but nothing in the device stops it if the host dies (a relay board, a Shelly without its auto-off timer). |
+| `HostSupervised` | `HostSupervised` | The host talks to the device directly and supervises it, but nothing in the device stops it if the host dies (a relay board, a smart plug without an auto-off timer). |
 | `HardwareDeadMan` | `HardwareDeadMan` | The device itself has a dead-man that acts when the host goes silent (the FX2 firmware). |
 
 **Invariants, ownership and concurrency.** Plain data: no locks, atomics or handles inside, so it is copied or moved by value as its derives allow. No invariant beyond the field types is stated in the source (unknown whether callers must keep any relation between fields).
@@ -724,41 +724,6 @@
 **Functions that touch it.** `new` (src/secrets.rs:138).
 
 **See also:** test `memory_and_file_secret_stores (tests/integration/secrets.rs)`.
-
-### `Family` [@ANCHOR: radioctl:radioctl_station_http_relay_family]
-
-**Purpose and location.** The device family. Defined in `daemons/radioctl/crates/radioctl-station/src/http_relay.rs:26` as a pub `enum`. It derives Debug, Clone, Copy, PartialEq, Eq.
-
-| Variant | Definition | Meaning |
-|---|---|---|
-| `Shelly` | `Shelly` | Shelly Gen2 RPC. |
-| `Tasmota` | `Tasmota` | Tasmota HTTP commands. |
-
-**Invariants, ownership and concurrency.** Plain data: no locks, atomics or handles inside, so it is copied or moved by value as its derives allow. No invariant beyond the field types is stated in the source (unknown whether callers must keep any relation between fields).
-
-**Serialized form.** No serde derive; it is an in-memory type, and any byte layout is written by hand in the functions that use it.
-
-**Functions that touch it.** `new` (src/http_relay.rs:86).
-
-**See also:** test `only_private_ip_literals_are_accepted (src/http_relay.rs)`.
-
-### `HttpRelay` [@ANCHOR: radioctl:radioctl_station_http_relay_http_relay]
-
-**Purpose and location.** A bank of relays on one device; line n is relay n (0-based). Defined in `daemons/radioctl/crates/radioctl-station/src/http_relay.rs:34` as a pub `struct`. It derives no traits.
-
-| Field | Type | Meaning |
-|---|---|---|
-| `family` | `Family` | The relay family (request format). |
-| `addr` | `SocketAddr` | The device's address. |
-| `relays` | `u32` | The number of relays; line n is relay n. |
-
-**Invariants, ownership and concurrency.** Plain data: no locks, atomics or handles inside, so it is copied or moved by value as its derives allow. No invariant beyond the field types is stated in the source (unknown whether callers must keep any relation between fields).
-
-**Serialized form.** No serde derive; it is an in-memory type, and any byte layout is written by hand in the functions that use it.
-
-**Functions that touch it.** `new` (src/http_relay.rs:86).
-
-**See also:** test `only_private_ip_literals_are_accepted (src/http_relay.rs)`.
 
 ### `RadioState` [@ANCHOR: radioctl:radioctl_station_lifecycle_radio_state]
 

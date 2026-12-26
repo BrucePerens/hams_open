@@ -47,7 +47,7 @@
 //! [station]                                # optional: host a station whose selectors follow the rigs
 //! definition = "station.toml"              # a station definition: [[channels]], [[band_routes]]
 //! [[station.driver]]                       # one per `driver = "..."` a channel names
-//! kind = "shelly"                          # or "tasmota" (address, relays) or "virtual" (name only)
+//! kind = "virtual"                         # records, switches nothing
 //! name = "bank"
 //! address = "192.168.1.50"                 # private network only
 //! relays = 4
@@ -95,19 +95,7 @@ struct StationSection {
 #[derive(Deserialize)]
 #[serde(tag = "kind", rename_all = "lowercase", deny_unknown_fields)]
 enum StationDriverSection {
-    Virtual {
-        name: String,
-    },
-    Shelly {
-        name: String,
-        address: String,
-        relays: u32,
-    },
-    Tasmota {
-        name: String,
-        address: String,
-        relays: u32,
-    },
+    Virtual { name: String },
 }
 
 // [@ANCHOR: radioctl_d_config_rotator_section]
@@ -451,20 +439,6 @@ pub struct StationDriverConfig {
 pub enum StationDriverKind {
     /// An in-memory bank that only records what was selected (tests, dry runs).
     Virtual,
-    /// A bank of Shelly Gen2 relays at a private address.
-    Shelly {
-        /// `ip` or `ip:port`, private network only.
-        address: String,
-        /// Number of relays, 1 to 32.
-        relays: u32,
-    },
-    /// A bank of Tasmota relays at a private address.
-    Tasmota {
-        /// `ip` or `ip:port`, private network only.
-        address: String,
-        /// Number of relays, 1 to 32.
-        relays: u32,
-    },
 }
 
 // [@ANCHOR: radioctl_d_config_station_config]
@@ -1041,32 +1015,13 @@ fn rig_config(
 }
 
 // [@ANCHOR: radioctld_config_station_config]
-/// Validates the `[station]` section: unique driver names, relay counts in range.
+/// Validates the `[station]` section: unique driver names.
 fn station_config(section: StationSection, base_dir: &Path) -> Result<StationConfig, String> {
     let mut drivers: Vec<StationDriverConfig> = Vec::new();
     for driver in section.driver {
         let (name, kind) = match driver {
             StationDriverSection::Virtual { name } => (name, StationDriverKind::Virtual),
-            StationDriverSection::Shelly {
-                name,
-                address,
-                relays,
-            } => (name, StationDriverKind::Shelly { address, relays }),
-            StationDriverSection::Tasmota {
-                name,
-                address,
-                relays,
-            } => (name, StationDriverKind::Tasmota { address, relays }),
         };
-        if let StationDriverKind::Shelly { relays, .. }
-        | StationDriverKind::Tasmota { relays, .. } = &kind
-        {
-            if !(1..=32).contains(relays) {
-                return Err(format!(
-                    "config: station driver {name:?}: relays = {relays} is outside 1..=32"
-                ));
-            }
-        }
         if drivers.iter().any(|d| d.name == name) {
             return Err(format!("config: station driver {name:?} is used twice"));
         }

@@ -6,7 +6,7 @@ Two guests are joined by a QEMU socket link (eth1, the simulated RF link: plain 
 that gives the internet while the packages (unbound) are installed and that is then cut. Checks, with the internet cut:
   A  no internet: node A resolves a .ham name from its cached zone (hams-node-zone, anycast servers unreachable) and honours a held
      deprecation list. There is no BGP between the nodes any more: routing over the RF link is the link-state router (hams-node-linkstate,
-     HAM-0024), which needs an x86-64 build of hams_node_linkstate in the image; its scenario is not here yet.
+     HAM-0024); its routes are compared with BGP's, hams.com unreachable, by tools/linkstate_route_test.py.
   clock: B (no GPS), A+B (no internet, no GPS) and B with a spoofed GPS feed (a year ahead) leave a sane clock (hams-node-time).
 Run through agent_procs.py (about 10 minutes, needs the host's internet for the package install). Exit 0 = all passed."""
 
