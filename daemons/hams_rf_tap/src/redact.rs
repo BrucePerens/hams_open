@@ -1,13 +1,14 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-//! The one field the tap masks (HAM-0031): the digits of a Winlink secure-login response (`;PR:`) in a TCP or UDP payload become
-//! `X` in the copy, never in what is sent or delivered. The TCP or UDP checksum is adjusted to match.
+//! What the tap masks (HAM-0031): the digits of a Winlink secure-login response (`;PR:`) and the hashes on a `;FW:` line, in a
+//! TCP or UDP payload, become `X` in the copy, never in what is sent or delivered. The TCP or UDP checksum is adjusted to match.
 use std::collections::VecDeque;
 
 /// Original bytes of a flow kept, so a line split across segments, or resent, is still found.
 const WINDOW: usize = 512;
 const FLOWS: usize = 256;
 
-/// Finds `;PR:`, any spaces, then digits, and turns the digits into `X`.
+/// Finds `;PR:` and its digits, and on a `;FW:` line what follows each `|` (the calls stay), and turns them into `X`.
+// [@ANCHOR: hams_rf_tap_scan]
 #[derive(Clone, Copy, Default)]
 struct Scan(u8);
 
@@ -16,24 +17,37 @@ impl Scan {
     fn mask(&mut self, data: &mut [u8]) -> bool {
         let mut masked = false;
         for b in data {
-            // 0 to 3: that much of ";PR:" seen; 4: the colon and spaces; 5: in the digits
-            self.0 = match (self.0, *b) {
-                (4 | 5, b'0'..=b'9') => {
-                    *b = b'X';
-                    masked = true;
-                    5
-                }
-                (4, b' ') => 4,
-                (s @ 0..=3, c) if c == b";PR:"[usize::from(s)] => s + 1,
-                (_, b';') => 1,
-                _ => 0,
+            // 1: ';'. 2, 3: ";P", ";PR". 4: ";PR:" and spaces. 5: its digits. 6, 7: ";F", ";FW".
+            // 8: in a ";FW:" line. 9: in a hash on that line.
+            let (next, hide) = match (self.0, *b) {
+                (4 | 5, b'0'..=b'9') => (5, true),
+                (4, b' ') => (4, false),
+                (8 | 9, b'\r' | b'\n') => (0, false),
+                (9, b' ') => (8, false),
+                (9, _) => (9, true),
+                (8, b'|') => (9, false),
+                (8, _) => (8, false),
+                (1, b'P') => (2, false),
+                (2, b'R') => (3, false),
+                (3, b':') => (4, false),
+                (1, b'F') => (6, false),
+                (6, b'W') => (7, false),
+                (7, b':') => (8, false),
+                (_, b';') => (1, false),
+                _ => (0, false),
             };
+            self.0 = next;
+            if hide {
+                *b = b'X';
+                masked = true;
+            }
         }
         masked
     }
 }
 
 /// The last bytes of one flow, the first of them at position `start` (a TCP sequence number, else a count).
+// [@ANCHOR: hams_rf_tap_flow_struct]
 struct Flow {
     key: Vec<u8>,
     start: u32,
@@ -41,6 +55,7 @@ struct Flow {
 }
 
 /// Where the parts of an IP packet are.
+// [@ANCHOR: hams_rf_tap_parts_struct]
 struct Parts {
     /// Source and destination.
     addresses: Vec<u8>,
@@ -105,6 +120,7 @@ fn parts(p: &[u8]) -> Option<Parts> {
 }
 
 /// The masking state of one interface.
+// [@ANCHOR: hams_rf_tap_redactor_struct]
 #[derive(Default)]
 pub struct Redactor {
     flows: VecDeque<Flow>,
@@ -290,6 +306,10 @@ mod tests {
         checksum_of(&p[..at], &p[at..]) == 0
     }
 
+    // Tests [@ANCHOR: hams_rf_tap_scan]
+    // Tests [@ANCHOR: hams_rf_tap_flow_struct]
+    // Tests [@ANCHOR: hams_rf_tap_parts_struct]
+    // Tests [@ANCHOR: hams_rf_tap_redactor_struct]
     // Tests [@ANCHOR: hams_rf_tap_redact]
     // Tests [@ANCHOR: hams_rf_tap_scan_mask]
     // Tests [@ANCHOR: hams_rf_tap_ip_parts]
@@ -310,6 +330,20 @@ mod tests {
                 assert_eq!(other, before);
             }
         }
+    }
+
+    // Tests [@ANCHOR: hams_rf_tap_scan_mask]
+    #[test]
+    fn the_hashes_on_a_forwarding_line_are_masked_and_the_calls_stay() {
+        let mut p = packet(
+            false,
+            6,
+            5,
+            b";FW: K6BP AB1CD|01234567 W1AW|89ABCDEF\r[x|1]\r",
+        );
+        assert!(Redactor::default().redact(&mut p));
+        assert!(p.ends_with(b";FW: K6BP AB1CD|XXXXXXXX W1AW|XXXXXXXX\r[x|1]\r"));
+        assert!(verified(&p));
     }
 
     // Tests [@ANCHOR: hams_rf_tap_flow_mask]

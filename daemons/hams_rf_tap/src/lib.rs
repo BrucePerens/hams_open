@@ -90,7 +90,7 @@ pub fn packet_block(p: &Packet, dropped: u64) -> Vec<u8> {
         option(&mut body, 4, &dropped.to_le_bytes());
     }
     if p.redacted {
-        option(&mut body, 1, b"redacted: Winlink ;PR: response");
+        option(&mut body, 1, b"redacted: Winlink login response");
     }
     option(&mut body, 0, &[]);
     block(6, &body)
@@ -212,7 +212,7 @@ mod tests {
             at += len;
         }
         assert_eq!(kinds, [0x0A0D_0D0A, 1, 1, 6]);
-        let note = b"redacted: Winlink ;PR: response";
+        let note = b"redacted: Winlink login response";
         assert!(stream.windows(note.len()).any(|w| w == note));
     }
 }
