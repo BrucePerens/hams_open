@@ -2,6 +2,7 @@
 //! Usage: hams_rf_tap --callsign CALL --iface RF... --uplink IF --collector HOST:PORT... [--buffer BYTES]
 mod net;
 
+use hams_rf_tap::redact::Redactor;
 use hams_rf_tap::{header, packet_block, Packet, Ring};
 use std::collections::VecDeque;
 use std::io::{Read, Write};
@@ -67,6 +68,7 @@ fn config() -> Config {
 fn capture(index: u32, name: &str, ring: &Ring) {
     let mut buf = vec![0u8; hams_rf_tap::SNAPLEN];
     let mut said = false;
+    let mut redactor = Redactor::default();
     loop {
         let socket = match net::Capture::open(name) {
             Ok(s) => s,
@@ -82,15 +84,19 @@ fn capture(index: u32, name: &str, ring: &Ring) {
         said = false;
         loop {
             match socket.recv(&mut buf) {
-                Ok(Some((n, outbound))) => ring.push(Packet {
-                    iface: index,
-                    micros: SystemTime::now()
-                        .duration_since(UNIX_EPOCH)
-                        .map_or(0, |d| d.as_micros() as u64),
-                    outbound,
-                    lost: socket.lost(),
-                    data: buf[..n].to_vec(),
-                }),
+                Ok(Some((n, outbound))) => {
+                    let redacted = redactor.redact(&mut buf[..n]);
+                    ring.push(Packet {
+                        iface: index,
+                        micros: SystemTime::now()
+                            .duration_since(UNIX_EPOCH)
+                            .map_or(0, |d| d.as_micros() as u64),
+                        outbound,
+                        lost: socket.lost(),
+                        redacted,
+                        data: buf[..n].to_vec(),
+                    });
+                }
                 Ok(None) => {}
                 Err(e) => {
                     eprintln!("hams_rf_tap: {name}: {e}");
