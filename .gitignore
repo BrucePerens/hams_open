@@ -43,6 +43,7 @@ sessions/
 task_workspace_*/
 *.patch
 !openwrt/hams-ssh/patches/*.patch
+!daemons/ham_clear_ssh/patches/*.patch
 *.bak
 *.tmp
 
