@@ -1,0 +1,10 @@
+# hams-rf-tap (HAM-0031): every IP packet on the radio interfaces is copied to these public collectors over the wired internet.
+# EVERYTHING SENT OR RECEIVED BY RADIO IS PUBLIC AND RECORDED. Never send a secret (a login or a bearer token) over the radio.
+# It runs once a callsign and at least one collector are set. The radios are hams_node_fw.main.rf_iface.
+config tap 'main'
+	option callsign ''
+	# the wired internet interface the stream leaves by; empty = network.wan.device. Never a radio.
+	option uplink ''
+	# bytes of RAM holding packets while a collector cannot be reached (nothing is written to disk)
+	option buffer '4194304'
+	# list collector 'collector.example.org:7373'
