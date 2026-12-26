@@ -38,7 +38,7 @@ For another port use **Decode As**.
 - `bcast.pcapng`: the same in `daemons/hams_net_bcast`.
 - `ssh-none.pcapng`, `tls-integrity.pcapng`: `samples/make_stream_samples.py` (needs our Dropbear build and OpenSSL).
 
-Test: `python3 -m unittest discover -s tests` (skipped without tshark).
+Test: `python3 -m unittest discover -s tests` (needs tshark and editcap, Debian package `tshark`).
 
 ## Licence
 

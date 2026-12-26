@@ -20,12 +20,16 @@ import time
 LOOPBACK = "127.0.0.1"  # burn-ignore-self-hosted-server: this script starts the servers itself on loopback
 
 
+# [@ANCHOR: wireshark_samples_free_port]
+# Verified by [@ANCHOR: test_wireshark_stream_samples_regenerate]
 def free_port():
     with socket.socket() as s:
         s.bind((LOOPBACK, 0))
         return s.getsockname()[1]
 
 
+# [@ANCHOR: wireshark_samples_forward]
+# Verified by [@ANCHOR: test_wireshark_stream_samples_regenerate]
 def forward(server_port, chunks):
     """Accept one connection, pass it to server_port and record (from_client, bytes) in order. Returns the listening port and the thread."""
     listener = socket.socket()
@@ -65,11 +69,15 @@ def forward(server_port, chunks):
     return listener.getsockname()[1], thread
 
 
+# [@ANCHOR: wireshark_samples_block]
+# Verified by [@ANCHOR: test_wireshark_stream_samples_regenerate]
 def block(kind, body):
     body += b"\0" * (-len(body) % 4)
     return struct.pack("<II", kind, len(body) + 12) + body + struct.pack("<I", len(body) + 12)
 
 
+# [@ANCHOR: wireshark_samples_write_pcapng]
+# Verified by [@ANCHOR: test_wireshark_stream_samples_regenerate]
 def write_pcapng(path, port, interface, chunks):
     name = interface.encode()
     out = block(0x0A0D0D0A, struct.pack("<IHHq", 0x1A2B3C4D, 1, 0, -1))
@@ -99,6 +107,8 @@ def write_pcapng(path, port, interface, chunks):
     pathlib.Path(path).write_bytes(out)
 
 
+# [@ANCHOR: wireshark_samples_ssh]
+# Verified by [@ANCHOR: test_wireshark_stream_samples_regenerate]
 def ssh(bin_dir, out):
     # Dropbear refuses a key directory under a world-writable path, so the work directory is under $HOME
     base = pathlib.Path(tempfile.mkdtemp(prefix="hams-ssh-capture-", dir=pathlib.Path.home()))
@@ -130,6 +140,8 @@ def ssh(bin_dir, out):
         shutil.rmtree(base)
 
 
+# [@ANCHOR: wireshark_samples_tls]
+# Verified by [@ANCHOR: test_wireshark_stream_samples_regenerate]
 def tls(out):
     with tempfile.TemporaryDirectory() as tmp:
         key, cert = f"{tmp}/key.pem", f"{tmp}/cert.pem"

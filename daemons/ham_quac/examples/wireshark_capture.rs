@@ -16,7 +16,13 @@ const NOW: u64 = 1_800_000_000;
 const PORT: u16 = 8443;
 
 /// Deliver flights both ways until both ends are quiet, recording every packet. `addr` is where the client is now.
-fn carry(cap: &mut Capture, server: &mut Server, conn: &mut ClientConn, addr: u8, mut up: Vec<Vec<u8>>) {
+fn carry(
+    cap: &mut Capture,
+    server: &mut Server,
+    conn: &mut ClientConn,
+    addr: u8,
+    mut up: Vec<Vec<u8>>,
+) {
     while !up.is_empty() {
         let mut down = Vec::new();
         for p in std::mem::take(&mut up) {
@@ -25,12 +31,20 @@ fn carry(cap: &mut Capture, server: &mut Server, conn: &mut ClientConn, addr: u8
         }
         for p in down {
             cap.udp(2, PORT, addr, 50000, &p);
-            up.extend(conn.on_data(conn.peer().unwrap_or(2), &p).unwrap_or_default());
+            up.extend(
+                conn.on_data(conn.peer().unwrap_or(2), &p)
+                    .unwrap_or_default(),
+            );
         }
     }
 }
 
-fn open(cap: &mut Capture, client: &mut Client, server: &mut Server, request: &[u8]) -> Box<ClientConn> {
+fn open(
+    cap: &mut Capture,
+    client: &mut Client,
+    server: &mut Server,
+    request: &[u8],
+) -> Box<ClientConn> {
     let (mut pending, mut up) = client.open("w1xyz.ham", request, NOW);
     let mut conn: Option<Box<ClientConn>> = None;
     while !up.is_empty() {
@@ -69,9 +83,17 @@ fn main() {
     });
     server.allow("K1ABC", Grant::Shell);
     let mut client = Client::new(cid, pki.trust());
-    let mut cap = Capture::new("K1ABC-W1XYZ", "QUAC test traffic: K1ABC (10.0.0.1, then 10.0.0.3) and W1XYZ (10.0.0.2)");
+    let mut cap = Capture::new(
+        "K1ABC-W1XYZ",
+        "QUAC test traffic: K1ABC (10.0.0.1, then 10.0.0.3) and W1XYZ (10.0.0.2)",
+    );
 
-    let mut conn = open(&mut cap, &mut client, &mut server, b"GET /index HTTP/1.1\r\n\r\n");
+    let mut conn = open(
+        &mut cap,
+        &mut client,
+        &mut server,
+        b"GET /index HTTP/1.1\r\n\r\n",
+    );
     client.keep_ticket(&conn, NOW);
     let (_, up) = conn.send_request(b"PUT /.ham/file/log.adi HTTP/1.1\r\nham-size: 3\r\n\r\nqso");
     carry(&mut cap, &mut server, &mut conn, 1, up);
@@ -92,6 +114,11 @@ fn main() {
     let up = conn.ping();
     carry(&mut cap, &mut server, &mut conn, 3, up);
 
-    open(&mut cap, &mut client, &mut server, b"GET /again HTTP/1.1\r\n\r\n");
+    open(
+        &mut cap,
+        &mut client,
+        &mut server,
+        b"GET /again HTTP/1.1\r\n\r\n",
+    );
     cap.save(&out).expect("write");
 }

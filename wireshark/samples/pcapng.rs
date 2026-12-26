@@ -7,6 +7,8 @@ pub struct Capture {
     micros: u64,
 }
 
+// [@ANCHOR: wireshark_pcapng_block]
+// Verified by [@ANCHOR: test_wireshark_pcapng_blocks]
 fn block(out: &mut Vec<u8>, kind: u32, body: &[u8]) {
     let len = 12 + body.len().div_ceil(4) * 4;
     out.extend_from_slice(&kind.to_le_bytes());
@@ -16,6 +18,8 @@ fn block(out: &mut Vec<u8>, kind: u32, body: &[u8]) {
     out.extend_from_slice(&(len as u32).to_le_bytes());
 }
 
+// [@ANCHOR: wireshark_pcapng_option]
+// Verified by [@ANCHOR: test_wireshark_pcapng_blocks]
 fn option(out: &mut Vec<u8>, code: u16, value: &str) {
     out.extend_from_slice(&code.to_le_bytes());
     out.extend_from_slice(&(value.len() as u16).to_le_bytes());
@@ -24,6 +28,8 @@ fn option(out: &mut Vec<u8>, code: u16, value: &str) {
 }
 
 impl Capture {
+    // [@ANCHOR: wireshark_pcapng_new]
+    // Verified by [@ANCHOR: test_wireshark_pcapng_blocks]
     /// A capture whose interface is named for the stations on it.
     pub fn new(interface: &str, description: &str) -> Capture {
         let mut bytes = Vec::new();
@@ -43,12 +49,17 @@ impl Capture {
         }
     }
 
+    // [@ANCHOR: wireshark_pcapng_udp]
+    // Verified by [@ANCHOR: test_wireshark_pcapng_blocks]
     /// One UDP datagram from station number `from` to station number `to`.
     pub fn udp(&mut self, from: u8, sport: u16, to: u8, dport: u16, data: &[u8]) {
         let mut p = vec![0x45, 0];
         p.extend_from_slice(&((28 + data.len()) as u16).to_be_bytes());
         p.extend_from_slice(&[0, 0, 0, 0, 64, 17, 0, 0, 10, 0, 0, from, 10, 0, 0, to]);
-        let mut sum: u32 = p.chunks(2).map(|c| u32::from(u16::from_be_bytes([c[0], c[1]]))).sum();
+        let mut sum: u32 = p
+            .chunks(2)
+            .map(|c| u32::from(u16::from_be_bytes([c[0], c[1]])))
+            .sum();
         while sum > 0xffff {
             sum = (sum & 0xffff) + (sum >> 16);
         }
@@ -67,6 +78,8 @@ impl Capture {
         block(&mut self.bytes, 6, &epb);
     }
 
+    // [@ANCHOR: wireshark_pcapng_save]
+    // Verified by [@ANCHOR: test_wireshark_pcapng_blocks]
     /// Write the file.
     pub fn save(&self, path: &str) -> std::io::Result<()> {
         std::fs::write(path, &self.bytes)

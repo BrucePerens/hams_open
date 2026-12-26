@@ -33,26 +33,52 @@ fn message(namespace: &str, name: &str, seq: u64, file: &[u8]) -> Message {
 
 fn main() {
     let out = std::env::args().nth(1).expect("output path");
-    let mut cap = pcapng::Capture::new("W1HUB-K1ABC", "Hamlink test traffic: W1HUB (10.0.0.1) and K1ABC (10.0.0.2)");
-    let mut route = message("W1HUB", "hamlink-route", 7, b"hamlink-route 1\nlink K1ABC 10\n");
+    let mut cap = pcapng::Capture::new(
+        "W1HUB-K1ABC",
+        "Hamlink test traffic: W1HUB (10.0.0.1) and K1ABC (10.0.0.2)",
+    );
+    let mut route = message(
+        "W1HUB",
+        "hamlink-route",
+        7,
+        b"hamlink-route 1\nlink K1ABC 10\n",
+    );
     route.chain = vec![vec![0x30, 3, 2, 1, 1]];
-    let hubs = message("hams.com", "hamlink-hubs", 3, b"hamlink-hubs 1\nhub W1HUB fd00:1::/56\n");
-    let grants = message("W1HUB", "hamlink-grants", 4, b"hamlink-grants 1\ngrant K1ABC fd00:1:0:10::/60 1\n");
+    let hubs = message(
+        "hams.com",
+        "hamlink-hubs",
+        3,
+        b"hamlink-hubs 1\nhub W1HUB fd00:1::/56\n",
+    );
+    let grants = message(
+        "W1HUB",
+        "hamlink-grants",
+        4,
+        b"hamlink-grants 1\ngrant K1ABC fd00:1:0:10::/60 1\n",
+    );
     let crl = message("hams.com", "crl-identity", 5, &[0x30, 0x82, 0x00, 0x00]);
     let mut head = message("W1HUB", "hamlink-route", 8, b"x");
     head.payload.clear();
     let channel = route.channel;
     let frames = [
         Wire::Hello { root: [0xaa; 32] },
-        Wire::List { entries: vec![(route.channel, 7), (hubs.channel, 3)] },
+        Wire::List {
+            entries: vec![(route.channel, 7), (hubs.channel, 3)],
+        },
         Wire::GetHead { channel },
         Wire::Push(route),
         Wire::Push(hubs),
         Wire::Push(grants),
         Wire::Push(head),
         Wire::Fetch { channel, seq: 8 },
-        Wire::File { channel, seq: 8, bytes: b"hamlink-route 1\nlink K1ABC 20\n".to_vec() },
-        Wire::Cert { chain: vec![vec![0x30, 3, 2, 1, 1], vec![0x30, 3, 2, 1, 2]] },
+        Wire::File {
+            channel,
+            seq: 8,
+            bytes: b"hamlink-route 1\nlink K1ABC 20\n".to_vec(),
+        },
+        Wire::Cert {
+            chain: vec![vec![0x30, 3, 2, 1, 1], vec![0x30, 3, 2, 1, 2]],
+        },
     ];
     for f in &frames {
         cap.udp(1, 8444, 2, 8444, &encode_frame("W1HUB", f));

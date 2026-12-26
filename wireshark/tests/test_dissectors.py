@@ -1,16 +1,15 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The plug-ins decode the sample captures under tshark, and cut-off packets raise no Lua error. Skipped when tshark is not installed;
-TSHARK="command ..." names another one (run.sh splits it on spaces)."""
+"""The plug-ins decode the sample captures under tshark, and cut-off packets raise no Lua error. Needs tshark and editcap (Debian and
+Ubuntu: the tshark package)."""
 
-import os
+import importlib.util
 import pathlib
-import shlex
-import shutil
 import subprocess
+import tempfile
 import unittest
 
 HERE = pathlib.Path(__file__).resolve().parent
-TSHARK = os.environ.get("TSHARK", "tshark")
+BUILD = HERE.parents[1] / "openwrt" / "hams-ssh" / "build_hams_dropbear.sh"
 
 
 def run(sample, *options):
@@ -18,7 +17,6 @@ def run(sample, *options):
     return done.stdout
 
 
-@unittest.skipUnless(shutil.which(shlex.split(TSHARK)[0]), "tshark is not installed")
 class Dissectors(unittest.TestCase):
     def check(self, sample, *wanted):
         text = run(sample) + run(sample, "-V")  # the summary lines, then every field
@@ -48,17 +46,31 @@ class Dissectors(unittest.TestCase):
         self.check("tls-integrity.pcapng", "[clear: GET /cq HTTP/1.1]", "[clear: HTTP/1.1 200 OK]", "73 from W1XYZ")
 
     def test_cut_off_packets_raise_no_error(self):
-        editcap = os.environ.get("EDITCAP", "editcap")
-        if not shutil.which(shlex.split(editcap)[0]):
-            self.skipTest("editcap is not installed")
-        for sample in sorted((HERE.parent / "samples").glob("*.pcapng")):
-            for length in (29, 33, 41, 45, 60, 90, 150, 300):
-                cut = HERE.parent / "samples" / f".cut-{length}-{sample.name}"
-                try:
-                    subprocess.run([*shlex.split(editcap), "-s", str(length), str(sample), str(cut)], check=True, capture_output=True, timeout=120)
-                    self.assertNotIn("Lua Error", run(cut.name, "-V"), f"{sample.name} at {length}")
-                finally:
-                    cut.unlink(missing_ok=True)
+        with tempfile.TemporaryDirectory() as tmp:
+            for sample in sorted((HERE.parent / "samples").glob("*.pcapng")):
+                for length in (29, 33, 41, 45, 60, 90, 150, 300):
+                    cut = pathlib.Path(tmp) / f"cut-{length}-{sample.name}"
+                    subprocess.run(["editcap", "-s", str(length), str(sample), str(cut)], check=True, capture_output=True, timeout=120)
+                    self.assertNotIn("Lua Error", run(cut, "-V"), f"{sample.name} at {length}")
+
+    # [@ANCHOR: test_wireshark_stream_samples_regenerate]
+    # Tests [@ANCHOR: wireshark_samples_free_port]
+    # Tests [@ANCHOR: wireshark_samples_forward]
+    # Tests [@ANCHOR: wireshark_samples_block]
+    # Tests [@ANCHOR: wireshark_samples_write_pcapng]
+    # Tests [@ANCHOR: wireshark_samples_ssh]
+    # Tests [@ANCHOR: wireshark_samples_tls]
+    def test_newly_made_stream_captures_decode(self):
+        spec = importlib.util.spec_from_file_location("make_stream_samples", HERE.parent / "samples" / "make_stream_samples.py")
+        samples = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(samples)
+        with tempfile.TemporaryDirectory() as tmp:
+            out = pathlib.Path(tmp)
+            subprocess.run([str(BUILD), "-o", str(out / "bin")], check=True, capture_output=True, timeout=600)
+            samples.ssh(out / "bin", out)
+            samples.tls(out)
+            self.assertIn("CHANNEL_DATA CQ de K1ABC", run(out / "ssh-none.pcapng"))
+            self.assertIn("[clear: GET /cq HTTP/1.1]", run(out / "tls-integrity.pcapng"))
 
 
 if __name__ == "__main__":
