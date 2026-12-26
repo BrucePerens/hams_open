@@ -50,9 +50,9 @@ no GPS, spoofed GPS alone, spoofed GPS against a good source). About 6 minutes:
 
 `tools/linkstate_route_test.py IMAGE` (QEMU, no root, no internet at all): the route comparison of HAM-0024 section 14. IMAGE is built with `-l` (the static
 `hams_node_linkstate`) and `HAMS_IMAGE_PACKAGES="bird2 ip-full"`. Three hub guests in a line run real BIRD (eBGP between neighbours, a configuration the test writes; no product
-configuration has BGP between hubs) beside `hams_node_linkstate` in shadow mode, with routing files signed by a throwaway CA and posted to each hub's publish endpoint. The
+configuration has BGP between hubs) beside `hams_node_linkstate` in shadow mode, with routing files signed by a throwaway CA that each hub's daemon publishes itself. The
 computed routes must equal BIRD's on all three; then shadow is turned off and the kernel must pick the link-state route (metric 50) over BIRD's (100), which stays as fallback.
-It does not show that a hub originates its own routing file: the daemon does not yet (the test posts it). About 4 minutes:
+About 4 minutes:
 
     agent_procs.py run owrt-routes --timeout 900 --mem-max 4G -- python3 -I -u openwrt/image/tools/linkstate_route_test.py WORKDIR/hams-test.img
 
