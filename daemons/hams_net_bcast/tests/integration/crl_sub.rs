@@ -217,6 +217,7 @@ fn the_program_subscribes_and_writes_the_files_hams_ssh_certs_reads() {
 #[test]
 fn a_subscriber_needs_a_callsign_and_drops_a_bad_callsign_field() {
     // Tests [@ANCHOR: hams_net_crl_sub_unframe]
+    // Tests [@ANCHOR: hams_net_crl_sub_new]
     for bad in ["", "K6 BP", "ABCDEFGHIJKLMNOPQ"] {
         assert!(CrlSub::new(bad, &[]).is_none(), "{bad}");
     }

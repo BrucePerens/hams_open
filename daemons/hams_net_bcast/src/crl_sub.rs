@@ -85,6 +85,7 @@ fn followed(id: &[u8]) -> Option<&'static str> {
 }
 
 impl CrlSub {
+    // [@ANCHOR: hams_net_crl_sub_new]
     /// A subscriber that sends as the station `call` and believes messages signed by these relay issuer keys. `None` when
     /// `call` is not a callsign a frame can carry: a transmission must identify its sender.
     pub fn new(call: &str, keys: &[[u8; 65]]) -> Option<Self> {
