@@ -65,8 +65,9 @@ def forward(server_port, chunks):
                 chunks.append((from_client, data))
                 try:
                     other.sendall(data)
-                except (BrokenPipeError, ConnectionResetError):
-                    pass  # it left; the capture keeps what was sent to it, and its own socket reports the end
+                except (BrokenPipeError, ConnectionResetError) as error:
+                    # it left; the capture keeps what was sent to it, and its own socket reports the end
+                    print(f"forward: an endpoint left before its last bytes: {error}", file=sys.stderr)
         client.close()
         server.close()
         listener.close()
