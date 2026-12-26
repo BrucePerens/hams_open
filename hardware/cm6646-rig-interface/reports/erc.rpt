@@ -1,0 +1,344 @@
+ERC report (2026-12-12T16:44:43-0800, Encoding UTF8)
+
+***** Sheet /
+[footprint_link_issues]: The current configuration does not include the footprint library 'hams'.
+    ; warning
+    @(83.82 mm, 76.20 mm): Symbol U1 [CM6646]
+[lib_symbol_issues]: The current configuration does not include the symbol library 'hams'
+    ; warning
+    @(83.82 mm, 76.20 mm): Symbol U1 [CM6646]
+[lib_symbol_issues]: The current configuration does not include the symbol library '74xGxx'
+    ; warning
+    @(78.74 mm, 139.70 mm): Symbol U9 [74LVC1G17]
+[lib_symbol_issues]: The current configuration does not include the symbol library 'Interface_UART'
+    ; warning
+    @(165.10 mm, 71.12 mm): Symbol U3 [SC16IS752IPW]
+[lib_symbol_issues]: The current configuration does not include the symbol library 'Connector_Audio'
+    ; warning
+    @(60.96 mm, 172.72 mm): Symbol J7 [AudioJack3]
+[lib_symbol_issues]: The current configuration does not include the symbol library 'Relay_SolidState'
+    ; warning
+    @(144.78 mm, 132.08 mm): Symbol U10 [CPC1017N]
+[lib_symbol_issues]: The current configuration does not include the symbol library 'Connector_Audio'
+    ; warning
+    @(109.22 mm, 172.72 mm): Symbol J15 [AudioJack3]
+[lib_symbol_issues]: The current configuration does not include the symbol library 'Device'
+    ; warning
+    @(66.04 mm, 205.74 mm): Symbol C3 [C]
+[lib_symbol_issues]: The current configuration does not include the symbol library 'Device'
+    ; warning
+    @(114.30 mm, 205.74 mm): Symbol FB1 [FerriteBead]
+[lib_symbol_issues]: The current configuration does not include the symbol library 'Connector_Audio'
+    ; warning
+    @(160.02 mm, 172.72 mm): Symbol J8 [AudioJack3]
+[lib_symbol_issues]: The current configuration does not include the symbol library 'Connector_Generic'
+    ; warning
+    @(236.22 mm, 55.88 mm): Symbol K1 [Conn_02x10_Odd_Even]
+[lib_symbol_issues]: The current configuration does not include the symbol library 'Device'
+    ; warning
+    @(66.04 mm, 233.68 mm): Symbol C15 [C]
+[lib_symbol_issues]: The current configuration does not include the symbol library 'Relay_SolidState'
+    ; warning
+    @(210.82 mm, 132.08 mm): Symbol U11 [CPC1017N]
+[lib_symbol_issues]: The current configuration does not include the symbol library 'Device'
+    ; warning
+    @(114.30 mm, 233.68 mm): Symbol C16 [C]
+[lib_symbol_issues]: The current configuration does not include the symbol library 'Device'
+    ; warning
+    @(165.10 mm, 205.74 mm): Symbol C4 [C]
+[lib_symbol_issues]: The current configuration does not include the symbol library 'Device'
+    ; warning
+    @(66.04 mm, 264.16 mm): Symbol C28 [C]
+[lib_symbol_issues]: The current configuration does not include the symbol library 'Connector_Audio'
+    ; warning
+    @(210.82 mm, 172.72 mm): Symbol J9 [AudioJack3]
+[lib_symbol_issues]: The current configuration does not include the symbol library 'Device'
+    ; warning
+    @(165.10 mm, 233.68 mm): Symbol C17 [C]
+[lib_symbol_issues]: The current configuration does not include the symbol library 'Device'
+    ; warning
+    @(114.30 mm, 264.16 mm): Symbol C29 [C]
+[lib_symbol_issues]: The current configuration does not include the symbol library 'Device'
+    ; warning
+    @(68.58 mm, 289.56 mm): Symbol D10 [D_TVS]
+[lib_symbol_issues]: The current configuration does not include the symbol library 'Device'
+    ; warning
+    @(215.90 mm, 205.74 mm): Symbol C5 [C]
+[lib_symbol_issues]: The current configuration does not include the symbol library 'Connector_Generic'
+    ; warning
+    @(299.72 mm, 55.88 mm): Symbol K2 [Conn_02x10_Odd_Even]
+[lib_symbol_issues]: The current configuration does not include the symbol library 'Relay_SolidState'
+    ; warning
+    @(276.86 mm, 132.08 mm): Symbol U12 [CPC1017N]
+[lib_symbol_issues]: The current configuration does not include the symbol library 'Connector_Audio'
+    ; warning
+    @(259.08 mm, 172.72 mm): Symbol J10 [AudioJack3]
+[lib_symbol_issues]: The current configuration does not include the symbol library 'Device'
+    ; warning
+    @(165.10 mm, 264.16 mm): Symbol C33 [C]
+[lib_symbol_issues]: The current configuration does not include the symbol library 'Device'
+    ; warning
+    @(215.90 mm, 233.68 mm): Symbol C18 [C]
+[lib_symbol_issues]: The current configuration does not include the symbol library 'Device'
+    ; warning
+    @(121.92 mm, 294.64 mm): Symbol R11 [R]
+[lib_symbol_issues]: The current configuration does not include the symbol library 'Device'
+    ; warning
+    @(68.58 mm, 320.04 mm): Symbol D63 [D_TVS]
+[lib_symbol_issues]: The current configuration does not include the symbol library 'Device'
+    ; warning
+    @(264.16 mm, 205.74 mm): Symbol C6 [C]
+[lib_symbol_issues]: The current configuration does not include the symbol library 'Device'
+    ; warning
+    @(175.26 mm, 289.56 mm): Symbol D11 [D_TVS]
+[lib_symbol_issues]: The current configuration does not include the symbol library 'Device'
+    ; warning
+    @(215.90 mm, 264.16 mm): Symbol R2 [R]
+[lib_symbol_issues]: The current configuration does not include the symbol library 'Device'
+    ; warning
+    @(121.92 mm, 322.58 mm): Symbol R16 [R]
+[lib_symbol_issues]: The current configuration does not include the symbol library 'Device'
+    ; warning
+    @(264.16 mm, 233.68 mm): Symbol C19 [C]
+[lib_symbol_issues]: The current configuration does not include the symbol library 'Connector_Audio'
+    ; warning
+    @(309.88 mm, 172.72 mm): Symbol J11 [AudioJack3]
+[lib_symbol_issues]: The current configuration does not include the symbol library 'Device'
+    ; warning
+    @(66.04 mm, 353.06 mm): Symbol C47 [C]
+[lib_symbol_issues]: The current configuration does not include the symbol library 'Relay_SolidState'
+    ; warning
+    @(340.36 mm, 132.08 mm): Symbol U13 [CPC1017N]
+[lib_symbol_issues]: The current configuration does not include the symbol library 'Device'
+    ; warning
+    @(172.72 mm, 322.58 mm): Symbol R17 [R]
+[lib_symbol_issues]: The current configuration does not include the symbol library 'Device'
+    ; warning
+    @(114.30 mm, 353.06 mm): Symbol C48 [C]
+[lib_symbol_issues]: The current configuration does not include the symbol library 'Device'
+    ; warning
+    @(264.16 mm, 264.16 mm): Symbol R3 [R]
+[lib_symbol_issues]: The current configuration does not include the symbol library 'Device'
+    ; warning
+    @(231.14 mm, 294.64 mm): Symbol R12 [R]
+[lib_symbol_issues]: The current configuration does not include the symbol library 'Device'
+    ; warning
+    @(314.96 mm, 205.74 mm): Symbol C7 [C]
+[lib_symbol_issues]: The current configuration does not include the symbol library 'Interface_UART'
+    ; warning
+    @(375.92 mm, 76.20 mm): Symbol U4 [MAX232]
+[lib_symbol_issues]: The current configuration does not include the symbol library 'Device'
+    ; warning
+    @(68.58 mm, 378.46 mm): Symbol D33 [D_TVS]
+[lib_symbol_issues]: The current configuration does not include the symbol library 'Device'
+    ; warning
+    @(165.10 mm, 353.06 mm): Symbol R30 [R]
+[lib_symbol_issues]: The current configuration does not include the symbol library 'Device'
+    ; warning
+    @(314.96 mm, 233.68 mm): Symbol C20 [C]
+[lib_symbol_issues]: The current configuration does not include the symbol library 'Device'
+    ; warning
+    @(223.52 mm, 322.58 mm): Symbol R18 [R]
+[lib_symbol_issues]: The current configuration does not include the symbol library 'Device'
+    ; warning
+    @(121.92 mm, 383.54 mm): Symbol C52 [C]
+[lib_symbol_issues]: The current configuration does not include the symbol library 'Device'
+    ; warning
+    @(284.48 mm, 289.56 mm): Symbol D12 [D_TVS]
+[lib_symbol_issues]: The current configuration does not include the symbol library 'Connector_Generic'
+    ; warning
+    @(370.84 mm, 172.72 mm): Symbol J13 [Conn_01x03]
+[lib_symbol_issues]: The current configuration does not include the symbol library 'Device'
+    ; warning
+    @(314.96 mm, 264.16 mm): Symbol R4 [R]
+[lib_symbol_issues]: The current configuration does not include the symbol library 'Device'
+    ; warning
+    @(215.90 mm, 353.06 mm): Symbol C50 [C]
+[lib_symbol_issues]: The current configuration does not include the symbol library 'Device'
+    ; warning
+    @(365.76 mm, 205.74 mm): Symbol C8 [C]
+[lib_symbol_issues]: The current configuration does not include the symbol library 'Device'
+    ; warning
+    @(276.86 mm, 320.04 mm): Symbol D16 [D_TVS]
+[lib_symbol_issues]: The current configuration does not include the symbol library 'Device'
+    ; warning
+    @(403.86 mm, 134.62 mm): Symbol Y1 [Crystal_GND24]
+[lib_symbol_issues]: The current configuration does not include the symbol library 'Device'
+    ; warning
+    @(365.76 mm, 233.68 mm): Symbol C21 [C]
+[lib_symbol_issues]: The current configuration does not include the symbol library 'Device'
+    ; warning
+    @(269.24 mm, 347.98 mm): Symbol D30 [D_TVS]
+[lib_symbol_issues]: The current configuration does not include the symbol library 'Device'
+    ; warning
+    @(337.82 mm, 294.64 mm): Symbol R60 [R]
+[lib_symbol_issues]: The current configuration does not include the symbol library 'Device'
+    ; warning
+    @(365.76 mm, 264.16 mm): Symbol R5 [R]
+[lib_symbol_issues]: The current configuration does not include the symbol library 'Connector'
+    ; warning
+    @(449.58 mm, 50.80 mm): Symbol J1 [USB_B_Micro]
+[lib_symbol_issues]: The current configuration does not include the symbol library 'Connector_Generic'
+    ; warning
+    @(419.10 mm, 172.72 mm): Symbol J14 [Conn_01x03]
+[lib_symbol_issues]: The current configuration does not include the symbol library 'Device'
+    ; warning
+    @(330.20 mm, 322.58 mm): Symbol C40 [C]
+[lib_symbol_issues]: The current configuration does not include the symbol library 'Device'
+    ; warning
+    @(414.02 mm, 205.74 mm): Symbol FB2 [FerriteBead]
+[lib_symbol_issues]: The current configuration does not include the symbol library 'Connector_Audio'
+    ; warning
+    @(452.12 mm, 132.08 mm): Symbol J2 [AudioJack3]
+[lib_symbol_issues]: The current configuration does not include the symbol library 'Device'
+    ; warning
+    @(414.02 mm, 233.68 mm): Symbol C22 [C]
+[lib_symbol_issues]: The current configuration does not include the symbol library 'Device'
+    ; warning
+    @(322.58 mm, 353.06 mm): Symbol R31 [R]
+[lib_symbol_issues]: The current configuration does not include the symbol library 'Device'
+    ; warning
+    @(391.16 mm, 289.56 mm): Symbol D60 [D_TVS]
+[lib_symbol_issues]: The current configuration does not include the symbol library 'Device'
+    ; warning
+    @(414.02 mm, 264.16 mm): Symbol R6 [R]
+[lib_symbol_issues]: The current configuration does not include the symbol library 'Device'
+    ; warning
+    @(464.82 mm, 175.26 mm): Symbol R1 [R]
+[lib_symbol_issues]: The current configuration does not include the symbol library 'Device'
+    ; warning
+    @(381.00 mm, 322.58 mm): Symbol C41 [C]
+[lib_symbol_issues]: The current configuration does not include the symbol library 'Device'
+    ; warning
+    @(464.82 mm, 205.74 mm): Symbol C10 [C]
+[lib_symbol_issues]: The current configuration does not include the symbol library 'Device'
+    ; warning
+    @(375.92 mm, 347.98 mm): Symbol D31 [D_TVS]
+[lib_symbol_issues]: The current configuration does not include the symbol library 'Connector_Generic'
+    ; warning
+    @(513.08 mm, 50.80 mm): Symbol J12 [Conn_01x06]
+[lib_symbol_issues]: The current configuration does not include the symbol library 'Connector_Audio'
+    ; warning
+    @(500.38 mm, 132.08 mm): Symbol J3 [AudioJack3]
+[lib_symbol_issues]: The current configuration does not include the symbol library 'Device'
+    ; warning
+    @(464.82 mm, 233.68 mm): Symbol C23 [C]
+[lib_symbol_issues]: The current configuration does not include the symbol library 'Device'
+    ; warning
+    @(444.50 mm, 294.64 mm): Symbol R61 [R]
+[lib_symbol_issues]: The current configuration does not include the symbol library 'Device'
+    ; warning
+    @(464.82 mm, 264.16 mm): Symbol R7 [R]
+[lib_symbol_issues]: The current configuration does not include the symbol library 'Device'
+    ; warning
+    @(429.26 mm, 322.58 mm): Symbol R20 [R]
+[lib_symbol_issues]: The current configuration does not include the symbol library 'Device'
+    ; warning
+    @(515.62 mm, 175.26 mm): Symbol C1 [C]
+[lib_symbol_issues]: The current configuration does not include the symbol library 'Device'
+    ; warning
+    @(515.62 mm, 205.74 mm): Symbol C11 [C]
+[lib_symbol_issues]: The current configuration does not include the symbol library 'Device'
+    ; warning
+    @(429.26 mm, 353.06 mm): Symbol R32 [R]
+[power_pin_not_driven]: Input Power pin not driven by any Output Power pins
+    ; error
+    @(556.26 mm, 45.72 mm): Symbol U2 Pin 1 [VIN, Power input, Line]
+[lib_symbol_issues]: The current configuration does not include the symbol library 'Regulator_Linear'
+    ; warning
+    @(563.88 mm, 48.26 mm): Symbol U2 [AP2204K-1.5]
+[lib_symbol_issues]: The current configuration does not include the symbol library 'Device'
+    ; warning
+    @(515.62 mm, 233.68 mm): Symbol C24 [C]
+[lib_symbol_issues]: The current configuration does not include the symbol library 'Connector_Audio'
+    ; warning
+    @(551.18 mm, 132.08 mm): Symbol J4 [AudioJack3]
+[lib_symbol_issues]: The current configuration does not include the symbol library 'Device'
+    ; warning
+    @(500.38 mm, 289.56 mm): Symbol D61 [D_TVS]
+[lib_symbol_issues]: The current configuration does not include the symbol library 'Device'
+    ; warning
+    @(480.06 mm, 322.58 mm): Symbol C42 [C]
+[lib_symbol_issues]: The current configuration does not include the symbol library 'Device'
+    ; warning
+    @(515.62 mm, 264.16 mm): Symbol C30 [C]
+[lib_symbol_issues]: The current configuration does not include the symbol library 'Device'
+    ; warning
+    @(563.88 mm, 175.26 mm): Symbol F1 [Polyfuse]
+[lib_symbol_issues]: The current configuration does not include the symbol library 'Device'
+    ; warning
+    @(480.06 mm, 353.06 mm): Symbol C51 [C]
+[lib_symbol_issues]: The current configuration does not include the symbol library 'Device'
+    ; warning
+    @(563.88 mm, 205.74 mm): Symbol C12 [C]
+[lib_symbol_issues]: The current configuration does not include the symbol library 'Device'
+    ; warning
+    @(563.88 mm, 233.68 mm): Symbol C25 [C]
+[lib_symbol_issues]: The current configuration does not include the symbol library 'Connector_Audio'
+    ; warning
+    @(601.98 mm, 132.08 mm): Symbol J5 [AudioJack3]
+[lib_symbol_issues]: The current configuration does not include the symbol library 'Device'
+    ; warning
+    @(530.86 mm, 322.58 mm): Symbol C43 [C]
+[lib_symbol_issues]: The current configuration does not include the symbol library 'Device'
+    ; warning
+    @(563.88 mm, 264.16 mm): Symbol C31 [C]
+[lib_symbol_issues]: The current configuration does not include the symbol library 'Device'
+    ; warning
+    @(553.72 mm, 294.64 mm): Symbol R62 [R]
+[lib_symbol_issues]: The current configuration does not include the symbol library 'Device'
+    ; warning
+    @(530.86 mm, 353.06 mm): Symbol R33 [R]
+[lib_symbol_issues]: The current configuration does not include the symbol library '74xGxx'
+    ; warning
+    @(637.54 mm, 55.88 mm): Symbol U8 [74LVC1G07]
+[lib_symbol_issues]: The current configuration does not include the symbol library 'Device'
+    ; warning
+    @(619.76 mm, 170.18 mm): Symbol D1 [D_TVS]
+[lib_symbol_issues]: The current configuration does not include the symbol library 'Device'
+    ; warning
+    @(614.68 mm, 205.74 mm): Symbol C13 [C]
+[lib_symbol_issues]: The current configuration does not include the symbol library 'Device'
+    ; warning
+    @(614.68 mm, 233.68 mm): Symbol C26 [C]
+[lib_symbol_issues]: The current configuration does not include the symbol library 'Device'
+    ; warning
+    @(579.12 mm, 322.58 mm): Symbol C44 [C]
+[lib_symbol_issues]: The current configuration does not include the symbol library 'Connector_Audio'
+    ; warning
+    @(650.24 mm, 132.08 mm): Symbol J6 [AudioJack3]
+[lib_symbol_issues]: The current configuration does not include the symbol library 'Device'
+    ; warning
+    @(614.68 mm, 264.16 mm): Symbol C32 [C]
+[lib_symbol_issues]: The current configuration does not include the symbol library 'Device'
+    ; warning
+    @(607.06 mm, 289.56 mm): Symbol D62 [D_TVS]
+[lib_symbol_issues]: The current configuration does not include the symbol library 'Device'
+    ; warning
+    @(584.20 mm, 347.98 mm): Symbol D32 [D_TVS]
+[lib_symbol_issues]: The current configuration does not include the symbol library 'Device'
+    ; warning
+    @(673.10 mm, 175.26 mm): Symbol C2 [C]
+[lib_symbol_issues]: The current configuration does not include the symbol library 'Device'
+    ; warning
+    @(665.48 mm, 205.74 mm): Symbol C14 [C]
+[lib_symbol_issues]: The current configuration does not include the symbol library 'Device'
+    ; warning
+    @(665.48 mm, 233.68 mm): Symbol C27 [C]
+[lib_symbol_issues]: The current configuration does not include the symbol library 'Device'
+    ; warning
+    @(629.92 mm, 322.58 mm): Symbol C45 [C]
+[lib_symbol_issues]: The current configuration does not include the symbol library 'Device'
+    ; warning
+    @(665.48 mm, 264.16 mm): Symbol R10 [R]
+[lib_symbol_issues]: The current configuration does not include the symbol library 'Device'
+    ; warning
+    @(660.40 mm, 294.64 mm): Symbol R63 [R]
+[lib_symbol_issues]: The current configuration does not include the symbol library 'Device'
+    ; warning
+    @(637.54 mm, 353.06 mm): Symbol R34 [R]
+[lib_symbol_issues]: The current configuration does not include the symbol library 'Device'
+    ; warning
+    @(680.72 mm, 322.58 mm): Symbol C46 [C]
+
+ ** ERC messages: 113  Errors 1  Warnings 112
