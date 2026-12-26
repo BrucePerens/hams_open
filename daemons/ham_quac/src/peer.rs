@@ -5,6 +5,7 @@ use crate::cache::CertCache;
 use crate::crypto::{
     expand, extract, random, sha256, sign, tag8, tags_equal, valid_share, verify, KeyShare,
 };
+use crate::files::{FileService, Upload, FILE_PATH};
 use crate::recovery::{backoff_ms, quiet_ms, Flow, Path, DEFAULT_BPS};
 pub use crate::recovery::{Addr, PATH_LIMIT};
 use crate::session::{
@@ -100,6 +101,7 @@ struct ServerConn {
     /// The verified callsign and certificate status of the client.
     caller: (String, ChainStatus),
     sessions: BTreeMap<u64, ServerSession>,
+    uploads: BTreeMap<u64, Upload>,
 }
 
 impl ServerConn {
@@ -179,6 +181,7 @@ pub struct Server {
     /// What each callsign may start in a text session; empty, so nothing.
     grants: HashMap<String, Vec<Grant>>,
     host: Option<Box<dyn SessionHost>>,
+    files: Option<FileService>,
 }
 
 impl Server {
@@ -209,7 +212,22 @@ impl Server {
             link_bps: DEFAULT_BPS,
             grants: HashMap::new(),
             host: None,
+            files: None,
         }
+    }
+
+    /// Serve files (section 18) for the callsigns that `files` grants.
+    pub fn set_file_service(&mut self, files: FileService) {
+        self.files = Some(files);
+    }
+
+    /// The bytes held of request streams not yet complete or not yet in order, on all connections.
+    pub fn buffered(&self) -> usize {
+        self.conns
+            .values()
+            .flatten()
+            .map(|c| c.flow.buffered())
+            .sum()
     }
 
     /// What starts the programs of text sessions.
@@ -226,6 +244,9 @@ impl Server {
     /// Take every grant from `callsign` and end its sessions and connections.
     pub fn revoke(&mut self, callsign: &str) {
         self.grants.remove(callsign);
+        if let Some(f) = self.files.as_mut() {
+            f.revoke(callsign);
+        }
         self.conns.retain(|_, v| {
             v.retain(|c| c.caller.0 != callsign);
             !v.is_empty()
@@ -503,7 +524,7 @@ impl Server {
         }
         let mut turn = Some(0);
         if acted {
-            flow.push(self.respond(0, &ch.request));
+            flow.push(self.respond(&ch.callsign, 0, &ch.request));
             turn = None;
         }
         let hello = self.reply(hello_id, &sh);
@@ -690,7 +711,7 @@ impl Server {
         let mut flow = Flow::new(chan, Path::at(from), self.link_bps, true);
         let mut turn = Some(0);
         if act && !rh.request.is_empty() {
-            flow.push(self.respond(0, &rh.request));
+            flow.push(self.respond(&caller.0, 0, &rh.request));
             turn = None;
         }
         let hello = hello_packets(RESUME_ANSWER, hello_id, &[], &abytes);
@@ -699,9 +720,15 @@ impl Server {
 
     // [@ANCHOR: quac_server_respond]
     /// The response to `request` on the stream `id`, after its class byte.
-    fn respond(&mut self, id: u64, request: &[u8]) -> Frame {
+    fn respond(&mut self, caller: &str, id: u64, request: &[u8]) -> Frame {
         let mut data = vec![2u8];
-        data.extend_from_slice(&(self.handler)(request));
+        let file = request.split(|b| *b == b' ').nth(1).is_some_and(|p| {
+            p.starts_with(FILE_PATH.as_bytes()) && p.get(FILE_PATH.len()) == Some(&b'/')
+        });
+        match &self.files {
+            Some(f) if file => data.extend(f.answer(caller, request)),
+            _ => data.extend_from_slice(&(self.handler)(request)),
+        }
         Frame::Stream {
             id,
             offset: 0,
@@ -733,6 +760,7 @@ impl Server {
             ticket,
             caller,
             sessions: BTreeMap::new(),
+            uploads: BTreeMap::new(),
         });
         flight
     }
@@ -759,15 +787,36 @@ impl Server {
                         t.confirmed = true;
                     }
                     let requests = std::mem::take(&mut got.streams);
+                    let caller = conns[i].caller.0.clone();
                     let responses: Vec<Frame> = requests
                         .into_iter()
-                        .map(|(id, req)| self.respond(id, &req))
+                        .map(|(id, req)| self.respond(&caller, id, &req))
                         .collect();
                     let Some(conn) = self.conns.get_mut(&cid).and_then(|v| v.get_mut(i)) else {
                         return none;
                     };
                     let turn = got.turn.is_some();
                     for (id, bytes, fin) in std::mem::take(&mut got.live) {
+                        if conn.flow.uploads.contains(&id) {
+                            let up = conn.uploads.entry(id).or_default();
+                            let answer = match &self.files {
+                                Some(f) => f.feed(&conn.caller.0, up, &bytes, fin),
+                                None => Some(b"HTTP/1.1 404\r\n\r\n".to_vec()),
+                            };
+                            if let Some(answer) = answer {
+                                conn.uploads.remove(&id);
+                                conn.flow.close_inbound(id);
+                                let mut data = vec![2u8];
+                                data.extend(answer);
+                                conn.flow.push(Frame::Stream {
+                                    id,
+                                    offset: 0,
+                                    fin: true,
+                                    data,
+                                });
+                            }
+                            continue;
+                        }
                         let running = conn.sessions.values().filter(|s| s.running()).count();
                         let (grants, host) = (self.grants.get(&conn.caller.0), &mut self.host);
                         let caller = &conn.caller.0;
@@ -1091,6 +1140,18 @@ impl ClientConn {
     /// Whether nothing has arrived for the idle timeout (section 7.5): the connection is over.
     pub fn is_dead(&self) -> bool {
         self.flow.dead()
+    }
+
+    // [@ANCHOR: quac_client_conn_partial]
+    /// What has arrived in order of the response on `stream`, from byte `at` of the stream (byte 0 is the class byte).
+    pub fn partial(&self, stream: u64, at: u64) -> Vec<u8> {
+        match self.responses.get(&stream) {
+            Some(r) => usize::try_from(at)
+                .ok()
+                .and_then(|a| r.get(a..))
+                .map_or_else(Vec::new, <[u8]>::to_vec),
+            None => self.flow.peek(stream, at),
+        }
     }
 
     /// The whole response on `stream`, once it is complete, without its class byte.
