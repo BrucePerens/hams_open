@@ -2,9 +2,18 @@
 //! flights and the quiet timers (HAM-0029 section 7), and the path of section 7.6. No socket and no clock: the driver gives the time.
 
 use crate::crypto::random;
+use crate::files::PUT_PREFIX;
 use crate::session::{ident_record, PREFIX};
 use crate::wire::{put_varint, Channel, Drop_, Frame, MAX_PACKET};
 use std::collections::{BTreeMap, HashMap, HashSet, VecDeque};
+
+/// The most a server holds of streams not yet complete or not yet in order, for one connection. An honest sender is never more
+/// than a flight ahead of its receiver (at most 16 packets), so only a dishonest one reaches this.
+pub const MAX_BUFFERED: usize = 1 << 20;
+/// The most incomplete streams one server connection holds.
+const MAX_OPEN_STREAMS: usize = 64;
+/// A longer stream part is queued in pieces of this size, so that cutting it into packets does not copy the rest each time.
+const PIECE: usize = 4096;
 
 /// The opaque address and port of the other end.
 pub type Addr = u64;
@@ -167,6 +176,21 @@ impl Inbound {
         Some(whole)
     }
 
+    // [@ANCHOR: quac_stream_peek]
+    /// A copy of the bytes from `at` that are here without a gap.
+    fn peek(&self, at: u64) -> Vec<u8> {
+        let mut out = Vec::new();
+        for (o, d) in &self.parts {
+            let next = at + out.len() as u64;
+            if *o > next {
+                break;
+            }
+            let skip = usize::try_from(next - o).unwrap_or(usize::MAX);
+            out.extend_from_slice(d.get(skip..).unwrap_or(&[]));
+        }
+        out
+    }
+
     // [@ANCHOR: quac_stream_drain]
     /// The bytes that follow what was handed on before, as far as they are here without a gap, and whether the end is reached.
     fn drain(&mut self) -> (Vec<u8>, bool) {
@@ -222,6 +246,8 @@ pub(crate) struct Flow {
     done: HashSet<u64>,
     /// Text session streams, which are read as they arrive and are never "answered".
     pub(crate) live: HashSet<u64>,
+    /// Upload streams of the file profile, which are read as they arrive.
+    pub(crate) uploads: HashSet<u64>,
     /// How much has been written on each of them, and which this end has closed.
     written: BTreeMap<u64, (u64, bool)>,
     /// This end's callsign, for the identification of a session.
@@ -262,6 +288,7 @@ impl Flow {
             recv: HashMap::new(),
             done: HashSet::new(),
             live: HashSet::new(),
+            uploads: HashSet::new(),
             written: BTreeMap::new(),
             callsign: String::new(),
             session: false,
@@ -289,7 +316,49 @@ impl Flow {
 
     /// Queue a part of a stream (or a ticket) for the next flight.
     pub(crate) fn push(&mut self, f: Frame) {
-        self.queue.push_back(f);
+        let Frame::Stream {
+            id,
+            offset,
+            fin,
+            data,
+        } = f
+        else {
+            self.queue.push_back(f);
+            return;
+        };
+        let pieces = data.len().div_ceil(PIECE).max(1);
+        for i in 0..pieces {
+            let from = i * PIECE;
+            self.queue.push_back(Frame::Stream {
+                id,
+                offset: offset + from as u64,
+                fin: fin && i + 1 == pieces,
+                data: data[from..data.len().min(from + PIECE)].to_vec(),
+            });
+        }
+    }
+
+    // [@ANCHOR: quac_flow_partial_stream]
+    /// The bytes of the incomplete stream `id` from `at` that are here in order.
+    pub(crate) fn peek(&self, id: u64, at: u64) -> Vec<u8> {
+        self.recv.get(&id).map_or_else(Vec::new, |r| r.peek(at))
+    }
+
+    // [@ANCHOR: quac_flow_close_inbound]
+    /// Nothing more of stream `id` is wanted.
+    pub(crate) fn close_inbound(&mut self, id: u64) {
+        self.recv.remove(&id);
+        self.done.insert(id);
+    }
+
+    // [@ANCHOR: quac_flow_buffered]
+    /// The bytes held of streams not yet complete or not yet in order.
+    pub(crate) fn buffered(&self) -> usize {
+        self.recv
+            .values()
+            .flat_map(|r| r.parts.values())
+            .map(Vec::len)
+            .sum()
     }
 
     // [@ANCHOR: quac_flow_send_live]
@@ -439,7 +508,11 @@ impl Flow {
                     {
                         self.live.insert(id);
                     }
-                    if self.live.contains(&id) {
+                    if self.server && inbound.taken == 0 && inbound.peek(0).starts_with(PUT_PREFIX)
+                    {
+                        self.uploads.insert(id);
+                    }
+                    if self.live.contains(&id) || self.uploads.contains(&id) {
                         let (new, end) = inbound.drain();
                         if end {
                             self.recv.remove(&id);
@@ -457,6 +530,9 @@ impl Flow {
                 }
                 _ => {}
             }
+        }
+        if self.server && (self.buffered() > MAX_BUFFERED || self.recv.len() > MAX_OPEN_STREAMS) {
+            return Err(Drop_::Fault);
         }
         self.partial = got.turn.is_none() && (data || self.partial);
         // a packet with nothing but TURN "answer me" comes from a sender that heard nothing: all this end sent is lost
