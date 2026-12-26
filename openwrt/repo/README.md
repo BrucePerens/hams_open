@@ -32,7 +32,7 @@ up the same way.
    the architectures are the directories of `releases/<release>/packages/`), then deletes the SDK. A series is built in `WORK/staging-<series>` and replaces the served one only when complete. 25.12 and later: apk
    (`packages.adb`, signed with the apk key). Older: ipk (`Packages`, `Packages.gz`, `Packages.sig` signed with usign).
    Every package in `openwrt/` that is `PKGARCH:=all` (the whole of hams-node and its LuCI app) is built once per release and copied
-   into every architecture directory. The packages compiled per architecture (`ham-proxy`, `hams-node-hosts`, `hams-node-linkstate`, `hams-hub-operator`, `hams-dropbear` from `hams-ssh`)
+   into every architecture directory. The packages compiled per architecture (`ham-proxy`, `hams-node-hosts`, `hams-node-linkstate`, `hams-hub-operator`, `hams-dropbear` from `hams-ssh`, `hams-flow-inspect`, `hams-rf-tap`)
    are built once per package architecture with that architecture's own SDK (a target from the release's `.targets.json`; the SDK
    tree is deleted after each architecture). Rust packages use the host cargo against the SDK's gcc, with the musl target of
    `rust_triple`; a target without a prebuilt std is built from source with nightly `-Z build-std`. A package that cannot be built for an
@@ -92,8 +92,8 @@ Installs the prebuilt standard library of a Rust target, or falls back to nightl
 ### `[@ANCHOR: wrt_repo:arch_targets]` `arch_targets`
 Reads a release's `.targets.json` into the targets whose SDK builds for each package architecture.
 
-### `[@ANCHOR: wrt_repo:build_flow_inspect]` `build_flow_inspect`
-Cross-builds the static `hams_flow_inspect` for a Rust target into `<dist>/<triple>/` (rust-lld, or the SDK's gcc with `-Z build-std` for the tier 3 targets), the layout the hams-flow-inspect package reads.
+### `[@ANCHOR: wrt_repo:build_static]` `build_static`
+Cross-builds the static Rust binary of `hams-flow-inspect` or `hams-rf-tap` for a Rust target into `<dist>/<triple>/` (rust-lld, or the SDK's gcc with `-Z build-std` for the tier 3 targets), the layout the package reads.
 
 ### `[@ANCHOR: wrt_repo:build_arch]` `build_arch_packages`
 Builds the per-architecture packages with one architecture's own SDK, using each package's own makefile so hams-node's tree is not built; returns the files and the reason for each package not built.
