@@ -25,7 +25,7 @@ class SesWebhookDomain(models.Model):
         string='Secret Token Hash', required=True, copy=False, index=True, groups=_TOKEN_GROUPS,
         default=lambda self: self._token_hash(secrets.token_urlsafe(24)),
     )
-    topic_arn = fields.Char(string='Expected SNS Topic ARN', help="When set, only messages signed for this SNS topic are accepted. Leave empty to accept any topic.")
+    topic_arn = fields.Char(string='Expected SNS Topic ARN', help="Only messages signed for this SNS topic are accepted. While empty, every delivery is refused.")
     last_topic_arn = fields.Char(string='Topic of the Last Signed Delivery', compute='_compute_topic_pin_state')
     topic_pin_state = fields.Selection(
         [('unset', 'Not set: every delivery is refused'), ('unproven', 'Set, no signed delivery seen yet'),
