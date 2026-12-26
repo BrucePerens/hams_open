@@ -1,6 +1,7 @@
 //! Follows flows and gives each packet a decision (HAM-0023, "Flow handling").
 use crate::bcast;
 use crate::hello::{self, Check};
+use crate::quac;
 use std::collections::HashMap;
 use std::time::{Duration, Instant};
 
@@ -144,6 +145,7 @@ fn parse(p: &[u8]) -> Result<Pkt<'_>, &'static str> {
 #[derive(Default)]
 pub struct Inspector {
     flows: HashMap<Key, Flow>,
+    quac: quac::Table,
     /// Counters by name: `passed`, and `dropped_<kind>_<cause>`.
     pub counts: HashMap<String, u64>,
 }
@@ -178,7 +180,7 @@ impl Inspector {
             Err(why) => return Decision::Drop("-", why),
         };
         let Some((seq, flags)) = p.tcp else {
-            return Self::udp(&p);
+            return self.udp(&p, now);
         };
         let fwd: Key = (p.src, p.sport, p.dst, p.dport);
         let rev: Key = (p.dst, p.dport, p.src, p.sport);
@@ -292,8 +294,20 @@ impl Inspector {
     }
 
     // [@ANCHOR: hams_flow_inspect_decide_udp]
-    fn udp(p: &Pkt<'_>) -> Decision {
+    fn udp(&mut self, p: &Pkt<'_>, now: Instant) -> Decision {
         if p.dport != 53 && p.sport != 53 {
+            if p.dport == 8443 || p.sport == 8443 {
+                // never marked: every datagram is looked at, so that class 3 never passes
+                return self.quac.packet(
+                    end(&p.src, p.sport),
+                    end(&p.dst, p.dport),
+                    p.sport,
+                    p.dport,
+                    p.payload,
+                    now,
+                    MAX_FLOWS,
+                );
+            }
             if p.dport != 8444 && p.sport != 8444 {
                 return Decision::Drop("-", "unexpected port");
             }
@@ -313,6 +327,7 @@ impl Inspector {
     // [@ANCHOR: hams_flow_inspect_sweep]
     /// Forget flows that were not decided in time, and bad flows after their hold time.
     pub fn sweep(&mut self, now: Instant) {
+        self.quac.sweep(now, UNDECIDED_SECS);
         self.flows.retain(|_, f| {
             let limit = if f.bad.is_some() {
                 BAD_SECS
@@ -342,8 +357,18 @@ impl Inspector {
 
     /// The number of flows followed.
     pub fn flows(&self) -> usize {
-        self.flows.len()
+        self.flows.len() + self.quac.len()
     }
+}
+
+// [@ANCHOR: hams_flow_inspect_end]
+/// One end of a UDP flow as bytes: family, address, port.
+fn end(a: &Addr, port: u16) -> [u8; 19] {
+    let mut e = [0u8; 19];
+    e[0] = a.0;
+    e[1..17].copy_from_slice(&a.1);
+    e[17..].copy_from_slice(&port.to_be_bytes());
+    e
 }
 
 // [@ANCHOR: hams_flow_inspect_addr_text]

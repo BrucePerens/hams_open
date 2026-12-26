@@ -1,5 +1,5 @@
 # hams-rf-tap (HAM-0031): every IP packet on the radio interfaces is copied to these public collectors over the wired internet.
-# EVERYTHING SENT OR RECEIVED BY RADIO IS PUBLIC AND RECORDED. Never send a password or a bearer token over the radio.
+# EVERYTHING SENT OR RECEIVED BY RADIO IS PUBLIC AND RECORDED. Never send a secret (a login or a bearer token) over the radio.
 # It runs once a callsign and at least one collector are set. The radios are hams_node_fw.main.rf_iface.
 config tap 'main'
 	option callsign ''
