@@ -110,3 +110,9 @@ class TestCronRetriggersOnlyAfterAFullBatchThatMadeProgress(RealTransactionCase)
         # Tests [@ANCHOR: COMM_cron_rotation_logic]
         self._run_cron(9, rotation_works=True)
         self.assertEqual(self.triggers, [])
+
+    def test_one_run_rotates_at_most_ten_registries(self):
+        # Tests [@ANCHOR: COMM_cron_rotation_logic]
+        self._run_cron(11, rotation_works=True)
+        rows = self.model.search([("user_id", "=", self.user.id)])
+        self.assertEqual(len(rows.filtered("last_rotated")), 10)
