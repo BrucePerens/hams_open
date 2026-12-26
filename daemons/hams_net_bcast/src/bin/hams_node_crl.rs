@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-//! `hams_node_crl --crl FILE --keys FILE [--upstream HOST:PORT] [--fetch CMD]`: subscribes to the CRL channels `hams.com/crl-identity`
+//! `hams_node_crl --call CALL --crl FILE --keys FILE [--upstream HOST:PORT] [--fetch CMD]`: subscribes to the CRL channels `hams.com/crl-identity`
 //! and `hams.com/crl-relay` (HAM-0006 section 7.2) and writes the files `hams-ssh-certs` reads, beside `hams-ssh-fetch`: FILE.identity
 //! and FILE.relay (PEM), their CRL numbers in FILE.identity.seq and FILE.relay.seq, and FILE (both lists). CMD (the HTTP download,
 //! `hams-ssh-fetch`) runs when a newer version arrives without its file. Runs until stopped.
@@ -76,6 +76,7 @@ fn keep(crl: &Path, name: &str, seq: u64, der: &[u8]) -> std::io::Result<()> {
 // [@ANCHOR: hams_node_crl_args_struct]
 /// The command line.
 struct Args {
+    call: String,
     crl: PathBuf,
     keys: PathBuf,
     upstream: String,
@@ -84,11 +85,12 @@ struct Args {
 
 // [@ANCHOR: hams_node_crl_args]
 fn args(mut a: impl Iterator<Item = String>) -> Option<Args> {
-    let (mut crl, mut keys, mut fetch) = (None, None, None);
+    let (mut call, mut crl, mut keys, mut fetch) = (None, None, None, None);
     let mut upstream = "www.ham:8444".to_string();
     while let Some(k) = a.next() {
         let v = a.next()?;
         match k.as_str() {
+            "--call" => call = Some(v),
             "--crl" => crl = Some(PathBuf::from(v)),
             "--keys" => keys = Some(PathBuf::from(v)),
             "--upstream" => upstream = v,
@@ -97,6 +99,7 @@ fn args(mut a: impl Iterator<Item = String>) -> Option<Args> {
         }
     }
     Some(Args {
+        call: call?,
         crl: crl?,
         keys: keys?,
         upstream,
@@ -119,7 +122,7 @@ fn connect(upstream: &str) -> Option<UdpSocket> {
 fn main() {
     let Some(a) = args(std::env::args().skip(1)) else {
         eprintln!(
-            "usage: hams_node_crl --crl FILE --keys FILE [--upstream HOST:PORT] [--fetch CMD]"
+            "usage: hams_node_crl --call CALL --crl FILE --keys FILE [--upstream HOST:PORT] [--fetch CMD]"
         );
         std::process::exit(2);
     };
@@ -133,7 +136,11 @@ fn main() {
             std::process::exit(1);
         }
     };
-    run(&a, CrlSub::new(&keys));
+    let Some(sub) = CrlSub::new(&a.call, &keys) else {
+        eprintln!("hams_node_crl: {}: not a callsign", a.call);
+        std::process::exit(2);
+    };
+    run(&a, sub);
 }
 
 // [@ANCHOR: hams_node_crl_run]

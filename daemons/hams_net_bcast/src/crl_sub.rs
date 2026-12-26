@@ -2,6 +2,8 @@
 //! A node's subscription to the two CRL channels, `hams.com/crl-identity` and `hams.com/crl-relay` (HAM-0006 sections 6 and 7.2):
 //! the `SUB` and cookie datagrams and what to do with a message pushed by the upstream. No sockets and no files: the caller passes
 //! the datagram and what it holds, and accepts datagrams from its upstream only.
+//! Every datagram begins with the sender's callsign (section 11): one byte of length, then the callsign; www.ham, a server and not
+//! a radio station, sends a length of zero.
 
 use crate::{
     channel_id, decode, issuer_signer, receive, Action, ChannelId, Held, SeqTable, Signer,
@@ -17,6 +19,24 @@ const TAG_SUB: u8 = 1;
 const TAG_COOKIE: u8 = 2;
 /// Tag, channel id, cookie.
 const COOKIE_LEN: usize = 25;
+/// The longest sender callsign a frame may carry.
+pub const MAX_CALL: usize = 16;
+
+// [@ANCHOR: hams_net_crl_sub_unframe]
+/// The body after the sender's callsign; `None` when that field is too long, cut off or not callsign characters.
+fn unframe(b: &[u8]) -> Option<&[u8]> {
+    let (&len, rest) = b.split_first()?;
+    let len = usize::from(len);
+    if len > MAX_CALL || rest.len() < len {
+        return None;
+    }
+    let (call, body) = rest.split_at(len);
+    call.iter().all(|&c| is_call_char(c)).then_some(body)
+}
+
+fn is_call_char(c: u8) -> bool {
+    c.is_ascii_alphanumeric() || c == b'/' || c == b'-'
+}
 
 // [@ANCHOR: hams_net_crl_sub_have]
 /// What is held of a channel: its `seq` (0: none) and the DER file, when there is one.
@@ -52,6 +72,7 @@ pub enum Got {
 // [@ANCHOR: hams_net_crl_sub]
 /// The subscriber: the pinned issuer keys and the upstream's cookies.
 pub struct CrlSub {
+    call: String,
     signers: Vec<([u8; 32], Signer)>,
     cookies: HashMap<ChannelId, [u8; 8]>,
 }
@@ -64,19 +85,26 @@ fn followed(id: &[u8]) -> Option<&'static str> {
 }
 
 impl CrlSub {
-    /// A subscriber that believes messages signed by these relay issuer keys.
-    pub fn new(keys: &[[u8; 65]]) -> Self {
-        Self {
+    /// A subscriber that sends as the station `call` and believes messages signed by these relay issuer keys. `None` when
+    /// `call` is not a callsign a frame can carry: a transmission must identify its sender.
+    pub fn new(call: &str, keys: &[[u8; 65]]) -> Option<Self> {
+        if call.is_empty() || call.len() > MAX_CALL || !call.bytes().all(is_call_char) {
+            return None;
+        }
+        Some(Self {
+            call: call.to_ascii_uppercase(),
             signers: keys.iter().map(issuer_signer).collect(),
             cookies: HashMap::new(),
-        }
+        })
     }
 
     // [@ANCHOR: hams_net_crl_sub_sub]
-    /// The `SUB` datagram for a channel: tag 1, channel id, the `seq` held, the upstream's cookie (zeros before it gave one).
+    /// The `SUB` datagram for a channel: this station's callsign, then tag 1, channel id, the `seq` held, the upstream's cookie (zeros before it gave one).
     pub fn sub(&self, name: &str, have_seq: u64) -> Vec<u8> {
         let id = channel_id("hams.com", name);
-        let mut b = vec![TAG_SUB];
+        let mut b = vec![self.call.len() as u8];
+        b.extend_from_slice(self.call.as_bytes());
+        b.push(TAG_SUB);
         b.extend_from_slice(&id);
         b.extend_from_slice(&have_seq.to_be_bytes());
         b.extend_from_slice(self.cookies.get(&id).unwrap_or(&[0; 8]));
@@ -87,6 +115,9 @@ impl CrlSub {
     /// One datagram from the upstream. `have` reads what is held of a channel. A CRL message is exempt from the clock check
     /// (HAM-0006 section 6.1); its CRL number must be above the one held.
     pub fn handle(&mut self, datagram: &[u8], have: impl Fn(&str) -> Have) -> Got {
+        let Some(datagram) = unframe(datagram) else {
+            return Got::Nothing;
+        };
         if datagram.len() == COOKIE_LEN && datagram[0] == TAG_COOKIE {
             return self.on_cookie(&datagram[1..], have);
         }

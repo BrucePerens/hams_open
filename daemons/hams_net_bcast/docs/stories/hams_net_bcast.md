@@ -290,7 +290,8 @@ As a node operator, I want the certificate revocation lists to arrive by reliabl
 - [@ANCHOR: hams_net_crl_sub_sub] A `SUB` carries the channel id, the CRL number held and the upstream's cookie.
 - [@ANCHOR: hams_net_crl_sub_on_cookie] A new cookie is kept and the `SUB` repeated with it at once.
 - [@ANCHOR: hams_net_crl_sub_handle] A verified message with a higher CRL number than the one held is stored (whole file, or a patch from exactly the version before) or, when it brings no usable file, downloaded. Anything else is ignored.
-- [@ANCHOR: hams_node_crl_main] `hams_node_crl --crl FILE --keys FILE [--upstream HOST:PORT] [--fetch CMD]`.
+- [@ANCHOR: hams_net_crl_sub_unframe] Removes the sender's callsign from a datagram (HAM-0006 section 11); a too long, cut off or malformed field drops it.
+- [@ANCHOR: hams_node_crl_main] `hams_node_crl --call CALL --crl FILE --keys FILE [--upstream HOST:PORT] [--fetch CMD]`.
 - [@ANCHOR: hams_node_crl_args] Every option takes a value; `--crl` and `--keys` are needed, the upstream defaults to `www.ham:8444`.
 - [@ANCHOR: hams_node_crl_run] A `SUB` for each channel every ten minutes; a newer version that arrives without its file runs the download command.
 - [@ANCHOR: hams_node_crl_socket] The socket is connected to the upstream, so only its datagrams arrive.
