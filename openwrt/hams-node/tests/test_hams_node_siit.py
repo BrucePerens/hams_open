@@ -112,6 +112,30 @@ class ApplyTests(unittest.TestCase):
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("failed", result.stderr)
 
+    def test_apply_removes_only_the_instances_it_loaded_whose_file_is_gone(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        root = pathlib.Path(tmp.name)
+        (root / "siit").mkdir()
+        for name in ("kept", "retired"):
+            (root / "siit" / (name + ".json")).write_text("{}")
+        (root / "bin").mkdir()
+        fake = root / "bin" / "jool_siit"
+        fake.write_text('#!/bin/sh\necho "$*" >> %s\n' % (root / "calls"))
+        fake.chmod(0o755)
+        env = dict(os.environ, PATH="%s:%s" % (root / "bin", os.environ["PATH"]))
+        command = ["sh", str(SCRIPT), "apply", str(root / "siit")]
+        subprocess.run(command, env=env, check=True)
+        self.assertNotIn("remove", (root / "calls").read_text())
+        (root / "siit" / "retired.json").unlink()
+        (root / "calls").unlink()
+        subprocess.run(command, env=env, check=True)
+        self.assertEqual((root / "calls").read_text().splitlines(),
+                         ["-i retired instance remove", "file handle %s" % (root / "siit" / "kept.json")])
+        (root / "calls").unlink()
+        subprocess.run(command, env=env, check=True)
+        self.assertNotIn("remove", (root / "calls").read_text(), "a removed instance is forgotten")
+
 
 if __name__ == "__main__":
     unittest.main()
