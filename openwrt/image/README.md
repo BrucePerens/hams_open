@@ -21,6 +21,13 @@ interface with a peer, and check that `hams-node-enroll unenroll` revokes at the
 Not exercised: a live route-server session (no /40 yet),
 Jool SIIT itself (stand-ins), real enrolment, WireGuard peers. Tests: `python3 -m unittest discover -s openwrt/image/tests`.
 
+`tools/hams_ssh_test.py ROOTFS_IMG KERNEL APK` (the official OpenWrt 25.12.5 armsr-armv7 ext4-rootfs.img, unpacked, and kernel.bin; QEMU `virt` with a Cortex-A15, no root; APK is
+`hams-dropbear` built with the mvebu/cortexa9 SDK by copying `../hams-ssh` to `package/hams-ssh`): installs the arm_cortex-a9 package, runs the `hams-node-ssh-none` service with a throwaway CA, fetches
+roots and CRL from a server on the host, logs in with `hams-ssh` from the guest to itself and checks that a revoked certificate is refused. `hams-node-ssh-none`'s files are copied in, not installed
+as a package. Passed 2026-12-27, about 6 minutes:
+
+    agent_procs.py run owrt-ssh --timeout 1200 --mem-max 4G -- python3 -I -u openwrt/image/tools/hams_ssh_test.py ROOTFS_IMG KERNEL APK
+
 `tools/inspect_test.py IMAGE BINARY` (stock image, QEMU with a second NIC for `apk add kmod-nfnetlink-queue kmod-nft-queue`, a throwaway HTTP server on the host
 for the `x86_64-unknown-linux-musl` `hams_flow_inspect` from `daemons/hams_flow_inspect/tools/cross_build.sh`; HAM-0023): installs the `hams-flow-inspect` package files, starts it and the boundary,
 and checks in the real kernel that queue 97 is bound by the inspector and that `hams-node-fw ensure -r rf0` puts the radio in the `rf_ifaces` set of both tables. Needs the `hams-node-fw` and boundary init
