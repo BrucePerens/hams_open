@@ -49,8 +49,10 @@ fn message(namespace: &str, name: &str, key: &SigningKey) -> Message {
 }
 
 #[test]
-// Verifies [@ANCHOR: hams_net_delegation_files_reload]
-// Verifies [@ANCHOR: hams_net_delegation_files_signer]
+// Tests [@ANCHOR: hams_net_delegation_files]
+// Tests [@ANCHOR: hams_net_delegation_files_reload]
+// Tests [@ANCHOR: hams_net_delegation_files_list]
+// Tests [@ANCHOR: hams_net_delegation_files_signer]
 fn files_are_loaded_kept_withdrawn_and_their_keys_scoped() {
     let dir = std::env::temp_dir().join(format!("hams-delegfiles-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
