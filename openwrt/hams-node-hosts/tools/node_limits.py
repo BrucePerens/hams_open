@@ -4,13 +4,15 @@
 
 Run `measure` on a lab AREDN node: for each table size it writes a canonical hosts file, sends dnsmasq the reload
 signal and times how long until dnsmasq answers for the last name, and records dnsmasq's resident memory. One JSON
-line per size goes to stdout. `limit` reads those lines (from any number of nodes, also replayed later) and prints
+line per size goes to stdout. With `--hostsdir` it then also times, with that table loaded, how long dnsmasq takes to
+read a new small file in a hostsdir by inotify, the path every arednlink update takes on AREDN. `limit` reads those lines (from any number of nodes, also replayed later) and prints
 the per-model name limit under a budget. No record for a model means the default of D10 (8,000 names).
 
   node_limits.py measure --hosts /tmp/hams-hosts.d/hosts --pid 1234 --server <node>:53 --model hap-ac-lite
+  node_limits.py measure ... --hostsdir /var/run/arednlink/hosts [--hostsdir-lines 100]
   node_limits.py limit records.jsonl [--reload-s 5] [--rss-frac 0.1]
 
-Budget (a design choice, change in place): one reload may take at most `reload_s` seconds (the node renders and
+Budget (a design choice, change in place): one reload, and one hostsdir update when measured, may take at most `reload_s` seconds (the node renders and
 reloads at most once a minute, so 5 s leaves the CPU free for routing) and dnsmasq may hold at most `rss_frac` of
 the node's RAM. The limit is the largest size whose measured reload and memory are inside the budget; between
 measured sizes the numbers are interpolated linearly, and the limit never goes past the largest size measured.
@@ -115,8 +117,32 @@ def measure_size(n, write, reload, ask, rss, clock=time.monotonic, limit_s=60.0)
     return clock() - t0, rss()
 
 
-def record(model, names, reload_s, rss, ram_kb, source="lab"):
-    return {"model": model, "names": names, "reload_s": reload_s, "rss_kb": rss, "ram_kb": ram_kb, "source": source}
+def measure_hostsdir(directory, lines, tag, ask, clock=time.monotonic, limit_s=60.0):
+    """Put a new file of `lines` names in a hostsdir (no signal) and time until `ask(last_name)` is true; None on timeout.
+
+    `tag` must differ on every call: dnsmasq may keep the names of a removed file in its cache. The file is removed after.
+    """
+    names = [f"u{i}.{tag}.ham" for i in range(lines)]
+    path = os.path.join(directory, "hams-probe-" + tag)
+    tmp = os.path.join(directory, ".hams-probe-" + tag)  # dnsmasq ignores dotfiles, so it reads only the renamed file
+    with open(tmp, "w") as f:
+        f.write("".join(f"10.255.{i // 256 % 256}.{i % 256} {nm}\n" for i, nm in enumerate(names)))
+    try:
+        t0 = clock()
+        os.replace(tmp, path)
+        while not ask(names[-1]):
+            if clock() - t0 > limit_s:
+                return None
+            time.sleep(0.01)
+        return clock() - t0
+    finally:
+        for p in (tmp, path):
+            if os.path.exists(p):
+                os.remove(p)
+
+
+def record(model, names, reload_s, rss, ram_kb, source="lab", **extra):
+    return {"model": model, "names": names, "reload_s": reload_s, "rss_kb": rss, "ram_kb": ram_kb, "source": source, **extra}
 
 
 def parse_records(lines):
@@ -130,7 +156,12 @@ def parse_records(lines):
             r = json.loads(line)
             if not all(r[k] is None or math.isfinite(float(r[k])) for k in ("reload_s", "rss_kb", "ram_kb", "names")):
                 raise ValueError("non-finite number")
-            out.append({"model": str(r["model"]), "names": int(r["names"]),
+            extra = {}
+            if "hostsdir_s" in r:  # only records measured with --hostsdir carry it; null is a timeout
+                extra["hostsdir_s"] = None if r["hostsdir_s"] is None else float(r["hostsdir_s"])
+                if extra["hostsdir_s"] is not None and not math.isfinite(extra["hostsdir_s"]):
+                    raise ValueError("non-finite number")
+            out.append({**extra, "model": str(r["model"]), "names": int(r["names"]),
                         "reload_s": None if r["reload_s"] is None else float(r["reload_s"]),
                         "rss_kb": None if r["rss_kb"] is None else int(r["rss_kb"]),
                         "ram_kb": int(r["ram_kb"])})
@@ -163,7 +194,9 @@ def limits(records, reload_s=5.0, rss_frac=0.10):
         ram = rs[-1]["ram_kb"]
         by_time = _crossing([(r["names"], r["reload_s"]) for r in rs], reload_s)
         by_mem = _crossing([(r["names"], r["rss_kb"]) for r in rs], ram * rss_frac)
-        out[model] = min(by_time, by_mem)
+        updates = [(r["names"], r["hostsdir_s"]) for r in rs if "hostsdir_s" in r]
+        by_update = _crossing(updates, reload_s) if updates else by_time
+        out[model] = min(by_time, by_mem, by_update)
     return out
 
 
@@ -180,7 +213,12 @@ def cmd_measure(a):
     for n in a.sizes:
         t, rss = measure_size(n, write, lambda: sighup(a.pid), lambda nm: answers((host, int(port)), nm),
                               lambda: rss_kb(a.pid))
-        print(json.dumps(record(a.model, n, t, rss, ram)), flush=True)
+        extra = {}
+        if a.hostsdir:
+            # a table that never finished loading has no meaningful update time: it is a timeout too
+            extra["hostsdir_s"] = None if t is None else measure_hostsdir(
+                a.hostsdir, a.hostsdir_lines, f"p{os.getpid()}n{n}", lambda nm: answers((host, int(port)), nm))
+        print(json.dumps(record(a.model, n, t, rss, ram, **extra)), flush=True)
 
 
 def cmd_limit(a):
@@ -198,6 +236,8 @@ def main(argv=None):
     m.add_argument("--server", required=True, help="host:port of the node's dnsmasq")
     m.add_argument("--model", required=True)
     m.add_argument("--sizes", type=int, nargs="+", default=list(DEFAULT_SIZES))
+    m.add_argument("--hostsdir", help="also time a new file in this dnsmasq hostsdir (arednlink's on AREDN)")
+    m.add_argument("--hostsdir-lines", type=int, default=100, help="names in that file")
     m.set_defaults(fn=cmd_measure)
     l = sub.add_parser("limit")
     l.add_argument("records")
