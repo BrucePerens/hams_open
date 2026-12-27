@@ -31,6 +31,9 @@ pub mod dmr_demod;
 pub mod dmr_fec;
 #[cfg(feature = "std")]
 pub mod dmr_homebrew;
+/// DMR link control, talker alias and embedded LC: who is talking (no vocoder).
+#[cfg(feature = "std")]
+pub mod dmr_lc;
 #[cfg(feature = "std")]
 pub mod dmr_rs;
 #[cfg(feature = "std")]
