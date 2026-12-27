@@ -29,16 +29,16 @@ fn data(name: &str) -> Vec<u8> {
 }
 
 #[test]
-// Verifies [@ANCHOR: hams_net_delegation_proof_read_checklist]
-// Verifies [@ANCHOR: hams_net_delegation_proof_certificate]
-// Verifies [@ANCHOR: hams_net_delegation_proof_content]
-// Verifies [@ANCHOR: hams_net_delegation_proof_checklist]
-// Verifies [@ANCHOR: hams_net_delegation_proof_blocks]
-// Verifies [@ANCHOR: hams_net_delegation_proof_address]
-// Verifies [@ANCHOR: hams_net_delegation_proof_spki]
-// Verifies [@ANCHOR: hams_net_delegation_proof_signed_by]
-// Verifies [@ANCHOR: hams_net_delegation_proof_is_ca]
-// Verifies [@ANCHOR: hams_net_delegation_proof_verify_checklist]
+// Tests [@ANCHOR: hams_net_delegation_proof_read_checklist]
+// Tests [@ANCHOR: hams_net_delegation_proof_certificate]
+// Tests [@ANCHOR: hams_net_delegation_proof_content]
+// Tests [@ANCHOR: hams_net_delegation_proof_checklist]
+// Tests [@ANCHOR: hams_net_delegation_proof_blocks]
+// Tests [@ANCHOR: hams_net_delegation_proof_address]
+// Tests [@ANCHOR: hams_net_delegation_proof_spki]
+// Tests [@ANCHOR: hams_net_delegation_proof_signed_by]
+// Tests [@ANCHOR: hams_net_delegation_proof_is_ca]
+// Tests [@ANCHOR: hams_net_delegation_proof_verify_checklist]
 fn a_real_apnic_checklist_chains_to_the_shipped_locator() {
     let list = read_checklist(&data("apnictraining-test.sig")).unwrap();
     let cas: Vec<X509> = (1..=4)
@@ -242,10 +242,10 @@ fn now() -> u64 {
 }
 
 #[test]
-// Verifies [@ANCHOR: hams_net_delegation_proof_refusal]
-// Verifies [@ANCHOR: hams_net_delegation_proof_prefix_range]
-// Verifies [@ANCHOR: hams_net_delegation_proof_within]
-// Verifies [@ANCHOR: hams_net_delegation_proof_verify]
+// Tests [@ANCHOR: hams_net_delegation_proof_refusal]
+// Tests [@ANCHOR: hams_net_delegation_proof_prefix_range]
+// Tests [@ANCHOR: hams_net_delegation_proof_within]
+// Tests [@ANCHOR: hams_net_delegation_proof_verify]
 fn a_valid_chain_verifies_and_the_wrong_block_or_text_does_not() {
     let r = Rpki::new("valid", "IPv6:2001:db8::/32");
     let tals = [r.tal.as_str()];
@@ -274,7 +274,7 @@ fn a_valid_chain_verifies_and_the_wrong_block_or_text_does_not() {
 }
 
 #[test]
-// Verifies [@ANCHOR: hams_net_delegation_proof_chain]
+// Tests [@ANCHOR: hams_net_delegation_proof_chain]
 fn a_certificate_claiming_more_than_its_issuer_holds_is_refused() {
     let r = Rpki::new("over", "IPv6:2001::/16");
     let good = head("2001:db8:1::/48", "K1ABC");
@@ -283,7 +283,7 @@ fn a_certificate_claiming_more_than_its_issuer_holds_is_refused() {
 }
 
 #[test]
-// Verifies [@ANCHOR: hams_net_delegation_proof_record]
+// Tests [@ANCHOR: hams_net_delegation_proof_record]
 fn an_anchor_approval_verifies_only_under_a_pinned_key() {
     let anchor = SigningKey::from_slice(&[9; 32]).unwrap();
     let mut pinned = [0u8; 65];
