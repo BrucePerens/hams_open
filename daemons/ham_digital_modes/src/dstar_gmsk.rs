@@ -46,6 +46,7 @@ pub fn dstar_gmsk_modulate(bits: &[bool], sample_rate: f32) -> Vec<f32> {
 }
 
 /// The mean of each sample and its neighbours, `len` samples in all.
+// [@ANCHOR: ham_digital_modes:dstar_smooth]
 fn smooth(samples: &[f32], len: usize) -> Vec<f32> {
     let mut sum = vec![0f64; samples.len() + 1];
     for (i, &s) in samples.iter().enumerate() {
@@ -62,6 +63,7 @@ fn smooth(samples: &[f32], len: usize) -> Vec<f32> {
 
 /// Takes the offset out of each block: the midpoint between the mean of the samples above the block's mean and the mean of
 /// those below, so that an unequal number of ones and zeros does not move it.
+// [@ANCHOR: ham_digital_modes:dstar_remove_offset]
 fn remove_offset(samples: &mut [f32], block: usize) {
     for part in samples.chunks_mut(block.max(1)) {
         let mean = part.iter().sum::<f32>() / part.len() as f32;
@@ -198,6 +200,8 @@ mod tests {
     }
 
     #[test]
+    // Tests [@ANCHOR: ham_digital_modes:dstar_remove_offset]
+    // Tests [@ANCHOR: ham_digital_modes:dstar_smooth]
     // Tests [@ANCHOR: ham_digital_modes:dstar_gmsk_demod]
     fn header_and_voice_survive_the_modem_with_noise_and_offset() {
         let (bits, want) = transmission();

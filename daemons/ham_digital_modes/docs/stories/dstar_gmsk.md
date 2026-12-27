@@ -9,3 +9,11 @@ The Gaussian filtered waveform for the bits, between -1 and 1; the first and las
 ### `dstar_gmsk_demod` [@ANCHOR: ham_digital_modes:dstar_gmsk_demod]
 
 A moving average of 0.7 bit, offset removal in blocks of 128 bits (midpoint of the two levels), and a bit clock nudged at each zero crossing. It gives bits for noise too; `dstar_receive` finds the frame sync. **Signature:** `pub fn dstar_gmsk_demod(samples: &[f32], sample_rate: f32) -> Vec<bool>`. Verified by `header_and_voice_survive_the_modem_with_noise_and_offset` and `a_receiver_clock_200_ppm_off_is_followed_and_nothing_gives_nothing`. Not done: a streaming interface, soft decisions, tolerance of a discriminator's own filtering measured on real hardware.
+
+### `smooth` [@ANCHOR: ham_digital_modes:dstar_smooth]
+
+Moving average of len samples around each sample, shortened at the ends. Verified by `header_and_voice_survive_the_modem_with_noise_and_offset`.
+
+### `remove_offset` [@ANCHOR: ham_digital_modes:dstar_remove_offset]
+
+Subtracts from each block the midpoint between its upper and lower level means. Verified by `header_and_voice_survive_the_modem_with_noise_and_offset`.
