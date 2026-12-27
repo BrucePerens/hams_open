@@ -32,6 +32,26 @@ class RfControllerTest {
         assertEquals(null, c.rf)
     }
 
+    @Test fun aUsbTncWithoutAGrantIsAskedForAndOpensOnTheNextTry() {
+        var asked = 0
+        var granted = false
+        val c = RfController(open) {}
+        val usb = { if (granted) tnc() else throw UsbGrantNeeded { asked++ } }
+        assertTrue(c.enable("N0CALL", usb) is RfStart.Failed)
+        assertEquals(1, asked)
+        assertEquals(null, c.rf)
+        granted = true
+        assertTrue(c.enable("N0CALL", usb) is RfStart.On)
+        assertEquals(1, asked)
+    }
+
+    @Test fun aBadCallsignAsksForNoGrant() {
+        var asked = 0
+        val c = RfController(open) {}
+        c.enable("", { throw UsbGrantNeeded { asked++ } })
+        assertEquals(0, asked)
+    }
+
     @Test fun disablingClosesTheTncAndStopsKeying() {
         val closed = BooleanArray(1)
         val c = RfController(open) {}
