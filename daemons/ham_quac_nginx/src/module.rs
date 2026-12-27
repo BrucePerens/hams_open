@@ -27,6 +27,7 @@ fn config() -> std::sync::MutexGuard<'static, Option<Config>> {
     CONFIG.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
+// [@ANCHOR: quac_nginx_words]
 /// The words of the directive being read, without its name, with the file names made absolute as nginx does.
 ///
 /// # Safety
@@ -46,6 +47,7 @@ unsafe fn words(cf: *mut ngx_conf_t) -> Option<Vec<String>> {
     Some(out)
 }
 
+// [@ANCHOR: quac_nginx_read]
 fn read(words: &[String]) -> Result<Config, String> {
     let [listen, name, cert, key, ca, upstream, rest @ ..] = words else {
         return Err("too few words".into());
@@ -96,6 +98,7 @@ unsafe extern "C" fn preconfiguration(_cf: *mut ngx_conf_t) -> ngx_int_t {
     0
 }
 
+// [@ANCHOR: quac_nginx_serve]
 fn serve(c: Config) {
     let mut complained = false;
     // at a reload the old worker holds the port until it exits

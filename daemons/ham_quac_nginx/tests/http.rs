@@ -28,6 +28,7 @@ fn text(r: Vec<u8>) -> String {
 }
 
 // Tests [@ANCHOR: quac_nginx_answer]
+// Tests [@ANCHOR: quac_nginx_fetch]
 #[test]
 fn a_get_is_asked_of_the_site_and_its_answer_relayed() {
     let (at, asked) = upstream(

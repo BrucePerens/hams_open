@@ -81,6 +81,9 @@ fn get(pki: &testkit::Pki, at: &str, path: &str) -> String {
 
 // Tests [@ANCHOR: quac_nginx_directive]
 // Tests [@ANCHOR: quac_nginx_start]
+// Tests [@ANCHOR: quac_nginx_words]
+// Tests [@ANCHOR: quac_nginx_read]
+// Tests [@ANCHOR: quac_nginx_serve]
 #[test]
 fn a_quac_client_gets_the_page_nginx_serves_also_after_a_reload() {
     let bin = std::env::var("NGINX_BIN").expect("set NGINX_BIN");

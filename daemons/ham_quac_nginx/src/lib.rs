@@ -31,6 +31,7 @@ pub fn answer(upstream: SocketAddr, host: &str, request: &[u8]) -> Vec<u8> {
     fetch(upstream, host, method, target).unwrap_or_else(|| reply(502, &[], b""))
 }
 
+// [@ANCHOR: quac_nginx_fetch]
 /// HTTP/1.0, so the body is never chunked and ends with the connection.
 fn fetch(upstream: SocketAddr, host: &str, method: &str, target: &str) -> Option<Vec<u8>> {
     let wait = Duration::from_secs(5);
