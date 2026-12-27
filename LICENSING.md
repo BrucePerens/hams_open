@@ -91,6 +91,8 @@ reason as `hardware/panasonic_cf19/`. Not counted in the 2026-08-25 survey table
 Odoo addon. The Codec2 port lives in its own crate, **`daemons/ham_codec2/` (LGPL-2.1-only**, the license of the Codec2 project it follows), which `ham_digital_modes` depends on and re-exports; the separate `daemons/codec2_3200_capi/` C wrapper is also LGPL-2.1-only and depends only on `ham_codec2`. `vendor/` code keeps its own license. The AMBE/D-STAR code is our
 own, informed by ISC-licensed mbelib and the TIA-102.BABA standard, so it is AGPL like the rest. FT8/FT4 are our own code; `daemons/ham_digital_modes/tools/ft8_lib_oracle/` holds MIT ft8_lib and our C wrapper over it (`shim.c`, AGPL-3.0-or-later) as a test oracle only, never built into the crate.
 
+**`daemons/ham_psk31/` is LGPL-3.0-or-later** (Bruce, 2026-12-26): the PSK31 encoder and decoder, split out of `ham_digital_modes`, which re-exports it. It is LGPL so that the BSD-like attestation-subcarrier code, including a demonstration listening program, can use it; it has no runtime dependencies. With the Codec2 port, it is an exception to the AGPL default.
+
 **mbelib-derived AMBE code.** `daemons/ham_digital_modes/src/ambe/` modules (notably `float/dstar`, `float/ambe_plus_2`, the fixed ports built on them, and tables generated from mbelib's constants) were traced from or use data of mbelib, which is ISC-licensed (permissive). They are AGPL-3.0-or-later, with mbelib's ISC copyright and permission notice kept in `daemons/ham_digital_modes/NOTICE-mbelib.md` and a pointer line in each such file.
 
 **Dated note, 2026-12-05 (Bruce).** The Codec2 port was licensed like the original Codec2 as a courtesy to

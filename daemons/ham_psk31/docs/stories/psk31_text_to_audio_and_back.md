@@ -1,4 +1,4 @@
-# Story: BPSK31 text to audio and back (ham_digital_modes)
+# Story: BPSK31 text to audio and back (ham_psk31)
 
 An operator typing into a PSK31 (phase-shift keying at 31 baud, a keyboard digital mode) window gets Varicode text turned into a narrow, phase-keyed audio tone, and
 gets text back out of received audio. The pipeline is pure Rust, runs at 31.25 baud, and has no forward error
@@ -18,7 +18,7 @@ character boundary. Bytes at or above 128 are skipped rather than guessed at.
 
 **Returns:** `Vec<bool>`, one element per bit, `true` = 1, in transmit order; empty for empty text. **Errors:** none; the function cannot fail or panic. **Special concerns:** pure and allocation-only (no I/O, no locks, safe from any thread), and it does not key a transmitter: it only produces bits. **Signature:** `pub fn psk31_encode_bits(text: &str) -> Vec<bool>`. **See also:** `psk31_modulate` (next step), `psk31_decode_bits` (the inverse), and the in-file tests tagged `psk31_encode_bits`.
 
-*(Reference: `src/psk31.rs`)*
+*(Reference: `src/lib.rs`)*
 
 ### `psk31_modulate` [@ANCHOR: psk31_modulate]
 
@@ -35,7 +35,7 @@ at the symbol edges, so the reversals do not splatter outside the roughly 31 Hz 
 
 **Returns:** `Vec<i16>`, mono 16-bit PCM, `bits.len() * samples_per_symbol` samples, full scale of the envelope peak (about +/-32767). **Errors:** none; a sample rate under 16 Hz yields zero samples per symbol and an empty result. **Special concerns:** pure and synchronous; the carrier phase is continuous across symbols except for the intended reversals. The function makes audio only. Whatever plays it into a radio must go through the relay's transmit lock, band check and transmit gate; this crate never keys a transmitter. **Signature:** `pub fn psk31_modulate(bits: &[bool], carrier_hz: f64, sample_rate: u32) -> Vec<i16>`. **See also:** tests tagged `psk31_modulate`, and `psk31_demodulate` as the inverse.
 
-*(Reference: `src/psk31.rs`)*
+*(Reference: `src/lib.rs`)*
 
 ## Receiving
 
@@ -56,7 +56,7 @@ sample rate too low to give one sample per symbol returns no bits.
 
 **Returns:** `Vec<bool>`, one bit per complete symbol; empty when `samples_per_symbol` rounds to zero. **Errors:** none. **Special concerns:** pure; cost is one correlation per sample. For live audio use `Psk31Decoder` instead, which keeps state between chunks. **Signature:** `pub fn psk31_demodulate(samples: &[i16], carrier_hz: f64, sample_rate: u32) -> Vec<bool>`. **See also:** tests tagged `psk31_demodulate`, `correlate_symbol_iq` and `phase_to_bit` (the helpers that compute the I/Q sums and the bit decision).
 
-*(Reference: `src/psk31.rs`)*
+*(Reference: `src/lib.rs`)*
 
 ### `psk31_decode_bits` [@ANCHOR: psk31_decode_bits]
 
@@ -73,7 +73,7 @@ is 10 codeword bits plus one provisional gap bit, which is what lets the ten pri
 
 **Returns:** `String` of decoded characters; empty when no codeword completed. **Errors:** none; unknown codewords are dropped without a message. **Special concerns:** pure; the accumulator is local to the call, so a character split across two calls is lost (the streaming `Psk31Decoder` keeps it instead). **Signature:** `pub fn psk31_decode_bits(bits: &[bool]) -> String`. **See also:** tests tagged `psk31_decode_bits`, and `VaricodeAccumulator::push_bit`, the shared per-bit logic.
 
-*(Reference: `src/psk31.rs`)*
+*(Reference: `src/lib.rs`)*
 
 ## Live streaming
 
@@ -85,7 +85,7 @@ characters completed by this call together with one raw (I, Q) correlation pair 
 Those pairs are exactly the numbers the bit decisions are made from, which is what the browser constellation
 display plots. A call usually returns zero or one point, never a guaranteed one. `Psk31Decoder::feed` is the
 same call with the I/Q discarded.
-*(Reference: `src/psk31.rs`)*
+*(Reference: `src/lib.rs`)*
 
 | Argument | Type | Meaning |
 |---|---|---|

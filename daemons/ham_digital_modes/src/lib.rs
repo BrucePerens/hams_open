@@ -6,6 +6,7 @@
 //! license conflict -- an AGPL-3.0 project can incorporate GPL-3.0
 //! dependencies; a proprietary/trade-secret one cannot. Licensing: AGPL-3.0-or-later. The Codec2 port is the
 //! separate LGPL-2.1-only crate `ham_codec2`, re-exported here as `codec2_3200` / `codec2_1600`.
+//! PSK31 is the separate LGPL-3.0-or-later crate `ham_psk31`, re-exported here as `psk31`.
 
 // `no_std` support: with `--no-default-features` only the fixed-point Codec2 3200 path is built
 // (core only, no heap, no floating point). Everything else needs `std`. See docs/CODEC2_NO_STD.md.
@@ -62,7 +63,7 @@ pub mod mercury;
 #[cfg(feature = "std")]
 pub mod msk144;
 #[cfg(feature = "std")]
-pub mod psk31;
+pub use ham_psk31 as psk31;
 #[cfg(feature = "std")]
 pub mod q65;
 #[cfg(feature = "std")]

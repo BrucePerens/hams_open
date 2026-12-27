@@ -30,7 +30,7 @@
 //! reading (not copying) github.com/ast/wsprd's `wsprsim_utils.c` and
 //! `fano.c` -- protocol/format facts, not copyrightable expression, and
 //! necessarily identical across every independent WSPR implementation
-//! for interop, the same way this codebase's psk31.rs treats the fixed
+//! for interop, the same way this codebase's ham_psk31 treats the fixed
 //! Varicode table. Every numeric constant below (polynomials, sync
 //! vector, symbol timing) was cross-checked against Wikipedia's
 //! independently-maintained WSPR protocol page. Scope: Type 1 messages

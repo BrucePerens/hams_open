@@ -6,6 +6,8 @@ description = "Amateur radio digital mode encode/decode: PSK31, WSPR, FT8"
 license = "AGPL-3.0-or-later"
 
 [dependencies]
+# PSK31 lives in its own LGPL-3.0-or-later crate; re-exported as `psk31` from lib.rs.
+ham_psk31 = { path = "../ham_psk31", version = "0.1.0", optional = true }
 # The Codec2 port lives in its own LGPL-2.1-only crate; re-exported from lib.rs.
 ham_codec2 = { path = "../ham_codec2", version = "0.1.0", default-features = false }
 # For erf() in ft8.rs's GFSK transmit waveform synthesis (see
@@ -66,7 +68,7 @@ opt-level = 2
 # (`--no-default-features`) builds ONLY the fixed-point Codec2 3200 path as `no_std`, using `core`
 # only (no heap, no floating-point unit needed). See docs/CODEC2_NO_STD.md.
 default = ["std"]
-std = ["dep:libm", "dep:rustfft", "dep:microfft", "codec2_16k_bridge", "ham_codec2/std"]
+std = ["dep:ham_psk31", "dep:libm", "dep:rustfft", "dep:microfft", "codec2_16k_bridge", "ham_codec2/std"]
 # The 16 kHz output spectral bridge (about 19 KB extra decoder state). Off unless asked for; the
 # `std` build turns it on so the default build keeps every existing API.
 codec2_16k_bridge = ["ham_codec2/codec2_16k_bridge"]

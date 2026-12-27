@@ -1,6 +1,6 @@
 # Digital mode data structures (D-STAR header, FT8, PSK31, RTTY, WSPR, timing)
 
-As a developer changing this code, I want every data structure in `src/dstar.rs`, `src/ft8.rs`, `src/psk31.rs`, `src/rtty.rs`, `src/timing_characterizer.rs`, `src/wspr.rs`, `src/wspr_decode.rs` and `src/wspr_sync.rs` explained in full (ADR 0113): what it is for, its fields and units, who creates and changes it, and how it is stored or sent. Each entry sits under the anchor on the definition in code; the tests cite the same anchors.
+As a developer changing this code, I want every data structure in `src/dstar.rs`, `src/ft8.rs`, `src/rtty.rs`, `src/timing_characterizer.rs`, `src/wspr.rs`, `src/wspr_decode.rs` and `src/wspr_sync.rs` explained in full (ADR 0113): what it is for, its fields and units, who creates and changes it, and how it is stored or sent. Each entry sits under the anchor on the definition in code; the tests cite the same anchors.
 
 ## `DStarHeader` [@ANCHOR: ham_digital_modes:dstar_dstar_header_struct]
 
@@ -62,36 +62,6 @@ As a developer changing this code, I want every data structure in `src/dstar.rs`
 | `sup_bins` | `usize` | Candidates closer than this many bins (and 4 hops) to a stronger one are dropped. |
 | `max_cands` | `usize` | Candidates tried per slot. |
 | `osd` | `Option<(f64, f32)>` | Ordered-statistics fallback after belief propagation fails: smallest sync fraction and largest discrepancy fraction it accepts; `None` = belief propagation only. |
-
-## `VaricodeAccumulator` [@ANCHOR: ham_digital_modes:psk31_varicode_accumulator_struct]
-
-**Purpose.** Incremental Varicode bit accumulator -- the same boundary-detection logic `psk31_decode_bits` uses, factored out so `Psk31Decoder` can feed it one bit at a time across many separate `feed()` calls instead of needing the whole bitstream up front.
-
-**Definition.** `struct VaricodeAccumulator` (struct) in `daemons/ham_digital_modes/src/psk31.rs`.
-
-| Field | Type | Meaning |
-|---|---|---|
-| `acc` | `u16` | The Varicode bits of the character in progress, shifted in at the bottom in arrival order. |
-| `count` | `u8` | How many bits are in `acc`. |
-| `prev_was_zero` | `bool` | Whether the previous bit was 0; two zeros in a row mark a character boundary in Varicode. |
-
-## `Psk31Decoder` [@ANCHOR: ham_digital_modes:psk31_psk31_decoder_struct]
-
-**Purpose.** Stateful, incremental BPSK31 demodulator for a continuous audio stream delivered across many separate calls (e.g. a live audio pipeline processing small chunks at a time, where a plain whole-buffer `psk31_decode_audio` call per chunk would incorrectly reset the carrier phase reference and Varicode bit accumulator on every single chunk boundary, corrupting anything that didn't happen to align with one). Carries symbol timing, carrier phase, and partially-accumulated Varicode bits across `feed()` calls.
-
-**Definition.** `pub struct Psk31Decoder` (struct) in `daemons/ham_digital_modes/src/psk31.rs`.
-
-| Field | Type | Meaning |
-|---|---|---|
-| `carrier_hz` | `f64` | The carrier frequency in Hz. |
-| `sample_rate` | `u32` | The audio sample rate in Hz. |
-| `samples_per_symbol` | `usize` | Samples in one 31.25 baud symbol at that rate. |
-| `pending_samples` | `Vec<i16>` | Audio received but not yet consumed (less than one symbol). |
-| `sample_idx` | `u64` | Running sample count since the start, used to keep the carrier phase reference continuous across calls. |
-| `prev_phase` | `Option<f64>` | Phase of the previous symbol (`None` before the first), for differential detection. |
-| `varicode` | `VaricodeAccumulator` | The partially accumulated Varicode bits (`VaricodeAccumulator`). |
-
-**Notes.** One per stream; `feed` takes `&mut self`.
 
 ## `TrigTables` [@ANCHOR: ham_digital_modes:rtty_trig_tables_struct]
 

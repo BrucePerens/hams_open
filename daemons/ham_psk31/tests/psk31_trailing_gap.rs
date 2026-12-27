@@ -1,4 +1,5 @@
-use ham_digital_modes::psk31::*;
+// SPDX-License-Identifier: LGPL-3.0-or-later
+use ham_psk31::*;
 
 // Tests [@ANCHOR: psk31_decode_bits]
 #[test]

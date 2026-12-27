@@ -1,0 +1,19 @@
+# SPDX-License-Identifier: LGPL-3.0-or-later
+[package]
+name = "ham_psk31"
+version = "0.1.0"
+edition = "2021"
+description = "BPSK31 encoder and decoder"
+license = "LGPL-3.0-or-later"
+
+# No runtime dependencies: this crate must not pull in AGPL or proprietary code.
+[dependencies]
+
+[dev-dependencies]
+proptest = "1"
+
+[profile.dev]
+debug = "line-tables-only"
+
+[profile.dev.package."*"]
+debug = false
