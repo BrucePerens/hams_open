@@ -38,6 +38,9 @@ pub mod dmr_lc;
 pub mod dmr_rs;
 #[cfg(feature = "std")]
 pub mod dstar;
+/// D-STAR slow data text message.
+#[cfg(feature = "std")]
+pub mod dstar_slow_data;
 #[cfg(feature = "std")]
 pub mod dstar_reflector;
 #[cfg(feature = "std")]
