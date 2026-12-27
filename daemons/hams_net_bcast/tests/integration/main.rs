@@ -13,6 +13,7 @@ mod coverage_gaps;
 mod crl_sub;
 mod daemon;
 mod delegation;
+mod delegation_proof;
 mod flood;
 mod fuzz_inputs;
 mod hosts;

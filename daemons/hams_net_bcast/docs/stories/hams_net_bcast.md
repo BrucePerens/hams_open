@@ -337,3 +337,22 @@ As a node operator, I want the certificate revocation lists to arrive by reliabl
 - [@ANCHOR: hams_net_own_publish_step] Due is decided once a second from the neighbours heard, the held file and the time of the last publication.
 - [@ANCHOR: hams_net_flood_set_rf] A neighbour marked as reached over RF is never sent a `key:` channel (push, file or list entry); the same content published under a licensed callsign's namespace is sent, so a holder without a callsign reaches RF only through a licensed station.
 - [@ANCHOR: hams_net_flood_rf_filter] The RF filter is applied to every frame the flood node returns.
+
+## Delegation proof (`src/delegation_proof.rs`)
+- [@ANCHOR: hams_net_delegation_proof_verify] A delegation record is four signed lines (version, prefix, issuer, issuer key) and either an RPKI Signed Checklist with its CA certificates or one trust anchor's signature; the issuer is never `hams.com`.
+- [@ANCHOR: hams_net_delegation_proof_record] A record that verifies gives the delegation with its proof and the issuer's key.
+- [@ANCHOR: hams_net_delegation_proof_refusal] A refusal says which step failed: text, checklist, chain, resources, listing or anchor signature.
+- [@ANCHOR: hams_net_delegation_proof_verify_checklist] The checklist's signer chains to a shipped RIR trust anchor locator, the attested resources are inside the signer's and the prefix is inside the attested ones.
+- [@ANCHOR: hams_net_delegation_proof_chain] Every certificate is signed by a CA above it, is not expired and claims no more than that CA holds (RFC 3779, `inherit` allowed below the anchor and above the signer). No CRL or manifest is read.
+- [@ANCHOR: hams_net_delegation_proof_read_checklist] An RSC (RFC 9323) is a CMS SignedData with one certificate and one signer whose signature covers the content.
+- [@ANCHOR: hams_net_delegation_proof_certificate] The signer's certificate is taken from the SignedData; another content type, a second certificate or a second signer is refused.
+- [@ANCHOR: hams_net_delegation_proof_content] The content gives the attested IP resources and the SHA-256 digests; `inherit` and other digest algorithms are refused.
+- [@ANCHOR: hams_net_delegation_proof_checklist] A checklist holds the signer's certificate, the attested resources and the listed digests.
+- [@ANCHOR: hams_net_delegation_proof_blocks] IP address blocks are read as ranges per family, with the families marked `inherit`.
+- [@ANCHOR: hams_net_delegation_proof_address] An address bit string is the lowest or highest address of its block.
+- [@ANCHOR: hams_net_delegation_proof_within] A range is inside a set when one range of the set holds it.
+- [@ANCHOR: hams_net_delegation_proof_prefix_range] A prefix is compared as a range.
+- [@ANCHOR: hams_net_delegation_proof_spki] A locator's key is the base64 after its comments and URIs.
+- [@ANCHOR: hams_net_delegation_proof_is_ca] A CA certificate has basicConstraints CA true.
+- [@ANCHOR: hams_net_delegation_proof_signed_by] A certificate is under another when the names match and the signature verifies.
+

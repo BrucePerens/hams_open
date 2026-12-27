@@ -81,7 +81,7 @@ pub(crate) fn callsign(c: &X509) -> Option<String> {
 
 // [@ANCHOR: hams_net_certs_tlv]
 /// One DER element: (tag, content, rest).
-fn tlv(d: &[u8]) -> Option<(u8, &[u8], &[u8])> {
+pub(crate) fn tlv(d: &[u8]) -> Option<(u8, &[u8], &[u8])> {
     let (&tag, d) = d.split_first()?;
     let (&l, d) = d.split_first()?;
     let (len, d) = if l < 0x80 {
@@ -101,7 +101,7 @@ fn tlv(d: &[u8]) -> Option<(u8, &[u8], &[u8])> {
 
 // [@ANCHOR: hams_net_certs_oid_text]
 /// Dotted text of a DER OBJECT IDENTIFIER body.
-fn oid_text(b: &[u8]) -> String {
+pub(crate) fn oid_text(b: &[u8]) -> String {
     let mut arcs: Vec<u64> = Vec::new();
     let mut v: u64 = 0;
     for &x in b {
@@ -124,7 +124,7 @@ fn oid_text(b: &[u8]) -> String {
 
 // [@ANCHOR: hams_net_certs_extension]
 /// The content of the extension `want` (dotted OID) of a certificate: the bytes inside its OCTET STRING.
-fn extension(c: &X509, want: &str) -> Option<Vec<u8>> {
+pub(crate) fn extension(c: &X509, want: &str) -> Option<Vec<u8>> {
     let der = c.to_der().ok()?;
     let (_, body, _) = tlv(&der)?;
     let (_, mut tbs, _) = tlv(body)?;
