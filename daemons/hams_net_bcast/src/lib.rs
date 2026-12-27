@@ -10,6 +10,8 @@ pub mod crl_sub;
 pub mod daemon;
 pub mod delegation;
 #[cfg(feature = "x509")]
+pub mod delegation_files;
+#[cfg(feature = "x509")]
 pub mod delegation_proof;
 pub mod flood;
 pub mod hosts;

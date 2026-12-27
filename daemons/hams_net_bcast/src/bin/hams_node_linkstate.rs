@@ -4,6 +4,7 @@
 
 use hams_net_bcast::certs::CertStore;
 use hams_net_bcast::daemon::Daemon;
+use hams_net_bcast::delegation_files::Delegations;
 use hams_net_bcast::iproute::{Hop, IpRoute};
 use hams_net_bcast::linkconf::{interest, issuer_keys, parse, Config};
 use hams_net_bcast::local_publish;
@@ -52,6 +53,14 @@ fn load_store(c: &Config) -> Result<CertStore, String> {
     )
 }
 
+// [@ANCHOR: hams_node_linkstate_unix_now]
+/// The system clock in unix seconds (0 when it is before 1970), for certificate expiry.
+fn unix_now() -> u64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |d| d.as_secs())
+}
+
 // [@ANCHOR: hams_node_linkstate_shadow_report]
 /// Shadow run: read BIRD's routes and print the disagreements with the computed routes, once each time they change.
 fn shadow_report<I: Installer>(
@@ -93,6 +102,8 @@ fn run(path: &str) -> Result<(), String> {
         parse_hub_list(&hubs).map_err(|e| format!("hub list line {}: {}", e.line, e.reason))?;
     let store = Rc::new(RefCell::new(load_store(&c)?));
     let (s1, s2) = (store.clone(), store.clone());
+    let delegations = Rc::new(RefCell::new(Delegations::default()));
+    let d1 = delegations.clone();
     // shadow: the same installer with a runner that changes nothing, so the kernel keeps only BIRD's routes
     let ip = if c.shadow {
         IpRoute::with_runner(c.hops.clone(), c.metric, Box::new(|_| Ok(())))
@@ -107,7 +118,10 @@ fn run(path: &str) -> Result<(), String> {
         sock,
         c.neighbours.clone(),
         router,
-        Box::new(move |m| s1.borrow().signer(m)),
+        Box::new(move |m| match d1.borrow().signer(m) {
+            Some(signer) => signer,
+            None => s1.borrow().signer(m),
+        }),
         Box::new(move |fp, chain| s2.borrow().member_key(fp, chain)),
         0,
     )
@@ -163,6 +177,24 @@ fn run(path: &str) -> Result<(), String> {
                     *store.borrow_mut() = s;
                 }
                 Err(e) => eprintln!("hams_node_linkstate: keeping the old certificates: {e}"),
+            }
+            // the anchors of an approval are the pinned issuer keys (hams.com's, plus any the operator adds)
+            match std::fs::read_to_string(&c.issuer_keys)
+                .map_err(|e| format!("{}: {e}", c.issuer_keys.display()))
+                .and_then(|t| issuer_keys(&t))
+            {
+                Ok(keys) => {
+                    let mut held = delegations.borrow_mut();
+                    let before = held.list();
+                    for e in held.reload(&c.delegations, &keys, unix_now()) {
+                        eprintln!("hams_node_linkstate: delegation: {e}");
+                    }
+                    let after = held.list();
+                    if before != after {
+                        d.router().set_delegations(after);
+                    }
+                }
+                Err(e) => eprintln!("hams_node_linkstate: keeping the old delegations: {e}"),
             }
             if let Some(p) = &c.interest {
                 match std::fs::read_to_string(p)
