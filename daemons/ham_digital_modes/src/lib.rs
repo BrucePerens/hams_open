@@ -38,6 +38,9 @@ pub mod dmr_lc;
 pub mod dmr_rs;
 #[cfg(feature = "std")]
 pub mod dstar;
+/// D-STAR bit stream: header coding, voice frames and frame sync.
+#[cfg(feature = "std")]
+pub mod dstar_frame;
 #[cfg(feature = "std")]
 pub mod dstar_reflector;
 #[cfg(feature = "std")]
