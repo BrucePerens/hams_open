@@ -42,6 +42,7 @@ fn level(bytes: &[u8], symbol: usize) -> f32 {
 }
 
 /// The root raised cosine pulse at `t` symbol times from its centre.
+// [@ANCHOR: ham_digital_modes:ysf_c4fm_rrc]
 fn rrc(t: f32) -> f32 {
     let a = ROLL_OFF;
     if t.abs() < 1e-4 {
@@ -79,6 +80,7 @@ pub fn ysf_c4fm_modulate(frames: &[[u8; YSF_FRAME_LEN]], sample_rate: f32) -> Ve
 }
 
 /// The receive filter: the same pulse, unit gain at zero frequency, edges held at the end samples.
+// [@ANCHOR: ham_digital_modes:ysf_c4fm_matched_filter]
 fn matched_filter(samples: &[f32], sps: f32) -> Vec<f32> {
     let half = (SPAN * sps) as isize;
     let taps: Vec<f32> = (-half..=half).map(|n| rrc(n as f32 / sps)).collect();
@@ -96,6 +98,7 @@ fn matched_filter(samples: &[f32], sps: f32) -> Vec<f32> {
 }
 
 /// The sample at fractional position `pos` (inside the signal), by linear interpolation.
+// [@ANCHOR: ham_digital_modes:ysf_c4fm_at]
 fn at(samples: &[f32], pos: f32) -> f32 {
     let i = (pos as usize).min(samples.len() - 1);
     let next = samples[(i + 1).min(samples.len() - 1)];
@@ -103,6 +106,7 @@ fn at(samples: &[f32], pos: f32) -> f32 {
 }
 
 /// Least squares fit `x = a * target + c` over the sync symbols starting at `pos`: (correlation, a, c).
+// [@ANCHOR: ham_digital_modes:ysf_c4fm_fit]
 fn fit(x: &[f32], pos: f32, sps: f32) -> Option<(f32, f32, f32)> {
     if pos < 0.0 || pos + (SYNC_SYMBOLS - 1) as f32 * sps > (x.len() - 1) as f32 {
         return None;
@@ -220,6 +224,8 @@ mod tests {
     }
 
     // Tests [@ANCHOR: ham_digital_modes:ysf_c4fm_modulate]
+    // Tests [@ANCHOR: ham_digital_modes:ysf_c4fm_rrc]
+    // Tests [@ANCHOR: ham_digital_modes:ysf_c4fm_matched_filter]
     #[test]
     fn the_pulse_has_the_stated_deviation_and_no_intersymbol_interference() {
         assert!(ysf_c4fm_modulate(&[frame(0)], 9000.0).is_empty());
@@ -240,6 +246,8 @@ mod tests {
 
     // Tests [@ANCHOR: ham_digital_modes:ysf_c4fm_demodulate]
     // Tests [@ANCHOR: ham_digital_modes:YsfDemodFrame]
+    // Tests [@ANCHOR: ham_digital_modes:ysf_c4fm_at]
+    // Tests [@ANCHOR: ham_digital_modes:ysf_c4fm_fit]
     #[test]
     fn frames_come_back_bit_exact_through_gain_offset_and_noise_at_several_rates() {
         let frames = [frame(0), frame(1), frame(2)];
