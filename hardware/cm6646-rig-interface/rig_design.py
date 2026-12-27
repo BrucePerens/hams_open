@@ -188,7 +188,7 @@ part("U3", "Interface_UART:SC16IS752IPW", "Package_SO:TSSOP-28_4.4x9.7mm_P0.65mm
       15: "BRIDGE_IRQ", 16: "", 17: "", 18: "AMPEN_DRV", 19: "KEY_DIT", 20: "KEY_DAH", 21: "BR_IO3",
       22: "DGND", 23: "CIV_TXD", 24: "CIV_RXD", 25: "BR_IO4", 26: "BR_IO5", 27: "BR_IO6", 28: "BR_IO7"},
      at=(70.0, 45.0), rot=90, mpn="SC16IS752IPW,112",
-     desc="I2C address 0x90 (A1=A0=GND), I2C mode (I2C/SPI# high). UART A = CAT, UART B = CI-V.")
+     desc="I2C address 0x9A, 7-bit 0x4D (A1=A0=GND), I2C mode (I2C/SPI# high). UART A = CAT, UART B = CI-V.")
 cap("C40", "0.1uF", "+3V3_AUX", "DGND", near=("U3", "8", 2.8))
 cap("C41", "1uF", "+3V3_AUX", "DGND", near=("U3", "8", 4.4))
 res("R20", "10k", "BRIDGE_RESET", "+3V3_AUX", near=("U3", "5", 3.0))

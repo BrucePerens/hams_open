@@ -5262,7 +5262,7 @@
 		(property "Value" "SC16IS752IPW" (at 165.10 99.52 0) (effects (font (size 1.27 1.27))))
 		(property "Footprint" "Package_SO:TSSOP-28_4.4x9.7mm_P0.65mm" (at 165.10 71.12 0) (effects (font (size 1.27 1.27)) hide))
 		(property "Datasheet" "" (at 165.10 71.12 0) (effects (font (size 1.27 1.27)) hide))
-		(property "Description" "I2C address 0x90 (A1=A0=GND), I2C mode (I2C/SPI# high). UART A = CAT, UART B = CI-V." (at 165.10 71.12 0) (effects (font (size 1.27 1.27)) hide))
+		(property "Description" "I2C address 0x9A, 7-bit 0x4D (A1=A0=GND), I2C mode (I2C/SPI# high). UART A = CAT, UART B = CI-V." (at 165.10 71.12 0) (effects (font (size 1.27 1.27)) hide))
 		(pin "5" (uuid "984f38b0-4437-5bec-9354-fbdd7a2ff32d"))
 		(pin "15" (uuid "c5a9f330-32ce-5312-a175-cb4e5baa4f92"))
 		(pin "10" (uuid "95179cf7-f474-55b4-b457-b55ae8958339"))

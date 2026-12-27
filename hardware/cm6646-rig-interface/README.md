@@ -1,5 +1,7 @@
 # CM6646 generalized ham-radio rig interface (KiCad, pcbnew API)
 
+This license applies only to the documentation herein. Since 17 USC 102(b) limits the scope of copyright, and schematics can not be copyrighted, this license does not limit in any way the construction of an actual hardware device.
+
 Status: first slice, **not fabricated, not reviewed by a second person**. Pure CAD; no hardware was touched.
 See "What is done / what is left" at the end before ordering anything.
 
@@ -23,7 +25,7 @@ high-speed audio codec, 2 DAC + 2 ADC channels, up to 192 kHz / 32 bit, embedded
 Nothing is trimmed by hand: levels are set in software (the codec's gains) plus a pluggable resistor pad.
 
 ```
- USB Micro-B --> CM6646 ------ I2C master -----+--> SC16IS752 dual UART/GPIO (I2C 0x90)
+ USB Micro-B --> CM6646 ------ I2C master -----+--> SC16IS752 dual UART/GPIO (I2C 0x9A)
    (D+/D- 90R)    |  |  |  |                    |      UART A --> MAX3232E --> CAT header J12 (RS-232)
                   |  |  |  +-- GPIO0 PTT1 out   |      UART B --> 74LVC1G07/G17 --> CI-V jack J4
                   |  |  +----- GPIO1 AMP KEY out     GPIO0 AMP ENABLE out; GPIO1/2 key dit/dah in
@@ -62,7 +64,7 @@ The CM6646 datasheet (E02-0072 v2.20, sections 5-6) lists **no UART**.  Its seri
 master, one I2C slave, one SPI master (shared with GPIO0-3), S/PDIF out and 7 GPIOs.  A software UART on the
 8051 is possible in principle but ties up the CPU and the GPIOs that we need for keying, so it was rejected.
 The design therefore uses the **CM6646 I2C master to drive an NXP SC16IS752** dual UART (TSSOP-28,
-I2C address 0x90, 14.7456 MHz crystal for exact baud rates up to 921.6 kbit/s):
+I2C address 0x9A (7-bit 0x4D, A1=A0 to ground), 14.7456 MHz crystal for exact baud rates up to 921.6 kbit/s):
 
 * UART A -> MAX3232E -> CAT header J12 (TXD/RXD plus RTS/CTS; TTL taps on K2 for 3.3 V rigs)
 * UART B -> CI-V (single-wire open-collector bus).  TX goes through a 74LVC1G07 (non-inverting open drain,
@@ -190,6 +192,13 @@ can leave a different handful of connections unrouted.
   "power input not driven" (no PWR_FLAG symbols on the generated sheet).
 * Renders: `renders/top.png`, `renders/bottom.png`, `renders/ground_plane_in1.png` (AGND island visible).
 * Not done: SPICE/signal-integrity simulation, 3D/mechanical check against real jack parts, fab DFM check.
+
+## Pinouts checked against datasheets (2026-12-27)
+
+SC16IS752 TSSOP-28 (NXP rev 9.1; this corrected the I2C address from 0x90), MAX3232E (TI), AP2112K (Diodes),
+74LVC1G07 and 74LVC1G17 DBV (TI) match `rig_design.py`.  **Not checked:** the CM6646 pinout and footprint (the
+C-Media datasheet could not be downloaded this time; they rest on the first slice's reading of v2.20), the
+CPC1017N (maker's site refused the request), jacks, crystal, TVS and USB connector.
 
 ## What is done / what is left
 
