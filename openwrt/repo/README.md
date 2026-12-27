@@ -13,7 +13,7 @@ Both live outside any repository. The real pair is in `~/.secrets/hams-feed/` on
 
 `run_build_repo.sh` is the hourly job: it keeps its own clone of hams_open main under `$HAMS_WRT_BASE` (default `~/agent_work/wrt-repo`),
 runs `build_repo.py`, installs `wrt.sh` into the output and, if `HAMS_WRT_RSYNC` is set, rsyncs the output to the web host. It refuses
-to run without both signing keys. Settings (all optional) go in `~/.config/hams-wrt-repo.env`; the variables are listed in the script header.
+to run without both signing keys. It sets `RES_OPTIONS` (unless already set) so that a dead first nameserver does not push a name lookup past the 5 s that OpenWrt's downloader allows. Settings (all optional) go in `~/.config/hams-wrt-repo.env`; the variables are listed in the script header.
 One-time setup on the build host: clone once to `$HAMS_WRT_BASE/src` (default `~/agent_work/wrt-repo/src`; the unit reads `HAMS_WRT_BASE` from the settings file), then
 
     mkdir -p ~/.config/systemd/user
