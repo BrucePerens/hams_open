@@ -21,3 +21,7 @@ Sends a burst only when linked and the transmit gate is held. Verified by `links
 ### `DmrClient::close` [@ANCHOR: ham_digital_modes:DmrClient_close]
 
 Sends the closing packet. Verified by `links_to_a_loopback_master_passes_data_both_ways_and_closes`.
+
+### `DmrClient::act` [@ANCHOR: ham_digital_modes:DmrClient_act]
+
+Carries out a send and passes any other action back. Verified by `links_to_a_loopback_master_passes_data_both_ways_and_closes`.

@@ -107,6 +107,7 @@ impl DmrClient {
     }
 
     /// Carries out a `Send`; anything else is passed back.
+    // [@ANCHOR: ham_digital_modes:DmrClient_act]
     fn act(&mut self, to: SocketAddr, action: DmrLinkAction) -> io::Result<DmrLinkAction> {
         match action {
             DmrLinkAction::Send(bytes) => {
@@ -177,6 +178,7 @@ mod tests {
     // Tests [@ANCHOR: ham_digital_modes:DmrClient_connect]
     // Tests [@ANCHOR: ham_digital_modes:DmrClient_send]
     // Tests [@ANCHOR: ham_digital_modes:DmrClient_close]
+    // Tests [@ANCHOR: ham_digital_modes:DmrClient_act]
     #[test]
     fn links_to_a_loopback_master_passes_data_both_ways_and_closes() {
         let (m, addr) = master();
