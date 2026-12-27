@@ -56,7 +56,7 @@ Our receiver differs from WSJT-X in one way: it takes the frequency error from a
 frequency search plus one phase. A frame that fails to decode is retried with its soft bits summed with those of
 the neighbouring frames at 864-sample spacing (a ping usually spans several repeats). Measured with our own
 transmitter and simulated white noise (SNR in 2500 Hz): three frames in noise at +4 dB decode at least 18 of 20
-times; noise alone gave no decode in 30 buffers.
+times; noise alone gave no decode in 30 buffers. A long buffer (a whole 30 s period) is searched in overlapping 2 s blocks.
 
 ## Short frame (MSK40)
 
