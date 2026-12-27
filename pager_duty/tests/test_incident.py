@@ -361,6 +361,24 @@ class TestPagerIncidentStandard(HamsTransactionCase):
         self.assertFalse(first.is_escalated)
         self.assertTrue(second.is_escalated)
 
+    def test_06i_escalation_skips_an_administrator_without_an_address(self):
+        # Tests [@ANCHOR: test_pager_escalation]
+        group = self.env.ref("pager_duty.group_pager_admin")
+        silent = self.env.ref("base.user_admin")
+        silent.write({"email": False, "notification_type": "email"})
+        self.env.user.group_ids = [(4, group.id)]
+        self.env.user.email = "onduty@example.com"
+        incident = self.incident_model.create({"source": "esc_addr", "severity": "high", "description": "d"})
+        self.env.cr.execute(
+            "UPDATE pager_incident SET create_date = %s WHERE id = %s",
+            (fields.Datetime.now() - datetime.timedelta(minutes=20), incident.id),
+        )
+        posted = self.safe_patch_object(type(incident), "message_post")
+        self.incident_model.action_escalate_unacknowledged()
+        recipients = posted.call_args.kwargs["partner_ids"]
+        self.assertIn(self.env.user.partner_id.id, recipients)
+        self.assertNotIn(silent.partner_id.id, recipients)
+
     # [@ANCHOR: pager_duty:test_repage_if_due]
     def test_06c_an_open_incident_that_keeps_being_reported_pages_again(self):
         # Tests [@ANCHOR: pager_duty:repage_if_due]
