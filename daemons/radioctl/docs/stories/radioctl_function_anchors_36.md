@@ -51,7 +51,13 @@ Returns `Body::Fields` labeled `Freq`, `Mode` (the Hamlib mode name), `Width` (h
 
 The one entry point from the protocol server: runs a parsed rigctld `Command` for the connection `client` and returns the reply body, or the negative Hamlib error code (`RPRT n`) the server will print. `vfo` is the VFO the client named, or `None` for the current one; `resolve_vfo` turns it into `Vfo::A` or `Vfo::B` (`ENAVAIL` for an absent selection). The method counts every command in `counters.commands`, then dispatches each `Command` variant to a helper.
 
+Retuning: while another client owns the transmitter, the commands of `retunes_or_repowers` are refused before anything is queued.
+
 Gating: `SetPtt(0)` always unkeys (`unkey`), open to every client; any other `SetPtt` goes to `key(client)` and `SendMorse` to `send_morse`, both of which check the transmit gate, take ownership of the transmitter for `client`, and are then subject to the rig layer band and transmit-frequency checks. Unsupported commands (`SetPowerStat`, `SendCmd`, locking the rig) answer `ENAVAIL`; `Quit` answers `Body::Close`. Async, takes the short `current` and owner locks only briefly, never across an await.
+
+### `fn retunes_or_repowers(command: &Command) -> bool` [@ANCHOR: radioctl:radioctld_service_retunes_or_repowers]
+
+True for the commands that change what a keyed rig transmits: `SetFreq`, `SetMode`, `SetMem`, the split setters, `SetRit`, `SetXit` and `SetLevel` (RF power among its levels). `execute` refuses these with `ERJCTED` (-9), counted as a refused transmit command, when another client owns the transmitter; the owner and an unowned rig are not affected, and reads are never refused.
 
 ## `crates/radioctl-protocols/src/virtual_rig.rs`
 

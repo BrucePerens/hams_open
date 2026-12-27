@@ -136,7 +136,9 @@ async fn the_driver_talks_to_a_virtual_module_over_a_pty() {
     config.lines = LineControl::Unmanaged;
     let link = open_serial(&Handle::current(), config).await.expect("open");
     let mut board = ModbusBoard::sainsmart_16ch();
-    board.reply_timeout_ms = 300;
+    // Every request here is answered, so the bound is never waited out; it only has to outlast the
+    // module thread on a loaded machine (300 ms did not: "modbus: no reply" in 1 of 24 stressed runs).
+    board.reply_timeout_ms = 10_000;
     board.status_readable = true; // this pty module answers function 1, to cover the read path
     let relay = ModbusRelay::new(board, link.transport);
     assert!(relay.can_read_back());

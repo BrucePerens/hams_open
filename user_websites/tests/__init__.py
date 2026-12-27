@@ -24,6 +24,7 @@ from . import test_lifecycle_and_groups
 from . import test_member_route_fuzz
 from . import test_moderation
 from . import test_orm_security
+from . import test_member_page_key
 from . import test_ownership_bypass_group
 from . import test_page_limits
 from . import test_performance_regressions
@@ -41,6 +42,7 @@ from . import test_ui_personas
 from . import test_ui_tours
 from . import test_user_websites_blog_post
 from . import test_website_page_name_delegation
+from . import test_page_search_result_name
 from . import test_xpath_rendering
 from . import test_toast_notifications_hoot
 from . import test_violation_report_hoot
@@ -90,6 +92,7 @@ from . import test_owned_mixin_context_default
 from . import test_blog_post_edit_duplicate_title
 from . import test_create_blog_post_twice
 from . import test_rehome_deleted_page_address
+from . import test_edge_purge_tag
 from .open_source_defaults import pin_package
 
 pin_package(__name__)

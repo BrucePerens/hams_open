@@ -48,3 +48,12 @@ than an AWS retry storm.
         * *Given* a request with a valid domain token whose JSON body holds `"\u0000"` or `"\ud800"` in any key or value
         * *When* it is posted to the SNS webhook
         * *Then* the answer MUST be 400 `Invalid JSON` and no `ses.webhook.log` row is created.
+
+* **Story:** As an administrator, I want the expected SNS topic checked when I save it and shown as proven or not against real deliveries, so that I can confirm the pin works before empty topics are ever refused. *(Reference: `ses_webhook:domain_check_topic_arn`, `ses_webhook:domain_topic_pin_state`, `ses_webhook/tests/test_ses_webhook.py::test_27a_topic_arn_must_be_an_sns_topic_arn_and_the_form_shows_whether_it_is_proven`)* [@ANCHOR: ses_webhook:domain_check_topic_arn] [@ANCHOR: ses_webhook:domain_topic_pin_state]
+    * **BDD Criteria:**
+        * *Given* a domain
+        * *When* `topic_arn` is saved with anything that is not an SNS topic ARN
+        * *Then* the save MUST fail with a validation error.
+        * *Given* a domain with a topic set
+        * *When* signed deliveries arrive
+        * *Then* `topic_pin_state` MUST be `unproven` until the first one, `proven` when the newest signed delivery came from the set topic and `mismatch` when it came from another; `last_topic_arn` MUST show that delivery's topic, also to a user who cannot read the logs.

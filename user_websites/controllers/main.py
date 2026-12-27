@@ -1277,6 +1277,9 @@ class UserWebsitesController(http.Controller):
     def privacy_export(self, **kwargs):
         # # Tested by [@ANCHOR: user_websites:test_gdpr_export_api]
         user = request.env.user
+        # Same hourly limit as the ZIP route's token mint (explain 19 G17): a member cannot hold workers by repeating
+        # this streamed GET. The token itself is not used; only its count against the limit matters.
+        request.env["ham.gdpr.export.token"].create_for_current_user()
         data = user._get_gdpr_export_data()
         streamed = user._get_gdpr_streamed_keys()
         

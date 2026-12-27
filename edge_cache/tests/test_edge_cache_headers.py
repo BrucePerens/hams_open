@@ -110,10 +110,12 @@ class TestEdgeCacheHeaders(HamsHttpCase):
 
         mock_request = type("MockRequest", (object,), {})()
         mock_request.httprequest = type("MockHttpRequest", (object,), {})()
-        mock_request.httprequest.path = "/web/assets/debug/web.assets_frontend.js"
         self.safe_patch("odoo.addons.edge_cache.models.ir_http.request", new=mock_request)
-        res = DummyIrHttp._post_dispatch(Response())
-        self.assertEqual(res.headers.get("Cloudflare-CDN-Cache-Control"), "no-cache, no-store")
+        # The website module serves the same bundle under /web/assets/<website_id>/debug/.
+        for path in ("/web/assets/debug/web.assets_frontend.js", "/web/assets/1/debug/web.assets_frontend.js"):
+            mock_request.httprequest.path = path
+            res = DummyIrHttp._post_dispatch(Response())
+            self.assertEqual(res.headers.get("Cloudflare-CDN-Cache-Control"), "no-cache, no-store", path)
 
     def test_02_dynamic_route_no_store(self):
         # Tests [@ANCHOR: cf_nocache_routes]

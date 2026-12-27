@@ -154,11 +154,16 @@ name = "ham_digital_modes"
 version = "0.1.0"
 dependencies = [
  "ham_codec2",
+ "ham_psk31",
  "libm",
  "microfft",
  "proptest",
  "rustfft",
 ]
+
+[[package]]
+name = "ham_psk31"
+version = "0.1.0"
 
 [[package]]
 name = "hashbrown"

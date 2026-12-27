@@ -91,6 +91,20 @@ class WebsitePage(models.Model):
             _logger.warning("Redis view counter increment failed")
         return response
 
+    # [@ANCHOR: user_websites:page_search_result_name]
+    # Verified by [@ANCHOR: user_websites:test_page_search_result_name]
+    def _search_render_results(self, fetch_fields, mapping, icon, limit):
+        """Every site-search result of a page has a text name.
+
+        ``name`` is this model's own column (see ``create``) and is not required, so it can be empty. Stock
+        ``/website/snippet/autocomplete`` sorts the mixed results by ``name`` and raises TypeError on the False
+        that ``read()`` returns for it (exception ticket 261)."""
+        results_data = super()._search_render_results(fetch_fields, mapping, icon, limit)
+        for page, data in zip(self, results_data):
+            if "name" in data and not data["name"]:
+                data["name"] = page.view_id.name or page.url
+        return results_data
+
     # [@ANCHOR: user_websites:COMM_page_invalidate_cloudflare_cache]
     def _invalidate_cloudflare_cache(self):
         """Soft-dependency hook to purge the global Cache-Tag at the edge."""
@@ -125,15 +139,19 @@ class WebsitePage(models.Model):
         # `request.website` (back-office JSON-RPC, cron) still targets the
         # post's own website's zone rather than guessing.
         tags_by_website = {}
+        urls_by_website = {}
         for rec in self:
             slug = (
                 rec.owner_user_id.website_slug
                 or rec.user_websites_group_id.website_slug
             )
+            wid = rec.website_id.id or None
             if slug:
-                wid = rec.website_id.id or None
                 tags_by_website.setdefault(wid, set()).add(f"site-{slug}")
-        if not tags_by_website:
+            elif rec.url:
+                # A tenant site's page has no owner and so no site-<slug> tag: purge its URL.
+                urls_by_website.setdefault(wid, set()).add(rec.url)
+        if not tags_by_website and not urls_by_website:
             return
         # A failure to enqueue an edge purge must never fail the user's own
         # create/write/unlink (helpdesk ticket 70). The savepoint keeps a DB
@@ -146,6 +164,8 @@ class WebsitePage(models.Model):
             with self.env.cr.savepoint():
                 for wid, tags in tags_by_website.items():
                     queue.enqueue_tags(sorted(tags), website_id=wid)
+                for wid, urls in urls_by_website.items():
+                    queue.enqueue_urls(sorted(urls), website_id=wid)
         except AccessError:
             _logger.debug("Cloudflare purge access denied")
         except Exception:  # audit-ignore-catch-all: # Tested by [@ANCHOR: user_websites:test_cloudflare_purge_failsafe]
@@ -525,6 +545,7 @@ class WebsitePage(models.Model):
     # [@ANCHOR: website_page_create]
     def create(self, vals_list):
         # # Verified by [@ANCHOR: test_site_creation_performance_scaling]
+        # # Verified by [@ANCHOR: test_member_page_key_cannot_shadow_stock_view]
         # -1. Restore stock website.page's "name defaults to the linked
         # view's own name" behavior. Stock website.page delegates `name`
         # to `view_id.name` via `_inherits`; this model (and the
@@ -539,6 +560,18 @@ class WebsitePage(models.Model):
         # i.e. literally "Page") instead of the linked view's real name.
 
         # # Verified by [@ANCHOR: test_website_page_name_backfills_from_view_id]
+        if not (
+            self.env.su
+            or self.env.user.has_group("base.group_system")
+            or self.env.user.has_group(
+                "user_websites.group_user_websites_administrator"
+            )
+            or self.env.user.has_group(
+                "user_websites.group_user_websites_service_account"
+            )
+        ):
+            self = self._fold_context_defaults(vals_list)
+
         for vals in vals_list:
             if not vals.get("name") and vals.get("view_id"):
                 view = self.env["ir.ui.view"].browse(vals["view_id"])
@@ -643,6 +676,8 @@ class WebsitePage(models.Model):
             # as admin -- so excluding `website_id` here only affects a
             # non-admin, non-service-account caller, who had no legitimate
             # reason to set it in the first place.
+            # `key` (the view key) is not member-settable: Odoo resolves a view by key and prefers a
+            # website-specific one, so a member key such as website.layout could replace a stock view.
             allowed = {
                 "name",
                 "url",
@@ -654,7 +689,6 @@ class WebsitePage(models.Model):
                 "type",
                 "owner_user_id",
                 "user_websites_group_id",
-                "key",
                 "view_count",
                 "mode",
                 "active",
@@ -915,6 +949,8 @@ class WebsitePage(models.Model):
             # able to opt their own page out of multi-website
             # tenant isolation), and the service-account group is included above
             # so the two legitimate callers that DO set it stay unaffected.
+            # `key` (the view key) is not member-settable: Odoo resolves a view by key and prefers a
+            # website-specific one, so a member key such as website.layout could replace a stock view.
             allowed = {
                 "name",
                 "url",
@@ -926,7 +962,6 @@ class WebsitePage(models.Model):
                 "type",
                 "owner_user_id",
                 "user_websites_group_id",
-                "key",
                 "view_count",
                 "mode",
                 "active",

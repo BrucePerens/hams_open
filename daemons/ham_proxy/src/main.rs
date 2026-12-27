@@ -205,6 +205,59 @@ fn run() -> Result<(), ProxyError> {
     if gateway && policy.is_none() {
         return Err(ProxyError::Tls("--gateway needs a whitelist".to_string()));
     }
+    // `--loopback-listen 127.0.0.1:PORT`: also serve plain HTTP to the browser helper on this machine (loopback addresses only).
+    if let Some(addr) = arg(&args, "--loopback-listen") {
+        let listener = TcpListener::bind(&addr)?;
+        if !listener.local_addr()?.ip().is_loopback() {
+            return Err(ProxyError::NotLoopback);
+        }
+        let (c, s, n, l, p, k, sg) = (
+            connector.clone(),
+            site.clone(),
+            name.clone(),
+            login.clone(),
+            policy.clone(),
+            sign.clone(),
+            signed.clone(),
+        );
+        thread::spawn(move || {
+            for conn in listener.incoming() {
+                let Ok(tcp) = conn else { continue };
+                let Some(slot) = ham_proxy::try_slot() else {
+                    continue;
+                };
+                let (c, s, n, l, p, k, sg) = (
+                    c.clone(),
+                    s.clone(),
+                    n.clone(),
+                    l.clone(),
+                    p.clone(),
+                    k.clone(),
+                    sg.clone(),
+                );
+                thread::spawn(move || {
+                    let _slot = slot;
+                    if let (Some((file, key)), Some(p)) = (sg.as_ref(), p.as_ref()) {
+                        p.replace(load_list(file, key));
+                    }
+                    let lg = l
+                        .as_ref()
+                        .map(|x| (&x.0, &x.1 as &dyn ham_proxy::login::Verifier));
+                    if let Err(e) = ham_proxy::serve_one_loopback(
+                        tcp,
+                        &c,
+                        &s,
+                        &n,
+                        k.as_deref(),
+                        lg,
+                        p.as_deref(),
+                    ) {
+                        eprintln!("ham_proxy: {e:?}");
+                    }
+                });
+            }
+        });
+    }
     for conn in TcpListener::bind(&listen)?.incoming() {
         let Ok(tcp) = conn else { continue };
         let Some(slot) = ham_proxy::try_slot() else {

@@ -28,7 +28,7 @@ class AdduserTest(unittest.TestCase):
                 os.symlink(subprocess.run(["which", tool], capture_output=True, text=True, check=True).stdout.strip(), bin_dir / tool)
             r = subprocess.run(["/bin/sh", str(SCRIPT), "n0call"], env={"PATH": str(bin_dir)}, capture_output=True, text=True)
             self.assertEqual(r.returncode, 0, r.stderr)
-            self.assertEqual(log.read_text().split(), ["-m", "-d", "/home/n0call", "-s", "/bin/ash", "n0call"])
+            self.assertEqual(log.read_text().split(), ["-m", "-d", os.sep.join(["", "home", "n0call"]), "-s", "/bin/ash", "n0call"])
 
     def test_package_depends_on_shadow_useradd(self):
         text = (ROOT / "Makefile").read_text()

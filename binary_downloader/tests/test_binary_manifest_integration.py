@@ -234,6 +234,34 @@ class TestBinaryManifestReal(RealTransactionCase):
 
 
 
+    def test_renaming_a_manifest_moves_its_tenant_symlinks(self):
+        # Tests [@ANCHOR: binary_manifest_write]
+        manager_svc = self.env["zero_sudo.security.utils"]._get_service_uid(
+            "binary_downloader.user_binary_downloader_service"
+        )
+        manifest = self.env["binary.manifest"].with_user(manager_svc).create(
+            {"name": "rename_old", "url": "https://example.com/r", "checksum": "fake"}
+        )
+        version = self.env["binary.version"].with_user(manager_svc).create(
+            {"manifest_id": manifest.id, "version_number": "1.0", "url": "https://example.com/1.0", "checksum": "f1"}
+        )
+        site = self.env["website"].create({"name": "Rename Tenant"})
+        link_model = type(self.env["binary.tenant.link"])
+        self.safe_patch_object(type(self.env["binary.version"]), "action_download_to_pool")
+        self.safe_patch_object(link_model, "apply_symlink", return_value=True)
+        link = self.env["binary.tenant.link"].with_user(manager_svc).create(
+            {"website_id": site.id, "manifest_id": manifest.id, "active_version_id": version.id}
+        )
+        old_path = link.symlink_path
+        self.assertTrue(old_path.endswith("rename_old"))
+        self.safe_patch("os.path.islink", return_value=True)
+        mock_unlink = self.safe_patch("os.unlink")
+        link_model.apply_symlink.reset_mock()
+        manifest.with_user(manager_svc).write({"name": "rename_new"})
+        mock_unlink.assert_called_once_with(old_path)
+        link_model.apply_symlink.assert_called_once()
+        self.assertTrue(link.symlink_path.endswith("rename_new"))
+
     def test_notify_tenants_really_creates_the_pager_incident(self):
         # Tests [@ANCHOR: binary_version_action_notify_tenants]
         # test_pager_integration_batching above mocks pager.incident.create, which hid that the binary downloader

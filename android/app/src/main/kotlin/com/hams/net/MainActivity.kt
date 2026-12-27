@@ -13,17 +13,13 @@ import com.hams.net.core.EnrolClient
 import com.hams.net.core.EnrolPoll
 import com.hams.net.core.RfController
 import com.hams.net.core.RfStart
-import com.hams.net.core.Blocklist
-import com.hams.net.core.DemoLock
-import com.hams.net.core.OwnedTxGate
-import com.hams.net.core.TxHolds
+import com.hams.net.core.ProcessTx
 
 /** Enrol (shows the code to approve at hams.com/my/ipv6), connect, and the CA install guidance. */
 class MainActivity : Activity() {
     private lateinit var status: TextView
     private lateinit var rfStatus: TextView
-    private val holds = TxHolds()
-    private val rfController = RfController(OwnedTxGate(DemoLock(false, holds), holds, Blocklist())) {}
+    private val rfController = RfController(ProcessTx.gate()) {}
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -56,6 +52,10 @@ class MainActivity : Activity() {
     }
 
     private fun enableRf(callsign: String) {
+        if (HamsVpnService.proxyPort == 0) {
+            rfStatus.text = "Connect first: RF follows the signed status the connection checks."
+            return
+        }
         rfStatus.text = when (val r = rfController.enable(callsign) { RfSerial.openUsb(this) }) {
             is RfStart.On -> r.reminder
             is RfStart.Failed -> r.message

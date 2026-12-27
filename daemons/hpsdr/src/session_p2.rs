@@ -323,7 +323,9 @@ async fn run(mut t: Task) {
                 }
             }
             r = t.sock.recv_from(&mut buf) => {
-                if let Ok((len, from)) = r {
+                // Only the radio's own address: the socket is not connected (the radio answers from several ports), so
+                // another host's datagram would otherwise be read as status or I/Q.
+                if let Some((len, from)) = r.ok().filter(|(_, from)| from.ip() == t.target.ip) {
                     handle_datagram(&buf[..len], from.port(), &t.shared, &t.senders, &t.counters, &mut trackers);
                 }
             }
@@ -565,9 +567,23 @@ mod tests {
     }
 
     async fn setup(mut ecfg: P2EmulatorConfig, ddcs: u8) -> (EmulatorP2, Discovered, RadioPorts) {
-        let ports = loopback_ports(ddcs).expect("free ports");
-        ecfg.ports = ports;
-        let emu = EmulatorP2::start(&Handle::current(), 0, ecfg).expect("emulator binds loopback");
+        // A probed block can still be taken by another process (the range overlaps the ephemeral ports) before the emulator
+        // binds it: ask for a fresh block, a few times, before giving up.
+        let (emu, ports) = {
+            let mut tries = 0;
+            loop {
+                let ports = loopback_ports(ddcs).expect("free ports");
+                ecfg.ports = ports;
+                match EmulatorP2::start(&Handle::current(), 0, ecfg.clone()) {
+                    Ok(emu) => break (emu, ports),
+                    Err(e) if tries < 5 => {
+                        tries += 1;
+                        eprintln!("emulator could not bind the probed ports ({e:?}); trying another block");
+                    }
+                    Err(e) => panic!("emulator binds loopback: {e:?}"),
+                }
+            }
+        };
         let found = discover(
             &Handle::current(),
             &[emu.addr()],
@@ -670,20 +686,35 @@ mod tests {
         let mut s = radio.take_streams();
         assert_eq!(s.len(), 2);
         assert!(radio.take_streams().is_empty());
+        // UDP over a loaded loopback may drop a datagram; the stream must then say so in `lost_before` (counted in step with the
+        // sequence numbers), and the tone is read from eight consecutive blocks, so a gap restarts the run instead of failing the test.
         let mut last_seq = [None::<u32>; 2];
         for r in 0..2 {
             let mut all = Vec::new();
-            for _ in 0..8 {
+            let mut run = 0;
+            for _ in 0..400 {
+                if run == 8 {
+                    break;
+                }
                 let b = take_block(&mut s[r]).await;
                 assert_eq!(b.stream, r as u8);
-                assert_eq!(b.lost_before, 0);
                 if let Some(prev) = last_seq[r] {
-                    assert_eq!(b.seq, prev + 1, "sequence numbers are consecutive");
+                    assert_eq!(
+                        b.seq,
+                        prev + 1 + b.lost_before,
+                        "sequence numbers are consecutive, or the gap is reported"
+                    );
+                }
+                if b.lost_before != 0 {
+                    all.clear();
+                    run = 0;
                 }
                 last_seq[r] = Some(b.seq);
                 assert_eq!(b.sample_rate_hz, 96_000);
                 all.extend(b.samples);
+                run += 1;
             }
+            assert_eq!(run, 8, "eight consecutive blocks arrived");
             let off = tone_offset_hz(&all, 96_000.0);
             let want = if r == 0 { 500.0 } else { -1500.0 };
             assert!(
@@ -691,7 +722,6 @@ mod tests {
                 "rx{r} tone at {off}, want {want}"
             );
         }
-        assert_eq!(s[0].stats().lost_packets, 0);
         assert_eq!(radio.stray_datagrams(), 0);
         assert!(P2Counters::get(&emu.counters().generals) >= 1);
         assert!(P2Counters::get(&emu.counters().ddc_specific) >= 1);
@@ -831,6 +861,40 @@ mod tests {
         radio.stop().await.expect("stop");
         assert_eq!(P2Counters::get(&c.ptt_frames), 0);
         assert_eq!(P2Counters::get(&c.duc_packets), 0);
+        emu.stop();
+    }
+
+    // Tests [@ANCHOR: hpsdr_session_p2_run]
+    #[tokio::test]
+    async fn datagrams_from_another_address_than_the_radio_are_ignored() {
+        let (emu, d, ports) = setup(P2EmulatorConfig::default(), 1).await;
+        let radio = Radio2::start(
+            &Handle::current(),
+            &d,
+            cfg_with(ports, vec![7_100_000], Rate::K48),
+            TxGate::new(),
+            SessionOptions::default(),
+        )
+        .await
+        .expect("start");
+        let local = radio.sock.local_addr().expect("local address");
+        // Another host on the network (127.0.0.2 is a different address from the emulated radio's 127.0.0.1) sends from a port
+        // below the first DDC port: a datagram the session would count as stray if it looked at it at all.
+        let from_port = ports.ddc0 - 1;
+        let other = std::net::UdpSocket::bind((std::net::Ipv4Addr::new(127, 0, 0, 2), from_port))
+            .expect("second loopback address");
+        for _ in 0..5 {
+            other
+                .send_to(&[0u8; 8], (std::net::Ipv4Addr::LOCALHOST, local.port()))
+                .expect("send");
+        }
+        tokio::time::sleep(Duration::from_millis(300)).await;
+        assert_eq!(
+            radio.stray_datagrams(),
+            0,
+            "a datagram from an address that is not the radio's is dropped before it is looked at"
+        );
+        radio.stop().await.expect("stop");
         emu.stop();
     }
 

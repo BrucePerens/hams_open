@@ -165,6 +165,7 @@ fn flood_reaches_every_node_once_per_link() {
 // Tests [@ANCHOR: hams_net_flood_root]
 // Tests [@ANCHOR: hams_net_flood_pages]
 // Tests [@ANCHOR: hams_net_flood_handle]
+// Tests [@ANCHOR: hams_net_flood_handle_any]
 // Tests [@ANCHOR: hams_net_flood_remove_peer]
 // Tests [@ANCHOR: hams_net_flood_tick]
 #[test]
@@ -452,4 +453,55 @@ fn frames_roundtrip_and_garbage_is_refused() {
     }
     assert!(decode_frame(&[]).is_none());
     assert!(decode_frame(&[9, 1]).is_none());
+}
+
+/// A signed `hamlink-hubs` message of an issuer namespace (a callsign or `key:<hash>`).
+fn issuer_msg(ns: &str, file: &[u8]) -> Message {
+    let mut m = msg("X", 1, None, file);
+    m.channel = issuer_list_channel(ns);
+    m.namespace = ns.into();
+    m.name = "hamlink-hubs".into();
+    let sig: Signature = key().sign(&signing_bytes(&m));
+    m.signature = sig.to_der().as_bytes().to_vec();
+    m
+}
+
+// Tests [@ANCHOR: hams_net_flood_set_rf]
+// Tests [@ANCHOR: hams_net_flood_rf_filter]
+#[test]
+fn a_key_channel_is_not_sent_on_rf_but_the_same_content_under_a_callsign_is() {
+    let mut n = Node::new(&[]);
+    n.set_issuers(&["key:abc", "W6XYZ"]);
+    n.add_peer(1);
+    n.add_peer(2);
+    n.set_rf(1, true);
+    let body = file(300, 1);
+    let to = |o: &[Out]| o.iter().map(|o| o.to).collect::<Vec<_>>();
+    let k = issuer_msg("key:abc", &body);
+    let o = n.handle(LOCAL, Wire::Push(k.clone()), &resolve, 0);
+    assert_eq!(to(&o), vec![2], "key: stays off RF, goes to the tunnel");
+    let c = issuer_msg("W6XYZ", &body);
+    let mut o = n.handle(LOCAL, Wire::Push(c), &resolve, 0);
+    o.sort_by_key(|o| o.to);
+    assert_eq!(to(&o), vec![1, 2], "the callsign's channel goes to RF too");
+    // catch-up: the RF neighbour's list leaves out the key: channel
+    let o = n.handle(1, Wire::Hello { root: [0; 32] }, &resolve, 0);
+    let listed: Vec<_> = o
+        .iter()
+        .flat_map(|o| match &o.wire {
+            Wire::List { entries } => entries.iter().map(|e| e.0).collect(),
+            _ => vec![],
+        })
+        .collect();
+    assert_eq!(listed, vec![issuer_list_channel("W6XYZ")]);
+    // the tunnel neighbour's list has both
+    let o = n.handle(2, Wire::Hello { root: [0; 32] }, &resolve, 0);
+    let n2: usize = o
+        .iter()
+        .map(|o| match &o.wire {
+            Wire::List { entries } => entries.len(),
+            _ => 0,
+        })
+        .sum();
+    assert_eq!(n2, 2);
 }

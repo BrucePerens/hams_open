@@ -194,6 +194,18 @@ class TestRelayReportBuild(MemberCase):
             self.assertNotIn("k6bp@example.com", text)
             self.assertNotIn("hunter2", text)
 
+    # Tests [@ANCHOR: hams_helpdesk:relay_scrub_frame]
+    def test_scrubbing_a_frame_keeps_the_rust_path(self):
+        for path in (
+            "hams_local_relay::radio::token::refresh",
+            "hams_local_relay::credential::store",
+            "<hams_local_relay::mix::Level as core::ops::Add>::add",
+        ):
+            report = schema.build_report(good(frames=[f"{path} (a.rs:1)"]), "relay-one")
+            self.assertEqual(report.frame, path)
+            self.assertIn(path, report.trace)
+        self.assertEqual(schema.top_frame(["hams_local_relay::credential::store"])[1], "credential")
+
     def test_the_fingerprint_inputs_are_the_same_across_builds_addresses_lines_and_messages(self):
         first = schema.build_report(good(), "relay-one")
         other_frames = [

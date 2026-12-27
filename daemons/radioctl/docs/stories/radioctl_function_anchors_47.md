@@ -1,8 +1,8 @@
 # radioctl function anchors, batch 47
 
-Function anchors for the `radioctl-station` crate, part 4: the real rig-actor link in `actor_link.rs` (`ActorLinks`, the `RadioLink` implementation that spawns a rig actor, unkeys the radio and tracks the actor per radio, and `LiveKey`, the keyed-state source that follows the current actor) and the minimal WebSocket client codec in `ws.rs` (SHA-1, base64, handshake, frame encoder and the reassembling `Decoder`) used to talk to Home Assistant.
+Function anchors for the `radioctl-station` crate, part 4: the real rig-actor link in `actor_link.rs` (`ActorLinks`, the `RadioLink` implementation that spawns a rig actor, unkeys the radio and tracks the actor per radio, and `LiveKey`, the keyed-state source that follows the current actor).
 
-Transmit safety in this batch: nothing here keys a transmitter or switches hardware on its own. The one operation that touches a radio is the unkey pass in `ActorLinks::unkey_pass`, which sends `Op::SetPtt(false)` (release the transmitter) to a freshly spawned actor before the link is reported up; it can only stop a transmission, never start one. The transmit gate of a spawned actor stays closed and is the spawner's business. `LiveKey` only reads keyed state, for the station interlock, and reports unknown whenever it cannot tell. `ws.rs` is pure byte and string handling with no I/O and no connection to any transmit path.
+Transmit safety in this batch: nothing here keys a transmitter or switches hardware on its own. The one operation that touches a radio is the unkey pass in `ActorLinks::unkey_pass`, which sends `Op::SetPtt(false)` (release the transmitter) to a freshly spawned actor before the link is reported up; it can only stop a transmission, never start one. The transmit gate of a spawned actor stays closed and is the spawner's business. `LiveKey` only reads keyed state, for the station interlock, and reports unknown whenever it cannot tell.
 
 ## `crates/radioctl-station/src/actor_link.rs`
 
@@ -70,56 +70,3 @@ Reports the keyed state of the radio's current actor for the station interlock. 
 
 One connection attempt, called by the manager. It first takes the async connect lock, so two ticks never spawn two actors for one radio. If the slot is `Up` it returns `Ok(None)`. While the transport is `Retrying` on its own it journals this and returns a `Driver` error ("the transport is still reconnecting"), which makes the manager back off. Otherwise it spawns an actor through the spawner (errors pass through), counts the spawn, runs the unkey pass, and only on success stores the new slot (replacing any dead one) and returns `Ok(Some(KnownState))`. A failed unkey is journalled, the new actor is dropped, and the error returned. Async; opens the transport and talks to the radio.
 
-## `crates/radioctl-station/src/ws.rs`
-
-### `pub fn sha1(data: &[u8]) -> [u8; 20]` [@ANCHOR: radioctl:radioctl_station_ws_sha1]
-
-Computes the SHA-1 digest of `data` (borrowed bytes, any length) by the standard algorithm: pad with 0x80, zeros and the 64-bit big-endian bit length, then process 64-byte blocks. Returns the 20-byte digest. It is used only to derive the WebSocket accept key, which is not a security boundary, so SHA-1's weakness does not matter here. Pure, cannot fail or panic (indexing is done with checked accessors), no I/O. Allocates a padded copy of the input.
-
-### `pub fn base64(data: &[u8]) -> String` [@ANCHOR: radioctl:radioctl_station_ws_base64]
-
-Encodes `data` as standard base64 (alphabet with `+` and `/`) with `=` padding, as the WebSocket handshake requires. `data` is borrowed and may be empty, which gives an empty string. Returns a new `String` whose length is four characters per started group of three bytes. Pure, cannot fail, no I/O.
-
-### `pub fn accept_key(key: &str) -> String` [@ANCHOR: radioctl:radioctl_station_ws_accept_key]
-
-Computes the `Sec-WebSocket-Accept` value for a client's `Sec-WebSocket-Key`: the key text followed by the WebSocket GUID constant, hashed with SHA-1 and base64 encoded. `key` is borrowed and used as given, with no validation. Returns a new `String`. Pure, cannot fail, no I/O. Used to check the server's handshake answer and to build expected values in tests.
-
-### `pub fn random_bytes<const N: usize>() -> [u8; N]` [@ANCHOR: radioctl:radioctl_station_ws_random]
-
-Returns `N` bytes that differ from run to run, taken eight at a time from the seeds of the standard library's `RandomState` hasher (each chunk hashes `N`). The WebSocket mask and key only have to be unpredictable to caching proxies, so they are not secrets and this is not suitable for cryptography. No arguments; `N` is the compile-time length. Cannot fail, no I/O, no shared state.
-
-### `pub fn client_key() -> String` [@ANCHOR: radioctl:radioctl_station_ws_client_key]
-
-Makes a fresh `Sec-WebSocket-Key` for a client handshake: 16 random bytes from `random_bytes`, base64 encoded (24 characters). No arguments. Different on every call. Not a secret. Cannot fail, no I/O. The caller keeps the value to check the server's answer with `check_handshake_response`.
-
-### `pub fn handshake_request(host: &str, path: &str, key: &str) -> String` [@ANCHOR: radioctl:radioctl_station_ws_handshake_request]
-
-Builds the HTTP/1.1 upgrade request of a WebSocket client: a `GET` for `path` with `Host`, `Upgrade: websocket`, `Connection: Upgrade`, the given `Sec-WebSocket-Key` and version 13, ending in a blank line. All three arguments are borrowed and inserted as given, with no escaping or validation. The token is deliberately not part of it, because Home Assistant authenticates inside the WebSocket. Returns the text to send; cannot fail, no I/O.
-
-### `pub fn check_handshake_response(head: &str, key: &str) -> Result<(), String>` [@ANCHOR: radioctl:radioctl_station_ws_check_response]
-
-Checks the server's answer to the upgrade. `head` is the response header text (borrowed) and `key` the client key that was sent. Requires the first line to contain status 101, then a `Sec-WebSocket-Accept` header (name matched without regard to case) equal to `accept_key(key)`. Errors, as human-readable `String`s: the server answered something else (quoting the status line), no accept key was sent, or the accept key is wrong. Pure, no I/O.
-
-### `fn code(self) -> u8` [@ANCHOR: radioctl:radioctl_station_ws_opcode_code]
-
-Returns the wire value of an `Opcode`: Continuation 0, Text 1, Binary 2, Close 8, Ping 9, Pong 10. `self` is copied. Pure, total over the enum so it cannot fail, no I/O. Used by `encode_frame` for the low four bits of the first frame byte.
-
-### `fn from_code(code: u8) -> Option<Opcode>` [@ANCHOR: radioctl:radioctl_station_ws_opcode_from_code]
-
-Maps a wire opcode value (the low four bits of the first frame byte, already masked by the caller) back to an `Opcode`: 0, 1, 2, 8, 9 and 10 are known. Any other value, including the reserved ones, returns `None`, which the decoder turns into an "unknown opcode" error. Pure, cannot fail or panic, no I/O.
-
-### `pub fn encode_frame(opcode: Opcode, payload: &[u8], mask: Option<[u8; 4]>) -> Vec<u8>` [@ANCHOR: radioctl:radioctl_station_ws_encode]
-
-Encodes one final (FIN set, never fragmented) frame. `opcode` is the frame type, `payload` borrowed bytes. A client passes `Some(mask)` (four bytes, normally from `random_bytes`), which sets the mask bit, appends the mask and XORs the payload with it; a server passes `None`. The length is written in one byte below 126, otherwise as 126 plus a 16-bit length, or 127 plus a 64-bit length. Returns the new byte vector. Pure, cannot fail, no I/O. It does not limit control-frame size; the caller must keep those at 125 bytes or less.
-
-### `pub fn new(max_message: usize) -> Decoder` [@ANCHOR: radioctl:radioctl_station_ws_decoder_new]
-
-Creates an empty frame decoder. `max_message` is a size in bytes: the decoder refuses any single frame whose declared length, or any fragmented message whose joined length, exceeds it. This bounds memory against a hostile or broken peer. The new decoder holds no buffered bytes and no partial message. Cannot fail, no I/O.
-
-### `pub fn push(&mut self, bytes: &[u8]) -> Result<Vec<Message>, String>` [@ANCHOR: radioctl:radioctl_station_ws_decoder_push]
-
-Appends received `bytes` to the decoder's buffer (mutating it) and returns every message that is now complete, in order, possibly none. Text and binary fragments are joined; control frames (ping, pong, close) come out on their own and must be final and at most 125 bytes. An `Err(String)` means the stream is broken or hostile and the connection must be dropped: a fragmented or oversize control frame, a new data message inside a fragmented one, a continuation with nothing to continue, a joined message over the limit, or any error from the frame parser. Incomplete trailing bytes stay buffered for the next call. Pure, no I/O. Not safe to share between threads without a lock.
-
-### `fn frame(&self) -> Result<Option<(Frame, usize)>, String>` [@ANCHOR: radioctl:radioctl_station_ws_decoder_frame]
-
-Parses the first complete frame in the buffer without consuming it. Returns `Ok(None)` when the buffer does not yet hold a whole frame (header, extended length, mask or payload missing), otherwise the frame as (final flag, opcode, unmasked payload) and the number of bytes it used, which `push` then drains. Errors as `String`: a reserved bit is set (no extensions are negotiated), an unknown opcode, an absurd 64-bit length, or a frame longer than `max_message`. Masked payloads are unmasked with the 4-byte key. Pure, no I/O.

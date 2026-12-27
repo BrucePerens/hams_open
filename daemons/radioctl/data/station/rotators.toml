@@ -27,6 +27,7 @@ has_elevation = true
 slew_deg_per_s = 2.0
 park = { az = 0.0, el = 0.0 }
 reply_timeout_ms = 1500
+speed_levels = 4
 verified = false
 
 [[rotators]]
@@ -41,6 +42,7 @@ has_elevation = false
 slew_deg_per_s = 2.0
 park = { az = 0.0, el = 0.0 }
 reply_timeout_ms = 1500
+speed_levels = 4
 verified = false
 
 # Easycomm controllers (written from the Easycomm specification, no controller on the bench).

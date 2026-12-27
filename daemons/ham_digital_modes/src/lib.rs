@@ -6,6 +6,7 @@
 //! license conflict -- an AGPL-3.0 project can incorporate GPL-3.0
 //! dependencies; a proprietary/trade-secret one cannot. Licensing: AGPL-3.0-or-later. The Codec2 port is the
 //! separate LGPL-2.1-only crate `ham_codec2`, re-exported here as `codec2_3200` / `codec2_1600`.
+//! PSK31 is the separate LGPL-3.0-or-later crate `ham_psk31`, re-exported here as `psk31`.
 
 // `no_std` support: with `--no-default-features` only the fixed-point Codec2 3200 path is built
 // (core only, no heap, no floating point). Everything else needs `std`. See docs/CODEC2_NO_STD.md.
@@ -21,17 +22,55 @@
 pub mod ambe;
 pub use ham_codec2::{codec2_1600, codec2_3200};
 #[cfg(feature = "std")]
+pub mod dmr_burst;
+#[cfg(feature = "std")]
+pub mod dmr_crc;
+#[cfg(feature = "std")]
+pub mod dmr_demod;
+#[cfg(feature = "std")]
+pub mod dmr_fec;
+#[cfg(feature = "std")]
+pub mod dmr_homebrew;
+/// DMR link control, talker alias and embedded LC: who is talking (no vocoder).
+#[cfg(feature = "std")]
+pub mod dmr_lc;
+#[cfg(feature = "std")]
+pub mod dmr_rs;
+#[cfg(feature = "std")]
 pub mod dstar;
+#[cfg(feature = "std")]
+pub mod dstar_reflector;
+#[cfg(feature = "std")]
+pub mod fano;
+#[cfg(feature = "std")]
+pub mod fst4;
 #[cfg(feature = "std")]
 pub mod ft8;
 #[cfg(feature = "std")]
 pub mod ftx;
 #[cfg(feature = "std")]
+pub mod golay;
+pub mod jt4;
+#[cfg(feature = "std")]
+pub mod jt4_rx;
+#[cfg(feature = "std")]
+pub mod jt65;
+#[cfg(feature = "std")]
+pub mod jt9;
+#[cfg(feature = "std")]
+pub mod jt9_rx;
+#[cfg(feature = "std")]
+pub mod jt_code;
+#[cfg(feature = "std")]
 pub mod jtty;
 #[cfg(feature = "std")]
 pub mod mercury;
 #[cfg(feature = "std")]
-pub mod psk31;
+pub mod msk144;
+#[cfg(feature = "std")]
+pub use ham_psk31 as psk31;
+#[cfg(feature = "std")]
+pub mod q65;
 #[cfg(feature = "std")]
 pub mod rtty;
 #[cfg(feature = "std")]
@@ -42,3 +81,17 @@ pub mod wspr;
 pub mod wspr_decode;
 #[cfg(feature = "std")]
 pub mod wspr_sync;
+#[cfg(feature = "std")]
+pub mod ysf_dch;
+#[cfg(feature = "std")]
+pub mod ysf_fich;
+#[cfg(feature = "std")]
+pub mod ysf_frame;
+#[cfg(feature = "std")]
+pub mod ysf_header;
+#[cfg(feature = "std")]
+pub mod ysf_reflector;
+#[cfg(feature = "std")]
+pub mod ysf_vd1;
+#[cfg(feature = "std")]
+pub mod ysf_voice;

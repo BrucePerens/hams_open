@@ -279,7 +279,7 @@ fn dns_datagrams_pass_and_are_marked_or_are_dropped() {
         Decision::Drop("dns", "bad content")
     );
     assert_eq!(
-        i.packet(&udp(5353, 8444, &q), now),
+        i.packet(&udp(5353, 9999, &q), now),
         Decision::Drop("-", "unexpected port")
     );
 }
@@ -346,4 +346,18 @@ fn a_bad_flow_is_held_for_a_minute_so_its_packets_stay_dropped() {
     assert_eq!(i.flows(), 1);
     i.sweep(now + Duration::from_secs(61));
     assert_eq!(i.flows(), 0);
+}
+
+#[test]
+fn broadcast_datagrams_are_judged_each_time_and_never_marked() {
+    let mut i = Inspector::new();
+    let now = Instant::now();
+    let ask = b"HAMS-GOSSIP 7\n";
+    assert_eq!(i.packet(&udp(5353, 8444, ask), now), Decision::Accept);
+    assert_eq!(i.packet(&udp(8444, 5353, ask), now), Decision::Accept);
+    assert_eq!(
+        i.packet(&udp(5353, 8444, &fx("client_hello_9150")), now),
+        Decision::Drop("bcast", "bad content")
+    );
+    assert_eq!(i.counts["dropped_bcast_bad_content"], 1);
 }

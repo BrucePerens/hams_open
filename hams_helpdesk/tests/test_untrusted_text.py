@@ -444,7 +444,7 @@ class TestUntrustedTextCorpus(BaseCase):
         """A mail of `<div>` * n then `</p>` * n made every stray end tag search the whole open-tag stack (n squared: 180 KB took 14 s, a
         megabyte minutes, in one Odoo worker). A tag that is not open must be dismissed without a search."""
         n = 30000
-        started = time.monotonic()
+        started = time.process_time()
         result = ut.sanitize_html("<div>" * n + "</p>" * n + "<p>Visible</p>")
-        self.assertLess(time.monotonic() - started, 10, "stray end tags are quadratic")
+        self.assertLess(time.process_time() - started, 10, "stray end tags are quadratic")
         self.assertIn("Visible", result.plain)

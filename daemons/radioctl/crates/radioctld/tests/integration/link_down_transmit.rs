@@ -111,7 +111,7 @@ async fn a_key_or_morse_with_the_link_down_is_refused_unclaimed_and_works_again_
     assert_eq!(service.ptt_owner(), None);
 }
 
-// Tests [@ANCHOR: radioctld_service_set_if_epoch]
+// Tests [@ANCHOR: radioctld_service_tx]
 // Tests [@ANCHOR: radioctld_service_key]
 // Tests [@ANCHOR: radioctld_service_unkey]
 // Tests [@ANCHOR: radioctl_core_handle_off_epoch]
@@ -161,4 +161,42 @@ async fn an_unkey_from_another_client_beats_a_key_that_was_already_on_its_way() 
     sleep(Duration::from_secs(10)).await;
     assert!(!control.state().ptt, "the rig ends unkeyed: {key:?}");
     assert_eq!(service.ptt_owner(), None, "and nobody owns it");
+}
+
+// Tests [@ANCHOR: radioctld_service_gate_policy]
+// Tests [@ANCHOR: radioctld_service_gate_policy_ok]
+#[tokio::test(start_paused = true)]
+async fn closing_the_gate_while_keyed_unkeys_within_a_second() {
+    let (service, control, _status) = service();
+    service
+        .rig()
+        .open_transmit_gate(TransmitPermit::new("test: virtual rig only"));
+    service
+        .execute(1, &Command::SetPtt(1), None)
+        .await
+        .expect("key");
+    assert!(control.state().ptt);
+    service.rig().close_transmit_gate();
+    sleep(Duration::from_millis(1500)).await;
+    assert!(
+        !control.state().ptt,
+        "the actor's recheck sees the closed gate and unkeys"
+    );
+}
+
+#[tokio::test(start_paused = true)]
+async fn morse_goes_through_the_actor_and_the_rig_is_unkeyed_when_the_text_is_over() {
+    let (service, control, _status) = service();
+    service
+        .rig()
+        .open_transmit_gate(TransmitPermit::new("test: virtual rig only"));
+    service
+        .execute(1, &Command::SendMorse("CQ".into()), None)
+        .await
+        .expect("morse");
+    assert_eq!(control.state().cw_sent, ["CQ"]);
+    sleep(Duration::from_secs(30)).await;
+    assert!(!control.state().ptt);
+    service.disconnect(1).await;
+    assert!(!control.state().ptt);
 }

@@ -7,7 +7,7 @@ Transmit safety in this batch: the `Switchboard` operations (`set`, `pulse`, `fo
 
 ### `fn assurance(&self) -> Assurance` [@ANCHOR: radioctl:radioctl_station_driver_assurance]
 
-Default method of `ChannelDriver`: how far the station can rely on this driver to bring a device to its safe state, from least to most: `Mediated` (through another system such as Home Assistant), `Recorded` (acknowledged writes only, no trusted read-back), `HostSupervised` (direct, but nothing stops the device if the host dies) and `HardwareDeadMan` (the device releases itself when the host goes silent, as the FX2 firmware does). The default is `HostSupervised`; a driver overrides it to say otherwise. `Switchboard::add_channel` refuses a ptt channel on a `Mediated` driver. Pure, no arguments besides `self`, cannot fail.
+Default method of `ChannelDriver`: how far the station can rely on this driver to bring a device to its safe state, from least to most: `Mediated` (through another system), `Recorded` (acknowledged writes only, no trusted read-back), `HostSupervised` (direct, but nothing stops the device if the host dies) and `HardwareDeadMan` (the device releases itself when the host goes silent, as the FX2 firmware does). The default is `HostSupervised`; a driver overrides it to say otherwise. `Switchboard::add_channel` refuses a ptt channel on a `Mediated` driver. Pure, no arguments besides `self`, cannot fail.
 
 ### `fn safe_line(&self, _line: u32) -> bool` [@ANCHOR: radioctl:radioctl_station_driver_safe_line]
 

@@ -182,6 +182,13 @@ def scrub_line(text, limit):
     return scrub.scrub_text(_clean(text).replace("\n", " "))[:limit]
 
 
+# [@ANCHOR: hams_helpdesk:relay_scrub_frame]
+def scrub_frame(text):
+    """``scrub_text(strict=False)`` on each ``::`` segment of a Rust path. On the whole path the ``::`` separators
+    read as ``key: value`` pairs (``token::refresh``) and as IPv6 addresses (``>::add``), which erased the function."""
+    return "::".join(scrub.scrub_text(part, strict=False) for part in text.split("::"))
+
+
 # [@ANCHOR: hams_helpdesk:relay_normalize_frame]
 def normalize_frame(frame):
     """The frame as the fingerprint sees it: the function path only. Drops the ``(file:line)`` location, a ``+0x``
@@ -213,7 +220,7 @@ def top_frame(frames):
     (``hams_local_relay::``), else the first that is not the runtime's (std, core, tokio, signal trampoline), else
     the first. ``module`` is the first path component after the crate name, or the first component of another path."""
     # Scrubbed like every other stored frame: the blamed frame becomes the ticket title, the frame field and the fingerprint.
-    normalized = [scrub.scrub_text(normalize_frame(frame), strict=False) for frame in frames]
+    normalized = [scrub_frame(normalize_frame(frame)) for frame in frames]
     chosen = None
     for path in normalized:
         if _path_of(path).startswith(CRATE + "::") and not _path_of(path).startswith(CRATE + "::crash_report::"):
@@ -255,7 +262,7 @@ def build_report(data, relay_id="unknown", now=None):
     name = f"{verb} in {function}"[:200]
     message = scrub_line(data["message"], STORED_MESSAGE_CHARS)
     stamp = time.strftime("%Y-%m-%d %H:%M:%S", time.gmtime(min(data["occurred_at"], int(now or time.time()) + 86400)))  # boundary-hazard-ignore: timestamp-range: validate_report above requires 0 < occurred_at <= MAX_TIME
-    frames = [scrub.scrub_text(_clean(f), strict=False)[:MAX_FRAME_CHARS] for f in data["frames"]]
+    frames = [scrub_frame(_clean(f))[:MAX_FRAME_CHARS] for f in data["frames"]]
     lines = [scrub_line(line, MAX_LOG_CHARS) for line in data["log_tail"]]
     header = [
         f"Relay report: {kind}" + (f" {signal}" if signal else "") + f": {message}",

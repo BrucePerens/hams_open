@@ -1195,13 +1195,13 @@ mod tests {
         let b = ModbusBoard::sainsmart_16ch();
         assert!(!sm.status_readable);
         assert_eq!(sm.recommendation.as_deref(), Some("not-recommended"));
-        assert!(cat.get("shelly-gen2-1ch").unwrap().recommendation.is_none());
         assert_eq!(sm.safe_state, b.safe_state);
         assert_eq!(sm.pins.len(), usize::from(b.coils));
         assert!(!b.status_readable);
         // other boards keep the default
-        assert!(cat.get("shelly-gen2-1ch").unwrap().status_readable);
-        assert!(cat.get("shelly-gen2-1ch").unwrap().safe_state.is_empty());
+        assert!(cat
+            .get("fx2-lcsoft-mini")
+            .is_some_and(|b| b.status_readable && b.safe_state.is_empty()));
         // a Modbus description: default readable, all off; the old key still parses
         let text = toml::to_string(&b).unwrap();
         let plain = text

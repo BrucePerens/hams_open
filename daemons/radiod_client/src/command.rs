@@ -960,6 +960,45 @@ mod tests {
             .any(|x| x.ty == ty::BIN_COUNT && x.uint() == Ok(1024)));
     }
 
+    // Tests [@ANCHOR: radiod_client_command_check_freq]
+    // Tests [@ANCHOR: radiod_client_command_validate]
+    // Tests [@ANCHOR: radiod_client_command_encode]
+    #[test]
+    fn the_site_limits_include_their_edges_and_refuse_one_step_past() {
+        let p = Policy {
+            max_span_hz: Some(102_400.0),
+            ..Policy::default()
+        };
+        // Frequency: both edges are allowed.
+        assert!(audio(p.min_hz, 100).validate(&p).is_ok());
+        assert!(audio(p.max_hz, 100).validate(&p).is_ok());
+        assert!(audio(p.min_hz - 1.0, 100).validate(&p).is_err());
+        assert!(audio(p.max_hz + 1.0, 100).validate(&p).is_err());
+        // Opus bitrate: 6 and 128 kbit/s are allowed.
+        let opus = |bitrate| {
+            Command::Audio(AudioChannel {
+                encoding: Encoding::Opus { bitrate },
+                ..base_audio()
+            })
+        };
+        assert!(opus(6_000).validate(&p).is_ok());
+        assert!(opus(128_000).validate(&p).is_ok());
+        // Spectrum: the narrowest bin, the largest averaging and a span exactly at the limit are allowed.
+        let mut s = spectrum(1024, false);
+        s.bin_hz = p.min_bin_hz;
+        assert_eq!(Command::Spectrum(s.clone()).validate(&p), Ok(()));
+        s.bin_hz = 100.0;
+        s.averaging = p.max_averaging;
+        assert_eq!(Command::Spectrum(s.clone()).validate(&p), Ok(()));
+        assert_eq!(
+            Command::Spectrum(s.clone()).validate(&Policy {
+                max_span_hz: Some(102_399.0),
+                ..p.clone()
+            }),
+            Err(CommandError::Span(102_400.0))
+        );
+    }
+
     // Tests [@ANCHOR: radiod_client_command_error_fmt]
     #[test]
     fn errors_display() {

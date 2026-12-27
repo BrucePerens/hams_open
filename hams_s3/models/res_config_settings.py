@@ -3,6 +3,7 @@ import logging
 
 from odoo import _, api, fields, models
 from odoo.exceptions import UserError
+from odoo.addons.hams_s3.hooks import grant_storage_backend_access
 from odoo.addons.zero_sudo import public_rpc
 from odoo.addons.zero_sudo.models.module_secrets import group_enabled, optional_store_secret
 
@@ -62,17 +63,12 @@ class ResConfigSettings(models.TransientModel):
     # Declaring it a hard __manifest__.py dependency would break that
     # bootstrap flow entirely.
     #
-    # DRAFT, UNVERIFIED: the .sudo() calls that used to be here were
-    # replaced with the service account registered in
-    # security/hams_s3_security.xml / hooks.py (same pattern
-    # distributed_redis_cache uses). This has NOT been exercised against a
-    # real storage_backend install -- that addon isn't present anywhere in
-    # this sandbox, so whether s3_manager_service_internal's group actually
-    # has the read/write/create access storage_backend's own security rules
-    # require on storage.backend is unverified. Review and test against a
-    # real storage_backend install before relying on this.
+    # The service account's group gets its rows on storage.backend from hooks.grant_storage_backend_access (the OCA
+    # addon is installed after this module, so the first use grants them).
     def _get_s3_service_env(self):
         # [@ANCHOR: hams_s3_get_s3_service_env]
+        if 'storage.backend' in self.env:  # burn-ignore-optional-oca-dep
+            grant_storage_backend_access(self.env)
         return self.env["zero_sudo.security.utils"]._get_service_env(
             "hams_s3.s3_manager_service_internal"
         )

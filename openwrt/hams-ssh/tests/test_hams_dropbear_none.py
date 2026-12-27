@@ -16,8 +16,11 @@ import time
 import unittest
 
 HERE = pathlib.Path(__file__).resolve().parents[1]
-PORT = "2298"
 LOOPBACK = "127.0.0.1"  # burn-ignore-self-hosted-server: the test starts this server itself, moments before, on the same loopback
+# pytest-xdist workers each run setUpClass, so each needs its own server port: with a shared one, one worker's tearDownClass stopped the other's server
+with socket.socket() as _probe:
+    _probe.bind((LOOPBACK, 0))
+    PORT = str(_probe.getsockname()[1])
 
 
 def kexinit_without_strict_kex():
@@ -61,6 +64,15 @@ class NoneDropbear(unittest.TestCase):
             [str(cls.bin / "hams-dropbear"), "-F", "-E", "-s", "-w", "-j", "-k", "-r", str(cls.base / "host"), "-p", LOOPBACK + ":" + PORT, "-D", str(keys)],
             stderr=cls.log, env={**os.environ, "HAMS_SSH_CALL": "W1AW", "HAMS_SSH_CERT_FILE": str(cls.base / "cert.pem"), "HAMS_SSH_CERT_CHECK": str(cls.stub)},
         )
+        deadline = time.monotonic() + 30
+        while True:  # Popen returns before the server listens
+            try:
+                socket.create_connection((LOOPBACK, int(PORT)), timeout=1).close()
+                return
+            except ConnectionRefusedError:
+                if cls.server.poll() is not None or time.monotonic() > deadline:
+                    raise
+                time.sleep(0.05)
 
     @classmethod
     def tearDownClass(cls):

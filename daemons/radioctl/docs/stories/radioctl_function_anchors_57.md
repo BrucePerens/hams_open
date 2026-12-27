@@ -1,6 +1,6 @@
 # radioctl function anchors, batch 57
 
-Function anchors for helpers in `radioctl-protocols`, `radioctl-station` and `radioctld` that had no anchor: the Elektor SDR-USB bit-bang sample builder and its virtual twin's decoder, the FiFi-SDR mode code and link restore, the virtual Yaesu `CF` set, the Yaesu split read command, the pinned-certificate verifier of the Home Assistant link, and two helpers of the daemon configuration parser. Tests cite each anchor with `Tests [@ANCHOR: ...]`, and every test runs on fakes and twins only.
+Function anchors for helpers in `radioctl-protocols`, `radioctl-station` and `radioctld` that had no anchor: the Elektor SDR-USB bit-bang sample builder and its virtual twin's decoder, the FiFi-SDR mode code and link restore, the virtual Yaesu `CF` set, the Yaesu split read command, and two helpers of the daemon configuration parser. Tests cite each anchor with `Tests [@ANCHOR: ...]`, and every test runs on fakes and twins only.
 Transmit safety in this batch: nothing here keys a transmitter. The Elektor board and the FiFi-SDR are receive only, the `CF` set only moves the virtual rig's clarifier state, the split read is a query, and the configuration helpers only parse text. The transmit gate stays with the rig actor.
 
 ## `crates/radioctl-protocols/src/elektor507.rs`
@@ -56,12 +56,6 @@ Applies the eight characters after `CF` of a clarifier set on the virtual Yaesu.
 ### `YaesuEngine::split_read(&self) -> String` [@ANCHOR: radioctl:radioctl_yaesu_engine_split_read]
 
 The CAT (computer-aided transceiver control) command that reads the split state and the transmit VFO (variable frequency oscillator, the tuning control): `ST;` on models whose description says `yaesu.split = "st"`, `FT;` on the others. No arguments, no errors, no I/O. `GetSplit` and `GetTxVfo` both use it, and the answer is decoded by the matching field. A read only; it never changes split or keys the radio.
-
-## `crates/radioctl-station/src/tls.rs`
-
-### `PinVerifier::verify_server_cert(...)` [@ANCHOR: radioctl:radioctl_station_tls_verify_server_cert]
-
-The rustls hook that decides whether a Home Assistant server certificate is trusted when a SHA-256 pin is configured instead of a CA. It hashes the DER bytes of the end-entity certificate (`end_entity`) and accepts only if the digest equals the pin; intermediates, server name, OCSP data and time are ignored by design. A different certificate returns `rustls::Error::General` saying it does not match the pinned fingerprint. The handshake signature is still checked separately, so the peer must hold the key. No I/O.
 
 ## `crates/radioctld/src/config.rs`
 

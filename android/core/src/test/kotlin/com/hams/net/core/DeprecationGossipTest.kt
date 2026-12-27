@@ -129,4 +129,51 @@ class DeprecationGossipTest {
             server.stop()
         }
     }
+
+    // A spoofed request must not draw the chain: the first answer to a request without a cookie is short.
+    @Test
+    fun aRequestWithoutACookieGetsOnlyAShortCookieNotTheChain() {
+        val server = GossipServer(holder(), 0, "127.0.0.1")
+        server.start()
+        try {
+            java.net.DatagramSocket().use {
+                it.soTimeout = 2_000
+                val req = "HAMS-GOSSIP 0\n".toByteArray()
+                it.send(java.net.DatagramPacket(req, req.size, java.net.InetSocketAddress("127.0.0.1", server.port)))
+                val p = java.net.DatagramPacket(ByteArray(65_507), 65_507)
+                it.receive(p)
+                val text = String(p.data, 0, p.length)
+                assertTrue(text.startsWith("HAMS-COOKIE "), text)
+                assertTrue(p.length <= 2 * req.size, "reply ${p.length} bytes to a ${req.size} byte request")
+                // a made-up cookie gets nothing
+                val bad = "HAMS-GOSSIP 0 000000000000\n".toByteArray()
+                it.send(java.net.DatagramPacket(bad, bad.size, java.net.InetSocketAddress("127.0.0.1", server.port)))
+                it.soTimeout = 500
+                assertFailsWith<java.net.SocketTimeoutException> { it.receive(java.net.DatagramPacket(ByteArray(64), 64)) }
+            }
+        } finally {
+            server.stop()
+        }
+    }
+
+    // The asker listens only to the neighbour it addressed.
+    @Test
+    fun aDatagramFromAnotherSourceIsNotAccepted() {
+        val neighbour = java.net.DatagramSocket(0, java.net.InetAddress.getByName("127.0.0.1"))
+        val stranger = java.net.DatagramSocket(0, java.net.InetAddress.getByName("127.0.0.1"))
+        val chain = holder()
+        val full = sign(JSONObject().put("kind", "full").put("seq", 1).put("entries", JSONArray().put(entry("KEYA"))))
+        val t = Thread {
+            val p = java.net.DatagramPacket(ByteArray(64), 64)
+            neighbour.receive(p)
+            val out = "full 0 ${full.first} ${full.second}\n".toByteArray()
+            stranger.send(java.net.DatagramPacket(out, out.size, p.socketAddress))
+        }
+        t.start()
+        val victim = DeprecationList(crypto, keyLine)
+        assertTrue(DeprecationGossip.ask(victim, "127.0.0.1", neighbour.localPort).isEmpty())
+        assertEquals(0UL, victim.seq())
+        t.join(); neighbour.close(); stranger.close()
+        assertEquals(2UL, chain.seq())
+    }
 }

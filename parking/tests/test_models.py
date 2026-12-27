@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 from psycopg2 import IntegrityError
 
+from odoo.addons.zero_sudo.tests import test_persona_support as personas
 from odoo.addons.zero_sudo.tests.common import HamsTransactionCase
 from odoo.exceptions import AccessError, ValidationError
 from odoo.tests import tagged
@@ -175,3 +176,43 @@ class TestParkingModels(HamsTransactionCase):
         self.assertFalse(Host._tenant_hosts_exist())
         self.Domain.create({"name": "counted.example"})
         self.assertTrue(Host._tenant_hosts_exist())
+
+    # [@ANCHOR: parking:COMM_test_purge_old_inquiries]
+    def test_the_daily_purge_deletes_only_inquiries_older_than_the_retention(self):
+        # Tests [@ANCHOR: parking:COMM_inquiry_purge_old]
+        # Tests [@ANCHOR: parking:COMM_purge_cron]
+        domain = self.Domain.create({"name": "purge.example", "behavior": "for_sale"})
+        Inquiry = self.env["parking.inquiry"]
+        old = Inquiry.create({"domain_id": domain.id, "email": "a@b.example", "message": "old"})
+        recent = Inquiry.create({"domain_id": domain.id, "email": "a@b.example", "message": "recent"})
+        self.env.cr.execute(
+            "UPDATE parking_inquiry SET create_date = now() - interval '400 days' WHERE id = %s", (old.id,)
+        )
+        self.env.cr.execute(
+            "UPDATE parking_inquiry SET create_date = now() - interval '300 days' WHERE id = %s", (recent.id,)
+        )
+        Inquiry.invalidate_model()
+        uid = self.env["ir.model.data"]._xmlid_to_res_id("parking.user_parking_purge")
+        self.assertGreaterEqual(Inquiry.with_user(uid)._cron_purge_old(), 1)
+        self.assertFalse(old.exists())
+        self.assertTrue(recent.exists())
+        self.env["ir.config_parameter"].set_param("parking.inquiry_retention_days", "100")
+        Inquiry.with_user(uid)._cron_purge_old()
+        self.assertFalse(recent.exists())
+
+    # [@ANCHOR: parking:COMM_test_purge_cron_runs_as_its_account]
+    def test_the_purge_cron_is_allowed_to_run_as_its_own_account(self):
+        # Tests [@ANCHOR: parking:COMM_purge_cron]
+        domain = self.Domain.create({"name": "cronrun.example", "behavior": "for_sale"})
+        Inquiry = self.env["parking.inquiry"]
+        old = Inquiry.create({"domain_id": domain.id, "email": "a@b.example", "message": "old"})
+        self.env.cr.execute(
+            "UPDATE parking_inquiry SET create_date = now() - interval '400 days' WHERE id = %s", (old.id,)
+        )
+        Inquiry.invalidate_model()
+        # Through ir.actions.server.run(), as ir.cron does: calling the model method skips Odoo's access gate.
+        personas.run_cron_action(self.env, "parking.ir_cron_parking_purge_inquiries")
+        self.assertFalse(old.exists())
+        account = self.env.ref("parking.user_parking_purge")
+        self.assertFalse(Inquiry.with_user(account).has_access("write"))
+        self.assertFalse(Inquiry.with_user(account).has_access("create"))

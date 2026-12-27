@@ -7,13 +7,14 @@
 //!   instructions and never across an await.
 //! - One transmitter, one owner, with the splitter's arbiter ([`PttOwner`]): the first client to
 //!   key owns the transmitter; another client's key is refused until the owner unkeys or goes
-//!   away (which unkeys the rig). Unkeying is open to everyone.
+//!   away (which unkeys the rig). Unkeying is open to everyone. While the transmitter has an owner,
+//!   another client's frequency, mode, memory, split, RIT/XIT and level changes are refused too.
 //! - Fail closed: keying and Morse are refused up front while the rig's transmit gate is closed
 //!   or its link is down, before the arbiter is touched and before anything is queued, so a
 //!   refused command never reaches the rig. The gate is opened only by the configuration.
 
 use std::sync::atomic::{AtomicU64, Ordering};
-use std::sync::{Mutex, MutexGuard};
+use std::sync::{Mutex, MutexGuard, OnceLock};
 use std::time::Duration;
 
 use radioctl_core::capability::Capability;
@@ -21,6 +22,7 @@ use radioctl_core::description::RigDescription;
 use radioctl_core::event::Source;
 use radioctl_core::op::{Field, Observation, Op};
 use radioctl_core::rig::{Freshness, RigHandle};
+use radioctl_core::tx_actor::{spawn, NoLease, TxHandle, TxPolicy};
 use radioctl_core::txstate::TxState;
 use radioctl_core::units::{Function, Hz, Meter, Mode, Vfo};
 use radioctl_splitter::arbiter::{ClientId, PttOwner};
@@ -91,6 +93,36 @@ pub struct RigService {
     owner: Mutex<PttOwner>,
     current: Mutex<Vfo>,
     counters: Counters,
+    /// The rig's transmit actor, started by the first command that transmits (it needs the tokio runtime the service runs in).
+    tx: OnceLock<TxHandle>,
+}
+
+// [@ANCHOR: radioctld_service_gate_policy]
+/// What radioctld enforces about transmitting, as the transmit actor's policy: the transmit gate is open and the link is up,
+/// asked before the key-on and again about once a second while keyed. A gate closed or a link lost while keyed unkeys.
+struct GatePolicy;
+
+impl GatePolicy {
+    // [@ANCHOR: radioctld_service_gate_policy_ok]
+    fn ok(rig: &RigHandle) -> Result<(), String> {
+        if rig.transmit_permit().is_none() {
+            return Err("the transmit gate is closed".to_string());
+        }
+        if !rig.link_up() {
+            return Err("the link to the rig is down".to_string());
+        }
+        Ok(())
+    }
+}
+
+impl TxPolicy for GatePolicy {
+    type Owner = ();
+    async fn check(&self, rig: &RigHandle, _owner: ()) -> Result<(), String> {
+        GatePolicy::ok(rig)
+    }
+    async fn recheck(&self, rig: &RigHandle, _owner: ()) -> Result<(), String> {
+        GatePolicy::ok(rig)
+    }
 }
 
 /// How much longer than the request timeout a CAT power-on may take: the wake sequence and the
@@ -115,6 +147,7 @@ impl RigService {
             owner: Mutex::new(PttOwner::default()),
             current: Mutex::new(Vfo::A),
             counters: Counters::default(),
+            tx: OnceLock::new(),
         }
     }
 
@@ -161,12 +194,25 @@ impl RigService {
         }
     }
 
+    // [@ANCHOR: radioctld_service_tx]
+    /// The rig's transmit actor: every key, unkey and Morse goes through it, so the rigctld path has the same I1 as the relay's.
+    fn tx(&self) -> &TxHandle {
+        self.tx.get_or_init(|| {
+            spawn(
+                self.rig.clone(),
+                GatePolicy,
+                NoLease,
+                Duration::from_secs(1),
+            )
+        })
+    }
+
     // [@ANCHOR: radioctld_service_disconnect]
     /// A client went away: if it owned the transmitter, give it up and unkey the rig.
     pub async fn disconnect(&self, client: ClientId) {
         let held = locked(&self.owner).release(client);
         if held {
-            let _ = self.exec(Op::SetPtt(false)).await;
+            let _ = self.tx().unkey().await;
         }
     }
 
@@ -185,17 +231,6 @@ impl RigService {
         self.rig
             .execute_from(op, self.config.request_timeout, Source::Api)
             .await
-            .map_err(|e| error_code(&e))
-    }
-
-    // [@ANCHOR: radioctld_service_set_if_epoch]
-    /// A transmit command that the rig's actor refuses if an unkey was requested after `epoch` was
-    /// read, so a key that was queued or in flight cannot land after another client's unkey.
-    async fn set_if_epoch(&self, op: Op, epoch: u64) -> Result<Body, i32> {
-        self.rig
-            .execute_if_epoch(op, self.config.request_timeout, Source::Api, epoch)
-            .await
-            .map(|_| Body::Done)
             .map_err(|e| error_code(&e))
     }
 
@@ -365,7 +400,6 @@ impl RigService {
     /// Keys the transmitter for `client` if the gate is open and no other client owns it. The
     /// claim is made before the rig is asked and given back if the rig refuses.
     async fn key(&self, client: ClientId) -> Result<Body, i32> {
-        let epoch = self.rig.off_epoch();
         self.check_transmit()?;
         let (claim, held_before) = {
             let mut owner = locked(&self.owner);
@@ -376,7 +410,12 @@ impl RigService {
             self.counters.ptt_conflicts.fetch_add(1, Ordering::Relaxed);
             return self.refuse(ERJCTED);
         }
-        let outcome = self.set_if_epoch(Op::SetPtt(true), epoch).await;
+        let outcome = self
+            .tx()
+            .key()
+            .await
+            .map(|()| Body::Done)
+            .map_err(|e| error_code(&e));
         // A claim the client already held stays: the rig may still be keyed from the earlier command.
         if outcome.is_err() && !held_before {
             locked(&self.owner).release(client);
@@ -387,7 +426,12 @@ impl RigService {
     // [@ANCHOR: radioctld_service_unkey]
     /// Unkeys the transmitter. Open to every client, gate open or not.
     async fn unkey(&self) -> Result<Body, i32> {
-        let outcome = self.set(Op::SetPtt(false)).await;
+        let outcome = self
+            .tx()
+            .unkey()
+            .await
+            .map(|()| Body::Done)
+            .map_err(|e| error_code(&e));
         if outcome.is_ok() {
             locked(&self.owner).clear();
         }
@@ -399,7 +443,6 @@ impl RigService {
     /// puts RF on the air, so the sender claims the transmitter like a key does: the claim is
     /// given back if the rig refuses, and a sender that disconnects unkeys the rig.
     async fn send_morse(&self, client: ClientId, text: &str) -> Result<Body, i32> {
-        let epoch = self.rig.off_epoch();
         self.check_transmit()?;
         let (claim, held_before) = {
             let mut owner = locked(&self.owner);
@@ -410,7 +453,12 @@ impl RigService {
             self.counters.ptt_conflicts.fetch_add(1, Ordering::Relaxed);
             return self.refuse(ERJCTED);
         }
-        let outcome = self.set_if_epoch(Op::SendCw(text.to_string()), epoch).await;
+        let outcome = self
+            .tx()
+            .send_cw(text)
+            .await
+            .map(|()| Body::Done)
+            .map_err(|e| error_code(&e));
         // A claim the client already held stays: the rig may still be keyed from the earlier command.
         if outcome.is_err() && !held_before {
             locked(&self.owner).release(client);
@@ -607,7 +655,9 @@ impl RigService {
                 else {
                     return Err(EIO);
                 };
-                if info.fraction {
+                if level == radioctl_core::units::Level::Agc {
+                    crate::names::agc_to_hamlib(raw).ok_or(EIO)?.to_string()
+                } else if info.fraction {
                     let (min, max) = level_range(&self.description, level).ok_or(ENAVAIL)?;
                     let span = f64::from(max.saturating_sub(min).max(1));
                     fmt_float(f64::from(raw.saturating_sub(min)) / span)
@@ -722,6 +772,12 @@ impl RigService {
             return Err(ENAVAIL);
         };
         let (min, max) = level_range(&self.description, level).ok_or(ENAVAIL)?;
+        // AGC is named by Hamlib's number on the wire and by the speed (1 to 3) in the rig.
+        let value = if level == radioctl_core::units::Level::Agc {
+            f64::from(crate::names::agc_from_hamlib(value.round() as u16).ok_or(EINVAL)?)
+        } else {
+            value
+        };
         let raw = if info.fraction {
             if !(0.0..=1.0).contains(&value) {
                 return Err(EINVAL);
@@ -830,6 +886,13 @@ impl RigService {
     ) -> Result<Body, i32> {
         self.counters.commands.fetch_add(1, Ordering::Relaxed);
         let selected = self.resolve_vfo(vfo)?;
+        // While one client holds the transmitter, no other client may retune or change power or split.
+        if retunes_or_repowers(command) {
+            let owner = locked(&self.owner).owner();
+            if owner.is_some() && owner != Some(client) {
+                return self.refuse(ERJCTED);
+            }
+        }
         match command {
             Command::GetFreq => {
                 let hz = self.frequency(selected).await?;
@@ -947,6 +1010,25 @@ impl RigService {
             Command::Quit => Ok(Body::Close),
         }
     }
+}
+
+// [@ANCHOR: radioctld_service_retunes_or_repowers]
+/// Commands that change what a keyed rig transmits: frequency, mode, memory channel, split, RIT/XIT and levels
+/// (RF power among them).
+fn retunes_or_repowers(command: &Command) -> bool {
+    matches!(
+        command,
+        Command::SetFreq(_)
+            | Command::SetMode { .. }
+            | Command::SetMem(_)
+            | Command::SetSplitVfo { .. }
+            | Command::SetSplitFreq(_)
+            | Command::SetSplitMode { .. }
+            | Command::SetSplitFreqMode { .. }
+            | Command::SetRit(_)
+            | Command::SetXit(_)
+            | Command::SetLevel(..)
+    )
 }
 
 #[cfg(test)]

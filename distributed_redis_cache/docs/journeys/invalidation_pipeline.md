@@ -33,9 +33,9 @@ Full entries for the anchors named in steps 1 and 4.
 
 **Purpose.** The daemon's relay step: it takes one PostgreSQL notification payload and makes it visible to every Odoo worker through Redis.
 
-**Call interface.** `async broadcast_to_redis(payload)` in `daemons/cache_manager.py`: `payload` is the raw string from `pg_notify`, expected to be a JSON object with non-empty `model` and `dbname`. Returns `None`. It returns at once when `redis_client` is not set. Anything that is not such an object is dropped with a warning; malformed JSON is logged as an error; any other failure (including Redis timeouts) is logged with a traceback and swallowed. Nothing is retried, so an invalidation lost to a Redis outage stays lost until the next one.
+**Call interface.** `async broadcast_to_redis(payload)` in `daemons/cache_manager.py`: `payload` is the raw string from `pg_notify`, expected to be a JSON object with non-empty `model` and `dbname`. Returns `None`. It returns at once when `redis_client` is not set. Anything that is not such an object is dropped with a warning; malformed JSON is logged as an error; a `RedisError` (including timeouts) is logged as a warning and the payload is kept in memory, to be retried by every later `_loop_step` pass until Redis takes it; any other failure is logged with a traceback and swallowed. A daemon restart forgets the kept payloads.
 
-**Effects.** One pipeline (MULTI/EXEC) does `PUBLISH odoo_cache_invalidation_bus <payload>` and `INCR global_cache_invalidation_counter`. No Odoo worker subscribes to the channel (only the daemon's tests do); workers notice the counter change when they poll it. Runs as its own asyncio task per notification (see `distributed_redis_cache:COMM_postgres_notify_handler`); Redis calls time out after 10 seconds. Security: the payload is validated before use and never executed.
+**Effects.** First it deletes the model's Redis keys (`<dbname>:distributed_cache:<model>:*`, by `SCAN`), which repeats the writing worker's post-commit delete: that one is lost if Redis is unreachable then or the worker dies first. Then one pipeline (MULTI/EXEC) does `PUBLISH odoo_cache_invalidation_bus <payload>` and `INCR global_cache_invalidation_counter`. No Odoo worker subscribes to the channel (only the daemon's tests do); workers notice the counter change when they poll it. Runs as its own asyncio task per notification (see `distributed_redis_cache:COMM_postgres_notify_handler`); Redis calls time out after 10 seconds. Security: the payload is validated before use and never executed.
 
 **See also.** Test `tests/test_cache_manager_real.py`; `distributed_redis_cache:COMM_poll_and_clear_local_cache` for the reader.
 
@@ -43,7 +43,7 @@ Full entries for the anchors named in steps 1 and 4.
 
 **Purpose.** Keep the daemon's Postgres LISTEN connection alive and make up what a gap lost.
 
-**Call interface.** `async _loop_step(db_conns, reconnect)` in `daemons/cache_manager.py`: connects when there is no connection, else runs `SELECT 1` on each. Returns the seconds `main()` sleeps next: 5 after a failed connect, 60 (the health-check period) otherwise.
+**Call interface.** `async _loop_step(db_conns, reconnect)` in `daemons/cache_manager.py`: first retries the invalidations Redis did not take; then connects when there is no connection, else runs `SELECT 1` on each. Returns the seconds `main()` sleeps next: 5 after a failed connect, 60 (the health-check period) otherwise.
 
 **Effects.** A NOTIFY sent while the connection is down is never delivered and is not replayed. What is recovered: after the next successful connect the daemon bumps the counter (see below), so every worker flushes its whole L1 cache on its next poll and re-reads from the database; stale L1 entries do not outlive the gap. What is not recovered: the per-model Redis L2 keys and the pub/sub message for the missed NOTIFY are not rebuilt, and reads in the gap (up to about 5 s of retry plus the connect time, longer if Postgres stays down) can still be served from L1. A dead connection is noticed by the next health check, up to 60 s later.
 

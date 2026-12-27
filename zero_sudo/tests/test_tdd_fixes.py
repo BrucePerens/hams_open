@@ -371,6 +371,22 @@ class TestZeroSudoFixes(common.HamsTransactionCase):
         with self.assertRaises(AttributeError, msg="poll_health_check must be private to prevent SSRF via RPC"):
             daemon_utils.poll_health_check("http://odoo")
 
+    def test_security_log_reasons_are_all_written(self):
+        # An unused reason (`privilege_escalation_trip`) was declared and documented but written by no code.
+        reasons = {v for v, _ in self.env["zero_sudo.security.log"]._fields["reason"].selection}
+        self.assertNotIn("privilege_escalation_trip", reasons)
+        # Other addons add their own reasons (selection_add), so compare only the ones zero_sudo declares.
+        declared = self.env["ir.model.data"].search([
+            ("module", "=", "zero_sudo"),
+            ("model", "=", "ir.model.fields.selection"),
+            ("name", "=like", "selection__zero_sudo_security_log__reason__%"),
+        ])
+        own = set(self.env["ir.model.fields.selection"].browse(declared.mapped("res_id")).exists().mapped("value"))
+        self.assertEqual(
+            own,
+            {"service_account_blocked", "param_access_denied", "param_write_denied", "cache_invalidation"},
+        )
+
     def test_security_log_immutability(self):
         # [@ANCHOR: zero_sudo:COMM_test_security_log_immutability]
         log = self.env["zero_sudo.security.log"].create({

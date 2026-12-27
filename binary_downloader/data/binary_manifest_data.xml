@@ -28,8 +28,8 @@
         <record id="binary_manifest_etcd" model="binary.manifest">
             <field name="company_id" eval="False"/>
             <field name="name">etcd</field>
-            <field name="url">https://github.com/etcd-io/etcd/releases/download/v3.7.3/etcd-v3.7.3-linux-amd64.tar.gz</field>
-            <field name="checksum">5dfa9cc3b3ce3b4b491fbcc2057d3daa166bcc6676f743fcd20f8e5760cb9775</field>
+            <field name="url">https://github.com/etcd-io/etcd/releases/download/v3.7.4/etcd-v3.7.4-linux-amd64.tar.gz</field>
+            <field name="checksum">a0d47d07d081c12611fe69dc81a16ae8dd758401c0fe3a83d508823a1dac558e</field>
             <field name="archive_type">tar.gz</field>
             <field name="extract_member">etcd</field>
         </record>

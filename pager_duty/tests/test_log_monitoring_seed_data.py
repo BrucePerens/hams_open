@@ -73,6 +73,32 @@ class TestLogMonitoringSeedData(HamsTransactionCase):
         self.assertTrue(re.search(fatal_pattern.regex, real_fatal))
         self.assertFalse(re.search(panic_pattern.regex, real_fatal))
 
+    def test_07_schema_error_pattern_matches_code_bugs_only(self):
+        pattern = self.env.ref("pager_duty.pager_log_pattern_postgresql_schema_error")
+        self.assertEqual(pattern.severity, "medium")
+        regex = re.compile(pattern.regex, re.IGNORECASE)  # as the analyzer compiles it
+        prefix = "2026-12-23 18:09:20.232 UTC [1234] odoo@hams_test "
+        for message in (
+            'ERROR:  column "no_such" does not exist at character 39',
+            'ERROR:  column "no_such" of relation "res_partner" does not exist at character 39',
+            'ERROR:  column reference "id" is ambiguous at character 8',
+            'ERROR:  relation "no_such" does not exist at character 15',
+            "ERROR:  function no_such(integer) does not exist at character 8",
+            "ERROR:  operator does not exist: integer = text at character 30",
+            'ERROR:  syntax error at or near "at" at character 544',
+        ):
+            self.assertTrue(regex.search(prefix + message), message)
+        for message in (
+            "ERROR:  could not serialize access due to concurrent update",
+            'ERROR:  duplicate key value violates unique constraint "res_users_login_key"',
+            'ERROR:  replication slot "standby" does not exist',
+            "ERROR:  canceling autovacuum task",
+        ):
+            self.assertFalse(regex.search(prefix + message), message)
+        # An administrator's hand-typed query is not a code bug.
+        ad_hoc = 'UTC [1234] postgres@hams_test ERROR:  column "no_such" does not exist at character 39'
+        self.assertFalse(regex.search(ad_hoc))
+
     def test_06_all_seed_patterns_are_unique_and_active(self):
         # A duplicate/inactive pattern from an earlier seeding attempt would
         # silently stop matching (or double-report) without this.
@@ -83,7 +109,8 @@ class TestLogMonitoringSeedData(HamsTransactionCase):
                 "Odoo Database Query Error",
                 "PostgreSQL PANIC",
                 "PostgreSQL FATAL",
+                "PostgreSQL Schema Error",
             ])]
         )
-        self.assertEqual(len(patterns), 5)
+        self.assertEqual(len(patterns), 6)
         self.assertTrue(all(patterns.mapped("active")))

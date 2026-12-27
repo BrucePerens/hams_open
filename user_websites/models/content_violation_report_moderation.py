@@ -99,7 +99,10 @@ class ContentViolationReportModeration(models.Model):
                     if not abuse_email:
                         abuse_email = company.email or "admin@example.com"
 
-                    email_vals = {"email_to": abuse_email}
+                    # [@ANCHOR: user_websites:pending_summary_mail_recipient]
+                    # Verified by [@ANCHOR: user_websites:test_pending_summary_goes_only_to_the_abuse_address]
+                    # recipient_ids empty: the template's default recipients would add the company's own contact.
+                    email_vals = {"email_to": abuse_email, "recipient_ids": []}
                     mail_svc = self.env["zero_sudo.security.utils"]._get_service_uid(
                         "zero_sudo.mail_service_internal"
                     )

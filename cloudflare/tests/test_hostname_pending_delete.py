@@ -28,6 +28,7 @@ from odoo.addons.cloudflare.models.hostname_pending_delete import (
 )
 from odoo.addons.cloudflare.utils.cloudflare_api import delete_custom_hostname
 from odoo.addons.zero_sudo.tests.real_transaction import RealTransactionCase
+from odoo.addons.edge_routing.tests.slug_holder import slug_holder
 
 
 @tagged("post_install", "-at_install")
@@ -58,6 +59,7 @@ class TestHostnamePendingDelete(RealTransactionCase):
         )
 
     def _domain(self, slug="pending-delete-1"):
+        slug = slug_holder(self.env, slug)
         return self.env["edge.routing.domain"].create(
             {
                 "name": "pending-delete-test.example",

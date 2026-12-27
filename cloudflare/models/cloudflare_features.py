@@ -30,7 +30,6 @@ class CloudflareZoneSettings(models.Model):
         ],
         string="SSL Mode",
     )
-    auto_minify = fields.Boolean(string="Auto Minify", help="Automatically minify HTML, CSS, and JS.")
     bot_fight_mode = fields.Boolean(string="Bot Fight Mode", help="Challenge bad bots.")
     website_id = fields.Many2one("website", string="Website")
 

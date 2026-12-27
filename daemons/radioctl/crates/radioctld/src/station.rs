@@ -11,7 +11,6 @@ use std::sync::Arc;
 
 use radioctl_core::rig::RigHandle;
 use radioctl_station::channel::{ChannelDriver, Switchboard, VirtualBank};
-use radioctl_station::http_relay::{Family, HttpRelay};
 use radioctl_station::model::StationDef;
 use radioctl_station::station::{KeyedSource, Station};
 use tokio::runtime::Handle;
@@ -49,15 +48,8 @@ pub fn load_definition(config: &Config, station: &StationConfig) -> Result<Stati
 // [@ANCHOR: radioctld_station_build_driver]
 /// The driver a `[[station.driver]]` names. Nothing is sent to the device.
 fn build_driver(kind: &StationDriverKind) -> Result<Arc<dyn ChannelDriver>, String> {
-    let relay = |family, address: &str, relays| {
-        HttpRelay::new(family, address, relays)
-            .map(|r| Arc::new(r) as Arc<dyn ChannelDriver>)
-            .map_err(|e| e.to_string())
-    };
     match kind {
         StationDriverKind::Virtual => Ok(Arc::new(VirtualBank::new())),
-        StationDriverKind::Shelly { address, relays } => relay(Family::Shelly, address, *relays),
-        StationDriverKind::Tasmota { address, relays } => relay(Family::Tasmota, address, *relays),
     }
 }
 

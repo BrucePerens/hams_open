@@ -288,7 +288,7 @@ class NetnsHarness(unittest.TestCase):
         tmp = tempfile.mkdtemp(prefix="hams-node-harness-")
         cls.addClassCleanup(shutil.rmtree, tmp, True) if not os.environ.get("KEEP") else print(tmp)
         work = pathlib.Path(tmp)
-        env = uci_env(work, "bird", {"hams_node_bird.main." + k: v for k, v in dict(BIRD_BASE, server=RS, secret_file=str(work / "secret"), rf_secret_dir=str(work)).items()})
+        env = uci_env(work, "bird", {"hams_node_bird.main." + k: v for k, v in dict(BIRD_BASE, server=RS, secret_file=str(work / "secret")).items()})
         (work / "secret").write_text("x\n")
         done = sh(["sh", str(SBIN / "hams-node-bird"), "render", str(work / "node.conf")], env=env)
         assert done.returncode == 0, done.stderr

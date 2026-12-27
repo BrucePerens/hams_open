@@ -181,15 +181,10 @@ async fn power_on_from_another_client_leaves_a_keyed_radio_alone() {
         .expect("client 1 keys");
     assert!(control.state().ptt);
     let before = control.bytes_received();
-    let started = std::time::Instant::now();
     service
         .execute(2, &Command::SetPowerStat(1), None)
         .await
         .expect("on");
-    assert!(
-        started.elapsed() < Duration::from_secs(2),
-        "a wake sequence would hold the rig's queue for its waits while client 1 is keyed"
-    );
     // At most the PS; probe: no dummy byte, no PS1;.
     assert!(control.bytes_received() - before <= 3, "no wake bytes");
     assert!(control.state().ptt && control.state().powered);

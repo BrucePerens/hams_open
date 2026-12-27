@@ -4,7 +4,7 @@ define Package/hams-node-ssh-none
   CATEGORY:=Network
   TITLE:=hams.com unencrypted-but-authenticated ssh server for hams-node
   URL:=https://hams.com
-  DEPENDS:=+hams-node +hams-dropbear +uci
+  DEPENDS:=+hams-node +hams-dropbear +hams-node-crl +uci
   PKGARCH:=all
 endef
 

@@ -24,6 +24,11 @@ AREDN_TARGETS = ("x86-64", "ath79-generic", "ath79-mikrotik", "ath79-nand", "ipq
                  "mediatek-filogic", "ramips-mt7621", "ramips-mt76x8")
 SERIES_KEPT = 2  # the newest stable series plus the previous one
 AREDN_MIN_FREE_GB = 80
+# the crates under daemons/ that the package makefiles compile, with their path dependencies
+DAEMON_SOURCES = ("ham_proxy", "hams_flow_inspect", "hams_net_bcast", "hams_net_core", "hams_rf_tap")
+# The hams-node subpackages that carry a static Rust binary: {package: (daemons/ crate, makefile variable for its dist, for its target)}.
+STATIC_BINARIES = {"hams-flow-inspect": ("hams_flow_inspect", "HAMS_FLOW_INSPECT_DIST", "HFI_TRIPLE"),
+                   "hams-rf-tap": ("hams_rf_tap", "HAMS_RF_TAP_DIST", "HRT_TRIPLE")}
 HERE = os.path.dirname(os.path.abspath(__file__))
 OPENWRT_DIR = os.path.dirname(HERE)
 
@@ -86,15 +91,17 @@ def newest_aredn(releases, n):
 
 # [@ANCHOR: wrt_repo:tree_id]
 def tree_id(src):
-    """Hash of the gateway package sources: a change here means a rebuild."""
+    """Hash of the gateway package sources, SRC (openwrt/) and the daemons it compiles: a change here means a rebuild."""
     h = hashlib.sha256()
-    for root, dirs, files in os.walk(src):
-        dirs[:] = sorted(d for d in dirs if d not in ("tests", ".git", "repo", "image", "feed"))
-        for f in sorted(files):
-            p = os.path.join(root, f)
-            h.update(os.path.relpath(p, src).encode())
-            with open(p, "rb") as fh:
-                h.update(fh.read())
+    repo = os.path.dirname(os.path.abspath(src))
+    for top in [os.path.abspath(src)] + [os.path.join(repo, "daemons", d) for d in DAEMON_SOURCES]:
+        for root, dirs, files in os.walk(top):
+            dirs[:] = sorted(d for d in dirs if d not in ("tests", ".git", "repo", "image", "feed", "fuzz", "target"))
+            for f in sorted(files):
+                p = os.path.join(root, f)
+                h.update(os.path.relpath(p, repo).encode())
+                with open(p, "rb") as fh:
+                    h.update(fh.read())
     return h.hexdigest()
 
 
@@ -158,13 +165,16 @@ def build_openwrt_packages(release, src, work, names, jobs):
     with open(os.path.join(sdk, ".config"), "w") as fh:
         fh.write("".join("CONFIG_PACKAGE_%s=m\n" % n for n in names))
     run(["make", "defconfig"], cwd=sdk, stdout=subprocess.DEVNULL)
-    tops = sorted({n for n in names if os.path.isdir(os.path.join(src, n))} | {"hams-node"})
-    # hams-gateway depends on the architecture-dependent hams-flow-inspect, so it is compiled here too, and its install wants the inspector
-    # binary. A placeholder satisfies it: the package is not in NAMES, so it is never copied out of the SDK.
-    stub = os.path.join(work, "hfi-stub", "x86_64-unknown-linux-musl")
-    os.makedirs(stub)
-    pathlib.Path(stub, "hams_flow_inspect").write_bytes(b"")
-    run(["make", "-j%d" % jobs, "HAMS_FLOW_INSPECT_DIST=" + os.path.dirname(stub)] + ["package/%s/compile" % t for t in tops], cwd=sdk)
+    tops = sorted({n for n in names if os.path.isdir(os.path.join(src, "openwrt", n))} | {"hams-node"})
+    # The architecture-dependent subpackages of hams-node (hams-gateway depends on one) are compiled along with it, and their install wants
+    # the binary. A placeholder satisfies it: they are not in NAMES, so they are never copied out of the SDK.
+    stubs = []
+    for crate, variable, _triple in STATIC_BINARIES.values():
+        stub = os.path.join(work, "stub-" + crate, "x86_64-unknown-linux-musl")
+        os.makedirs(stub)
+        pathlib.Path(stub, crate).write_bytes(b"")
+        stubs.append("%s=%s" % (variable, os.path.dirname(stub)))
+    run(["make", "-j%d" % jobs] + stubs + ["package/%s/compile" % t for t in tops], cwd=sdk)
     out = os.path.join(work, "built")
     os.makedirs(out)
     ext = "." + package_format(release)
@@ -189,8 +199,9 @@ def compiled_packages(openwrt_dir):
         text = pathlib.Path(mk).read_text(encoding="utf-8")
         if "PKGARCH:=all" not in text:
             found[top] = re.findall(r"^define Package/([\w.+-]+)$", text, re.M)
-    if os.path.isfile(os.path.join(openwrt_dir, "hams-node/pkg/hams-flow-inspect.mk")):
-        found["hams-node"] = ["hams-flow-inspect"]  # the one architecture-dependent subpackage of the otherwise arch-independent hams-node tree
+    static = [n for n in STATIC_BINARIES if os.path.isfile(os.path.join(openwrt_dir, "hams-node/pkg/%s.mk" % n))]
+    if static:
+        found["hams-node"] = static  # the architecture-dependent subpackages of the otherwise arch-independent hams-node tree
     return found
 
 
@@ -241,10 +252,10 @@ def rust_ready(triple):
     return "1"
 
 
-# [@ANCHOR: wrt_repo:build_flow_inspect]
-def build_flow_inspect(src, sdk, triple, std, dist):
-    """Cross-build the static hams_flow_inspect for TRIPLE into DIST/<triple>/ (the layout the hams-flow-inspect package reads, as
-    daemons/hams_flow_inspect/tools/cross_build.sh): rust-lld for the targets with a prebuilt std, the SDK's gcc for the -Z build-std ones."""
+# [@ANCHOR: wrt_repo:build_static]
+def build_static(src, sdk, triple, std, dist, crate):
+    """Cross-build the static daemons/CRATE for TRIPLE into DIST/<triple>/ (the layout its package reads, as
+    daemons/CRATE/tools/cross_build.sh): rust-lld for the targets with a prebuilt std, the SDK's gcc for the -Z build-std ones."""
     env = dict(os.environ)
     var = "CARGO_TARGET_%s_LINKER" % triple.upper().replace("-", "_")
     if std:
@@ -257,12 +268,12 @@ def build_flow_inspect(src, sdk, triple, std, dist):
         cmd = ["cargo", "+nightly", "build", "-Z", "build-std=std,panic_abort"]
     else:
         env[var] = "rust-lld"
-        env["RUSTFLAGS"] = "-C linker-flavor=ld.lld -C link-self-contained=yes"
+        env["RUSTFLAGS"] = "-C linker-flavor=ld.lld -C link-self-contained=yes -C target-feature=+crt-static"  # riscv64 and loongarch64 musl are not static by default and then want libgcc_s
         cmd = ["cargo", "build"]
     tdir = os.path.join(dist, "target")
-    run(cmd + ["--release", "--locked", "--target", triple, "--target-dir", tdir], cwd=os.path.join(src, "daemons/hams_flow_inspect"), env=env)
+    run(cmd + ["--release", "--locked", "--target", triple, "--target-dir", tdir], cwd=os.path.join(src, "daemons", crate), env=env)
     os.makedirs(os.path.join(dist, triple), exist_ok=True)
-    shutil.copy(os.path.join(tdir, triple, "release/hams_flow_inspect"), os.path.join(dist, triple))
+    shutil.copy(os.path.join(tdir, triple, "release", crate), os.path.join(dist, triple))
 
 
 # [@ANCHOR: wrt_repo:arch_targets]
@@ -300,26 +311,42 @@ def build_arch_packages(release, arch, targets, src, work, compiled, jobs, dl):
     run(["make", "-j%d" % jobs, "package/toolchain/compile"], cwd=sdk, stdout=subprocess.DEVNULL)  # the libc and libgcc packages the others' library check needs
     std = None
     ext = "." + package_format(release)
+    shipped = {n for names in compiled.values() for n in names}
     for top, names in compiled.items():
+        if top == "hams-node":
+            # One make of the hams-node makefile installs every subpackage, so it is given every binary at once. One that does not
+            # build gets a placeholder, so the others still package; its own package is then not shipped.
+            args = ["make", "-r", "-C", os.path.join(sdk, "package/feeds/hams", top), "TOPDIR=" + sdk, "INCLUDE_DIR=" + sdk + "/include",
+                    "SCRIPT_DIR=" + sdk + "/scripts", "BUILD_SUBDIR=package/feeds/hams/" + top, "compile", "-j%d" % jobs,
+                    "HAMS_OPEN_TREE=" + os.path.abspath(src)]
+            if triple is None:
+                reasons.update({n: "Rust has no musl target for %s" % arch for n in names})
+                continue
+            for n in names:
+                crate, variable, triple_variable = STATIC_BINARIES[n]
+                dist = os.path.join(work, "dist-" + crate)
+                try:
+                    std = rust_ready(triple) if std is None else std
+                    build_static(src, sdk, triple, std, dist, crate)
+                except RuntimeError as e:
+                    reasons[n] = str(e)
+                    shipped.discard(n)
+                    os.makedirs(os.path.join(dist, triple), exist_ok=True)
+                    pathlib.Path(dist, triple, crate).write_bytes(b"")
+                args += ["%s=%s" % (variable, dist), "%s=%s" % (triple_variable, triple)]
+            if shipped.intersection(names):
+                try:
+                    run(args, cwd=sdk)
+                except RuntimeError as e:
+                    reasons.update({n: str(e) for n in names if n in shipped})
+            continue
         for n in names:
             # The package's own makefile, not `make package/X/compile`: that first builds the whole dependency tree, and hams-node (a runtime
             # dependency of hams-node-hosts) pulls in Jool, BIRD and nginx. The SDK's toolchain is already prepared.
             args = ["make", "-r", "-C", os.path.join(sdk, "package/feeds/hams", top), "TOPDIR=" + sdk, "INCLUDE_DIR=" + sdk + "/include",
                     "SCRIPT_DIR=" + sdk + "/scripts", "BUILD_SUBDIR=package/feeds/hams/" + top, "compile", "-j%d" % jobs,
                     "HAMS_OPEN_TREE=" + os.path.abspath(src)]
-            if n == "hams-flow-inspect":
-                if triple is None:
-                    reasons[n] = "Rust has no musl target for %s" % arch
-                    continue
-                try:
-                    std = rust_ready(triple) if std is None else std
-                    dist = os.path.join(work, "hfi-dist")
-                    build_flow_inspect(src, sdk, triple, std, dist)
-                except RuntimeError as e:
-                    reasons[n] = str(e)
-                    continue
-                args += ["HAMS_FLOW_INSPECT_DIST=" + dist, "HFI_TRIPLE=" + triple]
-            elif top in rust:
+            if top in rust:
                 if triple is None:
                     reasons[n] = "Rust has no musl target for %s" % arch
                     continue
@@ -338,7 +365,7 @@ def build_arch_packages(release, arch, targets, src, work, compiled, jobs, dl):
                 reasons[n] = str(e)
     for root, _d, files in os.walk(os.path.join(sdk, "bin", "packages")):
         for f in files:
-            if f.endswith(ext) and root.endswith("hams") and any(re.match(re.escape(n) + r"[-_]\d", f) for names in compiled.values() for n in names):
+            if f.endswith(ext) and root.endswith("hams") and any(re.match(re.escape(n) + r"[-_]\d", f) for n in shipped):
                 shutil.copy(os.path.join(root, f), out)
     shutil.rmtree(sdk, ignore_errors=True)
     return out, reasons
@@ -487,7 +514,9 @@ def main(argv=None):
         try:
             built = build_openwrt_packages(rel, a.src, work, names, a.jobs)
             fmt = package_format(rel)
-            sdir = os.path.join(a.out, "openwrt", series)
+            # Built beside the served directory and swapped in only when every architecture is done: a run that is
+            # killed or fails part way leaves the old series as it was, never a partial one for the upload.
+            sdir = os.path.join(a.work, "staging-" + series)
             shutil.rmtree(sdir, ignore_errors=True)
             publish_feed(fmt, built, os.path.join(sdir, "all"), tools, a.apk_key, a.usign_key)
             archs = [h.rstrip("/") for h in hrefs(fetch("%s%s/packages/" % (OPENWRT, rel))) if h.endswith("/")]
@@ -511,6 +540,10 @@ def main(argv=None):
                 shutil.rmtree(awork, ignore_errors=True)
                 publish_feed(fmt, files, os.path.join(sdir, arch), tools, a.apk_key, a.usign_key)
                 shutil.rmtree(files, ignore_errors=True)
+            served = os.path.join(a.out, "openwrt", series)
+            shutil.rmtree(served, ignore_errors=True)
+            os.makedirs(os.path.dirname(served), exist_ok=True)
+            shutil.move(sdir, served)
             state.setdefault("openwrt", {})[series] = {"release": rel, "tree": tree}
             state.setdefault("report", {})["openwrt/" + series] = {"release": rel, "format": fmt, "arches": archs, "skipped": skipped, "arch_missing": {k: v for k, v in arch_missing.items() if v},
                                                                   "missing": missing(built, names)}

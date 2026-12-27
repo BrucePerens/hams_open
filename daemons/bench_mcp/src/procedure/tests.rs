@@ -1407,6 +1407,39 @@ fn runs_left_active_by_a_dead_server_are_marked_lost_and_their_instruments_made_
     run::recover(&b.insts);
 }
 
+// Tests [@ANCHOR: proc_run_recover_now]
+#[test]
+fn a_run_is_not_called_lost_before_its_result_is_written() {
+    let b = bench();
+    let cfg = b
+        .insts
+        .iter()
+        .find(|i| i.name == "procs")
+        .unwrap()
+        .procedure
+        .clone();
+    let (id, dir) = store::new_run_dir(&cfg).unwrap();
+    let rec = json!({"run": id, "state": "running", "started_unix": store::now_unix(), "calls": 0, "server_pid": 0, "server_start": 0});
+    store::write_json(&dir.join("state.json"), &rec).unwrap();
+    // A directory where the result's temporary file goes makes writing the result fail.
+    std::fs::create_dir(dir.join("result.tmp")).unwrap();
+    run::recover_now(&b.insts);
+    assert_eq!(
+        tool(&b, "bench_proc_status", json!({"run": id})).unwrap()["state"],
+        "running"
+    );
+    std::fs::remove_dir(dir.join("result.tmp")).unwrap();
+    run::recover_now(&b.insts);
+    assert_eq!(
+        tool(&b, "bench_proc_status", json!({"run": id})).unwrap()["state"],
+        "lost"
+    );
+    assert_eq!(
+        tool(&b, "bench_proc_result", json!({"run": id})).unwrap()["failure"]["kind"],
+        "lost"
+    );
+}
+
 // Tests [@ANCHOR: proc_run_stop_all]
 #[test]
 fn shutdown_cancels_every_live_run_and_waits_for_its_cleanup_and_safe_state() {

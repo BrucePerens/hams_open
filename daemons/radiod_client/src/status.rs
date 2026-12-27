@@ -374,6 +374,36 @@ mod tests {
     }
 
     // Tests [@ANCHOR: radiod_client_status_spectrum_db]
+    // Tests [@ANCHOR: radiod_client_status_carrier_lock]
+    #[test]
+    fn mutation_audit_lock_threshold_and_spectrum_defaults() {
+        // A carrier SNR exactly at the minimum counts as locked.
+        let locked = ChannelStatus {
+            pll_enable: Some(true),
+            pll_lock: Some(true),
+            pll_snr_db: Some(MIN_LOCK_SNR_DB),
+            ..ChannelStatus::default()
+        };
+        assert_eq!(locked.carrier_lock(), Some(true));
+        // Byte bins with no base or step in the status use -150 dB and 0.5 dB per count.
+        let bytes = ChannelStatus {
+            bin_hz: Some(1.0),
+            bin_bytes: vec![0, 4],
+            ..ChannelStatus::default()
+        };
+        assert_eq!(bytes.spectrum_db(0.0), vec![(-1.0, -150.0), (0.0, -148.0)]);
+        // A bin width of one hertz is a width like any other; a zero float bin reads -300 dB.
+        let floats = ChannelStatus {
+            bin_hz: Some(1.0),
+            bin_data: vec![0.0, 1.0],
+            ..ChannelStatus::default()
+        };
+        let db = floats.spectrum_db(0.0);
+        assert_eq!(db.len(), 2);
+        assert!((db[1].1 + 300.0).abs() < 1e-3, "{db:?}");
+    }
+
+    // Tests [@ANCHOR: radiod_client_status_spectrum_db]
     // Tests [@ANCHOR: radiod_client_status_decode]
     #[test]
     fn byte_bins_are_already_ascending_and_use_base_and_step() {

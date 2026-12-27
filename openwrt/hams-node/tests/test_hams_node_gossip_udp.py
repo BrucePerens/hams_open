@@ -7,6 +7,7 @@ import socket
 import subprocess
 import time
 import unittest
+from pathlib import Path
 
 import test_hams_node_status as base
 
@@ -31,7 +32,11 @@ class GossipOverUdpTests(unittest.TestCase):
                                     stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         self.addCleanup(listener.wait)
         self.addCleanup(listener.terminate)
-        time.sleep(1)
+        deadline = time.monotonic() + 30
+        while f":{self.port:04X} " not in Path("/proc/net/udp6").read_text():  # a fixed sleep was too short on a loaded box
+            self.assertIsNone(listener.poll(), "the listener exited")
+            self.assertLess(time.monotonic(), deadline, "the listener never bound its UDP port")
+            time.sleep(0.05)
         (h.state / "gossip_neighbours").write_text("::1\n")
         r = subprocess.run(["sh", str(base.SCRIPT), "-s", str(h.state), "-c", str(h.cron), "-i", "wgtest", "-d", str(h.initdir), "-p", str(self.port), "gossip"],
                            env=h.env, capture_output=True, text=True, timeout=60)

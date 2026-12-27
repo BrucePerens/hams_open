@@ -1,6 +1,7 @@
 # -*- coding: utf-8 -*-
 # Copyright © HAMS project. AGPL-3.0-or-later.
 import logging
+import re
 from odoo import models
 from odoo.http import Response, request
 from werkzeug.exceptions import HTTPException
@@ -26,6 +27,7 @@ LANG_COOKIE = "frontend_lang"
 # consent choice that changes which tracking code the page carries). The Cloudflare cache rule must
 # bypass the cache for the same cookies; the origin refuses to mark such a response cacheable too.
 STATEFUL_REQUEST_COOKIES = (SESSION_COOKIE, "website_cookies_bar")
+DEBUG_ASSET_PATH_RE = re.compile(r"/web/assets/(?:\d+/)?debug/")
 
 
 # [@ANCHOR: edge_cache:request_has_cookie]
@@ -108,12 +110,13 @@ class IrHttp(models.AbstractModel):
             # Same cookie rule as public pages: a response marked edge-cacheable never carries
             # a Set-Cookie (Odoo hands an anonymous asset fetch a fresh session_id cookie).
             cls._cloudflare_strip_redundant_cookies(response)
-            # /web/assets/debug/ (debug=assets) is one fixed URL whose content changes with every file edit,
+            # /web/assets/debug/ (debug=assets; /web/assets/<website_id>/debug/ with the website module) is one
+            # fixed URL whose content changes with every file edit,
             # unlike the content-hashed bundle URLs: it must never be held for a year.
             if (
                 response.status_code in (200, 304)
                 and not response.headers.getlist("Set-Cookie")
-                and not path.startswith("/web/assets/debug/")
+                and not DEBUG_ASSET_PATH_RE.match(path)
             ):
                 response.headers["Cloudflare-CDN-Cache-Control"] = "max-age=31536000"
                 response.headers["Cache-Tag"] = "odoo-static-assets"

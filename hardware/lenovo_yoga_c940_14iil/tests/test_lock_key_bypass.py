@@ -39,7 +39,7 @@ print(JSON.stringify({calls, results, locks: LOCK_KEYVALS.size}));
 """
 
 
-class TestLockKeyBypass(unittest.TestCase):
+class LockKeyBypassTests(unittest.TestCase):
     @unittest.skipUnless(shutil.which("gjs"), "gjs not installed")
     def test_lock_keys_answered_at_once_other_keys_pass_through(self):
         # Tests [@ANCHOR: lenovo_yoga_c940_14iil:js_lockbypass_install]

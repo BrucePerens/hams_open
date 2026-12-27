@@ -77,9 +77,13 @@ int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size) {
 	if (mode == 0) {
 		int p[2];
 		if (size > 60000) return 0;
-		if (pipe(p) < 0) abort();
-		if (write(p[1], data, size) != (ssize_t)size) abort();
-		close(p[1]);
+		/* A temp file, not a pipe: a pipe holds only 1-2 pages once the user is over fs.pipe-user-pages-soft (many parallel test runs), so a
+		 * larger input blocks the write, libFuzzer's timer signal cuts it short and the harness aborts here. Reads see the same bytes then EOF. */
+		FILE *tf = tmpfile();
+		if (!tf) abort();
+		p[0] = dup(fileno(tf)); p[1] = -1;
+		if (p[0] < 0 || (size && fwrite(data, 1, size, tf) != size) || fflush(tf) != 0 || lseek(p[0], 0, SEEK_SET) != 0) abort();
+		fclose(tf);
 		reset();
 		ses.sock_in = p[0]; ses.remoteident = NULL; ses.remoteclosed = remote_closed;
 		int r = setjmp(bail);

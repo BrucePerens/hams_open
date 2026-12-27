@@ -15,6 +15,7 @@ pub const DAYS_KEEP: usize = 366 * 20;
 /// A gap longer than this between polls is not counted as time at the last current.
 const MAX_GAP_SECS: u64 = 600;
 
+// [@ANCHOR: seplos_rs_type_date]
 /// A calendar date.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub struct Date {
@@ -60,6 +61,7 @@ impl std::fmt::Display for Date {
     }
 }
 
+// [@ANCHOR: seplos_rs_type_day]
 /// One day's summary.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Day {
@@ -79,6 +81,7 @@ pub struct Day {
     pub samples: u32,
 }
 
+// [@ANCHOR: seplos_rs_type_sample]
 /// A stored recent sample.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Sample {
@@ -90,10 +93,15 @@ pub struct Sample {
     pub current: f32,
     /// Pack voltage.
     pub voltage: f32,
+    /// Lowest battery temperature, degrees C, when the BMS sent one.
+    pub temp_min: Option<f32>,
+    /// Highest battery temperature, degrees C.
+    pub temp_max: Option<f32>,
     /// In an emergency at that time.
     pub emergency: bool,
 }
 
+// [@ANCHOR: seplos_rs_type_status]
 /// The latest reading, shown at the top of the page.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Status {
@@ -105,6 +113,25 @@ pub struct Status {
     pub clock_trusted: bool,
 }
 
+/// Heater events kept (the oldest drop first).
+pub const HEATER_KEEP: usize = 1000;
+
+/// One Starlink dish heater event: a mode change (or its failure), a power sample, or a finished heating period.
+#[derive(Debug, Clone, PartialEq)]
+pub struct HeaterEvent {
+    /// Unix time.
+    pub unix: u64,
+    /// `set-auto`, `set-off`, `set-auto-failed`, `set-off-failed`, `status` or `period` (no commas).
+    pub what: String,
+    /// State of charge at that time, percent.
+    pub soc: f32,
+    /// Dish power in watts from `starlink-dish status`, when known.
+    pub power_w: Option<f32>,
+    /// For `period`: seconds the heater was allowed (`AUTO`).
+    pub secs: Option<u64>,
+}
+
+// [@ANCHOR: seplos_rs_type_period]
 /// A summary over several days, for the monthly and annual views.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Period {
@@ -124,6 +151,7 @@ pub struct Period {
     pub emergency_hours: f32,
 }
 
+// [@ANCHOR: seplos_rs_type_history]
 /// All stored history.
 #[derive(Debug, Clone, Default)]
 pub struct History {
@@ -132,6 +160,8 @@ pub struct History {
     last_unix: Option<u64>,
     utc_offset_secs: i64,
     status: Option<Status>,
+    hook_fault: Option<String>,
+    heater: VecDeque<HeaterEvent>,
 }
 
 impl History {
@@ -151,6 +181,17 @@ impl History {
     /// Record the latest reading for display, trusted or not.
     pub fn set_status(&mut self, s: Status) {
         self.status = Some(s);
+    }
+
+    // [@ANCHOR: seplos_rs_history_hook_fault]
+    /// The hook that keeps failing (for the page), or `None` when none does.
+    pub fn hook_fault(&self) -> Option<&str> {
+        self.hook_fault.as_deref()
+    }
+
+    /// Set or clear the failing-hook text shown on the page.
+    pub fn set_hook_fault(&mut self, fault: Option<String>) {
+        self.hook_fault = fault;
     }
 
     /// Daily summaries, oldest first.
@@ -214,6 +255,20 @@ impl History {
         }
     }
 
+    // [@ANCHOR: seplos_rs_history_heater]
+    /// Add a dish heater event (kept in the history file as an `H` line).
+    pub fn record_heater(&mut self, e: HeaterEvent) {
+        self.heater.push_back(e);
+        while self.heater.len() > HEATER_KEEP {
+            self.heater.pop_front();
+        }
+    }
+
+    /// The stored dish heater events, oldest first.
+    pub fn heater_events(&self) -> impl Iterator<Item = &HeaterEvent> {
+        self.heater.iter()
+    }
+
     // [@ANCHOR: seplos_rs_history_periods]
     /// Summaries grouped by `key(date)`, in key order.
     pub fn periods(&self, key: impl Fn(&Date) -> String) -> Vec<Period> {
@@ -249,15 +304,29 @@ impl History {
                 d.date, d.min_soc, d.max_soc, d.ah_in, d.ah_out, d.emergency_secs, d.samples
             );
         }
+        let dash = |v: Option<String>| v.unwrap_or_else(|| "-".into());
         for r in &self.recent {
             let _ = writeln!(
                 s,
-                "S,{},{:.1},{:.2},{:.2},{}",
+                "S,{},{:.1},{:.2},{:.2},{},{},{}",
                 r.unix,
                 r.soc,
                 r.current,
                 r.voltage,
-                u8::from(r.emergency)
+                u8::from(r.emergency),
+                dash(r.temp_min.map(|v| format!("{v:.1}"))),
+                dash(r.temp_max.map(|v| format!("{v:.1}")))
+            );
+        }
+        for e in &self.heater {
+            let _ = writeln!(
+                s,
+                "H,{},{},{:.1},{},{}",
+                e.unix,
+                e.what,
+                e.soc,
+                dash(e.power_w.map(|w| format!("{w:.1}"))),
+                dash(e.secs.map(|v| v.to_string()))
             );
         }
         s
@@ -299,7 +368,7 @@ impl History {
                         });
                     }
                 }
-                ["S", unix, soc, cur, volt, em] => {
+                ["S", unix, soc, cur, volt, em, rest @ ..] if rest.len() <= 2 => {
                     if let (Ok(unix), Ok(soc), Ok(current), Ok(voltage)) =
                         (unix.parse(), soc.parse(), cur.parse(), volt.parse())
                     {
@@ -308,7 +377,20 @@ impl History {
                             soc,
                             current,
                             voltage,
+                            temp_min: rest.first().and_then(|v| v.parse().ok()),
+                            temp_max: rest.get(1).and_then(|v| v.parse().ok()),
                             emergency: *em == "1",
+                        });
+                    }
+                }
+                ["H", unix, what, soc, power, secs] => {
+                    if let (Ok(unix), Ok(soc)) = (unix.parse(), soc.parse()) {
+                        h.heater.push_back(HeaterEvent {
+                            unix,
+                            what: (*what).to_string(),
+                            soc,
+                            power_w: power.parse().ok(),
+                            secs: secs.parse().ok(),
                         });
                     }
                 }
@@ -331,8 +413,54 @@ mod tests {
             soc,
             current,
             voltage: 52.0,
+            temp_min: Some(-3.5),
+            temp_max: None,
             emergency,
         }
+    }
+
+    // Tests [@ANCHOR: seplos_rs_history_heater]
+    #[test]
+    fn heater_events_round_trip_and_are_capped() {
+        let mut h = History::new(0);
+        let ev = |unix, what: &str, power_w, secs| HeaterEvent {
+            unix,
+            what: what.into(),
+            soc: 61.5,
+            power_w,
+            secs,
+        };
+        h.record_heater(ev(100, "set-auto", Some(31.5), None));
+        h.record_heater(ev(200, "period", None, Some(3600)));
+        let back = History::from_text(&h.to_text(), 0);
+        assert_eq!(
+            back.heater_events().cloned().collect::<Vec<_>>(),
+            h.heater_events().cloned().collect::<Vec<_>>()
+        );
+        for i in 0..HEATER_KEEP as u64 + 5 {
+            h.record_heater(ev(i, "status", None, None));
+        }
+        assert_eq!(h.heater_events().count(), HEATER_KEEP);
+    }
+
+    // Tests [@ANCHOR: seplos_rs_history_to_text]
+    // Tests [@ANCHOR: seplos_rs_history_from_text]
+    #[test]
+    fn sample_temperatures_round_trip_and_old_lines_still_load() {
+        let mut h = History::new(0);
+        h.record(s(100, 50.0, 1.0, false));
+        let back = History::from_text(&h.to_text(), 0);
+        let r = back.recent().next().copied();
+        assert_eq!(
+            r.map(|r| (r.temp_min, r.temp_max)),
+            Some((Some(-3.5), None))
+        );
+        let old = History::from_text("S,100,50.0,1.00,52.00,0\n", 0);
+        let r = old.recent().next().copied();
+        assert_eq!(
+            r.map(|r| (r.soc, r.temp_min, r.temp_max)),
+            Some((50.0, None, None))
+        );
     }
 
     // Tests [@ANCHOR: seplos_rs_date_from_days]

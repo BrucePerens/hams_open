@@ -72,7 +72,7 @@ Implementation of `RotatorEngine::description` for the GS-232 engine: returns a 
 
 ### `fn encode(&self, op: &RotOp) -> Result<Encoded, StationError>` [@ANCHOR: radioctl:radioctl_station_gs232_encode]
 
-Encodes one command for GS-232. `op` is borrowed. `SetPosition` and `Park` become `Waaa eee` plus a carriage return, both numbers rounded to whole degrees and padded to three digits, and expect no reply; `GetPosition` becomes `C2` plus CR and expects a position; `Stop` becomes `S` plus CR with no reply. The position is checked by `target` first, so an out-of-travel position or a missing park position gives a `Refused` error and nothing is encoded. Pure, no I/O, no lock.
+Encodes one command for GS-232. `op` is borrowed. `SetPosition` and `Park` become `Waaa eee` plus a carriage return, both numbers rounded to whole degrees and padded to three digits, and expect no reply; `GetPosition` becomes `C2` plus CR and expects a position; `Stop` becomes `S` plus CR with no reply; `SetSpeed` becomes `Xn` plus CR (n from 1 to the description's `speed_levels`, no reply; any other level, or a description without speed levels, is `Refused`). The position is checked by `target` first, so an out-of-travel position or a missing park position gives a `Refused` error and nothing is encoded. Pure, no I/O, no lock.
 
 ### `fn parse(&self, expect: RotExpect, buf: &[u8]) -> Result<Option<(RotReply, usize)>, StationError>` [@ANCHOR: radioctl:radioctl_station_gs232_parse]
 
@@ -94,9 +94,13 @@ The number of Stops asked for so far (`Rotator::stop` bumps it before it waits f
 
 `set_position` for a caller that decided on the move earlier, when the stop epoch was `epoch`. Inside the port lock, before anything is written, the move is refused (`Refused`, nothing sent) if a Stop has been asked for since. `set_position` is this with the epoch read at its own entry, so a Stop asked for while it waits for the port also refuses it.
 
+### `pub async fn set_speed(&self, level: u8) -> Result<(), StationError>` [@ANCHOR: radioctl:radioctl_station_rotator_set_speed]
+
+Sets the rotation speed, 1 (slowest) to the description's `speed_levels` (a GS-232 has 4: `X1` slowest to `X4` fastest; per the Yaesu GS-232A manual, p. 16 command list and p. 19 table, `Xn` sets the azimuth speed only, there is no elevation equivalent, it may be issued during rotation and takes effect at once, and the controller echoes nothing but a carriage return), and returns once the command is written (the controller sends no reply). Errors: `Refused`, with nothing written, if the rotator has no speed command (`speed_levels` 0) or `level` is 0 or above `speed_levels`; `Driver` for a down link or write failure. Async, under the transport mutex; setting the same level again is harmless. A Stop does not affect it.
+
 ### `pub async fn park_at(&self, epoch: u64) -> Result<(), StationError>` [@ANCHOR: radioctl:radioctl_station_rotator_park_at]
 
-`park` at a stop epoch the caller read earlier; refused at the port, as `set_position_at`, if a Stop has been asked for since.
+`park` at a stop epoch the caller read earlier (`stop_epoch`). Arguments: `epoch`, the count read when the park was first wanted. Inside the port lock, before anything is written, it is refused (`Refused`, nothing sent), as `set_position_at` is, if a Stop has been asked for since. Other errors: `Refused` when the description has no park position or it lies outside the travel, `Driver` for a down link or write failure, `Timeout` if the port stays busy. Async; the park move is not waited for (see `wait_for`).
 
 ### `pub async fn set_position(&self, az: f32, el: f32) -> Result<(), StationError>` [@ANCHOR: radioctl:radioctl_station_rotator_set_position]
 

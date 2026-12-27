@@ -19,7 +19,7 @@ def read(rel):
         return f.read()
 
 
-class TestTouchpadDefaults(unittest.TestCase):
+class TouchpadDefaultsTests(unittest.TestCase):
     def test_dconf_keyfile_turns_tapping_off_and_dwt_on(self):
         cp = configparser.ConfigParser(comment_prefixes=("#",))
         cp.read_string(read(DCONF))

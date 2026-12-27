@@ -233,6 +233,9 @@ service account belongs to it counts reports in state `new`; if any exist it que
 the company email and then `admin@example.com`. It sends nothing when the queue is empty and does not change any report.
 The mail goes out through the mail service account and is queued, not forced. Tested by `test_08_cron_pending_reports` in
 `tests/test_audit_edge_cases.py`.
+Only that address gets it: the template's default recipients (the company's own contact) are not added.
+[@ANCHOR: user_websites:pending_summary_mail_recipient]
+[@ANCHOR: user_websites:test_pending_summary_goes_only_to_the_abuse_address]
 
 ### Simulation: `simulation_environment` [@ANCHOR: simulation_environment]
 
@@ -309,3 +312,14 @@ already public through DNS and certificates. Tested by `tests/test_domains_api.p
 ## Blog pages carry no cover graphic
 
 On every website of the database, a blog post page opens with its title and the story at once: no half- or full-screen cover and no scroll-down arrow, and the next-post teaser at the bottom is the text link "Next post: <title>". The blog index opens with the blog title (no top banner cover), and its cards show title, date and teaser, with no cover image. The templates `blog_post_no_cover` and `blog_index_no_cover`, `blog_index_no_top_cover` in `views/blog_post_views.xml` inherit `website_blog.blog_post_complete` and `website_blog.post_cover_image` [@ANCHOR: blog_no_cover_templates]. Cover image data stays stored on the posts. Tested by `tests/test_blog_no_cover.py`.
+
+### Member Context Defaults: `mixin_fold_context_defaults` [@ANCHOR: user_websites:mixin_fold_context_defaults]
+
+Odoo fills `default_<field>` context keys inside `create()`, after a model's own checks. For a member, the page, blog and
+blog post `create()` move them into the values first, so the field allow-list, the sanitizers and the ownership checks see
+them, and drop the keys. A member cannot set a view key, a website or unsanitized markup through the context.
+
+### Suspended Sites Cannot Publish: `mixin_check_not_suspended_publish` [@ANCHOR: user_websites:mixin_check_not_suspended_publish]
+
+Suspension unpublishes the content. While the member, or the post's owner or group, is suspended, a member cannot set a
+blog post to published again, on create or write.

@@ -10,7 +10,9 @@ mod bin_errors;
 mod certs;
 mod chain;
 mod coverage_gaps;
+mod crl_sub;
 mod daemon;
+mod delegation;
 mod flood;
 mod fuzz_inputs;
 mod hosts;
@@ -23,6 +25,8 @@ mod kernel;
 mod linkconf;
 mod lsdb;
 mod node_hosts;
+#[cfg(feature = "x509")]
+mod own_publish;
 mod probe;
 mod publish_and_admission;
 mod rank;

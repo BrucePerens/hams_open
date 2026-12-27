@@ -1,5 +1,6 @@
-//! Ham-side proxy prototype. The ham side speaks integrity-only TLS (RFC 9150 `TLS_SHA256_SHA256` or TLS 1.2
-//! `NULL-SHA256`): authenticated and integrity-protected, not encrypted. The site side is ordinary verified TLS.
+//! Ham-side proxy prototype. The ham side speaks integrity-only TLS (RFC 9150 `TLS_SHA256_SHA256` or `TLS_SHA384_SHA384`, TLS 1.3 only):
+//! authenticated and integrity-protected, not encrypted. A loopback-only plain-HTTP listener (`serve_one_loopback`) serves the browser
+//! helper on the same machine, which cannot select TLS 1.3 suites. The site side is ordinary verified TLS.
 //! Half-duplex request/response relay: one request head (no body) is read from the ham, sent to the site, and the
 //! response is streamed back until the site closes. A prototype for measuring, not a finished proxy.
 
@@ -13,6 +14,7 @@ pub mod login;
 pub mod member_local;
 pub mod policy;
 pub mod resolve;
+pub mod rf_session;
 pub mod session;
 pub mod signed_list;
 
@@ -27,10 +29,10 @@ use std::net::TcpStream;
 use std::path::Path;
 
 /// Suites a ham-side link may negotiate. Anything else is refused after the handshake.
-pub const INTEGRITY_ONLY_SUITES: [&str; 3] =
-    ["TLS_SHA256_SHA256", "TLS_SHA384_SHA384", "NULL-SHA256"];
+pub const INTEGRITY_ONLY_SUITES: [&str; 2] = ["TLS_SHA256_SHA256", "TLS_SHA384_SHA384"];
+/// The "suite" the station-ID log names for a flow that came in over the loopback plain-HTTP listener (no radio hop).
+pub const LOOPBACK_LINK: &str = "LOOPBACK";
 const TLS13_SUITES: &str = "TLS_SHA256_SHA256:TLS_SHA384_SHA384";
-const TLS12_CIPHERS: &str = "NULL-SHA256:@SECLEVEL=0";
 pub(crate) const MAX_HEAD: usize = 65536;
 /// Most connections served at once; the listeners drop the rest (a thread each is the cost).
 pub const MAX_CONNECTIONS: usize = 256;
@@ -104,6 +106,8 @@ pub enum ProxyError {
     BadRequest,
     /// The destination is not on the site-gateway whitelist.
     NotWhitelisted(String),
+    /// The loopback plain-HTTP listener was reached from a peer that is not on this machine.
+    NotLoopback,
 }
 
 impl std::fmt::Display for ProxyError {
@@ -132,8 +136,9 @@ impl<S: std::fmt::Debug> From<openssl::ssl::HandshakeError<S>> for ProxyError {
 
 // [@ANCHOR: ham_proxy_null_only]
 fn null_only(b: &mut SslContextBuilder) -> Result<(), ErrorStack> {
-    b.set_min_proto_version(Some(SslVersion::TLS1_2))?;
-    b.set_cipher_list(TLS12_CIPHERS)?;
+    // TLS 1.3 only (HAM-0005 rule 1, HAM-0003): the RFC 9150 suites need OpenSSL 3.4 or newer, and an older one fails here.
+    b.set_min_proto_version(Some(SslVersion::TLS1_3))?;
+    b.set_cipher_list("DEFAULT:@SECLEVEL=0")?;
     b.set_ciphersuites(TLS13_SUITES)
 }
 
@@ -232,6 +237,24 @@ fn unambiguous_head(head: &str) -> bool {
 
 // [@ANCHOR: ham_proxy_request_target]
 /// (lower-case host without port, port (default 443), path) of a request head; `None` unless the host is a plain DNS name.
+// [@ANCHOR: ham_proxy_origin_target]
+/// The request target of a request head in origin form (path and query): what the integrity record is signed for. An
+/// absolute-form target loses its scheme and authority; a head with no target gives "/".
+fn origin_target(head: &[u8]) -> String {
+    let head = String::from_utf8_lossy(head);
+    let t = head
+        .lines()
+        .next()
+        .and_then(|l| l.split(' ').nth(1))
+        .unwrap_or("/");
+    match t.split_once("://") {
+        Some((_, rest)) => rest
+            .find('/')
+            .map_or("/".to_string(), |i| rest[i..].to_string()),
+        None => t.to_string(),
+    }
+}
+
 fn request_target(head: &str) -> Option<(String, String, String)> {
     if !unambiguous_head(head) {
         return None;
@@ -333,6 +356,7 @@ pub fn transform_html(
     head: &str,
     body: &[u8],
     host: &str,
+    target: &str,
     key: Option<&PKey<Private>>,
     ts: u64,
 ) -> Vec<u8> {
@@ -366,7 +390,7 @@ pub fn transform_html(
     };
     let mut extra = Vec::new();
     if let Some(k) = key {
-        if let Ok(v) = indicator::sign_header(k, host, ts, &page) {
+        if let Ok(v) = indicator::sign_header(k, host, target, ts, &page) {
             extra.push((indicator::HEADER, v));
         }
     }
@@ -428,8 +452,67 @@ pub fn serve_one_policed(
     policy: Option<&policy::Policy>,
 ) -> Result<(), ProxyError> {
     limit_idle(&tcp)?;
-    let mut ham = acceptor.accept(tcp)?;
+    let ham = acceptor.accept(tcp)?;
     let suite = require_integrity_only(&ham)?;
+    serve_ham(ham, &suite, site, site_addr, site_name, key, login, policy)
+}
+
+// [@ANCHOR: ham_proxy_serve_one_loopback]
+/// As [`serve_one_policed`], for the browser helper on this machine: plain HTTP, accepted only from a loopback peer (the helper's
+/// Python `ssl` cannot select the RFC 9150 suites). The station-ID log names the link [`LOOPBACK_LINK`].
+pub fn serve_one_loopback(
+    tcp: TcpStream,
+    site: &SslConnector,
+    site_addr: &str,
+    site_name: &str,
+    key: Option<&PKey<Private>>,
+    login: Option<Login<'_>>,
+    policy: Option<&policy::Policy>,
+) -> Result<(), ProxyError> {
+    if !tcp.peer_addr()?.ip().is_loopback() {
+        return Err(ProxyError::NotLoopback);
+    }
+    limit_idle(&tcp)?;
+    serve_ham(
+        tcp,
+        LOOPBACK_LINK,
+        site,
+        site_addr,
+        site_name,
+        key,
+        login,
+        policy,
+    )
+}
+
+/// The ham-side stream's close: a TLS close_notify, or a plain socket shutdown.
+trait HamLink: Read + Write {
+    fn finish(&mut self);
+}
+impl HamLink for SslStream<TcpStream> {
+    fn finish(&mut self) {
+        self.shutdown().ok();
+    }
+}
+impl HamLink for TcpStream {
+    fn finish(&mut self) {
+        TcpStream::shutdown(self, std::net::Shutdown::Both).ok();
+    }
+}
+
+// [@ANCHOR: ham_proxy_serve_ham]
+/// Everything after the ham-side handshake, for a TLS stream or a loopback plain one.
+#[allow(clippy::too_many_arguments)]
+fn serve_ham<H: HamLink>(
+    mut ham: H,
+    suite: &str,
+    site: &SslConnector,
+    site_addr: &str,
+    site_name: &str,
+    key: Option<&PKey<Private>>,
+    login: Option<Login<'_>>,
+    policy: Option<&policy::Policy>,
+) -> Result<(), ProxyError> {
     let gateway = site_addr == GATEWAY;
     let mut head = Vec::new();
     let mut start = Vec::new();
@@ -456,7 +539,7 @@ pub fn serve_one_policed(
         }
     }
     if let Some(p) = policy {
-        p.record(now(), &name, &suite)?;
+        p.record(now(), &name, suite)?;
     }
     let (site_name, site_addr) = (name.as_str(), addr.as_str());
     if !gateway {
@@ -468,7 +551,7 @@ pub fn serve_one_policed(
         let target = line.split(' ').nth(1).unwrap_or("");
         if let Some(out) = login::respond(target, site_name, ch, v, now()) {
             ham.write_all(&out)?;
-            ham.shutdown().ok();
+            ham.finish();
             return Ok(());
         }
         // A verified session also covers the body (its hash is in the MAC), so a body that does not match is refused.
@@ -488,7 +571,7 @@ pub fn serve_one_policed(
                 .into_bytes();
                 out.extend_from_slice(body);
                 ham.write_all(&out)?;
-                ham.shutdown().ok();
+                ham.finish();
                 return Ok(());
             }
         }
@@ -500,8 +583,8 @@ pub fn serve_one_policed(
     let up_tcp = resolve::connect_upstream(site_addr)?;
     let mut up = site.connect(site_name, up_tcp)?;
     up.write_all(&body::with_body(&request_identity(&head), body.as_deref()))?;
-    relay_response(&mut up, &mut ham, site_name, key)?;
-    ham.shutdown().ok();
+    relay_response(&mut up, &mut ham, site_name, &origin_target(&head), key)?;
+    ham.finish();
     Ok(())
 }
 
@@ -511,6 +594,7 @@ pub(crate) fn relay_response<U: Read, H: Write>(
     up: &mut U,
     ham: &mut H,
     site_name: &str,
+    target: &str,
     key: Option<&PKey<Private>>,
 ) -> Result<(), ProxyError> {
     let mut buf = Vec::new();
@@ -538,7 +622,7 @@ pub(crate) fn relay_response<U: Read, H: Write>(
     let out = if body.len() > MAX_HTML {
         http_response("502 Bad Gateway", &[], indicator::BLOCK_PAGE.as_bytes())
     } else {
-        transform_html(&head_txt, &body, site_name, key, now())
+        transform_html(&head_txt, &body, site_name, target, key, now())
     };
     ham.write_all(&out)?;
     Ok(())

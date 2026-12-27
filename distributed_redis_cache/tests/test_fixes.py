@@ -196,6 +196,9 @@ class TestDistributedRedisCacheFixes(HamsTransactionCase):
         class FakeRedisClient:
             def __init__(self):
                 self.pipe = FakePipeline()
+            async def scan_iter(self, match, count):
+                for key in ():
+                    yield key
             def pipeline(self):
                 return self.pipe
         
@@ -239,7 +242,11 @@ class TestDistributedRedisCacheFixes(HamsTransactionCase):
     def test_cache_manager_broadcast_pipeline(self):
         """Test that broadcast_to_redis uses redis pipeline."""
 
+        deleted = []
+
         class FakePipeline:
+            def __init__(self):
+                self.executed = False
             async def __aenter__(self):
                 return self
             async def __aexit__(self, exc_type, exc_val, exc_tb):
@@ -254,6 +261,10 @@ class TestDistributedRedisCacheFixes(HamsTransactionCase):
         class FakeRedisClient:
             def __init__(self):
                 self.pipe = FakePipeline()
+            async def scan_iter(self, match, count):
+                yield match.replace("*", "k1")
+            async def delete(self, *keys):
+                deleted.extend(keys)
             def pipeline(self):
                 return self.pipe
             async def publish(self, channel, payload):
@@ -263,10 +274,8 @@ class TestDistributedRedisCacheFixes(HamsTransactionCase):
 
         cm.redis_client = FakeRedisClient()
         asyncio.run(broadcast_to_redis('{"model": "res.users", "dbname": "test"}'))
-        try:
-            self.assertTrue(cm.redis_client.pipeline().executed, 'Redis pipeline was not executed')
-        except AssertionError:
-            self.fail('Redis pipeline was not executed')
+        self.assertTrue(cm.redis_client.pipe.executed, 'Redis pipeline was not executed')
+        self.assertEqual(deleted, ["test:distributed_cache:res.users:k1"], "the model's keys are deleted")
 
     def test_cache_manager_strong_reference(self):
         # Tests [@ANCHOR: distributed_redis_cache:COMM_postgres_notify_handler]

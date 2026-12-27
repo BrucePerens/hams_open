@@ -131,5 +131,5 @@ fn sign_key_adds_a_verifiable_integrity_header() {
         .duration_since(std::time::UNIX_EPOCH)
         .unwrap()
         .as_secs();
-    verify_header(value, &public, "localhost", body.as_bytes(), now, 300).unwrap();
+    verify_header(value, &public, "localhost", "/", body.as_bytes(), now, 300).unwrap();
 }

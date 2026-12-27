@@ -1,7 +1,7 @@
 # radioctl function anchors, batch 44
 
-Function anchors for the `radioctl-station` crate, part 1: the error type (`error.rs`), the band follower (`band_follow.rs`), the pinned-certificate TLS (Transport Layer Security) connector (`tls.rs`), the rig spawner (`spawner.rs`), the board catalog and pin map (`gpio_map.rs`), the network relay driver for Shelly and Tasmota (`http_relay.rs`) and the powered-off radio record file (`record.rs`). Each anchor is exercised by a test that cites it with `Tests [@ANCHOR: ...]`.
-Transmit safety in this batch: none of these functions keys a transmitter. `follow_tx_frequency` and `follow_configured` do move an antenna selector, but only through `Station::select`, which applies the station interlock (refused while a rig is keyed or its keyed state is unknown). The HTTP relay driver's `write_line` switches a real relay when the station tells it to; the interlock and the transmit gate are applied by the `Station` above it, not here. `RigSpawner::spawn` leaves radioctl's transmit gate closed.
+Function anchors for the `radioctl-station` crate, part 1: the error type (`error.rs`), the band follower (`band_follow.rs`), the rig spawner (`spawner.rs`), the board catalog and pin map (`gpio_map.rs`), and the powered-off radio record file (`record.rs`). Each anchor is exercised by a test that cites it with `Tests [@ANCHOR: ...]`.
+Transmit safety in this batch: none of these functions keys a transmitter. `follow_tx_frequency` and `follow_configured` do move an antenna selector, but only through `Station::select`, which applies the station interlock (refused while a rig is keyed or its keyed state is unknown). `RigSpawner::spawn` leaves radioctl's transmit gate closed.
 
 ## `crates/radioctl-station/src/error.rs`
 
@@ -26,20 +26,6 @@ Keeps an antenna or band selector in step with a rig's transmit frequency. It is
 ### `pub async fn follow_configured(station: &Station, rig_name: &str, rig: &RigHandle, on_result: impl FnMut(&BandRoute, &Result<(), StationError>))` [@ANCHOR: radioctl:radioctl_station_follow_configured]
 
 Starts band following from the station's own configuration. `rig_name` is the name the rig has in the station definition; the routes are `station.def().band_routes_for(rig_name)`, which keeps only the `[[band_routes]]` whose channel belongs to that rig and that have not opted out. When the list is empty it returns at once without touching the rig; otherwise it runs `follow_tx_frequency` with those routes, so it likewise completes only when the rig's event stream ends. `rig` and `on_result` are as for `follow_tx_frequency`. Async; same interlock behaviour; no hardware change of its own.
-
-## `crates/radioctl-station/src/tls.rs`
-
-### `pub fn parse_pin(text: &str) -> Result<[u8; 32], StationError>` [@ANCHOR: radioctl:radioctl_station_tls_parse_pin]
-
-Reads a SHA-256 certificate fingerprint as the owner typed it. Colons and any ASCII whitespace are removed first (so `AB:CD:...`, `ab cd ...` and the bare 64-digit form all work), and exactly 64 hexadecimal digits, upper or lower case, must remain. Returns the 32 bytes. A wrong length or a non-hex character gives `StationErrorKind::Config` with the text "the certificate fingerprint must be 64 hex digits (SHA-256)". `text` is borrowed. Pure, no I/O, no panics. Used by `connector` for the pinned mode.
-
-### `pub fn connector(tls: &HaTls) -> Result<TlsConnector, StationError>` [@ANCHOR: radioctl:radioctl_station_tls_connector]
-
-Builds the TLS client for a Home Assistant style `https` or `wss` connection. `tls` is the owner's setting: exactly one of `ca_pem` (the owner's own certificate authority, PEM (Privacy-Enhanced Mail text encoding for keys and certificates) text) or `pin_sha256` (the fingerprint of the one certificate to trust). With a CA, only that CA's certificates are trusted (the system trust store is not used) and an empty or unusable CA gives `Config`; with a pin, a custom verifier accepts only a server certificate whose SHA-256 equals the pin while the handshake signature is still checked against the certificate's key (so the peer must hold the private key); the TLS version set is rustls's safe default and the crypto provider is `ring`. Neither or both settings give `Config` ("TLS needs exactly one of ..."). No client certificate is sent. Pure construction: no network I/O happens until the connector is used. Built per connection attempt by the callers.
-
-### `pub fn server_name(ip: IpAddr) -> ServerName<'static>` [@ANCHOR: radioctl:radioctl_station_tls_server_name]
-
-Wraps a device address as the TLS server name. Station devices are addressed by IP (the owner's LAN), so the name a certificate must carry is the address itself, as an IP subject alternative name, not a DNS name. `ip` is copied. Pure, infallible. With a pinned fingerprint the name is not compared, with a CA it is.
 
 ## `crates/radioctl-station/src/spawner.rs`
 
@@ -92,40 +78,6 @@ Checks a pin map for mistakes that could mis-key hardware. `catalog` must know t
 ### `pub fn safe_levels(&self) -> BTreeMap<String, Level>` [@ANCHOR: radioctl:radioctl_station_map_safe_levels]
 
 The pins that have a defined safe level, as a map from pin name to `Level`. The firmware or driver applies these when the controller releases or exits, so that a line with a safe level falls to it. Pins without a safe level (inputs, most selectors) are absent. Returns a new map; pure.
-
-## `crates/radioctl-station/src/http_relay.rs`
-
-### `pub fn is_private_or_loopback(ip: IpAddr) -> bool` [@ANCHOR: radioctl:radioctl_station_http_is_private]
-
-True for an address on the owner's own network: IPv4 loopback, private (10/8, 172.16/12, 192.168/16) or link-local; IPv6 loopback, unique-local (`fc00::/7`) or link-local (`fe80::/10`). An IPv4-mapped IPv6 address is judged as its IPv4 form. Public addresses are false. `ip` is copied. Pure; it is the guard that keeps a network relay off the public internet.
-
-### `pub fn parse_private_address(text: &str) -> Result<SocketAddr, StationError>` [@ANCHOR: radioctl:radioctl_station_http_parse_address]
-
-Reads the device address the owner entered. `text` (trimmed) must be an IP literal, optionally with `:port`; a bare IP gets port 80. A host name or other text gives `Config` ("... such as 192.168.1.50") because no name resolution is done. An address that fails `is_private_or_loopback` gives `Config` ("a network relay must be on a private network address, never the public internet"). Returns the socket address. Pure.
-
-### `pub fn new(family: Family, address: &str, relays: u32) -> Result<HttpRelay, StationError>` [@ANCHOR: radioctl:radioctl_station_http_new]
-
-Builds the driver for one network relay device. `family` is `Shelly` or `Tasmota` (the URL dialect); `address` goes through `parse_private_address`; `relays` is the number of relays on the device and must be 1 to 32 (else `Config`, "a relay bank has 1 to 32 relays"). Nothing is sent. Pure construction; the driver is later given to the board as a `LineDriver`.
-
-### `async fn get(&self, path_and_query: &str) -> Result<String, StationError>` [@ANCHOR: radioctl:radioctl_station_http_get]
-
-One plain HTTP/1.0 GET to the device, with `Connection: close`, and returns the body of a 200 answer. `path_and_query` is the request target. The whole exchange (connect, send, read) has a 3-second limit (`IO_TIMEOUT`), giving `Timeout` ("the relay did not answer"); connect, send or read failures give `Driver`; the reply is read up to 16 KiB (`MAX_REPLY`); a reply with no header separator gives `Driver`; any status other than 200 gives `Driver` with the status line and a hint that a device with a password is not supported. No TLS, no authentication, no redirects. Network side effect: one TCP connection per call. Async; no lock held.
-
-### `fn check(&self, line: u32) -> Result<(), StationError>` [@ANCHOR: radioctl:radioctl_station_http_check]
-
-Refuses a relay number outside the bank. `line` is zero-based; valid values are 0 to `relays - 1`, otherwise `Config` ("this relay bank has relays 0 to N"). Pure; called before any request so a bad index never reaches the device.
-
-### `fn write_line(&self, line: u32, on: bool) -> BoxFuture<'_, Result<(), StationError>>` [@ANCHOR: radioctl:radioctl_station_http_write_line]
-
-Switches one relay on or off. After `check`, the request is `/rpc/Switch.Set?id=<line>&on=<true|false>` for a Shelly and `/cm?cmnd=Power<line+1>%20On|Off` for a Tasmota (its relays are numbered from 1). Success is a 200 reply whose body is ignored; confirming the state is the board's job, by `read_line`. Errors are those of `check` and `get`. A real relay changes on success; callers reach this only through the station's interlock. Async, one network request.
-
-### `fn read_line(&self, line: u32) -> BoxFuture<'_, Result<bool, StationError>>` [@ANCHOR: radioctl:radioctl_station_http_read_line]
-
-Reads a relay's actual state from the device. Shelly: `/rpc/Switch.GetStatus?id=<line>`, JSON field `output` (bool). Tasmota: `/cm?cmnd=Power<line+1>`, JSON `POWER<n>` or `POWER`, compared case-insensitively with `ON`. A non-JSON body or a missing field gives `Driver`; `check` and `get` errors pass through. Returns `true` for on. Async; one request; no state change.
-
-### `fn can_read_back(&self) -> bool` [@ANCHOR: radioctl:radioctl_station_http_can_read_back]
-
-Always `true`: both device families report their relay state, so the board confirms each switch by reading it back and refuses to call it confirmed otherwise. Takes no arguments, returns a constant, cannot fail, does no I/O. A driver that returned `false` would make the board accept a write without confirmation; neither HTTP family does.
 
 ## `crates/radioctl-station/src/record.rs`
 

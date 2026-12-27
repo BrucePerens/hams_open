@@ -5,7 +5,7 @@
 use crate::detect::Active;
 use crate::utc;
 use serde_json::json;
-use std::fs::File;
+use std::fs::{File, OpenOptions};
 use std::io::{BufWriter, Seek, SeekFrom, Write};
 use std::path::{Path, PathBuf};
 
@@ -63,12 +63,26 @@ impl Segment {
             .join(&channel.band);
         std::fs::create_dir_all(&dir)?;
         let khz = channel.dial_hz / 1000.0;
-        let wav = dir.join(format!(
-            "{}_{khz:.1}_{}.wav",
-            utc::stamp(now),
-            channel.sideband.name()
-        ));
-        let mut file = BufWriter::new(File::create(&wav)?);
+        let stem = format!("{}_{khz:.1}_{}", utc::stamp(now), channel.sideband.name());
+        // A second signal on the same dial in the same second must not truncate the first one's file: take
+        // `_2`, `_3`, ... when the name (as WAV, FLAC or sidecar) is already there.
+        let mut n = 1;
+        let (wav, mut file) = loop {
+            let name = if n == 1 {
+                stem.clone()
+            } else {
+                format!("{stem}_{n}")
+            };
+            let wav = dir.join(format!("{name}.wav"));
+            if !wav.with_extension("flac").exists() && !wav.with_extension("json").exists() {
+                match OpenOptions::new().write(true).create_new(true).open(&wav) {
+                    Ok(f) => break (wav, BufWriter::new(f)),
+                    Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => {}
+                    Err(e) => return Err(e),
+                }
+            }
+            n += 1;
+        };
         file.write_all(&wav_header(rate, 0))?;
         Ok(Segment {
             wav,
@@ -102,7 +116,7 @@ impl Segment {
 
     /// Finishes the file: a segment shorter than `min_s` is deleted (`Ok(None)`); otherwise the header gets its sizes,
     /// the sidecar is written next to it, and with `flac` the WAV is compressed in a background thread (the sidecar
-    /// names the FLAC when that worked, else the WAV). Returns the sidecar path. `channel` is the channel's latest
+    /// is written first, naming the WAV, and rewritten to name the FLAC when that worked). Returns the sidecar path. `channel` is the channel's latest
     /// state (its level), when the caller has it.
     // [@ANCHOR: vcr_segment_finish]
     pub fn finish(
@@ -146,15 +160,17 @@ impl Segment {
             "audio": file_name(&self.wav),
         });
         let json_path = self.wav.with_extension("json");
+        // The sidecar is written before the background FLAC job starts and names the WAV; a recorder stopped while
+        // `flac` runs (the thread dies with the process) then leaves a WAV with its sidecar, not a WAV with none.
+        write_atomic(&json_path, &serde_json::to_vec_pretty(&side)?)?;
         if !flac {
-            std::fs::write(&json_path, serde_json::to_vec_pretty(&side)?)?;
             return Ok(Some(json_path));
         }
         let (wav, out) = (self.wav.clone(), json_path.clone());
         std::thread::spawn(move || {
             let fl = wav.with_extension("flac");
             let ok = std::process::Command::new("flac")
-                .args(["--silent", "--force", "--delete-input-file", "-o"])
+                .args(["--silent", "--force", "-o"])
                 .arg(&fl)
                 .arg(&wav)
                 .status()
@@ -162,12 +178,23 @@ impl Segment {
             if ok {
                 side["audio"] = json!(file_name(&fl));
             }
-            if let Ok(b) = serde_json::to_vec_pretty(&side) {
-                let _ = std::fs::write(&out, b);
+            // The WAV goes only after the sidecar names the FLAC, so the file a sidecar names is always there.
+            let renamed =
+                serde_json::to_vec_pretty(&side).is_ok_and(|b| write_atomic(&out, &b).is_ok());
+            if ok && renamed {
+                let _ = std::fs::remove_file(&wav);
             }
         });
         Ok(Some(json_path))
     }
+}
+
+/// Replaces `path` by writing a temporary file beside it and renaming, so a reader never sees half a file.
+// [@ANCHOR: vcr_segment_write_atomic]
+fn write_atomic(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
+    let tmp = path.with_extension("json.tmp");
+    std::fs::write(&tmp, bytes)?;
+    std::fs::rename(&tmp, path)
 }
 
 /// The last component of a path, as text.
@@ -188,6 +215,7 @@ mod tests {
     // Tests [@ANCHOR: vcr_segment_duration_s]
     // Tests [@ANCHOR: vcr_segment_finish]
     // Tests [@ANCHOR: vcr_segment_file_name]
+    // Tests [@ANCHOR: vcr_segment_write_atomic]
     use super::*;
     use crate::config::Sideband;
 
@@ -236,5 +264,45 @@ mod tests {
         assert_eq!(short.finish(&origin, None, 2.0, false).unwrap(), None);
         assert!(!p.exists());
         assert_eq!(file_name(Path::new("/a/b.wav")), "b.wav");
+    }
+    #[test]
+    fn two_segments_in_the_same_second_get_different_files() {
+        let dir = crate::testdir::TestDir::new("seg_same");
+        let t = 1_795_908_605.0;
+        let mut a = Segment::open(&dir, &chan(), 12_000, t).unwrap();
+        a.write(&[7i16; 100], t + 1.0).unwrap();
+        let b = Segment::open(&dir, &chan(), 12_000, t).unwrap();
+        assert_ne!(a.wav, b.wav);
+        assert!(b.wav.to_string_lossy().ends_with("_usb_2.wav"));
+        a.file.flush().unwrap();
+        assert_eq!(std::fs::metadata(&a.wav).unwrap().len(), 44 + 200);
+    }
+    #[test]
+    fn a_sidecar_rewrite_replaces_the_file_and_leaves_an_open_reader_the_whole_old_one() {
+        use std::io::Read;
+        let dir = crate::testdir::TestDir::new("seg_atomic");
+        let path = dir.join("a.json");
+        write_atomic(&path, b"the old, longer content").unwrap();
+        let mut reader = std::fs::File::open(&path).unwrap();
+        write_atomic(&path, b"new").unwrap();
+        let mut seen = String::new();
+        reader.read_to_string(&mut seen).unwrap();
+        assert_eq!(seen, "the old, longer content");
+        assert_eq!(std::fs::read(&path).unwrap(), b"new");
+        assert!(!dir.join("a.json.tmp").exists());
+    }
+    #[test]
+    fn the_sidecar_exists_when_finish_returns_even_with_flac_on() {
+        let dir = crate::testdir::TestDir::new("seg_flac");
+        let origin = Origin {
+            site: "test".into(),
+            receiver: "fake".into(),
+        };
+        let t = 1_795_908_605.0;
+        let mut s = Segment::open(&dir, &chan(), 12_000, t).unwrap();
+        s.write(&vec![100i16; 36_000], t + 3.0).unwrap();
+        let side = s.finish(&origin, None, 2.0, true).unwrap().unwrap();
+        // Only existence: the background job may be rewriting the file (to name the FLAC) at this moment.
+        assert!(side.exists(), "no sidecar when finish returned");
     }
 }

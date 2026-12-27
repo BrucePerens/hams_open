@@ -1,7 +1,7 @@
 #!/bin/sh
 # SPDX-License-Identifier: GPL-2.0-or-later
 # hams-node-siit render EXPORT_FILE OUTDIR   write one Jool SIIT instance file per mesh domain
-# hams-node-siit apply OUTDIR                load every instance file into Jool
+# hams-node-siit apply OUTDIR                load every instance file into Jool; remove the ones it loaded earlier whose file is gone
 # Output of render is byte-identical to siit_map.gateway_configs (hams_open/ipv6_siit).
 # The registry validated each prefix96 against block and domain; rows without one are not yet
 # provisioned and are skipped.
@@ -37,11 +37,19 @@ render() {
 }
 
 apply() {
-	status=0
+	status=0 loaded=''
+	# Only instances named in .loaded (made by an earlier apply) are removed, never one the owner made. After a reboot there
+	# is nothing to remove, so a failure is not reported.
+	for name in $(cat "$1/.loaded" 2>/dev/null); do
+		[ -e "$1/$name.json" ] || jool_siit -i "$name" instance remove >/dev/null 2>&1
+	done
 	for f in "$1"/*.json; do
 		[ -e "$f" ] || continue
 		jool_siit file handle "$f" || { echo "hams-node-siit: $f failed" >&2; status=1; }
+		name=${f##*/}
+		loaded="$loaded ${name%.json}"
 	done
+	echo "$loaded" > "$1/.loaded" || return 1
 	return $status
 }
 

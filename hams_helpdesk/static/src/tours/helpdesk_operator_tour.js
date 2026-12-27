@@ -52,14 +52,11 @@ registry.category("web_tour.tours").add("helpdesk_operator_tour", {
             run: 'click',
         },
         {
-            content: "Wait for the picked user to be set and the dropdown closed",
+            content: "Wait for the picked user to be set",
             trigger: 'div[name="new_user_id"] input:value("Helpdesk Manager")',
-            run: function() {
-                if (document.querySelector('.o-autocomplete--dropdown-item')) {
-                    throw new Error("autocomplete dropdown still open");
-                }
-            },
         },
+        // The input takes the picked value one render before the dropdown is removed, so both are waited for.
+        TourUtils.waitForAbsence('.o-autocomplete--dropdown-item', 'Wait for the dropdown to close'),
         {
             content: "Fill Notes",
             trigger: 'div[name="handoff_notes"] textarea',

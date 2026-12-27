@@ -37,6 +37,10 @@ pub const DEFAULT_RATES: [u32; 6] = [4800, 9600, 19200, 38400, 57600, 115200];
 // heavily loaded host); too short, the next open found the port still locked.
 const CLOSE_WAIT: Duration = Duration::from_secs(10);
 
+/// How long an open keeps retrying while the device is still locked by the previous link (the lock
+/// outlives the `Closed` wait only on a badly starved host); a free port opens at once.
+const LOCK_WAIT: Duration = Duration::from_secs(60);
+
 /// A port the probe can open at a chosen rate. The in-memory fake of the tests and the serial
 /// port of [`SerialProbePort`] both implement it.
 pub trait ProbePort: Send {
@@ -196,7 +200,18 @@ impl ProbePort for SerialProbePort {
         let mut config = self.config.clone();
         config.baud = baud;
         config.first_open_attempts = 1;
-        let link = open_serial(&self.runtime, config).await?;
+        let give_up = Instant::now() + LOCK_WAIT;
+        let link = loop {
+            match open_serial(&self.runtime, config.clone()).await {
+                Ok(link) => break link,
+                Err(error)
+                    if error.detail.contains("exclusive lock") && Instant::now() < give_up =>
+                {
+                    tokio::time::sleep(Duration::from_millis(50)).await;
+                }
+                Err(error) => return Err(error),
+            }
+        };
         let (transport, monitor) = link.into_parts();
         self.monitor = Some(monitor);
         Ok(Box::new(transport))

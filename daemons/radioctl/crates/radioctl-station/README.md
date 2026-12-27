@@ -101,18 +101,9 @@ the `Rotator` command handle; `virtual_rotator` is the virtual rotator and a loo
 See the manual, chapter 14. Positions outside the travel are refused, never clamped; every wait is
 bounded; nothing is written to a down link; nothing is restored after a reconnect.
 
-## Home Assistant
+## Assurance levels and relay boards
 
-`homeassistant::HomeAssistant` is a channel driver whose lines are Home Assistant entities
-(`switch`, `input_boolean`, `light`, `fan` to switch; `binary_sensor` to read). It follows the design
-in `RELAY_EXTERNAL_SWITCHES_AND_POWER_CONTROL.md` 4.3a:
-
-- State and confirmation come from the WebSocket API (`subscribe_events` for `state_changed`, plus
-  a `get_states` snapshot); commands are REST service calls. While the session is down, or an
-  entity is `unavailable`, `unknown` or missing, its state is **unknown**: `read_line` fails, the
-  switchboard keeps no confirmed value, and the dependency checks that need it confirmed refuse.
-  A command is still sent while unknown, because an off must always be tried.
-- **Assurance level.** Drivers report an `Assurance`; this one is `Mediated`, the lowest. The
+- **Assurance level.** Drivers report an `Assurance`; `Mediated` is the lowest (another system sits between the station and the device). The
   switchboard refuses a `ptt` channel on it, and `Station::new` refuses an amplifier powered through
   it unless the device declares `external_deadman = true` (a hardware dead-man or plug-level
   auto-off the owner has set up). `Station::power_assurance` tells a front end what to show.
@@ -123,19 +114,9 @@ in `RELAY_EXTERNAL_SWITCHES_AND_POWER_CONTROL.md` 4.3a:
   after every `ModbusRelay::reopen` before any other command (failure: coils unknown, nothing else
   sent, retry with backoff), and keeps a shadow of the 16 coils (`ModbusRelay::record`,
   `Switchboard::recorded`). The emergency all-off writes the safe state and is never blocked.
-- **The token** comes from a `SecretStore` by name (`FileSecrets` reads mode-0600 files;
-  `MemorySecrets` is for tests), lives in a `Secret` whose `Debug` is redacted, and is sent only as
-  the bearer header and the WebSocket auth message. Not in config, errors, the audit log or logs.
-- **Private IP literals only** (default port 8123). The link is plain HTTP and WebSocket unless
-  `HaConfig::tls` is set: then HTTPS and `wss`, trusting only the owner's CA (PEM: Privacy-Enhanced Mail text encoding for keys and certificates; the address must
-  be an IP entry of the certificate; a certificate marked CA:TRUE, such as the default of `openssl req -x509`, is refused as a server certificate, so pin it instead) or one pinned SHA-256 certificate fingerprint (`tls.rs`).
-  Verification is never off and the system's public roots are not used. Tested against a fake
-  Home Assistant with a CA-signed certificate; not run against a real Home Assistant.
-- **Audit.** Every service call, session start, authentication result, loss and discovery goes to
-  an `AuditLog`. Wiring it to the relay's audit log is the integrator's step.
-- `discover()` lists what Home Assistant offers, to choose from; only configured entities are ever
-  written. The `ws` module is a small RFC 6455 codec (no dependency); tested against the RFC's
-  accept-key example and a fake Home Assistant.
+
+- **Secrets** (`secrets`): a `SecretStore` gives a `Secret` by name (`FileSecrets` reads mode-0600 files;
+  `MemorySecrets` is for tests); a `Secret`'s `Debug` is redacted. The radio LAN-session passwords come from it.
 
 ## Anchors
 

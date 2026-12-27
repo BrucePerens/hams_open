@@ -22,7 +22,7 @@
 |---|---|---|
 | `name` | `Char` | Domain Name: E.g., example.com (required=`True`) |
 | `secret_token_hash` | `Char` | SHA-256 hex of the webhook token (required=`True`; default hash of `secrets.token_urlsafe(24)`; copy=`False`; indexed; administrators and the service account only) |
-| `topic_arn` | `Char` | Expected SNS Topic ARN (when set, only messages signed for this topic are accepted) |
+| `topic_arn` | `Char` | Expected SNS Topic ARN (only messages signed for this topic are accepted; while empty every delivery is refused) |
 | `company_id` | `Many2one` | Tenant (Company) (comodel `res.company`; required=`True`; default=`lambda self: self.env.company`) |
 | `log_ids` | `One2many` | Logs (comodel `ses.webhook.log`) |
 

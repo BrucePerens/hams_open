@@ -3,6 +3,7 @@
 # -*- coding: utf-8 -*-
 import datetime
 import logging
+import socket
 from odoo import models, fields, api, _
 from odoo.exceptions import AccessError
 from odoo.addons.distributed_redis_cache.redis_pool import redis, redis_pool
@@ -43,6 +44,9 @@ MAX_DESCRIPTION_CHARS = 10000
 # The only fields a reporter may set. report_incident is public, so status, is_escalated, the ticket link, the counters and
 # the like are the pager's own and a caller must not be able to write them (a reporter could open an incident as "resolved").
 REPORTABLE_FIELDS = frozenset({"source", "severity", "description", "website_id", "name", "units"})
+
+
+UTC_MINUTE = "%Y-%m-%d %H:%M"
 
 
 # [@ANCHOR: pager_duty_incident_pager_incident]
@@ -243,6 +247,51 @@ class PagerIncident(models.Model):
 
         return res
 
+    # [@ANCHOR: pager_duty:post_as_monitor]
+    # Verified by [@ANCHOR: pager_duty:test_plain_messages]
+    def _post_as_monitor(self, **kwargs):
+        """Posts on the incident through the mail service, under the pager monitor's own name."""
+        mail_svc = self.env["zero_sudo.security.utils"]._get_service_uid("zero_sudo.mail_service_internal")
+        return self.with_user(mail_svc).message_post(author_id=self.env.ref("pager_duty.partner_monitor").id, **kwargs)  # audit-ignore-mail: Tested by [@ANCHOR: pager_duty:test_plain_messages]  # fmt: skip
+
+    # [@ANCHOR: pager_duty:plain_summary]
+    def _plain_summary(self):
+        """What failed, what was seen and since when, in sentences a reader can act on without knowing the pager."""
+        self.ensure_one()
+        return _(
+            "Monitoring on %(host)s reports a %(severity)s-severity problem with \"%(source)s\", first reported "
+            "%(since)s UTC. Observed: %(observed)s. This means that check is failing; the incident stays open until "
+            "the check passes again or someone resolves it.",
+            host=socket.gethostname(),
+            severity=self.severity,
+            source=self.source,
+            since=(self.create_date or fields.Datetime.now()).strftime(UTC_MINUTE),
+            observed=(self.description or "").strip().rstrip(".")[:1000],
+        )
+
+    # [@ANCHOR: pager_duty:describe_missing_heartbeat]
+    def _describe_missing_heartbeat(self, source):
+        """The text of a missed push heartbeat: who was waiting, for which check, and since when. None when `source` is
+        not a heartbeat check."""
+        pd_svc = self.env["zero_sudo.security.utils"]._get_service_uid("pager_duty.user_pager_service_internal")
+        check = self.env["pager.check"].with_user(pd_svc).search(
+            [("name", "=", source), ("check_type", "=", "heartbeat")], limit=1
+        )
+        if not check:
+            return None
+        if check.last_heartbeat:
+            since = _("since %s UTC", check.last_heartbeat.strftime(UTC_MINUTE))
+        else:
+            since = _("at all (none has ever arrived)")
+        return _(
+            "%(host)s has had no heartbeat for \"%(source)s\" %(since)s; one is expected every %(interval)s seconds. "
+            "Either the machine or program that sends it is down or stopped, or it cannot reach %(host)s",
+            host=socket.gethostname(),
+            source=source,
+            since=since,
+            interval=check.interval,
+        )
+
     @api.private
     @api.model
     def action_escalate_unacknowledged(self):
@@ -257,9 +306,6 @@ class PagerIncident(models.Model):
         # search and write, and the mail service to execute message_post.
         pd_svc = self.env["zero_sudo.security.utils"]._get_service_uid(
             "pager_duty.user_pager_service_internal"
-        )
-        mail_svc = self.env["zero_sudo.security.utils"]._get_service_uid(
-            "zero_sudo.mail_service_internal"
         )
         IncidentModel = self.env["pager.incident"].with_user(pd_svc)
 
@@ -280,12 +326,17 @@ class PagerIncident(models.Model):
             return
 
         pager_admin_group = self.env.ref("pager_duty.group_pager_admin")
+        # An administrator with no address (the shipped "Administrator" on hams.com) would only make a failed email
+        # (mail_email_invalid); one who reads notifications in Odoo needs none.
+        pager_admins = pager_admin_group.user_ids.filtered(
+            lambda u: u.partner_id.email or u.notification_type == "inbox"
+        )
 
         # Group incidents by website_id to ensure relevant admins are notified
         # if the deployment has per-website admin groups (future expansion).
         # For now, we respect website isolation in the message posting.
         for inc in incidents:
-            partners = pager_admin_group.user_ids.filtered(
+            partners = pager_admins.filtered(
                 lambda u: not inc.website_id
                 or ("website_id" in u._fields and u.website_id == inc.website_id)
             ).mapped("partner_id")
@@ -302,17 +353,19 @@ class PagerIncident(models.Model):
                 # base.user_root/base.user_admin, the only members this
                 # group ships with by default) -- never to an admin who
                 # IS scoped to a specific, different website.
-                partners = pager_admin_group.user_ids.filtered(
+                partners = pager_admins.filtered(
                     lambda u: "website_id" not in u._fields or not u.website_id
                 ).mapped("partner_id")
 
-            msg_body = _("🚨 ESCALATION: Incident open for > 15 minutes!")
+            msg_body = _(
+                "🚨 ESCALATION: nobody has acknowledged this incident 15 minutes after it was opened. %s",
+                inc._plain_summary(),
+            )
             # Flag each incident as it is paged, in its own savepoint: one failing post must not leave the
             # incidents already paged unflagged (they would be paged again on the next run) nor stop the rest.
             try:
                 with self.env.cr.savepoint():
-                    inc.with_user(mail_svc).message_post(
-                        body=msg_body, partner_ids=partners.ids)   # fmt: skip
+                    inc._post_as_monitor(body=msg_body, partner_ids=partners.ids)
                     inc.write({"is_escalated": True})
             except Exception:  # audit-ignore-catch-all: any mail failure for one incident must not stop or unflag the others
                 _logger.exception("Escalation of incident %s failed; it is retried on the next run", inc.id)
@@ -338,12 +391,9 @@ class PagerIncident(models.Model):
         )
 
         if on_duty_user and not use_helpdesk:
-            mail_svc = self.env["zero_sudo.security.utils"]._get_service_uid(
-                "zero_sudo.mail_service_internal"
+            incident._post_as_monitor(
+                body=f"{msg_body}. {incident._plain_summary()}", partner_ids=[on_duty_user.partner_id.id]
             )
-            partner_ids = [on_duty_user.partner_id.id]
-            incident.with_user(mail_svc).message_post(
-                body=msg_body, partner_ids=partner_ids)   # fmt: skip
 
     # [@ANCHOR: pager_duty:repage_if_due]
     # Verified by [@ANCHOR: pager_duty:test_repage_if_due]
@@ -364,12 +414,12 @@ class PagerIncident(models.Model):
         hours_open = int((now - (self.create_date or now)).total_seconds() // 3600)
         body = _(
             "STILL OPEN: this incident has been open for %(hours)s hours without being acknowledged and has been reported "
-            "%(count)s times. Nobody has taken it yet.",
+            "%(count)s times. Nobody has taken it yet. %(summary)s",
             hours=hours_open,
             count=self.occurrence_count,
+            summary=self._plain_summary(),
         )
-        mail_svc = self.env["zero_sudo.security.utils"]._get_service_uid("zero_sudo.mail_service_internal")
-        self.with_user(mail_svc).message_post(body=body, subtype_xmlid="mail.mt_note")  # audit-ignore-mail: Tested by [@ANCHOR: pager_duty:test_repage_if_due]  # fmt: skip
+        self._post_as_monitor(body=body, subtype_xmlid="mail.mt_note")
         if self.helpdesk_ticket_id and self.helpdesk_ticket_model == "hams_helpdesk.ticket":
             hd_svc = self.env["zero_sudo.security.utils"]._get_service_uid("hams_helpdesk.user_helpdesk_service")
             ticket = self.env["hams_helpdesk.ticket"].with_user(hd_svc).browse(self.helpdesk_ticket_id).exists()
@@ -379,7 +429,7 @@ class PagerIncident(models.Model):
             if ticket and ticket.stage != "spam":
                 if ticket.stage in ("closed", "resolved"):
                     ticket.write({"stage": "new"})
-                ticket.message_post(body=body, subtype_xmlid="mail.mt_note")  # audit-ignore-mail: Tested by [@ANCHOR: pager_duty:test_repage_if_due]  # fmt: skip
+                ticket.message_post(body=body, subtype_xmlid="mail.mt_note", author_id=self.env.ref("pager_duty.partner_monitor").id)  # audit-ignore-mail: Tested by [@ANCHOR: pager_duty:test_repage_if_due]  # fmt: skip
         self.write({"last_paged": now})
         return True
 
@@ -456,13 +506,10 @@ class PagerIncident(models.Model):
     # [@ANCHOR: pager_duty:note_unit_tickets]
     def _note_unit_tickets(self, incident, unit_tickets):
         """Says on the incident which per-unit ticket(s) carry it."""
-        mail_svc = self.env["zero_sudo.security.utils"]._get_service_uid(
-            "zero_sudo.mail_service_internal"
-        )
         listing = ", ".join(
             f"#{ticket} ({unit})" for unit, ticket in sorted(unit_tickets.items())
         )
-        incident.with_user(mail_svc).message_post(
+        incident._post_as_monitor(
             body=_("Tracked on the per-unit ticket(s) %s; no separate ticket was opened.", listing),
             subtype_xmlid="mail.mt_note",
         )
@@ -480,6 +527,9 @@ class PagerIncident(models.Model):
         if isinstance(vals.get("description"), str) and len(vals["description"]) > MAX_DESCRIPTION_CHARS:
             vals["description"] = vals["description"][:MAX_DESCRIPTION_CHARS] + "... [truncated]"
         source = vals.get("source", "unknown")
+        # The monitor daemon's whole text for a missed push heartbeat; say who was waiting and since when instead.
+        if vals.get("description") == "Heartbeat missing":
+            vals["description"] = self._describe_missing_heartbeat(source) or vals["description"]
         website_id = vals.get("website_id") or self.env.context.get("website_id")
 
         # Strict schema enforcement, no generic error masking
@@ -626,13 +676,22 @@ class PagerIncident(models.Model):
 
         if open_incidents:
             open_incidents.write({"status": "resolved"})
-            mail_svc = self.env["zero_sudo.security.utils"]._get_service_uid(
-                "zero_sudo.mail_service_internal"
-            )
-            msg_body = _("Auto-resolved by NOC monitor recovery sequence.")
+            now = fields.Datetime.now()
             for incident in open_incidents:
-                incident.with_user(mail_svc).message_post(
-                    body=msg_body)   # fmt: skip
+                since = incident.create_date or now
+                hours, minutes = divmod(int((now - since).total_seconds() // 60), 60)
+                incident._post_as_monitor(
+                    body=_(
+                        "RECOVERED at %(now)s UTC: \"%(source)s\" is passing again, so this incident was resolved "
+                        "automatically. The problem lasted %(hours)s h %(minutes)s min from its first report at "
+                        "%(since)s UTC. No action is needed unless it keeps coming back.",
+                        now=now.strftime(UTC_MINUTE),
+                        source=incident.source,
+                        hours=hours,
+                        minutes=minutes,
+                        since=since.strftime(UTC_MINUTE),
+                    )
+                )
         return True
 
     @api.model_create_multi

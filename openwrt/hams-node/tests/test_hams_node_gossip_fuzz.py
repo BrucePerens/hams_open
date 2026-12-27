@@ -61,6 +61,10 @@ class GossipFuzz(unittest.TestCase):
         return subprocess.run(["sh", str(base.SCRIPT), "-s", str(self.state), "serve"], input=data, env=self.env,
                               capture_output=True, timeout=timeout)
 
+    def serve_with_cookie(self, data):
+        first = self.serve(data).stdout.split()
+        return self.serve(data.rstrip(b"\n") + b" " + first[1] + b"\n")
+
     def random_request(self, rng):
         pick = rng.randrange(8)
         if pick == 0:
@@ -96,6 +100,9 @@ class GossipFuzz(unittest.TestCase):
             self.assertLessEqual(len(outlines), 60)
             self.assertLessEqual(len(r.stdout), 60000 + max(len(x) for x in lines) + 1)
             for l in outlines:
+                if l.startswith("HAMS-COOKIE "):
+                    self.assertRegex(l, r"^HAMS-COOKIE [0-9a-f]{12}$")
+                    continue
                 self.assertIn(l, allowed, "reply line not from the chain, request %r" % req[:80])
             if out:
                 words = req.decode("latin-1").split("\n")[0].split()
@@ -106,7 +113,7 @@ class GossipFuzz(unittest.TestCase):
         big = self.chain(deltas=200)
         self.hold(self.state, big)
         (self.state / "deprecation_seq").write_text("201\n")
-        r = self.serve(b"HAMS-GOSSIP 0\n")
+        r = self.serve_with_cookie(b"HAMS-GOSSIP 0\n")
         self.assertLessEqual(len(r.stdout.splitlines()), 60)
         self.assertLessEqual(len(r.stdout), 60000 + max(len(x) for x in big))
 

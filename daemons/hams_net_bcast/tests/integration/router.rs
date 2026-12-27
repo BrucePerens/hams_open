@@ -401,3 +401,147 @@ fn a_rotated_hub_certificate_restarting_at_the_loaded_seq_still_reloads_the_file
         "the new file replaced the old, so the route is gone"
     );
 }
+
+// Tests [@ANCHOR: hams_net_shadow_bgp_route]
+// Tests [@ANCHOR: hams_net_shadow_parse_bgp]
+// Tests [@ANCHOR: hams_net_shadow_diff]
+// Tests [@ANCHOR: hams_net_shadow_compare]
+// Tests [@ANCHOR: hams_net_shadow_describe]
+// Tests [@ANCHOR: hams_net_shadow_report]
+// Tests [@ANCHOR: hams_node_linkstate_shadow_report] (the binary's function only reads `ip` and prints what `report` returns)
+#[test]
+fn shadow_run_computed_routes_equal_the_bgp_routes_of_the_same_topology_and_differences_are_named()
+{
+    use hams_net_bcast::iproute::Hop;
+    use hams_net_bcast::shadow::{compare, describe, parse_bgp, Diff};
+    let mut n = Net::new();
+    for (i, f) in [A_FILE, B_FILE, C_FILE].iter().enumerate() {
+        n.publish(i, msg(HUBS[i], "hamlink-route", 1, None, f));
+    }
+    // router A reaches B and C over the one RF device, through B's link-local address; the tunnel to C is not the best path
+    let hops: std::collections::HashMap<String, Hop> = [
+        (
+            "BBB1",
+            Hop {
+                dev: "eth1".into(),
+                via: Some("fe80::b".parse().unwrap()),
+            },
+        ),
+        (
+            "CCC1",
+            Hop {
+                dev: "wg0".into(),
+                via: None,
+            },
+        ),
+    ]
+    .into_iter()
+    .map(|(k, v)| (k.to_string(), v))
+    .collect();
+    // what BIRD holds for the same topology (a link-state route is IPv6; the table also has a default and a continuation line)
+    let bgp_text = "2001:db8:200::/56 via fe80::b dev eth1 metric 32 pref medium\n\
+                    2001:db8:300::/56 via fe80::b dev eth1 metric 32 pref medium\n\
+                    default via fe80::1 dev eth0 metric 1024\n\tnexthop via fe80::9 dev eth2 weight 1\n";
+    let bgp = parse_bgp(bgp_text);
+    assert_eq!(bgp.len(), 2, "the default and the continuation are skipped");
+    let installed = n.r[0].installed();
+    assert_eq!(
+        compare(installed, &hops, &bgp),
+        vec![],
+        "computed routes equal BGP's"
+    );
+    // BGP sends C's block over the tunnel, has a block we did not compute and lacks one we did
+    let other = parse_bgp(
+        "2001:db8:200::/56 via fe80::b dev eth1\n2001:db8:300::/56 dev wg0\n2001:db8:999::/48 dev eth1\n",
+    );
+    let diffs = compare(installed, &hops, &other[..1]);
+    assert_eq!(diffs.len(), 1);
+    assert!(matches!(&diffs[0], Diff::OnlyComputed(p) if p.to_string() == "2001:db8:300::/56"));
+    let diffs = compare(installed, &hops, &other);
+    assert_eq!(diffs.len(), 2);
+    assert!(matches!(&diffs[0], Diff::Differ { computed, .. } if computed == "BBB1"));
+    assert!(matches!(&diffs[1], Diff::OnlyBgp(_)));
+    assert_eq!(
+        describe(&diffs[0]),
+        "2001:db8:300::/56: computed through BBB1, BGP through - dev wg0"
+    );
+    assert_eq!(
+        describe(&diffs[1]),
+        "2001:db8:999::/48: BGP has it, not computed"
+    );
+    assert_eq!(
+        describe(&Diff::OnlyComputed(
+            Prefix::parse("2001:db8:1::/48").unwrap()
+        )),
+        "2001:db8:1::/48: computed, BGP has none"
+    );
+    // a computed route through a neighbour with no hop entry never matches
+    let no_hops = std::collections::HashMap::new();
+    assert_eq!(compare(installed, &no_hops, &bgp).len(), 2);
+    // the report prints once per change
+    let mut last = None;
+    let first = hams_net_bcast::shadow::report(installed, &hops, bgp_text, &mut last);
+    assert_eq!(first, vec!["2 computed, 2 BGP, 0 differ".to_string()]);
+    assert!(hams_net_bcast::shadow::report(installed, &hops, bgp_text, &mut last).is_empty());
+    let changed = hams_net_bcast::shadow::report(installed, &hops, "", &mut last);
+    assert_eq!(changed.len(), 3, "{changed:?}");
+}
+
+// Tests [@ANCHOR: hams_net_router_set_delegations]
+// Tests [@ANCHOR: hams_net_flood_refollow]
+// Tests [@ANCHOR: hams_net_router_follow]
+// Tests [@ANCHOR: hams_net_router_issuers]
+// Tests [@ANCHOR: hams_net_lsdb_remove_issuer]
+// Tests [@ANCHOR: hams_net_flood_issuer_list_channel]
+// Tests [@ANCHOR: hams_net_flood_issuer_grants_channel]
+// Tests [@ANCHOR: hams_net_flood_set_issuers]
+#[test]
+fn a_delegated_issuers_channels_are_followed_and_its_hub_routes_in() {
+    use hams_net_bcast::delegation::{Delegation, Proof};
+    let mut n = Net::new();
+    let a: &[u8] =
+        b"hub AAA1 2001:db8:100::/56\nlink BBB1 rf 10\nlink CCC1 tunnel 100\nlink DDD1 rf 10\n";
+    let d: &[u8] = b"hub DDD1 2001:db8:900::/56\nlink AAA1 rf 10\n";
+    n.publish(0, msg("AAA1", "hamlink-route", 1, None, a));
+    n.publish(1, msg("BBB1", "hamlink-route", 1, None, B_FILE));
+    n.publish(2, msg("CCC1", "hamlink-route", 1, None, C_FILE));
+    // before any delegation the club's channels are not followed: nothing is stored or routed
+    n.publish(
+        2,
+        msg(
+            "club",
+            "hamlink-hubs",
+            1,
+            None,
+            b"hamlink-hubs 1\nhub DDD1 2001:db8:900::/56\n",
+        ),
+    );
+    n.publish(2, msg("DDD1", "hamlink-route", 1, None, d));
+    assert!(!n.table(0).contains_key("2001:db8:900::/56"));
+    // hams.com delegates 2001:db8:900::/48 to the club (router 0 verified it); the channels are fetched from a neighbour
+    let deleg = vec![Delegation {
+        prefix: Prefix::parse("2001:db8:900::/48").unwrap(),
+        issuer: "club".into(),
+        proof: Proof::Anchor,
+    }];
+    for r in 0..3 {
+        n.r[r].set_delegations(deleg.clone());
+    }
+    n.publish(
+        2,
+        msg(
+            "club",
+            "hamlink-hubs",
+            2,
+            None,
+            b"hamlink-hubs 1\nhub DDD1 2001:db8:900::/56\n",
+        ),
+    );
+    n.publish(2, msg("DDD1", "hamlink-route", 2, None, d));
+    assert_eq!(n.table(0)["2001:db8:900::/56"], "DDD1");
+    // the delegation is withdrawn: the club's hub stops routing
+    n.r[0].set_delegations(vec![]);
+    n.r[0].tick(&no_keys, 1000);
+    assert!(!n.table(0).contains_key("2001:db8:900::/56"));
+    assert!(n.r[0].take_errors().is_empty());
+}

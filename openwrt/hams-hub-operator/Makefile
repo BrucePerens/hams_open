@@ -27,7 +27,7 @@ define Package/hams-hub-operator
   CATEGORY:=Network
   TITLE:=Hamlink hub operator tools: issue router certificates and grants offline
   URL:=https://hams.com
-  DEPENDS:=+libgcc
+  DEPENDS:=+libgcc +libatomic
 endef
 
 define Package/hams-hub-operator/description

@@ -18,7 +18,7 @@ Design: `hams_shared/docs/design/hams-ssh-unencrypted.md`. Built in steps, one P
   certificate, and the receiver should be able to determine that it is valid, without its previously being published."). Each end sends its certificate chain
   (PEM, the file `HAMS_SSH_CERT_FILE`) as lines before its SSH version string, which RFC 4253 4.2 allows, and collects the peer's. The server decides a login in
   `checkpubkey`, and the client the host key in `checkhostkey`, by running `HAMS_SSH_CERT_CHECK` (`hams-ssh-certs peer ...`) with the peer's PEM on its standard
-  input; there is no `authorized_keys` and no `known_hosts`. Only roots, intermediates and CRLs are fetched (`hams-ssh-fetch`). A node needs `HAMS_SSH_ANCHORS`,
+  input; there is no `authorized_keys` and no `known_hosts`. Only roots, intermediates and CRLs are fetched (`hams-ssh-fetch`). A node also receives new CRLs by the reliable broadcast (`../hams-node-crl`); the fetch is then the daily catch-up and fallback. A node needs `HAMS_SSH_ANCHORS`,
   `HAMS_SSH_INTERMEDIATES`, `HAMS_SSH_CRL` and `HAMS_SSH_ADDUSER`; the first login of a never-before-seen callsign creates its account.
   A hub-issued router certificate (HAM-0026: presented as the certificate then its hub certificate) logs in only when its hub is `HAMS_SSH_ATTACHED` (`-H`), is not on the
   hub's revocation file `HAMS_SSH_HUB_REVOKED` (`-R`; none held means not revoked) and is inside its dates (the hub's time in `HAMS_SSH_HUB_TIME` for a node with no clock); nothing else changes.

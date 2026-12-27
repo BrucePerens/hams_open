@@ -442,6 +442,18 @@ class TestAuditEdgeCases(RealTransactionCase):
         if template:
             template.send_mail(self.env.company.id, force_send=False)  # audit-ignore-mail: Tested by [@ANCHOR: test_cron_pending_reports]
 
+    # [@ANCHOR: user_websites:test_pending_summary_goes_only_to_the_abuse_address]
+    def test_pending_summary_goes_only_to_the_abuse_address(self):
+        # Tests [@ANCHOR: user_websites:pending_summary_mail_recipient]
+        self.env.company.email = "company.general@example.test"
+        self.env["ir.config_parameter"].set_param("user_websites.company_abuse_email", "abuse.desk@example.test")
+        self.env["content.violation.report"].create({"target_url": "/test-summary", "description": "Test"})
+        before = self.env["mail.mail"].search([], order="id desc", limit=1).id or 0
+        self.env["content.violation.report"]._cron_notify_pending_reports()
+        mail = self.env["mail.mail"].search([("id", ">", before), ("email_to", "=", "abuse.desk@example.test")])
+        self.assertEqual(len(mail), 1)
+        self.assertFalse(mail.recipient_ids, "the company's general address must not get a copy")
+
     def test_09_cron_pending_reports_ignores_out_of_scope_company(self):
         # Tests [@ANCHOR: user_websites:cron_notify_pending_reports]
         """

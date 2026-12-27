@@ -65,19 +65,11 @@ class FwTests(unittest.TestCase):
         self.assertIn("set firewall.hams_in_tcp_8080.target=ACCEPT", lines)
         self.assertNotIn("set firewall.hams_zone.input=ACCEPT", lines)
 
-    def test_rf_zone_accepts_ipsec_ah_for_the_authenticated_bgp_sessions(self):
-        env = Env(self)
-        lines = env.run(SBIN / "hams-node-fw", "render").stdout.splitlines()
-        self.assertIn("set firewall.hams_rf_in_ah.proto=ah", lines)
-        self.assertIn("set firewall.hams_rf_in_ah.src=hamrf", lines)
-        self.assertIn("set firewall.hams_rf_in_ah.target=ACCEPT", lines)
-        self.assertFalse(any(ln.startswith("set firewall.hams_in_ah") for ln in lines))
-
-    def test_rf_zone_accepts_bgp_tcp_179_after_ah_or_the_rf_sessions_never_open(self):
+    def test_rf_zone_has_no_ipsec_ah_or_bgp_rule(self):
+        # there is no BGP over RF (the link-state router carries RF routing over UDP 8444, opened like any other service)
         lines = Env(self).run(SBIN / "hams-node-fw", "render").stdout.splitlines()
-        for want in ("set firewall.hams_rf_in_bgp.src=hamrf", "set firewall.hams_rf_in_bgp.proto=tcp", "set firewall.hams_rf_in_bgp.dest_port=179", "set firewall.hams_rf_in_bgp.target=ACCEPT"):
-            self.assertIn(want, lines)
-        self.assertFalse(any(ln.startswith("set firewall.hams_in_bgp") for ln in lines), "never toward the tunnel zone")
+        self.assertFalse(any("hams_rf_in_ah" in ln or "hams_rf_in_bgp" in ln for ln in lines))
+        self.assertFalse(any(ln.endswith("proto=ah") or ln.endswith("dest_port=179") for ln in lines))
 
     def test_zones_match_both_netifd_and_device_names(self):
         # fw4 zone `network` takes netifd names, `device` takes device names; the lists hold either, so each name goes in both.

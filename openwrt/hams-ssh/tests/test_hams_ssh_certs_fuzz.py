@@ -11,7 +11,6 @@ import re
 import subprocess
 import sys
 import tempfile
-import time
 import unittest
 
 HERE = pathlib.Path(__file__).resolve().parent
@@ -36,7 +35,7 @@ class ChainFuzz(unittest.TestCase):
         self.ca = throwaway_ca.ThrowawayCA(self.root / "ca")
         self.crl = self.ca.crl()
         self.passwd = self.root / "passwd"
-        self.passwd.write_text("k6bp:x:1000:1000::/home/k6bp:/bin/sh\n")
+        self.passwd.write_text("k6bp:x:1000:1000::/users/k6bp:/bin/sh\n")
         self.good, _ = self.ca.issue("good", callsign="K6BP")
         self.good_pem = self.good.read_text()
         self.other, _ = self.ca.issue("other", callsign="K6BP")
@@ -47,10 +46,7 @@ class ChainFuzz(unittest.TestCase):
         """The checker on `data` (bytes) with the key of `offered` (default: the good certificate)."""
         args = ["sh", str(base.SCRIPT), "-a", str(self.ca.anchors), "-r", str(self.crl), "-p", str(self.passwd), "-i", str(self.ca.intermediates),
                 "peer", "server", name, *base.key_hex(offered or self.good)]
-        start = time.monotonic()
-        result = subprocess.run(args, input=data, capture_output=True, timeout=LIMIT)
-        self.assertLess(time.monotonic() - start, LIMIT)
-        return result
+        return subprocess.run(args, input=data, capture_output=True, timeout=LIMIT)
 
     def mutate(self, data):
         data = bytearray(data)

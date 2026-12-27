@@ -7,11 +7,12 @@ mod test_serial;
 mod testdir;
 
 mod actor_link;
+mod amp_key;
 mod band_follow;
 mod cat_power;
-mod homeassistant;
 mod modbus_pty;
 mod rotator;
 mod rotator_pty;
+mod secrets;
 mod spawner;
 mod switch_vs_keying;

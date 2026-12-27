@@ -53,7 +53,7 @@ Stores the line speed that sizes the wake run. Until told, the longest run is se
 
 What a virtual radio that was powered off over CAT does with bytes: nothing, unless a CI-V radio gets `18 01` behind at least the slowest-speed `FE` run; it then powers on and answers `FB`. Simulated state only.
 
-## `radioctld/rigs.rs`
+## `crates/radioctld/src/rigs.rs`
 
 ### `fn set_line_baud(&mut self, baud: u32)` [@ANCHOR: radioctl:radioctld_rigs_boxed_set_line_baud]
 
@@ -105,7 +105,7 @@ FT-817 and FT-818 engine: `Op::SetPowerState` is five `FF` dummy bytes (not `00`
 
 The virtual Kenwood or Yaesu `PS`: `PS;` answers the real state, `PS0;` powers a radio with the `power-control` capability off (dark, unkeyed), `PS1;` to a radio that is on does nothing. A radio that is off wakes only on `;` then `PS1;`, answering `PS1;` (the TS-890S `PS3;PS1;`).
 
-## `radioctld/service.rs`
+## `crates/radioctld/src/service.rs`
 
 ### `async fn set_power_stat(&self, state: i64) -> Result<Body, i32>` [@ANCHOR: radioctl:radioctld_service_set_power_stat]
 

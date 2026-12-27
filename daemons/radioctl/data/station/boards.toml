@@ -23,13 +23,3 @@ status_readable = false
 # Not recommended: see docs/RECOMMENDED_HARDWARE.md
 recommendation = "not-recommended"
 safe_state = [false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false]
-
-[[board]]
-name = "shelly-gen2-1ch"
-pins = ["1"]
-notes = "one Switch component; Gen2 RPC over HTTP, private address only"
-
-[[board]]
-name = "tasmota-4ch"
-pins = ["1", "2", "3", "4"]
-notes = "Tasmota HTTP commands Power1 to Power4, private address only"

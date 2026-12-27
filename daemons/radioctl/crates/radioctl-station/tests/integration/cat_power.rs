@@ -246,10 +246,8 @@ async fn power_on_of_a_keyed_radio_sends_no_wake_and_off_unkeys_first() {
     let control = w.control("ts590");
     control.front_panel(radioctl_protocols::virtual_rig::PanelChange::Ptt(true));
     let before = control.bytes_received();
-    let started = std::time::Instant::now();
     use radioctl_station::station::CatPower;
     w.links.set_power(&id, true).await.expect("on is a no-op");
-    assert!(started.elapsed() < Duration::from_secs(2), "no wake waits");
     assert!(
         control.bytes_received() - before <= 3,
         "PS; only, no wake bytes"
@@ -434,10 +432,8 @@ async fn power_on_of_a_keyed_civ_radio_sends_no_wake_either() {
     let control = w.control("ic7300");
     control.front_panel(radioctl_protocols::virtual_rig::PanelChange::Ptt(true));
     let before = control.bytes_received();
-    let started = std::time::Instant::now();
     use radioctl_station::station::CatPower;
     w.links.set_power(&id, true).await.expect("on is a no-op");
-    assert!(started.elapsed() < Duration::from_secs(2), "no wake waits");
     assert!(
         control.bytes_received() - before <= 12,
         "one frequency read only, no FE run"

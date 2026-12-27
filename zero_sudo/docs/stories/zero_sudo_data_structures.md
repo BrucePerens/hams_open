@@ -434,7 +434,7 @@
 | `login` | `Char` | Login Used (index=`True`) |
 | `ip_address` | `Char` | IP Address (index=`True`) |
 | `user_agent` | `Char` | User Agent |
-| `reason` | `Selection` | Reason (values `service_account_blocked`, `privilege_escalation_trip`, `param_access_denied`, `param_write_denied`, `cache_invalidation`; required=`True`; index=`True`) |
+| `reason` | `Selection` | Reason (values `service_account_blocked`, `param_access_denied`, `param_write_denied`, `cache_invalidation`; required=`True`; index=`True`) |
 | `create_date` | `Datetime` | no label or help in the source (index=`True`) |
 
 **Class attributes.** `_name = "zero_sudo.security.log"`; `_description = "Zero-Sudo Security Audit Log"`; `_order = "create_date desc"`.

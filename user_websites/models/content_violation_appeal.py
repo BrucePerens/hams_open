@@ -72,6 +72,7 @@ class ContentViolationAppeal(models.Model):
         if self.env.user.share:
             # A portal caller cannot file an appeal that is already decided (F6, ODOO_ACCESS_CONTROL_AUDIT_2026-11-12).
             vals_list = [{k: v for k, v in vals.items() if k != "state"} for vals in vals_list]
+            self = self.with_context({k: v for k, v in self.env.context.items() if k != "default_state"})
         return super().create(vals_list)
 
     # [@ANCHOR: user_websites:appeal_compute_target_label]

@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Copyright © HAMS project. AGPL-3.0-or-later. -->
+<odoo>
+    <!-- Links the /manifest.json route (caching:COMM_pwa_manifest) so a site with only `caching` installed is installable and the two PWA colour settings take effect. A theme that ships its own manifest replaces this link by id (theme_hams does) so the page carries exactly one. -->
+    <template id="layout_manifest_link" inherit_id="website.layout" name="Caching manifest link">
+        <!-- audit-ignore-xpath: Tested by [@ANCHOR: caching:COMM_pwa_manifest] -->
+        <xpath expr="//head/*[1]" position="before">
+            <link rel="manifest" href="/manifest.json" id="caching_manifest_link"/>
+        </xpath>
+    </template>
+</odoo>

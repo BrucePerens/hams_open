@@ -4,6 +4,8 @@
 #   hams-ssh-fetch [-m BUNDLE] [-u BASE_URL] -a ANCHORS -i INTERMEDIATES -r CRL
 #   -m  the pinned hams.com CA bundle (PEM): its self-signed certificates become ANCHORS, the others INTERMEDIATES
 #   -u  base URL (default http://www.ham): the CRLs are fetched and kept together as CRL (see below)
+# On a node hams_node_crl (package hams-node-crl) receives new CRLs by the reliable broadcast and writes the same files; this download is the fallback and the daily
+#   catch-up (HAM-0006 section 8). CRL.identity.seq and CRL.relay.seq hold the version numbers.
 # Only what is shared and signed is fetched: the roots, the intermediates and the CRLs. Member and node certificates are never fetched or published: each end
 # presents its own chain in the ssh connection (Bruce 2026-12-09), see hams-ssh-certs.
 # The CRLs are the files of the hams.com broadcast channels crl-identity and crl-relay, the only form www.ham serves (it answers only /bcast/...): the channel id
@@ -50,7 +52,11 @@ for name in identity relay; do
 	fi
 	{ [ -n "$ver" ] && get "$base/bcast/$id/$ver" "$tmp/$name.der"; } || { echo "hams-ssh-fetch: $name CRL not fetched; keeping the last one" >&2; continue; }
 	openssl crl -inform DER -in "$tmp/$name.der" -out "$tmp/$name.pem" 2>/dev/null || cp "$tmp/$name.der" "$tmp/$name.pem"
-	openssl crl -in "$tmp/$name.pem" -noout 2>/dev/null && keep "$tmp/$name.pem" "$crl.$name" || echo "hams-ssh-fetch: $name CRL unreadable; keeping the last one" >&2
+	if openssl crl -in "$tmp/$name.pem" -noout 2>/dev/null && keep "$tmp/$name.pem" "$crl.$name"; then
+		echo "$ver" > "$tmp/$name.seq" && keep "$tmp/$name.seq" "$crl.$name.seq" # what hams_node_crl tells www.ham it holds
+	else
+		echo "hams-ssh-fetch: $name CRL unreadable; keeping the last one" >&2
+	fi
 done
 cat "$crl.identity" "$crl.relay" 2>/dev/null > "$tmp/crl.all"
 [ -s "$tmp/crl.all" ] && keep "$tmp/crl.all" "$crl"

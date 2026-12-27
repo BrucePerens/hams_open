@@ -361,6 +361,49 @@ class TestPagerIncidentStandard(HamsTransactionCase):
         self.assertFalse(first.is_escalated)
         self.assertTrue(second.is_escalated)
 
+    # [@ANCHOR: pager_duty:test_plain_messages]
+    def test_06h_posts_name_the_monitor_and_say_what_happened(self):
+        # Tests [@ANCHOR: pager_duty:post_as_monitor]
+        # Tests [@ANCHOR: pager_duty:plain_summary]
+        # Tests [@ANCHOR: pager_duty:describe_missing_heartbeat]
+        self.safe_patch("odoo.addons.pager_duty.models.incident.redis_pool", None)
+        self.env["pager.check"].create(
+            {"name": "prove1 pager-duty", "check_type": "heartbeat", "target": "push", "interval": 400,
+             "last_heartbeat": datetime.datetime(2026, 12, 26, 10, 5)}
+        )
+        incident = self.incident_model.browse(
+            self.incident_model.report_incident(
+                {"source": "prove1 pager-duty", "severity": "critical", "description": "Heartbeat missing"}
+            )
+        )
+        self.assertIn('no heartbeat for "prove1 pager-duty" since 2026-12-26 10:05 UTC', incident.description)
+        self.incident_model.auto_resolve_incidents("prove1 pager-duty")
+        recovery = incident.message_ids.filtered(lambda m: "RECOVERED at" in (m.body or ""))
+        self.assertEqual(len(recovery), 1)
+        self.assertIn("The problem lasted 0 h 0 min", recovery.body)
+        self.assertEqual(recovery.author_id, self.env.ref("pager_duty.partner_monitor"))
+        self.assertEqual(recovery.author_id.name, "Pager Monitor")
+
+    def test_06i_escalation_skips_an_administrator_without_an_address(self):
+        # Tests [@ANCHOR: test_pager_escalation]
+        group = self.env.ref("pager_duty.group_pager_admin")
+        silent = self.env.ref("base.user_admin")
+        silent.write({"email": False, "notification_type": "email"})
+        reachable = self.env["res.users"].create(
+            {"name": "Reachable", "login": "esc_reachable", "email": "onduty@example.com", "group_ids": [(4, group.id)]}
+        )
+        silent.group_ids = [(4, group.id)]
+        incident = self.incident_model.create({"source": "esc_addr", "severity": "high", "description": "d"})
+        self.env.cr.execute(
+            "UPDATE pager_incident SET create_date = %s WHERE id = %s",
+            (fields.Datetime.now() - datetime.timedelta(minutes=20), incident.id),
+        )
+        posted = self.safe_patch_object(type(incident), "message_post")
+        self.incident_model.action_escalate_unacknowledged()
+        recipients = posted.call_args.kwargs["partner_ids"]
+        self.assertIn(reachable.partner_id.id, recipients)
+        self.assertNotIn(silent.partner_id.id, recipients)
+
     # [@ANCHOR: pager_duty:test_repage_if_due]
     def test_06c_an_open_incident_that_keeps_being_reported_pages_again(self):
         # Tests [@ANCHOR: pager_duty:repage_if_due]

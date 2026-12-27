@@ -21,6 +21,27 @@ pub enum Fault {
     BadCrc,
     /// Never answer.
     Silent,
+    /// Answer correctly except for one thing.
+    Tamper(Tamper),
+}
+
+/// What a misbehaving board gets wrong in an otherwise good reply.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Tamper {
+    /// The unit id (RTU address byte, MBAP unit byte) is not the one asked.
+    WrongUnit,
+    /// The MBAP transaction id is not the request's (Modbus TCP only).
+    WrongTransaction,
+    /// The MBAP protocol id is not zero (Modbus TCP only).
+    ProtocolId,
+    /// A write is echoed with its last byte changed.
+    EchoDiffers,
+    /// The reply carries the next function code.
+    NextFunction,
+    /// A read reply's byte-count byte is one short while the frame length is unchanged (Modbus TCP only).
+    CountByte,
+    /// A read reply is one data byte short while its byte-count byte is unchanged (Modbus TCP only).
+    ShortData,
 }
 
 #[derive(Default)]
@@ -104,6 +125,26 @@ fn serve(mut stream: TcpStream, mode: Mode, fault: Fault, state: Arc<Mutex<State
                 _ => answer(&mut s.relays, &request),
             }
         };
+        let mut reply = reply;
+        let mut unit = unit;
+        let mut txn = txn;
+        let mut protocol = [0u8, 0];
+        if let Fault::Tamper(t) = fault {
+            match t {
+                Tamper::WrongUnit => unit = unit.wrapping_add(1),
+                Tamper::WrongTransaction => txn = txn.wrapping_add(1),
+                Tamper::ProtocolId => protocol = [0, 1],
+                Tamper::EchoDiffers => {
+                    let last = reply.len() - 1;
+                    reply[last] ^= 1;
+                }
+                Tamper::NextFunction => reply[0] += 1,
+                Tamper::CountByte => reply[1] -= 1,
+                Tamper::ShortData => {
+                    reply.pop();
+                }
+            }
+        }
         let mut out = Vec::new();
         match mode {
             Mode::Rtu => {
@@ -117,7 +158,7 @@ fn serve(mut stream: TcpStream, mode: Mode, fault: Fault, state: Arc<Mutex<State
             }
             Mode::Tcp => {
                 out.extend_from_slice(&txn.to_be_bytes());
-                out.extend_from_slice(&[0, 0]);
+                out.extend_from_slice(&protocol);
                 out.extend_from_slice(&u16::try_from(reply.len() + 1).unwrap().to_be_bytes());
                 out.push(unit);
                 out.extend_from_slice(&reply);

@@ -42,6 +42,19 @@ fn http_head_passes_and_other_path_is_404() {
     h.join().unwrap().unwrap();
 }
 
+// Tests [@ANCHOR: hams_net_probe_answer]
+#[test]
+fn http_server_outlives_a_silent_client() {
+    let l = TcpListener::bind("127.0.0.1:0").unwrap();
+    let addr = l.local_addr().unwrap();
+    // A silent client: the server's five second read times out on it, then it must still serve.
+    let silent = std::net::TcpStream::connect(addr).unwrap();
+    let h = std::thread::spawn(move || serve_http(&l, Some(1)));
+    assert_eq!(check_http(addr, Duration::from_secs(20)), Ok(()));
+    h.join().unwrap().unwrap();
+    drop(silent);
+}
+
 // Tests [@ANCHOR: hams_net_probe_check_http]
 #[test]
 fn http_refused_names_the_leg() {

@@ -4,6 +4,21 @@ use hams_net_bcast::routing::*;
 use p256::ecdsa::signature::Signer;
 use p256::ecdsa::{Signature, SigningKey};
 
+/// A scratch directory that is removed when dropped, also when a test fails.
+struct Scratch(std::path::PathBuf);
+impl Drop for Scratch {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.0);
+    }
+}
+
+fn scratch(name: &str) -> Scratch {
+    // temp-dir-helper: the returned Scratch removes the directory when dropped
+    let d = std::env::temp_dir().join(format!("{name}_{}", std::process::id()));
+    std::fs::create_dir_all(&d).unwrap();
+    Scratch(d)
+}
+
 fn p(s: &str) -> Prefix {
     Prefix::parse(s).unwrap()
 }
@@ -127,13 +142,29 @@ fn a_hub_list_round_trips_and_keeps_the_canonical_bytes() {
         "hub K6BP 2001:db8:ab00:4000::/56\n",
         "hamlink-hubs 2\nhub K6BP 2001:db8:ab00:4000::/56\n",
         "hamlink-hubs 1\nhub K6BP 2001:db8:ab00:4000::/60\n",
-        "hamlink-hubs 1\nhub K6BP 10.0.0.0/8\n",
+        "hamlink-hubs 1\nhub K6BP 10.0.0.0/7\n",
+        "hamlink-hubs 1\nhub K6BP 10.0.0.1/24\n",
         "hamlink-hubs 1\ngateway W1AW 2001:db8:ab10::/56\n",
         "hamlink-hubs 1\ngateway W1AW 2001:db8:ab10::/48 2001:db8:ab01::/64\n",
         "hamlink-hubs 1\nlink K6BP rf 10\n",
     ] {
         assert!(parse_hub_list(bad.as_bytes()).is_err(), "accepted {bad:?}");
     }
+}
+
+// Tests [@ANCHOR: hams_net_routing_hub_list_parse]
+#[test]
+fn a_hub_block_may_be_an_ipv4_prefix_of_a_delegated_block() {
+    let l = parse_hub_list(
+        b"hamlink-hubs 1\nhub K6BP 44.1.0.0/16\nhub N0CALL 2001:db8:ab00:5000::/52\n",
+    )
+    .unwrap();
+    assert!(l
+        .hubs
+        .iter()
+        .any(|(c, b)| c == "K6BP" && b.addr.is_ipv4() && b.len == 16));
+    let out = canonical_hub_list(&l);
+    assert_eq!(parse_hub_list(&out).unwrap(), l);
 }
 
 fn grants() -> Grants {
@@ -322,8 +353,8 @@ fn a_hub_grant_covers_until_it_is_removed() {
 // Tests [@ANCHOR: hams_net_hub_grants_main]
 #[test]
 fn the_hub_grant_tool_adds_lists_and_removes() {
-    let dir = std::env::temp_dir().join(format!("hubgrants-{}", std::process::id()));
-    std::fs::create_dir_all(&dir).unwrap();
+    let guard = scratch("hubgrants");
+    let dir = guard.0.clone();
     let file = dir.join("grants").to_string_lossy().into_owned();
     let run = |a: &[&str]| {
         std::process::Command::new(env!("CARGO_BIN_EXE_hams_hub_grants"))
@@ -359,7 +390,6 @@ fn the_hub_grant_tool_adds_lists_and_removes() {
         run(&["remove", "2001:db8:ab00:4030::/60"]).status.code(),
         Some(2)
     );
-    std::fs::remove_dir_all(&dir).unwrap();
 }
 
 fn hub_signer(k: &SigningKey, serial: u8) -> hams_net_bcast::Signer {
@@ -534,8 +564,8 @@ fn a_grant_message_from_a_callsign_that_is_not_a_hub_or_with_a_wrong_key_or_list
 fn the_hub_grant_tool_publishes_the_signed_list_with_the_next_seq_to_the_servers_post() {
     use std::io::{Read, Write};
     use std::sync::{Arc, Mutex};
-    let dir = std::env::temp_dir().join(format!("hubpublish-{}", std::process::id()));
-    std::fs::create_dir_all(&dir).unwrap();
+    let guard = scratch("hubpublish");
+    let dir = guard.0.clone();
     let k = SigningKey::from_slice(&[7; 32]).unwrap();
     let key = dir.join("key.pem");
     {

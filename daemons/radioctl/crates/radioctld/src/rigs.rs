@@ -30,7 +30,7 @@ use radioctl_protocols::kenwood_ts890_lan::{LanCredentials, Ts890LanFraming, KEE
 use radioctl_protocols::kenwood_ts990_lan::Ts990LanFraming;
 use radioctl_protocols::radiod_io::{serve_radiod, RadiodControl, RadiodLink};
 use radioctl_protocols::virtual_rig::VirtualRig;
-use radioctl_station::homeassistant::{FileSecrets, SecretStore};
+use radioctl_station::secrets::{FileSecrets, SecretStore};
 use tokio::io::AsyncReadExt;
 use tokio::runtime::Handle;
 

@@ -67,7 +67,7 @@ The four members of the `tests` table, each an async function with no arguments 
 
 ### Static CDN responses [@ANCHOR: caching:js_sw_harness_cache_static_cdn]
 
-The worker also caches status-200 `cors` responses from `https://static.hams.com`, under the same size and LRU rules as same-origin files. Opaque responses and other foreign origins are not cached.
+The worker also caches status-200 `cors` responses from `https://static.hams.com`, under the same size and LRU rules as same-origin files. Opaque responses and other foreign origins are not cached. The `cache_static_cdn` harness test (an async function with no arguments that returns nothing and throws on a failed assertion) drives the real `fetch` listener with stand-in caches and fetch: it checks which responses are stored, and that a `debug=assets` bundle, under `/web/assets/debug/` or the website module's `/web/assets/<website_id>/debug/`, is neither intercepted, fetched nor stored, because its URL stays the same while its content changes.
 
 ### Old console address [@ANCHOR: caching:js_sw_console_redirect_url] [@ANCHOR: caching:js_sw_harness_console_redirect]
 

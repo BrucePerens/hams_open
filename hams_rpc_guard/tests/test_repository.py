@@ -1,6 +1,7 @@
 # -*- coding: utf-8 -*-
 # Copyright © Bruce Perens K6BP.
 # SPDX-License-Identifier: AGPL-3.0-or-later
+import ast
 import json
 import os
 
@@ -8,7 +9,7 @@ from odoo.modules.module import get_module_path
 from odoo.tests import tagged
 from odoo.addons.zero_sudo.tests.common import HamsTransactionCase
 
-from odoo.addons.hams_rpc_guard import exposure_scan
+from odoo.addons.hams_rpc_guard import exposure_scan, policy
 
 REPOSITORY = os.path.dirname(get_module_path("hams_rpc_guard"))
 
@@ -43,3 +44,29 @@ class TestRepositoryExposure(HamsTransactionCase):
                     self.assertEqual(sorted(called - allowed), [], "%s calls methods missing from %s's allowlist" % (source, login))
                     checked += 1
         self.assertGreaterEqual(checked, 4, "the pager, backup and exception-reporter daemons are all covered")
+
+    # Modules with models or controllers that are deliberately outside the guard, each with its reason (reviewed list).
+    _UNMANAGED_AUTHOR_MODULES = {
+        "cloudflare": "author 'Open Source Community'; its public methods are all @api.private or @public_rpc (explain 02 G06)",
+    }
+
+    def test_every_module_with_models_or_controllers_matches_the_managed_authors(self):
+        """A module whose manifest author matches none of the default managed authors escapes the guard and the exposure scan
+        silently: it must be on the reviewed list above, with a reason."""
+        # Tests [@ANCHOR: hams_rpc_guard:author_is_managed]
+        outside = []
+        seen = 0
+        for repo in (REPOSITORY, os.path.join(os.path.dirname(REPOSITORY), "hams_com")):
+            if not os.path.isdir(repo):
+                continue
+            for addon in exposure_scan.managed_addons(repo):
+                path = os.path.join(repo, addon)
+                if not (os.path.isdir(os.path.join(path, "models")) or os.path.isdir(os.path.join(path, "controllers"))):
+                    continue
+                with open(os.path.join(path, "__manifest__.py"), encoding="utf-8") as handle:
+                    author = ast.literal_eval(handle.read()).get("author", "")
+                seen += 1
+                if not policy.author_is_managed(author, policy.DEFAULT_MANAGED_AUTHORS) and addon not in self._UNMANAGED_AUTHOR_MODULES:
+                    outside.append((addon, author))
+        self.assertGreater(seen, 50, "the manifests were found")
+        self.assertEqual(outside, [], "these modules fall outside the RPC guard: fix the manifest author or review them into the list")

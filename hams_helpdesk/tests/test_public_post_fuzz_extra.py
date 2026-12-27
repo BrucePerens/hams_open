@@ -109,12 +109,18 @@ class TestPublicPostFuzzExtra(HamsHttpCase):
                         headers["Content-Type"] = content_type
                     sent += 1
                     started = time.monotonic()
-                    try:
-                        response = self.url_open(path, data=body, headers=headers, method="POST", allow_redirects=False, timeout=60)
-                        status = response.status_code
-                        retry = response.headers.get("Retry-After")
-                    except requests.RequestException as error:
-                        status, retry = type(error).__name__, None
+                    for _ in (1, 2):
+                        try:
+                            response = self.url_open(path, data=body, headers=headers, method="POST", allow_redirects=False, timeout=60)
+                            status = response.status_code
+                            retry = response.headers.get("Retry-After")
+                            break
+                        except requests.RequestException as error:
+                            # A routing 404 answers before it reads the body, so on a loaded box the client can lose
+                            # the connection mid-answer (round 270: one ChunkedEncodingError in 9112 requests, the
+                            # server had logged a 404). A route that fails to answer fails again on a fresh
+                            # connection; only a repeat counts.
+                            status, retry = type(error).__name__, None
                     took = time.monotonic() - started
                     if took > _SLOW_SECONDS:
                         failures.setdefault(pattern, []).append((label, content_type, "took %.0fs" % took))

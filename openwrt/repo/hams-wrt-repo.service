@@ -3,5 +3,7 @@ Description=Build the hams.com OpenWrt and AREDN package repository
 
 [Service]
 Type=oneshot
-ExecStart=%h/agent_work/wrt-repo/src/openwrt/repo/run_build_repo.sh
-TimeoutStartSec=6h
+# The clone lives under HAMS_WRT_BASE, which may be set in the settings file (e.g. a larger disk).
+ExecStart=/bin/sh -c 'set -a; [ ! -f "$$HOME/.config/hams-wrt-repo.env" ] || . "$$HOME/.config/hams-wrt-repo.env"; exec "$${HAMS_WRT_BASE:-$$HOME/agent_work/wrt-repo}/src/openwrt/repo/run_build_repo.sh"'
+# A full run (two OpenWrt series of ~36 architectures, then one AREDN build at a time) takes well over a day.
+TimeoutStartSec=4d

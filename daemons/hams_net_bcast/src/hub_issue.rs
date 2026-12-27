@@ -120,7 +120,11 @@ pub fn issue_router_cert(
     b.set_subject_name(&name).map_err(e)?;
     b.set_issuer_name(hub_cert.subject_name()).map_err(e)?;
     b.set_pubkey(router_key).map_err(e)?;
-    let at = |t: u64| Asn1Time::from_unix(i64::try_from(t).unwrap_or(i64::MAX)).map_err(e);
+    // `from_unix` takes the C library's time_t, 32 bits on the 32-bit router targets (mips, arm).
+    let at = |t: u64| match t.try_into() {
+        Ok(t) => Asn1Time::from_unix(t).map_err(e),
+        Err(_) => Err(format!("{t}: beyond this system's clock range")),
+    };
     let (nb, na) = (
         at(now.saturating_sub(BACKDATE))?,
         at((now + ROUTER_CERT_DAYS * 86_400).min(hub_end))?,

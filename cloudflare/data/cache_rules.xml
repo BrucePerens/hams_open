@@ -8,10 +8,10 @@
 <odoo noupdate="1">
     <!-- [@ANCHOR: cloudflare:COMM_seed_html_cache_rules] -->
     <record id="cache_rule_bypass_session" model="cloudflare.cache.rule">
-        <field name="name">Bypass cache when session_id cookie present</field>
+        <field name="name">Bypass cache when a session or cookie-consent cookie is present</field>
         <field name="action">bypass</field>
         <field name="sequence">10</field>
-        <field name="expression">(http.cookie contains "session_id")</field>
+        <field name="expression">(http.cookie contains "session_id") or (http.cookie contains "website_cookies_bar")</field>
         <field name="edge_cache_ttl">0</field>
     </record>
     <record id="cache_rule_public_html" model="cloudflare.cache.rule">

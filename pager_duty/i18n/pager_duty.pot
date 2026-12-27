@@ -4,16 +4,25 @@
 #
 msgid ""
 msgstr ""
-"Project-Id-Version: Odoo Server 19.0-20261208\n"
+"Project-Id-Version: Odoo Server 19.0-20261224\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-09 12:51+0000\n"
-"PO-Revision-Date: 2026-12-09 12:51+0000\n"
+"POT-Creation-Date: 2026-12-27 11:00+0000\n"
+"PO-Revision-Date: 2026-12-27 11:00+0000\n"
 "Last-Translator: \n"
 "Language-Team: \n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: \n"
 "Plural-Forms: \n"
+
+#. module: pager_duty
+#. odoo-python
+#: code:addons/pager_duty/models/incident.py:0
+msgid ""
+"%(host)s has had no heartbeat for \"%(source)s\" %(since)s; one is expected "
+"every %(interval)s seconds. Either the machine or program that sends it is "
+"down or stopped, or it cannot reach %(host)s"
+msgstr ""
 
 #. module: pager_duty
 #. odoo-python
@@ -127,12 +136,6 @@ msgstr ""
 #. module: pager_duty
 #: model:ir.model.fields,field_description:pager_duty.field_pager_check__auto_remediate_script
 msgid "Auto-Remediation Script"
-msgstr ""
-
-#. module: pager_duty
-#. odoo-python
-#: code:addons/pager_duty/models/incident.py:0
-msgid "Auto-resolved by NOC monitor recovery sequence."
 msgstr ""
 
 #. module: pager_duty
@@ -811,6 +814,16 @@ msgid "Monitoring Configuration"
 msgstr ""
 
 #. module: pager_duty
+#. odoo-python
+#: code:addons/pager_duty/models/incident.py:0
+msgid ""
+"Monitoring on %(host)s reports a %(severity)s-severity problem with "
+"\"%(source)s\", first reported %(since)s UTC. Observed: %(observed)s. This "
+"means that check is failing; the incident stays open until the check passes "
+"again or someone resolves it."
+msgstr ""
+
+#. module: pager_duty
 #: model:ir.model.fields,help:pager_duty.field_pager_check__comment
 msgid ""
 "Multi-line comments for documentation. This will appear natively in the JSON"
@@ -1130,6 +1143,16 @@ msgid "Push to Daemon (JSON)"
 msgstr ""
 
 #. module: pager_duty
+#. odoo-python
+#: code:addons/pager_duty/models/incident.py:0
+msgid ""
+"RECOVERED at %(now)s UTC: \"%(source)s\" is passing again, so this incident "
+"was resolved automatically. The problem lasted %(hours)s h %(minutes)s min "
+"from its first report at %(since)s UTC. No action is needed unless it keeps "
+"coming back."
+msgstr ""
+
+#. module: pager_duty
 #: model:ir.model.fields,field_description:pager_duty.field_pager_check__rpc_method
 msgid "RPC Method"
 msgstr ""
@@ -1260,6 +1283,7 @@ msgstr ""
 msgid ""
 "STILL OPEN: this incident has been open for %(hours)s hours without being "
 "acknowledged and has been reported %(count)s times. Nobody has taken it yet."
+" %(summary)s"
 msgstr ""
 
 #. module: pager_duty
@@ -1661,6 +1685,12 @@ msgstr ""
 
 #. module: pager_duty
 #. odoo-python
+#: code:addons/pager_duty/models/incident.py:0
+msgid "at all (none has ever arrived)"
+msgstr ""
+
+#. module: pager_duty
+#. odoo-python
 #: code:addons/pager_duty/models/pager_check.py:0
 msgid "binary_downloader module not installed."
 msgstr ""
@@ -1736,7 +1766,15 @@ msgstr ""
 #. module: pager_duty
 #. odoo-python
 #: code:addons/pager_duty/models/incident.py:0
-msgid "🚨 ESCALATION: Incident open for > 15 minutes!"
+msgid "since %s UTC"
+msgstr ""
+
+#. module: pager_duty
+#. odoo-python
+#: code:addons/pager_duty/models/incident.py:0
+msgid ""
+"🚨 ESCALATION: nobody has acknowledged this incident 15 minutes after it was "
+"opened. %s"
 msgstr ""
 
 #. module: pager_duty

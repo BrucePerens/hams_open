@@ -314,7 +314,7 @@ pub fn serve_lan(
             &upstream_head(&head, &t, &t.path),
             body.as_deref(),
         ))?;
-        relay_response(&mut upstream, &mut tcp, &t.host, key)?;
+        relay_response(&mut upstream, &mut tcp, &t.host, &t.path, key)?;
         return Ok(());
     }
     tcp.write_all(b"HTTP/1.1 200 Connection established\r\n\r\n")?;
@@ -343,7 +343,7 @@ pub fn serve_lan(
         &upstream_head(&inner, &t, &path),
         body.as_deref(),
     ))?;
-    relay_response(&mut upstream, &mut browser, &t.host, key)?;
+    relay_response(&mut upstream, &mut browser, &t.host, &path, key)?;
     browser.shutdown().ok();
     Ok(())
 }

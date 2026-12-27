@@ -587,6 +587,35 @@ mod tests {
         }
     }
 
+    // Tests [@ANCHOR: hpsdr_p2_encode_hp_tx]
+    #[test]
+    fn high_priority_transmit_applies_the_gate_limits() {
+        let now = Instant::now();
+        let gate = TxGate::new();
+        assert!(gate.open_until(now + Duration::from_secs(1)));
+        gate.narrow_limits(50, &[(7_000_000, 7_300_000)]);
+        let tx = TxState {
+            ptt: true,
+            duc_hz: 7_074_000,
+            drive: 200,
+        };
+        let p = encode_high_priority_tx(0, &hp(), &gate, now, &tx).unwrap_or_default();
+        assert_eq!((p[4], p[345]), (3, 50), "keyed, drive capped");
+        assert_eq!(
+            encode_high_priority_tx(
+                0,
+                &hp(),
+                &gate,
+                now,
+                &TxState {
+                    duc_hz: 10_000_000,
+                    ..tx
+                }
+            ),
+            Err(HpsdrError::OutsideLimits)
+        );
+    }
+
     // Tests [@ANCHOR: hpsdr_session_tx_state]
     // Tests [@ANCHOR: hpsdr_p2_tx_state]
     #[test]

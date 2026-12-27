@@ -27,8 +27,10 @@ object DeprecationGossip {
     fun ask(list: DeprecationList, host: String, port: Int = GOSSIP_PORT): List<ListChange> = try {
         DatagramSocket().use { socket ->
             socket.soTimeout = TIMEOUT_MS
+            // connected: the socket takes datagrams only from the neighbour it addressed
+            socket.connect(InetSocketAddress(host, port))
             val request = list.gossipRequest().toByteArray()
-            socket.send(DatagramPacket(request, request.size, InetSocketAddress(host, port)))
+            socket.send(DatagramPacket(request, request.size))
             // the reply is one or more datagrams; it ends when the neighbour is silent for the timeout, 256 KiB are read or 15 seconds have passed
             val reply = java.io.ByteArrayOutputStream()
             val buf = ByteArray(MAX_DATAGRAM)
@@ -38,6 +40,13 @@ object DeprecationGossip {
                 while (reply.size() < MAX_REPLY_BYTES && System.nanoTime() < end) {
                     val p = DatagramPacket(buf, buf.size)
                     socket.receive(p)
+                    // a neighbour that wants proof of the source answers a short `HAMS-COOKIE <hex>`: ask again with it
+                    val cookie = GossipCookie.parseCookieReply(String(buf, 0, p.length, Charsets.UTF_8))
+                    if (cookie != null && reply.size() == 0) {
+                        val again = GossipCookie.withCookie(list.gossipRequest(), cookie).toByteArray()
+                        socket.send(DatagramPacket(again, again.size))
+                        continue
+                    }
                     reply.write(buf, 0, p.length)
                 }
             } catch (e: SocketTimeoutException) {
@@ -66,6 +75,18 @@ class GossipServer(private val list: DeprecationList, port: Int = GOSSIP_PORT, b
         server.close()
     }
 
+    private val cookies = GossipCookie()
+
+    // The chain goes only to a source that proved it can receive: a request without the cookie for its address gets a short
+    // `HAMS-COOKIE` (about the size of the request), so a spoofed request cannot make this node send a large datagram to a victim.
+    private fun answer(request: String, source: ByteArray): String {
+        val words = request.trim().split(' ').filter { it.isNotEmpty() }
+        if (words.size < 2 || words[0] != "HAMS-GOSSIP" || words[1].toULongOrNull() == null) return ""
+        if (words.size == 2) return "HAMS-COOKIE ${cookies.forSource(source)}\n"
+        if (words.size != 3 || !cookies.valid(source, words[2])) return ""
+        return list.gossipReply("HAMS-GOSSIP ${words[1]}")
+    }
+
     // One request datagram, one reply datagram; anything that is not a request gets nothing.
     private fun serve() {
         val buf = ByteArray(MAX_REQUEST_BYTES)
@@ -73,15 +94,40 @@ class GossipServer(private val list: DeprecationList, port: Int = GOSSIP_PORT, b
             try {
                 val p = DatagramPacket(buf, buf.size)
                 server.receive(p)
-                val reply = list.gossipReply(String(buf, 0, p.length, Charsets.UTF_8)).toByteArray()
+                val reply = answer(String(buf, 0, p.length, Charsets.UTF_8), p.address.address).toByteArray()
                 if (reply.isNotEmpty() && reply.size <= MAX_DATAGRAM) server.send(DatagramPacket(reply, reply.size, p.socketAddress))
             } catch (e: SocketException) {
                 return // closed
             } catch (e: java.io.IOException) {
                 continue
+            } catch (e: RuntimeException) {
+                continue // a failure in the core on one datagram must not end the server
             }
         }
     }
 }
 
 private const val MAX_REQUEST_BYTES = 64
+
+/** The stateless proof of source for the gossip server: a keyed hash of the requester's address under a secret picked at start. */
+class GossipCookie {
+    private val key = ByteArray(16).also { java.security.SecureRandom().nextBytes(it) }
+
+    fun forSource(source: ByteArray): String {
+        val mac = javax.crypto.Mac.getInstance("HmacSHA256").apply { init(javax.crypto.spec.SecretKeySpec(key, "HmacSHA256")) }
+        return mac.doFinal(source).take(6).joinToString("") { "%02x".format(it) }
+    }
+
+    fun valid(source: ByteArray, cookie: String) = java.security.MessageDigest.isEqual(forSource(source).toByteArray(), cookie.toByteArray())
+
+    companion object {
+        /** The cookie in a `HAMS-COOKIE <hex>` datagram, or null when the text is anything else. */
+        fun parseCookieReply(text: String): String? {
+            val words = text.trim().split(' ')
+            return if (words.size == 2 && words[0] == "HAMS-COOKIE" && words[1].matches(Regex("[0-9a-f]{12}"))) words[1] else null
+        }
+
+        /** A request line with the cookie appended. */
+        fun withCookie(request: String, cookie: String) = "${request.trim()} $cookie\n"
+    }
+}

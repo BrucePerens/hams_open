@@ -140,7 +140,7 @@ fn whitelisted_flow_is_served_and_logged_with_callsign_host_suite() {
     assert_eq!(parts.len(), 5, "{line}");
     assert!(parts[0].ends_with('Z') && parts[0].contains('T'));
     assert_eq!(&parts[1..4], ["W1AW", "->", "localhost"]);
-    assert!(["TLS_SHA256_SHA256", "TLS_SHA384_SHA384", "NULL-SHA256"].contains(&parts[4]));
+    assert!(["TLS_SHA256_SHA256", "TLS_SHA384_SHA384"].contains(&parts[4]));
 }
 
 #[test]

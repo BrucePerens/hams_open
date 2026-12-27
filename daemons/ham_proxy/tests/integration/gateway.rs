@@ -354,31 +354,33 @@ fn binary_gateway_reads_the_signed_file_each_connection() {
         .local_addr()
         .unwrap()
         .port();
-    let mut child = Command::new(env!("CARGO_BIN_EXE_ham_proxy"))
-        .arg("--allow-private-upstream")
-        .args([
-            "--gateway",
-            "--listen",
-            &format!("127.0.0.1:{port}"),
-            "--callsign",
-            "w1aw",
-        ])
-        .arg("--cert")
-        .arg(&srv.0)
-        .arg("--key")
-        .arg(&srv.1)
-        .arg("--client-ca")
-        .arg(&node.0)
-        .arg("--ca")
-        .arg(&c)
-        .arg("--signed-whitelist")
-        .arg(&list)
-        .arg("--whitelist-key")
-        .arg(d.join("key.hex"))
-        .arg("--log")
-        .arg(d.join("id.log"))
-        .spawn()
-        .unwrap();
+    let child = common::Killed(
+        Command::new(env!("CARGO_BIN_EXE_ham_proxy"))
+            .arg("--allow-private-upstream")
+            .args([
+                "--gateway",
+                "--listen",
+                &format!("127.0.0.1:{port}"),
+                "--callsign",
+                "w1aw",
+            ])
+            .arg("--cert")
+            .arg(&srv.0)
+            .arg("--key")
+            .arg(&srv.1)
+            .arg("--client-ca")
+            .arg(&node.0)
+            .arg("--ca")
+            .arg(&c)
+            .arg("--signed-whitelist")
+            .arg(&list)
+            .arg("--whitelist-key")
+            .arg(d.join("key.hex"))
+            .arg("--log")
+            .arg(d.join("id.log"))
+            .spawn()
+            .unwrap(),
+    );
     let good = binary_get(port, &srv.0, &node, "localhost", site_port);
     // the file is replaced by one signed with another key: the next connection gets nothing
     std::fs::write(
@@ -391,8 +393,7 @@ fn binary_gateway_reads_the_signed_file_each_connection() {
     )
     .unwrap();
     let bad = binary_get(port, &srv.0, &node, "localhost", site_port);
-    child.kill().unwrap();
-    child.wait().unwrap();
+    drop(child); // stop the gateway before the asserts, which panic
     assert!(good.ends_with("site-body-xyz"), "{good}");
     assert!(!bad.contains("site-body"), "{bad}");
     assert!(std::fs::read_to_string(d.join("id.log"))
