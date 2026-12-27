@@ -23,6 +23,9 @@ pub mod ambe;
 pub use ham_codec2::{codec2_1600, codec2_3200};
 #[cfg(feature = "std")]
 pub mod dmr_burst;
+/// UDP socket for the DMR master link.
+#[cfg(feature = "std")]
+pub mod dmr_client;
 #[cfg(feature = "std")]
 pub mod dmr_crc;
 #[cfg(feature = "std")]
