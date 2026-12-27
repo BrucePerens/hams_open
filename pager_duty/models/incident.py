@@ -280,12 +280,17 @@ class PagerIncident(models.Model):
             return
 
         pager_admin_group = self.env.ref("pager_duty.group_pager_admin")
+        # An administrator with no address (the shipped "Administrator" on hams.com) would only make a failed email
+        # (mail_email_invalid); one who reads notifications in Odoo needs none.
+        pager_admins = pager_admin_group.user_ids.filtered(
+            lambda u: u.partner_id.email or u.notification_type == "inbox"
+        )
 
         # Group incidents by website_id to ensure relevant admins are notified
         # if the deployment has per-website admin groups (future expansion).
         # For now, we respect website isolation in the message posting.
         for inc in incidents:
-            partners = pager_admin_group.user_ids.filtered(
+            partners = pager_admins.filtered(
                 lambda u: not inc.website_id
                 or ("website_id" in u._fields and u.website_id == inc.website_id)
             ).mapped("partner_id")
@@ -302,7 +307,7 @@ class PagerIncident(models.Model):
                 # base.user_root/base.user_admin, the only members this
                 # group ships with by default) -- never to an admin who
                 # IS scoped to a specific, different website.
-                partners = pager_admin_group.user_ids.filtered(
+                partners = pager_admins.filtered(
                     lambda u: "website_id" not in u._fields or not u.website_id
                 ).mapped("partner_id")
 
