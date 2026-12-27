@@ -46,3 +46,6 @@ as for JT9 recovers the 103 input bits; the first 72 are the message symbols.
 
 `tools/jt4_oracle` builds WSJT-X's `gen4` into a command that prints the sent message, its type and the 206 tones
 (`tests/fixtures/jt4/tones.txt`).
+
+Reverse oracle: with `WSJTX_JT9` set to WSJT-X's `jt9` program, `tests/integration/jt_reverse_oracle.rs` checks that
+it decodes audio made by our transmitter.
