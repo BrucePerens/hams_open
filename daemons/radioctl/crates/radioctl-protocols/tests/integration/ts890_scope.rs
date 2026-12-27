@@ -750,3 +750,18 @@ fn a_serial_description_asks_for_com_output_and_assembles_the_split_frames() {
 
 // Data-structure anchors (ADR 0113) exercised by the tests above.
 // Tests [@ANCHOR: radioctl_virtual_ts890_ts890_scope]
+
+// Tests [@ANCHOR: radioctl_ts890_decode_scope]
+#[test]
+fn an_out_of_range_reference_level_answer_is_ignored_without_overflow() {
+    let (mut engine, _) = pair();
+    for answer in ["BSC061;", "BSC656;", "BSC999;"] {
+        let inbound = engine.feed(answer.as_bytes(), NOW);
+        assert!(
+            !inbound
+                .iter()
+                .any(|i| matches!(i, Inbound::Observation(Observation::ScopeReference(..)))),
+            "{answer}: {inbound:?}"
+        );
+    }
+}
