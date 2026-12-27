@@ -366,8 +366,10 @@ class TestPagerIncidentStandard(HamsTransactionCase):
         group = self.env.ref("pager_duty.group_pager_admin")
         silent = self.env.ref("base.user_admin")
         silent.write({"email": False, "notification_type": "email"})
-        self.env.user.group_ids = [(4, group.id)]
-        self.env.user.email = "onduty@example.com"
+        reachable = self.env["res.users"].create(
+            {"name": "Reachable", "login": "esc_reachable", "email": "onduty@example.com", "group_ids": [(4, group.id)]}
+        )
+        silent.group_ids = [(4, group.id)]
         incident = self.incident_model.create({"source": "esc_addr", "severity": "high", "description": "d"})
         self.env.cr.execute(
             "UPDATE pager_incident SET create_date = %s WHERE id = %s",
@@ -376,7 +378,7 @@ class TestPagerIncidentStandard(HamsTransactionCase):
         posted = self.safe_patch_object(type(incident), "message_post")
         self.incident_model.action_escalate_unacknowledged()
         recipients = posted.call_args.kwargs["partner_ids"]
-        self.assertIn(self.env.user.partner_id.id, recipients)
+        self.assertIn(reachable.partner_id.id, recipients)
         self.assertNotIn(silent.partner_id.id, recipients)
 
     # [@ANCHOR: pager_duty:test_repage_if_due]
