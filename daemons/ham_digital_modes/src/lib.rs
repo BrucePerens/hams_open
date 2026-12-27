@@ -36,6 +36,8 @@ pub mod dmr_rs;
 #[cfg(feature = "std")]
 pub mod dstar;
 #[cfg(feature = "std")]
+pub mod dstar_reflector;
+#[cfg(feature = "std")]
 pub mod fano;
 #[cfg(feature = "std")]
 pub mod fst4;
