@@ -173,6 +173,10 @@ mod tests {
         (from, right)
     }
 
+    // Tests [@ANCHOR: ham_digital_modes:DmrClient]
+    // Tests [@ANCHOR: ham_digital_modes:DmrClient_connect]
+    // Tests [@ANCHOR: ham_digital_modes:DmrClient_send]
+    // Tests [@ANCHOR: ham_digital_modes:DmrClient_close]
     #[test]
     fn links_to_a_loopback_master_passes_data_both_ways_and_closes() {
         let (m, addr) = master();
@@ -208,6 +212,7 @@ mod tests {
         );
     }
 
+    // Tests [@ANCHOR: ham_digital_modes:DmrClient_poll]
     #[test]
     fn a_wrong_password_is_refused() {
         let (m, addr) = master();
