@@ -91,6 +91,20 @@ class WebsitePage(models.Model):
             _logger.warning("Redis view counter increment failed")
         return response
 
+    # [@ANCHOR: user_websites:page_search_result_name]
+    # Verified by [@ANCHOR: user_websites:test_page_search_result_name]
+    def _search_render_results(self, fetch_fields, mapping, icon, limit):
+        """Every site-search result of a page has a text name.
+
+        ``name`` is this model's own column (see ``create``) and is not required, so it can be empty. Stock
+        ``/website/snippet/autocomplete`` sorts the mixed results by ``name`` and raises TypeError on the False
+        that ``read()`` returns for it (exception ticket 261)."""
+        results_data = super()._search_render_results(fetch_fields, mapping, icon, limit)
+        for page, data in zip(self, results_data):
+            if "name" in data and not data["name"]:
+                data["name"] = page.view_id.name or page.url
+        return results_data
+
     # [@ANCHOR: user_websites:COMM_page_invalidate_cloudflare_cache]
     def _invalidate_cloudflare_cache(self):
         """Soft-dependency hook to purge the global Cache-Tag at the edge."""
