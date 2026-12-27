@@ -27,7 +27,3 @@
 < RPRT 0
 > l SQL
 < 1
-> M FM 0
-< RPRT 0
-> l AGC
-< RPRT -9
