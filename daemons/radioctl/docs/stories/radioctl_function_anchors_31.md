@@ -152,3 +152,11 @@ Reads every file ending in `.toml` in one directory (not recursive) and returns 
 ### `pub fn squash(text: &str) -> String` [@ANCHOR: radioctl:radioctld_candidates_squash]
 
 Normalises text for comparing model names: keeps only ASCII letters and digits and lower-cases them, so `IC-7300` and `ic 7300` both become `ic7300`. Spaces, punctuation and non-ASCII characters (accented letters included) are dropped. The input is borrowed and a new string returned; an empty or all-punctuation input gives an empty string. Used by `candidates_for_product` on both the USB product string and the model part of each description name. Pure, no errors.
+
+### `pub fn agc_to_hamlib(speed: u16) -> Option<u16>` [@ANCHOR: radioctl:radioctld_names_agc_to_hamlib]
+
+Maps radioctl's AGC speed (1 fast, 2 mid, 3 slow) to Hamlib's `RIG_AGC_*` number (2, 5, 3), which `l AGC` answers. Test: `the_virtual_ic7610_squelch_and_agc` in `tests/integration/protocol.rs`.
+
+### `pub fn agc_from_hamlib(value: u16) -> Option<u16>` [@ANCHOR: radioctl:radioctld_names_agc_from_hamlib]
+
+The inverse, for `L AGC`; `None` (an invalid argument) for off, super fast, user and auto, which no model here offers. Test: `the_virtual_ic7610_squelch_and_agc` in `tests/integration/protocol.rs`.
