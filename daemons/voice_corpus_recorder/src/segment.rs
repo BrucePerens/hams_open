@@ -162,7 +162,7 @@ impl Segment {
         let json_path = self.wav.with_extension("json");
         // The sidecar is written before the background FLAC job starts and names the WAV; a recorder stopped while
         // `flac` runs (the thread dies with the process) then leaves a WAV with its sidecar, not a WAV with none.
-        std::fs::write(&json_path, serde_json::to_vec_pretty(&side)?)?;
+        write_atomic(&json_path, &serde_json::to_vec_pretty(&side)?)?;
         if !flac {
             return Ok(Some(json_path));
         }
@@ -170,7 +170,7 @@ impl Segment {
         std::thread::spawn(move || {
             let fl = wav.with_extension("flac");
             let ok = std::process::Command::new("flac")
-                .args(["--silent", "--force", "--delete-input-file", "-o"])
+                .args(["--silent", "--force", "-o"])
                 .arg(&fl)
                 .arg(&wav)
                 .status()
@@ -178,12 +178,23 @@ impl Segment {
             if ok {
                 side["audio"] = json!(file_name(&fl));
             }
-            if let Ok(b) = serde_json::to_vec_pretty(&side) {
-                let _ = std::fs::write(&out, b);
+            // The WAV goes only after the sidecar names the FLAC, so the file a sidecar names is always there.
+            let renamed =
+                serde_json::to_vec_pretty(&side).is_ok_and(|b| write_atomic(&out, &b).is_ok());
+            if ok && renamed {
+                let _ = std::fs::remove_file(&wav);
             }
         });
         Ok(Some(json_path))
     }
+}
+
+/// Replaces `path` by writing a temporary file beside it and renaming, so a reader never sees half a file.
+// [@ANCHOR: vcr_segment_write_atomic]
+fn write_atomic(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
+    let tmp = path.with_extension("json.tmp");
+    std::fs::write(&tmp, bytes)?;
+    std::fs::rename(&tmp, path)
 }
 
 /// The last component of a path, as text.
@@ -204,6 +215,7 @@ mod tests {
     // Tests [@ANCHOR: vcr_segment_duration_s]
     // Tests [@ANCHOR: vcr_segment_finish]
     // Tests [@ANCHOR: vcr_segment_file_name]
+    // Tests [@ANCHOR: vcr_segment_write_atomic]
     use super::*;
     use crate::config::Sideband;
 
@@ -264,6 +276,20 @@ mod tests {
         assert!(b.wav.to_string_lossy().ends_with("_usb_2.wav"));
         a.file.flush().unwrap();
         assert_eq!(std::fs::metadata(&a.wav).unwrap().len(), 44 + 200);
+    }
+    #[test]
+    fn a_sidecar_rewrite_replaces_the_file_and_leaves_an_open_reader_the_whole_old_one() {
+        use std::io::Read;
+        let dir = crate::testdir::TestDir::new("seg_atomic");
+        let path = dir.join("a.json");
+        write_atomic(&path, b"the old, longer content").unwrap();
+        let mut reader = std::fs::File::open(&path).unwrap();
+        write_atomic(&path, b"new").unwrap();
+        let mut seen = String::new();
+        reader.read_to_string(&mut seen).unwrap();
+        assert_eq!(seen, "the old, longer content");
+        assert_eq!(std::fs::read(&path).unwrap(), b"new");
+        assert!(!dir.join("a.json.tmp").exists());
     }
     #[test]
     fn the_sidecar_exists_when_finish_returns_even_with_flac_on() {
