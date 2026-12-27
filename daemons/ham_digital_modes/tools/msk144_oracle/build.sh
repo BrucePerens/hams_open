@@ -22,7 +22,7 @@ gfortran $F "$W/msk144sim.f90" ./*.o -o msk144sim
 # go in their own directory so that the harnesses above never link them, also on a rebuild.
 rm -rf dec; mkdir dec; cp ./*.o ./*.mod dec/; cd dec
 for f in fftw3mod timer_module fftw_tsan four2a analytic indexx shell determ polyfit db platanh tweak1 ft8/chkcrc13a msk_spectrum msk144spd msk144sync msk144decodeframe \
-         msk144_freq_search msk144signalquality decode128_90 bpdecode128_90 osd128_90 msk40spd msk40sync \
+         msk144_freq_search msk144signalquality bpdecode128_90 osd128_90 msk40spd msk40sync \
          msk40decodeframe msk40_freq_search bpdecode40 update_msk40_hasharray mskrtd; do
   gfortran $F -I/usr/include -c "$W/$f.f90"
 done

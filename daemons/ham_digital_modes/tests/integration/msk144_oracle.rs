@@ -101,11 +101,7 @@ fn wsjtx_decodes_our_audio() {
             .current_dir(&*tmp)
             .output()
             .expect("run msk144_decode_pcm");
-        assert!(
-            o.status.success(),
-            "{}",
-            String::from_utf8_lossy(&o.stderr)
-        );
+        assert!(o.status.success(), "{}", String::from_utf8_lossy(&o.stderr));
         String::from_utf8_lossy(&o.stdout).into_owned()
     };
     for (k, msg) in CORPUS.iter().enumerate() {
