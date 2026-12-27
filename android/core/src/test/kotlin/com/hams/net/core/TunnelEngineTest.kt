@@ -111,4 +111,12 @@ class TunnelEngineTest {
         assertEquals(1, written.size)
         assertContentEquals(good, written[0])
     }
+
+    @Test fun anEndpointWhoseNameDoesNotResolveMakesNoPeer() {
+        record = record!!.copy(endpoint = "no-such-host.invalid:51820")
+        assertTrue(!engine.addPeer(record!!.publicKey, record!!.endpoint, record!!.prefix60))
+        engine.fromTun(v6(mine, peerAddress, "x".toByteArray()))
+        engine.tick()
+        assertTrue(sent.isEmpty())
+    }
 }
