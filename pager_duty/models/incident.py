@@ -46,8 +46,7 @@ MAX_DESCRIPTION_CHARS = 10000
 REPORTABLE_FIELDS = frozenset({"source", "severity", "description", "website_id", "name", "units"})
 
 
-def _utc(moment):
-    return moment.strftime("%Y-%m-%d %H:%M")
+UTC_MINUTE = "%Y-%m-%d %H:%M"
 
 
 # [@ANCHOR: pager_duty_incident_pager_incident]
@@ -266,7 +265,7 @@ class PagerIncident(models.Model):
             host=socket.gethostname(),
             severity=self.severity,
             source=self.source,
-            since=_utc(self.create_date or fields.Datetime.now()),
+            since=(self.create_date or fields.Datetime.now()).strftime(UTC_MINUTE),
             observed=(self.description or "").strip().rstrip(".")[:1000],
         )
 
@@ -281,7 +280,7 @@ class PagerIncident(models.Model):
         if not check:
             return None
         if check.last_heartbeat:
-            since = _("since %s UTC", _utc(check.last_heartbeat))
+            since = _("since %s UTC", check.last_heartbeat.strftime(UTC_MINUTE))
         else:
             since = _("at all (none has ever arrived)")
         return _(
@@ -307,9 +306,6 @@ class PagerIncident(models.Model):
         # search and write, and the mail service to execute message_post.
         pd_svc = self.env["zero_sudo.security.utils"]._get_service_uid(
             "pager_duty.user_pager_service_internal"
-        )
-        mail_svc = self.env["zero_sudo.security.utils"]._get_service_uid(
-            "zero_sudo.mail_service_internal"
         )
         IncidentModel = self.env["pager.incident"].with_user(pd_svc)
 
@@ -684,11 +680,11 @@ class PagerIncident(models.Model):
                         "RECOVERED at %(now)s UTC: \"%(source)s\" is passing again, so this incident was resolved "
                         "automatically. The problem lasted %(hours)s h %(minutes)s min from its first report at "
                         "%(since)s UTC. No action is needed unless it keeps coming back.",
-                        now=_utc(now),
+                        now=now.strftime(UTC_MINUTE),
                         source=incident.source,
                         hours=hours,
                         minutes=minutes,
-                        since=_utc(since),
+                        since=since.strftime(UTC_MINUTE),
                     )
                 )
         return True
