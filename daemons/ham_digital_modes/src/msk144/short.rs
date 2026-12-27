@@ -292,15 +292,11 @@ pub struct ShortFrame {
     pub hard_errors: usize,
 }
 
-/// Decode one short frame from 240 baseband samples (carrier within a few Hz of zero, the frame
-/// starting at sample 0): rotate the sync word to the real axis, matched-filter 40 soft bits,
-/// reject frames whose sync word has more than 3 wrong bits, and run belief propagation.
-/// `snr_db` sets the noise estimate for the decoder (use 0 if unknown).
-// [@ANCHOR: msk40_decode_frame]
-pub fn decode_frame(c: &[(f32, f32); SHORT_SAMPLES], snr_db: f32) -> Option<ShortFrame> {
+/// The waveform of the sync word at baseband: odd bits (1-based) on the imaginary arm half a pulse early.
+// [@ANCHOR: msk40_sync_template]
+fn sync_template() -> [(f32, f32); 42] {
     let p = pulse();
     let s: Vec<f32> = SYNC_REV.iter().map(|&b| 2.0 * b as f32 - 1.0).collect();
-    // Sync word waveform: odd bits (1-based) on the imaginary arm half a pulse early.
     let mut cb = [(0f32, 0f32); 42];
     for i in 0..6 {
         cb[i].1 = p[6 + i] * s[0];
@@ -312,11 +308,28 @@ pub fn decode_frame(c: &[(f32, f32); SHORT_SAMPLES], snr_db: f32) -> Option<Shor
             cb[12 * k + i].0 = p[i] * s[2 * k + 1];
         }
     }
-    let mut cca = (0f32, 0f32);
-    for i in 0..42 {
-        cca.0 += c[i].0 * cb[i].0 + c[i].1 * cb[i].1;
-        cca.1 += c[i].1 * cb[i].0 - c[i].0 * cb[i].1;
+    cb
+}
+
+/// Correlation of the first 42 samples of `c` with the sync template.
+// [@ANCHOR: msk40_sync_correlation]
+fn sync_correlation(c: &[(f32, f32)], cb: &[(f32, f32); 42]) -> (f32, f32) {
+    let mut a = (0f32, 0f32);
+    for (x, y) in c.iter().zip(cb) {
+        a.0 += x.0 * y.0 + x.1 * y.1;
+        a.1 += x.1 * y.0 - x.0 * y.1;
     }
+    a
+}
+
+/// Decode one short frame from 240 baseband samples (carrier within a few Hz of zero, the frame
+/// starting at sample 0): rotate the sync word to the real axis, matched-filter 40 soft bits,
+/// reject frames whose sync word has more than 3 wrong bits, and run belief propagation.
+/// `snr_db` sets the noise estimate for the decoder (use 0 if unknown).
+// [@ANCHOR: msk40_decode_frame]
+pub fn decode_frame(c: &[(f32, f32); SHORT_SAMPLES], snr_db: f32) -> Option<ShortFrame> {
+    let p = pulse();
+    let cca = sync_correlation(c, &sync_template());
     let ph = cca.1.atan2(cca.0);
     let (sn, cs) = ph.sin_cos();
     // c * conj(cfac), cfac = (cs, sn).
@@ -390,26 +403,94 @@ pub fn text_for(frame: &ShortFrame, calls: &str) -> Option<String> {
     ))
 }
 
-/// Find the best short frame in `samples` (12 kHz audio, tones at `centre_hz` -/+ 500 Hz): mix to
-/// baseband, try every start sample and keep the decode with the fewest hard errors (earliest on a
-/// tie). Returns the start sample with the frame. This is a plain sweep, not WSJT-X's search.
+/// Carrier offsets tried around the expected centre, in Hz.
+const OFFSETS_HZ: [f64; 7] = [0.0, -8.0, 8.0, -16.0, 16.0, -24.0, 24.0];
+/// Most consecutive frames added together before decoding.
+const MAX_AVERAGE: usize = 3;
+/// Strongest sync peaks tried for each offset and number of averaged frames, the spacing that makes
+/// two peaks different, and how far around a peak the start sample is tried.
+const PEAKS: usize = 20;
+const PEAK_SEPARATION: usize = 12;
+const PEAK_SLACK: usize = 2;
+
+/// The start samples worth decoding in `c`: those around the strongest sync correlations.
+// [@ANCHOR: msk40_candidates]
+fn candidates(c: &[(f32, f32)], cb: &[(f32, f32); 42]) -> Vec<usize> {
+    let last = c.len() - SHORT_SAMPLES;
+    let power: Vec<f32> = (0..=last)
+        .map(|i| {
+            let a = sync_correlation(&c[i..], cb);
+            a.0 * a.0 + a.1 * a.1
+        })
+        .collect();
+    let mut order: Vec<usize> = (0..=last).collect();
+    order.sort_by(|&a, &b| power[b].total_cmp(&power[a]));
+    let mut peaks: Vec<usize> = Vec::new();
+    for i in order {
+        if peaks.len() >= PEAKS {
+            break;
+        }
+        if peaks.iter().all(|&p| p.abs_diff(i) >= PEAK_SEPARATION) {
+            peaks.push(i);
+        }
+    }
+    peaks
+        .into_iter()
+        .flat_map(|p| p.saturating_sub(PEAK_SLACK)..=(p + PEAK_SLACK).min(last))
+        .collect()
+}
+
+/// Find the best short frame in `samples` (12 kHz audio, tones at `centre_hz` -/+ 500 Hz): for each
+/// carrier offset, and for one to three consecutive frames added together (the frame is repeated, so
+/// adding them lifts a weak ping), decode around the strongest sync correlations. The call pair and
+/// report found most often win (a false word turns up once), then the one with the fewest hard
+/// errors. Returns the start sample with the frame.
 // [@ANCHOR: msk40_decode_audio]
 pub fn decode_audio(samples: &[f32], centre_hz: f32, snr_db: f32) -> Option<(usize, ShortFrame)> {
     if samples.len() < SHORT_SAMPLES {
         return None;
     }
-    let c = super::rx::baseband(samples, centre_hz as f64);
-    let mut best: Option<(usize, ShortFrame)> = None;
-    for start in 0..=c.len() - SHORT_SAMPLES {
-        let w: &[(f32, f32); SHORT_SAMPLES] = c[start..start + SHORT_SAMPLES].try_into().unwrap();
-        if let Some(f) = decode_frame(w, snr_db) {
-            if best
-                .as_ref()
-                .is_none_or(|(_, b)| f.hard_errors < b.hard_errors)
-            {
-                best = Some((start, f));
+    let cb = sync_template();
+    // (hits, start, frame) for each different call-pair hash and report.
+    let mut found: Vec<(usize, usize, ShortFrame)> = Vec::new();
+    for offset in OFFSETS_HZ {
+        let c = super::rx::baseband(samples, centre_hz as f64 + offset);
+        let mut sum = c.clone();
+        for frames in 1..=MAX_AVERAGE {
+            if frames > 1 {
+                let shift = (frames - 1) * SHORT_SAMPLES;
+                if c.len() < shift + SHORT_SAMPLES {
+                    break;
+                }
+                sum.truncate(c.len() - shift);
+                for (s, x) in sum.iter_mut().zip(&c[shift..]) {
+                    s.0 += x.0;
+                    s.1 += x.1;
+                }
+            }
+            for start in candidates(&sum, &cb) {
+                let w: &[(f32, f32); SHORT_SAMPLES] =
+                    sum[start..start + SHORT_SAMPLES].try_into().unwrap();
+                let Some(f) = decode_frame(w, snr_db) else {
+                    continue;
+                };
+                match found
+                    .iter_mut()
+                    .find(|(_, _, g)| (g.hash, g.report) == (f.hash, f.report))
+                {
+                    Some(e) => {
+                        e.0 += 1;
+                        if f.hard_errors < e.2.hard_errors {
+                            (e.1, e.2) = (start, f);
+                        }
+                    }
+                    None => found.push((1, start, f)),
+                }
             }
         }
     }
-    best
+    found
+        .into_iter()
+        .max_by(|a, b| (a.0, b.2.hard_errors).cmp(&(b.0, a.2.hard_errors)))
+        .map(|(_, start, f)| (start, f))
 }

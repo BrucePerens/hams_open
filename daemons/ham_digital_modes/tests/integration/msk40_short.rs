@@ -141,6 +141,33 @@ fn loopback_survives_noise_and_a_frequency_offset() {
 }
 
 #[test]
+// Tests [@ANCHOR: msk40_decode_audio]
+// Tests [@ANCHOR: msk40_candidates]
+// Tests [@ANCHOR: msk40_sync_template]
+// Tests [@ANCHOR: msk40_sync_correlation]
+fn a_weak_ping_off_frequency_is_found_in_a_second_of_noise() {
+    let calls = "W9XYZ K1ABC";
+    let tones = short::tones(&format!("<{calls}> RRR")).unwrap();
+    let mut seed = 11u64;
+    let mut ok = 0;
+    for _ in 0..20 {
+        let mut audio = noise(12_000, 0.5, &mut seed);
+        for (a, x) in audio[5000..]
+            .iter_mut()
+            .zip(short::modulate(&tones, 1517.0, 0.5, 6))
+        {
+            *a += x;
+        }
+        if let Some((_, f)) = short::decode_audio(&audio, 1500.0, 0.0) {
+            if short::text_for(&f, calls).is_some() {
+                ok += 1;
+            }
+        }
+    }
+    assert!(ok >= 16, "decoded {ok} of 20");
+}
+
+#[test]
 fn noise_alone_does_not_decode_to_our_call_pair() {
     let mut seed = 99u64;
     for _ in 0..5 {
