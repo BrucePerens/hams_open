@@ -17,6 +17,7 @@ pub struct Delegations {
     in_force: Vec<Verified>,
 }
 
+// [@ANCHOR: hams_net_delegation_files_read]
 /// At most [`MAX_RECORD`] bytes and one more, so an oversized file is seen as such.
 fn read(path: &std::path::Path) -> std::io::Result<Vec<u8>> {
     let mut out = Vec::new();

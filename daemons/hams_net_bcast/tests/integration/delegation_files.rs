@@ -50,6 +50,7 @@ fn message(namespace: &str, name: &str, key: &SigningKey) -> Message {
 
 #[test]
 // Tests [@ANCHOR: hams_net_delegation_files]
+// Tests [@ANCHOR: hams_net_delegation_files_read]
 // Tests [@ANCHOR: hams_net_delegation_files_reload]
 // Tests [@ANCHOR: hams_net_delegation_files_list]
 // Tests [@ANCHOR: hams_net_delegation_files_signer]
