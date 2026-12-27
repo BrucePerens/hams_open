@@ -45,12 +45,15 @@ class TunnelEngine(private val privateKey: ByteArray, private val net: Datagrams
         val port = endpoint.substring(at + 1).toIntOrNull() ?: return false
         if (at < 1 || port !in 1..65535) return false
         val host = endpoint.substring(0, at).removeSurrounding("[", "]")
+        // A host name that does not resolve would make DatagramPacket throw on the first send and end the app; refuse the peer instead.
+        val address = InetSocketAddress(host, port)
+        if (address.isUnresolved) return false
         val session = try {
             WgSession(privateKey, key, nextIndex++.toUInt())
         } catch (e: uniffi.hams_net_ffi.NetException) {
             return false
         }
-        peers[publicKey] = Peer(session, InetSocketAddress(host, port), network)
+        peers[publicKey] = Peer(session, address, network)
         return true
     }
 
