@@ -194,6 +194,8 @@ Handles the lifecycle of monitoring alerts.
 *   `_joins_unit_tickets(self)`: (section 6) True only when the `pager_duty.helpdesk_model` parameter (default `hams_helpdesk.ticket`) names the stock `hams_helpdesk.ticket`, the one model that carries the per-unit exception tickets; `report_incident()` joins an incident to a unit's ticket only then.
 *   `_note_unit_tickets(self, incident, unit_tickets)`: (section 6) Posts an internal note on `incident` listing `#ticket (unit)` for each entry of `unit_tickets`, sorted by unit, saying no separate ticket was opened.
 
+Messages the pager posts on an incident (first page, escalation, "STILL OPEN", recovery) are authored by "Pager Monitor" (`pager_duty:post_as_monitor`) and say which check, what was observed, since when and what it means (`pager_duty:plain_summary`); a missed push heartbeat is described with the last time one arrived (`pager_duty:describe_missing_heartbeat`).
+
 ### `pager.incident` Helpdesk adapter (`models/incident_ticket_adapter.py`, an extension of `pager.incident`, not a separate model)
 *   `action_generate_helpdesk_ticket(self)`: Converts an existing Pager Duty incident into a Helpdesk ticket, assigning the active on-call responder. Used in automated flows (no button in this module's views calls it).
     [@ANCHOR: COMM_pd_helpdesk_adapter]

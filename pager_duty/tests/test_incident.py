@@ -361,6 +361,29 @@ class TestPagerIncidentStandard(HamsTransactionCase):
         self.assertFalse(first.is_escalated)
         self.assertTrue(second.is_escalated)
 
+    # [@ANCHOR: pager_duty:test_plain_messages]
+    def test_06h_posts_name_the_monitor_and_say_what_happened(self):
+        # Tests [@ANCHOR: pager_duty:post_as_monitor]
+        # Tests [@ANCHOR: pager_duty:plain_summary]
+        # Tests [@ANCHOR: pager_duty:describe_missing_heartbeat]
+        self.safe_patch("odoo.addons.pager_duty.models.incident.redis_pool", None)
+        self.env["pager.check"].create(
+            {"name": "prove1 pager-duty", "check_type": "heartbeat", "target": "push", "interval": 400,
+             "last_heartbeat": datetime.datetime(2026, 12, 26, 10, 5)}
+        )
+        incident = self.incident_model.browse(
+            self.incident_model.report_incident(
+                {"source": "prove1 pager-duty", "severity": "critical", "description": "Heartbeat missing"}
+            )
+        )
+        self.assertIn('no heartbeat for "prove1 pager-duty" since 2026-12-26 10:05 UTC', incident.description)
+        self.incident_model.auto_resolve_incidents("prove1 pager-duty")
+        recovery = incident.message_ids.filtered(lambda m: "RECOVERED at" in (m.body or ""))
+        self.assertEqual(len(recovery), 1)
+        self.assertIn("The problem lasted 0 h 0 min", recovery.body)
+        self.assertEqual(recovery.author_id, self.service_user.partner_id)
+        self.assertEqual(recovery.author_id.name, "Pager Monitor")
+
     # [@ANCHOR: pager_duty:test_repage_if_due]
     def test_06c_an_open_incident_that_keeps_being_reported_pages_again(self):
         # Tests [@ANCHOR: pager_duty:repage_if_due]
