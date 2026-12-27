@@ -322,11 +322,6 @@ msgid "Attempts"
 msgstr ""
 
 #. module: cloudflare
-#: model:ir.model.fields,field_description:cloudflare.field_cloudflare_zone_settings__auto_minify
-msgid "Auto Minify"
-msgstr ""
-
-#. module: cloudflare
 #: model:ir.model.fields,field_description:cloudflare.field_res_config_settings__cloudflare_trusted_ip_ranges_auto
 msgid "Auto-Fetched Cloudflare IP Ranges"
 msgstr ""
@@ -334,11 +329,6 @@ msgstr ""
 #. module: cloudflare
 #: model_terms:ir.ui.view,arch_db:cloudflare.res_config_settings_view_form_inherit_cloudflare
 msgid "Auto-fetched ranges (read-only, last refreshed:"
-msgstr ""
-
-#. module: cloudflare
-#: model:ir.model.fields,help:cloudflare.field_cloudflare_zone_settings__auto_minify
-msgid "Automatically minify HTML, CSS, and JS."
 msgstr ""
 
 #. module: cloudflare
