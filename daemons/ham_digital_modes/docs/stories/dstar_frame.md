@@ -25,3 +25,23 @@ Bit sync, frame sync, coded header, frames (data sync in the slow data of every 
 ### `dstar_receive` [@ANCHOR: ham_digital_modes:dstar_receive]
 
 Searches for the frame sync (2 bit errors allowed) or, for late entry, an exact data sync; either polarity. Data syncs are checked every superframe with a slip of one bit corrected; two misses in a row give `Lost`. Callsigns in a header are unauthenticated text from the air. **Signature:** `pub fn dstar_receive(bits: &[bool]) -> Vec<DStarRxEvent>`. Verified by `a_transmission_is_received_in_either_polarity`, `late_entry_a_bit_slip_and_lost_signal` and `a_damaged_header_is_reported_and_voice_still_comes_through`. Not done: a streaming interface, soft decisions, slow data descrambling.
+
+### `bytes_of` [@ANCHOR: ham_digital_modes:dstar_bytes_of]
+
+Packs bits into N bytes, least significant bit first; missing bits are zero. Verified by `the_interleaver_is_a_permutation_and_the_scrambler_starts_as_published`.
+
+### `interleaved` [@ANCHOR: ham_digital_modes:dstar_interleaved]
+
+The on air position of coded header bit i: 24 rows, the first 12 of 28 bits and the rest of 27. Verified by `the_interleaver_is_a_permutation_and_the_scrambler_starts_as_published`.
+
+### `scramble` [@ANCHOR: ham_digital_modes:dstar_scramble]
+
+XORs the x^7+x^4+1 sequence, started from all ones, onto the bits; applying it twice restores them. Verified by `the_interleaver_is_a_permutation_and_the_scrambler_starts_as_published`.
+
+### `errors` [@ANCHOR: ham_digital_modes:dstar_errors]
+
+Counts the bits of a byte pattern that differ from the stream at a position, optionally inverted; the largest usize when the pattern does not fit. Verified by `late_entry_a_bit_slip_and_lost_signal`.
+
+### `receive_frames` [@ANCHOR: ham_digital_modes:dstar_receive_frames]
+
+Reads 96 bit frames until the end pattern, two missed data syncs or the end of the bits, and returns where the search resumes. Verified by `late_entry_a_bit_slip_and_lost_signal`.

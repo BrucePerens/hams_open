@@ -36,6 +36,7 @@ fn bits_of(bytes: &[u8]) -> impl Iterator<Item = bool> + '_ {
         .flat_map(|&b| (0..8).map(move |i| b >> i & 1 != 0))
 }
 
+// [@ANCHOR: ham_digital_modes:dstar_bytes_of]
 fn bytes_of<const N: usize>(bits: &[bool]) -> [u8; N] {
     let mut out = [0u8; N];
     for (i, &bit) in bits.iter().take(N * 8).enumerate() {
@@ -45,6 +46,7 @@ fn bytes_of<const N: usize>(bits: &[bool]) -> [u8; N] {
 }
 
 /// Where coded bit `i` goes on air.
+// [@ANCHOR: ham_digital_modes:dstar_interleaved]
 fn interleaved(i: usize) -> usize {
     let row = i % 24;
     let start = if row < 12 {
@@ -56,6 +58,7 @@ fn interleaved(i: usize) -> usize {
 }
 
 /// XORs the scrambler sequence onto `bits`. It is its own inverse.
+// [@ANCHOR: ham_digital_modes:dstar_scramble]
 fn scramble(bits: &mut [bool]) {
     let mut reg = 0x7Fu8;
     for bit in bits {
@@ -175,6 +178,7 @@ pub enum DStarRxEvent {
 }
 
 /// Bits of `pattern` that differ from the stream starting at `at`; `usize::MAX` if it does not fit.
+// [@ANCHOR: ham_digital_modes:dstar_errors]
 fn errors(bits: &[bool], at: usize, pattern: &[u8], invert: bool) -> usize {
     match bits.get(at..at + pattern.len() * 8) {
         Some(w) => w
@@ -229,6 +233,7 @@ pub fn dstar_receive(bits: &[bool]) -> Vec<DStarRxEvent> {
 }
 
 /// Reads frames from `at` until the end pattern, loss of sync or the end of the bits. Returns where to search next.
+// [@ANCHOR: ham_digital_modes:dstar_receive_frames]
 fn receive_frames(
     bits: &[bool],
     mut at: usize,
@@ -310,6 +315,9 @@ mod tests {
     }
 
     #[test]
+    // Tests [@ANCHOR: ham_digital_modes:dstar_scramble]
+    // Tests [@ANCHOR: ham_digital_modes:dstar_interleaved]
+    // Tests [@ANCHOR: ham_digital_modes:dstar_bytes_of]
     // Tests [@ANCHOR: ham_digital_modes:dstar_header_encode]
     fn the_interleaver_is_a_permutation_and_the_scrambler_starts_as_published() {
         let mut seen: Vec<usize> = (0..660).map(interleaved).collect();
@@ -367,6 +375,8 @@ mod tests {
     }
 
     #[test]
+    // Tests [@ANCHOR: ham_digital_modes:dstar_receive_frames]
+    // Tests [@ANCHOR: ham_digital_modes:dstar_errors]
     // Tests [@ANCHOR: ham_digital_modes:dstar_receive]
     fn late_entry_a_bit_slip_and_lost_signal() {
         let f = frames(70);
