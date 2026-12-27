@@ -1,16 +1,14 @@
-//! `quac_cp`: copy files like `scp` over QUAC (HAM-0029 section 18), and serve them. This is the only part of the crate that opens a
-//! socket. Everything that goes over QUAC is readable by anyone who hears it.
+//! `quac_cp`: copy files like `scp` over QUAC (HAM-0029 section 18), and serve them. Its socket code is `ham_quac::udp`. Everything that goes over QUAC is readable by anyone who hears it.
 
 use ham_quac::files::{hex, FileGrant, FileService};
-use ham_quac::peer::{Client, Identity, Server};
+use ham_quac::peer::{Client, Server};
 use ham_quac::recovery::Addr;
 use ham_quac::transfer::{put_headers, Port, Remote};
-use ham_quac::trust::Trust;
-use std::collections::hash_map::{DefaultHasher, HashMap};
-use std::hash::{Hash, Hasher};
+use ham_quac::udp::{self, id_of, receive, transmit, unix_now};
+use std::collections::hash_map::HashMap;
 use std::io::{Seek, SeekFrom, Write};
 use std::net::{SocketAddr, ToSocketAddrs, UdpSocket};
-use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
+use std::time::Instant;
 
 const USAGE: &str = "usage:
   quac_cp OPTIONS SOURCE TARGET          one of them is NAME:/PATH on a server
@@ -23,12 +21,6 @@ options:
   --peer CALL  the callsign the server must have (not for serve)
   --addr HOST:PORT  where the server is (default NAME:8443)
   --bps N      the speed of the link in bits per second (default 9600)";
-
-fn unix_now() -> u64 {
-    SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .map_or(0, |d| d.as_secs())
-}
 
 fn read(path: &str) -> Result<Vec<u8>, String> {
     std::fs::read(path).map_err(|e| format!("{path}: {e}"))
@@ -80,74 +72,10 @@ impl Options {
     }
 }
 
-// [@ANCHOR: quac_cp_identity]
-fn identity(o: &Options) -> Result<(Identity, Trust), String> {
-    let ssl = |e: openssl::error::ErrorStack| e.to_string();
-    let mut trust = Trust::new(&read(o.need("ca")?)?, b"")?;
-    if let Some(crl) = o.one.get("crl") {
-        if !trust.add_crl_pem(&read(crl)?) {
-            return Err("the revocation list is not signed by these authorities".into());
-        }
-    }
-    let chain = openssl::x509::X509::stack_from_pem(&read(o.need("cert")?)?)
-        .map_err(ssl)?
-        .iter()
-        .map(|c| c.to_der())
-        .collect::<Result<Vec<_>, _>>()
-        .map_err(ssl)?;
-    let scalar = openssl::pkey::PKey::private_key_from_pem(&read(o.need("key")?)?)
-        .and_then(|k| k.ec_key())
-        .and_then(|k| k.private_key().to_vec_padded(32))
-        .map_err(ssl)?;
-    let key = p256::ecdsa::SigningKey::from_slice(&scalar).map_err(|_| "not a P-256 key")?;
-    let callsign = trust
-        .verify(&chain, unix_now())
-        .map_err(|e| format!("your certificate: {e:?}"))?
-        .callsign;
-    Ok((
-        Identity {
-            callsign,
-            chain,
-            key,
-        },
-        trust,
-    ))
-}
-
 struct Udp {
     socket: UdpSocket,
     server: SocketAddr,
     started: Instant,
-}
-
-// [@ANCHOR: quac_cp_id_of]
-fn id_of(a: SocketAddr) -> Addr {
-    let mut h = DefaultHasher::new();
-    a.hash(&mut h);
-    h.finish()
-}
-
-// [@ANCHOR: quac_cp_receive]
-fn receive(socket: &UdpSocket, wait_ms: u64) -> Option<(SocketAddr, Vec<u8>)> {
-    let wait = Duration::from_millis(wait_ms.max(1));
-    if socket.set_read_timeout(Some(wait)).is_err() {
-        return None;
-    }
-    let mut buf = [0u8; 2048];
-    socket
-        .recv_from(&mut buf)
-        .ok()
-        .map(|(n, from)| (from, buf[..n].to_vec()))
-}
-
-// [@ANCHOR: quac_cp_transmit]
-fn transmit(socket: &UdpSocket, to: SocketAddr, packets: &[Vec<u8>]) {
-    for p in packets {
-        // a packet that does not leave is a lost packet, which the protocol recovers
-        if let Err(e) = socket.send_to(p, to) {
-            eprintln!("quac_cp: send: {e}");
-        }
-    }
 }
 
 impl Port for Udp {
@@ -166,6 +94,11 @@ impl Port for Udp {
     fn unix(&self) -> u64 {
         unix_now()
     }
+}
+
+fn identity(o: &Options) -> Result<(ham_quac::peer::Identity, ham_quac::trust::Trust), String> {
+    let (cert, key, ca) = (o.need("cert")?, o.need("key")?, o.need("ca")?);
+    udp::identity(cert, key, ca, o.one.get("crl").map(String::as_str))
 }
 
 // [@ANCHOR: quac_cp_remote]
@@ -302,36 +235,7 @@ fn serve(o: &Options, name: &str) -> Result<(), String> {
     server.link_bps = u32::try_from(o.number("bps", 9600)?).map_err(|_| "--bps: too large")?;
     let listen = o.one.get("listen").map_or("0.0.0.0:8443", String::as_str);
     let socket = UdpSocket::bind(listen).map_err(|e| format!("{listen}: {e}"))?;
-    let started = Instant::now();
-    let now_ms = move || u64::try_from(started.elapsed().as_millis()).unwrap_or(u64::MAX);
-    // only addresses that were answered are remembered
-    let mut addresses: HashMap<Addr, SocketAddr> = HashMap::new();
-    loop {
-        let wait = server
-            .deadline()
-            .map_or(1000, |d| d.saturating_sub(now_ms()).clamp(200, 1000));
-        match receive(&socket, wait) {
-            Some((from, packet)) => {
-                server.carrier();
-                let (to, out) = server.handle_routed(id_of(from), &packet, unix_now());
-                if !out.is_empty() {
-                    if to == id_of(from) {
-                        addresses.insert(to, from);
-                    }
-                    if let Some(a) = addresses.get(&to) {
-                        transmit(&socket, *a, &out);
-                    }
-                }
-            }
-            None => {
-                for (to, out) in server.poll(now_ms()) {
-                    if let Some(a) = addresses.get(&to) {
-                        transmit(&socket, *a, &out);
-                    }
-                }
-            }
-        }
-    }
+    udp::serve(&mut server, &socket)
 }
 
 // [@ANCHOR: quac_cp_run]
@@ -427,11 +331,11 @@ mod tests {
         assert_eq!(e, "--root is needed");
     }
 
-    // Tests [@ANCHOR: quac_cp_identity]
+    // Tests [@ANCHOR: quac_udp_identity]
     // Tests [@ANCHOR: quac_cp_download]
-    // Tests [@ANCHOR: quac_cp_id_of]
-    // Tests [@ANCHOR: quac_cp_receive]
-    // Tests [@ANCHOR: quac_cp_transmit]
+    // Tests [@ANCHOR: quac_udp_id_of]
+    // Tests [@ANCHOR: quac_udp_receive]
+    // Tests [@ANCHOR: quac_udp_transmit]
     #[test]
     fn pem_files_give_an_identity_and_a_fetch_leaves_the_file_and_no_part() {
         use openssl::{bn, ec, nid::Nid, x509::X509};
