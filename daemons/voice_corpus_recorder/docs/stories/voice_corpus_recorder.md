@@ -33,7 +33,8 @@ time. Code: `daemons/voice_corpus_recorder/src/`. Install and labelling plan: th
 - `wav_header` [@ANCHOR: vcr_segment_wav_header]: the 44-byte header of 16-bit PCM mono WAV.
 - `Origin` [@ANCHOR: vcr_segment_origin]: site and receiver names for the sidecar.
 - `Segment` [@ANCHOR: vcr_segment_segment], `Segment::open` [@ANCHOR: vcr_segment_open], `Segment::write` [@ANCHOR: vcr_segment_write], `Segment::duration_s` [@ANCHOR: vcr_segment_duration_s]: a WAV under `voice/<UTC day>/<band>/` named by start time, dial kHz and sideband, written as audio arrives.
-- `Segment::finish` [@ANCHOR: vcr_segment_finish]: deletes a segment under `min_segment_s`; otherwise fixes the header, writes the JSON sidecar and, with `flac`, compresses on a background thread (the sidecar names the FLAC, or the WAV if `flac` failed).
+- `Segment::finish` [@ANCHOR: vcr_segment_finish]: deletes a segment under `min_segment_s`; otherwise fixes the header, writes the JSON sidecar and, with `flac`, compresses on a background thread (the sidecar names the FLAC, or the WAV if `flac` failed; the WAV is deleted only after the sidecar names the FLAC).
+- `write_atomic` [@ANCHOR: vcr_segment_write_atomic]: the sidecar is written to a `.json.tmp` file and renamed into place, so a reader never sees half of it.
 - `file_name` [@ANCHOR: vcr_segment_file_name]: a path's last component as text.
 
 ## FT8 (`ft8log.rs`)

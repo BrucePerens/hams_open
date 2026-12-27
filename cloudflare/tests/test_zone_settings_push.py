@@ -7,7 +7,7 @@ from odoo.addons.distributed_redis_cache.redis_cache import invalidate_model_cac
 from odoo.addons.cloudflare.utils import cloudflare_api as api, zone_settings_plan
 
 MGR = "odoo.addons.cloudflare.models.config_manager."
-ALL_OFF = {"ssl": "full", "minify": {"css": "off", "html": "off", "js": "off"}, "bot_fight_mode": False}
+ALL_OFF = {"ssl": "full", "bot_fight_mode": False}
 
 
 class Resp:
@@ -24,14 +24,14 @@ class TestZoneSettingsPlan(BaseCase):
 
     def test_row_to_wanted_settings(self):
         # Tests [@ANCHOR: cloudflare:COMM_zone_settings_plan_desired]
-        d = zone_settings_plan.desired_from_row("strict", True, True)
-        self.assertEqual(d, {"ssl": "strict", "minify": {"css": "on", "html": "on", "js": "on"}, "bot_fight_mode": True})
-        self.assertNotIn("ssl", zone_settings_plan.desired_from_row(False, False, False))
+        d = zone_settings_plan.desired_from_row("strict", True)
+        self.assertEqual(d, {"ssl": "strict", "bot_fight_mode": True})
+        self.assertNotIn("ssl", zone_settings_plan.desired_from_row(False, False))
 
     def test_only_differences_are_changes_and_hash_follows_the_zone(self):
         # Tests [@ANCHOR: cloudflare:COMM_zone_settings_plan_make]
         # Tests [@ANCHOR: cloudflare:COMM_zone_settings_plan_show]
-        want = zone_settings_plan.desired_from_row("strict", False, True)
+        want = zone_settings_plan.desired_from_row("strict", True)
         plan = zone_settings_plan.make(ALL_OFF, want)
         self.assertEqual(plan["changes"], {"ssl": "strict", "bot_fight_mode": True})
         same = zone_settings_plan.make(want, want)
@@ -41,7 +41,7 @@ class TestZoneSettingsPlan(BaseCase):
 
     def test_render_lists_entries_and_summary(self):
         # Tests [@ANCHOR: cloudflare:COMM_zone_settings_plan_render]
-        plan = zone_settings_plan.make(ALL_OFF, zone_settings_plan.desired_from_row("strict", False, False))
+        plan = zone_settings_plan.make(ALL_OFF, zone_settings_plan.desired_from_row("strict", False))
         lines = zone_settings_plan.render(plan).splitlines()
         self.assertTrue(any(ln.startswith("UPDATE") and "ssl" in ln and "was full; now strict" in ln for ln in lines))
         self.assertEqual(lines[-1], "Summary: 1 zone setting(s) would change; nothing else is touched.")
@@ -62,13 +62,13 @@ class TestZoneSettingsPush(HamsTransactionCase):
         self.get_bot = self.safe_patch(MGR + "get_bot_fight_mode_checked")
         self.set_setting = self.safe_patch(MGR + "update_zone_setting")
         self.set_bot = self.safe_patch(MGR + "update_bot_fight_mode")
-        self.zone = {"ssl": "full", "minify": {"css": "off", "html": "off", "js": "off"}}
+        self.zone = {"ssl": "full"}
         self.get_setting.side_effect = lambda key, token, zone: ("ok", self.zone[key])
         self.get_bot.return_value = ("ok", False)
         self.set_setting.return_value = (True, "ok")
         self.set_bot.return_value = (True, "ok")
         self.row = self.env["cloudflare.zone.settings"].create(
-            {"name": "Main", "ssl_mode": "strict", "auto_minify": False, "bot_fight_mode": True, "website_id": self.website.id}
+            {"name": "Main", "ssl_mode": "strict", "bot_fight_mode": True, "website_id": self.website.id}
         )
 
     def _mgr(self):
