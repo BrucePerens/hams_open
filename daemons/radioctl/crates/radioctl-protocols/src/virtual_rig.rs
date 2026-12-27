@@ -303,6 +303,8 @@ impl VirtualRig {
                 (Level::MonitorLevel, 20),
                 (Level::KeyerSpeed, 18),
                 (Level::RfPower, 5),
+                (Level::Squelch, 0),
+                (Level::Agc, 2),
             ]),
             swr: DEFAULT_SWR,
             auto_info: 0,
@@ -823,6 +825,14 @@ impl VirtualRig {
                 self.state.noise_reduction = *state == 1;
                 CivReply::Ok
             }
+            (0x16, [0x12]) if self.desc.levels.agc => {
+                let speed = self.state.levels.get(&Level::Agc).copied().unwrap_or(2);
+                CivReply::Data(0x16, vec![0x12, u8::try_from(speed).unwrap_or(2)])
+            }
+            (0x16, [0x12, speed @ 1..=3]) if self.desc.levels.agc => {
+                self.state.levels.insert(Level::Agc, u16::from(*speed));
+                CivReply::Ok
+            }
             (0x16, [0x02]) => self.civ_front_end_get(Level::Preamp),
             (0x16, [0x02, step]) => self.civ_front_end_set(Level::Preamp, *step),
             (0x14, [sub]) => self.civ_level_get(*sub),
@@ -988,6 +998,7 @@ impl VirtualRig {
     fn civ_level_get(&self, sub: u8) -> CivReply {
         let value = civ_level_of(sub)
             .filter(|level| !self.desc.levels.lacks(*level))
+            .filter(|level| *level != Level::Squelch || self.desc.levels.squelch)
             .and_then(|level| self.state.levels.get(&level));
         let raw = match civ_level_of(sub) {
             // The rig holds words per minute; the wire carries the 0 to 255 scale.
@@ -1007,7 +1018,11 @@ impl VirtualRig {
     // [@ANCHOR: radioctl_virtual_civ_level_set]
     fn civ_level_set(&mut self, sub: u8, value: &[u8]) -> CivReply {
         match (civ_level_of(sub), civ::decode_bcd_meter(value)) {
-            (Some(level), Some(raw)) if raw <= 255 && !self.desc.levels.lacks(level) => {
+            (Some(level), Some(raw))
+                if raw <= 255
+                    && !self.desc.levels.lacks(level)
+                    && (level != Level::Squelch || self.desc.levels.squelch) =>
+            {
                 let stored = if level == Level::KeyerSpeed {
                     civ::keyer_raw_to_wpm(raw)
                 } else {
@@ -2400,6 +2415,7 @@ fn civ_level_of(sub: u8) -> Option<Level> {
         0x0B => Some(Level::MicGain),
         0x15 => Some(Level::MonitorLevel),
         0x0C => Some(Level::KeyerSpeed),
+        0x03 => Some(Level::Squelch),
         _ => None,
     }
 }

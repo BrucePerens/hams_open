@@ -26,6 +26,8 @@ amplitude_max = 200
 spans_hz = [5000, 10000, 20000, 50000, 100000, 200000, 500000, 1000000]
 
 [levels]
+squelch = true
+agc = true
 attenuator_db = [3, 6, 9, 12, 15, 18, 21, 24, 27, 30, 33, 36, 39, 42, 45]
 attenuator_any_up_to_db = 0
 preamp_steps = 2
@@ -209,4 +211,14 @@ verified = { state = "unverified" }
 [[facts]]
 key = "capability.power-control"
 provenance = { kind = "manual", reference = "Icom IC-7610 CI-V Reference Guide (IC-7610_ENG_CI-V_4.pdf), command table: 18 00 turn OFF, 18 01 turn ON, with note *4 and the FE table (115200 bps 150, 57600 bps 75, 38400 bps 50, 19200 bps 25, 9600 bps 13, 4800 bps 7). The guide names no connector for the command.", note = "Power-off is an ordinary CI-V command (18 00, answered FB). Power-on is the 18 01 frame behind a run of FE bytes sized to the line speed, with a boot wait before the next command; the bench still has to show how long the radio needs. The USB serial port of a radio that is off may not exist (the bridge chip is powered by the radio): the radio may need the REMOTE jack to be woken." }
+verified = { state = "unverified" }
+
+[[facts]]
+key = "levels.squelch"
+provenance = { kind = "manual", reference = "Icom IC-7610 CI-V Reference Guide, file IC-7610_ENG_CI-V_4.pdf (from /storage/manuals/icom/IC-7610), sha256 708675dd8adae67e53e4acd919e293c0fe6c710b90db69b52aadeead8128d9ff: command table: command 14 sub command 03 sends and reads the squelch level, 00 00 to 02 55", note = "Not verified on a radio." }
+verified = { state = "unverified" }
+
+[[facts]]
+key = "levels.agc"
+provenance = { kind = "manual", reference = "Icom IC-7610 CI-V Reference Guide, file IC-7610_ENG_CI-V_4.pdf (from /storage/manuals/icom/IC-7610), sha256 708675dd8adae67e53e4acd919e293c0fe6c710b90db69b52aadeead8128d9ff: command table: command 16 sub command 12 sends and reads the AGC: 01 fast, 02 mid, 03 slow", note = "Not verified on a radio." }
 verified = { state = "unverified" }
