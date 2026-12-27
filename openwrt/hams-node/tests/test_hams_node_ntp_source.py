@@ -9,6 +9,7 @@ import struct
 import subprocess
 import tempfile
 import threading
+import time
 import unittest
 
 HERE = pathlib.Path(__file__).resolve().parent
@@ -22,7 +23,8 @@ def packet(first=0x24, stratum=2, epoch=EPOCH):
 
 
 class FakeServer:
-    def __init__(self, reply):
+    def __init__(self, reply, delay=0):
+        self.delay = delay
         self.sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
         self.sock.bind(("127.0.0.1", 0))  # burn-ignore-self-hosted-server: a fake NTP server this test starts itself
         self.sock.settimeout(8)
@@ -36,6 +38,7 @@ class FakeServer:
         except OSError:
             return
         if self.reply is not None and len(data) == 48:
+            time.sleep(self.delay)
             self.sock.sendto(self.reply, addr)
 
     def close(self):
@@ -57,8 +60,8 @@ class NtpSourceTests(unittest.TestCase):
         env = dict(os.environ, PATH="%s:%s" % (root / "bin", os.environ["PATH"]), FAKE=str(root))
         return subprocess.run(["sh", str(script)], env=env, capture_output=True, text=True, timeout=60)
 
-    def serve(self, reply):
-        server = FakeServer(reply)
+    def serve(self, reply, delay=0):
+        server = FakeServer(reply, delay)
         self.addCleanup(server.close)
         return "127.0.0.1:%d" % server.port  # burn-ignore-self-hosted-server: a fake NTP server this test starts itself
 
@@ -68,6 +71,10 @@ class NtpSourceTests(unittest.TestCase):
         epoch, error = result.stdout.split()
         self.assertEqual(int(epoch), EPOCH)
         self.assertLessEqual(int(error), 2)
+
+    def test_a_reply_slower_than_a_second_is_still_accepted(self):
+        result = self.query([self.serve(packet(), delay=1.5)])
+        self.assertEqual(result.returncode, 0, result.stderr)
 
     def test_no_answer_fails_so_the_next_source_is_tried(self):
         self.assertNotEqual(self.query([self.serve(None)]).returncode, 0)
