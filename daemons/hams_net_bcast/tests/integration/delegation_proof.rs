@@ -29,6 +29,15 @@ fn data(name: &str) -> Vec<u8> {
 }
 
 #[test]
+// Verifies [@ANCHOR: hams_net_delegation_proof_read_checklist]
+// Verifies [@ANCHOR: hams_net_delegation_proof_certificate]
+// Verifies [@ANCHOR: hams_net_delegation_proof_content]
+// Verifies [@ANCHOR: hams_net_delegation_proof_checklist]
+// Verifies [@ANCHOR: hams_net_delegation_proof_blocks]
+// Verifies [@ANCHOR: hams_net_delegation_proof_address]
+// Verifies [@ANCHOR: hams_net_delegation_proof_spki]
+// Verifies [@ANCHOR: hams_net_delegation_proof_signed_by]
+// Verifies [@ANCHOR: hams_net_delegation_proof_is_ca]
 // Verifies [@ANCHOR: hams_net_delegation_proof_verify_checklist]
 fn a_real_apnic_checklist_chains_to_the_shipped_locator() {
     let list = read_checklist(&data("apnictraining-test.sig")).unwrap();
@@ -233,6 +242,9 @@ fn now() -> u64 {
 }
 
 #[test]
+// Verifies [@ANCHOR: hams_net_delegation_proof_refusal]
+// Verifies [@ANCHOR: hams_net_delegation_proof_prefix_range]
+// Verifies [@ANCHOR: hams_net_delegation_proof_within]
 // Verifies [@ANCHOR: hams_net_delegation_proof_verify]
 fn a_valid_chain_verifies_and_the_wrong_block_or_text_does_not() {
     let r = Rpki::new("valid", "IPv6:2001:db8::/32");
