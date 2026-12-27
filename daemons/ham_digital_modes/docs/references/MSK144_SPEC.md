@@ -57,6 +57,8 @@ frequency search plus one phase. A frame that fails to decode is retried with it
 the neighbouring frames at 864-sample spacing (a ping usually spans several repeats). Measured with our own
 transmitter and simulated white noise (SNR in 2500 Hz): three frames in noise at +4 dB decode at least 18 of 20
 times; noise alone gave no decode in 30 buffers.
+The other direction is checked too: WSJT-X's real-time decoder (`tools/msk144_oracle`, `msk144_decode_pcm`) reports
+our transmitted long and short frames from noisy audio at +8 dB.
 
 ## Short frame (MSK40)
 
