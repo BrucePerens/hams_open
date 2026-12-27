@@ -84,6 +84,7 @@ fn wait_for(port: u16, file: &str) -> Message {
 // Tests [@ANCHOR: hams_net_routing_sign_route_head]
 // Tests [@ANCHOR: hams_net_daemon_live_links]
 // Tests [@ANCHOR: hams_node_linkstate_run]
+// Tests [@ANCHOR: hams_node_linkstate_unix_now]
 #[test]
 fn the_node_publishes_its_routing_file_and_again_when_a_neighbour_is_heard() {
     let s = scratch("own_publish");
