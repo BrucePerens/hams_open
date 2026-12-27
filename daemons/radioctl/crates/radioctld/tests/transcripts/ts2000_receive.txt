@@ -1,0 +1,33 @@
+# Virtual Kenwood TS-2000: noise blanker, noise reduction, squelch (SQ0) and AGC (GT), gate closed. AGC values are Hamlib's: 0 off, 2 fast, 3 slow, 5 medium.
+> u NB
+< 0
+> U NB 1
+< RPRT 0
+> u NB
+< 1
+> u NR
+< 0
+> U NR 1
+< RPRT 0
+> u NR
+< 1
+> l AGC
+< 5
+> L AGC 2
+< RPRT 0
+> l AGC
+< 2
+> L AGC 0
+< RPRT 0
+> l AGC
+< 0
+> L AGC 6
+< RPRT -1
+> L SQL 1
+< RPRT 0
+> l SQL
+< 1
+> M FM 0
+< RPRT 0
+> l AGC
+< RPRT -9
