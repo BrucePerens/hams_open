@@ -17,6 +17,20 @@ class GuardTest {
         assertEquals(LinkType.RF, LinkGuard.classify(setOf("wifi", "bluetooth")))
     }
 
+    @Test fun wifiOrEthernetToAMeshNodeIsRf() {
+        assertEquals(LinkType.RF, LinkGuard.classify(setOf("wifi"), "local.mesh"))
+        assertEquals(LinkType.RF, LinkGuard.classify(setOf("ethernet", "validated"), "example.net,Local.Mesh."))
+        assertEquals(LinkType.RF, LinkGuard.classify(setOf("wifi"), "lan node.local.mesh"))
+        assertEquals(LinkType.INTERNET, LinkGuard.classify(setOf("wifi"), "lan,notlocal.mesh.example.com"))
+        assertEquals(LinkType.INTERNET, LinkGuard.classify(setOf("wifi"), null))
+    }
+
+    @Test fun tunnelStartsOnlyWhenEveryNetworkIsInternet() {
+        assertEquals(true, LinkGuard.mayStart(listOf(LinkType.INTERNET, LinkType.INTERNET)))
+        assertEquals(false, LinkGuard.mayStart(listOf(LinkType.INTERNET, LinkType.RF)))
+        assertEquals(false, LinkGuard.mayStart(emptyList()))
+    }
+
     @Test fun caGuidanceNamesTrustingAndNonTrustingApps() {
         val text = CaGuidance.text()
         assertEquals(true, text.contains("Chrome") && text.contains("Firefox"))

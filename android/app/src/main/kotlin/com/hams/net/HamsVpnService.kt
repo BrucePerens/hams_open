@@ -2,11 +2,16 @@ package com.hams.net
 
 import android.content.Intent
 import android.net.ConnectivityManager
+import android.net.LinkProperties
+import android.net.Network
 import android.net.NetworkCapabilities
+import android.net.NetworkRequest
 import android.net.ProxyInfo
 import android.net.Uri
 import android.net.VpnService
 import android.os.Build
+import android.os.Handler
+import android.os.Looper
 import android.os.ParcelFileDescriptor
 import com.hams.net.core.ProcessTx
 import com.hams.net.core.DeprecationRuntime
@@ -30,7 +35,8 @@ import java.io.FileOutputStream
  * The on-demand tunnel. Only the ham-network prefix is routed into the interface (HamRouting.vpnRoutes), so all other traffic never
  * enters it; `.ham` names and whitelisted sites reach the app's local proxy through a PAC (Android 10 and later). The first packet
  * (or the first proxy request) toward a member /60 makes the WireGuard peer ([PeerTable] over [TunnelEngine], userspace WireGuard in the
- * shared Rust core). Refuses to start without an enrolment or when the active network is not a plain internet link.
+ * shared Rust core). Refuses to start without an enrolment or when any connected non-VPN network is not a plain internet link,
+ * and shuts down if such a network appears while it is up.
  */
 class HamsVpnService : VpnService() {
     private var tun: ParcelFileDescriptor? = null
@@ -38,10 +44,11 @@ class HamsVpnService : VpnService() {
     private var proxy: LocalProxy? = null
     private var udp: UdpDatagrams? = null
     private var loop: TunLoop? = null
+    private var linkCallback: ConnectivityManager.NetworkCallback? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         val enrolment = EnrolmentStore.load(this)
-        if (enrolment == null || activeLink() != LinkType.INTERNET || tun != null) {
+        if (enrolment == null || tun != null || !LinkGuard.mayStart(currentLinks())) {
             if (tun == null) stopSelf()
             return if (tun == null) START_NOT_STICKY else START_STICKY
         }
@@ -78,21 +85,61 @@ class HamsVpnService : VpnService() {
         Thread(tunLoop::run, "hams-tun").start()
         Thread({ datagrams.receiveLoop(engine) }, "hams-udp").start()
         deprecation = DeprecationRuntime(enrolment, JvmCrypto, Portal::post, table, blocklist, own.host(2)).also { it.start() }
+        watchLinks()
         return START_STICKY
     }
 
-    private fun activeLink(): LinkType {
+    /** Every connected network except VPNs, so never our own tunnel, which would hide the link underneath it. */
+    @Suppress("DEPRECATION")
+    private fun currentLinks(): List<LinkType> {
         val manager = getSystemService(ConnectivityManager::class.java)
-        val caps = manager.getNetworkCapabilities(manager.activeNetwork) ?: return LinkType.RF
+        return manager.allNetworks.mapNotNull { network ->
+            val caps = manager.getNetworkCapabilities(network) ?: return@mapNotNull null
+            if (!caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) ||
+                !caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_VPN)
+            ) return@mapNotNull null
+            linkType(caps, manager.getLinkProperties(network))
+        }
+    }
+
+    /** Android calls onLinkPropertiesChanged for each network that connects and again when its DHCP domain changes. */
+    private fun watchLinks() {
+        val manager = getSystemService(ConnectivityManager::class.java)
+        val callback = object : ConnectivityManager.NetworkCallback() {
+            override fun onLinkPropertiesChanged(network: Network, properties: LinkProperties) {
+                val caps = manager.getNetworkCapabilities(network) ?: return
+                if (linkType(caps, properties) == LinkType.RF) {
+                    Handler(Looper.getMainLooper()).post {
+                        shutDown()
+                        stopSelf()
+                    }
+                }
+            }
+        }
+        // A NetworkRequest excludes VPN networks unless told otherwise.
+        val request = NetworkRequest.Builder().addCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET).build()
+        manager.registerNetworkCallback(request, callback)
+        linkCallback = callback
+    }
+
+    private fun linkType(caps: NetworkCapabilities, properties: LinkProperties?): LinkType {
         val transports = mutableSetOf<String>()
         if (caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)) transports += "wifi"
         if (caps.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR)) transports += "cellular"
         if (caps.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET)) transports += "ethernet"
         if (caps.hasTransport(NetworkCapabilities.TRANSPORT_BLUETOOTH)) transports += "bluetooth"
-        return LinkGuard.classify(transports)
+        return LinkGuard.classify(transports, properties?.domains)
     }
 
     override fun onDestroy() {
+        shutDown()
+        super.onDestroy()
+    }
+
+    /** Closes the tunnel. The system keeps a VPN service bound while the interface is open, so stopSelf alone is not enough. */
+    private fun shutDown() {
+        linkCallback?.let { getSystemService(ConnectivityManager::class.java).unregisterNetworkCallback(it) }
+        linkCallback = null
         deprecation?.stop()
         loop?.stop()
         proxy?.stop()
@@ -100,7 +147,6 @@ class HamsVpnService : VpnService() {
         udp?.close()
         tun?.close()
         tun = null
-        super.onDestroy()
     }
 
     companion object {
