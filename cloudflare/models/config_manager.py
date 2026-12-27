@@ -546,7 +546,7 @@ class CloudflareConfigManager(models.AbstractModel):
         if len(rows) != 1:
             return {"ok": False, "writes": 0, "text": "",
                     "message": f"REFUSED: {website.name} has {len(rows)} zone-settings rows; exactly one is needed."}
-        desired = zone_settings_plan.desired_from_row(rows.ssl_mode, rows.auto_minify, rows.bot_fight_mode)
+        desired = zone_settings_plan.desired_from_row(rows.ssl_mode, rows.bot_fight_mode)
         remote = {}
         for key in desired:
             if key == "bot_fight_mode":

@@ -10,17 +10,14 @@ import hashlib
 import json
 
 UPDATE, UNCHANGED = "update", "unchanged"
-MINIFY_PARTS = ("css", "html", "js")
 
 
 # [@ANCHOR: cloudflare:COMM_zone_settings_plan_desired]
-def desired_from_row(ssl_mode, auto_minify, bot_fight_mode):
-    """The settings one Odoo row wants, keyed by Cloudflare setting: ssl, minify, bot_fight_mode."""
+def desired_from_row(ssl_mode, bot_fight_mode):
+    """The settings one Odoo row wants, keyed by Cloudflare setting: ssl, bot_fight_mode."""
     desired = {}
     if ssl_mode:
         desired["ssl"] = ssl_mode
-    onoff = "on" if auto_minify else "off"
-    desired["minify"] = {part: onoff for part in MINIFY_PARTS}
     desired["bot_fight_mode"] = bool(bot_fight_mode)
     return desired
 
@@ -46,8 +43,6 @@ def make(remote, desired):
 
 # [@ANCHOR: cloudflare:COMM_zone_settings_plan_show]
 def _show(value):
-    if isinstance(value, dict):
-        return ", ".join(f"{k} {value[k]}" for k in sorted(value))
     return str(value)
 
 

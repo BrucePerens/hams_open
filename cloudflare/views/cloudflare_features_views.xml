@@ -135,7 +135,6 @@
                         <group>
                             <field name="name"/>
                             <field name="ssl_mode"/>
-                            <field name="auto_minify"/>
                             <field name="bot_fight_mode"/>
                             <field name="website_id" groups="website.group_multi_website"/>
                         </group>
