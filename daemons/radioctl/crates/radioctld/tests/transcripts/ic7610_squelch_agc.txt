@@ -1,0 +1,31 @@
+# Virtual Icom IC-7610: squelch (CI-V 14 03) and AGC speed (16 12), gate closed. AGC values are Hamlib's: 2 fast, 3 slow, 5 medium.
+> l AGC
+< 5
+> L AGC 2
+< RPRT 0
+> l AGC
+< 2
+> L AGC 3
+< RPRT 0
+> l AGC
+< 3
+> L AGC 0
+< RPRT -1
+> L AGC 6
+< RPRT -1
+> L SQL 1
+< RPRT 0
+> l SQL
+< 1
+> L SQL 0
+< RPRT 0
+> l SQL
+< 0
+> L AGC 5
+< RPRT 0
+> l AGC
+< 5
+> L SQL 2
+< RPRT -1
+> l SQL
+< 0

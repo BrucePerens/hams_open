@@ -459,9 +459,13 @@ fn level_sub(level: Level) -> Option<u8> {
         Level::MicGain => Some(0x0B),
         Level::MonitorLevel => Some(0x15),
         Level::KeyerSpeed => Some(KEYER_SUB),
-        Level::Attenuator | Level::Preamp | Level::Dither | Level::Preselector | Level::Antenna => {
-            None
-        }
+        Level::Squelch => Some(0x03),
+        Level::Attenuator
+        | Level::Preamp
+        | Level::Dither
+        | Level::Preselector
+        | Level::Antenna
+        | Level::Agc => None,
     }
 }
 
@@ -517,6 +521,7 @@ fn sub_level(sub: u8) -> Option<Level> {
         Level::MicGain,
         Level::MonitorLevel,
         Level::KeyerSpeed,
+        Level::Squelch,
     ]
     .into_iter()
     .find(|level| level_sub(*level) == Some(sub))
@@ -950,6 +955,20 @@ impl CivEngine {
             Op::SetLevel(level @ (Level::Attenuator | Level::Preamp), value) => {
                 self.encode_front_end(*level, *value)
             }
+            Op::GetLevel(Level::Agc) if self.desc.levels.agc => {
+                Ok(self.get(0x16, &[0x12], Field::Level(Level::Agc)))
+            }
+            Op::SetLevel(Level::Agc, speed @ 1..=3) if self.desc.levels.agc => {
+                Ok(self.set(0x16, &[0x12, u8::try_from(*speed).unwrap_or(1)]))
+            }
+            Op::GetLevel(Level::Agc) | Op::SetLevel(Level::Agc, _) => {
+                Err(Self::unsupported("no such AGC setting on this model"))
+            }
+            Op::GetLevel(Level::Squelch) | Op::SetLevel(Level::Squelch, _)
+                if !self.desc.levels.squelch =>
+            {
+                Err(Self::unsupported("the model has no squelch level"))
+            }
             Op::GetLevel(level) | Op::SetLevel(level, _) if self.desc.levels.lacks(*level) => {
                 Err(Self::unsupported("the model has no such level"))
             }
@@ -1331,6 +1350,9 @@ impl CivEngine {
             }
             (0x16, [0x02, step]) => attenuation::value_of(&self.desc, Level::Preamp, *step)
                 .map(|v| Observation::Level(Level::Preamp, v)),
+            (0x16, [0x12, speed @ 1..=3]) => {
+                Some(Observation::Level(Level::Agc, u16::from(*speed)))
+            }
             (0x1A, [0x03, index]) => self.decode_filter(*index),
             (0x1A, [0x34, 0x00, code]) => self.decode_mode(*code, false, None),
             (0x19, [0x00, id]) => Some(Observation::ModelId(u16::from(*id))),

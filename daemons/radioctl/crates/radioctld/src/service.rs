@@ -655,7 +655,9 @@ impl RigService {
                 else {
                     return Err(EIO);
                 };
-                if info.fraction {
+                if level == radioctl_core::units::Level::Agc {
+                    crate::names::agc_to_hamlib(raw).ok_or(EIO)?.to_string()
+                } else if info.fraction {
                     let (min, max) = level_range(&self.description, level).ok_or(ENAVAIL)?;
                     let span = f64::from(max.saturating_sub(min).max(1));
                     fmt_float(f64::from(raw.saturating_sub(min)) / span)
@@ -770,6 +772,12 @@ impl RigService {
             return Err(ENAVAIL);
         };
         let (min, max) = level_range(&self.description, level).ok_or(ENAVAIL)?;
+        // AGC is named by Hamlib's number on the wire and by the speed (1 to 3) in the rig.
+        let value = if level == radioctl_core::units::Level::Agc {
+            f64::from(crate::names::agc_from_hamlib(value.round() as u16).ok_or(EINVAL)?)
+        } else {
+            value
+        };
         let raw = if info.fraction {
             if !(0.0..=1.0).contains(&value) {
                 return Err(EINVAL);
