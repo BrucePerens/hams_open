@@ -37,6 +37,8 @@ pub const MAX_CONNS_PER_ADDR: usize = 4;
 /// What answers a request: the bytes of the request in, the bytes of the response out.
 pub type Handler = Box<dyn FnMut(&[u8]) -> Vec<u8>>;
 
+type CallerHandler = Box<dyn FnMut(&str, &[u8]) -> Vec<u8>>;
+
 /// A station: its callsign, its certificate chain (end certificate first) and the signing key of the end certificate.
 #[derive(Clone)]
 pub struct Identity {
@@ -160,7 +162,7 @@ pub struct Server {
     id: Identity,
     trust: Trust,
     names: Vec<String>,
-    handler: Handler,
+    handler: CallerHandler,
     /// Whether this server has a clock it trusts (section 5 rule 2).
     pub has_clock: bool,
     started: u64,
@@ -191,13 +193,13 @@ impl Server {
         trust: Trust,
         names: &[&str],
         now: u64,
-        handler: impl FnMut(&[u8]) -> Vec<u8> + 'static,
+        mut handler: impl FnMut(&[u8]) -> Vec<u8> + 'static,
     ) -> Server {
         Server {
             id,
             trust,
             names: names.iter().map(|s| (*s).to_string()).collect(),
-            handler: Box::new(handler),
+            handler: Box::new(move |_, request| handler(request)),
             has_clock: true,
             started: now,
             seen: HashMap::new(),
@@ -214,6 +216,13 @@ impl Server {
             host: None,
             files: None,
         }
+    }
+
+    // [@ANCHOR: quac_server_set_handler]
+    /// Answer each request with `handler`, which is also given the verified callsign of the client, in place of the handler of
+    /// [`Server::new`].
+    pub fn set_handler(&mut self, handler: impl FnMut(&str, &[u8]) -> Vec<u8> + 'static) {
+        self.handler = Box::new(handler);
     }
 
     /// Serve files (section 18) for the callsigns that `files` grants.
@@ -727,7 +736,7 @@ impl Server {
         });
         match &self.files {
             Some(f) if file => data.extend(f.answer(caller, request)),
-            _ => data.extend_from_slice(&(self.handler)(request)),
+            _ => data.extend_from_slice(&(self.handler)(caller, request)),
         }
         Frame::Stream {
             id,

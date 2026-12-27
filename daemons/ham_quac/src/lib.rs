@@ -12,4 +12,5 @@ pub mod recovery;
 pub mod session;
 pub mod transfer;
 pub mod trust;
+pub mod udp;
 pub mod wire;
