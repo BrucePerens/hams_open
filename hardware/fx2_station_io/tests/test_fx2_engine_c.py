@@ -7,7 +7,7 @@ reset and suspend are the engine call station_io.c makes (io_release_all), with 
 """
 import ctypes
 import os
-import random
+import random  # audit-ignore-weak-random: seeded, so a failing sequence can be replayed
 import shutil
 import subprocess
 import sys
