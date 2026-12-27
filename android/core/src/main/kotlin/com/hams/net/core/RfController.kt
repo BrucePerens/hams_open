@@ -26,7 +26,14 @@ class RfController(private val gate: TxGate, private val onPacket: (ByteArray) -
         val call = callsign.trim().uppercase()
         if (!CALLSIGN.matches(call)) return RfStart.Failed("Enter your amateur callsign to use RF.")
         if (rf != null) return RfStart.Failed("The RF interface is already on.")
-        val opened = try { open() } catch (e: java.io.IOException) { null } ?: return RfStart.Failed("No TNC found. Connect a USB TNC or pair a Bluetooth TNC.")
+        val opened = try {
+            open()
+        } catch (e: java.io.IOException) {
+            null
+        } catch (e: SecurityException) {
+            // Android throws this for a USB device the member has not granted access to
+            return RfStart.Failed("Android has not allowed access to the TNC.")
+        } ?: return RfStart.Failed("No TNC found. Connect a USB TNC or pair a Bluetooth TNC.")
         val iface = RfInterface(opened.port, call, gate)
         val reminder = iface.enable()
         tnc = opened

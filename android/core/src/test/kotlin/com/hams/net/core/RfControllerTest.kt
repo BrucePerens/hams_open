@@ -26,6 +26,12 @@ class RfControllerTest {
         assertEquals(null, c.rf)
     }
 
+    @Test fun aTncAndroidRefusesAccessToIsAFailureNotACrash() {
+        val c = RfController(open) {}
+        assertTrue(c.enable("N0CALL", { throw SecurityException("no permission") }) is RfStart.Failed)
+        assertEquals(null, c.rf)
+    }
+
     @Test fun disablingClosesTheTncAndStopsKeying() {
         val closed = BooleanArray(1)
         val c = RfController(open) {}
