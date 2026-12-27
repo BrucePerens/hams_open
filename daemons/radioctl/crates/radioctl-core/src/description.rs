@@ -845,6 +845,10 @@ pub struct LevelParams {
     /// command table does not have; the CI-V engine and virtual rig refuse them. Empty means the
     /// model has them all, which is what a description without `levels.absent` states.
     pub absent: Vec<Level>,
+    /// The model sets and reports its squelch threshold.
+    pub squelch: bool,
+    /// The model sets and reports a fast, mid or slow AGC.
+    pub agc: bool,
 }
 
 impl LevelParams {

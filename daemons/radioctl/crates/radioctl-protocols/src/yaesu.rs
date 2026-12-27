@@ -109,7 +109,9 @@ fn level_wire(level: Level) -> Option<LevelWire> {
         | Level::Preamp
         | Level::Dither
         | Level::Preselector
-        | Level::Antenna => return None,
+        | Level::Antenna
+        | Level::Squelch
+        | Level::Agc => return None,
     };
     Some(LevelWire {
         name,

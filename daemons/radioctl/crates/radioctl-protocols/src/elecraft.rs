@@ -80,7 +80,7 @@ pub fn level_wire(level: Level) -> LevelWire {
         Level::Preamp => ("PA", 0, 0),
         // Receiver-board levels with no Elecraft command; the empty prefix matches no reply and the
         // encoder refuses both before it asks for a wire form.
-        Level::Dither | Level::Preselector => ("", 0, 0),
+        Level::Dither | Level::Preselector | Level::Squelch | Level::Agc => ("", 0, 0),
         // `ANn;` (Programmer's Reference p. 7): the antenna jack, 1 or 2.
         Level::Antenna => ("AN", 1, 2),
     };

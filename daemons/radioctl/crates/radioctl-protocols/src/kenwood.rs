@@ -817,7 +817,9 @@ fn level_wire(level: Level, dialect: KenwoodDialect) -> LevelWire {
         Level::Attenuator => ("RA", false, 0, 0),
         Level::Preamp => ("PA", false, 0, 0),
         // Receiver-board levels with no Kenwood command; the encoder refuses both first.
-        Level::Dither | Level::Preselector | Level::Antenna => ("", false, 0, 0),
+        Level::Dither | Level::Preselector | Level::Antenna | Level::Squelch | Level::Agc => {
+            ("", false, 0, 0)
+        }
     };
     LevelWire {
         name,

@@ -4,7 +4,7 @@ Design: `docs/proposals/IPV6_MEMBER_NETWORK.md`, "Phones: Android and iOS". Code
 
 - `core/`: pure Kotlin/JVM logic, unit tested without Android: `PeerTable` (port of `ham_ipv6net/client/peers.py`, on-demand
   WireGuard peers, 10 min idle, refuses RF links), `DirectoryClient` (members-only `/api/ipv6/directory/device_lookup`), `HamRouting`
-  (only `.ham`, ham-network and whitelisted traffic is proxied; PAC text), `LinkGuard` (RF/unknown links refused), `CaGuidance`.
+  (only `.ham`, ham-network and whitelisted traffic is proxied; PAC text), `LinkGuard` (RF/unknown links and AREDN mesh Wi-Fi or Ethernet, known by the `local.mesh` domain, refused; the tunnel shuts down if one connects), `CaGuidance`.
 - `app/`: `VpnService` that routes only the ham-network prefix into the tunnel, and a screen with the CA guidance.
 
 Native core: `daemons/hams_net_ffi` exposes `hams_net_core` (SIIT map, peer table) through UniFFI; `gradle :core:test` builds it with cargo and generates the Kotlin bindings (JNA), and `NativeCoreTest` calls it. The older Kotlin `PeerTable` stays until the app switches over.

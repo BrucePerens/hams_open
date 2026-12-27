@@ -39,15 +39,18 @@ fn unescape(path: &str) -> String {
 }
 
 /// The first line and the headers of a request or response, and its body.
-pub(crate) struct Message<'a> {
-    pub(crate) line: &'a str,
+pub struct Message<'a> {
+    /// The first line.
+    pub line: &'a str,
     headers: Vec<(&'a str, &'a str)>,
-    pub(crate) body: &'a [u8],
+    /// What follows the empty line.
+    pub body: &'a [u8],
 }
 
 impl<'a> Message<'a> {
     // [@ANCHOR: quac_files_message_parse]
-    pub(crate) fn parse(bytes: &'a [u8]) -> Option<Message<'a>> {
+    /// `None` without an empty line or with headers that are not UTF-8.
+    pub fn parse(bytes: &'a [u8]) -> Option<Message<'a>> {
         let end = bytes.windows(4).position(|w| w == b"\r\n\r\n")?;
         let mut lines = std::str::from_utf8(&bytes[..end]).ok()?.split("\r\n");
         Some(Message {
@@ -57,7 +60,8 @@ impl<'a> Message<'a> {
         })
     }
 
-    pub(crate) fn header(&self, name: &str) -> Option<&'a str> {
+    /// The value of the first header called `name`.
+    pub fn header(&self, name: &str) -> Option<&'a str> {
         self.headers.iter().find(|h| h.0 == name).map(|h| h.1)
     }
 
@@ -67,7 +71,8 @@ impl<'a> Message<'a> {
 }
 
 // [@ANCHOR: quac_files_reply]
-fn reply(status: u16, headers: &[(&str, String)], body: &[u8]) -> Vec<u8> {
+/// A response of section 8.1, without its class byte.
+pub fn reply(status: u16, headers: &[(&str, String)], body: &[u8]) -> Vec<u8> {
     let mut r = format!("HTTP/1.1 {status}\r\n");
     for (k, v) in headers {
         r.push_str(&format!("{k}: {v}\r\n"));
