@@ -361,4 +361,8 @@ As a node operator, I want the certificate revocation lists to arrive by reliabl
 - [@ANCHOR: hams_net_delegation_files_read] A record file is read only up to one byte past the size limit, so an oversized one is refused.
 - [@ANCHOR: hams_net_delegation_files_list] The router is given the delegations in force.
 - [@ANCHOR: hams_net_delegation_files_signer] A delegated issuer's two list channels are signed by the delegation's key and nothing else; the key signs no other channel.
+- [@ANCHOR: hams_net_flood_delegation_channel] A delegation record floods on its issuer's channel `hamlink-delegation <prefix>`, signed by the key the record names.
+- [@ANCHOR: hams_net_delegation_files_record_signer] A node accepts such a message only when it carries the whole record, the proof verifies and channel, issuer, prefix and key agree; it meets the channel from a neighbour's list.
+- [@ANCHOR: hams_net_flood_delegation_files] The records held from neighbours are verified again every minute and applied with the configured ones.
+- [@ANCHOR: hams_net_delegation_files_flooded] The holder withdraws by publishing the record again with a last line `withdrawn`; that also withdraws the same record given as a file.
 - [@ANCHOR: hams_node_linkstate_unix_now] Certificate expiry is judged by the system clock.

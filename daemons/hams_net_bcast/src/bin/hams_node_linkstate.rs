@@ -4,7 +4,7 @@
 
 use hams_net_bcast::certs::CertStore;
 use hams_net_bcast::daemon::Daemon;
-use hams_net_bcast::delegation_files::Delegations;
+use hams_net_bcast::delegation_files::{record_signer, Delegations};
 use hams_net_bcast::iproute::{Hop, IpRoute};
 use hams_net_bcast::linkconf::{interest, issuer_keys, parse, Config};
 use hams_net_bcast::local_publish;
@@ -104,6 +104,9 @@ fn run(path: &str) -> Result<(), String> {
     let (s1, s2) = (store.clone(), store.clone());
     let delegations = Rc::new(RefCell::new(Delegations::default()));
     let d1 = delegations.clone();
+    // the anchors of an approval are the pinned issuer keys, re-read below with the certificates
+    let anchors = Rc::new(RefCell::new(Vec::new()));
+    let a1 = anchors.clone();
     // shadow: the same installer with a runner that changes nothing, so the kernel keeps only BIRD's routes
     let ip = if c.shadow {
         IpRoute::with_runner(c.hops.clone(), c.metric, Box::new(|_| Ok(())))
@@ -118,9 +121,11 @@ fn run(path: &str) -> Result<(), String> {
         sock,
         c.neighbours.clone(),
         router,
-        Box::new(move |m| match d1.borrow().signer(m) {
-            Some(signer) => signer,
-            None => s1.borrow().signer(m),
+        Box::new(move |m| {
+            match record_signer(m, &a1.borrow(), unix_now()).or_else(|| d1.borrow().signer(m)) {
+                Some(signer) => signer,
+                None => s1.borrow().signer(m),
+            }
         }),
         Box::new(move |fp, chain| s2.borrow().member_key(fp, chain)),
         0,
@@ -184,9 +189,11 @@ fn run(path: &str) -> Result<(), String> {
                 .and_then(|t| issuer_keys(&t))
             {
                 Ok(keys) => {
+                    anchors.borrow_mut().clone_from(&keys);
+                    let flooded = d.router().node().delegation_files();
                     let mut held = delegations.borrow_mut();
                     let before = held.list();
-                    for e in held.reload(&c.delegations, &keys, unix_now()) {
+                    for e in held.reload(&c.delegations, &flooded, &keys, unix_now()) {
                         eprintln!("hams_node_linkstate: delegation: {e}");
                     }
                     let after = held.list();

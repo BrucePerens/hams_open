@@ -65,7 +65,7 @@ fn files_are_loaded_kept_withdrawn_and_their_keys_scoped() {
     let mut d = Delegations::default();
 
     std::fs::write(&paths[0], record(&anchor, "44.0.0.0/24", "K1ABC", &key)).unwrap();
-    assert!(d.reload(&paths, &pinned, 0).is_empty());
+    assert!(d.reload(&paths, &[], &pinned, 0).is_empty());
     assert_eq!(d.list().len(), 1);
     assert_eq!(d.list()[0].issuer, "K1ABC");
 
@@ -89,18 +89,18 @@ fn files_are_loaded_kept_withdrawn_and_their_keys_scoped() {
         .is_none());
 
     std::fs::write(&paths[0], "garbage\n").unwrap();
-    assert_eq!(d.reload(&paths, &pinned, 0).len(), 1);
+    assert_eq!(d.reload(&paths, &[], &pinned, 0).len(), 1);
     assert_eq!(d.list().len(), 1, "the last good record stays");
 
     std::fs::write(&paths[1], record(&anchor, "44.0.1.0/24", "K1ABC", &other)).unwrap();
-    assert!(!d.reload(&paths, &pinned, 0).is_empty());
+    assert!(!d.reload(&paths, &[], &pinned, 0).is_empty());
     assert!(d.list().is_empty(), "two keys under one issuer name");
 
     std::fs::remove_file(&paths[0]).unwrap();
-    d.reload(&paths, &pinned, 0);
+    d.reload(&paths, &[], &pinned, 0);
     assert_eq!(d.list().len(), 1);
     std::fs::remove_file(&paths[1]).unwrap();
-    d.reload(&paths, &pinned, 0);
+    d.reload(&paths, &[], &pinned, 0);
     assert!(d.list().is_empty());
     std::fs::remove_dir_all(&dir).unwrap();
 }

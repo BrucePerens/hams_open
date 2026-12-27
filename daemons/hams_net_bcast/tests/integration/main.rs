@@ -15,6 +15,7 @@ mod daemon;
 mod delegation;
 #[cfg(feature = "x509")]
 mod delegation_files;
+mod delegation_flood;
 #[cfg(feature = "x509")]
 mod delegation_proof;
 mod flood;

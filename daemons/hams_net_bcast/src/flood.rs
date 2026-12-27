@@ -64,6 +64,15 @@ pub fn issuer_grants_channel(issuer: &str) -> ChannelId {
     channel_id(issuer, "hamlink-grants")
 }
 
+/// The start of a delegation channel's name; the delegated prefix follows. The namespace is the issuer.
+pub const DELEGATION_NAME: &str = "hamlink-delegation ";
+
+// [@ANCHOR: hams_net_flood_delegation_channel]
+/// The channel of `issuer`'s delegation record of `prefix`, `(issuer, "hamlink-delegation <prefix>")`.
+pub fn delegation_channel(issuer: &str, prefix: &str) -> ChannelId {
+    channel_id(issuer, &format!("{DELEGATION_NAME}{prefix}"))
+}
+
 // [@ANCHOR: hams_net_flood_followed]
 /// Every channel a router follows for these hubs and delegated issuers: the two hams.com lists, each issuer's two lists, and per
 /// hub its routing and grant channels.
@@ -257,6 +266,8 @@ pub struct Node {
     allowed: HashSet<ChannelId>,
     hubs: Vec<String>,
     issuers: Vec<String>,
+    /// Delegation channels met from neighbours whose record the caller's `resolve` accepted; followed whatever the lists say.
+    delegations: HashSet<ChannelId>,
     /// The routing channels among `allowed`: only these age out (the lists change rarely and stay until replaced).
     route: HashSet<ChannelId>,
     seqs: SeqTable,
@@ -276,6 +287,7 @@ impl Node {
             allowed: followed(hubs, &[]),
             hubs: hubs.iter().map(|h| h.to_string()).collect(),
             issuers: Vec::new(),
+            delegations: HashSet::new(),
             route: hubs.iter().map(|h| route_channel(h)).collect(),
             seqs: SeqTable::default(),
             held: HashMap::new(),
@@ -351,6 +363,7 @@ impl Node {
             hubs.iter().map(|h| route_channel(h)).collect(),
         );
         self.allowed = followed(&hubs, &self.issuers);
+        self.allowed.extend(self.delegations.iter().copied());
         let (allowed, seqs) = (&self.allowed, &mut self.seqs);
         for c in self
             .held
@@ -403,6 +416,16 @@ impl Node {
         self.held
             .get(channel)
             .map(|s| (s.msg.seq, s.file.as_slice()))
+    }
+
+    // [@ANCHOR: hams_net_flood_delegation_files]
+    /// The delegation records (and withdrawals) held from neighbours, for the caller to verify again and apply.
+    pub fn delegation_files(&self) -> Vec<Vec<u8>> {
+        let mut v: Vec<_> = self.delegations.iter().collect();
+        v.sort();
+        v.iter()
+            .filter_map(|c| self.held.get(*c).map(|s| s.file.clone()))
+            .collect()
     }
 
     /// Channels with a head still being fetched.
@@ -463,6 +486,11 @@ impl Node {
                 let mut out = vec![];
                 for (c, seq) in entries {
                     if !self.allowed.contains(&c) {
+                        // it may be a delegation channel not met before: only its head says (the push drops any other)
+                        out.push(Out {
+                            to: from,
+                            wire: Wire::GetHead { channel: c },
+                        });
                         continue;
                     }
                     self.shown.entry(c).or_default().insert(from, seq);
@@ -548,7 +576,8 @@ impl Node {
         resolve: &dyn Fn(&Message) -> Option<Signer>,
         now: u64,
     ) -> Vec<Out> {
-        if !self.allowed.contains(&m.channel) {
+        let delegation = m.name.starts_with(DELEGATION_NAME);
+        if !delegation && !self.allowed.contains(&m.channel) {
             return vec![];
         }
         let Some(signer) = resolve(&m) else {
@@ -580,6 +609,10 @@ impl Node {
                     },
                 );
             }
+        }
+        if delegation {
+            self.delegations.insert(m.channel);
+            self.allowed.insert(m.channel);
         }
         self.shown.entry(m.channel).or_default().insert(from, m.seq);
         self.peers
