@@ -5,6 +5,7 @@ import importlib.util
 import json
 import pathlib
 import socket
+import tempfile
 import threading
 import unittest
 
@@ -84,6 +85,33 @@ class NodeLimits(unittest.TestCase):
         r, _ = nl.measure_size(5, lambda t: None, lambda: None, lambda n: False, lambda: 1,
                                clock=lambda: next(ticks) * 10.0, limit_s=60.0)
         self.assertIsNone(r)
+
+    def test_hostsdir_update_is_timed_and_the_probe_file_removed(self):
+        d = FakeDnsmasq()
+        try:
+            with tempfile.TemporaryDirectory() as tmp:
+                def ask(name):  # stands in for inotify: load whatever non-dot files are there
+                    for p in pathlib.Path(tmp).iterdir():
+                        if not p.name.startswith("."):
+                            d.load(p.read_text())
+                    return nl.answers(d.addr, name)
+
+                ticks = iter(range(0, 1000))
+                s = nl.measure_hostsdir(tmp, 300, "t1", ask, clock=lambda: next(ticks) * 0.25)
+                self.assertGreater(s, 0)
+                self.assertIn("u299.t1.ham", d.names)
+                self.assertEqual(list(pathlib.Path(tmp).iterdir()), [])
+                ticks = iter(range(0, 1000))
+                self.assertIsNone(nl.measure_hostsdir(tmp, 1, "t2", lambda n: False, clock=lambda: next(ticks) * 10.0))
+                self.assertEqual(list(pathlib.Path(tmp).iterdir()), [])
+        finally:
+            d.close()
+
+    def test_a_slow_hostsdir_update_caps_the_limit(self):
+        lines = [json.dumps(nl.record("e", n, 0.1, 100, 64000, hostsdir_s=s)) for n, s in ((1000, 1.0), (9000, 9.0))]
+        self.assertEqual(nl.limits(nl.parse_records(lines))["e"], 5000)
+        timed_out = [json.dumps(nl.record("f", n, 0.1, 100, 64000, hostsdir_s=s)) for n, s in ((1000, 1.0), (2000, None))]
+        self.assertEqual(nl.limits(nl.parse_records(timed_out))["f"], 1000)
 
     def rec(self, model, n, s, rss, ram=64000):
         return json.dumps(nl.record(model, n, s, rss, ram))
