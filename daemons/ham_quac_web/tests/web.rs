@@ -42,8 +42,6 @@ fn head_has_no_body_and_what_has_no_route_is_refused() {
 
 // Tests [@ANCHOR: quac_web_serve]
 // Tests [@ANCHOR: quac_web_attach]
-// Tests [@ANCHOR: quac_udp_serve]
-// Tests [@ANCHOR: quac_server_set_handler]
 #[test]
 fn a_client_gets_a_page_over_loopback_udp() {
     let pki = testkit::Pki::new();
