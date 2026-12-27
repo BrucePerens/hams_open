@@ -45,3 +45,7 @@ State for both time slots; a new stream ID starts a slot afresh. Verified by `a_
 ### `DmrCalls::on_data` [@ANCHOR: ham_digital_modes:DmrCalls_on_data]
 
 Takes each voice/data packet from the master link and gives what was learned from it. Verified by `a_stream_reports_its_caller_and_then_its_talker_alias`.
+
+### `decode_embedded` [@ANCHOR: ham_digital_modes:decode_embedded]
+
+Deinterleaves the 128 bits and checks them. Verified by `an_embedded_lc_from_the_mmdvm_encoder_decodes`.

@@ -178,6 +178,7 @@ impl DmrEmbeddedLc {
 
 /// 128 bits sent down the columns of eight rows of 16: seven Hamming (16,11,4) rows and a row of column parity.
 /// The rows carry 11, 11, 10, 10, 10, 10, 10 link control bits; the five rows of 10 end in one checksum bit each.
+// [@ANCHOR: ham_digital_modes:decode_embedded]
 fn decode_embedded(fragments: &[u32]) -> Result<[u8; 9], DmrFecUncorrectable> {
     let mut rows = [0u32; 8];
     for n in 0..128 {
@@ -346,6 +347,7 @@ mod tests {
     // Tests [@ANCHOR: ham_digital_modes:DmrEmb]
     // Tests [@ANCHOR: ham_digital_modes:dmr_emb_decode]
     // Tests [@ANCHOR: ham_digital_modes:DmrEmbeddedLc]
+    // Tests [@ANCHOR: ham_digital_modes:decode_embedded]
     #[test]
     fn an_embedded_lc_from_the_mmdvm_encoder_decodes() {
         let mut lc = DmrEmbeddedLc::default();
