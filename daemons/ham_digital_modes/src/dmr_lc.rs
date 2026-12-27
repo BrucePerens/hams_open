@@ -341,6 +341,11 @@ mod tests {
         }
     }
 
+    // Tests [@ANCHOR: ham_digital_modes:DmrLc]
+    // Tests [@ANCHOR: ham_digital_modes:dmr_lc_parse]
+    // Tests [@ANCHOR: ham_digital_modes:DmrEmb]
+    // Tests [@ANCHOR: ham_digital_modes:dmr_emb_decode]
+    // Tests [@ANCHOR: ham_digital_modes:DmrEmbeddedLc]
     #[test]
     fn an_embedded_lc_from_the_mmdvm_encoder_decodes() {
         let mut lc = DmrEmbeddedLc::default();
@@ -360,6 +365,7 @@ mod tests {
         );
     }
 
+    // Tests [@ANCHOR: ham_digital_modes:DmrEmbeddedLc_add]
     #[test]
     fn one_wrong_bit_is_repaired_and_damage_or_disorder_is_not_accepted() {
         let run = |parts: &[(u8, u32)]| {
@@ -390,6 +396,8 @@ mod tests {
         out
     }
 
+    // Tests [@ANCHOR: ham_digital_modes:DmrTalkerAlias]
+    // Tests [@ANCHOR: ham_digital_modes:DmrTalkerAlias_add]
     #[test]
     fn the_talker_alias_formats_decode_once_all_their_blocks_are_in() {
         let text = "K6BP Bruce Perens";
@@ -415,6 +423,9 @@ mod tests {
         assert_eq!(assemble(&utf16, 1).as_deref(), Some("Hi"));
     }
 
+    // Tests [@ANCHOR: ham_digital_modes:DmrCallEvent]
+    // Tests [@ANCHOR: ham_digital_modes:DmrCalls]
+    // Tests [@ANCHOR: ham_digital_modes:DmrCalls_on_data]
     #[test]
     fn a_stream_reports_its_caller_and_then_its_talker_alias() {
         let mut calls = DmrCalls::default();
