@@ -183,6 +183,11 @@ def main():
         text = out(res)
         check("an address in a domain this gateway does not serve is not translated", "other_domain=1" in text, text)
         check("64:ff9b::/96 is not translated", "well_known=1" in text, text)
+        res = sh(con, "hams-node-siit apply /tmp/siit; echo again=$?", 60)
+        check("apply on an instance that already exists succeeds", "again=0" in out(res), out(res))
+        con.send("""echo '{"block": null, "domains": []}' > /tmp/export.json\n""")
+        res = sh(con, "hams-node-siit render /tmp/export.json /tmp/siit && hams-node-siit apply /tmp/siit; echo retire=$?\njool_siit instance display --csv --no-headers; echo listed", 60)
+        check("the instance of a mesh no longer in the export is removed", "retire=0" in out(res) and "mesha" not in out(res).split("retire=0")[-1], out(res))
     finally:
         con.close()
     return 1 if failures else 0
