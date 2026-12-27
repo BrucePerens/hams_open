@@ -27,3 +27,15 @@
 < RPRT 0
 > l SQL
 < 1
+> U NB 0
+< RPRT 0
+> u NB
+< 0
+> U NR 0
+< RPRT 0
+> u NR
+< 0
+> L SQL 0
+< RPRT 0
+> l SQL
+< 0
