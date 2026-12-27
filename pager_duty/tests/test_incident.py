@@ -381,7 +381,7 @@ class TestPagerIncidentStandard(HamsTransactionCase):
         recovery = incident.message_ids.filtered(lambda m: "RECOVERED at" in (m.body or ""))
         self.assertEqual(len(recovery), 1)
         self.assertIn("The problem lasted 0 h 0 min", recovery.body)
-        self.assertEqual(recovery.author_id, self.service_user.partner_id)
+        self.assertEqual(recovery.author_id, self.env.ref("pager_duty.partner_monitor"))
         self.assertEqual(recovery.author_id.name, "Pager Monitor")
 
     # [@ANCHOR: pager_duty:test_repage_if_due]

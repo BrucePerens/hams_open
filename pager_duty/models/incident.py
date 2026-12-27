@@ -248,17 +248,12 @@ class PagerIncident(models.Model):
 
         return res
 
-    def _monitor_partner_id(self):
-        """The partner the pager's messages are authored by, read as that account (others may not read its user)."""
-        pd_svc = self.env["zero_sudo.security.utils"]._get_service_uid("pager_duty.user_pager_service_internal")
-        return self.env["res.users"].with_user(pd_svc).browse(pd_svc).partner_id.id
-
     # [@ANCHOR: pager_duty:post_as_monitor]
     # Verified by [@ANCHOR: pager_duty:test_plain_messages]
     def _post_as_monitor(self, **kwargs):
         """Posts on the incident through the mail service, under the pager monitor's own name."""
         mail_svc = self.env["zero_sudo.security.utils"]._get_service_uid("zero_sudo.mail_service_internal")
-        return self.with_user(mail_svc).message_post(author_id=self._monitor_partner_id(), **kwargs)  # audit-ignore-mail: Tested by [@ANCHOR: pager_duty:test_plain_messages]  # fmt: skip
+        return self.with_user(mail_svc).message_post(author_id=self.env.ref("pager_duty.partner_monitor").id, **kwargs)  # audit-ignore-mail: Tested by [@ANCHOR: pager_duty:test_plain_messages]  # fmt: skip
 
     # [@ANCHOR: pager_duty:plain_summary]
     def _plain_summary(self):
@@ -433,7 +428,7 @@ class PagerIncident(models.Model):
             if ticket and ticket.stage != "spam":
                 if ticket.stage in ("closed", "resolved"):
                     ticket.write({"stage": "new"})
-                ticket.message_post(body=body, subtype_xmlid="mail.mt_note", author_id=self._monitor_partner_id())  # audit-ignore-mail: Tested by [@ANCHOR: pager_duty:test_repage_if_due]  # fmt: skip
+                ticket.message_post(body=body, subtype_xmlid="mail.mt_note", author_id=self.env.ref("pager_duty.partner_monitor").id)  # audit-ignore-mail: Tested by [@ANCHOR: pager_duty:test_repage_if_due]  # fmt: skip
         self.write({"last_paged": now})
         return True
 
