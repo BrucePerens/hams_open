@@ -2,9 +2,13 @@
 
 Each entry restates the function's doc comment and names the test that calls it and asserts on the result (anchors ADR 0090, entries ADR 0113).
 
-- `decode` (rx.rs): Find and decode MSK144 frames in `samples` (12 kHz audio): the sync words are searched within `tol_hz` of `centre_hz` (the middle of the two tones), at every sample offset. Frames come out strongest sync first; a repeated message gives one result per frame.
+- `decode` (rx.rs): Find and decode MSK144 frames in `samples` (12 kHz audio): the sync words are searched within `tol_hz` of `centre_hz` (the middle of the two tones), at every sample offset. Frames come out block by block (2 s blocks), strongest sync first within a block; a repeated message gives one result per frame.
   Verified by `noise_alone_decodes_nothing` in `daemons/ham_digital_modes/tests/integration/msk144_rx.rs`.
   *(Reference: `src/msk144/rx.rs` -> `[@ANCHOR: ham_digital_modes:msk144_decode]`)*
+
+- `decode_block` (rx.rs): `decode` for one block of audio.
+  Verified by `a_long_strong_signal_does_not_hide_a_later_ping` in `daemons/ham_digital_modes/tests/integration/msk144_rx.rs`.
+  *(Reference: `src/msk144/rx.rs` -> `[@ANCHOR: ham_digital_modes:msk144_decode_block]`)*
 
 ## `Decoded` [@ANCHOR: ham_digital_modes:msk144_decoded_struct]
 

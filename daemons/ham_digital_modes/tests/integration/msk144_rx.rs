@@ -160,3 +160,31 @@ fn noise_alone_decodes_nothing() {
     }
     assert!(rx::decode(&[0.0; 100], 1500.0, 100.0).is_empty());
 }
+
+#[test]
+// Tests [@ANCHOR: msk144_decode]
+// Tests [@ANCHOR: ham_digital_modes:msk144_decode_block]
+fn a_long_strong_signal_does_not_hide_a_later_ping() {
+    // A 30 s period: 4 s of one station far above the noise, then a 3-frame ping of another.
+    let mut a = audio("CQ K1ABC FN42", 1500.0, 56, 12_000, 0);
+    a.resize(20 * 12_000, 0.0);
+    a.extend(audio("K1ABC W9XYZ -11", 1500.0, 3, 0, 0));
+    let second_at = 20 * 12_000;
+    a.resize(30 * 12_000, 0.0);
+    // Only the first signal is 10 dB louder.
+    for x in a[..second_at].iter_mut() {
+        *x *= 3.16;
+    }
+    add_noise(&mut a, 5.0, &mut Rng(7));
+    let d = rx::decode(&a, 1500.0, 100.0);
+    assert!(d.iter().any(|d| d.text.as_deref() == Some("CQ K1ABC FN42")));
+    let ping = d
+        .iter()
+        .find(|d| d.text.as_deref() == Some("K1ABC W9XYZ -11"))
+        .expect("the later ping");
+    assert!(ping.start.abs_diff(second_at) < 3 * 864, "{}", ping.start);
+    // A frame that lies in two chunks is reported once.
+    let mut starts: Vec<usize> = d.iter().map(|d| d.start).collect();
+    starts.sort_unstable();
+    assert!(starts.windows(2).all(|w| w[1] - w[0] >= 12), "{starts:?}");
+}
