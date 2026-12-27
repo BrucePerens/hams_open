@@ -615,7 +615,9 @@ fn decode_scope(rest: &str) -> Option<Observation> {
         }
         "C" => {
             let step = i16::try_from(parse_digits(value).filter(|_| value.len() == 3)?).ok()?;
-            (step <= 60).then_some(Observation::ScopeReference(0, step * 50 - 2000))
+            // `then`, not `then_some`: the product must not be computed for an out-of-range step
+            // (`BSC999` overflows `i16`).
+            (step <= 60).then(|| Observation::ScopeReference(0, step * 50 - 2000))
         }
         letter => {
             let setting = scope_setting_of(letter)?;
