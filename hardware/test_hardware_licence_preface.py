@@ -14,7 +14,7 @@ PREFACE = (
     "and schematics can not be copyrighted, this license does not limit in any way the construction of an actual "
     "hardware device."
 )
-BOARD_DIRS = ("fx2_station_io", "fx2_bench", "rig_interface")
+BOARD_DIRS = ("fx2_station_io", "fx2_bench", "rig_interface", "site_power_controller")
 
 
 def design_docs():
