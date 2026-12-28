@@ -59,16 +59,17 @@ as the Victron Orion-Tr 48/48-6A: input 32 to 70 V, shuts down at 28 V and resta
 | Shunt | 4 mohm (not 5) | LM5069 minimum limit is 48.5 mV: 5 mohm would limit at 9.7 A, below the 10 A rating |
 | One shunt per channel | shared by LM5069 and INA281 | less loss and copper; the bias currents (tens of uA) are negligible |
 | Hot-swap controller | LM5069-1 (latch off) | LM5066I needs at least 10 V (we need 9 V), costs more, and its PMBus telemetry duplicates the ADC |
-| MOSFET | IPB017N10N5LF, 100 V linear FET | safe operating area to start 10 A resistive at 60 V (CIRCUIT section 4) |
-| Power limit, timer | RPWR 121k, CT 0.1 uF | the same |
+| MOSFET | CSD19536KTT, 100 V, 175 C | about 52 USD per unit cheaper than a linear FET; less resistive start current above 13.8 V is accepted |
+| Power limit, timer | RPWR 69.8k, CT 47 nF | safe operating area (CIRCUIT section 4) |
+| Start levels | normal, or slow for capacitive loads | CIRCUIT section 10 |
 | Turn-on | gate capacitor sets about 340 V/s | capacitive inrush stays below the limits, so the fault timer can be short |
 | Expander | TCA9539 | no internal pull-ups, powers up as inputs, keeps outputs while the ESP32 resets |
 | Ports | CAN and RS-485 separate, each isolated | they work at the same time; battery negative may differ from board ground |
 
 ## MOSFET options
 
-The design above (IPB017N10N5LF) starts 10 A resistive at 57.6 V and above. This table shows what cheaper choices
-give up. No MOSFET here has been bought or tested. SOA values are read by eye from 25 C graphs (about 15%, more for
+The design uses the CSD19536KTT. IPB017N10N5LF is the documented alternative where 10 A resistive must start.
+This table shows what each choice gives up. No MOSFET here has been bought or tested. SOA values are read by eye from 25 C graphs (about 15%, more for
 PSMN4R8), derated to a **70 C case**: x 0.64 for 150 C parts, x 0.70 for 175 C parts.
 
 Columns: price is each at about 13 pieces (@1 = only the single-piece price was seen), 2026-12-28; "start" is the
@@ -79,13 +80,13 @@ fastest ramp, from a numerical model (no load current besides the row's resistiv
 
 | MOSFET | USD, stock | Start 13.8 / 48 / 57.6 V | RPWR, CT | Short | Cap | Rds(on) max, heat | Footprint |
 |---|---|---|---|---|---|---|---|
-| IPB017N10N5LF, linear (design) | 7.90 @1, Newark 2926 | 10 / 10 / 10 A | 121k, 0.1 uF | 1.33 | 2200 uF | 1.7 mohm, 0.29 W | D2PAK-7 |
+| IPB017N10N5LF, linear (alternative) | 7.90 @1, Newark 2926 | 10 / 10 / 10 A | 121k, 0.1 uF | 1.33 | 2200 uF | 1.7 mohm, 0.29 W | D2PAK-7 |
 | IPB020N10N5LF, linear | 8.30 @1, DigiKey | 10 / 10 / 10 A | 121k, 0.1 uF | 1.33 | 2200 uF | 2.0 mohm, 0.34 W | D2PAK |
 | IPB021N10NM5LF2, linear, 175 C | 8.38 @1, DigiKey | 10 / 10 / 10 A | 121k, 0.1 uF | 1.35 | 2200 uF | 2.1 mohm, 0.36 W | D2PAK |
 | IPB033N10N5LF, smaller linear | 5.66 @1, aggregator | 10 / 7.7 / 6.4 A | 69k, 0.1 uF | 1.30 | 1000 uF | 3.3 mohm, 0.56 W | D2PAK |
-| CSD19536KTT (original part) | 3.91, DigiKey 11239 | 10 / 8.6 / 6.6 A | 69k, 47 nF | 1.4 | 680 uF | 2.4 mohm, 0.41 W | D2PAK |
+| CSD19536KTT (design) | 3.91, DigiKey 11239 | 10 / 8.5 / 6.5 A | 69.8k, 47 nF | 1.4 | see CIRCUIT 4 | 2.4 mohm, 0.36 W at 100 C | D2PAK |
 | PSMN8R9-100BSE, hot-swap trench | 9.03 @1, Newark 596 (2.80, none in stock, TME) | 10 / 8.3 / 6.2 A | 66k, 0.1 uF | 1.7 | 1000 uF | 10 mohm, 1.7 W | D2PAK |
-| PSMN3R7-100BSE, hot-swap trench | 3.71, DigiKey 16702 | 10 / 7.0 / 5.3 A | 55k, 0.1 uF | 2.4 | 680 uF | 3.95 mohm, 0.67 W | D2PAK |
+| PSMN3R7-100BSE, hot-swap trench | 3.71, DigiKey 16702 | 10 / 7.0 / 5.3 A | 55k, 0.1 uF | 2.4 | 680 uF | 3.95 mohm, 0.73 W at 100 C | D2PAK |
 | PSMN4R8-100BSE, hot-swap trench | 3.47, Newark 15034 | 10 / 5.0 / 3.9 A | 41k, 0.1 uF | 2.1 | 680 uF | 4.8 mohm, 0.82 W | D2PAK |
 | CSD19535KTT, ordinary trench | 3.10, DigiKey (stock reports conflict) | 10 / 4.7 / 3.7 A | 37k, 22 nF | 1.7 | 470 uF | 3.4 mohm, 0.58 W | D2PAK |
 
@@ -107,56 +108,135 @@ about 12 to 15% to the start currents of the non-LF2 rows below 10 A.
 | Two cheap MOSFETs on one gate | no: in linear operation they do not share, so only one counts |
 | Two LM5069 channels in parallel, each with its own shunt and MOSFET | each limits itself, so they do share; costs a second controller, shunt and FET, more than one linear FET |
 
-**Recommendation.** Decide what really has to start. Radios, routers and Starlink supplies are converters, not 10 A
-resistors. If 6.5 A resistive at 57.6 V is enough, use the CSD19536KTT with RPWR 69k and CT 47 nF: about 52 USD less
-per unit, and converters up to about 180 W starting at 36 V on a 57 V bus still start. If 10 A resistive must start,
-keep a linear FET: IPB017N10N5LF, or IPB021N10NM5LF2 (175 C rating, three-pin D2PAK) if its price at 13 pieces is no
-worse. No cheaper part found does the full job. The circuit documents are unchanged until this is decided.
+**Decided:** the CSD19536KTT, with the lower resistive start current at 48 V and above. If a site ever has to start
+a 10 A resistor, fit IPB017N10N5LF (RPWR 121k, CT 0.1 uF) or IPB021N10NM5LF2.
+
+## Cost drivers
+
+One unit with the CSD19536KTT: **304 USD** of parts. With PSMN3R7-100BSE: **302 USD**, since the MOSFET line falls
+only by 2.60 USD (and the rated start at 57.6 V falls from 6.5 A to 5.3 A). Line totals from PARTS.md:
+
+| Item | Qty | USD | Share | Possibly cheaper |
+|---|---|---|---|---|
+| MOSFET: CSD19536KTT (PSMN3R7: 48.23) | 13 | 50.83 | 17% | no |
+| LM5069 | 13 | 38.48 | 13% | TPS2490, see Controller alternatives |
+| PDS5100 output Schottky | 13 | 35.49 | 12% | a commodity 100 V 5 A part (SS510 class), price not looked up; check its surge rating |
+| F1 cartridges and clips | 13 + 26 | 26.00 | 9% | 5 x 20 parts, see Fuses |
+| Screw terminals (estimate) | 20 | 24.00 | 8% | not priced from a distributor yet |
+| INA281A2 | 13 | 20.41 | 7% | no: needs a 65 V or higher common-mode range |
+| ISO1042 | 2 | 9.08 | 3% | |
+| 4 mohm shunt | 13 | 6.89 | 2% | |
+| Bus terminals | 6 | 6.78 | 2% | |
+
+## MOSFET temperature and resistance data
+
+From TI SLPS540C (revised May 2025) and Nexperia's PSMN3R7-100BSE product data sheet (3 September 2018), both
+downloaded from the maker on 2026-12-28. Graph values are read by eye.
+
+| | CSD19536KTT | PSMN3R7-100BSE |
+|---|---|---|
+| Tj range | -55 to 175 C | -55 to 175 C |
+| RthJC (junction to tab) | 0.4 K/W max | 0.3 typ, 0.37 max |
+| RthJA | 62 K/W max | 50 K/W typ (minimum footprint) |
+| Rds(on) at 25 C, 10 V, typ / max | 2.0 / 2.4 mohm | 3.36 / 3.95 mohm |
+| Multiplier at 100 / 150 / 175 C | 1.5 / 1.9 / 2.12 (typical curve) | 1.85 / 2.4 / 2.7 (max: 7.3 at 100 C, 10.7 at 175 C) |
+| Max Rds(on) at 100 / 150 / 175 C | 3.6 / 4.6 / 5.1 mohm (max x curve) | 7.3 / 9.5 / 10.7 mohm |
+| **Heat at 10 A** at 100 / 150 / 175 C | **0.36 / 0.46 / 0.51 W** | **0.73 / 0.95 / 1.07 W** |
+| Continuous current, tab at 25 / 100 / 150 C | 200 (package) / 192 / about 110 A | 120 (package) / 120 / about 80 A |
+| SOA temperature derating | none given: SOA at 25 C only. Here linear to zero at 175 C, as TI's LM5069 datasheet does | none given: SOA at 25 C and a linear power derating to zero at 175 C. Here linear likewise |
+
+Linear derating of a safe-area graph is an approximation: a trench MOSFET in linear operation can do worse hot.
+At a 70 C tab the junction is under 1 K above it at 10 A, so either part runs far inside its ratings once on; the
+limits that matter are at switch-on. With PSMN3R7 the 13 channels would make about 5 W more heat than with the
+CSD19536KTT.
 
 ## Fuses
 
-**Voltage.** Ordinary ATO and MINI blade fuses are 32 V: not usable here. Littelfuse MINI 58V (0997xxx.WXN) is rated
-58 V DC, 1000 A. A 16-cell LiFePO4 pack at 3.65 V per cell is **58.4 V, above that rating**. A system that charges
-to 57.0 or 57.6 V stays under it by 1.0 or 0.4 V, which leaves nothing for charger tolerance or a transient, so
-**58 V is not enough** unless every source is held below 58 V in all faults. The board itself allows 64.7 V.
+F1 opens only after something has failed: the LM5069 limits at 12.1 to 15.4 A, below F1's rating. Ordinary ATO and
+MINI blades are 32 V and MINI 58V is below a 16S LiFePO4 pack's 58.4 V, so both are out. The 80 V blade fuse and
+holder first chosen cost 134 USD per unit (13 x 7.72 and 13 x 2.57).
 
-**What exists above 58 V** in blade form is 80 V (no 70 V plug-in blade was found; 70 V appears in bolt-down types,
-not checked):
+**F1: Schurter SHT 6.3 x 32 mm ceramic, time-lag, 16 A (8020.5023), in two Keystone 3529 board clips (15 A).**
+The datasheet gives 400 V DC with 1000 A breaking at 400 V and 20 kA at 63 V. A LiFePO4 pack with its wiring can
+deliver roughly 1.5 to 5 kA (estimate). The 1000 A figure covers bus voltages above 63 V, where current from such a
+pack could exceed it: that needs a source already above its charge voltage, with a failed MOSFET, at once. Melting
+I2t is 1400 A2s: every track in the fuse path needs at least 0.35 mm2 of copper (check at layout). Drop at rated
+current is up to 130 mV, about 0.8 W or less at 10 A.
 
-| Fuse | Size | DC rating | Price |
-|---|---|---|---|
-| Littelfuse FKS ATO 80V, 166.7000 series | ATO | 80 V, 1000 A (datasheet) | 15 A: 7.72 USD, Newark, 46 in stock. Distributors report it is being discontinued |
-| Multicomp Pro ATP 80V blade | ATO (19 mm) | 80 V, 1000 A (datasheet) | not found |
-| Optifuse ANM80 | MINI | 80 V (listing); 1000 A not confirmed | 15 A: 5.13 USD, RS, 5 in stock |
+| Option (all 13 channels) | DC rating, breaking | Per unit, USD |
+|---|---|---|
+| 80 V ATO blade and holder (before) | 80 V, 1000 A | 133.77 |
+| **SHT 6.3 x 32 16 A and two 3529 clips** | **400 V, 1000 A; 63 V, 20 kA** | **about 26** (fuse 1.30 TME; clips 0.35 estimated) |
+| SPT 5 x 20 16 A ceramic and two 3517 clips | 125 V, 1000 to 1500 A | about 11 (0.46 and 0.21, TME) |
+| SPT 5 x 20 16 A pigtail, soldered in | 125 V, 1000 to 1500 A | about 14 (1.06, TME) |
+| Littelfuse 477 5 x 20 16 A (0477016.MXP) | 400 V, 300 to 400 A at 400 V | about 40 with clips (2.69, Newark) |
+| Schurter UMT-H 16 A, surface mount | 125 V, 500 A | not stocked at the distributors seen |
+| One fuse per bus, none per channel | depends on the fuse | about 3 fuses |
 
-Holder: Littelfuse **178.6165.0001**, through-hole ATO holder rated 80 V (datasheet), about 2.57 USD (Octopart) or
-3.38 GBP (RS). Body about 20 x 6 mm, 21.6 mm tall with pins; allow 8 mm pitch. Its datasheet states no current
-rating; confirm it for 15 A. Use this holder and an 80 V fuse for the per-channel fuse F1.
+One fuse per bus saves little over the cheap cartridges and loses a lot: a channel with a failed MOSFET is then
+protected only at 40 to 50 A, above what its tracks and terminal are sized for, and opening that fuse drops every
+channel on the bus. The 5 x 20 parts are the cheapest, but their DC breaking current is below the upper estimate of
+what the battery can deliver. A soldered fuse saves the clips but makes the repair a soldering job.
+
+**Glass fuses rated "120 VAC" or 250 VAC: not usable.** They have no DC rating. A DC arc has no current zero to go
+out at, so an AC rating says nothing about 60 V DC. Littelfuse 312 (3AG glass) is rated only 32 V from 12 A up and
+AC only below; Schurter FSF 5 x 20 glass is 250 V AC only, 35 to 100 A breaking, up to 10 A.
 
 ### Optional per-channel output fuse
 
-A second footprint between the MOSFET and each output terminal, same 80 V ATO holder: about 2.1 square cm of board
-per holder, 21 square cm for 13; holder 2.57 and fuse 7.72 USD per channel if fitted. When not fitted, a heavy wire
-link must bridge the pads.
+A second pair of 3529 clips between the MOSFET and each output terminal: about 0.70 USD per channel, plus 1.30 if a
+fuse is fitted. When none is wanted, a link must bridge the clips. It is in the same current path as F1, so it is
+useful only **sized below F1 to protect a particular load's wiring**:
 
-It is in the same current path as F1, so it is useful only **sized below F1 to protect a particular load's wiring**,
-and replaceable at the output:
-
-| Continuous load | Output fuse (run at 70% of rating or less) |
+| Continuous load | Output fuse (SHT time-lag, run at 70% of rating or less) |
 |---|---|
 | up to 3.5 A | 5 A |
-| up to 5 A | 7.5 A |
+| up to 4.4 A | 6.3 A |
 | up to 7 A | 10 A |
-| up to 10 A | 15 A (same as F1: adds nothing; fit the link) |
+| up to 10 A | 16 A (same as F1: adds nothing; fit a link) |
 
-On a short the LM5069 acts first (breaker about 1 us, latch within 9 ms; the fuse needs longer), so the output fuse
-opens only on a sustained overload under the 12 to 15 A limit, or if the MOSFET has failed shorted. Its 1000 A
-interrupting rating does not replace the source-side bus fuse or breaker on a battery that can deliver more.
+On a short the LM5069 acts first (breaker about 1 us, latch within 5 ms; the fuse needs longer), so the output fuse
+opens only on a sustained overload under the 12 to 15 A limit, or if the MOSFET has failed shorted. Neither fuse
+replaces the source-side bus fuse or breaker.
+
+## Controller alternatives to the LM5069
+
+The LM5069 costs about 3 USD per channel and does the one job that keeps the MOSFET alive during switch-on and
+shorts without firmware: it limits current and MOSFET power and then latches off. Prices are about 10 pieces,
+2026-12-28.
+
+| Option | USD per channel | 60 V plus surge | What is lost or changes |
+|---|---|---|---|
+| **LM5069-1 (chosen)** | 2.96 | 9 to 80 V | nothing |
+| TPS2490 hot swap | about 2.06 (Mouser, DigiKey; stale) | 9 to 80 V, 100 V max | keeps current and power limit, latch; no over-voltage pin, so OVLO needs another circuit |
+| LM5060 protection controller | 2.03 (TME) | 65 V top, 75 V max only when off | no current or power limit; too little margin above 60 V |
+| TPS4811 gate driver with monitor | about 4 to 5; replaces INA281 (1.57) | 80 V, 100 V max | short-circuit trip and timer, no power limit; ramp set by outside parts |
+| TPS4800 gate driver | not priced at a maker's distributor | 95 V, 100 V max | as TPS4811 without the current monitor |
+| Infineon BTH50015 smart switch | 6.09 (DigiKey, none in stock); replaces MOSFET and INA281 | 54 V, 60 V extended, 70 V max | no margin at 60 V |
+| TPS1685 eFuse with MOSFET inside | 6.80 (Mouser); replaces MOSFET, shunt, INA281 | 80 V, 92 V max | holds only 0.5 A while starting: cannot start a resistive load |
+| Gate driver and comparator, ESP32 supervising | about 1 to 2 plus small parts (estimate) | by design | a comparator trips with firmware hung, but no power limit unless it is designed and proven |
+
+Slow start and resistive start: with TPS2490 they behave as now. With TPS4811 or a discrete driver the same gate
+capacitors give the same ramp, but nothing limits MOSFET power if the load is heavier than rated, only the
+short-circuit trip. A firmware watch cannot replace that.
+
+**Lead candidate: TPS48111-Q1** (preferred by the project owner; CIRCUIT section 11). About 4.89 USD singly and 2.80
+in volume at Mouser (no 10-piece price found), and it replaces the INA281. Against the LM5069 plus INA281 (4.53) the
+saving is only about 0.5 to 1.5 USD per channel before the added parts. It is **worse** than the LM5069 in that:
+
+- it has no power limit: a load between the rated start current and the trip can destroy the MOSFET at switch-on,
+  after which only F1 (16 A) is left;
+- it has no current limit: too much capacitance for the ramp trips it instead of being limited;
+- it has no over-voltage pin (that circuit must be added);
+- the pre-charge path is unprotected by the part.
+
+It is better in: ramp accuracy, settable trip levels and built-in current measurement. The LM5069 design stays in
+sections 1 to 10 until this is decided.
 
 ## Verified and not verified
 
 Read in the maker's datasheet (2026-12-27 and 28): LM5069 thresholds, equations and ratings; IPB017N10N5LF and
-CSD19536KTT safe operating area (read by eye from the graphs); IPB033N10N5LF safe operating area; INA281 errors and
+CSD19536KTT safe operating area and 175 C junction rating (graphs read by eye); IPB033N10N5LF safe operating area; INA281 errors and
 ratings; LM5164 reference, on-time equation and limits; ESP32-S3 strapping pins, start-up glitches and ADC error;
 CD74HC4067 on-resistance and leakage; TCA9539 without pull-ups; ISO1042 and ISO1410 bus ratings; MCP2518FD supply,
 crystal and SPI speed; LM5066I range; Orion-Tr 48/48-6A figures; SRR1260-470M inductor (47 uH, 2.5 A saturation);
@@ -172,11 +252,11 @@ linearity on this board; thermal performance; the diode-OR and buck ripple netwo
 
 ## Open questions
 
-1. **How large a resistive load must start at 57.6 V?** It decides the MOSFET (see MOSFET options).
-2. Largest load capacitance: the design allows 1500 uF per channel. Enough?
+1. A resistive load above the rated start current is not refused by the hardware (CIRCUIT section 4). Acceptable?
+2. Largest load capacitance: 1500 uF with a normal start, 10000 uF with a slow one. Enough?
 3. Which bus feeds channel 13? Drawn as bus B, fixed on the board.
 4. Reverse-polarity protection on the bus inputs: none drawn (it would add a MOSFET or diode per bus).
-5. Per-channel fuse: fit the output fuse footprint? Which 80 V fuse, given the FKS 80V is being discontinued?
+5. Fit the optional output fuse footprint?
 6. Total current per bus (40 A, 50 A with the feed): terminals and copper to match, or a lower stated bus limit?
 7. Is a supply with a grounded positive ever needed? This design assumes all bus negatives are common.
 8. Unit link: eight or sixteen units is enough? Drawn: sixteen.

@@ -7,18 +7,18 @@ SPDX-License-Identifier: AGPL-3.0-or-later
 ## 1. One channel (13 copies)
 
 ```
- BUS --F1 15A--+-- RS 4 mohm --+------------- D  Q1 IPB017N10N5LF  S --+--------> OUT
+ BUS --F1 16A--+-- RS 4 mohm --+------------- D  Q1 CSD19536KTT   S --+--------> OUT
                |   (Kelvin)    |                     G              |
                |   VIN       SENSE                   |              +-- D1 Schottky to GND (cathode at OUT)
                |   LM5069-1 ---- GATE ---------------+              +-- 220k/10k divider --> mux B
                |     |  |  |  \-- OUT pin to Q1 source               +-- LM5069 OUT
                |     |  |  +-- PGD --> expander, 10k to 3V3
-               |     |  +-- PWR: 121k to GND; TIMER: 0.1 uF to GND
+               |     |  +-- PWR: 69.8k to GND; TIMER: 47 nF to GND
                |     +-- UVLO: 24.3k from VIN, 10.0k to GND, Qdis to GND
                |         OVLO: 100k from VIN, 4.02k to GND
                +-- INA281A2 across RS --> 1k --+-- mux A
                                                100 nF
- GATE --+-- 1k --+-- 47 nF to GND        (diode across the 1k, anode at the capacitor, to turn off fast)
+ GATE --+-- 1k --+-- 47 nF 100 V to GND (and the slow-start branch, section 10)        (diode across the 1k, anode at the capacitor, to turn off fast)
 ```
 
 **Enable.** Qdis (2N7002) pulls UVLO low unless firmware asks for the channel. Its gate is pulled up from the bus
@@ -45,43 +45,68 @@ The OVLO pin (7 V maximum) is at 3.1 V even at 80 V.
 
 ## 4. Power limit, fault timer and safe operating area
 
-Requirement: start a 10 A resistive load (6 ohm at 60 V). While the output rises, the MOSFET dissipates
-Vds x (V - Vds) / R, at most V x V / (4 R) = **150 W** (Vds = 30 V, 5 A); 174 W at the 64.7 V OVLO point.
+MOSFET: TI CSD19536KTT, 100 V, junction rated **175 C** (datasheet), 2.4 mohm max, D2PAK.
+While an output rises the MOSFET dissipates Vds x (V - Vds) / R into a resistive load, at most V x V / (4 R).
+
+**Rated resistive start** (margin 1.3 on DC safe area, case 70 C):
+
+| Bus | 13.8 V | 48 V | 57.6 V | 60 V |
+|---|---|---|---|---|
+| Largest resistive load at switch-on | 10 A | 8.5 A | 6.5 A | 6 A |
+| Peak in the MOSFET | 35 W | 102 W | 94 W | 90 W |
+
+Once on, every channel carries 10 A at any voltage.
 
 **Power limit.** RPWR = 1.30e5 x RS x (P - 1.18 mV x VDS / RS), so P(VDS) = RPWR/520 + 0.295 x VDS.
-The datasheet tolerance (19 to 31 mV for 25 typical, measured at another setting) applied here is +/-24%.
-RPWR = **121k** gives 250 W typical at 60 V (310 W maximum) and 184 W minimum at 30 V: above the 150 W the load
-needs, with room for capacitance. Sense voltage is 17 mV at 60 V, well above the 5 mV accuracy floor.
+The datasheet tolerance applied here is +/-24%. RPWR = **69.8k** (nearest 1% value to 69k) gives 107 W minimum,
+152 W typical at 60 V and 188 W maximum.
 
-**Fault timer.** CT = **0.1 uF**, threshold 3.76/4/4.16 V, current 51/85/120 uA, capacitor +/-10%:
-t = **2.8 / 4.7 / 9.0 ms**. Insertion delay: 0.1 uF x 4 V / 5.5 uA = 73 ms.
+**The hardware does not enforce the resistive rating.** A load above the table but below a particular unit's limit
+still starts: 10 A at 57.6 V (144 W peak) trips on a low-limit unit but starts on a high-limit one, putting 30 V and
+5 A on the MOSFET against 4.3 A allowed at a 70 C case (6.1 A at 25 C). Do not connect such a load. The firmware
+watch in section 10 catches it while the ESP32 runs.
 
-**Turn-on.** Gate source current 10/16/22 uA into 47 nF: dv/dt = **213 / 340 / 468 V/s**; 60 V takes 0.13 to 0.28 s.
-A resistive load alone does not reach the power limit, so the timer does not run. With 10 A resistive plus 1500 uF,
-a step-by-step numerical model (limit at minimum, ramp at maximum) reaches 60 V with a peak of 172 W. The same model
-trips at RPWR = 100k and passes from 118k.
+**Fault timer.** CT = **47 nF**, threshold 3.76/4/4.16 V, current 51/85/120 uA, capacitor +/-10%:
+t = **1.3 / 2.2 / 4.2 ms**. Insertion delay: 47 nF x 4 V / 5.5 uA = 34 ms.
 
-**Safe operating area** (IPB017N10N5LF, read by eye from the 25 C graph, about 15% uncertainty; derating to case
-temperature Tc is (150 - Tc)/125: 0.64 at 70 C, 0.52 at 85 C):
+**Turn-on.** Gate source current 10/16/22 uA into 47 nF: dv/dt = **213 / 340 / 468 V/s**. The gate capacitor sees the
+output plus about 12 V, so it must be rated **100 V** (the 50 V part first priced was wrong).
+
+**Largest load capacitance**, normal start, power limit at minimum, ramp at maximum (numerical model):
+
+| Other load during the ramp | 48 V | 57.6 V |
+|---|---|---|
+| none until the output is up | 3000 uF | 2000 uF |
+| rated resistive load (8.5 A / 6.5 A) | 400 uF | 1000 uF |
+
+The first row is set by DC safe area (at 57.6 V the MOSFET may pass about 1 A for the whole ramp), the second by the
+power limit and timer. The design figure stays **1500 uF** for loads that draw nothing while starting.
+
+**Safe operating area** (read by eye from the 25 C graph, about 15% uncertainty; derating to case temperature Tc is
+(175 - Tc)/150: 0.70 at 70 C, 0.60 at 85 C):
 
 | Event | Stress | SOA at 25 C | At 70 C case | At 85 C case |
 |---|---|---|---|---|
-| Start, 10 A resistive (treated as DC, though it lasts under 0.3 s) | 30 V, 5 A | DC 10.5 A | 6.7 A, margin 1.34 | 5.5 A, margin 1.09 |
-| Hot short or start into a short, up to 9 ms | 60 V, 5.2 A | 10 ms 10.8 A | 6.9 A, margin 1.33 | 5.6 A, margin 1.08 |
+| Start, 6.5 A at 57.6 V (treated as DC) | 28.8 V, 3.25 A | DC 6.1 A | 4.3 A, margin 1.31 | 3.7 A, margin 1.13 |
+| Start, 8.5 A at 48 V (treated as DC) | 24 V, 4.25 A | DC 8.0 A | 5.6 A, margin 1.32 | 4.8 A, margin 1.13 |
+| Hot short or start into a short, up to 4.2 ms | 60 V, 3.14 A | 6.3 A (between 1 ms 12 A and 10 ms 4.3 A) | 4.4 A, margin 1.40 | 3.8 A, margin 1.20 |
 
-TI suggests 1.3, so **the case must stay at or below 70 C**. Heat per start: V x V x T / (6 R) = 18 J typical, 28 J
-at the slowest ramp. Do not start channels back to back into heavy loads; how long the board needs between starts is
-a bring-up measurement.
+So **the case should be at or below 70 C** at switch-on. A rated start puts about 10 J (48 V) to 17 J (57.6 V, slow
+corner) into the case, which by itself warms it several kelvin; do not start channels back to back into heavy loads.
 
-**Why not the CSD19536KTT, or two of them.** Its graph gives 5.7 A DC at 30 V and 4.3 A for 10 ms at 60 V (25 C):
-after derating, below both stresses above. Two in parallel on one gate do not double this. In linear operation the
-device with the lower threshold voltage takes more current, heats, and takes still more, so the safe area of only one
-device can be counted. IPB033N10N5LF, the smaller linear FET, reads about 6 A DC at 30 V: too little.
+**Constant-power loads** that start drawing at input voltage Von, while the bus is V, need both
+P_load < 107 W x Von / (V - Von) (power limit) and P_load < Von x I / 1.3, I being the 70 C DC safe current at V - Von:
 
-**Constant-power loads** that start drawing at input voltage Von now need roughly
-P_load < Pmin x Von / (V - Von), with Pmin = 0.76 x P(V - Von): Von = 36 V, V = 57 V: about 310 W.
+| Von | 57.6 V bus | 48 V bus |
+|---|---|---|
+| 36 V | 175 W | 300 W |
+| 30 V | 105 W | 175 W |
+| 18 V | 35 W | 55 W |
 
-**Steady state.** RDS(on) 1.7 mohm max, about 3 mohm hot: 100 x 0.003 = 0.3 W.
+**Steady state.** RDS(on) 2.4 mohm max, about 4.1 mohm hot: 100 x 0.0041 = 0.41 W.
+
+**Alternative, documented: IPB017N10N5LF** (linear FET, 150 C, D2PAK-7), RPWR 121k, CT 0.1 uF. It starts 10 A
+resistive at any bus voltage and costs about 52 USD more per unit; see README, MOSFET options.
 
 ## 5. Measurement front end
 
@@ -167,24 +192,168 @@ sensor's own 80 C applies.
 **MOSFET-area sensors (estimates until measured).** Worst MOSFET case = reading + 5 K (sensor to tab, estimated)
 + 1 K (sensor error). Sensor self-heating is negligible (microamps).
 
-| Level | Reading | Worst case temperature | Hot-short SOA margin there (IPB017N10N5LF) |
+| Level | Reading | Worst case temperature | Hot-short SOA margin there (CSD19536KTT) |
 |---|---|---|---|
-| Warn | 55 C | 61 C | 1.5 |
-| Refuse to start | 62 C | 68 C | 1.35 |
-| Shed channels | 68 C | 74 C | 1.26 |
-| All off | 75 C | 81 C | 1.15 |
-| Hardware trip | 80 C | 86 C | 1.06 |
+| Warn | 55 C | 61 C | 1.53 |
+| Refuse to start | 62 C | 68 C | 1.43 |
+| Shed channels | 68 C | 74 C | 1.35 |
+| All off | 75 C | 81 C | 1.26 |
+| Hardware trip | 80 C | 86 C | 1.19 |
 
-The margins inherit the graph-reading uncertainty of about 15%, so the upper two levels have little or none to spare
-for a short at that moment.
+The margins inherit the graph-reading uncertainty of about 15%. At the refuse-to-start level the rated resistive
+starts still have a margin of about 1.3 before their own heating.
 
-**At 49 C enclosure air, all 13 channels at 10 A (estimate).** Per channel: MOSFET 0.3 W, shunt 0.4 W, fuse F1
-0.6 W, holder and copper 0.3 W (a guess): 1.6 W, or 2.2 W with the output fuse; with about 4 W of logic, 25 W or
-33 W in all. With about 10 K local rise above the enclosure air at the parts and 5 K from sensor to tab, a MOSFET
-case is **about 64 C: 6 K under the 70 C limit** (hot-short SOA margin 1.43, and 86 K under the 150 C junction
+**At 49 C enclosure air, all 13 channels at 10 A (estimate).** Per channel: MOSFET 0.4 W, shunt 0.4 W, fuse F1
+up to 0.8 W, clips and copper 0.3 W (a guess): 1.8 W, or 2.6 W with the output fuse; with about 4 W of logic, 27 W or
+38 W in all. With about 10 K local rise above the enclosure air at the parts and 5 K from sensor to tab, a MOSFET
+case is **about 65 C: 5 K under the 70 C limit** (hot-short SOA margin 1.47, and 110 K under the 175 C junction
 rating). So the air shutdown acts before the parts reach their limit, if the estimates hold.
 
-A closed box of roughly 300 x 200 x 80 mm (about 0.7 K/W) sits 18 to 23 K above outside air at full load, so 49 C
-inside is reached at about **26 to 31 C (79 to 88 F) outside** with everything at 10 A. Real loads should be far
+A closed box of roughly 300 x 200 x 80 mm (about 0.7 K/W) sits 19 to 27 K above outside air at full load, so 49 C
+inside is reached at about **22 to 30 C (72 to 86 F) outside** with everything at 10 A. Real loads should be far
 lighter. If 120 F was meant as outside air, that needs a sensor outside the box. Measure before trusting these
 figures; more enclosure area or venting is the fix if they hold.
+
+## 10. Slow start and the two start levels
+
+**Slow start is possible.** The gate capacitor sets the ramp; the LM5069 limits still act, and its timer runs only
+while limiting, so a long ramp does not time out. Two levels, chosen per channel by the ESP32 **while the channel is
+off**:
+
+- **Normal (default, also when nothing is configured):** 47 nF. 340 V/s typical (213 to 468).
+- **Slow (capacitor feeding):** a further 220 nF, 100 V, to ground through a BSS123 (100 V; a 2N7002's 60 V is not
+  enough, since the open node follows the gate up). About 60 V/s (34 to 92): 57.6 V in about 1 s, up to 1.7 s.
+
+The BSS123 gates go to a third TCA9539 (0x76) with 100k to ground each: no ESP32 pin is needed (the first two
+expanders are full). Switching the level while a channel is on would dump the gate into the empty capacitor and put
+the MOSFET into its linear region, so firmware must never do it. A fault turn-off has the larger capacitor to drain
+with 2 mA, about 1 ms more.
+
+**Largest capacitance** with nothing else drawing until the output is up:
+
+| Level | 48 V | 57.6 V |
+|---|---|---|
+| Normal | 3000 uF | 2000 uF |
+| Slow | 15000 uF | 10000 uF |
+
+(70 C case, margin 1.3 on DC safe area, fastest ramp. 10000 uF at 57.6 V puts 17 J into the MOSFET.)
+
+**Slow is for capacitance only.** A load drawing during the ramp dissipates for five times longer. A rated resistive
+load would put about 50 J (typical ramp) to 100 J (slowest) into the MOSFET, a case rise of roughly 25 to 50 K at an
+assumed 2 J/K, which is outside the safe area from a warm start: never use slow with resistive loads. A DC-DC
+converter that starts drawing mid-ramp has the same power ceilings as in section 4 and heats for longer; an input
+that rises slowly can also make some converters start and drop out repeatedly. An unloaded converter (Orion-Tr:
+under 80 mA) is no problem. So **slow is not the default**.
+
+**Firmware watch (a backup, never the protection).** Mux A and mux B share the address lines, so while one channel
+starts the ADC can stay on its address and read current and output voltage about every millisecond. From these and
+the bus voltage firmware computes MOSFET power P = (Vbus - Vout) x I and its running sum, the energy. It drops the
+enable if:
+
+- normal: P above 105 W for 20 ms (catches a resistive load much above the table);
+- slow: P above 60 W for 50 ms;
+- either: energy above 30 J; or output not above 90% of the bus after 0.6 s (normal) or 3 s (slow); or current
+  flowing with the output not rising.
+
+**Load capacitance estimate.** Early in the ramp, I = C x dV/dt + V/R, so a straight-line fit of current against
+voltage gives C (from the offset) and R (from the slope). With +/-50 mA current error it is rough, and useless below
+a few hundred microfarad at the normal ramp. Report it, and suggest slow above 1000 uF.
+
+**Retry.** Off by default. A channel set to "auto" may retry once, after 30 s, in slow, only if the failed normal
+start showed capacitive current and no resistive part or short.
+
+**Why the ESP32 does not drive the gate itself.** It is not worth building: the ADC is shared through muxes, the
+MOSFET's linear gate range is narrow and steep, 13 more control outputs would be needed, and a hung ESP32 could
+leave a MOSFET partly on below the power limit, where no timer runs. With capacitor ramps a hang loses only the
+watch; the ramp still finishes under the LM5069.
+
+**Cost (estimate):** BSS123, 220 nF 100 V and 100k per channel, about 0.21 USD; one TCA9539 (1.72) and its capacitor
+per board; about **4.50 USD per unit**.
+
+## 11. Lead candidate controller: TPS48111-Q1 (not yet the design)
+
+From TI SLUSEE5E (revised April 2026). Sections 1 to 10 still describe the LM5069 design; nothing here is built or
+measured.
+
+### One channel
+
+```
+ BUS --F1--+--[RS 4 mohm]--+---------- D Q1 CSD19536KTT S --+---> OUT (PDS5100 to ground)
+           |               |                G              |
+          100R            CS-        PD ----+-- 560k -- PU |
+           |  RISCP 5.9k                    |              +-- SRC ; CBST 470 nF BST to SRC
+          CS+ --/\/\-- ISCP              47 nF, 100 V + 10R to ground
+ BUS -- 100R -- VS (1 uF to ground)
+ BUS -- R -- Qp (100 V) -- OUT, gate from G        pre-charge path, not through RS
+```
+
+| Item | Value | Result |
+|---|---|---|
+| RSET (VS side of RS to CS+) | 100 ohm 1% | sets all three below |
+| IWRN, over-current | 22.1k | 13.5 A (about 12.8 to 14.2) |
+| TMR | 68 nF, 100k across it | trips after about 1 ms, latches off |
+| ISCP, short circuit | 5.9k, 1 nF to CS- | 25 A (about 22 to 28), off in 1.2 us typ, 1.6 max |
+| IMON | 5.6k, 10 nF | gain 50.4: 2.02 V at 10 A, offset +/-50 mA, gain +/-2% |
+| EN/UVLO | divider from the bus | 8.5 V as in section 3 |
+| PU resistor and gate capacitor | 560k, 47 nF | about 340 V/s (270 to 400) |
+| INP | ESP32 enable, 1k in series, 100k to ground | |
+
+**IMON replaces the INA281.** It is good to the same +/-50 mA and ends in the same mux input. It does not see the
+pre-charge path.
+
+**No over-voltage pin.** The TPS48111-Q1 gave that pin to INP_G. A reference or zener and a transistor pulling
+EN/UVLO low above 64.7 V are needed. (The TPS48110-Q1 has the pin but no pre-charge driver and a 4 us trip.)
+
+### Second start level: pre-charge
+
+INP_G turns on Qp, which charges the load through R; after the output is within a few volts, INP closes Q1.
+R = 100 ohm, wirewound, pulse rated for 20 J: 0.58 A and 33 W at the first instant; 10000 uF takes about 5 s and
+puts 17 J into R and nearly nothing into Q1. Qp is a small 100 V MOSFET (not selected).
+
+The part does not protect this path: a shorted output leaves 33 W in R, and a trip of Q1 does not switch G off.
+Drive INP_G through a capacitor (with a resistor to ground at the pin) so that a hung ESP32 cannot hold it for more
+than about 5 s. A load that draws current during pre-charge forms a divider and does not come up: capacitors only.
+About 1.20 USD per channel (estimate), against 0.21 for the switched gate capacitor of section 10, which also works
+with this part; INP_G still needs its own expander output.
+
+### Resistive start at 57.6 V
+
+The source follows the gate, so into resistance R the MOSFET dissipates (57.6 - v) x v / R, at most 57.6 x I / 4
+for a final current I. Nothing limits it but the ramp. CSD19536KTT DC safe area at 28.8 V is 6.1 A = 176 W at 25 C
+case, 123 W at 70 C.
+
+| Final current | Peak MOSFET power | Margin on DC safe area, 70 C |
+|---|---|---|
+| 6.5 A | 94 W | 1.31 |
+| 8 A | 115 W | 1.07 |
+| 10 A | 144 W | 0.85 |
+| 14 A (overload, under the trip) | 202 W | 0.61: the MOSFET is likely destroyed |
+
+So the rating at 57.6 V stays **6.5 A**, as with the LM5069. A ramp of about 10 ms would move the comparison to the
+10 ms safe area (at least 258 W at 25 C, 180 W at 70 C: 1.25 for 10 A), but 500 uF on the output then adds nearly
+3 A of charging current and removes the margin. Not adopted.
+
+### Voltage
+
+Recommended maximum 80 V, absolute maximum 100 V; the MOSFET is 100 V. The SMDJ60A conducts from 66.7 to 73.7 V and
+clamps at 96.8 V only at its full 31 A pulse; at 10 A it is near 81 V (interpolated). 96.8 V leaves about 3 V, and
+less across Q1 with the output below ground. A 5.0SMDJ60A has about half the slope (about 85 V at 31 A, estimate)
+and is the proposed bus TVS. There is no lower-voltage TVS that still stands off 60 V. The surge the site can
+deliver is not known: measure or specify it. The LM5069 design has the same 100 V limits.
+
+### RF: transmitters nearby and on the same supply
+
+The datasheet gives no charge pump frequency and no emission or immunity figures. The pump runs in bursts (on below
+about 11.7 V of BST, off above 12.3 V), so its noise is irregular rather than one fixed line.
+
+- False trips are the main risk: the comparators see 54 and 100 mV across 4 mohm. RF on CS+, CS-, ISCP or IWRN that
+  rectifies can trip in 1.2 us, and the channel stays latched off.
+- At the pins: ferrite beads (1 kohm at 100 MHz class) in CS+ and CS- (their DC resistance adds to the IMON error,
+  so keep it small and equal to the datasheet's equations), 100 pF from each to ground, 1 nF ISCP to CS-, 10 pF on
+  IWRN, 100 ohm and 1 uF on VS, 1k and 100 pF on INP, INP_G and EN, 10 nF on IMON.
+- Gate: 10 ohm in series with the gate and with the 47 nF capacitor. The 560k node must be very short.
+- Layout: four layers with an unbroken ground plane, Kelvin traces as a tight pair, CBST at the pins, supply and
+  return side by side, ferrite or common-mode choke and capacitor to chassis at each output terminal.
+- Test before release: transmit at full power on the lowest and highest bands into the same supply and next to the
+  box, with every channel on and at 10 A: no trips; then listen on a receiver with the channels on and off.
+
