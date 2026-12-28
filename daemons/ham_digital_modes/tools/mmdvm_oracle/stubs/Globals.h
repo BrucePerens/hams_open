@@ -12,6 +12,7 @@ enum MMDVM_STATE { STATE_IDLE = 0, STATE_DSTAR = 1, STATE_DMR = 2, STATE_YSF = 3
 #include "DStarTX.h"
 #include "YSFRX.h"
 #include "YSFTX.h"
+#include "DMRDMOTX.h"
 #include "IO.h"
 #include "Debug.h"
 
