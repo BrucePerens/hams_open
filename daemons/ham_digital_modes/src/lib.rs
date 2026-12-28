@@ -23,6 +23,9 @@ pub mod ambe;
 pub use ham_codec2::{codec2_1600, codec2_3200};
 #[cfg(feature = "std")]
 pub mod dmr_burst;
+/// UDP socket for the DMR master link.
+#[cfg(feature = "std")]
+pub mod dmr_client;
 #[cfg(feature = "std")]
 pub mod dmr_crc;
 #[cfg(feature = "std")]
@@ -40,6 +43,9 @@ pub mod dmr_rs;
 pub mod dstar;
 #[cfg(feature = "std")]
 pub mod dstar_reflector;
+/// D-STAR slow data text message.
+#[cfg(feature = "std")]
+pub mod dstar_slow_data;
 #[cfg(feature = "std")]
 pub mod fano;
 #[cfg(feature = "std")]
@@ -81,6 +87,8 @@ pub mod wspr;
 pub mod wspr_decode;
 #[cfg(feature = "std")]
 pub mod wspr_sync;
+#[cfg(feature = "std")]
+pub mod ysf_c4fm;
 #[cfg(feature = "std")]
 pub mod ysf_client;
 #[cfg(feature = "std")]
