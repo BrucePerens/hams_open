@@ -7,13 +7,13 @@ SPDX-License-Identifier: AGPL-3.0-or-later
 ## 1. One channel (13 copies)
 
 ```
- BUS --F1 15A--+-- RS 4 mohm --+------------- D  Q1 CSD19536KTT  S --+--------> OUT
+ BUS --F1 15A--+-- RS 4 mohm --+------------- D  Q1 IPB017N10N5LF  S --+--------> OUT
                |   (Kelvin)    |                     G              |
                |   VIN       SENSE                   |              +-- D1 Schottky to GND (cathode at OUT)
                |   LM5069-1 ---- GATE ---------------+              +-- 220k/10k divider --> mux B
                |     |  |  |  \-- OUT pin to Q1 source               +-- LM5069 OUT
                |     |  |  +-- PGD --> expander, 10k to 3V3
-               |     |  +-- PWR: 30.1k to GND; TIMER: 0.22 uF to GND
+               |     |  +-- PWR: 121k to GND; TIMER: 0.1 uF to GND
                |     +-- UVLO: 24.3k from VIN, 10.0k to GND, Qdis to GND
                |         OVLO: 100k from VIN, 4.02k to GND
                +-- INA281A2 across RS --> 1k --+-- mux A
@@ -45,28 +45,43 @@ The OVLO pin (7 V maximum) is at 3.1 V even at 80 V.
 
 ## 4. Power limit, fault timer and safe operating area
 
-RPWR = 1.30e5 x RS x (P - 1.18 mV x VDS / RS). Lowest sensible P keeps the sense voltage at 5 mV:
-P = 5 mV x 60 V / 4 mohm = 75 W. RPWR = 520 x (75 - 17.7) = 29.8k, use **30.1k**.
-P(VDS) = 30100/520 + 0.295 x VDS: 76 W at 60 V, 72 W at 48 V, 62 W at 13.8 V.
-The datasheet tolerance (19 to 31 mV for 25 typical, at another setting) applied here gives 57 to 94 W at 60 V.
+Requirement: start a 10 A resistive load (6 ohm at 60 V). While the output rises, the MOSFET dissipates
+Vds x (V - Vds) / R, at most V x V / (4 R) = **150 W** (Vds = 30 V, 5 A); 174 W at the 64.7 V OVLO point.
 
-Timer, CT = 0.22 uF, threshold 3.76/4/4.16 V, current 51/85/120 uA:
-t = CT x V / I = **6.9 / 10.4 / 17.9 ms** (19.7 ms with +10% capacitor). Insertion delay: 0.22 uF x 4 V / 5.5 uA = 160 ms.
+**Power limit.** RPWR = 1.30e5 x RS x (P - 1.18 mV x VDS / RS), so P(VDS) = RPWR/520 + 0.295 x VDS.
+The datasheet tolerance (19 to 31 mV for 25 typical, measured at another setting) applied here is +/-24%.
+RPWR = **121k** gives 250 W typical at 60 V (310 W maximum) and 184 W minimum at 30 V: above the 150 W the load
+needs, with room for capacitance. Sense voltage is 17 mV at 60 V, well above the 5 mV accuracy floor.
 
-Worst hot short: 94 W at 60 V = 1.57 A for up to 20 ms. CSD19536KTT at 60 V, read from the graph (25 C case): about
-4.3 A for 10 ms and 1.9 A DC, about 3.3 A for 20 ms. Derated to an 85 C case, (175 - 85)/150 = 0.6: **2.0 A**, a
-margin of 1.27 (1.48 at 70 C). TI suggests 1.3, so the case must stay below about 80 C.
+**Fault timer.** CT = **0.1 uF**, threshold 3.76/4/4.16 V, current 51/85/120 uA, capacitor +/-10%:
+t = **2.8 / 4.7 / 9.0 ms**. Insertion delay: 0.1 uF x 4 V / 5.5 uA = 73 ms.
 
-**Turn-on.** Gate source current 10/16/22 uA into 47 nF: dv/dt = **213 / 340 / 468 V/s**; 60 V takes about 0.18 s.
-Inrush into the largest allowed 1500 uF: 1500e-6 x 468 = 0.70 A, 42 W at 60 V: below the lowest power limit, so the
-timer does not run. 1500 uF is the stated limit.
+**Turn-on.** Gate source current 10/16/22 uA into 47 nF: dv/dt = **213 / 340 / 468 V/s**; 60 V takes 0.13 to 0.28 s.
+A resistive load alone does not reach the power limit, so the timer does not run. With 10 A resistive plus 1500 uF,
+a step-by-step numerical model (limit at minimum, ramp at maximum) reaches 60 V with a peak of 172 W. The same model
+trips at RPWR = 100k and passes from 118k.
 
-**What this does not start.** While the output rises the MOSFET drops the rest of the voltage. A resistance R makes
-the MOSFET dissipate up to V x V / (4 R), so it must be under about 55 W: full 10 A at 13.8 V (34 W), at most 4.6 A
-at 48 V and 3.8 A at 60 V. A constant-power load that begins drawing at input voltage Von needs roughly
-P_load < 55 x Von / (V - Von) (Von = 36 V, V = 57 V: under 94 W). Start converters unloaded, then their loads.
+**Safe operating area** (IPB017N10N5LF, read by eye from the 25 C graph, about 15% uncertainty; derating to case
+temperature Tc is (150 - Tc)/125: 0.64 at 70 C, 0.52 at 85 C):
 
-**Steady state.** RDS(on) 2.4 mohm max, about 3.8 mohm hot: 100 x 0.0038 = 0.38 W; about 15 K rise at 40 K/W.
+| Event | Stress | SOA at 25 C | At 70 C case | At 85 C case |
+|---|---|---|---|---|
+| Start, 10 A resistive (treated as DC, though it lasts under 0.3 s) | 30 V, 5 A | DC 10.5 A | 6.7 A, margin 1.34 | 5.5 A, margin 1.09 |
+| Hot short or start into a short, up to 9 ms | 60 V, 5.2 A | 10 ms 10.8 A | 6.9 A, margin 1.33 | 5.6 A, margin 1.08 |
+
+TI suggests 1.3, so **the case must stay at or below 70 C**. Heat per start: V x V x T / (6 R) = 18 J typical, 28 J
+at the slowest ramp. Do not start channels back to back into heavy loads; how long the board needs between starts is
+a bring-up measurement.
+
+**Why not the CSD19536KTT, or two of them.** Its graph gives 5.7 A DC at 30 V and 4.3 A for 10 ms at 60 V (25 C):
+after derating, below both stresses above. Two in parallel on one gate do not double this. In linear operation the
+device with the lower threshold voltage takes more current, heats, and takes still more, so the safe area of only one
+device can be counted. IPB033N10N5LF, the smaller linear FET, reads about 6 A DC at 30 V: too little.
+
+**Constant-power loads** that start drawing at input voltage Von now need roughly
+P_load < Pmin x Von / (V - Von), with Pmin = 0.76 x P(V - Von): Von = 36 V, V = 57 V: about 310 W.
+
+**Steady state.** RDS(on) 1.7 mohm max, about 3 mohm hot: 100 x 0.003 = 0.3 W.
 
 ## 5. Measurement front end
 
