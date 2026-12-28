@@ -40,7 +40,7 @@ def forward(server_port, chunks):
         client = listener.accept()[0]
         for _ in range(100):
             try:
-                server = socket.create_connection((LOOPBACK, server_port))
+                server = socket.create_connection((LOOPBACK, server_port), timeout=30)
                 break
             except ConnectionRefusedError:
                 time.sleep(0.05)
