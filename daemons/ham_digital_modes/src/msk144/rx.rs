@@ -292,11 +292,42 @@ fn try_frame(
     None
 }
 
+/// A longer buffer is searched in blocks of `BLOCK` samples (2 s) that start `BLOCK_STEP` apart, so
+/// the overlap holds the five frames that are summed around a sync peak.
+const BLOCK: usize = 24_000;
+const BLOCK_STEP: usize = BLOCK - 6 * FRAME_SAMPLES;
+
 /// Find and decode MSK144 frames in `samples` (12 kHz audio): the sync words are searched within
-/// `tol_hz` of `centre_hz` (the middle of the two tones), at every sample offset. Frames come out
-/// strongest sync first; a repeated message gives one result per frame.
+/// `tol_hz` of `centre_hz` (the middle of the two tones), at every sample offset. A buffer of any
+/// length is searched block by block, so a strong signal in one place does not use up the sync peaks
+/// tried elsewhere. Frames come out block by block, strongest sync first within a block; a repeated
+/// message gives one result per frame.
 // [@ANCHOR: msk144_decode]
 pub fn decode(samples: &[f32], centre_hz: f32, tol_hz: f32) -> Vec<Decoded> {
+    let mut out: Vec<Decoded> = Vec::new();
+    let mut at = 0;
+    loop {
+        let end = (at + BLOCK).min(samples.len());
+        for mut d in decode_block(&samples[at..end], centre_hz, tol_hz) {
+            d.start += at;
+            // The overlap of two blocks finds the same frame twice.
+            if !out
+                .iter()
+                .any(|o| o.bits == d.bits && o.start.abs_diff(d.start) < PEAK_SEPARATION)
+            {
+                out.push(d);
+            }
+        }
+        if end == samples.len() {
+            return out;
+        }
+        at += BLOCK_STEP;
+    }
+}
+
+/// `decode` for one block of audio.
+// [@ANCHOR: ham_digital_modes:msk144_decode_block]
+fn decode_block(samples: &[f32], centre_hz: f32, tol_hz: f32) -> Vec<Decoded> {
     if samples.len() < FRAME_SAMPLES {
         return Vec::new();
     }

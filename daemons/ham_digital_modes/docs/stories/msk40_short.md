@@ -32,12 +32,21 @@ Each entry restates the function's doc comment and names the test that calls it 
 - `text_for` (short.rs): The text of a decoded frame for the call pair `calls` we are working (`MYCALL HISCALL`): the frame must carry that pair's hash and a reply report (index 7 or more, as WSJT-X requires).
   Verified by `loopback_decodes_every_report` in `daemons/ham_digital_modes/tests/integration/msk40_short.rs`.
   *(Reference: `src/msk144/short.rs` -> `[@ANCHOR: ham_digital_modes:msk40_text_for]`)*
-- `decode_audio` (short.rs): Find the best short frame in `samples` (12 kHz audio, tones at `centre_hz` -/+ 500 Hz): mix to baseband, try every start sample and keep the decode with the fewest hard errors (earliest on a tie). Returns the start sample with the frame. This is a plain sweep, not WSJT-X's search.
+- `decode_audio` (short.rs): Find the best short frame in 12 kHz audio: for carrier offsets up to 24 Hz and for one to three consecutive frames added together, decode around the strongest sync correlations; the call pair and report found most often win, then the fewest hard errors. Returns the start sample with the frame. Our own search, not WSJT-X's.
   Verified by `loopback_survives_noise_and_a_frequency_offset` in `daemons/ham_digital_modes/tests/integration/msk40_short.rs`.
   *(Reference: `src/msk144/short.rs` -> `[@ANCHOR: ham_digital_modes:msk40_decode_audio]`)*
 - `pulse` (short.rs): The 12-sample half-sine pulse of one short-frame bit (the matched filter and the sync word template).
   Verified by `loopback_decodes_every_report` in `daemons/ham_digital_modes/tests/integration/msk40_short.rs`.
   *(Reference: `src/msk144/short.rs` -> `[@ANCHOR: ham_digital_modes:msk40_pulse]`)*
+- `sync_template` (short.rs): The waveform of the sync word at baseband.
+  Verified by `a_weak_ping_off_frequency_is_found_in_a_second_of_noise` in `daemons/ham_digital_modes/tests/integration/msk40_short.rs`.
+  *(Reference: `src/msk144/short.rs` -> `[@ANCHOR: ham_digital_modes:msk40_sync_template]`)*
+- `sync_correlation` (short.rs): Correlation of the first 42 samples of the input with the sync template.
+  Verified by `a_weak_ping_off_frequency_is_found_in_a_second_of_noise` in `daemons/ham_digital_modes/tests/integration/msk40_short.rs`.
+  *(Reference: `src/msk144/short.rs` -> `[@ANCHOR: ham_digital_modes:msk40_sync_correlation]`)*
+- `candidates` (short.rs): The start samples worth decoding: those around the strongest sync correlations.
+  Verified by `a_weak_ping_off_frequency_is_found_in_a_second_of_noise` in `daemons/ham_digital_modes/tests/integration/msk40_short.rs`.
+  *(Reference: `src/msk144/short.rs` -> `[@ANCHOR: ham_digital_modes:msk40_candidates]`)*
 
 ## `ShortFrame` [@ANCHOR: ham_digital_modes:msk40_short_frame_struct]
 

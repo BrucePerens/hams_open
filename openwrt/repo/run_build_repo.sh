@@ -14,6 +14,9 @@ BASE=${HAMS_WRT_BASE:-$HOME/agent_work/wrt-repo}
 APK=${HAMS_WRT_APK_KEY:-$HOME/.secrets/hams-feed-apk.pem}
 USIGN=${HAMS_WRT_USIGN_KEY:-$HOME/.secrets/hams-feed-usign.sec}
 [ -f "$APK" ] && [ -f "$USIGN" ] || { echo "signing keys missing ($APK, $USIGN): not building" >&2; exit 1; }
+# OpenWrt's downloader gives curl 5 s to connect, the name lookup included, and glibc waits 5 s on a dead first nameserver
+# before it asks the next: every source download then fails. A 1 s wait reaches the second server in time.
+export RES_OPTIONS="${RES_OPTIONS:-timeout:1 attempts:3}"
 mkdir -p "$BASE"
 if [ -d "$BASE/src/.git" ]; then
     git -C "$BASE/src" fetch -q origin main

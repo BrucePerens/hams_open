@@ -17,7 +17,8 @@ class RunBuildRepo(unittest.TestCase):
         # a stand-in build_repo.py that records its arguments and writes one file into --out
         (origin / "openwrt/repo/build_repo.py").write_text(
             "import sys, pathlib\na = sys.argv\no = pathlib.Path(a[a.index('--out') + 1]); o.mkdir(parents=True, exist_ok=True)\n"
-            "(o / 'index.json').write_text(' '.join(a))\n")
+            "(o / 'index.json').write_text(' '.join(a))\n"
+            "import os; (o / 'res_options').write_text(os.environ.get('RES_OPTIONS', ''))\n")
         (origin / "openwrt/repo/wrt.sh").write_text("#!/bin/sh\n")
         g = ["git", "-C", str(origin)]
         subprocess.run(g[:3] + ["init", "-q", "-b", "main"], check=True)
@@ -42,6 +43,13 @@ class RunBuildRepo(unittest.TestCase):
         self.assertIn("--apk-key " + str(self.d / "apk.pem"), (out / "index.json").read_text())
         self.assertTrue((out / "wrt.sh").exists())
         self.assertEqual(self.run_it().returncode, 0)  # second run takes the fetch path
+
+    def test_the_build_gets_a_short_resolver_timeout(self):
+        self.env.pop("RES_OPTIONS", None)
+        self.assertEqual(self.run_it().returncode, 0)
+        self.assertEqual((self.d / "base/out/res_options").read_text(), "timeout:1 attempts:3")
+        self.assertEqual(self.run_it(RES_OPTIONS="timeout:2").returncode, 0)
+        self.assertEqual((self.d / "base/out/res_options").read_text(), "timeout:2")
 
     def test_missing_key_refuses_before_building(self):
         r = self.run_it(HAMS_WRT_APK_KEY=str(self.d / "absent.pem"))

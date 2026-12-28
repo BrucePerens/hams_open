@@ -5,6 +5,9 @@ import java.io.InputStream
 /** A TNC opened over some transport: the port to write KISS to, the stream to read it from, and how to close it. */
 class OpenTnc(val port: SerialPort, val input: InputStream, val close: () -> Unit)
 
+/** A USB TNC is attached but Android has not let the app open it; `ask` puts up the system's permission dialog. */
+class UsbGrantNeeded(val ask: () -> Unit) : RuntimeException()
+
 /** What the screen shows after asking to enable the RF interface. */
 sealed class RfStart {
     /** Enabled; `reminder` is the station-ID reminder to keep on screen while it is on. */
@@ -30,6 +33,9 @@ class RfController(private val gate: TxGate, private val onPacket: (ByteArray) -
             open()
         } catch (e: java.io.IOException) {
             null
+        } catch (e: UsbGrantNeeded) {
+            e.ask()
+            return RfStart.Failed("Allow the app to use the USB TNC when Android asks.")
         } catch (e: SecurityException) {
             // Android throws this for a USB device the member has not granted access to
             return RfStart.Failed("Android has not allowed access to the TNC.")

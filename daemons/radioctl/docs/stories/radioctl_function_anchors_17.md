@@ -50,6 +50,22 @@ Builds the Kenwood-style ASCII engine. `desc` is taken by value and kept. Errors
 
 Chooses how this model writes `AN` (antenna connector): the TS-480 (ID 20) and the TS-2000 (ID 19) take `ANp;` with p 1 or 2, the TS-590S (ID 21) takes `ANp1p2p3;` with p1 0 or 1. The TS-590SG (ID 23) takes `ANp1p2p3;` with p1 1 or 2 (its own guide), the TS-990S (ID 22, four connectors) `AN0p1p2p3p4;`. These need `levels.antenna_ports` of 2 (4 for the TS-990S). Any other model gets `Unsupported`. Pure; used by `SendLevel` and `GetLevel` for `Level::Antenna` and by the reply decoder.
 
+### `fn encode_ts2000_receive(&self, op: &Op) -> Option<Result<Request, RigError>>` [@ANCHOR: radioctl:radioctl_kenwood_engine_encode_ts2000_receive]
+
+The TS-2000 (ID 19) receiver controls: `NB` (noise blanker), `NR` (noise reduction, on sends NR1), `SQ0` (main receiver squelch, 0 to 255) and `GT` (AGC time constant; speed 0 off, 1 `GT017`, 2 `GT010`, 3 `GT004`, our choice of steps). `None` for any other op. A squelch or AGC op on another model, or on a description without `levels.squelch` or `levels.agc`, is `Unsupported`. Pure.
+
+### `fn decode_ts2000_receive(&self, text: &str) -> Option<Inbound>` [@ANCHOR: radioctl:radioctl_kenwood_engine_decode_ts2000_receive]
+
+Decodes a TS-2000 `NB`, `NR` (1 and 2 both on), `SQ0` or `GT` answer (001 to 006 slow, 007 to 013 mid, 014 to 020 fast, 000 off). `GT` with three spaces, the answer in FM, is a `Nak`. `None` on other models and for anything else. Pure.
+
+### `fn ts2000_gt(speed: u16) -> Option<u8>` [@ANCHOR: radioctl:radioctl_kenwood_ts2000_gt]
+
+The `GT` value sent for AGC speed 0 to 3; `None` above 3. Shared by the engine and the virtual rig. Pure.
+
+### `fn kenwood_ts2000_receive(&mut self, name: &str, arg: &str) -> Option<String>` [@ANCHOR: radioctl:radioctl_virtual_kenwood_ts2000_receive]
+
+The virtual TS-2000's answers to `NB`, `NR`, `SQ0` and `GT`: reads return the stored state, sets store it and return nothing, `GT` in FM returns three spaces and a bad value returns `?;`.
+
 ### `fn ky(&self) -> Result<radioctl_core::description::KyParams, RigError>` [@ANCHOR: radioctl:radioctl_kenwood_engine_ky]
 
 Returns the description's `KY` (send Morse text) record for this model, or `Unsupported` with "send-CW-text (KY) is not documented for this model" when the description has no `[kenwood.ky]` block, its form is undocumented, or it has no way to stop the keying. The record is `Copy` and is returned by value. The check is deliberately strict because `KY` can key the transmitter; it means only models whose manual documents the form, width, character table and stop can send CW. Used by `SendCw` and `StopCw` encoding. Pure.
