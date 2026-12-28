@@ -20,7 +20,7 @@
 //! block 2001:db8:100::/56                     # with `key` and `chain`: publish this hub's own routing file (optional)
 //! key /etc/hams-node/member.key               # the hub operator's member certificate key, P-256, PKCS#8 PEM
 //! chain /etc/hams-node/member-chain.pem       # that certificate, then its CAs
-//! link K7XYZ rf 10                            # a link listed in the routing file while the neighbour is heard: rf|tunnel, cost (default 10|100)
+//! link K7XYZ rf 10                            # a link listed in the routing file while the neighbour is heard: rf|tunnel, cost (default 10|100); a neighbour not listed as tunnel is treated as RF
 //! ```
 
 use crate::daemon::Neighbour;
@@ -94,6 +94,8 @@ pub struct Config {
     pub neighbours: Vec<Neighbour>,
     /// How to reach each neighbour, by callsign.
     pub hops: HashMap<String, Hop>,
+    /// Neighbours (by position) reached over RF: every one without a `link CALL tunnel` line. No `key:` channel is sent to them.
+    pub rf: Vec<usize>,
     /// Publishing of the hub's own routing file (`key` set).
     pub own: Option<Own>,
 }
@@ -169,6 +171,13 @@ pub fn parse(text: &str) -> Result<Config, String> {
     if let Some((c, ..)) = links.iter().find(|l| !hops.contains_key(&l.0)) {
         return Err(format!("link {c} is not a neighbour"));
     }
+    let rf = (0..neighbours.len())
+        .filter(|&i| {
+            !links
+                .iter()
+                .any(|l| l.1 == LinkKind::Tunnel && l.0 == neighbours[i].call)
+        })
+        .collect();
     let own = match kv.get("key") {
         Some(key) => Some(Own {
             block: Prefix::parse(need("block")?).ok_or("block is not a prefix")?,
@@ -176,8 +185,8 @@ pub fn parse(text: &str) -> Result<Config, String> {
             chain: need("chain")?.into(),
             links,
         }),
-        None if kv.contains_key("block") || kv.contains_key("chain") || !links.is_empty() => {
-            return Err("block, chain and link need key".into())
+        None if kv.contains_key("block") || kv.contains_key("chain") => {
+            return Err("block and chain need key".into())
         }
         None => None,
     };
@@ -217,6 +226,7 @@ pub fn parse(text: &str) -> Result<Config, String> {
         },
         neighbours,
         hops,
+        rf,
         own,
     })
 }
