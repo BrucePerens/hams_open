@@ -59,3 +59,6 @@ tail bits must be zero.
 
 `tools/jt9_oracle` builds WSJT-X's `gen9` into a command that reads message lines and prints the sent message, its type and the 85 tones
 (`tests/fixtures/jt9/tones.txt`).
+
+Reverse oracle: with `WSJTX_JT9` set to WSJT-X's `jt9` program, `tests/integration/jt_reverse_oracle.rs` checks that
+it decodes audio made by our transmitter.

@@ -73,6 +73,7 @@ mod jt65_oracle;
 mod jt9_decode;
 mod jt9_encode;
 mod jt9_oracle;
+mod jt_reverse_oracle;
 mod jtty_decode;
 mod jtty_encode;
 mod jtty_garbage;
