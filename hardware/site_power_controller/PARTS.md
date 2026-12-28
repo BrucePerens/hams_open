@@ -13,7 +13,8 @@ design. Quantities are per unit, without spares.
 | Infineon IPB017N10N5LF (D2PAK-7) | 13 | channel MOSFET, 100 V linear FET | yes |
 | TI INA281A2 | 13 | current amplifier | yes |
 | 4 mohm 1% 3 W four-terminal shunt | 13 | current sense | no |
-| 15 A fuse, 58 V DC or more, and holder | 13 | backup protection | no |
+| 15 A ATO fuse rated 80 V DC and Littelfuse 178.6165.0001 holder | 13 | backup protection | yes |
+| Optional output fuse: same holder, fuse sized to the load, or a wire link | 13 | load wiring | yes |
 | Schottky 100 V 5 A | 13 | output clamp | no |
 | 2N7002 | 26 | enable pair | no |
 | Resistors: 30.1k, 24.3k (1/4 W), 10.0k, 100k, 4.02k, 1k, 1M; 220k and 10k 0.1% (16 pairs) | per channel | settings | - |
@@ -40,7 +41,7 @@ design. Quantities are per unit, without spares.
 
 ## Price of one unit (2026-12-28)
 
-USD, the unit price at the quantity one board uses, without spares, tax or shipping. Prices were read from
+USD, the unit price at the quantity one board uses, without spares, tax or shipping. Optional output fuses (about 134 USD for all 13) are not included. Prices were read from
 findchips.com distributor listings unless marked; "0 in stock" means that listing had none, so buying may cost more.
 Part numbers here are candidates chosen for pricing, not all checked against a datasheet.
 
@@ -50,8 +51,8 @@ Part numbers here are candidates chosen for pricing, not all checked against a d
 | Infineon IPB017N10N5LF (proposed MOSFET) | 13 | 7.90 | 102.70 | Newark |
 | TI INA281A2IDBVR | 13 | 1.57 | 20.41 | TME list, 0 in stock |
 | Vishay WSL36374L000FEA 4 mohm shunt | 13 | 0.53 | 6.89 | RS list, 0 in stock |
-| Littelfuse 0997015.WXN 15 A 58 V fuse | 13 | 0.72 | 9.36 | Newark |
-| Keystone 3568 fuse holder | 13 | 0.85 | 11.05 | Newark |
+| Littelfuse 166.7000.5152 15 A 80 V ATO fuse | 13 | 7.72 | 100.36 | Newark |
+| Littelfuse 178.6165.0001 80 V ATO holder | 13 | 2.57 | 33.41 | Octopart |
 | Diodes PDS5100-13 output clamp | 13 | 2.73 | 35.49 | Newark |
 | 2N7002,215 | 26 | 0.11 | 2.86 | TME list |
 | BZT52C11-7-F gate-clamp zener | 13 | 0.15 | 1.95 | Newark |
@@ -84,10 +85,10 @@ Part numbers here are candidates chosen for pricing, not all checked against a d
 | Screw terminals, outputs and ports | 20 | 1.20 | 24.00 | estimate, not looked up |
 | Keystone 8196 bus terminals | 6 | 1.13 | 6.78 | Newark |
 | DIP switch, jumpers, misc. | 1 | 3.00 | 3.00 | estimate, not looked up |
-| **Total, parts only** | | | **342.66** | of which estimates 39.50 |
+| **Total, parts only** | | | **456.02** | of which estimates 39.50 |
 
 The proposed MOSFET accounts for about 103 USD; the CSD19536KTT (3.81 USD, TME list) would make the total about
-289 USD, so starting 10 A resistive at 60 V costs about **53 USD per unit**. IPB017N10N5LF drops to 4.76 USD at 50.
+403 USD, so starting 10 A resistive at 60 V costs about **53 USD per unit**. IPB017N10N5LF drops to 4.76 USD at 50.
 
 Not in the total: the circuit board, assembly, enclosure, heatsinking, spares, and the optional DC-DC converter
 (Victron Orion-Tr 48/48-6A, listed at 111.90 USD by The Solar Store and 123.40 EUR with VAT by Offgridtec).
