@@ -113,7 +113,7 @@ a 10 A resistor, fit IPB017N10N5LF (RPWR 121k, CT 0.1 uF) or IPB021N10NM5LF2.
 
 ## Cost drivers
 
-One unit with the CSD19536KTT: **304 USD** of parts. With PSMN3R7-100BSE: **302 USD**, since the MOSFET line falls
+One unit with the CSD19536KTT: **290 USD** of parts. With PSMN3R7-100BSE: **287 USD**, since the MOSFET line falls
 only by 2.60 USD (and the rated start at 57.6 V falls from 6.5 A to 5.3 A). Line totals from PARTS.md:
 
 | Item | Qty | USD | Share | Possibly cheaper |
@@ -121,9 +121,9 @@ only by 2.60 USD (and the rated start at 57.6 V falls from 6.5 A to 5.3 A). Line
 | MOSFET: CSD19536KTT (PSMN3R7: 48.23) | 13 | 50.83 | 17% | no |
 | LM5069 | 13 | 38.48 | 13% | TPS2490, see Controller alternatives |
 | PDS5100 output Schottky | 13 | 35.49 | 12% | a commodity 100 V 5 A part (SS510 class), price not looked up; check its surge rating |
-| F1 cartridges and clips | 13 + 26 | 26.00 | 9% | 5 x 20 parts, see Fuses |
 | Screw terminals (estimate) | 20 | 24.00 | 8% | not priced from a distributor yet |
 | INA281A2 | 13 | 20.41 | 7% | no: needs a 65 V or higher common-mode range |
+| F1 cartridges and clips | 13 + 26 | 11.54 | 4% | no |
 | ISO1042 | 2 | 9.08 | 3% | |
 | 4 mohm shunt | 13 | 6.89 | 2% | |
 | Bus terminals | 6 | 6.78 | 2% | |
@@ -152,31 +152,56 @@ CSD19536KTT.
 
 ## Fuses
 
-F1 opens only after something has failed: the LM5069 limits at 12.1 to 15.4 A, below F1's rating. Ordinary ATO and
-MINI blades are 32 V and MINI 58V is below a 16S LiFePO4 pack's 58.4 V, so both are out. The 80 V blade fuse and
-holder first chosen cost 134 USD per unit (13 x 7.72 and 13 x 2.57).
+**F1: 5 x 20 mm ceramic fuse, Schurter SPT, time-lag, 16 A (0001.2516), in two Keystone 3517 board clips** (chosen by
+the project owner over the dearer 6.3 x 32 mm and 80 V blade parts). About 0.89 USD per channel: fuse 0.46 (10 up)
+and clips 0.21 each (TME listings). About 11.50 USD per unit.
 
-**F1: Schurter SHT 6.3 x 32 mm ceramic, time-lag, 16 A (8020.5023), in two Keystone 3529 board clips (15 A).**
-The datasheet gives 400 V DC with 1000 A breaking at 400 V and 20 kA at 63 V. A LiFePO4 pack with its wiring can
-deliver roughly 1.5 to 5 kA (estimate). The 1000 A figure covers bus voltages above 63 V, where current from such a
-pack could exceed it: that needs a source already above its charge voltage, with a failed MOSFET, at once. Melting
-I2t is 1400 A2s: every track in the fuse path needs at least 0.35 mm2 of copper (check at layout). Drop at rated
-current is up to 130 mV, about 0.8 W or less at 10 A.
+F1 opens only after something has failed. A shorted output with a working MOSFET is cut by the LM5069 in about a
+microsecond, far inside F1's melting time, and the LM5069 limits the current to 12.1 to 15.4 A. F1 is for a MOSFET
+that has failed shorted.
+
+**Voltage and breaking capacity** (SPT 5x20 datasheet):
+
+| Rating | DC voltage | DC breaking (UL) |
+|---|---|---|
+| 5, 6.3 A | 150 V | 1500 A |
+| 8, 10 A | 150 V | 1500 A |
+| 12.5, 16 A | 125 V | 1000 A (the footnote also lists 1500 A; take the lower) |
+
+125 V covers every bus this board accepts. **1000 A may be less than the battery can deliver**: a LiFePO4 pack with
+its wiring is good for roughly 1.5 to 5 kA (estimate). F1 is only asked to break that when the MOSFET has already
+failed shorted and there is a hard short close to the output terminal. It may then shatter or keep arcing.
+
+- **Required: a fuse or breaker at the source of each bus** (40 to 50 A) whose DC breaking capacity covers the
+  battery's short-circuit current, for example class T. It is the backup. F1, the smaller fuse, still melts first, so
+  the source fuse does not spare F1: it ends a fault F1 fails to clear, if the arc draws enough to open it.
+- A cover over the fuses, to contain a rupture.
+- This is not a full guarantee. Where it matters, fit the 6.3 x 32 mm Schurter SHT 16 A (8020.5023: 400 V, 1000 A;
+  20 kA at 63 V), about 1.30 USD plus clips; it needs a different footprint.
+
+**Clips.** The 3517 is listed at 15 A, for 5 mm fuses (distributor listings; the maker's drawing was not read).
+The channel is rated 10 A; a sustained overload just under the upper current limit can reach 15.4 A, 0.4 A over the
+clip rating, until firmware drops the channel.
+
+**Lower-voltage 5 x 20 fuses (12 V, 32 V) are acceptable only on a bus that never exceeds their DC rating**, counting
+charging voltage: a "12 V" part does not cover a 13.8 V supply or a 12 V battery on charge (14.6 V for LiFePO4). Use
+only parts with a published DC rating. The board cannot check which fuse is fitted, and changing a bus voltage means
+checking every fuse on that bus. **Silkscreen** beside each group of fuses:
+
+    FUSE 5x20 CERAMIC 16A MAX. DC RATING >= HIGHEST BUS VOLTAGE (48 V BUS: 125 V)
+    BUS ___ V
+
+with the bus voltage written in at installation.
 
 | Option (all 13 channels) | DC rating, breaking | Per unit, USD |
 |---|---|---|
-| 80 V ATO blade and holder (before) | 80 V, 1000 A | 133.77 |
-| **SHT 6.3 x 32 16 A and two 3529 clips** | **400 V, 1000 A; 63 V, 20 kA** | **about 26** (fuse 1.30 TME; clips 0.35 estimated) |
-| SPT 5 x 20 16 A ceramic and two 3517 clips | 125 V, 1000 to 1500 A | about 11 (0.46 and 0.21, TME) |
-| SPT 5 x 20 16 A pigtail, soldered in | 125 V, 1000 to 1500 A | about 14 (1.06, TME) |
-| Littelfuse 477 5 x 20 16 A (0477016.MXP) | 400 V, 300 to 400 A at 400 V | about 40 with clips (2.69, Newark) |
-| Schurter UMT-H 16 A, surface mount | 125 V, 500 A | not stocked at the distributors seen |
-| One fuse per bus, none per channel | depends on the fuse | about 3 fuses |
+| **SPT 5 x 20 16 A and two 3517 clips** | **125 V, 1000 A** | **about 11.50** |
+| SHT 6.3 x 32 16 A and two 3529 clips | 400 V, 1000 A; 63 V, 20 kA | about 26 (clips estimated) |
+| Littelfuse 477 5 x 20 16 A and clips | 400 V, 300 to 400 A | about 40 |
+| 80 V ATO blade and holder | 80 V, 1000 A | 134 |
 
-One fuse per bus saves little over the cheap cartridges and loses a lot: a channel with a failed MOSFET is then
-protected only at 40 to 50 A, above what its tracks and terminal are sized for, and opening that fuse drops every
-channel on the bus. The 5 x 20 parts are the cheapest, but their DC breaking current is below the upper estimate of
-what the battery can deliver. A soldered fuse saves the clips but makes the repair a soldering job.
+A fuse on each channel is kept, rather than one per bus: one per bus would leave a failed channel protected only at
+40 to 50 A, above what its tracks and terminal are sized for, and its opening would drop every channel on the bus.
 
 **Glass fuses rated "120 VAC" or 250 VAC: not usable.** They have no DC rating. A DC arc has no current zero to go
 out at, so an AC rating says nothing about 60 V DC. Littelfuse 312 (3AG glass) is rated only 32 V from 12 A up and
@@ -184,20 +209,20 @@ AC only below; Schurter FSF 5 x 20 glass is 250 V AC only, 35 to 100 A breaking,
 
 ### Optional per-channel output fuse
 
-A second pair of 3529 clips between the MOSFET and each output terminal: about 0.70 USD per channel, plus 1.30 if a
-fuse is fitted. When none is wanted, a link must bridge the clips. It is in the same current path as F1, so it is
-useful only **sized below F1 to protect a particular load's wiring**:
+A second pair of 3517 clips between the MOSFET and each output terminal: about 0.43 USD per channel, plus the fuse.
+When none is wanted, a link must bridge the clips. It is in the same current path as F1, so it is useful only **sized
+below F1 to protect a particular load's wiring**:
 
-| Continuous load | Output fuse (SHT time-lag, run at 70% of rating or less) |
+| Continuous load | Output fuse (SPT time-lag, run at 70% of rating or less) |
 |---|---|
 | up to 3.5 A | 5 A |
 | up to 4.4 A | 6.3 A |
 | up to 7 A | 10 A |
+| up to 8.7 A | 12.5 A |
 | up to 10 A | 16 A (same as F1: adds nothing; fit a link) |
 
-On a short the LM5069 acts first (breaker about 1 us, latch within 5 ms; the fuse needs longer), so the output fuse
-opens only on a sustained overload under the 12 to 15 A limit, or if the MOSFET has failed shorted. Neither fuse
-replaces the source-side bus fuse or breaker.
+On a short the LM5069 acts first, so the output fuse opens only on a sustained overload under the 12 to 15 A limit,
+or if the MOSFET has failed shorted. The voltage and silkscreen rules above apply to it too.
 
 ## Controller alternatives to the LM5069
 
