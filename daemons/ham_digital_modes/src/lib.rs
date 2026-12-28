@@ -37,6 +37,9 @@ pub mod dmr_homebrew;
 /// DMR link control, talker alias and embedded LC: who is talking (no vocoder).
 #[cfg(feature = "std")]
 pub mod dmr_lc;
+/// DMR 4FSK modulator at baseband (bursts to frequency deviation; keys no transmitter).
+#[cfg(feature = "std")]
+pub mod dmr_mod;
 #[cfg(feature = "std")]
 pub mod dmr_rs;
 #[cfg(feature = "std")]

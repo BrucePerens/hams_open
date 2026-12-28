@@ -14,7 +14,7 @@ mkdir -p "$2"; OUT=$(cd "$2" && pwd); B="$OUT/build"
 mkdir -p "$B"
 for f in Config.h RingBuffer.h RingBuffer.impl.h Utils.h Utils.cpp DStarDefines.h DStarRX.h DStarRX.cpp DStarTX.h DStarTX.cpp \
          YSFDefines.h YSFRX.h YSFRX.cpp YSFTX.h YSFTX.cpp \
-         DMRDefines.h DMRSlotType.h DMRDMOTX.h DMRDMOTX.cpp; do
+         DMRDefines.h DMRSlotType.h DMRSlotType.cpp DMRDMOTX.h DMRDMOTX.cpp DMRDMORX.h DMRDMORX.cpp; do
   cp "$SRC/$f" "$B/"
 done
 # The stubs replace the firmware's headers of the same name, so they go in last.
@@ -26,5 +26,5 @@ awk '/^static q15_t +(GAUSSIAN_0_5|RRC_0_2)_FILTER\[\]/ { t = 1 } t { print } t 
 CXX=(g++ -O1 -w -std=c++17 -ftrivial-auto-var-init=zero -DSTM32F4XX -I"$B")
 "${CXX[@]}" "$B/dstar_main.cpp" "$B/DStarRX.cpp" "$B/DStarTX.cpp" "$B/Utils.cpp" -o "$OUT/mmdvm_dstar"
 "${CXX[@]}" "$B/ysf_main.cpp" "$B/YSFRX.cpp" "$B/YSFTX.cpp" "$B/Utils.cpp" -o "$OUT/mmdvm_ysf"
-"${CXX[@]}" "$B/dmr_main.cpp" "$B/DMRDMOTX.cpp" "$B/Utils.cpp" -o "$OUT/mmdvm_dmr"
-echo "oracle harnesses: $OUT/mmdvm_dstar rx|tx, $OUT/mmdvm_ysf rx|tx, $OUT/mmdvm_dmr tx"
+"${CXX[@]}" "$B/dmr_main.cpp" "$B/DMRDMOTX.cpp" "$B/DMRDMORX.cpp" "$B/DMRSlotType.cpp" "$B/Utils.cpp" -o "$OUT/mmdvm_dmr"
+echo "oracle harnesses: $OUT/mmdvm_dstar rx|tx, $OUT/mmdvm_ysf rx|tx, $OUT/mmdvm_dmr rx|tx"

@@ -17,5 +17,5 @@ MMDVM's own Gaussian receive filter (its coefficients are taken from IO.cpp at b
 modelled.
 
 MMDVM's 4FSK baseband is inverted against the symbol table of the standards (its sync words give dibit 01, symbol +3,
-a negative sample), and the host's default `TXInvert` turns it back at the DAC. `mmdvm_ysf` does the same on both
-sides (and `mmdvm_dmr` on its one, transmit: we have no DMR modulator to feed their receiver), so the samples it takes and gives are frequency deviation as the standards have it.
+a negative sample), and the host's default `TXInvert` turns it back at the DAC. `mmdvm_ysf` and
+`mmdvm_dmr` do the same on both sides, so the samples it takes and gives are frequency deviation as the standards have it.
