@@ -22,6 +22,7 @@ fn interleave_5_20(i: usize) -> usize {
     (i / 5) * 2 + (i % 5) * 40
 }
 
+// [@ANCHOR: ham_digital_modes:ysf_vd2_encode]
 /// The 25 coded bytes for 10 text bytes.
 fn vd2_encode(text: &[u8; 10]) -> [u8; 25] {
     let mut input = [0u8; 13];
@@ -221,6 +222,17 @@ mod tests {
         ("303132333435363738394142434445464748494a", "060ced8bef340e3a12ffe31ceb6f6a8eb6af785b39a1fe9a6ad8db8435a047d2346a7dda8094615f110daa8a84"),
         ("0102030405060708090a0b0c0d0e0f1011121314", "1f3aa4e87220ef7fbd9e33488ed1c401b0f892db0dd4d0006f3abf6c5d75138d86c56fdcc5fe15686435b3da34"),
     ];
+
+    // Tests [@ANCHOR: ham_digital_modes:ysf_vd2_encode]
+    #[test]
+    fn vd2_encode_gives_the_oracle_coded_bytes() {
+        for (text, hex) in VD2 {
+            let coded = vd2_encode(text.as_bytes().try_into().unwrap());
+            for (i, block) in from_hex(hex).blocks.iter().enumerate() {
+                assert_eq!(coded[i * 5..i * 5 + 5], block[..5], "{text} block {i}");
+            }
+        }
+    }
 
     // Tests [@ANCHOR: ham_digital_modes:ysf_vd2_dch_set]
     #[test]

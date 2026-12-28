@@ -46,10 +46,11 @@ fn read_wav(path: &Path) -> Vec<f32> {
     panic!("no data chunk");
 }
 
-fn work_dir(name: &str) -> PathBuf {
-    let d = std::env::temp_dir().join(format!("fst4_oracle_{name}_{}", std::process::id()));
-    std::fs::create_dir_all(&d).unwrap();
-    d
+fn work_dir(name: &str) -> tempfile::TempDir {
+    tempfile::Builder::new()
+        .prefix(&format!("fst4_oracle_{name}_"))
+        .tempdir()
+        .unwrap()
 }
 
 #[test]
@@ -83,7 +84,7 @@ fn our_receiver_reads_fst4sim_signals() {
         } else {
             "000000_0001.wav"
         };
-        let audio = read_wav(&work.join(name));
+        let audio = read_wav(&work.path().join(name));
         let mode = if wspr { Mode::Fst4w } else { Mode::Fst4 };
         let d = fst4::rx::decode(&audio, period, mode, 1000.0, 2000.0);
         println!("{period} s {msg:?} at {snr} dB: {d:?}");
@@ -99,7 +100,6 @@ fn our_receiver_reads_fst4sim_signals() {
             m.snr_db
         );
     }
-    let _ = std::fs::remove_dir_all(&work);
 }
 
 #[test]
@@ -123,7 +123,7 @@ fn wsjtx_decodes_our_transmissions() {
             .iter()
             .flat_map(|&x| ((x * scale).round().clamp(-32768.0, 32767.0) as i16).to_le_bytes())
             .collect();
-        let file = work.join("tx.raw");
+        let file = work.path().join("tx.raw");
         std::fs::write(&file, raw).unwrap();
         let out = Command::new(dir.join("dec/fst4_decode_pcm"))
             .args([
@@ -149,5 +149,4 @@ fn wsjtx_decodes_our_transmissions() {
         let freq: f64 = f[1].trim().parse().unwrap();
         assert!((freq - 1500.0).abs() < 1.0, "{line}");
     }
-    let _ = std::fs::remove_dir_all(&work);
 }

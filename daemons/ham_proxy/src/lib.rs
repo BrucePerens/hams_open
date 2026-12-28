@@ -235,8 +235,6 @@ fn unambiguous_head(head: &str) -> bool {
             .contains(['\r', '\n'])
 }
 
-// [@ANCHOR: ham_proxy_request_target]
-/// (lower-case host without port, port (default 443), path) of a request head; `None` unless the host is a plain DNS name.
 // [@ANCHOR: ham_proxy_origin_target]
 /// The request target of a request head in origin form (path and query): what the integrity record is signed for. An
 /// absolute-form target loses its scheme and authority; a head with no target gives "/".
@@ -255,6 +253,8 @@ fn origin_target(head: &[u8]) -> String {
     }
 }
 
+// [@ANCHOR: ham_proxy_request_target]
+/// (lower-case host without port, port (default 443), path) of a request head; `None` unless the host is a plain DNS name.
 fn request_target(head: &str) -> Option<(String, String, String)> {
     if !unambiguous_head(head) {
         return None;

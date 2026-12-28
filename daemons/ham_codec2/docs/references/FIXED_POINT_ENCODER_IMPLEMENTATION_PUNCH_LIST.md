@@ -473,7 +473,7 @@ and now the float variants too) has zero remaining `rustfft`/`std`-via-FFT depen
 NOT resolve, and was never in scope for this specific fix: `rustfft` remains a real, valid crate-
 level dependency overall (for `wspr_sync.rs`'s own unrelated use), so a blind `cargo build
 --target thumbv7m-none-eabi` against the *whole* `ham_digital_modes` crate as it stands today would
-still fail on that basis, plus whatever other non-codec2 modules (`ambe/`, `psk31.rs`, `ft8.rs`, etc.)
+still fail on that basis, plus whatever other non-codec2 modules (`ambe/`, `ft8.rs`, etc.)
 have their own std dependencies never audited for this purpose. Actually installing just the codec2
 path on a real no-FPU device still needs the whole-crate module-selection question this document's
 own previous entry named (its own `no_std` crate/workspace member, or feature-gating out the other

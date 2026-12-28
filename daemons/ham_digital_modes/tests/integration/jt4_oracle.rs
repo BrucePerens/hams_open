@@ -29,8 +29,7 @@ fn our_decoder_reads_jt4sim_signals() {
         return;
     };
     let sim = PathBuf::from(&dir).join("jt4sim");
-    let work = std::env::temp_dir().join(format!("jt4_oracle_{}", std::process::id()));
-    std::fs::create_dir_all(&work).unwrap();
+    let work = tempfile::tempdir().unwrap();
     for (msg, snr) in [
         ("K1ABC W9XYZ EN34", -10),
         ("CQ W1AW FN31", -15),
@@ -48,7 +47,7 @@ fn our_decoder_reads_jt4sim_signals() {
             "jt4sim failed: {}",
             String::from_utf8_lossy(&out.stderr)
         );
-        let audio = read_wav(&work.join("000000_0001.wav"));
+        let audio = read_wav(&work.path().join("000000_0001.wav"));
         let d = decode_audio(&audio, 12000.0, 1.0, 850.0, 1150.0, 4.0);
         println!(
             "{msg:?} at {snr} dB: {:?}",
@@ -63,5 +62,4 @@ fn our_decoder_reads_jt4sim_signals() {
         );
         assert!((d[0].frequency_hz - 1000.0).abs() < 1.5);
     }
-    let _ = std::fs::remove_dir_all(&work);
 }

@@ -1,6 +1,6 @@
 # SuperFox (WSJT-X 2.7+): what we implement and what is open
 
-Written 2026-12-23 from the official WSJT-X source (https://github.com/WSJTX/wsjtx, `v3.3.0-beta11`): `lib/superfox/`
+Written 2026-12-23 from the official WSJT-X source (https://github.com/WSJTX/wsjtx, `v3.3.0-beta11`): https://github.com/WSJTX/wsjtx/tree/v3.3.0-beta11/lib/superfox
 (`sfox_pack.f90`, `sfox_unpack.f90`, `sfox_mod.f90`, `sftx_sub.f90`, `sfox_gen_gfsk.f90`, `superfox_qpc_2.txt`).
 Facts only, no code copied; WSJT-X is a test oracle only.
 

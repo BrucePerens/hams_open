@@ -1129,12 +1129,15 @@ pub fn recovery(model: &Proto) -> Recovery {
     }
 }
 
+/// The state count, the protocol edges as (to, from), which states are settled, and the wanted state.
+type Explored = (usize, Vec<(u32, u32)>, Vec<bool>, Option<St>);
+
 // [@ANCHOR: radioctl_models_explore]
 /// Breadth-first walk of every reachable state. Returns the state count, the protocol edges as (to, from), which states are
 /// settled, and the state numbered `want`. Memory is the cost here (the so2r graph is ten million states, each with heap parts, and
 /// a copy of each in a Vec plus a Vec<Vec<u32>> of predecessors took 6 GB and swapped on a loaded box: a test that looked hung):
 /// the table holds a 128-bit fingerprint per state, not the state, and the queue only the frontier.
-fn explore(model: &Proto, want: Option<u32>) -> (usize, Vec<(u32, u32)>, Vec<bool>, Option<St>) {
+fn explore(model: &Proto, want: Option<u32>) -> Explored {
     use std::collections::{HashMap, VecDeque};
     use std::hash::{Hash, Hasher};
     fn fp(s: &St) -> u128 {

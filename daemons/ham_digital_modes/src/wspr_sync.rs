@@ -1210,6 +1210,7 @@ pub fn estimate_snr_db(
     Some(db.round() as i32)
 }
 
+// [@ANCHOR: band_message_snr_db]
 /// SNR for one decoded message: finds its start time with a narrow sync search around `base_hz`.
 fn band_message_snr_db(
     samples: &[i16],
@@ -1255,7 +1256,7 @@ pub fn spots_json(messages: &[BandMessage], dial_hz: u64, heard_at: &str) -> Str
             snr,
             m.power_dbm,
             dial_hz + m.base_hz.round() as u64,
-            heard_at.replace('\\', "").replace('"', ""),
+            heard_at.replace(['\\', '"'], ""),
         ));
     }
     out.push(']');
@@ -3390,6 +3391,21 @@ mod tests {
         );
         assert_eq!(
             estimate_snr_db(&audio, sample_rate, 1500.0, 0, &symbols[..10]),
+            None
+        );
+    }
+
+    // Tests [@ANCHOR: band_message_snr_db]
+    #[test]
+    fn band_message_snr_db_finds_the_start_and_measures_the_message() {
+        let sample_rate = 12000u32;
+        let audio = wspr_encode_audio("K1ABC", "FN42", 37, 1500.0, sample_rate).unwrap();
+        let noisy = add_awgn(&audio, -20.0, 2);
+        let got = band_message_snr_db(&noisy, sample_rate, 1500.0, 0, "K1ABC", "FN42", 37).unwrap();
+        // -20 dB over 6 kHz is -16.2 dB in 2500 Hz.
+        assert!((got as f64 + 16.2).abs() <= 2.5, "{got}");
+        assert_eq!(
+            band_message_snr_db(&noisy[..1000], sample_rate, 1500.0, 0, "K1ABC", "FN42", 37),
             None
         );
     }

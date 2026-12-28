@@ -19,7 +19,9 @@ print("//! Row `i` holds the leftmost taps and the central tap of the symmetric 
 print("//! bandwidth index `i`.")
 for name, const in (("gauss", "GAUSS"), ("lorentz", "LORENTZ")):
     text = open(root + f"faden{name}.c").read()
-    lens = [int(x) for x in re.search(r"glen_tab_%s\[64\]\s*=\s*\{(.*?)\}" % name, text, re.S).group(1).replace(",", " ").split()]
+    table = re.search(r"glen_tab_%s\[64\]\s*=\s*\{(.*?)\}" % name, text, re.S)
+    assert table, name
+    lens = [int(x) for x in table.group(1).replace(",", " ").split()]
     rows = [[float(x) for x in re.findall(r"[0-9.]+(?=f)", m)] for m in re.findall(r"g%s\d+\[\d+\]\s*=\s*\{(.*?)\}" % name, text, re.S)]
     assert len(lens) == 64 and len(rows) == 64 and all(len(r) == n for r, n in zip(rows, lens)), name
     print()
