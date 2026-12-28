@@ -213,7 +213,8 @@ impl<I: Installer> Daemon<I> {
     /// Take every waiting datagram, then run the hello tick when it is due: neighbours silent for [`RF_DEAD_SECS`] are taken down,
     /// the flood node and the database refresh. `now` is monotonic seconds. Never blocks.
     pub fn step(&mut self, now: u64) -> io::Result<()> {
-        let mut buf = [0u8; 2048];
+        // a whole datagram: a list file or an RPKI-proven delegation record is larger than one radio frame
+        let mut buf = vec![0u8; 65536];
         loop {
             let (len, from) = match self.sock.recv_from(&mut buf) {
                 Ok(v) => v,
