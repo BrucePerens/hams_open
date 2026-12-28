@@ -10,9 +10,14 @@ enum MMDVM_STATE { STATE_IDLE = 0, STATE_DSTAR = 1, STATE_DMR = 2, STATE_YSF = 3
 #include "SerialPort.h"
 #include "DStarRX.h"
 #include "DStarTX.h"
+#include "YSFRX.h"
+#include "YSFTX.h"
 #include "IO.h"
 #include "Debug.h"
 
+const uint16_t TX_BUFFER_LEN = 4000U;
+
 extern bool m_tx;
+extern bool m_duplex;
 extern CSerialPort serial;
 extern CIO io;

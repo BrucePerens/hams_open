@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // Test-only stand-in for MMDVM's hardware layer. See ../README.md.
 #pragma once
-// What the firmware sends its host, one line each: H header, D voice frame, E end of transmission, L signal lost.
+// What the firmware sends its host, one line each: H header, D D-STAR voice frame, Y System Fusion frame, E end of transmission, L signal lost.
 #include <stdint.h>
 #include <stdio.h>
 
@@ -18,4 +18,7 @@ public:
   void writeDStarData(const uint8_t* data, uint8_t) { line('D', data, 12); }
   void writeDStarLost() { line('L', 0, 0); }
   void writeDStarEOT() { line('E', 0, 0); }
+  // Without the leading flag byte.
+  void writeYSFData(const uint8_t* data, uint8_t) { line('Y', data + 1, 120); }
+  void writeYSFLost() { line('L', 0, 0); }
 };
