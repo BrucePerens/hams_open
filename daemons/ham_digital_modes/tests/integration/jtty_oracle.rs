@@ -73,8 +73,10 @@ fn write_wav(path: &Path, x: &[f32], scale: f32) {
 fn read_wav(path: &Path) -> Vec<f32> {
     let d = std::fs::read(path).unwrap();
     d[44..]
-        .chunks_exact(2)
-        .map(|c| i16::from_le_bytes([c[0], c[1]]) as f32)
+        .as_chunks::<2>()
+        .0
+        .iter()
+        .map(|c| i16::from_le_bytes(*c) as f32)
         .collect()
 }
 

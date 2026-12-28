@@ -451,6 +451,24 @@ class TestHelpdeskCore(HamsTransactionCase):
         ticket_as_portal.write({"description": "Updated description by portal user"})
         self.assertIn("Updated description by portal user", ticket.description)
 
+    def test_05a_portal_may_write_only_the_allow_listed_fields(self):
+        """Every stored field of the ticket except the member's own text is refused to a portal user (explain 13 G7)."""
+        # Tests [@ANCHOR: COMM_helpdesk_micro_privilege]
+        ticket = self.env["hams_helpdesk.ticket"].create(
+            {"name": "Allow-list test", "partner_id": self.portal_user.partner_id.id, "stage": "new"}
+        )
+        as_portal = ticket.with_user(self.portal_user)
+        allowed = {"name", "description", "callsign"}
+        fields_ = self.env["hams_helpdesk.ticket"]._fields
+        stored = [n for n, f in fields_.items() if f.store and not n.startswith("message_") and n not in allowed]
+        self.assertIn("stage", stored)
+        self.assertIn("ncmec_report_state", stored)
+        for name in stored:
+            with self.assertRaises(AccessError, msg=f"portal write of {name} must be refused"):
+                as_portal.write({name: False})
+        as_portal.write({"name": "Renamed", "callsign": "K6BP"})
+        self.assertEqual(ticket.name, "Renamed")
+
     def test_05b_portal_cannot_reassign_partner_id(self):
         # Tests [@ANCHOR: helpdesk_micro_privilege]
         # partner_id belongs in write()'s restricted_fields set,

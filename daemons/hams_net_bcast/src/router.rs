@@ -2,9 +2,10 @@
 //! plus link liveness and the file a hub publishes about its own links. Sans-IO like the node: the caller owns sockets, the hello
 //! timer, the certificate lookup and the clock.
 
+use crate::delegation::Delegation;
 use crate::flood::{
-    hub_grants_channel, hub_list_channel, hub_revoked_channel, member_grants_channel,
-    route_channel, Node, Out, Peer, Wire,
+    hub_grants_channel, hub_list_channel, hub_revoked_channel, issuer_grants_channel,
+    issuer_list_channel, member_grants_channel, route_channel, Node, Out, Peer, Wire,
 };
 use crate::hub_cert::parse_hub_revoked;
 use crate::lsdb::{reconcile, Installer, KeyFn, Lsdb, Route};
@@ -34,6 +35,13 @@ pub struct Router<I: Installer> {
     hub_revoked: HashMap<String, Vec<u8>>,
     /// The hub list in force.
     list: HubList,
+    /// The verified delegations; their issuers' list and grant channels are followed.
+    delegations: Vec<Delegation>,
+    /// Each delegated issuer's hub list and member grants as last loaded (a bad file keeps the last good one).
+    issuer_lists: HashMap<String, HubList>,
+    issuer_grants: HashMap<String, Grants>,
+    /// The hubs and issuers the flood node follows now.
+    following: (Vec<String>, Vec<String>),
     /// The `seq` and hash of each channel's file as last loaded into the database, so a file is parsed once (a rotated certificate restarts `seq`, so the hash must tell a new file of the same `seq`).
     loaded: HashMap<ChannelId, (u64, [u8; 32])>,
     errors: Vec<String>,
@@ -56,6 +64,10 @@ impl<I: Installer> Router<I> {
             grant_calls: HashMap::new(),
             hub_revoked: HashMap::new(),
             list: HubList::default(),
+            delegations: Vec::new(),
+            issuer_lists: HashMap::new(),
+            issuer_grants: HashMap::new(),
+            following: (Vec::new(), Vec::new()),
             loaded: HashMap::new(),
             errors: Vec::new(),
         };
@@ -66,22 +78,71 @@ impl<I: Installer> Router<I> {
     // [@ANCHOR: hams_net_router_use_hub_list]
     /// Follow the hubs of this list and forget what belonged to hubs that left it.
     fn use_hub_list(&mut self, list: HubList) {
-        let calls: Vec<&str> = list.hubs.iter().map(|(c, _)| c.as_str()).collect();
-        self.node.set_hubs(&calls);
-        self.grants.hub.retain(|h, _| calls.contains(&h.as_str()));
-        self.hub_owners.retain(|h, _| calls.contains(&h.as_str()));
-        self.grant_calls.retain(|h, _| calls.contains(&h.as_str()));
-        self.hub_revoked.retain(|h, _| calls.contains(&h.as_str()));
+        self.db.set_hub_list(list.clone());
+        self.list = list;
+        self.follow();
+    }
+
+    // [@ANCHOR: hams_net_router_follow]
+    /// Follow the channels of every entitled hub and of every delegated issuer, and forget what belonged to those that left.
+    fn follow(&mut self) {
+        let calls = self.db.hub_calls();
+        let issuers = self.issuers();
+        if self.following == (calls.clone(), issuers.clone()) {
+            return;
+        }
+        let hubs: Vec<&str> = calls.iter().map(|c| c.as_str()).collect();
+        self.node.set_hubs(&hubs);
+        let names: Vec<&str> = issuers.iter().map(|c| c.as_str()).collect();
+        self.node.set_issuers(&names);
+        self.grants.hub.retain(|h, _| calls.contains(h));
+        self.hub_owners.retain(|h, _| calls.contains(h));
+        self.grant_calls.retain(|h, _| calls.contains(h));
+        self.hub_revoked.retain(|h, _| calls.contains(h));
+        self.issuer_lists.retain(|i, _| issuers.contains(i));
+        self.issuer_grants.retain(|i, _| issuers.contains(i));
         self.loaded.retain(|c, _| {
             calls.iter().any(|h| {
                 route_channel(h) == *c
                     || hub_grants_channel(h) == *c
                     || hub_revoked_channel(h) == *c
-            }) || *c == hub_list_channel()
+            }) || issuers
+                .iter()
+                .any(|i| issuer_list_channel(i) == *c || issuer_grants_channel(i) == *c)
+                || *c == hub_list_channel()
                 || *c == member_grants_channel()
         });
-        self.db.set_hub_list(list.clone());
-        self.list = list;
+        self.following = (calls, issuers);
+    }
+
+    // [@ANCHOR: hams_net_router_issuers]
+    /// The distinct issuers the delegations name, other than hams.com itself.
+    fn issuers(&self) -> Vec<String> {
+        let mut v: Vec<String> = self
+            .delegations
+            .iter()
+            .map(|d| d.issuer.clone())
+            .filter(|i| i != "hams.com")
+            .collect();
+        v.sort();
+        v.dedup();
+        v
+    }
+
+    // [@ANCHOR: hams_net_router_set_delegations]
+    /// The verified delegations in force (proof checking is the caller's job). The hub list and member grant channels of each
+    /// named issuer are followed from now on, and their hubs route inside the delegated blocks (HAM-0024 section 8). The routes
+    /// follow at the next frame or tick.
+    pub fn set_delegations(&mut self, delegations: Vec<Delegation>) {
+        self.db.set_delegations(delegations.clone());
+        self.delegations = delegations;
+        let issuers = self.issuers();
+        for i in self.following.1.clone() {
+            if !issuers.contains(&i) {
+                self.db.remove_issuer(&i);
+            }
+        }
+        self.follow();
     }
 
     /// The flood node, for serving heads and files to neighbours and for the caller's own publishing.
@@ -195,6 +256,43 @@ impl<I: Installer> Router<I> {
                     .push(format!("member grants: line {}: {}", e.line, e.reason)),
             }
         }
+        for i in self.issuers() {
+            let mut touched = false;
+            if let Some(b) = self.changed(&issuer_list_channel(&i)) {
+                match parse_hub_list(&b) {
+                    Ok(l) => {
+                        self.issuer_lists.insert(i.clone(), l);
+                        touched = true;
+                    }
+                    Err(e) => self
+                        .errors
+                        .push(format!("{i} hub list: line {}: {}", e.line, e.reason)),
+                }
+            }
+            if let Some(b) = self.changed(&issuer_grants_channel(&i)) {
+                match parse_grant_list(&b) {
+                    Ok(g) => {
+                        let grants = Grants {
+                            hams_com: grant_prefixes(&g),
+                            hub: BTreeMap::new(),
+                            owners: grant_owners(&g).collect(),
+                        };
+                        self.issuer_grants.insert(i.clone(), grants);
+                        touched = true;
+                    }
+                    Err(e) => self
+                        .errors
+                        .push(format!("{i} grants: line {}: {}", e.line, e.reason)),
+                }
+            }
+            if touched {
+                if let Some(l) = self.issuer_lists.get(&i) {
+                    let g = self.issuer_grants.get(&i).cloned().unwrap_or_default();
+                    self.db.set_issuer(&i, l.clone(), g);
+                }
+            }
+        }
+        self.follow();
         let hubs: Vec<String> = self.hubs();
         for h in &hubs {
             if let Some(b) = self.changed(&hub_grants_channel(h)) {

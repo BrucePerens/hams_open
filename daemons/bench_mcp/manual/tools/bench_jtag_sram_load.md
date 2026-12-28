@@ -28,4 +28,4 @@ Loads a bitstream into the FPGA's SRAM. The running design is replaced until the
 
 ## Example
 
-`bench_jtag_sram_load {"file": "/home/me/blink.sof", "dry_run": true}`
+`bench_jtag_sram_load {"file": "/path/to/blink.sof", "dry_run": true}`

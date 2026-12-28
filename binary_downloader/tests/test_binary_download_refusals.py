@@ -57,6 +57,17 @@ class TestBinaryDownloadRefusals(HamsTransactionCase):
             archive.writestr(member, b"abc")
         return stream.getvalue()
 
+    def test_a_machine_the_pinned_builds_do_not_cover_is_refused_before_any_request(self):
+        # Tests [@ANCHOR: binary_utils_download_and_extract]
+        # Every shipped manifest pins an x86-64 build (explain 22 G3): on another machine it would download, pass its checksum and then not run.
+        urlopen = self.safe_patch(f"{_UTILS}._urlopen_ssrf_safe")
+        for machine in ("aarch64", "armv7l"):
+            self.safe_patch("platform.machine", return_value=machine)
+            with self.assertRaises(UserError) as caught:
+                self.manifest._download_and_extract("refusal_tool", "https://example.com/x", "0" * 64, "binary")
+            self.assertIn("x86_64", str(caught.exception))
+        urlopen.assert_not_called()
+
     def test_plain_http_url_is_refused_before_any_request(self):
         # Tests [@ANCHOR: binary_utils_download_and_extract]
         urlopen = self.safe_patch(f"{_UTILS}._urlopen_ssrf_safe")

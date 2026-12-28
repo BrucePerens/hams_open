@@ -412,8 +412,8 @@ proptest! {
             }
         }
         let mut queue: Vec<(usize, Out)> = vec![];
-        for i in 0..2 {
-            queue.extend(nodes[i].add_peer(0).into_iter().map(|o| (i, o)));
+        for (i, n) in nodes.iter_mut().enumerate() {
+            queue.extend(n.add_peer(0).into_iter().map(|o| (i, o)));
         }
         let mut steps = 0;
         while let Some((from, o)) = queue.pop() {
@@ -635,8 +635,7 @@ mod admission {
             make(&d, "root", "ROOT", "", 1, "basicConstraints=critical,CA:TRUE");
             make(&d, "hub", "K6BP", "root", 2, "basicConstraints=CA:FALSE\ncertificatePolicies=1.3.6.1.4.1.66926.2.5\n1.3.6.1.4.1.66926.1.7=ASN1:UTF8String:K6BP");
             make(&d, "r", "KJ6NEW", "hub", 0xabc, "basicConstraints=CA:FALSE\ncertificatePolicies=1.3.6.1.4.1.66926.2.1\n1.3.6.1.4.1.66926.1.7=ASN1:UTF8String:K6BP");
-            let p = Pki { root_pem: std::fs::read(d.join("root.pem")).unwrap(), router: der(&d, "r"), hub: der(&d, "hub") };
-            p
+            Pki { root_pem: std::fs::read(d.join("root.pem")).unwrap(), router: der(&d, "r"), hub: der(&d, "hub") }
         })
     }
 
@@ -747,7 +746,12 @@ mod admission {
             ).unwrap();
             d.require_admission(&[0], Box::new(admitted));
             let mut buf = [0u8; 4096];
+            // Daemon::new greeted the neighbour above; on a loaded box the kernel may deliver that datagram late, so wait for quiet
+            // (not just an empty queue) before the checked part, or the greeting is mistaken for an answer to a bad frame.
+            sb.set_nonblocking(false).unwrap();
+            sb.set_read_timeout(Some(std::time::Duration::from_millis(100))).unwrap();
             while sb.recv_from(&mut buf).is_ok() {}
+            sb.set_nonblocking(true).unwrap();
             for (chain, other_station) in frames {
                 let station = if other_station { "N0BODY" } else { "KJ6NEW" };
                 sb.send_to(&encode_frame(station, &Wire::Cert { chain }), aa).unwrap();
@@ -952,13 +956,12 @@ mod member_chain {
             make(&d, "oth", "KJ6OTH", "int", false);
             let c =
                 openssl::x509::X509::from_pem(&std::fs::read(d.join("int.pem")).unwrap()).unwrap();
-            let p = Pki {
+            Pki {
                 root_pem: std::fs::read(d.join("root.pem")).unwrap(),
                 intermediate: c.to_der().unwrap(),
                 own: member(&d, "own"),
                 other: member(&d, "oth"),
-            };
-            p
+            }
         })
     }
 

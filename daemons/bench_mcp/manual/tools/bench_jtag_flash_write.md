@@ -28,4 +28,4 @@ Writes a configuration flash image. Listed only when the config entry has `allow
 
 ## Example
 
-`bench_jtag_flash_write {"file": "/home/me/board.jic", "dry_run": true}`
+`bench_jtag_flash_write {"file": "/path/to/board.jic", "dry_run": true}`

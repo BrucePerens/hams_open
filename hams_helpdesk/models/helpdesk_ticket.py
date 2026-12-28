@@ -4,7 +4,7 @@
 from odoo import _, api, fields, models
 from odoo.exceptions import AccessError, UserError
 from odoo.fields import Domain
-from odoo.tools import html2plaintext, is_html_empty
+from odoo.tools import is_html_empty
 from odoo.addons.zero_sudo.daemon.ssrf_safe_fetch import (
     SSRFValidationError,
     urlopen_ssrf_safe as _urlopen_ssrf_safe,
@@ -136,6 +136,9 @@ _NCMEC_PARAM_FALLBACK_EMAIL = "hams_helpdesk.ncmec_fallback_report_email"
 # design substitutes a playback URL for an uploaded file (see _ncmec_assemble_report_packet), and
 # whether /finish is required even with zero uploaded files is unconfirmed.
 
+
+# The ticket fields a portal user may write (everything else is refused in write(), explain 13 G7).
+_PORTAL_WRITABLE_FIELDS = frozenset({"name", "description", "callsign"})
 
 # Staff-only ticket fields a portal user is never allowed to read (plus every ncmec_* field).
 _PORTAL_HIDDEN_FIELDS = frozenset({
@@ -446,6 +449,12 @@ class HelpdeskTicket(models.Model):
     ncmec_report_submitted_by_id = fields.Many2one(
         "res.users", string="Reported By", ondelete="set null"
     )
+    ncmec_incident_time = fields.Datetime(
+        string="Incident Time (UTC)",
+        help="When the flagged contact happened: the start of the linked recording, taken once when the ticket is "
+        "created. Empty when no recording could be read; the report then carries the ticket's creation time, "
+        "never the time an admin pressed Report.",
+    )
     ncmec_report_packet = fields.Text(
         string="NCMEC Report Packet",
         help="The full assembled report packet (reported user info, recording playback URL, "
@@ -623,7 +632,9 @@ class HelpdeskTicket(models.Model):
         hd_env = utils._get_service_env("hams_helpdesk.user_helpdesk_service")
         ncmec_tickets = tickets.filtered(lambda t: t.ticket_type == _CSAM_TICKET_TYPE)
         for ticket in ncmec_tickets:
-            ticket.with_env(hd_env)._ncmec_assemble_report_packet()
+            ticket.with_env(hd_env)._ncmec_assemble_report_packet(
+                incident_time=ticket._ncmec_recording_started_at()
+            )
             ticket._ncmec_apply_recording_legal_hold_best_effort()
 
         return tickets
@@ -649,20 +660,46 @@ class HelpdeskTicket(models.Model):
             "%s other server exception tickets were opened without paging since the last page.", silent
         )
 
+    # [@ANCHOR: hams_helpdesk:ticket_requester_text]
+    def _requester_text(self):
+        """Who wrote to us about this ticket, for the emails: the customer's name and address, else the From line of the first
+        email on the ticket, else the sender the inbound mail routing is creating it for (context ``hams_inbound_from``)."""
+        self.ensure_one()
+        hd_env = self.env["zero_sudo.security.utils"]._get_service_env("hams_helpdesk.user_helpdesk_service")
+        ticket = self.with_env(hd_env)
+        if ticket.partner_id:
+            return "%s <%s>" % (ticket.partner_id.name, ticket.partner_id.email) if ticket.partner_id.email else ticket.partner_id.name
+        first = ticket.message_ids.filtered(lambda m: m.message_type == "email" and m.email_from).sorted("id")[:1]
+        return (first.email_from if first else "") or self.env.context.get("hams_inbound_from") or ""
+
+    # [@ANCHOR: hams_helpdesk:ticket_text_for_email]
+    def _ticket_text_for_email(self, with_problem=True):
+        """The ticket's own words for an email to staff: the problem text (the description, already sanitised HTML; for a ticket made
+        from an email it is the whole mail) in a block, then the Subject and From lines. The link to the ticket is the mail layout's
+        button. A phishing ticket's links become text in _notify_by_email_render_layout(), so nothing is defanged here."""
+        self.ensure_one()
+        block = Markup('<p class="o_helpdesk_origin">Subject: %s<br>From: %s</p>') % (self.name or "", self._requester_text() or _("unknown"))
+        if with_problem and not is_html_empty(self.description):
+            block = Markup('<div class="o_helpdesk_problem_text" style="font-size:16px;margin-bottom:16px">%s</div>') % self.description + block
+        return block
+
     # [@ANCHOR: hams_helpdesk:assignment_notice_body]
     def _assignment_notice_body(self):
         """Body of the assignment email: the reporter's problem text first (the ticket's description, already filtered
-        by the untrusted-text filter and sanitized HTML), then the one-line assignment notice. A ticket whose links
+        by the untrusted-text filter and sanitized HTML), then the one-line assignment notice, then the Subject and From
+        lines, so the assignee never has to open the link to learn what the ticket is. A ticket whose links
         are defanged is defanged again by _notify_by_email_render_layout(), so no live link reaches the email."""
         self.ensure_one()
         line = Markup("<p>%s</p>") % (
             _("Helpdesk Ticket #%s assigned to you.") % self.id + self._silent_exception_note()
         )
-        if not html2plaintext(self.description or "").strip():
-            return line
-        return Markup('<div class="o_helpdesk_problem_text" style="font-size:16px;margin-bottom:16px">%s</div>%s') % (
+        origin = self._ticket_text_for_email(with_problem=False)
+        if is_html_empty(self.description):
+            return line + origin
+        return Markup('<div class="o_helpdesk_problem_text" style="font-size:16px;margin-bottom:16px">%s</div>%s%s') % (
             self.description,
             line,
+            origin,
         )
 
     # [@ANCHOR: hams_helpdesk:COMM_automated_routing_and_notification]
@@ -799,8 +836,9 @@ class HelpdeskTicket(models.Model):
                 if cc_pids:
                     ticket_service.message_subscribe(partner_ids=cc_pids)
                     ticket_service.message_post(
-                        body=_(
-                            "Upcoming shift awareness: A new ticket was created near your shift start."
+                        body=Markup("<p>%s</p>%s") % (
+                            _("Upcoming shift awareness: A new ticket was created near your shift start."),
+                            ticket_service._ticket_text_for_email(),
                         ),
                         partner_ids=cc_pids,
                         subject=_("Shift CC: %s") % ticket_service.name,
@@ -819,6 +857,7 @@ class HelpdeskTicket(models.Model):
     # Verified by [@ANCHOR: hams_helpdesk:test_a_member_cannot_subscribe_other_partners_to_their_ticket]
     # A member may write their own ticket, and message_subscribe() only needs write access to subscribe ANY partner: every later
     # staff reply would then be emailed to a stranger the member picked. A member may follow their own ticket and nobody else.
+    @public_rpc
     def message_subscribe(self, partner_ids=None, subtype_ids=None):
         if (
             not self.env.su
@@ -845,83 +884,15 @@ class HelpdeskTicket(models.Model):
         # [@ANCHOR: COMM_helpdesk_micro_privilege]
         # Micro-Privilege Security Audit: Prevent portal users from modifying restricted fields.
         if self.env.user.has_group("base.group_portal"):
-            restricted_fields = {
-                "stage",
-                "suspicion_score",
-                "suspicious",
-                "suspicion_removed",
-                "triage_verdict",
-                "triage_verdict_source",
-                "triage_reasons",
-                "triage_verdict_at",
-                "triage_overridden",
-                "triage_overridden_at",
-                "triage_delay_seconds",
-                "triage_stalled_at",
-                "notify_state",
-                "notify_release_at",
-                "user_id",
-                "priority",
-                "calendar_event_id",
-                "website_id",
-                "company_id",
-                # partner_id belongs in this set, and carries no
-                # field-level `groups=` restriction of its own either. ir.rule's write-time
-                # access check validates the domain against the record's CURRENT (pre-write)
-                # state, so a portal caller whose own partner_id matches the rule today could
-                # write partner_id to an arbitrary OTHER partner's id -- removing the ticket
-                # from their own portal view and, if that partner is also a portal user,
-                # inserting it (with its full history) into a stranger's. Covered by
-                # test_05b_portal_cannot_reassign_partner_id.
-                "partner_id",
-                # NCMEC mandatory-reporting fields (section G / Phase 8): a portal user must
-                # never be able to fabricate ncmec_report_state='report_confirmed' (hiding a
-                # real report from an admin's own "was this actually filed" check) or clear
-                # ncmec_legal_hold_applied (defeating the 2258A preservation hold).
-                "ncmec_report_state",
-                "ncmec_legal_hold_applied",
-                # ticket_type belongs in this set, and it is the
-                # field the WHOLE _CSAM_TICKET_TYPE workflow keys off. controllers/portal.py's
-                # own _PORTAL_EXCLUDED_TICKET_TYPES keeps a portal user from *creating* a
-                # csam_enticement_trafficking ticket, but that guard lives in the HTTP
-                # controller, not on the model -- an ordinary portal user could create a normal
-                # ticket through the form and then set ticket_type over plain RPC afterwards,
-                # in either direction:
-                #   * -> csam_enticement_trafficking: defeats the controller exclusion outright
-                #     and puts a self-authored ticket into the category admins treat as a
-                #     federal 2258A duty (action_ncmec_report's own
-                #     `if self.ticket_type != _CSAM_TICKET_TYPE` guards then pass for it).
-                #   * away from csam_enticement_trafficking on a real report whose partner_id
-                #     is that same user (a normal case -- see _ncmec_assemble_report_packet,
-                #     which resolves the REPORTED user from partner_id): the ticket drops out
-                #     of every csam filter AND of _ncmec_report_ticket_for_recording's dedup
-                #     search, and simultaneously enters
-                #     rule_helpdesk_ticket_ai_triage_external_allowlist's domain
-                #     (['general', 'hams_local_relay']), exposing the assembled packet --
-                #     reported-user identity and recording playback URL -- to the external,
-                #     Claude-backed triage account that group_ai_triage_external_service's own
-                #     comment says must never see this category.
-                "ticket_type",
-                # Same shape: archiving the ticket removes it from every default (active_test)
-                # search, including that same dedup search and the admin list views.
-                "active",
-                # github_source_url is the webhook's dedup key: a portal user who set it to a real alert's URL on
-                # their own open ticket would make the genuine alert's ticket be skipped as "already covered".
-                # suspicion_log_ids is the filter's own findings record.
-                "github_source_url",
-                "suspicion_log_ids",
-            }
-            # Every ncmec_* field, not just the two named above: the assembled packet
-            # (ncmec_report_packet), its evidence pointer (ncmec_recording_uuid,
-            # ncmec_recording_playback_url), the reported user, and the filing record
-            # (ncmec_report_reference/_submitted_at/_submitted_by_id) are all plain fields
-            # with no groups= of their own, so naming only two of them left the same
-            # "fabricate or destroy the mandatory-report trail" threat fully open through the
-            # rest. A prefix rule instead of an enumeration so a field added to this workflow
-            # later is covered by default rather than by remembering to extend a list.
-            if any(f in vals for f in restricted_fields) or any(
-                f.startswith("ncmec_") for f in vals
-            ):
+            # An allow-list, not a deny-list (explain 13 G7): a stored field added to the model later is refused
+            # to a portal user until it is named in _PORTAL_WRITABLE_FIELDS. What a member may change on their own
+            # ticket is the text they wrote and the mail thread's own bookkeeping (message_*; subscribing others is
+            # refused in message_subscribe). Everything else (stage, the triage and suspicion fields, user_id,
+            # partner_id, ticket_type, active, github_source_url, every ncmec_* field...) is staff or system
+            # state: partner_id because ir.rule checks the pre-write record, so a member could hand the ticket
+            # to a stranger; ticket_type because the whole csam_enticement_trafficking workflow and the external
+            # triage allow-list key off it; active because archiving hides it from the dedup search.
+            if any(f not in _PORTAL_WRITABLE_FIELDS and not f.startswith("message_") for f in vals):
                 raise AccessError(
                     _(
                         "Portal users are not authorized to modify administrative fields."
@@ -1368,6 +1339,13 @@ class HelpdeskTicket(models.Model):
         (the person's decision wins), and neither is one a person already picked up. Same access shape as
         mcp_mark_spam(): the read runs first under the calling identity so the ir.rule allow-list decides which tickets
         exist for it, and the writes run as the helpdesk service account."""
+        return self._triage_judge(verdict, reason, force_quarantine=False)
+
+    # [@ANCHOR: hams_helpdesk:triage_judge]
+    def _triage_judge(self, verdict, reason, force_quarantine):
+        """Body of mcp_record_verdict. ``force_quarantine`` is True only for mcp_mark_spam, the explicit
+        quarantine action: it moves the ticket whatever ``triage_quarantine_verdicts`` says. It is a private argument so
+        no RPC caller can set it."""
         self.ensure_one()
         self._require_triage_caller()
         current = self.read(["stage", "triage_overridden", "ticket_type"])[0]
@@ -1386,7 +1364,7 @@ class HelpdeskTicket(models.Model):
         ticket = self.with_env(hd_env)
         ticket._triage_record_verdict(verdict, text, "agent")
         # An automatic server-exception ticket is a real alarm, never mail to quarantine: the agent only records its read.
-        quarantine = verdict in self._triage_quarantine_verdicts() and current["ticket_type"] != "server_exception"
+        quarantine = (force_quarantine or verdict in self._triage_quarantine_verdicts()) and current["ticket_type"] != "server_exception"
         if quarantine:
             ticket.write({"stage": "spam"})
             # A verdict that arrives after the notice went out stops any further mail about the ticket: nobody follows it.
@@ -1467,7 +1445,8 @@ class HelpdeskTicket(models.Model):
         current = self.read(["stage", "ticket_type"])[0]
         if current["stage"] != "new" or current["ticket_type"] == "server_exception":
             raise UserError(_("Only a ticket in the New stage can be marked as spam by the triage agent."))
-        return self.mcp_record_verdict("spam", reason)
+        # The tool is the explicit action: it quarantines even when the verdict setting leaves "spam" out (explain 13, G05).
+        return self._triage_judge("spam", reason, force_quarantine=True)
 
     # [@ANCHOR: hams_helpdesk:mcp_related_exceptions]
     @public_rpc
@@ -1652,6 +1631,11 @@ class HelpdeskTicket(models.Model):
             msg_dict["author_id"] = False  # the same dict is posted as the ticket's first message
         if author_id and not values.get("partner_id"):
             values["partner_id"] = author_id
+        # [@ANCHOR: hams_helpdesk:message_new_description]
+        # The mail's own text is the ticket's problem text: the assignment email is composed inside create(), before the
+        # first message is posted, so without it the assignee would be told only "assigned to you". create() filters it.
+        if msg_dict.get("body") and not values.get("description"):
+            values["description"] = msg_dict["body"]
 
         # [@ANCHOR: hams_helpdesk:COMM_helpdesk_message_new_spam_filter]
         # Mail to admin@/support@ arrives here directly, never through
@@ -1680,7 +1664,7 @@ class HelpdeskTicket(models.Model):
                 scrub_text(msg_dict.get("email_from")),
                 "; ".join(spam_reasons),
             )
-        ticket = super().message_new(msg_dict, custom_values=values)
+        ticket = super(HelpdeskTicket, self.with_context(hams_inbound_from=msg_dict.get("email_from") or "")).message_new(msg_dict, custom_values=values)
         if spam_reasons:
             ticket._triage_record_verdict("spam", "; ".join(spam_reasons), "rules")
             ticket.message_post(
@@ -1881,7 +1865,7 @@ class HelpdeskTicket(models.Model):
 
     # [@ANCHOR: hams_helpdesk:COMM_ncmec_assemble_report_packet]
     # Verified by [@ANCHOR: test_assemble_report_packet_builds_playback_url_and_contact_info]
-    def _ncmec_assemble_report_packet(self):
+    def _ncmec_assemble_report_packet(self, incident_time=False):
         """Builds the whole report packet as structured fields on the ticket itself, per
         section G: "An admin reviewing the ticket should see a fully assembled report, not a
         bare flag they have to go build a case file around themselves." Called once, right
@@ -1934,6 +1918,7 @@ class HelpdeskTicket(models.Model):
             "",
             _("-- QSO Recording --"),
             _("Recording UUID: %s") % (self.ncmec_recording_uuid or _("(none)")),
+            _("Incident time (UTC): %s") % (incident_time or self.create_date or _("unknown")),
             _("Playback URL: %s") % (playback_url or _("(none)")),
             "",
             _("-- hams.com Reporting Contact --"),
@@ -1944,6 +1929,7 @@ class HelpdeskTicket(models.Model):
         self.write(
             {
                 "ncmec_recording_playback_url": playback_url or False,
+                "ncmec_incident_time": incident_time or False,
                 "ncmec_reported_user_id": reported_user.id if reported_user else False,
                 "ncmec_contact_email": contact_email,
                 "ncmec_contact_phone": contact_phone,
@@ -1959,6 +1945,23 @@ class HelpdeskTicket(models.Model):
         to exercise the "model present" branches of _ncmec_apply_recording_legal_hold_best_
         effort without hams_com actually being installed in this hams_open-only test run."""
         return _QSO_RECORDING_MODEL in self.env  # burn-ignore-optional-cross-repo-dep: ham_communications_consent (hams_com) may not be installed -- hams_open/hams_helpdesk must remain installable and testable standalone. See _QSO_RECORDING_MODEL's own module-level comment.
+
+    # [@ANCHOR: hams_helpdesk:COMM_ncmec_recording_started_at]
+    def _ncmec_recording_started_at(self):
+        """Start time of the linked recording (the incident time), read in the ambient env like the legal-hold call.
+        False when there is no recording uuid, the recording model is not installed, no row matches or the caller
+        may not read it: the report then falls back to the ticket's creation time. The own method is the test seam
+        (the recording model lives in hams_com)."""
+        self.ensure_one()
+        if not self.ncmec_recording_uuid or _QSO_RECORDING_MODEL not in self.env:  # burn-ignore-optional-cross-repo-dep: see _QSO_RECORDING_MODEL
+            return False
+        try:
+            recording = self.env[_QSO_RECORDING_MODEL].search(
+                [("recording_uuid", "=", self.ncmec_recording_uuid)], limit=1
+            )
+            return recording.started_at or False
+        except AccessError:
+            return False
 
     # [@ANCHOR: hams_helpdesk:COMM_ncmec_attempt_legal_hold_call]
     def _ncmec_attempt_legal_hold_call(self, model_name):
@@ -2248,8 +2251,9 @@ class HelpdeskTicket(models.Model):
             "Online Enticement of a Child for Sexual Acts, or Child Sex Trafficking, or "
             "Child Pornography (possession, manufacture, and distribution)"
         )
+        # The time of the incident (UTC), not of this filing: the recording's start, else the ticket's creation.
         ET.SubElement(incident_summary, "incidentDateTime").text = fields.Datetime.to_string(
-            fields.Datetime.now()
+            self.ncmec_incident_time or self.create_date or fields.Datetime.now()
         )
         reporter = ET.SubElement(report, "reporter")
         reporting_person = ET.SubElement(reporter, "reportingPerson")

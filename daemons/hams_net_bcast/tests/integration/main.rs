@@ -12,6 +12,12 @@ mod chain;
 mod coverage_gaps;
 mod crl_sub;
 mod daemon;
+mod delegation;
+#[cfg(feature = "x509")]
+mod delegation_files;
+mod delegation_flood;
+#[cfg(feature = "x509")]
+mod delegation_proof;
 mod flood;
 mod fuzz_inputs;
 mod hosts;
@@ -24,6 +30,8 @@ mod kernel;
 mod linkconf;
 mod lsdb;
 mod node_hosts;
+#[cfg(feature = "x509")]
+mod own_publish;
 mod probe;
 mod publish_and_admission;
 mod rank;

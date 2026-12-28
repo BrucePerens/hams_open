@@ -2,7 +2,7 @@
 
 A ham client connects with integrity-only TLS; the proxy relays one request to an Internet site over verified, encrypting TLS and streams the answer back.
 
-- [@ANCHOR: ham_proxy_ham_acceptor] `ham_acceptor(cert, key)` builds a server that offers only `TLS_SHA256_SHA256`, `TLS_SHA384_SHA384` and `NULL-SHA256` (security level 0, required by OpenSSL for NULL suites).
+- [@ANCHOR: ham_proxy_ham_acceptor] `ham_acceptor(cert, key)` builds a server that offers only `TLS_SHA256_SHA256` and `TLS_SHA384_SHA384`, TLS 1.3 only (security level 0, required by OpenSSL for NULL suites).
 - [@ANCHOR: ham_proxy_require_integrity_only] After the handshake the negotiated suite must be one of those three, otherwise `ProxyError::EncryptedLink`.
 - [@ANCHOR: ham_proxy_site_connector] The site side is a normal verified TLS client (default suites; optional extra CA file).
 - [@ANCHOR: ham_proxy_serve_one] One ham connection: handshake, read one request head (at most 64 KiB, ends at a blank line), send it to the site, stream the response back until the site closes. HTML responses are buffered instead and passed through `transform_html` (below); all other responses stay byte for byte.
@@ -14,17 +14,18 @@ A ham client connects with integrity-only TLS; the proxy relays one request to a
 - [@ANCHOR: ham_proxy_decode_refs] Numeric character references in attribute values are decoded before comparing.
 - [@ANCHOR: ham_proxy_parse_attrs] The password check reads each `<input>` tag's attributes (quoted values, `>` inside quotes, character references, first `type` wins); the login marker counts only as an attribute name.
 - [@ANCHOR: ham_proxy_dechunk] Decodes a chunked body so the HTML can be rewritten.
-- [@ANCHOR: ham_proxy_sign_header] Builds the `X-Ham-Integrity` value (Ed25519 over version, ts, host, body sha256).
+- [@ANCHOR: ham_proxy_sign_header] Builds the `X-Ham-Integrity` value (Ed25519 over version, ts, host, request target in origin form, body sha256).
+- [@ANCHOR: ham_proxy_origin_target] The request target of a request head in origin form (path and query): what a record is signed for; an absolute-form target loses scheme and authority.
 - [@ANCHOR: ham_proxy_verify_header] Verifies it: signature, body hash, host, age.
 - [@ANCHOR: ham_proxy_unhex] Hex decoding of the signature field.
 - [@ANCHOR: ham_proxy_request_identity] The request sent to the site has any `Accept-Encoding` replaced by `identity`, so HTML arrives uncompressed and can be inspected.
 - [@ANCHOR: ham_proxy_transform_html] HTML on a ham link gets the "signed, not encrypted" banner exactly once, a page with an `<input type=password>` not marked `data-ham-login` is replaced by a 403 block page pointing at the signature login, and with a signing key the response carries `X-Ham-Integrity: v1; ts; host; sha256; sig` (Ed25519), checked by `indicator::verify_header` (tamper, wrong host, stale, wrong key all fail).
 
-Tested: the request and response are readable on the ham-side wire; TLS 1.2 `NULL-SHA256` works; a client that offers encrypting suites is refused.
+Tested: the request and response are readable on the ham-side wire; TLS 1.2 `NULL-SHA256` is refused; a client that offers encrypting suites is refused.
 
 Internals:
 
-- [@ANCHOR: ham_proxy_null_only] Shared setup for both ends of a ham link: TLS 1.2 minimum, the `NULL-SHA256` cipher string at security level 0, and the two RFC 9150 TLS 1.3 suites. An OpenSSL without those suites (older than 3.4) is limited to TLS 1.2, so the link is `NULL-SHA256`.
+- [@ANCHOR: ham_proxy_null_only] Shared setup for both ends of a ham link: TLS 1.3 minimum, security level 0, and the two RFC 9150 TLS 1.3 suites. An OpenSSL without those suites (older than 3.4) fails here; there is no TLS 1.2 fallback.
 - [@ANCHOR: ham_proxy_ham_connector] `ham_connector(ca)` is the matching ham-side client (used by tests and the benchmark): same suites, verifies the proxy certificate against `ca`.
 - [@ANCHOR: ham_proxy_read_head] Reads from the ham until the blank line that ends a request head, returning the bytes that followed it (the start of a body) separately; fails with `BadRequest` after 64 KiB or an early close.
 - [@ANCHOR: ham_proxy_body_read] A request body framed by `Content-Length` or `Transfer-Encoding: chunked` (not both, not several lengths) is read up to 1 MiB, `Expect: 100-continue` is answered, and it is sent to the site with one `Content-Length`; anything else is refused with `BadRequest`.
@@ -61,7 +62,7 @@ A `.ham` server is identified by a DANE-EE TLSA record in the signed `.ham` zone
 - [@ANCHOR: ham_proxy_inject] `inject(html)`: puts the banner after the opening `<body>` tag (or at the start) unless it is already there.
 - [@ANCHOR: ham_proxy_has_unhandled_password] True if some password input is not marked as handled by the signature login.
 - [@ANCHOR: ham_proxy_unhex] Decodes a hex string (the header's hash and signature fields); `None` if malformed.
-- [@ANCHOR: ham_proxy_sign_header] `sign_header(...)`: builds the `X-Ham-Integrity` value for a body, host and time, signed with Ed25519.
+- [@ANCHOR: ham_proxy_sign_header] `sign_header(...)`: builds the `X-Ham-Integrity` value for a body, host, request target and time, signed with Ed25519; `verify_header` takes the same target, so a record for `/b` is refused for `/a`.
 - [@ANCHOR: ham_proxy_verify_header] `verify_header(...)`: checks a header value against the received body, host, proxy key and clock.
 - [@ANCHOR: ham_proxy_verify_error] `VerifyError`: `Malformed` not a v1 header; `BodyChanged` the page was modified; `WrongHost` issued for another host; `Stale` timestamp outside the window; `BadSignature` the signature fails under the proxy key.
 - [@ANCHOR: ham_proxy_dechunk] `dechunk(body)`: decodes a chunked body; `None` if malformed.
@@ -77,6 +78,8 @@ A `.ham` server is identified by a DANE-EE TLSA record in the signed `.ham` zone
 
 Site gateway (`--gateway`, tests `tests/integration/gateway.rs`):
 
+- [@ANCHOR: ham_proxy_serve_ham] The shared body of `serve_one_policed` and `serve_one_loopback`: policy check, request read, login, upstream relay and close, given the ham-side stream and the link name to log.
+- [@ANCHOR: ham_proxy_serve_one_loopback] `serve_one_loopback(...)`: as `serve_one_policed` over plain HTTP, only for a loopback peer (else `NotLoopback`); it is how the browser helper on the same machine reaches the proxy, because Python's `ssl` cannot select the RFC 9150 suites. The log names the link `LOOPBACK`. The binary starts it with `--loopback-listen 127.0.0.1:PORT` (a non-loopback address is refused).
 - [@ANCHOR: ham_proxy_policy_permits] and [@ANCHOR: ham_proxy_policy_replace] are the policy's host-and-path check and the swap-in of a freshly verified list; [@ANCHOR: ham_proxy_request_target] reads host, port and path from the request head in gateway mode, where `serve_one_policed` takes the site from the request and refuses (before any upstream connection) a site or path that is not permitted.
 - [@ANCHOR: ham_proxy_unambiguous_head] Gateway mode accepts only `METHOD /path HTTP/1.x` with CRLF line ends, token header names and exactly one `Host`; absolute-form and `CONNECT` targets, duplicate or folded `Host` headers get `BadRequest`.
 - [@ANCHOR: ham_proxy_load_key] and [@ANCHOR: ham_proxy_load_list] are the binary's key file and per-connection list loading (a bad list gives the empty whitelist).
@@ -284,7 +287,7 @@ Both peers of an integrity-only link on the ham-only network present a certifica
 - [@ANCHOR: ham_proxy_cert_tlv] Internal: one DER element (tag, content, rest), used to walk a certificate for its policies.
 - [@ANCHOR: ham_proxy_cert_oid_text] Internal: dotted text of a DER object identifier.
 - [@ANCHOR: ham_proxy_cert_enforce] Internal: installs the callsign rule as the TLS verify callback, so the handshake itself fails; with `chain` the usual chain result must also be good, for DANE it is ignored.
-- [@ANCHOR: ham_proxy_station_load] `Station::load` reads the node's certificate and key and refuses a certificate that fails the rule.
+- [@ANCHOR: ham_proxy_station_load] `Station::load` reads the node's certificate and key and refuses a certificate that fails the rule; the certificate file may hold the issuing CAs after the leaf, and they are presented with it.
 - [@ANCHOR: ham_proxy_station_present] Internal: sets the station certificate as the client certificate of a connector.
 - [@ANCHOR: ham_proxy_dane_builder] Internal: the DANE client builder with the callsign rule and the station certificate.
 - [@ANCHOR: ham_proxy_dane_pinned] Internal: the TLSA pin check shared by `connect_ham_server` and `connect_ham_server_station`.
@@ -292,3 +295,20 @@ Both peers of an integrity-only link on the ham-only network present a certifica
 - [@ANCHOR: ham_proxy_station_enrol_main] `deploy/ham_station_enrol.py --login L --out-dir D` signs in to hams.com as the station owner, posts a certificate request and writes `station.key` (0600), `station.pem` and `ca.pem`; it refuses to overwrite existing files and removes the new key when no certificate is issued (the owner has no verified callsign, or the server refuses).
 - [@ANCHOR: ham_proxy_station_enrol_key_and_csr] Internal: makes the P-256 key with `openssl` (file created 0600 first) and returns its certificate request; the CA ignores the request's subject.
 - [@ANCHOR: ham_proxy_station_enrol_rpc] Internal: one JSON-RPC call with the session cookie; a server error stops the script with the server's message.
+
+## RF link session between stations
+
+`src/rf_session.rs`, tests in `tests/integration/rf_session.rs`; design in hams_com `docs/design/RF_LINK_CALLSIGN_SESSION.md`. Two Hamlink stations on a radio link run the callsign-certificate handshake of `callsign_cert.rs`, then send length-prefixed JSON frames (at most 64 KiB, idle 60 s, at most 8 sessions at once).
+- [@ANCHOR: ham_proxy_rf_session] An open session knows its neighbour's callsign from the certificate; the first frames are hellos that must repeat that callsign, and a mismatch ends the session before anything is acted on.
+- [@ANCHOR: ham_proxy_rf_accept] and [@ANCHOR: ham_proxy_rf_connect] The two sides of the handshake; a listener or callsign-less certificate, an encrypting suite or a ninth session fails before any frame.
+- [@ANCHOR: ham_proxy_rf_send] and [@ANCHOR: ham_proxy_rf_recv] Messages are JSON objects; a frame that is not an object, is oversize or carries a secret-named key (`password`, `passphrase`, `secret`, `secret_key`, `private_key`) is refused on send and ends the session on receipt. Identification frames are recorded and not returned.
+- [@ANCHOR: ham_proxy_rf_identify] and [@ANCHOR: ham_proxy_rf_close] An identification frame goes out every ten minutes and at close; each is recorded as `UTC CALLSIGN id` (47 CFR 97.119).
+- [@ANCHOR: ham_proxy_rf_utc] Internal: the UTC text of the records.
+- [@ANCHOR: ham_proxy_rf_slot] Internal: one of the eight session places, given back when the session or a failed handshake is dropped; it has no fields.
+- [@ANCHOR: ham_proxy_rf_carries_secret] Internal: whether a JSON value has an object key from the fixed secret list at any depth.
+- [@ANCHOR: ham_proxy_rf_take_slot] Internal: takes one of the eight session places or fails when all are taken.
+- [@ANCHOR: ham_proxy_rf_start] Internal: after the handshake, checks the suite, takes the callsign from the certificate, swaps hellos and writes the first record.
+- [@ANCHOR: ham_proxy_rf_presented_chain_pem] Internal: the peer's leaf then the certificates it sent after it, as PEM (a server-side OpenSSL chain omits the leaf, a client-side one holds it).
+- [@ANCHOR: ham_proxy_rf_peer_chain_pem] `RfSession::peer_chain_pem`: the certificates the neighbour presented, leaf first, for the caller to check against its own roots and lists (the relay does, `admit_station`).
+- [@ANCHOR: ham_proxy_rf_write_frame] and [@ANCHOR: ham_proxy_rf_read_frame] Internal: one length-prefixed JSON frame out or in; the reader refuses oversize frames, non-JSON, non-objects and secret-bearing objects.
+- [@ANCHOR: ham_proxy_rf_identify_now] Internal: sends an identification frame and records it.

@@ -1,0 +1,20 @@
+{
+  "source": "hams_open daemons/radioctl/models/tx_protocol/tests/actor_traces.rs (I1 counterexamples of the broken variants)",
+  "traces": [
+    {
+      "name": "no_epoch_check",
+      "property": "I1",
+      "events": ["UserKey(0)", "DeliverKey(Key { r: 0, ke: 0 })", "LocalKill(0)", "Dequeue(0)", "OffSend(0)", "OwnerReq(Req { r: 0, n: 1 })", "GrantIn(Grant { r: 0, n: 1 })", "EnterCs(0)", "OnLand(0)"]
+    },
+    {
+      "name": "snap_at_dequeue",
+      "property": "I1",
+      "events": ["UserKey(0)", "DeliverKey(Key { r: 0, ke: 0 })", "LocalKill(0)", "Dequeue(0)", "OffSend(0)", "OwnerReq(Req { r: 0, n: 1 })", "GrantIn(Grant { r: 0, n: 1 })", "EnterCs(0)", "OnLand(0)"]
+    },
+    {
+      "name": "off_bypasses_lock",
+      "property": "I1",
+      "events": ["UserKey(0)", "DeliverKey(Key { r: 0, ke: 0 })", "Dequeue(0)", "OwnerReq(Req { r: 0, n: 1 })", "GrantIn(Grant { r: 0, n: 1 })", "EnterCs(0)", "LocalKill(0)", "OffSend(0)", "OnLand(0)"]
+    }
+  ]
+}

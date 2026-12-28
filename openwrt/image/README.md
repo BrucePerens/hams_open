@@ -21,6 +21,13 @@ interface with a peer, and check that `hams-node-enroll unenroll` revokes at the
 Not exercised: a live route-server session (no /40 yet),
 Jool SIIT itself (stand-ins), real enrolment, WireGuard peers. Tests: `python3 -m unittest discover -s openwrt/image/tests`.
 
+`tools/hams_ssh_test.py ROOTFS_IMG KERNEL APK` (the official OpenWrt 25.12.5 armsr-armv7 ext4-rootfs.img, unpacked, and kernel.bin; QEMU `virt` with a Cortex-A15, no root; APK is
+`hams-dropbear` built with the mvebu/cortexa9 SDK by copying `../hams-ssh` to `package/hams-ssh`): installs the arm_cortex-a9 package, runs the `hams-node-ssh-none` service with a throwaway CA, fetches
+roots and CRL from a server on the host, logs in with `hams-ssh` from the guest to itself and checks that a revoked certificate is refused. `hams-node-ssh-none`'s files are copied in, not installed
+as a package. Passed 2026-12-27, about 6 minutes:
+
+    agent_procs.py run owrt-ssh --timeout 1200 --mem-max 4G -- python3 -I -u openwrt/image/tools/hams_ssh_test.py ROOTFS_IMG KERNEL APK
+
 `tools/inspect_test.py IMAGE BINARY` (stock image, QEMU with a second NIC for `apk add kmod-nfnetlink-queue kmod-nft-queue`, a throwaway HTTP server on the host
 for the `x86_64-unknown-linux-musl` `hams_flow_inspect` from `daemons/hams_flow_inspect/tools/cross_build.sh`; HAM-0023): installs the `hams-flow-inspect` package files, starts it and the boundary,
 and checks in the real kernel that queue 97 is bound by the inspector and that `hams-node-fw ensure -r rf0` puts the radio in the `rf_ifaces` set of both tables. Needs the `hams-node-fw` and boundary init
@@ -41,13 +48,20 @@ stand-in `uclient-fetch` that keeps the request body, and checks on the host tha
 private key is not in it. Verified on OpenWrt 25.12.5 x86-64 (busybox ash, `openssl base64`, `hexdump`; the image has no `base64` or `od`).
 
 `tools/internet_gone_test.py IMAGE` (QEMU, no root, needs the host's internet for about a minute): the "internet gone" scenarios of the
-disaster-mode to-do. Two guests are joined by a QEMU socket link (eth1, the simulated RF link, nothing encrypted); bird2 and unbound are
-installed over the user-mode NIC, which is then cut. With the internet cut it checks that the nodes form a BGP session over RF with no route
-server (`hams-node-bird` neighbours) and ping each other, that a cached `.ham` zone resolves (`hams-node-zone`, anycast unreachable), that a
+disaster-mode to-do. Two guests are joined by a QEMU socket link (eth1, the simulated RF link, nothing encrypted); unbound is
+installed over the user-mode NIC, which is then cut. With the internet cut it checks that a cached `.ham` zone resolves (`hams-node-zone`, anycast unreachable), that a
 deprecation-list entry still keeps a key out of WireGuard (`hams-node-wg`), and the clock scenarios of `hams-node-time` (no GPS, no internet and
 no GPS, spoofed GPS alone, spoofed GPS against a good source). About 6 minutes:
 
     agent_procs.py run owrt-gone --timeout 1800 --mem-max 6G -- python3 -I -u openwrt/image/tools/internet_gone_test.py WORKDIR/hams-test.img
+
+`tools/linkstate_route_test.py IMAGE` (QEMU, no root, no internet at all): the route comparison of HAM-0024 section 14. IMAGE is built with `-l` (the static
+`hams_node_linkstate`) and `HAMS_IMAGE_PACKAGES="bird2 ip-full"`. Three hub guests in a line run real BIRD (eBGP between neighbours, a configuration the test writes; no product
+configuration has BGP between hubs) beside `hams_node_linkstate` in shadow mode, with routing files signed by a throwaway CA that each hub's daemon publishes itself. The
+computed routes must equal BIRD's on all three; then shadow is turned off and the kernel must pick the link-state route (metric 50) over BIRD's (100), which stays as fallback.
+About 4 minutes:
+
+    agent_procs.py run owrt-routes --timeout 900 --mem-max 4G -- python3 -I -u openwrt/image/tools/linkstate_route_test.py WORKDIR/hams-test.img
 
 `tools/ondemand_test.py IMAGE` (stock image, QEMU, no root; the guest needs the host's internet once for `wireguard-tools`, `kmod-wireguard`, `ip-full`): the on-demand
 tunnel daemon with real WireGuard peers. Inside the one guest, network namespaces `lan` (a client of the router's /60) and `far` (a member's router with WireGuard) are
@@ -60,7 +74,7 @@ is refused; the first packets from the LAN client to a member /60 make the peer 
 `tools/siit_netns_test.py IMAGE` (stock image, QEMU, no root; the guest needs the host's internet once for `kmod-jool-netfilter`, `jool-tools-netfilter`, `ip-full`, `tcpdump`, `socat`, `ethtool`):
 the stateless SIIT round trip with real Jool. The real `hams-node-siit render` + `apply` load the instance from a registry export (`ham.ipv6.siit.domain._gateway_config()` format);
 namespace `six` is an IPv6 host inside the mesh /96, namespace `four` the AREDN host 10.1.2.3. Checks: ICMP echo, TCP (60 kB) and UDP both ways with identical payloads; tcpdump -vv
-on both hosts (offload off) shows every packet with a correct checksum; an address of another domain and 64:ff9b::/96 are not translated. About 3 minutes (passed 2026-11-24):
+on both hosts (offload off) shows every packet with a correct checksum; an address of another domain and 64:ff9b::/96 are not translated; a second `apply` succeeds, and an export without the mesh removes its loaded instance. About 3 minutes (passed 2026-12-27):
 
     agent_procs.py run owrt-siit --timeout 1500 --mem-max 4G -- python3 -I -u openwrt/image/tools/siit_netns_test.py WORKDIR/stock-25.12.5.img
 

@@ -37,7 +37,7 @@ class PeerCheck(unittest.TestCase):
         self.ca = throwaway_ca.ThrowawayCA(self.root / "ca")
         self.crl = self.ca.crl()
         self.passwd = self.root / "passwd"
-        self.passwd.write_text("k6bp:x:1000:1000::/home/k6bp:/bin/sh\n")
+        self.passwd.write_text("k6bp:x:1000:1000::/users/k6bp:/bin/sh\n")
         self.made = self.root / "made"
         self.adduser = self.root / "adduser"
         self.adduser.write_text(f'#!/bin/sh\necho "$1" >> {self.made}\n')

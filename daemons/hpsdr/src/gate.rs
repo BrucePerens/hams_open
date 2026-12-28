@@ -217,4 +217,21 @@ mod tests {
             Err(crate::error::HpsdrError::OutsideLimits)
         );
     }
+
+    #[test]
+    fn a_band_includes_both_of_its_edges() {
+        // Tests [@ANCHOR: hpsdr_gate_check_tx]
+        let g = TxGate::new();
+        g.narrow_limits(255, &[(7_000_000, 7_300_000)]);
+        assert_eq!(g.check_tx(7_000_000, 1), Ok(1), "lower edge");
+        assert_eq!(g.check_tx(7_300_000, 1), Ok(1), "upper edge");
+        assert_eq!(
+            g.check_tx(7_300_001, 1),
+            Err(crate::error::HpsdrError::OutsideLimits)
+        );
+        assert_eq!(
+            g.check_tx(6_999_999, 1),
+            Err(crate::error::HpsdrError::OutsideLimits)
+        );
+    }
 }

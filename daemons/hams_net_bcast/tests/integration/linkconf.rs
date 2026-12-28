@@ -265,3 +265,22 @@ fn a_publish_path_names_a_channel_by_32_hex_digits() {
 // Tests [@ANCHOR: hams_net_local_publish_serve_one]
 // Tests [@ANCHOR: hams_net_local_publish_serve]
 // the hub's publish endpoint end to end (a real hub, a real router, published and revoked, then cut off) is openwrt/image/tools/hub_offline_test.py in QEMU
+
+// Tests [@ANCHOR: hams_net_linkconf_parse]
+#[test]
+fn shadow_is_off_unless_the_file_says_on() {
+    assert!(!parse(GOOD).unwrap().shadow);
+    assert!(parse(&format!("{GOOD}shadow on\n")).unwrap().shadow);
+    assert!(!parse(&format!("{GOOD}shadow off\n")).unwrap().shadow);
+    assert!(parse(&format!("{GOOD}shadow maybe\n")).is_err());
+}
+
+// Tests [@ANCHOR: hams_net_linkconf_parse]
+#[test]
+fn every_neighbour_not_listed_as_a_tunnel_link_is_rf() {
+    assert_eq!(parse(GOOD).unwrap().rf, [0, 1]);
+    // a router that publishes nothing may still say which links are tunnels
+    let c = parse(&format!("{GOOD}link w1aw tunnel\nlink k7xyz rf\n")).unwrap();
+    assert_eq!(c.rf, [0]);
+    assert!(c.own.is_none());
+}

@@ -37,6 +37,8 @@ loopback) are never classified, so the backend works for them as usual. Bulk cha
   answer as people and nothing is stored; one address may send five inquiries an hour.
 * The public handler runs as one service account that can read domains and write inquiries and nothing
   else.
+* A daily cron, run as its own service account, deletes inquiries older than `parking.inquiry_retention_days`
+  (default 365, at most 10000 a run). The public handler itself cannot delete.
 * A parked domain may not match a main-site pattern or a tenant hostname (`parking.domain` refuses it).
 
 ## Tests

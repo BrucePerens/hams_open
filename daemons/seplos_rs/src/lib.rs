@@ -4,9 +4,13 @@
 
 pub mod clock;
 pub mod emergency;
+pub mod heater;
 pub mod history;
-pub mod probe;
+pub mod link;
+pub mod notify;
 pub mod protocol;
+pub mod snapshot;
+pub mod status_report;
 pub mod sun;
 pub mod telemetry;
 pub mod web;

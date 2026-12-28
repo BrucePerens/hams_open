@@ -8,5 +8,6 @@ mod easy;
 mod net;
 mod stages;
 mod transports;
+mod tx_actor;
 mod usb_libusb;
 mod usb_link;

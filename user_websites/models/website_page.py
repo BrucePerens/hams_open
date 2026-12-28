@@ -91,6 +91,20 @@ class WebsitePage(models.Model):
             _logger.warning("Redis view counter increment failed")
         return response
 
+    # [@ANCHOR: user_websites:page_search_result_name]
+    # Verified by [@ANCHOR: user_websites:test_page_search_result_name]
+    def _search_render_results(self, fetch_fields, mapping, icon, limit):
+        """Every site-search result of a page has a text name.
+
+        ``name`` is this model's own column (see ``create``) and is not required, so it can be empty. Stock
+        ``/website/snippet/autocomplete`` sorts the mixed results by ``name`` and raises TypeError on the False
+        that ``read()`` returns for it (exception ticket 261)."""
+        results_data = super()._search_render_results(fetch_fields, mapping, icon, limit)
+        for page, data in zip(self, results_data):
+            if "name" in data and not data["name"]:
+                data["name"] = page.view_id.name or page.url
+        return results_data
+
     # [@ANCHOR: user_websites:COMM_page_invalidate_cloudflare_cache]
     def _invalidate_cloudflare_cache(self):
         """Soft-dependency hook to purge the global Cache-Tag at the edge."""
@@ -546,6 +560,18 @@ class WebsitePage(models.Model):
         # i.e. literally "Page") instead of the linked view's real name.
 
         # # Verified by [@ANCHOR: test_website_page_name_backfills_from_view_id]
+        if not (
+            self.env.su
+            or self.env.user.has_group("base.group_system")
+            or self.env.user.has_group(
+                "user_websites.group_user_websites_administrator"
+            )
+            or self.env.user.has_group(
+                "user_websites.group_user_websites_service_account"
+            )
+        ):
+            self = self._fold_context_defaults(vals_list)
+
         for vals in vals_list:
             if not vals.get("name") and vals.get("view_id"):
                 view = self.env["ir.ui.view"].browse(vals["view_id"])

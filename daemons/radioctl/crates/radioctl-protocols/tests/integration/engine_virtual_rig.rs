@@ -8,7 +8,7 @@ use std::time::Duration;
 use radioctl_core::description::RigDescription;
 use radioctl_core::engine::{Inbound, ProtocolEngine, ReplyKind};
 use radioctl_core::op::{Observation, Op};
-use radioctl_core::units::{Hz, Mode, Vfo};
+use radioctl_core::units::{Function, Hz, Level, Mode, Vfo};
 use radioctl_protocols::civ::CivEngine;
 use radioctl_protocols::kenwood::KenwoodEngine;
 use radioctl_protocols::virtual_rig::{PanelChange, VirtualRig};
@@ -205,4 +205,80 @@ fn rigs_made_from_one_description_are_independent() {
     assert_eq!(rig_b.state().freq_a, Hz(14_074_000));
     assert!(!rig_b.state().ptt);
     assert_eq!(rig_a.state().freq_a, Hz(21_074_000));
+}
+
+// Tests [@ANCHOR: radioctl_kenwood_engine_encode_ts2000_receive]
+// Tests [@ANCHOR: radioctl_kenwood_engine_decode_ts2000_receive]
+// Tests [@ANCHOR: radioctl_kenwood_ts2000_gt]
+// Tests [@ANCHOR: radioctl_virtual_kenwood_ts2000_receive]
+#[test]
+fn ts2000_receive_controls_use_the_manual_forms() {
+    let desc = radioctl_core::rigfile::parse(include_str!("../../../../rigs/kenwood-ts-2000.toml"))
+        .expect("description")
+        .description;
+    let mut engine = KenwoodEngine::new(desc.clone()).expect("engine");
+    let mut rig = VirtualRig::from_description(&desc).expect("rig");
+    let mut wire = |op: Op| String::from_utf8(engine.encode(&op).expect("encode").bytes);
+    for (op, bytes) in [
+        (Op::SetFunction(Function::NoiseBlanker, true), "NB1;"),
+        (Op::SetFunction(Function::NoiseReduction, false), "NR0;"),
+        (Op::SetLevel(Level::Squelch, 7), "SQ0007;"),
+        (Op::SetLevel(Level::Agc, 0), "GT000;"),
+        (Op::SetLevel(Level::Agc, 1), "GT017;"),
+        (Op::SetLevel(Level::Agc, 3), "GT004;"),
+    ] {
+        assert_eq!(wire(op).expect("ascii"), bytes);
+    }
+    assert!(engine.encode(&Op::SetLevel(Level::Agc, 4)).is_err());
+    assert!(engine.encode(&Op::SetLevel(Level::Squelch, 256)).is_err());
+    assert_eq!(
+        engine.feed(b"NR2;", NOW),
+        vec![Inbound::Observation(Observation::Function(
+            Function::NoiseReduction,
+            true
+        ))]
+    );
+    for (gt, speed) in [
+        ("001", 3),
+        ("006", 3),
+        ("007", 2),
+        ("013", 2),
+        ("014", 1),
+        ("020", 1),
+    ] {
+        assert_eq!(
+            engine.feed(format!("GT{gt};").as_bytes(), NOW),
+            vec![Inbound::Observation(Observation::Level(Level::Agc, speed))]
+        );
+    }
+    exchange(&mut engine, &mut rig, Op::SetLevel(Level::Squelch, 200));
+    assert_eq!(
+        value(exchange(
+            &mut engine,
+            &mut rig,
+            Op::GetLevel(Level::Squelch)
+        )),
+        Observation::Level(Level::Squelch, 200)
+    );
+    exchange(&mut engine, &mut rig, Op::SetMode(Mode::Fm));
+    assert_eq!(
+        exchange(&mut engine, &mut rig, Op::GetLevel(Level::Agc)),
+        vec![Inbound::Nak]
+    );
+}
+
+// Tests [@ANCHOR: radioctl_kenwood_engine_encode_ts2000_receive]
+#[test]
+fn other_kenwood_models_refuse_the_ts2000_receive_controls() {
+    let desc = radioctl_core::rigfile::parse(include_str!("../../../../rigs/kenwood-ts-590s.toml"))
+        .expect("description")
+        .description;
+    let mut engine = KenwoodEngine::new(desc).expect("engine");
+    for op in [
+        Op::GetLevel(Level::Squelch),
+        Op::SetLevel(Level::Agc, 1),
+        Op::SetFunction(Function::NoiseBlanker, true),
+    ] {
+        assert!(engine.encode(&op).is_err(), "{op:?}");
+    }
 }

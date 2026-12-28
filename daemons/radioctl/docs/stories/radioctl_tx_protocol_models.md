@@ -38,6 +38,10 @@ The I1 check on one state: no PTT-on was sent after an off request that has no l
 
 Deadlock freedom (invariant R). Builds the whole reachable graph and, by reverse reachability, counts the states that cannot reach a settled state by protocol events alone. The design gives 0 stuck states; the variants without owner retry or lease expiry give stuck states and an example.
 
+### `explore(model, want)` [@ANCHOR: radioctl:radioctl_models_explore]
+
+The walk under `recovery`: visits every reachable state breadth first and returns the state count, the protocol edges, which states are settled, and the state numbered `want`. It keeps a 128-bit fingerprint per state rather than the state, so the ten-million-state SO2R graph needs about 1.5 GB instead of 6 GB.
+
 ## `src/keying.rs`
 
 The relay's keying layer beside the protocol (manual section 17.6.7): the `TxHolds` table, SDR grants and the exclusive claim, the antenna lease across a failed PTT-off, and the rotator Stop. `Cfg::current()` is the code on main, `Cfg::fixed()` the key-token design.

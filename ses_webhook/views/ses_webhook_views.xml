@@ -32,6 +32,8 @@
                     <group>
                         <group>
                             <field name="topic_arn"/>
+                            <field name="topic_pin_state" invisible="not id"/>
+                            <field name="last_topic_arn" invisible="not id"/>
                             <field name="company_id" groups="base.group_multi_company"/>
                         </group>
                         <group>

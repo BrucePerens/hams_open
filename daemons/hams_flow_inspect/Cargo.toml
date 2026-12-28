@@ -10,6 +10,10 @@ rust-version = "1.98"
 [dependencies]
 libc = "0.2"
 
+[dev-dependencies]
+# the real encoders of what UDP 8444 carries, so the inspector cannot drift from them
+hams_net_bcast = { path = "../hams_net_bcast" }
+
 [lints.rust]
 unsafe_code = "deny"
 missing_docs = "warn"

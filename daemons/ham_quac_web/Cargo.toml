@@ -1,0 +1,30 @@
+[package]
+name = "ham_quac_web"
+version = "0.1.0"
+edition = "2021"
+description = "A small web server for QUAC (HAM-0029) only, for rigs, controllers and embedded boxes"
+license = "AGPL-3.0-or-later"
+publish = false
+rust-version = "1.98"
+
+[dependencies]
+ham_quac = { path = "../ham_quac" }
+
+[lints.rust]
+unsafe_code = "forbid"
+missing_docs = "warn"
+
+[lints.clippy]
+unwrap_used = "deny"
+expect_used = "deny"
+panic = "deny"
+
+[profile.dev]
+debug = "line-tables-only"
+
+[profile.dev.package."*"]
+debug = false
+
+[dev-dependencies]
+openssl = "0.10"
+p256 = { version = "0.14", default-features = false, features = ["ecdsa", "ecdh", "std"] }

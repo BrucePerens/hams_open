@@ -134,7 +134,8 @@ static NEXT_BLOCK: AtomicU16 = AtomicU16::new(0);
 pub fn loopback_ports(ddcs: u8) -> Result<RadioPorts, HpsdrError> {
     for _ in 0..200 {
         let k = NEXT_BLOCK.fetch_add(1, Ordering::Relaxed);
-        let base = 30_000 + (k % 600) * 40;
+        // Another test process starts its counter at the same value: start each process at its own place in the range.
+        let base = 30_000 + ((u64::from(k) + u64::from(std::process::id()) * 7) % 600) as u16 * 40;
         let ok =
             (0..30u16).all(|i| std::net::UdpSocket::bind((Ipv4Addr::LOCALHOST, base + i)).is_ok());
         if ok && u16::from(ddcs) <= 16 {

@@ -238,7 +238,7 @@ pub struct LevelInfo {
     pub fraction: bool,
 }
 
-const LEVELS: [LevelInfo; 17] = [
+const LEVELS: [LevelInfo; 19] = [
     // Hamlib's PREAMP and ATT are integer levels in decibels. radioctld serves the attenuator in
     // decibels but the preamplifier as a step number (1, 2): a stage's gain varies by band and
     // model and no source we may use states it. The `\dump_state` lists carry the step numbers.
@@ -351,12 +351,23 @@ const LEVELS: [LevelInfo; 17] = [
         source: LevelSource::Radio(Level::MonitorLevel),
         fraction: true,
     },
+    LevelInfo {
+        name: "SQL",
+        bit: 5,
+        source: LevelSource::Radio(Level::Squelch),
+        fraction: true,
+    },
+    LevelInfo {
+        name: "AGC",
+        bit: 17,
+        source: LevelSource::Radio(Level::Agc),
+        fraction: false,
+    },
 ];
 
 /// Level names Hamlib has that radioctld does not serve: asking for one is "not available".
-const OTHER_LEVELS: [&str; 18] = [
+const OTHER_LEVELS: [&str; 16] = [
     "VOXDELAY",
-    "SQL",
     "IF",
     "APF",
     "NR",
@@ -365,7 +376,6 @@ const OTHER_LEVELS: [&str; 18] = [
     "CWPITCH",
     "NOTCHF",
     "COMP",
-    "AGC",
     "BKINDL",
     "BAL",
     "METER",
@@ -406,7 +416,17 @@ pub fn level_lookup(name: &str) -> LevelLookup {
 /// `level_ranges_match_what_each_engine_accepts` pins them to the engines' own limits).
 pub fn level_range(description: &RigDescription, level: Level) -> Option<(u16, u16)> {
     // The front-end levels come from the description's `[levels]` block, whatever the family.
+    // Squelch and AGC: CI-V and the TS-2000 (Kenwood ID 19), and only for a model whose block
+    // says so.
+    let ts2000 = description.kenwood.as_ref().map(|k| k.model_id) == Some(19);
+    let has_both = description.family == Family::IcomCiv || ts2000;
     match level {
+        Level::Squelch => return (description.levels.squelch && has_both).then_some((0, 255)),
+        // The engine's range; `agc_to_hamlib` gives the client's numbers.
+        Level::Agc => {
+            // The TS-2000 also turns the AGC off (speed 0).
+            return (description.levels.agc && has_both).then_some((u16::from(!ts2000), 3));
+        }
         Level::Attenuator => {
             return description
                 .levels
@@ -447,7 +467,9 @@ pub fn level_range(description: &RigDescription, level: Level) -> Option<(u16, u
                 | Level::Preamp
                 | Level::Dither
                 | Level::Preselector
-                | Level::Antenna => None,
+                | Level::Antenna
+                | Level::Squelch
+                | Level::Agc => None,
             }
         }
         // The TS-870S dialect (its manual, Appendix D, PDF pp. 95-100: AG, MG, ML, RG 000-255, KS
@@ -466,7 +488,9 @@ pub fn level_range(description: &RigDescription, level: Level) -> Option<(u16, u
                 | Level::Preamp
                 | Level::Dither
                 | Level::Preselector
-                | Level::Antenna => (0, 0),
+                | Level::Antenna
+                | Level::Squelch
+                | Level::Agc => (0, 0),
             })
         }
         Family::KenwoodAscii
@@ -484,7 +508,9 @@ pub fn level_range(description: &RigDescription, level: Level) -> Option<(u16, u
                 | Level::Preamp
                 | Level::Dither
                 | Level::Preselector
-                | Level::Antenna => None,
+                | Level::Antenna
+                | Level::Squelch
+                | Level::Agc => None,
             }
         }
         Family::KenwoodAscii => Some(match level {
@@ -509,7 +535,9 @@ pub fn level_range(description: &RigDescription, level: Level) -> Option<(u16, u
             | Level::Preamp
             | Level::Dither
             | Level::Preselector
-            | Level::Antenna => (0, 0),
+            | Level::Antenna
+            | Level::Squelch
+            | Level::Agc => (0, 0),
         }),
         Family::YaesuNewcat => radioctl_protocols::yaesu::level_range(description, level),
         // The legacy five-byte engine has no level commands, so no level has a range.
@@ -534,7 +562,9 @@ pub fn level_range(description: &RigDescription, level: Level) -> Option<(u16, u
             | Level::Preamp
             | Level::Dither
             | Level::Preselector
-            | Level::Antenna => None,
+            | Level::Antenna
+            | Level::Squelch
+            | Level::Agc => None,
         },
     }
 }
@@ -555,6 +585,24 @@ pub fn strength_db(description: &RigDescription, raw: u16) -> Option<i32> {
         Family::KenwoodAscii => crate::strength_kenwood::strength_db(&description.id, raw),
         _ => None,
     }
+}
+
+/// Hamlib's `RIG_AGC_*` number for radioctl's AGC speed (1 fast, 2 mid, 3 slow).
+// [@ANCHOR: radioctld_names_agc_to_hamlib]
+pub fn agc_to_hamlib(speed: u16) -> Option<u16> {
+    match speed {
+        0 => Some(0),
+        1 => Some(2),
+        2 => Some(5),
+        3 => Some(3),
+        _ => None,
+    }
+}
+
+/// radioctl's AGC speed for Hamlib's number; `None` for off, super fast, user and auto.
+// [@ANCHOR: radioctld_names_agc_from_hamlib]
+pub fn agc_from_hamlib(value: u16) -> Option<u16> {
+    (0..=3).find(|speed| agc_to_hamlib(*speed) == Some(value))
 }
 
 // [@ANCHOR: radioctld_names_served_levels]
@@ -817,14 +865,14 @@ mod tests {
         assert_eq!(strength_db(&kenwood, 15), None, "no table for the TS-890S");
         assert_eq!(
             served.len(),
-            LEVELS.len() - 8,
-            "no ATT, PREAMP, power meter or raw meters without steps"
+            LEVELS.len() - 10,
+            "no ATT, PREAMP, SQL, AGC, power meter or raw meters without steps"
         );
         kx.levels.attenuator_db = vec![12];
         kx.levels.preamp_steps = 1;
         assert_eq!(
             served_levels(&kx).len(),
-            LEVELS.len() - 6,
+            LEVELS.len() - 8,
             "no ALC without raw meters"
         );
         assert_eq!(level_range(&kx, Level::Attenuator), Some((0, 12)));

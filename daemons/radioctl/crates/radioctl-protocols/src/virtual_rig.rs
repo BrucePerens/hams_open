@@ -197,6 +197,9 @@ pub struct VirtualRig {
     /// CI-V: true while VFO B is the selected VFO (command 07 01); `03`, `05` and `25 00` act on
     /// the selected VFO and `25 01` on the other.
     civ_b_selected: bool,
+    /// CI-V test faults on PTT ([`VirtualRig::set_ptt_faults`]).
+    ptt_stuck: bool,
+    ptt_nak: bool,
     /// Whether the Sub band is the selected one (`07 D1`) and whether dual watch is on (`07 C1`), on a model with `civ.main_sub`.
     civ_sub_selected: bool,
     civ_dual_watch: bool,
@@ -215,6 +218,8 @@ pub struct VirtualRig {
     kenwood_tx_vfo: u8,
     /// TS-990S: whether the Sub band is the operating band (`CB1`).
     kenwood_sub_selected: bool,
+    /// TS-2000: `NB` on, and `NR` (0 off, 1 NR1, 2 NR2).
+    kenwood_noise: (bool, u8),
     /// TS-890S: the bandscope settings and the sweep counter.
     ts890_scope: virtual_ts890::Ts890Scope,
     /// While powered off over CAT: a dummy `;` has been seen, which `PS1;` needs (Kenwood, Yaesu).
@@ -300,6 +305,8 @@ impl VirtualRig {
                 (Level::MonitorLevel, 20),
                 (Level::KeyerSpeed, 18),
                 (Level::RfPower, 5),
+                (Level::Squelch, 0),
+                (Level::Agc, 2),
             ]),
             swr: DEFAULT_SWR,
             auto_info: 0,
@@ -321,8 +328,11 @@ impl VirtualRig {
             wire,
             scope: desc.scope.as_ref().map(ScopeSim::new),
             civ_b_selected: false,
+            ptt_stuck: false,
+            ptt_nak: false,
             civ_sub_selected: false,
             kenwood_sub_selected: false,
+            kenwood_noise: (false, 0),
             civ_dual_watch: false,
             civ_tone_flags: [false; 3],
             civ_dup_last: false,
@@ -514,6 +524,13 @@ impl VirtualRig {
             }
             _ => None,
         }
+    }
+
+    // [@ANCHOR: radioctl_virtual_rig_set_ptt_faults]
+    /// CI-V faults for tests: `stuck` answers a PTT-off with OK and stays keyed; `nak` keys and answers PTT-on with a refusal.
+    pub fn set_ptt_faults(&mut self, stuck: bool, nak: bool) {
+        self.ptt_stuck = stuck;
+        self.ptt_nak = nak;
     }
 
     // [@ANCHOR: radioctl_virtual_front_panel]
@@ -811,6 +828,14 @@ impl VirtualRig {
                 self.state.noise_reduction = *state == 1;
                 CivReply::Ok
             }
+            (0x16, [0x12]) if self.desc.levels.agc => {
+                let speed = self.state.levels.get(&Level::Agc).copied().unwrap_or(2);
+                CivReply::Data(0x16, vec![0x12, u8::try_from(speed).unwrap_or(2)])
+            }
+            (0x16, [0x12, speed @ 1..=3]) if self.desc.levels.agc => {
+                self.state.levels.insert(Level::Agc, u16::from(*speed));
+                CivReply::Ok
+            }
             (0x16, [0x02]) => self.civ_front_end_get(Level::Preamp),
             (0x16, [0x02, step]) => self.civ_front_end_set(Level::Preamp, *step),
             (0x14, [sub]) => self.civ_level_get(*sub),
@@ -856,7 +881,13 @@ impl VirtualRig {
             }
             (0x1C, [0x00]) => CivReply::Data(0x1C, vec![0x00, u8::from(self.state.ptt)]),
             (0x1C, [0x00, state]) => {
-                self.state.ptt = *state != 0;
+                let on = *state != 0;
+                if on || !self.ptt_stuck {
+                    self.state.ptt = on;
+                }
+                if on && self.ptt_nak {
+                    return CivReply::Ng;
+                }
                 CivReply::Ok
             }
             (0x17, [0xFF]) => {
@@ -970,6 +1001,7 @@ impl VirtualRig {
     fn civ_level_get(&self, sub: u8) -> CivReply {
         let value = civ_level_of(sub)
             .filter(|level| !self.desc.levels.lacks(*level))
+            .filter(|level| *level != Level::Squelch || self.desc.levels.squelch)
             .and_then(|level| self.state.levels.get(&level));
         let raw = match civ_level_of(sub) {
             // The rig holds words per minute; the wire carries the 0 to 255 scale.
@@ -989,7 +1021,11 @@ impl VirtualRig {
     // [@ANCHOR: radioctl_virtual_civ_level_set]
     fn civ_level_set(&mut self, sub: u8, value: &[u8]) -> CivReply {
         match (civ_level_of(sub), civ::decode_bcd_meter(value)) {
-            (Some(level), Some(raw)) if raw <= 255 && !self.desc.levels.lacks(level) => {
+            (Some(level), Some(raw))
+                if raw <= 255
+                    && !self.desc.levels.lacks(level)
+                    && (level != Level::Squelch || self.desc.levels.squelch) =>
+            {
                 let stored = if level == Level::KeyerSpeed {
                     civ::keyer_raw_to_wpm(raw)
                 } else {
@@ -1225,6 +1261,9 @@ impl VirtualRig {
                 attenuation::virtual_kenwood(&self.desc, &mut self.state.levels, name, arg)
             }
             ("AN", _) => self.kenwood_antenna(arg),
+            ("NB" | "NR" | "SQ" | "GT", _) if self.kenwood_id() == 19 => {
+                self.kenwood_ts2000_receive(name, arg)
+            }
             // TS-590S (id 21): the tone flags and the tone number (`TN` 00 to 42, `CN` 00 to 41).
             ("TO", "") if self.kenwood_id() == 21 => {
                 Some(format!("TO{};", u8::from(self.kenwood_tone_flags[0])))
@@ -1261,6 +1300,61 @@ impl VirtualRig {
             _ => Some("?;".to_string()),
         };
         reply.map(String::into_bytes).unwrap_or_default()
+    }
+
+    // [@ANCHOR: radioctl_virtual_kenwood_ts2000_receive]
+    /// The TS-2000's `NB`, `NR`, `SQ0` and `GT`. `GT` in FM answers three spaces.
+    fn kenwood_ts2000_receive(&mut self, name: &str, arg: &str) -> Option<String> {
+        let refused = Some("?;".to_string());
+        match (name, arg) {
+            ("NB", "") => Some(format!("NB{};", u8::from(self.kenwood_noise.0))),
+            ("NB", "0" | "1") => {
+                self.kenwood_noise.0 = arg == "1";
+                None
+            }
+            ("NR", "") => Some(format!("NR{};", self.kenwood_noise.1)),
+            ("NR", "0" | "1" | "2") => {
+                self.kenwood_noise.1 = arg.parse().unwrap_or(0);
+                None
+            }
+            ("SQ", "0") if self.desc.levels.squelch => {
+                let value = self.state.levels.get(&Level::Squelch).copied().unwrap_or(0);
+                Some(format!("SQ0{value:03};"))
+            }
+            ("SQ", _) if self.desc.levels.squelch => {
+                let value = arg
+                    .strip_prefix('0')
+                    .filter(|d| d.len() == 3)
+                    .and_then(kenwood::parse_digits)
+                    .and_then(|v| u16::try_from(v).ok())
+                    .filter(|v| *v <= 255);
+                let Some(value) = value else {
+                    return refused;
+                };
+                self.state.levels.insert(Level::Squelch, value);
+                None
+            }
+            ("GT", _) if self.desc.levels.agc && self.state.mode == Mode::Fm => {
+                Some("GT   ;".to_string())
+            }
+            ("GT", "") if self.desc.levels.agc => {
+                let speed = self.state.levels.get(&Level::Agc).copied().unwrap_or(2);
+                let gt = kenwood::ts2000_gt(speed).unwrap_or(10);
+                Some(format!("GT{gt:03};"))
+            }
+            ("GT", digits) if self.desc.levels.agc && digits.len() == 3 => {
+                let speed = match kenwood::parse_digits(digits) {
+                    Some(0) => 0,
+                    Some(1..=6) => 3,
+                    Some(7..=13) => 2,
+                    Some(14..=20) => 1,
+                    _ => return refused,
+                };
+                self.state.levels.insert(Level::Agc, speed);
+                None
+            }
+            _ => refused,
+        }
     }
 
     // [@ANCHOR: radioctl_virtual_kenwood_antenna]
@@ -2382,6 +2476,7 @@ fn civ_level_of(sub: u8) -> Option<Level> {
         0x0B => Some(Level::MicGain),
         0x15 => Some(Level::MonitorLevel),
         0x0C => Some(Level::KeyerSpeed),
+        0x03 => Some(Level::Squelch),
         _ => None,
     }
 }

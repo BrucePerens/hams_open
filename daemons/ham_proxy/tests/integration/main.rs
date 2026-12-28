@@ -19,6 +19,7 @@ mod member_local;
 mod policy;
 mod proxy;
 mod resolve;
+mod rf_session;
 mod session;
 mod sign_key_cli;
 mod strip_x_ham;

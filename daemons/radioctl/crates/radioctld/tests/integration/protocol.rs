@@ -78,6 +78,31 @@ async fn the_virtual_kx3_transcript() {
     replay(&text, None, include_str!("../transcripts/kx3.txt")).await;
 }
 
+// Tests [@ANCHOR: radioctld_names_agc_to_hamlib]
+// Tests [@ANCHOR: radioctld_names_agc_from_hamlib]
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn the_virtual_ic7610_squelch_and_agc() {
+    let text = config_text("", "ic7610", "icom-ic-7610.toml", false, false);
+    replay(
+        &text,
+        None,
+        include_str!("../transcripts/ic7610_squelch_agc.txt"),
+    )
+    .await;
+}
+
+// Tests [@ANCHOR: radioctl_kenwood_engine_encode_ts2000_receive]
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn the_virtual_ts2000_receive_controls() {
+    let text = config_text("", "ts2000", "kenwood-ts-2000.toml", false, false);
+    replay(
+        &text,
+        None,
+        include_str!("../transcripts/ts2000_receive.txt"),
+    )
+    .await;
+}
+
 // Tests [@ANCHOR: radioctld_service_get_func]
 // Tests [@ANCHOR: radioctld_service_set_func]
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]

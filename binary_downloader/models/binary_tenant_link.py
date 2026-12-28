@@ -4,6 +4,7 @@
 import logging
 import os
 from odoo import models, fields, api, tools, _
+from odoo.exceptions import ValidationError
 from odoo.addons.zero_sudo import public_rpc
 
 _logger = logging.getLogger(__name__)
@@ -55,10 +56,18 @@ class BinaryTenantLink(models.Model):
             tenant_dir = os.path.join(
                 data_dir, "tenant_bins", f"site_{record.website_id.id}"
             )
-            if ".." in record.manifest_id.name.split(os.path.sep) or "/" in record.manifest_id.name:
+            if record.manifest_id.name.strip() in (".", "..") or ".." in record.manifest_id.name.split(os.path.sep) or "/" in record.manifest_id.name:
                 record.symlink_path = False
                 continue
             record.symlink_path = os.path.join(tenant_dir, record.manifest_id.name)
+
+    # [@ANCHOR: binary_tenant_link_check_version_matches_manifest]
+    @api.constrains("active_version_id", "manifest_id")
+    def _check_version_matches_manifest(self):
+        """The version a link points at must belong to the link's own manifest (the view domain alone is not enforced on RPC writes)."""
+        for record in self:
+            if record.active_version_id.manifest_id != record.manifest_id:
+                raise ValidationError(_("The active version must be a version of the link's own software."))
 
     @api.private
     def apply_symlink(self):
@@ -101,9 +110,14 @@ class BinaryTenantLink(models.Model):
 
     # [@ANCHOR: binary_tenant_link_write]
     def write(self, vals):
+        moves = {"website_id", "manifest_id"} & set(vals)
+        old_paths = {r.id: r.symlink_path for r in self} if moves else {}
         res = super().write(vals)
-        if "active_version_id" in vals:
+        if "active_version_id" in vals or moves:
             for record in self:
+                old = old_paths.get(record.id)
+                if old and old != record.symlink_path and os.path.islink(old):
+                    os.unlink(old)  # audit-ignore-path  # fmt: skip
                 record.apply_symlink()
         return res
 

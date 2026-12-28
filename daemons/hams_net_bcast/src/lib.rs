@@ -8,6 +8,11 @@
 pub mod certs;
 pub mod crl_sub;
 pub mod daemon;
+pub mod delegation;
+#[cfg(feature = "x509")]
+pub mod delegation_files;
+#[cfg(feature = "x509")]
+pub mod delegation_proof;
 pub mod flood;
 pub mod hosts;
 pub mod hub_cert;
@@ -19,10 +24,12 @@ pub mod kernel;
 pub mod linkconf;
 pub mod local_publish;
 pub mod lsdb;
+pub mod own_publish;
 pub mod probe;
 pub mod rank;
 pub mod router;
 pub mod routing;
+pub mod shadow;
 pub mod store;
 
 use p256::ecdsa::signature::Verifier;

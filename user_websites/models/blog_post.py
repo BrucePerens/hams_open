@@ -305,6 +305,17 @@ class BlogPost(models.Model):
         # every legitimate caller (internal/portal/admin all hold
         # group_user_websites_user, which grants create=1, via implied_ids).
         self.check_access("create")
+        if not (
+            self.env.su
+            or self.env.user.has_group("base.group_system")
+            or self.env.user.has_group(
+                "user_websites.group_user_websites_administrator"
+            )
+            or self.env.user.has_group(
+                "user_websites.group_user_websites_service_account"
+            )
+        ):
+            self = self._fold_context_defaults(vals_list)
         for vals in vals_list:
             self._headline_vals(vals)
         self._check_proxy_ownership_create(vals_list)
@@ -342,6 +353,7 @@ class BlogPost(models.Model):
                 self._sanitize_member_content(vals)
                 if vals.get("blog_id"):
                     self.env["blog.blog"].browse(vals["blog_id"]).check_access("write")
+            self._check_not_suspended_publish(vals_list)
         try:
             svc_uid = self.env["zero_sudo.security.utils"]._get_service_uid(
                 "user_websites.user_websites_service_account"
@@ -442,6 +454,7 @@ class BlogPost(models.Model):
             self._sanitize_member_content(vals)
             if vals.get("blog_id"):
                 self.env["blog.blog"].browse(vals["blog_id"]).check_access("write")
+            self._check_not_suspended_publish([vals], self)
 
         urls_to_invalidate = self._get_blog_urls()
 

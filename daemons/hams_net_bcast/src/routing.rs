@@ -276,7 +276,7 @@ pub const HUB_LIST_HEADER: &str = "hamlink-hubs 1";
 /// The `hams.com/hamlink-hubs` file: who may announce which block.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct HubList {
-    /// `hub <callsign> <prefix>`, a /56 or /52.
+    /// `hub <callsign> <prefix>`, an IPv6 /56 or /52, or an IPv4 /8 to /32 (a delegated block).
     pub hubs: BTreeSet<(String, Prefix)>,
     /// `gateway <callsign> <prefix /48> [<SIIT /96> ...]`.
     pub gateways: BTreeSet<(String, Prefix, Vec<Prefix>)>,
@@ -300,8 +300,13 @@ pub fn parse_hub_list(bytes: &[u8]) -> Result<HubList, ParseError> {
         match t.as_slice() {
             ["hub", call, prefix] if valid_call(call) => {
                 let p = Prefix::parse(prefix)
-                    .filter(|p| p.addr.is_ipv6() && (p.len == 56 || p.len == 52))
-                    .ok_or(bad("a hub block is an IPv6 /56 or /52"))?;
+                    .filter(|p| match p.addr {
+                        IpAddr::V6(_) => p.len == 56 || p.len == 52,
+                        IpAddr::V4(_) => (8..=32).contains(&p.len),
+                    })
+                    .ok_or(bad(
+                        "a hub block is an IPv6 /56 or /52 or an IPv4 /8 to /32",
+                    ))?;
                 l.hubs.insert((call.to_string(), p));
             }
             ["gateway", call, p48, domains @ ..] if valid_call(call) => {
@@ -547,7 +552,16 @@ pub fn sign_grant_list(
     issued_at: u64,
     list: &[u8],
 ) -> Message {
-    sign_grant(key, fingerprint, hub, seq, issued_at, list, list.to_vec())
+    sign_grant(
+        GRANTS_CHANNEL,
+        key,
+        fingerprint,
+        hub,
+        seq,
+        issued_at,
+        list,
+        list.to_vec(),
+    )
 }
 
 // [@ANCHOR: hams_net_routing_present_chain]
@@ -571,11 +585,44 @@ pub fn sign_grant_head(
     issued_at: u64,
     list: &[u8],
 ) -> Message {
-    sign_grant(key, fingerprint, hub, seq, issued_at, list, vec![])
+    sign_grant(
+        GRANTS_CHANNEL,
+        key,
+        fingerprint,
+        hub,
+        seq,
+        issued_at,
+        list,
+        vec![],
+    )
+}
+
+// [@ANCHOR: hams_net_routing_sign_route_head]
+/// The head (empty payload, as `POST /bcast/<channel>` takes it) of a hub's routing file on `(hub call, "hamlink-route")`.
+pub fn sign_route_head(
+    key: &SigningKey,
+    fingerprint: [u8; 32],
+    hub: &str,
+    seq: u64,
+    issued_at: u64,
+    file: &[u8],
+) -> Message {
+    sign_grant(
+        "hamlink-route",
+        key,
+        fingerprint,
+        hub,
+        seq,
+        issued_at,
+        file,
+        vec![],
+    )
 }
 
 // [@ANCHOR: hams_net_routing_sign_grant]
+#[allow(clippy::too_many_arguments)]
 fn sign_grant(
+    channel: &str,
     key: &SigningKey,
     fingerprint: [u8; 32],
     hub: &str,
@@ -585,9 +632,9 @@ fn sign_grant(
     payload: Vec<u8>,
 ) -> Message {
     let mut m = Message {
-        channel: channel_id(hub, GRANTS_CHANNEL),
+        channel: channel_id(hub, channel),
         namespace: hub.into(),
-        name: GRANTS_CHANNEL.into(),
+        name: channel.into(),
         seq,
         issued_at,
         pub_call: hub.into(),

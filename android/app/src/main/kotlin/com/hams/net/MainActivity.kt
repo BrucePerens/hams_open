@@ -1,8 +1,14 @@
 package com.hams.net
 
+import android.annotation.SuppressLint
 import android.app.Activity
+import android.content.BroadcastReceiver
+import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
+import android.hardware.usb.UsbManager
 import android.net.VpnService
+import android.os.Build
 import android.os.Bundle
 import android.widget.Button
 import android.widget.EditText
@@ -13,17 +19,20 @@ import com.hams.net.core.EnrolClient
 import com.hams.net.core.EnrolPoll
 import com.hams.net.core.RfController
 import com.hams.net.core.RfStart
-import com.hams.net.core.Blocklist
-import com.hams.net.core.DemoLock
-import com.hams.net.core.OwnedTxGate
-import com.hams.net.core.TxHolds
+import com.hams.net.core.ProcessTx
 
 /** Enrol (shows the code to approve at hams.com/my/ipv6), connect, and the CA install guidance. */
 class MainActivity : Activity() {
     private lateinit var status: TextView
     private lateinit var rfStatus: TextView
-    private val holds = TxHolds()
-    private val rfController = RfController(OwnedTxGate(DemoLock(false, holds), holds, Blocklist())) {}
+    private val rfController = RfController(ProcessTx.gate()) {}
+    private var rfCallsign = ""
+    private val usbGrant = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) {
+            if (intent.getBooleanExtra(UsbManager.EXTRA_PERMISSION_GRANTED, false)) enableRf(rfCallsign)
+            else rfStatus.text = "Android has not allowed access to the TNC."
+        }
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -49,6 +58,19 @@ class MainActivity : Activity() {
         layout.addView(Button(this).apply { text = "Disable RF"; setOnClickListener { rfController.disable(); rfStatus.text = "RF interface off." } })
         layout.addView(rfStatus)
         setContentView(layout)
+        registerUsbGrant()
+    }
+
+    @SuppressLint("UnspecifiedRegisterReceiverFlag") // the flag does not exist before Android 13
+    private fun registerUsbGrant() {
+        val filter = IntentFilter(RfSerial.USB_GRANT)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) registerReceiver(usbGrant, filter, Context.RECEIVER_NOT_EXPORTED)
+        else registerReceiver(usbGrant, filter)
+    }
+
+    override fun onDestroy() {
+        unregisterReceiver(usbGrant)
+        super.onDestroy()
     }
 
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
@@ -56,6 +78,11 @@ class MainActivity : Activity() {
     }
 
     private fun enableRf(callsign: String) {
+        rfCallsign = callsign
+        if (HamsVpnService.proxyPort == 0) {
+            rfStatus.text = "Connect first: RF follows the signed status the connection checks."
+            return
+        }
         rfStatus.text = when (val r = rfController.enable(callsign) { RfSerial.openUsb(this) }) {
             is RfStart.On -> r.reminder
             is RfStart.Failed -> r.message

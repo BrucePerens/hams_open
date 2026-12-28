@@ -1,18 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
 <!--
-    DRAFT, UNVERIFIED: written to replace res_config_settings.py's 3 .sudo()
-    calls with a real service account, mirroring
-    distributed_redis_cache/security/distributed_redis_cache_security.xml's
-    established pattern exactly (group_cache_manager_service /
-    cache_manager_service_internal). NOT tested end to end: OCA's
-    storage_backend addon (whose storage.backend model this account needs to
-    read/write) is not installed anywhere in this sandbox, so this account's
-    actual ACLs against that model have never been exercised against a real
-    install. Review before relying on this, in particular confirm this
-    account's group actually has read/write/create access under
-    storage_backend's own security rules once that addon is installed;
-    nothing here can verify that from this sandbox.
+    The group gets its rows on OCA's storage.backend from hooks.grant_storage_backend_access: that model is not
+    a dependency, and its own ACL names base.group_system only (OCA/storage 18.0 storage_backend/security).
 -->
 <odoo>
     <data noupdate="1">

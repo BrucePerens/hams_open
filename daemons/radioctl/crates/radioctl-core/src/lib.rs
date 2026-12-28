@@ -26,6 +26,7 @@ pub mod tcp;
 pub mod transcript;
 pub mod transport;
 pub mod transverter;
+pub mod tx_actor;
 pub mod tx_switch;
 pub mod txstate;
 pub mod units;

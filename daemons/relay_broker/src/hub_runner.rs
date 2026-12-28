@@ -298,9 +298,37 @@ mod tests {
     use super::*;
     use std::os::unix::fs::PermissionsExt;
 
+    /// A test thread that forks while another test has a file open for writing hands the child a copy of that
+    /// descriptor until the child execs, and exec of the file then fails with ETXTBSY ("Text file busy").
+    /// Once nobody has the file open for writing it cannot happen again, so run the file once, harmlessly, until
+    /// the exec works: after that the test's own exec is deterministic.
+    fn wait_until_executable(path: &Path, args: &[&str]) {
+        for _ in 0..2000 {
+            match Command::new(path)
+                .args(args)
+                .env("HUB_TEST_PROBE", "1")
+                .status()
+            {
+                Err(e) if e.raw_os_error() == Some(26) => {
+                    std::thread::sleep(std::time::Duration::from_millis(5))
+                }
+                other => {
+                    other.unwrap();
+                    return;
+                }
+            }
+        }
+        panic!("{} stayed busy", path.display());
+    }
+
     fn script(path: &Path, body: &str) {
-        fs::write(path, format!("#!/bin/sh\n{body}\n")).unwrap();
+        fs::write(
+            path,
+            format!("#!/bin/sh\n[ -z \"$HUB_TEST_PROBE\" ] || exit 0\n{body}\n"),
+        )
+        .unwrap();
         fs::set_permissions(path, fs::Permissions::from_mode(0o755)).unwrap();
+        wait_until_executable(path, &[]);
     }
 
     /// A runner whose "hostapd" and "dnsmasq" are scripts that start a copy of `sleep` named like the real program and write its pid file.
@@ -312,7 +340,9 @@ mod tests {
             .unwrap();
         for name in ["hostapd", "dnsmasq"] {
             fs::create_dir_all(root.join(format!("d_{name}"))).unwrap();
-            fs::copy(sleep, root.join(format!("d_{name}/{name}"))).unwrap();
+            let copy = root.join(format!("d_{name}/{name}"));
+            fs::copy(sleep, &copy).unwrap();
+            wait_until_executable(&copy, &["0"]);
         }
         script(
             &root.join("fake_hostapd"),

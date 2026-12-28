@@ -108,7 +108,12 @@ fn granularity(info: &LevelInfo, description: &RigDescription) -> (String, Strin
     };
     match info.source {
         LevelSource::Radio(level) if !info.fraction => {
-            let (min, max) = crate::names::level_range(description, level).unwrap_or((0, 0));
+            let (mut min, mut max) =
+                crate::names::level_range(description, level).unwrap_or((0, 0));
+            if level == radioctl_core::units::Level::Agc {
+                // Hamlib's numbers run from fast (2) to medium (5); off (0) where the rig has it.
+                (min, max) = (if min == 0 { 0 } else { 2 }, 5);
+            }
             if info.bit <= 4 {
                 // The first entries are read by Hamlib's client as the raw union value, so an
                 // integer level there is its plain decimal (an integer level at a later index is
@@ -259,8 +264,9 @@ pub fn dump_state(view: &CapsView<'_>) -> String {
         env!("CARGO_PKG_VERSION")
     ));
     // `agc_levels=`, `ctcss_list=` and `dcs_list=` are left out: Hamlib 4.6.2's `rigctld` prints
-    // each only when the list is non-empty (`tests/rigctl_parse.c`, `dumpstate`), no description
-    // has any of the three, and an empty line made `rigctl -vvv` log "invalid dumpcaps line".
+    // each only when the list is non-empty (`tests/rigctl_parse.c`, `dumpstate`), and an empty
+    // line made `rigctl -vvv` log "invalid dumpcaps line". The AGC speeds of a rig that has them
+    // are in the `AGC` level's range, not listed here.
     out.push_str(&format!("level_gran={}\n", level_gran(&levels, desc)));
     out.push_str(&format!("parm_gran={}\n", level_gran(&[], desc)));
     out.push_str(&format!("rig_model={}\n", view.hamlib_model));

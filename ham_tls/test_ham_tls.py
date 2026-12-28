@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """Tests for ham_tls, over real loopback sockets with a recording/tampering relay."""
 
+import errno
 import os
 import socket
 import ssl
@@ -42,13 +43,22 @@ class Relay:
                 self.chunks.append(data)
                 data = self.mutate(data, len(self.chunks)) if self.mutate else data
             dst.sendall(data)
-        dst.close()
+        # Pass the EOF on, but do not close: the other pump may still be about to recv() on dst. _run closes both.
+        try:
+            dst.shutdown(socket.SHUT_WR)
+        except OSError as error:
+            if error.errno != errno.ENOTCONN:  # the peer already tore the connection down
+                raise
 
     def _run(self):
         client, _ = self.listener.accept()
         server = socket.create_connection(self.target)
-        threading.Thread(target=self._pump, args=(server, client, False), daemon=True).start()
+        downstream = threading.Thread(target=self._pump, args=(server, client, False), daemon=True)
+        downstream.start()
         self._pump(client, server, True)
+        downstream.join()
+        client.close()
+        server.close()
 
 
 class Echo:

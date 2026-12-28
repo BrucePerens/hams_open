@@ -43,7 +43,24 @@ pub fn elevation_deg(unix_secs: f64, latitude: f64, longitude: f64) -> f64 {
 /// figure, which allows for atmospheric refraction and the solar radius.
 pub const SUNRISE_ELEVATION_DEG: f64 = -0.833;
 
-/// True if the sun is up at `unix_secs` at the given place.
+/// The sun is "useful" above this elevation: below it the panels cannot be expected to out-produce
+/// the site load (a valley, terrain, snow and a low winter sun keep them idle for hours after
+/// geometric sunrise; on 2026-12-19 Macdoel went dark at sunrise with the battery at 69%).
+pub const USEFUL_SUN_ELEVATION_DEG: f64 = 15.0;
+
+// [@ANCHOR: seplos_rs_sun_useful]
+/// True if the sun is above [`USEFUL_SUN_ELEVATION_DEG`] at `unix_secs` at the given place.
+pub fn is_useful(unix_secs: f64, latitude: f64, longitude: f64) -> bool {
+    elevation_deg(unix_secs, latitude, longitude) > USEFUL_SUN_ELEVATION_DEG
+}
+
+// [@ANCHOR: seplos_rs_sun_reading]
+/// The `sun_up` of a battery reading: the useful sun, and only with a trusted clock.
+pub fn reading_sun_up(trusted: bool, unix_secs: f64, latitude: f64, longitude: f64) -> bool {
+    trusted && is_useful(unix_secs, latitude, longitude)
+}
+
+/// True if the sun is up (geometric sunrise) at `unix_secs` at the given place.
 pub fn is_up(unix_secs: f64, latitude: f64, longitude: f64) -> bool {
     elevation_deg(unix_secs, latitude, longitude) > SUNRISE_ELEVATION_DEG
 }
@@ -59,6 +76,55 @@ mod tests {
     #[test]
     fn overhead_at_equinox_noon_on_the_equator() {
         assert!(elevation_deg(EQUINOX_NOON, 0.0, 0.0) > 88.0);
+    }
+
+    // Tests [@ANCHOR: seplos_rs_sun_useful]
+    #[test]
+    fn useful_sun_at_macdoel_on_2026_12_19() {
+        // 2026-12-19 00:00 UTC = 1_797_638_400; sunrise ~15:30 UTC, 15 degrees ~2 h later, peak ~24.7.
+        let day = 1_797_638_400.0;
+        let (lat, lon) = (41.83, -121.92);
+        assert!(is_up(day + 15.6 * 3600.0, lat, lon));
+        assert!(!is_useful(day + 15.6 * 3600.0, lat, lon));
+        assert!(!is_useful(day + 16.5 * 3600.0, lat, lon));
+        assert!(is_useful(day + 20.0 * 3600.0, lat, lon));
+        assert!(!is_useful(day + 12.0 * 3600.0, lat, lon));
+        let peak = elevation_deg(day + 20.0 * 3600.0, lat, lon);
+        assert!((23.0..26.0).contains(&peak), "peak {peak}");
+    }
+
+    // Tests [@ANCHOR: seplos_rs_sun_reading]
+    #[test]
+    fn reading_sun_flag_uses_the_useful_threshold_not_sunrise() {
+        let day = 1_797_638_400.0;
+        let (lat, lon) = (41.83, -121.92);
+        let at = |deg: f64| {
+            // first second after 15:00 UTC with elevation above `deg`
+            let mut t = day + 15.0 * 3600.0;
+            while elevation_deg(t, lat, lon) <= deg {
+                t += 1.0;
+            }
+            t
+        };
+        let sunrise = at(SUNRISE_ELEVATION_DEG); // just above geometric sunrise
+        let five = at(5.0);
+        assert!(is_up(sunrise, lat, lon), "old rule: up at sunrise");
+        assert!(!reading_sun_up(true, sunrise, lat, lon), "sunrise");
+        assert!(elevation_deg(five, lat, lon) < 5.5);
+        assert!(!reading_sun_up(true, five, lat, lon), "5 degrees");
+        let fifteen = at(USEFUL_SUN_ELEVATION_DEG);
+        assert!(
+            !reading_sun_up(true, fifteen - 2.0, lat, lon),
+            "just below 15"
+        );
+        assert!(elevation_deg(fifteen - 1.0, lat, lon) <= 15.0);
+        assert!(reading_sun_up(true, fifteen, lat, lon), "just above 15");
+        assert!(reading_sun_up(true, fifteen + 3600.0, lat, lon), "later");
+        assert!(
+            !reading_sun_up(false, fifteen + 3600.0, lat, lon),
+            "untrusted clock"
+        );
+        eprintln!("15 deg at {:.2} h UTC", (fifteen - day) / 3600.0);
     }
 
     #[test]

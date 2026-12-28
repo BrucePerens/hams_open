@@ -94,7 +94,7 @@ The zstd command line (`--patch-from`) and the Rust `zstd` crate are tested agai
 - [@ANCHOR: hams_net_routing_parse] Every line must match its form exactly, so an endpoint address, a port or stray text refuses the file.
 - [@ANCHOR: hams_net_routing_canonical] The canonical file is one fact per line, sorted, LF; parsing it gives the same file back.
 - [@ANCHOR: hams_net_routing_two_way] A link is used only when both hubs list each other.
-- [@ANCHOR: hams_net_routing_hub_list] The `hams.com/hamlink-hubs` file holds `hub` lines (a /56 or /52) and `gateway` lines (a /48 and any SIIT /96).
+- [@ANCHOR: hams_net_routing_hub_list] The `hams.com/hamlink-hubs` file holds `hub` lines (an IPv6 /56 or /52, or an IPv4 /8 to /32 of a delegated block) and `gateway` lines (a /48 and any SIIT /96).
 - [@ANCHOR: hams_net_routing_hub_list_parse] A missing format line or a bad line refuses the whole hub list, so a router keeps the last good one.
 - [@ANCHOR: hams_net_routing_hub_list_canonical] The canonical hub list is the format line `hamlink-hubs 1`, then the sorted lines, LF; a list with no hub left is the format line alone.
 - [@ANCHOR: hams_net_routing_grants] The two grant lists as sets of /60s: what hams.com granted and, per hub, what that hub granted, and the callsign each /60 went to.
@@ -142,6 +142,7 @@ The zstd command line (`--patch-from`) and the Rust `zstd` crate are tested agai
 - [@ANCHOR: hams_net_flood_serve_seq] A router serves the current file only for the seq it holds.
 - [@ANCHOR: hams_net_flood_serve_delta] A router serves the delta only for the one version it holds, in delta format.
 - [@ANCHOR: hams_net_flood_handle] A frame from a neighbour is verified, stored or queued for fetch, and forwarded to every neighbour but the sender; a different root hash is answered with list pages, and only newer heads are asked for.
+- [@ANCHOR: hams_net_flood_handle_any] The protocol handling behind `handle`: every frame kind is processed here, and `handle` then applies the RF filter to what it returns.
 - [@ANCHOR: hams_net_flood_pages] A list is sent in pages of 45 (channel, seq) pairs, one frame each.
 - [@ANCHOR: hams_net_flood_push] A message on a channel not in the hub list is dropped; routing channels skip the future-issued_at check.
 - [@ANCHOR: hams_net_flood_tick] Each tick drops hubs silent for 3 days (local monotonic clock), says hello, and retries every pending fetch from the next neighbour that showed that seq.
@@ -256,6 +257,7 @@ The zstd command line (`--patch-from`) and the Rust `zstd` crate are tested agai
 - [@ANCHOR: hams_net_daemon_require_admission] Neighbours put under admission are down, and their frames ignored, until a certificate frame that the rule accepts arrives.
 - [@ANCHOR: hams_net_daemon_admit] `Admit` is the rule that decides, from the router and the chain a peer presented, whether the peer is admitted.
 - [@ANCHOR: hams_net_daemon_present] A router with a hub-issued certificate sends its chain to every neighbour at start and at every hello.
+- [@ANCHOR: hams_net_daemon_set_rf] The binary marks each neighbour not listed as a `tunnel` link as RF, so no `key:` channel is sent to it.
 - [@ANCHOR: hams_net_certs_cert_callsign] The callsign of a certificate's Subject, upper case.
 - [@ANCHOR: hams_net_hub_cert_refusal] `Refusal` names the first rule that failed: `NotAttached`, `HubMismatch`, `HubMayNotIssue`, `ChainFailed`, `HubNotListed`, `NoGrant`, `NotValidAtHubTime`, `RouterRevoked`, `HubCertRevoked`.
 - [@ANCHOR: hams_net_daemon_inject] A hub operator's own message (head with the signer's chain, and the whole file) is handled as from `LOCAL` and flooded; it is accepted only when the router holds the file at that `seq` afterwards.
@@ -276,7 +278,7 @@ The zstd command line (`--patch-from`) and the Rust `zstd` crate are tested agai
 - [@ANCHOR: hams_net_probe_check_http] `check_http` fetches the probe path over TCP; connect, read and answer failures are named.
 - [@ANCHOR: hams_net_probe_main] `hams_net_probe serve|check` runs both legs against a peer behind another AREDN node and exits 0 only when both pass.
 
-Lab procedure (not yet run: no lab AREDN node is available to agents). On host A behind node 1: `hams_net_probe serve 8444 8080`. On host B behind node 2: `hams_net_probe check <A's mesh IP> 8444 8080`. A `udp FAIL` or `http FAIL` line names the leg. Stock AREDN accepts from the mesh at the node itself only ping, TCP 2222, 8080, 80 and UDP 698; the forwarding rules for traffic to a LAN host were not read, so whichever of UDP 8444 and the HTTP port fail must get a forward or port-map rule on node 1 (and the same on node 2 for the reverse direction); record the working configuration here once a lab run passes.
+Lab run, 2026-12-24, two stock AREDN 4.26.10.0 x86-64 nodes in QEMU joined by a DtD link (`openwrt/hams-lab/tools/aredn_reach_test.py`): `serve 8444 8444` on one relay, `check <peer> 8444 8444` on the other. With the stock default LAN mode (direct) both legs pass with no node configuration. With the node in NAT mode both fail until it has port forwards for UDP and TCP 8444 to the relay, then pass. The table of settings is in `openwrt/hams-lab/README.md`.
 
 ## The CRL subscriber (`crl_sub`, program `hams_node_crl`)
 
@@ -289,7 +291,9 @@ As a node operator, I want the certificate revocation lists to arrive by reliabl
 - [@ANCHOR: hams_net_crl_sub_sub] A `SUB` carries the channel id, the CRL number held and the upstream's cookie.
 - [@ANCHOR: hams_net_crl_sub_on_cookie] A new cookie is kept and the `SUB` repeated with it at once.
 - [@ANCHOR: hams_net_crl_sub_handle] A verified message with a higher CRL number than the one held is stored (whole file, or a patch from exactly the version before) or, when it brings no usable file, downloaded. Anything else is ignored.
-- [@ANCHOR: hams_node_crl_main] `hams_node_crl --crl FILE --keys FILE [--upstream HOST:PORT] [--fetch CMD]`.
+- [@ANCHOR: hams_net_crl_sub_new] `CrlSub::new(call, keys)`: a subscriber sending as `call`; `None` unless it is 1 to 16 callsign characters.
+- [@ANCHOR: hams_net_crl_sub_unframe] Removes the sender's callsign from a datagram (HAM-0006 section 11); a too long, cut off or malformed field drops it.
+- [@ANCHOR: hams_node_crl_main] `hams_node_crl --call CALL --crl FILE --keys FILE [--upstream HOST:PORT] [--fetch CMD]`.
 - [@ANCHOR: hams_node_crl_args] Every option takes a value; `--crl` and `--keys` are needed, the upstream defaults to `www.ham:8444`.
 - [@ANCHOR: hams_node_crl_run] A `SUB` for each channel every ten minutes; a newer version that arrives without its file runs the download command.
 - [@ANCHOR: hams_node_crl_socket] The socket is connected to the upstream, so only its datagrams arrive.
@@ -297,3 +301,69 @@ As a node operator, I want the certificate revocation lists to arrive by reliabl
 - [@ANCHOR: hams_node_crl_have] The CRL number and DER held, as `hams-ssh-fetch` or this program left them.
 - [@ANCHOR: hams_node_crl_keep] A received CRL is written as PEM with its number, and FILE rebuilt from both lists.
 - [@ANCHOR: hams_node_crl_write] Every file is replaced in one step.
+
+## Shadow run beside BIRD (HAM-0024 section 14)
+
+- [@ANCHOR: hams_net_shadow_bgp_route] A BGP route of the kernel table is a prefix, a gateway if any and a device.
+- [@ANCHOR: hams_net_shadow_parse_bgp] `ip -6 route show proto bird` is read into BGP routes; lines without a prefix or a device are skipped.
+- [@ANCHOR: hams_net_shadow_diff] A disagreement is a prefix only the router computed, a prefix only BGP has, or one with different first hops.
+- [@ANCHOR: hams_net_shadow_compare] The computed routes are compared with BGP's by prefix, device and gateway, in prefix order.
+- [@ANCHOR: hams_net_shadow_describe] Each disagreement is one line of text for the log.
+- [@ANCHOR: hams_net_shadow_report] With `shadow on` the router installs nothing; once a minute it logs a summary and the disagreements, but only when they changed.
+- [@ANCHOR: hams_node_linkstate_shadow_report] The binary reads `ip -6 route show proto bird` once a minute in shadow mode and prints what `report` returns.
+
+## Delegated address blocks (`src/delegation.rs`, HAM-0024 section 8)
+
+- [@ANCHOR: hams_net_delegation_proof] The proof of a delegation is a trust anchor's approval or a verified RPKI chain; RPKI outranks the anchor and a deeper chain outranks a shallower one.
+- [@ANCHOR: hams_net_delegation_proof_rank] A proof's rank is (RPKI or not, chain depth); the larger wins.
+- [@ANCHOR: hams_net_delegation] A verified delegation names a block (IPv6 or IPv4), the issuer whose lists may entitle inside it, and its proof.
+- [@ANCHOR: hams_net_delegation_entitled] The answer for a prefix is the delegation that entitles it, a refusal, or no cover.
+- [@ANCHOR: hams_net_delegation_resolve] Among the delegations covering a prefix the best proof wins; equal best proofs of different issuers refuse the prefix and never pick one; one issuer's blocks never conflict.
+- [@ANCHOR: hams_net_lsdb_set_issuer] Another issuer's hub list and grant lists are held beside hams.com's, and count only inside a block a delegation gives that issuer.
+- [@ANCHOR: hams_net_lsdb_set_delegations] The verified delegations in force; replaced as a whole.
+- [@ANCHOR: hams_net_lsdb_remove_issuer] An issuer whose delegation ended is forgotten, with the files of hubs only it listed.
+- [@ANCHOR: hams_net_flood_issuer_list_channel] A delegated issuer's hub list channel is `(issuer, "hamlink-hubs")`.
+- [@ANCHOR: hams_net_flood_issuer_grants_channel] A delegated issuer's member grant channel is `(issuer, "hamlink-grants")`.
+- [@ANCHOR: hams_net_flood_set_issuers] The node follows the two list channels of each delegated issuer beside the hams.com lists; channels of an issuer no longer named are dropped.
+- [@ANCHOR: hams_net_router_set_delegations] A router given verified delegations follows each issuer's lists, loads them into the database, and routes that issuer's hubs inside the delegated blocks; withdrawing the delegation withdraws the routes.
+- [@ANCHOR: hams_net_flood_refollow] Whenever the hubs or the issuers change, the followed channels are recomputed and stored files, pending fetches and `seq` records of channels no longer followed are dropped.
+- [@ANCHOR: hams_net_router_follow] The router tells the node to follow every entitled hub and delegated issuer, and forgets lists and loaded-file records of those that left.
+- [@ANCHOR: hams_net_router_issuers] The issuers named by the delegations other than hams.com, each once.
+- [@ANCHOR: hams_net_lsdb_hub_entries] A hub counts when hams.com lists it, or another issuer lists it inside a block that issuer wins; a refused overlap or no cover leaves it out, and hams.com keeps a callsign both list.
+- [@ANCHOR: hams_net_own_publish] A hub configured with its member key publishes its own routing file when the bytes differ from the held one and at least every 24 hours; a refused try waits 60 seconds.
+- [@ANCHOR: hams_net_own_publish_sign] The file is signed with the member certificate key; `seq` is the larger of the Unix time and the held `seq` plus one, so a restarted hub is not behind its neighbours.
+- [@ANCHOR: hams_net_routing_sign_route_head] The routing file is handed over as a head signed over an empty payload beside the whole file.
+- [@ANCHOR: hams_net_daemon_live_links] A link is listed while the neighbour's frames have arrived within the dead interval.
+- [@ANCHOR: hams_net_linkconf_own] Publishing needs the hub's block, the key, the certificate chain and the links with kind and cost; without a key nothing is published.
+- [@ANCHOR: hams_net_own_publish_step] Due is decided once a second from the neighbours heard, the held file and the time of the last publication.
+- [@ANCHOR: hams_net_flood_set_rf] A neighbour marked as reached over RF is never sent a `key:` channel (push, file or list entry); the same content published under a licensed callsign's namespace is sent, so a holder without a callsign reaches RF only through a licensed station.
+- [@ANCHOR: hams_net_flood_rf_filter] The RF filter is applied to every frame the flood node returns.
+
+## Delegation proof (`src/delegation_proof.rs`)
+- [@ANCHOR: hams_net_delegation_proof_verify] A delegation record is four signed lines (version, prefix, issuer, issuer key) and either an RPKI Signed Checklist with its CA certificates or one trust anchor's signature; the issuer is never `hams.com`.
+- [@ANCHOR: hams_net_delegation_proof_record] A record that verifies gives the delegation with its proof and the issuer's key.
+- [@ANCHOR: hams_net_delegation_proof_refusal] A refusal says which step failed: text, checklist, chain, resources, listing or anchor signature.
+- [@ANCHOR: hams_net_delegation_proof_verify_checklist] The checklist's signer chains to a shipped RIR trust anchor locator, the attested resources are inside the signer's and the prefix is inside the attested ones.
+- [@ANCHOR: hams_net_delegation_proof_chain] Every certificate is signed by a CA above it, is not expired and claims no more than that CA holds (RFC 3779, `inherit` allowed below the anchor and above the signer). No CRL or manifest is read.
+- [@ANCHOR: hams_net_delegation_proof_read_checklist] An RSC (RFC 9323) is a CMS SignedData with one certificate and one signer whose signature covers the content.
+- [@ANCHOR: hams_net_delegation_proof_certificate] The signer's certificate is taken from the SignedData; another content type, a second certificate or a second signer is refused.
+- [@ANCHOR: hams_net_delegation_proof_content] The content gives the attested IP resources and the SHA-256 digests; `inherit` and other digest algorithms are refused.
+- [@ANCHOR: hams_net_delegation_proof_checklist] A checklist holds the signer's certificate, the attested resources and the listed digests.
+- [@ANCHOR: hams_net_delegation_proof_blocks] IP address blocks are read as ranges per family, with the families marked `inherit`.
+- [@ANCHOR: hams_net_delegation_proof_address] An address bit string is the lowest or highest address of its block.
+- [@ANCHOR: hams_net_delegation_proof_within] A range is inside a set when one range of the set holds it.
+- [@ANCHOR: hams_net_delegation_proof_prefix_range] A prefix is compared as a range.
+- [@ANCHOR: hams_net_delegation_proof_spki] A locator's key is the base64 after its comments and URIs.
+- [@ANCHOR: hams_net_delegation_proof_is_ca] A CA certificate has basicConstraints CA true.
+- [@ANCHOR: hams_net_delegation_proof_signed_by] A certificate is under another when the names match and the signature verifies.
+
+- [@ANCHOR: hams_net_delegation_files] A node holds the delegation records named by its `delegation` settings that verified.
+- [@ANCHOR: hams_net_delegation_files_reload] Every minute the files are read again: a missing file withdraws the delegation, a refused one keeps the last good record, and an issuer name claimed with two keys is not used.
+- [@ANCHOR: hams_net_delegation_files_read] A record file is read only up to one byte past the size limit, so an oversized one is refused.
+- [@ANCHOR: hams_net_delegation_files_list] The router is given the delegations in force.
+- [@ANCHOR: hams_net_delegation_files_signer] A delegated issuer's two list channels are signed by the delegation's key and nothing else; the key signs no other channel.
+- [@ANCHOR: hams_net_flood_delegation_channel] A delegation record floods on its issuer's channel `hamlink-delegation <prefix>`, signed by the key the record names.
+- [@ANCHOR: hams_net_delegation_files_record_signer] A node accepts such a message only when it carries the whole record, the proof verifies and channel, issuer, prefix and key agree; it meets the channel from a neighbour's list.
+- [@ANCHOR: hams_net_flood_delegation_files] The records held from neighbours are verified again every minute and applied with the configured ones.
+- [@ANCHOR: hams_net_delegation_files_flooded] The holder withdraws by publishing the record again with a last line `withdrawn`; that also withdraws the same record given as a file.
+- [@ANCHOR: hams_node_linkstate_unix_now] Certificate expiry is judged by the system clock.

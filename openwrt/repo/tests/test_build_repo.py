@@ -20,7 +20,7 @@ INDEX = "".join('<a href="%s/">x</a>' % v for v in (
 
 
 def tools_dir():
-    for p in ("/home/bruce/agent_work/tools/openwrt-sdk",):
+    for p in (os.path.join(os.environ.get("AGENT_WORK_ROOT") or os.path.expanduser("~/agent_work"), "tools/openwrt-sdk"),):
         for sdk in pathlib.Path(p).glob("openwrt-sdk-*"):
             if (sdk / "staging_dir/host/bin/apk").exists():
                 return sdk
@@ -66,7 +66,7 @@ class PerArch(unittest.TestCase):
     # Tests [@ANCHOR: wrt_repo:compiled_packages]
     def test_real_tree_lists_the_per_arch_packages_with_their_real_names(self):
         self.assertEqual(br.compiled_packages(str(HERE.parent)),
-                         {"ham-proxy": ["ham-proxy"], "hams-node-hosts": ["hams-node-hosts"], "hams-node": ["hams-flow-inspect"],
+                         {"ham-proxy": ["ham-proxy"], "hams-node-hosts": ["hams-node-hosts"], "hams-node": ["hams-flow-inspect", "hams-rf-tap"],
                           "hams-hub-operator": ["hams-hub-operator"], "hams-node-linkstate": ["hams-node-linkstate"],
                           "hams-ssh": ["hams-dropbear"]})
 
@@ -197,7 +197,7 @@ class PerArch(unittest.TestCase):
         self.assertIn("package/luci-app-hams-node/compile", make)
         self.assertNotIn("package/hams-node-dns/compile", make)  # a subpackage of hams-node, not a directory
 
-    # Tests [@ANCHOR: wrt_repo:build_flow_inspect]
+    # Tests [@ANCHOR: wrt_repo:build_static]
     def test_build_flow_inspect_uses_lld_or_the_sdk_gcc_and_lays_out_the_dist(self):
         calls = []
 
@@ -212,20 +212,20 @@ class PerArch(unittest.TestCase):
             sdk = os.path.join(t, "sdk")
             os.makedirs(os.path.join(sdk, "staging_dir/toolchain-x/bin"))
             pathlib.Path(sdk, "staging_dir/toolchain-x/bin/mipsel-openwrt-linux-musl-gcc").write_text("")
-            br.build_flow_inspect("/src", sdk, "x86_64-unknown-linux-musl", "", os.path.join(t, "d1"))
+            br.build_static("/src", sdk, "x86_64-unknown-linux-musl", "", os.path.join(t, "d1"), "hams_flow_inspect")
             self.assertTrue(os.path.isfile(os.path.join(t, "d1/x86_64-unknown-linux-musl/hams_flow_inspect")))
             self.assertEqual(calls[0][1]["CARGO_TARGET_X86_64_UNKNOWN_LINUX_MUSL_LINKER"], "rust-lld")
             self.assertIn("target-feature=+crt-static", calls[0][1]["RUSTFLAGS"])
-            br.build_flow_inspect("/src", sdk, "mipsel-unknown-linux-musl", "1", os.path.join(t, "d2"))
+            br.build_static("/src", sdk, "mipsel-unknown-linux-musl", "1", os.path.join(t, "d2"), "hams_flow_inspect")
             self.assertIn("+nightly", calls[1][0])
             self.assertTrue(calls[1][1]["CARGO_TARGET_MIPSEL_UNKNOWN_LINUX_MUSL_LINKER"].endswith("mipsel-openwrt-linux-musl-gcc"))
 
-    # Tests [@ANCHOR: wrt_repo:build_flow_inspect]
+    # Tests [@ANCHOR: wrt_repo:build_static]
     def test_build_flow_inspect_without_an_sdk_gcc_raises_runtime_error(self):
         self.swap(br, "run", lambda cmd, **kw: None)
         with tempfile.TemporaryDirectory() as t:
             with self.assertRaises(RuntimeError):
-                br.build_flow_inspect("/src", t, "mipsel-unknown-linux-musl", "1", os.path.join(t, "d"))
+                br.build_static("/src", t, "mipsel-unknown-linux-musl", "1", os.path.join(t, "d"), "hams_flow_inspect")
 
     # Tests [@ANCHOR: wrt_repo:build_arch]
     def test_build_arch_uses_each_packages_own_makefile_and_reports_failures(self):
@@ -242,23 +242,31 @@ class PerArch(unittest.TestCase):
                 raise RuntimeError("make failed (2)")
             if "-C" in cmd:
                 top = cmd[cmd.index("-C") + 1].rsplit("/", 1)[1]
-                name = {"hams-ssh": "hams-dropbear", "hams-node": "hams-flow-inspect"}.get(top, top)
-                pathlib.Path(kw["cwd"], "bin/packages/x/hams/%s-1.0-r1.apk" % name).write_text("x")
+                names = {"hams-ssh": ["hams-dropbear"], "hams-node": ["hams-flow-inspect", "hams-rf-tap"]}.get(top, [top])
+                for name in names:
+                    pathlib.Path(kw["cwd"], "bin/packages/x/hams/%s-1.0-r1.apk" % name).write_text("x")
         compiled = {"ham-proxy": ["ham-proxy"], "hams-node-hosts": ["hams-node-hosts"], "hams-ssh": ["hams-dropbear"],
-                    "hams-node": ["hams-flow-inspect"]}
+                    "hams-node": ["hams-flow-inspect", "hams-rf-tap"]}
+
+        def static(src, sdk, triple, std, dist, crate):
+            cmds.append(["static", crate])
+            if crate == "hams_rf_tap":
+                raise RuntimeError("cargo failed (101)")
         self.swap(br, "get_sdk", fake_sdk)
         self.swap(br, "run", run)
         self.swap(br, "rust_ready", lambda triple: "")
-        self.swap(br, "build_flow_inspect", lambda src, sdk, triple, std, dist: cmds.append(["hfi", triple, dist]))
+        self.swap(br, "build_static", static)
         with tempfile.TemporaryDirectory() as t:
             out, why = br.build_arch_packages("25.12.6", "aarch64_generic", ["a/b"], "/src", t, compiled, 2, "/dl")
             self.assertEqual(sorted(os.listdir(out)), ["hams-dropbear-1.0-r1.apk", "hams-flow-inspect-1.0-r1.apk", "hams-node-hosts-1.0-r1.apk"])
-            self.assertEqual(why, {"ham-proxy": "make failed (2)"})
+            self.assertEqual(why, {"ham-proxy": "make failed (2)", "hams-rf-tap": "cargo failed (101)"})
             self.assertFalse(os.path.exists(os.path.join(t, "sdk")))
         builds = [c for c in cmds if "-C" in c]
         self.assertTrue(all("compile" in c for c in builds))
         hfi = next(c for c in builds if c[c.index("-C") + 1].endswith("/hams-node"))
         self.assertIn("HFI_TRIPLE=aarch64-unknown-linux-musl", hfi)
+        self.assertIn("HRT_TRIPLE=aarch64-unknown-linux-musl", hfi)
+        self.assertEqual(len([c for c in builds if c[c.index("-C") + 1].endswith("/hams-node")]), 1)
         self.assertTrue(any(a.startswith("HAMS_FLOW_INSPECT_DIST=") for a in hfi))
         self.assertIn("RUST_TARGET=aarch64-unknown-linux-musl", next(c for c in builds if "RUST_TARGET=aarch64-unknown-linux-musl" in c))
         self.assertFalse(any(any("RUST_TARGET" in a for a in c) for c in builds if c[c.index("-C") + 1].endswith("hams-ssh")))
@@ -325,6 +333,42 @@ class Helpers(unittest.TestCase):
             self.assertEqual(br.main(["--src", str(d / "src"), "--out", str(d / "o"), "--work", str(d / "w"),
                                       "--apk-key", str(d / "k.pem"), "--usign-key", str(d / "u.sec")]), 0)
             self.assertIn("not readable", json.loads((d / "o/index.json").read_text())["report"]["aredn"]["error"])
+
+
+class SeriesSwap(unittest.TestCase):
+    # Tests [@ANCHOR: wrt_repo:main]
+    def test_a_series_that_fails_part_way_leaves_the_served_one_alone(self):
+        with tempfile.TemporaryDirectory() as d:
+            d = pathlib.Path(d)
+            (d / "src/openwrt").mkdir(parents=True)
+            (d / "u.sec.pub").write_text("pub")
+            subprocess.run(["openssl", "ecparam", "-name", "prime256v1", "-genkey", "-noout", "-out", str(d / "k.pem")],
+                           check=True, stderr=subprocess.DEVNULL)
+            served = d / "o/openwrt/25.12/x86_64"
+            served.mkdir(parents=True)
+            (served / "old.apk").write_text("old")
+            (d / "releases.html").write_text('<a href="25.12.6/">x</a>')
+
+            def stops_after_all(_fmt, _files, out, *_keys):
+                if not out.endswith("all"):
+                    raise RuntimeError("stopped")
+                os.makedirs(out)
+
+            def built(_rel, _src, work, _names, _jobs):
+                os.makedirs(os.path.join(work, "built"))
+                return os.path.join(work, "built")
+
+            for name, value in (("OPENWRT", (d / "releases.html").as_uri()), ("build_openwrt_packages", built),
+                                ("publish_feed", stops_after_all), ("arch_targets", lambda _j: {}),
+                                ("build_arch_packages", lambda *a: (str(d), {})),
+                                ("fetch", lambda url: '<a href="x86_64/">x</a>' if url.endswith("/packages/")
+                                 else '<a href="25.12.6/">x</a>')):
+                self.addCleanup(setattr, br, name, getattr(br, name))
+                setattr(br, name, value)
+            self.assertEqual(br.main(["--src", str(d / "src"), "--out", str(d / "o"), "--work", str(d / "w"), "--no-aredn",
+                                      "--apk-key", str(d / "k.pem"), "--usign-key", str(d / "u.sec")]), 0)
+            self.assertEqual((served / "old.apk").read_text(), "old")
+            self.assertIn("stopped", json.loads((d / "o/index.json").read_text())["report"]["openwrt/25.12"]["error"])
 
 
 class OpensslRustPackageDepends(unittest.TestCase):
@@ -395,7 +439,7 @@ class Plan(unittest.TestCase):
         used = set()
         for mk in list(openwrt.glob("*/Makefile")) + list(openwrt.glob("*/pkg/*.mk")):
             used.update(re.findall(r"\$\(HAMS_OPEN_TREE\)/daemons/([\w-]+)", mk.read_text(encoding="utf-8")))
-        used.add("hams_flow_inspect")  # build_flow_inspect compiles it, not a makefile
+        used.update(("hams_flow_inspect", "hams_rf_tap"))  # build_static compiles them, not a makefile
         for crate in list(used):
             manifest = openwrt.parent / "daemons" / crate / "Cargo.toml"
             used.update(re.findall(r'path *= *"\.\./([\w-]+)"', manifest.read_text(encoding="utf-8")))

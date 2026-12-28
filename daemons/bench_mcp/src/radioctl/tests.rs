@@ -120,7 +120,9 @@ fn config_takes_a_managed_or_an_existing_radioctld_and_refuses_the_rest() {
         assert!(parse(bad).is_err(), "{bad}");
     }
     // A managed rig with a transmit attestation must say its full-scale power; with it the entry is fine.
-    let tx = r#""transmit":{"dummy_load":true,"attested_by":"K6BP","attested_on":"2026-10-29","cabling":"50 ohm load","max_power_w":5,"max_seconds":10,"frequency_ranges":[[7000000,7100000]],"allowed_modes":["CW"]}"#;
+    let tx = Tx(
+        r#""transmit":{"dummy_load":true,"attested_by":"K6BP","attested_on":"TODAY","cabling":"50 ohm load","max_power_w":5,"max_seconds":10,"frequency_ranges":[[7000000,7100000]],"allowed_modes":["CW"]}"#,
+    );
     let e = parse(&format!(r#""rig":"elecraft-kx3",{tx}"#)).unwrap_err();
     assert!(e.contains("full_power_w"), "{e}");
     assert!(parse(&format!(r#""rig":"elecraft-kx3","full_power_w":15,{tx}"#)).is_ok());
@@ -932,7 +934,17 @@ fn a_change_that_fails_says_what_was_already_applied() {
 
 // ---- the station table, the load check and the baseline ----
 
-const TRANSMIT: &str = r#","transmit":{"dummy_load":true,"attested_by":"K6BP","attested_on":"2026-10-29","cabling":"50 ohm load on the antenna port","max_power_w":5,"max_seconds":10,"frequency_ranges":[[7000000,7100000]],"allowed_modes":["CW","USB"],"load_check":{"readings":3,"dwell_ms":50,"references":4}}"#;
+/// A `transmit` block text whose `TODAY` is replaced by the local date when printed, so the attestation is never out of date.
+struct Tx(&'static str);
+impl std::fmt::Display for Tx {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(&self.0.replace("TODAY", &super::stations::now_local().0))
+    }
+}
+
+const TRANSMIT: Tx = Tx(
+    r#","transmit":{"dummy_load":true,"attested_by":"K6BP","attested_on":"TODAY","cabling":"50 ohm load on the antenna port","max_power_w":5,"max_seconds":10,"frequency_ranges":[[7000000,7100000]],"allowed_modes":["CW","USB"],"load_check":{"readings":3,"dwell_ms":50,"references":4}}"#,
+);
 
 #[cfg(test)]
 fn sim_rig(
@@ -1399,7 +1411,9 @@ fn every_tool_schema_is_valid_json() {
 // ---- transmitting into the dummy load ----
 
 /// The test rig's attestation: 20 W cap, 7.000 to 7.100 MHz, short intervals and probe so that the tests are quick.
-const TX_CFG: &str = r#","transmit":{"dummy_load":true,"attested_by":"K6BP","attested_on":"2026-10-29","cabling":"50 ohm load on the antenna port","max_power_w":20,"max_seconds":2,"frequency_ranges":[[7000000,7100000]],"allowed_modes":["USB","CW"],"swr_probe_s":0.2,"allow_lowering_power":true,"load_check":{"readings":3,"dwell_ms":50,"references":3}}"#;
+const TX_CFG: Tx = Tx(
+    r#","transmit":{"dummy_load":true,"attested_by":"K6BP","attested_on":"TODAY","cabling":"50 ohm load on the antenna port","max_power_w":20,"max_seconds":2,"frequency_ranges":[[7000000,7100000]],"allowed_modes":["USB","CW"],"swr_probe_s":0.2,"allow_lowering_power":true,"load_check":{"readings":3,"dwell_ms":50,"references":3}}"#,
+);
 
 /// A rig that can transmit, a recorded baseline, and everything to call the transmit tools with.
 #[cfg(test)]

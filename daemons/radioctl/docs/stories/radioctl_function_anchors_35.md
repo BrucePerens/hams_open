@@ -79,10 +79,6 @@ Reads a value, preferring the cache. If the rig's cache holds `field` and the va
 
 Runs a setting operation on the rig and answers `Body::Done` (rendered as `RPRT 0`), discarding any observation the rig returned. Errors are the `RPRT` code from `exec`. It does not use or update the cache itself and does no gating, so callers that can transmit (`key`, `send_morse`) check the gate first. Async; waits up to the request timeout.
 
-### `async fn set_if_epoch(&self, op: Op, epoch: u64) -> Result<Body, i32>` [@ANCHOR: radioctl:radioctld_service_set_if_epoch]
-
-Like `set` for a transmit command (`key`, `send_morse`), through `RigHandle::execute_if_epoch`: the rig actor refuses it with `Superseded` (reply code `ERJCTED`) if any client's unkey was requested after `epoch` was read at the start of the request. The caller then gives back the PTT claim it made, as for any refused key.
-
 ### `fn resolve_vfo(&self, selection: Option<VfoSel>) -> Result<Vfo, i32>` [@ANCHOR: radioctl:radioctld_service_resolve_vfo]
 
 Turns a client's VFO selection into one of the rig's two VFOs. No selection or `currVFO` gives the VFO most recently selected with `V` (initially A); `VFOA` and `VFOB` give A and B; `RX` and `TX` give the receive and transmit VFO from `tx_state`. `Absent` (a VFO Hamlib knows that radioctl rigs lack, such as `VFOC` or `MEM`) returns `ENAVAIL` (-11). Private; reads the current-VFO mutex; no rig traffic.
@@ -121,15 +117,15 @@ The fail-closed check in front of every command that can put RF on the air. Firs
 
 ### `async fn key(&self, client: ClientId) -> Result<Body, i32>` [@ANCHOR: radioctl:radioctld_service_key]
 
-Keys the transmitter (PTT (push-to-talk) on) on behalf of `client`. Steps: `check_transmit` (gate open and link up, otherwise `ERJCTED` or `EIO`); then try to claim the single transmitter owner record for this client, and if another client owns it count a conflict and refuse with `ERJCTED` (-9), also counted as a refusal; then send `SetPtt(true)` to the rig. If the rig refuses or fails, the claim is given back so the owner record never claims a transmitter that is not keyed. Answers `Done` or the `RPRT` code. The owner lock is held only briefly and never across the rig call. Async. The rig actor's own limit (`max_transmit`) can still unkey after a time.
+Keys the transmitter (PTT (push-to-talk) on) on behalf of `client`. Steps: `check_transmit` (gate open and link up, otherwise `ERJCTED` or `EIO`); then try to claim the single transmitter owner record for this client, and if another client owns it count a conflict and refuse with `ERJCTED` (-9), also counted as a refusal; then key through the rig's transmit actor (`TxHandle::key`: the actor checks the gate and link again, then writes PTT-on unless an unkey was requested since the call was made). If the rig refuses or fails, the claim is given back so the owner record never claims a transmitter that is not keyed. Answers `Done` or the `RPRT` code. The owner lock is held only briefly and never across the rig call. Async. The rig actor's own limit (`max_transmit`) can still unkey after a time.
 
 ### `async fn unkey(&self) -> Result<Body, i32>` [@ANCHOR: radioctl:radioctld_service_unkey]
 
-Unkeys the transmitter by sending `SetPtt(false)`. It is open to every client and works with the gate open or closed, whoever owns the transmitter, because stopping RF is never refused. If the rig accepts, the owner record is cleared. On failure the owner record is left as it is (so a later disconnect will try again) and the `RPRT` code is returned, for example `EIO` if the link is down. Answers `Done`. Async; one rig command bounded by the request timeout.
+Unkeys the transmitter through the rig's transmit actor (`TxHandle::unkey`, which sends the PTT-off at once and stops Morse in progress). It is open to every client and works with the gate open or closed, whoever owns the transmitter, because stopping RF is never refused. If the rig accepts, the owner record is cleared. On failure the owner record is left as it is (so a later disconnect will try again) and the `RPRT` code is returned, for example `EIO` if the link is down. Answers `Done`. Async; one rig command bounded by the request timeout.
 
 ### `async fn send_morse(&self, client: ClientId, text: &str) -> Result<Body, i32>` [@ANCHOR: radioctl:radioctld_service_send_morse]
 
-Sends Morse (CW: continuous wave, Morse code) text from the rig's keyer, which puts RF on the air, so it follows the same rules as keying. It runs `check_transmit` (gate open, link up), then claims the transmitter for `client` (refused with `ERJCTED` and counted as a conflict if another client owns it), then sends the text with `SendCw`. If the rig refuses, the claim is released. The sender keeps ownership afterwards, so a disconnect unkeys the rig. `text` is borrowed and copied; its length limits are the engine's (`unknown` here: check the engine for the allowed characters and length). Async.
+Sends Morse (CW: continuous wave, Morse code) text from the rig's keyer, which puts RF on the air, so it follows the same rules as keying. It runs `check_transmit` (gate open, link up), then claims the transmitter for `client` (refused with `ERJCTED` and counted as a conflict if another client owns it), then sends the text through the transmit actor (`TxHandle::send_cw`), which holds the keying for the text's length and then sends the PTT-off. If the rig refuses, the claim is released. The sender keeps ownership afterwards, so a disconnect unkeys the rig. `text` is borrowed and copied; its length limits are the engine's (`unknown` here: check the engine for the allowed characters and length). Async.
 
 ### `async fn stop_morse(&self) -> Result<Body, i32>` [@ANCHOR: radioctl:radioctld_service_stop_morse]
 
@@ -150,3 +146,15 @@ The `j` (RIT) and `z` (XIT) commands, chosen by `xit`: the offset in hertz while
 ### `async fn set_rit_offset(&self, xit: bool, hz: i64) -> Result<Body, i32>` [@ANCHOR: radioctl:radioctld_service_set_rit_offset]
 
 The `J` (RIT) and `Z` (XIT) commands, chosen by `xit`. An offset of 0 switches the function off and leaves the stored offset alone. Any other offset must be within -9999 to 9999 hertz, otherwise `EINVAL` (-1) before anything is sent; it is then sent to the rig and the function switched on, in that order, so the function is on only if the offset was accepted. Errors are the `RPRT` code of the failed step; if the offset is set but switching on fails the offset stays changed. Answers `Done`. Async; up to two commands. Changes the transmit frequency when XIT is on, so on a transmitting rig the effect is on-air, but it does not key.
+
+### `struct GatePolicy` [@ANCHOR: radioctl:radioctld_service_gate_policy]
+
+The transmit actor's policy for radioctld, private and stateless: the transmit gate must be open and the link up. Asked before every key-on and Morse, and again about once a second while keyed, so a gate closed or a link lost while keyed unkeys the rig. Test: `closing_the_gate_while_keyed_unkeys_within_a_second (tests/integration/link_down_transmit.rs)`.
+
+### `fn tx(&self) -> &TxHandle` [@ANCHOR: radioctl:radioctld_service_tx]
+
+The service's transmit actor, started by the first call (it needs the tokio runtime, which every transmitting command runs in) with `GatePolicy`, no antenna lease and a one-second recheck. Key, unkey, Morse and the departing owner's unkey all go through it. Test: `morse_goes_through_the_actor_and_the_rig_is_unkeyed_when_the_text_is_over (tests/integration/link_down_transmit.rs)`.
+
+### `fn GatePolicy::ok(rig: &RigHandle) -> Result<(), String>` [@ANCHOR: radioctl:radioctld_service_gate_policy_ok]
+
+The one check both policy methods make: the rig's transmit permit is present, else `Err("the transmit gate is closed")`; the link is up, else `Err("the link to the rig is down")`. Reads two flags; touches nothing on the wire. Test: `closing_the_gate_while_keyed_unkeys_within_a_second (tests/integration/link_down_transmit.rs)`.

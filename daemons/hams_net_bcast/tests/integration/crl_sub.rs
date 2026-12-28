@@ -45,7 +45,12 @@ fn push(
     };
     let sig: Signature = k.sign(&signing_bytes(&m));
     m.signature = sig.to_der().as_bytes().to_vec();
-    encode(&m)
+    framed(&encode(&m))
+}
+
+/// As www.ham sends it: no callsign.
+fn framed(body: &[u8]) -> Vec<u8> {
+    [&[0u8][..], body].concat()
 }
 
 fn delta(old: &[u8], new: &[u8]) -> Vec<u8> {
@@ -65,7 +70,7 @@ fn a_whole_file_or_a_patch_from_the_version_held_is_stored() {
     // Tests [@ANCHOR: hams_net_crl_sub]
     // Tests [@ANCHOR: hams_net_crl_sub_handle]
     let k = key(1);
-    let mut sub = CrlSub::new(&[point(&k)]);
+    let mut sub = CrlSub::new("K6BP", &[point(&k)]).unwrap();
     let old = b"the certificate revocation list, version seven".to_vec();
     let new = b"the certificate revocation list, version eight".to_vec();
     let stored = |seq, der: &[u8]| Got::Store {
@@ -87,7 +92,7 @@ fn a_whole_file_or_a_patch_from_the_version_held_is_stored() {
 #[test]
 fn an_old_forged_or_foreign_message_does_nothing() {
     let k = key(1);
-    let mut sub = CrlSub::new(&[point(&k)]);
+    let mut sub = CrlSub::new("K6BP", &[point(&k)]).unwrap();
     let new = b"list".to_vec();
     let whole = push(&k, "crl-relay", 8, FORMAT_WHOLE, new.clone(), &new);
     assert_eq!(sub.handle(&whole, holding(8, &new)), Got::Nothing);
@@ -110,19 +115,26 @@ fn a_cookie_is_echoed_once_in_the_next_sub() {
     // Tests [@ANCHOR: hams_node_crl_args_struct]
     // Tests [@ANCHOR: hams_net_crl_sub_sub]
     // Tests [@ANCHOR: hams_net_crl_sub_on_cookie]
-    let mut sub = CrlSub::new(&[]);
+    let mut sub = CrlSub::new("k6bp", &[]).unwrap();
     let first = sub.sub("crl-identity", 5);
-    assert_eq!(first.len(), 33);
-    assert_eq!(first[25..], [0; 8]);
+    assert_eq!(first[..6], *b"\x04K6BP\x01");
+    assert_eq!(first.len(), 38);
+    assert_eq!(first[30..], [0; 8]);
     let mut cookie = vec![2];
     cookie.extend_from_slice(&channel_id("hams.com", "crl-identity"));
     cookie.extend_from_slice(&[7; 8]);
+    assert_eq!(
+        sub.handle(&cookie, |_| Have::default()),
+        Got::Nothing,
+        "unframed"
+    );
+    let cookie = framed(&cookie);
     let have = |_: &str| Have { seq: 5, der: None };
     let Got::Send(again) = sub.handle(&cookie, have) else {
         panic_free_fail();
     };
-    assert_eq!(again[25..], [7; 8]);
-    assert_eq!(again[..25], first[..25]);
+    assert_eq!(again[30..], [7; 8]);
+    assert_eq!(again[..30], first[..30]);
     assert_eq!(sub.handle(&cookie, have), Got::Nothing);
 }
 
@@ -151,6 +163,8 @@ fn the_program_subscribes_and_writes_the_files_hams_ssh_certs_reads() {
         .unwrap();
     let crl = dir.join("crl.pem");
     let mut child = Command::new(env!("CARGO_BIN_EXE_hams_node_crl"))
+        .arg("--call")
+        .arg("K6BP")
         .arg("--crl")
         .arg(&crl)
         .arg("--keys")
@@ -166,7 +180,7 @@ fn the_program_subscribes_and_writes_the_files_hams_ssh_certs_reads() {
     let mut peer = None;
     for _ in 0..2 {
         let (n, from) = upstream.recv_from(&mut buf).unwrap();
-        assert_eq!((n, buf[0]), (33, 1));
+        assert_eq!((n, &buf[..6]), (38, &b"\x04K6BP\x01"[..]));
         peer = Some(from);
     }
     let peer = peer.unwrap();
@@ -198,4 +212,22 @@ fn the_program_subscribes_and_writes_the_files_hams_ssh_certs_reads() {
         std::fs::read_to_string(dir.join("crl.pem.identity.seq")).unwrap(),
         "9\n"
     );
+}
+
+#[test]
+fn a_subscriber_needs_a_callsign_and_drops_a_bad_callsign_field() {
+    // Tests [@ANCHOR: hams_net_crl_sub_unframe]
+    // Tests [@ANCHOR: hams_net_crl_sub_new]
+    for bad in ["", "K6 BP", "ABCDEFGHIJKLMNOPQ"] {
+        assert!(CrlSub::new(bad, &[]).is_none(), "{bad}");
+    }
+    let mut sub = CrlSub::new("K6BP", &[]).unwrap();
+    for bad in [
+        &b""[..],
+        b"\x04K6B",
+        b"\x02\x00\x01",
+        b"\x11AAAAAAAAAAAAAAAAA",
+    ] {
+        assert_eq!(sub.handle(bad, |_| Have::default()), Got::Nothing);
+    }
 }

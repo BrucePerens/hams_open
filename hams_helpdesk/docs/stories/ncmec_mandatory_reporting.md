@@ -41,6 +41,9 @@ Full design context: `docs/proposals/CHILD_SAFETY_COMMUNICATIONS_CONSENT.md` (ha
    alongside this module is its own queryable boolean, so a hams_open-only test run can exercise
    every branch of the best-effort legal-hold flow below without that model actually being present
    `[@ANCHOR: hams_helpdesk:COMM_ncmec_recording_model_installed]`.
+6a. The incident time sent to NCMEC (`incidentDateTime`) is the start of the linked recording, read once at creation
+   and kept on the ticket; with no readable recording it is the ticket's creation time, never the time an admin pressed
+   Report `[@ANCHOR: hams_helpdesk:COMM_ncmec_recording_started_at]`.
 7. The actual cross-repo `search()` + `action_apply_legal_hold()` call is factored into its own
    method purely so it can be patched as a seam in tests -- the real production call can only be
    exercised from hams_com itself, since the target model does not exist in a hams_open-only

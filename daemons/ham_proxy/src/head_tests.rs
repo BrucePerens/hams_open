@@ -37,7 +37,20 @@ fn a_reply_whose_head_passes_the_cap_is_streamed_without_losing_a_byte() {
         .map(|i| b'a' + (i % 23) as u8)
         .collect();
     let mut ham = Vec::new();
-    relay_response(&mut &reply[..], &mut ham, "site.example", None).unwrap();
+    relay_response(&mut &reply[..], &mut ham, "site.example", "/", None).unwrap();
     assert_eq!(ham.len(), reply.len());
     assert!(ham == reply);
+}
+
+#[test]
+fn the_signed_target_is_the_origin_form_of_the_request_line() {
+    // Tests [@ANCHOR: ham_proxy_origin_target]
+    for (head, want) in [
+        ("GET /a?x=1 HTTP/1.1\r\nHost: h\r\n\r\n", "/a?x=1"),
+        ("GET http://h.example/p/q?z HTTP/1.1\r\n\r\n", "/p/q?z"),
+        ("GET https://h.example HTTP/1.1\r\n\r\n", "/"),
+        ("", "/"),
+    ] {
+        assert_eq!(origin_target(head.as_bytes()), want, "{head:?}");
+    }
 }

@@ -2,13 +2,15 @@
 //! Channel drivers and the switchboard: commanded and confirmed state for every channel, events
 //! on every change, break-before-make selectors, momentary pulses and debounced inputs.
 //!
-//! A driver is a bank of numbered binary lines (a relay board, a Shelly, an FX2 port). The
+//! A driver is a bank of numbered binary lines (a relay board, an FX2 port). The
 //! switchboard turns typed channels into line operations and never trusts a write: where the
 //! driver can read back it does, and a read-back that differs is a `Mismatch` event and an error.
 //! Where a driver cannot read back, the channel reports commanded state only.
 
 use crate::error::{StationError, StationErrorKind};
 use crate::model::{AmpFunction, ChannelDef, ChannelId, ChannelKind, Value};
+use radioctl_core::error::{ErrorKind, RigError};
+use radioctl_core::keyer::AmpKey;
 use std::collections::{BTreeMap, HashMap};
 use std::future::Future;
 use std::pin::Pin;
@@ -23,13 +25,31 @@ use tokio::time::{sleep, Instant};
 /// A boxed future, so drivers can be used as trait objects.
 pub type BoxFuture<'a, T> = Pin<Box<dyn Future<Output = T> + Send + 'a>>;
 
+// [@ANCHOR: radioctl_station_channel_amp_key]
+/// A `ptt` channel's line as the rig's amplifier key ([`Switchboard::amp_key`]).
+struct ChannelAmpKey {
+    driver: Arc<dyn ChannelDriver>,
+    line: u32,
+}
+
+impl AmpKey for ChannelAmpKey {
+    fn set_key(&self, on: bool) -> BoxFuture<'_, Result<(), RigError>> {
+        Box::pin(async move {
+            self.driver
+                .write_line(self.line, on)
+                .await
+                .map_err(|e| RigError::new(ErrorKind::LinkDown, e.detail))
+        })
+    }
+}
+
 // [@ANCHOR: radioctl_station_channel_assurance]
 /// How far the station can rely on a driver to take a device to its safe state, and how directly.
 /// Ordered from least to most.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Assurance {
-    /// The command reaches the device through another system that can be down, slow or stale
-    /// (Home Assistant). Never a PTT path, and an amplifier behind it needs an independent stop.
+    /// The command reaches the device through another system that can be down, slow or stale.
+    /// Never a PTT path, and an amplifier behind it needs an independent stop.
     Mediated,
     /// The host talks to the device directly and the device acknowledged the write, but it cannot
     /// report its state (a relay board whose status read is not trusted): the state is the
@@ -37,7 +57,7 @@ pub enum Assurance {
     /// safe state whenever the link opens, because nothing in the board stops it misbehaving.
     Recorded,
     /// The host talks to the device directly and supervises it, but nothing in the device stops
-    /// it if the host dies (a relay board, a Shelly without its auto-off timer).
+    /// it if the host dies (a relay board, a smart plug without an auto-off timer).
     HostSupervised,
     /// The device itself has a dead-man that acts when the host goes silent (the FX2 firmware).
     HardwareDeadMan,
@@ -468,6 +488,22 @@ impl Switchboard {
             },
         );
         Ok(())
+    }
+
+    // [@ANCHOR: radioctl_station_board_amp_key]
+    /// An amplifier key line for a rig ([`radioctl_core::rig::RigOptions::amp_key`]): the
+    /// `ptt` channel's line, written straight to its driver. It takes no lock and runs no
+    /// interlock, because the rig's handle calls it in the middle of keying; it is only ever
+    /// asserted by a transmit command that is already allowed.
+    pub fn amp_key(&self, id: &ChannelId) -> Result<Arc<dyn AmpKey>, StationError> {
+        let c = self.chan(id)?;
+        if !matches!(c.def.kind, ChannelKind::Ptt { .. }) {
+            return Err(config(format!("channel {} is not a ptt channel", id.0)));
+        }
+        Ok(Arc::new(ChannelAmpKey {
+            driver: Arc::clone(&c.driver),
+            line: c.def.line,
+        }))
     }
 
     // [@ANCHOR: radioctl_station_board_assurance]
@@ -942,6 +978,12 @@ impl Switchboard {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    // Tests [@ANCHOR: radioctl_station_driver_assurance]
+    #[test]
+    fn a_driver_is_host_supervised_unless_it_says_otherwise() {
+        assert_eq!(VirtualBank::new().assurance(), Assurance::HostSupervised);
+    }
 
     fn board(bank: &VirtualBank) -> Switchboard {
         let def = crate::model::StationDef::from_toml(crate::model::tests::SAMPLE).unwrap();

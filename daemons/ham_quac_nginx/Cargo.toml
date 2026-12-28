@@ -1,0 +1,42 @@
+[package]
+name = "ham_quac_nginx"
+version = "0.1.0"
+edition = "2021"
+description = "nginx dynamic module that answers QUAC (HAM-0029) requests with what the site serves over HTTP"
+license = "AGPL-3.0-or-later"
+publish = false
+rust-version = "1.98"
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[features]
+# the nginx glue; needs a configured nginx source tree (NGINX_BUILD_DIR), so it is off by default
+module = ["dep:ngx", "dep:libc"]
+
+[dependencies]
+ham_quac = { path = "../ham_quac" }
+ngx = { version = "0.5", optional = true }
+libc = { version = "0.2", optional = true }
+
+[dev-dependencies]
+openssl = "0.10"
+p256 = { version = "0.14", default-features = false, features = ["ecdsa", "ecdh", "pkcs8", "std"] }
+
+[[test]]
+name = "nginx"
+required-features = ["module"]
+
+[lints.rust]
+missing_docs = "warn"
+
+[lints.clippy]
+unwrap_used = "deny"
+expect_used = "deny"
+panic = "deny"
+
+[profile.dev]
+debug = "line-tables-only"
+
+[profile.dev.package."*"]
+debug = false

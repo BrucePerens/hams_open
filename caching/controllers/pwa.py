@@ -24,7 +24,7 @@ class PWAController(http.Controller):
             "icons": [
                 {
                     "src": "/web/static/img/logo.png",
-                    "sizes": "192x192",
+                    "sizes": "180x79",
                     "type": "image/png"
                 }
             ]

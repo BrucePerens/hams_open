@@ -16,6 +16,7 @@ use std::time::Duration;
 const PAGE: &str = include_str!("index.html");
 const MAX_CONNECTIONS: usize = 32;
 
+// [@ANCHOR: seplos_rs_type_response]
 /// A response before it is put on the wire.
 #[derive(Debug, PartialEq)]
 pub struct Response {
@@ -28,6 +29,14 @@ pub struct Response {
 }
 
 // [@ANCHOR: seplos_rs_web_num]
+/// A temperature as a JSON number, or `null` when there is none.
+fn temp(t: Option<f32>) -> String {
+    match t {
+        Some(v) if v.is_finite() => format!("{v:.1}"),
+        _ => "null".into(),
+    }
+}
+
 fn num(x: f32) -> f32 {
     if x.is_finite() {
         x
@@ -66,9 +75,13 @@ pub fn respond(path: &str, h: &History) -> Response {
         "/healthz" => Response { status: 200, content_type: "text/plain", body: "ok\n".into() },
         "/api/status" => json(match h.status() {
             Some(st) => format!(
-                "{{\"unix\":{},\"soc\":{:.1},\"current\":{:.2},\"voltage\":{:.2},\"emergency\":{},\"clock_trusted\":{}}}",
-                st.unix, num(st.sample.soc), num(st.sample.current), num(st.sample.voltage), st.sample.emergency, st.clock_trusted
+                "{{\"unix\":{},\"soc\":{:.1},\"current\":{:.2},\"voltage\":{:.2},\"temp_min\":{},\"temp_max\":{},\"emergency\":{},\"clock_trusted\":{}}}",
+                st.unix, num(st.sample.soc), num(st.sample.current), num(st.sample.voltage), temp(st.sample.temp_min), temp(st.sample.temp_max), st.sample.emergency, st.clock_trusted
             ),
+            None => "null".into(),
+        }),
+        "/api/fault" => json(match h.hook_fault() {
+            Some(f) => format!("\"{}\"", f.replace(['\\', '"', '\n'], " ")),
             None => "null".into(),
         }),
         "/api/recent" => {
@@ -77,7 +90,7 @@ pub fn respond(path: &str, h: &History) -> Response {
                 if i > 0 {
                     s.push(',');
                 }
-                let _ = write!(s, "[{},{:.1},{:.2},{:.2},{}]", r.unix, num(r.soc), num(r.current), num(r.voltage), u8::from(r.emergency));
+                let _ = write!(s, "[{},{:.1},{:.2},{:.2},{},{},{}]", r.unix, num(r.soc), num(r.current), num(r.voltage), u8::from(r.emergency), temp(r.temp_min), temp(r.temp_max));
             }
             s.push(']');
             json(s)
@@ -256,6 +269,35 @@ mod tests {
             .contains("\"label\":\"2026-01\""));
         assert_eq!(respond("/api/status", &h).body, "null");
         assert_eq!(respond("/api/recent", &h).body, "[]");
+    }
+
+    // Tests [@ANCHOR: seplos_rs_web_respond]
+    #[test]
+    fn temperatures_are_served_with_null_when_unknown() {
+        let h = History::from_text(
+            "S,100,50.0,1.00,52.00,0,-3.5,-\nS,200,50.0,1.00,52.00,0\n",
+            0,
+        );
+        assert_eq!(
+            respond("/api/recent", &h).body,
+            "[[100,50.0,1.00,52.00,0,-3.5,null],[200,50.0,1.00,52.00,0,null,null]]"
+        );
+    }
+
+    // Tests [@ANCHOR: seplos_rs_history_hook_fault]
+    // Tests [@ANCHOR: seplos_rs_web_respond]
+    #[test]
+    fn a_failing_hook_is_served_on_the_fault_endpoint() {
+        let mut h = History::new(0);
+        assert_eq!(respond("/api/fault", &h).body, "null");
+        h.set_hook_fault(Some("emergency_end \"x\" failing".into()));
+        assert_eq!(h.hook_fault(), Some("emergency_end \"x\" failing"));
+        assert_eq!(
+            respond("/api/fault", &h).body,
+            "\"emergency_end  x  failing\""
+        );
+        h.set_hook_fault(None);
+        assert_eq!(respond("/api/fault", &h).body, "null");
     }
 
     // Tests [@ANCHOR: seplos_rs_web_handle]

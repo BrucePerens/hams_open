@@ -147,6 +147,7 @@ static void release_channel(u8 c, u8 reason)
 void io_release_all(u8 reason)
 {
     u8 c;
+    g_alive = 0;            /* every whole-board release disarms: keying again needs a fresh heartbeat */
     for (c = 0; c < IO_NCH; c++) {
         if (is_primary(c) && g_ch[c].st != ST_IDLE) {
             release_channel(c, reason);

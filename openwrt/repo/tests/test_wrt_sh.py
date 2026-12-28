@@ -1,13 +1,14 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 """wrt.sh run against a fake root, a fake wget serving a local directory, and stand-in apk/opkg that log their arguments."""
 import base64
+import os
 import pathlib
 import subprocess
 import tempfile
 import unittest
 
 SCRIPT = pathlib.Path(__file__).resolve().parents[1] / "wrt.sh"
-SDK = next(pathlib.Path("/home/bruce/agent_work/tools/openwrt-sdk").glob("openwrt-sdk-*"), None)
+SDK = next(pathlib.Path(os.environ.get("AGENT_WORK_ROOT") or os.path.expanduser("~/agent_work"), "tools/openwrt-sdk").glob("openwrt-sdk-*"), None)
 WGET = """#!/bin/sh
 # wget -T SECONDS -qO DEST URL : URL must start with $BASE; the file is read from $SERVE
 [ "$1" = -T ] || exit 2

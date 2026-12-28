@@ -7,7 +7,8 @@ data class PeerRecord(val prefix60: String, val publicKey: String, val endpoint:
 
 /** The WireGuard side: the app's GoBackend tunnel in production, a fake in tests. */
 interface WgBackend {
-    fun addPeer(publicKey: String, endpoint: String, allowedIp: String)
+    /** True when the peer was added; false when the backend refused it (a bad key, endpoint or prefix). */
+    fun addPeer(publicKey: String, endpoint: String, allowedIp: String): Boolean
     fun removePeer(publicKey: String)
 }
 
@@ -31,6 +32,9 @@ class PeerTable(
     private val peers = mutableMapOf<String, Entry>()
     private val refused = mutableMapOf<String, Long>()
 
+    /** How many refused destinations are remembered (for tests). */
+    internal val refusedCount: Int @Synchronized get() = refused.size
+
     init {
         require(link == LinkType.INTERNET) { "a WireGuard peer is only made on an internet link, not on $link" }
     }
@@ -53,7 +57,10 @@ class PeerTable(
             refused[destination] = now
             return null
         }
-        wg.addPeer(record.publicKey, record.endpoint, record.prefix60)
+        if (!wg.addPeer(record.publicKey, record.endpoint, record.prefix60)) {
+            refused[destination] = now
+            return null
+        }
         peers[record.publicKey] = Entry(network, now)
         return record.publicKey
     }
@@ -73,9 +80,10 @@ class PeerTable(
         for (key in peers.keys.toList()) evict(key)
     }
 
-    /** Removes every peer idle for longer than the idle time; returns their public keys. */
+    /** Removes every peer idle for longer than the idle time, and forgets refused destinations older than REFUSED_SECONDS; returns the removed public keys. */
     @Synchronized fun expire(): List<String> {
         val now = clock()
+        refused.values.removeAll { now - it >= REFUSED_SECONDS }
         val gone = peers.filter { now - it.value.last > idle }.keys.toList()
         for (key in gone) {
             wg.removePeer(key)

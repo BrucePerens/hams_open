@@ -1,0 +1,18 @@
+#!/bin/sh
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# [@ANCHOR: seplos_rs_dish_heater_hook]
+# Helper for the seplos_rs dish heater policy (DISH_HEATER_POLICY=on in loads.conf): `dish_heater set auto|off` sets the Starlink dish snow-melt heater mode
+# (auto = the dish decides when to heat, off = ALWAYS_OFF) through the starlink-dish CLI; `dish_heater power` prints the dish's latest power draw in watts (nothing if unknown).
+# Exit status: that of starlink-dish (non-zero on any failure; the daemon retries with backoff). SEPLOS_STARLINK_DISH overrides the CLI path (tests).
+dish="${SEPLOS_STARLINK_DISH:-/usr/local/bin/starlink-dish}"
+case "${1:-}" in
+  set)
+    case "${2:-}" in auto|off) ;; *) echo "usage: dish_heater set auto|off | power" >&2; exit 2 ;; esac
+    "$dish" set-snow-melt "$2" --yes-really >/dev/null
+    ;;
+  power)
+    out=$("$dish" status) || exit 1
+    printf '%s\n' "$out" | sed -n 's/.*"power_w":\([0-9][0-9.]*\).*/\1/p'
+    ;;
+  *) echo "usage: dish_heater set auto|off | power" >&2; exit 2 ;;
+esac

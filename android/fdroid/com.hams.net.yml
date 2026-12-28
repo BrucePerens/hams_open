@@ -1,0 +1,32 @@
+# F-Droid build recipe (fdroiddata format) for the Hamlink app. Not submitted: the relay release hold applies until Bruce lifts it, and the
+# submission is a merge request to gitlab.com/fdroid/fdroiddata that Bruce (or whoever he names) opens.
+Categories:
+  - Internet
+  - Connectivity
+License: AGPL-3.0-or-later
+SourceCode: https://github.com/BrucePerens/hams_open
+IssueTracker: https://github.com/BrucePerens/hams_open/issues
+AutoName: Hamlink
+
+RepoType: git
+Repo: https://github.com/BrucePerens/hams_open.git
+
+Builds:
+  - versionName: 0.1.0
+    versionCode: 1
+    commit: v0.1.0
+    subdir: android/app
+    sudo:
+      - apt-get update
+      - apt-get install -y cargo rustc
+    gradle:
+      - yes
+    rm:
+      - android/app/build
+    ndk: 28.2.13676358
+    prebuild: rustup target add aarch64-linux-android x86_64-linux-android
+
+AutoUpdateMode: Version
+UpdateCheckMode: Tags
+CurrentVersion: 0.1.0
+CurrentVersionCode: 1

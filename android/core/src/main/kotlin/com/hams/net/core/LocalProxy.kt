@@ -41,13 +41,13 @@ class LocalProxy(private val routing: HamRouting, private val resolver: HamResol
                 out.write(("HTTP/1.1 200 OK\r\nContent-Type: application/x-ns-proxy-autoconfig\r\nContent-Length: ${body.size}\r\nConnection: close\r\n\r\n").toByteArray() + body)
                 return
             }
-            val (host, port) = if (method == "CONNECT") hostPort(target, 443) else absoluteTarget(target) ?: return reply(out, 400)
+            val (host, port) = (if (method == "CONNECT") hostPort(target, 443) else absoluteTarget(target)) ?: return reply(out, 400)
             val upstream = open(host, port) ?: return reply(out, 403)
             upstream.use {
                 if (method == "CONNECT") {
                     out.write("HTTP/1.1 200 Connection established\r\n\r\n".toByteArray())
                 } else {
-                    it.getOutputStream().write(head.toByteArray(Charsets.ISO_8859_1))
+                    it.getOutputStream().write(closeAfterOne(head).toByteArray(Charsets.ISO_8859_1))
                 }
                 pipe(client, it)
             }
@@ -109,17 +109,34 @@ class LocalProxy(private val routing: HamRouting, private val resolver: HamResol
         out.write("HTTP/1.1 $code ${if (code == 403) "Forbidden" else "Bad Request"}\r\nContent-Length: 0\r\nConnection: close\r\n\r\n".toByteArray())
     }
 
-    private fun hostPort(text: String, default: Int): Pair<String, Int> {
+    /** Host and port of a CONNECT target or an absolute URL's authority; null for a bracket that does not close or a port outside 1..65535. */
+    internal fun hostPort(text: String, default: Int): Pair<String, Int>? {
+        val host: String
+        val portText: String?
         if (text.startsWith("[")) {
             val end = text.indexOf(']')
-            return text.substring(1, end) to (text.substring(end + 1).removePrefix(":").toIntOrNull() ?: default)
+            if (end < 0) return null
+            host = text.substring(1, end)
+            portText = text.substring(end + 1).removePrefix(":").ifEmpty { null }
+        } else {
+            val at = text.lastIndexOf(':')
+            val single = at > 0 && text.indexOf(':') == at
+            host = if (single) text.substring(0, at) else text
+            portText = if (single) text.substring(at + 1).ifEmpty { null } else null
         }
-        val at = text.lastIndexOf(':')
-        return if (at > 0 && text.indexOf(':') == at) text.substring(0, at) to (text.substring(at + 1).toIntOrNull() ?: default) else text to default
+        val port = if (portText == null) default else portText.toIntOrNull() ?: return null
+        return if (host.isNotEmpty() && port in 1..65535) host to port else null
     }
 
     private fun absoluteTarget(target: String): Pair<String, Int>? {
         if (!target.startsWith("http://")) return null
         return hostPort(target.removePrefix("http://").substringBefore('/'), 80)
+    }
+
+    /** The request head with its connection headers replaced by `Connection: close`: the pipe is bound to one origin, so a reused connection must not carry a later request for another host there. */
+    internal fun closeAfterOne(head: String): String {
+        val lines = head.removeSuffix("\r\n\r\n").split("\r\n")
+        val kept = lines.filterIndexed { i, l -> i == 0 || !(l.startsWith("connection:", true) || l.startsWith("proxy-connection:", true)) }
+        return (kept + "Connection: close").joinToString("\r\n") + "\r\n\r\n"
     }
 }

@@ -175,9 +175,30 @@ do_list() { # the status named a newer list
 	return 4
 }
 
+# The chain goes only to a source that proved it can receive: a request without the cookie for its address (socat's SOCAT_PEERADDR) gets a
+# short HAMS-COOKIE line (about the size of the request), so a spoofed request cannot make this router send a large datagram to a victim.
+# The secret is made once, complete or not at all: written under a private name and linked into place (ln fails if it exists), so no
+# child reads it half written and two first requests at once cannot make two secrets. `listen` makes it at service start.
+make_secret() {
+	[ -s "$state/gossip_secret" ] && return 0
+	head -c 16 /dev/urandom 2>/dev/null | hexdump -v -e '1/1 "%02x"' > "$state/gossip_secret.$$"
+	ln "$state/gossip_secret.$$" "$state/gossip_secret" 2>/dev/null
+	rm -f "$state/gossip_secret.$$"
+	[ -s "$state/gossip_secret" ]
+}
+
+gossip_cookie() {
+	make_secret || return 1
+	printf '%s %s' "$(cat "$state/gossip_secret")" "${SOCAT_PEERADDR:--}" | sha256sum | cut -c1-12
+}
+
 do_serve() { # one neighbour on stdin/stdout
-	read -r word theirs || return 0
+	read -r word theirs cookie extra || return 0
 	[ "$word" = HAMS-GOSSIP ] || return 0
+	case $theirs in '' | *[!0-9]*) return 0 ;; esac
+	[ -z "$extra" ] || return 0
+	[ -n "$cookie" ] || { echo "HAMS-COOKIE $(gossip_cookie)"; return 0; }
+	[ "$cookie" = "$(gossip_cookie)" ] || return 0
 	[ "$(number "$(cat "$seqfile" 2>/dev/null)")" -gt "$(number "$theirs")" ] && [ -s "$chainfile" ] || return 0
 	# from the delta that follows the asker's number when the chain passes through it, else from its start; a reply is at most 60 lines
 	# (a neighbour reads no more), and the asker's next request continues from there
@@ -191,7 +212,12 @@ do_gossip() {
 	  while read -r _ _ pfx _; do base6=${pfx%%/*}; case $base6 in *::) echo "${base6}1" ;; esac; done < "$peersfile" 2>/dev/null
 	} | sort -u | head -n 8 | while read -r addr; do
 		case $addr in '' | *[!0-9a-fA-F:]*) continue ;; esac
-		echo "HAMS-GOSSIP $(number "$(cat "$seqfile" 2>/dev/null)")" | timeout 10 socat -T5 -b 65536 - "UDP6:[$addr]:$gossip_port" 2>/dev/null | head -n 60 | head -c 262144 > "$state/gossip_in"
+		ask="HAMS-GOSSIP $(number "$(cat "$seqfile" 2>/dev/null)")"
+		echo "$ask" | timeout 10 socat -T5 -b 65536 - "UDP6:[$addr]:$gossip_port" 2>/dev/null | head -n 60 | head -c 262144 > "$state/gossip_in"
+		# a neighbour that wants proof of the source answers HAMS-COOKIE <hex>: ask again with it
+		read -r word cookie extra < "$state/gossip_in"
+		case $word in HAMS-COOKIE) case $cookie$extra in '' | *[!0-9a-f]* | ?????????????*) continue ;; esac
+			echo "$ask $cookie" | timeout 10 socat -T5 -b 65536 - "UDP6:[$addr]:$gossip_port" 2>/dev/null | head -n 60 | head -c 262144 > "$state/gossip_in" ;; esac
 		while read -r kind from b s; do
 			case $kind in full | delta) ;; *) continue ;; esac
 			case $b$s in '' | *[!A-Za-z0-9+/=]*) continue ;; esac
@@ -232,7 +258,7 @@ run) do_run ;;
 gossip) do_gossip ;;
 serve) do_serve ;;
 # one forked child per request datagram, its output goes back to the sender; -T10 ends a child that never finishes
-listen) exec socat -T10 -b 65536 "UDP6-RECVFROM:$gossip_port,fork,reuseaddr" "EXEC:$0 -s $state serve" ;;
+listen) make_secret; exec socat -T10 -b 65536 "UDP6-RECVFROM:$gossip_port,fork,reuseaddr" "EXEC:$0 -s $state serve" ;;
 start) grep -qF "$job" "$cron" 2>/dev/null || echo "*/2 * * * * $job" >> "$cron"
 	grep -qF "$job_gossip" "$cron" 2>/dev/null || echo "*/2 * * * * $job_gossip" >> "$cron" ;;
 stop) [ -f "$cron" ] && { grep -vF "hams-node-status " "$cron" > "$cron.new"; mv "$cron.new" "$cron"; } ;;

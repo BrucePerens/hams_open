@@ -1,8 +1,14 @@
-# hams-relay-broker (prototype)
+# hams-relay-broker
 
 The relay's privileged broker from `hams_com/docs/proposals/RELAY_ZERO_PRIVILEGE_SPLIT.md`
-(sections 3.1, 3.5, 3.6, 5, 6), phase 3 of that plan, built as a standalone crate. **Nothing here
-is wired into the relay or installed by any package**; the integration path is at the end.
+(sections 3.1, 3.5, 3.6, 5, 6), phase 3 of that plan, built as a standalone crate. **The relay package
+ships it**: the `hams-relay-broker` binary (`/usr/libexec/hams-relay-broker`, built by the relay from this crate's
+`cli::run_main`), its socket and service units, its config (`hams-relay-broker.conf`) and `install_relay_broker.sh` (Linux
+and macOS packages). The relay's `broker_client.rs` is the client. In the packaged config `update_package` and `set_time`
+are on (the relay's updater and `sntp_service` use them); `apply_groups` is off, `bind_udp_port` is 0 (no wildcard UDP
+bind) and no hub action is enabled. `list_devices` is used by the relay's discovery and hotplug scans and the group report
+by `serial_permissions`. **Still not wired: the `open_device` consumers** (the serial and ALSA opens in the radio and media
+workers); see the end of this file.
 
 A small separate process (about 2,000 lines of source without tests; no web, no async runtime,
 no shell, three commented `unsafe` uses that adopt kernel- or launchd-provided descriptors (one is the macOS-only `launch_activate_socket` call)) that
@@ -106,7 +112,7 @@ cargo run --example broker_client -- /tmp/broker.sock list
 cargo run --example broker_client -- /tmp/broker.sock open serial /dev/ttyUSB0
 ```
 
-## Path to integration (phases 3 to 6 of the proposal; nothing done yet)
+## Path to integration (phases 3 to 6 of the proposal; the packaging and the non-device actions are done)
 
 Relay call sites this broker replaces, from `RELAY_PRIVILEGE_INVENTORY.md` and
 `privilege_inventory.json` (broker-class modules):
@@ -123,7 +129,7 @@ Relay call sites this broker replaces, from `RELAY_PRIVILEGE_INVENTORY.md` and
   a descriptor. Hamlib, direwolf and the tty bridges take a path, not a descriptor
   (proposal section 5): they need `/proc/self/fd/N` or a pty shim, or stay in a worker that is
   allowed the device directly.
-- `tool_install` and `updater` are not in this prototype: by 3.7 they become package-manager
+- `tool_install` and `updater` are not in this crate: by 3.7 they become package-manager
   calls (`update-package` as a fixed action) once the package repository exists.
 
 Remaining steps: (3) wire the relay's call sites above behind a feature flag with the

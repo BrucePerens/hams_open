@@ -1064,7 +1064,7 @@ mod tests {
         let t = json_of(call(
             &insts,
             "bench_rx888_tune",
-            &json!({"freq_hz": 7_074_000, "mode": "usb", "bandwidth_hz": 2400, "readings": 6}),
+            &json!({"freq_hz": 7_074_000, "mode": "usb", "bandwidth_hz": 2400, "readings": 12}),
         ));
         assert_eq!(t["frequency_hz"].as_f64(), Some(7_074_000.0));
         assert_eq!(t["passband_hz"], json!([50.0, 2450.0]));
@@ -1074,7 +1074,14 @@ mod tests {
         assert!(t["snr_db"].as_f64().is_some());
         let rate = t["input_sample_rate_measured_sps"].as_f64().unwrap();
         let res = t["rate_resolution_fraction"].as_f64().unwrap();
-        assert!((rate / 64.8e6 - 1.0).abs() <= 1.5 * res, "{rate} {res}");
+        // The counter is stamped when the fake answers and the interval when the client reads the answer, so
+        // scheduler delay on a busy box adds an absolute error to the interval; allow 150 ms of it (a fixed
+        // 6-reading, half-second interval failed at 5.6% under a loaded gate).
+        let interval = t["rate_interval_s"].as_f64().unwrap();
+        assert!(
+            (rate / 64.8e6 - 1.0).abs() <= 1.5 * res + 0.15 / interval,
+            "{rate} {res} {interval}"
+        );
         let seen = fake.seen.lock().unwrap().clone();
         let ssrc = Config::default().ssrc_base;
         assert!(

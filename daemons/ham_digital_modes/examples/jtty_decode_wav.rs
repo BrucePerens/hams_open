@@ -6,8 +6,10 @@ fn main() {
     for path in std::env::args().skip(1) {
         let d = std::fs::read(&path).expect("read wav");
         let x: Vec<f32> = d[44..]
-            .chunks_exact(2)
-            .map(|c| i16::from_le_bytes([c[0], c[1]]) as f32)
+            .as_chunks::<2>()
+            .0
+            .iter()
+            .map(|c| i16::from_le_bytes(*c) as f32)
             .collect();
         if std::env::var("JTTY_FRAMES").is_ok() {
             for f in decode_frames(&x, 200.0, 2800.0) {

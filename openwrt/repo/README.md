@@ -3,7 +3,7 @@
 `build_repo.py` builds, signs and lays out the whole repository in one directory that the web server serves. Nothing is uploaded
 by it. Run it from cron on the build host (hourly is fine; a run with nothing new exits in seconds):
 
-    openwrt/repo/build_repo.py --src ~/hams_open --out /srv/hams-packages --work /home/.../wrt-work \
+    openwrt/repo/build_repo.py --src ~/hams_open --out /srv/hams-packages --work ~/wrt-work \
         --apk-key ~/.secrets/hams-feed-apk.pem --usign-key ~/.secrets/hams-feed-usign.sec
 
 Keys: the apk key is an EC prime256v1 PEM, the opkg key a `usign` pair (`usign -G`; the public key is the secret's name plus `.pub`).
@@ -13,11 +13,11 @@ Both live outside any repository. The real pair is in `~/.secrets/hams-feed/` on
 
 `run_build_repo.sh` is the hourly job: it keeps its own clone of hams_open main under `$HAMS_WRT_BASE` (default `~/agent_work/wrt-repo`),
 runs `build_repo.py`, installs `wrt.sh` into the output and, if `HAMS_WRT_RSYNC` is set, rsyncs the output to the web host. It refuses
-to run without both signing keys. Settings (all optional) go in `~/.config/hams-wrt-repo.env`; the variables are listed in the script header.
-One-time setup on the build host: clone once to `~/agent_work/wrt-repo/src`, then
+to run without both signing keys. It sets `RES_OPTIONS` (unless already set) so that a dead first nameserver does not push a name lookup past the 5 s that OpenWrt's downloader allows. Settings (all optional) go in `~/.config/hams-wrt-repo.env`; the variables are listed in the script header.
+One-time setup on the build host: clone once to `$HAMS_WRT_BASE/src` (default `~/agent_work/wrt-repo/src`; the unit reads `HAMS_WRT_BASE` from the settings file), then
 
     mkdir -p ~/.config/systemd/user
-    cp ~/agent_work/wrt-repo/src/openwrt/repo/hams-wrt-repo.{service,timer} ~/.config/systemd/user/
+    cp $HAMS_WRT_BASE/src/openwrt/repo/hams-wrt-repo.{service,timer} ~/.config/systemd/user/
     systemctl --user enable --now hams-wrt-repo.timer
 
 A merge that touches `openwrt/` or a daemon the packages compile is picked up by the next hourly run (the source hash changes); a new OpenWrt or AREDN release is picked
@@ -29,10 +29,10 @@ up the same way.
    ignored). A new release or series is picked up on the next run.
 2. For a series whose release or whose package sources (`tree_id` over `openwrt/` and the compiled `daemons/` crates) differ from `state.json`: downloads that release's
    x86-64 SDK (sha256 checked), builds the packages, indexes and signs one feed per package architecture (`openwrt/<series>/<arch>/`,
-   the architectures are the directories of `releases/<release>/packages/`), then deletes the SDK. 25.12 and later: apk
+   the architectures are the directories of `releases/<release>/packages/`), then deletes the SDK. A series is built in `WORK/staging-<series>` and replaces the served one only when complete. 25.12 and later: apk
    (`packages.adb`, signed with the apk key). Older: ipk (`Packages`, `Packages.gz`, `Packages.sig` signed with usign).
    Every package in `openwrt/` that is `PKGARCH:=all` (the whole of hams-node and its LuCI app) is built once per release and copied
-   into every architecture directory. The packages compiled per architecture (`ham-proxy`, `hams-node-hosts`, `hams-node-linkstate`, `hams-hub-operator`, `hams-dropbear` from `hams-ssh`)
+   into every architecture directory. The packages compiled per architecture (`ham-proxy`, `hams-node-hosts`, `hams-node-linkstate`, `hams-hub-operator`, `hams-dropbear` from `hams-ssh`, `hams-flow-inspect`, `hams-rf-tap`)
    are built once per package architecture with that architecture's own SDK (a target from the release's `.targets.json`; the SDK
    tree is deleted after each architecture). Rust packages use the host cargo against the SDK's gcc, with the musl target of
    `rust_triple`; a target without a prebuilt std is built from source with nightly `-Z build-std`. A package that cannot be built for an
@@ -92,8 +92,8 @@ Installs the prebuilt standard library of a Rust target, or falls back to nightl
 ### `[@ANCHOR: wrt_repo:arch_targets]` `arch_targets`
 Reads a release's `.targets.json` into the targets whose SDK builds for each package architecture.
 
-### `[@ANCHOR: wrt_repo:build_flow_inspect]` `build_flow_inspect`
-Cross-builds the static `hams_flow_inspect` for a Rust target into `<dist>/<triple>/` (rust-lld, or the SDK's gcc with `-Z build-std` for the tier 3 targets), the layout the hams-flow-inspect package reads.
+### `[@ANCHOR: wrt_repo:build_static]` `build_static`
+Cross-builds the static Rust binary of `hams-flow-inspect` or `hams-rf-tap` for a Rust target into `<dist>/<triple>/` (rust-lld, or the SDK's gcc with `-Z build-std` for the tier 3 targets), the layout the package reads.
 
 ### `[@ANCHOR: wrt_repo:build_arch]` `build_arch_packages`
 Builds the per-architecture packages with one architecture's own SDK, using each package's own makefile so hams-node's tree is not built; returns the files and the reason for each package not built.
@@ -144,4 +144,4 @@ Atomic write of state.json and index.json.
 One run: discover, build what is new, publish, write the index; takes a lock so only one run builds.
 
 Tests: `python3 -m unittest discover -s openwrt/repo/tests` (the publish tests use an unpacked SDK for apk and usign, found under
-`/home/bruce/agent_work/tools/openwrt-sdk`).
+`$AGENT_WORK_ROOT/tools/openwrt-sdk`, default `~/agent_work`).

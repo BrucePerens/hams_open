@@ -24,6 +24,7 @@ pub const DRIVER_KINDS: &[(&str, Kind)] = &[
     ("ch347", Kind::Ch347),
     ("elad", Kind::Elad),
     ("example", Kind::Example),
+    ("fx2", Kind::Fx2),
     ("glasgow", Kind::Glasgow),
     ("limesdr", Kind::Sdr),
     ("nanovna", Kind::Vna),
@@ -89,6 +90,8 @@ pub enum Kind {
     Ch347,
     /// The skeleton instrument (`example` module): an imaginary SCPI signal source, the starting point for a new driver.
     Example,
+    /// The FX2LP bench board (`fx2` module): pin I/O, I2C, SPI, capture, pulses over vendor control requests.
+    Fx2,
     /// The procedure runner (`procedure` module): programs that call bench tools in loops, next to the server.
     Procedure,
     /// The RX-888 MkII HF receiver through ka9q-radio's `radiod` (`rx888` module), receive only.
@@ -130,6 +133,7 @@ pub struct Instrument {
     pub rotator: crate::rotator::Config,
     pub elad: crate::elad::Config,
     pub example: crate::example::Config,
+    pub fx2: crate::fx2::Config,
     pub usb_blaster: crate::usb_blaster::Config,
     pub sa: crate::sa::Config,
     pub procedure: crate::procedure::Config,
@@ -396,6 +400,7 @@ pub fn parse(text: &str) -> Result<Vec<Instrument>, String> {
             rotator: module_config!(rotator, driver_name, c, name),
             elad: module_config!(elad, driver_name, c, name),
             example: module_config!(example, driver_name, c, name),
+            fx2: module_config!(fx2, driver_name, c, name),
             sa: if driver_name == "siglent_ssa" {
                 crate::sa::parse_config(c).map_err(|e| format!("{name}: {e}"))?
             } else {

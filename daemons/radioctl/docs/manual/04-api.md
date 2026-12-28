@@ -133,6 +133,7 @@ pub struct RigOptions {
     pub max_transmit: Duration,
     pub heartbeat: Option<Duration>,
     pub control_lines: Option<Arc<dyn ControlLines>>,
+    pub amp_key: Option<Arc<dyn AmpKey>>,
     pub cw_wpm: u32,
     pub cw_hang: Duration,
 }

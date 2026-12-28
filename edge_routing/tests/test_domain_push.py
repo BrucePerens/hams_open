@@ -4,6 +4,7 @@
 # This file is part of hams_open, an open source module.
 # License: AGPL-3.0
 
+from odoo.addons.edge_routing.tests.slug_holder import slug_holder
 from odoo.addons.zero_sudo.tests.common import HamsTransactionCase
 import requests
 
@@ -58,7 +59,7 @@ class TestDomainPush(HamsTransactionCase):
         domain_model.create(
             {
                 "name": "manualpush.com",
-                "target_slug": "manualpush",
+                "target_slug": slug_holder(self.env, "manualpush"),
             }
         )
         self.env.flush_all()
@@ -80,7 +81,7 @@ class TestDomainPush(HamsTransactionCase):
 
         self.safe_patch_object(cron_cls, "_trigger", broken_trigger)
         domain = self.env["edge.routing.domain"].with_user(self.env.ref("base.user_admin")).create(
-            {"name": "abortedtx.com", "target_slug": "abortedtx"}
+            {"name": "abortedtx.com", "target_slug": slug_holder(self.env, "abortedtx")}
         )
         cr.execute("SELECT 1")
         self.assertTrue(domain.exists())
@@ -120,7 +121,8 @@ class TestDomainPush(HamsTransactionCase):
         )
 
         # Create 1005 domains
-        vals_list = [{'name': f'domain{i}.com', 'target_slug': f'target{i}'} for i in range(1005)]
+        slug = slug_holder(self.env, "bulk-target")
+        vals_list = [{'name': f'domain{i}.com', 'target_slug': slug} for i in range(1005)]
         domain_model.create(vals_list)
 
         self._configure_api_identity()
@@ -165,7 +167,7 @@ class TestDomainPush(HamsTransactionCase):
         domain_model = self.env["edge.routing.domain"].with_user(
             self.env.ref("base.user_admin")
         )
-        domain_model.create({"name": "identity-check.com", "target_slug": "identity-check"})
+        domain_model.create({"name": "identity-check.com", "target_slug": slug_holder(self.env, "identity-check")})
 
         self._configure_api_identity()
         mock_post = self._mock_post_accepted()

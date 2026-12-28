@@ -471,6 +471,10 @@ struct LevelsSection {
     antenna_ports: u8,
     #[serde(default)]
     absent: Vec<String>,
+    #[serde(default)]
+    squelch: bool,
+    #[serde(default)]
+    agc: bool,
 }
 
 // [@ANCHOR: radioctl_core_rigfile_power_meter_section]
@@ -1170,7 +1174,16 @@ fn build_levels(section: Option<&LevelsSection>) -> Result<LevelParams, RigError
     let mut absent = Vec::new();
     for name in &levels.absent {
         match Level::from_name(name) {
-            Some(level) if !matches!(level, Level::Attenuator | Level::Preamp | Level::Antenna) => {
+            Some(level)
+                if !matches!(
+                    level,
+                    Level::Attenuator
+                        | Level::Preamp
+                        | Level::Antenna
+                        | Level::Squelch
+                        | Level::Agc
+                ) =>
+            {
                 if !absent.contains(&level) {
                     absent.push(level);
                 }
@@ -1188,6 +1201,8 @@ fn build_levels(section: Option<&LevelsSection>) -> Result<LevelParams, RigError
         preamp_steps: levels.preamp_steps,
         antenna_ports: levels.antenna_ports,
         absent,
+        squelch: levels.squelch,
+        agc: levels.agc,
     })
 }
 
@@ -1521,6 +1536,12 @@ pub fn expected_keys(description: &RigDescription) -> Vec<String> {
         }
         if !description.levels.absent.is_empty() {
             keys.push("levels.absent".to_string());
+        }
+        if description.levels.squelch {
+            keys.push("levels.squelch".to_string());
+        }
+        if description.levels.agc {
+            keys.push("levels.agc".to_string());
         }
     }
     if description.kenwood.is_some() {

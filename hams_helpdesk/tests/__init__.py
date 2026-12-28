@@ -11,6 +11,7 @@ from . import test_helpdesk_personas
 from . import test_public_post_fuzz
 from . import test_inbound_spam_filter
 from . import test_mail_ingest
+from . import test_ticket_email_full_text
 from . import test_inbound_mail_inspection
 from . import test_ai_reader_sites
 from . import test_triage_wakeup
@@ -22,8 +23,10 @@ from . import test_ncmec_report_double_press
 from . import test_untrusted_text_named_colours
 from . import test_ui_tours
 from . import test_member_menu_item
+from . import test_doc_injection
 from . import test_member_manual
 from . import test_exception_tickets
+from . import test_data_failure
 from . import test_cron_logged_failures
 from . import test_missing_params
 from . import test_untrusted_text_hsl_colours
@@ -53,3 +56,6 @@ from . import test_portal_close_website
 from . import test_public_post_fuzz_extra
 from . import test_portal_anonymous_routes
 from . import test_ticket_conversation_inline
+from . import test_rpc_exposure
+from . import test_ses_pending_submission_access
+from . import test_inbound_body_stored_as_html

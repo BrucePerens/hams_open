@@ -219,9 +219,14 @@ pub enum Level {
     /// 1 up to `levels.antenna_ports` of its description. Changing it moves the RF path, so the
     /// actor refuses the change unless the rig is known not to be keyed.
     Antenna,
+    /// Squelch threshold, 0 to 255. Only a model whose description says so (`levels.squelch`) has it.
+    Squelch,
+    /// AGC speed: 1 fast, 2 mid, 3 slow. Only a model whose description says so (`levels.agc`) has
+    /// it.
+    Agc,
 }
 
-const LEVEL_NAMES: [(Level, &str); 11] = [
+const LEVEL_NAMES: [(Level, &str); 13] = [
     (Level::AfGain, "af-gain"),
     (Level::RfGain, "rf-gain"),
     (Level::MicGain, "mic-gain"),
@@ -233,6 +238,8 @@ const LEVEL_NAMES: [(Level, &str); 11] = [
     (Level::Dither, "dither"),
     (Level::Preselector, "preselector"),
     (Level::Antenna, "antenna"),
+    (Level::Squelch, "squelch"),
+    (Level::Agc, "agc"),
 ];
 
 // [@ANCHOR: radioctl_core_units_meter]

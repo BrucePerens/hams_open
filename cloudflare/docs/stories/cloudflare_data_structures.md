@@ -72,7 +72,6 @@
 |---|---|---|
 | `name` | `Char` | Name (required=`True`) |
 | `ssl_mode` | `Selection` | SSL Mode (values `off`, `flexible`, `full`, `strict`) |
-| `auto_minify` | `Boolean` | Auto Minify: Automatically minify HTML, CSS, and JS. |
 | `bot_fight_mode` | `Boolean` | Bot Fight Mode: Challenge bad bots. |
 | `website_id` | `Many2one` | Website (comodel `website`) |
 

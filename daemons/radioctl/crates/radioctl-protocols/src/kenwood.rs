@@ -43,7 +43,7 @@ use radioctl_core::engine::{
 };
 use radioctl_core::error::{ErrorKind, RigError};
 use radioctl_core::op::{Field, Observation, Op};
-use radioctl_core::units::{Hz, Level, Receiver, ToneMode, Vfo};
+use radioctl_core::units::{Function, Hz, Level, Receiver, ToneMode, Vfo};
 
 use crate::attenuation;
 
@@ -270,6 +270,92 @@ impl KenwoodEngine {
         }
     }
 
+    /// Whether this is the TS-2000 (ID 19), the one model whose `NB`, `NR`, `SQ` and `GT` forms
+    /// have been read.
+    fn is_ts2000(&self) -> bool {
+        self.desc.kenwood.as_ref().map(|k| k.model_id) == Some(19)
+    }
+
+    // [@ANCHOR: radioctl_kenwood_engine_encode_ts2000_receive]
+    /// The noise blanker (`NB`), noise reduction (`NR`; on is NR1), main receiver squelch (`SQ0`)
+    /// and AGC time constant (`GT`), from the TS-2000 instruction manual's PC control command
+    /// tables. AGC speed 0 is off; 1, 2 and 3 (fast, mid, slow) are our choice of `GT` 017, 010
+    /// and 004 (the manual's scale runs from 1, slowest, to 20, fastest). `None` for every other
+    /// op; refused on every other model and on a description that does not claim the level.
+    fn encode_ts2000_receive(&self, op: &Op) -> Option<Result<Request, RigError>> {
+        let ts2000 = self.is_ts2000();
+        let levels = &self.desc.levels;
+        let read =
+            |text: &str, field| Ok(Self::command(text.into(), ReplyKind::Observation(field)));
+        let set = |text: String| Ok(Self::command(text, ReplyKind::None));
+        let refused = || Err(Self::unsupported("not available on this model"));
+        Some(match op {
+            Op::GetFunction(f) if ts2000 => read(
+                match f {
+                    Function::NoiseBlanker => "NB;",
+                    Function::NoiseReduction => "NR;",
+                },
+                Field::Function(*f),
+            ),
+            Op::SetFunction(f, on) if ts2000 => {
+                let name = match f {
+                    Function::NoiseBlanker => "NB",
+                    Function::NoiseReduction => "NR",
+                };
+                set(format!("{name}{};", u8::from(*on)))
+            }
+            Op::GetLevel(Level::Squelch) if ts2000 && levels.squelch => {
+                read("SQ0;", Field::Level(Level::Squelch))
+            }
+            Op::SetLevel(Level::Squelch, v @ 0..=255) if ts2000 && levels.squelch => {
+                set(format!("SQ0{v:03};"))
+            }
+            Op::GetLevel(Level::Agc) if ts2000 && levels.agc => {
+                read("GT;", Field::Level(Level::Agc))
+            }
+            Op::SetLevel(Level::Agc, speed) if ts2000 && levels.agc => match ts2000_gt(*speed) {
+                Some(gt) => set(format!("GT{gt:03};")),
+                None => refused(),
+            },
+            Op::GetLevel(Level::Squelch | Level::Agc)
+            | Op::SetLevel(Level::Squelch | Level::Agc, _) => refused(),
+            _ => return None,
+        })
+    }
+
+    // [@ANCHOR: radioctl_kenwood_engine_decode_ts2000_receive]
+    /// An `NB`, `NR`, `SQ0` or `GT` answer of the TS-2000. In FM `GT` answers three spaces,
+    /// which is a refusal. `None` for anything else.
+    fn decode_ts2000_receive(&self, text: &str) -> Option<Inbound> {
+        if !self.is_ts2000() {
+            return None;
+        }
+        let observation = match (text.get(..2)?, text.get(2..)?) {
+            ("NB", on @ ("0" | "1")) => Observation::Function(Function::NoiseBlanker, on == "1"),
+            ("NR", on @ ("0" | "1" | "2")) => {
+                Observation::Function(Function::NoiseReduction, on != "0")
+            }
+            ("SQ", rest) => {
+                let digits = rest.strip_prefix('0').filter(|d| d.len() == 3)?;
+                let value = u16::try_from(parse_digits(digits)?).ok()?;
+                Observation::Level(Level::Squelch, (value <= 255).then_some(value)?)
+            }
+            ("GT", "") => return Some(Inbound::Nak), // the tokenizer trims the spaces
+            ("GT", digits) if digits.len() == 3 => {
+                let speed = match parse_digits(digits)? {
+                    0 => 0,
+                    1..=6 => 3,
+                    7..=13 => 2,
+                    14..=20 => 1,
+                    _ => return None,
+                };
+                Observation::Level(Level::Agc, speed)
+            }
+            _ => return None,
+        };
+        Some(Inbound::Observation(observation))
+    }
+
     // [@ANCHOR: radioctl_kenwood_engine_monitor_max]
     /// The largest `ML` value: 9 in the TS-590S, TS-480 and TS-2000 guides, 20 on the TS-590SG
     /// (ID 23; TS-590S/SG guide, `ML`: 001 ~ 009 (TS-590S), 001 ~ 020 (TS-590SG)).
@@ -411,6 +497,9 @@ impl KenwoodEngine {
         }
         if let Some(power) = crate::ps_power::decode(text) {
             return vec![Inbound::Observation(power)];
+        }
+        if let Some(inbound) = self.decode_ts2000_receive(text) {
+            return vec![inbound];
         }
         // The older dialect has no read form of MD, FR, FT, SM or the levels: such an answer is not
         // one this rig gives.
@@ -782,6 +871,18 @@ struct LevelWire {
     max: u16,
 }
 
+// [@ANCHOR: radioctl_kenwood_ts2000_gt]
+/// The `GT` value sent for an AGC speed: 0 off, 1 fast, 2 mid, 3 slow.
+pub(crate) fn ts2000_gt(speed: u16) -> Option<u8> {
+    match speed {
+        0 => Some(0),
+        1 => Some(17),
+        2 => Some(10),
+        3 => Some(4),
+        _ => None,
+    }
+}
+
 // [@ANCHOR: radioctl_kenwood_level_wire]
 /// The wire form of a level. Ranges are the intersection of the TS-2000 and TS-590 guides.
 fn level_wire(level: Level, dialect: KenwoodDialect) -> LevelWire {
@@ -817,7 +918,9 @@ fn level_wire(level: Level, dialect: KenwoodDialect) -> LevelWire {
         Level::Attenuator => ("RA", false, 0, 0),
         Level::Preamp => ("PA", false, 0, 0),
         // Receiver-board levels with no Kenwood command; the encoder refuses both first.
-        Level::Dither | Level::Preselector | Level::Antenna => ("", false, 0, 0),
+        Level::Dither | Level::Preselector | Level::Antenna | Level::Squelch | Level::Agc => {
+            ("", false, 0, 0)
+        }
     };
     LevelWire {
         name,
@@ -901,6 +1004,9 @@ impl ProtocolEngine for KenwoodEngine {
             }
         }
         if let Some(result) = self.encode_repeater(op) {
+            return result;
+        }
+        if let Some(result) = self.encode_ts2000_receive(op) {
             return result;
         }
         let none = ReplyKind::None;

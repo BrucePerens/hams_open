@@ -44,7 +44,7 @@ fn banner_injected_exactly_once() {
         1
     );
     let head = "HTTP/1.1 200 OK\r\nContent-Type: text/html\r\nContent-Length: 3";
-    let out = transform_html(head, page, "h", None, 1);
+    let out = transform_html(head, page, "h", "/", None, 1);
     assert_eq!(count(&out, indicator::BANNER_ID), 1);
     let s = String::from_utf8_lossy(&out);
     let cl: usize = s
@@ -73,18 +73,18 @@ fn password_field_blocked_unless_signature_login() {
         "<input\n type=\"password\">",
     ] {
         let page = format!("<body><form>{tag}</form></body>");
-        let out = transform_html(head, page.as_bytes(), "h", None, 1);
+        let out = transform_html(head, page.as_bytes(), "h", "/", None, 1);
         let s = String::from_utf8_lossy(&out);
         assert!(s.starts_with("HTTP/1.1 403"), "{tag}: {s}");
         assert!(!s.contains("name=p"), "form must not be delivered");
         assert_eq!(count(&out, indicator::BANNER_ID), 1);
     }
     let ok = "<body><input type=password data-ham-login></body>";
-    let out = transform_html(head, ok.as_bytes(), "h", None, 1);
+    let out = transform_html(head, ok.as_bytes(), "h", "/", None, 1);
     assert!(String::from_utf8_lossy(&out).starts_with("HTTP/1.1 200"));
     let text = "<body><input type=text name=q></body>";
     assert!(
-        String::from_utf8_lossy(&transform_html(head, text.as_bytes(), "h", None, 1))
+        String::from_utf8_lossy(&transform_html(head, text.as_bytes(), "h", "/", None, 1))
             .starts_with("HTTP/1.1 200")
     );
 }
@@ -93,7 +93,14 @@ fn password_field_blocked_unless_signature_login() {
 fn chunked_html_is_decoded_and_encoded_html_refused() {
     // Tests [@ANCHOR: ham_proxy_dechunk]
     let head = "HTTP/1.1 200 OK\r\nContent-Type: text/html\r\nTransfer-Encoding: chunked";
-    let out = transform_html(head, b"5\r\n<body\r\n3\r\n></\r\n0\r\n\r\n", "h", None, 1);
+    let out = transform_html(
+        head,
+        b"5\r\n<body\r\n3\r\n></\r\n0\r\n\r\n",
+        "h",
+        "/",
+        None,
+        1,
+    );
     let s = String::from_utf8_lossy(&out);
     assert!(
         s.starts_with("HTTP/1.1 200") && !s.to_lowercase().contains("transfer-encoding"),
@@ -101,7 +108,7 @@ fn chunked_html_is_decoded_and_encoded_html_refused() {
     );
     let gz = "HTTP/1.1 200 OK\r\nContent-Type: text/html\r\nContent-Encoding: gzip";
     assert!(
-        String::from_utf8_lossy(&transform_html(gz, b"x", "h", None, 1))
+        String::from_utf8_lossy(&transform_html(gz, b"x", "h", "/", None, 1))
             .starts_with("HTTP/1.1 502")
     );
 }
@@ -115,36 +122,44 @@ fn signed_header_verifies_and_rejects_tamper_wrong_host_replay_and_other_key() {
     // Tests [@ANCHOR: ham_proxy_transform_html]
     let (k, p) = keypair();
     let body = b"<body>x</body>";
-    let h = indicator::sign_header(&k, "site.ham", 1000, body).unwrap();
+    let h = indicator::sign_header(&k, "site.ham", "/a?x=1", 1000, body).unwrap();
     assert_eq!(
-        indicator::verify_header(&h, &p, "site.ham", body, 1010, 300),
+        indicator::verify_header(&h, &p, "site.ham", "/a?x=1", body, 1010, 300),
         Ok(())
     );
     assert_eq!(
-        indicator::verify_header(&h, &p, "site.ham", b"<body>y</body>", 1010, 300),
+        indicator::verify_header(&h, &p, "site.ham", "/a?x=1", b"<body>y</body>", 1010, 300),
         Err(VerifyError::BodyChanged)
     );
     assert_eq!(
-        indicator::verify_header(&h, &p, "other.ham", body, 1010, 300),
+        indicator::verify_header(&h, &p, "other.ham", "/a?x=1", body, 1010, 300),
         Err(VerifyError::WrongHost)
     );
     assert_eq!(
-        indicator::verify_header(&h, &p, "site.ham", body, 5000, 300),
+        indicator::verify_header(&h, &p, "site.ham", "/a?x=1", body, 5000, 300),
         Err(VerifyError::Stale),
         "replay of an old page"
     );
     let forged = h.replace("ts=1000", "ts=4990");
     assert_eq!(
-        indicator::verify_header(&forged, &p, "site.ham", body, 5000, 300),
+        indicator::verify_header(&forged, &p, "site.ham", "/a?x=1", body, 5000, 300),
         Err(VerifyError::BadSignature)
     );
     let (_, other) = keypair();
     assert_eq!(
-        indicator::verify_header(&h, &other, "site.ham", body, 1010, 300),
+        indicator::verify_header(&h, &other, "site.ham", "/a?x=1", body, 1010, 300),
         Err(VerifyError::BadSignature)
     );
+    // The record of /b (same host, same body) is refused for /a, and for /a with another query.
+    for other_target in ["/b", "/a", "/a?x=2", "/"] {
+        assert_eq!(
+            indicator::verify_header(&h, &p, "site.ham", other_target, body, 1010, 300),
+            Err(VerifyError::BadSignature),
+            "{other_target}"
+        );
+    }
     assert_eq!(
-        indicator::verify_header("junk", &p, "site.ham", body, 1010, 300),
+        indicator::verify_header("junk", &p, "site.ham", "/a?x=1", body, 1010, 300),
         Err(VerifyError::Malformed)
     );
 }
@@ -241,7 +256,7 @@ fn end_to_end_html_gets_indicator_and_verifiable_header() {
         .unwrap()
         .as_secs();
     assert_eq!(
-        indicator::verify_header(hv, &p, "localhost", body.as_bytes(), now, 60),
+        indicator::verify_header(hv, &p, "localhost", "/", body.as_bytes(), now, 60),
         Ok(())
     );
 }

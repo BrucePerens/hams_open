@@ -62,9 +62,19 @@ pub fn class_of(hz: f64) -> &'static str {
 /// Days since 1970-01-01 of a `YYYY-MM-DD` date.
 pub fn days(date: &str) -> Option<i64> {
     // [@ANCHOR: radioctl_station_days]
-    let p: Vec<i64> = date.split('-').filter_map(|x| x.parse().ok()).collect();
+    let p: Vec<i64> = date
+        .split('-')
+        .map(|x| x.parse().ok().filter(|n: &i64| *n >= 0))
+        .collect::<Option<_>>()?;
     let [y, m, d] = p.as_slice() else { return None };
-    if !(1..=12).contains(m) || !(1..=31).contains(d) {
+    let leap = (y % 4 == 0 && y % 100 != 0) || y % 400 == 0;
+    let last = match m {
+        4 | 6 | 9 | 11 => 30,
+        2 if leap => 29,
+        2 => 28,
+        _ => 31,
+    };
+    if *y < 1 || !(1..=12).contains(m) || !(1..=last).contains(d) {
         return None;
     }
     let (y, m) = if *m <= 2 { (y - 1, m + 12) } else { (*y, *m) };
@@ -480,6 +490,26 @@ mod tests {
         assert!(!heard_recently(Some("garbage"), "2026-10-29"));
         assert_eq!(days("1970-01-02"), Some(1));
         assert_eq!(days("2026-03-01").unwrap() - days("2026-02-28").unwrap(), 1);
+    }
+
+    // Tests [@ANCHOR: radioctl_station_days]
+    #[test]
+    fn a_date_with_junk_in_it_is_not_a_date() {
+        // Pieces that are not numbers used to be dropped, so these read as 2026-10-29 or as a real day.
+        for bad in [
+            "2026-1x-10-29",
+            "2026-xx-10-29",
+            "2026--10-29",
+            "2026-10-29-",
+            "2026-10",
+            "2026-02-30",
+            "2026-04-31",
+            "2025-02-29",
+            "0000-01-01",
+        ] {
+            assert_eq!(days(bad), None, "{bad:?}");
+        }
+        assert!(days("2024-02-29").is_some());
     }
 
     // Tests [@ANCHOR: radioctl_stations_select]

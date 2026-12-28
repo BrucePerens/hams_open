@@ -4,6 +4,7 @@ usign's file layout), wg, ip, ifdown/ifup, the init scripts and the report/traff
 
 import base64
 import hashlib
+import concurrent.futures
 import json
 import os
 import pathlib
@@ -70,7 +71,7 @@ echo "$(basename "$0") $*" >> "$FAKE/actions"
 NC = """#!/bin/sh
 echo "socat $*" >> "$FAKE/actions"
 [ -n "${NEIGHBOUR:-}" ] || exit 1
-exec sh "$SCRIPT" -s "$NEIGHBOUR" serve
+SOCAT_PEERADDR=2001:db8::7 exec sh "$SCRIPT" -s "$NEIGHBOUR" serve
 """
 TIMEOUT = """#!/bin/sh
 shift
@@ -362,9 +363,36 @@ class StatusTests(unittest.TestCase):
         self.assertEqual((self.state / "deprecation_seq").read_text().strip(), "2", "forged, gapped and older documents change nothing")
         self.assertEqual(self.listed(), ["%s 2001:db8:ab00:30::/60" % ENTRY_A["key"]])
 
+    def serve(self, state, text, peer="2001:db8::7"):
+        return subprocess.run(["sh", str(SCRIPT), "-s", str(state), "serve"], input=text, env=dict(self.env, SOCAT_PEERADDR=peer), capture_output=True, text=True, timeout=30).stdout
+
+    def serve_with_cookie(self, state, text, peer="2001:db8::7"):
+        """The request as the real asker sends it: a first request, the cookie it is answered with, then the request again with the cookie."""
+        first = self.serve(state, text, peer).split()
+        return self.serve(state, text.rstrip("\n") + " " + first[1] + "\n", peer) if first[:1] == ["HAMS-COOKIE"] else ""
+
+    def test_serve_answers_a_request_without_a_cookie_only_with_a_short_cookie(self):
+        other = self.neighbour((self.status(list_seq=2), self.full(2, ENTRY_A)))
+        out = self.serve(other, "HAMS-GOSSIP 0\n")
+        self.assertRegex(out, r"^HAMS-COOKIE [0-9a-f]{12}\n$")
+        self.assertLessEqual(len(out), 2 * len("HAMS-GOSSIP 0\n"))
+        self.assertEqual(self.serve(other, "HAMS-GOSSIP 0 000000000000\n"), "")
+        cookie = out.split()[1]
+        self.assertEqual(self.serve(other, "HAMS-GOSSIP 0 %s\n" % cookie), (other / "deprecation_chain").read_text())
+        self.assertEqual(self.serve(other, "HAMS-GOSSIP 0 %s\n" % cookie, peer="2001:db8::8"), "", "the cookie is for one source address")
+
+    def test_first_requests_at_once_get_the_same_cookie(self):
+        # The secret is made once: two children that find none must not each make their own.
+        other = self.neighbour((self.status(list_seq=2), self.full(2, ENTRY_A)))
+        self.assertFalse((other / "gossip_secret").exists())
+        with concurrent.futures.ThreadPoolExecutor(24) as pool:
+            cookies = set(pool.map(lambda _: self.serve(other, "HAMS-GOSSIP 0\n"), range(48)))
+        self.assertEqual(len(cookies), 1, cookies)
+        self.assertRegex(cookies.pop(), r"^HAMS-COOKIE [0-9a-f]{12}\n$")
+
     def test_serve_sends_only_when_newer_and_ignores_anything_else(self):
         other = self.neighbour((self.status(list_seq=2), self.full(2, ENTRY_A)))
-        run = lambda text: subprocess.run(["sh", str(SCRIPT), "-s", str(other), "serve"], input=text, env=self.env, capture_output=True, text=True, timeout=30).stdout
+        run = lambda text: self.serve_with_cookie(other, text)
         self.assertEqual(run("HAMS-GOSSIP 2\n"), "")
         self.assertEqual(run("GET / HTTP/1.0\n"), "")
         self.assertEqual(run("HAMS-GOSSIP 0\n"), (other / "deprecation_chain").read_text())
@@ -375,7 +403,7 @@ class StatusTests(unittest.TestCase):
         (other / "deprecation_seq").write_text("130\n")
         lines = ["full 0 AAAA BBBB"] + ["delta %d D%d S%d" % (n, n + 1, n + 1) for n in range(1, 130)]
         (other / "deprecation_chain").write_text("\n".join(lines) + "\n")
-        run = lambda text: subprocess.run(["sh", str(SCRIPT), "-s", str(other), "serve"], input=text, env=self.env, capture_output=True, text=True, timeout=30).stdout
+        run = lambda text: self.serve_with_cookie(other, text)
         self.assertEqual(run("HAMS-GOSSIP 100\n").splitlines(), lines[100:], "the asker holds 100: it is sent what follows, not the first 60 lines again")
         self.assertEqual(run("HAMS-GOSSIP 0\n").splitlines(), lines[:60], "a number the chain does not pass through gets the chain from its full list, 60 lines at most")
 

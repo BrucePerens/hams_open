@@ -12,3 +12,4 @@ from . import test_migration_1_1
 from . import test_manifest
 from . import test_failure_branches
 from . import test_wizard_coverage
+from . import test_rpc_exposure

@@ -12,7 +12,7 @@ import unittest
 PKG = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 
-class TestCameraCheck(unittest.TestCase):
+class CameraCheckTests(unittest.TestCase):
     def setUp(self):
         with open(os.path.join(PKG, "scripts/check-features")) as f:
             self.script = f.read()

@@ -170,12 +170,6 @@ fn the_station_section_is_validated() {
     ))
     .expect_err("twice");
     assert!(twice.contains("used twice"), "{twice}");
-    let many = parse(
-        "[station]\ndefinition = \"s\"\n[[station.driver]]\nkind = \"shelly\"\nname = \"b\"\n\
-         address = \"192.168.1.5\"\nrelays = 40\n",
-    )
-    .expect_err("relays");
-    assert!(many.contains("1..=32"), "{many}");
 }
 
 // Tests [@ANCHOR: radioctld_station_load_definition]

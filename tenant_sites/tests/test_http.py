@@ -1,11 +1,15 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
+import functools
 import re
+from types import SimpleNamespace
 from unittest.mock import patch
 from urllib.parse import urlsplit
 
 from werkzeug.serving import WSGIRequestHandler
 
+from odoo.addons.edge_routing.tests.slug_holder import slug_holder
 from odoo.addons.tenant_sites import utils
+from odoo.addons.tenant_sites.models.ir_http import _rule_module, _tenant_rules
 from odoo.addons.zero_sudo.tests.common import HamsHttpCase
 from odoo.tools import config
 from odoo.tests import tagged
@@ -418,6 +422,19 @@ class TestTenantSitesHttp(HamsHttpCase):
         self.assertEqual({path for path in tenant if not utils.tenant_path_allowed(path)}, set())
         self.assertLess(len(tenant), len(everything) // 2)
 
+    # [@ANCHOR: tenant_sites:test_rule_module_of_a_plain_function]
+    def test_rule_module_of_a_plain_function(self):
+        # Tests [@ANCHOR: tenant_sites:rule_module]
+        # Tests [@ANCHOR: tenant_sites:tenant_sitemap_rules]
+        # Gate round 276: a rule whose endpoint function is not an Odoo route wrapper (no `original_endpoint`) raised
+        # AttributeError and made every tenant /sitemap.xml a 500.
+        def plain_endpoint():
+            return None
+
+        rule = SimpleNamespace(rule="/", endpoint=functools.partial(plain_endpoint))
+        self.assertEqual(_rule_module(rule), plain_endpoint.__module__)
+        self.assertIsInstance(list(_tenant_rules(SimpleNamespace(iter_rules=lambda: [rule]))), list)  # does not raise
+
     def _sitemap_paths(self, host):
         response = self.get("/sitemap.xml", host)
         self.assertEqual(response.status_code, 200, host)
@@ -462,7 +479,9 @@ class TestTenantSitesHttp(HamsHttpCase):
     def test_main_hostnames_and_member_custom_domains_are_served_as_before(self):
         self.assertEqual(self.get("/web/login", MAIN).status_code, 200)
         self.assertEqual(self.get("/web/login", f"relay.{MAIN}").status_code, 200)
-        self.env["edge.routing.domain"].create({"name": "member.example", "target_slug": "somebody"})
+        self.env["edge.routing.domain"].create(
+            {"name": "member.example", "target_slug": slug_holder(self.env, "somebody")}
+        )
         self.assertEqual(self.get("/web/login", "member.example").status_code, 200)
 
     def test_requests_for_a_host_that_is_not_a_domain_name_are_unchanged(self):

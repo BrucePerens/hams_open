@@ -168,6 +168,11 @@
         </record>
     </data>
     <data>
+        <!-- The name on every message the pager posts on an incident. -->
+        <record id="partner_monitor" model="res.partner">
+            <field name="name">Pager Monitor</field>
+        </record>
+
         <record id="user_pager_service_internal" model="res.users">
             <field name="name">Pager Service Internal</field>
             <field name="login">pager_service_internal</field>

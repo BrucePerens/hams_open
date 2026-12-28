@@ -1,0 +1,207 @@
+# QUAC (HAM-0029), the opening exchange and MAC-only packets
+
+The code of HAM-0029 sections 3 to 6 on a simulated half-duplex band (no radio, nothing encrypted). Built: hello packets, the client and server hello, packet keys, data packets with 8-byte tags, the replay and amplification rules of sections 5 and 6, and a band that counts bytes and turnarounds. Section 15 (the certificate cache) is built: fingerprints both ways, 'certificate wanted', verification at each use, LRU eviction. Not built of section 15: keeping the cache across restarts, announcing and sending chains on a broadcast link (`0xC4`/`0xC7`), the `/.ham/cert/` fetch and the DNS-record fill. A client whose own cache lost the server certificate between its hello and the answer waits for the hello timer of section 7.3. Section 16 (resumption) is built: ticket issue after a full handshake, the resumed hello and answer, the replay rule from the last client time, the fallback on 'ticket unknown', four tickets per client certificate, the lifetime caps, and class 3 never resumed (this crate has no class 3 at all). `tests/measure.rs` measures the four openings of the table of section 16.5. Section 7.6 (changes of address) is built: the connection identifier, moving the path, the three-times limit, the path challenge and the server's PING. Section 7 is built: stream positions, acknowledgements, sending lost data again, turns, flights and quiet timers (`tests/loss.rs`). Section 18 (the file-transfer profile) is built (`src/files.rs`, `src/transfer.rs`, `tests/files.rs`); the UDP binding of its `quac_cp` tool is compiled and has no test, since tests run on the simulated band only. Section 17 (text sessions) is built (`tests/session.rs`), with the idle PING and the nine-minute identification of a session. Not built: RESET_STREAM, STOP_SENDING, datagrams, WANT, WebTransport, class 3, attested objects, manifests, the web-browser helper, result 4 (answered by a cache), and any radio driver.
+
+- [@ANCHOR: quac_band_band_turnarounds] `Band::turnarounds`: How often the band went from the client to the server and back: the number of turnarounds.
+- [@ANCHOR: quac_band_fetch_on] `fetch_on`: an internal step of the exchange, exercised by every opening in the tests.
+- [@ANCHOR: quac_band_opening_bytes] Hello-packet bytes in one direction, less the request the hellos carried: the 'opening' that the table of HAM-0029 16.5 counts.
+- [@ANCHOR: quac_band_send] The band records every packet of a transmission with its direction, length and whether it is a hello; it counts bytes, turnarounds (client to server and back) and airtime at a given bit rate.
+- [@ANCHOR: quac_cache_admit] A chain enters the cache only after it verifies (chain, validity at the verifier's own time, callsign rule, revocation) and, for a hello, after the hello's signature checked too; a chain that fails is not stored, so a poisoned chain from a broadcast part or a fetch is never used. Entries are kept least recently used first up to the operator's limit.
+- [@ANCHOR: quac_cache_certcache_store_verified] `CertCache::store_verified`: Store a chain that `v` came from, once the signature that goes with it has been checked too.
+- [@ANCHOR: quac_cache_lookup] An entry is found only by (callsign, short fingerprint) and judged again at every use at the verifier's time and with the newest list held; a missing, expired, revoked, damaged or mismatched entry is not returned and a bad one is removed.
+- [@ANCHOR: quac_cache_purge] When a revocation list arrives, every entry that is expired or on a list held is removed.
+- [@ANCHOR: quac_channel_open] A data packet is taken only with a correct 8-byte tag, a packet number not yet accepted and not more than 1024 below the highest accepted; anything else is dropped without an answer. An unknown frame under a correct tag is a fault.
+- [@ANCHOR: quac_channel_seal] A data packet from the server is the type byte 0x40, the 4-byte packet number (each direction counts from zero), the frames and the tag of the sender's key; one to the server is 0x42 with the 4-byte connection identifier before the number, covered by the tag.
+- [@ANCHOR: quac_client_add_crl] A revocation list taken in on the client also removes the cache entries it names at once; the client then no longer names that certificate by its fingerprint.
+- [@ANCHOR: quac_client_conn_on_data] The client keeps the bytes of each response stream; a packet that fails the channel check is dropped. A response begins with its class byte, which is not part of the body. It returns the packet to send back, if any: the answer to a challenge the server asked to have answered, or what was held until the server's new address was proven.
+- [@ANCHOR: quac_client_conn_send_request] A request the server did not act on in the hello (or any later one) is sent as an ordinary stream, numbered 4, 8, ... for the client.
+- [@ANCHOR: quac_client_emit_resume] The client resumes when it holds a ticket for the server that has not ended and whose server chain is still good at the client's time; a request that is not idempotent stays out of the hello and goes on stream 0 after the answer; the time rises with each hello for a ticket, or is zero without a clock.
+- [@ANCHOR: quac_client_hello_decode] A client hello with a reserved flag bit set, a callsign that is not upper case, a server name that is not lower case, a short field or trailing bytes is dropped.
+- [@ANCHOR: quac_client_hello_encode] The fields of HAM-0029 4.1 in order, callsign first, the 64-byte signature last over the label `QUAC client`, the version and every byte before it.
+- [@ANCHOR: quac_client_keep_ticket] The client keeps the ticket of a full handshake, ending at the earliest of its lifetime and the expiry of either chain; a resumed connection issued none.
+- [@ANCHOR: quac_client_on_packet] A server hello is accepted only for the hello it answers, with the server's chain valid at the client's own time, its callsign the one in the certificate, a key share on the curve and a signature over the hash of the client hello; anything else is dropped and the client goes on waiting.
+- [@ANCHOR: quac_client_on_resume_answer] Result 1 (unsigned, so forgeable) brings the hello of section 4.1 at once; result 0 is taken only with a correct tag naming the ticket's server and with the server chain still good at the client's time. The keys of the resumed connection come from the resumption secret, both complete hellos, and the client's time and the server's nonce inside them.
+- [@ANCHOR: quac_client_open] The first hello carries the whole certificate, a new key share, the client's time (zero without a clock) and the request, and is cut into hello packets.
+- [@ANCHOR: quac_crypto_hmac] `hmac`: HMAC-SHA256 of the concatenation of `parts` under `key`.
+- [@ANCHOR: quac_crypto_keyshare_new] `KeyShare::new`: A new pair from the system generator.
+- [@ANCHOR: quac_crypto_keyshare_shared] `KeyShare::shared`: The 32-byte x coordinate of the shared point; `None` when `peer` is not a point on the curve.
+- [@ANCHOR: quac_crypto_random] `random`: Fresh random bytes from the operating system.
+- [@ANCHOR: quac_fetch] One request over the band: the opening, the server's flight, and a second request as an ordinary stream when the server answered 'accepted but not acted on'.
+- [@ANCHOR: quac_hello_packets] A hello is cut into packets of at most 1200 bytes, each with the version, the destination and source identifiers, an offset and the total length; the parts may arrive in any order.
+- [@ANCHOR: quac_is_idempotent] GET, HEAD and OPTIONS with no body are idempotent; every other request, and anything malformed, is not.
+- [@ANCHOR: quac_peer_client_emit] `Client::emit`: Sign and cut one hello for `p`, in the large form when `full` is set, and remember it.
+- [@ANCHOR: quac_peer_client_resume_hello_for_test] `Client::resume_hello_for_test`: A resumed hello for `server` with any callsign, time and request, correctly tagged. Only for tests of the server's rules: it
+- [@ANCHOR: quac_peer_server_accept] `Server::accept`: an internal step of the exchange, exercised by every opening in the tests.
+- [@ANCHOR: quac_peer_server_on_client_hello] `Server::on_client_hello`: an internal step of the exchange, exercised by every opening in the tests.
+- [@ANCHOR: quac_peer_server_own_cert_for] `Server::own_cert_for`: The server's certificate for a hello: only its short fingerprint when the client named that same certificate (section 4.2 field 6).
+- [@ANCHOR: quac_peer_server_remove_ticket] `Server::remove_ticket`: an internal step of the exchange, exercised by every opening in the tests.
+- [@ANCHOR: quac_peer_server_resumed_flight] `Server::resumed_flight`: The answer, the keys of the resumed connection (section 16.3) and, when `act` is set, the response to the request in the hello.
+- [@ANCHOR: quac_resume_answer_decode] An answer with a result other than 0 or 1, a short field or trailing bytes is dropped.
+- [@ANCHOR: quac_resume_answer_encode] The answer (0xC6) is the callsign, a result, and for result 0 an 8-byte server nonce and an 8-byte tag over the hash of the whole resumed hello; 38 bytes resumed, 22 bytes for 'ticket unknown' (result 1, unsigned).
+- [@ANCHOR: quac_resume_hello_decode] A resumed hello with a reserved flag bit set, a bad callsign, a short field or trailing bytes is dropped.
+- [@ANCHOR: quac_resume_hello_encode] The resumed hello (0xC5) is the callsign, one flag byte, the 8-byte ticket identifier, the client's time, an optional manifest hint, an idempotent request and an 8-byte tag under a key derived from the resumption secret; it is 44 bytes with no request.
+- [@ANCHOR: quac_server_add_crl] A revocation list taken in on the server also removes the cache entries it names at once.
+- [@ANCHOR: quac_server_client_hello] The server drops a hello it cannot verify; sends the stored flight again for a remembered key share (at most 4 times to the same address, none once a packet with a correct tag arrived, at most three times its size to another address) and never acts twice; acts on a non-idempotent request in a hello only with a clock, a client time in the window, two windows of uptime and a new key share; refuses a wrong callsign or server name with result 3.
+- [@ANCHOR: quac_server_handle] One UDP payload in, the packets to send out: client hellos and data packets are handled, every other type is dropped.
+- [@ANCHOR: quac_server_hello_decode] A server hello with a bad result, a reserved flag bit or trailing bytes is dropped; result 2 ends after the result byte.
+- [@ANCHOR: quac_server_hello_encode] The fields of HAM-0029 4.2 in order; the unsigned 'certificate wanted' answer is 22 bytes in its packet.
+- [@ANCHOR: quac_server_issue_ticket] After a full handshake with result 0 or 1 the first flight carries a TICKET frame (8-byte identifier, lifetime in minutes). The server keeps the resumption secret, the client callsign and fingerprint, the status of both chains, the end and the last client time accepted. A ticket ends at the earliest of its lifetime (default 7 days, at most 45) and the expiry of either chain; at most 4 live tickets per client certificate, the oldest dropped; a lifetime of zero refuses resumption.
+- [@ANCHOR: quac_server_on_data] A data packet is tried against the connections held for its identifier, whatever its address; the one whose key fits takes it, and a request stream that ends is answered on the same stream.
+- [@ANCHOR: quac_server_resume_hello] A resumed hello for an unknown ticket brings result 1; with a wrong tag, another callsign, an ended ticket or a chain expired or revoked at the server's time it is dropped silently; a request that is not idempotent is not accepted. A client time in the window and above the last accepted is new and acted on; the same time from the same address brings the stored flight (at most 4 times, none once a packet with a correct tag arrived); anything else is answered with at most three times its size and never acted on.
+- [@ANCHOR: quac_sign] Signatures are deterministic ECDSA P-256 with SHA-256 (RFC 6979), 64 bytes.
+- [@ANCHOR: quac_tag8] The tag is the first 8 bytes of HMAC-SHA256 under the sender's key for its direction.
+- [@ANCHOR: quac_trust_add_crl] A revocation list is taken only when a pinned root or an intermediate on hand signed it; none held means nothing is revoked.
+- [@ANCHOR: quac_trust_callsign] `callsign`: an internal step of the exchange, exercised by every opening in the tests.
+- [@ANCHOR: quac_trust_short_fp] `short_fp`: The short fingerprint of section 1: the first 8 bytes of the SHA-256 of a certificate.
+- [@ANCHOR: quac_trust_status_ok] A chain verified earlier is still acceptable at a later time only if that time is before its earliest expiry and none of its certificates is on a list held.
+- [@ANCHOR: quac_trust_verify] A chain counts when it reaches a pinned root with every certificate valid at the verifier's own time, none revoked, a P-256 end key and exactly one callsign; the time a signer writes is never used.
+- [@ANCHOR: quac_wire_clienthello_signed_bytes] `ClientHello::signed_bytes`: Every byte before the signature.
+- [@ANCHOR: quac_wire_clienthello_signing_text] `ClientHello::signing_text`: The text the signature covers.
+- [@ANCHOR: quac_wire_get_cert] `get_cert`: an internal step of the exchange, exercised by every opening in the tests.
+- [@ANCHOR: quac_wire_get_frame] `get_frame`: an internal step of the exchange, exercised by every opening in the tests.
+- [@ANCHOR: quac_wire_parse_hello_part] `parse_hello_part`: Parse a hello packet; `None` for a wrong version, a part that does not fit its hello, or a hello above [`MAX_HELLO`].
+- [@ANCHOR: quac_wire_put_cert] `put_cert`: an internal step of the exchange, exercised by every opening in the tests.
+- [@ANCHOR: quac_wire_put_frame] `put_frame`: an internal step of the exchange, exercised by every opening in the tests.
+- [@ANCHOR: quac_wire_put_varint] `put_varint`: Append a QUIC variable-length integer.
+- [@ANCHOR: quac_wire_reader_array] `Reader::array`: A fixed number of bytes.
+- [@ANCHOR: quac_wire_reader_take] `Reader::take`: The next `n` bytes.
+- [@ANCHOR: quac_wire_reader_varint] `Reader::varint`: A QUIC variable-length integer (RFC 9000 section 16).
+- [@ANCHOR: quac_wire_reassembly_add] `Reassembly::add`: Add one part. Returns the whole hello once every byte has arrived.
+- [@ANCHOR: quac_wire_resumeanswer_signed_bytes] `ResumeAnswer::signed_bytes`: Every byte before the tag.
+- [@ANCHOR: quac_wire_resumeanswer_tag_text] `ResumeAnswer::tag_text`: The text the tag covers: the SHA-256 of the whole client hello and every byte of the answer before the tag.
+- [@ANCHOR: quac_wire_resumehello_signed_bytes] `ResumeHello::signed_bytes`: Every byte before the tag.
+- [@ANCHOR: quac_wire_resumehello_tag_text] `ResumeHello::tag_text`: The text the tag covers: `QUAC resume`, a zero byte, the version and every byte before the tag.
+- [@ANCHOR: quac_wire_serverhello_signed_bytes] `ServerHello::signed_bytes`: Every byte before the signature.
+- [@ANCHOR: quac_wire_serverhello_signing_text] `ServerHello::signing_text`: The text the signature covers: label, version, the SHA-256 of the whole client hello, and the bytes before the signature.
+- [@ANCHOR: quac_wire_sig_prefix] `sig_prefix`: The text a signature covers first: the label, a zero byte and the version (section 4.1 field 10, 4.2 field 8).
+- [@ANCHOR: quac_channel_sealed_len] The length of a packet is known before it is sealed, so the limit on a new address is checked without using a packet number.
+- [@ANCHOR: quac_client_conn_ping] A client that learns its own address changed sends `PING` at once, so that the server can follow it.
+- [@ANCHOR: quac_client_conn_send_stream] A part of a stream in one packet, held like any other frame while the server's new address is unproven.
+- [@ANCHOR: quac_path_arrived] Only the packet with the highest number yet moves the path; a move replaces the pending challenge and starts the three-times count again.
+- [@ANCHOR: quac_path_frame] A new address is proven only by a response that repeats the challenge now outstanding.
+- [@ANCHOR: quac_path_seal] Until proven, a new address is sent at most three times the bytes received from it; what does not fit is held, not dropped, and goes when the address is proven.
+- [@ANCHOR: quac_peer_connection_id] Both ends derive the identifier from the connection's key, so no handshake byte carries it.
+- [@ANCHOR: quac_server_add_conn] At most four connections are kept for one address; the oldest is dropped.
+- [@ANCHOR: quac_server_handle_routed] The server says where its packets go: the connection's current path, also when the packet that caused them came late from an old address.
+- [@ANCHOR: quac_quiet_ms] The starting quiet time is 5 seconds, or twice the airtime of a full packet if longer: 16 s at 1200 and 64 s at 300 bits per second.
+- [@ANCHOR: quac_backoff_ms] Each failure doubles the wait, up to 60 seconds or 4 quiet times.
+- [@ANCHOR: quac_idle_ms] A connection that hears nothing for 120 seconds, or 24 quiet times, is over: six tries at any speed.
+- [@ANCHOR: quac_flight_packets] A flight is at most the full packets that fit 30 seconds of airtime, at least 1 and at most 16.
+- [@ANCHOR: quac_stream_add] Stream parts are placed by their offset, in any order, repeated or overlapping; the stream is given out once, whole.
+- [@ANCHOR: quac_flow_receive] A data packet updates the path, the acknowledgements, the streams and the turn state.
+- [@ANCHOR: quac_flow_acked] What an acknowledgement lists is not sent again; what was sent before it and is not listed is sent again. A clean one lets the flight grow by one packet.
+- [@ANCHOR: quac_flow_late_arrivals] Data judged lost that is acknowledged later is withdrawn, so that crossed packets do not make two exchanges that repeat each other.
+- [@ANCHOR: quac_flow_lost] Lost data goes again, first, at the same stream positions in new packets, and the flight is halved.
+- [@ANCHOR: quac_flow_answer] Nothing is sent until the other end's TURN; then a flight when it asked for an answer or there is data.
+- [@ANCHOR: quac_flow_ack_frame] The acknowledgement lists every range received, from the last one the other end is known to have had.
+- [@ANCHOR: quac_flow_build] A flight keeps to the packet, byte and new-address limits, with the acknowledgement first and TURN last.
+- [@ANCHOR: quac_flow_control] Acknowledgements after a quiet time, probes and PING are one small packet. Beyond the new-address limit at most 8 of them, of at most 64 bytes, go until an address is proven or this end's own changes.
+- [@ANCHOR: quac_flow_seal] Each sent packet's stream parts and ticket are kept until acknowledged.
+- [@ANCHOR: quac_flow_poll] A receiver with a gap says what it has after the quiet time; a sender that asked sends only TURN after twice that; a server waits a quarter quiet time longer than a client, and sends nothing on its own to an unproven first address.
+- [@ANCHOR: quac_split_stream] A stream part too long for the room is cut, keeping each piece's stream position.
+- [@ANCHOR: quac_server_first_flight] The hello packets count against the first flight's limits; one data packet always follows to carry TURN.
+- [@ANCHOR: quac_server_poll] The server runs the timers of every connection and drops the idle ones.
+- [@ANCHOR: quac_server_moved] A server whose own address changed sends PING with 'answer me' on every connection.
+- [@ANCHOR: quac_server_carrier] A transmission heard restarts every connection's quiet timer.
+- [@ANCHOR: quac_pending_poll] An unanswered hello is sent again whole after the quiet time, doubling, at most 4 times.
+- [@ANCHOR: quac_pending_carrier] The hello timer does not run out while something is being received.
+- [@ANCHOR: quac_client_conn_carrier] A transmission heard restarts the client's quiet timer.
+- [@ANCHOR: quac_client_conn_poll] The client's timers recover lost packets, a lost TURN and a lost answer.
+- [@ANCHOR: quac_client_flow] A new connection counts the first flight as unfinished until its TURN arrives.
+- [@ANCHOR: quac_wire_put_ack] ACK frames are written as RFC 9000 section 19.3, delay zero.
+- [@ANCHOR: quac_wire_get_ack] An ACK whose ranges would go below zero is a fault.
+- [@ANCHOR: quac_channel_ranges] The accepted packet numbers as ranges, highest first, within 1024 of the highest.
+- [@ANCHOR: quac_server_respond] A response is one stream, class byte 2 first, at position 0.
+- [@ANCHOR: quac_flow_awaiting_answer] A response arriving shows that the request arrived, so the request is not sent again.
+- [@ANCHOR: quac_flow_requeue] Frames held back by the new-address limit go back to the head of the queue.
+- [@ANCHOR: quac_covers] A copy counts as delivered when the acknowledged part held every byte of it.
+- [@ANCHOR: quac_flow_moved] A change of this end's own address sends PING with a new allowance.
+- [@ANCHOR: quac_session_open_encode] The open request is the kind (shell, exec, registered program), flags for character mode and a terminal, columns, rows, the terminal type, the program name and the arguments.
+- [@ANCHOR: quac_session_open_decode] An open request with an unknown kind or flag, a name or argument list that does not fit the kind, text that is not UTF-8, a short field or trailing bytes is refused.
+- [@ANCHOR: quac_session_records_next] A session stream is a run of records of a type, a two-byte length and a body; a record is taken only when whole.
+- [@ANCHOR: quac_session_utf8] Output is UTF-8 text: a character split between two reads waits for its end, other bad bytes are replaced.
+- [@ANCHOR: quac_session_server_input] The server acts on the client records in order. A session starts only from an open record on a stream of a tagged data packet; a broken record ends the session.
+- [@ANCHOR: quac_session_server_pump] At most about one flight of program output is taken at a time, so an endless writer waits and an interrupt is heard after one flight.
+- [@ANCHOR: quac_session_server_close] Ending a session drops the program, which kills it, and closes the stream with the station identification.
+- [@ANCHOR: quac_session_client_open] The client writes the stream type and the open record on a new stream, never in a hello.
+- [@ANCHOR: quac_session_client_close] Closing sends the station identification and the end of the stream.
+- [@ANCHOR: quac_session_client_input] The client turns the server records into events and closes its side when the server closes.
+- [@ANCHOR: quac_start_program] Nothing is started unless the verified callsign was granted that shell, exec or program; the default is nothing.
+- [@ANCHOR: quac_server_revoke] Taking a callsign's grants away ends its connections and so its programs.
+- [@ANCHOR: quac_server_conn_pump] Program output is taken only when nothing else waits to be sent.
+- [@ANCHOR: quac_client_conn_open_session] A session takes a new stream and marks the connection as one to keep alive and identify on.
+- [@ANCHOR: quac_client_conn_session] Session input, resize, interrupt, end of input and close go at once unless this end is waiting for the other.
+- [@ANCHOR: quac_flow_send_live] Session bytes are written at rising stream positions and nothing follows the end.
+- [@ANCHOR: quac_stream_whole] A request stream is handed on once every byte up to its end is here.
+- [@ANCHOR: quac_stream_drain] A session stream is handed on as far as it has arrived without a gap; repeats are not handed on twice.
+- [@ANCHOR: quac_flow_session_timers] With a session open an end identifies every nine minutes, also when idle, and sends PING after half the idle timeout of quiet (the server a little later). The PING names no station.
+- [@ANCHOR: quac_flow_last_words] When the idle timeout ends a session, one last packet names the station.
+- [@ANCHOR: quac_flow_deadline] With a session open the next timer is the earliest of the quiet timer, the idle timeout, the PING and the identification.
+- [@ANCHOR: quac_flow_offer] A flight is started unasked only when this end is not in the middle of hearing one and has no question out.
+- [@ANCHOR: quac_flow_ping_after] The client sends PING after half the idle timeout of quiet, the server after five eighths.
+- [@ANCHOR: quac_session_client_end_of_input] End of input is a record of its own.
+- [@ANCHOR: quac_session_client_interrupt] Interrupt is a record of its own.
+- [@ANCHOR: quac_session_client_resize] A new terminal size is sent as columns and rows.
+- [@ANCHOR: quac_session_client_text] Input is sent as UTF-8 records cut between characters.
+- [@ANCHOR: quac_session_grant_allows] A grant allows only its own kind, and a program grant only its own name.
+- [@ANCHOR: quac_session_server_refuse] A refusal gives a reason and words and ends the stream.
+- [@ANCHOR: quac_session_record] A record is a type, a two-byte length and the body.
+- [@ANCHOR: quac_session_text_records] Text is cut into records of at most 512 bytes, between characters.
+- [@ANCHOR: quac_files_hex] Hashes are written as lower-case hexadecimal.
+- [@ANCHOR: quac_files_escape] A space or `%` in a path is escaped in the request line.
+- [@ANCHOR: quac_files_message_parse] A request or response is a first line, `name: value` headers, an empty line and the body.
+- [@ANCHOR: quac_files_locate] A file is reached only under a prefix granted to the verified callsign (write needs a writing grant); no name is empty or begins with a dot, and no part on disk is a symbolic link.
+- [@ANCHOR: quac_files_current] A file over the size limit is neither given nor replaced.
+- [@ANCHOR: quac_files_answer] `HEAD`, `GET`, listing and `DELETE` are answered; anything else, and a `PUT` in a hello, is refused.
+- [@ANCHOR: quac_files_head] `HEAD` gives the current version and the bytes held of a partial upload, and refuses an over-limit size before data is sent.
+- [@ANCHOR: quac_files_list] A listing has one line for each entry, without links or names beginning with a dot.
+- [@ANCHOR: quac_files_get] `GET` gives the file, or its rest from an offset only for a named version.
+- [@ANCHOR: quac_files_delete] `DELETE` removes only the version it names.
+- [@ANCHOR: quac_files_feed] An upload is written to its partial file as it arrives, never past its stated size or at the wrong place.
+- [@ANCHOR: quac_files_begin] A `PUT` must state the version it replaces or that the file is new, and continues only from the length held.
+- [@ANCHOR: quac_files_commit] A file is put in place only when its size and SHA-256 match and the version it replaces is still there.
+- [@ANCHOR: quac_transfer_response] A response gives status, version, size and bytes held.
+- [@ANCHOR: quac_transfer_connect] The hello carries a `HEAD` or listing, never a `PUT` or `DELETE`, and the server's callsign must be the one expected.
+- [@ANCHOR: quac_transfer_wait] The connection is run until a response is whole or the idle timeout ends it.
+- [@ANCHOR: quac_transfer_list] `Remote::list` returns a directory's lines.
+- [@ANCHOR: quac_transfer_get] A fetch continues from the bytes held and is accepted only when the SHA-256 of the whole matches.
+- [@ANCHOR: quac_transfer_put] A store sends only what the server does not hold, naming the version it replaces.
+- [@ANCHOR: quac_transfer_delete] A removal names the version the server has.
+- [@ANCHOR: quac_transfer_put_headers] The size and SHA-256 asked about before a store.
+- [@ANCHOR: quac_stream_peek] The bytes of an incomplete stream that are here in order can be read.
+- [@ANCHOR: quac_flow_partial_stream] The same for one stream of a connection.
+- [@ANCHOR: quac_flow_close_inbound] A refused upload's further bytes are not kept.
+- [@ANCHOR: quac_flow_buffered] A server holds at most 1 MiB and 64 incomplete streams for a connection, then drops it.
+- [@ANCHOR: quac_client_conn_partial] The client can read a response before it is complete, to keep it for a later continuation.
+- [@ANCHOR: quac_udp_identity] A certificate chain, its key, the pinned authorities and a revocation list are read from PEM files; a list the authorities did not sign is refused.
+- [@ANCHOR: quac_cp_remote] `NAME:/PATH` names a file on a server.
+- [@ANCHOR: quac_cp_copy] `quac_cp` copies either way, lists and removes, and requires the server's callsign.
+- [@ANCHOR: quac_cp_download] A fetched part is kept beside the target until the whole file is checked.
+- [@ANCHOR: quac_cp_grant] `--allow CALL:/PREFIX/:ro|rw` grants; nothing is granted without it.
+- [@ANCHOR: quac_cp_serve] `quac_cp serve` serves one directory over UDP.
+- [@ANCHOR: quac_cp_options_parse] Options are `--name value`; an unknown one is refused.
+- [@ANCHOR: quac_cp_options_number] A numeric option that is not a number is refused.
+- [@ANCHOR: quac_udp_id_of] A socket address is turned into the library's opaque address.
+- [@ANCHOR: quac_udp_receive] One datagram, or none when the wait passes.
+- [@ANCHOR: quac_udp_transmit] A datagram that does not leave is reported and treated as lost.
+- [@ANCHOR: quac_cp_run] `serve NAME` serves; anything else is a client command.
+- [@ANCHOR: quac_cp_main] A failure is printed and the exit status is 1.
+- [@ANCHOR: quac_files_reply] A response is a status line, headers, an empty line and the body.
+- [@ANCHOR: quac_files_try_answer] The method picks the operation; an unknown one is refused.
+- [@ANCHOR: quac_files_try_feed] The headers of an upload are collected first, then its bytes are appended.
+- [@ANCHOR: quac_files_drop_partials] A new upload of a path discards that caller's other partial uploads of it.
+- [@ANCHOR: quac_files_check_version] The file must still be the version named, or absent when the upload says it is new.
+- [@ANCHOR: quac_flow_push] A long stream part is queued in pieces, with the end only on the last.
+- [@ANCHOR: quac_transfer_request] A file request is a request line and headers in the form of section 8.1.
+- [@ANCHOR: quac_transfer_refused] A refusal is said in words with its status.
+- [@ANCHOR: quac_transfer_first] The response to the request of the hello is taken once.
+- [@ANCHOR: quac_transfer_send_request] A request goes on the next stream of the connection.
+
+## Sample captures for Wireshark
+
+`examples/wireshark_capture.rs` records this crate's traffic for the plug-ins in `wireshark/`. Its pcapng writer
+(`examples/support/pcapng.rs`) starts a capture named for the stations (`[@ANCHOR: wireshark_pcapng_new]`), adds datagrams
+(`[@ANCHOR: wireshark_pcapng_udp]`) and saves the file (`[@ANCHOR: wireshark_pcapng_save]`), from padded blocks
+(`[@ANCHOR: wireshark_pcapng_block]`) and options (`[@ANCHOR: wireshark_pcapng_option]`).
+- [@ANCHOR: quac_udp_serve] One thread and one socket serve every connection, woken by a datagram or the next timer.
+- [@ANCHOR: quac_server_set_handler] A handler set this way is also given the client's verified callsign.

@@ -7,9 +7,19 @@ config linkstate 'main'
 	# listen address; the default is 0.0.0.0:8444 (gossip port, UDP, on every link)
 	option bind ''
 	option metric '50'
+	# 'on': compute the routes and log how they differ from BIRD's, install none of them (migration step, HAM-0024 section 14)
+	option shadow ''
 	# the hub list shipped in the package and the relay issuer keys (pins shipped by hams-node), member /60s to install
 	option hubs '/etc/hams-node/hamlink-hubs'
 	option issuer_keys '/etc/hams-node/relay_issuer_keys'
 	option interest ''
 	# one per neighbour: 'CALL ip:port dev [gateway]'
 	# list neighbour 'K7XYZ 192.0.2.1 wg0 fe80::2'
+	# publish this hub's own routing file: its block (as in the hub list), the member certificate key (P-256, PKCS#8 PEM) and that
+	# certificate with its CAs (leaf first). Without a key nothing is published.
+	option block ''
+	option key ''
+	option chain ''
+	# one per neighbour to list in the routing file while it is heard: 'CALL rf|tunnel [cost]' (cost 10 rf, 100 tunnel)
+	# A neighbour with no tunnel link listed counts as RF (no callsign-less 'key:' channel is sent to it).
+	# list link 'K7XYZ tunnel 100'

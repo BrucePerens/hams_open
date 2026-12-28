@@ -10,15 +10,22 @@
 //! issuer_keys /etc/hams-node/relay_issuer_keys   # relay issuer public keys, 130 hex digits per line
 //! interest /var/lib/hams-node/linkstate/interest # member /60s to install, one per line (optional)
 //! metric 50
+//! shadow on                                    # compute and compare with BIRD's routes (logged), install nothing (optional)
 //! attached K6BP                                # the hub this router peers with: neighbours that are not hubs must present a hub-issued router certificate (optional)
 //! hub_revoked_out /var/lib/hams-node/linkstate/hub-revoked  # where the attached hub's hamlink-hub-revoked file is written for hams-ssh-certs (optional)
+//! delegation /etc/hams-node/44net.delegation   # another holder's block (see `delegation_proof`); may be given more than once (optional)
 //! present /etc/hams-node/router-chain.pem      # this router's own hub-issued certificate, then its hub certificate (optional)
 //! publish 127.0.0.1:7375                       # a hub's own publish endpoint for hams_hub_grants / hams_hub_issue (loopback only, optional)
 //! neighbour K7XYZ 192.0.2.1 wg0 fe80::2     # the port, when written, follows the address; default 8444
+//! block 2001:db8:100::/56                     # with `key` and `chain`: publish this hub's own routing file (optional)
+//! key /etc/hams-node/member.key               # the hub operator's member certificate key, P-256, PKCS#8 PEM
+//! chain /etc/hams-node/member-chain.pem       # that certificate, then its CAs
+//! link K7XYZ rf 10                            # a link listed in the routing file while the neighbour is heard: rf|tunnel, cost (default 10|100); a neighbour not listed as tunnel is treated as RF
 //! ```
 
 use crate::daemon::Neighbour;
 use crate::iproute::{Hop, METRIC};
+use crate::routing::{LinkKind, Prefix};
 use std::collections::HashMap;
 use std::net::{IpAddr, SocketAddr};
 use std::path::PathBuf;
@@ -33,6 +40,20 @@ fn socket_addr(s: &str) -> Option<SocketAddr> {
             .ok()
             .map(|ip| SocketAddr::new(ip, GOSSIP_PORT))
     })
+}
+
+// [@ANCHOR: hams_net_linkconf_own]
+/// What a hub needs to publish its own routing file.
+#[derive(Debug)]
+pub struct Own {
+    /// The hub's block, as the hub list gives it.
+    pub block: Prefix,
+    /// The member certificate key (PKCS#8 PEM).
+    pub key: PathBuf,
+    /// The certificate and its CAs (PEM, leaf first).
+    pub chain: PathBuf,
+    /// The links to list while up: neighbour, kind, cost.
+    pub links: Vec<(String, LinkKind, u32)>,
 }
 
 // [@ANCHOR: hams_net_linkconf]
@@ -55,6 +76,8 @@ pub struct Config {
     pub issuer_keys: PathBuf,
     /// File of member /60s to install, if any.
     pub interest: Option<PathBuf>,
+    /// Delegation record files, re-read once a minute.
+    pub delegations: Vec<PathBuf>,
     /// The hub this router peers with; set, every neighbour that is not a hub of the list must present a hub-issued router certificate.
     pub attached: Option<String>,
     /// File the attached hub's `hamlink-hub-revoked` list is written to when it changes (read by hams-ssh-certs).
@@ -63,12 +86,18 @@ pub struct Config {
     pub present: Option<PathBuf>,
     /// Loopback address of the hub operator's publish endpoint ([`crate::local_publish`]).
     pub publish: Option<SocketAddr>,
+    /// Shadow run: compare the computed routes with BIRD's and install none of them.
+    pub shadow: bool,
     /// Route metric.
     pub metric: u32,
     /// Neighbours in file order (their number is their peer id).
     pub neighbours: Vec<Neighbour>,
     /// How to reach each neighbour, by callsign.
     pub hops: HashMap<String, Hop>,
+    /// Neighbours (by position) reached over RF: every one without a `link CALL tunnel` line. No `key:` channel is sent to them.
+    pub rf: Vec<usize>,
+    /// Publishing of the hub's own routing file (`key` set).
+    pub own: Option<Own>,
 }
 
 // [@ANCHOR: hams_net_linkconf_parse]
@@ -78,6 +107,8 @@ pub fn parse(text: &str) -> Result<Config, String> {
     let mut kv: HashMap<&str, &str> = HashMap::new();
     let (mut roots, mut certs): (Vec<PathBuf>, Vec<PathBuf>) = (Vec::new(), Vec::new());
     let (mut neighbours, mut hops) = (Vec::new(), HashMap::new());
+    let mut links: Vec<(String, LinkKind, u32)> = Vec::new();
+    let mut delegations: Vec<PathBuf> = Vec::new();
     for (i, raw) in text.lines().enumerate() {
         let line = raw.split('#').next().unwrap_or("").trim();
         if line.is_empty() {
@@ -102,10 +133,24 @@ pub fn parse(text: &str) -> Result<Config, String> {
                 );
                 neighbours.push(Neighbour { call, addr });
             }
+            ["link", call, kind, cost @ ..] if cost.len() <= 1 => {
+                let (kind, default) = match *kind {
+                    "rf" => (LinkKind::Rf, 10),
+                    "tunnel" => (LinkKind::Tunnel, 100),
+                    _ => return Err(bad("a link is rf or tunnel")),
+                };
+                let cost = match cost {
+                    [c] => c.parse().map_err(|_| bad("bad link cost"))?,
+                    _ => default,
+                };
+                links.push((call.to_ascii_uppercase(), kind, cost));
+            }
             ["roots", v] => roots.push((*v).into()),
             ["certs", v] => certs.push((*v).into()),
+            ["delegation", v] => delegations.push((*v).into()),
             [k @ ("me" | "bind" | "hubs" | "crls" | "issuer_keys" | "interest" | "metric"
-            | "attached" | "present" | "hub_revoked_out" | "publish"), v] => {
+            | "attached" | "shadow" | "present" | "hub_revoked_out" | "publish" | "block"
+            | "key" | "chain"), v] => {
                 if kv.insert(k, v).is_some() {
                     return Err(bad("setting given twice"));
                 }
@@ -123,6 +168,28 @@ pub fn parse(text: &str) -> Result<Config, String> {
             if roots.is_empty() { "roots" } else { "certs" }
         ));
     }
+    if let Some((c, ..)) = links.iter().find(|l| !hops.contains_key(&l.0)) {
+        return Err(format!("link {c} is not a neighbour"));
+    }
+    let rf = (0..neighbours.len())
+        .filter(|&i| {
+            !links
+                .iter()
+                .any(|l| l.1 == LinkKind::Tunnel && l.0 == neighbours[i].call)
+        })
+        .collect();
+    let own = match kv.get("key") {
+        Some(key) => Some(Own {
+            block: Prefix::parse(need("block")?).ok_or("block is not a prefix")?,
+            key: (*key).into(),
+            chain: need("chain")?.into(),
+            links,
+        }),
+        None if kv.contains_key("block") || kv.contains_key("chain") => {
+            return Err("block and chain need key".into())
+        }
+        None => None,
+    };
     Ok(Config {
         me: need("me")?.to_ascii_uppercase(),
         bind: match kv.get("bind") {
@@ -135,6 +202,7 @@ pub fn parse(text: &str) -> Result<Config, String> {
         certs,
         issuer_keys: need("issuer_keys")?.into(),
         interest: kv.get("interest").map(|v| (*v).into()),
+        delegations,
         attached: kv.get("attached").map(|v| v.to_ascii_uppercase()),
         hub_revoked_out: kv.get("hub_revoked_out").map(|v| (*v).into()),
         present: kv.get("present").map(|v| (*v).into()),
@@ -147,12 +215,19 @@ pub fn parse(text: &str) -> Result<Config, String> {
             ),
             None => None,
         },
+        shadow: match kv.get("shadow").copied() {
+            None | Some("off") => false,
+            Some("on") => true,
+            Some(_) => return Err("shadow is on or off".into()),
+        },
         metric: match kv.get("metric") {
             Some(m) => m.parse().map_err(|_| "bad metric".to_string())?,
             None => METRIC,
         },
         neighbours,
         hops,
+        rf,
+        own,
     })
 }
 

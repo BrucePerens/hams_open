@@ -130,13 +130,13 @@ class HamsSshEndToEnd(unittest.TestCase):
         cls.shim = cls.base / "shim.so"
         (cls.bin / "hams-ssh-certs").symlink_to(SSH / "hams-ssh-certs")  # on the PATH like the installed package
         cls.adduser = cls.base / "adduser"  # what hams-ssh-adduser does, on the test's passwd file
-        cls.adduser.write_text(f'#!/bin/sh\nmkdir -m 700 "{cls.base}/home/$1" && echo "$1:x:0:0::{cls.base}/home/$1:/bin/sh" >> "$HAMS_TEST_PASSWD"\n')
+        cls.adduser.write_text(f'#!/bin/sh\nmkdir -m 700 "{cls.base}/accounts/$1" && echo "$1:x:0:0::{cls.base}/accounts/$1:/bin/sh" >> "$HAMS_TEST_PASSWD"\n')
         cls.adduser.chmod(0o755)
         subprocess.run(["gcc", "-shared", "-fPIC", "-o", str(cls.shim), str(cls.base / "shim.c")], check=True)
         cls.passwd = cls.base / "passwd"
         lines = []
         for account in ACCOUNTS:
-            home = cls.base / "home" / account
+            home = cls.base / "accounts" / account
             home.mkdir(parents=True)
             home.chmod(0o700)
             lines.append(f"{account}:x:0:0::{home}:/bin/sh\n")

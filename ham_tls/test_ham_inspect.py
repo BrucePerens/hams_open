@@ -53,7 +53,7 @@ class InspectTableTests(unittest.TestCase):
         allowed_tcp = {int(p) for p in re.search(r"tcp dport \{ ([\d, ]+) \} accept", boundary).group(1).split(", ")}
         allowed_udp = {int(p) for p in re.search(r"udp dport \{ ([\d, ]+) \} accept", boundary).group(1).split(", ")}
         self.assertLessEqual(set(ham_inspect.DEFAULTS["tcp_ports"]), allowed_tcp)
-        self.assertLessEqual(set(ham_inspect.DEFAULTS["udp_ports"]), allowed_udp)
+        self.assertLessEqual(set(ham_inspect.DEFAULTS["udp_ports"]) - {8443}, allowed_udp)  # UDP 8443 (QUAC) is inspected, not yet allowed by the boundary
         self.assertFalse(set(ham_inspect.DEFAULTS["tcp_ports"]) & set(ham_boundary.ENCRYPTED_TCP))
 
 

@@ -1094,55 +1094,22 @@ pub struct Recovery {
 /// Deadlock freedom: explores every reachable state and checks that each can reach a settled state by protocol events alone.
 // [@ANCHOR: radioctl_models_recovery]
 pub fn recovery(model: &Proto) -> Recovery {
-    use std::collections::HashMap;
-    let mut ids: HashMap<St, u32> = HashMap::new();
-    let mut states: Vec<St> = vec![];
-    let mut proto_edges: Vec<(u32, u32)> = vec![];
-    for s in model.init_states() {
-        ids.insert(s.clone(), states.len() as u32);
-        states.push(s);
-    }
-    let mut i = 0;
-    let mut evs = vec![];
-    while i < states.len() {
-        let s = states[i].clone();
-        evs.clear();
-        model.actions(&s, &mut evs);
-        for ev in evs.iter() {
-            let Some(n) = model.next_state(&s, *ev) else {
-                continue;
-            };
-            let id = match ids.get(&n) {
-                Some(id) => *id,
-                None => {
-                    let id = states.len() as u32;
-                    ids.insert(n.clone(), id);
-                    states.push(n);
-                    id
-                }
-            };
-            if !ev.is_environment() {
-                proto_edges.push((i as u32, id));
-            }
-        }
-        i += 1;
-    }
+    let (n, edges, settled, _) = explore(model, None);
+    let mut edges = edges;
     // Reverse reachability from the settled states over protocol edges.
-    let n = states.len();
-    let mut rev: Vec<Vec<u32>> = vec![vec![]; n];
-    for (a, b) in proto_edges {
-        rev[b as usize].push(a);
+    edges.sort_unstable();
+    edges.dedup();
+    let mut start = vec![0u32; n + 1];
+    for (to, _) in &edges {
+        start[*to as usize + 1] += 1;
     }
-    let mut good = vec![false; n];
-    let mut stack: Vec<u32> = vec![];
-    for (i, s) in states.iter().enumerate() {
-        if model.settled(s) {
-            good[i] = true;
-            stack.push(i as u32);
-        }
+    for i in 0..n {
+        start[i + 1] += start[i];
     }
+    let mut good = settled;
+    let mut stack: Vec<u32> = (0..n as u32).filter(|i| good[*i as usize]).collect();
     while let Some(x) = stack.pop() {
-        for &p in &rev[x as usize] {
+        for &(_, p) in &edges[start[x as usize] as usize..start[x as usize + 1] as usize] {
             if !good[p as usize] {
                 good[p as usize] = true;
                 stack.push(p);
@@ -1150,10 +1117,70 @@ pub fn recovery(model: &Proto) -> Recovery {
         }
     }
     let stuck = good.iter().filter(|g| !**g).count();
-    let example = good.iter().position(|g| !*g).map(|i| states[i].clone());
+    // A second pass finds the first stuck state (only when there is one), so the first pass holds no states.
+    let example = good
+        .iter()
+        .position(|g| !*g)
+        .and_then(|i| explore(model, Some(i as u32)).3);
     Recovery {
         states: n,
         stuck,
         example,
     }
+}
+
+// [@ANCHOR: radioctl_models_explore]
+/// Breadth-first walk of every reachable state. Returns the state count, the protocol edges as (to, from), which states are
+/// settled, and the state numbered `want`. Memory is the cost here (the so2r graph is ten million states, each with heap parts, and
+/// a copy of each in a Vec plus a Vec<Vec<u32>> of predecessors took 6 GB and swapped on a loaded box: a test that looked hung):
+/// the table holds a 128-bit fingerprint per state, not the state, and the queue only the frontier.
+fn explore(model: &Proto, want: Option<u32>) -> (usize, Vec<(u32, u32)>, Vec<bool>, Option<St>) {
+    use std::collections::{HashMap, VecDeque};
+    use std::hash::{Hash, Hasher};
+    fn fp(s: &St) -> u128 {
+        let mut a = std::collections::hash_map::DefaultHasher::new();
+        let mut b = std::collections::hash_map::DefaultHasher::new();
+        0xA5u8.hash(&mut b);
+        s.hash(&mut a);
+        s.hash(&mut b);
+        ((a.finish() as u128) << 64) | b.finish() as u128
+    }
+    let mut ids: HashMap<u128, u32> = HashMap::new();
+    let mut queue: VecDeque<(u32, St)> = VecDeque::new();
+    let mut edges: Vec<(u32, u32)> = vec![];
+    let mut settled: Vec<bool> = vec![];
+    let mut found = None;
+    let mut add = |s: St, ids: &mut HashMap<u128, u32>, queue: &mut VecDeque<(u32, St)>| -> u32 {
+        let next = ids.len() as u32;
+        match ids.entry(fp(&s)) {
+            std::collections::hash_map::Entry::Occupied(e) => *e.get(),
+            std::collections::hash_map::Entry::Vacant(e) => {
+                e.insert(next);
+                settled.push(model.settled(&s));
+                if want == Some(next) {
+                    found = Some(s.clone());
+                }
+                queue.push_back((next, s));
+                next
+            }
+        }
+    };
+    for s in model.init_states() {
+        add(s, &mut ids, &mut queue);
+    }
+    let mut evs = vec![];
+    while let Some((i, s)) = queue.pop_front() {
+        evs.clear();
+        model.actions(&s, &mut evs);
+        for ev in evs.iter() {
+            let Some(n) = model.next_state(&s, *ev) else {
+                continue;
+            };
+            let id = add(n, &mut ids, &mut queue);
+            if !ev.is_environment() {
+                edges.push((id, i));
+            }
+        }
+    }
+    (ids.len(), edges, settled, found)
 }
