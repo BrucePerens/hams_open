@@ -113,23 +113,20 @@ a 10 A resistor, fit IPB017N10N5LF (RPWR 121k, CT 0.1 uF) or IPB021N10NM5LF2.
 
 ## Cost drivers
 
-One unit with the CSD19536KTT: **412 USD** of parts. With PSMN3R7-100BSE: **410 USD**, since the MOSFET line falls
+One unit with the CSD19536KTT: **304 USD** of parts. With PSMN3R7-100BSE: **302 USD**, since the MOSFET line falls
 only by 2.60 USD (and the rated start at 57.6 V falls from 6.5 A to 5.3 A). Line totals from PARTS.md:
 
 | Item | Qty | USD | Share | Possibly cheaper |
 |---|---|---|---|---|
-| 80 V ATO fuse, 15 A | 13 | 100.36 | 24% | MINI Optifuse ANM80, 66.69 (1000 A rating unconfirmed, few in stock); FKS about 53 at 500 pieces |
-| MOSFET: CSD19536KTT (PSMN3R7: 48.23, 12%) | 13 | 50.83 | 12% | no |
-| LM5069 | 13 | 38.48 | 9% | no |
-| PDS5100 output Schottky | 13 | 35.49 | 9% | a commodity 100 V 5 A part (SS510 class), price not looked up; check its surge rating |
-| 80 V ATO holder 178.6165 | 13 | 33.41 | 8% | 178.6164 (80 V), 2.11 each at RS, about 27 |
-| Screw terminals (estimate) | 20 | 24.00 | 6% | not priced from a distributor yet |
-| INA281A2 | 13 | 20.41 | 5% | no: needs a 65 V or higher common-mode range |
-| ISO1042 | 2 | 9.08 | 2% | |
+| MOSFET: CSD19536KTT (PSMN3R7: 48.23) | 13 | 50.83 | 17% | no |
+| LM5069 | 13 | 38.48 | 13% | TPS2490, see Controller alternatives |
+| PDS5100 output Schottky | 13 | 35.49 | 12% | a commodity 100 V 5 A part (SS510 class), price not looked up; check its surge rating |
+| F1 cartridges and clips | 13 + 26 | 26.00 | 9% | 5 x 20 parts, see Fuses |
+| Screw terminals (estimate) | 20 | 24.00 | 8% | not priced from a distributor yet |
+| INA281A2 | 13 | 20.41 | 7% | no: needs a 65 V or higher common-mode range |
+| ISO1042 | 2 | 9.08 | 3% | |
 | 4 mohm shunt | 13 | 6.89 | 2% | |
 | Bus terminals | 6 | 6.78 | 2% | |
-
-The five fuse, MOSFET, controller, diode and holder lines are 63% of the total.
 
 ## MOSFET temperature and resistance data
 
@@ -155,43 +152,76 @@ CSD19536KTT.
 
 ## Fuses
 
-**Voltage.** Ordinary ATO and MINI blade fuses are 32 V: not usable here. Littelfuse MINI 58V (0997xxx.WXN) is rated
-58 V DC, 1000 A. A 16-cell LiFePO4 pack at 3.65 V per cell is **58.4 V, above that rating**. A system that charges
-to 57.0 or 57.6 V stays under it by 1.0 or 0.4 V, which leaves nothing for charger tolerance or a transient, so
-**58 V is not enough** unless every source is held below 58 V in all faults. The board itself allows 64.7 V.
+F1 opens only after something has failed: the LM5069 limits at 12.1 to 15.4 A, below F1's rating. Ordinary ATO and
+MINI blades are 32 V and MINI 58V is below a 16S LiFePO4 pack's 58.4 V, so both are out. The 80 V blade fuse and
+holder first chosen cost 134 USD per unit (13 x 7.72 and 13 x 2.57).
 
-**What exists above 58 V** in blade form is 80 V (no 70 V plug-in blade was found; 70 V appears in bolt-down types,
-not checked):
+**F1: Schurter SHT 6.3 x 32 mm ceramic, time-lag, 16 A (8020.5023), in two Keystone 3529 board clips (15 A).**
+The datasheet gives 400 V DC with 1000 A breaking at 400 V and 20 kA at 63 V. A LiFePO4 pack with its wiring can
+deliver roughly 1.5 to 5 kA (estimate). The 1000 A figure covers bus voltages above 63 V, where current from such a
+pack could exceed it: that needs a source already above its charge voltage, with a failed MOSFET, at once. Melting
+I2t is 1400 A2s: every track in the fuse path needs at least 0.35 mm2 of copper (check at layout). Drop at rated
+current is up to 130 mV, about 0.8 W or less at 10 A.
 
-| Fuse | Size | DC rating | Price |
-|---|---|---|---|
-| Littelfuse FKS ATO 80V, 166.7000 series | ATO | 80 V, 1000 A (datasheet) | 15 A: 7.72 USD, Newark, 46 in stock. Distributors report it is being discontinued |
-| Multicomp Pro ATP 80V blade | ATO (19 mm) | 80 V, 1000 A (datasheet) | not found |
-| Optifuse ANM80 | MINI | 80 V (listing); 1000 A not confirmed | 15 A: 5.13 USD, RS, 5 in stock |
+| Option (all 13 channels) | DC rating, breaking | Per unit, USD |
+|---|---|---|
+| 80 V ATO blade and holder (before) | 80 V, 1000 A | 133.77 |
+| **SHT 6.3 x 32 16 A and two 3529 clips** | **400 V, 1000 A; 63 V, 20 kA** | **about 26** (fuse 1.30 TME; clips 0.35 estimated) |
+| SPT 5 x 20 16 A ceramic and two 3517 clips | 125 V, 1000 to 1500 A | about 11 (0.46 and 0.21, TME) |
+| SPT 5 x 20 16 A pigtail, soldered in | 125 V, 1000 to 1500 A | about 14 (1.06, TME) |
+| Littelfuse 477 5 x 20 16 A (0477016.MXP) | 400 V, 300 to 400 A at 400 V | about 40 with clips (2.69, Newark) |
+| Schurter UMT-H 16 A, surface mount | 125 V, 500 A | not stocked at the distributors seen |
+| One fuse per bus, none per channel | depends on the fuse | about 3 fuses |
 
-Holder: Littelfuse **178.6165.0001**, through-hole ATO holder rated 80 V (datasheet), about 2.57 USD (Octopart) or
-3.38 GBP (RS). Body about 20 x 6 mm, 21.6 mm tall with pins; allow 8 mm pitch. Its datasheet states no current
-rating; confirm it for 15 A. Use this holder and an 80 V fuse for the per-channel fuse F1.
+One fuse per bus saves little over the cheap cartridges and loses a lot: a channel with a failed MOSFET is then
+protected only at 40 to 50 A, above what its tracks and terminal are sized for, and opening that fuse drops every
+channel on the bus. The 5 x 20 parts are the cheapest, but their DC breaking current is below the upper estimate of
+what the battery can deliver. A soldered fuse saves the clips but makes the repair a soldering job.
+
+**Glass fuses rated "120 VAC" or 250 VAC: not usable.** They have no DC rating. A DC arc has no current zero to go
+out at, so an AC rating says nothing about 60 V DC. Littelfuse 312 (3AG glass) is rated only 32 V from 12 A up and
+AC only below; Schurter FSF 5 x 20 glass is 250 V AC only, 35 to 100 A breaking, up to 10 A.
 
 ### Optional per-channel output fuse
 
-A second footprint between the MOSFET and each output terminal, same 80 V ATO holder: about 2.1 square cm of board
-per holder, 21 square cm for 13; holder 2.57 and fuse 7.72 USD per channel if fitted. When not fitted, a heavy wire
-link must bridge the pads.
+A second pair of 3529 clips between the MOSFET and each output terminal: about 0.70 USD per channel, plus 1.30 if a
+fuse is fitted. When none is wanted, a link must bridge the clips. It is in the same current path as F1, so it is
+useful only **sized below F1 to protect a particular load's wiring**:
 
-It is in the same current path as F1, so it is useful only **sized below F1 to protect a particular load's wiring**,
-and replaceable at the output:
-
-| Continuous load | Output fuse (run at 70% of rating or less) |
+| Continuous load | Output fuse (SHT time-lag, run at 70% of rating or less) |
 |---|---|
 | up to 3.5 A | 5 A |
-| up to 5 A | 7.5 A |
+| up to 4.4 A | 6.3 A |
 | up to 7 A | 10 A |
-| up to 10 A | 15 A (same as F1: adds nothing; fit the link) |
+| up to 10 A | 16 A (same as F1: adds nothing; fit a link) |
 
 On a short the LM5069 acts first (breaker about 1 us, latch within 5 ms; the fuse needs longer), so the output fuse
-opens only on a sustained overload under the 12 to 15 A limit, or if the MOSFET has failed shorted. Its 1000 A
-interrupting rating does not replace the source-side bus fuse or breaker on a battery that can deliver more.
+opens only on a sustained overload under the 12 to 15 A limit, or if the MOSFET has failed shorted. Neither fuse
+replaces the source-side bus fuse or breaker.
+
+## Controller alternatives to the LM5069
+
+The LM5069 costs about 3 USD per channel and does the one job that keeps the MOSFET alive during switch-on and
+shorts without firmware: it limits current and MOSFET power and then latches off. Prices are about 10 pieces,
+2026-12-28.
+
+| Option | USD per channel | 60 V plus surge | What is lost or changes |
+|---|---|---|---|
+| **LM5069-1 (chosen)** | 2.96 | 9 to 80 V | nothing |
+| TPS2490 hot swap | about 2.06 (Mouser, DigiKey; stale) | 9 to 80 V, 100 V max | keeps current and power limit, latch; no over-voltage pin, so OVLO needs another circuit |
+| LM5060 protection controller | 2.03 (TME) | 65 V top, 75 V max only when off | no current or power limit; too little margin above 60 V |
+| TPS4811 gate driver with monitor | about 4 to 5; replaces INA281 (1.57) | 80 V, 100 V max | short-circuit trip and timer, no power limit; ramp set by outside parts |
+| TPS4800 gate driver | not priced at a maker's distributor | 95 V, 100 V max | as TPS4811 without the current monitor |
+| Infineon BTH50015 smart switch | 6.09 (DigiKey, none in stock); replaces MOSFET and INA281 | 54 V, 60 V extended, 70 V max | no margin at 60 V |
+| TPS1685 eFuse with MOSFET inside | 6.80 (Mouser); replaces MOSFET, shunt, INA281 | 80 V, 92 V max | holds only 0.5 A while starting: cannot start a resistive load |
+| Gate driver and comparator, ESP32 supervising | about 1 to 2 plus small parts (estimate) | by design | a comparator trips with firmware hung, but no power limit unless it is designed and proven |
+
+Slow start and resistive start: with TPS2490 they behave as now. With TPS4811 or a discrete driver the same gate
+capacitors give the same ramp, but nothing limits MOSFET power if the load is heavier than rated, only the
+short-circuit trip. A firmware watch cannot replace that.
+
+**Recommendation:** keep the LM5069. The only cheaper part that keeps the protection is the TPS2490, saving about
+12 USD per unit at these prices, and it needs an over-voltage circuit added back.
 
 ## Verified and not verified
 
@@ -216,7 +246,7 @@ linearity on this board; thermal performance; the diode-OR and buck ripple netwo
 2. Largest load capacitance: 1500 uF with a normal start, 10000 uF with a slow one. Enough?
 3. Which bus feeds channel 13? Drawn as bus B, fixed on the board.
 4. Reverse-polarity protection on the bus inputs: none drawn (it would add a MOSFET or diode per bus).
-5. Per-channel fuse: fit the output fuse footprint? Which 80 V fuse, given the FKS 80V is being discontinued?
+5. Fit the optional output fuse footprint?
 6. Total current per bus (40 A, 50 A with the feed): terminals and copper to match, or a lower stated bus limit?
 7. Is a supply with a grounded positive ever needed? This design assumes all bus negatives are common.
 8. Unit link: eight or sixteen units is enough? Drawn: sixteen.

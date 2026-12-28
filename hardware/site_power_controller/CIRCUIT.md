@@ -7,7 +7,7 @@ SPDX-License-Identifier: AGPL-3.0-or-later
 ## 1. One channel (13 copies)
 
 ```
- BUS --F1 15A--+-- RS 4 mohm --+------------- D  Q1 CSD19536KTT   S --+--------> OUT
+ BUS --F1 16A--+-- RS 4 mohm --+------------- D  Q1 CSD19536KTT   S --+--------> OUT
                |   (Kelvin)    |                     G              |
                |   VIN       SENSE                   |              +-- D1 Schottky to GND (cathode at OUT)
                |   LM5069-1 ---- GATE ---------------+              +-- 220k/10k divider --> mux B
@@ -204,13 +204,13 @@ The margins inherit the graph-reading uncertainty of about 15%. At the refuse-to
 starts still have a margin of about 1.3 before their own heating.
 
 **At 49 C enclosure air, all 13 channels at 10 A (estimate).** Per channel: MOSFET 0.4 W, shunt 0.4 W, fuse F1
-0.6 W, holder and copper 0.3 W (a guess): 1.7 W, or 2.3 W with the output fuse; with about 4 W of logic, 26 W or
-34 W in all. With about 10 K local rise above the enclosure air at the parts and 5 K from sensor to tab, a MOSFET
+up to 0.8 W, clips and copper 0.3 W (a guess): 1.8 W, or 2.6 W with the output fuse; with about 4 W of logic, 27 W or
+38 W in all. With about 10 K local rise above the enclosure air at the parts and 5 K from sensor to tab, a MOSFET
 case is **about 65 C: 5 K under the 70 C limit** (hot-short SOA margin 1.47, and 110 K under the 175 C junction
 rating). So the air shutdown acts before the parts reach their limit, if the estimates hold.
 
-A closed box of roughly 300 x 200 x 80 mm (about 0.7 K/W) sits 18 to 24 K above outside air at full load, so 49 C
-inside is reached at about **25 to 31 C (77 to 88 F) outside** with everything at 10 A. Real loads should be far
+A closed box of roughly 300 x 200 x 80 mm (about 0.7 K/W) sits 19 to 27 K above outside air at full load, so 49 C
+inside is reached at about **22 to 30 C (72 to 86 F) outside** with everything at 10 A. Real loads should be far
 lighter. If 120 F was meant as outside air, that needs a sensor outside the box. Measure before trusting these
 figures; more enclosure area or venting is the fix if they hold.
 

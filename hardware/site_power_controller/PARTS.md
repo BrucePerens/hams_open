@@ -13,8 +13,8 @@ design. Quantities are per unit, without spares.
 | TI CSD19536KTT (D2PAK) | 13 | channel MOSFET, 100 V, 175 C | yes |
 | TI INA281A2 | 13 | current amplifier | yes |
 | 4 mohm 1% 3 W four-terminal shunt | 13 | current sense | no |
-| 15 A ATO fuse rated 80 V DC and Littelfuse 178.6165.0001 holder | 13 | backup protection | yes |
-| Optional output fuse: same holder, fuse sized to the load, or a wire link | 13 | load wiring | yes |
+| Schurter 8020.5023 fuse (6.3 x 32, ceramic, 16 A, 400 V DC) and two Keystone 3529 clips | 13 | backup protection | fuse yes, clip no |
+| Optional output fuse: two more clips, fuse sized to the load, or a wire link | 13 | load wiring | yes |
 | Schottky 100 V 5 A | 13 | output clamp | no |
 | 2N7002 | 26 | enable pair | no |
 | Resistors: 69.8k, 24.3k (1/4 W), 10.0k, 100k, 4.02k, 1k, 1M; 220k and 10k 0.1% (16 pairs) | per channel | settings | - |
@@ -44,7 +44,7 @@ design. Quantities are per unit, without spares.
 
 ## Price of one unit (2026-12-28)
 
-USD, the unit price at the quantity one board uses, without spares, tax or shipping. Optional output fuses (about 134 USD for all 13) are not included. Prices were read from
+USD, the unit price at the quantity one board uses, without spares, tax or shipping. Optional output fuses (about 9 USD of clips and 17 USD of fuses for all 13) are not included. Prices were read from
 findchips.com distributor listings unless marked; "0 in stock" means that listing had none, so buying may cost more.
 Part numbers here are candidates chosen for pricing, not all checked against a datasheet.
 
@@ -56,8 +56,8 @@ Part numbers here are candidates chosen for pricing, not all checked against a d
 | Slow start: third TCA9539 and capacitor | 1 | 1.78 | 1.78 | Newark |
 | TI INA281A2IDBVR | 13 | 1.57 | 20.41 | TME list, 0 in stock |
 | Vishay WSL36374L000FEA 4 mohm shunt | 13 | 0.53 | 6.89 | RS list, 0 in stock |
-| Littelfuse 166.7000.5152 15 A 80 V ATO fuse | 13 | 7.72 | 100.36 | Newark |
-| Littelfuse 178.6165.0001 80 V ATO holder | 13 | 2.57 | 33.41 | Octopart |
+| Schurter 8020.5023 16 A cartridge fuse | 13 | 1.30 | 16.90 | TME (search listing) |
+| Keystone 3529 fuse clip | 26 | 0.35 | 9.10 | estimate, not looked up |
 | Diodes PDS5100-13 output clamp | 13 | 2.73 | 35.49 | Newark |
 | 2N7002,215 | 26 | 0.11 | 2.86 | TME list |
 | BZT52C11-7-F gate-clamp zener | 13 | 0.15 | 1.95 | Newark |
@@ -91,7 +91,7 @@ Part numbers here are candidates chosen for pricing, not all checked against a d
 | Screw terminals, outputs and ports | 20 | 1.20 | 24.00 | estimate, not looked up |
 | Keystone 8196 bus terminals | 6 | 1.13 | 6.78 | Newark |
 | DIP switch, jumpers, misc. | 1 | 3.00 | 3.00 | estimate, not looked up |
-| **Total, parts only** | | | **412.14** | of which estimates 42.35 |
+| **Total, parts only** | | | **304.37** | of which estimates 51.45 |
 
 The alternative IPB017N10N5LF (7.90 USD, Newark) would add about 52 USD. The 47 nF gate capacitor must be a 100 V
 part; the capacitor prices above include a 50 V one, a difference of cents.
