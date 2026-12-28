@@ -398,6 +398,11 @@ impl DmrLink {
         &self.state
     }
 
+    /// The address given to `start`.
+    pub(crate) fn master(&self) -> Option<SocketAddr> {
+        self.master
+    }
+
     // [@ANCHOR: ham_digital_modes:DmrLink_start]
     pub fn start(&mut self, now_ms: u64, master: SocketAddr) -> DmrLinkAction {
         self.master = Some(master);
