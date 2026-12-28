@@ -21,7 +21,7 @@ Thresholds are first guesses.
 | 10 | Hot short | 60 V, short through a heavy switch, current and MOSFET voltage on the scope | power under 190 W after the first microseconds; latches; channel still works |
 | 11 | Start limits | 8.5 A at 48 V and 6.5 A at 57.6 V, alone and with the capacitance in CIRCUIT section 4, case at 70 C, 20 starts spaced apart | starts every time; channel unharmed |
 | 12 | Heat | all channels 10 A, one hour, enclosure closed | MOSFET cases under 70 C; copper, fuses, terminals acceptable |
-| 13 | Wrong bus voltage | set a bus to 13.8 V, feed 48 V | refuses to switch on |
+| 13 | Wrong bus voltage | set a bus to 13.8 V, feed 48 V | refuses to switch on; the fuses on each bus are rated at least the bus voltage written beside them |
 | 14 | Ethernet | ping, web page during full switching | no drops |
 | 15 | Ports | CAN and RS-485 traffic at the same time, offset grounds between far ends | no errors |
 | 16 | Ganging | three units; command each channel from each unit's address; unplug the link, then one unit; one unit with no network cable | every address controls all; last command wins; outputs unchanged on loss |
