@@ -10,6 +10,7 @@ import json
 import os
 import logging
 from odoo.tests import tagged
+from odoo.addons.distributed_redis_cache.redis_pool import redis_pool
 from odoo.addons.zero_sudo.tests.real_transaction import RealTransactionCase
 
 _logger = logging.getLogger(__name__)
@@ -52,10 +53,7 @@ class TestRealCacheManager(RealTransactionCase):
             daemon_script, env_vars=env_vars
         )
 
-        # Standardize Redis host to match the daemon's default fallback
-        redis_host = os.environ.get("REDIS_HOST", "redis")
-        redis_port = int(os.environ.get("REDIS_PORT", "6379"))
-        r = redis.Redis(host=redis_host, port=redis_port, decode_responses=True)
+        r = redis.Redis(connection_pool=redis_pool)  # logs in with the service's own Redis account
 
         pubsub = r.pubsub()
         # Must match REDIS_CHANNEL defined in cache_manager.py
