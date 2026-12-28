@@ -44,6 +44,9 @@ pub mod dstar;
 /// D-STAR bit stream: header coding, voice frames and frame sync.
 #[cfg(feature = "std")]
 pub mod dstar_frame;
+/// D-STAR GMSK modem at baseband (discriminator samples to bits and back).
+#[cfg(feature = "std")]
+pub mod dstar_gmsk;
 #[cfg(feature = "std")]
 pub mod dstar_reflector;
 /// D-STAR slow data text message.
