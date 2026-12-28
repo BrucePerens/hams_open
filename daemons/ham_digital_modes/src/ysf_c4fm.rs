@@ -65,10 +65,17 @@ pub fn ysf_c4fm_modulate(frames: &[[u8; YSF_FRAME_LEN]], sample_rate: f32) -> Ve
     if sps < 2.0 || frames.is_empty() {
         return Vec::new();
     }
-    let symbols = frames.len() * FRAME_SYMBOLS;
-    let mut out = vec![0.0; ((symbols as f32 + 2.0 * SPAN) * sps).ceil() as usize];
-    for k in 0..symbols {
-        let value = level(&frames[k / FRAME_SYMBOLS], k % FRAME_SYMBOLS) * HZ_PER_LEVEL;
+    let values: Vec<f32> = (0..frames.len() * FRAME_SYMBOLS)
+        .map(|k| level(&frames[k / FRAME_SYMBOLS], k % FRAME_SYMBOLS) * HZ_PER_LEVEL)
+        .collect();
+    rrc_shape(&values, sps)
+}
+
+/// One root raised cosine pulse per value, `sps` samples apart, the first centred `SPAN` symbols in.
+// [@ANCHOR: ham_digital_modes:c4fm_rrc_shape]
+pub(crate) fn rrc_shape(values: &[f32], sps: f32) -> Vec<f32> {
+    let mut out = vec![0.0; ((values.len() as f32 + 2.0 * SPAN) * sps).ceil() as usize];
+    for (k, &value) in values.iter().enumerate() {
         let centre = (k as f32 + SPAN) * sps;
         let from = ((centre - SPAN * sps).ceil().max(0.0)) as usize;
         let to = ((centre + SPAN * sps) as usize).min(out.len() - 1);
@@ -81,7 +88,7 @@ pub fn ysf_c4fm_modulate(frames: &[[u8; YSF_FRAME_LEN]], sample_rate: f32) -> Ve
 
 /// The receive filter: the same pulse, unit gain at zero frequency, edges held at the end samples.
 // [@ANCHOR: ham_digital_modes:ysf_c4fm_matched_filter]
-fn matched_filter(samples: &[f32], sps: f32) -> Vec<f32> {
+pub(crate) fn matched_filter(samples: &[f32], sps: f32) -> Vec<f32> {
     let half = (SPAN * sps) as isize;
     let taps: Vec<f32> = (-half..=half).map(|n| rrc(n as f32 / sps)).collect();
     let sum: f32 = taps.iter().sum();
