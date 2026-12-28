@@ -356,3 +356,9 @@ As a node operator, I want the certificate revocation lists to arrive by reliabl
 - [@ANCHOR: hams_net_delegation_proof_is_ca] A CA certificate has basicConstraints CA true.
 - [@ANCHOR: hams_net_delegation_proof_signed_by] A certificate is under another when the names match and the signature verifies.
 
+- [@ANCHOR: hams_net_delegation_files] A node holds the delegation records named by its `delegation` settings that verified.
+- [@ANCHOR: hams_net_delegation_files_reload] Every minute the files are read again: a missing file withdraws the delegation, a refused one keeps the last good record, and an issuer name claimed with two keys is not used.
+- [@ANCHOR: hams_net_delegation_files_read] A record file is read only up to one byte past the size limit, so an oversized one is refused.
+- [@ANCHOR: hams_net_delegation_files_list] The router is given the delegations in force.
+- [@ANCHOR: hams_net_delegation_files_signer] A delegated issuer's two list channels are signed by the delegation's key and nothing else; the key signs no other channel.
+- [@ANCHOR: hams_node_linkstate_unix_now] Certificate expiry is judged by the system clock.
