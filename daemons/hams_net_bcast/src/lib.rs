@@ -9,6 +9,8 @@ pub mod certs;
 pub mod crl_sub;
 pub mod daemon;
 pub mod delegation;
+#[cfg(feature = "x509")]
+pub mod delegation_proof;
 pub mod flood;
 pub mod hosts;
 pub mod hub_cert;
