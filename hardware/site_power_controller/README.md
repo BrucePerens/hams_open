@@ -59,16 +59,17 @@ as the Victron Orion-Tr 48/48-6A: input 32 to 70 V, shuts down at 28 V and resta
 | Shunt | 4 mohm (not 5) | LM5069 minimum limit is 48.5 mV: 5 mohm would limit at 9.7 A, below the 10 A rating |
 | One shunt per channel | shared by LM5069 and INA281 | less loss and copper; the bias currents (tens of uA) are negligible |
 | Hot-swap controller | LM5069-1 (latch off) | LM5066I needs at least 10 V (we need 9 V), costs more, and its PMBus telemetry duplicates the ADC |
-| MOSFET | IPB017N10N5LF, 100 V linear FET | safe operating area to start 10 A resistive at 60 V (CIRCUIT section 4) |
-| Power limit, timer | RPWR 121k, CT 0.1 uF | the same |
+| MOSFET | CSD19536KTT, 100 V, 175 C | about 52 USD per unit cheaper than a linear FET; less resistive start current above 13.8 V is accepted |
+| Power limit, timer | RPWR 69.8k, CT 47 nF | safe operating area (CIRCUIT section 4) |
+| Start levels | normal, or slow for capacitive loads | CIRCUIT section 10 |
 | Turn-on | gate capacitor sets about 340 V/s | capacitive inrush stays below the limits, so the fault timer can be short |
 | Expander | TCA9539 | no internal pull-ups, powers up as inputs, keeps outputs while the ESP32 resets |
 | Ports | CAN and RS-485 separate, each isolated | they work at the same time; battery negative may differ from board ground |
 
 ## MOSFET options
 
-The design above (IPB017N10N5LF) starts 10 A resistive at 57.6 V and above. This table shows what cheaper choices
-give up. No MOSFET here has been bought or tested. SOA values are read by eye from 25 C graphs (about 15%, more for
+The design uses the CSD19536KTT. IPB017N10N5LF is the documented alternative where 10 A resistive must start.
+This table shows what each choice gives up. No MOSFET here has been bought or tested. SOA values are read by eye from 25 C graphs (about 15%, more for
 PSMN4R8), derated to a **70 C case**: x 0.64 for 150 C parts, x 0.70 for 175 C parts.
 
 Columns: price is each at about 13 pieces (@1 = only the single-piece price was seen), 2026-12-28; "start" is the
@@ -79,11 +80,11 @@ fastest ramp, from a numerical model (no load current besides the row's resistiv
 
 | MOSFET | USD, stock | Start 13.8 / 48 / 57.6 V | RPWR, CT | Short | Cap | Rds(on) max, heat | Footprint |
 |---|---|---|---|---|---|---|---|
-| IPB017N10N5LF, linear (design) | 7.90 @1, Newark 2926 | 10 / 10 / 10 A | 121k, 0.1 uF | 1.33 | 2200 uF | 1.7 mohm, 0.29 W | D2PAK-7 |
+| IPB017N10N5LF, linear (alternative) | 7.90 @1, Newark 2926 | 10 / 10 / 10 A | 121k, 0.1 uF | 1.33 | 2200 uF | 1.7 mohm, 0.29 W | D2PAK-7 |
 | IPB020N10N5LF, linear | 8.30 @1, DigiKey | 10 / 10 / 10 A | 121k, 0.1 uF | 1.33 | 2200 uF | 2.0 mohm, 0.34 W | D2PAK |
 | IPB021N10NM5LF2, linear, 175 C | 8.38 @1, DigiKey | 10 / 10 / 10 A | 121k, 0.1 uF | 1.35 | 2200 uF | 2.1 mohm, 0.36 W | D2PAK |
 | IPB033N10N5LF, smaller linear | 5.66 @1, aggregator | 10 / 7.7 / 6.4 A | 69k, 0.1 uF | 1.30 | 1000 uF | 3.3 mohm, 0.56 W | D2PAK |
-| CSD19536KTT (original part) | 3.91, DigiKey 11239 | 10 / 8.6 / 6.6 A | 69k, 47 nF | 1.4 | 680 uF | 2.4 mohm, 0.41 W | D2PAK |
+| CSD19536KTT (design) | 3.91, DigiKey 11239 | 10 / 8.5 / 6.5 A | 69.8k, 47 nF | 1.4 | see CIRCUIT 4 | 2.4 mohm, 0.41 W | D2PAK |
 | PSMN8R9-100BSE, hot-swap trench | 9.03 @1, Newark 596 (2.80, none in stock, TME) | 10 / 8.3 / 6.2 A | 66k, 0.1 uF | 1.7 | 1000 uF | 10 mohm, 1.7 W | D2PAK |
 | PSMN3R7-100BSE, hot-swap trench | 3.71, DigiKey 16702 | 10 / 7.0 / 5.3 A | 55k, 0.1 uF | 2.4 | 680 uF | 3.95 mohm, 0.67 W | D2PAK |
 | PSMN4R8-100BSE, hot-swap trench | 3.47, Newark 15034 | 10 / 5.0 / 3.9 A | 41k, 0.1 uF | 2.1 | 680 uF | 4.8 mohm, 0.82 W | D2PAK |
@@ -107,11 +108,8 @@ about 12 to 15% to the start currents of the non-LF2 rows below 10 A.
 | Two cheap MOSFETs on one gate | no: in linear operation they do not share, so only one counts |
 | Two LM5069 channels in parallel, each with its own shunt and MOSFET | each limits itself, so they do share; costs a second controller, shunt and FET, more than one linear FET |
 
-**Recommendation.** Decide what really has to start. Radios, routers and Starlink supplies are converters, not 10 A
-resistors. If 6.5 A resistive at 57.6 V is enough, use the CSD19536KTT with RPWR 69k and CT 47 nF: about 52 USD less
-per unit, and converters up to about 180 W starting at 36 V on a 57 V bus still start. If 10 A resistive must start,
-keep a linear FET: IPB017N10N5LF, or IPB021N10NM5LF2 (175 C rating, three-pin D2PAK) if its price at 13 pieces is no
-worse. No cheaper part found does the full job. The circuit documents are unchanged until this is decided.
+**Decided:** the CSD19536KTT, with the lower resistive start current at 48 V and above. If a site ever has to start
+a 10 A resistor, fit IPB017N10N5LF (RPWR 121k, CT 0.1 uF) or IPB021N10NM5LF2.
 
 ## Fuses
 
@@ -149,14 +147,14 @@ and replaceable at the output:
 | up to 7 A | 10 A |
 | up to 10 A | 15 A (same as F1: adds nothing; fit the link) |
 
-On a short the LM5069 acts first (breaker about 1 us, latch within 9 ms; the fuse needs longer), so the output fuse
+On a short the LM5069 acts first (breaker about 1 us, latch within 5 ms; the fuse needs longer), so the output fuse
 opens only on a sustained overload under the 12 to 15 A limit, or if the MOSFET has failed shorted. Its 1000 A
 interrupting rating does not replace the source-side bus fuse or breaker on a battery that can deliver more.
 
 ## Verified and not verified
 
 Read in the maker's datasheet (2026-12-27 and 28): LM5069 thresholds, equations and ratings; IPB017N10N5LF and
-CSD19536KTT safe operating area (read by eye from the graphs); IPB033N10N5LF safe operating area; INA281 errors and
+CSD19536KTT safe operating area and 175 C junction rating (graphs read by eye); IPB033N10N5LF safe operating area; INA281 errors and
 ratings; LM5164 reference, on-time equation and limits; ESP32-S3 strapping pins, start-up glitches and ADC error;
 CD74HC4067 on-resistance and leakage; TCA9539 without pull-ups; ISO1042 and ISO1410 bus ratings; MCP2518FD supply,
 crystal and SPI speed; LM5066I range; Orion-Tr 48/48-6A figures; SRR1260-470M inductor (47 uH, 2.5 A saturation);
@@ -172,8 +170,8 @@ linearity on this board; thermal performance; the diode-OR and buck ripple netwo
 
 ## Open questions
 
-1. **How large a resistive load must start at 57.6 V?** It decides the MOSFET (see MOSFET options).
-2. Largest load capacitance: the design allows 1500 uF per channel. Enough?
+1. A resistive load above the rated start current is not refused by the hardware (CIRCUIT section 4). Acceptable?
+2. Largest load capacitance: 1500 uF with a normal start, 10000 uF with a slow one. Enough?
 3. Which bus feeds channel 13? Drawn as bus B, fixed on the board.
 4. Reverse-polarity protection on the bus inputs: none drawn (it would add a MOSFET or diode per bus).
 5. Per-channel fuse: fit the output fuse footprint? Which 80 V fuse, given the FKS 80V is being discontinued?

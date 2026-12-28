@@ -22,6 +22,8 @@ Not written. ESP-IDF; our code AGPL-3.0-or-later.
 Avoided: strapping pins 0, 3, 45, 46; flash and PSRAM pins 26 to 37. GPIO39 to 42 are the pad JTAG pins (use USB
 JTAG). Several pins pulse for about 60 us at power-up; none drives a channel enable. ADC2 is not used.
 
+Expander 3 (TCA9539, 0x76): 13 slow-start selects, three spare; change one only while its channel is off.
+
 Expander 1 (TCA9539, 0x74): 13 enables, two LEDs, address bit 0. Expander 2 (0x75): 13 power-good, address bits 1 to 3.
 The expanders' RESET pins are pulled high, not wired to the ESP32. After an ESP32 reset, **read** the output
 registers first and adopt them; never write defaults over live channels.
@@ -49,7 +51,9 @@ microseconds to milliseconds.
 - No channel setting is assumed: an unconfigured bus switches nothing.
 - Before switching on, check the output reads near zero; an off channel with voltage or current is reported (shorted
   MOSFET or back-feed).
-- Enable, then expect power-good within 1 s; otherwise disable and report the fault. No automatic retry unless the
+- Set the start level (normal unless the channel is set to slow) while off. Start one channel at a time and watch
+  it as in CIRCUIT section 10, with the abort limits there.
+- Enable, then expect power-good within 1 s (3 s for slow); otherwise disable and report the fault. No automatic retry unless the
   channel's setting asks for it.
 
 ## 5. Overload
