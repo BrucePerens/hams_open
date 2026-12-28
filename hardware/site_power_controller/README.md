@@ -84,9 +84,9 @@ fastest ramp, from a numerical model (no load current besides the row's resistiv
 | IPB020N10N5LF, linear | 8.30 @1, DigiKey | 10 / 10 / 10 A | 121k, 0.1 uF | 1.33 | 2200 uF | 2.0 mohm, 0.34 W | D2PAK |
 | IPB021N10NM5LF2, linear, 175 C | 8.38 @1, DigiKey | 10 / 10 / 10 A | 121k, 0.1 uF | 1.35 | 2200 uF | 2.1 mohm, 0.36 W | D2PAK |
 | IPB033N10N5LF, smaller linear | 5.66 @1, aggregator | 10 / 7.7 / 6.4 A | 69k, 0.1 uF | 1.30 | 1000 uF | 3.3 mohm, 0.56 W | D2PAK |
-| CSD19536KTT (design) | 3.91, DigiKey 11239 | 10 / 8.5 / 6.5 A | 69.8k, 47 nF | 1.4 | see CIRCUIT 4 | 2.4 mohm, 0.41 W | D2PAK |
+| CSD19536KTT (design) | 3.91, DigiKey 11239 | 10 / 8.5 / 6.5 A | 69.8k, 47 nF | 1.4 | see CIRCUIT 4 | 2.4 mohm, 0.36 W at 100 C | D2PAK |
 | PSMN8R9-100BSE, hot-swap trench | 9.03 @1, Newark 596 (2.80, none in stock, TME) | 10 / 8.3 / 6.2 A | 66k, 0.1 uF | 1.7 | 1000 uF | 10 mohm, 1.7 W | D2PAK |
-| PSMN3R7-100BSE, hot-swap trench | 3.71, DigiKey 16702 | 10 / 7.0 / 5.3 A | 55k, 0.1 uF | 2.4 | 680 uF | 3.95 mohm, 0.67 W | D2PAK |
+| PSMN3R7-100BSE, hot-swap trench | 3.71, DigiKey 16702 | 10 / 7.0 / 5.3 A | 55k, 0.1 uF | 2.4 | 680 uF | 3.95 mohm, 0.73 W at 100 C | D2PAK |
 | PSMN4R8-100BSE, hot-swap trench | 3.47, Newark 15034 | 10 / 5.0 / 3.9 A | 41k, 0.1 uF | 2.1 | 680 uF | 4.8 mohm, 0.82 W | D2PAK |
 | CSD19535KTT, ordinary trench | 3.10, DigiKey (stock reports conflict) | 10 / 4.7 / 3.7 A | 37k, 22 nF | 1.7 | 470 uF | 3.4 mohm, 0.58 W | D2PAK |
 
@@ -110,6 +110,48 @@ about 12 to 15% to the start currents of the non-LF2 rows below 10 A.
 
 **Decided:** the CSD19536KTT, with the lower resistive start current at 48 V and above. If a site ever has to start
 a 10 A resistor, fit IPB017N10N5LF (RPWR 121k, CT 0.1 uF) or IPB021N10NM5LF2.
+
+## Cost drivers
+
+One unit with the CSD19536KTT: **412 USD** of parts. With PSMN3R7-100BSE: **410 USD**, since the MOSFET line falls
+only by 2.60 USD (and the rated start at 57.6 V falls from 6.5 A to 5.3 A). Line totals from PARTS.md:
+
+| Item | Qty | USD | Share | Possibly cheaper |
+|---|---|---|---|---|
+| 80 V ATO fuse, 15 A | 13 | 100.36 | 24% | MINI Optifuse ANM80, 66.69 (1000 A rating unconfirmed, few in stock); FKS about 53 at 500 pieces |
+| MOSFET: CSD19536KTT (PSMN3R7: 48.23, 12%) | 13 | 50.83 | 12% | no |
+| LM5069 | 13 | 38.48 | 9% | no |
+| PDS5100 output Schottky | 13 | 35.49 | 9% | a commodity 100 V 5 A part (SS510 class), price not looked up; check its surge rating |
+| 80 V ATO holder 178.6165 | 13 | 33.41 | 8% | 178.6164 (80 V), 2.11 each at RS, about 27 |
+| Screw terminals (estimate) | 20 | 24.00 | 6% | not priced from a distributor yet |
+| INA281A2 | 13 | 20.41 | 5% | no: needs a 65 V or higher common-mode range |
+| ISO1042 | 2 | 9.08 | 2% | |
+| 4 mohm shunt | 13 | 6.89 | 2% | |
+| Bus terminals | 6 | 6.78 | 2% | |
+
+The five fuse, MOSFET, controller, diode and holder lines are 63% of the total.
+
+## MOSFET temperature and resistance data
+
+From TI SLPS540C (revised May 2025) and Nexperia's PSMN3R7-100BSE product data sheet (3 September 2018), both
+downloaded from the maker on 2026-12-28. Graph values are read by eye.
+
+| | CSD19536KTT | PSMN3R7-100BSE |
+|---|---|---|
+| Tj range | -55 to 175 C | -55 to 175 C |
+| RthJC (junction to tab) | 0.4 K/W max | 0.3 typ, 0.37 max |
+| RthJA | 62 K/W max | 50 K/W typ (minimum footprint) |
+| Rds(on) at 25 C, 10 V, typ / max | 2.0 / 2.4 mohm | 3.36 / 3.95 mohm |
+| Multiplier at 100 / 150 / 175 C | 1.5 / 1.9 / 2.12 (typical curve) | 1.85 / 2.4 / 2.7 (max: 7.3 at 100 C, 10.7 at 175 C) |
+| Max Rds(on) at 100 / 150 / 175 C | 3.6 / 4.6 / 5.1 mohm (max x curve) | 7.3 / 9.5 / 10.7 mohm |
+| **Heat at 10 A** at 100 / 150 / 175 C | **0.36 / 0.46 / 0.51 W** | **0.73 / 0.95 / 1.07 W** |
+| Continuous current, tab at 25 / 100 / 150 C | 200 (package) / 192 / about 110 A | 120 (package) / 120 / about 80 A |
+| SOA temperature derating | none given: SOA at 25 C only. Here linear to zero at 175 C, as TI's LM5069 datasheet does | none given: SOA at 25 C and a linear power derating to zero at 175 C. Here linear likewise |
+
+Linear derating of a safe-area graph is an approximation: a trench MOSFET in linear operation can do worse hot.
+At a 70 C tab the junction is under 1 K above it at 10 A, so either part runs far inside its ratings once on; the
+limits that matter are at switch-on. With PSMN3R7 the 13 channels would make about 5 W more heat than with the
+CSD19536KTT.
 
 ## Fuses
 
