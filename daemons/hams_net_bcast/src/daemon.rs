@@ -125,6 +125,12 @@ impl<I: Installer> Daemon<I> {
         self.send(all);
     }
 
+    // [@ANCHOR: hams_net_daemon_set_rf]
+    /// Neighbour `p` (by position) is reached over RF: no `key:` channel is sent to it.
+    pub fn set_rf(&mut self, p: usize) {
+        self.router.node().set_rf(p as Peer, true);
+    }
+
     /// The router, for the caller's own publishing and its tables.
     pub fn router(&mut self) -> &mut Router<I> {
         &mut self.router
