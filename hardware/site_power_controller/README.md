@@ -26,7 +26,9 @@ A general-purpose board that switches and measures DC loads at a remote site. Li
 
 A DC-DC converter is optional and external: wire its input to a channel output and its output to a bus, and set that
 bus's current limit to what the converter can give. (Example: an isolated 48 V, 6 A unit with 32 to 70 V input, such
-as the Victron Orion-Tr 48/48-6A; figures unverified, its datasheet could not be fetched.)
+as the Victron Orion-Tr 48/48-6A: input 32 to 70 V, shuts down at 28 V and restarts at 30 V, 6 A output at 40 C
+(8 A for 10 s), 320 W at 25 C, 280 W at 40 C, 89% efficient, under 80 mA no-load. At full output it draws about
+7.5 A from 48 V but 11 A from 32 V, over the channel's 10 A rating.)
 
 ## Block diagram
 
@@ -55,28 +57,34 @@ as the Victron Orion-Tr 48/48-6A; figures unverified, its datasheet could not be
 | Shunt | 4 mohm (not 5) | LM5069 minimum limit is 48.5 mV: 5 mohm would limit at 9.7 A, below the 10 A rating |
 | One shunt per channel | shared by LM5069 and INA281 | less loss and copper; the bias currents (tens of uA) are negligible |
 | Hot-swap controller | LM5069-1 (latch off) | LM5066I needs at least 10 V (we need 9 V), costs more, and its PMBus telemetry duplicates the ADC |
-| MOSFET | CSD19536KTT, 100 V | safe operating area; TI uses it in the LM5069 design example |
+| MOSFET | IPB017N10N5LF, 100 V linear FET | safe operating area to start 10 A resistive at 60 V (CIRCUIT section 4) |
+| Power limit, timer | RPWR 121k, CT 0.1 uF | the same |
 | Turn-on | gate capacitor sets about 340 V/s | capacitive inrush stays below the limits, so the fault timer can be short |
 | Expander | TCA9539 | no internal pull-ups, powers up as inputs, keeps outputs while the ESP32 resets |
 | Ports | CAN and RS-485 separate, each isolated | they work at the same time; battery negative may differ from board ground |
 
 ## Verified and not verified
 
-Read in the maker's datasheet (2026-12-27): LM5069 thresholds, equations and ratings; CSD19536KTT ratings and safe
-operating area (read by eye from the graph, so about 20% uncertainty); INA281 errors and ratings; LM5164 reference,
-on-time equation and limits; ESP32-S3 strapping pins, start-up glitches and ADC error; CD74HC4067 on-resistance and
-leakage; TCA9539 without pull-ups; ISO1042 and ISO1410 bus ratings; MCP2518FD supply and SPI speed; LM5066I range.
+Read in the maker's datasheet (2026-12-27 and 28): LM5069 thresholds, equations and ratings; IPB017N10N5LF and
+CSD19536KTT safe operating area (read by eye from the graphs); IPB033N10N5LF safe operating area; INA281 errors and
+ratings; LM5164 reference, on-time equation and limits; ESP32-S3 strapping pins, start-up glitches and ADC error;
+CD74HC4067 on-resistance and leakage; TCA9539 without pull-ups; ISO1042 and ISO1410 bus ratings; MCP2518FD supply,
+crystal and SPI speed; LM5066I range; Orion-Tr 48/48-6A figures; SRR1260-470M inductor (47 uH, 2.5 A saturation);
+MF-MSMF010 (60 V).
 
-**Not verified:** every price and stock level (none looked up); the passive, connector, fuse, TVS, isolated
-converter, LDO and magnetics-jack part numbers; the converter datasheet; BMS protocol details other than as marked;
-ADC noise and linearity on this board; thermal performance; the diode-OR and buck ripple network; surge behaviour.
+Prices: most parts looked up on 2026-12-28 (PARTS.md); the rest are estimates.
+
+**Not verified:** the SMDJ60A clamp voltage; the shunt, output Schottky and fuse datasheets (distributor listings
+only; the 58 V, 1 kA fuse figures are distributor data); the connectors and terminals; load regulation of the
+B0505S-class isolated converters at light load (unregulated, check against the 5.5 V transceiver limit); BMS
+protocols (only the 19200 baud RS-485 default is taken from the repo's seplos_rs, nothing about CAN); ADC noise and
+linearity on this board; thermal performance; the diode-OR and buck ripple network; surge behaviour.
 
 ## Open questions
 
-1. **Large resistive loads at higher voltage will not start.** With 75 W power limit, a plain resistive load starts
-   only if V x V / (4 R) is below about 55 W: 10 A at 13.8 V, about 4.6 A at 48 V, 3.8 A at 60 V. Electronics that
-   stay off until their input is high are limited the same way (CIRCUIT section 4). Is that acceptable, or should the
-   board use a larger-safe-area or second MOSFET and a higher power limit?
+1. **The 58 V fuse does not cover a 60 V bus.** The priced fuse (Littelfuse MINI 997) is rated 58 V DC; a 16-cell
+   LiFePO4 bus can charge to 58.4 V and this board allows up to 64.7 V. Either limit the buses to 58 V or choose a
+   fuse family rated 70 V DC or more (none picked or priced yet).
 2. Largest load capacitance: the design allows 1500 uF per channel. Enough?
 3. Which bus feeds channel 13? Drawn as bus B, fixed on the board.
 4. Reverse-polarity protection on the bus inputs: none drawn (it would add a MOSFET or diode per bus).

@@ -17,10 +17,10 @@ Thresholds are first guesses.
 | 6 | Turn-on ramp | 1500 uF and 1 A load at 60 V | ramp about 0.2 s, no timer trip |
 | 7 | Current readings | electronic load, meter, 0 to 10 A on every channel | within 1% + 50 mA after calibration |
 | 8 | Voltage readings | 9, 13.8, 48, 57 V | within 0.5% + 0.15 V |
-| 9 | Current limit and latch | electronic load ramp past 15 A | limits at 12.1 to 15.4 A, latches within 20 ms, re-arms on command |
-| 10 | Hot short | 60 V, short through a heavy switch, current and MOSFET voltage on the scope | power under 94 W after the first microseconds; latches; channel still works |
-| 11 | Start limits | resistive loads at 48 V around 4.6 A | matches section 4 of CIRCUIT |
-| 12 | Heat | all channels 10 A, one hour, enclosure closed | MOSFET cases under 80 C; copper, fuses, terminals acceptable |
+| 9 | Current limit and latch | electronic load ramp past 15 A | limits at 12.1 to 15.4 A, latches within 9 ms, re-arms on command |
+| 10 | Hot short | 60 V, short through a heavy switch, current and MOSFET voltage on the scope | power under 310 W after the first microseconds; latches; channel still works |
+| 11 | Start limits | 10 A resistive at 60 V, alone and with 1500 uF, case at 70 C, 20 starts spaced apart | starts every time; channel unharmed |
+| 12 | Heat | all channels 10 A, one hour, enclosure closed | MOSFET cases under 70 C; copper, fuses, terminals acceptable |
 | 13 | Wrong bus voltage | set a bus to 13.8 V, feed 48 V | refuses to switch on |
 | 14 | Ethernet | ping, web page during full switching | no drops |
 | 15 | Ports | CAN and RS-485 traffic at the same time, offset grounds between far ends | no errors |
