@@ -93,3 +93,8 @@ Each entry restates the function's doc comment and names the test that calls it 
   Verified by `averaging_four_periods_reads_what_one_cannot` in `daemons/ham_digital_modes/tests/integration/q65_average.rs`.
   *(Reference: `src/q65/decode.rs` -> `[@ANCHOR: ham_digital_modes:q65_decode_periods]`)*
 
+## Internal helpers
+
+- `mask_of` (ap.rs): Takes half-open bit ranges and a 78-bit payload and returns the a-priori mask that knows exactly those bits, with their values.
+  Verified by `mask_of_knows_only_the_bits_in_the_ranges` in the module's tests.
+  *(Reference: `src/q65/ap.rs` -> `[@ANCHOR: ham_digital_modes:q65_ap_mask_of]`)*
