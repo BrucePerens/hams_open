@@ -220,8 +220,18 @@ Slow start and resistive start: with TPS2490 they behave as now. With TPS4811 or
 capacitors give the same ramp, but nothing limits MOSFET power if the load is heavier than rated, only the
 short-circuit trip. A firmware watch cannot replace that.
 
-**Recommendation:** keep the LM5069. The only cheaper part that keeps the protection is the TPS2490, saving about
-12 USD per unit at these prices, and it needs an over-voltage circuit added back.
+**Lead candidate: TPS48111-Q1** (preferred by the project owner; CIRCUIT section 11). About 4.89 USD singly and 2.80
+in volume at Mouser (no 10-piece price found), and it replaces the INA281. Against the LM5069 plus INA281 (4.53) the
+saving is only about 0.5 to 1.5 USD per channel before the added parts. It is **worse** than the LM5069 in that:
+
+- it has no power limit: a load between the rated start current and the trip can destroy the MOSFET at switch-on,
+  after which only F1 (16 A) is left;
+- it has no current limit: too much capacitance for the ramp trips it instead of being limited;
+- it has no over-voltage pin (that circuit must be added);
+- the pre-charge path is unprotected by the part.
+
+It is better in: ramp accuracy, settable trip levels and built-in current measurement. The LM5069 design stays in
+sections 1 to 10 until this is decided.
 
 ## Verified and not verified
 

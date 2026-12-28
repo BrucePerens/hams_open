@@ -269,3 +269,91 @@ watch; the ramp still finishes under the LM5069.
 
 **Cost (estimate):** BSS123, 220 nF 100 V and 100k per channel, about 0.21 USD; one TCA9539 (1.72) and its capacitor
 per board; about **4.50 USD per unit**.
+
+## 11. Lead candidate controller: TPS48111-Q1 (not yet the design)
+
+From TI SLUSEE5E (revised April 2026). Sections 1 to 10 still describe the LM5069 design; nothing here is built or
+measured.
+
+### One channel
+
+```
+ BUS --F1--+--[RS 4 mohm]--+---------- D Q1 CSD19536KTT S --+---> OUT (PDS5100 to ground)
+           |               |                G              |
+          100R            CS-        PD ----+-- 560k -- PU |
+           |  RISCP 5.9k                    |              +-- SRC ; CBST 470 nF BST to SRC
+          CS+ --/\/\-- ISCP              47 nF, 100 V + 10R to ground
+ BUS -- 100R -- VS (1 uF to ground)
+ BUS -- R -- Qp (100 V) -- OUT, gate from G        pre-charge path, not through RS
+```
+
+| Item | Value | Result |
+|---|---|---|
+| RSET (VS side of RS to CS+) | 100 ohm 1% | sets all three below |
+| IWRN, over-current | 22.1k | 13.5 A (about 12.8 to 14.2) |
+| TMR | 68 nF, 100k across it | trips after about 1 ms, latches off |
+| ISCP, short circuit | 5.9k, 1 nF to CS- | 25 A (about 22 to 28), off in 1.2 us typ, 1.6 max |
+| IMON | 5.6k, 10 nF | gain 50.4: 2.02 V at 10 A, offset +/-50 mA, gain +/-2% |
+| EN/UVLO | divider from the bus | 8.5 V as in section 3 |
+| PU resistor and gate capacitor | 560k, 47 nF | about 340 V/s (270 to 400) |
+| INP | ESP32 enable, 1k in series, 100k to ground | |
+
+**IMON replaces the INA281.** It is good to the same +/-50 mA and ends in the same mux input. It does not see the
+pre-charge path.
+
+**No over-voltage pin.** The TPS48111-Q1 gave that pin to INP_G. A reference or zener and a transistor pulling
+EN/UVLO low above 64.7 V are needed. (The TPS48110-Q1 has the pin but no pre-charge driver and a 4 us trip.)
+
+### Second start level: pre-charge
+
+INP_G turns on Qp, which charges the load through R; after the output is within a few volts, INP closes Q1.
+R = 100 ohm, wirewound, pulse rated for 20 J: 0.58 A and 33 W at the first instant; 10000 uF takes about 5 s and
+puts 17 J into R and nearly nothing into Q1. Qp is a small 100 V MOSFET (not selected).
+
+The part does not protect this path: a shorted output leaves 33 W in R, and a trip of Q1 does not switch G off.
+Drive INP_G through a capacitor (with a resistor to ground at the pin) so that a hung ESP32 cannot hold it for more
+than about 5 s. A load that draws current during pre-charge forms a divider and does not come up: capacitors only.
+About 1.20 USD per channel (estimate), against 0.21 for the switched gate capacitor of section 10, which also works
+with this part; INP_G still needs its own expander output.
+
+### Resistive start at 57.6 V
+
+The source follows the gate, so into resistance R the MOSFET dissipates (57.6 - v) x v / R, at most 57.6 x I / 4
+for a final current I. Nothing limits it but the ramp. CSD19536KTT DC safe area at 28.8 V is 6.1 A = 176 W at 25 C
+case, 123 W at 70 C.
+
+| Final current | Peak MOSFET power | Margin on DC safe area, 70 C |
+|---|---|---|
+| 6.5 A | 94 W | 1.31 |
+| 8 A | 115 W | 1.07 |
+| 10 A | 144 W | 0.85 |
+| 14 A (overload, under the trip) | 202 W | 0.61: the MOSFET is likely destroyed |
+
+So the rating at 57.6 V stays **6.5 A**, as with the LM5069. A ramp of about 10 ms would move the comparison to the
+10 ms safe area (at least 258 W at 25 C, 180 W at 70 C: 1.25 for 10 A), but 500 uF on the output then adds nearly
+3 A of charging current and removes the margin. Not adopted.
+
+### Voltage
+
+Recommended maximum 80 V, absolute maximum 100 V; the MOSFET is 100 V. The SMDJ60A conducts from 66.7 to 73.7 V and
+clamps at 96.8 V only at its full 31 A pulse; at 10 A it is near 81 V (interpolated). 96.8 V leaves about 3 V, and
+less across Q1 with the output below ground. A 5.0SMDJ60A has about half the slope (about 85 V at 31 A, estimate)
+and is the proposed bus TVS. There is no lower-voltage TVS that still stands off 60 V. The surge the site can
+deliver is not known: measure or specify it. The LM5069 design has the same 100 V limits.
+
+### RF: transmitters nearby and on the same supply
+
+The datasheet gives no charge pump frequency and no emission or immunity figures. The pump runs in bursts (on below
+about 11.7 V of BST, off above 12.3 V), so its noise is irregular rather than one fixed line.
+
+- False trips are the main risk: the comparators see 54 and 100 mV across 4 mohm. RF on CS+, CS-, ISCP or IWRN that
+  rectifies can trip in 1.2 us, and the channel stays latched off.
+- At the pins: ferrite beads (1 kohm at 100 MHz class) in CS+ and CS- (their DC resistance adds to the IMON error,
+  so keep it small and equal to the datasheet's equations), 100 pF from each to ground, 1 nF ISCP to CS-, 10 pF on
+  IWRN, 100 ohm and 1 uF on VS, 1k and 100 pF on INP, INP_G and EN, 10 nF on IMON.
+- Gate: 10 ohm in series with the gate and with the 47 nF capacitor. The 560k node must be very short.
+- Layout: four layers with an unbroken ground plane, Kelvin traces as a tight pair, CBST at the pins, supply and
+  return side by side, ferrite or common-mode choke and capacitor to chassis at each output terminal.
+- Test before release: transmit at full power on the lowest and highest bands into the same supply and next to the
+  box, with every channel on and at 10 A: no trips; then listen on a receiver with the channels on and off.
+
