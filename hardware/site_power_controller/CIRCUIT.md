@@ -357,3 +357,61 @@ about 11.7 V of BST, off above 12.3 V), so its noise is irregular rather than on
 - Test before release: transmit at full power on the lowest and highest bands into the same supply and next to the
   box, with every channel on and at 10 A: no trips; then listen on a receiver with the channels on and off.
 
+## 12. A large input capacitance (converter feed)
+
+For the LM5069 design. The example is the Victron Orion-Tr 48/48-6A, from Victron's datasheet (Dutch edition; the
+English link was dead) and manual:
+
+- input 32 to 70 V, shuts down at 28 V, restarts at 30 V; under 80 mA with no output load, under 200 uA when off by
+  the remote input;
+- remote on/off: a two-pin green connector with a wire bridge. A switch in place of the bridge (under 100 mA) turns it
+  on when closed; the right-hand pin fed from battery plus also turns it on;
+- **input capacitance: not published.** The voltage across the remote pins is not published either.
+
+**Hold the converter off while its input charges.** Loaded, it would start at 30 V and draw about 10 A with 28 V still
+across Q1, some 280 W: far outside the safe area. Held off, the ramp sees only capacitance. Fit a photo-MOSFET switch
+(100 V, 100 mA, about 1 USD, estimate) across the remote pins in place of the bridge, driven by a spare expander
+output, open by default. Close it when the output is within 1 V of the bus and the current is near zero.
+
+| Way to charge | Extra parts | Limits |
+|---|---|---|
+| **Slow level (section 10), one continuous ramp** | none | 10000 uF at 57.6 V, 15000 uF at 48 V |
+| Bigger slow capacitor on channel 13 (1 uF, about 15 V/s) | none, one value | about 40000 uF, about 4 s, 66 J into Q1 |
+| **Pulsed enable, firmware only** | **none** | any capacitance; time grows with it |
+| Resistor and small FET across Q1 | about 1.50 USD (estimate) | nearly nothing into Q1 |
+
+A longer ramp only helps capacitance: the energy into Q1 stays C V^2 / 2 but is spread out. It makes a load that
+draws during the ramp worse. The current sense only observes; it does not limit anything.
+
+### Pulsed enable
+
+The ESP32 enables the channel at the **normal** level, watches the output, disables it, waits, and repeats. The output
+capacitance keeps its charge between pulses. No PWM: about two pulses a second.
+
+- **Each pulse.** The gate capacitor starts from zero, so Q1 conducts only after (Vout + 3 V) / 340 V/s: 10 to 180 ms
+  of waiting. Then it conducts until the ESP32 has seen Vout rise 1 V (about 3 ms) or the LM5069 latches off.
+- **Fault timer.** When the capacitance is large enough for the power or current limit to act, CT runs: 2.2 ms typical
+  (at most 4.2 ms), then the LM5069-1 latches off. A latched channel restarts when UVLO is pulled low with the TIMER
+  pin below 0.3 V, about 70 ms after. Off time: 0.5 s. The insertion delay happens only when the bus powers up.
+  The -2 (auto-retry) part is not needed, and the -1 stays.
+- **Power and temperature.** MOSFET power is never above the LM5069 power limit (151 W typical, 187 W worst at
+  57.6 V). Even if held, that is 75 K junction above case (0.4 K/W): at most 145 C from a 70 C case. A pulse of 2 to
+  4 ms is well inside the 1 ms and 10 ms safe areas. One pulse is at most 0.8 J, and 1 W average warms the case little.
+- **Time.** At least 58 pulses (30 s) to reach 57.6 V. With the limit acting, about C V^2 / 2 / 0.33 J pulses:
+  40000 uF about 2 minutes, 100000 uF about 5 minutes.
+- **Leakage** between pulses (converter under 200 uA, plus the output diode) costs under 0.1 V per minute at
+  10000 uF or more.
+- **Done** when Vout is within 1 V of the bus and the current is near zero. **Give up** if Vout stops rising: a short
+  or a load.
+- **If the ESP32 hangs:** with the enable low, or the LM5069 latched, nothing happens. With the enable high during a
+  pulse the ramp carries on: above about 35000 uF the fault timer ends it, but between 10000 and 35000 uF the limit
+  may not stay active to the end, and Q1 can spend up to 0.2 s above its DC safe area. That band is the weak spot.
+- **RF:** each pulse is one gate-ramped current step, turned off in under a millisecond: audible clicks on a nearby
+  receiver during the charge, then nothing.
+
+**Recommendation.** Only the converter feed (channel 13) needs this. Hold the converter off and start at the slow
+level; measure the capacitance from the current and ramp rate on the bench. If it is over 10000 uF, use pulsed enable:
+no extra parts beyond the remote switch. Do not fit a resistor path. A resistor that survived a permanent short would
+need 33 W at 100 ohm (or 470 ohm and 7 W, about 25 s for 10000 uF), with its own FET and drive. Pulsing is not yet
+tested: check on the bench that the LM5069 regulates cleanly with the 47 nF gate capacitor.
+

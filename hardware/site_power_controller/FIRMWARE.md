@@ -56,6 +56,10 @@ microseconds to milliseconds.
 - Enable, then expect power-good within 1 s (3 s for slow); otherwise disable and report the fault. No automatic retry unless the
   channel's setting asks for it.
 
+- Converter feed with a remote switch fitted: keep the remote open, start at the slow level, close the remote only
+  when the output is within 1 V of the bus and the current is near zero. Open it before switching the channel off. For
+  more capacitance than one ramp can charge, pulse the enable (CIRCUIT section 12).
+
 ## 5. Overload
 
 Above 10 A for more than a few seconds (a setting, per channel, can be lower), switch off and report.

@@ -32,6 +32,8 @@ as the Victron Orion-Tr 48/48-6A: input 32 to 70 V, shuts down at 28 V and resta
 (8 A for 10 s), 320 W at 25 C, 280 W at 40 C, 89% efficient, under 80 mA no-load. At full output it draws about
 7.5 A from 48 V but 11 A from 32 V, over the channel's 10 A rating.)
 
+A converter's input capacitance is charged with the converter held off by its remote input (CIRCUIT section 12).
+
 ## Block diagram
 
 ```
