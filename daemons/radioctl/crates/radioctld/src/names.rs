@@ -416,16 +416,16 @@ pub fn level_lookup(name: &str) -> LevelLookup {
 /// `level_ranges_match_what_each_engine_accepts` pins them to the engines' own limits).
 pub fn level_range(description: &RigDescription, level: Level) -> Option<(u16, u16)> {
     // The front-end levels come from the description's `[levels]` block, whatever the family.
-    // Squelch and AGC are CI-V only, and only for a model whose block says so.
+    // Squelch and AGC: CI-V and the TS-2000 (Kenwood ID 19), and only for a model whose block
+    // says so.
+    let ts2000 = description.kenwood.as_ref().map(|k| k.model_id) == Some(19);
+    let has_both = description.family == Family::IcomCiv || ts2000;
     match level {
-        Level::Squelch => {
-            return (description.levels.squelch && description.family == Family::IcomCiv)
-                .then_some((0, 255))
-        }
+        Level::Squelch => return (description.levels.squelch && has_both).then_some((0, 255)),
         // The engine's range; `agc_to_hamlib` gives the client's numbers.
         Level::Agc => {
-            return (description.levels.agc && description.family == Family::IcomCiv)
-                .then_some((1, 3))
+            // The TS-2000 also turns the AGC off (speed 0).
+            return (description.levels.agc && has_both).then_some((u16::from(!ts2000), 3));
         }
         Level::Attenuator => {
             return description
@@ -591,6 +591,7 @@ pub fn strength_db(description: &RigDescription, raw: u16) -> Option<i32> {
 // [@ANCHOR: radioctld_names_agc_to_hamlib]
 pub fn agc_to_hamlib(speed: u16) -> Option<u16> {
     match speed {
+        0 => Some(0),
         1 => Some(2),
         2 => Some(5),
         3 => Some(3),
@@ -601,7 +602,7 @@ pub fn agc_to_hamlib(speed: u16) -> Option<u16> {
 /// radioctl's AGC speed for Hamlib's number; `None` for off, super fast, user and auto.
 // [@ANCHOR: radioctld_names_agc_from_hamlib]
 pub fn agc_from_hamlib(value: u16) -> Option<u16> {
-    (1..=3).find(|speed| agc_to_hamlib(*speed) == Some(value))
+    (0..=3).find(|speed| agc_to_hamlib(*speed) == Some(value))
 }
 
 // [@ANCHOR: radioctld_names_served_levels]

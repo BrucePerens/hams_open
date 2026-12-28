@@ -111,8 +111,8 @@ fn granularity(info: &LevelInfo, description: &RigDescription) -> (String, Strin
             let (mut min, mut max) =
                 crate::names::level_range(description, level).unwrap_or((0, 0));
             if level == radioctl_core::units::Level::Agc {
-                // Hamlib's numbers run from fast (2) to medium (5).
-                (min, max) = (2, 5);
+                // Hamlib's numbers run from fast (2) to medium (5); off (0) where the rig has it.
+                (min, max) = (if min == 0 { 0 } else { 2 }, 5);
             }
             if info.bit <= 4 {
                 // The first entries are read by Hamlib's client as the raw union value, so an
