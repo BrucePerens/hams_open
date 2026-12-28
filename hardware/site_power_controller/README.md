@@ -14,6 +14,7 @@ A general-purpose board that switches and measures DC loads at a remote site. Li
 
 ## What it does
 
+- Two isolated, normally-open switch outputs (for a converter's remote on/off and the like).
 - 13 switched channels, 10 A each: four on each of three supply buses (A, B, C) plus one "converter feed" channel.
 - The three buses are identical and voltage-independent, any voltage about 9 to 60 V. The expected voltage of each
   bus is a setting; firmware refuses to switch on a channel whose measured bus voltage does not match.
@@ -32,7 +33,8 @@ as the Victron Orion-Tr 48/48-6A: input 32 to 70 V, shuts down at 28 V and resta
 (8 A for 10 s), 320 W at 25 C, 280 W at 40 C, 89% efficient, under 80 mA no-load. At full output it draws about
 7.5 A from 48 V but 11 A from 32 V, over the channel's 10 A rating.)
 
-A converter's input capacitance is charged with the converter held off by its remote input (CIRCUIT section 12).
+Channel 13 has a resistor pre-charge for a converter's input capacitance, and the unit has two isolated switch outputs
+to hold such a converter off meanwhile (CIRCUIT section 13).
 
 ## Block diagram
 
@@ -115,7 +117,7 @@ a 10 A resistor, fit IPB017N10N5LF (RPWR 121k, CT 0.1 uF) or IPB021N10NM5LF2.
 
 ## Cost drivers
 
-One unit with the CSD19536KTT: **290 USD** of parts. With PSMN3R7-100BSE: **287 USD**, since the MOSFET line falls
+One unit with the CSD19536KTT: **297 USD** of parts. With PSMN3R7-100BSE: **294 USD**, since the MOSFET line falls
 only by 2.60 USD (and the rated start at 57.6 V falls from 6.5 A to 5.3 A). Line totals from PARTS.md:
 
 | Item | Qty | USD | Share | Possibly cheaper |

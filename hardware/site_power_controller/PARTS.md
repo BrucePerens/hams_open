@@ -13,6 +13,8 @@ design. Quantities are per unit, without spares.
 | TI CSD19536KTT (D2PAK) | 13 | channel MOSFET, 100 V, 175 C | yes |
 | TI INA281A2 | 13 | current amplifier | yes |
 | 4 mohm 1% 3 W four-terminal shunt | 13 | current sense | no |
+| Pre-charge, channel 13: Yageo SQP10AJB-680R, ZXMP10A13FTA, BSS123, 12 V zener, resistors | 1 | converter feed | resistor and FET yes |
+| Toshiba TLP172GM, four-pin screw connector, 2 ferrite bead pairs | 2 | switch outputs | no |
 | Schurter SPT 0001.2516 fuse (5 x 20, ceramic, 16 A, 125 V DC) and two Keystone 3517 clips (15 A) | 13 | backup protection | fuse yes, clip from listings |
 | Optional output fuse: two more clips, fuse sized to the load, or a wire link | 13 | load wiring | yes |
 | Schottky 100 V 5 A | 13 | output clamp | no |
@@ -91,7 +93,12 @@ Part numbers here are candidates chosen for pricing, not all checked against a d
 | Screw terminals, outputs and ports | 20 | 1.20 | 24.00 | estimate, not looked up |
 | Keystone 8196 bus terminals | 6 | 1.13 | 6.78 | Newark |
 | DIP switch, jumpers, misc. | 1 | 3.00 | 3.00 | estimate, not looked up |
-| **Total, parts only** | | | **289.91** | of which estimates 42.35 |
+| Yageo SQP10AJB-680R pre-charge resistor | 1 | 0.60 | 0.60 | estimate, not looked up |
+| Diodes ZXMP10A13FTA | 1 | 0.54 | 0.54 | DigiKey (search listing) |
+| Pre-charge drive: BSS123, zener, three resistors | 1 | 0.34 | 0.34 | estimate, not looked up |
+| Toshiba TLP172GM | 2 | 2.23 | 4.46 | DigiKey (search listing, single) |
+| Switch connector, LED resistors, ferrite beads | 1 | 1.26 | 1.26 | estimate, not looked up |
+| **Total, parts only** | | | **297.11** | of which estimates 44.55 |
 
 The alternative IPB017N10N5LF (7.90 USD, Newark) would add about 52 USD. The 47 nF gate capacitor must be a 100 V
 part; the capacitor prices above include a 50 V one, a difference of cents.
