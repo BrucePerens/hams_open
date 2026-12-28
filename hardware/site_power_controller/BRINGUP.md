@@ -26,4 +26,4 @@ Thresholds are first guesses.
 | 15 | Ports | CAN and RS-485 traffic at the same time, offset grounds between far ends | no errors |
 | 16 | Ganging | three units; command each channel from each unit's address; unplug the link, then one unit; one unit with no network cable | every address controls all; last command wins; outputs unchanged on loss |
 | 17 | Sensor offsets | thermocouples on the MOSFET tabs, all channels 10 A in the closed box, to steady state | case minus reading 5 K or less on every channel, or move the levels |
-| 18 | Temperature levels | set low test levels; then warm one sensor with the ESP32 held in reset; then pull one sensor | each level acts; all outputs drop with no firmware; a missing sensor refuses starts only on its channels |
+| 18 | Temperature levels | set low test levels; then warm one sensor with the ESP32 held in reset; then pull one sensor | each level acts; all outputs drop with no firmware; a missing sensor refuses starts on its channels (air sensor: all) |

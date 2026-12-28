@@ -149,9 +149,23 @@ bounded. It is fitted because it costs almost nothing and covers a hung ESP32 (c
 enclosure or a bad fuse contact. It does **not** cover a dead or unpowered sensor, or a broken ALERT track. With the
 firmware dead, channels restart together when every sensor is below 60 C, which also re-arms latched LM5069 faults.
 
-**What a sensor reading means (estimates until measured).** Worst MOSFET case = reading + 5 K (sensor to tab,
-estimated) + 1 K (sensor error). Sensor self-heating is negligible (microamps). The SOA sums in section 4 assume a
-case at or below 70 C.
+**Two sets of levels.** The **shutdown temperature** is a setting, **default 120 F (49 C)**, and is read here as the
+air inside the enclosure, measured by the eighth sensor away from the hot parts. It is not the outside air and not a
+MOSFET temperature. The seven sensors at the MOSFETs keep their own higher levels, set by the 70 C case that the SOA
+sums in section 4 assume.
+
+| Air sensor | Default | Action |
+|---|---|---|
+| Warn | 43 C (110 F) | report; clears below 40 C (104 F) |
+| Shut down | 49 C (120 F), setting | all channels off, none may start |
+| Restart | below 43 C (110 F) for 5 minutes | channels come back one at a time |
+
+The restart and warn levels follow the setting, 6 K below it. Firmware also writes these two limits into the air
+sensor, so its hardware trip enforces the setting if the ESP32 hangs later; until firmware has configured it, the
+sensor's own 80 C applies.
+
+**MOSFET-area sensors (estimates until measured).** Worst MOSFET case = reading + 5 K (sensor to tab, estimated)
++ 1 K (sensor error). Sensor self-heating is negligible (microamps).
 
 | Level | Reading | Worst case temperature | Hot-short SOA margin there (IPB017N10N5LF) |
 |---|---|---|---|
@@ -162,11 +176,15 @@ case at or below 70 C.
 | Hardware trip | 80 C | 86 C | 1.06 |
 
 The margins inherit the graph-reading uncertainty of about 15%, so the upper two levels have little or none to spare
-for a short at that moment. The same levels serve the air sensor (the ESP32-S3 module is rated 85 C ambient).
+for a short at that moment.
 
-**The board's own heat at 10 A on all 13 channels (estimate).** Per channel: MOSFET 0.3 W, shunt 0.4 W, fuse F1
-0.6 W, holder and copper 0.3 W (a guess): 1.6 W, or 2.2 W with the output fuse. Total with about 4 W of logic:
-**25 W, or 33 W**. In a closed box of roughly 300 x 200 x 80 mm (about 0.7 K/W) plus local rise at the parts, a sensor
-may read **about 30 K above the outside air**, so with everything at 10 A new starts would be refused above roughly
-30 C outside. Real loads are expected to be far lighter. Measure before trusting any of these figures; more
-enclosure area or venting is the fix if they hold.
+**At 49 C enclosure air, all 13 channels at 10 A (estimate).** Per channel: MOSFET 0.3 W, shunt 0.4 W, fuse F1
+0.6 W, holder and copper 0.3 W (a guess): 1.6 W, or 2.2 W with the output fuse; with about 4 W of logic, 25 W or
+33 W in all. With about 10 K local rise above the enclosure air at the parts and 5 K from sensor to tab, a MOSFET
+case is **about 64 C: 6 K under the 70 C limit** (hot-short SOA margin 1.43, and 86 K under the 150 C junction
+rating). So the air shutdown acts before the parts reach their limit, if the estimates hold.
+
+A closed box of roughly 300 x 200 x 80 mm (about 0.7 K/W) sits 18 to 23 K above outside air at full load, so 49 C
+inside is reached at about **26 to 31 C (79 to 88 F) outside** with everything at 10 A. Real loads should be far
+lighter. If 120 F was meant as outside air, that needs a sensor outside the box. Measure before trusting these
+figures; more enclosure area or venting is the fix if they hold.
