@@ -1,9 +1,9 @@
 #!/bin/bash
 # SPDX-License-Identifier: GPL-2.0-or-later
 # Build host harnesses around MMDVM's own modem classes, for use ONLY as a test oracle
-# (tests/integration/mmdvm_oracle_dstar.rs). Nothing here is linked into or shipped with product code.
+# (tests/integration/mmdvm_oracle_*.rs). Nothing here is linked into or shipped with product code.
 #   build.sh <mmdvm-source-dir> <out-dir>
-# A missing source dir is cloned at the pinned commit. Needs git and g++. Output: <out-dir>/mmdvm_dstar.
+# A missing source dir is cloned at the pinned commit. Needs git and g++. Output: <out-dir>/mmdvm_dstar and mmdvm_ysf.
 set -euo pipefail
 PIN=44c3324e8ba6eee4d27b337d5c78e895a5e7efa4
 HERE=$(cd "$(dirname "$0")" && pwd)
@@ -12,13 +12,17 @@ SRC=$(cd "$1" && pwd)
 [ "$(git -C "$SRC" rev-parse HEAD)" = "$PIN" ] || git -C "$SRC" checkout -q "$PIN"
 mkdir -p "$2"; OUT=$(cd "$2" && pwd); B="$OUT/build"
 mkdir -p "$B"
-for f in Config.h RingBuffer.h RingBuffer.impl.h Utils.h Utils.cpp DStarDefines.h DStarRX.h DStarRX.cpp DStarTX.h DStarTX.cpp; do
+for f in Config.h RingBuffer.h RingBuffer.impl.h Utils.h Utils.cpp DStarDefines.h DStarRX.h DStarRX.cpp DStarTX.h DStarTX.cpp \
+         YSFDefines.h YSFRX.h YSFRX.cpp YSFTX.h YSFTX.cpp; do
   cp "$SRC/$f" "$B/"
 done
 # The stubs replace the firmware's headers of the same name, so they go in last.
 cp "$HERE"/stubs/* "$B/"
-{ grep -E 'GAUSSIAN_0_5_FILTER(_LEN)?(\[\])? += ' "$SRC/IO.cpp"; } > "$B/rx_filters.h"
+# The receive filters' coefficient tables, as IO.cpp has them.
+awk '/^static q15_t +(GAUSSIAN_0_5|RRC_0_2)_FILTER\[\]/ { t = 1 } t { print } t && /};/ { t = 0 }
+     /^const uint16_t (GAUSSIAN_0_5|RRC_0_2)_FILTER_LEN/ { print }' "$SRC/IO.cpp" > "$B/rx_filters.h"
 # Zero-initialised locals: the firmware's header transmit reads one byte past its 41 byte header.
 CXX=(g++ -O1 -w -std=c++17 -ftrivial-auto-var-init=zero -DSTM32F4XX -I"$B")
 "${CXX[@]}" "$B/dstar_main.cpp" "$B/DStarRX.cpp" "$B/DStarTX.cpp" "$B/Utils.cpp" -o "$OUT/mmdvm_dstar"
-echo "oracle harness: $OUT/mmdvm_dstar rx|tx"
+"${CXX[@]}" "$B/ysf_main.cpp" "$B/YSFRX.cpp" "$B/YSFTX.cpp" "$B/Utils.cpp" -o "$OUT/mmdvm_ysf"
+echo "oracle harnesses: $OUT/mmdvm_dstar rx|tx, $OUT/mmdvm_ysf rx|tx"

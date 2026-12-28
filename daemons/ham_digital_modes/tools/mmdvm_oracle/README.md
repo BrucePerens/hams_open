@@ -15,3 +15,7 @@ Stand-ins for the hardware: `stubs/` has the serial port (prints what the host w
 what would go to the DAC, at the default TX level) and the few CMSIS-DSP functions used. The receive side applies
 MMDVM's own Gaussian receive filter (its coefficients are taken from IO.cpp at build time); the DC blocker is not
 modelled.
+
+MMDVM's 4FSK baseband is inverted against the symbol table of the standards (its sync words give dibit 01, symbol +3,
+a negative sample), and the host's default `TXInvert` turns it back at the DAC. `mmdvm_ysf` does the same on both
+sides, so the samples it takes and gives are frequency deviation as the standards have it.
