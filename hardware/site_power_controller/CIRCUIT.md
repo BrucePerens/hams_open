@@ -224,7 +224,7 @@ off**:
 - **Slow (capacitor feeding):** a further 220 nF, 100 V, to ground through a BSS123 (100 V; a 2N7002's 60 V is not
   enough, since the open node follows the gate up). About 60 V/s (34 to 92): 57.6 V in about 1 s, up to 1.7 s.
 
-The BSS123 gates go to a third TCA9539 (0x76) with 100k to ground each: no ESP32 pin is needed (the first two
+The BSS123 gates go to a third TCA9539 (0x76; three spare outputs, used in section 13) with 100k to ground each: no ESP32 pin is needed (the first two
 expanders are full). Switching the level while a channel is on would dump the gate into the empty capacitor and put
 the MOSFET into its linear region, so firmware must never do it. A fault turn-off has the larger capacitor to drain
 with 2 mA, about 1 ms more.
@@ -370,8 +370,7 @@ English link was dead) and manual:
 
 **Hold the converter off while its input charges.** Loaded, it would start at 30 V and draw about 10 A with 28 V still
 across Q1, some 280 W: far outside the safe area. Held off, the ramp sees only capacitance. Fit a photo-MOSFET switch
-(100 V, 100 mA, about 1 USD, estimate) across the remote pins in place of the bridge, driven by a spare expander
-output, open by default. Close it when the output is within 1 V of the bus and the current is near zero.
+(section 13) across the remote pins in place of the bridge, open by default. Close it when the output is within 1 V of the bus and the current is near zero.
 
 | Way to charge | Extra parts | Limits |
 |---|---|---|
@@ -409,9 +408,72 @@ capacitance keeps its charge between pulses. No PWM: about two pulses a second.
 - **RF:** each pulse is one gate-ramped current step, turned off in under a millisecond: audible clicks on a nearby
   receiver during the charge, then nothing.
 
-**Recommendation.** Only the converter feed (channel 13) needs this. Hold the converter off and start at the slow
-level; measure the capacitance from the current and ramp rate on the bench. If it is over 10000 uF, use pulsed enable:
-no extra parts beyond the remote switch. Do not fit a resistor path. A resistor that survived a permanent short would
-need 33 W at 100 ohm (or 470 ohm and 7 W, about 25 s for 10000 uF), with its own FET and drive. Pulsing is not yet
-tested: check on the bench that the LM5069 regulates cleanly with the 47 nF gate capacitor.
+**Chosen by the project owner: the resistor path (section 13).** Pulsed enable stays here as the alternative that
+needs no parts; it is not used and not tested.
+
+## 13. Pre-charge on the converter feed (channel 13) and two switch outputs
+
+### Pre-charge path
+
+```
+ SENSE (after RS) --+---- S  Qp ZXMP10A13F (P, 100 V)  D ---- Rp 680 ohm 10 W ---- OUT13
+                    |        G
+                    +-100k---+--- 22k --- Qdrive (BSS123) --- Qtrip node
+                    +-12 V zener (G to S)     gate: expander 3 P15, 100k to ground
+```
+
+Off unless asked: with the expander pins as inputs, or the logic supply dead, Qp is off. The over-temperature switch
+Qtrip (section 9) removes it too. Gate drive is 7.4 V at a 9 V bus and 12 V (zener) from about 15 V up.
+
+**Why 680 ohm 10 W, not 470 ohm 7 W.** Into a permanent short the resistor takes the whole bus: at 60 V, 470 ohm is
+7.7 W, and 8.9 W at the 64.7 V over-voltage limit. 680 ohm is 5.3 W at 60 V and **6.2 W at 64.7 V**. Yageo SQP10AJB-680R
+(cement wirewound) is 10 W at 40 C, derating to about 8.7 W at 70 C (read from the datasheet curve). It survives a
+short for good. It runs very hot doing so (well over 100 K rise): stand it off the board, away from electrolytics
+and temperature sensors. 680 ohm is also the top of that series' range.
+
+| Into 10000 uF at 57.6 V | |
+|---|---|
+| First current | 85 mA |
+| Time constant | 6.8 s |
+| Within 3 V of the bus | about 20 s |
+| Energy in Rp | 17 J |
+
+40000 uF takes about 80 s. Qp is fully on throughout and dissipates about 10 mW.
+
+**Sensing.** The path comes off after the shunt, so the INA281 sees it, but 85 mA is only 17 mV at the INA281 output,
+about the size of the error. Firmware therefore takes the current as (Vbus - Vout) / 680 from the two voltage
+readings; the shunt only shows a gross fault.
+
+**Settled:** Vbus - Vout of 3 V or less. It need not be nearer: while Q1 is off, its gate-clamp zener and the
+LM5069's 2 mA gate pull-down draw from the output, about 1.4 V across 680 ohm (to be measured), plus the output
+diode's leakage.
+
+**Abort** (open Qp, report): Vout under a quarter of the bus after 10 s (short, or a load); Vout rising less than
+0.5 V in 30 s while unsettled; not settled after 5 minutes.
+
+**Sequence:** switch outputs open; check OUT13 reads near zero; Qp on; wait for settled; enable Q1 (normal level;
+it has 3 V to close); Qp off; close the switch output for the converter.
+
+**If the ESP32 hangs or resets**, the expander holds its outputs, so Qp may stay on. That is safe for Rp. The output
+is then live through 680 ohm, at up to the bus voltage and 95 mA, although the channel reads "off". There is no
+hardware on-time limit.
+
+**Channels 1 to 12: not fitted, no footprint.** Fitted it would be about 1.50 USD a channel (about 18 USD) plus a
+fourth TCA9539; a bare footprint costs no parts but about 6 square cm of board each for the resistor. A channel with
+a large capacitance has the slow start level (section 10).
+
+### Two isolated switch outputs
+
+Two Toshiba TLP172GM photo-MOSFETs (normally open, 350 V, 110 mA) on a four-pin screw connector: floating dry
+contacts, either polarity, for a Victron remote on/off and the like. LED driven from expander 3, P16 (SW1) and P17
+(SW2), through 390 ohm (about 4.5 mA), 10k across the LED. No ESP32 pin beyond the I2C bus. The datasheet was not
+obtained: voltage and current are from distributor listings; check trigger current and on resistance.
+
+They are signal contacts, not power switches: wired across a supply with no load they fail. A ferrite bead in each
+lead at the connector.
+
+**Default: open**, at power-up, with the logic supply dead, and until firmware closes them (an ESP32 reset keeps the
+last state). **One wiring deadlocks:** if a converter switched by SW1 or SW2 is the only source of every bus that
+powers this board, the board can never start it. Leave the converter's wire bridge in place then, or keep another
+bus powered. A converter fed from channel 13 cannot deadlock: the bus feeding that channel already powers the board.
 

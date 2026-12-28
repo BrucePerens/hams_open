@@ -28,3 +28,5 @@ Thresholds are first guesses.
 | 17 | Sensor offsets | thermocouples on the MOSFET tabs, all channels 10 A in the closed box, to steady state | case minus reading 5 K or less on every channel, or move the levels |
 | 18 | Temperature levels | set low test levels; then warm one sensor with the ESP32 held in reset; then pull one sensor | each level acts; all outputs drop with no firmware; a missing sensor refuses starts on its channels (air sensor: all) |
 | 19 | Start watch | normal and slow starts into loads just above each abort limit; ESP32 held in reset during a slow ramp | firmware drops the channel; with the ESP32 in reset the ramp completes |
+| 20 | Pre-charge | channel 13 into 10000 uF; then into a short, left on for an hour at 60 V | settles within 3 V in about 20 s and Q1 closes without a trip; with the short, firmware aborts at 10 s; forced on, the resistor survives |
+| 21 | Switch outputs | power up, reset the ESP32, pull the logic supply | open at power-up and with no supply; reset keeps the state |

@@ -22,7 +22,8 @@ Not written. ESP-IDF; our code AGPL-3.0-or-later.
 Avoided: strapping pins 0, 3, 45, 46; flash and PSRAM pins 26 to 37. GPIO39 to 42 are the pad JTAG pins (use USB
 JTAG). Several pins pulse for about 60 us at power-up; none drives a channel enable. ADC2 is not used.
 
-Expander 3 (TCA9539, 0x76): 13 slow-start selects, three spare; change one only while its channel is off.
+Expander 3 (TCA9539, 0x76): P00 to P14 the 13 slow-start selects (change one only while its channel is off), P15
+channel 13 pre-charge, P16 switch output SW1, P17 SW2.
 
 Expander 1 (TCA9539, 0x74): 13 enables, two LEDs, address bit 0. Expander 2 (0x75): 13 power-good, address bits 1 to 3.
 The expanders' RESET pins are pulled high, not wired to the ESP32. After an ESP32 reset, **read** the output
@@ -56,9 +57,11 @@ microseconds to milliseconds.
 - Enable, then expect power-good within 1 s (3 s for slow); otherwise disable and report the fault. No automatic retry unless the
   channel's setting asks for it.
 
-- Converter feed with a remote switch fitted: keep the remote open, start at the slow level, close the remote only
-  when the output is within 1 V of the bus and the current is near zero. Open it before switching the channel off. For
-  more capacitance than one ramp can charge, pulse the enable (CIRCUIT section 12).
+- Channel 13 set to pre-charge (CIRCUIT section 13): keep the switch output open, check the output reads near zero,
+  turn pre-charge on, wait until the output is within 3 V of the bus, enable the channel, turn pre-charge off, then
+  close the switch output. Abort on the limits in section 13. On off: open the switch output first, then drop the
+  enable and pre-charge. After an ESP32 reset, adopt the expander outputs; a pre-charge found on with the channel
+  off is turned off.
 
 ## 5. Overload
 
