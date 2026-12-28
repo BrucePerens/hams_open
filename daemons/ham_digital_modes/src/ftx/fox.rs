@@ -49,6 +49,7 @@ pub fn waveform(texts: &[&str], nfreq: f64) -> Option<Vec<f32>> {
     Some(wave.into_iter().map(|s| s as f32).collect())
 }
 
+// [@ANCHOR: ftx_fox_normalize]
 fn normalize(w: &mut [f64]) {
     let peak = w.iter().fold(0f64, |m, s| m.max(s.abs()));
     if peak > 0.0 {
@@ -96,4 +97,20 @@ fn filter(wave: &mut [f64], slots: usize, nfreq: f64) -> Option<()> {
         *w = c.re / NFFT as f64;
     }
     Some(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    // Tests [@ANCHOR: ftx_fox_normalize]
+    #[test]
+    fn normalize_scales_the_peak_to_one_and_leaves_silence() {
+        let mut w = [0.5, -2.0, 0.0];
+        normalize(&mut w);
+        assert_eq!(w, [0.25, -1.0, 0.0]);
+        let mut silent = [0.0; 3];
+        normalize(&mut silent);
+        assert_eq!(silent, [0.0; 3]);
+    }
 }

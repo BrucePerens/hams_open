@@ -255,12 +255,14 @@ fn bit(v: &Bits, i: usize) -> bool {
     (v[i / 64] >> (i % 64)) & 1 == 1
 }
 
+// [@ANCHOR: fst4_xor_into]
 fn xor_into(a: &mut Bits, b: &Bits) {
     for (x, y) in a.iter_mut().zip(b) {
         *x ^= y;
     }
 }
 
+// [@ANCHOR: fst4_message_generator]
 /// The code words of the `kmsg` unit messages (scrambled message bits for FST4), as 240-bit vectors: the generator matrix of the code
 /// over its true message bits (the CRC bits follow from the message).
 fn message_generator(code: &Code, kmsg: usize) -> Vec<[u8; N]> {
@@ -413,4 +415,32 @@ pub fn osd_decode74(
     let mut m = [0u8; MSG_74];
     m.copy_from_slice(&info);
     Some((m, hard))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    // Tests [@ANCHOR: fst4_xor_into]
+    #[test]
+    fn xor_into_adds_over_gf2() {
+        let mut a: Bits = [0b1100, 0, 1, u64::MAX];
+        xor_into(&mut a, &[0b1010, 5, 1, 0]);
+        assert_eq!(a, [0b0110, 5, 0, u64::MAX]);
+    }
+
+    // Tests [@ANCHOR: fst4_message_generator]
+    #[test]
+    fn message_generator_gives_systematic_words_with_their_crc() {
+        let code = code_101();
+        let kmsg = code.k - 24;
+        let words = message_generator(code, kmsg);
+        assert_eq!(words.len(), kmsg);
+        for (j, word) in words.iter().enumerate() {
+            assert!((0..kmsg).all(|i| word[i] == u8::from(i == j)));
+            let crc = crc24(&word[..kmsg]);
+            assert!((0..24).all(|i| word[kmsg + i] == ((crc >> (23 - i)) & 1) as u8));
+            assert_eq!(*word, encode_info(code, &word[..code.k]));
+        }
+    }
 }

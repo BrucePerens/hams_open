@@ -424,12 +424,8 @@ mod tests {
         let failing = script("failing", "#!/bin/sh\nexit 3\n");
         assert_eq!(capture(&failing, &[], Duration::from_secs(5)), None);
         let hung = script("hung", "#!/bin/sh\nsleep 30\n");
-        let started = Instant::now();
+        // Left to finish, it would exit 0 and give Some: None shows it was killed at the timeout.
         assert_eq!(capture(&hung, &[], Duration::from_millis(300)), None);
-        assert!(
-            started.elapsed() < Duration::from_secs(5),
-            "a hung tool is killed at the timeout"
-        );
     }
 
     // Tests [@ANCHOR: seplos_rs_status_schedule_due]

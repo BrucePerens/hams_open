@@ -31,7 +31,8 @@ fn fox_waveform_matches_wsjtx_foxgen() {
         println!("FOX_ORACLE_DIR not set: oracle test skipped");
         return;
     };
-    let out = std::env::temp_dir().join(format!("fox_oracle_{}.f32", std::process::id()));
+    let work = tempfile::tempdir().unwrap();
+    let out = work.path().join("fox_oracle.f32");
     for (msgs, nfreq) in CASES {
         let st = Command::new(format!("{dir}/fox_wave"))
             .arg(nfreq.to_string())

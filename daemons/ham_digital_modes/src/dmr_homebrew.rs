@@ -126,6 +126,7 @@ pub struct DmrConfig {
     pub package_id: String,
 }
 
+// [@ANCHOR: ham_digital_modes:dmr_put_field]
 fn put(out: &mut Vec<u8>, text: &str, width: usize) {
     let mut n = 0;
     for c in text.chars().take(width) {
@@ -179,7 +180,7 @@ pub enum DmrPacket {
     },
     Config {
         id: u32,
-        config: DmrConfig,
+        config: Box<DmrConfig>,
     },
     Nak {
         id: u32,
@@ -485,7 +486,7 @@ impl DmrLink {
                 DmrLinkAction::Send(
                     DmrPacket::Config {
                         id: self.id,
-                        config: self.config.clone(),
+                        config: Box::new(self.config.clone()),
                     }
                     .encode(),
                 )
@@ -629,7 +630,7 @@ mod tests {
         assert_eq!(
             DmrPacket::Config {
                 id: 1,
-                config: cfg()
+                config: Box::new(cfg())
             }
             .encode()
             .len(),
@@ -759,5 +760,14 @@ mod tests {
             panic!()
         };
         assert_eq!(DmrPacket::parse(&b), Ok(DmrPacket::Close { id: 1 }));
+    }
+
+    // Tests [@ANCHOR: ham_digital_modes:dmr_put_field]
+    #[test]
+    fn put_pads_truncates_and_masks_a_text_field() {
+        let mut out = Vec::new();
+        put(&mut out, "A B\n", 6);
+        put(&mut out, "LONGTEXT", 4);
+        assert_eq!(out, b"A B?  LONG");
     }
 }

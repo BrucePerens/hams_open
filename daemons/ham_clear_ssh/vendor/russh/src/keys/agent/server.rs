@@ -1,6 +1,6 @@
 use std::collections::HashMap;
 use std::marker::Sync;
-use std::sync::{Arc, RwLock};
+use std::sync::{Arc, Mutex, PoisonError, RwLock};
 use std::time::{Duration, Instant};
 
 use byteorder::{BigEndian, ByteOrder};
@@ -34,10 +34,18 @@ impl KeyStore {
     }
 }
 
-/// The lock password (empty when unlocked), and the number of consecutive
-/// failed unlock attempts
+/// The lock password (empty when unlocked), and the throttle on unlock attempts
 #[derive(Clone, Default)]
-struct Lock(Arc<RwLock<CryptoVec>>, Arc<tokio::sync::Mutex<u32>>);
+struct Lock(Arc<RwLock<CryptoVec>>, Arc<Mutex<Throttle>>);
+
+/// Failed unlock attempts, shared by all connections
+#[derive(Default)]
+struct Throttle {
+    /// Consecutive failures
+    failures: u32,
+    /// No password is checked before this
+    blocked_until: Option<tokio::time::Instant>,
+}
 
 #[allow(missing_docs)]
 #[derive(Debug)]
@@ -222,16 +230,35 @@ impl<S: AsyncRead + AsyncWrite + Send + Unpin + 'static, A: Agent + Send + Sync 
             Some((&23, r)) if is_locked && agentref.confirm_request(MessageType::Unlock).await => {
                 let mut r = Decoder::new(r)?;
                 // unlock
-                // Held across the delay, so that attempts are throttled
-                // across all connections and not per connection
-                let mut failures = self.lock.1.lock().await;
-                if let Ok(true) = self.unlock(&mut r) {
-                    *failures = 0;
-                    writebuf.push(msg::SUCCESS)
-                } else {
-                    *failures = (*failures + 1).min(100);
-                    tokio::time::sleep(Duration::from_millis(100) * *failures).await;
+                // The penalty is global: no connection gets a password
+                // checked while an earlier failure is still being delayed
+                let penalty = loop {
+                    let pending = {
+                        let mut throttle =
+                            self.lock.1.lock().unwrap_or_else(PoisonError::into_inner);
+                        let now = tokio::time::Instant::now();
+                        match throttle.blocked_until.filter(|until| *until > now) {
+                            Some(until) => until,
+                            None => {
+                                if let Ok(true) = self.unlock(&mut r) {
+                                    throttle.failures = 0;
+                                    break None;
+                                }
+                                throttle.failures = (throttle.failures + 1).min(100);
+                                let until =
+                                    now + Duration::from_millis(100) * throttle.failures;
+                                throttle.blocked_until = Some(until);
+                                break Some(until);
+                            }
+                        }
+                    };
+                    tokio::time::sleep_until(pending).await;
+                };
+                if let Some(until) = penalty {
+                    tokio::time::sleep_until(until).await;
                     writebuf.push(msg::FAILURE)
+                } else {
+                    writebuf.push(msg::SUCCESS)
                 }
             }
             Some((&25, r))

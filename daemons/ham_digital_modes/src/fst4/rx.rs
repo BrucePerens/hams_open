@@ -39,6 +39,7 @@ pub struct Decode {
     pub snr_db: f32,
 }
 
+// [@ANCHOR: fst4_decimation]
 /// Decimation factor from 12 kHz to the narrow-band baseband, by period (symbols of 36 to 42 samples after it).
 fn decimation(period_s: u32) -> Option<usize> {
     Some(match period_s {
@@ -53,6 +54,7 @@ fn decimation(period_s: u32) -> Option<usize> {
     })
 }
 
+// [@ANCHOR: fst4_lead_seconds]
 /// Seconds from the start of the period to the nominal start of the transmission.
 fn lead_seconds(period_s: u32) -> f64 {
     if period_s == 15 {
@@ -192,6 +194,7 @@ struct Sync {
     score: f64,
 }
 
+// [@ANCHOR: fst4_sync_score]
 /// Sync score of the five sync words at `start` against reference words already rotated by a trial offset.
 fn sync_score(c2: &[Complex32], start: usize, nss: usize, refs: &[Vec<Complex32>; 2]) -> f64 {
     let mut total = 0.0f64;
@@ -452,4 +455,41 @@ fn tone_snr(cs: &[[Complex32; 4]], tones: &[u8; CHANNEL_SYMBOLS]) -> f64 {
     let n = CHANNEL_SYMBOLS as f64;
     let (sig, noise) = (sig / n, noise / (3.0 * n));
     ((sig - noise) / noise).max(1e-3)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    // Tests [@ANCHOR: fst4_decimation]
+    #[test]
+    fn decimation_leaves_36_to_42_samples_a_symbol() {
+        for period in [15, 30, 60, 120, 300, 900, 1800] {
+            let per_symbol = symbol_samples(period).unwrap() / decimation(period).unwrap();
+            assert!((36..=42).contains(&per_symbol), "{period}: {per_symbol}");
+        }
+        assert_eq!(decimation(45), None);
+    }
+
+    // Tests [@ANCHOR: fst4_lead_seconds]
+    #[test]
+    fn lead_seconds_is_shorter_for_the_15_second_period() {
+        assert_eq!(lead_seconds(15), 0.5);
+        assert_eq!(lead_seconds(30), 1.0);
+        assert_eq!(lead_seconds(1800), 1.0);
+    }
+
+    // Tests [@ANCHOR: fst4_sync_score]
+    #[test]
+    fn sync_score_sums_the_five_sync_word_correlations() {
+        let nss = 2;
+        let word = vec![Complex32::new(1.0, 0.0); 8 * nss];
+        let refs = [word.clone(), word];
+        let mut c2 = vec![Complex32::new(0.0, 0.0); 3 + 160 * nss];
+        assert_eq!(sync_score(&c2, 3, nss, &refs), 0.0);
+        for (sym, _) in SYNC_AT {
+            c2[3 + sym * nss..][..8 * nss].fill(Complex32::new(0.0, 1.0));
+        }
+        assert_eq!(sync_score(&c2, 3, nss, &refs), (5 * 8 * nss) as f64);
+    }
 }

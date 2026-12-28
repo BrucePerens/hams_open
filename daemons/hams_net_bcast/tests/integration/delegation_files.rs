@@ -55,8 +55,8 @@ fn message(namespace: &str, name: &str, key: &SigningKey) -> Message {
 // Tests [@ANCHOR: hams_net_delegation_files_list]
 // Tests [@ANCHOR: hams_net_delegation_files_signer]
 fn files_are_loaded_kept_withdrawn_and_their_keys_scoped() {
-    let dir = std::env::temp_dir().join(format!("hams-delegfiles-{}", std::process::id()));
-    std::fs::create_dir_all(&dir).unwrap();
+    let tmp = tempfile::tempdir().unwrap();
+    let dir = tmp.path();
     let paths: Vec<PathBuf> = vec![dir.join("a"), dir.join("b")];
     let anchor = SigningKey::from_slice(&[9; 32]).unwrap();
     let pinned = [point(&anchor)];
@@ -102,5 +102,4 @@ fn files_are_loaded_kept_withdrawn_and_their_keys_scoped() {
     std::fs::remove_file(&paths[1]).unwrap();
     d.reload(&paths, &[], &pinned, 0);
     assert!(d.list().is_empty());
-    std::fs::remove_dir_all(&dir).unwrap();
 }

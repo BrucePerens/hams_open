@@ -43,6 +43,7 @@ pub struct Vd1Voice {
     pub errors: u32,
 }
 
+// [@ANCHOR: ham_digital_modes:ysf_vd1_whitening]
 /// The 24-bit whitening sequence for a given A data value.
 fn whitening(a_data: u32) -> u32 {
     let mut pr = 16 * (a_data & 0xfff);
@@ -85,6 +86,7 @@ fn gather(block: &[u8; 18], positions: &[usize]) -> u32 {
         .fold(0, |acc, &p| (acc << 1) | bit(block, 72 + p) as u32)
 }
 
+// [@ANCHOR: ham_digital_modes:ysf_vd1_scatter]
 fn scatter(block: &mut [u8; 18], positions: &[usize], word: u32) {
     let n = positions.len();
     for (i, &p) in positions.iter().enumerate() {
@@ -227,11 +229,23 @@ mod tests {
         }
     }
 
+    // Tests [@ANCHOR: ham_digital_modes:ysf_vd1_whitening]
     #[test]
     fn whitening_matches_the_published_sequence_seed_rule() {
         // the first and last values of the oracle's 4096-entry table
         assert_eq!(whitening(0), 0x42cc47);
         assert_eq!(whitening(1), 0x19d6fe);
         assert_eq!(whitening(4095), 0x0b3f09);
+    }
+
+    // Tests [@ANCHOR: ham_digital_modes:ysf_vd1_scatter]
+    #[test]
+    fn scatter_writes_the_word_msb_first_and_only_there() {
+        let mut block = [0xffu8; 18];
+        let positions = [0usize, 9, 30];
+        scatter(&mut block, &positions, 0b010);
+        assert_eq!(gather(&block, &positions), 0b010);
+        let changed: u32 = block.iter().map(|b| b.count_zeros()).sum();
+        assert_eq!(changed, 2);
     }
 }

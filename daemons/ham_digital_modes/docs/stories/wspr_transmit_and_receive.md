@@ -152,3 +152,9 @@ The signal-to-noise figure a WSPR spot carries. For a signal already decoded, th
 ### `spots_json` [@ANCHOR: spots_json]
 
 Turns a capture's `BandMessage` list into the JSON array `ham.wspr.spot.ingest_spots` takes: `tx_call`, `tx_grid`, `snr_db`, `power_dbm`, `freq_hz` (the receiver's dial frequency plus the audio frequency, rounded) and `heard_at` (the slot start, passed in by the caller as an ISO 8601 UTC time on an even minute). **Arguments:** `messages: &[BandMessage]`, `dial_hz: u64`, `heard_at: &str`. **Returns:** the JSON text; `[]` for none. **Special concerns:** a message whose SNR could not be measured is left out; quote and backslash characters are stripped from `heard_at`, and callsigns and grids are plain alphanumerics from the decoder. **See also:** the test tagged `spots_json`.
+
+## Internal helpers
+
+- `band_message_snr_db` (wspr_sync.rs): Takes the capture and one decoded message, finds its start within 1 Hz of its frequency and returns the SNR in dB in 2500 Hz, or nothing when the capture is too short or the message cannot be encoded.
+  Verified by `band_message_snr_db_finds_the_start_and_measures_the_message` in the module's tests.
+  *(Reference: `src/wspr_sync.rs` -> `[@ANCHOR: ham_digital_modes:band_message_snr_db]`)*

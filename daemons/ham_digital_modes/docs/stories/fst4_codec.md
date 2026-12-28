@@ -44,3 +44,12 @@ Each entry restates the function's doc comment and names the test that calls it 
 - `osd_decode74` (ldpc.rs): Ordered-statistics decode of an FST4W word (see `osd_info`), order 0, 1 or 2: the 50 message bits and the count of bits that disagree with the hard decisions of the input.
   Verified by `ordered_statistics_decoding_corrects_what_bp_cannot_and_refuses_noise` in `daemons/ham_digital_modes/tests/integration/fst4_codec.rs`.
   *(Reference: `src/fst4/ldpc.rs` -> `[@ANCHOR: ham_digital_modes:fst4_osd_decode74]`)*
+
+## Internal helpers
+
+- `xor_into` (ldpc.rs): Adds the second 256-bit vector into the first over GF(2), used for the row operations of the ordered-statistics decoder.
+  Verified by `xor_into_adds_over_gf2` in the module's tests.
+  *(Reference: `src/fst4/ldpc.rs` -> `[@ANCHOR: ham_digital_modes:fst4_xor_into]`)*
+- `message_generator` (ldpc.rs): Takes a code and its true message length and returns the code word of every unit message with its CRC bits filled in, the generator matrix that ordered-statistics decoding reduces.
+  Verified by `message_generator_gives_systematic_words_with_their_crc` in the module's tests.
+  *(Reference: `src/fst4/ldpc.rs` -> `[@ANCHOR: ham_digital_modes:fst4_message_generator]`)*

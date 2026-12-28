@@ -31,6 +31,7 @@ pub struct Hound {
     fox_freq: i32,
 }
 
+// [@ANCHOR: ftx_hound_is_signed_report]
 fn is_signed_report(w: &str) -> Option<i32> {
     let b = w.as_bytes();
     if b.len() == 3
@@ -214,5 +215,16 @@ mod tests {
         h.on_decode("K1ABC KH1DX -13", -11, 800);
         h.tx_frequency(true, 800, 1700);
         assert_eq!(h.tx_frequency(true, 800, 1700), Some(500));
+    }
+
+    // Tests [@ANCHOR: ftx_hound_is_signed_report]
+    #[test]
+    fn is_signed_report_takes_a_sign_and_two_digits_in_range() {
+        assert_eq!(is_signed_report("-13"), Some(-13));
+        assert_eq!(is_signed_report("+05"), Some(5));
+        assert_eq!(is_signed_report("-50"), Some(-50));
+        for w in ["+50", "-51", "13", "R-13", "+5", "RR73", "-1a"] {
+            assert_eq!(is_signed_report(w), None, "{w}");
+        }
     }
 }

@@ -13,7 +13,7 @@ use hams_net_bcast::routing::Prefix;
 use openssl::x509::X509;
 use p256::ecdsa::signature::Signer as _;
 use p256::ecdsa::{Signature, SigningKey};
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::process::Command;
 
 /// 2026-06-01, inside the validity of the recorded APNIC objects.
@@ -172,30 +172,33 @@ fn head(prefix: &str, issuer: &str) -> String {
 
 /// A generated RPKI: ta -> ca -> ee, each inside the one above, and the trust anchor's locator.
 struct Rpki {
-    dir: PathBuf,
+    dir: tempfile::TempDir,
     tal: String,
 }
 
 impl Rpki {
     fn new(tag: &str, ee_ip: &str) -> Rpki {
-        let dir = std::env::temp_dir().join(format!("hams-deleg-{tag}-{}", std::process::id()));
-        std::fs::create_dir_all(&dir).unwrap();
-        cert(&dir, "ta", None, true, "IPv6:::/0");
-        cert(&dir, "ca", Some("ta"), true, "IPv6:2001:db8::/32");
-        cert(&dir, "ee", Some("ca"), false, ee_ip);
-        let ta = X509::from_der(&der(&dir, "ta")).unwrap();
+        let tmp = tempfile::Builder::new()
+            .prefix(&format!("hams-deleg-{tag}-"))
+            .tempdir()
+            .unwrap();
+        let dir = tmp.path();
+        cert(dir, "ta", None, true, "IPv6:::/0");
+        cert(dir, "ca", Some("ta"), true, "IPv6:2001:db8::/32");
+        cert(dir, "ee", Some("ca"), false, ee_ip);
+        let ta = X509::from_der(&der(dir, "ta")).unwrap();
         let spki = ta.public_key().unwrap().public_key_to_der().unwrap();
         let tal = format!(
             "# test\nhttps://example.invalid/ta.cer\n\n{}\n",
             STANDARD.encode(spki)
         );
-        Rpki { dir, tal }
+        Rpki { dir: tmp, tal }
     }
 
     fn record(&self, head: &str, listed: &str) -> Vec<u8> {
-        std::fs::write(self.dir.join("content"), econtent(listed.as_bytes())).unwrap();
+        std::fs::write(self.dir.path().join("content"), econtent(listed.as_bytes())).unwrap();
         run(
-            &self.dir,
+            self.dir.path(),
             &[
                 "cms",
                 "-sign",
@@ -219,18 +222,12 @@ impl Rpki {
                 "rsc",
             ],
         );
-        let rsc = std::fs::read(self.dir.join("rsc")).unwrap();
+        let rsc = std::fs::read(self.dir.path().join("rsc")).unwrap();
         let mut out = format!("{head}rsc {}\n", STANDARD.encode(rsc));
         for name in ["ta", "ca"] {
-            out += &format!("cert {}\n", STANDARD.encode(der(&self.dir, name)));
+            out += &format!("cert {}\n", STANDARD.encode(der(self.dir.path(), name)));
         }
         out.into_bytes()
-    }
-}
-
-impl Drop for Rpki {
-    fn drop(&mut self) {
-        let _ = std::fs::remove_dir_all(&self.dir);
     }
 }
 

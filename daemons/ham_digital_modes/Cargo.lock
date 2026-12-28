@@ -159,6 +159,7 @@ dependencies = [
  "microfft",
  "proptest",
  "rustfft",
+ "tempfile",
 ]
 
 [[package]]

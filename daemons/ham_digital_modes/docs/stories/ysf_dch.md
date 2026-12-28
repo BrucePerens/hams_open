@@ -20,3 +20,9 @@ VD2 frames carry 10 text bytes in the first 5 bytes of each block (whitened, CRC
 **Signature:** `pub fn ysf_callsign_segments(frame: &YsfFrame, fich: &YsfFich) -> Vec<(YsfCallsignField, String)>`. Header frames and Data FR frame 0: destination, source, downlink, uplink. VD1: frame 0 destination and source, frame 1 downlink and uplink. VD2: frames 0 to 3 destination, source, downlink, uplink. Other frames, Voice FR, or a failing CRC give none.
 
 *(Reference: `src/ysf_dch.rs`)*
+
+## Internal helpers
+
+- `vd2_encode` (ysf_dch.rs): Turns 10 text bytes into the 25 coded bytes of the VD mode 2 data channel: whitening, CRC-16, convolutional code and interleave.
+  Verified by `vd2_encode_gives_the_oracle_coded_bytes` in the module's tests.
+  *(Reference: `src/ysf_dch.rs` -> `[@ANCHOR: ham_digital_modes:ysf_vd2_encode]`)*

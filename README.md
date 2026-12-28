@@ -35,7 +35,7 @@ against the code itself rather than assumed:
   100%-original sequential (stack-algorithm) decoder for the K=32 rate-1/2 convolutional code (an error-correcting code whose encoder remembers the last 32 bits and emits two output bits per input bit) --
   written from scratch rather than vendored, since every public WSPR decoder traces back to the
   same GPLv3-licensed K1JT/K9AN reference lineage.
-* **PSK31** (`psk31.rs`) and **RTTY** (`rtty.rs`): pure Rust, no vendored third-party code, both
+* **PSK31** (the `ham_psk31` crate) and **RTTY** (`rtty.rs`): pure Rust, no vendored third-party code, both
   directions implemented for each.
 * **FT8 / FT4** (`ft8.rs`, `ftx/`): our own encoder and decoder (shared 77-bit codec, LDPC and receive
   engine), verified against WSJT-X (`jt9`, `ft8sim`, `ft4sim`) and ft8_lib as test oracles only, across a

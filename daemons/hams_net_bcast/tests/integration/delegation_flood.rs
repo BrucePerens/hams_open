@@ -135,13 +135,13 @@ fn a_delegation_record_floods_to_a_neighbour_and_its_withdrawal_follows() {
     let files = b.router().node().delegation_files();
     assert_eq!(files, vec![gone.into_bytes()]);
     // the withdrawal also beats the same record configured as a file
-    let path = std::env::temp_dir().join(format!("hams-delegflood-{}", std::process::id()));
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("delegation");
     std::fs::write(&path, &text).unwrap();
     assert!(held
         .reload(std::slice::from_ref(&path), &files, &pinned, 0)
         .is_empty());
     assert!(held.list().is_empty());
-    std::fs::remove_file(path).unwrap();
 }
 
 #[test]
