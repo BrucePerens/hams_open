@@ -257,6 +257,7 @@ The zstd command line (`--patch-from`) and the Rust `zstd` crate are tested agai
 - [@ANCHOR: hams_net_daemon_require_admission] Neighbours put under admission are down, and their frames ignored, until a certificate frame that the rule accepts arrives.
 - [@ANCHOR: hams_net_daemon_admit] `Admit` is the rule that decides, from the router and the chain a peer presented, whether the peer is admitted.
 - [@ANCHOR: hams_net_daemon_present] A router with a hub-issued certificate sends its chain to every neighbour at start and at every hello.
+- [@ANCHOR: hams_net_daemon_set_rf] The binary marks each neighbour not listed as a `tunnel` link as RF, so no `key:` channel is sent to it.
 - [@ANCHOR: hams_net_certs_cert_callsign] The callsign of a certificate's Subject, upper case.
 - [@ANCHOR: hams_net_hub_cert_refusal] `Refusal` names the first rule that failed: `NotAttached`, `HubMismatch`, `HubMayNotIssue`, `ChainFailed`, `HubNotListed`, `NoGrant`, `NotValidAtHubTime`, `RouterRevoked`, `HubCertRevoked`.
 - [@ANCHOR: hams_net_daemon_inject] A hub operator's own message (head with the signer's chain, and the whole file) is handled as from `LOCAL` and flooded; it is accepted only when the router holds the file at that `seq` afterwards.

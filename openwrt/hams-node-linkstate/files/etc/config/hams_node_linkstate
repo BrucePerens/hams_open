@@ -21,4 +21,5 @@ config linkstate 'main'
 	option key ''
 	option chain ''
 	# one per neighbour to list in the routing file while it is heard: 'CALL rf|tunnel [cost]' (cost 10 rf, 100 tunnel)
+	# A neighbour with no tunnel link listed counts as RF (no callsign-less 'key:' channel is sent to it).
 	# list link 'K7XYZ tunnel 100'

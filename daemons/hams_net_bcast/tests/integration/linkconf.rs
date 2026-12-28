@@ -274,3 +274,13 @@ fn shadow_is_off_unless_the_file_says_on() {
     assert!(!parse(&format!("{GOOD}shadow off\n")).unwrap().shadow);
     assert!(parse(&format!("{GOOD}shadow maybe\n")).is_err());
 }
+
+// Tests [@ANCHOR: hams_net_linkconf_parse]
+#[test]
+fn every_neighbour_not_listed_as_a_tunnel_link_is_rf() {
+    assert_eq!(parse(GOOD).unwrap().rf, [0, 1]);
+    // a router that publishes nothing may still say which links are tunnels
+    let c = parse(&format!("{GOOD}link w1aw tunnel\nlink k7xyz rf\n")).unwrap();
+    assert_eq!(c.rf, [0]);
+    assert!(c.own.is_none());
+}

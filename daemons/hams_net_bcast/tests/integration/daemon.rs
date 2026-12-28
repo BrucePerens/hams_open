@@ -298,3 +298,50 @@ fn a_neighbour_whose_certificate_stops_being_accepted_loses_its_routes() {
         "a neighbour judged unfit is down, so no route runs over it"
     );
 }
+
+// Tests [@ANCHOR: hams_net_daemon_set_rf]
+#[test]
+fn a_neighbour_marked_rf_is_sent_no_key_channel() {
+    let (s, sp) = (
+        UdpSocket::bind("127.0.0.1:0").unwrap(),
+        UdpSocket::bind("127.0.0.1:0").unwrap(),
+    );
+    sp.set_read_timeout(Some(std::time::Duration::from_millis(200)))
+        .unwrap();
+    let mut d = Daemon::new(
+        "AAA1",
+        s,
+        vec![Neighbour {
+            call: "BBB1".into(),
+            addr: sp.local_addr().unwrap(),
+        }],
+        Router::new(
+            "AAA1",
+            parse_hub_list(LIST.as_bytes()).unwrap(),
+            ip("BBB1", "wg0", None).0,
+        ),
+        Box::new(resolve),
+        Box::new(|_, _| None),
+        0,
+    )
+    .unwrap();
+    d.set_rf(0);
+    d.router().node().set_issuers(&["key:abc", "W6XYZ"]);
+    for ns in ["key:abc", "W6XYZ"] {
+        let mut m = route_msg("AAA1", 1, LIST.as_bytes());
+        m.channel = issuer_list_channel(ns);
+        m.namespace = ns.into();
+        m.name = "hamlink-hubs".into();
+        let sig: Signature = key().sign(&signing_bytes(&m));
+        m.signature = sig.to_der().as_bytes().to_vec();
+        d.inject(m, LIST.as_bytes().to_vec(), 1).unwrap();
+    }
+    let mut pushed = Vec::new();
+    let mut buf = [0u8; 65536];
+    while let Ok(n) = sp.recv(&mut buf) {
+        if let Some((_, Wire::Push(m))) = decode_frame(&buf[..n]) {
+            pushed.push(m.namespace);
+        }
+    }
+    assert_eq!(pushed, ["W6XYZ"]);
+}
