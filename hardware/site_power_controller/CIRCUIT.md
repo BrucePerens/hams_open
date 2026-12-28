@@ -24,7 +24,7 @@ SPDX-License-Identifier: AGPL-3.0-or-later
 **Enable.** Qdis (2N7002) pulls UVLO low unless firmware asks for the channel. Its gate is pulled up from the bus
 through 1M and clamped at 10 to 12 V, so the channel is off whenever the logic supply is dead. Qen (2N7002, gate from
 the expander, 100k to GND) pulls Qdis's gate low to enable. Expander pins are inputs at power-up, so every channel
-starts off. After a fault latch, firmware re-arms by dropping the enable and raising it again.
+starts off. The Qen sources go to ground through Qtrip, the over-temperature switch (section 9). After a fault latch, firmware re-arms by dropping the enable and raising it again.
 
 ## 2. Current limit and circuit breaker (RS = 4 mohm, 1%)
 
@@ -89,7 +89,7 @@ P_load < Pmin x Von / (V - Von), with Pmin = 0.76 x P(V - Von): Von = 36 V, V = 
   Common mode -4 to 110 V. Output cannot exceed its 3.3 V supply.
 - Voltage: 220k/10k, 0.1%: divide by 23; 60 V = 2.61 V, 65 V = 2.83 V, 9 V = 0.39 V. Loss at 60 V: 16 mW.
   Thevenin 9.6k with 100 nF at the mux input: time constant about 1 ms.
-- Mux A (current): CH1 to CH13, a 2.5 V reference, ground, one board temperature sensor.
+- Mux A (current): CH1 to CH13, a 2.5 V reference, ground, one spare.
 - Mux B (voltage): 13 outputs and 3 buses (16 of 16).
 - CD74HC4067 at 3.3 V. Its guaranteed off leakage (several uA) would be tens of millivolts on a 9.6k source; typical
   is far lower. Measure it at bring-up; a low-leakage 16:1 mux is the fallback.
@@ -130,3 +130,61 @@ chaining, a jumper for 120 ohm termination (fit at the two ends only).
 The link carries CAN-H, CAN-L, the link's isolated ground and shield, and **no power**. The isolated grounds of all
 units join through the link ground wire and touch no board ground, so units may sit on different negatives. Join the
 shield to chassis at one end. Unit address: four jumpers or a DIP switch read by the expanders (0 to 15).
+
+## 9. Temperature sensing and trip
+
+**Sensors.** Eight TI TMP1075 (D package; +/-1 C maximum from -40 to 110 C) on the existing I2C bus at 0x48 to 0x4F,
+100 nF each. Seven sit on ground copper within 10 mm of the MOSFET tabs, between the MOSFET and its shunt: between
+CH1/2, 3/4, 5/6, 7/8, 9/10, 11/12, and at CH13. The eighth reads the air at the board edge near the ESP32, away from
+power parts. No GPIO or mux input is used.
+
+**Hardware trip.** All eight ALERT pins (open drain, active low) join with a 10k pull-up to 3V3 and drive the gate of
+one more 2N7002, Qtrip. The sources of the 13 Qen transistors go to Qtrip's drain instead of ground. Any sensor over
+its high limit turns Qtrip off and every channel drops, whatever the firmware or expander is doing. The sensor's
+power-up limits are 80 C on and 75 C release (comparator mode), so it works before firmware configures it; firmware
+lowers the release to 60 C. Cost: one 2N7002 and one resistor, about 0.14 USD.
+
+It is not strictly required: the LM5069 already handles overcurrent without firmware, and the board's own heat is
+bounded. It is fitted because it costs almost nothing and covers a hung ESP32 (channels otherwise stay on) with a hot
+enclosure or a bad fuse contact. It does **not** cover a dead or unpowered sensor, or a broken ALERT track. With the
+firmware dead, channels restart together when every sensor is below 60 C, which also re-arms latched LM5069 faults.
+
+**Two sets of levels.** The **shutdown temperature** is a setting, **default 120 F (49 C)**, and is read here as the
+air inside the enclosure, measured by the eighth sensor away from the hot parts. It is not the outside air and not a
+MOSFET temperature. The seven sensors at the MOSFETs keep their own higher levels, set by the 70 C case that the SOA
+sums in section 4 assume.
+
+| Air sensor | Default | Action |
+|---|---|---|
+| Warn | 43 C (110 F) | report; clears below 40 C (104 F) |
+| Shut down | 49 C (120 F), setting | all channels off, none may start |
+| Restart | below 43 C (110 F) for 5 minutes | channels come back one at a time |
+
+The restart and warn levels follow the setting, 6 K below it. Firmware also writes these two limits into the air
+sensor, so its hardware trip enforces the setting if the ESP32 hangs later; until firmware has configured it, the
+sensor's own 80 C applies.
+
+**MOSFET-area sensors (estimates until measured).** Worst MOSFET case = reading + 5 K (sensor to tab, estimated)
++ 1 K (sensor error). Sensor self-heating is negligible (microamps).
+
+| Level | Reading | Worst case temperature | Hot-short SOA margin there (IPB017N10N5LF) |
+|---|---|---|---|
+| Warn | 55 C | 61 C | 1.5 |
+| Refuse to start | 62 C | 68 C | 1.35 |
+| Shed channels | 68 C | 74 C | 1.26 |
+| All off | 75 C | 81 C | 1.15 |
+| Hardware trip | 80 C | 86 C | 1.06 |
+
+The margins inherit the graph-reading uncertainty of about 15%, so the upper two levels have little or none to spare
+for a short at that moment.
+
+**At 49 C enclosure air, all 13 channels at 10 A (estimate).** Per channel: MOSFET 0.3 W, shunt 0.4 W, fuse F1
+0.6 W, holder and copper 0.3 W (a guess): 1.6 W, or 2.2 W with the output fuse; with about 4 W of logic, 25 W or
+33 W in all. With about 10 K local rise above the enclosure air at the parts and 5 K from sensor to tab, a MOSFET
+case is **about 64 C: 6 K under the 70 C limit** (hot-short SOA margin 1.43, and 86 K under the 150 C junction
+rating). So the air shutdown acts before the parts reach their limit, if the estimates hold.
+
+A closed box of roughly 300 x 200 x 80 mm (about 0.7 K/W) sits 18 to 23 K above outside air at full load, so 49 C
+inside is reached at about **26 to 31 C (79 to 88 F) outside** with everything at 10 A. Real loads should be far
+lighter. If 120 F was meant as outside air, that needs a sensor outside the box. Measure before trusting these
+figures; more enclosure area or venting is the fix if they hold.
