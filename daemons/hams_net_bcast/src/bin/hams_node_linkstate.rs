@@ -131,6 +131,10 @@ fn run(path: &str) -> Result<(), String> {
         0,
     )
     .map_err(|e| e.to_string())?;
+    // third-party address blocks: a holder without a callsign reaches RF only under a licensed callsign
+    for &p in &c.rf {
+        d.set_rf(p);
+    }
     if let Some(hub) = c.attached.clone() {
         // every neighbour that is not a hub of the list presents a hub-issued router certificate (HAM-0026)
         let gated: Vec<usize> = c
