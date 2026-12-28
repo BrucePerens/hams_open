@@ -21,7 +21,24 @@ fn message(chain: Vec<Vec<u8>>) -> Message {
     }
 }
 
+/// A `SUB`, cookie or pushed message as sent: one byte of length, the sender's callsign (none from www.ham), the body.
+fn sent(call: &str, body: &[u8]) -> Vec<u8> {
+    let mut d = vec![u8::try_from(call.len()).unwrap()];
+    d.extend_from_slice(call.as_bytes());
+    d.extend_from_slice(body);
+    d
+}
+
+/// The cookie datagram's body: tag 2, channel, cookie.
+fn cookie() -> Vec<u8> {
+    let mut b = vec![2];
+    b.extend_from_slice(&[7; 16]);
+    b.extend_from_slice(&[9; 8]);
+    b
+}
+
 // Tests [@ANCHOR: hams_flow_inspect_bcast]
+// Tests [@ANCHOR: hams_flow_inspect_bcast_sent]
 // Tests [@ANCHOR: hams_flow_inspect_bcast_control]
 // Tests [@ANCHOR: hams_flow_inspect_bcast_frame]
 // Tests [@ANCHOR: hams_flow_inspect_bcast_certs]
@@ -32,9 +49,11 @@ fn message(chain: Vec<Vec<u8>>) -> Message {
 fn what_hams_net_bcast_encodes_passes_and_a_cut_or_padded_copy_does_not() {
     let channel = [7; 16];
     let strict = [
-        CrlSub::new(&[]).sub("crl-identity", 4),
-        encode(&message(vec![])),
-        encode(&message(vec![vec![3; 500], vec![4; 400]])),
+        CrlSub::new("K6BP", &[]).unwrap().sub("crl-identity", 4),
+        sent("", &cookie()),
+        sent("K6BP", &cookie()),
+        sent("", &encode(&message(vec![]))),
+        sent("K6BP", &encode(&message(vec![vec![3; 500], vec![4; 400]]))),
         encode_frame("K6BP", &Wire::Hello { root: [0; 32] }),
         encode_frame("K6BP", &Wire::GetHead { channel }),
         encode_frame("KJ6NEW", &Wire::Push(message(vec![]))),
@@ -90,6 +109,10 @@ fn gossip_and_probe_text_passes_and_other_traffic_does_not() {
         b"HAMS-GOSSIP 1\nsecret\n",
         b"HAMS-COOKIE not-hex\n",
         b"full 0 a*b c2ln\n",
+        // without the callsign field, and with one that is not a callsign
+        &cookie(),
+        &encode(&message(vec![])),
+        &sent("K6 BP", &cookie()),
     ] {
         assert!(!datagram(bad), "{bad:?}");
     }

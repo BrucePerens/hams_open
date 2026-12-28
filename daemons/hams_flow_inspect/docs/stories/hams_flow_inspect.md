@@ -24,7 +24,8 @@ Reads the start of each flow toward RF on an allowed port from nftables NFQUEUE 
 - [@ANCHOR: hams_flow_inspect_quac_varints] A counted list of such numbers must be there in full.
 - [@ANCHOR: hams_flow_inspect_quac_sweep] An admitted flow is kept for 600 idle seconds, others for 30.
 - [@ANCHOR: hams_flow_inspect_end] Each end of a UDP 8443 flow is keyed by family, address and port.
-- [@ANCHOR: hams_flow_inspect_bcast_control] The relay `SUB` (33 bytes, tag 1) and cookie (25 bytes, tag 2).
+- [@ANCHOR: hams_flow_inspect_bcast_sent] `SUB`, cookie and pushed-message datagrams begin with one byte of length and the sender's callsign (HAM-0006 section 11; length zero from www.ham); this removes that field, and refuses a datagram whose field is over 16 bytes, cut off or not callsign characters.
+- [@ANCHOR: hams_flow_inspect_bcast_control] The `SUB` (33 bytes, tag 1) and cookie (25 bytes, tag 2) that follow the callsign.
 - [@ANCHOR: hams_flow_inspect_bcast_gossip] A gossip request, cookie or reply of signed-document lines.
 - [@ANCHOR: hams_flow_inspect_bcast_frame] A link-state frame with the sender's callsign and a kind 0 to 6.
 - [@ANCHOR: hams_flow_inspect_bcast_certs] The certificate frame: at most four length-prefixed certificates.
