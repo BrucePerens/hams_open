@@ -81,3 +81,20 @@ Start listen-only; transmit only what a selected protocol needs.
 - Commands are never stored and replayed after a gap; one that cannot be delivered fails at once. Two units with one
   address: both report it and accept no commands from the link.
 - A converter whose output feeds buses on several units needs its current limit split between those units' settings.
+
+## 8. Temperature
+
+Read all eight sensors once a second (CIRCUIT section 9 has the levels and their arithmetic). Act on the highest
+reading that applies.
+
+- **Warn, 55 C:** report. Clears below 52 C.
+- **Refuse to start, 62 C** on the sensor covering the channel, or on the air sensor (then all channels). Clears below
+  57 C. Start channels one at a time, at least 2 s apart (a guess), and read again before each.
+- **Shed, 68 C:** switch off the lowest-priority channel (a setting) covered by the hottest sensor, then one more
+  every 30 s while any sensor is still at 68 C or more; if the hot one is the air sensor, the lowest priority overall.
+- **All off, 75 C:** drop every enable. This also stops the hardware trip from switching things back on.
+- Shed or all-off channels come back one at a time once every sensor has been below 57 C for 5 minutes.
+- **Failed sensor** (no I2C answer three times running, or a reading outside -40 to 110 C): report it; refuse to start
+  the channels it covers; leave channels that are on as they are, with the other sensors still in force. A failed air
+  sensor is only reported. If the whole I2C bus is dead nothing can be switched anyway: hold outputs and report.
+- Trip release limit: write 60 C to each sensor's low-limit register at start-up and check it by reading back.

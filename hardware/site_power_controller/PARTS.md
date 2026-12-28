@@ -21,7 +21,8 @@ design. Quantities are per unit, without spares.
 | Capacitors: 0.22 uF, 47 nF, 100 nF; VIN bypass 100 V | per channel | timer, ramp, filters | - |
 | TI CD74HC4067 | 2 | 16:1 analog muxes | yes |
 | 2.5 V reference (REF3025 class) | 1 | ADC correction | no |
-| Temperature sensor, analog | 1 | board temperature | no |
+| TI TMP1075DR | 8 | temperature sensors and trip | yes |
+| 2N7002 and 10k pull-up | 1 | hardware over-temperature trip | - |
 | TI TCA9539 | 2 | enables and power-good | yes |
 | Espressif ESP32-S3-WROOM-1-N8 | 1 | controller | yes |
 | WIZnet W5500 with 25 MHz crystal and 12.4k 1% | 1 | Ethernet | partly |
@@ -63,7 +64,8 @@ Part numbers here are candidates chosen for pricing, not all checked against a d
 | 100 V 2.2 uF bypass capacitors | 16 | 0.37 | 5.92 | TME |
 | TI CD74HC4067M96 | 2 | 0.64 | 1.28 | TME |
 | TI REF3025AIDBZR | 1 | 1.20 | 1.20 | TME list |
-| TI TMP235A2DBZR | 1 | 0.50 | 0.50 | estimate, not looked up |
+| TI TMP1075DR | 8 | 0.42 | 3.36 | TME list, 0 in stock |
+| Temperature trip 2N7002, resistor, 8 x 100 nF | 1 | 0.62 | 0.62 | estimate, not looked up |
 | TI TCA9539PWR | 2 | 1.72 | 3.44 | Newark |
 | ESP32-S3-WROOM-1-N8 | 1 | 5.29 | 5.29 | TME |
 | WIZnet W5500 | 1 | 3.28 | 3.28 | TME |
@@ -85,10 +87,10 @@ Part numbers here are candidates chosen for pricing, not all checked against a d
 | Screw terminals, outputs and ports | 20 | 1.20 | 24.00 | estimate, not looked up |
 | Keystone 8196 bus terminals | 6 | 1.13 | 6.78 | Newark |
 | DIP switch, jumpers, misc. | 1 | 3.00 | 3.00 | estimate, not looked up |
-| **Total, parts only** | | | **456.02** | of which estimates 39.50 |
+| **Total, parts only** | | | **459.50** | of which estimates 39.62 |
 
 The proposed MOSFET accounts for about 103 USD; the CSD19536KTT (3.81 USD, TME list) would make the total about
-403 USD, so starting 10 A resistive at 60 V costs about **53 USD per unit**. IPB017N10N5LF drops to 4.76 USD at 50.
+406 USD, so starting 10 A resistive at 60 V costs about **53 USD per unit**. IPB017N10N5LF drops to 4.76 USD at 50.
 
 Not in the total: the circuit board, assembly, enclosure, heatsinking, spares, and the optional DC-DC converter
 (Victron Orion-Tr 48/48-6A, listed at 111.90 USD by The Solar Store and 123.40 EUR with VAT by Offgridtec).

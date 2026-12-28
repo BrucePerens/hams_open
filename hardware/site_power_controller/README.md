@@ -19,6 +19,7 @@ A general-purpose board that switches and measures DC loads at a remote site. Li
   bus is a setting; firmware refuses to switch on a channel whose measured bus voltage does not match.
 - Hardware current limit, power limit and fault latch per channel, independent of firmware.
 - Current on every channel, voltage on every output and bus.
+- Eight temperature sensors, with shedding by firmware and a firmware-independent over-temperature trip.
 - ESP32-S3 with wired Ethernet. It does all the analog measurement.
 - Two separate battery/equipment ports, usable at the same time: one CAN, one RS-485, each isolated.
 - Several units can be ganged under common control over a third, dedicated isolated CAN link. Every unit's Ethernet
