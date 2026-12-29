@@ -2,6 +2,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 
 from . import test_access_rights
+from . import test_member_content_translations
 from . import test_advanced_edge_cases
 from . import test_appeals_and_views
 from . import test_audit_edge_cases

@@ -4,6 +4,8 @@
 from odoo import models, api, fields, _
 from odoo.exceptions import AccessError, ValidationError
 
+from .stored_content import clean_stored_content, member_owned, sanitize_exempt
+
 
 # [@ANCHOR: user_websites_blog_blog_blog_blog]
 class BlogBlog(models.Model):
@@ -154,6 +156,22 @@ class BlogBlog(models.Model):
                     raise ValidationError(
                         _("This group has reached its limit of %s blogs.") % group_limit
                     )
+
+    # [@ANCHOR: user_websites:blog_blog_translation_refused]
+    # Verified by [@ANCHOR: user_websites:test_member_content_translations]
+    def _update_field_translations(self, field_name, translations, digest=None, source_lang=""):
+        """write() drops a member's `content`, but Odoo's translation writer stores the value before it calls
+        write(), so refuse it here."""
+        if field_name == "content" and not sanitize_exempt(self.env):
+            raise AccessError(_("Access Denied: You do not have permission to modify this blog's header."))
+        return super()._update_field_translations(field_name, translations, digest=digest, source_lang=source_lang)
+
+    @api.model
+    def _clean_stored_translations(self, dry_run=False):
+        # [@ANCHOR: user_websites:blog_blog_clean_stored_translations]
+        # Verified by [@ANCHOR: user_websites:test_member_content_translations]
+        """The same cleaning pass as blog.post's, for members' blog headers."""
+        return clean_stored_content(member_owned(self), dry_run=dry_run)
 
     # [@ANCHOR: user_websites:COMM_blog_blog_create]
     @api.model_create_multi
