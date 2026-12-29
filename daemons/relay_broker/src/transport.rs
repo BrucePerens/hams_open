@@ -104,8 +104,13 @@ fn recv_exact(
         }
         let mut space = vec![0u8; cmsg_space::<[RawFd; 4]>()];
         let mut iov = [IoSliceMut::new(buf.get_mut(filled..).unwrap_or_default())];
-        let msg = recvmsg::<()>(socket.as_raw_fd(), &mut iov, Some(&mut space), RECV_FLAGS)
-            .map_err(io::Error::from)?;
+        let msg = match recvmsg::<()>(socket.as_raw_fd(), &mut iov, Some(&mut space), RECV_FLAGS) {
+            Ok(msg) => msg,
+            // A signal arrived while waiting. A socket with a receive timeout is not restarted by the
+            // kernel, so go round again; the deadline above still bounds the whole fill.
+            Err(nix::errno::Errno::EINTR) => continue,
+            Err(e) => return Err(io::Error::from(e)),
+        };
         for cmsg in msg.cmsgs().map_err(io::Error::from)? {
             if let ControlMessageOwned::ScmRights(received) = cmsg {
                 for raw in received {
@@ -212,6 +217,35 @@ mod tests {
         raw_w.write_all(&[0, 0, 0, 5, 1, 2]).unwrap();
         drop(raw_w);
         assert!(recv_frame(raw_r.as_fd()).is_err(), "truncated body");
+    }
+
+    extern "C" fn ignore_signal(_: i32) {}
+
+    // Tests [@ANCHOR: relay_broker_recv_exact]
+    #[allow(unsafe_code)]
+    #[test]
+    fn a_signal_during_the_wait_does_not_fail_the_read() {
+        use nix::sys::{pthread, signal};
+        let action = signal::SigAction::new(
+            signal::SigHandler::Handler(ignore_signal),
+            signal::SaFlags::empty(),
+            signal::SigSet::empty(),
+        );
+        // SAFETY: the handler does nothing, so it is safe to run at any point; no other test uses SIGUSR2.
+        unsafe { signal::sigaction(signal::Signal::SIGUSR2, &action) }.unwrap();
+        let (mut raw_w, raw_r) = UnixStream::pair().unwrap();
+        let reader = pthread::pthread_self();
+        let feeder = std::thread::spawn(move || {
+            for _ in 0..10 {
+                std::thread::sleep(Duration::from_millis(20));
+                pthread::pthread_kill(reader, signal::Signal::SIGUSR2).unwrap();
+            }
+            raw_w.write_all(&[0, 0, 0, 1, 9]).unwrap();
+            raw_w
+        });
+        let received = recv_frame(raw_r.as_fd());
+        drop(feeder.join().unwrap());
+        assert_eq!(received.unwrap().0, [9]);
     }
 
     // Tests [@ANCHOR: relay_broker_recv_frame]
