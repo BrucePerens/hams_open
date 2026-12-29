@@ -58,8 +58,9 @@ No use of sudo() is permitted, and any attempt to use sudo() will break the buil
 Any permission or privilege problem must be solved using zero_sudo and the
 micro-privilege architecture.
 
-**Never push directly to `main` (or any other protected branch) on `hams_com`, `hams_open`, or
-`hams_shared`.** ALL changes MUST go through a pull request: create a branch, commit your work,
+**Never push directly to `main` (or any other protected branch) on `hams_com` or `hams_open`.**
+(`hams_shared` is a directory of `hams_open` since 2026-12-29, changed through `hams_open` pull requests; the old
+`BrucePerens/hams_shared` repository is kept for its history and takes no new changes.) ALL changes MUST go through a pull request: create a branch, commit your work,
 push the branch, open a PR, and let it merge through the normal review/CI gate -- even when your
 own git credential technically has permission to push straight to `main` and the platform does not
 visibly refuse it. A direct push (`git push origin main` or equivalent) skips the required review
@@ -77,18 +78,12 @@ your own process, not a green light.
 
 **Second exception: to-do notes (Bruce, 2026-11-23, restated 2026-12-21).** Updating, moving or closing a to-do note needs NO pull request, and notes-only PRs are not allowed. Push with the locking tool from the `hams_com` checkout: `python3 devbox_tools/direct_note.py edit|write|move <path> ...` (`move <path> history` closes a to-do). Never use plain `git push` for this: if a plain push is rejected with "Changes must be made through a pull request", you used the wrong tool. Docs, claims and other non-code markdown may also go this way. Code, tests, manifests, data and configs still need a PR.
 
-**The one exception: a pure submodule-pointer bump in `hams_open`** (Bruce's decision, 2026-10-02:
-"We don't need a PR to bump a submodule pointer"). When the only change is moving `hams_open`'s
-`hams_shared` gitlink forward to a commit that is already merged on `hams_shared`'s own `main`, commit
-it directly on `hams_open`'s `main` and push -- the content it points at was already reviewed and
-gated in `hams_shared`, so a second PR reviews nothing new. Before pushing, confirm: the checkout is on
-`main`, `git log --oneline origin/main..main` is empty, `git status -s` shows nothing but `hams_shared`,
-and the target commit is reachable from `hams_shared`'s `origin/main`. Commit only that path
-(`git commit -- hams_shared`). Anything else in the same commit -- even a one-line doc change --
-voids the exception and needs a PR. See ADR 0102 decision 6.
+**There is no submodule-pointer bump any more.** Until 2026-12-29 `hams_shared` was a git submodule of `hams_open`, and
+moving its pointer was a direct push to `hams_open`'s `main` (ADR 0102 decision 6). `hams_shared` is now an ordinary
+directory of `hams_open`: a change to it is an ordinary `hams_open` pull request, and nothing has to be bumped afterwards.
 
-**GitHub CI never runs `test.py`** (Bruce's decision, 2026-10-02, all three repositories: hams_com,
-hams_open, hams_shared). Do not add any GitHub Actions workflow step that invokes
+**GitHub CI never runs `test.py`** (Bruce's decision, 2026-10-02, every repository: hams_com and
+hams_open, which holds hams_shared). Do not add any GitHub Actions workflow step that invokes
 `hams_shared/tools/test.py` or the Odoo-loading parts of `run_linters.py`, and do not reintroduce
 CI jobs or git hooks that only duplicate the testing sessions already run themselves (the
 burn-list pre-push gate and the burn-list CI workflow/required check were removed the same day for
@@ -215,7 +210,7 @@ Tickets, incidents, inbound mail to the support aliases, report forms (forum, ev
 </definition_of_done>
 
 Always run linters (`python3 tools/run_linters.py`) and tests (`python3 tools/test.py` or the specific test) consciously while developing software. Do not write large blocks of code without incrementally validating it against tests and linters. 
-CRITICAL: You MUST run the tests and linters from the root of the repository at `hams_open`, `hams_com`, or `hams_open/hams_shared`, as appropriate. Do NOT run them from any other directory.
+CRITICAL: You MUST run the tests and linters from the root of the repository at `hams_open` or `hams_com`, as appropriate (for a `hams_shared` change: `hams_open`). Do NOT run them from any other directory.
 
 ## Chrome Devtools MCP Usage
 When using the `chrome-devtools-mcp` tool to navigate or open pages, remember that the browser window appears directly on the user's console and will be left open unless explicitly closed. Always remember to use the `close_page` tool to exit the browser after completing your task so you do not clutter the user's screen.
@@ -269,11 +264,12 @@ When debugging tests, especially UI tours, you can use the MCP test server inste
   `/home`, so a build in the repository is written to RAM and discarded: it cannot be cached there, and
   every run that builds starts cold. `--build-daemons` forces the build; a run with no `-u` always builds.
 * **Worktrees (rule of 2026-11-09; replaces "directly under `~/workspace/`"):** make every one with
-  `python3 devbox_tools/new_agent_worktree.py <hams_com|hams_open|hams_shared> <branch> [--base origin/main]` (hams_com checkout;
+  `python3 devbox_tools/new_agent_worktree.py <hams_com|hams_open> <branch> [--base origin/main]` (hams_com checkout;
   `eval "$(... | tail -n +2)"` applies the environment it prints). It builds `~/workspace/tmp/<job>/`, a job directory that holds only
-  that repository's tree and the sibling links the tooling needs (`hams_com` + `hams_open`; for hams_shared both, and its tree is named `hams_shared_wt`, because `run_linters.py` takes a directory named `hams_shared` for a submodule and uses its parent as the repository root), never inside a repository and
-  never beside another agent's tree, runs `fix_worktree_symlinks.py` (it links the `hams_shared` of a hams_com or hams_open worktree;
-  to test a `hams_shared` change, make a hams_shared job instead) and registers the job for `worktree_hygiene.py`. Worktrees nested in
+  that repository's tree and the sibling links the tooling needs (`hams_com` + `hams_open`), never inside a repository and
+  never beside another agent's tree, runs `fix_worktree_symlinks.py` (it links the `hams_shared` of a hams_com worktree to the main hams_open checkout's;
+  a hams_open worktree has its own `hams_shared/` directory, and that is where a `hams_shared` change is made and tested: there is no
+  hams_shared job any more) and registers the job for `worktree_hygiene.py`. Worktrees nested in
   a checkout (`hams_open/tmp/...`, `.claude/worktrees/...`) or crowded together made anchor scans, ESLint and other checks scan other
   agents' trees, and lint needed hand-built layouts; `worktree_hygiene.py` flags them as `NESTED` (`--move-nested --apply` moves the
   clean, unheld ones). The anchor scan and the addon path need the OTHER repo: the tool's links give `../hams_com` or `../hams_open`,
