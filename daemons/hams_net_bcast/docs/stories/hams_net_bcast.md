@@ -216,7 +216,8 @@ The zstd command line (`--patch-from`) and the Rust `zstd` crate are tested agai
 ## Certificate store (`src/certs.rs`, feature `x509`, on by default; the relay turns it off)
 
 - [@ANCHOR: hams_net_certs_store] The store holds pinned roots, the revoked serials of the CRLs a root signed (no CRL held means nothing is revoked), the intermediate certificates on hand, the signer certificates presented so far and the pinned relay issuer keys.
-- [@ANCHOR: hams_net_certs_unix] A certificate time is read as unix seconds, 0 before 1970.
+- [@ANCHOR: hams_net_certs_unix] A certificate time is read as unix seconds; one before 1970 is unreadable.
+- [@ANCHOR: hams_net_certs_asn1_at] Unix seconds become a certificate time as text, never through the C `time_t`, so dates past 2038 work on 32-bit routers; past the year 9999 is refused.
 - [@ANCHOR: hams_net_certs_sec1] A certificate's P-256 key is read as 65 uncompressed SEC1 bytes, anything else is refused.
 - [@ANCHOR: hams_net_certs_callsign] The callsign is the one Subject attribute under the HAM-0008 OID.
 - [@ANCHOR: hams_net_certs_new] The store is built from PEM bundles; a CRL is kept only when the CA it names as issuer (a root or an intermediate on hand) signed it, and it revokes only certificates that issuer issued (issuer name plus serial).
