@@ -10,6 +10,7 @@ from odoo.tests.common import tagged
 from odoo.addons.zero_sudo.tests.common import HamsTransactionCase, invalidate_zero_sudo_utils_cache
 from odoo.addons.pager_duty import hooks
 from odoo.addons.zero_sudo.rpc_public import MARK as PUBLIC_RPC_MARK
+from odoo.addons.distributed_redis_cache.redis_pool import redis_pool
 from odoo.addons.pager_duty.models.incident import MAX_DESCRIPTION_CHARS, MAX_SOURCE_CHARS, REPAGE_HOURS, TREND_WINDOW_MINUTES, TREND_OCCURRENCE_THRESHOLD
 from unittest.mock import MagicMock
 
@@ -788,11 +789,7 @@ class TestPagerIncidentIntegration(HamsTransactionCase):
             "description": "Test breach",
         }
 
-        r = redis.Redis(
-            host=os.getenv("REDIS_HOST") or "redis",
-            port=int(os.getenv("REDIS_PORT") or "6379"),
-            db=0,
-        )
+        r = redis.Redis(connection_pool=redis_pool)
         for key in r.scan_iter("pager_rate_limit:test_daemon:*"):
             r.delete(key)
 
@@ -811,11 +808,7 @@ class TestPagerIncidentIntegration(HamsTransactionCase):
             "description": "Zero sudo test",
         }
 
-        r = redis.Redis(
-            host=os.getenv("REDIS_HOST") or "redis",
-            port=int(os.getenv("REDIS_PORT") or "6379"),
-            db=0,
-        )
+        r = redis.Redis(connection_pool=redis_pool)
         for key in r.scan_iter("pager_rate_limit:test_daemon_2:*"):
             r.delete(key)
 
