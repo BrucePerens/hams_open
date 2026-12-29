@@ -159,6 +159,18 @@ class TestRestoreDrillPostgres(unittest.TestCase):
         self.cfg = {"engine": "plaintext", "database": "postgres", "repo": self.repo, "tables": {"res_users": 10},
                     "canary": {"table": "canary", "column": "v", "value": "K6BP-canary"}, "sample_files": 5,
                     "content_addressed": True}
+        # The names this test's drills use; other runs on the box create restore_drill_* databases too.
+        self.scratch_names = []
+        real = rd.secrets.token_hex
+
+        def recording(n):
+            token = real(n)
+            self.scratch_names.append("restore_drill_" + token)
+            return token
+
+        patcher = unittest.mock.patch.object(rd.secrets, "token_hex", recording)
+        patcher.start()
+        self.addCleanup(patcher.stop)
 
     def snapshot(self, users=10, canary="K6BP-canary", dump_bytes=None):
         snap = make_snapshot(self.repo)
@@ -178,24 +190,22 @@ class TestRestoreDrillPostgres(unittest.TestCase):
         finally:
             subprocess.run(["dropdb", "--if-exists", name], check=True)
 
-    def scratch_dbs(self):
-        out = subprocess.run(["psql", "-X", "-At", "-d", "postgres", "-c",
-                              "select datname from pg_database where datname like 'restore_drill_%'"],
+    def assert_scratch_dropped(self):
+        self.assertTrue(self.scratch_names, "the drill made no scratch database name")
+        out = subprocess.run(["psql", "-X", "-At", "-d", "postgres", "-c", "select datname from pg_database"],
                              capture_output=True, text=True, check=True).stdout
-        return set(out.split())
+        self.assertEqual(set(out.split()) & set(self.scratch_names), set())
 
     def test_good_dump_passes_and_scratch_database_is_dropped(self):
         self.snapshot()
-        before = self.scratch_dbs()
         rd.run_drill(self.cfg, log=lambda m: None)
-        self.assertEqual(self.scratch_dbs(), before)
+        self.assert_scratch_dropped()
 
     def test_wrong_row_count_fails_and_drops(self):
         self.snapshot(users=3)
-        before = self.scratch_dbs()
         with self.assertRaisesRegex(rd.DrillError, "check row_count"):
             rd.run_drill(self.cfg, log=lambda m: None)
-        self.assertEqual(self.scratch_dbs(), before)
+        self.assert_scratch_dropped()
 
     def test_wrong_canary_fails(self):
         self.snapshot(canary="other")
@@ -205,10 +215,9 @@ class TestRestoreDrillPostgres(unittest.TestCase):
     def test_empty_or_garbage_dump_fails_and_drops(self):
         for data in (b"", b"not a dump"):
             self.snapshot(dump_bytes=data)
-            before = self.scratch_dbs()
             with self.assertRaisesRegex(rd.DrillError, "check database"):
                 rd.run_drill(self.cfg, log=lambda m: None)
-            self.assertEqual(self.scratch_dbs(), before)
+            self.assert_scratch_dropped()
             shutil.rmtree(self.repo)
             os.makedirs(self.repo)
 
