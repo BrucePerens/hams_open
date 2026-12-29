@@ -54,6 +54,7 @@ pub(crate) fn unix(t: &Asn1TimeRef) -> Option<u64> {
     u64::try_from(i64::from(d.days) * 86400 + i64::from(d.secs)).ok()
 }
 
+// [@ANCHOR: hams_net_certs_asn1_at]
 /// The ASN.1 time of Unix seconds, in the form RFC 5280 wants (UTCTime through 2049); `None` past the year 9999.
 pub(crate) fn asn1_at(secs: u64) -> Option<Asn1Time> {
     if secs > 253_402_300_799 {
@@ -454,6 +455,7 @@ impl CertStore {
 mod tests {
     use super::{asn1_at, unix};
 
+    // Tests [@ANCHOR: hams_net_certs_asn1_at]
     #[test]
     fn times_round_trip_past_2038_and_stop_at_year_9999() {
         for (secs, text) in [
