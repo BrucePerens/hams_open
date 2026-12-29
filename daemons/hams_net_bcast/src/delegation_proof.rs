@@ -15,7 +15,7 @@
 //!
 //! Instead of `rsc` and `cert`, one `anchor <base64 DER ECDSA-SHA256 signature>` line carries a trust anchor's approval.
 
-use crate::certs::{extension, oid_text, tlv};
+use crate::certs::{extension, oid_text, tlv, unix};
 use crate::delegation::{Delegation, Proof};
 use crate::routing::Prefix;
 use base64::engine::general_purpose::STANDARD;
@@ -285,9 +285,7 @@ fn signed_by(child: &X509, issuer: &X509) -> bool {
 /// anchor and the signer, and the signer's resources.
 fn chain(signer: &X509, cas: &[X509], tals: &[&str], now: u64) -> Result<(u8, Ranges), Refusal> {
     let anchors: Vec<Vec<u8>> = tals.iter().filter_map(|t| tal_key(t)).collect();
-    let now = openssl::asn1::Asn1Time::from_unix(i64::try_from(now).unwrap_or(i64::MAX))
-        .map_err(|_| Refusal::BadChain)?;
-    let current = |c: &X509| c.not_after() >= now;
+    let current = |c: &X509| unix(c.not_after()).is_some_and(|end| end >= now);
     let mut path = vec![signer];
     loop {
         let top = path.last().copied().ok_or(Refusal::BadChain)?;

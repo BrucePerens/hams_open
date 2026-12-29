@@ -2,10 +2,10 @@
 //! [`crate::hub_cert::accept_hub_issued`] needs from a router certificate and the hub certificate above it. Offline: nothing here
 //! reaches a network.
 
-use crate::certs::CALLSIGN_OID;
+use crate::certs::{asn1_at, unix, CALLSIGN_OID};
 use crate::hub_cert::HubIssued;
 use crate::routing::Prefix;
-use openssl::asn1::{Asn1Integer, Asn1Object, Asn1OctetString, Asn1Time};
+use openssl::asn1::{Asn1Integer, Asn1Object, Asn1OctetString};
 use openssl::bn::BigNum;
 use openssl::hash::MessageDigest;
 use openssl::pkey::{PKeyRef, Private, Public};
@@ -93,11 +93,7 @@ pub fn issue_router_cert(
         return Err("the hub key is not the key of the hub certificate".into());
     }
     let e = |x: openssl::error::ErrorStack| x.to_string();
-    let hub_end = {
-        let epoch = Asn1Time::from_unix(0).map_err(e)?;
-        let d = epoch.diff(hub_cert.not_after()).map_err(e)?;
-        (i64::from(d.days) * 86_400 + i64::from(d.secs)).max(0) as u64
-    };
+    let hub_end = unix(hub_cert.not_after()).unwrap_or(0);
     if now >= hub_end {
         return Err("the hub certificate has expired by the hub's clock".into());
     }
@@ -120,11 +116,7 @@ pub fn issue_router_cert(
     b.set_subject_name(&name).map_err(e)?;
     b.set_issuer_name(hub_cert.subject_name()).map_err(e)?;
     b.set_pubkey(router_key).map_err(e)?;
-    // `from_unix` takes the C library's time_t, 32 bits on the 32-bit router targets (mips, arm).
-    let at = |t: u64| match t.try_into() {
-        Ok(t) => Asn1Time::from_unix(t).map_err(e),
-        Err(_) => Err(format!("{t}: beyond this system's clock range")),
-    };
+    let at = |t: u64| asn1_at(t).ok_or_else(|| format!("{t}: not a certificate time"));
     let (nb, na) = (
         at(now.saturating_sub(BACKDATE))?,
         at((now + ROUTER_CERT_DAYS * 86_400).min(hub_end))?,
@@ -187,9 +179,7 @@ pub fn read_hub_issued(
             .ok_or_else(|| "the certificate has not exactly one callsign".to_string())
     };
     let time = |t: &openssl::asn1::Asn1TimeRef| -> Result<u64, String> {
-        let epoch = Asn1Time::from_unix(0).map_err(e)?;
-        let d = epoch.diff(t).map_err(e)?;
-        Ok((i64::from(d.days) * 86_400 + i64::from(d.secs)).max(0) as u64)
+        unix(t).ok_or_else(|| "a certificate time is before 1970 or unreadable".to_string())
     };
     let mut store = X509StoreBuilder::new().map_err(e)?;
     store.add_cert(root.clone()).map_err(e)?;
