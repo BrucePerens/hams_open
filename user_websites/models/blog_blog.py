@@ -163,7 +163,7 @@ class BlogBlog(models.Model):
         """write() drops a member's `content`, but Odoo's translation writer stores the value before it calls
         write(), so refuse it here."""
         if field_name == "content" and not sanitize_exempt(self.env):
-            raise AccessError(_("Access Denied: You do not have permission to modify this blog's header."))
+            raise AccessError(_("Access Denied: You do not have permission to modify this blog."))
         return super()._update_field_translations(field_name, translations, digest=digest, source_lang=source_lang)
 
     @api.model

@@ -90,6 +90,10 @@ class TestMemberContentTranslations(HamsHttpCase):
         self.env.invalidate_all()
 
     def test_04_clean_stored_translations(self):
+        # Tests [@ANCHOR: user_websites:stored_content_exempt]
+        # Tests [@ANCHOR: user_websites:stored_content_inventory]
+        # Tests [@ANCHOR: user_websites:stored_content_clean]
+        # Tests [@ANCHOR: user_websites:stored_content_member_owned]
         # Tests [@ANCHOR: user_websites:clean_stored_translations]
         clean_en = "<p>Hello</p>"
         self._store_dirty({"en_US": clean_en, "fr_FR": f"<p>{ACTIVE}</p>"})

@@ -13,6 +13,8 @@ from odoo.tools import SQL, html_sanitize
 from psycopg2.extras import Json
 
 
+# [@ANCHOR: user_websites:stored_content_exempt]
+# Verified by [@ANCHOR: user_websites:test_member_content_translations]
 def sanitize_exempt(env):
     """The callers whose raw markup create() and write() keep."""
     return (
@@ -23,6 +25,8 @@ def sanitize_exempt(env):
     )
 
 
+# [@ANCHOR: user_websites:stored_content_inventory]
+# Verified by [@ANCHOR: user_websites:test_member_content_translations]
 def _markup_inventory(value):
     """Every element and attribute in a fragment, counted, so that two versions can be compared for what was removed."""
     try:
@@ -37,6 +41,8 @@ def _markup_inventory(value):
     return found
 
 
+# [@ANCHOR: user_websites:stored_content_clean]
+# Verified by [@ANCHOR: user_websites:test_member_content_translations]
 def clean_stored_content(records, dry_run=False):
     """Sanitize every stored language of `content` for these records. Returns [{'model', 'id', 'lang'}] for each value
     the sanitizer removes something from; a value it would only reformat is left as it is."""
@@ -66,6 +72,8 @@ def clean_stored_content(records, dry_run=False):
     return found
 
 
+# [@ANCHOR: user_websites:stored_content_member_owned]
+# Verified by [@ANCHOR: user_websites:test_member_content_translations]
 def member_owned(model):
     """The records of `model` that a member, not staff, can write: group-owned, or owned by a non-administrator."""
     cr = model.env.cr
