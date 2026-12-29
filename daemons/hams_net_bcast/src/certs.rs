@@ -54,7 +54,6 @@ pub(crate) fn unix(t: &Asn1TimeRef) -> Option<u64> {
     u64::try_from(i64::from(d.days) * 86400 + i64::from(d.secs)).ok()
 }
 
-// [@ANCHOR: hams_net_certs_asn1_at]
 /// The ASN.1 time of Unix seconds, in the form RFC 5280 wants (UTCTime through 2049); `None` past the year 9999.
 pub(crate) fn asn1_at(secs: u64) -> Option<Asn1Time> {
     if secs > 253_402_300_799 {
