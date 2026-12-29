@@ -17,6 +17,10 @@
                          ticket. -->
                     <button name="action_close" string="Close Ticket" type="object" invisible="not id or stage == 'closed'"/>
                     <button name="action_shift_handoff" string="Shift Handoff" type="object" class="oe_highlight" invisible="not id or stage in ('resolved', 'closed')"/>
+                    <!-- [@ANCHOR: hams_helpdesk:view_source_button] -->
+                    <field name="has_raw_email" invisible="1" groups="hams_helpdesk.group_helpdesk_user,base.group_system"/>
+                    <button name="action_view_source" string="View source" type="object" invisible="not has_raw_email"
+                            groups="hams_helpdesk.group_helpdesk_user,base.group_system"/>
                     <!-- [@ANCHOR: hams_helpdesk:COMM_ncmec_report_buttons] -->
                     <!-- No dedicated UI tour for these three admin-only buttons (burn-ignore-tour
                          would apply if this were a standalone record; this one is already covered
