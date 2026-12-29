@@ -7,10 +7,18 @@ use serde_json::{json, Value};
 use std::io::Write;
 use std::net::{TcpListener, TcpStream};
 use std::path::PathBuf;
+use std::sync::{Mutex, MutexGuard, PoisonError};
 use std::thread;
 use std::time::{Duration, Instant};
 
 use crate::common::{make_ca, make_leaf, LISTENER, STATION};
+
+/// The library caps open RF sessions per process (MAX_RF_SESSIONS) and each test here holds two, so parallel tests can pass the cap
+/// and see the acceptor hang up on them. The tests take turns.
+fn one_at_a_time() -> MutexGuard<'static, ()> {
+    static LOCK: Mutex<()> = Mutex::new(());
+    LOCK.lock().unwrap_or_else(PoisonError::into_inner)
+}
 
 struct Scratch(PathBuf);
 impl Drop for Scratch {
@@ -75,6 +83,7 @@ fn two_stations_open_a_session_exchange_messages_identify_and_close() {
     // Tests [@ANCHOR: ham_proxy_rf_write_frame]
     // Tests [@ANCHOR: ham_proxy_rf_read_frame]
     // Tests [@ANCHOR: ham_proxy_rf_identify_now]
+    let _turn = one_at_a_time();
     let d = scratch("ok");
     let (ca, srv, cli) = pair(&d);
     let (s, c) = run(&ca, &srv, &cli, |tcp, conn| {
@@ -109,6 +118,7 @@ fn two_stations_open_a_session_exchange_messages_identify_and_close() {
 #[test]
 fn a_listener_certificate_is_refused_before_any_frame() {
     // Tests [@ANCHOR: ham_proxy_rf_accept]
+    let _turn = one_at_a_time();
     let d = scratch("swl");
     let ca = make_ca(&d.0);
     let srv = make_leaf(&d.0, &ca, "srv", Some(STATION), Some("W1GW"));
@@ -130,6 +140,7 @@ fn a_listener_certificate_is_refused_before_any_frame() {
 #[test]
 fn a_hello_naming_another_callsign_closes_the_session() {
     // Tests [@ANCHOR: ham_proxy_rf_accept]
+    let _turn = one_at_a_time();
     let d = scratch("hello");
     let (ca, srv, cli) = pair(&d);
     let (s, ()) = run(&ca, &srv, &cli, |tcp, conn| {
@@ -147,6 +158,7 @@ fn a_hello_naming_another_callsign_closes_the_session() {
 fn a_frame_with_a_secret_or_too_large_or_not_json_ends_the_session() {
     // Tests [@ANCHOR: ham_proxy_rf_recv]
     // Tests [@ANCHOR: ham_proxy_rf_send]
+    let _turn = one_at_a_time();
     let d = scratch("frames");
     let (ca, srv, cli) = pair(&d);
     for bad in 0..3 {
@@ -181,6 +193,7 @@ fn a_frame_with_a_secret_or_too_large_or_not_json_ends_the_session() {
 fn a_message_with_a_secret_is_not_sent() {
     // Tests [@ANCHOR: ham_proxy_rf_carries_secret]
     // Tests [@ANCHOR: ham_proxy_rf_send]
+    let _turn = one_at_a_time();
     let d = scratch("nosend");
     let (ca, srv, cli) = pair(&d);
     let (_s, c) = run(&ca, &srv, &cli, |tcp, conn| {
@@ -194,6 +207,7 @@ fn a_message_with_a_secret_is_not_sent() {
 #[test]
 fn stations_whose_certificates_carry_no_host_name_open_a_session() {
     // Tests [@ANCHOR: ham_proxy_rf_connect]
+    let _turn = one_at_a_time();
     let d = scratch("nosan");
     let srv = crate::common::station_cert_without_san(&d.0, "srv", "W1GW");
     let cli = crate::common::station_cert_without_san(&d.0, "cli", "W1NODE");
@@ -224,6 +238,7 @@ const SECTION4_VECTORS: [(&str, bool); 6] = [
 fn the_section_4_vectors_open_a_session_only_for_a_valid_callsign_certificate() {
     // Tests [@ANCHOR: ham_proxy_rf_accept]
     // Tests [@ANCHOR: ham_proxy_rf_start]
+    let _turn = one_at_a_time();
     let d = scratch("sec4");
     let ca = make_ca(&d.0);
     let srv = make_leaf(&d.0, &ca, "srv", Some(STATION), Some("W1GW"));
@@ -321,6 +336,7 @@ fn a_station_whose_certificate_file_holds_a_chain_presents_all_of_it() {
     // Tests [@ANCHOR: ham_proxy_station_load]
     // Tests [@ANCHOR: ham_proxy_station_present]
     // The peer trusts only the root; the station leaf is issued by an intermediate that only the file's chain supplies.
+    let _turn = one_at_a_time();
     let d = scratch("stchain");
     let root = make_ca(&d.0);
     let int = make_intermediate(&d.0, &root);
@@ -343,6 +359,7 @@ fn a_station_whose_certificate_file_holds_a_chain_presents_all_of_it() {
 fn the_session_exposes_the_certificate_chain_the_peer_presented() {
     // Tests [@ANCHOR: ham_proxy_rf_peer_chain_pem]
     // Tests [@ANCHOR: ham_proxy_rf_presented_chain_pem]
+    let _turn = one_at_a_time();
     let d = scratch("chain");
     let (ca, srv, cli) = pair(&d);
     let (s, c) = run(&ca, &srv, &cli, |tcp, conn| {
