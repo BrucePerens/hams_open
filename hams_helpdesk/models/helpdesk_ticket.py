@@ -79,7 +79,7 @@ _TRIAGE_MAX_HOLD_SECONDS = 300
 _TRIAGE_HELD_TYPES = ("general", "hams_local_relay", "server_exception")
 # The held types a person files; the stall alarm covers only these (an exception ticket stalling the triage alarm would feed itself).
 _TRIAGE_STALL_TYPES = ("general", "hams_local_relay")
-# A New automatic ticket (server_exception, or a pager-created general one) older than this is looked at by the stale sweep.
+# A New automatic ticket (server_exception, or an older pager-created general one) older than this is looked at by the stale sweep.
 _AUTO_RETIRE_LOOKBACK_DAYS = 30
 
 # ham_communications_consent (hams_com, proprietary) is NOT a dependency of this module --
@@ -196,9 +196,9 @@ class HelpdeskTicket(models.Model):
             # repeater_ownership value (a hams_com-only concern bolted on from outside), this
             # workflow IS a core hams_helpdesk feature, not an extension of one.
             (_CSAM_TICKET_TYPE, "Child Safety: Apparent CSAM / Enticement / Trafficking (NCMEC Mandatory Report)"),
-            # Opened only by models/exception_fingerprint.py, through its own service account. Staff-only:
-            # no partner is ever set, the portal cannot pick it (controllers/portal.py), it is not on
-            # the external-AI allow-list, and it never wakes the AI triage daemon.
+            # Reports no person wrote: opened by models/exception_fingerprint.py and by pager_duty for its own
+            # alarms. Staff-only: no partner is ever set and the portal cannot pick it (controllers/portal.py).
+            # AI triage reads it as a machine's report and can never move it to Spam.
             ("server_exception", "Automatic: server exception"),
         ],
         string="Ticket Type",
