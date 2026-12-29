@@ -467,6 +467,9 @@ class TestUserArchSvgMemberPaths(HamsHttpCase):
 
     def test_03_hostile_member_page_loaded_publicly_runs_nothing(self):
         """Save hostile pages as a member, load them as an anonymous visitor in headless Chrome."""
+        # This tests the sanitizer, so the page policy must not be what stops a handler: a host that is not listed for the
+        # strict policy runs inline handlers, and is what the control below needs. The test server is listed by default.
+        self.env["ir.config_parameter"].set_param("content_security_policy.enforce_strict_hosts", "")
         def well_formed(fragment):
             try:
                 etree.fromstring(f"<root>{fragment}</root>")
