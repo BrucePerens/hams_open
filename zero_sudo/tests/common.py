@@ -28,6 +28,7 @@ import traceback
 
 import time
 import urllib.request
+from urllib.parse import urlparse
 import urllib3
 import werkzeug.serving
 import shutil
@@ -1904,6 +1905,12 @@ class HamsHttpCase(HttpCase, SafePatchMixin, PersonaMixin):
         super().setUp()
         self.opener.verify = False
         urllib3.disable_warnings(urllib3.exceptions.InsecureRequestWarning)
+        # Tests are as much like production as possible (Bruce, 2026-12-28): hams.com enforces the strict
+        # Content-Security-Policy, so the test server does too, by listing its own host the way hams.com is listed
+        # there. The policy itself comes from content_security_policy's code; without that module nothing reads this.
+        self.env["ir.config_parameter"].set_param(
+            "content_security_policy.enforce_strict_hosts", urlparse(self.base_url()).hostname
+        )
         # No Chrome is started here. Until 2026-11-08 every test of every HamsHttpCase class started one, although
         # most never use it (a url_open test, a model test in an HTTP class), and a tour's own `browser_js()` builds
         # a second browser, whose spawn reaps the first. A test that needs a browser outside a tour asks for it
