@@ -885,7 +885,7 @@ and decoders with the latency measurement gate; (6) per-worker systemd restricti
 
 ### `recv_exact` (transport.rs) [@ANCHOR: relay_broker:relay_broker_recv_exact]
 
-**Purpose.** Fills `buf` with `recvmsg`, appending any passed descriptors to `fds`. The whole fill must finish by `deadline`: the socket's own receive timeout restarts on every byte, so alone it would let a peer that sends one byte just inside each timeout hold the single-threaded broker for hours. Before each `recvmsg` the socket timeout is cut to the time that remains.
+**Purpose.** Fills `buf` with `recvmsg`, appending any passed descriptors to `fds`. The whole fill must finish by `deadline`: the socket's own receive timeout restarts on every byte, so alone it would let a peer that sends one byte just inside each timeout hold the single-threaded broker for hours. Before each `recvmsg` the socket timeout is cut to the time that remains. A `recvmsg` interrupted by a signal (`EINTR`) is retried within the same deadline.
 
 **Signature.** `fn recv_exact(socket: BorrowedFd<'_>, buf: &mut [u8], fds: &mut Vec<OwnedFd>, deadline: Instant) -> io::Result<()>` (private)
 
