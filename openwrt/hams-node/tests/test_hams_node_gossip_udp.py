@@ -38,10 +38,19 @@ class GossipOverUdpTests(unittest.TestCase):
             self.assertLess(time.monotonic(), deadline, "the listener never bound its UDP port")
             time.sleep(0.05)
         (h.state / "gossip_neighbours").write_text("::1\n")
-        r = subprocess.run(["sh", str(base.SCRIPT), "-s", str(h.state), "-c", str(h.cron), "-i", "wgtest", "-d", str(h.initdir), "-p", str(self.port), "gossip"],
-                           env=h.env, capture_output=True, text=True, timeout=60)
-        self.assertEqual(r.returncode, 0, r.stderr)
-        self.assertEqual((h.state / "deprecation_seq").read_text().strip(), "2", "B got A's signed list over UDP")
+        self.assertTrue((a / "deprecation_chain").read_text(), "A holds a signed chain to hand over")
+        seq = h.state / "deprecation_seq"
+        deadline = time.monotonic() + 60
+        # One exchange is bounded by socat's 5 s of silence and gives up quietly (cron asks again two minutes later), which a loaded box
+        # passes: ask again, as cron would.
+        while True:
+            r = subprocess.run(["sh", str(base.SCRIPT), "-s", str(h.state), "-c", str(h.cron), "-i", "wgtest", "-d", str(h.initdir), "-p",
+                                str(self.port), "gossip"], env=h.env, capture_output=True, text=True, timeout=60)
+            self.assertEqual(r.returncode, 0, r.stderr)
+            if seq.exists() or time.monotonic() >= deadline:
+                break
+        self.assertTrue(seq.exists(), "B got nothing from A over UDP: " + r.stderr)
+        self.assertEqual(seq.read_text().strip(), "2", "B got A's signed list over UDP")
         # TCP: nothing is listening on the gossip port or on 5710
         for port in (self.port, 5710):
             with socket.socket(socket.AF_INET6) as t:
