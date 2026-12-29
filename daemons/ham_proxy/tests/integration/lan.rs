@@ -624,9 +624,18 @@ fn upstream_head_drops_disguised_and_body_headers() {
 
 // Tests [@ANCHOR: ham_proxy_asn1_unix]
 #[test]
-fn asn1_unix_checks_time_t_range() {
+fn asn1_unix_covers_1970_to_9999() {
     assert!(ham_proxy::asn1_unix(1_700_000_000).is_some());
     assert!(ham_proxy::asn1_unix(i64::MAX).is_none());
+    assert!(ham_proxy::asn1_unix(-1).is_none());
+    for (t, text) in [
+        (951_782_400 + 3_661, "Feb 29 01:01:01 2000 GMT"),
+        (2_147_483_648, "Jan 19 03:14:08 2038 GMT"),
+        (253_402_300_799, "Dec 31 23:59:59 9999 GMT"),
+    ] {
+        let got = ham_proxy::asn1_unix(t).map(|a| a.to_string());
+        assert_eq!(got.as_deref(), Some(text));
+    }
 }
 
 #[test]
