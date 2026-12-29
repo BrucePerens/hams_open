@@ -6,6 +6,15 @@ use std::time::Duration;
 
 const W: Duration = Duration::from_millis(500);
 
+/// A loopback TCP address that refuses connections for as long as the returned stream lives. It is the local port of a
+/// connected client: nothing listens on it, and `bind(0)` cannot hand it to a test running in parallel, which it can
+/// with the port of a listener that was bound and dropped.
+fn refused_tcp() -> (std::net::SocketAddr, std::net::TcpStream, TcpListener) {
+    let peer = TcpListener::bind("127.0.0.1:0").unwrap();
+    let held = std::net::TcpStream::connect(peer.local_addr().unwrap()).unwrap();
+    (held.local_addr().unwrap(), held, peer)
+}
+
 // Tests [@ANCHOR: hams_net_probe_serve_udp]
 // Tests [@ANCHOR: hams_net_probe_check_udp]
 #[test]
@@ -58,9 +67,7 @@ fn http_server_outlives_a_silent_client() {
 // Tests [@ANCHOR: hams_net_probe_check_http]
 #[test]
 fn http_refused_names_the_leg() {
-    let l = TcpListener::bind("127.0.0.1:0").unwrap();
-    let addr = l.local_addr().unwrap();
-    drop(l);
+    let (addr, _held, _peer) = refused_tcp();
     let e = check_http(addr, W).unwrap_err();
     assert!(e.starts_with("tcp: connect"), "{e}");
 }
@@ -72,12 +79,8 @@ fn binary_usage_and_failing_check() {
     let o = std::process::Command::new(bin).output().unwrap();
     assert_eq!(o.status.code(), Some(2));
     let u = UdpSocket::bind("127.0.0.1:0").unwrap();
-    let t = TcpListener::bind("127.0.0.1:0").unwrap();
-    let (up, tp) = (
-        u.local_addr().unwrap().port(),
-        t.local_addr().unwrap().port(),
-    );
-    drop(t);
+    let (addr, _held, _peer) = refused_tcp();
+    let (up, tp) = (u.local_addr().unwrap().port(), addr.port());
     let o = std::process::Command::new(bin)
         .args(["check", "127.0.0.1", &up.to_string(), &tp.to_string()])
         .output()
