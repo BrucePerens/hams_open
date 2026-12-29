@@ -13,10 +13,10 @@ mod pcapng;
 fn a_capture_is_a_run_of_whole_blocks_ending_in_the_datagram() {
     let mut cap = pcapng::Capture::new("K1ABC", "test");
     cap.udp(1, 1000, 2, 8443, b"cq");
-    let path = std::env::temp_dir().join(format!("hams-pcapng-{}", std::process::id()));
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("capture.pcapng");
     cap.save(path.to_str().unwrap()).unwrap();
     let bytes = std::fs::read(&path).unwrap();
-    std::fs::remove_file(&path).unwrap();
     let word = |at: usize| u32::from_le_bytes(bytes[at..at + 4].try_into().unwrap()) as usize;
     let (mut at, mut kinds) = (0, Vec::new());
     while at < bytes.len() {

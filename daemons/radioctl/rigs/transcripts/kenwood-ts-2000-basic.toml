@@ -124,6 +124,26 @@ rx_text = "KS025;"
 expect = { kind = "level", level = "keyer-speed", value = 25 }
 
 [[step]]
+op = { kind = "set-level", level = "squelch", value = 100 }
+tx_text = "SQ0100;"
+
+[[step]]
+op = { kind = "get-level", level = "squelch" }
+tx_text = "SQ0;"
+rx_text = "SQ0100;"
+expect = { kind = "level", level = "squelch", value = 100 }
+
+[[step]]
+op = { kind = "set-level", level = "agc", value = 2 }
+tx_text = "GT010;"
+
+[[step]]
+op = { kind = "get-level", level = "agc" }
+tx_text = "GT;"
+rx_text = "GT010;"
+expect = { kind = "level", level = "agc", value = 2 }
+
+[[step]]
 op = { kind = "get-signal" }
 tx_text = "SM0;"
 rx_text = "SM00030;"

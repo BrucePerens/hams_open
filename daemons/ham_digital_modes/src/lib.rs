@@ -23,6 +23,9 @@ pub mod ambe;
 pub use ham_codec2::{codec2_1600, codec2_3200};
 #[cfg(feature = "std")]
 pub mod dmr_burst;
+/// UDP socket for the DMR master link.
+#[cfg(feature = "std")]
+pub mod dmr_client;
 #[cfg(feature = "std")]
 pub mod dmr_crc;
 #[cfg(feature = "std")]
@@ -34,12 +37,24 @@ pub mod dmr_homebrew;
 /// DMR link control, talker alias and embedded LC: who is talking (no vocoder).
 #[cfg(feature = "std")]
 pub mod dmr_lc;
+/// DMR 4FSK modulator at baseband (bursts to frequency deviation; keys no transmitter).
+#[cfg(feature = "std")]
+pub mod dmr_mod;
 #[cfg(feature = "std")]
 pub mod dmr_rs;
 #[cfg(feature = "std")]
 pub mod dstar;
+/// D-STAR bit stream: header coding, voice frames and frame sync.
+#[cfg(feature = "std")]
+pub mod dstar_frame;
+/// D-STAR GMSK modem at baseband (discriminator samples to bits and back).
+#[cfg(feature = "std")]
+pub mod dstar_gmsk;
 #[cfg(feature = "std")]
 pub mod dstar_reflector;
+/// D-STAR slow data text message.
+#[cfg(feature = "std")]
+pub mod dstar_slow_data;
 #[cfg(feature = "std")]
 pub mod fano;
 #[cfg(feature = "std")]
@@ -81,6 +96,8 @@ pub mod wspr;
 pub mod wspr_decode;
 #[cfg(feature = "std")]
 pub mod wspr_sync;
+#[cfg(feature = "std")]
+pub mod ysf_c4fm;
 #[cfg(feature = "std")]
 pub mod ysf_client;
 #[cfg(feature = "std")]

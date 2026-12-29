@@ -37,6 +37,7 @@ pub fn dmr_dibit_level(dibit: u8) -> f32 {
     }
 }
 
+// [@ANCHOR: ham_digital_modes:dmr_demod_at]
 /// The sample at fractional position `pos`, by linear interpolation; none outside the signal.
 fn at(samples: &[f32], pos: f32) -> Option<f32> {
     if pos < 0.0 || pos > (samples.len() - 1) as f32 {
@@ -48,6 +49,7 @@ fn at(samples: &[f32], pos: f32) -> Option<f32> {
     Some(samples[i] + (next - samples[i]) * f)
 }
 
+// [@ANCHOR: ham_digital_modes:dmr_sync_score]
 /// The nearest sync pattern's 24 target levels, and the best correlation (Pearson, so gain and offset drop out) of the 24
 /// symbols centred from `pos` on, one symbol `sps` samples apart.
 fn sync_score(
@@ -318,5 +320,30 @@ mod tests {
         assert!(dmr_demod(&noise, 48000.0).is_empty());
         let sig = modulate(&[PUBLISHED], 10.0, 30, 1.0, 0.0, 0.0);
         assert!(dmr_demod(&sig[..sig.len() - 700], 48000.0).is_empty());
+    }
+
+    // Tests [@ANCHOR: ham_digital_modes:dmr_demod_at]
+    #[test]
+    fn at_interpolates_inside_the_signal_only() {
+        let s = [1.0f32, 3.0];
+        assert_eq!(at(&s, 0.5), Some(2.0));
+        assert_eq!(at(&s, 1.0), Some(3.0));
+        assert_eq!(at(&s, -0.1), None);
+        assert_eq!(at(&s, 1.1), None);
+    }
+
+    // Tests [@ANCHOR: ham_digital_modes:dmr_sync_score]
+    #[test]
+    fn sync_score_picks_the_pattern_whatever_the_gain_and_offset() {
+        let mut targets = [[0f32; SYNC_SYMBOLS]; 2];
+        let unit = (SYNC_SYMBOLS as f32).sqrt().recip();
+        targets[0] = std::array::from_fn(|k| if k % 2 == 0 { unit } else { -unit });
+        targets[1] = std::array::from_fn(|k| if k < SYNC_SYMBOLS / 2 { unit } else { -unit });
+        let samples: Vec<f32> = targets[1].iter().map(|t| 7.0 * t + 2.0).collect();
+        let (pattern, score) = sync_score(&samples, 0.0, 1.0, &targets).unwrap();
+        assert_eq!(pattern, 1);
+        assert!((score - 1.0).abs() < 1e-5, "{score}");
+        assert_eq!(sync_score(&samples, 1.0, 1.0, &targets), None);
+        assert_eq!(sync_score(&[2.0; SYNC_SYMBOLS], 0.0, 1.0, &targets), None);
     }
 }

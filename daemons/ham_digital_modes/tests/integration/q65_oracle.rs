@@ -42,8 +42,7 @@ fn our_receiver_reads_q65sim_signals() {
         println!("Q65_ORACLE_DIR not set: oracle test skipped");
         return;
     };
-    let work: PathBuf = std::env::temp_dir().join(format!("q65_oracle_sim_{}", std::process::id()));
-    std::fs::create_dir_all(&work).unwrap();
+    let work = tempfile::tempdir().unwrap();
     for (period, sub, msg, snr) in CASES {
         let out = Command::new(PathBuf::from(&dir).join("q65sim"))
             .current_dir(&work)
@@ -72,7 +71,7 @@ fn our_receiver_reads_q65sim_signals() {
         } else {
             "000000_0000.wav"
         };
-        let audio = read_wav(&work.join(name));
+        let audio = read_wav(&work.path().join(name));
         let d = decode_audio(
             &audio,
             &SearchParams {
@@ -92,7 +91,6 @@ fn our_receiver_reads_q65sim_signals() {
         assert!((m.f0_hz - 1500.0).abs() < 2.0, "{} vs 1500", m.f0_hz);
         assert!((m.dt_s - 0.3).abs() < 0.15, "dt {}", m.dt_s);
     }
-    let _ = std::fs::remove_dir_all(&work);
 }
 
 #[test]
@@ -103,8 +101,7 @@ fn wsjtx_decodes_our_transmissions() {
         println!("Q65_ORACLE_DIR not set: oracle test skipped");
         return;
     };
-    let work: PathBuf = std::env::temp_dir().join(format!("q65_oracle_tx_{}", std::process::id()));
-    std::fs::create_dir_all(&work).unwrap();
+    let work = tempfile::tempdir().unwrap();
     for (period, sub, msg, snr) in CASES {
         let start = if period <= 30 { 6_000 } else { 12_000 };
         // Noise of about 100 counts rms, as the simulator makes, and the signal that many dB above it.
@@ -114,7 +111,7 @@ fn wsjtx_decodes_our_transmissions() {
             .iter()
             .flat_map(|&x| ((x * scale).round().clamp(-32768.0, 32767.0) as i16).to_le_bytes())
             .collect();
-        let file = work.join("tx.raw");
+        let file = work.path().join("tx.raw");
         std::fs::write(&file, raw).unwrap();
         let out = Command::new(PathBuf::from(&dir).join("q65_decode_pcm"))
             .args([
@@ -140,7 +137,6 @@ fn wsjtx_decodes_our_transmissions() {
         let freq: f64 = f[1].trim().parse().unwrap();
         assert!((freq - 1500.0).abs() < 2.0, "{line}");
     }
-    let _ = std::fs::remove_dir_all(&work);
 }
 
 #[test]
@@ -152,9 +148,7 @@ fn pileup_copied_bit_agrees_with_wsjtx_both_ways() {
         return;
     };
     let dir = PathBuf::from(dir);
-    let work: PathBuf =
-        std::env::temp_dir().join(format!("q65_oracle_pile_{}", std::process::id()));
-    std::fs::create_dir_all(&work).unwrap();
+    let work = tempfile::tempdir().unwrap();
     let msg = "K1ABC W9XYZ -15";
     for copied in [false, true] {
         // WSJT-X's simulator sends the bit (12th argument); our receiver reads it.
@@ -167,7 +161,7 @@ fn pileup_copied_bit_agrees_with_wsjtx_both_ways() {
             .output()
             .unwrap();
         assert!(out.status.success());
-        let audio = read_wav(&work.join("000000_0000.wav"));
+        let audio = read_wav(&work.path().join("000000_0000.wav"));
         let p = SearchParams {
             period_s: 60,
             submode: 'A',
@@ -205,7 +199,7 @@ fn pileup_copied_bit_agrees_with_wsjtx_both_ways() {
             .iter()
             .flat_map(|&x| ((x * scale).round().clamp(-32768.0, 32767.0) as i16).to_le_bytes())
             .collect();
-        let file = work.join("tx.raw");
+        let file = work.path().join("tx.raw");
         std::fs::write(&file, raw).unwrap();
         let out = Command::new(dir.join("q65_decode_pcm"))
             .args([
@@ -227,5 +221,4 @@ fn pileup_copied_bit_agrees_with_wsjtx_both_ways() {
         let flag = line.split('|').nth(4).unwrap().trim();
         assert_eq!(flag, if copied { "1" } else { "0" }, "{line}");
     }
-    let _ = std::fs::remove_dir_all(&work);
 }

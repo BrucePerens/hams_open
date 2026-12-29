@@ -190,8 +190,8 @@ pub fn decode_audio(
                 complete = false;
                 break 'outer;
             }
-            for t in 0..8 {
-                e[k][t] = tone_energy(samples, s, nsps, f0 + (t + 1) as f64 * baud, fs);
+            for (t, energy) in e[k].iter_mut().enumerate() {
+                *energy = tone_energy(samples, s, nsps, f0 + (t + 1) as f64 * baud, fs);
             }
         }
         if !complete {

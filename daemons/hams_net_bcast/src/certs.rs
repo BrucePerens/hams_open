@@ -43,11 +43,34 @@ pub struct CertStore {
     seen: RefCell<HashMap<[u8; 32], Vec<u8>>>,
 }
 
+// No `Asn1Time::from_unix`: it passes `libc::time_t`, which the libc crate makes 32 bits on 32-bit musl, while the musl that OpenWrt
+// builds OpenSSL with has a 64-bit time_t. The value OpenSSL would read is garbage, and after 2038 it would not fit at all. Times
+// cross this boundary as text instead.
+
 // [@ANCHOR: hams_net_certs_unix]
-/// Unix seconds of an ASN.1 time (0 before 1970).
-fn unix(t: &Asn1TimeRef) -> Option<u64> {
-    let d = Asn1Time::from_unix(0).ok()?.diff(t).ok()?;
+/// Unix seconds of an ASN.1 time (`None` before 1970).
+pub(crate) fn unix(t: &Asn1TimeRef) -> Option<u64> {
+    let d = Asn1Time::from_str("19700101000000Z").ok()?.diff(t).ok()?;
     u64::try_from(i64::from(d.days) * 86400 + i64::from(d.secs)).ok()
+}
+
+// [@ANCHOR: hams_net_certs_asn1_at]
+/// The ASN.1 time of Unix seconds, in the form RFC 5280 wants (UTCTime through 2049); `None` past the year 9999.
+pub(crate) fn asn1_at(secs: u64) -> Option<Asn1Time> {
+    if secs > 253_402_300_799 {
+        return None;
+    }
+    // days to year, month, day: Howard Hinnant's civil_from_days, for days from 1970 on
+    let z = secs / 86_400 + 719_468;
+    let (era, doe) = (z / 146_097, z % 146_097);
+    let yoe = (doe - doe / 1460 + doe / 36_524 - doe / 146_096) / 365;
+    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+    let mp = (5 * doy + 2) / 153;
+    let day = doy - (153 * mp + 2) / 5 + 1;
+    let month = if mp < 10 { mp + 3 } else { mp - 9 };
+    let year = yoe + era * 400 + u64::from(month <= 2);
+    let (h, m, s) = (secs / 3600 % 24, secs / 60 % 60, secs % 60);
+    Asn1Time::from_str_x509(&format!("{year:04}{month:02}{day:02}{h:02}{m:02}{s:02}Z")).ok()
 }
 
 // [@ANCHOR: hams_net_certs_sec1]
@@ -81,7 +104,7 @@ pub(crate) fn callsign(c: &X509) -> Option<String> {
 
 // [@ANCHOR: hams_net_certs_tlv]
 /// One DER element: (tag, content, rest).
-fn tlv(d: &[u8]) -> Option<(u8, &[u8], &[u8])> {
+pub(crate) fn tlv(d: &[u8]) -> Option<(u8, &[u8], &[u8])> {
     let (&tag, d) = d.split_first()?;
     let (&l, d) = d.split_first()?;
     let (len, d) = if l < 0x80 {
@@ -101,7 +124,7 @@ fn tlv(d: &[u8]) -> Option<(u8, &[u8], &[u8])> {
 
 // [@ANCHOR: hams_net_certs_oid_text]
 /// Dotted text of a DER OBJECT IDENTIFIER body.
-fn oid_text(b: &[u8]) -> String {
+pub(crate) fn oid_text(b: &[u8]) -> String {
     let mut arcs: Vec<u64> = Vec::new();
     let mut v: u64 = 0;
     for &x in b {
@@ -124,7 +147,7 @@ fn oid_text(b: &[u8]) -> String {
 
 // [@ANCHOR: hams_net_certs_extension]
 /// The content of the extension `want` (dotted OID) of a certificate: the bytes inside its OCTET STRING.
-fn extension(c: &X509, want: &str) -> Option<Vec<u8>> {
+pub(crate) fn extension(c: &X509, want: &str) -> Option<Vec<u8>> {
     let der = c.to_der().ok()?;
     let (_, body, _) = tlv(&der)?;
     let (_, mut tbs, _) = tlv(body)?;
@@ -425,5 +448,28 @@ impl CertStore {
         let call = callsign(&c)?;
         let key = VerifyingKey::from_sec1_bytes(&sec1(&c)?).ok()?;
         Some((key, unix(c.not_before())?, call))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{asn1_at, unix};
+
+    // Tests [@ANCHOR: hams_net_certs_asn1_at]
+    #[test]
+    fn times_round_trip_past_2038_and_stop_at_year_9999() {
+        for (secs, text) in [
+            (0, "Jan  1 00:00:00 1970 GMT"),
+            (951_782_400 + 3_661, "Feb 29 01:01:01 2000 GMT"),
+            (2_147_483_648, "Jan 19 03:14:08 2038 GMT"),
+            (4_294_967_296, "Feb  7 06:28:16 2106 GMT"),
+            (253_402_300_799, "Dec 31 23:59:59 9999 GMT"),
+        ] {
+            let t = asn1_at(secs);
+            assert_eq!(t.as_ref().map(|t| t.to_string()).as_deref(), Some(text));
+            assert_eq!(t.and_then(|t| unix(&t)), Some(secs));
+        }
+        assert!(asn1_at(253_402_300_800).is_none());
+        assert!(asn1_at(u64::MAX).is_none());
     }
 }

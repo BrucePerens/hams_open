@@ -216,7 +216,8 @@ The zstd command line (`--patch-from`) and the Rust `zstd` crate are tested agai
 ## Certificate store (`src/certs.rs`, feature `x509`, on by default; the relay turns it off)
 
 - [@ANCHOR: hams_net_certs_store] The store holds pinned roots, the revoked serials of the CRLs a root signed (no CRL held means nothing is revoked), the intermediate certificates on hand, the signer certificates presented so far and the pinned relay issuer keys.
-- [@ANCHOR: hams_net_certs_unix] A certificate time is read as unix seconds, 0 before 1970.
+- [@ANCHOR: hams_net_certs_unix] A certificate time is read as unix seconds; one before 1970 is unreadable.
+- [@ANCHOR: hams_net_certs_asn1_at] Unix seconds become a certificate time as text, never through the C `time_t`, so dates past 2038 work on 32-bit routers; past the year 9999 is refused.
 - [@ANCHOR: hams_net_certs_sec1] A certificate's P-256 key is read as 65 uncompressed SEC1 bytes, anything else is refused.
 - [@ANCHOR: hams_net_certs_callsign] The callsign is the one Subject attribute under the HAM-0008 OID.
 - [@ANCHOR: hams_net_certs_new] The store is built from PEM bundles; a CRL is kept only when the CA it names as issuer (a root or an intermediate on hand) signed it, and it revokes only certificates that issuer issued (issuer name plus serial).
@@ -257,6 +258,7 @@ The zstd command line (`--patch-from`) and the Rust `zstd` crate are tested agai
 - [@ANCHOR: hams_net_daemon_require_admission] Neighbours put under admission are down, and their frames ignored, until a certificate frame that the rule accepts arrives.
 - [@ANCHOR: hams_net_daemon_admit] `Admit` is the rule that decides, from the router and the chain a peer presented, whether the peer is admitted.
 - [@ANCHOR: hams_net_daemon_present] A router with a hub-issued certificate sends its chain to every neighbour at start and at every hello.
+- [@ANCHOR: hams_net_daemon_set_rf] The binary marks each neighbour not listed as a `tunnel` link as RF, so no `key:` channel is sent to it.
 - [@ANCHOR: hams_net_certs_cert_callsign] The callsign of a certificate's Subject, upper case.
 - [@ANCHOR: hams_net_hub_cert_refusal] `Refusal` names the first rule that failed: `NotAttached`, `HubMismatch`, `HubMayNotIssue`, `ChainFailed`, `HubNotListed`, `NoGrant`, `NotValidAtHubTime`, `RouterRevoked`, `HubCertRevoked`.
 - [@ANCHOR: hams_net_daemon_inject] A hub operator's own message (head with the signer's chain, and the whole file) is handled as from `LOCAL` and flooded; it is accepted only when the router holds the file at that `seq` afterwards.
@@ -337,3 +339,32 @@ As a node operator, I want the certificate revocation lists to arrive by reliabl
 - [@ANCHOR: hams_net_own_publish_step] Due is decided once a second from the neighbours heard, the held file and the time of the last publication.
 - [@ANCHOR: hams_net_flood_set_rf] A neighbour marked as reached over RF is never sent a `key:` channel (push, file or list entry); the same content published under a licensed callsign's namespace is sent, so a holder without a callsign reaches RF only through a licensed station.
 - [@ANCHOR: hams_net_flood_rf_filter] The RF filter is applied to every frame the flood node returns.
+
+## Delegation proof (`src/delegation_proof.rs`)
+- [@ANCHOR: hams_net_delegation_proof_verify] A delegation record is four signed lines (version, prefix, issuer, issuer key) and either an RPKI Signed Checklist with its CA certificates or one trust anchor's signature; the issuer is never `hams.com`.
+- [@ANCHOR: hams_net_delegation_proof_record] A record that verifies gives the delegation with its proof and the issuer's key.
+- [@ANCHOR: hams_net_delegation_proof_refusal] A refusal says which step failed: text, checklist, chain, resources, listing or anchor signature.
+- [@ANCHOR: hams_net_delegation_proof_verify_checklist] The checklist's signer chains to a shipped RIR trust anchor locator, the attested resources are inside the signer's and the prefix is inside the attested ones.
+- [@ANCHOR: hams_net_delegation_proof_chain] Every certificate is signed by a CA above it, is not expired and claims no more than that CA holds (RFC 3779, `inherit` allowed below the anchor and above the signer). No CRL or manifest is read.
+- [@ANCHOR: hams_net_delegation_proof_read_checklist] An RSC (RFC 9323) is a CMS SignedData with one certificate and one signer whose signature covers the content.
+- [@ANCHOR: hams_net_delegation_proof_certificate] The signer's certificate is taken from the SignedData; another content type, a second certificate or a second signer is refused.
+- [@ANCHOR: hams_net_delegation_proof_content] The content gives the attested IP resources and the SHA-256 digests; `inherit` and other digest algorithms are refused.
+- [@ANCHOR: hams_net_delegation_proof_checklist] A checklist holds the signer's certificate, the attested resources and the listed digests.
+- [@ANCHOR: hams_net_delegation_proof_blocks] IP address blocks are read as ranges per family, with the families marked `inherit`.
+- [@ANCHOR: hams_net_delegation_proof_address] An address bit string is the lowest or highest address of its block.
+- [@ANCHOR: hams_net_delegation_proof_within] A range is inside a set when one range of the set holds it.
+- [@ANCHOR: hams_net_delegation_proof_prefix_range] A prefix is compared as a range.
+- [@ANCHOR: hams_net_delegation_proof_spki] A locator's key is the base64 after its comments and URIs.
+- [@ANCHOR: hams_net_delegation_proof_is_ca] A CA certificate has basicConstraints CA true.
+- [@ANCHOR: hams_net_delegation_proof_signed_by] A certificate is under another when the names match and the signature verifies.
+
+- [@ANCHOR: hams_net_delegation_files] A node holds the delegation records named by its `delegation` settings that verified.
+- [@ANCHOR: hams_net_delegation_files_reload] Every minute the files are read again: a missing file withdraws the delegation, a refused one keeps the last good record, and an issuer name claimed with two keys is not used.
+- [@ANCHOR: hams_net_delegation_files_read] A record file is read only up to one byte past the size limit, so an oversized one is refused.
+- [@ANCHOR: hams_net_delegation_files_list] The router is given the delegations in force.
+- [@ANCHOR: hams_net_delegation_files_signer] A delegated issuer's two list channels are signed by the delegation's key and nothing else; the key signs no other channel.
+- [@ANCHOR: hams_net_flood_delegation_channel] A delegation record floods on its issuer's channel `hamlink-delegation <prefix>`, signed by the key the record names.
+- [@ANCHOR: hams_net_delegation_files_record_signer] A node accepts such a message only when it carries the whole record, the proof verifies and channel, issuer, prefix and key agree; it meets the channel from a neighbour's list.
+- [@ANCHOR: hams_net_flood_delegation_files] The records held from neighbours are verified again every minute and applied with the configured ones.
+- [@ANCHOR: hams_net_delegation_files_flooded] The holder withdraws by publishing the record again with a last line `withdrawn`; that also withdraws the same record given as a file.
+- [@ANCHOR: hams_node_linkstate_unix_now] Certificate expiry is judged by the system clock.

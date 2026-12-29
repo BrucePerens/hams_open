@@ -71,3 +71,12 @@ Each entry restates the function's doc comment and names the test that calls it 
 - `Message::symbols_from_bits` (superfox_msg.rs): The 50 symbols, CRC first, of 329 payload bits.
   Verified by `a_type_0_report_of_31_is_rr73` in `daemons/ham_digital_modes/src/ftx/superfox_msg.rs`.
   *(Reference: `src/ftx/superfox_msg.rs` -> `[@ANCHOR: ham_digital_modes:ftx_superfox_symbols_from_bits]`)*
+
+## Internal helpers
+
+- `normalize` (fox.rs): Scales the waveform in place so its largest magnitude is one, and leaves silence unchanged.
+  Verified by `normalize_scales_the_peak_to_one_and_leaves_silence` in the module's tests.
+  *(Reference: `src/ftx/fox.rs` -> `[@ANCHOR: ham_digital_modes:ftx_fox_normalize]`)*
+- `is_signed_report` (hound.rs): Returns the value of a signal report word made of a sign and two digits from -50 to +49, and nothing for any other word.
+  Verified by `is_signed_report_takes_a_sign_and_two_digits_in_range` in the module's tests.
+  *(Reference: `src/ftx/hound.rs` -> `[@ANCHOR: ham_digital_modes:ftx_hound_is_signed_report]`)*

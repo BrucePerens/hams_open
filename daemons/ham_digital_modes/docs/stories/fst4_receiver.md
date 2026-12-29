@@ -32,3 +32,15 @@ Each entry restates the function's doc comment and names the test that calls it 
 - `tone_snr` (rx.rs): Signal to noise ratio in a bandwidth of one baud from the correlations and the tones that were sent: mean power at the sent tone minus the mean at the three others (noise only), over the latter; at least 1e-3.
   Verified by `decodes_in_noise_and_reports_the_signal_to_noise_ratio` in `daemons/ham_digital_modes/tests/integration/fst4_rx.rs`.
   *(Reference: `src/fst4/rx.rs` -> `[@ANCHOR: ham_digital_modes:fst4_tone_snr]`)*
+
+## Internal helpers
+
+- `decimation` (rx.rs): Gives the factor from 12 kHz down to the narrow baseband for a transmit period in seconds, leaving 36 to 42 samples a symbol; nothing for an unknown period.
+  Verified by `decimation_leaves_36_to_42_samples_a_symbol` in the module's tests.
+  *(Reference: `src/fst4/rx.rs` -> `[@ANCHOR: ham_digital_modes:fst4_decimation]`)*
+- `lead_seconds` (rx.rs): Gives the nominal delay from the start of a period to the start of the transmission: 0.5 s for the 15 s period, 1 s for the others.
+  Verified by `lead_seconds_is_shorter_for_the_15_second_period` in the module's tests.
+  *(Reference: `src/fst4/rx.rs` -> `[@ANCHOR: ham_digital_modes:fst4_lead_seconds]`)*
+- `sync_score` (rx.rs): Takes the baseband, a start index, the samples per symbol and the two rotated sync references, and returns the sum of the five coherent correlation magnitudes; the baseband must hold the whole transmission from the start.
+  Verified by `sync_score_sums_the_five_sync_word_correlations` in the module's tests.
+  *(Reference: `src/fst4/rx.rs` -> `[@ANCHOR: ham_digital_modes:fst4_sync_score]`)*

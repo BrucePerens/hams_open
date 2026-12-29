@@ -91,6 +91,18 @@ async fn the_virtual_ic7610_squelch_and_agc() {
     .await;
 }
 
+// Tests [@ANCHOR: radioctl_kenwood_engine_encode_ts2000_receive]
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn the_virtual_ts2000_receive_controls() {
+    let text = config_text("", "ts2000", "kenwood-ts-2000.toml", false, false);
+    replay(
+        &text,
+        None,
+        include_str!("../transcripts/ts2000_receive.txt"),
+    )
+    .await;
+}
+
 // Tests [@ANCHOR: radioctld_service_get_func]
 // Tests [@ANCHOR: radioctld_service_set_func]
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]

@@ -14,3 +14,12 @@ The three words and the number of bit errors corrected in A and B (10 when A was
 Writes a voice channel into a frame, leaving the data channel bits. **Signature:** `pub fn ysf_vd1_voice_write(frame: &mut YsfFrame, channel: usize, voice: &Vd1Voice)`.
 
 *(Reference: `src/ysf_vd1.rs`)*
+
+## Internal helpers
+
+- `whitening` (ysf_vd1.rs): Gives the 24-bit sequence, seeded by the A voice data, that whitens the B word of a VD mode 1 voice channel.
+  Verified by `whitening_matches_the_published_sequence_seed_rule` in the module's tests.
+  *(Reference: `src/ysf_vd1.rs` -> `[@ANCHOR: ham_digital_modes:ysf_vd1_whitening]`)*
+- `scatter` (ysf_vd1.rs): Writes a word, most significant bit first, into the given positions of the voice part of a block and leaves the other bits alone.
+  Verified by `scatter_writes_the_word_msb_first_and_only_there` in the module's tests.
+  *(Reference: `src/ysf_vd1.rs` -> `[@ANCHOR: ham_digital_modes:ysf_vd1_scatter]`)*

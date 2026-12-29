@@ -42,7 +42,8 @@ SEPLOS BMS emergency-state monitor (rules in `HANDOVER.md` and `README.md`).
 - [@ANCHOR: seplos_rs_telemetry_parse] `telemetry.rs` `parse`: Current is a signed two's-complement count of 10 mA (positive while charging), voltage is in 10 mV and state of charge in 0.1%.
 - [@ANCHOR: seplos_rs_telemetry_read] `telemetry.rs` `read`: The BMS at an address is asked for a pack and the answer decoded.
 - [@ANCHOR: seplos_rs_web_handle] `web.rs` `handle`: One request line is read with a timeout and answered; bad requests get 400 or 405.
-- [@ANCHOR: seplos_rs_web_num] `web.rs` `num`: A non-finite number is shown as 0 so the JSON stays valid.
+- [@ANCHOR: seplos_rs:seplos_rs_web_num] `web.rs` `temp`: A missing or non-finite temperature is written as null so the JSON stays valid.
+- [@ANCHOR: seplos_rs:seplos_rs_web_finite_num] `web.rs` `num`: A non-finite number is shown as 0 so the JSON stays valid.
 - [@ANCHOR: seplos_rs_web_parse_request_line] `web.rs` `parse_request_line`: Only GET and HEAD with an origin-form path are accepted.
 - [@ANCHOR: seplos_rs_web_periods_json] `web.rs` `periods_json`: Period summaries are served as a JSON array.
 - [@ANCHOR: seplos_rs_web_respond] `web.rs` `respond`: The page and its read-only JSON endpoints; unknown paths get 404.

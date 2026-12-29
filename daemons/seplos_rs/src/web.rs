@@ -37,6 +37,7 @@ fn temp(t: Option<f32>) -> String {
     }
 }
 
+// [@ANCHOR: seplos_rs_web_finite_num]
 fn num(x: f32) -> f32 {
     if x.is_finite() {
         x
@@ -250,6 +251,15 @@ mod tests {
         );
         assert_eq!(parse_request_line(b"GET /"), Err(400));
         assert_eq!(parse_request_line(b"\xff\xfe\n"), Err(400));
+    }
+
+    // Tests [@ANCHOR: seplos_rs_web_finite_num]
+    #[test]
+    fn num_replaces_what_json_cannot_hold() {
+        assert_eq!(num(1.5), 1.5);
+        for x in [f32::NAN, f32::INFINITY, f32::NEG_INFINITY] {
+            assert_eq!(num(x), 0.0);
+        }
     }
 
     // Tests [@ANCHOR: seplos_rs_web_num]

@@ -6,7 +6,7 @@ use openssl::asn1::{Asn1Object, Asn1Time, Asn1TimeRef};
 use openssl::nid::Nid;
 use openssl::stack::Stack;
 use openssl::x509::store::X509StoreBuilder;
-use openssl::x509::verify::X509VerifyParam;
+use openssl::x509::verify::X509VerifyFlags;
 use openssl::x509::{X509Crl, X509StoreContext, X509};
 use p256::ecdsa::VerifyingKey;
 use std::collections::HashSet;
@@ -69,7 +69,8 @@ pub struct Trust {
 }
 
 fn unix(t: &Asn1TimeRef) -> Option<u64> {
-    let d = Asn1Time::from_unix(0).ok()?.diff(t).ok()?;
+    // the epoch from text: `from_unix` passes a 32-bit `time_t` to a 64-bit one on 32-bit musl
+    let d = Asn1Time::from_str("19700101000000Z").ok()?.diff(t).ok()?;
     u64::try_from(i64::from(d.days) * 86400 + i64::from(d.secs)).ok()
 }
 
@@ -168,12 +169,20 @@ impl Trust {
         let key = VerifyingKey::from_sec1_bytes(&sec1).map_err(|_| Refused::Malformed)?;
         let call = callsign(&cert).ok_or(Refused::NoCallsign)?;
         let mut b = X509StoreBuilder::new().map_err(|_| Refused::Untrusted)?;
-        for r in &self.roots {
+        // OpenSSL is not given the time: `X509VerifyParam::set_time` takes `time_t`, 32 bits in the libc crate and 64 in OpenWrt's musl.
+        // Only certificates valid at `now` take part, so it cannot build a path through an expired twin of a good one.
+        let valid = |c: &X509| {
+            unix(c.not_before()).is_some_and(|from| from <= now)
+                && unix(c.not_after()).is_some_and(|until| now < until)
+        };
+        if !valid(&cert) {
+            return Err(Refused::Untrusted);
+        }
+        for r in self.roots.iter().filter(|c| valid(c)) {
             b.add_cert(r.clone()).map_err(|_| Refused::Untrusted)?;
         }
-        let mut param = X509VerifyParam::new().map_err(|_| Refused::Untrusted)?;
-        param.set_time(i64::try_from(now).map_err(|_| Refused::Untrusted)?);
-        b.set_param(&param).map_err(|_| Refused::Untrusted)?;
+        b.set_flags(X509VerifyFlags::NO_CHECK_TIME)
+            .map_err(|_| Refused::Untrusted)?;
         let store = b.build();
         let mut above = Stack::new().map_err(|_| Refused::Untrusted)?;
         for c in self
@@ -181,6 +190,7 @@ impl Trust {
             .iter()
             .cloned()
             .chain(chain[1..].iter().filter_map(|d| X509::from_der(d).ok()))
+            .filter(|c| valid(c))
         {
             above.push(c).map_err(|_| Refused::Untrusted)?;
         }

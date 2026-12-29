@@ -4,6 +4,8 @@ version = "0.1.0"
 edition = "2021"
 description = "Amateur radio digital mode encode/decode: PSK31, WSPR, FT8"
 license = "AGPL-3.0-or-later"
+# GPL-only test harness sources, never part of the package.
+exclude = ["tools/mmdvm_oracle"]
 
 [dependencies]
 # PSK31 lives in its own LGPL-3.0-or-later crate; re-exported as `psk31` from lib.rs.
@@ -50,6 +52,7 @@ rustfft = { version = "6", optional = true }
 microfft = { version = "0.6", features = ["size-512", "size-1024"], optional = true }
 
 [dev-dependencies]
+tempfile = "3"
 proptest = "1"
 
 # DSP simulation tests take over 25 minutes unoptimised; opt-level 2 keeps debug assertions and

@@ -40,10 +40,26 @@ static IDLE_SECS: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::n
 static OPEN: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
 
 // [@ANCHOR: ham_proxy_asn1_unix]
-/// An `Asn1Time` for unix time `t`; `None` when `t` does not fit the platform's `time_t` (i32 on 32-bit targets).
-#[allow(clippy::useless_conversion)] // time_t is i64 on 64-bit targets
+/// An `Asn1Time` for unix time `t`; `None` before 1970 or past the year 9999.
+///
+/// Not `Asn1Time::from_unix`: it passes `libc::time_t`, which the libc crate makes 32 bits on 32-bit musl, while the musl that
+/// OpenWrt builds OpenSSL with has a 64-bit `time_t`. The time crosses as text instead.
 pub fn asn1_unix(t: i64) -> Option<openssl::asn1::Asn1Time> {
-    openssl::asn1::Asn1Time::from_unix(t.try_into().ok()?).ok()
+    let secs = u64::try_from(t).ok().filter(|s| *s <= 253_402_300_799)?;
+    // days to year, month, day: Howard Hinnant's civil_from_days, for days from 1970 on
+    let z = secs / 86_400 + 719_468;
+    let (era, doe) = (z / 146_097, z % 146_097);
+    let yoe = (doe - doe / 1460 + doe / 36_524 - doe / 146_096) / 365;
+    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+    let mp = (5 * doy + 2) / 153;
+    let day = doy - (153 * mp + 2) / 5 + 1;
+    let month = if mp < 10 { mp + 3 } else { mp - 9 };
+    let year = yoe + era * 400 + u64::from(month <= 2);
+    let (h, m, s) = (secs / 3600 % 24, secs / 60 % 60, secs % 60);
+    openssl::asn1::Asn1Time::from_str_x509(&format!(
+        "{year:04}{month:02}{day:02}{h:02}{m:02}{s:02}Z"
+    ))
+    .ok()
 }
 
 // [@ANCHOR: ham_proxy_set_idle_timeout]
@@ -235,8 +251,6 @@ fn unambiguous_head(head: &str) -> bool {
             .contains(['\r', '\n'])
 }
 
-// [@ANCHOR: ham_proxy_request_target]
-/// (lower-case host without port, port (default 443), path) of a request head; `None` unless the host is a plain DNS name.
 // [@ANCHOR: ham_proxy_origin_target]
 /// The request target of a request head in origin form (path and query): what the integrity record is signed for. An
 /// absolute-form target loses its scheme and authority; a head with no target gives "/".
@@ -255,6 +269,8 @@ fn origin_target(head: &[u8]) -> String {
     }
 }
 
+// [@ANCHOR: ham_proxy_request_target]
+/// (lower-case host without port, port (default 443), path) of a request head; `None` unless the host is a plain DNS name.
 fn request_target(head: &str) -> Option<(String, String, String)> {
     if !unambiguous_head(head) {
         return None;

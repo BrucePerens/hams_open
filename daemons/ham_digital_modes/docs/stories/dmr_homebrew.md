@@ -57,3 +57,9 @@ Feeds in a datagram and its source. Datagrams from any address other than the ma
 ### `DmrLink::send_data` [@ANCHOR: ham_digital_modes:DmrLink_send_data]
 
 Voice or data to the master. Nothing is sent unless the link is `Linked` and the caller says the transmit gate is held; the repeater id is set to ours.
+
+## Internal helpers
+
+- `put` (dmr_homebrew.rs): Appends a text to a packet as a fixed-width field: cut to the width, padded with spaces, non-ASCII and control characters shown as `?`.
+  Verified by `put_pads_truncates_and_masks_a_text_field` in the module's tests.
+  *(Reference: `src/dmr_homebrew.rs` -> `[@ANCHOR: ham_digital_modes:dmr_put_field]`)*

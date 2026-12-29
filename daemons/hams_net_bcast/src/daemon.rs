@@ -125,6 +125,12 @@ impl<I: Installer> Daemon<I> {
         self.send(all);
     }
 
+    // [@ANCHOR: hams_net_daemon_set_rf]
+    /// Neighbour `p` (by position) is reached over RF: no `key:` channel is sent to it.
+    pub fn set_rf(&mut self, p: usize) {
+        self.router.node().set_rf(p as Peer, true);
+    }
+
     /// The router, for the caller's own publishing and its tables.
     pub fn router(&mut self) -> &mut Router<I> {
         &mut self.router
@@ -213,7 +219,8 @@ impl<I: Installer> Daemon<I> {
     /// Take every waiting datagram, then run the hello tick when it is due: neighbours silent for [`RF_DEAD_SECS`] are taken down,
     /// the flood node and the database refresh. `now` is monotonic seconds. Never blocks.
     pub fn step(&mut self, now: u64) -> io::Result<()> {
-        let mut buf = [0u8; 2048];
+        // a whole datagram: a list file or an RPKI-proven delegation record is larger than one radio frame
+        let mut buf = vec![0u8; 65536];
         loop {
             let (len, from) = match self.sock.recv_from(&mut buf) {
                 Ok(v) => v,

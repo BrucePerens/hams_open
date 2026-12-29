@@ -102,3 +102,6 @@ a first step.
 
 `tools/jt65_oracle` (added with the encoder) builds WSJT-X's `gen65` into a command that reads message lines and prints the sent message, its type and the 126 tones.
 Our encoder is compared with it for a fixed list of messages (`tests/fixtures/jt65/tones.txt`).
+
+Reverse oracle: with `WSJTX_JT9` set to WSJT-X's `jt9` program, `tests/integration/jt_reverse_oracle.rs` checks that
+it decodes audio made by our transmitter.

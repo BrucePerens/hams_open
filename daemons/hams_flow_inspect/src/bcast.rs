@@ -12,11 +12,29 @@ const MAX_CHAIN_BYTES: usize = 4096;
 const PAGE: usize = 45;
 /// Most lines in a gossip reply.
 const MAX_LINES: usize = 60;
+/// The longest sender callsign (`hams_net_bcast::crl_sub::MAX_CALL`).
+const MAX_CALL: usize = 16;
 
 // [@ANCHOR: hams_flow_inspect_bcast]
 /// True when `d` is a whole datagram of a known readable format.
 pub fn datagram(d: &[u8]) -> bool {
-    control(d) || d == b"hams-net-probe-ping" || gossip(d) || frame(d) || message(d)
+    d == b"hams-net-probe-ping"
+        || gossip(d)
+        || frame(d)
+        || sent(d).is_some_and(|body| control(body) || message(body))
+}
+
+// [@ANCHOR: hams_flow_inspect_bcast_sent]
+/// The body of a `SUB`, cookie or pushed message, after the sender's callsign (HAM-0006 section 11): one byte of length, then
+/// the callsign. The length is zero from a sender that is not a radio station (www.ham).
+fn sent(d: &[u8]) -> Option<&[u8]> {
+    let (&n, rest) = d.split_first()?;
+    let (call, body) = rest.split_at_checked(usize::from(n))?;
+    (call.len() <= MAX_CALL && call.iter().all(|&c| is_call_char(c))).then_some(body)
+}
+
+fn is_call_char(c: u8) -> bool {
+    c.is_ascii_alphanumeric() || c == b'/' || c == b'-'
 }
 
 // [@ANCHOR: hams_flow_inspect_bcast_control]
@@ -66,10 +84,7 @@ fn frame(d: &[u8]) -> bool {
     let Some((call, rest)) = rest.split_at_checked(usize::from(n)) else {
         return false;
     };
-    let call_ok = (3..=16).contains(&call.len())
-        && call
-            .iter()
-            .all(|c| c.is_ascii_alphanumeric() || b"/-".contains(c));
+    let call_ok = (3..=MAX_CALL).contains(&call.len()) && call.iter().all(|&c| is_call_char(c));
     let Some((&kind, body)) = rest.split_first() else {
         return false;
     };

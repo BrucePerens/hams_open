@@ -102,8 +102,9 @@ def scenario(con, check, url, ca, member_cert, www):
     step("client files and refresh", "export HOME=/root; d=$HOME/.config/hams-ssh; mkdir -p $d; for f in cert.pem member.key member-ca.pem; do wget -q -O $d/$f %s/$f; done; "
          "hams-dropbearconvert openssh dropbear $d/member.key $d/key 2>&1; HAMS_SSH_URL=%s hams-ssh refresh 2>&1; ls $d" % (url, url), lambda o, s: "anchors.pem" in o and "crl.pem" in o)
     login = "hams-ssh k6bp@%s 'echo SESSION-$(id -un)' </dev/null 2>&1; echo rc=$?" % ADDRESS
-    step("a never-seen member logs in and gets an account", login + "; grep '^k6bp:' /etc/passwd; grep -c '^k6bp:[!*]' /etc/shadow; logread | grep hams-dropbear | tail -n 6",
-         lambda o, s: "SESSION-k6bp" in o and "rc=0" in o and "/home/k6bp" in o)
+    step("a never-seen member logs in and gets an account", login + "; grep '^k6bp:' /etc/passwd; grep -c '^k6bp:[!*]' /etc/shadow; logread | grep hams-dropbear | tail -n 6; "
+         "h=$(awk -F: '$1==\"k6bp\"{print $6}' /etc/passwd); [ -d \"$h\" ] && [ \"${h##*/}\" = k6bp ] && echo HOME-OK",
+         lambda o, s: "SESSION-k6bp" in o and "rc=0" in o and "HOME-OK" in o)
     step("a second login works", login, lambda o, s: "SESSION-k6bp" in o and "rc=0" in o)
     ca.revoke(member_cert)
     publish_crl(www, ca.crl("crl2.pem"), 2)

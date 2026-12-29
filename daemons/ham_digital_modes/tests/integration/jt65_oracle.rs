@@ -29,8 +29,7 @@ fn our_decoder_reads_jt65sim_signals() {
         return;
     };
     let sim = PathBuf::from(&dir).join("jt65sim");
-    let work = std::env::temp_dir().join(format!("jt65_oracle_{}", std::process::id()));
-    std::fs::create_dir_all(&work).unwrap();
+    let work = tempfile::tempdir().unwrap();
     for (msg, snr, f0) in [
         ("K1ABC W9XYZ EN34", -15, 1500),
         ("CQ W1AW FN31", -20, 1200),
@@ -60,7 +59,7 @@ fn our_decoder_reads_jt65sim_signals() {
             "jt65sim failed: {}",
             String::from_utf8_lossy(&st.stderr)
         );
-        let audio = read_wav(&work.join("000000_0001.wav"));
+        let audio = read_wav(&work.path().join("000000_0001.wav"));
         let d = decode_audio(
             &audio,
             12000.0,
@@ -83,5 +82,4 @@ fn our_decoder_reads_jt65sim_signals() {
         assert!((d[0].frequency_hz - f0 as f64).abs() < 1.0);
         assert!((d[0].start_s - 1.0).abs() < 0.1, "start {}", d[0].start_s);
     }
-    let _ = std::fs::remove_dir_all(&work);
 }

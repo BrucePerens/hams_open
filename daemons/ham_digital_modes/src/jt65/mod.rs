@@ -86,15 +86,13 @@ pub fn mul_alpha_power(c: u8, e: usize) -> u8 {
 fn generator() -> [u8; 52] {
     let mut g = [0u8; 52];
     g[0] = 1;
-    let mut deg = 0;
-    for k in 3..=53usize {
+    for (deg, k) in (3..=53usize).enumerate() {
         let root = EXP[k % 63];
         // multiply by (x + root)
         for i in (0..=deg + 1).rev() {
             let lower = if i > 0 { g[i - 1] } else { 0 };
             g[i] = lower ^ gf_mul(g[i], root);
         }
-        deg += 1;
     }
     g
 }

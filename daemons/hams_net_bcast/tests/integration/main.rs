@@ -13,6 +13,11 @@ mod coverage_gaps;
 mod crl_sub;
 mod daemon;
 mod delegation;
+#[cfg(feature = "x509")]
+mod delegation_files;
+mod delegation_flood;
+#[cfg(feature = "x509")]
+mod delegation_proof;
 mod flood;
 mod fuzz_inputs;
 mod hosts;

@@ -3,7 +3,7 @@
 # been connected, so every `verified` is unverified. Known gaps: crates/radioctl-protocols/src/kenwood.rs.
 # CAT power (PS) is NOT claimed. The TS-2000 instruction manual (B62-1221, sha256 f2780ed98541d3e484301f5f87e6a829d2629bb9ba487a8c4c6b50c97af07762, appendix PDF p. 143, printed 133, checked in the page image) prints P1 as `0: Power ON`, `1: Power OFF`, the reverse of every other Kenwood radio and of Hamlib 4.6.2 (kenwood.c kenwood_set_powerstat sends PS1; for on and PS0; for off, and ts2000.c uses it). The only first-party source and the only cross-check disagree and no radio is at hand, so no digit is sent: a wrong one would switch the radio the wrong way. Decided 2026-12-09; claim it when a bench shows which digit is on.
 schema = 1
-capabilities = ["read-frequency", "set-frequency", "second-vfo", "read-mode", "set-mode", "read-ptt", "set-ptt", "read-signal", "transceive", "split", "rit-xit", "levels", "identify"]
+capabilities = ["read-frequency", "set-frequency", "second-vfo", "read-mode", "set-mode", "read-ptt", "set-ptt", "read-signal", "transceive", "split", "rit-xit", "levels", "identify", "functions"]
 
 [rig]
 id = "kenwood-ts-2000"
@@ -20,6 +20,8 @@ attenuator_db = []
 attenuator_any_up_to_db = 0
 preamp_steps = 0
 antenna_ports = 2
+squelch = true
+agc = true
 
 [timing]
 timeout_ms = 200
@@ -120,3 +122,18 @@ verified = { state = "unverified" }
 key = "frequency.*"
 provenance = { kind = "manual", reference = "Kenwood TS-2000 Instruction Manual: Sub-receiver section: main receiver covers 30 kHz to the UHF band (1.2 GHz with the UT-20)", note = "The upper limit is a margin over the 1.2 GHz band: the manual gives no exact top frequency. The range is the manual's, not measured on a radio." }
 verified = { state = "manual-checked", reference = "Sub-receiver section: main receiver covers 30 kHz to the UHF band (1.2 GHz with the UT-20)" }
+
+[[facts]]
+key = "capability.functions"
+provenance = { kind = "manual", reference = "Kenwood TS-2000/TS-2000X/TS-B2000 Instruction Manual B62-1221, https://manual.kenwood.com/files/B62-1221-70.pdf (read from the Internet Archive copy of 2023-06-17), sha256 f2780ed98541d3e484301f5f87e6a829d2629bb9ba487a8c4c6b50c97af07762: appendix 21, PC control command tables, NB and NR (PDF p. 139): NB 0 off, 1 on; NR 0 off, 1 NR1, 2 NR2", note = "Noise reduction on is sent as NR1; an answer of NR1 or NR2 reads as on." }
+verified = { state = "manual-checked", reference = "NB and NR, PDF p. 139" }
+
+[[facts]]
+key = "levels.squelch"
+provenance = { kind = "manual", reference = "Kenwood TS-2000/TS-2000X/TS-B2000 Instruction Manual B62-1221, https://manual.kenwood.com/files/B62-1221-70.pdf (read from the Internet Archive copy of 2023-06-17), sha256 f2780ed98541d3e484301f5f87e6a829d2629bb9ba487a8c4c6b50c97af07762: appendix 21, PC control command tables, SQ (PDF p. 147): SQ P1 P2, P1 0 main, P2 000 to 255", note = "Main receiver only." }
+verified = { state = "manual-checked", reference = "SQ, PDF p. 147" }
+
+[[facts]]
+key = "levels.agc"
+provenance = { kind = "manual", reference = "Kenwood TS-2000/TS-2000X/TS-B2000 Instruction Manual B62-1221, https://manual.kenwood.com/files/B62-1221-70.pdf (read from the Internet Archive copy of 2023-06-17), sha256 f2780ed98541d3e484301f5f87e6a829d2629bb9ba487a8c4c6b50c97af07762: appendix 21, PC control command tables, GT (PDF p. 134): 000 off, 001 to 020, three spaces in FM; AGC section of the operating chapters: 1 is the slowest, 20 the fastest", note = "Which of the 20 steps count as fast, mid and slow is our choice: 017, 010 and 004 are sent; 001-006 reads as slow, 007-013 mid, 014-020 fast." }
+verified = { state = "manual-checked", reference = "GT, PDF p. 134" }

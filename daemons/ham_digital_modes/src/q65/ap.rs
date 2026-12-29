@@ -32,6 +32,7 @@ fn bits_of(text: &str) -> Option<[u8; 77]> {
     pack77(text)
 }
 
+// [@ANCHOR: q65_ap_mask_of]
 fn mask_of(ranges: &[(usize, usize)], source: &[u8; 78]) -> ApMask {
     let mut m = ApMask {
         mask: [false; 78],
@@ -110,4 +111,19 @@ pub fn apply_ap(like: &[Dist; CODEWORD_SYMBOLS], ap: &ApMask) -> [Dist; CODEWORD
         }
     }
     out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    // Tests [@ANCHOR: q65_ap_mask_of]
+    #[test]
+    fn mask_of_knows_only_the_bits_in_the_ranges() {
+        let m = mask_of(&[(0, 3), (74, 78)], &[1; 78]);
+        for i in 0..78 {
+            let known = !(3..74).contains(&i);
+            assert_eq!((m.mask[i], m.bits[i]), (known, u8::from(known)), "bit {i}");
+        }
+    }
 }
