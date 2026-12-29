@@ -13,10 +13,9 @@ License incorporates the terms and conditions of version 3 of the GNU General Pu
 supplemented by the additional permissions listed below") -- both files apply together wherever
 a file is marked LGPL-3.0-or-later.
 
-`hams_shared/` is its own separate git submodule (`.gitmodules`, tracking
-`github.com/BrucePerens/hams_shared`), not just a subdirectory -- its files carry whatever license
-their own headers state, same as everything else here, but its commit history and versioning are
-independent of this repository's.
+`hams_shared/` is an ordinary subdirectory. Until 2026-12-29 it was a separate repository
+(`github.com/BrucePerens/hams_shared`) included as a git submodule; its history was merged in with
+the files. Its files carry whatever license their own headers state, same as everything else here.
 
 ## Survey (as of 2026-08-25)
 

@@ -7,6 +7,7 @@ on:
     paths:
       - 'daemons/cloudflared/component-tests/requirements.txt'
       - 'daemons/bench_mcp/glasgow/requirements.txt'
+      - 'hams_shared/tools/requirements-test.txt'
       - '.github/workflows/pip-audit.yml'
   schedule:
     # A pinned requirements.txt doesn't change just because a new advisory
@@ -58,6 +59,7 @@ jobs:
         requirements_file:
           - daemons/cloudflared/component-tests/requirements.txt
           - daemons/bench_mcp/glasgow/requirements.txt
+          - hams_shared/tools/requirements-test.txt
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
