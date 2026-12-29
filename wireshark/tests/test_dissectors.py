@@ -13,7 +13,8 @@ BUILD = HERE.parents[1] / "openwrt" / "hams-ssh" / "build_hams_dropbear.sh"
 
 
 def run(sample, *options):
-    done = subprocess.run([str(HERE / "run.sh"), sample, *options], capture_output=True, text=True, timeout=120, check=True)
+    # errors="replace": tshark prints raw packet bytes, and a cut-off packet can end inside a UTF-8 character.
+    done = subprocess.run([str(HERE / "run.sh"), sample, *options], capture_output=True, text=True, errors="replace", timeout=120, check=True)
     return done.stdout
 
 
