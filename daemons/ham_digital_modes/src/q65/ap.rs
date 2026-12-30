@@ -6,6 +6,7 @@ use super::decode::Dist;
 use super::{CODEWORD_SYMBOLS, MESSAGE_SYMBOLS};
 use crate::ftx::message::pack77;
 
+// [@ANCHOR: ham_digital_modes_q65_ap_context]
 /// Who is calling whom, and what to expect.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ApContext {
@@ -19,6 +20,7 @@ pub struct ApContext {
     pub cq_only: bool,
 }
 
+// [@ANCHOR: ham_digital_modes_q65_ap_mask]
 /// Known bits of the 78-bit payload (the 77 message bits and the spare bit sent as the doubled last symbol's low bit).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ApMask {

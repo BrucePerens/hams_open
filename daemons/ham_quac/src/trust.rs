@@ -14,9 +14,11 @@ use std::collections::HashSet;
 /// Subject attribute holding the callsign (HAM-0008 section 1).
 pub const CALLSIGN_OID: &str = "1.3.6.1.4.1.66926.1.1";
 
+// [@ANCHOR: ham_quac_cert_id]
 /// One certificate of a chain as a revocation list names it: (DER of the issuer name, serial number).
 pub type CertId = (Vec<u8>, Vec<u8>);
 
+// [@ANCHOR: ham_quac_chain_status]
 /// What a verified chain leaves behind: enough to judge it again later without the chain.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ChainStatus {
@@ -26,6 +28,7 @@ pub struct ChainStatus {
     pub not_after: u64,
 }
 
+// [@ANCHOR: ham_quac_verified_chain]
 /// A chain that passed [`Trust::verify`].
 #[derive(Clone, Debug)]
 pub struct Verified {
@@ -39,6 +42,7 @@ pub struct Verified {
     pub status: ChainStatus,
 }
 
+// [@ANCHOR: ham_quac_chain_refused]
 /// Why a chain was refused.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Refused {
@@ -60,6 +64,7 @@ pub fn short_fp(der: &[u8]) -> [u8; 8] {
     f
 }
 
+// [@ANCHOR: ham_quac_trust]
 /// The roots, the intermediate certificates on hand and the revoked certificates.
 pub struct Trust {
     roots: Vec<X509>,

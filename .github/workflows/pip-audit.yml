@@ -1,20 +1,17 @@
 name: Python Dependency Audit
 
 on:
+  # Once per change: devbox_tools/merge_pr.py audits a pull request on the dev box before it merges, so this runs on main only.
   push:
-    paths:
-      - 'daemons/cloudflared/component-tests/requirements.txt'
-      - 'daemons/bench_mcp/glasgow/requirements.txt'
-      - '.github/workflows/pip-audit.yml'
-  pull_request:
+    branches: [main]
     paths:
       - 'daemons/cloudflared/component-tests/requirements.txt'
       - 'daemons/bench_mcp/glasgow/requirements.txt'
       - '.github/workflows/pip-audit.yml'
   schedule:
     # A pinned requirements.txt doesn't change just because a new advisory
-    # was published against something already pinned -- the push/PR
-    # triggers above only catch a *new* pin introducing a *known-at-the-time*
+    # was published against something already pinned -- the push
+    # trigger above only catches a *new* pin introducing a *known-at-the-time*
     # vulnerability. Weekly, matching this repo's own dependency-watch.yml
     # cadence, so an advisory disclosed after the fact still gets caught.
     - cron: '0 13 * * 1'

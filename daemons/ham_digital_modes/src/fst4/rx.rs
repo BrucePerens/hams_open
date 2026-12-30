@@ -17,6 +17,7 @@ const OSD_MAX_ERRORS: usize = 48;
 /// Smallest signal to noise ratio (in a bandwidth of one baud, as a power ratio) of the sent tones for an ordered-statistics decode to count.
 const OSD_MIN_TONE_SNR: f64 = 0.3;
 
+// [@ANCHOR: ham_digital_modes_fst4_mode]
 /// Which of the two modes to listen for.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Mode {
@@ -26,6 +27,7 @@ pub enum Mode {
     Fst4w,
 }
 
+// [@ANCHOR: ham_digital_modes_fst4_decode]
 /// One decoded transmission.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Decode {
@@ -183,6 +185,7 @@ fn sync_references(nss: usize) -> [Vec<Complex32>; 2] {
     [make(&SYNC1), make(&SYNC2)]
 }
 
+// [@ANCHOR: ham_digital_modes_fst4_sync]
 /// Where the transmission in baseband `c2` starts and how far off the carrier is.
 #[derive(Clone, Copy, Debug)]
 struct Sync {

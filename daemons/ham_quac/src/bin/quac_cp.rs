@@ -26,6 +26,7 @@ fn read(path: &str) -> Result<Vec<u8>, String> {
     std::fs::read(path).map_err(|e| format!("{path}: {e}"))
 }
 
+// [@ANCHOR: ham_quac_cp_options]
 #[derive(Default)]
 struct Options {
     one: HashMap<String, String>,
@@ -72,6 +73,7 @@ impl Options {
     }
 }
 
+// [@ANCHOR: ham_quac_cp_udp]
 struct Udp {
     socket: UdpSocket,
     server: SocketAddr,

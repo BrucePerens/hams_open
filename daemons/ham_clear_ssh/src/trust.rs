@@ -21,6 +21,7 @@ const SWL_POLICY: &str = "1.3.6.1.4.1.66926.2.3";
 /// The size limit of a presented chain (HAMS_CERT_MAX in the C implementation).
 pub(crate) const MAX_CHAIN: usize = 8192;
 
+// [@ANCHOR: ham_clear_ssh_role]
 /// What the certificate must be allowed to do.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Role {
@@ -51,6 +52,7 @@ pub(crate) fn account(callsign: &str) -> String {
     callsign.to_ascii_lowercase().replace('/', "_")
 }
 
+// [@ANCHOR: ham_clear_ssh_cert]
 pub(crate) struct Cert {
     pub(crate) callsign: String,
     pub(crate) names: Vec<String>,

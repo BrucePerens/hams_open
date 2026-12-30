@@ -9,6 +9,7 @@ from odoo import http
 from odoo.http import request
 
 
+# [@ANCHOR: hams_helpdesk:struct_email_source_controller]
 class HelpdeskEmailSource(http.Controller):
     # [@ANCHOR: hams_helpdesk:email_source_route]
     @http.route("/helpdesk/ticket/<int:ticket_id>/source", type="http", auth="user", methods=["GET"], readonly=True)

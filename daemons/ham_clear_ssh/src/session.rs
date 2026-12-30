@@ -125,6 +125,7 @@ async fn exchange_chains<S: AsyncRead + AsyncWrite + Unpin>(
     ))
 }
 
+// [@ANCHOR: ham_clear_ssh_replay]
 /// Reads `replay` (the peer's version line) and then the stream. Writes drop the version line that russh sends first, since
 /// [`exchange_chains`] already sent it.
 struct Replay<S> {
@@ -215,6 +216,7 @@ fn identification(identity: &Identity, config: &Config) -> String {
 
 // ---------------------------------------------------------------------------------------------- client
 
+// [@ANCHOR: ham_clear_ssh_client_handler]
 struct ClientHandler {
     key: PublicKey,
 }
@@ -241,6 +243,7 @@ pub struct Client {
     identify: tokio::task::JoinHandle<()>,
 }
 
+// [@ANCHOR: ham_clear_ssh_output]
 /// The result of [`Client::exec`].
 #[derive(Debug, Default)]
 pub struct Output {
@@ -425,6 +428,7 @@ impl Drop for Client {
 
 // ---------------------------------------------------------------------------------------------- server
 
+// [@ANCHOR: ham_clear_ssh_server_handler]
 struct ServerHandler {
     peer: Peer,
     message: String,
@@ -588,6 +592,7 @@ impl Session {
     }
 }
 
+// [@ANCHOR: ham_clear_ssh_connection]
 /// An accepted connection from a verified, logged-in client.
 pub struct Connection {
     client: Peer,

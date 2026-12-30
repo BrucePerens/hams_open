@@ -50,3 +50,9 @@ One directive, one name. Open the UDP port in the firewall.
 ## Test
 
 `cargo test` needs no nginx. With the module: build it, then `NGINX_BIN=$NGINX_BUILD_DIR/nginx cargo test --features module` (same two variables), over loopback.
+
+## Data structures
+
+### `Config` [@ANCHOR: ham_quac_nginx_config]
+
+`src/module.rs`. The parsed `quac_serve` directive. `listen` is the UDP address served, `name` the server name answered, `upstream` the address of the HTTP listener whose content is served, `identity` the station's certificate chain and key, and `trust` its roots and revocation list. The master reads it and workers inherit it by fork.

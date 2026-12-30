@@ -36,6 +36,7 @@ fn set<T>(fd: &OwnedFd, level: i32, name: i32, value: &T) -> io::Result<()> {
     .map(drop)
 }
 
+// [@ANCHOR: hams_rf_tap_struct_capture]
 /// A packet socket that gets a copy of what an interface receives and sends. It only reads: when it falls behind, the
 /// kernel drops copies and the radio traffic itself is not held up.
 pub struct Capture {

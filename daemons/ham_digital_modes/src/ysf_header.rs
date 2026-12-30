@@ -63,6 +63,7 @@ pub fn ysf_csd_decode(coded: &[u8; 45]) -> Option<[u8; 20]> {
     Some(text)
 }
 
+// [@ANCHOR: ham_digital_modes_ysf_csd]
 /// Which half of the channel blocks: the first text block (destination and source) or the second.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum YsfCsd {

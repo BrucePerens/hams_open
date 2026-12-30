@@ -30,6 +30,7 @@ pub fn hash_call(call: &str, m: u32) -> Option<u32> {
     Some((n.wrapping_mul(47_055_833_459) >> (64 - m)) as u32)
 }
 
+// [@ANCHOR: ham_digital_modes_ftx_hashes]
 /// Calls seen in received messages, looked up by their 10-, 12- or 22-bit hash.
 #[derive(Clone, Debug)]
 pub struct Hashes {

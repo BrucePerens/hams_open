@@ -274,6 +274,165 @@ fn receive_frames(
     }
 }
 
+/// Where the streaming receiver is in the bit stream (positions are in its buffer).
+// [@ANCHOR: ham_digital_modes:DStarStreamState]
+enum DStarStreamState {
+    Hunting,
+    /// A frame sync was seen; its header starts at `at`.
+    Header,
+    Frames {
+        seq: u8,
+        missed: u8,
+    },
+}
+
+/// [`dstar_receive`] for bits that arrive in pieces: events come out as soon as their bits are in.
+// [@ANCHOR: ham_digital_modes:DStarReceiver]
+pub struct DStarReceiver {
+    bits: Vec<bool>,
+    at: usize,
+    invert: bool,
+    state: DStarStreamState,
+}
+
+impl Default for DStarReceiver {
+    // [@ANCHOR: ham_digital_modes:dstar_receiver_default]
+    fn default() -> Self {
+        Self {
+            bits: Vec::new(),
+            at: 0,
+            invert: false,
+            state: DStarStreamState::Hunting,
+        }
+    }
+}
+
+impl DStarReceiver {
+    // [@ANCHOR: ham_digital_modes:dstar_receiver_push]
+    pub fn push(&mut self, bits: &[bool]) -> Vec<DStarRxEvent> {
+        self.bits.extend_from_slice(bits);
+        let mut out = Vec::new();
+        while self.step(false, &mut out) {}
+        // A data sync found late points 72 bits back; nothing looks further.
+        let gone = self.at.saturating_sub(FRAME_BITS).min(self.bits.len());
+        self.bits.drain(..gone);
+        self.at -= gone;
+        out
+    }
+
+    /// What is still in the buffer when the bits end.
+    // [@ANCHOR: ham_digital_modes:dstar_receiver_finish]
+    pub fn finish(mut self) -> Vec<DStarRxEvent> {
+        let mut out = Vec::new();
+        while self.step(true, &mut out) {}
+        out
+    }
+
+    /// One hunting position, header or frame; false when more bits are needed. `last`: no more are coming.
+    // [@ANCHOR: ham_digital_modes:dstar_receiver_step]
+    fn step(&mut self, last: bool, out: &mut Vec<DStarRxEvent>) -> bool {
+        let have = self.bits.len();
+        match self.state {
+            DStarStreamState::Hunting => {
+                if self.at + FRAME_SYNC.len() * 8 > have {
+                    return false;
+                }
+                let at = self.at;
+                let found = [false, true].into_iter().find_map(|inv| {
+                    if errors(&self.bits, at, &FRAME_SYNC, inv) <= 2 {
+                        Some((inv, true))
+                    } else if at >= 72 && errors(&self.bits, at, &DSTAR_DATA_SYNC, inv) == 0 {
+                        Some((inv, false))
+                    } else {
+                        None
+                    }
+                });
+                match found {
+                    Some((invert, true)) => {
+                        self.invert = invert;
+                        self.at = at + FRAME_SYNC.len() * 8;
+                        self.state = DStarStreamState::Header;
+                    }
+                    Some((invert, false)) => {
+                        self.invert = invert;
+                        self.at = at - 72;
+                        self.state = DStarStreamState::Frames { seq: 0, missed: 0 };
+                    }
+                    None => self.at += 1,
+                }
+            }
+            DStarStreamState::Header => {
+                let Some(coded) = self.bits.get(self.at..self.at + DSTAR_CODED_HEADER_BITS) else {
+                    return false;
+                };
+                let coded: Vec<bool> = coded.iter().map(|&b| b ^ self.invert).collect();
+                out.push(match dstar_header_decode(&coded) {
+                    Some(h) => {
+                        let body = h[..39].try_into().expect("39 of 41 bytes");
+                        DStarRxEvent::Header(DStarHeader::unpack(body))
+                    }
+                    None => DStarRxEvent::BadHeader,
+                });
+                self.at += DSTAR_CODED_HEADER_BITS;
+                self.state = DStarStreamState::Frames { seq: 0, missed: 0 };
+            }
+            DStarStreamState::Frames { seq, mut missed } => {
+                let end = END_PATTERN.len() * 8;
+                if !last && have < self.at + end {
+                    return false;
+                }
+                if errors(&self.bits, self.at, &END_PATTERN, self.invert) <= 2 {
+                    out.push(DStarRxEvent::End);
+                    self.at += end;
+                    self.state = DStarStreamState::Hunting;
+                    return true;
+                }
+                // A data sync may sit one bit late, so wait for that bit too.
+                if !last && have < self.at + FRAME_BITS + usize::from(seq == 0) {
+                    return false;
+                }
+                if seq == 0 {
+                    let at = self.at;
+                    let slip = [at, at.wrapping_sub(1), at + 1].into_iter().find(|&a| {
+                        errors(
+                            &self.bits,
+                            a.wrapping_add(72),
+                            &DSTAR_DATA_SYNC,
+                            self.invert,
+                        ) <= 2
+                    });
+                    match slip {
+                        Some(a) => (self.at, missed) = (a, 0),
+                        None => missed += 1,
+                    }
+                    if missed >= MAX_MISSED_SYNCS {
+                        out.push(DStarRxEvent::Lost);
+                        self.state = DStarStreamState::Hunting;
+                        return true;
+                    }
+                }
+                let Some(w) = self.bits.get(self.at..self.at + FRAME_BITS) else {
+                    self.at = have;
+                    self.state = DStarStreamState::Hunting;
+                    return false;
+                };
+                let w: Vec<bool> = w.iter().map(|&b| b ^ self.invert).collect();
+                let frame = DStarFrame {
+                    ambe: bytes_of(&w[..72]),
+                    slow_data: bytes_of(&w[72..]),
+                };
+                out.push(DStarRxEvent::Frame { seq, frame });
+                self.at += FRAME_BITS;
+                self.state = DStarStreamState::Frames {
+                    seq: (seq + 1) % DSTAR_SUPERFRAME,
+                    missed,
+                };
+            }
+        }
+        true
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -410,5 +569,44 @@ mod tests {
         assert_eq!(dstar_receive(&bits), want);
         assert!(dstar_receive(&[]).is_empty());
         assert!(dstar_receive(&[false; 2000]).is_empty());
+    }
+
+    // Tests [@ANCHOR: ham_digital_modes:DStarReceiver]
+    // Tests [@ANCHOR: ham_digital_modes:DStarStreamState]
+    // Tests [@ANCHOR: ham_digital_modes:dstar_receiver_default]
+    // Tests [@ANCHOR: ham_digital_modes:dstar_receiver_push]
+    // Tests [@ANCHOR: ham_digital_modes:dstar_receiver_finish]
+    // Tests [@ANCHOR: ham_digital_modes:dstar_receiver_step]
+    #[test]
+    fn bits_in_pieces_give_the_same_events_as_all_at_once() {
+        let f = frames(70);
+        let one = dstar_transmission_bits(&header(), &f).unwrap();
+        // Two transmissions with idle bits between, a late entry, an inverted copy, a one bit slip, a lost signal, a cut end.
+        let mut two = one.clone();
+        two.extend([false; 300]);
+        two.extend(&one);
+        let inverted: Vec<bool> = one.iter().map(|&b| !b).collect();
+        let late = one[2000..].to_vec();
+        let mut slip = one.clone();
+        slip.remove(1500);
+        let mut lost = one[..3000].to_vec();
+        lost.extend((0..6000u32).map(|i| i.wrapping_mul(2654435761) & 0x800 != 0));
+        for bits in [
+            two,
+            inverted,
+            late,
+            slip,
+            lost,
+            one[..one.len() - 60].to_vec(),
+        ] {
+            let whole = dstar_receive(&bits);
+            assert!(!whole.is_empty());
+            for size in [1, 17, 96, bits.len()] {
+                let mut rx = DStarReceiver::default();
+                let mut got: Vec<_> = bits.chunks(size).flat_map(|c| rx.push(c)).collect();
+                got.extend(rx.finish());
+                assert_eq!(got, whole, "pieces of {size}, {} bits", bits.len());
+            }
+        }
     }
 }

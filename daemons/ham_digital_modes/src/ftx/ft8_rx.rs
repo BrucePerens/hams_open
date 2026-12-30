@@ -32,6 +32,7 @@ fn baseband(bits: &[u8; 77]) -> (rx::Baseband, usize) {
 /// Nominal start of the first symbol in a slot, seconds.
 const T_START: f64 = 0.5;
 
+// [@ANCHOR: ham_digital_modes_ft8_decoded]
 /// One decoded FT8 message.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Decoded {

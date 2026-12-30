@@ -9,6 +9,7 @@ pub const CLIENT_ADDR: u64 = 1;
 /// The address of the simulated server.
 pub const SERVER_ADDR: u64 = 2;
 
+// [@ANCHOR: ham_quac_band_dir]
 /// Which end transmitted.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Dir {
@@ -18,6 +19,7 @@ pub enum Dir {
     Down,
 }
 
+// [@ANCHOR: ham_quac_band_tx]
 /// One transmitted packet.
 #[derive(Clone, Copy, Debug)]
 pub struct Tx {
@@ -29,6 +31,7 @@ pub struct Tx {
     pub hello: bool,
 }
 
+// [@ANCHOR: ham_quac_band_record]
 /// The record of one exchange.
 #[derive(Default)]
 pub struct Band {

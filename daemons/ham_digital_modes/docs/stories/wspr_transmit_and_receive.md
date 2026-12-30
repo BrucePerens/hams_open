@@ -158,3 +158,5 @@ Turns a capture's `BandMessage` list into the JSON array `ham.wspr.spot.ingest_s
 - `band_message_snr_db` (wspr_sync.rs): Takes the capture and one decoded message, finds its start within 1 Hz of its frequency and returns the SNR in dB in 2500 Hz, or nothing when the capture is too short or the message cannot be encoded.
   Verified by `band_message_snr_db_finds_the_start_and_measures_the_message` in the module's tests.
   *(Reference: `src/wspr_sync.rs` -> `[@ANCHOR: ham_digital_modes:band_message_snr_db]`)*
+  The arguments are the samples and their rate, the message's frequency, the latest start sample to search, and the decoded callsign, grid and power in dBm,
+  from which the transmitted symbols are rebuilt. The sync search has no score threshold, so it always picks the best start it finds; the result is rounded to whole decibels.

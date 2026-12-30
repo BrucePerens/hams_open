@@ -8,6 +8,7 @@ use hams_net_core::crypto::{BadKey, Crypto};
 use hams_net_core::login::{respond, Challenges, SessionOpener, SessionRefused, Verifier};
 use libfuzzer_sys::fuzz_target;
 
+// [@ANCHOR: hams_net_core_fuzz_login_crypto]
 struct C;
 impl Crypto for C {
     fn sha256(&self, _: &[u8]) -> Option<Vec<u8>> {
@@ -29,12 +30,14 @@ impl Crypto for C {
         Some([3; 16])
     }
 }
+// [@ANCHOR: hams_net_core_fuzz_login_verifier]
 struct V;
 impl Verifier for V {
     fn verify(&self, _: &str, _: &str, _: &str, _: &str) -> Option<String> {
         Some("K6BP".into())
     }
 }
+// [@ANCHOR: hams_net_core_fuzz_login_sessions]
 struct S;
 impl SessionOpener for S {
     fn open(&self, _: &str, _: &str, _: &str, _: u64) -> Result<(String, String), SessionRefused> {
