@@ -28,6 +28,9 @@ pub mod dmr_burst;
 pub mod dmr_client;
 #[cfg(feature = "std")]
 pub mod dmr_crc;
+/// DMR control signalling block fields.
+#[cfg(feature = "std")]
+pub mod dmr_csbk;
 #[cfg(feature = "std")]
 pub mod dmr_demod;
 #[cfg(feature = "std")]
