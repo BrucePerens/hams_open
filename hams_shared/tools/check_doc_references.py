@@ -25,7 +25,10 @@ today are recorded in a JSON baseline and printed as a count; a finding that is 
 Baseline keys have no line numbers (`file|kind|reference`), so editing a document does not invalidate them. Fix a document
 and the entry disappears from the next `--generate-baseline`.
 
-  check_doc_references.py REPO [--baseline FILE] [--generate-baseline] [--list]
+  check_doc_references.py REPO [--baseline FILE] [--generate-baseline] [--list] [--changed-files FILE...]
+
+With --changed-files (a `--changed` lint run) only the documents those files can break are read; a reference broken by removing a function, unit or
+config key from a file that stays is left to the full run.
 """
 
 import argparse
@@ -438,16 +441,49 @@ def sibling_roots(root, extra=()):
     return roots
 
 
-def scan(root, extra=()):
-    """All findings of one repository: list of (relative file, line, kind, reference)."""
+# [@ANCHOR: check_doc_references:documents_in_scope]
+# Verified by [@ANCHOR: test_a_scoped_run_reads_the_changed_documents_and_those_that_name_a_deleted_file]
+def documents_in_scope(documents, changed, baseline_keys=()):
+    """The relative paths of the Markdown a change can break, from `documents` [(path, relative)]: each changed one; each that names a deleted file;
+    each that names a changed script (its flags) or links a heading of a changed document; each with a recorded finding naming a changed file (the
+    change may have fixed it). A recorded finding of a deleted document is in scope too, so its entry is reported stale. `changed`: absolute paths."""
+    gone = {os.path.basename(path) for path in changed if not os.path.exists(path)}
+    scripts = {os.path.basename(path) for path in changed if path.endswith(".py")}
+    anchored = {os.path.basename(path) + "#" for path in changed if path.endswith(".md")}
+    names = {os.path.basename(path) for path in changed}
+    needles = gone | scripts | anchored
+    real = {os.path.realpath(path) for path in changed}
+    scope = set()
+    for path, rel in documents:
+        if os.path.realpath(path) in real:
+            scope.add(rel)
+        elif needles:
+            with open(path, encoding="utf-8", errors="replace") as handle:
+                text = handle.read()
+            if any(needle in text for needle in needles):
+                scope.add(rel)
+    existing = {rel for _path, rel in documents}
+    for key in baseline_keys:
+        document, _kind, reference = key.split("|", 2)
+        if any(name in reference for name in names) or (document not in existing and os.path.basename(document) in gone):
+            scope.add(document)
+    return scope
+
+
+def scan(root, extra=(), only=None):
+    """All findings of one repository (of the documents `only`, relative paths, when given): list of (relative file, line, kind, reference)."""
     roots = sibling_roots(root, extra)
     root = roots[0]
+    if only is not None and not any(rel in only for _path, rel in markdown_files(root)):
+        return []
     files = []
     for each in roots:
         files.extend(tracked_files(each))
     know = Knowledge(files, roots)
     results = []
     for path, rel in markdown_files(root):
+        if only is not None and rel not in only:
+            continue
         with open(path, encoding="utf-8", errors="replace") as handle:
             text = handle.read()
         for line, kind, ref in check_markdown(text, path, know):
@@ -489,15 +525,24 @@ def main(argv=None):
     parser.add_argument("--baseline", help="baseline JSON file (default: alongside this script)")
     parser.add_argument("--generate-baseline", action="store_true", help="record the current findings as the baseline")
     parser.add_argument("--list", action="store_true", help="print every finding, not only the new ones")
+    parser.add_argument("--changed-files", nargs="*", metavar="FILE",
+                        help="read only the documents these changed or deleted files can break (documents_in_scope); the last option")
     args = parser.parse_args(argv)
     root = os.path.realpath(check_target.require_directory(args.directory, "check_doc_references"))
     baseline_path = args.baseline or os.path.join(
         os.path.dirname(os.path.abspath(__file__)), f"doc_references_baseline_{repo_name(root)}.json"
     )
     check_target.require_scanned(len(markdown_files(root)), root, "check_doc_references", "Markdown files")
-    findings = scan(root, args.sibling)
-    keys = {key_of(f) for f in findings}
     shared_path = os.path.join(os.path.dirname(baseline_path), "doc_references_baseline_hams_shared.json") if plain_shared(root) else None
+    baseline = load_baseline(baseline_path)
+    if shared_path:
+        baseline |= {SHARED_PREFIX + k for k in load_baseline(shared_path)}
+    scope = None
+    if args.changed_files is not None and not args.generate_baseline:
+        scope = documents_in_scope(markdown_files(root), args.changed_files, baseline)
+        baseline = {key for key in baseline if key.split("|", 1)[0] in scope}
+    findings = scan(root, args.sibling, scope)
+    keys = {key_of(f) for f in findings}
     if args.generate_baseline:
         if shared_path:
             save_baseline(shared_path, {k[len(SHARED_PREFIX):] for k in keys if k.startswith(SHARED_PREFIX)})
@@ -505,9 +550,6 @@ def main(argv=None):
         save_baseline(baseline_path, keys)
         print(f"[*] Baseline written: {len(keys)} broken documentation references recorded at {baseline_path}")
         return 0
-    baseline = load_baseline(baseline_path)
-    if shared_path:
-        baseline |= {SHARED_PREFIX + k for k in load_baseline(shared_path)}
     for finding in findings:
         if args.list or key_of(finding) not in baseline:
             print(f"{finding[0]}:{finding[1]}: {finding[2]}: {finding[3]}")

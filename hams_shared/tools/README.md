@@ -4677,6 +4677,10 @@ Returns `(selected, skipped)` for `pytest devbox_tools/` under `--changed`: a te
 
 What a `--changed` run does for a change under `tools/`. Returns the changed tool files and every non-runner tool that imports or names one; `run_linters` then runs the steps that run one of them (`step_uses`, also pytest steps whose test files name one), rescans the whole repository with a changed checker, and otherwise selects steps and test files by what changed. Returns None, and every step runs, for a `RUNNER_CORE` file (the runner itself), a pytest configuration or requirements file, or a data file that no tool or a runner file names. A moved hams_shared pin counts as the files it brings (below).
 
+### `[@ANCHOR: check_doc_references:documents_in_scope]` `documents_in_scope(documents, changed, baseline_keys)`
+
+The Markdown a change can break, for `--changed-files`: changed documents; documents naming a deleted file, a changed script or a heading anchor of a changed document; documents with a baseline finding that names a changed file. Not seen: a function, unit or config key removed from a file that stays (main's full run reads everything).
+
 ### `[@ANCHOR: pytest_impact:select_tests]` `select_tests(root, test_files, changed, also=())`
 
 Purpose: split a pytest step's test files into the ones a change can alter and the rest. `root`: the step's directory; `test_files`: its test files (list of paths); `changed`: absolute changed paths (those under `root` or
