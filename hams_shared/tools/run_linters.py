@@ -2878,6 +2878,17 @@ def main():
         [python_exec, os.path.join(dir_path, "tools", "check_explain_freshness.py"), repo_root],
     )
 
+    # check_program_growth -- advisory (lint_advisory.ADVISORY_STEPS), rules 3 and 4 of docs/ARCHITECTURE_GROWTH_POLICY.md: large files that
+    # keep growing, and programs of docs/programs.json that grew since their last recorded review. Never cached: it compares with git history.
+    growth_config = os.path.join(repo_root, "docs", "programs.json")
+    if os.path.isfile(growth_config):
+        _add(
+            "check_program_growth",
+            [python_exec, os.path.join(dir_path, "tools", "check_program_growth.py"), repo_root, "--base", options.changed or "origin/main"],
+            inputs=((os.path.realpath(repo_root),), frozenset({".rs", ".py", ".js", ".mjs", ".cjs", ".json"})),
+            cacheable=False,
+        )
+
     # 54. check_xml_attribute_position_comment -- a defensive, STYLE-ONLY convention: flags an
     # XML comment placed as a direct sibling of <attribute> elements inside an
     # <xpath ... position="attributes"> block. Originally added (2026-09-28/29/2026-10-01) as a
