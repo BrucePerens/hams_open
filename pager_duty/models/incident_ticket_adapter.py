@@ -18,6 +18,8 @@ _logger = logging.getLogger(__name__)
 # "new" (the stage field is a clickable statusbar) to recover a false
 # positive.
 _SPAM_QUARANTINE_STAGE = "spam"
+# The helpdesk ticket type of a report no person wrote (hams_helpdesk's server_exception, "Automatic").
+_AUTOMATIC_TICKET_TYPE = "server_exception"
 # A check that fails again within this many hours of its incident being resolved reuses that incident's ticket.
 REOPEN_QUIET_HOURS = 24
 # Incidents that were created from inbound email (until 2026-11-30, when info@/postmaster@ moved to tickets) carry an `email` or
@@ -187,6 +189,14 @@ class PagerDutyIncidentTicketAdapter(models.Model):
             for key, _label in stage_field_info.get("selection", [])
         )
 
+        # A monitor's own alarm is not a member's request: it takes the automatic ticket type, so AI triage reads it
+        # as a machine's report (never "a stranger", never spam) and staff see it as one. Without the type it was
+        # judged as member mail (ticket 271, "login: hidden", called a prompt-injection attempt).
+        type_field_info = target_env.fields_get(allfields=["ticket_type"]).get("ticket_type")
+        supports_automatic = bool(type_field_info) and any(
+            key == _AUTOMATIC_TICKET_TYPE for key, _label in type_field_info.get("selection", [])
+        )
+
         payloads = []
         spam_reasons_by_incident = {}
         for incident in incidents_to_process:
@@ -243,6 +253,8 @@ class PagerDutyIncidentTicketAdapter(models.Model):
                 "name": f"[PAGER] {incident.name}",
                 "description": description,
             }
+            if supports_automatic and not _is_inbound_email_source(incident.source):
+                payload["ticket_type"] = _AUTOMATIC_TICKET_TYPE
             if assignee_id:
                 payload["user_id"] = assignee_id
             if spam_reasons and stage_supports_spam:
