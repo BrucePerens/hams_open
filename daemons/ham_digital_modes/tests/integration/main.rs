@@ -84,6 +84,7 @@ mod mercury_hostile_frames;
 mod mercury_mfsk_tool;
 mod mmdvm_oracle_dmr;
 mod mmdvm_oracle_dstar;
+mod mmdvm_oracle_p25;
 mod mmdvm_oracle_ysf;
 mod msk144_codec;
 mod msk144_oracle;

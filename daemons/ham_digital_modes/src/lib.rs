@@ -84,6 +84,15 @@ pub mod mercury;
 pub mod msk144;
 #[cfg(feature = "std")]
 pub use ham_psk31 as psk31;
+/// Project 25 Phase 1 C4FM modem at baseband (keys no transmitter).
+#[cfg(feature = "std")]
+pub mod p25_c4fm;
+/// Project 25 Phase 1 error control codes.
+#[cfg(feature = "std")]
+pub mod p25_fec;
+/// Project 25 Phase 1 data units (no voice decoding).
+#[cfg(feature = "std")]
+pub mod p25_frame;
 #[cfg(feature = "std")]
 pub mod q65;
 #[cfg(feature = "std")]

@@ -9,6 +9,10 @@ radio or hardware.
     tools/mmdvm_oracle/build.sh <mmdvm-source-dir> <out-dir>   # clones the source there if it is missing
     MMDVM_ORACLE_DIR=<out-dir> cargo test mmdvm_oracle
 
+`build.sh` also fetches G4KLX's MMDVMHost (GPL-2.0, pinned, into `<mmdvm-source-dir>-host` or its third argument)
+for `mmdvmhost_p25`: the host program's Project 25 coding (header, link data units, NID), used to check ours bit for
+bit. `host/` holds its harness and a silent logging stand-in.
+
 Without `MMDVM_ORACLE_DIR` the tests print a notice and pass.
 
 Stand-ins for the hardware: `stubs/` has the serial port (prints what the host would receive), the sample I/O (keeps
