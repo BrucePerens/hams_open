@@ -1,0 +1,27 @@
+{
+  "source": "hams_open daemons/radioctl/models/tx_protocol/tests/switch_traces.rs",
+  "hot": 1,
+  "lease_max": 4,
+  "traces": [
+    {
+      "name": "dead_radio_lease_expires",
+      "events": ["UserKey(0)", "DeliverKey(Key { r: 0, ke: 0 })", "Dequeue(0)", "OwnerReq(Req { r: 0, n: 1 })", "GrantIn(Grant { r: 0, n: 1 })", "Tick", "Tick", "EnterCs(0)", "OnLand(0)", "WriteDone(0)", "Tick", "Tick", "Die(0)", "LeaseExpire(0)", "DeliverOff(Off { r: 0, e: 1, soft: false, tag: 1 })", "OffSend(0)", "OwnerConfirmed(Confirmed { r: 0, n: 1 })", "Tick", "Release(0)", "Select", "MoveDone"]
+    },
+    {
+      "name": "lost_confirmation_then_retry",
+      "events": ["UserKey(0)", "DeliverKey(Key { r: 0, ke: 0 })", "Dequeue(0)", "OwnerReq(Req { r: 0, n: 1 })", "Tick", "Tick", "Tick", "Tick", "LeaseExpire(0)", "DeliverOff(Off { r: 0, e: 1, soft: false, tag: 1 })", "OffSend(0)", "Drop(Confirmed { r: 0, n: 1 })", "OwnerRetry(0)", "DeliverOff(Off { r: 0, e: 1, soft: false, tag: 1 })", "OffSend(0)", "OwnerConfirmed(Confirmed { r: 0, n: 1 })", "Tick", "Release(0)", "Select", "MoveDone"]
+    },
+    {
+      "name": "so2r_select_against_a_keyed_radio",
+      "events": ["UserKey(1)", "DeliverKey(Key { r: 1, ke: 0 })", "Dequeue(1)", "OwnerReq(Req { r: 1, n: 1 })", "GrantIn(Grant { r: 1, n: 1 })", "EnterCs(1)", "OnLand(1)", "Select"]
+    },
+    {
+      "name": "select_inside_the_hot_switch_delay",
+      "events": ["UserKey(0)", "DeliverKey(Key { r: 0, ke: 0 })", "Dequeue(0)", "OwnerReq(Req { r: 0, n: 1 })", "GrantIn(Grant { r: 0, n: 1 })", "EnterCs(0)", "OnLand(0)", "WriteFail(0)", "ActorOff(0)", "OwnerReturn(Return { r: 0, n: 1, used: true })", "Select"]
+    },
+    {
+      "name": "expiry_without_a_confirmed_off",
+      "events": ["UserKey(0)", "DeliverKey(Key { r: 0, ke: 0 })", "Dequeue(0)", "OwnerReq(Req { r: 0, n: 1 })", "GrantIn(Grant { r: 0, n: 1 })", "Tick", "Tick", "Tick", "Tick", "EnterCs(0)", "OnLand(0)", "LeaseExpire(0)", "Select"]
+    }
+  ]
+}
