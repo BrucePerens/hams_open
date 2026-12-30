@@ -26,3 +26,10 @@ Each entry restates the function's doc comment and names the test that calls it 
 - `field_powers` (mod.rs): Powers of the generator of GF(64) (primitive polynomial x^6 + x + 1), built at compile time into the exp table.
   Verified by `the_code_words_match_wsjtxs_own_encoder` in `daemons/ham_digital_modes/tests/integration/q65_encode.rs`.
   *(Reference: `src/q65/mod.rs` -> `[@ANCHOR: ham_digital_modes:q65_field_powers]`)*
+
+## Expected messages (multiple callers)
+
+`decode_periods_list` [@ANCHOR: ham_digital_modes:q65_decode_periods_list] also compares a candidate that will not decode
+with a list of messages the caller expects, scored by [@ANCHOR: ham_digital_modes:q65_best_listed]. Only listed messages
+can come out that way. On the simulated test signal at -23 dB it read 16 of 20 where the plain decoder read none. Not wired into
+the relay.
