@@ -63,6 +63,7 @@ pub fn random<const N: usize>() -> [u8; N] {
     b
 }
 
+// [@ANCHOR: ham_quac_key_share]
 /// A one-time ECDH key pair.
 pub struct KeyShare {
     secret: SecretKey,

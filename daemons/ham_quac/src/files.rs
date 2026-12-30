@@ -38,6 +38,7 @@ fn unescape(path: &str) -> String {
     path.replace("%20", " ").replace("%25", "%")
 }
 
+// [@ANCHOR: ham_quac_files_message]
 /// The first line and the headers of a request or response, and its body.
 pub struct Message<'a> {
     /// The first line.
@@ -87,6 +88,7 @@ fn status(code: u16) -> Vec<u8> {
     reply(code, &[], b"")
 }
 
+// [@ANCHOR: ham_quac_file_grant]
 /// What a callsign may reach: everything under `prefix` (which begins and ends with `/`), to read, or also to write.
 #[derive(Clone, Debug)]
 pub struct FileGrant {
@@ -96,6 +98,7 @@ pub struct FileGrant {
     pub write: bool,
 }
 
+// [@ANCHOR: ham_quac_files_upload]
 /// One upload stream while it arrives.
 #[derive(Default)]
 pub(crate) struct Upload {
@@ -103,6 +106,7 @@ pub(crate) struct Upload {
     target: Option<Target>,
 }
 
+// [@ANCHOR: ham_quac_files_upload_target]
 struct Target {
     path: String,
     hash: String,
@@ -112,6 +116,7 @@ struct Target {
     replaces: Option<String>,
 }
 
+// [@ANCHOR: ham_quac_file_service]
 /// One served directory and who may use it.
 pub struct FileService {
     root: PathBuf,

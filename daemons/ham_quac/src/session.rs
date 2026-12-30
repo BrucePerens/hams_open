@@ -24,6 +24,7 @@ const EXIT: u8 = 0x85;
 /// The station identification record, sent by either end.
 pub(crate) const IDENT: u8 = 0x06;
 
+// [@ANCHOR: ham_quac_session_kind]
 /// What a session is to start.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Kind {
@@ -35,6 +36,7 @@ pub enum Kind {
     Program(String),
 }
 
+// [@ANCHOR: ham_quac_session_open]
 /// The open request.
 #[derive(Clone, Debug)]
 pub struct Open {
@@ -136,6 +138,7 @@ impl Open {
     }
 }
 
+// [@ANCHOR: ham_quac_session_grant]
 /// What a callsign may start. A callsign with no grant may start nothing.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Grant {
@@ -158,6 +161,7 @@ impl Grant {
     }
 }
 
+// [@ANCHOR: ham_quac_session_refusal]
 /// Why a session was refused.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Refusal {
@@ -169,6 +173,7 @@ pub enum Refusal {
     Busy = 3,
 }
 
+// [@ANCHOR: ham_quac_session_exit]
 /// How a program ended.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Exit {
@@ -178,6 +183,7 @@ pub enum Exit {
     Signal(u32),
 }
 
+// [@ANCHOR: ham_quac_session_output]
 /// What a running program has to say.
 pub enum Output {
     /// Output, or everything a terminal shows.
@@ -209,9 +215,11 @@ pub trait SessionHost {
     fn open(&mut self, callsign: &str, open: &Open) -> Result<Box<dyn Program>, String>;
 }
 
+// [@ANCHOR: ham_quac_session_started]
 /// How the server's decision on an open request comes back: the program, or why not.
 pub(crate) type Started = Result<Box<dyn Program>, (Refusal, String)>;
 
+// [@ANCHOR: ham_quac_session_event]
 /// What a client learns about its session.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum SessionEvent {
@@ -264,6 +272,7 @@ fn text_records(ty: u8, mut text: &str) -> Vec<u8> {
     out
 }
 
+// [@ANCHOR: ham_quac_session_records]
 /// The bytes of a stream, cut into records.
 #[derive(Default)]
 struct Records(Vec<u8>);
@@ -279,6 +288,7 @@ impl Records {
     }
 }
 
+// [@ANCHOR: ham_quac_server_session]
 /// The server's side of one session stream.
 pub(crate) struct ServerSession {
     records: Records,
@@ -432,6 +442,7 @@ impl ServerSession {
     }
 }
 
+// [@ANCHOR: ham_quac_client_session]
 /// The client's side of one session stream.
 #[derive(Default)]
 pub(crate) struct ClientSession {
