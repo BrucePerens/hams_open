@@ -39,6 +39,7 @@
 //! - **R1** no rotator move is written after a Stop that was requested after the goto began.
 use stateright::{Model, Property};
 
+// [@ANCHOR: radioctl_models_struct_keying_cfg]
 /// Budgets and switches. A budget of 0 leaves that part out.
 #[derive(Clone, Debug)]
 pub struct Cfg {
@@ -174,6 +175,7 @@ impl Cfg {
     }
 }
 
+// [@ANCHOR: radioctl_models_struct_keying_hold_a]
 /// Hold A on the CAT rig.
 #[derive(Clone, Copy, Debug, Hash, PartialEq, Eq)]
 pub enum A {
@@ -191,6 +193,7 @@ pub enum A {
     Done,
 }
 
+// [@ANCHOR: radioctl_models_struct_keying_source_b]
 /// Source B on the CAT rig.
 #[derive(Clone, Copy, Debug, Hash, PartialEq, Eq)]
 pub enum B {
@@ -199,6 +202,7 @@ pub enum B {
     Done,
 }
 
+// [@ANCHOR: radioctl_models_struct_keying_lease]
 /// The keying that holds the antenna lease.
 #[derive(Clone, Copy, Debug, Hash, PartialEq, Eq)]
 pub enum L {
@@ -209,6 +213,7 @@ pub enum L {
     Done,
 }
 
+// [@ANCHOR: radioctl_models_struct_keying_sdr_start]
 /// One SDR start.
 #[derive(Clone, Copy, Debug, Hash, PartialEq, Eq)]
 pub enum T {
@@ -229,6 +234,7 @@ pub enum T {
     Finished,
 }
 
+// [@ANCHOR: radioctl_models_struct_keying_mode]
 /// The SDR radio's ownership mode. `Excl(c)`: held exclusively by the one owner; `c` is the start whose claim it is (0: none
 /// recorded).
 #[derive(Clone, Copy, Debug, Hash, PartialEq, Eq)]
@@ -237,6 +243,7 @@ pub enum Mode {
     Excl(u8),
 }
 
+// [@ANCHOR: radioctl_models_struct_keying_goto]
 /// The rotator's goto.
 #[derive(Clone, Copy, Debug, Hash, PartialEq, Eq)]
 pub enum G {
@@ -245,6 +252,7 @@ pub enum G {
     Done,
 }
 
+// [@ANCHOR: radioctl_models_struct_keying_state]
 #[derive(Clone, Debug, Hash, PartialEq, Eq)]
 pub struct St {
     // CAT
@@ -288,6 +296,7 @@ pub struct St {
     pub viol: u8,
 }
 
+// [@ANCHOR: radioctl_models_struct_keying_event]
 #[derive(Clone, Copy, Debug, Hash, PartialEq, Eq)]
 pub enum Ev {
     // CAT
@@ -320,6 +329,7 @@ pub enum Ev {
     Stop,
 }
 
+// [@ANCHOR: radioctl_models_struct_keying_model]
 pub struct Keying {
     pub cfg: Cfg,
 }

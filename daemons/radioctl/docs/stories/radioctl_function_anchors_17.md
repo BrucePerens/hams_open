@@ -60,7 +60,7 @@ Decodes a TS-2000 `NB`, `NR` (1 and 2 both on), `SQ0` or `GT` answer (001 to 006
 
 ### `fn ts2000_gt(speed: u16) -> Option<u8>` [@ANCHOR: radioctl:radioctl_kenwood_ts2000_gt]
 
-The `GT` value sent for AGC speed 0 to 3; `None` above 3. Shared by the engine and the virtual rig. Pure.
+The `GT` value sent for AGC speed 0 to 3; `None` above 3. Shared by the engine and the virtual rig. Pure. Speed 0 is off (sent as 000), 1 fast (017), 2 mid (010) and 3 slow (004).
 
 ### `fn kenwood_ts2000_receive(&mut self, name: &str, arg: &str) -> Option<String>` [@ANCHOR: radioctl:radioctl_virtual_kenwood_ts2000_receive]
 

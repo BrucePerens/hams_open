@@ -157,6 +157,10 @@ Records what a CAT command left the radio as; it is the lifecycle's power eviden
 
 Suspends the hand-on probe of a radio until `set_cat_on` runs: the station is waking the radio itself, so the probe must not ask it during the wake sequence. The hold ends when the returned guard is dropped (a press that is cancelled during the wake), one probe period later, so a hand power-on is noticed again.
 
+### `struct ProbeHold` [@ANCHOR: radioctl:radioctl_station_struct_probe_hold]
+
+The guard `RadioManager::hold_probe` returns while a CAT power command is under way. `mgr` is the radio manager and `radio` the device whose next probe was put off indefinitely; dropping the guard (also when the caller's future is cancelled) lets probing resume, as described below.
+
 ### `fn drop(&mut self)` [@ANCHOR: radioctl:radioctl_station_probehold_drop]
 
 Ends a hand-on probe hold when the press that made it is dropped: unless a CAT result has already replaced the hold, the radio is probed again one probe period later.

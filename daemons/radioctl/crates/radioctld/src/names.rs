@@ -599,7 +599,7 @@ pub fn agc_to_hamlib(speed: u16) -> Option<u16> {
     }
 }
 
-/// radioctl's AGC speed for Hamlib's number; `None` for off, super fast, user and auto.
+/// radioctl's AGC speed for Hamlib's number; `None` for super fast, user and auto.
 // [@ANCHOR: radioctld_names_agc_from_hamlib]
 pub fn agc_from_hamlib(value: u16) -> Option<u16> {
     (0..=3).find(|speed| agc_to_hamlib(*speed) == Some(value))

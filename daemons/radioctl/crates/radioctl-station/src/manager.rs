@@ -330,6 +330,7 @@ pub struct RadioManager {
     problems: Mutex<Vec<String>>,
 }
 
+// [@ANCHOR: radioctl_station_struct_probe_hold]
 /// Ends a [`RadioManager::hold_probe`] hold when dropped, unless a CAT result already replaced it.
 struct ProbeHold<'a> {
     mgr: &'a RadioManager,

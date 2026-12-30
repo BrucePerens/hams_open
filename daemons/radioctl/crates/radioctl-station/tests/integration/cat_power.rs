@@ -398,6 +398,7 @@ async fn the_hand_on_probe_waits_after_the_off_and_is_silent_while_the_station_w
 // Tests [@ANCHOR: radioctl_station_manager_hold_probe]
 // Tests [@ANCHOR: radioctl_station_manager_press_on]
 // Tests [@ANCHOR: radioctl_station_probehold_drop]
+// Tests [@ANCHOR: radioctl_station_struct_probe_hold]
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_cancelled_press_on_does_not_stop_the_hand_on_probe() {
     let w = world_with("probe-cancel", move |l| {
