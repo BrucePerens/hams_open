@@ -7842,3 +7842,27 @@ Purpose: after a compile that succeeded, put its outputs in the store. Arguments
 ### `[@ANCHOR: crate_store:wrap]` `wrap(argv, environ=None, cwd=None)`
 
 Purpose: the wrapper itself, called by cargo as `crate_store.py <rustc> <args>`. Arguments: the compiler and its arguments, the environment and the working directory. It checks the two variables, parses the arguments, and first removes any output of this invocation that is a symlink into the store (rustc refuses to replace a read-only file and must never write through a link). An invocation it does not handle replaces this process by the compiler. Otherwise a hit is served by `use_entry`; on a miss rustc runs with cargo's jobserver passed through, the outputs are stored by `add_entry`, and rustc's messages are passed on afterwards. Returns rustc's exit code, 0 for a hit. Errors: `StoreError` propagates to `main`, which prints it and exits 1.
+
+## The cleaner of the built-crate store (`crate_store_clean.py`)
+
+Written 2026-12-30. It applies Bruce's rule of 2026-12-29 to the store of `crate_store.py`: an entry is deleted only when no symlink in any registered build directory points into it, no `Cargo.lock` under the trees of `HAMS_CRATE_STORE_TREES` lists its crate and version, and it has not been used for one day (`GRACE_SECONDS`). It never deletes to make room. Without an argument it prints how many entries it would delete; `--delete` deletes them. `HAMS_CRATE_STORE` and `HAMS_CRATE_STORE_TREES` have no default: unset, the run prints the variable's name, deletes nothing and exits 1. A registered build directory or a tree that exists and cannot be read in full has the same result. Nothing runs it yet: a timer is a later change. Tests: `test_crate_store_clean.py`.
+
+### `[@ANCHOR: crate_store_clean:Unreadable]` `Unreadable`
+
+Purpose: the error for "something the cleaner must read could not be read", which means nothing may be deleted in this run. Raised by `linked_entries` (a registered build directory that exists and cannot be listed, or a link in it that cannot be read), by `needed_crates` (a tree that is missing or cannot be read) and by `deletable` (an entry without a readable `meta.json` or `used/` mark). It has no fields of its own; its one argument is the message, the path and the system's reason. `main` prints it and exits 1.
+
+### `[@ANCHOR: crate_store_clean:linked_entries]` `linked_entries(root)`
+
+Purpose: condition 1, the entries that are linked. Argument `root`: the store. It reads each file of `builds/` (one build directory per file), walks that directory and collects the entry name of every symlink that resolves into `objects/`. Returns the set of names. Side effect: a registration whose directory no longer exists is removed. Errors: raises `Unreadable` when a registered directory exists and a part of it cannot be listed. Special concerns: a build inside a private mount is seen only through the directory it registered with `HAMS_CRATE_STORE_BUILD_DIR`; one that registered its mounted path looks gone from outside, and its links then count for nothing, so conditions 2 and 3 are what protect its entries.
+
+### `[@ANCHOR: crate_store_clean:needed_crates]` `needed_crates(environ=None)`
+
+Purpose: condition 2, the crates some checkout still needs. Argument `environ`: the environment (default `os.environ`). It walks each directory of `HAMS_CRATE_STORE_TREES` (absolute paths joined by `:`), skipping `.git`, `node_modules`, `target` and `__pycache__`, and reads every `Cargo.lock`. Returns the set of `<crate>-<version>` names, the form of a registry source directory. Errors: `crate_store.StoreError` when the variable is unset, empty or holds a relative path; `Unreadable` when a tree is missing or a part of it cannot be read. Special concerns: a version in a lock file keeps every entry of that crate version, whatever its features or compiler; that errs toward keeping.
+
+### `[@ANCHOR: crate_store_clean:deletable]` `deletable(root, environ=None, now=None)`
+
+Purpose: apply all three conditions. Arguments: the store, the environment, and the time to judge "one day" from (default now; tests pass one). Returns the sorted names of the entries that are not linked, not needed and whose `used/` mark and directory are both at least `GRACE_SECONDS` old. Errors: those of the two functions above, and `Unreadable` for an entry it cannot read; in each case the caller deletes nothing.
+
+### `[@ANCHOR: crate_store_clean:delete]` `delete(root, names)`
+
+Purpose: remove the entries `deletable` returned. Arguments: the store and the names. Each entry directory is made writable, renamed into `tmp/` (so a build never links a half-removed entry), removed, and its `used/` mark unlinked. Returns nothing. Errors: `OSError` when the store cannot be written; entries before the failing one are gone, the rest are untouched. Special concerns: manifests that name a deleted entry are left, since `lookup` skips an entry without `meta.json`.
