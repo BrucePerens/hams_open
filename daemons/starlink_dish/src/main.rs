@@ -5,6 +5,7 @@ use clap::{Parser, Subcommand, ValueEnum};
 use serde_json::json;
 use starlink_dish::{Dish, SnowMelt};
 
+// [@ANCHOR: starlink_dish_struct_args]
 /// Talk to the Starlink dish's local gRPC API.
 #[derive(Parser)]
 struct Args {
@@ -15,6 +16,7 @@ struct Args {
     cmd: Cmd,
 }
 
+// [@ANCHOR: starlink_dish_struct_cmd]
 #[derive(Subcommand)]
 enum Cmd {
     /// Print status (connection, alerts, obstruction, snow-melt mode, uptime, power).
@@ -31,6 +33,7 @@ enum Cmd {
     },
 }
 
+// [@ANCHOR: starlink_dish_struct_mode]
 #[derive(Clone, Copy, ValueEnum)]
 enum Mode {
     Auto,

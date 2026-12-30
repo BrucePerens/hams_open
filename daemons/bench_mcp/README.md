@@ -1273,3 +1273,44 @@ Every test that needs a scratch directory makes it through `src/testdir.rs` (the
 * `default_out_dir()` is the product default outside the tests and the process directory inside them.
 * `product_default_out_dir()` is the product default, `bench_mcp` under the temporary directory.
 
+## Data structures
+
+### `Log` [@ANCHOR: bench_mcp_struct_test_log]
+
+`src/ch347/tests.rs`. The shared record of every packet written to the simulated CH347 chip in its tests. It is a reference-counted, mutable list of byte vectors, so a test can keep a handle and inspect what was sent after the simulator has been handed to the code under test.
+
+### `Sim` [@ANCHOR: bench_mcp_struct_ch347_sim]
+
+`src/ch347/tests.rs`. A simulated CH347 chip for tests: a SPI flash that answers the identification command and an I2C device at address 0x50. `out` holds the replies waiting to be read, `cs_low` the chip-select state, `sent` and `spi_pending` the bytes of the current transfer, and `log` every packet written.
+
+### `LinkError` [@ANCHOR: bench_mcp_struct_fx2_link_error]
+
+`src/fx2/proto.rs`. Why one FX2 control transfer failed. `Stall`: the device answered STALL, refusing the request because of a bad argument, being busy, or a rule of its firmware. `Io`: the transfer did not complete (unplugged, timed out, or no permission), with the error text.
+
+### `Info` [@ANCHOR: bench_mcp_struct_fx2_info]
+
+`src/fx2/proto.rs`. The decoded GET_INFO record of an FX2 board. `major` and `minor` are the protocol version, `devtype` and `board` identify the device, `firmware` is its version triple, `caps` a capability bit mask, `default_max_on_ms` and `heartbeat_ms` its safety timers, and `drivable` the port A pins it may drive, bit n being PAn.
+
+### `UsbFx2` [@ANCHOR: bench_mcp_struct_fx2_usb]
+
+`src/fx2/usb.rs`. The real FX2 board on USB. Its single field, `handle`, is the opened libusb device handle through which every vendor control transfer is made. The handle is released when the value is dropped. Tests use `SimFx2` in its place.
+
+### `State` [@ANCHOR: bench_mcp_struct_fx2_sim_state]
+
+`src/fx2/testkit.rs`. The state of the simulated FX2 board. `info` it reports; `oe`, `level` and `max_on` pin drive; `inputs` undriven levels; `i2c`, `i2c_ptr`, `i2c_pending_stop` I2C devices; `spi_cfg`, `spi_result` SPI; `capture`, `capture_n`, `capture_cfg` sampling; `pulses` and `pulse_busy_polls` pulse output; `freq_hz` and `freq_pending` frequency counting; `fail_after`, `ignore_release` and `self_test_result` injected faults; `log` every request seen.
+
+### `SimFx2` [@ANCHOR: bench_mcp_struct_fx2_sim]
+
+`src/fx2/testkit.rs`. The simulated FX2 board used by tests in place of USB. Its one public field is the shared, locked `State`, so a test can set faults and pin levels and read the request log while the code under test holds the simulator.
+
+### `OpenVendor` [@ANCHOR: bench_mcp_struct_open_vendor]
+
+`src/ch347/vendor.rs`. The function type that opens the vendor interface of an adapter that detection found, returning a boxed `Vendor` transport or an error text. In production it is the libusb opener; tests pass one that returns a simulated chip, so no hardware is needed.
+
+### `UsbVendor` [@ANCHOR: bench_mcp_struct_usb_vendor]
+
+`src/ch347/vendor.rs`. The libusb transport to a CH347's vendor interface. `handle` is the opened device and `iface` the number of the claimed interface, which depends on the adapter's mode. The interface is released when the value is dropped.
+
+### `SpiCfg` [@ANCHOR: bench_mcp_struct_spi_cfg]
+
+`src/ch347/vendor.rs`. The SPI settings of one transfer: `cs` selects chip select 0 or 1, `mode` is SPI mode 0 to 3 (clock polarity and phase), and `div` is the clock divisor code 0 to 7, a higher code being a slower clock. They are packed into the 29-byte configuration packet.

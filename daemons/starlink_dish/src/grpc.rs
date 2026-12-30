@@ -6,6 +6,7 @@ use std::time::Duration;
 use tokio::net::TcpStream;
 use tokio::time::timeout;
 
+// [@ANCHOR: starlink_dish_struct_error]
 /// Everything that can go wrong talking to the dish.
 #[derive(Debug)]
 pub enum Error {

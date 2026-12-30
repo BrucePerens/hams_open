@@ -26,9 +26,11 @@ pub trait Vendor {
     fn read(&mut self, max: usize) -> Result<Vec<u8>, String>;
 }
 
+// [@ANCHOR: bench_mcp_struct_open_vendor]
 /// A way to open the vendor interface of a found adapter (production: libusb; tests: a simulated chip).
 pub type OpenVendor = dyn Fn(&super::Found) -> Result<Box<dyn Vendor>, String>;
 
+// [@ANCHOR: bench_mcp_struct_usb_vendor]
 /// The libusb transport.
 pub struct UsbVendor {
     handle: rusb::DeviceHandle<rusb::Context>,
@@ -100,6 +102,7 @@ const SPI_OUT: u8 = 0xC4;
 const CS_ASSERT: u8 = 0x80; // change flag, level low (active)
 const CS_RELEASE: u8 = 0xC0; // change flag, level high
 
+// [@ANCHOR: bench_mcp_struct_spi_cfg]
 /// SPI settings of one transfer.
 pub struct SpiCfg {
     /// Chip select 0 or 1.

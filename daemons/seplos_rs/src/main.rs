@@ -397,6 +397,7 @@ fn heater_config(path: &str) -> HeaterConfig {
     c
 }
 
+// [@ANCHOR: seplos_rs_struct_heater_done]
 /// What the dish worker reports back to the poll loop.
 enum Done {
     Set(DishMode, bool),

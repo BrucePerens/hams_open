@@ -9,6 +9,7 @@ fn nv(_: &Found) -> Result<Box<dyn Vendor>, String> {
     Err("no vendor interface in this test".into())
 }
 
+// [@ANCHOR: bench_mcp_struct_ch347_sim]
 /// A simulated chip: a SPI flash that answers 0x9f with a JEDEC id, and an I2C device at 0x50 holding bytes 0..; it records
 /// every packet and whether chip select ended high.
 struct Sim {
@@ -109,6 +110,7 @@ impl Vendor for Sim {
     }
 }
 
+// [@ANCHOR: bench_mcp_struct_test_log]
 type Log = std::rc::Rc<std::cell::RefCell<Vec<Vec<u8>>>>;
 
 fn sim(log: Log) -> impl Fn(&Found) -> Result<Box<dyn Vendor>, String> {

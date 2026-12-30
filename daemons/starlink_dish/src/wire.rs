@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //! Minimal protobuf wire reader and writer (varint, 64/32-bit, length-delimited).
 
+// [@ANCHOR: starlink_dish_struct_value]
 /// One decoded field value.
 #[derive(Debug, Clone, PartialEq)]
 pub enum Value<'a> {
