@@ -153,6 +153,10 @@ class Interop(unittest.TestCase):
                 server, log = self.serve_ours(self.ours(world, "node") + [world.root])
                 try:
                     result = world.connect(command="whoami")
+                    # The client can be gone before the server has written why: wait for that line before stopping the server.
+                    deadline = time.monotonic() + 15
+                    while label != "no callsign" and time.monotonic() < deadline and "refused" not in (world.root / "ours.log").read_text():
+                        time.sleep(0.1)
                 finally:
                     server.terminate()
                     server.wait()
