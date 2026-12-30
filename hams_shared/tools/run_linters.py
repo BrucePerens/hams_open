@@ -291,6 +291,7 @@ STEP_META = {
     "check_cargo_fmt": {"suffixes": _RS, "lock": "cargo"},
     "check_cargo_test": {"suffixes": _RS, "lock": "cargo"},
     "console sources": {"lock": "cargo", "cacheable": False},
+    "console bundle tests": {"lock": "cargo", "cacheable": False},
     "check_pip_audit": {
         "suffixes": frozenset({".txt"}),
         "cacheable": False,
@@ -2833,6 +2834,16 @@ def main():
             "console sources",
             [python_exec, os.path.join(dir_path, "tools", "check_console_sources.py"), repo_root],
             inputs=((console_crate,), None),
+        )
+
+    # 51c2. console bundle tests -- `cargo test` of daemons/shack_console for a change under its console/ directory. check_cargo_test is selected by Rust and
+    # Cargo suffixes only, so a JavaScript-only change merged without the crate's bundle tests (2026-12-30). Under --changed only: a full run has them in 52b.
+    if changed_set is not None and os.path.isfile(os.path.join(console_crate, "Cargo.toml")):
+        _add(
+            "console bundle tests",
+            [python_exec, os.path.join(dir_path, "tools", "check_cargo_test.py"), repo_root, "--crate", "daemons/shack_console"],
+            inputs=((os.path.join(console_crate, "console"),), None),
+            scoped=True,
         )
 
     # 51d. console node tests -- the console's pure-module tests (daemons/shack_console/console/tests/run_node.mjs), failing on any failed test. Only the

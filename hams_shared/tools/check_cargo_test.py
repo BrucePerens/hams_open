@@ -152,14 +152,20 @@ def run_tests(crate_dirs, roots, environ=None):
 
 def main():
     positional, changed = rust_impact.split_argv(sys.argv[1:])
+    only = None
+    if "--crate" in positional[:-1]:  # one crate of TEST_CRATES, whatever changed: run_linters' "console bundle tests"
+        at = positional.index("--crate")
+        only = positional[at + 1]
+        del positional[at:at + 2]
     if not positional:
-        print("Usage: check_cargo_test.py <repo_root> [--changed-files PATH...]")
+        print("Usage: check_cargo_test.py <repo_root> [--crate DIR] [--changed-files PATH...]")
         sys.exit(1)
     target = check_target.require_directory(positional[0], "check_cargo_test")
     crate_dirs = [
         (repo_root, os.path.join(repo_root, rel))
         for repo_root in _resolve_repo_roots(target)
         for rel in TEST_CRATES
+        if only in (None, rel)
         if os.path.isfile(os.path.join(repo_root, rel, "Cargo.toml"))
     ]
     check_target.require_scanned(len(crate_dirs), target, "check_cargo_test", "TEST_CRATES crates")
