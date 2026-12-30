@@ -4762,6 +4762,42 @@ the Odoo known-red baseline and are not bisected) and a relay `error` as a shard
 
 A bug-hunt claim's `code_hash` is stale only when the anchored code changed, never for a comment or a formatter. The claim records `hash_algorithm: v2` next to `code_hash`: the sha256 of the item's token stream (Python `tokenize`, a Rust lexer, a JavaScript lexer that tells a regex from a division, canonical XML for XML/QWeb, a shell lexer and an SQL lexer), so formatting, comments, quote style and trailing commas do not reach it and every code token and string value does. `v1` (raw text) and `v1b` (comment-insensitive text, Python only) are the older algorithms. A claim with no `hash_algorithm` is legacy; the date table `ALGORITHM_BY_DATE` maps the date of the commit that last wrote the claim file (or a front matter `date:`, never the mtime) to its algorithm. When a legacy claim's exact hash no longer matches, `check_claims_freshness.py` and `check_claims.py` load the function as of the claim's commit, compute v2 over that text and over the current text, and treat the claim as fresh when they are equal; the verdict is cached in `~/.cache/hams_claims/` (`HAMS_CLAIM_CACHE_DIR`). There is no repo-wide re-hash: old claims are never rewritten to survive a tool change. `bug-hunt/normalized_view.py <file> [--function NAME]` (hams_com) prints the normalized text.
 
+## Cross-file claims (`cross_file_claims.py`)
+
+A fact that spans files (two lists agree, a list is complete, a model stands for a piece of code) is a claim with `kind: cross-file`: `files:` names every file it depends on (`path`, `path#anchor`, `hams_open:path`), each with its hash, and `test: path::name` names the test that fails when the fact stops being true (the test file is one of `files`). `check_claims_freshness.py` reports it stale when any named file changes, and `--touching FILE...` lists the claims a change reaches, for a delta proof. `cross_file_claims.py stamp CLAIM --root REPO` writes the hashes after the claim has been re-verified. A claim that has to see a sibling checkout lives in that checkout's `claims/` directory, not in `docs/bug_hunt_claims/` (which this check skips).
+
+### `parse_entries` [@ANCHOR: cross_file_claims:parse_entries]
+
+The `files:` value as `(repo, path, anchor, hash)` tuples.
+
+### `resolve` [@ANCHOR: cross_file_claims:resolve]
+
+An entry's absolute path; a sibling repository comes from `HAMS_<REPO>_TREE`, else the directory beside this one.
+
+### `current_hash` [@ANCHOR: cross_file_claims:current_hash]
+
+Hash of a file or anchored item, comments and formatting ignored where the language is known; None when it is missing.
+
+### `problems` [@ANCHOR: cross_file_claims:problems]
+
+Why a claim is not fresh: a changed or missing entry, or a test that is not named or not there.
+
+### `touches` [@ANCHOR: cross_file_claims:touches]
+
+The files of a claim that are among the changed ones.
+
+### `stamp` [@ANCHOR: cross_file_claims:stamp]
+
+Writes the current hashes into a claim's `files:` line, or nothing if an entry is missing.
+
+### `v2_anchor_hashes` [@ANCHOR: check_claims_freshness:v2_anchor_hashes]
+
+`{anchor: hex}` of one source text.
+
+### `claims_touching` [@ANCHOR: check_claims_freshness:claims_touching]
+
+The live cross-file claims that name any of the changed files.
+
 ## Lint autofix (`lint_autofix.py`)
 
 Run `python3 hams_shared/tools/lint_autofix.py` in your worktree before `merge_pr.py`. For the files changed against origin/main it runs `cargo fmt` in touched crates, removes unused imports (F401) and placeholder-less f-prefixes (F541), and lists what only a person can settle: stale claim hashes, anchor-docs-standard findings, function-test anchors. It never confirms a claim by itself: after reading the claim and the code, `--confirm-claim <claim.md>` rewrites that claim's hash. Tests: `test_lint_autofix.py`.
