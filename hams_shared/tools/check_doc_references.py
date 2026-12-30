@@ -112,7 +112,12 @@ def tracked_files(root):
 class Knowledge:
     """What exists: tracked paths (with every tail), identifiers, unit names, ADR numbers, anchors, env/config words."""
 
-    def __init__(self, files, roots):
+    def __init__(self, files, roots, wanted=None):
+        """`wanted`: the only code spans that will be looked up (a scoped run), so that only files holding one not yet found are tokenized."""
+        self.scoped = wanted is not None
+        spans = {w.strip() for w in wanted or ()}  # check_span looks up only a whole span, or a called function's name
+        self.missing_identifiers = {m.group(2) for m in map(FUNC_RE.match, spans) if m and len(m.group(2)) >= 4}
+        self.missing_words = {w for w in spans if ENV_RE.match(w) or PARAM_RE.match(w)}
         self.roots = roots
         self.tails = {}
         self.present = set()  # tracked files and their directories: what exists is decided by git, not by what is on this disk
@@ -163,9 +168,20 @@ class Knowledge:
                 text = handle.read()
         except OSError:
             return
+        if any(suffix in text for suffix in (".service", ".timer", ".socket")):
+            self.units.update(normalise_unit(unit) for unit in UNIT_TOKEN_RE.findall(text))
+        if self.scoped:
+            if any(word in text for word in self.missing_identifiers):
+                found = self.missing_identifiers.intersection(IDENT_RE.findall(text))
+                self.identifiers |= found
+                self.missing_identifiers -= found
+            if any(word in text for word in self.missing_words):
+                found = self.missing_words.intersection(WORD_RE.findall(text))
+                self.words |= found
+                self.missing_words -= found
+            return
         self.identifiers.update(IDENT_RE.findall(text))
         self.words.update(WORD_RE.findall(text))
-        self.units.update(normalise_unit(unit) for unit in UNIT_TOKEN_RE.findall(text))
 
     def exists(self, token, doc_dir, strict=False):
         """The file(s) a path token names, or []. `strict` (links): only relative to the document or a root."""
@@ -474,12 +490,16 @@ def scan(root, extra=(), only=None):
     """All findings of one repository (of the documents `only`, relative paths, when given): list of (relative file, line, kind, reference)."""
     roots = sibling_roots(root, extra)
     root = roots[0]
-    if only is not None and not any(rel in only for _path, rel in markdown_files(root)):
-        return []
+    wanted = None
+    if only is not None:
+        texts = [open(path, encoding="utf-8", errors="replace").read() for path, rel in markdown_files(root) if rel in only]
+        if not texts:
+            return []
+        wanted = {m.group(2) for text in texts for line in text.splitlines() for m in SPAN_RE.finditer(line)}
     files = []
     for each in roots:
         files.extend(tracked_files(each))
-    know = Knowledge(files, roots)
+    know = Knowledge(files, roots, wanted)
     results = []
     for path, rel in markdown_files(root):
         if only is not None and rel not in only:
