@@ -387,6 +387,12 @@ def _patched_spawn_chrome(self, *args, **kwargs):
             "--disable-features=TranslateUI,BlinkGenPropertyTrees",
             "--disable-extensions",
             "--disable-background-networking",
+            # No HTTP, media or shader cache on disk: a profile that is not deleted would otherwise keep very many files.
+            # Chrome falls back to its in-memory cache.
+            "--disk-cache-dir=/dev/null",
+            "--disk-cache-size=1",
+            "--media-cache-size=1",
+            "--disable-gpu-shader-disk-cache",
         ]:
             if flag not in cmd:
                 cmd.insert(1, flag)
