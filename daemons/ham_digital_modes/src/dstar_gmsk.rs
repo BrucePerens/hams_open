@@ -124,6 +124,108 @@ pub fn dstar_gmsk_demod(samples: &[f32], sample_rate: f32) -> Vec<bool> {
     bits
 }
 
+/// [`dstar_gmsk_demod`] for audio that arrives in pieces: the same bits, one offset block late.
+// [@ANCHOR: ham_digital_modes:DStarGmskStream]
+pub struct DStarGmskStream {
+    /// Samples per bit, and the smoothing and offset lengths in samples.
+    sps: f32,
+    smooth: usize,
+    block: usize,
+    /// Samples not yet put through the offset block, after `behind` already used ones kept for the smoothing.
+    raw: Vec<f32>,
+    behind: usize,
+    /// The last filtered sample, held until the one after it is known.
+    held: Option<f32>,
+    phase: f32,
+    previous: Option<f32>,
+}
+
+impl DStarGmskStream {
+    /// `None` when the sample rate is too low for the bit rate.
+    // [@ANCHOR: ham_digital_modes:dstar_gmsk_stream_new]
+    pub fn new(sample_rate: f32) -> Option<Self> {
+        let sps = sample_rate / BIT_RATE;
+        (sps >= 2.0 && sps.is_finite()).then(|| Self {
+            sps,
+            smooth: ((sps * 0.7).round() as usize).max(1),
+            block: ((sps * OFFSET_BITS as f32) as usize).max(1),
+            raw: Vec::new(),
+            behind: 0,
+            held: None,
+            phase: 1.0 / sps / 2.0,
+            previous: None,
+        })
+    }
+
+    /// The bits that the audio so far settles.
+    // [@ANCHOR: ham_digital_modes:dstar_gmsk_stream_push]
+    pub fn push(&mut self, samples: &[f32]) -> Vec<bool> {
+        self.raw.extend_from_slice(samples);
+        let mut bits = Vec::new();
+        // The smoothing of a block's last sample looks this far past it.
+        let ahead = self.smooth - self.smooth / 2 - 1;
+        while self.raw.len() >= self.behind + self.block + ahead {
+            self.take(self.block, &mut bits);
+        }
+        bits
+    }
+
+    /// The bits of what is left when the audio ends.
+    // [@ANCHOR: ham_digital_modes:dstar_gmsk_stream_finish]
+    pub fn finish(mut self) -> Vec<bool> {
+        let mut bits = Vec::new();
+        while self.raw.len() > self.behind {
+            self.take(self.block.min(self.raw.len() - self.behind), &mut bits);
+        }
+        if let Some(v) = self.held.take() {
+            self.clock(v, v, &mut bits);
+        }
+        bits
+    }
+
+    /// Filters the next `n` samples and clocks all but the last.
+    // [@ANCHOR: ham_digital_modes:dstar_gmsk_stream_take]
+    fn take(&mut self, n: usize, bits: &mut Vec<bool>) {
+        let (len, end) = (self.smooth, self.raw.len());
+        let mut part: Vec<f32> = (self.behind..self.behind + n)
+            .map(|i| {
+                let w = &self.raw[i.saturating_sub(len / 2)..(i + len - len / 2).min(end)];
+                (w.iter().map(|&s| f64::from(s)).sum::<f64>() / w.len() as f64) as f32
+            })
+            .collect();
+        remove_offset(&mut part, self.block);
+        for v in part {
+            if let Some(before) = self.held.replace(v) {
+                self.clock(before, v, bits);
+            }
+        }
+        let used = self.behind + n;
+        self.behind = used.min(len / 2);
+        self.raw.drain(..used - self.behind);
+    }
+
+    /// The bit clock over one sample `v`, `after` being the next.
+    // [@ANCHOR: ham_digital_modes:dstar_gmsk_stream_clock]
+    fn clock(&mut self, v: f32, after: f32, bits: &mut Vec<bool>) {
+        let step = 1.0 / self.sps;
+        if let Some(previous) = self.previous {
+            if (v < 0.0) != (previous < 0.0) {
+                let since = v / (v - previous);
+                let error = self.phase - since * step;
+                let error = error - error.round();
+                self.phase -= TIMING_GAIN * error;
+            }
+        }
+        let next = self.phase + step;
+        if self.phase < 0.5 && next >= 0.5 {
+            let f = (0.5 - self.phase) / step;
+            bits.push(v + (after - v) * f < 0.0);
+        }
+        self.phase = if next >= 1.0 { next - 1.0 } else { next };
+        self.previous = Some(v);
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -231,5 +333,27 @@ mod tests {
         assert!(dstar_gmsk_demod(&[1.0; 100], 0.0).is_empty());
         let hiss = noisy(&vec![0.0; 100], 0.0, 0.1);
         assert!(dstar_receive(&dstar_gmsk_demod(&hiss, 48000.0)).is_empty());
+    }
+
+    // Tests [@ANCHOR: ham_digital_modes:DStarGmskStream]
+    // Tests [@ANCHOR: ham_digital_modes:dstar_gmsk_stream_new]
+    // Tests [@ANCHOR: ham_digital_modes:dstar_gmsk_stream_push]
+    // Tests [@ANCHOR: ham_digital_modes:dstar_gmsk_stream_finish]
+    // Tests [@ANCHOR: ham_digital_modes:dstar_gmsk_stream_take]
+    // Tests [@ANCHOR: ham_digital_modes:dstar_gmsk_stream_clock]
+    #[test]
+    fn audio_in_pieces_gives_the_same_bits_as_all_at_once() {
+        let (sent, _) = transmission();
+        for rate in [48000.0, 24000.0] {
+            let audio = noisy(&dstar_gmsk_modulate(&sent, rate), 15.0, 0.3);
+            let whole = dstar_gmsk_demod(&audio, rate);
+            for size in [1, 37, 960, audio.len()] {
+                let mut stream = DStarGmskStream::new(rate).unwrap();
+                let mut got: Vec<bool> = audio.chunks(size).flat_map(|c| stream.push(c)).collect();
+                got.extend(stream.finish());
+                assert_eq!(got, whole, "{rate} Hz in pieces of {size}");
+            }
+        }
+        assert!(DStarGmskStream::new(9000.0).is_none());
     }
 }
