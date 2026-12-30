@@ -15,6 +15,7 @@ const CHECKS: [&[usize]; 5] = [
 ];
 
 /// Where bit `a` of the block goes on the air.
+// [@ANCHOR: ham_digital_modes:dmr_short_lc_air_position]
 fn air_position(a: usize) -> usize {
     if a == 67 {
         67
@@ -23,6 +24,7 @@ fn air_position(a: usize) -> usize {
     }
 }
 
+// [@ANCHOR: ham_digital_modes:dmr_short_lc_syndrome]
 fn syndrome(row: &[u8]) -> u8 {
     CHECKS.iter().enumerate().fold(0, |s, (i, bits)| {
         let parity = bits.iter().fold(row[12 + i], |p, &b| p ^ row[b]);
@@ -112,6 +114,8 @@ mod tests {
     // Tests [@ANCHOR: ham_digital_modes:dmr_short_lc_encode]
     // Tests [@ANCHOR: ham_digital_modes:dmr_short_lc_decode]
     // Tests [@ANCHOR: ham_digital_modes:dmr_short_lc_crc]
+    // Tests [@ANCHOR: ham_digital_modes:dmr_short_lc_syndrome]
+    // Tests [@ANCHOR: ham_digital_modes:dmr_short_lc_air_position]
     // Tests [@ANCHOR: ham_digital_modes:DmrShortLc]
     #[test]
     fn a_short_lc_survives_any_single_bit_error() {
