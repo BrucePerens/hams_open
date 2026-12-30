@@ -135,11 +135,15 @@ class CheckBranchSubmoduleTests(unittest.TestCase):
         fake_mp = types.ModuleType("merge_pr")
         fake_mp.ensure_shared_submodule = lambda repo, t, m: calls.append(repo) or problem[0]
         fake_mp.run = lambda *a, **k: None
-        fake_mp.check_plan = lambda *a: []
-        fake_mp.first_failure = lambda *a, **k: None
+        fake_mp.check_plan = lambda *a: [("run_linters", ["lint"], tree)]
+        fake_rp = types.ModuleType("ready_pr")
+        planned = []
+        fake_rp.cheap_plan = lambda plan: planned.append(plan) or [(n, a + ["--skip", "pytest"], c) for n, a, c in plan]
+        checked = []
+        fake_mp.first_failure = lambda plan, *a, **k: checked.extend(plan)
         fake_mp.scope_needles = lambda *a: frozenset()
-        saved = {name: sys.modules.get(name) for name in ("merge_pr", "new_agent_worktree")}
-        sys.modules.update(merge_pr=fake_mp, new_agent_worktree=fake_wt)
+        saved = {name: sys.modules.get(name) for name in ("merge_pr", "new_agent_worktree", "ready_pr")}
+        sys.modules.update(merge_pr=fake_mp, new_agent_worktree=fake_wt, ready_pr=fake_rp)
         self.addCleanup(lambda: [sys.modules.__setitem__(n, m) if m else sys.modules.pop(n, None) for n, m in saved.items()])
 
         def make_repo():  # check_branch removes the job directory when it is done
@@ -157,6 +161,7 @@ class CheckBranchSubmoduleTests(unittest.TestCase):
         sha = make_repo()
         self.assertTrue(ppc.check_branch("hams_open", sha, job, say=said.append))
         self.assertEqual(said, [])
+        self.assertEqual(checked[-1][1], ["lint", "--skip", "pytest"])  # the pre-push plan is ready_pr's cheap one
 
 
 class CheckBranchWorktreeErrorTests(unittest.TestCase):
@@ -184,8 +189,8 @@ class CheckBranchWorktreeErrorTests(unittest.TestCase):
 
         fake_wt.check_space = check_space
         fake_mp = types.ModuleType("merge_pr")
-        saved = {name: sys.modules.get(name) for name in ("merge_pr", "new_agent_worktree")}
-        sys.modules.update(merge_pr=fake_mp, new_agent_worktree=fake_wt)
+        saved = {name: sys.modules.get(name) for name in ("merge_pr", "new_agent_worktree", "ready_pr")}
+        sys.modules.update(merge_pr=types.ModuleType("merge_pr"), new_agent_worktree=fake_wt, ready_pr=types.ModuleType("ready_pr"))
         self.addCleanup(lambda: [sys.modules.__setitem__(n, m) if m else sys.modules.pop(n, None) for n, m in saved.items()])
         said = []
         self.assertTrue(ppc.check_branch("hams_com", "abc", tempfile.gettempdir(), say=said.append))
