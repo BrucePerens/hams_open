@@ -105,6 +105,22 @@ class CleanTests(unittest.TestCase):
         self.assertEqual(clean.deletable(self.root, self.env), ["free"])
         self.assertEqual(os.listdir(os.path.join(self.root, "builds")), [])
 
+    def test_an_unreadable_directory_in_a_tree_stops_the_run_unless_it_is_an_overlay_work_directory(self):
+        self.entry("free", "old-0.3.0")
+        overlay_work = os.path.join(self.tree, ".wt", "job", "work", "work")
+        os.makedirs(overlay_work)
+        os.chmod(overlay_work, 0)
+        self.addCleanup(os.chmod, overlay_work, 0o755)
+        if os.access(overlay_work, os.R_OK):
+            self.skipTest("running as a user that permissions do not stop")
+        self.assertEqual(clean.deletable(self.root, self.env), ["free"], "the kernel's overlay work directory is passed over")
+        closed = os.path.join(self.tree, "checkout")
+        os.makedirs(closed)
+        os.chmod(closed, 0)
+        self.addCleanup(os.chmod, closed, 0o755)
+        with self.assertRaises(clean.Unreadable):
+            clean.deletable(self.root, self.env)
+
     def test_the_trees_variable_has_no_default_and_a_missing_tree_stops_the_run(self):
         self.entry("free", "old-0.3.0")
         for env in ({}, {"HAMS_CRATE_STORE_TREES": ""}, {"HAMS_CRATE_STORE_TREES": "relative/dir"}):

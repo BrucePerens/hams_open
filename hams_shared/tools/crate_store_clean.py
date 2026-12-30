@@ -41,6 +41,16 @@ def _raise(error):
     raise Unreadable("%s: %s" % (error.filename, error.strerror))
 
 
+def _raise_unless_overlay_work(error):
+    """For the walk of a tree: an overlay file system's own work directory (`.../work/work`, mode 000, made by the kernel for each
+    overlay worktree of devbox_tools/wt.py) can be read by nobody and never holds a checkout, so it is passed over. Any other
+    directory that cannot be read stops the run."""
+    path = (error.filename or "").rstrip(os.sep)
+    if os.path.basename(path) == "work" and os.path.basename(os.path.dirname(path)) == "work":
+        return
+    _raise(error)
+
+
 # [@ANCHOR: crate_store_clean:linked_entries]
 def linked_entries(root):
     """The names of the entries some registered build directory links to. A registration whose directory is gone is removed. Raises
@@ -74,7 +84,7 @@ def linked_entries(root):
 # [@ANCHOR: crate_store_clean:needed_crates]
 def needed_crates(environ=None):
     """The `<crate>-<version>` names in every `Cargo.lock` under the trees of HAMS_CRATE_STORE_TREES (absolute directories joined by
-    `:`), not looking inside .git, node_modules, target or __pycache__. Raises crate_store.StoreError when the variable is unset or
+    `:`), not looking inside .git, node_modules, target or __pycache__, and passing over an overlay's unreadable `work/work`. Raises crate_store.StoreError when the variable is unset or
     empty or holds a path that is not absolute, Unreadable when a tree is missing or part of it cannot be read."""
     environ = os.environ if environ is None else environ
     trees = [tree for tree in environ.get(TREES_ENV, "").split(os.pathsep) if tree]
@@ -84,7 +94,7 @@ def needed_crates(environ=None):
     for tree in trees:
         if not os.path.isdir(tree):
             raise Unreadable("%s: not a directory" % tree)
-        for directory, dirs, files in os.walk(tree, onerror=_raise):
+        for directory, dirs, files in os.walk(tree, onerror=_raise_unless_overlay_work):
             dirs[:] = [name for name in dirs if name not in SKIP_DIRS]
             if "Cargo.lock" in files:
                 try:
