@@ -70,3 +70,13 @@ Code: `src/lan.rs`; tests: `tests/integration/lan.rs`.
 **Getting a station certificate.** `deploy/ham_station_enrol.py --login YOUR_LOGIN --out-dir DIR` makes a key, signs in to hams.com as a Verified Ham and writes `station.key`, `station.pem` (the chain: gateway `--cert`, hams-node `node_cert`) and `ca.pem` (gateway `--client-ca`, node `gateway_ca` / `--upstream-ca`). The callsign in the certificate is the member's own verified one; an owner without one gets none. Test: `tests/test_station_enrol.py`.
 
 Every ham-side party carries a callsign (HAM-0008 section 9). The listening modes require a client certificate chaining to `--client-ca`; `--lan` presents `--node-cert`/`--node-key` to the gateway and to `.ham` servers and requires theirs. The certificate needs the station (`1.3.6.1.4.1.66926.2.1`) or licensed-member (`.2.2`) policy and a callsign in the Subject (`1.3.6.1.4.1.66926.1.1`); a listener certificate (`.2.3`), a callsign-less one or none is refused in the handshake, before any request. The server leg (connector) checks the usual serverAuth purpose; the client leg (acceptor) checks the chain with purpose any because the relay operating CA that issues station certificates is serverAuth-only, and requires the leaf usage to be none, serverAuth (station) or clientAuth (member identity). Code: `src/callsign_cert.rs`; tests: `tests/integration/callsign_cert.rs`.
+
+## Data structures
+
+### `Chunks` [@ANCHOR: ham_proxy_struct_chunks]
+
+`src/body.rs`. A chunked HTTP body decoded as it arrives, so the work grows with the size of the body and not with size times reads. `pos` is how much of the receive buffer has already been decoded, and `out` is the decoded body so far, which may not exceed the body limit; past it the request is refused.
+
+### `Slow` [@ANCHOR: ham_proxy_struct_slow_stream]
+
+`src/fuzz_props.rs`. A test stream for the property tests: it hands out `data` in reads of at most `step` bytes and then end of file, so parsers see every possible split, and it records what is written to it. `at` is the read position and `out` collects the written bytes.

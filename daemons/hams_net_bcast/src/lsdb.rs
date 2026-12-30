@@ -30,6 +30,7 @@ pub struct Route {
 /// A member certificate as the caller resolved it from a fingerprint: its key, its `notBefore` and the callsign in its Subject.
 pub type MemberKey = (VerifyingKey, u64, String);
 
+// [@ANCHOR: hams_net_struct_key_fn]
 /// Resolves an `attach` line's certificate fingerprint and the chain the line presents in-band to a [`MemberKey`].
 pub type KeyFn<'a> = dyn Fn(&str, &[Vec<u8>]) -> Option<MemberKey> + 'a;
 
@@ -50,6 +51,7 @@ pub struct Lsdb {
     issuers: BTreeMap<String, (HubList, Grants)>,
 }
 
+// [@ANCHOR: hams_net_struct_hub_entry]
 /// One hub as the database sees it: its block and the lists of the issuer that entitles it (`None` for hams.com's own).
 struct HubEntry<'a> {
     block: Prefix,

@@ -27,6 +27,7 @@ fn text(b: &[u8]) -> String {
     String::from_utf8_lossy(b).into_owned()
 }
 
+// [@ANCHOR: ham_proxy_struct_slow_stream]
 /// A stream that hands out `data` in reads of at most `step` bytes, then end of file, and records what is written.
 struct Slow {
     data: Vec<u8>,

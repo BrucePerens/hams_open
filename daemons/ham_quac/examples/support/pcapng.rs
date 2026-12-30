@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //! A minimal pcapng writer for the sample captures: one interface, raw IPv4, UDP. Included by the generator examples.
 
+// [@ANCHOR: ham_quac_pcapng_capture]
 /// A capture being built.
 pub struct Capture {
     bytes: Vec<u8>,

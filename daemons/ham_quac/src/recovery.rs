@@ -15,6 +15,7 @@ const MAX_OPEN_STREAMS: usize = 64;
 /// A longer stream part is queued in pieces of this size, so that cutting it into packets does not copy the rest each time.
 const PIECE: usize = 4096;
 
+// [@ANCHOR: ham_quac_addr]
 /// The opaque address and port of the other end.
 pub type Addr = u64;
 
@@ -61,6 +62,7 @@ pub fn flight_packets(bps: u32) -> usize {
     usize::try_from(fit).map_or(MAX_FLIGHT, |n| n.clamp(1, MAX_FLIGHT))
 }
 
+// [@ANCHOR: ham_quac_path]
 /// Where one end sends the other's packets, and whether that address has been proven (section 7.6).
 #[derive(Default)]
 pub(crate) struct Path {
@@ -131,6 +133,7 @@ impl Path {
     }
 }
 
+// [@ANCHOR: ham_quac_inbound_stream]
 /// The bytes of one stream as they arrive.
 #[derive(Default)]
 struct Inbound {
@@ -211,6 +214,7 @@ impl Inbound {
     }
 }
 
+// [@ANCHOR: ham_quac_received]
 /// What one accepted packet brought.
 #[derive(Default)]
 pub(crate) struct Received {
@@ -224,6 +228,7 @@ pub(crate) struct Received {
     pub(crate) turn: Option<u8>,
 }
 
+// [@ANCHOR: ham_quac_flow]
 /// One end of the data of a connection.
 pub(crate) struct Flow {
     pub(crate) chan: Channel,

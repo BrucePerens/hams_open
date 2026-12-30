@@ -2,6 +2,7 @@
 //! Classic FT8 Hound (DXpedition mode, the calling side): what a Hound answers when it decodes the Fox, and
 //! where it transmits. Facts: docs/references/FOX_SPEC.md. WSJT-X is a test oracle only.
 
+// [@ANCHOR: ham_digital_modes_hound_phase]
 /// Where the Hound is in the QSO.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Phase {
@@ -13,6 +14,7 @@ enum Phase {
     ReplySent,
 }
 
+// [@ANCHOR: ham_digital_modes_hound_reaction]
 /// What the Hound should do after a decode.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct HoundReaction {
@@ -22,6 +24,7 @@ pub struct HoundReaction {
     pub qso_complete: bool,
 }
 
+// [@ANCHOR: ham_digital_modes_hound]
 /// One Hound's side of a classic Fox QSO.
 #[derive(Clone, Debug)]
 pub struct Hound {

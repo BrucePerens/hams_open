@@ -18,6 +18,7 @@ const LICENSED_POLICY: &str = "1.3.6.1.4.1.66926.2.2";
 /// Policy of a listener (SWL) certificate, never accepted.
 const LISTENER_POLICY: &str = "1.3.6.1.4.1.66926.2.3";
 
+// [@ANCHOR: ham_clear_tls_struct_trust]
 /// Whom to believe: a root certificate, and the revocation lists held.
 #[derive(Debug, Clone)]
 pub struct Trust {

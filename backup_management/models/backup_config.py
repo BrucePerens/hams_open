@@ -34,7 +34,6 @@ def _kopia_start_time_utc(value):
 
 
 # [@ANCHOR: backup_management_backup_config_backup_config]
-
 class BackupConfig(models.Model):
     _name = "backup.config"
     _description = "Backup Configuration"

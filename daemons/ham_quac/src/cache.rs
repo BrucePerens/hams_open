@@ -5,14 +5,17 @@
 use crate::trust::{short_fp, Refused, Trust, Verified};
 use std::collections::HashMap;
 
+// [@ANCHOR: ham_quac_cache_key]
 /// The cache key: the callsign inside the certificate and the short fingerprint of the end certificate.
 pub type CacheKey = (String, [u8; 8]);
 
+// [@ANCHOR: ham_quac_cache_entry]
 struct Entry {
     chain: Vec<Vec<u8>>,
     used: u64,
 }
 
+// [@ANCHOR: ham_quac_cert_cache]
 /// Chains of the stations heard, evicting the least recently used first.
 pub struct CertCache {
     cap: usize,

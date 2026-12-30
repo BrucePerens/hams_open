@@ -227,6 +227,7 @@ pub enum DmrCallEvent {
     TalkerAlias { slot2: bool, alias: String },
 }
 
+// [@ANCHOR: ham_digital_modes_dmr_slot_call]
 #[derive(Debug, Clone, Default)]
 struct SlotCall {
     stream: Option<u32>,

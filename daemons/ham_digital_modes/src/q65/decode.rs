@@ -4,6 +4,7 @@
 use super::rx::{find_candidates, symbol_powers};
 use super::{crc12, encode, CHECK_INPUT, CHECK_WEIGHT_LOG, CODEWORD_SYMBOLS, EXP, MESSAGE_SYMBOLS};
 
+// [@ANCHOR: ham_digital_modes_q65_dist]
 /// Probabilities of the 64 values of one six-bit symbol.
 pub type Dist = [f64; 64];
 
@@ -324,6 +325,7 @@ fn tones_present(powers: &[[f32; 65]], msg: &[u8; MESSAGE_SYMBOLS]) -> bool {
     sent / CODEWORD_SYMBOLS as f64 >= 1.5 * all
 }
 
+// [@ANCHOR: ham_digital_modes_q65_decoded]
 /// One decoded transmission.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Decoded {
@@ -337,6 +339,7 @@ pub struct Decoded {
     pub copied: bool,
 }
 
+// [@ANCHOR: ham_digital_modes_q65_search_params]
 /// Where and how to look: the period (15, 30, 60, 120 or 300 s), sub-mode A to E, tone-0 frequency range, and how far the start may be
 /// from the nominal one (0.5 s for 15 and 30 s periods, 1 s for longer).
 pub struct SearchParams {
@@ -347,6 +350,7 @@ pub struct SearchParams {
     pub dt_max_s: f64,
 }
 
+// [@ANCHOR: ham_digital_modes_q65_fading_model]
 /// Fading shape of the fast-fading metric: how the energy of a tone spreads over neighbouring bins.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum FadingModel {
@@ -432,7 +436,7 @@ pub fn decode_audio_fading(
     b90ts: f64,
     model: FadingModel,
 ) -> Vec<Decoded> {
-    decode_with(&[audio], p, &[], false, |c, _| {
+    decode_with(&[audio], p, &[], false, &[], |c, _| {
         let e = super::rx::bin_energies(audio, c.start, c.f0_hz, p.submode, p.period_s)?;
         symbol_likelihoods_fading(&e, p.submode, b90ts, model)
     })
@@ -450,6 +454,61 @@ pub fn decode_audio_ap(audio: &[f32], p: &SearchParams, ap: &super::ap::ApContex
     decode_periods(&[audio], p, &o)
 }
 
+/// How much better than chance, in natural-log units over the 63 data symbols, a listed message must score to be reported. A
+/// message that was not sent reaches `t` with probability at most `e^-t` (each symbol's probabilities sum to one), so 20 gives
+/// about one false report in 100 000 periods even for a list of a thousand messages at twenty candidates.
+const LIST_THRESHOLD: f64 = 20.0;
+
+/// The listed message that best explains the symbol probabilities, if it passes `LIST_THRESHOLD`.
+// [@ANCHOR: ham_digital_modes:q65_best_listed]
+fn best_listed(like: &[Dist; CODEWORD_SYMBOLS], list: &[Listed]) -> Option<[u8; MESSAGE_SYMBOLS]> {
+    list.iter()
+        .map(|(msg, code)| {
+            let score: f64 = like
+                .iter()
+                .zip(code)
+                .map(|(d, &s)| {
+                    let total: f64 = d.iter().sum();
+                    (64.0 * (d[usize::from(s)] / total).max(FLOOR)).ln()
+                })
+                .sum();
+            (score, msg)
+        })
+        .max_by(|a, b| a.0.total_cmp(&b.0))
+        .filter(|(score, _)| *score > LIST_THRESHOLD)
+        .map(|(_, msg)| *msg)
+}
+
+/// A listed message's symbols and its codeword.
+type Listed = ([u8; MESSAGE_SYMBOLS], [u8; CODEWORD_SYMBOLS]);
+
+/// [`decode_periods`] that also knows what it might hear: a candidate neither the plain nor the a priori decode can read is
+/// compared with every message of `expected` (each caller of a DXpedition's or contest's queue, in the forms he might send),
+/// which reads several dB deeper than decoding does. Only listed messages can come out that way.
+// [@ANCHOR: ham_digital_modes:q65_decode_periods_list]
+pub fn decode_periods_list(
+    periods: &[&[f32]],
+    p: &SearchParams,
+    options: &Options,
+    expected: &[[u8; 77]],
+) -> Vec<Decoded> {
+    let masks: Vec<_> = options
+        .ap
+        .map(|a| super::ap::ap_masks(a).into_iter().map(|m| m.1).collect())
+        .unwrap_or_default();
+    let list: Vec<Listed> = expected
+        .iter()
+        .map(|bits| {
+            let msg = super::message_symbols_copied(bits, false);
+            (msg, super::encode(&msg))
+        })
+        .collect();
+    decode_with(periods, p, &masks, options.pileup, &list, |_, per| {
+        symbol_likelihoods_periods(per)
+    })
+}
+
+// [@ANCHOR: ham_digital_modes_q65_options]
 /// What else to try besides the plain decode.
 #[derive(Clone, Copy, Debug, Default)]
 pub struct Options<'a> {
@@ -469,11 +528,12 @@ pub fn decode_periods(periods: &[&[f32]], p: &SearchParams, options: &Options) -
         .ap
         .map(|a| super::ap::ap_masks(a).into_iter().map(|m| m.1).collect())
         .unwrap_or_default();
-    decode_with(periods, p, &masks, options.pileup, |_, per| {
+    decode_with(periods, p, &masks, options.pileup, &[], |_, per| {
         symbol_likelihoods_periods(per)
     })
 }
 
+// [@ANCHOR: ham_digital_modes_q65_ranked]
 /// A candidate, its tone powers in each period, and those averaged over the periods.
 type Ranked = (super::rx::Candidate, Vec<Vec<[f32; 65]>>, Vec<[f32; 65]>);
 
@@ -486,6 +546,7 @@ fn decode_with(
     p: &SearchParams,
     aps: &[super::ap::ApMask],
     spare_free: bool,
+    list: &[Listed],
     likelihoods: impl Fn(&super::rx::Candidate, &[Vec<[f32; 65]>]) -> Option<[Dist; CODEWORD_SYMBOLS]>,
 ) -> Vec<Decoded> {
     let nominal = if p.period_s <= 30 { 0.5 } else { 1.0 };
@@ -543,16 +604,18 @@ fn decode_with(
         let Some(like) = likelihoods(&c, &per) else {
             continue;
         };
-        // The plain decode first, then each a priori mask in turn.
-        let Some(msg) = decode_symbols_spare(&like, 50, spare_free).or_else(|| {
-            aps.iter()
-                .find_map(|m| decode_symbols_spare(&super::ap::apply_ap(&like, m), 50, spare_free))
-        }) else {
+        // The plain decode first, then each a priori mask in turn, then the expected messages.
+        let decoded = decode_symbols_spare(&like, 50, spare_free)
+            .or_else(|| {
+                aps.iter().find_map(|m| {
+                    decode_symbols_spare(&super::ap::apply_ap(&like, m), 50, spare_free)
+                })
+            })
+            .filter(|msg| tones_present(&powers, msg));
+        // A listed message needs no tone check: its threshold is the guard.
+        let Some(msg) = decoded.or_else(|| best_listed(&like, list)) else {
             continue;
         };
-        if !tones_present(&powers, &msg) {
-            continue;
-        }
         let bits77 = symbols_to_bits(&msg);
         if out.iter().any(|d| d.bits77 == bits77) {
             continue;

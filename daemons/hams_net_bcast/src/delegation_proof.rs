@@ -73,6 +73,7 @@ pub struct Verified {
     pub key: [u8; 65],
 }
 
+// [@ANCHOR: hams_net_struct_ranges]
 /// Address ranges of one family, inclusive; IPv4 and IPv6 are kept apart by the flag.
 type Ranges = Vec<(bool, u128, u128)>;
 

@@ -8,6 +8,7 @@ use hams_net_core::crypto::{BadKey, Crypto};
 use hams_net_core::signed_list::{parse_utc, unhex, verify_list};
 use libfuzzer_sys::fuzz_target;
 
+// [@ANCHOR: hams_net_core_fuzz_list_accept_all]
 struct AcceptAll;
 impl Crypto for AcceptAll {
     fn sha256(&self, _: &[u8]) -> Option<Vec<u8>> {
