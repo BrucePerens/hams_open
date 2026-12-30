@@ -401,6 +401,10 @@ fn a_missing_port_in_this_mode_carries_the_operator_instruction() {
 // Tests [@ANCHOR: ch347_cs_packet]
 // Tests [@ANCHOR: ch347_opt_hex]
 // Tests [@ANCHOR: ch347_hexs]
+// Tests [@ANCHOR: bench_mcp_struct_ch347_sim]
+// Tests [@ANCHOR: bench_mcp_struct_test_log]
+// Tests [@ANCHOR: bench_mcp_struct_spi_cfg]
+// Tests [@ANCHOR: bench_mcp_struct_open_vendor]
 #[test]
 fn spi_reads_a_jedec_id_releases_chip_select_and_refuses_the_wrong_mode_with_the_instruction() {
     let t = TestDir::new("ch347_spi");
@@ -543,6 +547,7 @@ fn i2c_scan_read_and_write_against_a_simulated_device_at_0x50() {
 // Tests [@ANCHOR: ch347_usb_vendor_write]
 // Tests [@ANCHOR: ch347_usb_vendor_read]
 // (the two bulk calls run only in the ignored hardware test tests/integration/hil_ch347.rs)
+// Tests [@ANCHOR: bench_mcp_struct_usb_vendor]
 #[test]
 fn the_real_opener_refuses_an_address_that_is_not_on_the_bus() {
     let f = Found {

@@ -53,6 +53,7 @@ fn config_takes_limits_with_defaults_and_refuses_bad_ones() {
 
 // Tests [@ANCHOR: fx2_parse_info]
 // Tests [@ANCHOR: fx2_encode_info]
+// Tests [@ANCHOR: bench_mcp_struct_fx2_info]
 #[test]
 fn info_record_round_trips_and_a_foreign_major_or_short_record_is_refused() {
     let i = bench_info();
@@ -72,6 +73,8 @@ fn info_record_round_trips_and_a_foreign_major_or_short_record_is_refused() {
 // Tests [@ANCHOR: fx2_need_cap]
 // Tests [@ANCHOR: fx2_instrument]
 // Tests [@ANCHOR: fx2_call_with]
+// Tests [@ANCHOR: bench_mcp_struct_fx2_sim]
+// Tests [@ANCHOR: bench_mcp_struct_fx2_sim_state]
 #[test]
 fn the_station_image_and_a_board_without_safety_fields_are_refused_before_any_other_request() {
     let insts = bench("");
@@ -573,6 +576,7 @@ fn self_test_names_the_failed_checks() {
 // Tests [@ANCHOR: fx2_usb_control_in]
 // Tests [@ANCHOR: fx2_usb_control_out]
 // (the two control calls run only in the ignored hardware test tests/hil_fx2.rs)
+// Tests [@ANCHOR: bench_mcp_struct_fx2_usb]
 #[test]
 fn a_missing_board_is_a_plain_error_with_the_next_step() {
     let insts = bench(r#","usb_id":"1209:fff0""#);
@@ -589,6 +593,7 @@ fn open_usb_for_test(i: &Instrument) -> Result<(), String> {
     usb::open_usb(i).map(|_| ())
 }
 
+// Tests [@ANCHOR: bench_mcp_struct_fx2_link_error]
 #[test]
 fn a_link_that_dies_while_driving_ends_in_the_loud_unplug_message() {
     let sim = SimFx2::new();
