@@ -18,4 +18,8 @@ Keeps the blocks received in one transmission.
 
 Takes one frame; returns the message when all four blocks are present and it has changed. A lost frame drops only its block. It never panics.
 
+## GPS stream and header replay
+
+`dstar_gps_slow_data` [@ANCHOR: ham_digital_modes:dstar_gps_slow_data] and `dstar_header_slow_data` [@ANCHOR: ham_digital_modes:dstar_header_slow_data] give the frame data that sends a GPS sentence or repeats the radio header, built by [@ANCHOR: ham_digital_modes:dstar_slow_blocks]. `DStarSlowCollector` [@ANCHOR: ham_digital_modes:DStarSlowCollector] takes frames in turn: `push` [@ANCHOR: ham_digital_modes:DStarSlowCollector_push] returns each `DStarSlowItem` [@ANCHOR: ham_digital_modes:DStarSlowItem] it completes. GPS lines gather byte by byte [@ANCHOR: ham_digital_modes:DStarSlowCollector_gps_byte] up to 256 bytes; NMEA sentences must pass their checksum [@ANCHOR: ham_digital_modes:dstar_nmea_checksum_good]; D-PRS lines pass as received (their CRC is not checked). A header is delivered only with a good frame check sequence [@ANCHOR: ham_digital_modes:DStarSlowCollector_header_bytes].
+
 *(Reference: `src/dstar_slow_data.rs`)*
