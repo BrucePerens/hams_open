@@ -5,7 +5,7 @@
 #include "stm32f4xx.h"
 #include "arm_math.h"
 
-enum MMDVM_STATE { STATE_IDLE = 0, STATE_DSTAR = 1, STATE_DMR = 2, STATE_YSF = 3, STATE_P25 = 4 };
+enum MMDVM_STATE { STATE_IDLE = 0, STATE_DSTAR = 1, STATE_DMR = 2, STATE_YSF = 3, STATE_P25 = 4, STATE_NXDN = 5 };
 
 #include "SerialPort.h"
 #include "DStarRX.h"
@@ -16,6 +16,8 @@ enum MMDVM_STATE { STATE_IDLE = 0, STATE_DSTAR = 1, STATE_DMR = 2, STATE_YSF = 3
 #include "DMRDMORX.h"
 #include "P25RX.h"
 #include "P25TX.h"
+#include "NXDNRX.h"
+#include "NXDNTX.h"
 #include "IO.h"
 #include "Debug.h"
 

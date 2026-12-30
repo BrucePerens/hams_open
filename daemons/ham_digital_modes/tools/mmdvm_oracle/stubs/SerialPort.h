@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // Test-only stand-in for MMDVM's hardware layer. See ../README.md.
 #pragma once
-// What the firmware sends its host, one line each: H header, D D-STAR voice frame, Y System Fusion frame, M DMR burst, P Project 25 data unit, E end of transmission, L signal lost.
+// What the firmware sends its host, one line each: H header, D D-STAR voice frame, Y System Fusion frame, M DMR burst, P Project 25 data unit, N NXDN frame, E end of transmission, L signal lost.
 #include <stdint.h>
 #include <stdio.h>
 
@@ -28,4 +28,6 @@ public:
   void writeP25Hdr(const uint8_t* data, uint16_t length) { line('P', data + 1, length - 1); }
   void writeP25Ldu(const uint8_t* data, uint16_t) { line('P', data + 1, 216); }
   void writeP25Lost() { line('L', 0, 0); }
+  void writeNXDNData(const uint8_t* data, uint16_t) { line('N', data + 1, 48); }
+  void writeNXDNLost() { line('L', 0, 0); }
 };

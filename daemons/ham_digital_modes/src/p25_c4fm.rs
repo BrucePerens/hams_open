@@ -113,7 +113,7 @@ pub fn p25_c4fm_modulate(units: &[&[u8]], sample_rate: f32) -> Vec<f32> {
 
 /// The receive filter: the mean over one symbol time centred on each sample (end samples held).
 // [@ANCHOR: ham_digital_modes:p25_integrate]
-fn integrate(samples: &[f32], sps: f32) -> Vec<f32> {
+pub(crate) fn integrate(samples: &[f32], sps: f32) -> Vec<f32> {
     let half = (sps / 2.0 + 0.5).floor() as isize;
     // Each sample stands for the interval half a sample either side of it; weigh it by its overlap.
     let taps: Vec<f32> = (-half..=half)
@@ -140,16 +140,17 @@ fn at(samples: &[f32], pos: f32) -> f32 {
     samples[i] + (next - samples[i]) * (pos - i as f32)
 }
 
-/// Least squares fit `x = a * target + c` over the sync symbols starting at `pos`: (correlation, a, c).
+/// Least squares fit `x = a * level + c` over the sync symbols (their levels in `sync`) starting at `pos`:
+/// (correlation, a, c). Shared with the NXDN modem.
 // [@ANCHOR: ham_digital_modes:p25_fit]
-fn fit(x: &[f32], pos: f32, sps: f32) -> Option<(f32, f32, f32)> {
-    if pos < 0.0 || pos + (SYNC_SYMBOLS - 1) as f32 * sps > (x.len() - 1) as f32 {
+pub(crate) fn fit(x: &[f32], pos: f32, sps: f32, sync: &[f32]) -> Option<(f32, f32, f32)> {
+    if pos < 0.0 || pos + (sync.len() - 1) as f32 * sps > (x.len() - 1) as f32 {
         return None;
     }
-    let n = SYNC_SYMBOLS as f32;
+    let n = sync.len() as f32;
     let (mut st, mut sv, mut stt, mut svv, mut stv) = (0.0, 0.0, 0.0, 0.0, 0.0);
-    for k in 0..SYNC_SYMBOLS {
-        let (t, v) = (level(&P25_SYNC, k), at(x, pos + k as f32 * sps));
+    for (k, &t) in sync.iter().enumerate() {
+        let v = at(x, pos + k as f32 * sps);
         st += t;
         sv += v;
         stt += t * t;
@@ -166,7 +167,14 @@ fn fit(x: &[f32], pos: f32, sps: f32) -> Option<(f32, f32, f32)> {
 
 /// Hard decisions for `symbols` symbols from `pos`, or none if they run off the end.
 // [@ANCHOR: ham_digital_modes:p25_slice]
-fn slice(x: &[f32], pos: f32, sps: f32, a: f32, c: f32, symbols: usize) -> Option<Vec<u8>> {
+pub(crate) fn slice(
+    x: &[f32],
+    pos: f32,
+    sps: f32,
+    a: f32,
+    c: f32,
+    symbols: usize,
+) -> Option<Vec<u8>> {
     if pos + (symbols - 1) as f32 * sps > (x.len() - 1) as f32 {
         return None;
     }
@@ -199,7 +207,8 @@ pub fn p25_c4fm_demodulate(samples: &[f32], sample_rate: f32) -> Vec<P25DemodFra
         return out;
     }
     let x = integrate(samples, sps);
-    let score = |i: usize| fit(&x, i as f32, sps).map_or(0.0, |f| f.0);
+    let sync: [f32; SYNC_SYMBOLS] = std::array::from_fn(|k| level(&P25_SYNC, k));
+    let score = |i: usize| fit(&x, i as f32, sps, &sync).map_or(0.0, |f| f.0);
     let mut i = 0;
     while i < x.len() {
         if score(i) < SYNC_THRESHOLD {
@@ -218,7 +227,7 @@ pub fn p25_c4fm_demodulate(samples: &[f32], sample_rate: f32) -> Vec<P25DemodFra
             0.0
         };
         let p = (best as f32 + frac).max(0.0);
-        let unit = fit(&x, p, sps).and_then(|(quality, a, c)| {
+        let unit = fit(&x, p, sps, &sync).and_then(|(quality, a, c)| {
             let head = slice(&x, p, sps, a, c, NID_SYMBOLS)?;
             let (_, duid) = p25_read_nid(&head)?;
             Some((quality, slice(&x, p, sps, a, c, duid.frame_len() * 4)?))

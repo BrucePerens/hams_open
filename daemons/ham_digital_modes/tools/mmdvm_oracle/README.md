@@ -9,9 +9,12 @@ radio or hardware.
     tools/mmdvm_oracle/build.sh <mmdvm-source-dir> <out-dir>   # clones the source there if it is missing
     MMDVM_ORACLE_DIR=<out-dir> cargo test mmdvm_oracle
 
+`mmdvm_nxdn` receives through the firmware's matched filters (the ones `IO.cpp` uses without `USE_NXDN_BOXCAR`):
+with its default one-symbol boxcar it sliced one symbol of our test call wrong.
+
 `build.sh` also fetches G4KLX's MMDVMHost (GPL-2.0, pinned, into `<mmdvm-source-dir>-host` or its third argument)
-for `mmdvmhost_p25`: the host program's Project 25 coding (header, link data units, NID), used to check ours bit for
-bit. `host/` holds its harness and a silent logging stand-in.
+for `mmdvmhost_p25` and `mmdvmhost_nxdn`: the host program's Project 25 and NXDN coding, used to check ours bit
+for bit. `host/` holds its harness and a silent logging stand-in.
 
 Without `MMDVM_ORACLE_DIR` the tests print a notice and pass.
 
