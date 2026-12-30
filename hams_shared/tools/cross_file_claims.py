@@ -7,6 +7,7 @@ complete, a model stands for a piece of code). The claim-file front matter is:
     kind: cross-file
     files: path@sha256:HEX, path#anchor@sha256:HEX, hams_open:path@sha256:HEX
     test: path::test name
+    boundary: console, relay
     review_tier: 1
 
 `files` names every file the claim depends on, the test among them. The claim is stale when ANY of them
@@ -15,6 +16,10 @@ checkout (HAMS_OPEN_TREE / HAMS_COM_TREE, else the directory beside this reposit
 an entry to one anchored item. Hashes ignore comments and formatting where `claim_normalizers.py` knows
 the language. `test` is the test that fails when the claim stops being true; this check verifies that
 the file holds that name, not that the test is a good one.
+
+`boundary` names the sides of each language or process boundary the fact crosses, or `none`. For every side
+named, the body has a line `<side> assumes:` followed by what that side takes on trust from the other, which
+no test checks. Keep it apart from what the test does check.
 
     cross_file_claims.py stamp CLAIM.md --root REPO    write the current hashes into CLAIM.md
 
@@ -84,14 +89,29 @@ def _label(repo, path, anchor):
     return (f"{repo}:" if repo else "") + path + (f"#{anchor}" if anchor else "")
 
 
+# [@ANCHOR: cross_file_claims:boundary_problems]
+def boundary_problems(fields, content):
+    """A missing `boundary:`, or a named side with no `<side> assumes:` line followed by text."""
+    boundary = fields.get("boundary", "")
+    if not boundary:
+        return ["a cross-file claim needs 'boundary:' (the sides it crosses, or 'none')"]
+    if boundary == "none":
+        return []
+    missing = []
+    for side in (part.strip() for part in boundary.split(",")):
+        if not re.search(rf"^{re.escape(side)} assumes:[ \t]*\n?[ \t]*\S", content, re.MULTILINE):
+            missing.append(f"no '{side} assumes:' list: say what {side} takes on trust across the boundary")
+    return missing
+
+
 # [@ANCHOR: cross_file_claims:problems]
-def problems(fields, repo_root, anchor_hashes):
+def problems(fields, content, repo_root, anchor_hashes):
     """Every reason this cross-file claim is not fresh, as a list of strings."""
     entries = parse_entries(fields.get("files", ""))
     test_path, sep, test_name = fields.get("test", "").partition("::")
     if len(entries) < 2 or not sep:
         return ["a cross-file claim needs 'files:' with at least two entries and 'test: path::name'"]
-    found = []
+    found = boundary_problems(fields, content)
     tests = [(repo, path) for repo, path, _a, _h in entries if _label(repo, path, "") == test_path]
     if not tests:
         found.append(f"the test file {test_path} is not named in 'files:'")

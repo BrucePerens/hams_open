@@ -18,9 +18,13 @@ CLAIM = """---
 kind: cross-file
 files: a.js, sub/b.rs, t.js, hams_open:c.py
 test: t.js::the lists agree
+boundary: js, rust
 review_tier: 1
 ---
 The lists agree.
+js assumes: rust reads the names.
+rust assumes:
+- js sends only these.
 """
 
 
@@ -84,6 +88,18 @@ def test_a_claim_without_its_test_is_refused(tree):
     root, _sibling, claim = tree
     claim.write_text(claim.read_text(encoding="utf-8").replace("::the lists agree", "::no such test"), encoding="utf-8")
     assert "no such test" in _problems(root)[0]
+
+
+# Tests [@ANCHOR: cross_file_claims:boundary_problems]
+def test_each_side_of_a_boundary_lists_its_assumptions(tree):
+    root, _sibling, claim = tree
+    good = claim.read_text(encoding="utf-8")
+    claim.write_text(good.replace("rust assumes:", "rust:"), encoding="utf-8")
+    assert "rust assumes" in _problems(root)[0]
+    claim.write_text(good.replace("boundary: js, rust\n", ""), encoding="utf-8")
+    assert "boundary" in _problems(root)[0]
+    claim.write_text(good.replace("js, rust\n", "none\n"), encoding="utf-8")
+    assert _problems(root) == []
 
 
 # Tests [@ANCHOR: cross_file_claims:touches]

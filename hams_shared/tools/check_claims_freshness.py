@@ -636,7 +636,7 @@ def scan_claims(repo_root, context=None, hashable_baseline=None):
                 retired.append(claim_path)
                 found = [retirement_problem] if retirement_problem else []
             else:
-                found = xf.problems(fields, repo_root, v2_anchor_hashes)
+                found = xf.problems(fields, content, repo_root, v2_anchor_hashes)
             problems.extend((claim_path, problem) for problem in found)
             continue
         if fields is None or "anchor" not in fields or "code_hash" not in fields:

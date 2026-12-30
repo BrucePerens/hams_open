@@ -4764,7 +4764,7 @@ A bug-hunt claim's `code_hash` is stale only when the anchored code changed, nev
 
 ## Cross-file claims (`cross_file_claims.py`)
 
-A fact that spans files (two lists agree, a list is complete, a model stands for a piece of code) is a claim with `kind: cross-file`: `files:` names every file it depends on (`path`, `path#anchor`, `hams_open:path`), each with its hash, and `test: path::name` names the test that fails when the fact stops being true (the test file is one of `files`). `check_claims_freshness.py` reports it stale when any named file changes, and `--touching FILE...` lists the claims a change reaches, for a delta proof. `cross_file_claims.py stamp CLAIM --root REPO` writes the hashes after the claim has been re-verified. A claim that has to see a sibling checkout lives in that checkout's `claims/` directory, not in `docs/bug_hunt_claims/` (which this check skips).
+A fact that spans files (two lists agree, a list is complete, a model stands for a piece of code) is a claim with `kind: cross-file`: `files:` names every file it depends on (`path`, `path#anchor`, `hams_open:path`), each with its hash, and `test: path::name` names the test that fails when the fact stops being true (the test file is one of `files`). `boundary:` names the sides of each language or process boundary crossed (or `none`), and the body lists under `<side> assumes:` what that side takes on trust, apart from what the test checks. `check_claims_freshness.py` reports it stale when any named file changes, and `--touching FILE...` lists the claims a change reaches, for a delta proof. `cross_file_claims.py stamp CLAIM --root REPO` writes the hashes after the claim has been re-verified. A claim that has to see a sibling checkout lives in that checkout's `claims/` directory, not in `docs/bug_hunt_claims/` (which this check skips).
 
 ### `parse_entries` [@ANCHOR: cross_file_claims:parse_entries]
 
@@ -4777,6 +4777,10 @@ An entry's absolute path; a sibling repository comes from `HAMS_<REPO>_TREE`, el
 ### `current_hash` [@ANCHOR: cross_file_claims:current_hash]
 
 Hash of a file or anchored item, comments and formatting ignored where the language is known; None when it is missing.
+
+### `boundary_problems` [@ANCHOR: cross_file_claims:boundary_problems]
+
+A missing `boundary:` or a side with no `assumes:` list.
 
 ### `problems` [@ANCHOR: cross_file_claims:problems]
 
