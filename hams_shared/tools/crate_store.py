@@ -48,6 +48,7 @@ import time
 STORE_ENV = "HAMS_CRATE_STORE"
 FLOOR_ENV = "HAMS_CRATE_STORE_FREE_FLOOR_GB"
 OUT_WORD = "<out>"
+COUNTS_MAX_BYTES = 4 * 1024 * 1024
 REGISTRY_RE = re.compile(r"^(.*/registry/src/[^/]+/[^/]+)/")
 STORED_TYPES = {"lib", "rlib"}
 STORED_EMITS = ({"dep-info", "metadata", "link"}, {"dep-info", "metadata"}, {"dep-info", "link"})
@@ -347,39 +348,41 @@ def add_entry(root, key, info, text_out, text_err, environ):
         return None
     usage = shutil.disk_usage(root)
     if usage.free < _floor_gb(environ) * 1024 ** 3:
-        line = "%s crate_store: %.0f GB free under %s is below the floor of %s GB: nothing is added, builds go on unsaved\n" % (
-            time.strftime("%Y-%m-%dT%H:%M:%S"), usage.free / 1024 ** 3, root, environ[FLOOR_ENV])
-        with open(os.path.join(root, "ALERT"), "a", encoding="utf-8") as handle:
-            handle.write(line)
-        sys.stderr.write("warning: " + line)
+        _alert(root, "%.0f GB free under %s is below the floor of %s GB: nothing is added, builds go on unsaved" % (usage.free / 1024 ** 3, root, environ[FLOOR_ENV]))
         return None
     entry = {"files": {os.path.abspath(path): _stat_word(path) for path in sources}, "envs": envs}
     entry["object"] = _digest(key, json.dumps(entry, sort_keys=True))
     final = os.path.join(root, "objects", entry["object"])
     if not os.path.isdir(final):
         tmp = os.path.join(root, "tmp", "entry-%d-%d" % (os.getpid(), time.monotonic_ns()))
-        os.makedirs(tmp)
-        for kind, name in names.items():
-            if kind == "d":
-                with open(os.path.join(out, name), encoding="utf-8") as handle:
-                    _write_atomic(os.path.join(tmp, "dep-info"), handle.read().replace(out, OUT_WORD))
-            else:
-                try:
-                    os.rename(os.path.join(out, name), os.path.join(tmp, kind))  # same file system: no data is written
-                except OSError:  # the output directory is on another file system (an overlay): one copy
-                    shutil.copy2(os.path.join(out, name), os.path.join(tmp, kind))
-        _write_atomic(os.path.join(tmp, "meta.json"), json.dumps({
-            "crate": info["name"], "source": crate_dir.rstrip(os.sep), "stdout": text_out.replace(out, OUT_WORD), "stderr": text_err.replace(out, OUT_WORD),
-            "made": time.strftime("%Y-%m-%dT%H:%M:%S")}))
-        for name in os.listdir(tmp):
-            os.chmod(os.path.join(tmp, name), 0o444)
+        moved = []
         try:
+            os.makedirs(tmp)
+            for kind, name in names.items():
+                if kind == "d":
+                    with open(os.path.join(out, name), encoding="utf-8") as handle:
+                        _write_atomic(os.path.join(tmp, "dep-info"), handle.read().replace(out, OUT_WORD))
+                else:
+                    try:
+                        os.rename(os.path.join(out, name), os.path.join(tmp, kind))  # same file system: no data is written
+                        moved.append((os.path.join(tmp, kind), os.path.join(out, name)))
+                    except OSError:  # the output directory is on another file system (an overlay): one copy
+                        shutil.copy2(os.path.join(out, name), os.path.join(tmp, kind))
+            _write_atomic(os.path.join(tmp, "meta.json"), json.dumps({
+                "crate": info["name"], "source": crate_dir.rstrip(os.sep), "stdout": text_out.replace(out, OUT_WORD), "stderr": text_err.replace(out, OUT_WORD),
+                "made": time.strftime("%Y-%m-%dT%H:%M:%S")}))
+            for name in os.listdir(tmp):
+                os.chmod(os.path.join(tmp, name), 0o444)
             os.rename(tmp, final)  # the directory is made read-only after the rename: a read-only directory cannot be moved to another parent
             os.chmod(final, 0o555)
         except OSError:
-            shutil.rmtree(tmp, ignore_errors=True)
-            if not os.path.isdir(final):  # not "another build published it first"
+            if not os.path.isdir(final):  # not "another build published it first": give the build its outputs back, then report
+                for stored, original in moved:
+                    os.chmod(stored, 0o644)
+                    os.rename(stored, original)
+                shutil.rmtree(tmp, ignore_errors=True)
                 raise
+            shutil.rmtree(tmp, ignore_errors=True)
     _note_build(root, out)
     _touch(os.path.join(root, "used", entry["object"]))
     for kind, name in names.items():
@@ -396,8 +399,26 @@ def add_entry(root, key, info, text_out, text_err, environ):
     return final
 
 
+def _alert(root, text):
+    """One dated line in `<root>/ALERT` and, as a warning, on standard error (cargo shows it only when the compile fails)."""
+    line = "%s crate_store: %s\n" % (time.strftime("%Y-%m-%dT%H:%M:%S"), text)
+    try:
+        with open(os.path.join(root, "ALERT"), "a", encoding="utf-8") as handle:
+            handle.write(line)
+    except OSError:
+        pass
+    sys.stderr.write("warning: " + line)
+
+
 def _count(root, word):
-    with open(os.path.join(root, "counts.log"), "a", encoding="utf-8") as handle:
+    """One word per invocation in `<root>/counts.log`; at COUNTS_MAX_BYTES the file becomes `counts.log.1` and a new one starts."""
+    path = os.path.join(root, "counts.log")
+    try:
+        if os.path.getsize(path) >= COUNTS_MAX_BYTES:
+            os.replace(path, path + ".1")
+    except OSError:
+        pass
+    with open(path, "a", encoding="utf-8") as handle:
         handle.write(word + "\n")
 
 
@@ -432,6 +453,9 @@ def wrap(argv, environ=None, cwd=None):
     try:
         if done.returncode == 0:
             word = "stored" if add_entry(root, key, info, done.stdout, done.stderr, environ) else "not-stored"
+    except OSError as error:  # the store could not be written: the outputs are back in place and the build goes on unsaved
+        word = "store-error"
+        _alert(root, "could not store %s: %s" % (info["name"], error))
     finally:
         sys.stdout.write(done.stdout)
         sys.stderr.write(done.stderr)

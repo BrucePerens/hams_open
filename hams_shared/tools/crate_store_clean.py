@@ -129,6 +129,29 @@ def delete(root, names):
         os.unlink(os.path.join(root, "used", name))
 
 
+# [@ANCHOR: crate_store_clean:drop_stale_work_files]
+def drop_stale_work_files(root, now=None):
+    """Remove what is in the store's `tmp/` and older than GRACE_SECONDS: the wrapper's remembered file hashes and compiler
+    versions (made again when needed) and a half-made entry a killed wrapper left. Returns how many were removed. Entries are not
+    touched here. Never raises: a file that cannot be removed is left for the next run."""
+    now = time.time() if now is None else now
+    count = 0
+    for name in os.listdir(os.path.join(root, "tmp")):
+        path = os.path.join(root, "tmp", name)
+        try:
+            if now - os.lstat(path).st_mtime < GRACE_SECONDS:
+                continue
+            if os.path.isdir(path) and not os.path.islink(path):
+                os.chmod(path, 0o755)
+                shutil.rmtree(path)
+            else:
+                os.unlink(path)
+            count += 1
+        except OSError:
+            pass
+    return count
+
+
 def main(argv):
     try:
         root = crate_store.store_root()
@@ -139,6 +162,7 @@ def main(argv):
     total = len(os.listdir(os.path.join(root, "objects")))
     if argv == ["--delete"]:
         delete(root, names)
+        drop_stale_work_files(root)
     print("crate_store_clean: %s %d of %d entries" % ("deleted" if argv == ["--delete"] else "would delete", len(names), total))
     return 0
 

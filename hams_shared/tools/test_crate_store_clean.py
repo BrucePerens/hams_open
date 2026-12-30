@@ -74,6 +74,21 @@ class CleanTests(unittest.TestCase):
         self.assertEqual(os.listdir(os.path.join(self.root, "used")), ["needed"])
         self.assertEqual([name for name in os.listdir(os.path.join(self.root, "tmp")) if name.startswith("gone-")], [])
 
+    # Tests [@ANCHOR: crate_store_clean:drop_stale_work_files]
+    def test_old_work_files_go_and_recent_ones_and_entries_stay(self):
+        self.entry("needed", "kept-1.0.0")
+        tmp = os.path.join(self.root, "tmp")
+        for name, when in (("hash-old", OLD), ("hash-new", time.time())):
+            crate_store._touch(os.path.join(tmp, name))
+            os.utime(os.path.join(tmp, name), (when, when))
+        half = os.path.join(tmp, "entry-1-1")
+        os.makedirs(half)
+        crate_store._touch(os.path.join(half, "rlib"))
+        os.utime(half, (OLD, OLD))
+        self.assertEqual(clean.drop_stale_work_files(self.root), 2)
+        self.assertEqual(os.listdir(tmp), ["hash-new"])
+        self.assertEqual(os.listdir(os.path.join(self.root, "objects")), ["needed"])
+
     def test_an_unreadable_registered_directory_means_nothing_is_deleted(self):
         self.entry("free", "old-0.3.0")
         closed = os.path.join(self.build, "debug")

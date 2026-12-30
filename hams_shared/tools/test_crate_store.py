@@ -114,6 +114,22 @@ class StoreBuildTests(unittest.TestCase):
             self.assertIn("below the floor", handle.read())
 
 
+    def test_a_store_that_cannot_be_written_leaves_the_outputs_in_place_and_the_build_passes(self):
+        objects = os.path.join(crate_store.store_root({"HAMS_CRATE_STORE": self.store}), "objects")
+        os.chmod(objects, 0o555)
+        self.addCleanup(os.chmod, objects, 0o755)
+        if os.access(objects, os.W_OK):
+            self.skipTest("running as a user that permissions do not stop")
+        done = self.build("t1")
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertEqual(self.counts().get("store-error"), 1)
+        self.assertFalse(os.path.islink(self.rlib("t1")), "the compiler's own output is back in the build directory")
+        self.assertEqual(subprocess.run([os.path.join(self.tmp, "t1", "debug", "app")], capture_output=True, text=True).stdout.strip(), "1 0.1.0")
+        with open(os.path.join(self.store, "ALERT"), encoding="utf-8") as handle:
+            self.assertIn("could not store dep", handle.read())
+        self.assertEqual([name for name in os.listdir(os.path.join(self.store, "tmp")) if name.startswith("entry-")], [])
+
+
 class PureTests(unittest.TestCase):
     # Tests [@ANCHOR: crate_store:parse]
     def test_only_a_registry_library_with_an_output_directory_is_handled(self):
@@ -138,6 +154,15 @@ class PureTests(unittest.TestCase):
             crate_store.register(root, os.path.join(tmp, "other"))
             notes = sorted(open(os.path.join(root, "builds", name), encoding="utf-8").read() for name in os.listdir(os.path.join(root, "builds")))
         self.assertEqual(notes, [os.path.join(tmp, "layer") + "\n", os.path.join(tmp, "other") + "\n"])
+
+    def test_the_counts_file_starts_anew_at_its_size_limit(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            with open(os.path.join(tmp, "counts.log"), "w", encoding="utf-8") as handle:
+                handle.write("hit\n" * (crate_store.COUNTS_MAX_BYTES // 4))
+            crate_store._count(tmp, "stored")
+            with open(os.path.join(tmp, "counts.log"), encoding="utf-8") as handle:
+                self.assertEqual(handle.read(), "stored\n")
+            self.assertEqual(os.path.getsize(os.path.join(tmp, "counts.log.1")), crate_store.COUNTS_MAX_BYTES)
 
     # Tests [@ANCHOR: crate_store:read_dep_info]
     def test_dep_info_gives_the_files_and_the_environment_read(self):
