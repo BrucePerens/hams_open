@@ -651,16 +651,17 @@ Odoo run (exit 247). `remote_cargo_test.py` now takes the host's Odoo-test lock;
 
 ## Build and test scratch directories in RAM (`ram_dirs.py`)
 
-Bruce, 2026-11-08: "use this box's spare RAM to cut SSD writes." A Cargo build writes 5-12 GB of target data per job and throws it away; the
-TMPDIR of a test run (Chrome profiles) is scratch too. `ram_dirs.py` puts them under `/dev/shm` (a tmpfs, capped at
-half of the memory: 63 GB on the 125 GB dev box) when it has room, and on the disk, with a warning on standard error, when it has not.
+Bruce, 2026-11-08: "use this box's spare RAM to cut SSD writes." The TMPDIR of a test run (Chrome profiles) is scratch: `ram_dirs.py` puts it under
+`/dev/shm` (a tmpfs, capped at half of the memory: 63 GB on the 125 GB dev box) when it has room, and on the disk, with a warning on standard error, when it has not.
+The per-job Cargo target directories are workspaces and, since 2026-12-29 (Bruce: "Do not put workspaces in RAM filesystems"), always on the disk
+(`cargo_target_dir`); `sweep`, `gc`, `status` and `release` still clean the `/dev/shm/hams-cargo-target-*` directories older runs left.
 
 Rules, all in one module: **never silent** (a refusal prints the free space and the minimum); a machine with less than 64 GB of memory keeps its disk paths
 quietly (`HAMS_RAM_DIRS=1` forces RAM, `HAMS_RAM_DIRS=0` forbids it); every per-job directory carries an owner marker so the sweep can tell a crashed job's from a
-live one; `run_job` stops a job that outgrows its limit or squeezes the free memory. Settings (environment): `HAMS_RAM_DIRS` (`0`, `1`, else auto),
+live one; `run_job` stops a job whose directory is in RAM and outgrows its limit or squeezes the free memory (a job on the disk, now every job, is not stopped). Settings (environment): `HAMS_RAM_DIRS` (`0`, `1`, else auto),
 `HAMS_RAM_ROOT` (another tmpfs or directory; naming one turns the tmpfs check off), `HAMS_RAM_MIN_FREE_GB` (20), `HAMS_RAM_JOB_MAX_GB` (30),
 `HAMS_RAM_HARD_FREE_GB` (5), `HAMS_RAM_LINT_GB` (24: only reported as `budget_gb` in the usage file; nothing enforces it). What does not move: anything that must outlive a reboot, the PostgreSQL data of the test databases,
-and, since 2026-12-29, the lint Cargo caches, the warm_build layers and overlay directories and every other workspace (no workspace lives in a RAM filesystem; the 24 GB RAM budget
+and, since 2026-12-29, the per-job Cargo target directories, the lint Cargo caches, the warm_build layers and overlay directories and every other workspace (no workspace lives in a RAM filesystem; the 24 GB RAM budget
 evicted warm lint directories all day, see the removal lines in `/dev/shm/hams-ram-gc.log`). They live in `<cache>/hams-lint-cargo` on the disk (`lint_cache.cargo_base`). The full pipeline of `test.py`
 (its private namespace) already keeps `/var` and `/tmp` on a memory overlay, so it needs nothing; the move helps the `HAMS_ISOLATED_NS=1` runs on the host.
 Command line: `ram_dirs.py run JOB -- COMMAND...` (the job-end trap), `path JOB` / `release JOB` (a shell's own job), `sweep`, `status`.
@@ -723,7 +724,7 @@ Purpose: the answer of `place`. A frozen dataclass in `ram_dirs.py`.
 
 ### `[@ANCHOR: ram_dirs:place]` `place(name, ssd_path, pol=None, environ=None, warn=_warn)`
 
-Purpose: the one decision: RAM or disk, for every caller (Cargo target, lint cache base, test TMPDIR).
+Purpose: the one decision: RAM or disk. Its caller is the test TMPDIR (`test_tmp_base`); workspaces (Cargo target directories, the lint cache base) are always on the disk and do not ask it.
 
 | Argument | Type | Meaning |
 |---|---|---|
@@ -749,8 +750,9 @@ Raises `ValueError` for a bad name. `release` removes whichever exists.
 
 ### `[@ANCHOR: ram_dirs:cargo_target_dir]` `cargo_target_dir(job, pol=None, environ=None, home=None)`
 
-Purpose: the Cargo target directory of a job: `/dev/shm/hams-cargo-target-<job>`, or `~/.cache/hams-cargo-target-<job>` when RAM is refused (the location AGENTS.md used before). Arguments: `job` (a name for `_check_job_name`),
-`pol` and `environ` as in `place`, `home` the home directory (default `~`). Returns a `Placement`; creates nothing. Raises `ValueError` for a bad job name. One name per concurrent job: two builds in one target directory overwrite each other's binaries.
+Purpose: the Cargo target directory of a job, always on the disk: `<cache>/hams-cargo-target-<job>` (`<cache>` is `XDG_CACHE_HOME` or `~/.cache`), whatever RAM is free and whatever `HAMS_RAM_DIRS` says (Bruce, 2026-12-29: "Do not put workspaces in RAM filesystems"; there is no switch to put it back in RAM).
+Arguments: `job` (a name for `_check_job_name`), `pol` (accepted for the callers, not used), `environ` (mapping replacing `os.environ`, read for `XDG_CACHE_HOME`), `home` the home directory (default `~`). Returns a `Placement` with `in_ram` False and the reason "workspaces are kept on the disk, never in RAM"; creates nothing; does not call `place`.
+Raises `ValueError` for a bad job name. One name per concurrent job: two builds in one target directory overwrite each other's binaries. A crashed job's directory is not swept (`sweep` and `gc` scan only the RAM root): the next run of the same name replaces it, `release` removes it.
 
 ### `[@ANCHOR: ram_dirs:test_tmp_base]` `test_tmp_base(environ=None, pol=None, create=True)`
 
@@ -906,7 +908,7 @@ Purpose: the job-end trap, the guard and the placement in one call. `ram_dirs.py
 | `job` | str | Job name (see `_check_job_name`); one name per concurrent job. |
 | `argv` | list of str | The command; it runs with `CARGO_TARGET_DIR` set to the job's directory. |
 | `keep` | bool | Leave the directory afterwards (for triage). |
-| `force_ssd` | bool | Use `~/.cache/hams-cargo-target-<job>` (`--ssd`); still removed afterwards. |
+| `force_ssd` | bool | Use `~/.cache/hams-cargo-target-<job>` (`--ssd`); since every job is on the disk this gives the same path as the default, kept for old callers; still removed afterwards. |
 | `pol`, `environ` | | As in `place`. `environ` is also the command's environment. |
 | `interval` | float seconds | How often the guard measures. |
 | `say` | callable | Report lines; default standard error. |
@@ -915,7 +917,7 @@ Purpose: the job-end trap, the guard and the placement in one call. `ram_dirs.py
 
 Returns a `JobResult`. Order of events: `sweep`; placement; refuse with `EX_TEMPFAIL` if a live job owns the directory, else remove what a dead one left; `claim`; start the command in a new session; forward SIGINT, SIGTERM and SIGHUP
 to its group (only in the main thread); every `interval` seconds measure and apply `guard_verdict` (the reason is reported, the group stopped, `JobResult.stopped` set); at the end remove the directory (in a `finally`, so an exception here cannot leave it) unless `keep`, and print one summary line (exit status,
-time, peak size, RAM or disk, block writes). Blocks until the command ends. Cost: a tree walk per interval. A runner killed with SIGKILL cannot clean up: its directory is found dead by the next `sweep`.
+time, peak size, RAM or disk, block writes). Blocks until the command ends. Cost: a tree walk per interval. A runner killed with SIGKILL cannot clean up: its directory on the disk stays, marked dead, until the next run of the same job replaces it or `release` removes it (`sweep` scans only the RAM root).
 
 ### `[@ANCHOR: ram_dirs:status_lines]` `status_lines(pol=None, environ=None)`
 
