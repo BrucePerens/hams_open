@@ -1404,6 +1404,18 @@ Purpose: the holder of each slot. Returns a list of dicts, one per slot, ordered
 without `slot` counts as slot 1), each with `slot` set. A re-exec'd run leaves its parent's record and writes its own for the same slot; the
 older is dropped here. Dead records are deleted. A run that failed to write its record is invisible, as before.
 
+### `[@ANCHOR: lock_queue:turn_order]` `turn_order(ticket)`
+
+Purpose: the one order of the queue, as a sort key: merge checks (info starting with `MERGE_MARK`, `[merge] `) first, then arrival.
+`live_tickets` returns this order, so `may_try`, the admission of `lint_lock.RunLock._try_admit` and the printed positions cannot
+disagree. When they did (2026-12-30), a merge check behind as many agents' runs as there were free slots was never allowed to try,
+and no run behind the head was admitted: nothing started with every slot free. A running process keeps the code it loaded.
+
+### `[@ANCHOR: lock_queue:waiting_tickets]` `waiting_tickets(tickets, holders, mine=None)`
+
+Purpose: the tickets still waiting, in the order given: without those that a live holder record names, or whose process has one.
+`mine`, the caller's ticket, is always kept. Used by `may_try` and by the lint admission.
+
 ### `[@ANCHOR: lock_queue:may_try]` `may_try(qdir, tickets, ticket, slots=1)`
 
 Purpose: whether the waiter holding `ticket` is at the head of the queue and may try the lock now.
@@ -1411,15 +1423,15 @@ Purpose: whether the waiter holding `ticket` is at the head of the queue and may
 | Argument | Type | Meaning |
 |---|---|---|
 | `qdir` | str | The queue directory. |
-| `tickets` | list of dict | `live_tickets()`: lowest first; contains `ticket`. |
+| `tickets` | list of dict | `live_tickets()`: in turn order; contains `ticket`. |
 | `ticket` | str | The waiter's ticket name. |
 | `slots` | int | The machine's slot count. |
 
-Returns a bool. `slots` of 1: True for the lowest live ticket, including a running holder's ticket, exactly as before slots (so nobody else
-tries while the holder runs). `slots` above 1: a ticket is a running run, not a waiter, when a live holder record names it or when a live holder
+Returns a bool. `slots` of 1: True for the first live ticket in turn order; without merge checks that is a running holder's ticket (so nobody else
+tries while the holder runs; a merge check ahead of it tries and finds the lock taken). `slots` above 1: a ticket is a running run, not a waiter, when a live holder record names it or when a live holder
 record has the same pid and start time as the ticket (a run of an older `test.py`, or one that wrote its record without the ticket: record and
 ticket belong to one process; counting that ticket as the oldest waiter once blocked the whole queue with three of four slots free). The
-waiters, oldest first, may try while slots are free: the waiter at position p (0 is the oldest) may try when p is less than the number of free
+waiters, in turn order, may try while slots are free: the waiter at position p (0 is the first) may try when p is less than the number of free
 slots (`slots` minus the busy slots, not counting the record that names `ticket` itself: a re-exec'd child takes back the slot its parent held),
 so a head that is slow (the load gate) or loses a race does not stop the others from taking the other free slots. A fail-fast run holds a slot
 with no ticket and counts as busy. Reads the directory each call; no locks.

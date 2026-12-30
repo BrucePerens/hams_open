@@ -79,7 +79,7 @@ SLOT_NICE = 10
 MAX_RUNS = 64
 SPACING_SECONDS = 30.0
 UNKNOWN_STEP_GB = 1.0
-MERGE_MARK = "[merge] "
+MERGE_MARK = lock_queue.MERGE_MARK
 MACHINES_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "lint_machines.json")
 
 
@@ -307,9 +307,7 @@ class RunLock:
             except OSError:
                 return False
             holders = lock_queue.read_holders(self.qdir)
-            running = {h.get("ticket") for h in holders}
-            waiting = [t for t in lock_queue.live_tickets(self.qdir, clean=False) if t["name"] not in running]
-            waiting.sort(key=lambda t: (not t["info"].startswith(MERGE_MARK), t["seq"]))
+            waiting = lock_queue.waiting_tickets(lock_queue.live_tickets(self.qdir, clean=False), holders)
             if waiting and waiting[0]["pid"] != os.getpid():
                 return False
             if holders:
