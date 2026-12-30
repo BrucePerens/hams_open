@@ -124,7 +124,8 @@ fn tone0_powers(audio: &[f32], start: i64, f0_hz: f64, nsps: usize) -> Vec<f32> 
 /// Search the audio for Q65 transmissions: tone 0 between `f_min_hz` and `f_max_hz`, first symbol starting within `dt_max_s` seconds of
 /// `nominal_start_s` (the period's nominal audio start, 0.5 s for 15 and 30 s periods, 1 s for longer ones). A coarse pass slides a
 /// quarter-symbol grid over a spectrogram with half-baud bins and scores each place with `sync_strength`; the best `max_candidates` local
-/// maxima above `min_sync` are refined on a finer grid by direct DFT. Strongest first. Starts before sample 0 are not searched.
+/// maxima above `min_sync` are refined on a finer grid by direct DFT. Strongest first. Starts before sample 0 are not searched; a
+/// transmission running past the end of the audio is (about 2.5 s of EME delay needs `dt_max_s` of 3).
 // [@ANCHOR: q65_find_candidates]
 #[allow(clippy::too_many_arguments)]
 pub fn find_candidates(
@@ -150,6 +151,13 @@ pub fn find_candidates(
     if audio.len() < span / 2 {
         return Vec::new();
     }
+    // A late signal (an EME echo path) runs off the end of the recording: search it against silence there.
+    let latest = ((nominal_start_s + dt_max_s).max(0.0) * FS) as usize;
+    let mut audio = std::borrow::Cow::Borrowed(audio);
+    if audio.len() < latest + span {
+        audio.to_mut().resize(latest + span, 0.0);
+    }
+    let audio: &[f32] = &audio;
     // Spectrogram: frame h covers samples h*hop .. h*hop+nsps, bins at f_lo + b*baud/2 (zero padded to 2 nsps).
     let f_lo = (f_min_hz - baud).max(0.0);
     let nbins = ((f_max_hz + baud - f_lo) / (baud / 2.0)).ceil() as usize + 1;
