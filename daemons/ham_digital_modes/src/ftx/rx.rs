@@ -13,6 +13,7 @@ const PASSES: usize = 3;
 /// Samples per window in which a subtracted signal's complex gain is held fitted.
 const GAIN_WINDOW: usize = 6000;
 
+// [@ANCHOR: ham_digital_modes_ftx_baseband]
 /// Complex baseband samples (real, imaginary).
 pub type Baseband = Vec<(f32, f32)>;
 
@@ -45,6 +46,7 @@ pub struct Mode {
     pub baseband: fn(&[u8; 77]) -> (Baseband, usize),
 }
 
+// [@ANCHOR: ham_digital_modes_ftx_found]
 /// A decoded signal as found by the engine.
 #[derive(Clone, Debug)]
 pub struct Found {

@@ -37,6 +37,7 @@ pub fn crc_ok(info: &[u8]) -> bool {
     crc24(&info[..n]) == got
 }
 
+// [@ANCHOR: ham_digital_modes_fst4_code]
 /// One of the two codes, tables expanded for use.
 struct Code {
     /// Information bits (message + CRC): 101 or 74.
@@ -249,6 +250,7 @@ pub fn bp_decode74(llr: &[f32; N], max_iter: usize) -> Option<([u8; MSG_74], usi
     Some((m, hard))
 }
 
+// [@ANCHOR: ham_digital_modes_fst4_bits]
 type Bits = [u64; 4];
 
 fn bit(v: &Bits, i: usize) -> bool {

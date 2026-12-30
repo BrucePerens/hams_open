@@ -9,6 +9,7 @@ use rustfft::num_complex::Complex32;
 
 const FS: f64 = SAMPLE_RATE as f64;
 
+// [@ANCHOR: ham_digital_modes_q65_candidate]
 /// A place in time and frequency where a Q65 transmission may be.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Candidate {
