@@ -25,6 +25,7 @@ const HANDLE: usize = 32;
 /// The HKDF label rustls sends when it derives a record key: length 32, "tls13 key", empty context.
 const KEY_INFO: &[u8] = b"\x00\x20\x09tls13 key\x00";
 
+// [@ANCHOR: ham_clear_tls_secrets]
 /// Handle to (secret, pickups due).
 type Secrets = HashMap<[u8; HANDLE], (Vec<u8>, usize)>;
 
@@ -70,6 +71,7 @@ fn expand_label(alg: hmac::Algorithm, secret: &[u8], label: &str) -> Vec<u8> {
         .to_vec()
 }
 
+// [@ANCHOR: ham_clear_tls_protector]
 /// One direction of a connection.
 struct Protector {
     key: hmac::Key,
@@ -103,6 +105,7 @@ impl Protector {
     }
 }
 
+// [@ANCHOR: ham_clear_tls_layer]
 /// The record layer for one direction; `None` if rustls did not derive its key the expected way (every record then fails).
 struct Layer(Option<Protector>);
 
@@ -153,6 +156,7 @@ impl MessageDecrypter for Layer {
     }
 }
 
+// [@ANCHOR: ham_clear_tls_integrity]
 /// The suite's "AEAD": HMAC only.
 struct Integrity(hmac::Algorithm);
 
@@ -178,12 +182,14 @@ impl Tls13AeadAlgorithm for Integrity {
     }
 }
 
+// [@ANCHOR: ham_clear_tls_handle_hkdf]
 /// rustls' own HKDF, plus the handle substitution for record keys.
 struct HandleHkdf {
     inner: &'static dyn Hkdf,
     alg: hmac::Algorithm,
 }
 
+// [@ANCHOR: ham_clear_tls_expander]
 struct Expander {
     inner: Box<dyn HkdfExpander>,
     alg: hmac::Algorithm,

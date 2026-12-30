@@ -225,3 +225,61 @@ skip themselves if `openssl` is older than 3.4).
 
 AGPL-3.0-or-later, the default of this repository. That asks programs that include the library to be released under a compatible
 licence.
+
+## Data structures
+
+### `Error` [@ANCHOR: ham_clear_tls_error]
+
+`src/lib.rs`. What can go wrong. `Io`: the network failed or the peer closed during the handshake. `Tls`: the handshake failed, with the text of a refused certificate inside. `Config`: a certificate, key, root or revocation list could not be loaded. `WrongStation`: the peer is genuine but is not the callsign asked for, with `wanted` and `got`.
+
+### `Identity` [@ANCHOR: ham_clear_tls_struct_identity]
+
+`src/lib.rs`. This station's own credentials. `chain` is its certificate chain in DER, the end certificate first, and `key` the matching private key. Both are presented in every handshake, as client and as server, so the other station can verify who it is talking to.
+
+### `Endpoint` [@ANCHOR: ham_clear_tls_endpoint]
+
+`src/lib.rs`. One station, ready to `connect` to others and `accept` them. `identity` is its certificate chain and private key, and `trust` the root certificate and revocation lists used to judge the peer. It holds no open connection, so one value serves any number of them.
+
+### `Check` [@ANCHOR: ham_clear_tls_check]
+
+`src/lib.rs`. The certificate verifier handed to rustls for both directions. `trust` judges the peer's chain against the root and revocation lists, and `provider` supplies the signature algorithms used to check the peer's handshake signature. A refusal is returned as a TLS error carrying the reason.
+
+### `Side` [@ANCHOR: ham_clear_tls_side]
+
+`src/lib.rs`. The rustls connection behind an open link: `Client` for the end that connected and `Server` for the end that accepted, each owning the underlying transport `S`. The two rustls types differ, and this lets `Stream` offer one read and write interface for both.
+
+### `Stream` [@ANCHOR: ham_clear_tls_stream]
+
+`src/lib.rs`. An open link to a verified station, read and written like a `TcpStream`. `peer` is the callsign taken from the peer's verified certificate and `side` the TLS connection. What is written is authenticated but not secret: anyone listening can read it.
+
+### `ReadmeDoctests` [@ANCHOR: ham_clear_tls_readme_doctests]
+
+`src/lib.rs`. An empty type that exists only when documentation tests are built. Its documentation is the text of the crate's README, so every Rust example in the README is compiled by `cargo test --doc` and cannot silently go out of date. It has no fields and is not part of the library.
+
+### `Secrets` [@ANCHOR: ham_clear_tls_secrets]
+
+`src/suites.rs`. Traffic secrets waiting to be picked up, keyed by the 32-byte handle that stands for each. The value is the secret and the number of pickups still due, more than one when a client and a server in one process derive the same secret. An entry is removed at its last pickup.
+
+### `Protector` [@ANCHOR: ham_clear_tls_protector]
+
+`src/suites.rs`. The integrity protection of one direction of a connection. `key` is the HMAC key and `iv` the value XORed with the record sequence number to form the nonce; both are derived from the traffic secret, and the tag length equals the length of `iv`.
+
+### `Layer` [@ANCHOR: ham_clear_tls_layer]
+
+`src/suites.rs`. The record encrypter or decrypter for one direction, which encrypts nothing. It holds the `Protector`, or `None` if rustls did not derive its key in the expected way, in which case every record fails rather than going out unprotected.
+
+### `Integrity` [@ANCHOR: ham_clear_tls_integrity]
+
+`src/suites.rs`. The cipher suite's "AEAD" as rustls sees it, which is an HMAC only (RFC 9150). Its field is the HMAC algorithm. It builds a `Layer` for each direction from the handle rustls passes as the key, and refuses to export traffic secrets.
+
+### `HandleHkdf` [@ANCHOR: ham_clear_tls_handle_hkdf]
+
+`src/suites.rs`. rustls' own HKDF with one substitution for record keys. `inner` is the ordinary HKDF and `alg` the HMAC algorithm of the same hash. All operations pass through except that expanders it creates replace a record key with a handle to the traffic secret.
+
+### `Expander` [@ANCHOR: ham_clear_tls_expander]
+
+`src/suites.rs`. One HKDF expander over a traffic secret. `inner` does the ordinary derivations; `alg` and `secret` are kept so that when rustls asks for a record key (length 32, label "tls13 key") it receives a handle from which the `Protector` later recovers the secret.
+
+### `Trust` [@ANCHOR: ham_clear_tls_struct_trust]
+
+`src/verify.rs`. Whom to believe. `root` is the one root certificate that a peer's chain must lead to, and `crls` the revocation lists held, each shared so the value is cheap to clone. A peer certificate that is on a held list is refused during the handshake.

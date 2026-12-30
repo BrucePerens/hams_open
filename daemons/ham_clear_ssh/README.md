@@ -155,3 +155,37 @@ Function notes: [docs/stories/ham_clear_ssh.md](docs/stories/ham_clear_ssh.md). 
 
 AGPL-3.0-or-later, the default of this repository, until the licence for published libraries is chosen. That asks programs that
 include the library to be released under a compatible licence.
+
+## Data structures
+
+### `Error` [@ANCHOR: ham_clear_ssh_error]
+
+`src/lib.rs`. Why a certificate or a connection was refused. `Io`: a file could not be read. `Setup`: a certificate, key, root bundle or revocation list of our own could not be used. `Refused`: the peer's certificate or identity was refused. `Ssh`: the SSH protocol failed, including a packet whose MAC does not verify.
+
+### `Replay` [@ANCHOR: ham_clear_ssh_replay]
+
+`src/session.rs`. A stream wrapper used after the certificate chains have been exchanged. `replay` holds the peer's version line, read again before the stream; `sent` holds our own version line, which russh writes first and which is swallowed because it was already sent; `stream` is the transport underneath.
+
+### `ClientHandler` [@ANCHOR: ham_clear_ssh_client_handler]
+
+`src/session.rs`. The client's russh event handler. Its single field, `key`, is the public key from the server's verified certificate; the SSH host key offered in the handshake must be that key, so a connection to anything that cannot sign with the certificate's key is refused.
+
+### `Output` [@ANCHOR: ham_clear_ssh_output]
+
+`src/session.rs`. The result of `Client::exec`. `stdout` and `stderr` are the bytes the remote command wrote to each, and `status` is its exit status, or `None` when the server sent none, which is not to be read as success. All of it crossed the link readable by anyone listening.
+
+### `ServerHandler` [@ANCHOR: ham_clear_ssh_server_handler]
+
+`src/session.rs`. The server's russh event handler for one connection. `peer` is the verified client; `message` and `interval` are the station identification and how often it is sent; `channels` holds session channels not yet started; `open` counts running sessions; and `sessions` passes each started session to the application.
+
+### `Connection` [@ANCHOR: ham_clear_ssh_connection]
+
+`src/session.rs`. An accepted connection from a verified, logged-in client. `client` is who it is, `sessions` yields each session the client starts, `handle` is the russh handle used to act on the connection, and `message` is the identification text sent on it.
+
+### `Role` [@ANCHOR: ham_clear_ssh_role]
+
+`src/trust.rs`. What a certificate must be allowed to do to be accepted: `Client` for the certificate of a station logging in, and `Server` for the certificate of a station being logged in to. A certificate good for one use is not thereby accepted for the other.
+
+### `Cert` [@ANCHOR: ham_clear_ssh_cert]
+
+`src/trust.rs`. What is taken from a verified certificate: `callsign`, the station's call from the Subject; `names`, the host names the certificate is valid for, checked when connecting to a server; and `key`, its public key in SSH form, which the handshake must use.
