@@ -90,6 +90,12 @@ pub mod mercury;
 pub mod msk144;
 #[cfg(feature = "std")]
 pub use ham_psk31 as psk31;
+/// NXDN 4800 bit/s modem at baseband (keys no transmitter).
+#[cfg(feature = "std")]
+pub mod nxdn_c4fm;
+/// NXDN traffic channel frames (no voice decoding).
+#[cfg(feature = "std")]
+pub mod nxdn_frame;
 /// Project 25 Phase 1 C4FM modem at baseband (keys no transmitter).
 #[cfg(feature = "std")]
 pub mod p25_c4fm;
