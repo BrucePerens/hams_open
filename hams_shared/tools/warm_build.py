@@ -35,8 +35,6 @@ import subprocess
 import sys
 import time
 
-import crate_store
-
 WARM_MAX_LAYERS = 8
 WARM_MOUNT_FAILED = 125
 WARM_DRAIN_WAIT = 60.0
@@ -235,7 +233,12 @@ def register_with_crate_store(layer, environ=None):
     written is reported on standard error and does not undo the promotion: the cleaner's other two conditions (a Cargo.lock still
     lists the crate; used within a day) still hold."""
     environ = os.environ if environ is None else environ
-    if not environ.get(crate_store.STORE_ENV):
+    if not environ.get("HAMS_CRATE_STORE"):
+        return False
+    try:
+        import crate_store  # only when the store is in use: the lint runner imports this module, and must not need the store's code to start
+    except ImportError as error:
+        print("warm_build: the layer %s was not registered with the crate store: %s" % (layer, error), file=sys.stderr)
         return False
     try:
         crate_store.register(crate_store.store_root(environ), layer)
