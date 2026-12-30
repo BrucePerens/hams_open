@@ -42,6 +42,9 @@ pub mod dmr_lc;
 pub mod dmr_mod;
 #[cfg(feature = "std")]
 pub mod dmr_rs;
+/// DMR rate 3/4 trellis code.
+#[cfg(feature = "std")]
+pub mod dmr_trellis;
 #[cfg(feature = "std")]
 pub mod dstar;
 /// D-STAR bit stream: header coding, voice frames and frame sync.

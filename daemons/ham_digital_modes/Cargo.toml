@@ -5,7 +5,7 @@ edition = "2021"
 description = "Amateur radio digital mode encode/decode: PSK31, WSPR, FT8"
 license = "AGPL-3.0-or-later"
 # GPL-only test harness sources, never part of the package.
-exclude = ["tools/mmdvm_oracle"]
+exclude = ["tools/mmdvm_oracle", "tools/dmr_host_oracle"]
 
 [dependencies]
 # PSK31 lives in its own LGPL-3.0-or-later crate; re-exported as `psk31` from lib.rs.
