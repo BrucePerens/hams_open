@@ -76,6 +76,12 @@ class RamTestCase(unittest.TestCase):
     def free(self, gb):
         return mock.patch.object(ram_dirs, "free_gb", return_value=gb)
 
+    def in_ram(self):
+        """The guard acts only on a directory in RAM, which `cargo_target_dir` no longer gives: pretend one, to keep the
+        guard's stop path tested."""
+        return mock.patch.object(ram_dirs, "cargo_target_dir",
+                                 side_effect=lambda job, *a, **k: ram_dirs.Placement(os.path.join(self.root, "hams-cargo-target-" + job), True, "test"))
+
 
 class HelperTest(RamTestCase):
     # Tests [@ANCHOR: ram_dirs:total_ram_gb]
@@ -252,14 +258,13 @@ class PlaceTest(RamTestCase):
 
 class CargoTargetDirTest(RamTestCase):
     # Tests [@ANCHOR: ram_dirs:cargo_target_dir]
-    def test_ram_path_and_disk_fallback_names(self):
-        with self.free(50):
-            ram = ram_dirs.cargo_target_dir("relay-clippy", environ=self.environ)
-        self.assertEqual(ram.path, os.path.join(self.root, "hams-cargo-target-relay-clippy"))
-        with self.free(1):
-            disk = ram_dirs.cargo_target_dir("relay-clippy", environ=self.environ)
-        self.assertEqual(disk.path, os.path.join(self.home, ".cache", "hams-cargo-target-relay-clippy"))
-        self.assertFalse(disk.in_ram)
+    def test_always_on_the_disk_even_with_ram_free_and_ram_dirs_forced_on(self):
+        disk_path = os.path.join(self.home, ".cache", "hams-cargo-target-relay-clippy")
+        for free in (500, 1):
+            with self.subTest(free=free), self.free(free):
+                placed = ram_dirs.cargo_target_dir("relay-clippy", environ=dict(self.environ, HAMS_RAM_DIRS="1"))
+            self.assertEqual((placed.path, placed.in_ram), (disk_path, False))
+            self.assertIn("disk", placed.reason)
 
     # Tests [@ANCHOR: ram_dirs:cargo_target_dir]
     def test_bad_job_names_are_refused(self):
@@ -490,11 +495,11 @@ class RunJobTest(RamTestCase):
                 "print(t); print(open(os.path.join(t,'.hams-ram-owner')).read()[:6]); sys.exit(3)")
         result, said = self.run_job(code)
         self.assertEqual(result.returncode, 3)
-        self.assertTrue(result.in_ram)
-        self.assertEqual(result.target, os.path.join(self.root, "hams-cargo-target-t1"))
+        self.assertFalse(result.in_ram)
+        self.assertEqual(result.target, os.path.join(self.home, ".cache", "hams-cargo-target-t1"))
         self.assertFalse(os.path.exists(result.target))
         self.assertIn("removed", said[-1])
-        self.assertIn("RAM", said[0])
+        self.assertIn("disk", said[0])
 
     # Tests [@ANCHOR: ram_dirs:run_job]
     # Tests [@ANCHOR: ram_dirs:leftovers]
@@ -543,7 +548,7 @@ class RunJobTest(RamTestCase):
 
     # Tests [@ANCHOR: ram_dirs:run_job]
     def test_a_directory_of_a_live_job_is_refused(self):
-        ram_dirs.claim(os.path.join(self.root, "hams-cargo-target-t1"))
+        ram_dirs.claim(os.path.join(self.home, ".cache", "hams-cargo-target-t1"))
         result, said = self.run_job("raise SystemExit(0)")
         self.assertEqual(result.returncode, ram_dirs.EX_TEMPFAIL)
         self.assertIn("belongs to a running job", said[-1])
@@ -551,7 +556,7 @@ class RunJobTest(RamTestCase):
 
     # Tests [@ANCHOR: ram_dirs:run_job]
     def test_an_unclaimable_directory_is_refused_with_an_exit_code_not_a_traceback(self):
-        squat = os.path.join(self.root, "hams-cargo-target-t1")
+        squat = os.path.join(self.home, ".cache", "hams-cargo-target-t1")
         os.makedirs(squat)
         os.chmod(squat, 0)
         self.addCleanup(os.chmod, squat, 0o700)
@@ -594,7 +599,7 @@ class RunJobTest(RamTestCase):
     def test_the_directory_of_a_dead_job_is_replaced_and_the_run_sweeps_others(self):
         finished = subprocess.Popen([sys.executable, "-c", "pass"])
         finished.wait()
-        old = ram_dirs.claim(os.path.join(self.root, "hams-cargo-target-t1"), pid=finished.pid)
+        old = ram_dirs.claim(os.path.join(self.home, ".cache", "hams-cargo-target-t1"), pid=finished.pid)
         with open(os.path.join(old, "stale"), "w", encoding="utf-8") as handle:
             handle.write("x")
         other = ram_dirs.claim(os.path.join(self.root, "hams-cargo-target-other"), pid=finished.pid)
@@ -607,7 +612,7 @@ class RunJobTest(RamTestCase):
         environ = dict(self.environ, HAMS_RAM_JOB_MAX_GB="0.00001")
         code = ("import os,time; t=os.environ['CARGO_TARGET_DIR']; open(t+'/big','w').write('x'*200000); time.sleep(60)")
         said = []
-        with self.free(60):
+        with self.free(60), self.in_ram():
             result = ram_dirs.run_job("big", [sys.executable, "-c", code], environ=environ, say=said.append, interval=0.2, grace=5)
         self.assertIn("per-job limit", result.stopped)
         self.assertEqual(result.returncode, 128 + signal.SIGTERM)
@@ -621,7 +626,7 @@ class RunJobTest(RamTestCase):
         environ = dict(self.environ, HAMS_RAM_JOB_MAX_GB="0.00001")
         code = ("import os,signal,sys,time; signal.signal(signal.SIGTERM, lambda *a: sys.exit(0)); t=os.environ['CARGO_TARGET_DIR'];"
                 "open(t+'/big','w').write('x'*200000); time.sleep(60)")
-        with self.free(60):
+        with self.free(60), self.in_ram():
             result = ram_dirs.run_job("big", [sys.executable, "-c", code], environ=environ, say=lambda text: None, interval=0.2, grace=5)
         self.assertIn("per-job limit", result.stopped)
         self.assertEqual(result.returncode, ram_dirs.EX_TEMPFAIL)
@@ -670,10 +675,20 @@ class RunJobTest(RamTestCase):
     # Tests [@ANCHOR: ram_dirs:run_job]
     def test_the_guard_stops_a_job_when_the_free_space_falls_under_the_hard_floor(self):
         said = []
-        with mock.patch.object(ram_dirs, "free_gb", side_effect=[60, 60, 3, 3, 3, 3]):
+        with mock.patch.object(ram_dirs, "free_gb", side_effect=[60, 60, 3, 3, 3, 3]), self.in_ram():
             result = ram_dirs.run_job("low", [sys.executable, "-c", "import time; time.sleep(60)"], environ=self.environ,
                                       say=said.append, interval=0.2, grace=5)
         self.assertIn("hard floor", result.stopped)
+
+    # Tests [@ANCHOR: ram_dirs:run_job]
+    def test_a_default_job_lands_on_the_disk_and_is_not_guarded_even_with_ram_free(self):
+        environ = dict(self.environ, HAMS_RAM_JOB_MAX_GB="0.00001")
+        code = "import os,time; open(os.environ['CARGO_TARGET_DIR']+'/b','w').write('x'*200000); time.sleep(1)"
+        with self.free(500):
+            result = ram_dirs.run_job("plain", [sys.executable, "-c", code], environ=environ, say=lambda text: None, interval=0.2)
+        self.assertEqual((result.returncode, result.in_ram, result.stopped), (0, False, None))
+        self.assertEqual(result.target, os.path.join(self.home, ".cache", "hams-cargo-target-plain"))
+        self.assertFalse(os.path.exists(result.target))
 
     # Tests [@ANCHOR: ram_dirs:run_job]
     def test_a_job_on_the_disk_is_not_guarded_and_is_still_removed(self):
@@ -689,14 +704,14 @@ class RunJobTest(RamTestCase):
 
     # Tests [@ANCHOR: ram_dirs:run_job]
     # Tests [@ANCHOR: ram_dirs:die_with_parent]
-    # Tests [@ANCHOR: ram_dirs:sweep]
-    def test_a_killed_runner_leaves_a_directory_that_the_next_sweep_removes(self):
-        """The crash case: `run` itself is SIGKILLed (no trap can run). Its directory stays, and the sweep finds it dead."""
+    def test_a_killed_runner_leaves_a_dead_directory_on_the_disk(self):
+        """The crash case: `run` itself is SIGKILLed (no trap can run). Its directory on the disk stays, marked dead;
+        the next run of the same job replaces it and `release` removes it."""
         environ = dict(os.environ, HAMS_RAM_MIN_FREE_GB="0", **self.environ)
         code = "import os,time; open(os.environ['CARGO_TARGET_DIR']+'/pid','w').write(str(os.getpid())); time.sleep(60)"
         runner = subprocess.Popen([sys.executable, SCRIPT, "run", "crash", "--", sys.executable, "-c", code],
                                   env=environ, stderr=subprocess.PIPE, text=True)
-        target = os.path.join(self.root, "hams-cargo-target-crash")
+        target = os.path.join(self.home, ".cache", "hams-cargo-target-crash")
         for _ in range(100):
             if os.path.exists(os.path.join(target, "pid")):
                 break
@@ -713,7 +728,8 @@ class RunJobTest(RamTestCase):
             time.sleep(0.1)
         self.assertIsNone(ram_dirs._start_ticks(orphan))
         self.assertEqual(ram_dirs.owner_state(target), "dead")
-        self.assertEqual(ram_dirs.sweep(environ=self.environ, say=lambda text: None), ["hams-cargo-target-crash"])
+        released = subprocess.run([sys.executable, SCRIPT, "release", "crash"], env=environ, capture_output=True, text=True, timeout=60)
+        self.assertEqual(released.returncode, 0, released.stderr)
         self.assertFalse(os.path.exists(target))
 
     # Tests [@ANCHOR: ram_dirs:run_job]
@@ -722,7 +738,7 @@ class RunJobTest(RamTestCase):
         code = "import os,time; open(os.environ['CARGO_TARGET_DIR']+'/pid','w').write('1'); time.sleep(60)"
         runner = subprocess.Popen([sys.executable, SCRIPT, "run", "term", "--", sys.executable, "-c", code],
                                   env=environ, stderr=subprocess.PIPE, text=True)
-        target = os.path.join(self.root, "hams-cargo-target-term")
+        target = os.path.join(self.home, ".cache", "hams-cargo-target-term")
         for _ in range(100):
             if os.path.exists(os.path.join(target, "pid")):
                 break
@@ -740,7 +756,7 @@ class CommandLineTest(RamTestCase):
     # Tests [@ANCHOR: ram_dirs:job_directories]
     def test_path_prints_a_claimed_directory_and_release_removes_it(self):
         out = self.cli("path", "shell1", "--owner-pid", str(os.getpid()))
-        target = os.path.join(self.root, "hams-cargo-target-shell1")
+        target = os.path.join(self.home, ".cache", "hams-cargo-target-shell1")
         self.assertEqual((out.returncode, out.stdout.strip()), (0, target), out.stderr)
         self.assertEqual(ram_dirs.owner_state(target), "alive")
         again = self.cli("path", "shell1", "--owner-pid", str(os.getpid()))
@@ -981,7 +997,7 @@ class GarbageCollectionTest(RamTestCase):
         said = []
         environ = dict(self.environ, HAMS_RAM_JOB_MAX_GB="0.00001")  # about 10 KB
         code = ("import os,time; t=os.environ['CARGO_TARGET_DIR']; open(os.path.join(t,'big'),'w').write('x'*9000); time.sleep(0.6)")
-        with self.free(60):
+        with self.free(60), self.in_ram():
             ram_dirs.run_job("w1", [sys.executable, "-c", code], environ=environ, say=said.append, interval=0.2, keep=True)
         warnings = [line for line in said if line.startswith("WARNING job w1")]
         self.assertEqual(len(warnings), 1, said)

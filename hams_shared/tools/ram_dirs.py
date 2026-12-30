@@ -4,9 +4,11 @@
 Scratch directories in RAM (`/dev/shm`) instead of on the SSD, with a loud fallback, an owner marker, a sweep of dead
 jobs' directories and a per-job size and memory guard (Bruce, 2026-11-08: use the spare RAM to cut SSD writes).
 
-What goes in RAM: Cargo target directories (a build writes 5-12 GB per job and throws it away), the lint Cargo caches
-(`lint_cache`), and the TMPDIR of a test run that shares the host (Chrome profiles). What stays on disk: anything that
-must survive a reboot, and the PostgreSQL data of the test databases.
+What goes in RAM: the TMPDIR of a test run that shares the host (Chrome profiles). What stays on disk: workspaces
+(Bruce, 2026-12-29: "Do not put workspaces in RAM filesystems"), so the per-job Cargo target directories
+(`cargo_target_dir`, always `~/.cache/hams-cargo-target-<job>`) and the lint Cargo caches (`lint_cache`); anything that
+must survive a reboot; and the PostgreSQL data of the test databases. `sweep`, `gc`, `status` and `release` still find
+and remove the `/dev/shm/hams-cargo-target-*` directories an older version left there.
 
 Rules every caller gets from this module:
   * A directory goes to RAM only when `/dev/shm` is a tmpfs with at least `min_free_gb` (default 20) free. Otherwise
@@ -20,8 +22,8 @@ Rules every caller gets from this module:
     /dev/shm/hams-ram-gc.log with name, size, idle time, owner and reason. The lint cache is exempt from age and keeps its budget.
   * Every per-job directory carries an owner marker (`.hams-ram-owner`: pid, process start time and name, job, keep), so `sweep` can tell
     a crashed job's directory from a live one and remove it. A job that ends normally, or by a signal, removes its own.
-  * `run_job` stops a job whose directory outgrows `job_max_gb` (default 30) or that drives the free space of `/dev/shm`
-    below `hard_free_gb` (default 5), so one runaway build cannot take all of the RAM.
+  * `run_job` stops a job whose directory is in RAM and outgrows `job_max_gb` (default 30) or drives the free space of
+    `/dev/shm` below `hard_free_gb` (default 5). A job directory on the disk (now every one) is not stopped by this guard.
   * Leak check: `run_job` gives the command a private, empty TMPDIR (a fresh directory under the caller's TMPDIR). What
     is in it when the command ends was left by that command and by nothing else on the host: it is named on standard
     error as `LEAK: ...`, then removed. `HAMS_LEAK_CHECK=warn` (default) only reports, `fail` also makes an otherwise
@@ -263,13 +265,15 @@ def _check_job_name(job):
 
 # [@ANCHOR: ram_dirs:cargo_target_dir]
 def cargo_target_dir(job, pol=None, environ=None, home=None):
-    """The Cargo target directory for job `job`: a `Placement` of `/dev/shm/hams-cargo-target-<job>` or, when RAM is
-    refused, `~/.cache/hams-cargo-target-<job>` (the location AGENTS.md used before). Does not create it. Raises
-    ValueError for a job name that is empty, longer than 64 characters or has a character outside A-Za-z0-9._-."""
+    """The Cargo target directory for job `job`: always the disk `Placement` `<cache>/hams-cargo-target-<job>` (`<cache>` is
+    `XDG_CACHE_HOME` or `~/.cache`), `in_ram` False, whatever RAM is free and whatever `HAMS_RAM_DIRS` says (Bruce,
+    2026-12-29: "Do not put workspaces in RAM filesystems"). `pol` is accepted for the callers and not used. Does not
+    create it. Raises ValueError for a job name that is empty, longer than 64 characters or has a character outside
+    A-Za-z0-9._-."""
     environ = os.environ if environ is None else environ
     _check_job_name(job)
     base = environ.get("XDG_CACHE_HOME") or os.path.join(home or os.path.expanduser("~"), ".cache")
-    return place(CARGO_PREFIX + job, os.path.join(base, CARGO_PREFIX + job), pol, environ)
+    return Placement(os.path.join(base, CARGO_PREFIX + job), False, "workspaces are kept on the disk, never in RAM")
 
 
 # [@ANCHOR: ram_dirs:test_tmp_base]
@@ -783,7 +787,7 @@ def run_job(job, argv, keep=False, force_ssd=False, pol=None, environ=None, inte
     """Run `argv` with `CARGO_TARGET_DIR` set to the job's own fresh directory, guard it, and remove the directory
     afterwards. Returns a `JobResult`.
 
-    Steps: sweep dead jobs and `gc` idle ones; place the directory (`cargo_target_dir`; `force_ssd` skips RAM); refuse (returncode
+    Steps: sweep dead jobs and `gc` idle ones; place the directory (`cargo_target_dir`, always on the disk; `force_ssd` gives the same path); refuse (returncode
     `EX_TEMPFAIL`) when a live job owns the same directory; empty and claim it (the marker records this process, the job name and `keep`); start the command in its own session
     so the guard can stop the whole process group; every `interval` seconds measure the directory (peak is kept)
     warn once at 80 % of the job limit, and apply `guard_verdict` (SIGTERM to the group, SIGKILL after `grace`); on SIGINT, SIGTERM or SIGHUP forward the
@@ -978,7 +982,7 @@ def main(argv=None):
     run = sub.add_parser("run")
     run.add_argument("job")
     run.add_argument("--keep", action="store_true", help="leave the directory in place afterwards")
-    run.add_argument("--ssd", action="store_true", help="use ~/.cache instead of RAM (still removed afterwards)")
+    run.add_argument("--ssd", action="store_true", help="use ~/.cache (every job does now; kept for old callers; still removed afterwards)")
     run.add_argument("command_line", nargs=argparse.REMAINDER)
     path = sub.add_parser("path")
     path.add_argument("job")
