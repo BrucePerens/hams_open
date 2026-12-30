@@ -33,6 +33,7 @@ const RIVAL_SPREAD_MS: u64 = 30_000;
 const RIVAL_MAX_MS: u64 = 600_000;
 const RIVAL_ROWS: usize = 8;
 
+// [@ANCHOR: ham_digital_modes_mercury_rival_row]
 /// One connect exchange between other stations: an ACCEPT (called station to caller) or a CALL (to the called station from the
 /// caller; `caller` is 0 when its callsign could not be read). A CALL's row keeps the first frame of its run.
 #[derive(Clone, Copy, Default)]

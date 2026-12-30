@@ -109,6 +109,7 @@ fn pulse(sps: usize) -> Vec<f64> {
         .collect()
 }
 
+// [@ANCHOR: ham_digital_modes_mercury_layout]
 /// The layout both ends compute (spec section 3).
 struct Layout {
     nc: usize,
@@ -345,6 +346,7 @@ impl Psk {
     }
 }
 
+// [@ANCHOR: ham_digital_modes_mercury_psk_decoded]
 /// A decoded frame.
 #[derive(Clone, Debug)]
 pub struct Decoded {
