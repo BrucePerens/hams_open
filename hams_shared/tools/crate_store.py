@@ -15,10 +15,13 @@ runs in, and the store is plain files under one directory.
 
 What is stored: the `.rlib` and `.rmeta` of a library crate whose sources are an unpacked registry crate
 (`.../registry/src/<index>/<crate>-<version>/`), with its dep-info and what rustc printed. Registry sources never change, a registry
-crate's command line does not name the checkout, and its outputs are the same wherever it is built. On a hit the outputs are
-SYMLINKS into the store (no data is written), the small dep-info file is written with this build directory's paths, and rustc's
-messages are replayed (cargo waits for the "artifact" lines). On a miss rustc runs as usual; its outputs are then moved into the
-store and linked back.
+crate's command line does not name the checkout, and its outputs are the same wherever it is built. On a hit the `.rlib` is a
+SYMLINK into the store and the `.rmeta` is a file of the build directory that shares the stored file's data (a clone: on btrfs no
+data is written; inside an overlay it is a copy), the small dep-info file is written with this build directory's paths, and
+rustc's messages are replayed (cargo waits for the "artifact" lines). On a miss rustc runs as usual; its `.rlib` is then moved into
+the store and linked back, and its `.rmeta` is cloned into the store. The `.rmeta` is not a link because cargo calls a crate stale
+when a dependency's output is newer than all of its own: proc macros, build scripts and unstored crates are made anew in every
+build directory, and a link would show the time of the stored file, made at an earlier build.
 
 What is not stored (rustc runs as before): the workspace's own crates (their paths differ per checkout and are compiled into
 them, and cargo already keeps them fresh in one directory), binaries, tests, proc-macro crates and other linked outputs,
@@ -36,8 +39,10 @@ free floor stops additions (the build goes on, unsaved) and says so. `HAMS_CRATE
 unset, the wrapper stops with a message.
 """
 
+import fcntl
 import hashlib
 import json
+import math
 import os
 import re
 import shutil
@@ -48,6 +53,8 @@ import time
 STORE_ENV = "HAMS_CRATE_STORE"
 FLOOR_ENV = "HAMS_CRATE_STORE_FREE_FLOOR_GB"
 OUT_WORD = "<out>"
+COUNTS_MAX_BYTES = 4 * 1024 * 1024
+FICLONE = 0x40049409  # ioctl: make the file share the data of another file on the same file system (btrfs, XFS)
 REGISTRY_RE = re.compile(r"^(.*/registry/src/[^/]+/[^/]+)/")
 STORED_TYPES = {"lib", "rlib"}
 STORED_EMITS = ({"dep-info", "metadata", "link"}, {"dep-info", "metadata"}, {"dep-info", "link"})
@@ -291,6 +298,36 @@ def _note_build(root, out):
     register(root, os.path.dirname(os.path.dirname(os.path.abspath(out))))
 
 
+# [@ANCHOR: crate_store:own_copy]
+def own_copy(source, target, mode=0o644):
+    """Make `target` a file of its own with the content of `source` and the time of now, replacing what is there. On a file system
+    that can share data between files (btrfs, where the store and the build directories are) nothing but metadata is written; across
+    file systems (a build inside an overlay) the content is copied. Raises OSError when it cannot be written."""
+    tmp = "%s.%d.%d" % (target, os.getpid(), time.monotonic_ns())
+    try:
+        with open(source, "rb") as src, open(tmp, "wb") as dst:
+            try:
+                fcntl.ioctl(dst.fileno(), FICLONE, src.fileno())
+            except OSError:
+                shutil.copyfileobj(src, dst, 1 << 20)
+        os.chmod(tmp, mode)
+        os.replace(tmp, target)
+    except OSError:
+        try:
+            os.unlink(tmp)
+        except OSError:
+            pass
+        raise
+
+
+def _own_kind(names):
+    """Which output is this build directory's own file and not a link: the rmeta, or the rlib of a compile that makes no rmeta.
+    cargo calls a crate stale when a dependency's output is newer than every output of the crate. A proc macro, a build script and
+    each crate that is not stored are made anew in every build directory, so a crate that depends on one needs an output as new
+    as this build; a link shows the time of the stored file, made at some earlier build."""
+    return "rmeta" if "rmeta" in names else "rlib"
+
+
 def _replace_link(target, link):
     tmp = "%s.%d.%d" % (link, os.getpid(), time.monotonic_ns())
     os.symlink(target, tmp)
@@ -305,10 +342,13 @@ def use_entry(root, directory, info, stdout=None, stderr=None):
     out = os.path.abspath(info["out"])
     _note_build(root, out)  # registered and marked used BEFORE the links are made: the cleaner never sees an unregistered link
     _touch(os.path.join(root, "used", os.path.basename(directory)))
-    for kind, name in _output_names(info).items():
+    names = _output_names(info)
+    for kind, name in names.items():
         if kind == "d":
             with open(os.path.join(directory, "dep-info"), encoding="utf-8") as handle:
                 _write_atomic(os.path.join(out, name), handle.read().replace(OUT_WORD, out))
+        elif kind == _own_kind(names):
+            own_copy(os.path.join(directory, kind), os.path.join(out, name))
         else:
             _replace_link(os.path.join(directory, kind), os.path.join(out, name))
     with open(os.path.join(directory, "meta.json"), encoding="utf-8") as handle:
@@ -325,11 +365,14 @@ def _touch(path):
 
 
 def _floor_gb(environ):
-    value = environ.get(FLOOR_ENV, "")
+    """The free-space floor in GB from HAMS_CRATE_STORE_FREE_FLOOR_GB. Raises StoreError when it is unset or is not a finite number of zero or more."""
     try:
-        return float(value)
+        value = float(environ.get(FLOOR_ENV, ""))
     except ValueError:
-        raise StoreError("crate_store: %s is not set to a number of GB (the free space below which nothing is added to the store)." % FLOOR_ENV)
+        value = math.nan
+    if math.isfinite(value) and value >= 0:
+        return value
+    raise StoreError("crate_store: %s is not set to a number of GB, zero or more (the free space below which nothing is added to the store)." % FLOOR_ENV)
 
 
 # [@ANCHOR: crate_store:add_entry]
@@ -347,43 +390,47 @@ def add_entry(root, key, info, text_out, text_err, environ):
         return None
     usage = shutil.disk_usage(root)
     if usage.free < _floor_gb(environ) * 1024 ** 3:
-        line = "%s crate_store: %.0f GB free under %s is below the floor of %s GB: nothing is added, builds go on unsaved\n" % (
-            time.strftime("%Y-%m-%dT%H:%M:%S"), usage.free / 1024 ** 3, root, environ[FLOOR_ENV])
-        with open(os.path.join(root, "ALERT"), "a", encoding="utf-8") as handle:
-            handle.write(line)
-        sys.stderr.write("warning: " + line)
+        _alert(root, "%.0f GB free under %s is below the floor of %s GB: nothing is added, builds go on unsaved" % (usage.free / 1024 ** 3, root, environ[FLOOR_ENV]))
         return None
     entry = {"files": {os.path.abspath(path): _stat_word(path) for path in sources}, "envs": envs}
     entry["object"] = _digest(key, json.dumps(entry, sort_keys=True))
     final = os.path.join(root, "objects", entry["object"])
     if not os.path.isdir(final):
         tmp = os.path.join(root, "tmp", "entry-%d-%d" % (os.getpid(), time.monotonic_ns()))
-        os.makedirs(tmp)
-        for kind, name in names.items():
-            if kind == "d":
-                with open(os.path.join(out, name), encoding="utf-8") as handle:
-                    _write_atomic(os.path.join(tmp, "dep-info"), handle.read().replace(out, OUT_WORD))
-            else:
-                try:
-                    os.rename(os.path.join(out, name), os.path.join(tmp, kind))  # same file system: no data is written
-                except OSError:  # the output directory is on another file system (an overlay): one copy
-                    shutil.copy2(os.path.join(out, name), os.path.join(tmp, kind))
-        _write_atomic(os.path.join(tmp, "meta.json"), json.dumps({
-            "crate": info["name"], "source": crate_dir.rstrip(os.sep), "stdout": text_out.replace(out, OUT_WORD), "stderr": text_err.replace(out, OUT_WORD),
-            "made": time.strftime("%Y-%m-%dT%H:%M:%S")}))
-        for name in os.listdir(tmp):
-            os.chmod(os.path.join(tmp, name), 0o444)
+        moved = []
         try:
+            os.makedirs(tmp)
+            for kind, name in names.items():
+                if kind == "d":
+                    with open(os.path.join(out, name), encoding="utf-8") as handle:
+                        _write_atomic(os.path.join(tmp, "dep-info"), handle.read().replace(out, OUT_WORD))
+                elif kind == _own_kind(names):
+                    own_copy(os.path.join(out, name), os.path.join(tmp, kind))  # the build directory keeps the compiler's file
+                else:
+                    try:
+                        os.rename(os.path.join(out, name), os.path.join(tmp, kind))  # same file system: no data is written
+                        moved.append((os.path.join(tmp, kind), os.path.join(out, name)))
+                    except OSError:  # the output directory is on another file system (an overlay): one copy
+                        shutil.copy2(os.path.join(out, name), os.path.join(tmp, kind))
+            _write_atomic(os.path.join(tmp, "meta.json"), json.dumps({
+                "crate": info["name"], "source": crate_dir.rstrip(os.sep), "stdout": text_out.replace(out, OUT_WORD), "stderr": text_err.replace(out, OUT_WORD),
+                "made": time.strftime("%Y-%m-%dT%H:%M:%S")}))
+            for name in os.listdir(tmp):
+                os.chmod(os.path.join(tmp, name), 0o444)
             os.rename(tmp, final)  # the directory is made read-only after the rename: a read-only directory cannot be moved to another parent
             os.chmod(final, 0o555)
         except OSError:
-            shutil.rmtree(tmp, ignore_errors=True)
-            if not os.path.isdir(final):  # not "another build published it first"
+            if not os.path.isdir(final):  # not "another build published it first": give the build its outputs back, then report
+                for stored, original in moved:
+                    os.chmod(stored, 0o644)
+                    os.rename(stored, original)
+                shutil.rmtree(tmp, ignore_errors=True)
                 raise
+            shutil.rmtree(tmp, ignore_errors=True)
     _note_build(root, out)
     _touch(os.path.join(root, "used", entry["object"]))
     for kind, name in names.items():
-        if kind != "d":
+        if kind not in ("d", _own_kind(names)):
             _replace_link(os.path.join(final, kind), os.path.join(out, name))
     manifest = os.path.join(root, "manifests", key + ".json")
     try:
@@ -396,8 +443,26 @@ def add_entry(root, key, info, text_out, text_err, environ):
     return final
 
 
+def _alert(root, text):
+    """One dated line in `<root>/ALERT` and, as a warning, on standard error (cargo shows it only when the compile fails)."""
+    line = "%s crate_store: %s\n" % (time.strftime("%Y-%m-%dT%H:%M:%S"), text)
+    try:
+        with open(os.path.join(root, "ALERT"), "a", encoding="utf-8") as handle:
+            handle.write(line)
+    except OSError:
+        pass
+    sys.stderr.write("warning: " + line)
+
+
 def _count(root, word):
-    with open(os.path.join(root, "counts.log"), "a", encoding="utf-8") as handle:
+    """One word per invocation in `<root>/counts.log`; at COUNTS_MAX_BYTES the file becomes `counts.log.1` and a new one starts."""
+    path = os.path.join(root, "counts.log")
+    try:
+        if os.path.getsize(path) >= COUNTS_MAX_BYTES:
+            os.replace(path, path + ".1")
+    except OSError:
+        pass
+    with open(path, "a", encoding="utf-8") as handle:
         handle.write(word + "\n")
 
 
@@ -432,6 +497,9 @@ def wrap(argv, environ=None, cwd=None):
     try:
         if done.returncode == 0:
             word = "stored" if add_entry(root, key, info, done.stdout, done.stderr, environ) else "not-stored"
+    except OSError as error:  # the store could not be written: the outputs are back in place and the build goes on unsaved
+        word = "store-error"
+        _alert(root, "could not store %s: %s" % (info["name"], error))
     finally:
         sys.stdout.write(done.stdout)
         sys.stderr.write(done.stderr)

@@ -96,6 +96,32 @@ class StoreBuildTests(unittest.TestCase):
         self.assertNotEqual(os.path.realpath(self.rlib("t1")), old)
         self.assertEqual(subprocess.run([os.path.join(self.tmp, "t1", "debug", "app")], capture_output=True, text=True).stdout.strip(), "2 0.1.0")
 
+    # Tests [@ANCHOR: crate_store:own_copy]
+    def test_a_hit_that_depends_on_a_crate_compiled_here_is_fresh_at_the_next_build(self):
+        # cargo calls a crate stale when a dependency's output is newer than its own. A crate that is not stored (here a path crate;
+        # in real builds every proc macro and build script) is compiled anew in each build directory, so a hit that depends on one
+        # must have an output of this directory's own age, not only links to files made earlier elsewhere.
+        helper = os.path.join(self.tmp, "helper")
+        os.makedirs(os.path.join(helper, "src"))
+        self._write(os.path.join(helper, "Cargo.toml"), '[package]\nname = "helper"\nversion = "0.1.0"\nedition = "2021"\n')
+        self._write(os.path.join(helper, "src", "lib.rs"), "pub fn h() -> u32 { 5 }\n")
+        self._write(os.path.join(self.dep, "Cargo.toml"), '[package]\nname = "dep"\nversion = "0.1.0"\nedition = "2021"\n[dependencies]\nhelper = { path = "%s" }\n' % helper)
+        self._write(os.path.join(self.dep, "src", "lib.rs"), 'pub fn f() -> u32 { helper::h() }\npub fn version() -> &\'static str { "v" }\n')
+        self.assertEqual(self.build("t1").returncode, 0)
+        second = self.build("t2")
+        self.assertEqual(second.returncode, 0, second.stderr)
+        self.assertEqual(self.counts().get("hit"), 1)
+        with open(os.path.join(self.store, "counts.log"), encoding="utf-8") as handle:
+            calls = len(handle.read().split())
+        again = self.build("t2")
+        self.assertEqual(again.returncode, 0, again.stderr)
+        with open(os.path.join(self.store, "counts.log"), encoding="utf-8") as handle:
+            self.assertEqual(len(handle.read().split()), calls, "nothing is compiled or looked up again: " + again.stderr)
+        self.assertTrue(os.path.islink(self.rlib("t2")), "the rlib is a link into the store")
+        rmeta = self.rlib("t2")[:-len("rlib")] + "rmeta"
+        self.assertFalse(os.path.islink(rmeta), "the rmeta is this directory's own file, with this build's time")
+        self.assertEqual(subprocess.run([os.path.join(self.tmp, "t2", "debug", "app")], capture_output=True, text=True).stdout.strip(), "5 v")
+
     # Tests [@ANCHOR: crate_store:store_root]
     def test_without_the_store_variable_or_the_floor_the_wrapper_stops_and_names_it(self):
         for missing in ("HAMS_CRATE_STORE", "HAMS_CRATE_STORE_FREE_FLOOR_GB"):
@@ -112,6 +138,22 @@ class StoreBuildTests(unittest.TestCase):
         self.assertFalse(os.path.islink(self.rlib("t1")))
         with open(os.path.join(self.store, "ALERT"), encoding="utf-8") as handle:
             self.assertIn("below the floor", handle.read())
+
+
+    def test_a_store_that_cannot_be_written_leaves_the_outputs_in_place_and_the_build_passes(self):
+        objects = os.path.join(crate_store.store_root({"HAMS_CRATE_STORE": self.store}), "objects")
+        os.chmod(objects, 0o555)
+        self.addCleanup(os.chmod, objects, 0o755)
+        if os.access(objects, os.W_OK):
+            self.skipTest("running as a user that permissions do not stop")
+        done = self.build("t1")
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertEqual(self.counts().get("store-error"), 1)
+        self.assertFalse(os.path.islink(self.rlib("t1")), "the compiler's own output is back in the build directory")
+        self.assertEqual(subprocess.run([os.path.join(self.tmp, "t1", "debug", "app")], capture_output=True, text=True).stdout.strip(), "1 0.1.0")
+        with open(os.path.join(self.store, "ALERT"), encoding="utf-8") as handle:
+            self.assertIn("could not store dep", handle.read())
+        self.assertEqual([name for name in os.listdir(os.path.join(self.store, "tmp")) if name.startswith("entry-")], [])
 
 
 class PureTests(unittest.TestCase):
@@ -138,6 +180,23 @@ class PureTests(unittest.TestCase):
             crate_store.register(root, os.path.join(tmp, "other"))
             notes = sorted(open(os.path.join(root, "builds", name), encoding="utf-8").read() for name in os.listdir(os.path.join(root, "builds")))
         self.assertEqual(notes, [os.path.join(tmp, "layer") + "\n", os.path.join(tmp, "other") + "\n"])
+
+    def test_the_counts_file_starts_anew_at_its_size_limit(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            with open(os.path.join(tmp, "counts.log"), "w", encoding="utf-8") as handle:
+                handle.write("hit\n" * (crate_store.COUNTS_MAX_BYTES // 4))
+            crate_store._count(tmp, "stored")
+            with open(os.path.join(tmp, "counts.log"), encoding="utf-8") as handle:
+                self.assertEqual(handle.read(), "stored\n")
+            self.assertEqual(os.path.getsize(os.path.join(tmp, "counts.log.1")), crate_store.COUNTS_MAX_BYTES)
+
+    def test_the_floor_must_be_a_finite_number_of_zero_or_more(self):
+        self.assertEqual(crate_store._floor_gb({"HAMS_CRATE_STORE_FREE_FLOOR_GB": "60"}), 60.0)
+        for bad in ({}, {"HAMS_CRATE_STORE_FREE_FLOOR_GB": ""}, {"HAMS_CRATE_STORE_FREE_FLOOR_GB": "nan"}, {"HAMS_CRATE_STORE_FREE_FLOOR_GB": "inf"},
+                    {"HAMS_CRATE_STORE_FREE_FLOOR_GB": "-1"}, {"HAMS_CRATE_STORE_FREE_FLOOR_GB": "sixty"}):
+            with self.assertRaises(crate_store.StoreError) as caught:
+                crate_store._floor_gb(bad)
+            self.assertIn("HAMS_CRATE_STORE_FREE_FLOOR_GB", str(caught.exception))
 
     # Tests [@ANCHOR: crate_store:read_dep_info]
     def test_dep_info_gives_the_files_and_the_environment_read(self):
