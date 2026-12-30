@@ -4,7 +4,7 @@ Welcome to a comprehensive suite of open-source modules designed for **Odoo 19 C
 
 **License:** mostly AGPL-3.0-or-later (the GNU Affero General Public License; the GPL and LGPL are the General and Lesser General Public Licenses), but not uniformly -- see [`LICENSING.md`](LICENSING.md) for the real breakdown (a few directories are GPL-3.0-or-later or LGPL-3.0-or-later, one is AGPL-3.0-or-later, and some files carry no header yet) before assuming a license for any specific file.
 
-**Project vocabulary.** `hams_open` is one of the project's repositories, alongside `hams_com` (the proprietary hams.com web site and infrastructure) and [`hams_shared`](hams_shared/README.md) (developer tooling, ADRs and AI-agent skills used by both; it is a git submodule here, and `AGENTS.md`, `tools/` and `docs/` in this repository are symlinks into it). An **ADR** is an Architecture Decision Record: a numbered document recording one standing design decision (kept in the hams.com repository and referred to as "hams.com ADR NNNN"). The **Burn List**, the **Semantic Anchor System**, **Zero-Sudo** and **service accounts** are project-wide terms; each is explained once, in the section below that names it.
+**Project vocabulary.** `hams_open` is one of the project's repositories, alongside `hams_com` (the proprietary hams.com web site and infrastructure) and [`hams_shared`](hams_shared/README.md) (developer tooling, ADRs and AI-agent skills used by both; it is the `hams_shared/` directory of this repository, a separate repository and git submodule until 2026-12-29, and `AGENTS.md`, `tools/` and `docs/` here are symlinks into it). An **ADR** is an Architecture Decision Record: a numbered document recording one standing design decision (kept in the hams.com repository and referred to as "hams.com ADR NNNN"). The **Burn List**, the **Semantic Anchor System**, **Zero-Sudo** and **service accounts** are project-wide terms; each is explained once, in the section below that names it.
 
 ---
 
@@ -114,9 +114,10 @@ Empower users while maintaining legal compliance and moderation capabilities.
 
 ## Working in a git worktree
 
-`hams_shared` is a git submodule, and `git worktree add` leaves it as an EMPTY directory, so inside a worktree
-`agents/`, `tools/`, `docs/` and `AGENTS.md` dangle and a test run fails on `import site_monitor` and the like.
-Run `python3 fix_worktree_symlinks.py` at the worktree root: it links `hams_shared` to the main checkout's, locally
+`hams_shared` is an ordinary directory of this repository, so a worktree has it complete and needs no repair. (Until 2026-12-29 it
+was a git submodule, which `git worktree add` leaves as an EMPTY directory; the rest of this section describes the repair that was
+needed then, and that `fix_worktree_symlinks.py` still makes for any submodule or dangling tracked symlink it meets.)
+For a submodule, run `python3 fix_worktree_symlinks.py` at the worktree root: it links `hams_shared` to the main checkout's, locally
 and marked `skip-worktree` so it cannot be committed. It also sets `fetch.recurseSubmodules=false` in the worktree's own
 config (`extensions.worktreeConfig`; the main checkout and other worktrees keep git's default), because git refuses to
 fetch into a submodule path that is a symlink: without it every `git fetch`, `git pull` and prmerge.sh run in the worktree

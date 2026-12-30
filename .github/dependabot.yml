@@ -423,3 +423,27 @@ updates:
         update-types:
           - "minor"
           - "patch"
+  # hams_shared's own entries, from its .github/dependabot.yml before it was folded into this repository.
+  - package-ecosystem: "npm"
+    directory: "/hams_shared"
+    schedule:
+      interval: "weekly"
+    open-pull-requests-limit: 5
+    ignore:
+      - dependency-name: "typescript"
+        update-types: ["version-update:semver-major"]
+    groups:
+      minor-and-patch:
+        update-types:
+          - "minor"
+          - "patch"
+  - package-ecosystem: "cargo"
+    directory: "/hams_shared/tools/rust_function_scan"
+    schedule:
+      interval: "weekly"
+    open-pull-requests-limit: 5
+    groups:
+      minor-and-patch:
+        update-types:
+          - "minor"
+          - "patch"
