@@ -47,7 +47,6 @@ import time
 
 STORE_ENV = "HAMS_CRATE_STORE"
 FLOOR_ENV = "HAMS_CRATE_STORE_FREE_FLOOR_GB"
-BUILD_ENV = "HAMS_CRATE_STORE_BUILD_DIR"
 OUT_WORD = "<out>"
 REGISTRY_RE = re.compile(r"^(.*/registry/src/[^/]+/[^/]+)/")
 STORED_TYPES = {"lib", "rlib"}
@@ -276,14 +275,20 @@ def lookup(root, key, environ):
     return None
 
 
-def _note_build(root, out, environ):
-    """Register the build directory with the store, once: the cleaner reads these for links. The directory is the parent of
-    `<profile>/deps`, or the one named by HAMS_CRATE_STORE_BUILD_DIR: a build inside a private mount (the warm overlay) names there
-    the directory that holds its layers as the host sees them, since the mount itself cannot be read from outside."""
-    build = environ.get(BUILD_ENV) or os.path.dirname(os.path.dirname(os.path.abspath(out)))
-    note = os.path.join(root, "builds", _digest(build))
+# [@ANCHOR: crate_store:register]
+def register(root, directory):
+    """Tell the store that `directory` holds (or will hold) links into it: one file per directory in `<root>/builds/`, which the
+    cleaner reads. Idempotent. The wrapper registers each build directory itself; a tool that moves linked files elsewhere (the warm
+    overlay, when it keeps a run's upper directory as a layer) registers the new place."""
+    directory = os.path.abspath(directory)
+    note = os.path.join(root, "builds", _digest(directory))
     if not os.path.exists(note):
-        _write_atomic(note, build + "\n")
+        _write_atomic(note, directory + "\n")
+
+
+def _note_build(root, out):
+    """Register the build directory of the output directory `out` (`<build>/<profile>/deps`)."""
+    register(root, os.path.dirname(os.path.dirname(os.path.abspath(out))))
 
 
 def _replace_link(target, link):
@@ -293,12 +298,12 @@ def _replace_link(target, link):
 
 
 # [@ANCHOR: crate_store:use_entry]
-def use_entry(root, directory, info, stdout=None, stderr=None, environ=None):
+def use_entry(root, directory, info, stdout=None, stderr=None):
     """A hit: link the entry's outputs into the output directory, write the dep-info file with this directory's paths, replay what
     rustc printed, and note the use. Returns 0."""
     stdout, stderr = stdout or sys.stdout, stderr or sys.stderr
     out = os.path.abspath(info["out"])
-    _note_build(root, out, os.environ if environ is None else environ)  # registered and marked used BEFORE the links are made: the cleaner never sees an unregistered link
+    _note_build(root, out)  # registered and marked used BEFORE the links are made: the cleaner never sees an unregistered link
     _touch(os.path.join(root, "used", os.path.basename(directory)))
     for kind, name in _output_names(info).items():
         if kind == "d":
@@ -375,7 +380,7 @@ def add_entry(root, key, info, text_out, text_err, environ):
             shutil.rmtree(tmp, ignore_errors=True)
             if not os.path.isdir(final):  # not "another build published it first"
                 raise
-    _note_build(root, out, environ)
+    _note_build(root, out)
     _touch(os.path.join(root, "used", entry["object"]))
     for kind, name in names.items():
         if kind != "d":
@@ -419,7 +424,7 @@ def wrap(argv, environ=None, cwd=None):
     found = lookup(root, key, environ)
     if found:
         _count(root, "hit")
-        return use_entry(root, found, info, environ=environ)
+        return use_entry(root, found, info)
     # close_fds=False: rustc takes cargo's jobserver pipe from this process. Its messages are passed on only after the outputs are in
     # the store and linked back: cargo starts the dependents when it reads the "artifact" lines, and the files must be there then.
     done = subprocess.run([rustc] + args, capture_output=True, text=True, close_fds=False)
