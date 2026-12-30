@@ -1809,6 +1809,7 @@ class HelpdeskTicket(models.Model):
         return ticket.id
 
     # [@ANCHOR: hams_helpdesk:action_view_source]
+    @public_rpc  # RPC by design: the "View source" button of the ticket form; it only returns the URL, and the route checks the caller
     def action_view_source(self):
         """Opens the original email as plain text in a new tab. The route checks the caller again."""
         self.ensure_one()
