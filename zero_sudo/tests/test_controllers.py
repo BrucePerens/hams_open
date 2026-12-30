@@ -14,10 +14,11 @@ from odoo.addons.zero_sudo.tests.real_transaction import RealTransactionCase
 class TestZeroSudoControllers(RealTransactionCase):
 
     def _forget_login_throttle(self, login):
-        """Removes the per-login failure counter a wrong-password sign-in leaves behind.
+        """Removes the failure counters a wrong-password sign-in leaves behind.
 
         When ham_onboarding is installed, every failed password sign-in COMMITS a `ham.invite.throttle` row keyed by the
-        login. The row is created by raw SQL inside a request, so the harness cannot track it: it fails the test in
+        login, and one for the site-wide failed-sign-in spike count (`logintrouble:failed`, ham_onboarding's login_trouble.py).
+        The rows are created by raw SQL inside a request, so the harness cannot track them: it fails the test in
         teardown ("Database pollution detected") and, if it survives, makes ham_onboarding's own login-throttle test see two
         rows. zero_sudo does not depend on ham_onboarding, so the model is only touched when it is in the registry.
         Registered with addCleanup, which runs before the harness's leak check."""
@@ -25,7 +26,7 @@ class TestZeroSudoControllers(RealTransactionCase):
             return
         key = "login:" + hashlib.sha256(login.strip().lower().encode("utf-8", "replace")).hexdigest()[:40]
         self.env.cr.execute(  # audit-ignore-sql: # Tested by [@ANCHOR: zero_sudo:COMM_test_automated_cleanup] # fmt: skip
-            "DELETE FROM ham_invite_throttle WHERE name = %s", (key,)
+            "DELETE FROM ham_invite_throttle WHERE name IN (%s, %s)", (key, "logintrouble:failed")
         )
         self.env.cr.commit()
 
