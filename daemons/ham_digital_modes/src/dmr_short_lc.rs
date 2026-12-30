@@ -81,7 +81,7 @@ pub fn dmr_short_lc_encode(lc: &DmrShortLc) -> [u8; 68] {
 // [@ANCHOR: ham_digital_modes:dmr_short_lc_decode]
 pub fn dmr_short_lc_decode(air: &[u8; 68]) -> Option<DmrShortLc> {
     let mut block: [u8; 68] = std::array::from_fn(|a| air[air_position(a)] & 1);
-    for row in block[..51].chunks_exact_mut(17) {
+    for row in block[..51].as_chunks_mut::<17>().0 {
         let bad = syndrome(row);
         if bad != 0 {
             // The one bit whose checks are exactly the failing ones.
