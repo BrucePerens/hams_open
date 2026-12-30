@@ -7889,33 +7889,51 @@ Purpose: remove the entries `deletable` returned. Arguments: the store and the n
 
 Purpose: keep the store's `tmp/` from growing without end. The wrapper remembers there the content hash of each proc-macro file and the version text of each compiler, one small file per path, size and mtime, and a wrapper that is killed can leave a half-made entry. Arguments: the store and the time to judge age from (default now). Removes every file and directory of `tmp/` not modified for `GRACE_SECONDS`; the wrapper makes a remembered value again when it is missing. Returns the number removed. Errors: none raised; what cannot be removed is left for the next run. Special concerns: it runs only with `--delete`, after the entries, and never looks at `objects/`.
 
-## The relay layering check (`check_relay_layers.py`)
+## The layering check (`check_layers.py`)
 
-Lint step "relay layering", run when a file under `daemons/hams_local_relay` changes and that directory has `docs/layers.json` (hams_com `docs/proposals/RELAY_MODULARIZATION.md`, section 8). It reads source text only. `layers.json` holds the tier of each crate, the crate each module still in `src/` is headed for, and the upward edges tolerated today; the list may only shrink (`--shrink` removes what is gone and never adds). `--edges` prints today's upward edges. The "share rebuilt" line shows how much of the relay an edit in each crate recompiles, so that a new dependency of a low crate is visible. Tests: `test_check_relay_layers.py`.
+The policy check for large programs: lint step "layering", run when a file of a program with a `docs/layers.json` changes. It reads source text only. A program may not gain an upward edge (a unit using a unit of the same or a higher tier in another group) or a source file its map does not list. The baseline is a committed list of single edges: a line whose edge is gone must be deleted (`--shrink` does it and never adds), and a change may not add a line to origin/main's copy unless a real git rename explains it. The file's keys are in the script's docstring. The "share rebuilt" line shows how much of a program an edit in each group reaches. The relay's map comes from hams_com `docs/proposals/RELAY_MODULARIZATION.md`, section 8. Tests: `test_check_layers.py`.
 
-### `[@ANCHOR: check_relay_layers:strip]` `strip(src)`
+### `[@ANCHOR: check_layers:strip]` `strip(src)`
 Blanks comments and string and character literals, keeping newlines, so that a path written in prose is not read as a dependency.
 
-### `[@ANCHOR: check_relay_layers:match_brace]` `match_brace(s, i)`
+### `[@ANCHOR: check_layers:match_brace]` `match_brace(s, i)`
 The index after the brace that closes the one at `i`, on stripped text.
 
-### `[@ANCHOR: check_relay_layers:test_regions]` `test_regions(s)`
+### `[@ANCHOR: check_layers:test_regions]` `test_regions(s)`
 The spans of the items under `#[cfg(test)]`; `not(test)` is production.
 
-### `[@ANCHOR: check_relay_layers:load_tree]` `load_tree(src)`
+### `[@ANCHOR: check_layers:load_tree]` `load_tree(src)`
 The module tree from `main.rs`, following `mod` declarations and `#[path]`, with each file marked test or production.
 
-### `[@ANCHOR: check_relay_layers:top_modules]` `top_modules(files)`
-The top-level modules, and which of them are production (those need an entry in `layers.json`).
+### `[@ANCHOR: check_layers:top_modules]` `top_modules(files)`
+The top-level modules, and which of them are production (those need a map entry).
 
-### `[@ANCHOR: check_relay_layers:production_refs]` `production_refs(files, members)`
+### `[@ANCHOR: check_layers:production_refs]` `production_refs(files, members)`
 The (module, target) pairs of production code. A module that moved to a member crate and is re-exported by `main.rs` counts as that crate.
 
-### `[@ANCHOR: check_relay_layers:member_crates]` `member_crates(relay_dir)`
-The library crates directly inside the relay directory and the relay crates each depends on, in any dependency table.
+### `[@ANCHOR: check_layers:member_crates]` `member_crates(program, root)`
+The library crates directly inside the program directory and the crates of the program each depends on, in any dependency table.
 
-### `[@ANCHOR: check_relay_layers:path_reaches]` `path_reaches(relay_dir, members)`
+### `[@ANCHOR: check_layers:path_reaches]` `path_reaches(program, members)`
 `#[path]` attributes that reach into a member crate's `src/`, and fuzz targets whose path names no file.
 
-### `[@ANCHOR: check_relay_layers:analyse]` `analyse(relay_dir, layers)`
-The problems, today's upward edges, the module entries with no module, and the share of lines rebuilt per crate.
+### `[@ANCHOR: check_layers:rust_graph]` `rust_graph(program, layers)`
+Edges, groups, unlisted files and stale entries of a Rust program.
+
+### `[@ANCHOR: check_layers:file_graph]` `file_graph(program, layers)`
+The same for a Python or JavaScript program, whose unit is the source file; test files need no entry.
+
+### `[@ANCHOR: check_layers:analyse]` `analyse(program, layers)`
+The problems, today's upward edges, the stale map entries, and the share of lines rebuilt per group.
+
+### `[@ANCHOR: check_layers:base_state]` `base_state(repo)`
+The merge base with origin/main and git's renames since it. None without that history (a copied snapshot): the check then says it could not look for added lines.
+
+### `[@ANCHOR: check_layers:renamed_units]` `renamed_units(relative, language, renames)`
+Unit renames from git's file renames, including a Rust module moved into a member crate.
+
+### `[@ANCHOR: check_layers:added_lines]` `added_lines(repo, program, layers, history)`
+Baseline lines the merge base's copy does not have.
+
+### `[@ANCHOR: check_layers:find_programs]` `find_programs(repo)`
+The directories with a `docs/layers.json`.
