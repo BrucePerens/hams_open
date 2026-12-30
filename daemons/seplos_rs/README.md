@@ -394,3 +394,27 @@ Every type of the daemon, with each field. Types are plain data; none can fail o
 | `body` | String | Body text; not sent for HEAD. |
 
 **Special concerns.** The page is read-only and has no login; `serve` answers 503 beyond 32 concurrent connections.
+
+### `DishMode` [@ANCHOR: seplos_rs_struct_dish_mode]
+
+`src/heater.rs`. The two Starlink snow-melt modes this policy uses: `Off` disables the dish heater (`ALWAYS_OFF`), and `Auto` lets the dish decide when to heat (`AUTO`). The forced-on mode is never used, so the battery cannot be drained by a heater left on.
+
+### `HeaterConfig` [@ANCHOR: seplos_rs_struct_heater_config]
+
+`src/heater.rs`. The dish heater policy's settings. `enabled` turns it on (off: no dish call is ever made); `on_soc`, `on_charging_soc` and `off_soc` are state-of-charge percentages for switching to `AUTO` and back; `min_change_secs` limits mode changes; `dish_boot_secs` delays calls after an emergency; `status_secs` spaces power samples.
+
+### `Action` [@ANCHOR: seplos_rs_struct_heater_action]
+
+`src/heater.rs`. What the heater policy asks its caller to do, off the battery poll loop: `Set` the dish snow-melt mode, or read the dish `Status` to log its power. The caller reports the result with `set_done` or `status_done`, and no further action is returned until it does.
+
+### `Heater` [@ANCHOR: seplos_rs_struct_heater]
+
+`src/heater.rs`. The heater policy's state. `cfg` settings; `want` and `applied` the wished and last applied mode; `next_try` and `fails` retry pacing; `quiet_until` the pause after an emergency; `in_flight` an action awaiting its report; `auto_since` when heating began; `next_status` the next power sample; `last_tick` the last call; `uncounted_secs` emergency time since the battery last read full while charging.
+
+### `HeaterEvent` [@ANCHOR: seplos_rs_struct_heater_event]
+
+`src/history.rs`. One dish heater event written to the history. `unix` is the time; `what` is `set-auto`, `set-off`, their `-failed` forms, `status` or `period`; `soc` the state of charge in percent; `power_w` the dish power in watts when known; and `secs`, for `period`, how long the heater was allowed.
+
+### `Done` [@ANCHOR: seplos_rs_struct_heater_done]
+
+`src/main.rs`. What the dish worker thread sends back to the poll loop: `Set` with the mode asked for and whether the `dish_heater` hook succeeded, or `Status` with the dish power in watts, or none when the hook failed or its output did not parse.

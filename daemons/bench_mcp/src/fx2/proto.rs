@@ -2,6 +2,7 @@
 //! The bench-instrument protocol of the FX2LP image (device type 0x0002), host side: request codes, the GET_INFO
 //! record and the `Fx2Link` seam. The wire definition is `hardware/fx2_bench/PROTOCOL.md`; this file mirrors it.
 
+// [@ANCHOR: bench_mcp_struct_fx2_link_error]
 /// Why one control transfer failed.
 #[derive(Clone, Debug, PartialEq)]
 pub enum LinkError {
@@ -73,6 +74,7 @@ pub const CAPTURE_MAX_SAMPLES: usize = 4096;
 /// The most data bytes of one I2C or SPI transfer.
 pub const MAX_XFER: usize = 32;
 
+// [@ANCHOR: bench_mcp_struct_fx2_info]
 /// The decoded GET_INFO record.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Info {

@@ -9,6 +9,7 @@ use crate::config::Instrument;
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 
+// [@ANCHOR: bench_mcp_struct_fx2_sim_state]
 pub struct State {
     pub info: Info,
     /// Output-enable bit per pin, driven level per pin, maximum on-time per pin (ms).
@@ -41,6 +42,7 @@ pub struct State {
     pub log: Vec<(u8, u16, u16, Vec<u8>)>,
 }
 
+// [@ANCHOR: bench_mcp_struct_fx2_sim]
 #[derive(Clone)]
 pub struct SimFx2(pub Arc<Mutex<State>>);
 

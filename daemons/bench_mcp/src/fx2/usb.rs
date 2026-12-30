@@ -11,6 +11,7 @@ const TIMEOUT: Duration = Duration::from_millis(1000);
 const VENDOR_IN: u8 = 0xC0;
 const VENDOR_OUT: u8 = 0x40;
 
+// [@ANCHOR: bench_mcp_struct_fx2_usb]
 pub struct UsbFx2 {
     handle: rusb::DeviceHandle<rusb::Context>,
 }

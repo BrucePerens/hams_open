@@ -116,6 +116,7 @@ pub struct Status {
 /// Heater events kept (the oldest drop first).
 pub const HEATER_KEEP: usize = 1000;
 
+// [@ANCHOR: seplos_rs_struct_heater_event]
 /// One Starlink dish heater event: a mode change (or its failure), a power sample, or a finished heating period.
 #[derive(Debug, Clone, PartialEq)]
 pub struct HeaterEvent {

@@ -30,6 +30,7 @@ use crate::emergency::{Reading, FULL_SOC_PERCENT};
 /// which is why a reading older than this is not believed (the heater goes off).
 pub const STALE_SOC_SECS: u64 = 24 * 3600;
 
+// [@ANCHOR: seplos_rs_struct_dish_mode]
 /// The two modes this policy uses.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum DishMode {
@@ -50,6 +51,7 @@ impl DishMode {
     }
 }
 
+// [@ANCHOR: seplos_rs_struct_heater_config]
 /// Thresholds (percent) and timing (seconds).
 #[derive(Debug, Clone, Copy)]
 pub struct HeaterConfig {
@@ -83,6 +85,7 @@ impl Default for HeaterConfig {
     }
 }
 
+// [@ANCHOR: seplos_rs_struct_heater_action]
 /// What the caller must do (off the poll loop), then report with [`Heater::set_done`] or [`Heater::status_done`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Action {
@@ -92,6 +95,7 @@ pub enum Action {
     Status,
 }
 
+// [@ANCHOR: seplos_rs_struct_heater]
 /// The heater policy state.
 #[derive(Debug, Clone)]
 pub struct Heater {

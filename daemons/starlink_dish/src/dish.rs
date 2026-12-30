@@ -59,6 +59,7 @@ const OUTAGE: &[&str] = &[
     "INHIBIT_RF",
 ];
 
+// [@ANCHOR: starlink_dish_struct_snow_melt]
 /// DishConfig.SnowMeltMode.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SnowMelt {
@@ -92,6 +93,7 @@ impl SnowMelt {
     }
 }
 
+// [@ANCHOR: starlink_dish_struct_config]
 /// The settings the dish reports (DishConfig); an absent field is the proto default.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Config {
@@ -117,6 +119,7 @@ impl Config {
     }
 }
 
+// [@ANCHOR: starlink_dish_struct_status]
 /// What `get_status` and the history say about the dish.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Status {
@@ -378,6 +381,7 @@ pub fn snow_melt_request(mode: SnowMelt) -> Vec<u8> {
     request(REQ_SET_CONFIG, &set)
 }
 
+// [@ANCHOR: starlink_dish_struct_dish]
 /// One dish to talk to.
 pub struct Dish {
     /// `host:port` of the dish gRPC endpoint.
