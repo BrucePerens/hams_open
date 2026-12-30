@@ -2,6 +2,7 @@
 //! All integration tests of this crate in one test binary (one link step instead of 60); each old test file is a module.
 
 mod common;
+mod dmr_host_oracle;
 mod fixed_synthesis_common;
 #[path = "common/testdir.rs"]
 mod testdir_helper;

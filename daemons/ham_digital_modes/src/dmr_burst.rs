@@ -1,7 +1,7 @@
 //! Skeleton of the DMR burst decoder (ETSI TS 102 361-1): a 264 bit burst is 98 payload bits, 10 slot type bits, a 48 bit centre
 //! (sync or embedded signalling), 10 slot type bits and 98 payload bits. This takes one burst of 33 bytes (first bit most
-//! significant) to its sync kind, colour code, data type and, for link control and control bursts, the decoded bytes. Voice
-//! frames, the data rates and the embedded signalling are not decoded yet. Our own code written from the open standard.
+//! significant) to its sync kind, colour code, data type and, for link control, control and data bursts, the decoded bytes.
+//! Voice frames and the embedded signalling are not decoded here. Our own code written from the open standard.
 
 use crate::dmr_crc::{
     dmr_crc_ccitt_check, DMR_CRC_MASK_CSBK, DMR_CRC_MASK_DATA_HEADER, DMR_CRC_MASK_MBC,
@@ -10,6 +10,7 @@ use crate::dmr_fec::{bptc_196_96_decode, dmr_slot_type_decode, DmrFecUncorrectab
 use crate::dmr_rs::{
     dmr_rs129_decode, RS129_MASK_PI_HEADER, RS129_MASK_TERMINATOR_LC, RS129_MASK_VOICE_LC_HEADER,
 };
+use crate::dmr_trellis::dmr_trellis34_decode;
 
 /// The 48 bit sync patterns, with whether each carries data (true) or voice.
 pub(crate) const SYNCS: [(DmrSync, u64, bool); 8] = [
@@ -74,7 +75,13 @@ pub enum DmrPayload {
     LinkControl { lc: [u8; 9], corrected: u8 },
     /// The 12 bytes of a CSBK, MBC header or data header, and whether their CRC is right.
     Control { bytes: [u8; 12], crc_ok: bool },
-    /// Not decoded yet (voice, the data rates, idle, embedded signalling).
+    /// A rate 1/2 data block (BPTC), a data block or a multi block's continuation: its CRC is the data layer's.
+    Data12([u8; 12]),
+    /// A rate 3/4 (trellis) data block, and how many bits the decoder found wrong.
+    Data34 { bytes: [u8; 18], corrected: u8 },
+    /// A rate 1 (uncoded) data block: the 196 information bits without the 4 pad bits in their middle.
+    Data1([u8; 24]),
+    /// Not decoded (voice, idle, embedded signalling).
     Undecoded,
 }
 
@@ -106,8 +113,8 @@ pub fn dmr_sync_detect(b: &[u8; 33]) -> Option<DmrSync> {
         .map(|(kind, _)| kind)
 }
 
-/// Decode one 33 byte burst. A burst with a data sync has its slot type decoded and, for the link control and control types, its
-/// BPTC block; `DmrFecUncorrectable` when the slot type or the block cannot be repaired. A burst with a voice sync or no sync
+/// Decode one 33 byte burst. A burst with a data sync has its slot type decoded and its information bits decoded by data
+/// type; `DmrFecUncorrectable` when the slot type or the block cannot be repaired. A burst with a voice sync or no sync
 /// comes back with `DmrPayload::Undecoded`.
 // [@ANCHOR: ham_digital_modes:dmr_burst_decode]
 pub fn dmr_burst_decode(b: &[u8; 33]) -> Result<DmrBurst, DmrFecUncorrectable> {
@@ -150,26 +157,48 @@ pub fn dmr_burst_decode(b: &[u8; 33]) -> Result<DmrBurst, DmrFecUncorrectable> {
         DmrDataType::DataHeader => Some(DMR_CRC_MASK_DATA_HEADER),
         _ => None,
     };
-    let payload = if lc_mask.is_some() || crc_mask.is_some() {
+    let mut info = [0u8; 196];
+    for (to, i) in info.iter_mut().zip((0..98).chain(166..264)) {
+        *to = bit(b, i) as u8;
+    }
+    let bptc = || {
         let mut raw = [0u8; 25];
-        for (n, i) in (0..98).chain(166..264).enumerate() {
-            raw[n / 8] |= (bit(b, i) as u8) << (7 - n % 8);
+        for (n, &v) in info.iter().enumerate() {
+            raw[n / 8] |= v << (7 - n % 8);
         }
-        let bytes = bptc_196_96_decode(&raw)?;
-        match (lc_mask, crc_mask) {
-            (Some(mask), _) => {
-                let word: [u8; 12] = bytes;
-                let (lc, corrected) = dmr_rs129_decode(&word, mask)?;
-                DmrPayload::LinkControl { lc, corrected }
-            }
-            (_, Some(mask)) => DmrPayload::Control {
+        bptc_196_96_decode(&raw)
+    };
+    let payload = match data_type {
+        DmrDataType::Rate12Data | DmrDataType::MbcContinuation => DmrPayload::Data12(bptc()?),
+        DmrDataType::Rate34Data => {
+            let (bytes, corrected) = dmr_trellis34_decode(&info)?;
+            DmrPayload::Data34 {
                 bytes,
-                crc_ok: dmr_crc_ccitt_check(&bytes, mask),
-            },
-            _ => DmrPayload::Undecoded,
+                corrected: corrected as u8,
+            }
         }
-    } else {
-        DmrPayload::Undecoded
+        DmrDataType::Rate1Data => {
+            let mut bytes = [0u8; 24];
+            for (n, &v) in info[..96].iter().chain(&info[100..]).enumerate() {
+                bytes[n / 8] |= v << (7 - n % 8);
+            }
+            DmrPayload::Data1(bytes)
+        }
+        DmrDataType::Idle => DmrPayload::Undecoded,
+        _ => {
+            let bytes = bptc()?;
+            match (lc_mask, crc_mask) {
+                (Some(mask), _) => {
+                    let (lc, corrected) = dmr_rs129_decode(&bytes, mask)?;
+                    DmrPayload::LinkControl { lc, corrected }
+                }
+                (_, Some(mask)) => DmrPayload::Control {
+                    bytes,
+                    crc_ok: dmr_crc_ccitt_check(&bytes, mask),
+                },
+                _ => DmrPayload::Undecoded,
+            }
+        }
     };
     Ok(DmrBurst {
         sync,
@@ -327,5 +356,47 @@ mod tests {
             dmr_burst_decode(&idle).unwrap().payload,
             DmrPayload::Undecoded
         );
+    }
+
+    /// A data burst around 196 information bits.
+    fn around(data_type: u8, info: &[u8; 196]) -> [u8; 33] {
+        let mut b = build(0xdff5_7d75_df5d, 1, data_type, &[0; 12]);
+        for (&v, i) in info.iter().zip((0..98).chain(166..264)) {
+            set(&mut b, i, u64::from(v));
+        }
+        b
+    }
+
+    // Tests [@ANCHOR: ham_digital_modes:dmr_burst_decode]
+    #[test]
+    fn the_three_data_rates_give_their_bytes() {
+        let sent: [u8; 24] = std::array::from_fn(|i| (i * 37 + 5) as u8);
+        let twelve: [u8; 12] = sent[..12].try_into().unwrap();
+        let coded = bptc_196_96_encode(&twelve);
+        let info: [u8; 196] = std::array::from_fn(|n| coded[n / 8] >> (7 - n % 8) & 1);
+        for data_type in [5, 7] {
+            let got = dmr_burst_decode(&around(data_type, &info)).unwrap();
+            assert_eq!(got.payload, DmrPayload::Data12(twelve));
+        }
+        let eighteen: [u8; 18] = sent[..18].try_into().unwrap();
+        let got = dmr_burst_decode(&around(
+            8,
+            &crate::dmr_trellis::dmr_trellis34_encode(&eighteen),
+        ));
+        assert_eq!(
+            got.unwrap().payload,
+            DmrPayload::Data34 {
+                bytes: eighteen,
+                corrected: 0
+            }
+        );
+        // Rate 1: 96 bits, 4 pad bits, 96 bits.
+        let info: [u8; 196] = std::array::from_fn(|n| match n {
+            0..96 => sent[n / 8] >> (7 - n % 8) & 1,
+            96..100 => 1,
+            _ => sent[(n - 4) / 8] >> (7 - (n - 4) % 8) & 1,
+        });
+        let got = dmr_burst_decode(&around(10, &info)).unwrap();
+        assert_eq!(got.payload, DmrPayload::Data1(sent));
     }
 }
