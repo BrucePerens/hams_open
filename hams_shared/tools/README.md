@@ -7888,3 +7888,34 @@ Purpose: remove the entries `deletable` returned. Arguments: the store and the n
 ### `[@ANCHOR: crate_store_clean:drop_stale_work_files]` `drop_stale_work_files(root, now=None)`
 
 Purpose: keep the store's `tmp/` from growing without end. The wrapper remembers there the content hash of each proc-macro file and the version text of each compiler, one small file per path, size and mtime, and a wrapper that is killed can leave a half-made entry. Arguments: the store and the time to judge age from (default now). Removes every file and directory of `tmp/` not modified for `GRACE_SECONDS`; the wrapper makes a remembered value again when it is missing. Returns the number removed. Errors: none raised; what cannot be removed is left for the next run. Special concerns: it runs only with `--delete`, after the entries, and never looks at `objects/`.
+
+## The relay layering check (`check_relay_layers.py`)
+
+Lint step "relay layering", run when a file under `daemons/hams_local_relay` changes and that directory has `docs/layers.json` (hams_com `docs/proposals/RELAY_MODULARIZATION.md`, section 8). It reads source text only. `layers.json` holds the tier of each crate, the crate each module still in `src/` is headed for, and the upward edges tolerated today; the list may only shrink (`--shrink` removes what is gone and never adds). `--edges` prints today's upward edges. The "share rebuilt" line shows how much of the relay an edit in each crate recompiles, so that a new dependency of a low crate is visible. Tests: `test_check_relay_layers.py`.
+
+### `[@ANCHOR: check_relay_layers:strip]` `strip(src)`
+Blanks comments and string and character literals, keeping newlines, so that a path written in prose is not read as a dependency.
+
+### `[@ANCHOR: check_relay_layers:match_brace]` `match_brace(s, i)`
+The index after the brace that closes the one at `i`, on stripped text.
+
+### `[@ANCHOR: check_relay_layers:test_regions]` `test_regions(s)`
+The spans of the items under `#[cfg(test)]`; `not(test)` is production.
+
+### `[@ANCHOR: check_relay_layers:load_tree]` `load_tree(src)`
+The module tree from `main.rs`, following `mod` declarations and `#[path]`, with each file marked test or production.
+
+### `[@ANCHOR: check_relay_layers:top_modules]` `top_modules(files)`
+The top-level modules, and which of them are production (those need an entry in `layers.json`).
+
+### `[@ANCHOR: check_relay_layers:production_refs]` `production_refs(files, members)`
+The (module, target) pairs of production code. A module that moved to a member crate and is re-exported by `main.rs` counts as that crate.
+
+### `[@ANCHOR: check_relay_layers:member_crates]` `member_crates(relay_dir)`
+The library crates directly inside the relay directory and the relay crates each depends on, in any dependency table.
+
+### `[@ANCHOR: check_relay_layers:path_reaches]` `path_reaches(relay_dir, members)`
+`#[path]` attributes that reach into a member crate's `src/`, and fuzz targets whose path names no file.
+
+### `[@ANCHOR: check_relay_layers:analyse]` `analyse(relay_dir, layers)`
+The problems, today's upward edges, the module entries with no module, and the share of lines rebuilt per crate.

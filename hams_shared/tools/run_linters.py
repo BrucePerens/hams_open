@@ -2825,6 +2825,14 @@ def main():
             scoped=True,  # a tooling change elsewhere in tools/ does not rerun the cargo tests: the relay's own inputs and these tool files do
         )
 
+    # 51b2. relay layering -- check_relay_layers.py: the module and crate tiers of docs/layers.json (RELAY_MODULARIZATION.md section 8). Text only, no cargo.
+    if os.path.isfile(os.path.join(repo_root, "daemons", "hams_local_relay", "docs", "layers.json")):
+        _add(
+            "relay layering",
+            [python_exec, os.path.join(dir_path, "tools", "check_relay_layers.py"), repo_root],
+            inputs=((os.path.realpath(os.path.join(repo_root, "daemons", "hams_local_relay")),), None),
+        )
+
     # 51c. console sources -- the build-script validation of daemons/shack_console (check_console_sources.py), without a build of the crate. Round 112's
     # gate build failed on a test fixture naming a bare http host, a rule only build.rs enforces. Selected when a file of that crate changes; never cached.
     console_crate = os.path.realpath(os.path.join(repo_root, "daemons", "shack_console"))
