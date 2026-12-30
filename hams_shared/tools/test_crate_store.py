@@ -164,6 +164,14 @@ class PureTests(unittest.TestCase):
                 self.assertEqual(handle.read(), "stored\n")
             self.assertEqual(os.path.getsize(os.path.join(tmp, "counts.log.1")), crate_store.COUNTS_MAX_BYTES)
 
+    def test_the_floor_must_be_a_finite_number_of_zero_or_more(self):
+        self.assertEqual(crate_store._floor_gb({"HAMS_CRATE_STORE_FREE_FLOOR_GB": "60"}), 60.0)
+        for bad in ({}, {"HAMS_CRATE_STORE_FREE_FLOOR_GB": ""}, {"HAMS_CRATE_STORE_FREE_FLOOR_GB": "nan"}, {"HAMS_CRATE_STORE_FREE_FLOOR_GB": "inf"},
+                    {"HAMS_CRATE_STORE_FREE_FLOOR_GB": "-1"}, {"HAMS_CRATE_STORE_FREE_FLOOR_GB": "sixty"}):
+            with self.assertRaises(crate_store.StoreError) as caught:
+                crate_store._floor_gb(bad)
+            self.assertIn("HAMS_CRATE_STORE_FREE_FLOOR_GB", str(caught.exception))
+
     # Tests [@ANCHOR: crate_store:read_dep_info]
     def test_dep_info_gives_the_files_and_the_environment_read(self):
         with tempfile.TemporaryDirectory() as tmp:

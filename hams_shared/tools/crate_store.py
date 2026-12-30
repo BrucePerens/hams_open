@@ -38,6 +38,7 @@ unset, the wrapper stops with a message.
 
 import hashlib
 import json
+import math
 import os
 import re
 import shutil
@@ -326,11 +327,14 @@ def _touch(path):
 
 
 def _floor_gb(environ):
-    value = environ.get(FLOOR_ENV, "")
+    """The free-space floor in GB from HAMS_CRATE_STORE_FREE_FLOOR_GB. Raises StoreError when it is unset or is not a finite number of zero or more."""
     try:
-        return float(value)
+        value = float(environ.get(FLOOR_ENV, ""))
     except ValueError:
-        raise StoreError("crate_store: %s is not set to a number of GB (the free space below which nothing is added to the store)." % FLOOR_ENV)
+        value = math.nan
+    if math.isfinite(value) and value >= 0:
+        return value
+    raise StoreError("crate_store: %s is not set to a number of GB, zero or more (the free space below which nothing is added to the store)." % FLOOR_ENV)
 
 
 # [@ANCHOR: crate_store:add_entry]
