@@ -2,6 +2,7 @@
 //! Our DMR data block coding against MMDVMHost's (test oracle only, run as a separate program:
 //! tools/dmr_host_oracle). Without DMR_HOST_ORACLE_DIR the test prints a notice and passes.
 use ham_digital_modes::dmr_fec::bptc_196_96_decode;
+use ham_digital_modes::dmr_short_lc::{dmr_short_lc_crc, dmr_short_lc_encode, DmrShortLc};
 use ham_digital_modes::dmr_trellis::{dmr_trellis34_decode, dmr_trellis34_encode};
 use std::io::Write;
 use std::process::{Command, Stdio};
@@ -63,5 +64,47 @@ fn data_blocks_match_mmdvmhost() {
             raw[n / 8] |= (pair[1][i / 8] >> (7 - i % 8) & 1) << (7 - n % 8);
         }
         assert_eq!(bptc_196_96_decode(&raw).unwrap(), block[..12]);
+    }
+}
+
+#[test]
+// Tests [@ANCHOR: ham_digital_modes:dmr_short_lc_encode]
+// Tests [@ANCHOR: ham_digital_modes:dmr_short_lc_crc]
+fn short_lc_matches_mmdvmhost() {
+    let Ok(dir) = std::env::var("DMR_HOST_ORACLE_DIR") else {
+        eprintln!("DMR_HOST_ORACLE_DIR not set (tools/dmr_host_oracle/build.sh), test skipped");
+        return;
+    };
+    let all: Vec<DmrShortLc> = (0..=255u8)
+        .map(|n| DmrShortLc {
+            opcode: n % 16,
+            data: [n, n.wrapping_mul(7), 255 - n],
+        })
+        .collect();
+    let script: String = all
+        .iter()
+        .map(|lc| {
+            let mut bytes = vec![lc.opcode];
+            bytes.extend(lc.data);
+            bytes.push(dmr_short_lc_crc(&bytes));
+            format!("S {}\n", hex(&bytes))
+        })
+        .collect();
+    let mut child = Command::new(format!("{dir}/mmdvmhost_dmr"))
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .spawn()
+        .expect("run the oracle");
+    let mut stdin = child.stdin.take().unwrap();
+    let writer = std::thread::spawn(move || stdin.write_all(script.as_bytes()));
+    let out = child.wait_with_output().unwrap();
+    writer.join().unwrap().unwrap();
+    let out = String::from_utf8(out.stdout).unwrap();
+    assert_eq!(out.lines().count(), all.len());
+    for (lc, line) in all.iter().zip(out.lines()) {
+        let theirs: [u8; 68] = std::array::from_fn(|n| {
+            u8::from_str_radix(&line[n / 8 * 2..n / 8 * 2 + 2], 16).unwrap() >> (7 - n % 8) & 1
+        });
+        assert_eq!(theirs, dmr_short_lc_encode(lc), "{lc:?}");
     }
 }
