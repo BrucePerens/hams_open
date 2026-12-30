@@ -5,9 +5,10 @@ each other's way, and how a "stop" always beats a late "start". It is written so
 it, and so that a reviewer can check it against the models that prove it.
 
 Status: the protocol and its two formal models are written and checked (**implemented** as models, in
-`daemons/radioctl/models/tx_protocol/`). The protocol itself is **planned** in the code: radioctl today has the transmit gate, the
-unkey queue and the process-wide `tx_switch` lock (chapter [10](10-safety.md)), and the hams.com relay is being moved onto this
-protocol in small steps. Nothing here has transmitted on hardware; the models are of the protocol, not of any radio.
+`daemons/radioctl/models/tx_protocol/`). In the code it is **partly implemented**: the radio actor is in radioctl
+(`radioctl-core`, `tx_actor`, section 3.7) and `radioctld` keys through it; radioctl has no switch owner with transmit leases, so
+its station switches are still protected by the process-wide `tx_switch` lock (chapter [10](10-safety.md)). The hams.com relay is
+being moved onto the actor. Nothing here has transmitted on hardware; the models are of the protocol, not of any radio.
 
 ## 1. The problem
 
@@ -201,6 +202,25 @@ The rules that can be made types are:
 - A lease goes back only through `return_lease(Lease, PttOffConfirmed)`, and a `PttOffConfirmed` is made only from a radio read that shows PTT off.
 
 Compile-fail tests show that PTT-on without a lease, a cloned lease and a return without a confirmed off do not compile. What types cannot say (whether the radio really unkeyed, timeouts, messages arriving while the actor waits) stays with the model and race tests in section 6.
+
+### 3.7 radioctl's own actor, and where it differs
+
+`radioctl_core::tx_actor` is the mechanism of sections 3.1 and 3.2 over one rig handle. The caller supplies its rules through two
+traits: `TxPolicy` (asked before a key-on, again while keyed, and before each piece of a queued Morse message; hooks tell it when a
+carrier starts and ends) and `LeaseClient` (asks for the antenna path before PTT-on and gives it back after the off is confirmed).
+`NoLease` is the lease client for a radio with no external switch. `radioctld` uses it, with a policy that requires an open
+transmit gate and a live link. Its tests drive it on the virtual rig with a fake policy and a fake switch owner.
+
+It differs from the description above in these ways:
+
+- The states are Idle, Arming, Keyed, Cw (Morse through the rig's keyer) and Unkeying. There is no Dead state.
+- The epoch and the port critical section are in the rig actor (`set_ptt_on_if`), so the transmit actor has no port lock.
+- A lease is an awaited call, not Grant and Deny messages. The owner's side of section 3.3 (rules 1 to 4: move states, expiry, the
+  hot-switch delay) is not in radioctl.
+- There is no Off notice. `unkey_nowait` sends PTT-off again and reads it back, and an optional heartbeat read ends a hold whose
+  radio says it is not keyed.
+- A Key while Keyed is checked, writes PTT-on again and moves the hold to the new owner. The time limit's clock goes on.
+- A panic in a policy or lease call ends the hold with a PTT-off. Behind that is the rig actor's transmit watchdog.
 
 ## 4. How it is kept from going wrong
 
