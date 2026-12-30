@@ -115,3 +115,26 @@ fn noise_alone_decodes_nothing() {
     let noise = channel(&[], 60 * 12000, -50.0, 9);
     assert!(decode_audio(&noise, FS, 1.0, 300.0, 2500.0, 3.0).is_empty());
 }
+
+#[test]
+// Tests [@ANCHOR: jt4_decode_audio]
+fn every_sub_mode_decodes_in_noise() {
+    for (i, m) in [1.0, 2.0, 4.0, 9.0, 18.0, 36.0, 72.0]
+        .into_iter()
+        .enumerate()
+    {
+        let sig = signal("K1ABC W9XYZ EN34", 700.0, m);
+        let audio = channel(&[(&sig, 14_000)], sig.len() + 30_000, -15.0, 20 + i as u64);
+        let d = decode_audio(&audio, FS, m, 550.0, 850.0, 3.0);
+        assert_eq!(
+            d.first().map(|x| x.text.as_str()),
+            Some("K1ABC W9XYZ EN34"),
+            "sub-mode spacing {m}"
+        );
+        assert!(
+            (d[0].frequency_hz - 700.0).abs() < 1.5,
+            "spacing {m}: {}",
+            d[0].frequency_hz
+        );
+    }
+}
