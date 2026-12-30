@@ -6,6 +6,7 @@ from odoo.exceptions import AccessError, ValidationError
 from odoo.tools import html_sanitize
 
 from .member_html import sanitize_headline
+from .stored_content import clean_stored_content, member_owned, sanitize_exempt
 import time
 import hashlib
 import hmac
@@ -284,6 +285,36 @@ class BlogPost(models.Model):
         """
         if vals.get("content"):
             vals["content"] = html_sanitize(vals["content"])
+
+    # [@ANCHOR: user_websites:blog_post_translation_sanitize]
+    # Verified by [@ANCHOR: user_websites:test_member_content_translations]
+    def _update_field_translations(self, field_name, translations, digest=None, source_lang=""):
+        """Sanitize a member's `content` in every language.
+
+        Odoo's translation writer (behind update_field_translations and /website/field/translation/update)
+        stores all the languages it is given and then calls write() with the current language's value only,
+        so _sanitize_member_content() never sees the others. Each stored language is cleaned after it.
+        """
+        res = super()._update_field_translations(field_name, translations, digest=digest, source_lang=source_lang)
+        if field_name == "content" and not sanitize_exempt(self.env):
+            clean_stored_content(self)
+        return res
+
+    @api.model
+    def _clean_stored_translations(self, dry_run=False):
+        # [@ANCHOR: user_websites:clean_stored_translations]
+        # Verified by [@ANCHOR: user_websites:test_member_content_translations]
+        """One cleaning pass over members' posts (run by the 0.15 migration; safe to repeat). Posts with no
+        member owner, or an administrator's, are staff-written and keep their raw markup. With dry_run nothing
+        is written."""
+        found = clean_stored_content(member_owned(self), dry_run=dry_run)
+        if found and not dry_run:
+            posts = self.browse(sorted({f["id"] for f in found}))
+            utils = self.env["zero_sudo.security.utils"]
+            for url in posts._get_blog_urls():
+                utils._notify_cache_invalidation("blog.post", url)
+            posts._invalidate_cloudflare_cache()
+        return found
 
     # [@ANCHOR: user_websites:COMM_blog_post_create]
     @api.model_create_multi
