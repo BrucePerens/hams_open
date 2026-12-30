@@ -369,3 +369,7 @@ text to print (`status`, `version`) or `None` (switching commands). One connecti
 ### `main()` (`main.rs`) [@ANCHOR: waveshare_relay:waveshare_cli_main]
 
 Runs `parse` and `execute`, prints the result on stdout and errors on stderr, and returns exit status 0, 1 or 2 as above.
+
+### `Op` [@ANCHOR: waveshare_cli_op]
+
+The parsed command of the `waveshare_relay` command-line tool, local to `execute`: `Status` of one channel or all, `Set` one channel on, off or toggled, `All` channels at once, `Flash` a channel on or off for a number of milliseconds, and `Version`. The whole command is checked before the board is contacted.

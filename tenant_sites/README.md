@@ -91,3 +91,7 @@ page is served; it is not a security check and the value is used only to look up
 DNS records and Cloudflare Custom Hostnames. The `cloudflare` module has a `cloudflare.dns.record` model but it is data only (no push), and
 `edge.routing.domain` provisions a real Custom Hostname on create, so do not create one for a zone that
 is already in the account.
+
+### `TenantSitesRoutingDomain` [@ANCHOR: tenant_sites:struct_routing_domain]
+
+An extension of `edge.routing.domain` (`models/edge_routing_domain.py`). It adds no field. It adds one constraint on the existing `name` field, a member's custom domain: the name, compared without case or surrounding space, may not already be a hostname of a tenant website or of the main site.

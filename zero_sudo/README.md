@@ -91,7 +91,7 @@ When a daemon strictly requires native ERP framework interactions that mandate `
 a read or write of data that failed, or came up missing, where the code carries on instead of raising. Normal conditions (a
 new member with no location yet, a lookup whose "not found" is an answer) are not failures and must not call it.
 
-**`_report(site, problem, exc=None, uid=None)`** `[@ANCHOR: zero_sudo:data_failure_report]`. Private (not callable over RPC).
+**`_report(site, problem, exc=None, uid=None)`** `[@ANCHOR: zero_sudo:data_failure_report]`. Private (not callable over RPC). Code that catches a data failure calls it so that the failure becomes a ticket and is not only a log line; the arguments, return value and behaviour are these.
 
 | Argument | Type | Meaning |
 |---|---|---|
@@ -105,7 +105,7 @@ could not be written. Never raises and never reports itself. With `hams_helpdesk
 separate database cursor, so a rollback of the caller's transaction does not lose it. Logs a warning line.
 
 **`_open_ticket(site, problem, exc, uid)`** `[@ANCHOR: zero_sudo:data_failure_open_ticket]` is the hook `hams_helpdesk` overrides;
-here it logs an error (there is nowhere to file a ticket) and returns False.
+here it logs an error (there is nowhere to file a ticket) and returns False. It takes the same four values as `_report`, is private, and is not meant to be called directly.
 
 <python_api>
 ## 3. Python API Reference (`zero_sudo.security.utils`)

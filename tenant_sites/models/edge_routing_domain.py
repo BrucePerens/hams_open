@@ -5,6 +5,7 @@ from odoo.exceptions import ValidationError
 SERVICE_XMLID = "tenant_sites.user_tenant_sites_service"
 
 
+# [@ANCHOR: tenant_sites:struct_routing_domain]
 class TenantSitesRoutingDomain(models.Model):
     _inherit = "edge.routing.domain"
 

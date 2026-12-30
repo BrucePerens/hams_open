@@ -226,7 +226,7 @@ sends nothing. Tested by `test_cron_batching_resumption` in `tests/test_audit_ed
 
 ### Moderation Alerts: `ir_cron_notify_pending_reports` [@ANCHOR: ir_cron_notify_pending_reports]
 
-Admins are notified of pending reports. The record `ir_cron_notify_pending_reports` (`data/user_websites_data.xml`) runs
+Admins are notified of content violation reports that are still pending review. The record `ir_cron_notify_pending_reports` (`data/user_websites_data.xml`) runs
 `model._cron_notify_pending_reports()` on `content.violation.report` once a day as the service account. For each company the
 service account belongs to it counts reports in state `new`; if any exist it queues one summary mail
 (`email_template_pending_violations_summary`) to the system parameter `user_websites.company_abuse_email`, falling back to
@@ -322,4 +322,4 @@ them, and drop the keys. A member cannot set a view key, a website or unsanitize
 ### Suspended Sites Cannot Publish: `mixin_check_not_suspended_publish` [@ANCHOR: user_websites:mixin_check_not_suspended_publish]
 
 Suspension unpublishes the content. While the member, or the post's owner or group, is suspended, a member cannot set a
-blog post to published again, on create or write.
+blog post to published again, on create or write; the attempt raises `AccessError` and nothing is saved.
