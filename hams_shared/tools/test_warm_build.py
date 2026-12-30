@@ -51,6 +51,31 @@ class StackTests(Base):
         self.assertEqual(len(self.layers()), 2)
         self.assertEqual(self.build("ls $M/t", promote=False).split(), ["a", "c"])
 
+    # Tests [@ANCHOR: warm_build:register_with_crate_store]
+    def test_a_kept_layer_is_registered_with_the_crate_store_and_a_discarded_run_is_not(self):
+        from unittest import mock
+        store = os.path.join(self.parent, "store")
+
+        def registered():
+            builds = os.path.join(store, "builds")
+            return sorted(open(os.path.join(builds, name), encoding="utf-8").read().strip() for name in os.listdir(builds)) if os.path.isdir(builds) else []
+
+        self.build("mkdir $M/t", promote=True)
+        self.assertEqual(registered(), [], "HAMS_CRATE_STORE is not set: the store is not in use, nothing is written")
+        with mock.patch.dict(os.environ, {"HAMS_CRATE_STORE": store}):
+            self.build("ln -s /nowhere $M/t/link", promote=True)
+            self.build("echo pr > $M/t/b", promote=False)
+        top = os.path.join(self.base, self.layers()[0])
+        self.assertEqual(registered(), [top], "the layer the promoted run left, and nothing for the pull-request run")
+        self.assertTrue(os.path.islink(os.path.join(top, "t", "link")), "the registered directory is where the links are, read from outside the mount")
+        with mock.patch.dict(os.environ, {"HAMS_CRATE_STORE": store}):
+            self.assertTrue(warm_build.flatten(self.base, "k"))
+        bottom = os.path.join(self.base, self.layers()[0])
+        self.assertIn(bottom, registered(), "the bottom layer, kept before the store was in use, is registered when the others are merged into it")
+        self.assertTrue(os.path.islink(os.path.join(bottom, "t", "link")))
+        with mock.patch.dict(os.environ, {"HAMS_CRATE_STORE": "relative/path"}):
+            self.assertFalse(warm_build.register_with_crate_store(top), "a store that cannot be used is reported, not raised")
+
     def test_a_populated_directory_of_a_lower_layer_can_be_removed(self):
         layer = os.path.join(self.base, "warm-k-1-1")  # made with plain file calls, as a merged (flattened) layer is
         os.makedirs(os.path.join(layer, "d", "sub"))

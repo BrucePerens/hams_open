@@ -32,6 +32,7 @@ import os
 import shutil
 import stat
 import subprocess
+import sys
 import time
 
 WARM_MAX_LAYERS = 8
@@ -207,6 +208,7 @@ def flatten(base, key):
         if current_stack(base, key) != stack:  # someone published meanwhile
             return False
         bottom = os.path.join(base, stack[-1])
+        register_with_crate_store(bottom)  # before the merge moves the upper layers' links into it (it may date from before the store)
         mark = os.path.join(bottom, ".merging")
         open(mark, "w").close()
         for name in reversed(stack[:-1]):
@@ -221,6 +223,29 @@ def flatten(base, key):
         for handle in locks:
             handle.close()
         collect_garbage(base, key)
+
+
+# [@ANCHOR: warm_build:register_with_crate_store]
+def register_with_crate_store(layer, environ=None):
+    """Tell the built-crate store (crate_store.py) that `layer` holds links into it. A run inside the overlay registers its mounted
+    path, which is empty when read from outside, so the store's cleaner would not see the links a kept layer holds. Does nothing
+    when HAMS_CRATE_STORE is not set (the store is not in use). Returns True when the layer was registered. A store that cannot be
+    written is reported on standard error and does not undo the promotion: the cleaner's other two conditions (a Cargo.lock still
+    lists the crate; used within a day) still hold."""
+    environ = os.environ if environ is None else environ
+    if not environ.get("HAMS_CRATE_STORE"):
+        return False
+    try:
+        import crate_store  # only when the store is in use: the lint runner imports this module, and must not need the store's code to start
+    except ImportError as error:
+        print("warm_build: the layer %s was not registered with the crate store: %s" % (layer, error), file=sys.stderr)
+        return False
+    try:
+        crate_store.register(crate_store.store_root(environ), layer)
+    except (OSError, crate_store.StoreError) as error:
+        print("warm_build: the layer %s was not registered with the crate store: %s" % (layer, error), file=sys.stderr)
+        return False
+    return True
 
 
 # [@ANCHOR: warm_build_run]
@@ -319,3 +344,5 @@ class Run:
             shutil.rmtree(layer, ignore_errors=True)
         finally:
             guard.close()
+        if self.published:
+            register_with_crate_store(layer)
