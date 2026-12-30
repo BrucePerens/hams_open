@@ -15,10 +15,13 @@ runs in, and the store is plain files under one directory.
 
 What is stored: the `.rlib` and `.rmeta` of a library crate whose sources are an unpacked registry crate
 (`.../registry/src/<index>/<crate>-<version>/`), with its dep-info and what rustc printed. Registry sources never change, a registry
-crate's command line does not name the checkout, and its outputs are the same wherever it is built. On a hit the outputs are
-SYMLINKS into the store (no data is written), the small dep-info file is written with this build directory's paths, and rustc's
-messages are replayed (cargo waits for the "artifact" lines). On a miss rustc runs as usual; its outputs are then moved into the
-store and linked back.
+crate's command line does not name the checkout, and its outputs are the same wherever it is built. On a hit the `.rlib` is a
+SYMLINK into the store and the `.rmeta` is a file of the build directory that shares the stored file's data (a clone: on btrfs no
+data is written; inside an overlay it is a copy), the small dep-info file is written with this build directory's paths, and
+rustc's messages are replayed (cargo waits for the "artifact" lines). On a miss rustc runs as usual; its `.rlib` is then moved into
+the store and linked back, and its `.rmeta` is cloned into the store. The `.rmeta` is not a link because cargo calls a crate stale
+when a dependency's output is newer than all of its own: proc macros, build scripts and unstored crates are made anew in every
+build directory, and a link would show the time of the stored file, made at an earlier build.
 
 What is not stored (rustc runs as before): the workspace's own crates (their paths differ per checkout and are compiled into
 them, and cargo already keeps them fresh in one directory), binaries, tests, proc-macro crates and other linked outputs,
@@ -36,6 +39,7 @@ free floor stops additions (the build goes on, unsaved) and says so. `HAMS_CRATE
 unset, the wrapper stops with a message.
 """
 
+import fcntl
 import hashlib
 import json
 import math
@@ -50,6 +54,7 @@ STORE_ENV = "HAMS_CRATE_STORE"
 FLOOR_ENV = "HAMS_CRATE_STORE_FREE_FLOOR_GB"
 OUT_WORD = "<out>"
 COUNTS_MAX_BYTES = 4 * 1024 * 1024
+FICLONE = 0x40049409  # ioctl: make the file share the data of another file on the same file system (btrfs, XFS)
 REGISTRY_RE = re.compile(r"^(.*/registry/src/[^/]+/[^/]+)/")
 STORED_TYPES = {"lib", "rlib"}
 STORED_EMITS = ({"dep-info", "metadata", "link"}, {"dep-info", "metadata"}, {"dep-info", "link"})
@@ -293,6 +298,36 @@ def _note_build(root, out):
     register(root, os.path.dirname(os.path.dirname(os.path.abspath(out))))
 
 
+# [@ANCHOR: crate_store:own_copy]
+def own_copy(source, target, mode=0o644):
+    """Make `target` a file of its own with the content of `source` and the time of now, replacing what is there. On a file system
+    that can share data between files (btrfs, where the store and the build directories are) nothing but metadata is written; across
+    file systems (a build inside an overlay) the content is copied. Raises OSError when it cannot be written."""
+    tmp = "%s.%d.%d" % (target, os.getpid(), time.monotonic_ns())
+    try:
+        with open(source, "rb") as src, open(tmp, "wb") as dst:
+            try:
+                fcntl.ioctl(dst.fileno(), FICLONE, src.fileno())
+            except OSError:
+                shutil.copyfileobj(src, dst, 1 << 20)
+        os.chmod(tmp, mode)
+        os.replace(tmp, target)
+    except OSError:
+        try:
+            os.unlink(tmp)
+        except OSError:
+            pass
+        raise
+
+
+def _own_kind(names):
+    """Which output is this build directory's own file and not a link: the rmeta, or the rlib of a compile that makes no rmeta.
+    cargo calls a crate stale when a dependency's output is newer than every output of the crate. A proc macro, a build script and
+    each crate that is not stored are made anew in every build directory, so a crate that depends on one needs an output as new
+    as this build; a link shows the time of the stored file, made at some earlier build."""
+    return "rmeta" if "rmeta" in names else "rlib"
+
+
 def _replace_link(target, link):
     tmp = "%s.%d.%d" % (link, os.getpid(), time.monotonic_ns())
     os.symlink(target, tmp)
@@ -307,10 +342,13 @@ def use_entry(root, directory, info, stdout=None, stderr=None):
     out = os.path.abspath(info["out"])
     _note_build(root, out)  # registered and marked used BEFORE the links are made: the cleaner never sees an unregistered link
     _touch(os.path.join(root, "used", os.path.basename(directory)))
-    for kind, name in _output_names(info).items():
+    names = _output_names(info)
+    for kind, name in names.items():
         if kind == "d":
             with open(os.path.join(directory, "dep-info"), encoding="utf-8") as handle:
                 _write_atomic(os.path.join(out, name), handle.read().replace(OUT_WORD, out))
+        elif kind == _own_kind(names):
+            own_copy(os.path.join(directory, kind), os.path.join(out, name))
         else:
             _replace_link(os.path.join(directory, kind), os.path.join(out, name))
     with open(os.path.join(directory, "meta.json"), encoding="utf-8") as handle:
@@ -366,6 +404,8 @@ def add_entry(root, key, info, text_out, text_err, environ):
                 if kind == "d":
                     with open(os.path.join(out, name), encoding="utf-8") as handle:
                         _write_atomic(os.path.join(tmp, "dep-info"), handle.read().replace(out, OUT_WORD))
+                elif kind == _own_kind(names):
+                    own_copy(os.path.join(out, name), os.path.join(tmp, kind))  # the build directory keeps the compiler's file
                 else:
                     try:
                         os.rename(os.path.join(out, name), os.path.join(tmp, kind))  # same file system: no data is written
@@ -390,7 +430,7 @@ def add_entry(root, key, info, text_out, text_err, environ):
     _note_build(root, out)
     _touch(os.path.join(root, "used", entry["object"]))
     for kind, name in names.items():
-        if kind != "d":
+        if kind not in ("d", _own_kind(names)):
             _replace_link(os.path.join(final, kind), os.path.join(out, name))
     manifest = os.path.join(root, "manifests", key + ".json")
     try:
