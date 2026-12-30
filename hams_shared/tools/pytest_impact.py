@@ -193,6 +193,37 @@ def describe(step_name, root, selected, skipped, why):
     return line
 
 
+# [@ANCHOR: pytest_impact:loose_inputs]
+# Verified by [@ANCHOR: test_a_loose_daemons_file_runs_only_the_daemons_that_import_it]
+def loose_inputs(daemon_dir, loose_files):
+    """The files of `loose_files` (the plain files directly in daemons/) that the daemon in `daemon_dir` can read: those that a file of the daemon
+    names (module name or file name, comments and docstrings of Python files aside), and, transitively, those that such a loose file names.
+    Pytest configuration, package and requirements files count for every daemon. Generous on purpose: a mention is enough. Full entry: tools/README.md."""
+    keys = {}
+    for path in loose_files:
+        name = os.path.basename(path)
+        keys[path] = {name, name[:-3]} if name.endswith(".py") else {name}
+    words = set()
+    for directory, dirs, names in os.walk(daemon_dir):
+        dirs[:] = [name for name in dirs if name not in PRUNED_DIRS]
+        for name in names:
+            text = _read(os.path.join(directory, name))
+            words |= _tokens(_code_text(text) if name.endswith(".py") else text)
+    used = {path for path in loose_files
+            if os.path.basename(path) in GLOBAL_NAMES or os.path.basename(path).startswith("requirements")}
+    used |= {path for path in loose_files if keys[path] & words}
+    queue = list(used)
+    while queue:
+        path = queue.pop()
+        text = _read(path)
+        named = _tokens(_code_text(text) if path.endswith(".py") else text)
+        for other in loose_files:
+            if other not in used and keys[other] & named and not os.path.basename(other).startswith("test_"):
+                used.add(other)
+                queue.append(other)
+    return tuple(sorted(used))
+
+
 # A test file carrying this line says that all it reads of the repository under test is its own directory and hams_shared/.
 OWN_INPUTS = "# lint-reads: this directory and hams_shared only"
 
