@@ -57,6 +57,15 @@ TIMEOUT = "timeout"
 GATE_FAILED = "gate_failed"
 
 EXIT_WAIT_TIMEOUT = 75  # EX_TEMPFAIL, distinct from the fail-fast exit code 1.
+MERGE_MARK = "[merge] "  # a ticket whose info starts with this (a merge check) goes ahead of the others
+
+
+# [@ANCHOR: lock_queue:turn_order]
+def turn_order(ticket):
+    """Sort key of a ticket, the ONE order of the queue: merge checks first, then arrival. Who may try for a slot
+    (`may_try`) and who is admitted (`lint_lock.RunLock._try_admit`) both follow it: when they differed, a merge
+    check behind as many agents' runs as there were free slots stopped the whole queue (2026-12-30)."""
+    return (not str(ticket.get("info") or "").startswith(MERGE_MARK), ticket["seq"])
 
 
 # [@ANCHOR: lock_queue:queue_dir_for_lock]
@@ -168,7 +177,7 @@ def take_ticket(qdir, info=None, pid=None, start=None, now=time.time):
 
 # [@ANCHOR: lock_queue:live_tickets]
 def live_tickets(qdir, clean=True):
-    """Live tickets, lowest (earliest) first, as dicts with name/seq/pid/start/queued_at/info.
+    """Live tickets in turn order (`turn_order`), as dicts with name/seq/pid/start/queued_at/info.
     Dead ones are skipped and, when `clean`, unlinked."""
     try:
         names = os.listdir(qdir)
@@ -190,7 +199,7 @@ def live_tickets(qdir, clean=True):
             })
         elif clean:
             _unlink_quiet(os.path.join(qdir, name))
-    found.sort(key=lambda t: t["seq"])
+    found.sort(key=turn_order)
     return found
 
 
@@ -397,16 +406,26 @@ def _queue_line(qdir, ticket, now, slots=1):
     return "queued: position %d of %d, %s" % (position, max(len(names), position), who)
 
 
+# [@ANCHOR: lock_queue:waiting_tickets]
+def waiting_tickets(tickets, holders, mine=None):
+    """The tickets that wait, in the order given. A ticket is a running run, not a waiter, when a live holder record
+    names it or belongs to the same process. `mine`, the caller's ticket, is always kept."""
+    named = {h.get("ticket") for h in holders if h.get("ticket")}
+    processes = {(h.get("pid"), h.get("start")) for h in holders}
+    return [t for t in tickets
+            if t["name"] == mine or (t["name"] not in named and (t["pid"], t["start"]) not in processes)]
+
+
 # [@ANCHOR: lock_queue:may_try]
 def may_try(qdir, tickets, ticket, slots=1):
     """True if the waiter holding `ticket` may try the lock(s) now. `tickets` is the live ticket
-    list, lowest first, and contains `ticket`.
+    list in turn order, and contains `ticket`.
 
-    slots == 1: the lowest live ticket may try (a running holder's ticket is lowest, so nobody
-    else tries while it runs). slots > 1: a ticket is a running run, not a waiter, when a live holder
+    slots == 1: the first live ticket may try (without merge checks that is a running holder's ticket, so nobody
+    else tries while it runs; a merge check ahead of it tries and finds the lock taken). slots > 1: a ticket is a running run, not a waiter, when a live holder
     record names it OR when a live holder record has the same pid and start time (the holder of an
     older test.py, or of a run that wrote its record without the ticket: the ticket and the record
-    belong to one process). The waiters, oldest first, may try while there are free slots: the waiter
+    belong to one process). The waiters, in turn order, may try while there are free slots: the waiter
     at position p (0 is the oldest) may try when p is less than the number of free slots, so a head
     that is slow to start (the load gate) or loses a race never stops the waiters behind it from
     taking the other free slots. The record of the run `ticket` was adopted from does not count as
@@ -414,12 +433,9 @@ def may_try(qdir, tickets, ticket, slots=1):
     if slots <= 1:
         return tickets[0]["name"] == ticket
     holders = read_holders(qdir)
-    holder_processes = {(h.get("pid"), h.get("start")) for h in holders}
-    named = {h.get("ticket") for h in holders if h.get("ticket")}
-    running = named | {t["name"] for t in tickets if (t["pid"], t["start"]) in holder_processes}
     mine = next((t for t in tickets if t["name"] == ticket), None)
     my_process = (mine["pid"], mine["start"]) if mine else None
-    waiting = [t["name"] for t in tickets if t["name"] == ticket or t["name"] not in running]
+    waiting = [t["name"] for t in waiting_tickets(tickets, holders, mine=ticket)]
     others = [
         h for h in holders
         if h.get("ticket") != ticket and (h.get("pid"), h.get("start")) != my_process
