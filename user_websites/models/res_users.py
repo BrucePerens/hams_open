@@ -502,75 +502,21 @@ class ResUsers(models.Model):
         # Adversarial security review, 2026-09-09: this block used to run
         # BEFORE super().write(vals) above, i.e. before the access-controlled
         # write that actually applies (or rejects) the deactivation. Scheduling
-        # the postcommit unpublish job -- or, in test mode, unpublishing
-        # synchronously with service-account-elevated privileges -- based
-        # merely on the REQUESTED vals let a caller trigger real content
-        # takedown for a user whose "active": False write never actually
-        # succeeded: `Cursor.postcommit` is transaction-scoped, not
-        # call-scoped, so any code elsewhere in the same request that caught
-        # the resulting AccessError and let the overall transaction commit
-        # anyway (a common batch/cron "skip records I can't touch" pattern)
-        # would still fire the queued unpublish for content whose owner was
-        # never actually deactivated. The test-mode synchronous branch was
-        # worse: it ran immediately, with no savepoint of its own, so even a
-        # locally-caught AccessError from the write below left the just-run
-        # unpublish in place. Moving this block after a *successful*
-        # super().write() ties the side effect to the authorized outcome, not
-        # the request -- matching the "301 Redirect Automation" block below,
-        # which already only runs once the write has taken effect.
+        # the postcommit unpublish job based merely on the REQUESTED vals let a
+        # caller take down the content of a user whose "active": False write never
+        # succeeded: `Cursor.postcommit` is transaction-scoped, not call-scoped, so
+        # code elsewhere in the same request that caught the AccessError and let
+        # the transaction commit anyway (a "skip records I can't touch" batch)
+        # would still fire it. Queuing after a successful super().write() ties the
+        # side effect to the authorized outcome.
         if "active" in vals and not vals["active"]:
             users_to_archive = self.ids
-            is_test = self.env["zero_sudo.security.utils"]._is_test_mode()
-            if not is_test:
-                db_name = self.env.cr.dbname
-                self.env.cr.postcommit.add(
-                    lambda: BACKGROUND_EXECUTOR.submit(
-                        _async_unpublish_content, db_name, users_to_archive
-                    )
+            db_name = self.env.cr.dbname
+            self.env.cr.postcommit.add(
+                lambda: BACKGROUND_EXECUTOR.submit(
+                    _async_unpublish_content, db_name, users_to_archive
                 )
-            else:
-                try:
-                    with self.env.cr.savepoint():
-                        env_svc = self.env["zero_sudo.security.utils"]._get_service_env(
-                            "user_websites.user_websites_service_account"
-                        )
-                except (AccessError, psycopg2.Error) as e:
-                    if "not found" in str(e).lower():
-                        env_svc = self.env
-                    else:
-                        raise
-                while True:
-                    pages = env_svc["website.page"].search(
-                        [
-                            ("owner_user_id", "in", users_to_archive),
-                            ("website_published", "=", True),
-                        ],
-                        limit=5000,
-                    )
-                    if not pages:
-                        break
-                    pages.write({"website_published": False})
-                while True:
-                    posts = env_svc["blog.post"].search(
-                        [
-                            ("owner_user_id", "in", users_to_archive),
-                            ("is_published", "=", True),
-                        ],
-                        limit=5000,
-                    )
-                    if not posts:
-                        break
-                    posts.write({"is_published": False})
-
-                while True:
-                    blogs = env_svc["blog.blog"].search(
-                        [("owner_user_id", "in", users_to_archive)], limit=5000
-                    )
-                    if not blogs:
-                        break
-                    blogs.write({"active": False})
-                    if len(blogs) < 5000:
-                        break
+            )
 
         # --- 301 Redirect Automation ---
         if "website_slug" in vals:

@@ -21,6 +21,7 @@ from . import test_domains_api
 from . import test_exhaustive_isolation
 from . import test_gdpr_base
 from . import test_group_moderation
+from . import test_unpublish_deferred
 from . import test_lifecycle_and_groups
 from . import test_member_route_fuzz
 from . import test_moderation

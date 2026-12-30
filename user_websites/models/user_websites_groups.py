@@ -449,62 +449,21 @@ class UserWebsitesGroup(models.Model):
     def action_suspend_group_websites(self):
         """Forcefully unpublishes all group content and flags them as suspended."""
         group_ids = self.ids
-        is_test = self.env["zero_sudo.security.utils"]._is_test_mode()
-
-        if not is_test:
-            db_name = self.env.cr.dbname
-            # Defer via postcommit, matching res_users_moderation.py's
-            # action_suspend_user_websites.
-            # Firing this immediately would let the per-group suspension loop
-            # below still raise (e.g. message_post() failing for one group
-            # in a multi-group batch) and roll back this whole transaction
-            # -- including every is_suspended_from_websites write and audit
-            # message -- while the background unpublish, on its own
-            # separate DB connection, would still commit. postcommit only
-            # runs if this transaction's own commit() actually happens.
-            self.env.cr.postcommit.add(
-                lambda: BACKGROUND_EXECUTOR.submit(
-                    _async_unpublish_group_content, db_name, group_ids
-                )
+        db_name = self.env.cr.dbname
+        # Defer via postcommit, matching res_users_moderation.py's
+        # action_suspend_user_websites.
+        # Firing this immediately would let the per-group suspension loop
+        # below still raise (e.g. message_post() failing for one group
+        # in a multi-group batch) and roll back this whole transaction
+        # -- including every is_suspended_from_websites write and audit
+        # message -- while the background unpublish, on its own
+        # separate DB connection, would still commit. postcommit only
+        # runs if this transaction's own commit() actually happens.
+        self.env.cr.postcommit.add(
+            lambda: BACKGROUND_EXECUTOR.submit(
+                _async_unpublish_group_content, db_name, group_ids
             )
-        else:
-            svc_uid = self.env["zero_sudo.security.utils"]._get_service_uid(
-                "user_websites.user_websites_service_account"
-            )
-            while True:
-                pages = (
-                    self.env["website.page"]
-                    .with_user(svc_uid)
-                    .search(
-                        [
-                            ("user_websites_group_id", "in", group_ids),
-                            "|",
-                            ("is_published", "=", True),
-                            ("website_published", "=", True),
-                        ],
-                        limit=5000,
-                    )
-                )
-                if not pages:
-                    break
-                pages.with_context(mail_notrack=True).write(
-                    {"is_published": False, "website_published": False}
-                )
-            while True:
-                posts = (
-                    self.env["blog.post"]
-                    .with_user(svc_uid)
-                    .search(
-                        [
-                            ("user_websites_group_id", "in", group_ids),
-                            ("is_published", "=", True),
-                        ],
-                        limit=5000,
-                    )
-                )
-                if not posts:
-                    break
-                posts.with_context(mail_notrack=True).write({"is_published": False})
+        )
 
         for group in self:
             group.is_suspended_from_websites = True
