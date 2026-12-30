@@ -1550,3 +1550,39 @@ async fn the_policys_morse_time_times_every_piece() {
     tx.send_cw_queued((), pieces()).await.expect("sent");
     assert_eq!(from.elapsed().as_millis(), 300);
 }
+
+/// Panics in `cw_time`, a hook the actor does not catch.
+struct DyingPolicy;
+
+impl TxPolicy for DyingPolicy {
+    type Owner = ();
+    async fn check(&self, _rig: &RigHandle, _owner: ()) -> Result<(), String> {
+        Ok(())
+    }
+    async fn recheck(&self, _rig: &RigHandle, _owner: ()) -> Result<(), String> {
+        Ok(())
+    }
+    fn cw_time(&self, _owner: (), _text: &str) -> Option<Duration> {
+        panic!("cw_time panics on purpose")
+    }
+}
+
+// Tests [@ANCHOR: radioctl_core_tx_actor_drop_off]
+// Tests [@ANCHOR: radioctl_core_tx_actor_drop_off_drop]
+#[tokio::test(start_paused = true)]
+async fn an_actor_that_dies_while_keyed_leaves_an_off_behind() {
+    let (rig, control) = rig();
+    let lease = Lease::default();
+    let tx = spawn(rig, DyingPolicy, lease.clone(), Duration::from_secs(1));
+    tx.key().await.expect("keyed");
+    assert!(control.state().ptt);
+    // Morse riding the carrier asks `cw_time`, which takes the actor down.
+    let err = tx
+        .send_cw_queued((), vec!["e".into()])
+        .await
+        .expect_err("the actor died");
+    assert_eq!(err.kind, ErrorKind::LinkDown);
+    settle().await;
+    assert!(!control.state().ptt, "the dying actor sent the off");
+    assert_eq!(lease.log(), ["acquire 1"], "no read, so no release");
+}

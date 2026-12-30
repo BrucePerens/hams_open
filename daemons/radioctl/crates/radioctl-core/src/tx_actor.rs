@@ -655,6 +655,28 @@ struct Actor<P: TxPolicy, L> {
     own: mpsc::WeakUnboundedSender<Msg<P::Owner>>,
 }
 
+// [@ANCHOR: radioctl_core_tx_actor_drop_off]
+/// An actor that dies by a panic (in code [`caught`] does not cover, such as [`TxPolicy::cw_time`]) leaves a PTT-off and a
+/// stop-Morse behind, whatever it was doing: nothing else would end its carrier before the rig's watchdog. The lease is not
+/// given back, because nothing has read the radio unkeyed.
+impl<P: TxPolicy, L> Drop for Actor<P, L> {
+    // [@ANCHOR: radioctl_core_tx_actor_drop_off_drop]
+    fn drop(&mut self) {
+        if !std::thread::panicking() {
+            return;
+        }
+        let Ok(runtime) = tokio::runtime::Handle::try_current() else {
+            return;
+        };
+        let rig = self.rig.clone();
+        runtime.spawn(async move {
+            // Failures are the rig actor's to report (its unkey alarm); there is nobody left here to tell.
+            let _ = rig.set_ptt(false).await;
+            let _ = rig.execute(Op::StopCw).await;
+        });
+    }
+}
+
 // [@ANCHOR: radioctl_core_tx_actor_wait_for]
 /// Sleeps until `at`; never, when there is none.
 async fn wait_for(at: Option<Instant>) {
