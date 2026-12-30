@@ -399,6 +399,19 @@ class DaemonChangeSelectionTests(SelectionFixture):
             self.assertIn(expected, chosen)
 
 
+class ConsoleNodeInputTests(unittest.TestCase):
+    # [@ANCHOR: test_the_console_node_tests_run_only_for_the_console_and_the_listed_files]
+    def test_the_console_node_tests_run_only_for_the_console_and_the_listed_files(self):
+        # Tests [@ANCHOR: run_linters:console_node_inputs]
+        root = os.path.realpath(tempfile.mkdtemp(prefix="console-inputs-"))
+        self.addCleanup(shutil.rmtree, root, True)
+        self.assertIsNone(run_linters.console_node_inputs(root))
+        _write(os.path.join(root, "daemons", "shack_console", "console", "tests", "node_inputs.txt"), "# c\nham_x/a.py\nopen:data/b.xml\n")
+        roots, suffixes = run_linters.console_node_inputs(root, "/srv/open")
+        self.assertIsNone(suffixes)
+        self.assertEqual(roots, (os.path.join(root, "daemons", "shack_console"), os.path.join(root, "ham_x", "a.py"), "/srv/open/data/b.xml"))
+
+
 class ModuleChangeSelectionTests(SelectionFixture):
     def burn_list_targets(self, *changes):
         """The scan roots `check_burn_list` is started with for these changes: whole repository, or the changed modules."""
