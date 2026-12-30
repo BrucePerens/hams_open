@@ -83,6 +83,27 @@ def watched_dirs(repo_root):
     return sorted(found)
 
 
+# The Markdown the group reads (certificate_cull_source_scan_tests reads README.md and BUILD.md, exposure_tests docs/ENVIRONMENT.md).
+READ_DOCUMENTS = ("README.md", "BUILD.md", "ENVIRONMENT.md")
+
+
+# [@ANCHOR: relay_structural:can_change_the_group]
+# Verified by [@ANCHOR: test_python_and_other_markdown_of_the_relay_do_not_select_the_structural_tests]
+def can_change_the_group(path, watched):
+    """True when the change of `path` (absolute, resolved) can alter the group: it lies in a `watched` directory and is Rust, Cargo or a file the
+    crate can embed or scan. Not Python or Markdown, except under src/ and packaging/ (scanned whole) and READ_DOCUMENTS, and not the console's
+    own JavaScript tests. Pure. Full entry: tools/README.md."""
+    home = next((directory for directory in watched if path.startswith(directory + os.sep)), None)
+    if home is None:
+        return False
+    parts = os.path.relpath(path, home).split(os.sep)
+    if parts[0] in ("src", "packaging"):
+        return True
+    if parts[:2] == ["console", "tests"]:
+        return False
+    return not parts[-1].endswith((".py", ".md")) or parts[-1] in READ_DOCUMENTS
+
+
 # [@ANCHOR: relay_structural:cargo_command]
 def cargo_command(filters=STRUCTURAL_FILTERS, list_only=False):
     """The `cargo test` command line of the group: `cargo test --locked --features <FEATURES> --bin hams_local_relay -- [--list] <filter>...`. Pure. Full entry: tools/README.md."""

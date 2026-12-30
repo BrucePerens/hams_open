@@ -453,5 +453,18 @@ class MainTests(Fixture):
         self.assertEqual(calls, [])
 
 
+class ChangedInputTests(unittest.TestCase):
+    # [@ANCHOR: test_python_and_other_markdown_of_the_relay_do_not_select_the_structural_tests]
+    def test_python_and_other_markdown_of_the_relay_do_not_select_the_structural_tests(self):
+        # Tests [@ANCHOR: relay_structural:can_change_the_group]
+        watched = ["/r/relay"]
+        for path in ("src/a.rs", "Cargo.lock", "packaging/install.py", "src/trust/trust.js", "certs/a.pem", "README.md", "docs/ENVIRONMENT.md",
+                     "tests/fixtures/a.json"):
+            self.assertTrue(rs.can_change_the_group("/r/relay/" + path, watched), path)
+        for path in ("tools/a.py", "docs/notes.md", "console/tests/a.test.js"):
+            self.assertFalse(rs.can_change_the_group("/r/relay/" + path, watched), path)
+        self.assertFalse(rs.can_change_the_group("/r/other/a.rs", watched))
+
+
 if __name__ == "__main__":  # pragma: no cover
     unittest.main()
