@@ -296,7 +296,6 @@ class DaemonChangeSelectionTests(SelectionFixture):
         for expected in (
             "check_cargo_fmt",
             "check_cargo_clippy",
-            "check_cargo_deny",
             "check_rust_function_test_anchors",
             "check_async_lock_scope",
             "check_fake_network_listener",
@@ -305,6 +304,7 @@ class DaemonChangeSelectionTests(SelectionFixture):
             "check_binary_manifest_consistency",
         ):
             self.assertIn(expected, picked, f"{expected} did not run for a daemons/ Rust change")
+        self.assertNotIn("check_cargo_deny", picked)  # a source file cannot change a dependency verdict
 
     def test_a_python_change_under_daemons_runs_every_checker_that_reads_python(self):
         full = self.all_steps()
@@ -379,9 +379,11 @@ class DaemonChangeSelectionTests(SelectionFixture):
         chosen = {_base(n) for n in self.selected(("hams_open/daemons/bench/tools/helper.py", "VALUE = 2\n"))}
         self.assertTrue({"check_cargo_clippy", "check_cargo_fmt", "check_cargo_deny"}.isdisjoint(chosen))
 
-    def test_a_cargo_lock_change_runs_the_dependency_audit(self):
-        chosen = {_base(n) for n in self.selected(("hams_open/daemons/bench/Cargo.lock", "# lock 2\n"))}
-        self.assertIn("check_cargo_deny", chosen)
+    def test_a_cargo_lock_manifest_or_deny_policy_change_runs_the_dependency_audit(self):
+        for name, text in (("Cargo.lock", "# lock 2\n"), ("Cargo.toml", "[package]\nname = 'b2'\n"), ("deny.toml", "[bans]\n")):
+            self.setUp()
+            chosen = {_base(n) for n in self.selected((f"hams_open/daemons/bench/{name}", text))}
+            self.assertIn("check_cargo_deny", chosen, name)
 
     def test_a_readme_change_under_daemons_runs_the_documentation_checkers(self):
         chosen = {_base(n) for n in self.selected(("hams_open/daemons/bench/README.md", "bench 2\n"))}
