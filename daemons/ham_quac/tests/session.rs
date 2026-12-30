@@ -357,6 +357,8 @@ fn lost_packets_lose_no_text() {
 fn an_idle_session_is_kept_by_ping_and_identifies_every_nine_minutes() {
     let mut l = Link::new(&[Grant::Shell]);
     l.open(&Open::shell());
+    // the shell starts in real time: on a loaded machine its prompt must not arrive inside the idle period below
+    l.until(|l| !l.output().is_empty());
     let before = l.events.len();
     // a PING only, well inside nine minutes: no identification with it
     l.run(idle_ms(9600) * 2);
