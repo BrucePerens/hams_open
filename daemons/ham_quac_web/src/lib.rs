@@ -6,6 +6,7 @@ use ham_quac::trust::Trust;
 use ham_quac::udp;
 use std::net::UdpSocket;
 
+// [@ANCHOR: ham_quac_web_request]
 /// One request, as a handler sees it.
 pub struct Request<'a> {
     /// The verified callsign of the client.
@@ -18,6 +19,7 @@ pub struct Request<'a> {
     pub body: &'a [u8],
 }
 
+// [@ANCHOR: ham_quac_web_response]
 /// What a handler answers.
 pub struct Response {
     /// The status, as in HTTP.
@@ -57,8 +59,10 @@ impl Response {
     }
 }
 
+// [@ANCHOR: ham_quac_web_route]
 type Route = Box<dyn FnMut(&Request) -> Response>;
 
+// [@ANCHOR: ham_quac_web_site]
 /// The routes of a device.
 #[derive(Default)]
 pub struct Site {

@@ -117,6 +117,7 @@ pub fn ysf_voice_fr_dch_get(frame: &YsfFrame) -> Option<[u8; 20]> {
     bytes[..20].try_into().ok()
 }
 
+// [@ANCHOR: ham_digital_modes_ysf_callsign_field]
 /// Which callsign a text segment is.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum YsfCallsignField {

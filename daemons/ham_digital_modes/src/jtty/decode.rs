@@ -15,6 +15,7 @@ const MIN_AGREE_NEIGHBOUR: usize = 16;
 const HOP: usize = NSPS / 4;
 const TONE_HZ: f64 = SAMPLE_RATE as f64 / NSPS as f64;
 
+// [@ANCHOR: ham_digital_modes_jtty_frame_decode]
 /// One decoded frame.
 #[derive(Clone, Debug, PartialEq)]
 pub struct FrameDecode {
@@ -28,6 +29,7 @@ pub struct FrameDecode {
     pub eom: bool,
 }
 
+// [@ANCHOR: ham_digital_modes_jtty_message_decode]
 /// One received transmission: consecutive frames on one frequency.
 #[derive(Clone, Debug, PartialEq)]
 pub struct MessageDecode {

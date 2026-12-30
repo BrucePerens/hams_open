@@ -21,6 +21,7 @@ pub const MAX_STEP: u32 = 1024;
 /// An admitted flow is forgotten after this long without a packet.
 pub const ADMITTED_SECS: u64 = 600;
 
+// [@ANCHOR: hams_flow_inspect_quac_direction]
 /// One direction of a flow that has not been admitted by a hello.
 #[derive(Default, Clone, Copy)]
 struct Dir {
@@ -29,6 +30,7 @@ struct Dir {
     last_number: u32,
 }
 
+// [@ANCHOR: hams_flow_inspect_quac_flow]
 struct Flow {
     to_server: Dir,
     from_server: Dir,
@@ -37,15 +39,18 @@ struct Flow {
     last: Instant,
 }
 
+// [@ANCHOR: hams_flow_inspect_quac_key]
 /// (client address and port, server address and port), in the caller's byte form.
 pub type Key = ([u8; 19], [u8; 19]);
 
+// [@ANCHOR: hams_flow_inspect_quac_table]
 /// The UDP 8443 flows being followed.
 #[derive(Default)]
 pub struct Table {
     flows: HashMap<Key, Flow>,
 }
 
+// [@ANCHOR: hams_flow_inspect_quac_cursor]
 struct Cursor<'a>(&'a [u8]);
 
 impl<'a> Cursor<'a> {

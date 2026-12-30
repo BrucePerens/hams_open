@@ -4,6 +4,7 @@
 use super::rx::{find_candidates, symbol_powers};
 use super::{crc12, encode, CHECK_INPUT, CHECK_WEIGHT_LOG, CODEWORD_SYMBOLS, EXP, MESSAGE_SYMBOLS};
 
+// [@ANCHOR: ham_digital_modes_q65_dist]
 /// Probabilities of the 64 values of one six-bit symbol.
 pub type Dist = [f64; 64];
 
@@ -324,6 +325,7 @@ fn tones_present(powers: &[[f32; 65]], msg: &[u8; MESSAGE_SYMBOLS]) -> bool {
     sent / CODEWORD_SYMBOLS as f64 >= 1.5 * all
 }
 
+// [@ANCHOR: ham_digital_modes_q65_decoded]
 /// One decoded transmission.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Decoded {
@@ -337,6 +339,7 @@ pub struct Decoded {
     pub copied: bool,
 }
 
+// [@ANCHOR: ham_digital_modes_q65_search_params]
 /// Where and how to look: the period (15, 30, 60, 120 or 300 s), sub-mode A to E, tone-0 frequency range, and how far the start may be
 /// from the nominal one (0.5 s for 15 and 30 s periods, 1 s for longer).
 pub struct SearchParams {
@@ -347,6 +350,7 @@ pub struct SearchParams {
     pub dt_max_s: f64,
 }
 
+// [@ANCHOR: ham_digital_modes_q65_fading_model]
 /// Fading shape of the fast-fading metric: how the energy of a tone spreads over neighbouring bins.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum FadingModel {
@@ -504,6 +508,7 @@ pub fn decode_periods_list(
     })
 }
 
+// [@ANCHOR: ham_digital_modes_q65_options]
 /// What else to try besides the plain decode.
 #[derive(Clone, Copy, Debug, Default)]
 pub struct Options<'a> {
@@ -528,6 +533,7 @@ pub fn decode_periods(periods: &[&[f32]], p: &SearchParams, options: &Options) -
     })
 }
 
+// [@ANCHOR: ham_digital_modes_q65_ranked]
 /// A candidate, its tone powers in each period, and those averaged over the periods.
 type Ranked = (super::rx::Candidate, Vec<Vec<[f32; 65]>>, Vec<[f32; 65]>);
 

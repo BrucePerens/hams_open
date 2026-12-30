@@ -98,6 +98,7 @@ mod q65_common;
 mod q65_decode;
 mod q65_encode;
 mod q65_fading;
+mod q65_late;
 mod q65_list;
 mod q65_oracle;
 mod q65_periods;

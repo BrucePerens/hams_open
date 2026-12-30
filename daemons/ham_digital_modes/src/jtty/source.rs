@@ -27,6 +27,7 @@ pub const ARRL_SECTIONS: [&str; 86] = [
 const NTOKENS: u32 = 2_063_592;
 const MAX22: u32 = 4_194_304;
 
+// [@ANCHOR: ham_digital_modes_jtty_call_action]
 /// Spec section 4.1: what a call atom says (value = `i2 * 4 + n2` order below).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum CallAction {
@@ -44,6 +45,7 @@ pub enum CallAction {
     TuNowCall = 5,
 }
 
+// [@ANCHOR: ham_digital_modes_jtty_atom]
 /// One frame's worth of source: spec section 4.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Atom {

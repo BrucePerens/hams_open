@@ -13,8 +13,10 @@ use std::net::{SocketAddr, UdpSocket};
 /// Seconds between hellos.
 pub const HELLO_SECS: u64 = 60;
 
+// [@ANCHOR: hams_net_struct_resolve]
 /// Turns a message's certificate fingerprint into its signer (chain, CRL and callsign are checked by the caller).
 pub type Resolve = Box<dyn Fn(&Message) -> Option<Signer>>;
+// [@ANCHOR: hams_net_struct_keys]
 /// Turns a member certificate fingerprint (hex) into its key and `notBefore`.
 pub type Keys = Box<KeyFn<'static>>;
 

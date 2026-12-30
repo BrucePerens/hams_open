@@ -118,7 +118,7 @@ The constructor of the `<int:x>` route converter. Arguments: the URL `map` and c
 
 ### `BoundedIntConverter.to_python(value)` [@ANCHOR: hams_base:bounded_int_converter_to_python]
 
-Core's conversion, except that a number with more digits than Python's `int()` accepts (4300; `ValueError` there answered 500 on every `<int:x>` route) does not match the route: a plain 404. Test: `test_04_a_number_past_the_python_digit_limit_is_a_404_not_an_error`.
+Core's conversion, except that a number with more digits than Python's `int()` accepts (4300; `ValueError` there answered 500 on every `<int:x>` route) does not match the route, so the answer is a plain 404. Test: `test_04_a_number_past_the_python_digit_limit_is_a_404_not_an_error`.
 
 ### `ir.http._unslug(value)` [@ANCHOR: hams_base:unslug_digit_limit]
 

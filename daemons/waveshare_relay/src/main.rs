@@ -164,6 +164,7 @@ fn execute(cli: &Cli) -> Result<Option<String>, Failure> {
         waveshare_relay::channel_address(ch)?;
         Ok(ch)
     };
+    // [@ANCHOR: waveshare_cli_op]
     enum Op {
         Status(Option<u16>),
         Set(u16, Action),

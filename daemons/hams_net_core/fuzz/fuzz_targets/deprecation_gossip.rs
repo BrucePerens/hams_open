@@ -8,6 +8,7 @@ use hams_net_core::crypto::{BadKey, Crypto};
 use hams_net_core::deprecation::DeprecationList;
 use libfuzzer_sys::fuzz_target;
 
+// [@ANCHOR: hams_net_core_fuzz_gossip_accept_all]
 /// Accepts every signature: the point is the parsing behind the check.
 struct AcceptAll;
 impl Crypto for AcceptAll {
