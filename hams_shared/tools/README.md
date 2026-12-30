@@ -4669,9 +4669,9 @@ carries `impact=tools:57of145,...`. The dependency is generous: a file depends o
 only imports and `x.py` script names pass the dependency on. A test that scans a directory from `__file__`, `HERE` or a tree root always runs. Everything runs when a `conftest.py`, `__init__.py`, `requirements*` or pytest
 configuration file changed, when a changed file is mentioned by no file under the root (a new script, a deleted one, a data file no test names) and when a changed input of the step lies outside the root.
 
-### `[@ANCHOR: pytest_impact:drop_own_inputs]` `drop_own_inputs(directory, files, changed)`
+### `[@ANCHOR: pytest_impact:drop_own_inputs]` `drop_own_inputs(directory, files, changed, repo_root, open_root=None)`
 
-Returns `(selected, skipped)` for `pytest devbox_tools/` under `--changed`: a test file holding the line `# lint-reads: this directory and hams_shared only` is left out when nothing under `directory` changed (and no devbox_tools module names a changed tool). Mark a file only after tracing that it reads no other file of the repository. `HAMS_LINT_TEST_IMPACT=0` selects everything.
+Returns `(selected, skipped)` for `pytest devbox_tools/` under `--changed`. Each test file declares what it reads of the two repositories outside devbox_tools and hams_shared: `# lint-reads: <paths>` (`open:<path>` for hams_open, `*` for a tree walker), or `# lint-reads: this directory and hams_shared only`. A file without the line always runs; any change under `directory` runs everything. Declare only after tracing the reads (`strace -f -y -e trace=openat`). `HAMS_LINT_TEST_IMPACT=0` selects everything.
 
 ### `[@ANCHOR: pytest_impact:affected_tools]` `affected_tools(tools_dir, changed)`
 

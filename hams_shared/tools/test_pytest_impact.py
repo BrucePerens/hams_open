@@ -119,13 +119,25 @@ if __name__ == "__main__":
 
 
 # Tests [@ANCHOR: pytest_impact:drop_own_inputs]
-def test_a_test_that_declares_its_own_inputs_runs_only_when_its_directory_changed(tmp_path):
-    own, other = tmp_path / "test_own.py", tmp_path / "test_reads_tree.py"
+# [@ANCHOR: test_a_test_that_declares_its_own_inputs_runs_only_when_one_of_them_changed]
+def test_a_test_that_declares_its_own_inputs_runs_only_when_one_of_them_changed(tmp_path):
+    tools = tmp_path / "com" / "devbox_tools"
+    tools.mkdir(parents=True)
+    own, reads, undeclared, walker = (tools / ("test_%s.py" % n) for n in ("own", "reads", "undeclared", "walker"))
     own.write_text(pytest_impact.OWN_INPUTS + "\n")
-    other.write_text("MARK = %r\n" % pytest_impact.OWN_INPUTS)  # named in a string, not declared
-    files = [str(own), str(other)]
-    assert pytest_impact.drop_own_inputs(str(tmp_path), files, {"/elsewhere/models/a.py"}) == ([str(other)], [str(own)])
-    assert pytest_impact.drop_own_inputs(str(tmp_path), files, {str(tmp_path / "tool.py")}) == (files, [])
+    reads.write_text("# lint-reads: docs/a open:zero_sudo\n")
+    undeclared.write_text("MARK = %r\n" % pytest_impact.OWN_INPUTS)  # named in a string, not declared
+    walker.write_text("# lint-reads: *\n")
+    files = [str(p) for p in (own, reads, undeclared, walker)]
+
+    def run(*changed):
+        chosen = pytest_impact.drop_own_inputs(str(tools), files, set(changed), str(tmp_path / "com"), str(tmp_path / "open"))[0]
+        return [os.path.basename(p)[5:-3] for p in chosen]
+
+    assert run(str(tmp_path / "com" / "ham_x" / "a.py")) == ["undeclared", "walker"]
+    assert run(str(tmp_path / "com" / "docs" / "a" / "b.md")) == ["reads", "undeclared", "walker"]
+    assert run(str(tmp_path / "open" / "zero_sudo" / "m.py")) == ["reads", "undeclared", "walker"]
+    assert run(str(tools / "tool.py")) == ["own", "reads", "undeclared", "walker"]
 
 
 # Tests [@ANCHOR: pytest_impact:affected_tools]
