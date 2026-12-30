@@ -14,6 +14,7 @@ pub const P25_LDU_LEN: usize = 216;
 pub const P25_TDU_LEN: usize = 18;
 
 /// One IMBE voice frame as sent: 144 coded and interleaved bits.
+// [@ANCHOR: ham_digital_modes:P25Voice]
 pub type P25Voice = [u8; 18];
 
 const NID: (usize, usize) = (48, 114);
