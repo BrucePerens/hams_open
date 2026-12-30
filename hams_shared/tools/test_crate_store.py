@@ -129,6 +129,16 @@ class PureTests(unittest.TestCase):
         self.assertIsNone(crate_store._normal_args(base + ["-L", "native=/t/debug/build/dep-1/out"], info), "another path of the build directory")
         self.assertNotIn("/t/", " ".join(crate_store._normal_args(base, info)))
 
+    # Tests [@ANCHOR: crate_store:register]
+    def test_register_writes_one_note_per_directory(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = crate_store.store_root({"HAMS_CRATE_STORE": os.path.join(tmp, "store")})
+            for _ in range(2):
+                crate_store.register(root, os.path.join(tmp, "layer"))
+            crate_store.register(root, os.path.join(tmp, "other"))
+            notes = sorted(open(os.path.join(root, "builds", name), encoding="utf-8").read() for name in os.listdir(os.path.join(root, "builds")))
+        self.assertEqual(notes, [os.path.join(tmp, "layer") + "\n", os.path.join(tmp, "other") + "\n"])
+
     # Tests [@ANCHOR: crate_store:read_dep_info]
     def test_dep_info_gives_the_files_and_the_environment_read(self):
         with tempfile.TemporaryDirectory() as tmp:
