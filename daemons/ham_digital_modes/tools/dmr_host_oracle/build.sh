@@ -12,7 +12,7 @@ SRC=$(cd "$1" && pwd)
 [ "$(git -C "$SRC" rev-parse HEAD)" = "$PIN" ] || git -C "$SRC" checkout -q "$PIN"
 mkdir -p "$2"; OUT=$(cd "$2" && pwd); B="$OUT/build"
 mkdir -p "$B"
-for f in Defines.h DMRDefines.h DMRTrellis BPTC19696 Hamming Utils; do
+for f in Defines.h DMRDefines.h DMRTrellis DMRShortLC BPTC19696 Hamming Utils; do
   case $f in *.h) cp "$SRC/$f" "$B/" ;; *) cp "$SRC/$f.h" "$SRC/$f.cpp" "$B/" ;; esac
 done
 cp "$HERE/Log.h" "$HERE/main.cpp" "$B/"
