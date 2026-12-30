@@ -16,6 +16,7 @@ import logging
 import urllib.error
 import urllib.request
 import xml.etree.ElementTree as ET
+from email.parser import BytesHeaderParser
 from email.utils import parseaddr
 
 import psycopg2.errors
@@ -35,6 +36,20 @@ from odoo.addons.distributed_redis_cache.redis_pool import expiring_counter, get
 from odoo.addons.zero_sudo import public_rpc
 
 _logger = logging.getLogger(__name__)
+
+# The most of an inbound email kept for "View source" (SES accepts 40 MB; the largest seen by 2026-12-29 was 344 KB).
+_RAW_EMAIL_MAX_BYTES = 2 * 1024 * 1024
+# Cursor cache key carrying the mail being ingested from ingest_inbound_email() to message_new().
+_RAW_EMAIL_STASH_KEY = "hams_helpdesk_raw_email"
+
+
+# [@ANCHOR: hams_helpdesk:raw_email_capped]
+def _capped_raw_email(raw):
+    """``raw`` (bytes) as the base64 value of the ticket's raw_email field, cut at _RAW_EMAIL_MAX_BYTES with a line saying so."""
+    if len(raw) > _RAW_EMAIL_MAX_BYTES:
+        raw = raw[:_RAW_EMAIL_MAX_BYTES] + b"\n[cut here: %d more bytes were not kept]\n" % (len(raw) - _RAW_EMAIL_MAX_BYTES)
+    return base64.b64encode(raw)
+
 
 # The NCMEC /submit answer is a short XML receipt; this much of it is read and the rest is ignored.
 _NCMEC_RESPONSE_MAX_BYTES = 1 << 20
@@ -329,6 +344,16 @@ class HelpdeskTicket(models.Model):
         string="Notification", default="sent", copy=False, readonly=True, index=True, required=True,
     )
     notify_release_at = fields.Datetime(string="Hold ends", copy=False, readonly=True, index=True)
+
+    # The email that opened the ticket, headers and all, exactly as received. It is hostile text: shown only as
+    # text/plain by controllers/email_source.py, never rendered. Kept as long as the ticket is.
+    raw_email = fields.Binary(
+        string="Original email", attachment=False, copy=False, readonly=True,
+        groups="hams_helpdesk.group_helpdesk_user,base.group_system",
+    )
+    has_raw_email = fields.Boolean(
+        copy=False, readonly=True, groups="hams_helpdesk.group_helpdesk_user,base.group_system",
+    )
 
     priority = fields.Selection(
         [
@@ -1645,6 +1670,10 @@ class HelpdeskTicket(models.Model):
         # adapter: a flagged message still becomes a ticket (never a silent
         # drop), it just starts in the "spam" quarantine stage, which a
         # human can move back to "new" to recover a false positive.
+        raw = self.env.cr.cache.pop(_RAW_EMAIL_STASH_KEY, None)
+        if raw:
+            values.update(raw_email=_capped_raw_email(raw), has_raw_email=True)
+
         parked["new_ticket"] = True  # the first message of a new ticket is not a reply (UntrustedMixin.message_post)
         spam_reasons = inbound_spam_reasons(
             subject=msg_dict.get("subject") or "",
@@ -1737,6 +1766,7 @@ class HelpdeskTicket(models.Model):
                 _("Only the mail-ingest service account may call this method.")
             )
         message_bytes = base64.b64decode(raw_email_bytes)
+        self.env.cr.cache[_RAW_EMAIL_STASH_KEY] = message_bytes
         try:
             with self.env.cr.savepoint():
                 self.env["mail.thread"].sudo().with_company(self.env.company).message_process(None, message_bytes)  # burn-ignore-sudo: message_process() unconditionally sudo()s internally on any alias match (see mail_thread.py); identical, already user-verified reasoning as ses_webhook/controllers/webhook_api.py's matched-sender call.
@@ -1751,7 +1781,38 @@ class HelpdeskTicket(models.Model):
                 raise
             _logger.info("Inbound email is not routable, not ingested: %s", scrub_text(str(e)))
             return {"status": "unroutable", "detail": str(e)[:500]}
+        finally:
+            # A reply or a duplicate creates no ticket: the bytes must not reach a later one.
+            self.env.cr.cache.pop(_RAW_EMAIL_STASH_KEY, None)
         return {"status": "ingested"}
+
+    # [@ANCHOR: hams_helpdesk:attach_raw_email]
+    @api.model
+    def _attach_raw_email(self, message_bytes):
+        """Back-attaches an archived email (an object under processed/ in the inbound bucket) to the ticket it opened, for
+        tickets made before the raw mail was kept. Run from an odoo shell; not callable over RPC. The ticket is found by
+        Message-ID and must have this mail as its first one and no source yet. Returns the ticket id, or False."""
+        message_id = (BytesHeaderParser().parsebytes(message_bytes).get("Message-ID") or "").strip()
+        if not message_id:
+            return False
+        messages = self.env["mail.message"]
+        found = messages.search([("model", "=", self._name), ("message_id", "=", message_id)], limit=1)
+        if not found:
+            return False
+        first = messages.search(
+            [("model", "=", self._name), ("res_id", "=", found.res_id), ("message_type", "=", "email")], order="id", limit=1
+        )
+        ticket = self.browse(found.res_id).exists()
+        if found != first or not ticket or ticket.has_raw_email:
+            return False
+        ticket.write({"raw_email": _capped_raw_email(message_bytes), "has_raw_email": True})
+        return ticket.id
+
+    # [@ANCHOR: hams_helpdesk:action_view_source]
+    def action_view_source(self):
+        """Opens the original email as plain text in a new tab. The route checks the caller again."""
+        self.ensure_one()
+        return {"type": "ir.actions.act_url", "url": "/helpdesk/ticket/%d/source" % self.id, "target": "new"}
 
     # ------------------------------------------------------------------
     # NCMEC mandatory-reporting workflow (docs/proposals/
