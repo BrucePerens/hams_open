@@ -32,6 +32,7 @@ use std::io::{self, Read, Write};
 use std::path::Path;
 use std::sync::Arc;
 
+// [@ANCHOR: ham_clear_tls_error]
 /// What can go wrong.
 #[derive(Debug)]
 pub enum Error {
@@ -83,6 +84,7 @@ impl From<rustls::Error> for Error {
     }
 }
 
+// [@ANCHOR: ham_clear_tls_struct_identity]
 /// This station's certificate chain and private key.
 #[derive(Debug)]
 pub struct Identity {
@@ -116,6 +118,7 @@ impl Identity {
     }
 }
 
+// [@ANCHOR: ham_clear_tls_endpoint]
 /// One station, ready to [`connect`](Self::connect) and [`accept`](Self::accept).
 #[derive(Debug)]
 pub struct Endpoint {
@@ -123,6 +126,7 @@ pub struct Endpoint {
     trust: Trust,
 }
 
+// [@ANCHOR: ham_clear_tls_check]
 #[derive(Debug)]
 struct Check {
     trust: Trust,
@@ -328,12 +332,14 @@ impl Endpoint {
     }
 }
 
+// [@ANCHOR: ham_clear_tls_side]
 #[derive(Debug)]
 enum Side<S: Read + Write> {
     Client(Box<StreamOwned<ClientConnection, S>>),
     Server(Box<StreamOwned<ServerConnection, S>>),
 }
 
+// [@ANCHOR: ham_clear_tls_stream]
 /// An open link to a verified station. Read and write it like a `TcpStream`; what is written is readable by anyone listening.
 #[derive(Debug)]
 pub struct Stream<S: Read + Write> {
@@ -411,6 +417,7 @@ impl<S: Read + Write> Write for Stream<S> {
     }
 }
 
+// [@ANCHOR: ham_clear_tls_readme_doctests]
 // Compile the Rust examples in the README as part of the documentation tests.
 #[cfg(doctest)]
 #[doc = include_str!("../README.md")]

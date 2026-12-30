@@ -17,6 +17,7 @@ pub use trust::{Peer, Role, Trust};
 /// The TCP port of HAM-0004 and HAM-0003.
 pub const PORT: u16 = 2022;
 
+// [@ANCHOR: ham_clear_ssh_error]
 /// Why a certificate or a connection was refused.
 #[derive(Debug)]
 pub enum Error {

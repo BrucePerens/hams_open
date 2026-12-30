@@ -14,6 +14,7 @@ use std::os::fd::{AsFd, OwnedFd};
 use std::os::unix::process::ExitStatusExt;
 use std::process::{Child, Command, Stdio};
 
+// [@ANCHOR: ham_quac_pty_host]
 /// The shell and the programs registered by name (the command and its fixed arguments).
 pub struct PtyHost {
     pub shell: String,
@@ -43,6 +44,7 @@ fn nonblocking(fd: impl AsFd) -> std::io::Result<()> {
     Ok(())
 }
 
+// [@ANCHOR: ham_quac_pty_running]
 struct Running {
     child: Child,
     /// Where input goes: the terminal, or the program's standard input.

@@ -1994,6 +1994,9 @@ Overview, provenance and the per-function stories: `docs/stories/mercury_modem.m
 | `tw` | Private. The unit-circle table of `m` points the symbol transform uses. |
 
 ### `Decoded` [@ANCHOR: mercury_ofdm_decoded]
+
+One frame the OFDM receiver took from the audio, returned only when its CRC passed. The fields are listed in the table above; `start` and `offset_hz` let a caller place the burst in time and frequency, and `snr_db` is what a poll answer reports to the other station. A transmission that fails the CRC produces no `Decoded` at all.
+
 **Purpose.** What `Tx::demodulate` returns when it reads a frame: the frame and where and at what dial offset it was found. Plain data, owned by the caller.
 
 | Field | Meaning |
@@ -2004,9 +2007,135 @@ Overview, provenance and the per-function stories: `docs/stories/mercury_modem.m
 | `snr_db` | The packet's SNR in 3 kHz in dB (`Tx::snr3k`), what a poll's SNR code carries. |
 
 
-### `Decoded` [@ANCHOR: mercury_ofdm_decoded]
-
 #### `Session::call_progress` [@ANCHOR: mercury_session_call_progress]
 **Purpose.** While a `CONNECT` is calling, queues the host's `BITRATE` progress line (`Host::CallBitrate`) on the first CALL and every 20 s after, as Mercury does, so a host's idle timer does not run out. The modem calls it on every tick, also while a CALL is on the air; outside the calling state it does nothing. **Input:** `now` in ms. **Output:** none (the line is taken with the other host events).
 
+## Data structures
 
+### `SlotCall` [@ANCHOR: ham_digital_modes_dmr_slot_call]
+
+`src/dmr_lc.rs`. What is remembered about the call on one DMR time slot. `stream` is the stream identifier of the current call (a change starts afresh), `embedded` collects the link control spread over the voice bursts, `alias` assembles the talker alias from its blocks, and `told` is the alias last reported, so it is announced again only when it changes.
+
+### `Code` [@ANCHOR: ham_digital_modes_fst4_code]
+
+`src/fst4/ldpc.rs`. One of the two FST4 LDPC codes with its tables expanded for use. `k` is the number of information bits including the CRC (101 or 74). `rows[i]` is the mask of information bits XORed to give parity bit `i`. `checks` lists the bits of each parity check, and `bit_checks` gives each bit its three checks with the bit's position in each check's list.
+
+### `Bits` [@ANCHOR: ham_digital_modes_fst4_bits]
+
+`src/fst4/ldpc.rs`. A bit vector of up to 256 bits held as four 64-bit words, bit `i` being bit `i % 64` of word `i / 64`. The FST4 decoder's ordered-statistics step uses it for code words of length 240, so that XOR of whole rows takes four operations.
+
+### `Mode` [@ANCHOR: ham_digital_modes_fst4_mode]
+
+`src/fst4/rx.rs`. Which of the two related modes to listen for. `Fst4` carries the 77-bit messages with the LDPC(240,101) code used for contacts. `Fst4w` carries 50-bit beacon messages with the LDPC(240,74) code. The choice selects the code and the message unpacking.
+
+### `Decode` [@ANCHOR: ham_digital_modes_fst4_decode]
+
+`src/fst4/rx.rs`. One decoded FST4 or FST4W transmission. `text` is the message, `freq_hz` the frequency of tone 0, `dt_s` the start relative to the nominal start (1.0 s into the period, 0.5 s for 15 s periods) in seconds, and `snr_db` the signal-to-noise ratio in 2500 Hz estimated from tone powers, which saturates for strong signals.
+
+### `Sync` [@ANCHOR: ham_digital_modes_fst4_sync]
+
+`src/fst4/rx.rs`. Where a transmission starts in the baseband and how far off its carrier is. `start` is the sample, at the baseband rate, of the first symbol; `offset_hz` the offset of the signal's centre from the baseband's zero; and `score` the sum over the five sync words of the magnitude of the coherent correlation, used to rank candidates.
+
+### `Decoded` [@ANCHOR: ham_digital_modes_ft4_decoded]
+
+`src/ftx/ft4_rx.rs`. One decoded FT4 message. `text` is the message, `freq` the frequency of tone 0 in Hz, `dt` the start of the first symbol relative to the nominal 0.5 s in seconds, `sync` the fraction of sync-symbol power on the expected tones (0.25 is noise), and `snr_db` the signal-to-noise estimate in 2500 Hz.
+
+### `Decoded` [@ANCHOR: ham_digital_modes_ft8_decoded]
+
+`src/ftx/ft8_rx.rs`. One decoded FT8 message. `text` is the message, `freq` the frequency of tone 0 in Hz, `dt` the start of the first symbol relative to the nominal 0.5 s in seconds, `sync` the fraction of sync-symbol power on the expected tones (0.125 is noise, there being eight tones), and `snr_db` the signal-to-noise ratio in 2500 Hz.
+
+### `Hashes` [@ANCHOR: ham_digital_modes_ftx_hashes]
+
+`src/ftx/hash.rs`. Callsigns seen in received messages, so a later message that carries only a hash can be shown with the call. `c10` and `c12` are tables of 1024 and 4096 slots indexed by the 10- and 12-bit hashes, a newer call replacing an older one in the same slot. `c22` is a list of (22-bit hash, call), newest first.
+
+### `Phase` [@ANCHOR: ham_digital_modes_hound_phase]
+
+`src/ftx/hound.rs`. Where a Hound is in a classic Fox QSO. `Calling`: nothing has been answered yet. `ReplyPending`: the Fox called us and the report reply has been prepared but not sent. `ReplySent`: the report reply has been sent once, and the Hound waits for the Fox's RR73.
+
+### `HoundReaction` [@ANCHOR: ham_digital_modes_hound_reaction]
+
+`src/ftx/hound.rs`. What the Hound should do after a decode. `reply` is the report reply message and the audio frequency to send it on (the Fox's own frequency), or none when nothing is to be sent; `qso_complete` is true when the Fox confirmed with RR73, so the contact is logged and transmitting stops.
+
+### `Hound` [@ANCHOR: ham_digital_modes_hound]
+
+`src/ftx/hound.rs`. One Hound's side of a classic Fox QSO. `my_call` and `fox_call` are the two stations whose messages are watched for, `phase` is where the exchange stands, and `fox_freq` is the audio frequency the Fox was heard on, which the report reply uses. It holds no radio state and keys nothing.
+
+### `Baseband` [@ANCHOR: ham_digital_modes_ftx_baseband]
+
+`src/ftx/rx.rs`. Complex baseband samples as a vector of (real, imaginary) pairs of 32-bit floats. The shared FT8/FT4 receive engine mixes a candidate signal down to zero frequency and low-pass filters it into this form before fine synchronization and symbol detection.
+
+### `Found` [@ANCHOR: ham_digital_modes_ftx_found]
+
+`src/ftx/rx.rs`. A decoded signal as the shared engine found it. `text` is the message, `freq` the frequency of tone 0, `start` the sample index of the first symbol (may be negative), `sync` the sync fraction (noise is one over the number of tones), `snr_db` the ratio in 2500 Hz, and `bits` the 77 decoded message bits as handed to `finish`.
+
+### `FrameDecode` [@ANCHOR: ham_digital_modes_jtty_frame_decode]
+
+`src/jtty/decode.rs`. One decoded JTTY frame. `freq` is the frequency of tone 0 in Hz, `start` the start of the frame in seconds from the first sample, `sync` the fraction of sync-symbol energy in the expected tone, `atom` the decoded content, and `eom` whether it carried the end-of-message flag.
+
+### `MessageDecode` [@ANCHOR: ham_digital_modes_jtty_message_decode]
+
+`src/jtty/decode.rs`. One received transmission: consecutive frames on one frequency joined together. `freq` and `start` are the frequency and start time, `text` the joined text of the frames, `complete` whether the last frame carried the end-of-message flag, and `frames` how many frames were joined.
+
+### `CallAction` [@ANCHOR: ham_digital_modes_jtty_call_action]
+
+`src/jtty/source.rs`. What a JTTY call atom says about its callsign (specification section 4.1): `CqCall` "CQ call CQ", `Call` the call alone, `TuCq` "TU call CQ", `CallTu` "call TU", `CallAgn` "call AGN?" and `TuNowCall` "TU NOW call". The discriminants 0 to 5 are the values sent.
+
+### `Atom` [@ANCHOR: ham_digital_modes_jtty_atom]
+
+`src/jtty/source.rs`. One frame's worth of source text (specification section 4). `Call` has an `action` and `call`; `Num` an exchange number with `full` (prefix "599 "), `kind` and `value`; `Loc` a location `token`; `ZoneLoc3` a `zone` and `token`; `ClassSection` `count`, `class` and `section`; `NumTime` `serial` and `minute`; `Control` a phrase number; `Grid4` a locator `grid`; `Text5` five characters.
+
+### `Layout` [@ANCHOR: ham_digital_modes_mercury_layout]
+
+`src/mercury/psk.rs`. The frame layout both ends compute (specification section 3). `nc` is the number of carriers, `ph` the scrambling phasor per carrier and symbol, `pil` which positions are pilots, `cell` the data cell number at each position or -1, `ncell` the number of data cells, `perm` the interleaver permutation, and `st` the stagger of each carrier in samples at 8 kHz.
+
+### `Decoded` [@ANCHOR: ham_digital_modes_mercury_psk_decoded]
+
+`src/mercury/psk.rs`. A decoded Mercury PSK frame. `frame` is the frame bytes including the CRC; `seeded` says the CRC matched the session seed (false: the plain CRC); `raw_snr_db` is the markers' raw reading; `snr_db` the reading on the scale of the other modes (burst signal-to-noise in 3 kHz); and `at` the receiver sample at which decoding finished.
+
+### `RivalRow` [@ANCHOR: ham_digital_modes_mercury_rival_row]
+
+`src/mercury/session.rs`. One connect exchange heard between other stations. `used` marks the row as occupied; `accept` distinguishes an ACCEPT (called station to caller) from a CALL; `called` and `caller` identify the stations (`caller` is 0 when a CALL's callsign could not be read); `first` and `last` are when the run of frames was first and last heard.
+
+### `ApContext` [@ANCHOR: ham_digital_modes_q65_ap_context]
+
+`src/q65/ap.rs`. Who is calling whom, used for a priori Q65 decoding. `mycall` is the own call (one that does not pack leaves only the CQ type), `hiscall` the station being worked if known, `pileup` says bit 78 carries the copied indication and so is not forced to zero in type 3, and `cq_only` limits the attempts to the CQ type.
+
+### `ApMask` [@ANCHOR: ham_digital_modes_q65_ap_mask]
+
+`src/q65/ap.rs`. The known bits of the 78-bit payload (77 message bits and the spare bit). `mask[i]` says whether bit `i`, zero-based and most significant first, is known, and `bits[i]` is its value where known. The decoder forces those bits' probabilities before decoding.
+
+### `Decoded` [@ANCHOR: ham_digital_modes_q65_decoded]
+
+`src/q65/decode.rs`. One decoded Q65 transmission. `bits77` is the message bits, `f0_hz` the frequency of tone 0, `dt_s` the first-symbol time relative to the nominal start in seconds, `sync` the sync strength, and `copied` the pileup "copied last transmission" bit, only ever set when decoding with `Options::pileup`.
+
+### `SearchParams` [@ANCHOR: ham_digital_modes_q65_search_params]
+
+`src/q65/decode.rs`. Where and how to look for Q65. `period_s` is the period (15, 30, 60, 120 or 300 s), `submode` A to E (tone spacing), `f_min_hz` and `f_max_hz` the range searched for tone 0, and `dt_max_s` how far the start may be from the nominal one (which is 0.5 s for 15 and 30 s periods and 1 s for longer).
+
+### `FadingModel` [@ANCHOR: ham_digital_modes_q65_fading_model]
+
+`src/q65/decode.rs`. The assumed shape of a tone's spread over neighbouring frequency bins, used by the fast-fading metric for Doppler-spread paths such as EME. `Gaussian` and `Lorentzian` select the corresponding table of weights when decoding with fading paths.
+
+### `Options` [@ANCHOR: ham_digital_modes_q65_options]
+
+`src/q65/decode.rs`. What else to try besides the plain Q65 decode. `ap` gives the calls for a priori decoding, or none to do without it; `pileup` accepts the spare 78th bit set and reports it in `Decoded::copied` instead of treating it as an invalid message.
+
+### `Ranked` [@ANCHOR: ham_digital_modes_q65_ranked]
+
+`src/q65/decode.rs`. The working record of one candidate in multi-period decoding: the candidate itself, its 65 tone powers for each symbol in each period, and those powers averaged over the periods. Candidates are ranked and then decoded from the single periods and from the average.
+
+### `Dist` [@ANCHOR: ham_digital_modes_q65_dist]
+
+`src/q65/decode.rs`. The probabilities of the 64 possible values of one six-bit Q65 symbol, as 64 floating-point numbers. The demodulator produces one per received symbol from the tone energies, and belief propagation in the QRA decoder updates them.
+
+### `Candidate` [@ANCHOR: ham_digital_modes_q65_candidate]
+
+`src/q65/rx.rs`. A place in time and frequency where a Q65 transmission may be. `f0_hz` is the frequency of tone 0 (the sync tone), `start` the sample index of the first symbol (slightly negative for an early signal), and `sync` the mean power at the sync tone over the sync symbols divided by that over data symbols, minus one.
+
+### `YsfCallsignField` [@ANCHOR: ham_digital_modes_ysf_callsign_field]
+
+`src/ysf_dch.rs`. Which callsign a YSF data-channel text segment carries: `Destination` (who is called), `Source` (who is transmitting), `Downlink` or `Uplink` (the repeaters on the two sides). The receiver uses it to file the decoded text in the right field.
+
+### `YsfCsd` [@ANCHOR: ham_digital_modes_ysf_csd]
+
+`src/ysf_header.rs`. Which half of a YSF header's channel blocks is meant. `First` is the text block holding the destination and source callsigns; `Second` is the block holding the other pair, the downlink and uplink repeater callsigns of that header.

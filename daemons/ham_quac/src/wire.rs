@@ -20,6 +20,7 @@ pub const MAX_PACKET: usize = 1200;
 /// Largest hello (section 1).
 pub const MAX_HELLO: usize = 16384;
 
+// [@ANCHOR: ham_quac_reader]
 /// A cursor over received bytes; every read fails with `None` instead of going past the end.
 pub struct Reader<'a> {
     b: &'a [u8],
@@ -146,6 +147,7 @@ pub fn hello_packets(ty: u8, dst: &[u8], src: &[u8], body: &[u8]) -> Vec<Vec<u8>
     }
 }
 
+// [@ANCHOR: ham_quac_hello_part]
 /// A parsed hello packet.
 pub struct HelloPart<'a> {
     /// The type byte.
@@ -185,6 +187,7 @@ pub fn parse_hello_part(p: &[u8]) -> Option<HelloPart<'_>> {
     })
 }
 
+// [@ANCHOR: ham_quac_reassembly]
 /// The parts of one hello, which may arrive in any order.
 #[derive(Default)]
 pub struct Reassembly {
@@ -214,6 +217,7 @@ impl Reassembly {
     }
 }
 
+// [@ANCHOR: ham_quac_cert_ref]
 /// A certificate in a hello: the chain itself, or only the short fingerprint of its end certificate (section 4.1 field 6).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum CertRef {
@@ -264,6 +268,7 @@ pub fn sig_prefix(label: &str) -> Vec<u8> {
     v
 }
 
+// [@ANCHOR: ham_quac_client_hello]
 /// The client hello of section 4.1.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ClientHello {
@@ -371,6 +376,7 @@ impl ClientHello {
     }
 }
 
+// [@ANCHOR: ham_quac_hello_result]
 /// The result byte of a server hello (section 4.2 field 2).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Result_ {
@@ -386,6 +392,7 @@ pub enum Result_ {
     Cache = 4,
 }
 
+// [@ANCHOR: ham_quac_server_hello]
 /// The server hello of section 4.2. A result of `CertWanted` ends after the result and is not signed.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ServerHello {
@@ -508,6 +515,7 @@ impl ServerHello {
     }
 }
 
+// [@ANCHOR: ham_quac_frame]
 /// A frame of a data packet (section 3.3). RESET_STREAM, STOP_SENDING, DATAGRAM and WANT are not built.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Frame {
@@ -645,6 +653,7 @@ fn get_frame(r: &mut Reader<'_>) -> Option<Frame> {
     }
 }
 
+// [@ANCHOR: ham_quac_packet_drop]
 /// Why a data packet was not taken.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Drop_ {
@@ -654,6 +663,7 @@ pub enum Drop_ {
     Fault,
 }
 
+// [@ANCHOR: ham_quac_channel]
 /// The two MAC keys of one connection, its identifier and the packet numbers of both directions.
 pub struct Channel {
     send_key: [u8; 32],
@@ -782,6 +792,7 @@ impl Channel {
     }
 }
 
+// [@ANCHOR: ham_quac_resume_hello]
 /// The resumed client hello of section 16.3: a ticket and a tag in place of certificates, key share and signature.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ResumeHello {
@@ -860,6 +871,7 @@ impl ResumeHello {
     }
 }
 
+// [@ANCHOR: ham_quac_resume_answer]
 /// The answer to a resumed hello (section 16.3). Result 1, "ticket unknown", ends after the result byte and has no tag.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ResumeAnswer {

@@ -4,6 +4,7 @@
 /// The RFC 9150 integrity-only TLS 1.3 suites: TLS_SHA256_SHA256 and TLS_SHA384_SHA384.
 pub const TLS_SUITES: [u16; 2] = [0xC0B4, 0xC0B5];
 
+// [@ANCHOR: hams_flow_inspect_check]
 /// What the bytes so far say.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Check {
@@ -15,6 +16,7 @@ pub enum Check {
     Bad(&'static str),
 }
 
+// [@ANCHOR: hams_flow_inspect_cursor]
 /// A cursor over the bytes seen so far; every read says `More` when the bytes are not there yet.
 struct Cur<'a> {
     b: &'a [u8],

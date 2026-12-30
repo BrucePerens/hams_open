@@ -134,19 +134,19 @@ One entry per anchor named in this document, read from the module code (`models/
 
 ### `COMM_pg_optimize_wizard_default_max_connections` [@ANCHOR: COMM_pg_optimize_wizard_default_max_connections]
 
-`PgOptimizeWizard._default_max_connections(self)` returns the server's current `max_connections` as the form default. Test: `test_01e_optimization_wizard_reads_hardware_of_a_local_server`.
+`PgOptimizeWizard._default_max_connections(self)` returns the server's current `max_connections` as the form default. It takes no argument, reads the setting with `current_setting` on the request's cursor and returns it as an integer, so applying the form unchanged keeps the server's connection limit. It changes nothing; a database error is raised to the caller. Test: `test_01e_optimization_wizard_reads_hardware_of_a_local_server`.
 
 ### `COMM_pg_optimize_wizard_compute_settings` [@ANCHOR: COMM_pg_optimize_wizard_compute_settings]
 
-`PgOptimizeWizard._compute_settings(self)` returns the nine setting names with their values (text) for the entered hardware, by the formulas under `COMM_pg_optimize_wizard`. No side effects. Tests: `test_01_optimization_wizard`, `test_01c_optimization_wizard_without_rights_shows_the_sql`.
+`PgOptimizeWizard._compute_settings(self)` returns the nine setting names with their values (text) for the entered hardware, by the formulas under `COMM_pg_optimize_wizard`, computed from `ram_gb`, `cpu_cores`, `max_connections` and `storage_type`. Memory values carry the `MB` unit. No side effects. Tests: `test_01_optimization_wizard`, `test_01c_optimization_wizard_without_rights_shows_the_sql`.
 
 ### `COMM_pg_optimize_wizard_can_alter_system` [@ANCHOR: COMM_pg_optimize_wizard_can_alter_system]
 
-`PgOptimizeWizard._can_alter_system(self, param)` asks PostgreSQL whether the database role may run `ALTER SYSTEM SET` for `param`: `has_parameter_privilege(..., 'ALTER SYSTEM')` on PostgreSQL 15 and later, `rolsuper` before. Tests: `test_01c_optimization_wizard_without_rights_shows_the_sql`, `test_01d_optimization_wizard_applies_what_the_role_may_and_shows_the_rest`.
+`PgOptimizeWizard._can_alter_system(self, param)` asks PostgreSQL whether the database role may run `ALTER SYSTEM SET` for `param`: `has_parameter_privilege(..., 'ALTER SYSTEM')` on PostgreSQL 15 and later, `rolsuper` before. `param` is the setting's name; the answer is a boolean for the current role, and nothing is changed. Tests: `test_01c_optimization_wizard_without_rights_shows_the_sql`, `test_01d_optimization_wizard_applies_what_the_role_may_and_shows_the_rest`.
 
 ### `COMM_pg_optimize_wizard_can_reload` [@ANCHOR: COMM_pg_optimize_wizard_can_reload]
 
-`PgOptimizeWizard._can_reload(self)` asks PostgreSQL whether the role may execute `pg_reload_conf()`. Tests: `test_01c_optimization_wizard_without_rights_shows_the_sql`, `test_01d_optimization_wizard_applies_what_the_role_may_and_shows_the_rest`.
+`PgOptimizeWizard._can_reload(self)` asks PostgreSQL, with `has_function_privilege` for the current role, whether it may execute `pg_reload_conf()`, and returns a boolean. It does not reload anything; when the answer is no, the wizard shows the SQL for an administrator. Tests: `test_01c_optimization_wizard_without_rights_shows_the_sql`, `test_01d_optimization_wizard_applies_what_the_role_may_and_shows_the_rest`.
 
 ### `COMM_pg_ha_wizard` [@ANCHOR: COMM_pg_ha_wizard]
 

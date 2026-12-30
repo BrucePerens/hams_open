@@ -16,6 +16,7 @@ BEHIND = 4 << 20  # a viewer with this much unsent is skipped until it catches u
 SECTION = struct.pack("<IIIHHQI", SHB, 28, 0x1A2B3C4D, 1, 0, 2**64 - 1, 28)
 
 
+# [@ANCHOR: hams_rf_tap_collector_class]
 class Collector:
     # [@ANCHOR: hams_rf_tap_collector_init]
     def __init__(self):

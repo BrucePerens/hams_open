@@ -52,6 +52,7 @@ pub fn header(callsign: &str, ifaces: &[String]) -> Vec<u8> {
     out
 }
 
+// [@ANCHOR: hams_rf_tap_packet]
 /// One captured packet.
 #[derive(Debug, Clone)]
 pub struct Packet {
@@ -96,6 +97,7 @@ pub fn packet_block(p: &Packet, dropped: u64) -> Vec<u8> {
     block(6, &body)
 }
 
+// [@ANCHOR: hams_rf_tap_held]
 #[derive(Default)]
 struct Held {
     first: u64,
@@ -103,6 +105,7 @@ struct Held {
     packets: VecDeque<Arc<Packet>>,
 }
 
+// [@ANCHOR: hams_rf_tap_ring]
 /// Packets held for the collectors, in RAM only, never more than `limit` bytes: the oldest are dropped first.
 /// Each packet has a sequence number; each collector keeps its own position.
 pub struct Ring {

@@ -69,6 +69,7 @@ publishes nightlies almost daily, so it would keep a low incident open permanent
 
 1.  **Build date.** `build_date()` reads the date a nightly package version ends in (`19.0.20261107` is the build of 2026-11-07),
     and gives nothing for a version that names no real date. [@ANCHOR: pager_duty:odoo_build_date]
+    Its argument is the version text; it has no side effects. The age of a build is counted from this date to today.
 2.  **Versions.** `package_versions()` returns the installed and candidate versions from `apt-cache policy`, with nothing for
     "(none)". [@ANCHOR: pager_duty:odoo_build_versions]
 3.  **Verdict.** `problem()` is `low` (recorded, does not page) when the installed build is
@@ -77,6 +78,9 @@ publishes nightlies almost daily, so it would keep a low incident open permanent
 4.  **The check itself.** `main()` prints `SEVERITY:<level>` and the message on stderr when failing, and one line on stdout when
     healthy. A package that cannot be queried or is not installed is `high`, because a host that reports nothing is not a host
     that is current. [@ANCHOR: pager_duty:odoo_build_main]
+    It takes `--max-age-days` and `--package` (`odoo` by default) and exits 0 when the build is recent and 1 when it reports a
+    problem, including a failure to run `apt-cache`. It changes nothing on the host, and it does not upgrade or restart anything.
+    The monitor that runs it reads the severity line to decide whether to page someone.
 
 ## Function reference: the certificate check
 
