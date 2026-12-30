@@ -81,8 +81,12 @@ async fn run(
 ) -> Result<(), Box<dyn std::error::Error>> {
     eprintln!("connected to {}", client.server().callsign);
     let out = client.exec(command).await?;
-    tokio::io::stdout().write_all(&out.stdout).await?;
-    tokio::io::stderr().write_all(&out.stderr).await?;
+    let (mut stdout, mut stderr) = (tokio::io::stdout(), tokio::io::stderr());
+    stdout.write_all(&out.stdout).await?;
+    stderr.write_all(&out.stderr).await?;
     client.close().await?;
+    // tokio writes on another thread and `exit` does not wait for it: without the flush the output can be lost.
+    stdout.flush().await?;
+    stderr.flush().await?;
     std::process::exit(out.status.unwrap_or(255) as i32)
 }
