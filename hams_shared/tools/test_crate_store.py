@@ -96,6 +96,35 @@ class StoreBuildTests(unittest.TestCase):
         self.assertNotEqual(os.path.realpath(self.rlib("t1")), old)
         self.assertEqual(subprocess.run([os.path.join(self.tmp, "t1", "debug", "app")], capture_output=True, text=True).stdout.strip(), "2 0.1.0")
 
+    # Tests [@ANCHOR: crate_store:generated_dir]
+    def test_a_crate_that_includes_a_file_its_build_script_wrote_is_shared_and_so_are_its_dependents(self):
+        gen = os.path.join(self.tmp, "registry", "src", "index-0", "gen-0.1.0")
+        os.makedirs(os.path.join(gen, "src"))
+        self._write(os.path.join(gen, "Cargo.toml"), '[package]\nname = "gen"\nversion = "0.1.0"\nedition = "2021"\nbuild = "build.rs"\n')
+        self._write(os.path.join(gen, "build.rs"), 'fn main() { let o = std::env::var("OUT_DIR").unwrap(); '
+                    'std::fs::write(format!("{o}/g.rs"), "pub fn g() -> u32 { 7 }").unwrap(); println!("cargo:rerun-if-changed=build.rs"); }\n')
+        self._write(os.path.join(gen, "src", "lib.rs"), 'include!(concat!(env!("OUT_DIR"), "/g.rs"));\n')
+        self._write(os.path.join(self.dep, "Cargo.toml"), '[package]\nname = "dep"\nversion = "0.1.0"\nedition = "2021"\n[dependencies]\ngen = { path = "%s" }\n' % gen)
+        self._write(os.path.join(self.dep, "src", "lib.rs"), 'pub fn f() -> u32 { gen::g() }\npub fn version() -> &\'static str { "v" }\n')
+        first = self.build("t1")
+        self.assertEqual(first.returncode, 0, first.stderr)
+        self.assertEqual(self.counts().get("stored"), 2, "the crate with generated code and its dependent")
+        second = self.build("t2")
+        self.assertEqual(second.returncode, 0, second.stderr)
+        self.assertEqual(self.counts().get("hit"), 2)
+        self.assertEqual(subprocess.run([os.path.join(self.tmp, "t2", "debug", "app")], capture_output=True, text=True).stdout.strip(), "7 v")
+        deps = os.path.join(self.tmp, "t2", "debug", "deps")
+        with open([os.path.join(deps, name) for name in os.listdir(deps) if name.startswith("gen-") and name.endswith(".d")][0], encoding="utf-8") as handle:
+            text = handle.read()
+        self.assertIn(os.path.join(self.tmp, "t2", "debug", "build"), text, "the dep-info of a hit names THIS build directory's generated file")
+        self.assertNotIn(os.path.join(self.tmp, "t1"), text)
+        # Different generated content in a third directory: no hit for the crate, a new entry.
+        self._write(os.path.join(gen, "build.rs"), 'fn main() { let o = std::env::var("OUT_DIR").unwrap(); '
+                    'std::fs::write(format!("{o}/g.rs"), "pub fn g() -> u32 { 8 }").unwrap(); println!("cargo:rerun-if-changed=build.rs"); }\n')
+        third = self.build("t3")
+        self.assertEqual(third.returncode, 0, third.stderr)
+        self.assertEqual(subprocess.run([os.path.join(self.tmp, "t3", "debug", "app")], capture_output=True, text=True).stdout.strip(), "8 v")
+
     # Tests [@ANCHOR: crate_store:own_copy]
     def test_a_hit_that_depends_on_a_crate_compiled_here_is_fresh_at_the_next_build(self):
         # cargo calls a crate stale when a dependency's output is newer than its own. A crate that is not stored (here a path crate;
