@@ -1,0 +1,145 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: AGPL-3.0-or-later
+"""Tests for crate_store.py: real cargo builds of a tiny crate laid out as an unpacked registry crate, in two build directories."""
+import json
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+import unittest
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+import crate_store  # noqa: E402
+
+WRAPPER = os.path.join(HERE, "crate_store.py")
+
+
+@unittest.skipUnless(shutil.which("cargo") and shutil.which("rustc"), "cargo and rustc are needed")
+class StoreBuildTests(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.mkdtemp(prefix="crate-store-test-", dir=os.path.expanduser("~/.cache"))
+        self.addCleanup(self._cleanup)
+        self.dep = os.path.join(self.tmp, "registry", "src", "index-0", "dep-0.1.0")
+        self.app = os.path.join(self.tmp, "app")
+        os.makedirs(os.path.join(self.dep, "src"))
+        os.makedirs(os.path.join(self.app, "src"))
+        self._write(os.path.join(self.dep, "Cargo.toml"), '[package]\nname = "dep"\nversion = "0.1.0"\nedition = "2021"\n')
+        self._write(os.path.join(self.dep, "src", "lib.rs"), 'pub fn f() -> u32 { 1 }\npub fn version() -> &\'static str { env!("CARGO_PKG_VERSION") }\n')
+        self._write(os.path.join(self.app, "Cargo.toml"), '[package]\nname = "app"\nversion = "0.1.0"\nedition = "2021"\n[dependencies]\ndep = { path = "%s" }\n' % self.dep)
+        self._write(os.path.join(self.app, "src", "main.rs"), 'fn main() { println!("{} {}", dep::f(), dep::version()); }\n')
+        self.store = os.path.join(self.tmp, "store")
+        self.env = dict(os.environ, RUSTC_WRAPPER=WRAPPER, HAMS_CRATE_STORE=self.store, HAMS_CRATE_STORE_FREE_FLOOR_GB="0", CARGO_INCREMENTAL="0")
+        self.env.pop("CARGO_TARGET_DIR", None)
+
+    def _cleanup(self):
+        for root, dirs, _files in os.walk(self.tmp):
+            for name in dirs:
+                os.chmod(os.path.join(root, name), 0o755)
+        shutil.rmtree(self.tmp, ignore_errors=True)
+
+    @staticmethod
+    def _write(path, text):
+        with open(path, "w", encoding="utf-8") as handle:
+            handle.write(text)
+
+    def build(self, target, env=None):
+        done = subprocess.run(["cargo", "build", "--offline", "--target-dir", os.path.join(self.tmp, target)], cwd=self.app, env=env or self.env, capture_output=True, text=True)
+        return done
+
+    def counts(self):
+        with open(os.path.join(self.store, "counts.log"), encoding="utf-8") as handle:
+            words = handle.read().split()
+        return {word: words.count(word) for word in set(words)}
+
+    def rlib(self, target):
+        deps = os.path.join(self.tmp, target, "debug", "deps")
+        return [os.path.join(deps, name) for name in os.listdir(deps) if name.startswith("libdep-") and name.endswith(".rlib")][0]
+
+    # Tests [@ANCHOR: crate_store:wrap]
+    # Tests [@ANCHOR: crate_store:add_entry]
+    # Tests [@ANCHOR: crate_store:use_entry]
+    # Tests [@ANCHOR: crate_store:lookup]
+    # Tests [@ANCHOR: crate_store:first_key]
+    # Tests [@ANCHOR: crate_store:parse]
+    def test_a_second_build_directory_links_the_stored_crate_and_the_program_runs(self):
+        first = self.build("t1")
+        self.assertEqual(first.returncode, 0, first.stderr)
+        self.assertEqual(self.counts().get("stored"), 1, "the registry crate is stored; the application (not a registry crate) is passed through")
+        self.assertTrue(os.path.islink(self.rlib("t1")), "after a miss the output is a link into the store")
+        second = self.build("t2")
+        self.assertEqual(second.returncode, 0, second.stderr)
+        self.assertEqual(self.counts().get("hit"), 1)
+        link = self.rlib("t2")
+        self.assertTrue(os.path.islink(link))
+        self.assertEqual(os.path.realpath(link), os.path.realpath(self.rlib("t1")), "both directories link the one stored file")
+        self.assertFalse(os.access(os.path.realpath(link), os.W_OK) and os.stat(os.path.realpath(link)).st_mode & 0o222, "entries are read-only")
+        ran = subprocess.run([os.path.join(self.tmp, "t2", "debug", "app")], capture_output=True, text=True)
+        self.assertEqual(ran.stdout.strip(), "1 0.1.0")
+        again = self.build("t2")
+        self.assertIn("Finished", again.stderr)
+        self.assertEqual(self.counts().get("hit"), 1, "cargo finds the linked crate fresh: the wrapper is not called again")
+
+    def test_a_changed_source_is_compiled_again_and_the_old_entry_is_not_written_through(self):
+        self.assertEqual(self.build("t1").returncode, 0)
+        old = os.path.realpath(self.rlib("t1"))
+        with open(old, "rb") as handle:
+            before = handle.read()
+        self._write(os.path.join(self.dep, "src", "lib.rs"), 'pub fn f() -> u32 { 2 }\npub fn version() -> &\'static str { env!("CARGO_PKG_VERSION") }\n')
+        os.utime(os.path.join(self.dep, "src", "lib.rs"), ns=(10 ** 18 * 2, 10 ** 18 * 2))
+        done = self.build("t1")
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertEqual(self.counts().get("stored"), 2)
+        with open(old, "rb") as handle:
+            self.assertEqual(handle.read(), before)
+        self.assertNotEqual(os.path.realpath(self.rlib("t1")), old)
+        self.assertEqual(subprocess.run([os.path.join(self.tmp, "t1", "debug", "app")], capture_output=True, text=True).stdout.strip(), "2 0.1.0")
+
+    # Tests [@ANCHOR: crate_store:store_root]
+    def test_without_the_store_variable_or_the_floor_the_wrapper_stops_and_names_it(self):
+        for missing in ("HAMS_CRATE_STORE", "HAMS_CRATE_STORE_FREE_FLOOR_GB"):
+            env = dict(self.env)
+            del env[missing]
+            done = self.build("t-" + missing, env)
+            self.assertNotEqual(done.returncode, 0)
+            self.assertIn(missing, done.stderr)
+
+    def test_a_disk_under_the_floor_adds_nothing_builds_anyway_and_leaves_an_alert(self):
+        done = self.build("t1", dict(self.env, HAMS_CRATE_STORE_FREE_FLOOR_GB="100000000"))
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertEqual(os.listdir(os.path.join(self.store, "objects")), [])
+        self.assertFalse(os.path.islink(self.rlib("t1")))
+        with open(os.path.join(self.store, "ALERT"), encoding="utf-8") as handle:
+            self.assertIn("below the floor", handle.read())
+
+
+class PureTests(unittest.TestCase):
+    # Tests [@ANCHOR: crate_store:parse]
+    def test_only_a_registry_library_with_an_output_directory_is_handled(self):
+        base = ["--crate-name", "dep", "--edition=2021", "/c/registry/src/i/dep-1.0.0/src/lib.rs", "--crate-type", "lib", "--emit=dep-info,metadata,link",
+                "-C", "extra-filename=-abc", "--out-dir", "/t/debug/deps", "-L", "dependency=/t/debug/deps", "--extern", "x=/t/debug/deps/libx-1.rmeta"]
+        info = crate_store.parse(base)
+        self.assertEqual((info["name"], info["extra"], info["out"], info["externs"]), ("dep", "-abc", "/t/debug/deps", [("x", "/t/debug/deps/libx-1.rmeta")]))
+        self.assertIsNone(crate_store.parse([arg.replace("/c/registry/src/i/dep-1.0.0", "/work/mycrate") for arg in base]), "a workspace crate")
+        self.assertIsNone(crate_store.parse([arg.replace("lib", "bin") if arg == "lib" else arg for arg in base]), "a binary")
+        self.assertIsNone(crate_store.parse([arg.replace("lib", "proc-macro") if arg == "lib" else arg for arg in base]), "a proc macro")
+        self.assertIsNone(crate_store.parse(base + ["--test"]))
+        self.assertIsNone(crate_store.parse(base + ["-C", "incremental=/t/debug/incremental"]))
+        self.assertIsNone(crate_store._normal_args(base + ["-L", "native=/t/debug/build/dep-1/out"], info), "another path of the build directory")
+        self.assertNotIn("/t/", " ".join(crate_store._normal_args(base, info)))
+
+    # Tests [@ANCHOR: crate_store:read_dep_info]
+    def test_dep_info_gives_the_files_and_the_environment_read(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = os.path.join(tmp, "x.d")
+            with open(path, "w", encoding="utf-8") as handle:
+                handle.write("/t/x.d: /c/src/lib.rs /c/src/a\\ b.rs\n\n/t/libx.rlib: /c/src/lib.rs /c/src/a\\ b.rs\n\n/c/src/lib.rs:\n\n# env-dep:CARGO_PKG_VERSION=1.0.0\n# env-dep:UNSET\n")
+            files, envs = crate_store.read_dep_info(path)
+        self.assertEqual(files, ["/c/src/lib.rs", "/c/src/a b.rs"])
+        self.assertEqual(envs, {"CARGO_PKG_VERSION": "1.0.0", "UNSET": None})
+        self.assertEqual(json.loads(json.dumps(envs)), envs)
+
+
+if __name__ == "__main__":
+    unittest.main()
