@@ -11,6 +11,7 @@ use crate::{
 use sha2::{Digest, Sha256};
 use std::collections::{BTreeSet, HashMap, HashSet};
 
+// [@ANCHOR: hams_net_struct_peer]
 /// A neighbour (a WireGuard peer or an RF neighbour), numbered by the caller.
 pub type Peer = u32;
 /// The pseudo-peer a hub's own new message comes from; it is flooded to every neighbour.
@@ -239,6 +240,7 @@ pub fn decode_frame(b: &[u8]) -> Option<(String, Wire)> {
     Some((station, w))
 }
 
+// [@ANCHOR: hams_net_struct_out]
 /// A frame to send to one neighbour.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Out {
@@ -248,12 +250,14 @@ pub struct Out {
     pub wire: Wire,
 }
 
+// [@ANCHOR: hams_net_struct_stored]
 struct Stored {
     msg: Message,
     file: Vec<u8>,
     at: u64,
 }
 
+// [@ANCHOR: hams_net_struct_pending]
 struct Pending {
     msg: Message,
     tries: usize,

@@ -35,6 +35,7 @@ fn http(server: &str, req: &str, body: &[u8]) -> Result<(u16, Vec<u8>), String> 
     Ok((status, reply[at + 4..].to_vec()))
 }
 
+// [@ANCHOR: hams_net_struct_sign_head]
 /// `fn(key, certificate fingerprint, hub, seq, issued_at, list)`: signs a head of one channel.
 pub type SignHead = fn(&SigningKey, [u8; 32], &str, u64, u64, &[u8]) -> Message;
 

@@ -14,6 +14,7 @@ pub const PROTO: u32 = 201;
 /// The default metric: lower than a BGP route's, so a link-state route is preferred.
 pub const METRIC: u32 = 50;
 
+// [@ANCHOR: hams_net_struct_runner]
 /// Runs one `ip` argument list.
 pub type Runner = Box<dyn FnMut(&[String]) -> Result<(), String>>;
 

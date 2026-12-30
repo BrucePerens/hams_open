@@ -46,6 +46,7 @@ fn headers<'a>(head: &'a str, name: &'a str) -> impl Iterator<Item = &'a str> {
     })
 }
 
+// [@ANCHOR: ham_proxy_struct_chunks]
 /// A chunked body being decoded as it arrives: each read decodes only the chunks that are new, so the work is the size of the body, not
 /// its size times the number of reads.
 #[derive(Default)]
