@@ -30,6 +30,7 @@ use std::collections::BTreeSet;
 /// Radios on the one shared switch.
 pub const MAX_RADIOS: usize = 2;
 
+// [@ANCHOR: radioctl_models_struct_protocol_cfg]
 /// Bounds and switches for one run. `Cfg::design()` is the protocol as proposed; every other constructor breaks exactly one rule.
 #[derive(Clone, Debug)]
 pub struct Cfg {
@@ -158,6 +159,7 @@ impl Cfg {
     }
 }
 
+// [@ANCHOR: radioctl_models_struct_protocol_act]
 #[derive(Clone, Copy, Debug, Hash, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Act {
     Idle,
@@ -169,6 +171,7 @@ pub enum Act {
     Dead,
 }
 
+// [@ANCHOR: radioctl_models_struct_protocol_mailbox_item]
 /// What sits in an actor's mailbox. FIFO.
 #[derive(Clone, Copy, Debug, Hash, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Q {
@@ -177,6 +180,7 @@ pub enum Q {
     OffDone,
 }
 
+// [@ANCHOR: radioctl_models_struct_protocol_message]
 /// A message in flight.
 #[derive(Clone, Copy, Debug, Hash, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Msg {
@@ -218,6 +222,7 @@ pub enum Msg {
     },
 }
 
+// [@ANCHOR: radioctl_models_struct_protocol_radio]
 #[derive(Clone, Debug, Hash, PartialEq, Eq)]
 pub struct Rd {
     pub relay_epoch: u8,
@@ -249,6 +254,7 @@ pub struct Rd {
     pub ofl: u8,
 }
 
+// [@ANCHOR: radioctl_models_struct_protocol_lease_state]
 #[derive(Clone, Copy, Debug, Hash, PartialEq, Eq)]
 pub enum Ls {
     Free,
@@ -257,6 +263,7 @@ pub enum Ls {
     Cooling(u8),
 }
 
+// [@ANCHOR: radioctl_models_struct_protocol_move]
 #[derive(Clone, Copy, Debug, Hash, PartialEq, Eq)]
 pub enum Mv {
     Idle,
@@ -264,6 +271,7 @@ pub enum Mv {
     Settling(u8),
 }
 
+// [@ANCHOR: radioctl_models_struct_protocol_switch]
 #[derive(Clone, Debug, Hash, PartialEq, Eq)]
 pub struct Sw {
     pub pos: u8,
@@ -273,6 +281,7 @@ pub struct Sw {
     pub maybe: Vec<bool>,
 }
 
+// [@ANCHOR: radioctl_models_struct_protocol_state]
 #[derive(Clone, Debug, Hash, PartialEq, Eq)]
 pub struct St {
     pub rd: Vec<Rd>,
@@ -290,6 +299,7 @@ pub struct St {
     pub viol: u8,
 }
 
+// [@ANCHOR: radioctl_models_struct_protocol_event]
 #[derive(Clone, Copy, Debug, Hash, PartialEq, Eq)]
 pub enum Ev {
     // inputs and faults (never taken by the recovery check)
@@ -350,6 +360,7 @@ impl Ev {
     }
 }
 
+// [@ANCHOR: radioctl_models_struct_protocol_model]
 pub struct Proto {
     pub cfg: Cfg,
 }
@@ -1084,6 +1095,7 @@ impl Proto {
     }
 }
 
+// [@ANCHOR: radioctl_models_struct_recovery]
 /// Result of the recovery pass.
 pub struct Recovery {
     pub states: usize,
@@ -1129,6 +1141,7 @@ pub fn recovery(model: &Proto) -> Recovery {
     }
 }
 
+// [@ANCHOR: radioctl_models_struct_explored]
 /// The state count, the protocol edges as (to, from), which states are settled, and the wanted state.
 type Explored = (usize, Vec<(u32, u32)>, Vec<bool>, Option<St>);
 

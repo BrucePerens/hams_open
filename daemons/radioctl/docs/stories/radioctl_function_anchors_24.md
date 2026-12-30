@@ -131,7 +131,7 @@ Changes how long answers take, from the next command on. `delay` is a `Duration`
 
 ### `pub fn set_ptt_faults(&self, stuck: bool, nak: bool)` [@ANCHOR: radioctl:radioctl_virtual_io_set_ptt_faults]
 
-Test faults on the virtual rig's PTT, as `VirtualRig::set_ptt_faults`.
+Test faults on the virtual rig's PTT, as `VirtualRig::set_ptt_faults`. `stuck` and `nak` are passed straight to the rig; with `stuck` set a PTT-off is not obeyed, which tests use to check that the rig is reported as still keyed. Takes the rig's mutex; cannot fail. It never touches real hardware.
 
 ### `pub fn set_ptt_faults(&mut self, stuck: bool, nak: bool)` [@ANCHOR: radioctl:radioctl_virtual_rig_set_ptt_faults]
 

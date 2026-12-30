@@ -23,6 +23,7 @@ const NONE: usize = 0;
 const ON: usize = 1;
 const OFF: usize = 2;
 
+// [@ANCHOR: radioctl_models_struct_port_variant]
 /// The correct protocol and the broken variants the checks must catch.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Variant {
