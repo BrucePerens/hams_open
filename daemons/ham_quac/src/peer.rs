@@ -34,11 +34,14 @@ pub const MAX_TICKETS_PER_CLIENT: usize = 4;
 /// Connections one server holds for one address (section 3.2).
 pub const MAX_CONNS_PER_ADDR: usize = 4;
 
+// [@ANCHOR: ham_quac_handler]
 /// What answers a request: the bytes of the request in, the bytes of the response out.
 pub type Handler = Box<dyn FnMut(&[u8]) -> Vec<u8>>;
 
+// [@ANCHOR: ham_quac_caller_handler]
 type CallerHandler = Box<dyn FnMut(&str, &[u8]) -> Vec<u8>>;
 
+// [@ANCHOR: ham_quac_identity]
 /// A station: its callsign, its certificate chain (end certificate first) and the signing key of the end certificate.
 #[derive(Clone)]
 pub struct Identity {
@@ -84,6 +87,7 @@ fn fit_budget(flight: &[Vec<u8>], budget: usize) -> Vec<Vec<u8>> {
         .collect()
 }
 
+// [@ANCHOR: ham_quac_seen_hello]
 struct Seen {
     addr: Addr,
     /// The identifier of the connection this hello made.
@@ -93,6 +97,7 @@ struct Seen {
     resent: u8,
 }
 
+// [@ANCHOR: ham_quac_server_conn]
 struct ServerConn {
     flow: Flow,
     /// The order of creation, for the limit of connections for one address.
@@ -121,6 +126,7 @@ impl ServerConn {
     }
 }
 
+// [@ANCHOR: ham_quac_ticket_record]
 /// What the server keeps for one ticket (section 16.1 point 3).
 struct TicketRec {
     rs: [u8; 32],
@@ -157,6 +163,7 @@ fn start_program(
     host.open(caller, open).map_err(|e| (Refusal::Failed, e))
 }
 
+// [@ANCHOR: ham_quac_server]
 /// A server of one station.
 pub struct Server {
     id: Identity,
@@ -904,6 +911,7 @@ impl Server {
     }
 }
 
+// [@ANCHOR: ham_quac_client_event]
 /// What a client does with a packet.
 pub enum Event {
     /// Dropped, or part of a hello that is not complete: keep waiting.
@@ -916,6 +924,7 @@ pub enum Event {
     Refused(String),
 }
 
+// [@ANCHOR: ham_quac_sent_hello]
 struct Sent {
     id: [u8; 4],
     bytes: Vec<u8>,
@@ -928,6 +937,7 @@ struct Sent {
     packets: Vec<Vec<u8>>,
 }
 
+// [@ANCHOR: ham_quac_resume_use]
 /// What a resumed hello was made from, kept to check its answer.
 struct ResumeUse {
     rs: [u8; 32],
@@ -935,6 +945,7 @@ struct ResumeUse {
     server_status: ChainStatus,
 }
 
+// [@ANCHOR: ham_quac_client_ticket]
 /// What the client keeps for one ticket (section 16.1 point 3).
 struct ClientTicket {
     id: [u8; 8],
@@ -945,6 +956,7 @@ struct ClientTicket {
     last_time: u32,
 }
 
+// [@ANCHOR: ham_quac_pending_hello]
 /// A hello sent and not yet answered. It keeps every hello sent for the one request, so the answer to either is taken
 /// (section 4.2: the client keeps the state of its first hello until one of the two is answered).
 pub struct Pending {
@@ -998,6 +1010,7 @@ impl Pending {
     }
 }
 
+// [@ANCHOR: ham_quac_client_conn]
 /// The client side of an open connection.
 pub struct ClientConn {
     flow: Flow,
@@ -1172,6 +1185,7 @@ impl ClientConn {
     }
 }
 
+// [@ANCHOR: ham_quac_client]
 /// A client of one station.
 pub struct Client {
     id: Identity,

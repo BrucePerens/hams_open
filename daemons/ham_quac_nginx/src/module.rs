@@ -12,6 +12,7 @@ use std::ptr;
 use std::sync::{Mutex, PoisonError};
 use std::time::Duration;
 
+// [@ANCHOR: ham_quac_nginx_config]
 struct Config {
     listen: SocketAddr,
     name: String,

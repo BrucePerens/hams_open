@@ -22,6 +22,7 @@ pub trait Port {
     fn unix(&self) -> u64;
 }
 
+// [@ANCHOR: ham_quac_remote]
 /// One connection to a file server.
 pub struct Remote<'a, P: Port> {
     port: &'a mut P,
@@ -40,6 +41,7 @@ fn request(method: &str, path: &str, headers: &[(&str, String)]) -> Vec<u8> {
     r.into_bytes()
 }
 
+// [@ANCHOR: ham_quac_response]
 /// A response, taken apart.
 #[derive(Debug)]
 pub struct Response {
