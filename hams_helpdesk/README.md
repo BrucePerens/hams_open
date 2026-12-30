@@ -588,3 +588,6 @@ Entries for the helper functions that have no user-visible story of their own. E
 
 - `[@ANCHOR: hams_helpdesk:ticket_silent_exception_note]` `hams_helpdesk.ticket._silent_exception_note()` returns the sentence appended to the assignment note of an exception ticket that pages after a quiet stretch: an empty string when the context key `hams_exception_silent_count` is missing or zero, else a leading space and the translated count of other exception tickets opened without paging. **Tests:** `test_silent_exception_note_is_empty_or_names_the_unpaged_count`.
 
+### `HelpdeskEmailSource` [@ANCHOR: hams_helpdesk:struct_email_source_controller]
+
+The controller (`controllers/email_source.py`) that shows staff the original email of a ticket as inert text. It has no fields and keeps no state; its one route, `/helpdesk/ticket/<ticket_id>/source`, answers only helpdesk users and system administrators, obeys the ticket record rules, and serves plain text under a sandboxing policy.
