@@ -21,6 +21,7 @@ const A_PAYLOAD: u16 = 10;
 const NF_DROP: u32 = 0;
 const NF_ACCEPT: u32 = 1;
 
+// [@ANCHOR: hams_flow_inspect_queued]
 /// One queued packet.
 #[derive(Debug)]
 pub struct Queued<'a> {
@@ -32,6 +33,7 @@ pub struct Queued<'a> {
     pub ip: &'a [u8],
 }
 
+// [@ANCHOR: hams_flow_inspect_queue]
 /// A bound queue.
 pub struct Queue {
     fd: i32,

@@ -16,6 +16,7 @@ pub const BAD_SECS: u64 = 60;
 /// A flow that passed is remembered this long, for packets that were already queued when it was marked.
 pub const PASSED_SECS: u64 = 10;
 
+// [@ANCHOR: hams_flow_inspect_kind]
 /// What a flow on an inspected port must look like.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Kind {
@@ -51,6 +52,7 @@ impl Kind {
     }
 }
 
+// [@ANCHOR: hams_flow_inspect_decision]
 /// What to do with one queued packet.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Decision {
@@ -62,9 +64,12 @@ pub enum Decision {
     Drop(&'static str, &'static str),
 }
 
+// [@ANCHOR: hams_flow_inspect_addr]
 type Addr = (u8, [u8; 16]);
+// [@ANCHOR: hams_flow_inspect_flow_key]
 type Key = (Addr, u16, Addr, u16);
 
+// [@ANCHOR: hams_flow_inspect_tcp_direction]
 #[derive(Default)]
 struct Dir {
     next: Option<u32>,
@@ -72,6 +77,7 @@ struct Dir {
     done: bool,
 }
 
+// [@ANCHOR: hams_flow_inspect_tcp_flow]
 struct Flow {
     kind: Kind,
     c: Dir,
@@ -81,6 +87,7 @@ struct Flow {
     last: Instant,
 }
 
+// [@ANCHOR: hams_flow_inspect_struct_pkt]
 /// The parsed fields of one IP packet.
 struct Pkt<'a> {
     src: Addr,
@@ -141,6 +148,7 @@ fn parse(p: &[u8]) -> Result<Pkt<'_>, &'static str> {
     }
 }
 
+// [@ANCHOR: hams_flow_inspect_inspector]
 /// The flows being followed, and the counters.
 #[derive(Default)]
 pub struct Inspector {

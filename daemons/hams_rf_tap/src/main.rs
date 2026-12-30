@@ -14,6 +14,7 @@ const STALLED: Duration = Duration::from_secs(20);
 /// Packets sent and not yet acknowledged.
 const WINDOW: usize = 512;
 
+// [@ANCHOR: hams_rf_tap_config]
 struct Config {
     callsign: String,
     ifaces: Vec<String>,
