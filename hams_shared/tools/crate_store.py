@@ -22,13 +22,17 @@ store and linked back.
 
 What is not stored (rustc runs as before): the workspace's own crates (their paths differ per checkout and are compiled into
 them, and cargo already keeps them fresh in one directory), binaries, tests, proc-macro crates and other linked outputs,
-incremental builds, a crate that reads a file outside its own source directory (a build script's `OUT_DIR`) or whose command line
-names a path of the build directory other than the output and dependency directories.
+incremental builds, a crate that reads a file outside its own source directory and its `OUT_DIR`, or whose command line names a
+path of the build directory other than the output and dependency directories (`-L native=...`: a library its build script made).
+
+A crate that includes a file its build script wrote into `OUT_DIR` (serde, thiserror) is stored too. rustc is told to write a fixed
+word in place of that directory (`--remap-path-prefix`), so the crate comes out the same in every build directory; the generated
+files it read are recorded by name and content, and an entry is used when this build's script wrote the same files.
 
 The key. First key: the compiler (`rustc -vV` and its path), the command line with the output and dependency directories
 replaced by a fixed word, the working directory, and each `--extern`: the store entry it links to, or the hash of its content
 (a proc macro's `.so`). Under the first key the store keeps what each earlier compile read: the source files (size and mtime;
-registry sources do not change) and the environment variables rustc reported (`# env-dep` in dep-info). An entry is used when all
+registry sources do not change), the generated files (content) and the environment variables rustc reported (`# env-dep` in dep-info). An entry is used when all
 of those still match.
 
 Entries are read-only and are published by one rename of a finished directory. Nothing here deletes an entry; a disk under its
@@ -49,6 +53,8 @@ STORE_ENV = "HAMS_CRATE_STORE"
 FLOOR_ENV = "HAMS_CRATE_STORE_FREE_FLOOR_GB"
 BUILD_ENV = "HAMS_CRATE_STORE_BUILD_DIR"
 OUT_WORD = "<out>"
+GEN_WORD = "<generated>"  # stands for the crate's OUT_DIR in stored text
+GEN_REMAP = "/hams-crate-store/generated"  # what rustc is told to write in place of OUT_DIR
 REGISTRY_RE = re.compile(r"^(.*/registry/src/[^/]+/[^/]+)/")
 STORED_TYPES = {"lib", "rlib"}
 STORED_EMITS = ({"dep-info", "metadata", "link"}, {"dep-info", "metadata"}, {"dep-info", "link"})
@@ -222,7 +228,7 @@ def first_key(rustc, args, info, root, environ, cwd):
         externs = sorted("%s=%s" % (name, _extern_word(path, root)) for name, path in info["externs"] if path)
     except OSError:
         return None
-    return _digest("v1", compiler, "\0".join(normal), cwd, "\0".join(externs), "\0".join("%s=%s" % (n, environ.get(n, "")) for n in RUSTC_ENV))
+    return _digest("v2", compiler, "\0".join(normal), cwd, "\0".join(externs), "\0".join("%s=%s" % (n, environ.get(n, "")) for n in RUSTC_ENV))
 
 
 # [@ANCHOR: crate_store:read_dep_info]
@@ -254,16 +260,35 @@ def _output_names(info):
     return names
 
 
-def _matches(entry, environ):
+# [@ANCHOR: crate_store:generated_dir]
+def generated_dir(info, environ):
+    """The crate's OUT_DIR (where its build script wrote) when it is set and lies in this build directory, else None."""
+    out_dir = environ.get("OUT_DIR", "")
+    build = os.path.dirname(os.path.dirname(os.path.abspath(info["out"])))
+    return out_dir if out_dir and os.path.abspath(out_dir).startswith(build + os.sep) else None
+
+
+def _input_word(path, gen, root):
+    """What an input file contributes to an entry: size and mtime for a registry source (they do not change), the content hash for a
+    file under GEN_WORD (the build script writes it anew in every build directory)."""
+    if path.startswith(GEN_WORD + os.sep):
+        return "hash:" + _file_hash(os.path.join(gen, path[len(GEN_WORD) + 1:]), root)
+    return _stat_word(path)
+
+
+def _matches(entry, environ, gen, root):
     try:
-        return all(_stat_word(path) == word for path, word in entry["files"].items()) and all(environ.get(name) == value for name, value in entry["envs"].items())
+        if any(path.startswith(GEN_WORD + os.sep) for path in entry["files"]) and not gen:
+            return False
+        return all(_input_word(path, gen, root) == word for path, word in entry["files"].items()) and all(environ.get(name) == value for name, value in entry["envs"].items())
     except OSError:
         return False
 
 
 # [@ANCHOR: crate_store:lookup]
-def lookup(root, key, environ):
-    """The entry directory for `key` whose recorded files and environment still match, or None."""
+def lookup(root, key, environ, gen=None):
+    """The entry directory for `key` whose recorded files and environment still match, or None. `gen` is this build's OUT_DIR
+    (`generated_dir`): an entry that read generated files matches when the files of the same names there have the same content."""
     try:
         with open(os.path.join(root, "manifests", key + ".json"), encoding="utf-8") as handle:
             entries = json.load(handle)
@@ -271,7 +296,7 @@ def lookup(root, key, environ):
         return None
     for entry in entries:
         directory = os.path.join(root, "objects", entry["object"])
-        if _matches(entry, environ) and os.path.isfile(os.path.join(directory, "meta.json")):
+        if _matches(entry, environ, gen, root) and os.path.isfile(os.path.join(directory, "meta.json")):
             return directory
     return None
 
@@ -298,18 +323,20 @@ def use_entry(root, directory, info, stdout=None, stderr=None, environ=None):
     rustc printed, and note the use. Returns 0."""
     stdout, stderr = stdout or sys.stdout, stderr or sys.stderr
     out = os.path.abspath(info["out"])
-    _note_build(root, out, os.environ if environ is None else environ)  # registered and marked used BEFORE the links are made: the cleaner never sees an unregistered link
+    environ = os.environ if environ is None else environ
+    gen = generated_dir(info, environ) or GEN_WORD
+    _note_build(root, out, environ)  # registered and marked used BEFORE the links are made: the cleaner never sees an unregistered link
     _touch(os.path.join(root, "used", os.path.basename(directory)))
     for kind, name in _output_names(info).items():
         if kind == "d":
             with open(os.path.join(directory, "dep-info"), encoding="utf-8") as handle:
-                _write_atomic(os.path.join(out, name), handle.read().replace(OUT_WORD, out))
+                _write_atomic(os.path.join(out, name), handle.read().replace(OUT_WORD, out).replace(GEN_WORD, gen))
         else:
             _replace_link(os.path.join(directory, kind), os.path.join(out, name))
     with open(os.path.join(directory, "meta.json"), encoding="utf-8") as handle:
         meta = json.load(handle)
-    stdout.write(meta["stdout"].replace(OUT_WORD, out))
-    stderr.write(meta["stderr"].replace(OUT_WORD, out))
+    stdout.write(meta["stdout"].replace(OUT_WORD, out).replace(GEN_WORD, gen))
+    stderr.write(meta["stderr"].replace(OUT_WORD, out).replace(GEN_WORD, gen))
     return 0
 
 
@@ -331,15 +358,28 @@ def _floor_gb(environ):
 def add_entry(root, key, info, text_out, text_err, environ):
     """After a successful compile: move the outputs into a new read-only entry (a rename, or one copy when the output directory is
     on another file system) and link them back. Returns the entry directory, or
-    None with nothing changed when the crate cannot be stored (it read a file outside its own registry directory), the disk is
+    None with nothing changed when the crate cannot be stored (it read a file outside its registry directory and its OUT_DIR), the disk is
     under its floor (a line in `<root>/ALERT` and on standard error), or another build published the same entry first."""
     out = os.path.abspath(info["out"])
     names = _output_names(info)
     files, envs = read_dep_info(os.path.join(out, names["d"]))
     crate_dir = REGISTRY_RE.match(os.path.abspath(info["source"])).group(1) + os.sep
-    sources = [path for path in files if os.path.abspath(path) != os.path.join(out, names["d"])]
-    if any(not os.path.abspath(path).startswith(crate_dir) for path in sources):
-        return None
+    gen = generated_dir(info, environ)
+    sources = {}
+    for path in files:
+        full = os.path.abspath(path)
+        if full.startswith(crate_dir):
+            sources[full] = full
+        elif gen and full.startswith(os.path.abspath(gen) + os.sep):
+            sources[full] = os.path.join(GEN_WORD, os.path.relpath(full, os.path.abspath(gen)))
+        elif full != os.path.join(out, names["d"]):
+            return None
+    if gen:
+        envs.pop("OUT_DIR", None)  # differs per build directory; the generated files it led to are compared by content
+
+    def stored(text):
+        text = text.replace(out, OUT_WORD)
+        return text.replace(os.path.abspath(gen), GEN_WORD) if gen else text
     usage = shutil.disk_usage(root)
     if usage.free < _floor_gb(environ) * 1024 ** 3:
         line = "%s crate_store: %.0f GB free under %s is below the floor of %s GB: nothing is added, builds go on unsaved\n" % (
@@ -348,7 +388,7 @@ def add_entry(root, key, info, text_out, text_err, environ):
             handle.write(line)
         sys.stderr.write("warning: " + line)
         return None
-    entry = {"files": {os.path.abspath(path): _stat_word(path) for path in sources}, "envs": envs}
+    entry = {"files": {name: ("hash:" + _file_hash(full, root) if name != full else _stat_word(full)) for full, name in sources.items()}, "envs": envs}
     entry["object"] = _digest(key, json.dumps(entry, sort_keys=True))
     final = os.path.join(root, "objects", entry["object"])
     if not os.path.isdir(final):
@@ -357,14 +397,14 @@ def add_entry(root, key, info, text_out, text_err, environ):
         for kind, name in names.items():
             if kind == "d":
                 with open(os.path.join(out, name), encoding="utf-8") as handle:
-                    _write_atomic(os.path.join(tmp, "dep-info"), handle.read().replace(out, OUT_WORD))
+                    _write_atomic(os.path.join(tmp, "dep-info"), stored(handle.read()))
             else:
                 try:
                     os.rename(os.path.join(out, name), os.path.join(tmp, kind))  # same file system: no data is written
                 except OSError:  # the output directory is on another file system (an overlay): one copy
                     shutil.copy2(os.path.join(out, name), os.path.join(tmp, kind))
         _write_atomic(os.path.join(tmp, "meta.json"), json.dumps({
-            "crate": info["name"], "source": crate_dir.rstrip(os.sep), "stdout": text_out.replace(out, OUT_WORD), "stderr": text_err.replace(out, OUT_WORD),
+            "crate": info["name"], "source": crate_dir.rstrip(os.sep), "stdout": stored(text_out), "stderr": stored(text_err),
             "made": time.strftime("%Y-%m-%dT%H:%M:%S")}))
         for name in os.listdir(tmp):
             os.chmod(os.path.join(tmp, name), 0o444)
@@ -408,6 +448,12 @@ def wrap(argv, environ=None, cwd=None):
     rustc, args = argv[0], argv[1:]
     info = parse(args)
     key = first_key(rustc, args, info, root, environ, cwd) if info else None
+    gen = generated_dir(info, environ) if info else None
+    if gen:
+        # The path of a generated file goes into the crate (debug information, panic messages). Told to write a fixed word for
+        # OUT_DIR, rustc makes the same crate in every build directory, so the crate can be shared and its dependents get hits.
+        args = args + ["--remap-path-prefix=%s=%s" % (os.path.abspath(gen), GEN_REMAP)]
+        key = key and _digest(key, "generated")
     if info:
         out = os.path.abspath(info["out"])
         for name in _output_names(info).values():
@@ -416,7 +462,7 @@ def wrap(argv, environ=None, cwd=None):
     if not key:
         _count(root, "passed" if not info else "unkeyed")
         os.execvp(rustc, [rustc] + args)
-    found = lookup(root, key, environ)
+    found = lookup(root, key, environ, gen)
     if found:
         _count(root, "hit")
         return use_entry(root, found, info, environ=environ)
