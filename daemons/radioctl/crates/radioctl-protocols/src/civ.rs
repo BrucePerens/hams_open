@@ -295,6 +295,9 @@ pub struct CivEngine {
     /// the acknowledgement only when it echoes that state. A `1C 00` of the other state (the set's
     /// reply lost, then a late read answer or a report) is the rig's state, never the ack.
     awaiting_ptt_ack: Option<bool>,
+    /// A PTT read has been written and no `1C 00` frame has come since. The rig answers in order, so the next one is that read's
+    /// answer and not the echo of a PTT set written after it (an emergency unkey abandons the read, not its reply).
+    ptt_read_owed: bool,
     /// The tone flags (`16 42` tone, `16 43` tone squelch, `16 4B` DCS) as the last read of the
     /// tone mode has collected them; the mode is reported when the third arrives.
     tone_flags: [Option<bool>; 3],
@@ -337,6 +340,7 @@ impl CivEngine {
             band: Receiver::Main,
             scope,
             awaiting_ptt_ack: None,
+            ptt_read_owed: false,
             tone_flags: [None; 3],
             tone_ack_first: false,
             tone_ack_extra: 0,
@@ -1020,6 +1024,9 @@ impl ProtocolEngine for CivEngine {
         if !self.desc.capabilities.has(op.required_capability()) {
             return Err(Self::unsupported("capability not in the rig description"));
         }
+        if matches!(op, Op::GetPtt) {
+            self.ptt_read_owed = true;
+        }
         self.awaiting_ptt_ack = match op {
             Op::SetPtt(on) => Some(*on),
             _ => None,
@@ -1252,7 +1259,8 @@ impl CivEngine {
             (0x1C, [0x00, state]) => Some(*state != 0),
             _ => None,
         };
-        if ptt_echo.is_some() && ptt_echo == self.awaiting_ptt_ack {
+        let answers_a_read = ptt_echo.is_some() && std::mem::take(&mut self.ptt_read_owed);
+        if !answers_a_read && ptt_echo.is_some() && ptt_echo == self.awaiting_ptt_ack {
             self.awaiting_ptt_ack = None;
             return Some(Inbound::Ack);
         }
@@ -2160,6 +2168,21 @@ mod tests {
             vec![Inbound::Observation(Observation::Ptt(false))],
             "a frame saying unkeyed acknowledged the key-on and its state was dropped"
         );
+    }
+
+    // Tests [@ANCHOR: radioctl_civ_engine_decode]
+    // Tests [@ANCHOR: radioctl_civ_engine_encode]
+    #[test]
+    fn the_late_answer_of_an_abandoned_ptt_read_is_not_the_ack_of_the_unkey_after_it() {
+        let mut e = CivEngine::new(RigDescription::ic7300()).expect("engine");
+        e.encode(&Op::GetPtt).expect("read");
+        e.encode(&Op::SetPtt(false)).expect("unkey");
+        assert_eq!(
+            e.feed(&reply(0x94, 0x1C, &[0x00, 0x00]), T0),
+            vec![Inbound::Observation(Observation::Ptt(false))],
+            "the read's answer"
+        );
+        assert_eq!(e.feed(&reply(0x94, OK, &[]), T0), vec![Inbound::Ack]);
     }
 
     // Tests [@ANCHOR: radioctl_civ_engine_decode]

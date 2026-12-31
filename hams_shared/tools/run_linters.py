@@ -25,12 +25,14 @@ import lint_advisory
 import lint_exec
 import lint_trace_cache
 import lint_batch
+import check_layers
 import relay_structural
 import pytest_impact
 import rust_impact
 import lint_layout
 import host_pressure
 import lint_lock
+import lint_pass_store
 import lint_remote
 import lint_test_durations
 import uncollected_tests
@@ -291,6 +293,7 @@ STEP_META = {
     "check_cargo_fmt": {"suffixes": _RS, "lock": "cargo"},
     "check_cargo_test": {"suffixes": _RS, "lock": "cargo"},
     "console sources": {"lock": "cargo", "cacheable": False},
+    "console bundle tests": {"lock": "cargo", "cacheable": False},
     "check_pip_audit": {
         "suffixes": frozenset({".txt"}),
         "cacheable": False,
@@ -1363,6 +1366,25 @@ HOST_BOUND_TOOL_TESTS = frozenset(
 
 
 # [@ANCHOR: run_linters:main_orchestrator]
+# [@ANCHOR: run_linters:pass_store]
+# Verified by [@ANCHOR: test_a_broken_pass_store_never_fails_a_lint_run]
+def _pass_store_keys(steps, directories, tools_dir):
+    """Each step's content key (lint_pass_store.py), taken before the steps run. The store only measures: no failure of it may fail a run."""
+    try:
+        places = [(os.path.realpath(path), "repo%d" % index) for index, path in enumerate(directories) if path]
+        return lint_pass_store.keys_for(steps, places, tools_dir, lint_exec.tool_versions())
+    except Exception as error:  # audit-ignore-catch-all: measurement only, said below
+        print(f"[*] lint pass store: no keys: {error}", file=sys.stderr)
+        return {}
+
+
+def _pass_store_record(keys, results, repo, waited):
+    try:
+        lint_pass_store.record(keys, results, repo, waited, os.environ.get("HAMS_RUN_PRIORITY", ""))
+    except Exception as error:  # audit-ignore-catch-all: measurement only, said below
+        print(f"[*] lint pass store: not recorded: {error}", file=sys.stderr)
+
+
 def main():
     sys.stdout.reconfigure(line_buffering=True)  # piped, the lock-queue and load-gate wait notes sat in the buffer and the parent's idle watchdog saw a silent run
     lint_remote.prefer_user_toolchain()
@@ -2863,6 +2885,17 @@ def main():
             scoped=True,  # a tooling change elsewhere in tools/ does not rerun the cargo tests: the relay's own inputs and these tool files do
         )
 
+    # 51b2. layering -- check_layers.py: a program with a docs/layers.json may not gain an upward edge or an unlisted source file. Text only,
+    # one run for every program. Never cached: it compares each baseline with origin/main's copy.
+    layered = check_layers.find_programs(os.path.realpath(repo_root))
+    if layered:
+        _add(
+            "layering",
+            [python_exec, os.path.join(dir_path, "tools", "check_layers.py"), repo_root],
+            inputs=(tuple(layered), None),
+            cacheable=False,
+        )
+
     # 51c. console sources -- the build-script validation of daemons/shack_console (check_console_sources.py), without a build of the crate. Round 112's
     # gate build failed on a test fixture naming a bare http host, a rule only build.rs enforces. Selected when a file of that crate changes; never cached.
     console_crate = os.path.realpath(os.path.join(repo_root, "daemons", "shack_console"))
@@ -2871,6 +2904,16 @@ def main():
             "console sources",
             [python_exec, os.path.join(dir_path, "tools", "check_console_sources.py"), repo_root],
             inputs=((console_crate,), None),
+        )
+
+    # 51c2. console bundle tests -- `cargo test` of daemons/shack_console for a change under its console/ directory. check_cargo_test is selected by Rust and
+    # Cargo suffixes only, so a JavaScript-only change merged without the crate's bundle tests (2026-12-30). Under --changed only: a full run has them in 52b.
+    if changed_set is not None and os.path.isfile(os.path.join(console_crate, "Cargo.toml")):
+        _add(
+            "console bundle tests",
+            [python_exec, os.path.join(dir_path, "tools", "check_cargo_test.py"), repo_root, "--crate", "daemons/shack_console"],
+            inputs=((os.path.join(console_crate, "console"),), None),
+            scoped=True,
         )
 
     # 51d. console node tests -- the console's pure-module tests (daemons/shack_console/console/tests/run_node.mjs), failing on any failed test. Only the
@@ -2915,6 +2958,17 @@ def main():
         "check_explain_freshness",
         [python_exec, os.path.join(dir_path, "tools", "check_explain_freshness.py"), repo_root],
     )
+
+    # check_program_growth -- advisory (lint_advisory.ADVISORY_STEPS), rules 3 and 4 of docs/ARCHITECTURE_GROWTH_POLICY.md: large files that
+    # keep growing, and programs of docs/programs.json that grew since their last recorded review. Never cached: it compares with git history.
+    growth_config = os.path.join(repo_root, "docs", "programs.json")
+    if os.path.isfile(growth_config):
+        _add(
+            "check_program_growth",
+            [python_exec, os.path.join(dir_path, "tools", "check_program_growth.py"), repo_root, "--base", options.changed or "origin/main"],
+            inputs=((os.path.realpath(repo_root),), frozenset({".rs", ".py", ".js", ".mjs", ".cjs", ".json"})),
+            cacheable=False,
+        )
 
     # 54. check_xml_attribute_position_comment -- a defensive, STYLE-ONLY convention: flags an
     # XML comment placed as a direct sibling of <attribute> elements inside an
@@ -3150,6 +3204,7 @@ def main():
     trace_cache = lint_trace_cache.open_cache(repo_root, tools_dir, fingerprints.versions() if fingerprints else lint_exec.tool_versions())
     if options.free_sized:
         options.jobs = host_pressure.free_jobs()
+    pass_keys = _pass_store_keys(steps, (repo_root, sibling_dir, real_shared_dir), tools_dir)
     results = lint_exec.execute(steps, options.jobs, cache=cache, fingerprints=fingerprints, durations=batch_durations or lint_lock.known_durations(),
                                 extra=lint_exec.elastic_jobs(options.jobs), trace_cache=trace_cache)
     fallback_lock = [run_lock]
@@ -3212,6 +3267,7 @@ def main():
             document["outputs"] = {r.name: (r.output or "")[-200000:] for r in results if r.returncode != 0}
             json.dump(document, handle)
     wall = time.monotonic() - wall_start
+    _pass_store_record(pass_keys, results, os.path.basename(main_checkout_root.rstrip(os.sep)), lock_waited)
     linters_failed = bool(blocking_failed)
     for line in lint_advisory.report_lines(advisory_failed):
         print(f"[!] {line} (advisory: does not block)")
