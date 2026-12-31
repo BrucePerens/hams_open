@@ -8,6 +8,7 @@ use std::time::Duration;
 
 use radioctl_core::description::RigDescription;
 use radioctl_core::error::ErrorKind;
+use radioctl_core::op::Op;
 use radioctl_core::poll::PollConfig;
 use radioctl_core::rig::{spawn_current, RigHandle, RigOptions, TransmitPermit};
 use radioctl_core::tx_actor::{
@@ -97,6 +98,53 @@ impl LeaseClient for Lease {
             .lock()
             .expect("log")
             .push(format!("release {nonce}"));
+    }
+}
+
+/// A rig whose replies take 20 ms (well inside its reply timeout), so a read is in flight long enough to be abandoned.
+fn slow_actor() -> (TxHandle, RigHandle, VirtualRigControl) {
+    let desc = RigDescription::ic7300();
+    let v = VirtualRig::from_description(&desc).expect("rig");
+    let (stream, control) = spawn_virtual_rig(&Handle::current(), v, Duration::from_millis(20));
+    let options = RigOptions {
+        poll: PollConfig {
+            enabled: false,
+            ..PollConfig::default()
+        },
+        ..RigOptions::default()
+    };
+    let rig = spawn_current(CivEngine::new(desc).expect("engine"), stream, options).expect("spawn");
+    rig.open_transmit_gate(TransmitPermit::new("tx actor test"));
+    let tx = spawn(
+        rig.clone(),
+        Policy::default(),
+        Lease::default(),
+        Duration::from_secs(10),
+    );
+    (tx, rig, control)
+}
+
+// Tests [@ANCHOR: radioctl_core_tx_actor_try_off]
+#[tokio::test(start_paused = true)]
+async fn a_read_back_abandoned_for_an_emergency_command_is_read_again_not_counted_unconfirmed() {
+    // Every moment of the off's own write and read-back at which an emergency command (an emergency path's stop-CW) can arrive.
+    for after_ms in (0..80).step_by(2) {
+        let (tx, rig, control) = slow_actor();
+        tx.key().await.expect("keyed");
+        let off = {
+            let tx = tx.clone();
+            tokio::spawn(async move { tx.unkey().await })
+        };
+        sleep(Duration::from_millis(after_ms)).await;
+        rig.execute(Op::StopCw).await.expect("the emergency stop");
+        off.await
+            .expect("task")
+            .unwrap_or_else(|e| panic!("{after_ms} ms: {e}"));
+        assert!(!control.state().ptt);
+        tx.key()
+            .await
+            .unwrap_or_else(|e| panic!("{after_ms} ms: the next key-on: {e}"));
+        tx.unkey().await.expect("off");
     }
 }
 
