@@ -458,6 +458,19 @@ class SchedulerTests(Base):
         lock_queue.take_ticket(self.qdir, info=lint_lock.MERGE_MARK + "/merge\tcmd", pid=sleeper.pid)
         self.assertFalse(self.admit(), "the merge check's turn, though it came later")
 
+    # Tests [@ANCHOR: lock_queue:turn_order]
+    # Tests [@ANCHOR: lock_queue:waiting_tickets]
+    def test_a_merge_check_behind_as_many_agents_runs_as_there_are_slots_still_starts(self):
+        sleeper = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(60)"])
+        self.addCleanup(sleeper.wait)
+        self.addCleanup(sleeper.kill)
+        for number in range(3):
+            lock_queue.take_ticket(self.qdir, info="/agent%d\tcmd" % number, pid=sleeper.pid)
+        lock = lint_lock.RunLock({"XDG_CACHE_HOME": self.cache, "HAMS_LINT_SLOTS": "2", "HAMS_RUN_PRIORITY": "merge"})
+        self.addCleanup(lock.release)
+        self.assertTrue(lock.acquire("/merge\tcmd", timeout=2, poll=0.1, out=lambda _line: None),
+                        "no slot is busy, yet the queue's head was not allowed to try")
+
     def test_the_reservation_is_the_largest_step_peaks_side_by_side(self):
         with open(os.path.join(self.cache, "a.json"), "w", encoding="utf-8") as handle:
             json.dump({"peak_gb": {"x": 6.0, "y": 2.0}}, handle)
