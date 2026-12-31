@@ -1205,6 +1205,49 @@ def steps_without_result(selected_names, results):
     return [name for name in dict.fromkeys(selected_names) if name not in have]
 
 
+# Steps that run tests: the ones a flaky test can fail without anything being wrong with the change.
+TEST_STEP_PREFIXES = ("pytest", "relay structural tests", "check_cargo_test", "console node tests", "console bundle tests")
+FLAKE_RERUN_LIMIT = 3  # more failed test steps than this is breakage, not a flake
+FLAKE_LOG = os.path.expanduser("~/.cache/hams/flakes.log")
+
+
+# [@ANCHOR: run_linters:rerun_failed_test_steps]
+# Verified by [@ANCHOR: test_a_failed_test_step_that_passes_alone_is_logged_as_a_flake]
+def rerun_failed_test_steps(results, steps, execute=None, out=print, log=None):
+    """A test step that failed is rerun ONCE, alone, after the whole run (CHANGE_PROCESSING_REDESIGN.md K5). A pass replaces the failure and
+    is appended to FLAKE_LOG with the lines that named the failing tests, so flaky tests are found by name; a second failure stands.
+    Nothing is rerun when more than FLAKE_RERUN_LIMIT test steps failed, or with `HAMS_LINT_FLAKE_RETRY=off`. A step stopped by its
+    wall-clock limit is not rerun. Returns (new results list, [step names whose rerun passed])."""
+    if os.environ.get("HAMS_LINT_FLAKE_RETRY", "on").lower() in ("off", "0", "no", "false"):
+        return results, []
+    by_name = {step.name: step for step in steps}
+    candidates = [index for index, r in enumerate(results)
+                  if r.returncode != 0 and not r.skipped and not r.timed_out and r.name in by_name and r.name.startswith(TEST_STEP_PREFIXES)]
+    if not candidates or len(candidates) > FLAKE_RERUN_LIMIT:
+        return results, []
+    execute = execute or (lambda wanted: lint_exec.execute(wanted, 1))
+    results, passed = list(results), []
+    for index in candidates:
+        failed = results[index]
+        out(f"[*] {failed.name} failed: rerunning it once, alone")
+        again = execute([by_name[failed.name]])[0]
+        if again.returncode != 0:
+            out(f"[!] {failed.name} failed again on its own: this is a real failure")
+            continue
+        results[index] = again
+        passed.append(failed.name)
+        named = [line.strip() for line in (failed.output or "").splitlines() if line.lstrip().startswith(("FAILED", "ERROR", "FAIL "))]
+        out(f"[*] {failed.name} passed alone: FLAKE ({'; '.join(named[:5]) or 'no test named'})")
+        try:
+            path = log or FLAKE_LOG
+            os.makedirs(os.path.dirname(path), exist_ok=True)
+            with open(path, "a", encoding="utf-8") as handle:
+                handle.write(json.dumps({"time": time.strftime("%Y-%m-%dT%H:%M:%S%z"), "step": failed.name, "failed": named[:20]}) + "\n")
+        except OSError as error:
+            out(f"[*] flake not logged: {error}")
+    return results, passed
+
+
 # [@ANCHOR: run_linters:retry_timed_out_steps]
 def retry_timed_out_steps(results, steps, execute=None, out=print):
     """Steps that failed by timing out on a saturated machine are rerun ONCE, alone and one at a time, after the whole run.
@@ -3143,6 +3186,8 @@ def main():
     )
     results += extra_results
     results, timeout_retried = retry_timed_out_steps(results, all_steps)
+    results, flaked = rerun_failed_test_steps(results, [step for step in all_steps if step.name not in timeout_retried])
+    timeout_retried += flaked
     # Known-red baseline (hams.com ADR 0128): failures that were already red on main, with the same message, do not block.
     blocking_failed, advisory_failed = lint_advisory.split_failures(results)
     failed_now = {r.name: r.output or "" for r in blocking_failed}

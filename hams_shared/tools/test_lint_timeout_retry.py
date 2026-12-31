@@ -152,5 +152,31 @@ class RetryTests(unittest.TestCase):
         self.assertIsNone(lint_stamp_gate.refusal(text, ["a.py"]))
 
 
+class FlakeRerunTests(unittest.TestCase):
+    # [@ANCHOR: test_a_failed_test_step_that_passes_alone_is_logged_as_a_flake]
+    # Tests [@ANCHOR: run_linters:rerun_failed_test_steps]
+    def test_a_failed_test_step_that_passes_alone_is_logged_as_a_flake(self):
+        def failed(name, **more):
+            return lint_exec.Result(name, 1, "FAILED test_x.py::test_y", 1.0, **more)
+
+        steps = [lint_exec.Step(name, argv=["true"]) for name in ("pytest a", "pytest b", "flake8", "pytest c", "pytest d")]
+        with tempfile.TemporaryDirectory() as scratch:
+            log, lines = os.path.join(scratch, "flakes.log"), []
+            again = lambda wanted: [lint_exec.Result(wanted[0].name, 0 if wanted[0].name == "pytest a" else 1, "", 1.0)]
+            with mock.patch.dict(os.environ, {"HAMS_LINT_FLAKE_RETRY": "on"}):
+                results, passed = run_linters.rerun_failed_test_steps(
+                    [failed("pytest a"), failed("pytest b"), failed("flake8")], steps, again, lines.append, log)
+                self.assertEqual(passed, ["pytest a"])
+                self.assertEqual([r.returncode for r in results], [0, 1, 1])
+                with open(log, encoding="utf-8") as handle:
+                    self.assertIn("test_x.py::test_y", handle.read())
+                many = [failed(name) for name in ("pytest a", "pytest b", "pytest c", "pytest d")]
+                self.assertEqual(run_linters.rerun_failed_test_steps(many, steps, again, lines.append, log), (many, []))
+                hung = [failed("pytest a", timed_out=True)]
+                self.assertEqual(run_linters.rerun_failed_test_steps(hung, steps, again, lines.append, log), (hung, []))
+            with mock.patch.dict(os.environ, {"HAMS_LINT_FLAKE_RETRY": "off"}):
+                self.assertEqual(run_linters.rerun_failed_test_steps([failed("pytest a")], steps, again)[1], [])
+
+
 if __name__ == "__main__":
     unittest.main()

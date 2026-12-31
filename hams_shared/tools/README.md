@@ -7900,3 +7900,9 @@ Purpose: remove the entries `deletable` returned. Arguments: the store and the n
 ### `[@ANCHOR: crate_store_clean:drop_stale_work_files]` `drop_stale_work_files(root, now=None)`
 
 Purpose: keep the store's `tmp/` from growing without end. The wrapper remembers there the content hash of each proc-macro file and the version text of each compiler, one small file per path, size and mtime, and a wrapper that is killed can leave a half-made entry. Arguments: the store and the time to judge age from (default now). Removes every file and directory of `tmp/` not modified for `GRACE_SECONDS`; the wrapper makes a remembered value again when it is missing. Returns the number removed. Errors: none raised; what cannot be removed is left for the next run. Special concerns: it runs only with `--delete`, after the entries, and never looks at `objects/`.
+
+## Rerunning a failed test step (flakes)
+
+A test step (pytest, cargo test, relay structural, console tests) that fails is rerun once, alone, after the run; a pass replaces the failure and
+is logged by test name in `~/.cache/hams/flakes.log`. A second failure stands, more than three failed test steps are not rerun, and
+`HAMS_LINT_FLAKE_RETRY=off` turns it off [@ANCHOR: run_linters:rerun_failed_test_steps].
