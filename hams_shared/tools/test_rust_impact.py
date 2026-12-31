@@ -154,5 +154,21 @@ class EndToEndTests(Tree):
         self.assertIn("2 of 3 crates checked", outputs["check_cargo_clippy.py"])
 
 
+class WorkspaceFileTests(unittest.TestCase):
+    # Tests [@ANCHOR: rust_impact:workspace_files]
+    def test_the_workspace_lock_selects_a_member_crate_and_leaves_an_unrelated_one(self):
+        with tempfile.TemporaryDirectory() as top:
+            top = os.path.realpath(top)
+            files = {"relay/Cargo.toml": "[package]\nname='r'\n[workspace]\n", "relay/cw/Cargo.toml": "[package]\nname='cw'\n",
+                     "other/Cargo.toml": "[package]\nname='o'\n"}
+            for rel, text in files.items():
+                os.makedirs(os.path.join(top, os.path.dirname(rel)), exist_ok=True)
+                with open(os.path.join(top, rel), "w", encoding="utf-8") as handle:
+                    handle.write(text)
+            member, other = os.path.join(top, "relay", "cw"), os.path.join(top, "other")
+            selected, _skipped = rust_impact.select_crates([member, other], [os.path.join(top, "relay", "Cargo.lock")])
+            self.assertEqual(selected, [member])
+
+
 if __name__ == "__main__":  # pragma: no cover
     unittest.main()

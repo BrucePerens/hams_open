@@ -426,6 +426,9 @@ build from it is fresh exactly when a build in the checkout would be. Call it wh
 Users: `relay_structural.py`, `check_cargo_clippy.py`, `check_cargo_test.py`. Output that names the copy must be mapped back to the checkout by the
 caller. See `SyncTreeTest` in `test_lint_cache.py`.
 
+### `[@ANCHOR: check_cargo_test:relay_member_crates]` `check_cargo_test.relay_member_crates(repo_root)`
+Every library crate directly inside `daemons/hams_local_relay`, tested without being listed in `TEST_CRATES`. Test: `test_check_cargo_test.py`.
+
 ### `[@ANCHOR: tools:check_cargo_test_run]` `check_cargo_test.run_tests(crate_dirs, roots, environ=None)`
 
 Purpose: runs `cargo test` for the `check_cargo_test` step so that each lint tests its own sources. A test binary holds the path
@@ -4668,6 +4671,9 @@ select too much; it cannot see a path built from parts. Tests: `NarrowTests` in 
 Purpose: which of `TEST_CRATES` (`(repo_root, crate_dir)` pairs) a `--changed` run tests. `universe` is every crate of the repositories, so a change in a crate that is not tested here (the relay,
 `ham_digital_modes`) is that crate's change and selects only the tested crates that depend on it or read its files. Until 2026-12-28 such a `.rs` file counted as "outside every crate" and ran all
 tested crates (3190 s of a 3554 s merge, hams_open #4690). A `.rs` file in no crate at all still runs everything. `changed` None selects all. Prints each skipped crate. Tests: `NarrowTests`.
+
+### `[@ANCHOR: rust_impact:workspace_files]` `workspace_files(crate_dir)`
+The `Cargo.toml` and `Cargo.lock` of the workspace above a member crate: a change to either selects the member. Tests: `WorkspaceFileTests` in `test_rust_impact.py`.
 
 ### `[@ANCHOR: rust_impact:select_crates]` `select_crates(crate_dirs, changed, references=False)`
 
