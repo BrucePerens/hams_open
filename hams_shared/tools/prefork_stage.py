@@ -8,15 +8,23 @@ list, then checks what only several processes can get wrong: a session made in o
 others, a cached system parameter changed in one worker and read in all, a bus message from an HTTP worker reaching a
 websocket in the evented process, and a new cron job run by a cron worker. Any ERROR, CRITICAL, traceback or limit
 message in the server's log fails the stage.
+
+When the addons path holds hams_com, all of that goes through nginx running the deployed hams-tunnel-origin.conf (the
+tunnel's own origin layer), so Odoo sees the headers production's proxy sends. TLS, the SNI router and the static origin
+are not part of it.
 """
 import concurrent.futures
 import json
 import os
 import re
+import shutil
 import signal
 import socket
 import subprocess
+import tempfile
 import time
+import urllib.error
+import urllib.parse
 import urllib.request
 
 from infrastructure import ODOO_CONF_GEVENT_MEMORY_LIMITS, ODOO_CONF_WORKER_LIMITS
@@ -38,6 +46,82 @@ NO_NETWORK_OR_SECRETS = (
     r"Public key list: the inventory cannot be read.*relay_issuer_public\.hex",  # key file made by provisioning
 )
 RECORD_START = re.compile(r"^\d{4}-\d\d-\d\d \d\d:\d\d:\d\d,\d+ ", re.MULTILINE)
+
+
+ORIGIN_CONF = os.path.join("nginx", "prod", "hams-tunnel-origin.conf")
+CSP_MODULE = "content_security_policy"
+
+
+def find_origin_conf(addons_path):
+    """The deployed nginx configuration, from whichever addons directory is the hams_com tree; None without one."""
+    for directory in addons_path.split(","):
+        path = os.path.join(directory, ORIGIN_CONF)
+        if os.path.isfile(path):
+            return path
+    return None
+
+
+def nginx_config(origin_conf, directory, listen, http_port, gevent_port):
+    """Write the deployed server block, re-addressed to this run, and a main file around it; return the main file."""
+    with open(origin_conf, encoding="utf-8") as handle:
+        text = handle.read()
+    for old, new in (
+        ("/etc/nginx/hams/", os.path.join(os.path.dirname(origin_conf), "ban") + "/"),
+        ("/var/log/nginx/access.log", os.path.join(directory, "access.log")),
+        ("127.0.0.1:8085", "127.0.0.1:%d" % listen),
+        ("127.0.0.1:8069", "127.0.0.1:%d" % http_port),
+        ("127.0.0.1:8072", "127.0.0.1:%d" % gevent_port),
+    ):
+        if old not in text:
+            raise RuntimeError("%s no longer says %r; this stage cannot re-address it" % (origin_conf, old))
+        text = text.replace(old, new)
+    origin = os.path.join(directory, "origin.conf")
+    with open(origin, "w", encoding="utf-8") as handle:
+        handle.write(text)
+    temp = ""
+    for name in ("client_body", "proxy", "fastcgi", "uwsgi", "scgi"):
+        os.mkdir(os.path.join(directory, name))
+        temp += "%s_temp_path %s/%s;\n" % (name, directory, name)
+    main = os.path.join(directory, "nginx.conf")
+    with open(main, "w", encoding="utf-8") as handle:
+        handle.write("daemon off;\npid %s/nginx.pid;\nerror_log stderr warn;\nevents {}\nhttp {\n"
+                     "include /etc/nginx/mime.types;\n%sinclude %s;\n}\n" % (directory, temp, origin))
+    return main
+
+
+class _NoRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, *args):
+        return None
+
+
+def status_and_headers(url, headers=None):
+    opener = urllib.request.build_opener(_NoRedirect)
+    try:
+        with opener.open(urllib.request.Request(url, headers=headers or {}), timeout=60) as reply:
+            return reply.status, reply.headers
+    except urllib.error.HTTPError as e:
+        return e.code, e.headers
+
+
+def check_front_end(base_url, csp_installed):
+    # /web/login may redirect (303); the headers that matter are those of the page a browser ends on.
+    path = "/web/login"
+    for _hop in range(5):
+        status, headers = status_and_headers(base_url + path)
+        if status not in (301, 302, 303, 307, 308):
+            break
+        target = urllib.parse.urlsplit(headers.get("Location", ""))
+        path = target.path + ("?" + target.query if target.query else "")
+    wanted = ["Strict-Transport-Security"] + (["Content-Security-Policy"] if csp_installed else [])
+    missing = [name for name in wanted if not headers.get(name)]
+    if status != 200 or missing:
+        raise RuntimeError("%s answered %d, without %s" % (path, status, ", ".join(missing) or "nothing missing"))
+    status, headers = status_and_headers(base_url + "/web/login", {"X-Forwarded-Proto": "http"})
+    if status != 301 or not headers.get("Location", "").startswith("https://"):
+        raise RuntimeError("a plain-http request answered %d, not a redirect to https" % status)
+    status, _headers = status_and_headers(base_url + "/web/database/manager")
+    if status != 404:
+        raise RuntimeError("/web/database/manager answered %d" % status)
 
 
 def free_port():
@@ -177,15 +261,34 @@ def run(odoo_bin, addons_path, db, log_path, say=print):
     with open(log_path, "wb") as log:
         server = subprocess.Popen(server_command(odoo_bin, addons_path, db, http_port, gevent_port),
                                   stdout=log, stderr=subprocess.STDOUT, start_new_session=True)
+    nginx, nginx_dir = None, None
     try:
         client = Client("http://127.0.0.1:%d" % http_port)
         wait_for("HTTP worker", lambda: client.request("/web/health"), 180)
         wait_for("evented process", lambda: socket.create_connection(("127.0.0.1", gevent_port), 1), 60)
+        websocket_port = gevent_port
+        origin_conf = find_origin_conf(addons_path)
+        if origin_conf:
+            listen = free_port()
+            nginx_dir = tempfile.mkdtemp(prefix="prefork_nginx_")
+            main = nginx_config(origin_conf, nginx_dir, listen, http_port, gevent_port)
+            with open(log_path + ".nginx", "wb") as log:
+                nginx = subprocess.Popen([shutil.which("nginx") or "/usr/sbin/nginx", "-c", main, "-p", nginx_dir],
+                                         stdout=log, stderr=subprocess.STDOUT, start_new_session=True)
+            wait_for("nginx", lambda: socket.create_connection(("127.0.0.1", listen), 1), 30)
+            client = Client("http://127.0.0.1:%d" % listen)
+            websocket_port = listen
+        else:
+            say("[*] prefork: no %s on the addons path; checking Odoo without a front end" % ORIGIN_CONF)
         client.request("/web/session/authenticate", {"db": db, "login": "admin", "password": "admin"})
         has_discuss = client.call("ir.model", "search_count", [("model", "=", "discuss.channel")])
         checks = [("cache signalling between workers", lambda: check_cache_signalling(client))]
+        if origin_conf:
+            csp = client.call("ir.module.module", "search_count",
+                              [("name", "=", CSP_MODULE), ("state", "=", "installed")])
+            checks.append(("deployed nginx configuration", lambda: check_front_end(client.base_url, csp)))
         if has_discuss:
-            checks.append(("bus message to a websocket", lambda: check_websocket(client, gevent_port)))
+            checks.append(("bus message to a websocket", lambda: check_websocket(client, websocket_port)))
         checks.append(("cron worker", lambda: check_cron(client)))
         for name, check in checks:
             try:
@@ -196,6 +299,11 @@ def run(odoo_bin, addons_path, db, log_path, say=print):
     except Exception as e:  # audit-ignore-catch-all: reported as the stage's failure
         problems.append(str(e))
     finally:
+        if nginx is not None:
+            nginx.terminate()
+            nginx.wait(timeout=30)
+        if nginx_dir:
+            shutil.rmtree(nginx_dir, ignore_errors=True)
         server.send_signal(signal.SIGINT)  # the master only: it stops its workers itself
         try:
             server.wait(timeout=90)
