@@ -399,6 +399,21 @@ class DaemonChangeSelectionTests(SelectionFixture):
             self.assertIn(expected, chosen)
 
 
+class ConsoleBundleTestSelectionTests(SelectionFixture):
+    """A JavaScript-only console change runs the console crate's bundle tests; Rust-suffix selection alone left them out."""
+
+    # [@ANCHOR: test_a_console_javascript_change_runs_the_console_bundle_tests]
+    def test_a_console_javascript_change_runs_the_console_bundle_tests(self):
+        crate = ("hams_open/daemons/shack_console/Cargo.toml", '[package]\nname = "shack_console"\nversion = "0.1.0"\n')
+        script = ("hams_open/daemons/shack_console/console/src/roles.js", "export const X = 1;\n")
+        self.assertIn("console bundle tests", self.selected(crate, script))
+
+    def test_a_change_outside_the_console_directory_does_not(self):
+        crate = ("hams_open/daemons/shack_console/Cargo.toml", '[package]\nname = "shack_console"\nversion = "0.1.0"\n')
+        other = ("hams_open/daemons/shack_console/tools/x.py", "X = 1\n")
+        self.assertNotIn("console bundle tests", self.selected(crate, other))
+
+
 class ModuleChangeSelectionTests(SelectionFixture):
     def burn_list_targets(self, *changes):
         """The scan roots `check_burn_list` is started with for these changes: whole repository, or the changed modules."""

@@ -6,6 +6,7 @@ import os
 import shutil
 import tempfile
 import unittest
+from unittest import mock
 
 import check_cargo_test as chk  # noqa: E402
 
@@ -39,6 +40,18 @@ class CommandTests(unittest.TestCase):
             )
         self.assertIn("daemons/radioctl/models/tx_protocol", chk.TEST_CRATES)
         self.assertIn("daemons/shack_console", chk.TEST_CRATES)
+
+    def test_crate_option_runs_that_crate_whatever_changed(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            for rel in ("daemons/shack_console", "daemons/bench_mcp"):
+                os.makedirs(os.path.join(tmp, rel))
+                with open(os.path.join(tmp, rel, "Cargo.toml"), "w", encoding="utf-8") as f:
+                    f.write('[package]\nname = "a"\n')
+            argv = ["check_cargo_test.py", tmp, "--crate", "daemons/shack_console"]
+            with mock.patch("sys.argv", argv), mock.patch.object(chk, "run_tests", return_value=False) as run, self.assertRaises(SystemExit) as done:
+                chk.main()
+        self.assertEqual(done.exception.code, 0)
+        self.assertEqual([os.path.basename(crate) for _root, crate in run.call_args[0][0]], ["shack_console"])
 
     # Tests [@ANCHOR: check_cargo_test:relay_member_crates]
     def test_every_library_crate_inside_the_relay_is_found(self):

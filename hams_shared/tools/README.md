@@ -7891,6 +7891,10 @@ Written 2026-11-15. Gate round 112 failed in `cargo build --features test-hooks`
 
 Purpose: validate the console sources. Argument `argv`: optional list with the repository root (default: the current directory). Returns 0 when the sources are clean or the repository has no `daemons/shack_console/Cargo.toml`, 1 with one problem per line on stdout otherwise. Needs `cargo`. Tests: `MainTests` in `test_check_console_sources.py`.
 
+## Console bundle tests for a console change (`console bundle tests`)
+
+Written 2026-12-30. `check_cargo_test` is selected by Rust and Cargo suffixes only, so a change of only JavaScript, CSS or templates under `daemons/shack_console/console/` merged without that crate's bundle tests. Under `--changed`, such a change adds the step `console bundle tests`: `check_cargo_test.py <repo_root> --crate daemons/shack_console`. Never cached. `devbox_tools/merge_pr.py` (hams_com) decides which steps block a merge. Tests: `[@ANCHOR: test_a_console_javascript_change_runs_the_console_bundle_tests]`.
+
 ## run_linters.py: a moved hams_shared pin counts as the files it brings
 
 `pin_moved(repo, base)` answers whether the commits of `repo` since `merge-base(base, HEAD)` changed its `hams_shared` submodule pointer: `(old, new)` commits, or False for an unmoved pointer, a repository without the submodule or when git cannot answer (an unreadable base already stops the run). Only committed pointers count, not a checkout fast-forwarded in the work tree. `pin_changed_files(shared_dir, moved)` lists what differs between the two commits, and `--changed` treats those as changed files, so a pointer bump runs what the hams_shared change can affect (`pytest_impact.affected_tools`). When the list cannot be read every step runs. Tests: `test_run_linters_pin_moved.py`.
