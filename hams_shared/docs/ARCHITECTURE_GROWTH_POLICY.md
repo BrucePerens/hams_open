@@ -14,7 +14,7 @@ Approved by Bruce, 2026-12-30. It applies to hams_com and hams_open. These four 
 
 Lint runs these when relevant files change; none of them uses cargo.
 
-- Rules 1 and 2: a check driven by the program's module map. The relay's is "relay layering" (`tools/check_relay_layers.py`, map in
+- Rules 1 and 2: a check driven by the program's module map. The relay's is "relay layering" (`tools/check_layers.py`, map in
   hams_com `daemons/hams_local_relay/docs/layers.json`), at the level of the top-level modules of `src/` and the member crates. Other
   programs have no map yet; their maps are to-dos, and until then rules 1 and 2 are followed by hand.
 - Rules 3 and 4: `tools/check_program_growth.py`, configured in each repository's `docs/programs.json`. A file warns when it is over
