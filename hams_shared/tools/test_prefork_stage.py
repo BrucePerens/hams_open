@@ -1,0 +1,52 @@
+#!/usr/bin/env python3
+# Copyright © Bruce Perens K6BP. AGPL-3.0.
+import os
+import tempfile
+import unittest
+
+import prefork_stage
+
+
+class TestPreforkStage(unittest.TestCase):
+    def test_server_command_carries_production_limits(self):
+        with tempfile.TemporaryDirectory() as addons:
+            cmd = prefork_stage.server_command("/usr/bin/odoo", addons, "hams_test", 1, 2)
+            os.mkdir(os.path.join(addons, prefork_stage.GUARD_MODULE))
+            guarded = prefork_stage.server_command("/usr/bin/odoo", addons, "hams_test", 1, 2)
+        self.assertNotIn(prefork_stage.GUARD_MODULE, cmd[1])
+        self.assertIn(prefork_stage.GUARD_MODULE, guarded[1])
+        self.assertIn("--proxy-mode", cmd)
+        self.assertEqual(cmd[cmd.index("--workers") + 1], str(prefork_stage.WORKERS))
+        self.assertEqual(cmd[cmd.index("--max-cron-threads") + 1], "2")
+        self.assertEqual(cmd[cmd.index("--limit-time-real") + 1], "240")
+        self.assertEqual(cmd[cmd.index("--limit-memory-soft-gevent") + 1], str(3 * 1024 * 1024 * 1024))
+
+    def test_bad_log_lines(self):
+        bad = [
+            "2026-12-30 01:00:00,000 7 ERROR hams_test odoo.sql_db: bad query",
+            "2026-12-30 01:00:00,000 7 WARNING ? odoo.service.server: Worker (9) CPU time limit (120/120s) reached.",
+            "2026-12-30 01:00:00,000 7 WARNING ? odoo.service.server: Worker (9) virtual real time limit (240/240s) reached.",
+            "2026-12-30 01:00:00,000 7 WARNING ? odoo.service.server: Gevent virtual memory limit reached: 2456604672",
+        ]
+        fine = ["2026-12-30 01:00:00,000 7 INFO hams_test odoo.addons.base.models.ir_cron: Job 'ERROR digest' starting",
+                "2026-12-30 01:00:00,000 7 ERROR hams_test odoo.addons.ham_news.models.news_search: news search: both searches failed",
+                "Traceback (most recent call last):"]
+        self.assertEqual(prefork_stage.bad_log_lines("\n".join(bad + fine)), bad)
+        # A traceback with no error line of its own still fails, and a record reports once.
+        self.assertEqual(prefork_stage.bad_log_lines("Traceback (most recent call last):"), ["Traceback (most recent call last):"])
+
+    def test_a_server_that_never_answers_fails_the_stage(self):
+        def give_up(what, probe, timeout, interval=1.0):
+            raise RuntimeError(what + ": nothing")
+
+        original, prefork_stage.wait_for = prefork_stage.wait_for, give_up
+        try:
+            with tempfile.TemporaryDirectory() as tmp:
+                problems = prefork_stage.run("/bin/true", tmp, "db", os.path.join(tmp, "log"))
+        finally:
+            prefork_stage.wait_for = original
+        self.assertEqual(problems, ["HTTP worker: nothing"])
+
+
+if __name__ == "__main__":
+    unittest.main()

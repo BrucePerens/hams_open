@@ -59,6 +59,7 @@ import known_red
 import lock_queue
 import odoo_test_batch
 import offline_browser_ns
+import prefork_stage
 import runner_cleanup
 import runner_slots
 import scratch_janitor
@@ -4322,6 +4323,21 @@ class _RunnerArgumentParser(argparse.ArgumentParser):
 
 
 # [@ANCHOR: test:build_arg_parser]
+# [@ANCHOR: test:run_prefork_stage]
+def run_prefork_stage(odoo_bin, addons_path, db, log_directory, slot):
+    """--prefork: see prefork_stage.py. Returns the exit status."""
+    log_path = os.path.join(
+        "/mnt/real_tmp" if os.environ.get("HAMS_ISOLATED_NS") == "1" and os.path.isdir("/mnt/real_tmp") else log_directory,
+        runner_slots.slot_file_name("prefork_odoo.log", slot),
+    )
+    print(f"[*] Prefork stage: the installed database under {prefork_stage.WORKERS} workers (log {log_path}).")
+    problems = prefork_stage.run(odoo_bin, addons_path, db, log_path)
+    for problem in problems:
+        print(f"❌ prefork: {problem}")
+    print("[*] Prefork stage " + ("FAILED" if problems else "passed"))
+    return 1 if problems else 0
+
+
 def build_arg_parser():
     """The runner's command line. Built once, outside main(), so main() can reject an unknown or
     malformed option in the first second, before the lock queue, the namespace, the daemon builds
@@ -4332,6 +4348,12 @@ def build_arg_parser():
         "--mode",
         choices=["standard", "individual", "xml", "downloads"],
         default="standard",
+    )
+    parser.add_argument(
+        "--prefork",
+        action="store_true",
+        help="Standard mode: after the tests pass, serve the database with Odoo's prefork server and production's "
+        "worker limits and check HTTP, the websocket and a cron job (prefork_stage.py).",
     )
     parser.add_argument("-d", "--db", default="hams_test")
     parser.add_argument("-u", "--module")
@@ -5025,6 +5047,9 @@ def main():
 
     if args.pause_on_fail:
         os.environ["HAMS_PAUSE_ON_FAIL"] = "1"
+    if args.prefork and args.mode != "standard":
+        print("❌ ERROR: --prefork runs only in standard mode.")
+        sys.exit(1)
 
     python_exec = "/usr/bin/python3"
     # Not /usr/bin/odoo directly: the launcher is that same entry point plus the runner's third-party
@@ -5251,6 +5276,8 @@ def main():
             )
         if rc_odoo != 0:
             final_rc = rc_odoo
+        elif args.prefork:
+            final_rc = run_prefork_stage(odoo_bin, addons_path, args.db, args.log_directory, held_slot)
 
     elif args.mode == "individual":
         os.environ["ODOO_URL"] = odoo_url

@@ -2324,6 +2324,15 @@ Purpose: removes old trees. Keeps the `keep` newest `gate_*` directories of `par
 
 Purpose: the command line above. Returns 0 on success, 1 for a stale or incomplete snapshot or a failed step (`REFUSING:` and one `  - problem` line each), 2 on the production host.
 
+## Prefork stage (`test.py --prefork`, `prefork_stage.py`)
+
+The ordinary test run is one threaded process with no cron and no limits. `--prefork` (standard mode, after the tests pass) serves the
+installed database with Odoo's prefork server as hams1 runs it (several HTTP workers, the websocket process, two cron threads, the
+provisioned worker limits, `proxy_mode`, no database list; no `dbfilter`, which hides a test database owned by the test role) and checks a session used across workers, a cached system
+parameter changed in one and read in all, a bus message from an HTTP worker to a websocket, and a new cron job run by a cron worker.
+An ERROR, CRITICAL, traceback or limit message in that server's log fails it. About two minutes (the cron worker wakes each minute).
+The weekly canary passes `--prefork` to its first shard.
+
 ## Python package drift between hosts (`python_drift.py`)
 
 Debian and pip between them leave this host and production with different versions of some Python packages. `python_drift.py compare HOST
