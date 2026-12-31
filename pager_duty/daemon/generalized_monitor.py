@@ -868,6 +868,10 @@ def amqp_check(host, port, user, password, vhost="/"):
         return False, f"RabbitMQ access denied at {where} (user {user!r} may not open vhost {vhost!r})"
     except pika.exceptions.IncompatibleProtocolError as e:
         return False, f"RabbitMQ protocol error at {where}: the server did not answer as AMQP 0-9-1 ({e})"
+    except getattr(pika.exceptions, "FrameTooLargeError", ()) as e:
+        # pika 1.5 reads a reply that is not AMQP (an HTTP answer, say) as one huge frame and raises this, an
+        # AMQPConnectionError: it must be named before that class. pika 1.3 has no such class.
+        return False, f"RabbitMQ protocol error at {where}: the server did not answer as AMQP 0-9-1 ({e!r})"
     except pika.adapters.utils.connection_workflow.AMQPConnectorStackTimeout:
         # Not an AMQPError subclass in pika 1.3: it must be caught by name.
         return False, f"RabbitMQ timed out at {where}: no AMQP handshake within {AMQP_STACK_TIMEOUT}s"
