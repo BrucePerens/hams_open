@@ -5,9 +5,10 @@ each other's way, and how a "stop" always beats a late "start". It is written so
 it, and so that a reviewer can check it against the models that prove it.
 
 Status: the protocol and its two formal models are written and checked (**implemented** as models, in
-`daemons/radioctl/models/tx_protocol/`). The protocol itself is **planned** in the code: radioctl today has the transmit gate, the
-unkey queue and the process-wide `tx_switch` lock (chapter [10](10-safety.md)), and the hams.com relay is being moved onto this
-protocol in small steps. Nothing here has transmitted on hardware; the models are of the protocol, not of any radio.
+`daemons/radioctl/models/tx_protocol/`). In the code it is **partly implemented**: the radio actor is in radioctl
+(`radioctl-core`, `tx_actor`, section 3.7) and `radioctld` keys through it; radioctl has no switch owner with transmit leases, so
+its station switches are still protected by the process-wide `tx_switch` lock (chapter [10](10-safety.md)). The hams.com relay is
+being moved onto the actor. Nothing here has transmitted on hardware; the models are of the protocol, not of any radio.
 
 ## 1. The problem
 
@@ -187,20 +188,40 @@ freed the lease after the delay.
 
 ### 3.6 How the relay builds the actor: decide, apply, effects, and tokens
 
-The relay's per-radio actor (`hams_local_relay/src/device_actor.rs`) is written as three layers, with no new dependency.
+The hams.com relay's first per-radio actor was written as three layers, with no new dependency. It has since been replaced by radioctl's
+`tx_actor`, which does not have these types; this section is kept as a description of the typed design.
 
 - **`decide(&State, &Msg) -> Option<Event>`** is pure. It makes every check before keying, every refusal (a second Key while Keyed, a write for an older epoch, a late lease or gate answer) and every "ignore this" (an unkey that names an older carrier). It does no I/O and reads no clock; a time would arrive as data in the message.
 - **`apply(State, Event) -> Applied`** is pure. The states are `Idle`, `Arming`, `Keyed`, `Unkeying` and `Dead`; each holds only its own data (an `Arming` key-on holds the lease it has so far, a `Keyed` one holds its lease, its open gate and its epoch). A transition takes its source state by value (`begin_unkey(Keyed) -> Unkeying`). The matches have no `_ =>` arm, so a new state or event is a compile error until every case is decided. Rule 5 (an unkey in `Idle` still sends PTT-off) is the explicit event `OffRequestedIdle`.
 - **The effect loop** is the only code that does I/O: lease requests and returns, the gate, PTT-on, PTT-off, reading PTT back. It looks at the priority lane before each effect, so an unkey that arrives while a key-on is arming runs before the next step and PTT-on is never sent (section 3.1). The result of each effect goes back in as a message to `decide`. Every event is logged as text, so every key, unkey and refusal can be read afterwards.
 
-The rules that can be made types are:
+The rules that can be made types were:
 
 - A `Lease` is not `Clone` or `Copy`, has no public constructor, and is made only from a `Grant` whose nonce is the one asked for.
 - A `GateOpen` is made only where a `Gate` says it opened.
-- The one function that sends PTT-on is `send_ptt_on(&mut Port, &Lease, &GateOpen)`. The raw command needs a `PttOnSeal` that only the port module can make.
-- A lease goes back only through `return_lease(Lease, PttOffConfirmed)`, and a `PttOffConfirmed` is made only from a radio read that shows PTT off.
+- The one function that sends PTT-on takes the port, a lease and an open gate. The raw command needs a `PttOnSeal` that only the port module can make.
+- A lease goes back only through one function that takes the `Lease` and a `PttOffConfirmed`, and a `PttOffConfirmed` is made only from a radio read that shows PTT off.
 
-Compile-fail tests show that PTT-on without a lease, a cloned lease and a return without a confirmed off do not compile. What types cannot say (whether the radio really unkeyed, timeouts, messages arriving while the actor waits) stays with the model and race tests in section 6.
+Compile-fail tests showed that PTT-on without a lease, a cloned lease and a return without a confirmed off do not compile. What types cannot say (whether the radio really unkeyed, timeouts, messages arriving while the actor waits) stays with the model and race tests in section 6.
+
+### 3.7 radioctl's own actor, and where it differs
+
+`radioctl_core::tx_actor` is the mechanism of sections 3.1 and 3.2 over one rig handle. The caller supplies its rules through two
+traits: `TxPolicy` (asked before a key-on, again while keyed, and before each piece of a queued Morse message; hooks tell it when a
+carrier starts and ends) and `LeaseClient` (asks for the antenna path before PTT-on and gives it back after the off is confirmed).
+`NoLease` is the lease client for a radio with no external switch. `radioctld` uses it, with a policy that requires an open
+transmit gate and a live link. Its tests drive it on the virtual rig with a fake policy and a fake switch owner.
+
+It differs from the description above in these ways:
+
+- The states are Idle, Arming, Keyed, Cw (Morse through the rig's keyer) and Unkeying. There is no Dead state.
+- The epoch and the port critical section are in the rig actor (`set_ptt_on_if`), so the transmit actor has no port lock.
+- A lease is an awaited call, not Grant and Deny messages. The owner's side of section 3.3 (rules 1 to 4: move states, expiry, the
+  hot-switch delay) is not in radioctl.
+- There is no Off notice. `unkey_nowait` sends PTT-off again and reads it back, and an optional heartbeat read ends a hold whose
+  radio says it is not keyed.
+- A Key while Keyed is checked, writes PTT-on again and moves the hold to the new owner. The time limit's clock goes on.
+- A panic in a policy or lease call ends the hold with a PTT-off. Behind that is the rig actor's transmit watchdog.
 
 ## 4. How it is kept from going wrong
 

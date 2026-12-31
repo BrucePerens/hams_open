@@ -11,6 +11,10 @@ The `ProtocolEngine` encode of the legacy five-byte engine: turns one `Op` into 
 
 Returns the `Request` (bytes plus the `ReplyKind`). Errors, all `Unsupported`: a frequency not a multiple of 10 Hz or too large, a mode without a code, a clarifier offset over 9990 Hz or not a multiple of 10, VFO (variable frequency oscillator, the tuning control) B reads (no second VFO), Morse, and any other op. Keying: `SetPtt(true)` is opcode `08`; the engine does not decide whether transmitting is allowed, the rig layer does before calling. Side effect: it sets `pending` and clears the receive buffer, so call it once per request, in order.
 
+### `fn expect_reply(&mut self, pending: Pending)` [@ANCHOR: radioctl:radioctl_ylegacy_engine_expect_reply]
+
+Records what the command being written will be answered with. A command with no reply leaves the note of an abandoned read in place, so that its late bytes are still decoded as that read's answer and not left owed.
+
 ### `fn feed(&mut self, bytes: &[u8], now: Duration) -> Vec<Inbound>` [@ANCHOR: radioctl:radioctl_ylegacy_engine_feed]
 
 The `ProtocolEngine` feed of the legacy engine. These radios send no framing: a read answers a fixed number of bytes, so the engine counts. `bytes` are newly received serial bytes (borrowed); `now` is the monotonic arrival time. If the buffer holds a partial answer older than `PARTIAL_FRAME_TIMEOUT` (500 ms), the stale bytes come out as `Inbound::Unrecognised` and the new bytes start afresh.

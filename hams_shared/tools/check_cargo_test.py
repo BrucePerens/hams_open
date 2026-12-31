@@ -20,6 +20,7 @@ Not listed, on purpose (add a crate here once it needs no hardware and finishes 
   * fuzz crates, hams_local_relay/tools/* (audio hardware probes), ham_digital_modes' riscv32 and codegen-check crates: no host tests.
 """
 
+import glob
 import os
 import subprocess
 import sys
@@ -35,8 +36,7 @@ TEST_CRATES = (
     "daemons/hams_data_relay",
     "daemons/hams_relay_bridge",
     "daemons/hams_simulated_band",
-    "daemons/hams_local_relay/cw",
-    "daemons/hams_local_relay/hamsnet",
+    "daemons/hams_local_relay/models/tx_release",
     "daemons/hams_modem_vara_recordings",
     "daemons/lime_vusb",
     "daemons/loupedeck_ct",
@@ -67,6 +67,18 @@ TEST_CRATES = (
     "hams_shared/tools/hams_lint",
     "hams_shared/tools/rust_function_scan",
 )
+
+
+# The relay's library crates are not listed: every one directly inside this directory is found (relay_member_crates), so that a crate moved
+# out of the relay is tested without an edit here.
+RELAY_DIR = "daemons/hams_local_relay"
+
+
+# [@ANCHOR: check_cargo_test:relay_member_crates]
+def relay_member_crates(repo_root):
+    """The library crates directly inside the relay directory, relative to `repo_root`, sorted."""
+    pattern = os.path.join(repo_root, RELAY_DIR, "*", "src", "lib.rs")
+    return sorted(os.path.relpath(os.path.dirname(os.path.dirname(hit)), repo_root) for hit in glob.glob(pattern))
 
 
 # Extra arguments for one crate. The transmit-protocol models (manual 17 section 6) are model checkers: a debug build would take
@@ -164,7 +176,7 @@ def main():
     crate_dirs = [
         (repo_root, os.path.join(repo_root, rel))
         for repo_root in _resolve_repo_roots(target)
-        for rel in TEST_CRATES
+        for rel in (*TEST_CRATES, *relay_member_crates(repo_root))
         if only in (None, rel)
         if os.path.isfile(os.path.join(repo_root, rel, "Cargo.toml"))
     ]

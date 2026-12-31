@@ -51,6 +51,16 @@ def _load_test_py_module():
 _test_runner = _load_test_py_module()
 
 
+class ServerWideLoadTests(unittest.TestCase):
+    def test_a_tree_with_the_guard_loads_what_production_loads(self):
+        with tempfile.TemporaryDirectory() as tree:
+            self.assertEqual(_test_runner.server_wide_load_option(tree), "--load=base,web,zero_sudo")
+            os.mkdir(os.path.join(tree, "hams_rpc_guard"))
+            self.assertEqual(
+                _test_runner.server_wide_load_option("/nonexistent," + tree), "--load=base,rpc,web,zero_sudo,hams_rpc_guard"
+            )
+
+
 class TopLevelSubmountsTests(unittest.TestCase):
     """An overlay of /home hides the mounts below it, so the isolated run re-binds them (wt.py overlay worktrees)."""
 

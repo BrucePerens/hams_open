@@ -53,6 +53,15 @@ class CommandTests(unittest.TestCase):
         self.assertEqual(done.exception.code, 0)
         self.assertEqual([os.path.basename(crate) for _root, crate in run.call_args[0][0]], ["shack_console"])
 
+    # Tests [@ANCHOR: check_cargo_test:relay_member_crates]
+    def test_every_library_crate_inside_the_relay_is_found(self):
+        with tempfile.TemporaryDirectory() as repo:
+            for rel in ("cw/src/lib.rs", "hamlink/src/lib.rs", "fuzz/fuzz_targets/a.rs", "src/main.rs", "tools/probe/src/main.rs"):
+                path = os.path.join(repo, chk.RELAY_DIR, rel)
+                os.makedirs(os.path.dirname(path), exist_ok=True)
+                open(path, "w").close()
+            self.assertEqual(chk.relay_member_crates(repo), [chk.RELAY_DIR + "/cw", chk.RELAY_DIR + "/hamlink"])
+
     # Tests [@ANCHOR: tools:check_cargo_test_run]
     def test_two_checkouts_sharing_the_cargo_cache_each_test_their_own_sources(self):
         """The binary bakes in its manifest directory: built in place in one shared directory, the second checkout ran the first one's."""
