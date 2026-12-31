@@ -435,6 +435,9 @@ pub fn serve_sim(sim: Sim) -> (FakeRadioctld, Arc<Mutex<Sim>>) {
 #[cfg(test)]
 pub struct ThreadSpawner {
     pub events: Arc<Mutex<Vec<String>>>,
+    /// Added to the watchdog's deadline. Zero keeps the production deadline; a test that compares the exact PTT commands sets
+    /// it so that a slow host does not make the watchdog (correctly) send PTT off as well.
+    pub slack: std::time::Duration,
 }
 
 #[cfg(test)]
@@ -487,6 +490,7 @@ impl super::guard::Spawner for ThreadSpawner {
         min_power: Option<f64>,
         _log: &std::path::Path,
     ) -> Result<Box<dyn super::guard::Watch>, String> {
+        let deadline = deadline + self.slack;
         let (words, rx) = std::sync::mpsc::channel();
         let (armed_tx, armed_rx) = std::sync::mpsc::channel();
         let events = self.events.clone();
