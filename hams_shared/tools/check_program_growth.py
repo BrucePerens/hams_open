@@ -18,6 +18,8 @@ import os
 import subprocess
 import sys
 
+import check_target
+
 CONFIG_REL = os.path.join("docs", "programs.json")
 SUFFIXES = (".rs", ".py", ".js", ".mjs", ".cjs")
 SKIP_DIRS = frozenset({"vendor", "external", "third_party", "node_modules", "lib", "target", "reference"})
@@ -124,7 +126,8 @@ def main(argv):
     parser.add_argument("--base", default="origin/main")
     parser.add_argument("--record", metavar="PROGRAM")
     options = parser.parse_args(argv)
-    repo = os.path.realpath(options.repo)
+    # No require_scanned: a repository with no docs/programs.json has nothing to check.
+    repo = os.path.realpath(check_target.require_directory(options.repo, "check_program_growth.py"))
     config_path = os.path.join(repo, CONFIG_REL)
     if not os.path.isfile(config_path):
         print(f"program growth: no {CONFIG_REL}, nothing to check")

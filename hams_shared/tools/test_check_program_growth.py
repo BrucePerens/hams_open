@@ -5,6 +5,8 @@ import json
 import os
 import subprocess
 
+import pytest
+
 import check_program_growth as growth
 
 
@@ -72,6 +74,15 @@ def test_vendored_and_non_source_files_are_not_counted():
     assert not growth.counted("mod/static/lib/jquery.js")
     assert not growth.counted("daemons/x/vendor/y.rs")
     assert not growth.counted("docs/a.md")
+
+
+@pytest.mark.parametrize("target", ["absent", "a_file"])
+def test_a_missing_or_non_directory_target_is_not_a_pass(tmp_path, capsys, target):
+    (tmp_path / "a_file").write_text("x\n")
+    with pytest.raises(SystemExit) as stopped:
+        growth.main([str(tmp_path / target)])
+    assert stopped.value.code == 2
+    assert "check_program_growth.py" in capsys.readouterr().err
 
 
 def test_no_config_and_a_missing_base(tmp_path, capsys):

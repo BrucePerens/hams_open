@@ -7869,7 +7869,7 @@ Purpose: validate the console sources. Argument `argv`: optional list with the r
 
 ## Program growth warnings (`check_program_growth.py`)
 
-Lint step `check_program_growth`, advisory (it never blocks), run when source files or JSON change and the repository has `docs/programs.json`. It is rules 3 and 4 of `hams_shared/docs/ARCHITECTURE_GROWTH_POLICY.md`: it warns about a source file over `file_lines` that is longer than at the merge base, and about a program of `programs` that grew more than `review_growth_percent` since its recorded review. `--record <program>` records a review. It reads files and git only. Tests: `test_check_program_growth.py`.
+Lint step `check_program_growth`, advisory (it never blocks), run when source files or JSON change and the repository has `docs/programs.json`. It is rules 3 and 4 of `hams_shared/docs/ARCHITECTURE_GROWTH_POLICY.md`: it warns about a source file over `file_lines` that is longer than at the merge base, and about a program of `programs` that grew more than `review_growth_percent` since its recorded review. `--record <program>` records a review. It reads files and git only. A repository root that is missing or not a directory exits 2 (`check_target.py`). Tests: `test_check_program_growth.py`.
 
 ### `[@ANCHOR: check_program_growth:counted]` `counted(path)`
 Purpose: say which paths are source files of ours. Arguments: a path relative to the repository. Returns false for other suffixes and for vendored or build directories (`vendor`, `external`, `target` and the like, and `lib/` below `static/`). Errors: none raised. Special concerns: a Rust `src/lib.rs` or `src/lib/` module is counted.
