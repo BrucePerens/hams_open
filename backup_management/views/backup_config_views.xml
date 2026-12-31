@@ -62,6 +62,8 @@
                                 <field name="keep_daily"/>
                                 <field name="keep_weekly"/>
                                 <field name="keep_monthly"/>
+                                <field name="full_backup_interval_days" invisible="engine != 'pgbackrest'"/>
+                                <field name="retention_by_days" invisible="engine != 'pgbackrest'"/>
                             </group>
                         </page>
                         <page string="Exclusions" invisible="engine != 'kopia'">

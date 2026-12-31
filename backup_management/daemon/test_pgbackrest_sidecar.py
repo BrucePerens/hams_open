@@ -316,6 +316,14 @@ class TestRepoSelectionAndInfo(unittest.TestCase):
             ["pgbackrest", "backup", "--stanza=hams_prod", "--type=full", "--repo=2", "--repo2-retention-full=30"]
         )
 
+    def test_accepts_time_based_retention_only(self):
+        base = ["pgbackrest", "backup", "--stanza=hams_prod", "--type=incr", "--repo=3"]
+        sidecar._validate_request_cmd(base + ["--repo3-retention-full=14", "--repo3-retention-full-type=time"])
+        for bad in ("--repo3-retention-full-type=count", "--repo3-retention-full-type=time\n",
+                    "--repo-retention-full-type=time"):
+            with self.assertRaises(ValueError, msg=repr(bad)):
+                sidecar._validate_request_cmd(base + [bad])
+
     def test_accepts_info_json_for_a_repo(self):
         sidecar._validate_request_cmd(
             ["pgbackrest", "info", "--stanza=hams_prod", "--output=json", "--repo=2"]

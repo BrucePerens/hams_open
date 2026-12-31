@@ -1866,6 +1866,14 @@ def has_lintable_js(directory):
     return False
 
 
+def server_wide_load_option(addons_path):
+    """The test Odoo's `--load=` option. Production's server_wide_modules (infrastructure.py) has `rpc` and `hams_rpc_guard`,
+    which wraps the generic RPC endpoints before the first request, so a test server loads them too. zero_sudo stays for the
+    test run itself. A tree without hams_rpc_guard on its addons path keeps the plain list."""
+    guarded = any(os.path.isdir(os.path.join(entry, "hams_rpc_guard")) for entry in addons_path.split(",") if entry)
+    return "--load=base,rpc,web,zero_sudo,hams_rpc_guard" if guarded else "--load=base,web,zero_sudo"
+
+
 def get_addons_path(base_dir):
     paths = ["/usr/lib/python3/dist-packages/odoo/addons", base_dir]
 
@@ -5168,7 +5176,7 @@ def main():
         mcp_server_script = os.path.join(shared_dir, "tools", "test_mcp_server.py")
         cmd = get_odoo_test_cmd() + [
             mcp_server_script,
-            "--load=base,web,zero_sudo",
+            server_wide_load_option(addons_path),
             "--addons-path",
             addons_path,
             "-d",
@@ -5202,7 +5210,7 @@ def main():
 
         cmd = get_odoo_test_cmd() + [
             odoo_bin,
-            "--load=base,web,zero_sudo",
+            server_wide_load_option(addons_path),
             "--addons-path",
             addons_path,
             "-d",
@@ -5255,7 +5263,7 @@ def main():
             rebuild_db(args.db, flush_db)
             cmd = get_odoo_test_cmd(f"_{mod}") + [
                 odoo_bin,
-                "--load=base,web,zero_sudo",
+                server_wide_load_option(addons_path),
                 "--addons-path",
                 addons_path,
                 "-d",
