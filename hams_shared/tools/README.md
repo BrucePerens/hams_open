@@ -2323,9 +2323,19 @@ Purpose: the command line above. Returns 0 on success, 1 for a stale or incomple
 
 ## Python package drift between hosts (`python_drift.py`)
 
-Nothing pins the Python packages, so this host and production import different versions of some. `python_drift.py compare HOST
+Debian and pip between them leave this host and production with different versions of some Python packages. `python_drift.py compare HOST
 --ssh "ssh -i KEY"` lists every difference as `/usr/bin/python3 -s` sees it (the developer's `~/.local` left out). It only reads the
 other host and exits 1 when anything differs.
+
+### The tested versions (`python_constraints.py`, `python_constraints.txt`)
+
+`python_constraints.txt` is the one record of the Python versions the tests are run with: every distribution the project needs,
+pinned with a sha256. `python_drift.py pinned [HOST]` lists where a host differs from it. `python_constraints.py resolve
+--install`, on a throwaway test host only (hams_com `devbox_tools/pkgtest_container.py`), moves it to the newest releases that fit
+together; then run the test suites there. A release that breaks Odoo or our code, and cannot be met by fixing our code, is held
+with a line `name<version  # why` in `python_constraints.holds`, and the file is resolved again. Debian's own packages are not
+in the file beyond being what the newest pip release replaces; `apt` keeps those current.
+
 
 ## Weekly whole-system canary (`gate_canary.py`, ADR 0118)
 
