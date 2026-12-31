@@ -188,7 +188,6 @@ class CheckBranchWorktreeErrorTests(unittest.TestCase):
                 raise WorktreeError("only %d GB free on the filesystem of %s" % (space[0], root))
 
         fake_wt.check_space = check_space
-        fake_mp = types.ModuleType("merge_pr")
         saved = {name: sys.modules.get(name) for name in ("merge_pr", "new_agent_worktree", "ready_pr")}
         sys.modules.update(merge_pr=types.ModuleType("merge_pr"), new_agent_worktree=fake_wt, ready_pr=types.ModuleType("ready_pr"))
         self.addCleanup(lambda: [sys.modules.__setitem__(n, m) if m else sys.modules.pop(n, None) for n, m in saved.items()])
