@@ -607,6 +607,44 @@ def _cache_path(dir_path):
     return os.path.join(base, "hams-lint", f"{key}.json")
 
 
+# The steps that judge documentation. A change of documentation only runs these, plus the tests that can read what changed (below).
+DOC_STEPS = frozenset({
+    "verify_anchors", "check_doc_references", "check_doc_references_shared", "check_doc_images", "check_claims_freshness",
+    "check_explain_freshness", "check_anchor_docs_standard", "check_night_shift_history", "check_skill_integrity",
+    "check_conflict_markers", "check_absolute_paths", "check_external_programs_documented", "check_backup_encryption_changes",
+})
+_IMAGE_SUFFIXES = (".png", ".jpg", ".jpeg", ".gif", ".svg", ".webp", ".pdf")
+
+
+def documentation_only(changed):
+    """True when every changed path is Markdown, or an image or PDF below a docs/ directory. False for an empty change."""
+    return bool(changed) and all(
+        path.endswith(".md") or (path.lower().endswith(_IMAGE_SUFFIXES) and f"{os.sep}docs{os.sep}" in path) for path in changed)
+
+
+# [@ANCHOR: run_linters:documentation_steps]
+# Verified by [@ANCHOR: test_a_documentation_only_change_runs_the_documentation_checks_and_the_tests_that_read_it]
+def documentation_steps(steps, changed, repo_roots):
+    """`steps` narrowed for a documentation-only change: the DOC_STEPS; of each pytest step, the test files that name a changed file or its
+    directory or scan a tree (a step with none is dropped); and any other step that declares an input of its own (not a whole repository)
+    which holds a changed file (relay structural tests, console node tests)."""
+    roots = {os.path.realpath(root) for root in repo_roots if root}
+    names = {os.path.basename(path) for path in changed} | {os.path.basename(os.path.dirname(path)) for path in changed}
+    kept = []
+    for step in steps:
+        if step.name.split("[")[0] in DOC_STEPS or step.always or step.argv is None:
+            kept.append(step)
+        elif "pytest" in step.argv:
+            tests = [a for a in step.argv if os.path.basename(a).startswith("test_") and a.endswith(".py")]
+            reads = {a for a in tests if pytest_impact.may_read(os.path.join(step.cwd or os.curdir, a), names)}
+            if reads:
+                step.argv = [a for a in step.argv if a not in tests or a in reads]
+                kept.append(step)
+        elif any(root not in roots and (path == root or path.startswith(root + os.sep)) for root in step.roots for path in changed):
+            kept.append(step)
+    return kept
+
+
 def _finalise_steps(steps, repo_name=None):
     """Apply STEP_META (lock, suffixes, cacheability) by step name, keeping declared order."""
     for step in steps:
@@ -3020,6 +3058,10 @@ def main():
         if tools_changed:  # a step that runs a changed tool reads no changed input, yet its verdict can differ
             steps += [step for step, _reason in skipped if pytest_impact.step_uses(step.argv, step.cwd, tools_changed)]
             skipped = [(step, reason) for step, reason in skipped if step not in steps]
+        if not run_all and documentation_only(changed_set):
+            kept = documentation_steps(steps, changed_set, (dir_path, repo_root, sibling_dir, real_shared_dir))
+            skipped += [(step, "documentation-only change") for step in steps if step not in kept]
+            steps = kept
         if not options.list_steps:
             print(
                 f"--changed {options.changed}: {len(changed_set)} changed files; running "
