@@ -1,0 +1,26 @@
+{
+ "file_lines": 2000,
+ "programs": {
+  "daemons/bench_mcp": {
+   "commit": "e7f185a376e42351dca5a783f571e13703a19c40",
+   "date": "2026-12-30",
+   "lines": 72855
+  },
+  "daemons/ham_digital_modes": {
+   "commit": "e7f185a376e42351dca5a783f571e13703a19c40",
+   "date": "2026-12-30",
+   "lines": 121760
+  },
+  "daemons/radioctl": {
+   "commit": "e7f185a376e42351dca5a783f571e13703a19c40",
+   "date": "2026-12-30",
+   "lines": 127052
+  },
+  "hams_shared/tools": {
+   "commit": "e7f185a376e42351dca5a783f571e13703a19c40",
+   "date": "2026-12-30",
+   "lines": 218153
+  }
+ },
+ "review_growth_percent": 20
+}
