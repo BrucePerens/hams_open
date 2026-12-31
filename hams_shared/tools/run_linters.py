@@ -25,6 +25,7 @@ import lint_advisory
 import lint_exec
 import lint_trace_cache
 import lint_batch
+import check_layers
 import relay_structural
 import pytest_impact
 import rust_impact
@@ -2825,6 +2826,17 @@ def main():
             scoped=True,  # a tooling change elsewhere in tools/ does not rerun the cargo tests: the relay's own inputs and these tool files do
         )
 
+    # 51b2. layering -- check_layers.py: a program with a docs/layers.json may not gain an upward edge or an unlisted source file. Text only,
+    # one run for every program. Never cached: it compares each baseline with origin/main's copy.
+    layered = check_layers.find_programs(os.path.realpath(repo_root))
+    if layered:
+        _add(
+            "layering",
+            [python_exec, os.path.join(dir_path, "tools", "check_layers.py"), repo_root],
+            inputs=(tuple(layered), None),
+            cacheable=False,
+        )
+
     # 51c. console sources -- the build-script validation of daemons/shack_console (check_console_sources.py), without a build of the crate. Round 112's
     # gate build failed on a test fixture naming a bare http host, a rule only build.rs enforces. Selected when a file of that crate changes; never cached.
     console_crate = os.path.realpath(os.path.join(repo_root, "daemons", "shack_console"))
@@ -2877,6 +2889,17 @@ def main():
         "check_explain_freshness",
         [python_exec, os.path.join(dir_path, "tools", "check_explain_freshness.py"), repo_root],
     )
+
+    # check_program_growth -- advisory (lint_advisory.ADVISORY_STEPS), rules 3 and 4 of docs/ARCHITECTURE_GROWTH_POLICY.md: large files that
+    # keep growing, and programs of docs/programs.json that grew since their last recorded review. Never cached: it compares with git history.
+    growth_config = os.path.join(repo_root, "docs", "programs.json")
+    if os.path.isfile(growth_config):
+        _add(
+            "check_program_growth",
+            [python_exec, os.path.join(dir_path, "tools", "check_program_growth.py"), repo_root, "--base", options.changed or "origin/main"],
+            inputs=((os.path.realpath(repo_root),), frozenset({".rs", ".py", ".js", ".mjs", ".cjs", ".json"})),
+            cacheable=False,
+        )
 
     # 54. check_xml_attribute_position_comment -- a defensive, STYLE-ONLY convention: flags an
     # XML comment placed as a direct sibling of <attribute> elements inside an

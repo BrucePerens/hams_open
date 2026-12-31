@@ -2129,3 +2129,48 @@ async fn the_actors_own_fail_closed_unkey_is_an_off() {
     let err = rig.set_ptt_on_if(epoch).await.expect_err("stale");
     assert_eq!(err.kind, ErrorKind::Superseded);
 }
+
+// Tests [@ANCHOR: radioctl_core_actor_run_command]
+// Tests [@ANCHOR: radioctl_ylegacy_engine_expect_reply]
+/// An unframed CAT protocol (Yaesu five-byte): an emergency unkey abandons a PTT read in flight, whose one-byte reply is still to
+/// come. The next read must answer, at every moment the unkey can arrive.
+#[tokio::test(start_paused = true)]
+async fn a_read_after_one_abandoned_for_an_unkey_answers_on_an_unframed_protocol() {
+    use radioctl_core::poll::PollConfig;
+    use radioctl_core::rig::{spawn_current, Freshness, RigOptions};
+    use radioctl_protocols::io::spawn_virtual_rig;
+    use radioctl_protocols::virtual_rig::VirtualRig;
+    use radioctl_protocols::yaesu_legacy::YaesuLegacyEngine;
+
+    let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../../rigs/yaesu-ft-857d.toml");
+    let text = std::fs::read_to_string(path).expect("rig file");
+    let desc = radioctl_core::rigfile::parse(&text)
+        .expect("loads")
+        .description;
+    for after_ms in (0..40).step_by(2) {
+        let v = VirtualRig::from_description(&desc).expect("rig");
+        let (stream, _control) = spawn_virtual_rig(
+            &tokio::runtime::Handle::current(),
+            v,
+            std::time::Duration::from_millis(20),
+        );
+        let options = RigOptions {
+            poll: PollConfig {
+                enabled: false,
+                ..PollConfig::default()
+            },
+            ..RigOptions::default()
+        };
+        let engine = YaesuLegacyEngine::new(desc.clone()).expect("engine");
+        let rig = spawn_current(engine, stream, options).expect("spawn");
+        let read = {
+            let rig = rig.clone();
+            tokio::spawn(async move { rig.ptt(Freshness::Fresh).await.map(|c| c.value) })
+        };
+        tokio::time::sleep(std::time::Duration::from_millis(after_ms)).await;
+        rig.set_ptt(false).await.expect("unkey");
+        let _ = read.await.expect("task");
+        let next = rig.ptt(Freshness::Fresh).await.map(|c| c.value);
+        assert!(!next.unwrap_or_else(|e| panic!("{after_ms} ms: {e}")));
+    }
+}

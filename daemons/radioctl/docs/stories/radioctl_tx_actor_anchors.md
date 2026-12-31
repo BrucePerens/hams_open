@@ -269,7 +269,7 @@ Sends one waiting caller the off result: the error if the off was not confirmed,
 
 ### `async fn try_off(rig: RigHandle) -> Result<(), RigError>` [@ANCHOR: radioctl:radioctl_core_tx_actor_try_off]
 
-PTT-off followed by a fresh PTT read. A read showing PTT on, or no answer, is an error. A rig whose PTT cannot be read is believed.
+PTT-off followed by a fresh PTT read. A read showing PTT on, or no answer, is an error. A rig whose PTT cannot be read is believed. A read abandoned for another emergency command is made again, at most four times in all.
 
 ### `async fn owed_turn(&mut self) -> bool` [@ANCHOR: radioctl:radioctl_core_tx_actor_owed_turn]
 
