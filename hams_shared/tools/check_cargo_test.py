@@ -37,6 +37,7 @@ TEST_CRATES = (
     "daemons/hams_simulated_band",
     "daemons/hams_local_relay/cw",
     "daemons/hams_local_relay/hamsnet",
+    "daemons/hams_local_relay/models/tx_release",
     "daemons/hams_modem_vara_recordings",
     "daemons/lime_vusb",
     "daemons/loupedeck_ct",

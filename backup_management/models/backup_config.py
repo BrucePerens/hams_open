@@ -119,6 +119,17 @@ class BackupConfig(models.Model):
     keep_daily = fields.Integer(string="Keep Daily", default=7)
     keep_weekly = fields.Integer(string="Keep Weekly", default=4)
     keep_monthly = fields.Integer(string="Keep Monthly", default=6)
+    full_backup_interval_days = fields.Integer(
+        string="Full Backup Every (Days)",
+        default=1,
+        help="pgBackRest only. 1: every run takes a full backup. N above 1: a full backup when the newest full is N days "
+        "old (or there is none), an incremental backup otherwise.",
+    )
+    retention_by_days = fields.Boolean(
+        string="Keep Daily Is a Number of Days",
+        help="pgBackRest only. Off: Keep Daily is the number of full backups kept. On: Keep Daily is a number of days, and "
+        "every backup of the last that many days stays restorable (pgBackRest time-based retention).",
+    )
     exclude_patterns = fields.Text(
         string="Exclude Patterns (.kopiaignore)", help="One pattern per line."
     )
@@ -148,6 +159,8 @@ class BackupConfig(models.Model):
     _pgbackrest_repo_range = models.Constraint(
         "CHECK(pgbackrest_repo >= 0 AND pgbackrest_repo <= 256)", _pgbackrest_repo_range_msg
     )
+    _full_interval_msg = """The full backup interval must be at least 1 day."""
+    _full_interval_positive = models.Constraint("CHECK(full_backup_interval_days >= 1)", _full_interval_msg)
     _min_size_pos_msg = """Minimum size threshold cannot be negative."""
     _min_size_positive = models.Constraint("CHECK(minimum_size_mb >= 0)", _min_size_pos_msg)
 
@@ -295,6 +308,23 @@ class BackupConfig(models.Model):
 
         raise UserError(_("Unknown engine: %s") % engine)
 
+    # [@ANCHOR: backup_management:pgbackrest_backup_type]
+    # Verified by [@ANCHOR: backup_management:test_full_every_n_days_incremental_otherwise]
+    def _pgbackrest_backup_type(self, now):
+        """"full" or "incr" for a pgBackRest backup queued at `now`. The newest full is read from the synced snapshot list
+        (a full's label ends in "F"), so a full that failed or was missed is taken by the next run. 12 hours of slack keep a
+        full that started a few minutes after the daily run from slipping to the day after the interval."""
+        self.ensure_one()
+        if self.full_backup_interval_days <= 1:
+            return "full"
+        newest = self.env["backup.snapshot"].search(
+            [("config_id", "=", self.id), ("snapshot_id", "=like", "%F"), ("start_time", "!=", False)],
+            order="start_time desc",
+            limit=1,
+        )
+        due = datetime.timedelta(days=self.full_backup_interval_days, hours=-12)
+        return "incr" if newest and now - newest.start_time < due else "full"
+
     # [@ANCHOR: backup_management:COMM_publish_to_worker]
     def _publish_to_worker(self, engine, payload_extra=None):
         """
@@ -396,7 +426,10 @@ class BackupConfig(models.Model):
                 "keep_daily": rec.keep_daily,
                 "keep_weekly": rec.keep_weekly,
                 "keep_monthly": rec.keep_monthly,
+                "retention_by_days": rec.retention_by_days,
             }
+            if engine == "pgbackrest":
+                payload_dict["backup_type"] = rec._pgbackrest_backup_type(fields.Datetime.now())
             if payload_extra:
                 payload_dict.update(payload_extra)
 

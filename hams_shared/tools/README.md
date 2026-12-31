@@ -1404,6 +1404,18 @@ Purpose: the holder of each slot. Returns a list of dicts, one per slot, ordered
 without `slot` counts as slot 1), each with `slot` set. A re-exec'd run leaves its parent's record and writes its own for the same slot; the
 older is dropped here. Dead records are deleted. A run that failed to write its record is invisible, as before.
 
+### `[@ANCHOR: lock_queue:turn_order]` `turn_order(ticket)`
+
+Purpose: the one order of the queue, as a sort key: merge checks (info starting with `MERGE_MARK`, `[merge] `) first, then arrival.
+`live_tickets` returns this order, so `may_try`, the admission of `lint_lock.RunLock._try_admit` and the printed positions cannot
+disagree. When they did (2026-12-30), a merge check behind as many agents' runs as there were free slots was never allowed to try,
+and no run behind the head was admitted: nothing started with every slot free. A running process keeps the code it loaded.
+
+### `[@ANCHOR: lock_queue:waiting_tickets]` `waiting_tickets(tickets, holders, mine=None)`
+
+Purpose: the tickets still waiting, in the order given: without those that a live holder record names, or whose process has one.
+`mine`, the caller's ticket, is always kept. Used by `may_try` and by the lint admission.
+
 ### `[@ANCHOR: lock_queue:may_try]` `may_try(qdir, tickets, ticket, slots=1)`
 
 Purpose: whether the waiter holding `ticket` is at the head of the queue and may try the lock now.
@@ -1411,15 +1423,15 @@ Purpose: whether the waiter holding `ticket` is at the head of the queue and may
 | Argument | Type | Meaning |
 |---|---|---|
 | `qdir` | str | The queue directory. |
-| `tickets` | list of dict | `live_tickets()`: lowest first; contains `ticket`. |
+| `tickets` | list of dict | `live_tickets()`: in turn order; contains `ticket`. |
 | `ticket` | str | The waiter's ticket name. |
 | `slots` | int | The machine's slot count. |
 
-Returns a bool. `slots` of 1: True for the lowest live ticket, including a running holder's ticket, exactly as before slots (so nobody else
-tries while the holder runs). `slots` above 1: a ticket is a running run, not a waiter, when a live holder record names it or when a live holder
+Returns a bool. `slots` of 1: True for the first live ticket in turn order; without merge checks that is a running holder's ticket (so nobody else
+tries while the holder runs; a merge check ahead of it tries and finds the lock taken). `slots` above 1: a ticket is a running run, not a waiter, when a live holder record names it or when a live holder
 record has the same pid and start time as the ticket (a run of an older `test.py`, or one that wrote its record without the ticket: record and
 ticket belong to one process; counting that ticket as the oldest waiter once blocked the whole queue with three of four slots free). The
-waiters, oldest first, may try while slots are free: the waiter at position p (0 is the oldest) may try when p is less than the number of free
+waiters, in turn order, may try while slots are free: the waiter at position p (0 is the first) may try when p is less than the number of free
 slots (`slots` minus the busy slots, not counting the record that names `ticket` itself: a re-exec'd child takes back the slot its parent held),
 so a head that is slow (the load gate) or loses a race does not stop the others from taking the other free slots. A fail-fast run holds a slot
 with no ticket and counts as busy. Reads the directory each call; no locks.
@@ -2308,6 +2320,12 @@ Purpose: removes old trees. Keeps the `keep` newest `gate_*` directories of `par
 ### `[@ANCHOR: gate_snapshot:main]` `main(argv=None, out=print)`
 
 Purpose: the command line above. Returns 0 on success, 1 for a stale or incomplete snapshot or a failed step (`REFUSING:` and one `  - problem` line each), 2 on the production host.
+
+## Python package drift between hosts (`python_drift.py`)
+
+Nothing pins the Python packages, so this host and production import different versions of some. `python_drift.py compare HOST
+--ssh "ssh -i KEY"` lists every difference as `/usr/bin/python3 -s` sees it (the developer's `~/.local` left out). It only reads the
+other host and exits 1 when anything differs.
 
 ## Weekly whole-system canary (`gate_canary.py`, ADR 0118)
 
@@ -4761,6 +4779,46 @@ the Odoo known-red baseline and are not bisected) and a relay `error` as a shard
 ## Claim hashes (`claim_normalizers.py`, `check_claims_freshness.py`)
 
 A bug-hunt claim's `code_hash` is stale only when the anchored code changed, never for a comment or a formatter. The claim records `hash_algorithm: v2` next to `code_hash`: the sha256 of the item's token stream (Python `tokenize`, a Rust lexer, a JavaScript lexer that tells a regex from a division, canonical XML for XML/QWeb, a shell lexer and an SQL lexer), so formatting, comments, quote style and trailing commas do not reach it and every code token and string value does. `v1` (raw text) and `v1b` (comment-insensitive text, Python only) are the older algorithms. A claim with no `hash_algorithm` is legacy; the date table `ALGORITHM_BY_DATE` maps the date of the commit that last wrote the claim file (or a front matter `date:`, never the mtime) to its algorithm. When a legacy claim's exact hash no longer matches, `check_claims_freshness.py` and `check_claims.py` load the function as of the claim's commit, compute v2 over that text and over the current text, and treat the claim as fresh when they are equal; the verdict is cached in `~/.cache/hams_claims/` (`HAMS_CLAIM_CACHE_DIR`). There is no repo-wide re-hash: old claims are never rewritten to survive a tool change. `bug-hunt/normalized_view.py <file> [--function NAME]` (hams_com) prints the normalized text.
+
+## Cross-file claims (`cross_file_claims.py`)
+
+A fact that spans files (two lists agree, a list is complete, a model stands for a piece of code) is a claim with `kind: cross-file`: `files:` names every file it depends on (`path`, `path#anchor`, `hams_open:path`), each with its hash, and `test: path::name` names the test that fails when the fact stops being true (the test file is one of `files`). `boundary:` names the sides of each language or process boundary crossed (or `none`), and the body lists under `<side> assumes:` what that side takes on trust, apart from what the test checks. `check_claims_freshness.py` reports it stale when any named file changes, and `--touching FILE...` lists the claims a change reaches, for a delta proof. `cross_file_claims.py stamp CLAIM --root REPO` writes the hashes after the claim has been re-verified. A claim that has to see a sibling checkout lives in that checkout's `claims/` directory, not in `docs/bug_hunt_claims/` (which this check skips).
+
+### `parse_entries` [@ANCHOR: cross_file_claims:parse_entries]
+
+The `files:` value as `(repo, path, anchor, hash)` tuples.
+
+### `resolve` [@ANCHOR: cross_file_claims:resolve]
+
+An entry's absolute path; a sibling repository comes from `HAMS_<REPO>_TREE`, else the directory beside this one.
+
+### `current_hash` [@ANCHOR: cross_file_claims:current_hash]
+
+Hash of a file or anchored item, comments and formatting ignored where the language is known; None when it is missing.
+
+### `boundary_problems` [@ANCHOR: cross_file_claims:boundary_problems]
+
+A missing `boundary:` or a side with no `assumes:` list.
+
+### `problems` [@ANCHOR: cross_file_claims:problems]
+
+Why a claim is not fresh: a changed or missing entry, or a test that is not named or not there.
+
+### `touches` [@ANCHOR: cross_file_claims:touches]
+
+The files of a claim that are among the changed ones.
+
+### `stamp` [@ANCHOR: cross_file_claims:stamp]
+
+Writes the current hashes into a claim's `files:` line, or nothing if an entry is missing.
+
+### `v2_anchor_hashes` [@ANCHOR: check_claims_freshness:v2_anchor_hashes]
+
+`{anchor: hex}` of one source text.
+
+### `claims_touching` [@ANCHOR: check_claims_freshness:claims_touching]
+
+The live cross-file claims that name any of the changed files.
 
 ## Lint autofix (`lint_autofix.py`)
 
