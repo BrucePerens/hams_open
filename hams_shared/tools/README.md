@@ -7972,6 +7972,17 @@ Purpose: remove the entries `deletable` returned. Arguments: the store and the n
 
 Purpose: keep the store's `tmp/` from growing without end. The wrapper remembers there the content hash of each proc-macro file and the version text of each compiler, one small file per path, size and mtime, and a wrapper that is killed can leave a half-made entry. Arguments: the store and the time to judge age from (default now). Removes every file and directory of `tmp/` not modified for `GRACE_SECONDS`; the wrapper makes a remembered value again when it is missing. Returns the number removed. Errors: none raised; what cannot be removed is left for the next run. Special concerns: it runs only with `--delete`, after the entries, and never looks at `objects/`.
 
+## Lint step log and pass store (`lint_pass_store.py`)
+
+`run_linters.py` appends one line per run to `~/.cache/hams/lint_steps.log` (seconds waited for the lint place; each step's seconds, result
+and whether the same content had passed before) and records each pass under `~/.cache/hams/lint_pass_store/`. It only measures: no step is
+skipped because of it, and a failure of it never fails a run [@ANCHOR: run_linters:pass_store].
+
+- A key covers the step's command and the committed content it reads, the same in every worktree; uncommitted input gives none
+  [@ANCHOR: lint_pass_store:content] [@ANCHOR: lint_pass_store:step_key].
+- Each run is logged and each new pass stored; passes older than 14 days are removed [@ANCHOR: lint_pass_store:record].
+
+
 ## The layering check (`check_layers.py`)
 
 The policy check for large programs: lint step "layering", run when a file of a program with a `docs/layers.json` changes. It reads source text only. A program may not gain an upward edge (a unit using a unit of the same or a higher tier in another group) or a source file its map does not list. The baseline is a committed list of single edges: a line whose edge is gone must be deleted (`--shrink` does it and never adds), and a change may not add a line to origin/main's copy unless a real git rename explains it. The file's keys are in the script's docstring. The "share rebuilt" line shows how much of a program an edit in each group reaches. The relay's map comes from hams_com `docs/proposals/RELAY_MODULARIZATION.md`, section 8. A repository root that is missing or not a directory exits 2 (`check_target.py`); a repository with no program that has the file is a normal pass. Tests: `test_check_layers.py`.

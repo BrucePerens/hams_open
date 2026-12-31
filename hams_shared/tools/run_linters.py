@@ -32,6 +32,7 @@ import rust_impact
 import lint_layout
 import host_pressure
 import lint_lock
+import lint_pass_store
 import lint_remote
 import lint_test_durations
 import uncollected_tests
@@ -1326,6 +1327,25 @@ HOST_BOUND_TOOL_TESTS = frozenset(
 
 
 # [@ANCHOR: run_linters:main_orchestrator]
+# [@ANCHOR: run_linters:pass_store]
+# Verified by [@ANCHOR: test_a_broken_pass_store_never_fails_a_lint_run]
+def _pass_store_keys(steps, directories, tools_dir):
+    """Each step's content key (lint_pass_store.py), taken before the steps run. The store only measures: no failure of it may fail a run."""
+    try:
+        places = [(os.path.realpath(path), "repo%d" % index) for index, path in enumerate(directories) if path]
+        return lint_pass_store.keys_for(steps, places, tools_dir, lint_exec.tool_versions())
+    except Exception as error:  # audit-ignore-catch-all: measurement only, said below
+        print(f"[*] lint pass store: no keys: {error}", file=sys.stderr)
+        return {}
+
+
+def _pass_store_record(keys, results, repo, waited):
+    try:
+        lint_pass_store.record(keys, results, repo, waited, os.environ.get("HAMS_RUN_PRIORITY", ""))
+    except Exception as error:  # audit-ignore-catch-all: measurement only, said below
+        print(f"[*] lint pass store: not recorded: {error}", file=sys.stderr)
+
+
 def main():
     sys.stdout.reconfigure(line_buffering=True)  # piped, the lock-queue and load-gate wait notes sat in the buffer and the parent's idle watchdog saw a silent run
     lint_remote.prefer_user_toolchain()
@@ -3131,6 +3151,7 @@ def main():
     trace_cache = lint_trace_cache.open_cache(repo_root, tools_dir, fingerprints.versions() if fingerprints else lint_exec.tool_versions())
     if options.free_sized:
         options.jobs = host_pressure.free_jobs()
+    pass_keys = _pass_store_keys(steps, (repo_root, sibling_dir, real_shared_dir), tools_dir)
     results = lint_exec.execute(steps, options.jobs, cache=cache, fingerprints=fingerprints, durations=batch_durations or lint_lock.known_durations(),
                                 extra=lint_exec.elastic_jobs(options.jobs), trace_cache=trace_cache)
     fallback_lock = [run_lock]
@@ -3193,6 +3214,7 @@ def main():
             document["outputs"] = {r.name: (r.output or "")[-200000:] for r in results if r.returncode != 0}
             json.dump(document, handle)
     wall = time.monotonic() - wall_start
+    _pass_store_record(pass_keys, results, os.path.basename(main_checkout_root.rstrip(os.sep)), lock_waited)
     linters_failed = bool(blocking_failed)
     for line in lint_advisory.report_lines(advisory_failed):
         print(f"[!] {line} (advisory: does not block)")
