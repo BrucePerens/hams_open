@@ -16,6 +16,30 @@ HERE = pathlib.Path(__file__).resolve().parent
 SCRIPT = HERE.parent / "files" / "usr" / "libexec" / "hams-time" / "ntp"
 UCI = '#!/bin/sh\nkey=${3#hams_node_time.main.}\ngrep "^$key=" "$FAKE/uci" | cut -d= -f2-\n'
 EPOCH = 1800000000
+PATIENCE = 10
+# The script gives each server a few real seconds, which a loaded box can spend just starting socat or waking the fake server. These shims
+# multiply the script's own limits by PATIENCE, only for servers that send a whole reply (readbytes ends that wait on arrival). A limit the
+# script does not set is not added, so socat's 0.5 s default still applies; the limits it does set are logged for the test to check.
+SHIMS = {
+    "timeout": '''#!/bin/sh
+echo "timeout $1" >> "$FAKE/limits"
+d=$1
+shift
+for p in $PATIENT; do case "$*" in *":$p,"*) d=$((d * %d)) ;; esac; done
+exec %s "$d" "$@"
+''',
+    "socat": '''#!/bin/sh
+m=1
+for p in $PATIENT; do case "$*" in *":$p,"*) m=%d ;; esac; done
+n=$#
+for a in "$@"; do
+	case $a in -[tT]*) echo "${a%%"${a#??}"} ${a#??}" >> "$FAKE/limits"; a=${a%%"${a#??}"}$((${a#??} * m)) ;; esac
+	set -- "$@" "$a"
+done
+shift "$n"
+exec %s "$@"
+''',
+}
 
 
 def packet(first=0x24, stratum=2, epoch=EPOCH):
@@ -27,7 +51,7 @@ class FakeServer:
         self.delay = delay
         self.sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
         self.sock.bind(("127.0.0.1", 0))  # burn-ignore-self-hosted-server: a fake NTP server this test starts itself
-        self.sock.settimeout(8)
+        self.sock.settimeout(60)
         self.port = self.sock.getsockname()[1]
         self.reply = reply
         threading.Thread(target=self.serve, daemon=True).start()
@@ -46,6 +70,9 @@ class FakeServer:
 
 
 class NtpSourceTests(unittest.TestCase):
+    def setUp(self):
+        self.patient = []
+
     def query(self, servers, name="ntp"):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
@@ -53,16 +80,23 @@ class NtpSourceTests(unittest.TestCase):
         (root / "bin").mkdir()
         (root / "bin" / "uci").write_text(UCI)
         (root / "bin" / "uci").chmod(0o755)
+        for tool, shim in SHIMS.items():
+            (root / "bin" / tool).write_text(shim % (PATIENCE, shutil.which(tool)))
+            (root / "bin" / tool).chmod(0o755)
         script = root / "bin" / name
         shutil.copy(SCRIPT, script)
         key = name.replace("-", "_") + "_server"
         (root / "uci").write_text("".join("%s=%s\n" % (key, s) for s in servers))
-        env = dict(os.environ, PATH="%s:%s" % (root / "bin", os.environ["PATH"]), FAKE=str(root))
-        return subprocess.run(["sh", str(script)], env=env, capture_output=True, text=True, timeout=60)
+        env = dict(os.environ, PATH="%s:%s" % (root / "bin", os.environ["PATH"]), FAKE=str(root), PATIENT=" ".join(self.patient))
+        result = subprocess.run(["sh", str(script)], env=env, capture_output=True, text=True, timeout=120)
+        result.limits = [line.split() for line in (root / "limits").read_text().splitlines()] if (root / "limits").exists() else []
+        return result
 
     def serve(self, reply, delay=0):
         server = FakeServer(reply, delay)
         self.addCleanup(server.close)
+        if len(reply or b"") == 48:
+            self.patient.append(str(server.port))
         return "127.0.0.1:%d" % server.port  # burn-ignore-self-hosted-server: a fake NTP server this test starts itself
 
     def test_a_good_answer_gives_the_epoch_and_a_small_error(self):
@@ -75,6 +109,10 @@ class NtpSourceTests(unittest.TestCase):
     def test_a_reply_slower_than_a_second_is_still_accepted(self):
         result = self.query([self.serve(packet(), delay=1.5)])
         self.assertEqual(result.returncode, 0, result.stderr)
+        limits = {name: int(value) for name, value in result.limits}  # as the script set them, before PATIENCE
+        self.assertGreater(limits["-t"], 1.5)
+        self.assertGreater(limits["-T"], 1.5)
+        self.assertGreater(limits["timeout"], limits["-t"], "the outer limit must not cut the reply wait short")
 
     def test_no_answer_fails_so_the_next_source_is_tried(self):
         self.assertNotEqual(self.query([self.serve(None)]).returncode, 0)

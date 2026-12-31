@@ -98,6 +98,7 @@ CODE_ISLANDS_UNDER_DOCS = [
     "daemons/hams_auth_gateway/tools",
     # hams_local_relay's HamsNet Python tools (lab_e2e.py: the LabStack anchor, hams_net_node.py): same pruning.
     "daemons/hams_local_relay/hamsnet/tools",
+    "daemons/hams_local_relay/hamlink/tools",  # the same directory's name once the Hamlink rename merges
 ]
 
 # Directories every os.walk below prunes before descending -- never real, first-party source or

@@ -4,9 +4,12 @@
 import psycopg2
 from unittest.mock import MagicMock
 
+import odoo
+
 from odoo.exceptions import AccessError
 from odoo.tools import mute_logger
 from odoo.tests import tagged
+from odoo.tests.common import get_db_name
 from odoo.addons.zero_sudo.tests.real_transaction import RealTransactionCase
 from odoo.addons.user_websites.models.website_page import redis_client
 from odoo.addons.user_websites.models.res_users import (
@@ -92,6 +95,38 @@ class TestAuditEdgeCases(RealTransactionCase):
             page.exists(),
             "Suspended user content must be fully unlinked on GDPR erasure, not just unpublished.",
         )
+
+    def test_01b_a_failed_erasure_keeps_its_committed_marker_through_the_rollback(self):
+        # Tests [@ANCHOR: user_websites:gdpr_erasure_run]
+        # Tests [@ANCHOR: user_websites:gdpr_note_erasure_failure]
+        # Tests [@ANCHOR: user_websites:cron_resume_gdpr_erasure]
+        """The committing path production runs: the marker and the attempt count survive the rollback of a failed run
+        (read over a second database connection), and the cron then finishes and commits."""
+        page = self.env["website.page"].create(
+            {"url": "/edgeuser/kept", "name": "Kept", "type": "qweb", "owner_user_id": self.test_user.id}
+        )
+        self.assertFalse(self.env["zero_sudo.security.utils"]._is_test_mode())
+
+        def committed_marker():
+            with odoo.sql_db.db_connect(get_db_name()).cursor() as cr:
+                cr.execute(  # audit-ignore-sql: test reads what is really committed
+                    "SELECT active, gdpr_erasure_pending, gdpr_erasure_attempts FROM res_users WHERE id = %s",
+                    (self.test_user.id,),
+                )
+                return cr.fetchone()
+
+        def failing_unlink(pages):
+            raise ValueError("simulated failure")
+
+        with mute_logger("odoo.addons.user_websites.models.res_users"):
+            with self.safe_patch_object_cm(type(self.env["website.page"]), "unlink", new=failing_unlink):
+                self.assertFalse(self.test_user._gdpr_erasure_run())
+        self.assertEqual(committed_marker(), (False, True, 1))
+        self.assertTrue(page.exists())
+
+        self.env["res.users"]._cron_resume_gdpr_erasure()
+        self.assertEqual(committed_marker(), (False, False, 0))
+        self.assertFalse(page.exists())
 
     def test_02_cron_batching_resumption(self):
         # [@ANCHOR: test_cron_batching_resumption]
