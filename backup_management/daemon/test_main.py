@@ -936,6 +936,61 @@ class TestUnexpectedExceptionIsolation(unittest.TestCase):
         ch.basic_ack.assert_not_called()
 
 
+class TestPgbackrestBackupTypeAndRetention(unittest.TestCase):
+    # Tests [@ANCHOR: backup_management:COMM_test_execute_job_s3_b2]
+    # The exact command line for each schedule and retention setting.
+
+    def _cmd(self, **extra):
+        payload = {"job_id": 6, "engine": "pgbackrest", "config_engine": "pgbackrest", "target_path": "hams_prod",
+                   "config_id": 3, "storage_type": "local", "keep_daily": 30, "pgbackrest_repo": 2}
+        payload.update(extra)
+        with patch("main._json2_call"), patch("main._run_pgbackrest_via_sidecar") as sidecar:
+            sidecar.return_value = (0, "ok")
+            backup_worker.execute_job(MagicMock(), MagicMock(), MagicMock(), backup_worker.json.dumps(payload))
+        cmd = sidecar.call_args.args[0]
+        pgbackrest_sidecar._validate_request_cmd(cmd)
+        return cmd
+
+    def _expected(self, backup_type, repo, *retention):
+        return ["pgbackrest", "backup", "--stanza=hams_prod", f"--type={backup_type}", f"--repo={repo}", *retention]
+
+    def test_default_payload_is_a_full_with_count_retention(self):
+        self.assertEqual(self._cmd(), self._expected("full", 2, "--repo2-retention-full=30"))
+
+    def test_repo2_incremental_keeps_30_days(self):
+        self.assertEqual(
+            self._cmd(backup_type="incr", retention_by_days=True),
+            self._expected("incr", 2, "--repo2-retention-full=30", "--repo2-retention-full-type=time"),
+        )
+
+    def test_repo3_full_keeps_14_days(self):
+        self.assertEqual(
+            self._cmd(backup_type="full", retention_by_days=True, pgbackrest_repo=3, keep_daily=14),
+            self._expected("full", 3, "--repo3-retention-full=14", "--repo3-retention-full-type=time"),
+        )
+
+    def test_repo3_incremental_keeps_14_days(self):
+        self.assertEqual(
+            self._cmd(backup_type="incr", retention_by_days=True, pgbackrest_repo=3, keep_daily=14),
+            self._expected("incr", 3, "--repo3-retention-full=14", "--repo3-retention-full-type=time"),
+        )
+
+    def test_no_retention_arguments_when_keep_daily_is_zero(self):
+        self.assertEqual(self._cmd(retention_by_days=True, keep_daily=0), self._expected("full", 2))
+
+    def test_an_unknown_backup_type_is_a_full(self):
+        self.assertEqual(self._cmd(backup_type="incr; id", keep_daily=0), self._expected("full", 2))
+
+    def test_legacy_repo1_with_time_retention(self):
+        cmd = self._cmd(backup_type="incr", retention_by_days=True, pgbackrest_repo=0, storage_type="b2",
+                        bucket_name="b", endpoint_url="s3.example.com")
+        self.assertEqual(cmd, [
+            "pgbackrest", "backup", "--stanza=hams_prod", "--type=incr", "--repo1-type=s3", "--repo1-s3-bucket=b",
+            "--repo1-s3-endpoint=s3.example.com", "--repo1-s3-region=us-east-1", "--repo1-path=/hams_prod",
+            "--repo1-retention-full=30", "--repo1-retention-full-type=time",
+        ])
+
+
 class TestPgbackrestRepoNumber(unittest.TestCase):
     # Tests the encrypted-repository selection (config "pgbackrest_repo"): the repository is
     # defined only in pgbackrest.conf on the host, so the daemon passes --repo=N and no storage
