@@ -1,4 +1,4 @@
-"""Advisory lint tier (Bruce, 2026-11-23): documentation-format and claim-freshness checks are reported but never block.
+"""Advisory lint tier (Bruce, 2026-11-23): documentation-format, claim-freshness and program-growth checks are reported but never block.
 
 An advisory step still runs and its failure is printed as `ADVISORY FAIL: <step> ...`, listed in the round's SUMMARY.md and recorded in the
 `--results-json` document, but it does not fail run_linters, a merge_pr check or the round (GO stays GO). Real anchor breakage (verify_anchors),
@@ -11,6 +11,7 @@ ADVISORY_STEPS = frozenset({
     "check_claims_freshness",  # ADR 0091: stale or orphaned function claims, claim hash mismatch
     "check_explain_freshness",  # docs/explain sections whose cited anchors or watched files changed since their Read against sha
     "check_anchor_docs_standard",  # ADR 0113: word minimums and wording/format of anchor documentation
+    "check_program_growth",  # docs/ARCHITECTURE_GROWTH_POLICY.md rules 3 and 4: growing large files, programs due an architecture review
 })
 
 MARK = "ADVISORY FAIL"
