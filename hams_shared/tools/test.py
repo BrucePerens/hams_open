@@ -62,6 +62,7 @@ import offline_browser_ns
 import prefork_stage
 import runner_cleanup
 import runner_slots
+import scale_stage
 import scratch_janitor
 import ram_dirs
 
@@ -4314,7 +4315,6 @@ class _RunnerArgumentParser(argparse.ArgumentParser):
         sys.exit(2)
 
 
-# [@ANCHOR: test:build_arg_parser]
 # [@ANCHOR: test:run_prefork_stage]
 def run_prefork_stage(odoo_bin, addons_path, db, log_directory, slot):
     """--prefork: see prefork_stage.py. Returns the exit status."""
@@ -4327,6 +4327,24 @@ def run_prefork_stage(odoo_bin, addons_path, db, log_directory, slot):
     for problem in problems:
         print(f"❌ prefork: {problem}")
     print("[*] Prefork stage " + ("FAILED" if problems else "passed"))
+    return 1 if problems else 0
+
+
+# [@ANCHOR: test:run_scale_stage]
+def run_scale_stage(addons_path, db, log_directory, slot, factor):
+    """--scale: see scale_stage.py. Returns the exit status."""
+    log_path = os.path.join(
+        "/mnt/real_tmp" if os.environ.get("HAMS_ISOLATED_NS") == "1" and os.path.isdir("/mnt/real_tmp") else log_directory,
+        runner_slots.slot_file_name("scale_odoo.log", slot),
+    )
+    print(f"[*] Scale stage: synthetic rows at factor {factor}, then page timings (log {log_path}).")
+    try:
+        problems = scale_stage.run(addons_path, db, log_path, factor)
+    except Exception as e:  # audit-ignore-catch-all: reported as the stage's failure
+        problems = [f"{type(e).__name__}: {e}"]
+    for problem in problems:
+        print(f"❌ scale: {problem}")
+    print("[*] Scale stage " + ("FAILED" if problems else "passed"))
     return 1 if problems else 0
 
 
@@ -4346,6 +4364,15 @@ def build_arg_parser():
         action="store_true",
         help="Standard mode: after the tests pass, serve the database with Odoo's prefork server and production's "
         "worker limits and check HTTP, the websocket and a cron job (prefork_stage.py).",
+    )
+    parser.add_argument(
+        "--scale",
+        nargs="?",
+        const=1.0,
+        type=float,
+        metavar="FACTOR",
+        help="Standard mode, weekly: after the tests pass, fill the database with production-sized synthetic rows (times "
+        "FACTOR) on the hams_scale tablespace and time pages (scale_stage.py).",
     )
     parser.add_argument("-d", "--db", default="hams_test")
     parser.add_argument("-u", "--module")
@@ -5039,8 +5066,8 @@ def main():
 
     if args.pause_on_fail:
         os.environ["HAMS_PAUSE_ON_FAIL"] = "1"
-    if args.prefork and args.mode != "standard":
-        print("❌ ERROR: --prefork runs only in standard mode.")
+    if (args.prefork or args.scale) and args.mode != "standard":
+        print("❌ ERROR: --prefork and --scale run only in standard mode.")
         sys.exit(1)
 
     python_exec = "/usr/bin/python3"
@@ -5270,6 +5297,8 @@ def main():
             final_rc = rc_odoo
         elif args.prefork:
             final_rc = run_prefork_stage(odoo_bin, addons_path, args.db, args.log_directory, held_slot)
+        if rc_odoo == 0 and args.scale:  # last: it fills the database
+            final_rc = run_scale_stage(addons_path, args.db, args.log_directory, held_slot, args.scale) or final_rc
 
     elif args.mode == "individual":
         os.environ["ODOO_URL"] = odoo_url

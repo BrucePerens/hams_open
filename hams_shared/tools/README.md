@@ -2330,6 +2330,42 @@ parameter changed in one and read in all, a bus message from an HTTP worker to a
 An ERROR, CRITICAL, traceback or limit message in that server's log fails it. About two minutes (the cron worker wakes each minute).
 The weekly canary passes `--prefork` to its first shard.
 
+## Scale stage (`test.py --scale`, `scale_stage.py`, `scale_clone.py`)
+
+An ordinary test database is nearly empty, so a query that reads a whole table passes. The scale stage is optional and weekly; no merge
+check runs it.
+
+**Synthetic rows (the default).** Once per machine run `python3 hams_shared/tools/scale_stage.py setup`: it makes the tablespace
+`hams_scale` in `/storage/pg_scale_tablespace` (sudo). Then `test.py -u <modules> --scale [FACTOR]` (standard mode), after the tests pass,
+moves the test database to that tablespace, loads the rows of each repository's `devbox_tools/scale_plan.py`, serves the database with
+the prefork server (`prefork_stage.py`'s limits) and GETs each page of the plan. A page that does not answer 200, or whose 95th percentile
+is over 0.3 s, fails the stage. Statements slower than `HAMS_SLOW_SQL_MS` (default 100) are listed, placeholders only
+(`scale_odoo.py`). `FACTOR` multiplies every row count. The database stays on the tablespace until the next run rebuilds it.
+
+**A plan** has `TABLES`, a list of `scale_stage.Table` (rows cloned from one template row with `INSERT ... SELECT generate_series`; the
+named columns are SQL expressions of the row number `g`, and `basis` says where the count comes from), `PAGES`, a list of
+`scale_stage.Page`, and `seed(client)`, which makes the template rows through the ORM. A column the schema no longer has fails the load.
+Synthetic values only: never copy a real person's data into a plan.
+
+**A clone of real data (second mode).** `scale_clone.py run --addons-path <repositories> [--update all]` works on a PRIVATE PostgreSQL
+instance (by default the socket `/storage/agent_work/hams_clone/s`, database `hams_prod`). It copies the database, neutralizes the copy
+(Odoo's `neutralize`; every cron off; mail servers pointed nowhere; queued mail, API keys and every configuration parameter or column
+that names a secret, token, password or webhook removed; every password but the administrator's cleared), neutralizes again after an
+upgrade, and times the same pages. It re-executes itself under `sudo unshare --net`, starts no daemon, and refuses to go on if the
+namespace has any interface or route but loopback. It prints counts, timings and page names only. The copy, its filestore and its logs
+(mode 700, under `--root`) are dropped at the end unless `--keep`. The restored data holds real people's records, minors included: never
+copy it, its logs or its rows into a repository, a pull request or a report.
+
+**Deleting old clones.** Stop the instance (`pg_ctl -D <root>/<date>/pgdata stop`), then `scale_clone.py prune [--days 7]`, which removes
+every `<root>/YYYY-MM-DD` directory older than that and keeps one whose PostgreSQL still has a `postmaster.pid`.
+
+### `test.run_scale_stage`
+
+`run_scale_stage(addons_path, db, log_directory, slot, factor)` is `--scale`'s step in `test.py`. `addons_path`: the comma-separated addons
+directories; `db`: the installed test database; `log_directory` and `slot`: where the server log goes (the isolated namespace's real
+log directory when there is one); `factor` (float): row-count multiplier. Returns 0 when `scale_stage.run` finds no problem, 1 otherwise
+or when it raises; prints each problem. Blocking, for as long as the load takes; it changes the database (moves and fills it).
+
 ## Weekly whole-system canary (`gate_canary.py`, ADR 0118)
 
 ```
