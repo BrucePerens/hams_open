@@ -7946,3 +7946,67 @@ Purpose: remove the entries `deletable` returned. Arguments: the store and the n
 ### `[@ANCHOR: crate_store_clean:drop_stale_work_files]` `drop_stale_work_files(root, now=None)`
 
 Purpose: keep the store's `tmp/` from growing without end. The wrapper remembers there the content hash of each proc-macro file and the version text of each compiler, one small file per path, size and mtime, and a wrapper that is killed can leave a half-made entry. Arguments: the store and the time to judge age from (default now). Removes every file and directory of `tmp/` not modified for `GRACE_SECONDS`; the wrapper makes a remembered value again when it is missing. Returns the number removed. Errors: none raised; what cannot be removed is left for the next run. Special concerns: it runs only with `--delete`, after the entries, and never looks at `objects/`.
+
+## The layering check (`check_layers.py`)
+
+The policy check for large programs: lint step "layering", run when a file of a program with a `docs/layers.json` changes. It reads source text only. A program may not gain an upward edge (a unit using a unit of the same or a higher tier in another group) or a source file its map does not list. The baseline is a committed list of single edges: a line whose edge is gone must be deleted (`--shrink` does it and never adds), and a change may not add a line to origin/main's copy unless a real git rename explains it. The file's keys are in the script's docstring. The "share rebuilt" line shows how much of a program an edit in each group reaches. The relay's map comes from hams_com `docs/proposals/RELAY_MODULARIZATION.md`, section 8. A repository root that is missing or not a directory exits 2 (`check_target.py`); a repository with no program that has the file is a normal pass. Tests: `test_check_layers.py`.
+
+### `[@ANCHOR: check_layers:strip]` `strip(src)`
+
+Purpose: blank comments and string and character literals, so a path written in prose is not read as a dependency. Argument `src`: Rust source text. Returns text of the same length with newlines kept, so positions still match. Errors: none raised; an unterminated literal is blanked to the end. Special concerns: nested block comments and raw strings are handled.
+
+### `[@ANCHOR: check_layers:match_brace]` `match_brace(s, i)`
+
+Purpose: find the end of a brace block. Arguments: `s`, text already passed through `strip`, and `i`, the index of an opening brace. Returns the index just after the matching closing brace, or the length of the text when it is unbalanced. Errors: none raised. Special concerns: unstripped text would count braces inside literals.
+
+### `[@ANCHOR: check_layers:test_regions]` `test_regions(s)`
+
+Purpose: find the test-only parts of a file. Argument `s`: stripped source text. Returns a list of (start, end) spans of the items under `#[cfg(test)]`; `not(test)` counts as production. Errors: none raised. Special concerns: further attributes between the marker and the item are skipped, so they do not end the span early.
+
+### `[@ANCHOR: check_layers:load_tree]` `load_tree(src)`
+
+Purpose: read the module tree of the binary. Argument `src`: the directory holding `main.rs`. It follows `mod` declarations and `#[path]` attributes. Returns a mapping from relative file name to its module path, test flag, stripped text, test spans and inline modules. Errors: an unreadable `main.rs` raises `OSError`. Special concerns: other binaries are not part of this tree.
+
+### `[@ANCHOR: check_layers:top_modules]` `top_modules(files)`
+
+Purpose: name the top-level modules, the units the map lists. Argument `files`: a `load_tree` result. Returns two sets, the production top-level modules and all top-level modules. Errors: none raised. Special concerns: only production modules need a map entry; a module declared under `#[cfg(test)]` does not, but its name is still recognised in paths.
+
+### `[@ANCHOR: check_layers:production_refs]` `production_refs(files, members)`
+
+Purpose: collect what production code uses. Arguments: `files`, a `load_tree` result, and `members`, the member crates. Returns a set of (top-level module, target) pairs, the target being another module, the root or a member crate. Errors: none raised. Special concerns: a module that moved to a member crate and is re-exported by `main.rs` counts as that crate.
+
+### `[@ANCHOR: check_layers:member_crates]` `member_crates(program, root)`
+
+Purpose: find the library crates of the program. Arguments: `program`, its directory, and `root`, the group of its own crate. Returns a mapping from package name to the crate's directory and the crates of the program it depends on. Errors: a malformed `Cargo.toml` raises a TOML error. Special concerns: every dependency table counts, and only crates directly inside the directory.
+
+### `[@ANCHOR: check_layers:path_reaches]` `path_reaches(program, members)`
+
+Purpose: catch `#[path]` attributes that bypass the layering. Arguments: `program`, its directory, and `members`, the member crates. Returns problem strings for an attribute reaching into a member crate's `src/` from outside it, and for a fuzz target whose path names no file. Errors: an unreadable source file raises `OSError`. Special concerns: build output and hidden directories are skipped.
+
+### `[@ANCHOR: check_layers:rust_graph]` `rust_graph(program, layers)`
+
+Purpose: build the dependency graph of a Rust program. Arguments: `program`, its directory, and `layers`, the parsed `layers.json`. Returns the edges, each unit's group, the problems, the map entries that match nothing, the groups used through manifests and the line counts per group. Errors: a missing `modules` or `root` key raises `KeyError`. Special concerns: a member crate without a tier is a problem.
+
+### `[@ANCHOR: check_layers:file_graph]` `file_graph(program, layers)`
+
+Purpose: the same as `rust_graph` for a Python or JavaScript program, whose unit is the source file. Arguments: `program`, its directory, and `layers`. Returns the same six values. Errors: a missing `modules` key raises `KeyError`, and an unknown `language` raises for its suffixes. Special concerns: test files need no map entry, and commented-out imports are not edges.
+
+### `[@ANCHOR: check_layers:analyse]` `analyse(program, layers)`
+
+Purpose: judge one program against its map. Arguments: `program`, its directory, and `layers`. Returns the problem strings, today's upward edges, the stale map entries and, per group, the percent of lines rebuilt by an edit in it. Errors: those of the graph functions. Special concerns: it compares with the baseline in `layers` only; the comparison with origin/main is `added_lines`.
+
+### `[@ANCHOR: check_layers:base_state]` `base_state(repo)`
+
+Purpose: find what the branch is compared with. Argument `repo`: the repository root. Returns the merge base with origin/main and git's renames since it, or None without that history, as in a copied snapshot; the check then says it could not look for added lines. Errors: none raised. Special concerns: the work tree is compared, so a staged rename counts.
+
+### `[@ANCHOR: check_layers:renamed_units]` `renamed_units(relative, language, renames)`
+
+Purpose: carry baseline lines across real file moves. Arguments: `relative`, the program's path in the repository, `language`, and `renames`, git's old-to-new paths. Returns a mapping from old unit name to new unit name. Errors: none raised. Special concerns: a Rust module moved into a member crate is renamed to that crate's directory, so its edges stay the same lines.
+
+### `[@ANCHOR: check_layers:added_lines]` `added_lines(repo, program, layers, history)`
+
+Purpose: keep the baseline from growing. Arguments: the repository, the program directory, its parsed `layers`, and `history`, a `base_state` result. Returns a problem string for each baseline line the merge base's copy does not have, after renames. Errors: an unparsable old `layers.json` raises. Special concerns: a program with no file there is new, and its whole baseline is accepted.
+
+### `[@ANCHOR: check_layers:find_programs]` `find_programs(repo)`
+
+Purpose: list the programs to check. Argument `repo`: the repository root. Returns the sorted directories that hold a `docs/layers.json`, tracked or untracked but not ignored. Errors: none raised. Special concerns: in a tree that is not a git work tree it looks only one and two directory levels down. An empty result is normal, for instance in hams_open.
