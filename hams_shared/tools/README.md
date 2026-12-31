@@ -4727,6 +4727,10 @@ What a `--changed` run does for a change under `tools/`. Returns the changed too
 
 A `--changed` run whose changed files are all documentation keeps the documentation checks (`DOC_STEPS`), the pytest files that name a changed file or its directory or scan a tree, and steps whose own declared input holds a changed file. Main's full run runs the rest.
 
+### `[@ANCHOR: check_doc_references:documents_in_scope]` `documents_in_scope(documents, changed, baseline_keys)`
+
+The Markdown a change can break, for `--changed-files`: changed documents; documents naming a deleted file, a changed script or a heading anchor of a changed document; documents with a baseline finding that names a changed file. Not seen: a function, unit or config key removed from a file that stays (main's full run reads everything).
+
 ### `[@ANCHOR: pytest_impact:select_tests]` `select_tests(root, test_files, changed, also=())`
 
 Purpose: split a pytest step's test files into the ones a change can alter and the rest. `root`: the step's directory; `test_files`: its test files (list of paths); `changed`: absolute changed paths (those under `root` or

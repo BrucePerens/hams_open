@@ -2503,6 +2503,14 @@ def main():
     # 38d. check_doc_references -- Markdown must not point at files, script flags, ADRs, headings, units, config keys or
     # functions that do not exist. A baseline ratchet like step 38: the existing findings are recorded and only counted;
     # a new one fails. hams_shared's own Markdown is checked with the hams_open run (it is not a repository of its own here).
+    # Under --changed only the documents the change can break are read (check_doc_references.documents_in_scope); everything when the checker, a
+    # baseline or the ADR list changed. A deletion of any kind of file selects the step.
+    doc_scope = []
+    if changed_set is not None and not run_all and not target_modules_str and len(changed_set) <= rust_impact.MAX_PATHS \
+            and "check_doc_references.py" not in tools_changed \
+            and not any(os.path.basename(p).startswith(("doc_references_baseline_", "adr_numbers")) for p in changed_set):
+        doc_scope = ["--changed-files"] + sorted(changed_set)
+    doc_always = bool(doc_scope) and any(not os.path.exists(p) for p in changed_set)
     _add(
         "check_doc_references",
         [
@@ -2515,7 +2523,8 @@ def main():
                 "tools",
                 f"doc_references_baseline_{os.path.basename(main_checkout_root)}.json",
             ),
-        ],
+        ] + doc_scope,
+        always=doc_always,
     )
     if layout is not None:  # only a hams_shared tree: dir_path is then hams_shared, the repo this baseline records
         _add(
@@ -2528,7 +2537,9 @@ def main():
                 os.path.join(dir_path, "tools", "doc_references_baseline_hams_shared.json"),
                 # the layout's repositories, not whatever sits beside the tree (a baseline canary tree has nothing beside it)
                 "--sibling", repo_root, *(["--sibling", sibling_dir] if sibling_dir else []),
+                *doc_scope,
             ],
+            always=doc_always,
         )
 
     # 39. check_js_function_test_anchors -- ADR 0090 decision 2's JS
