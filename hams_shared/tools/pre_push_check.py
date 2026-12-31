@@ -6,7 +6,8 @@ Called by git-hooks/pre-push once per pushed ref: `pre_push_check.py <local_ref>
   - A push to main must come from merge_pr.py, which merges through GitHub, never from a git push: it is refused unless HAMS_ALLOW_MAIN_PUSH=1
     is set (the coordinator, deliberately) or every changed file passes direct_path_ok (to-do notes, docs/, claims, plain .md; direct_note.py's path),
     and then merge_pr's cheap checks must pass on the pushed commit first.
-  - A push of any other branch runs merge_pr's cheap check_plan (imported, not copied) on the branch merged into origin/main, within
+  - A push of any other branch runs ready_pr's cheap_plan of merge_pr's check_plan (imported, not copied: no pytest, cargo test,
+    clippy, deny or pip audit) on the branch merged into origin/main, within
     PUSH_CHECK_SECONDS. A failing check refuses the push (fix it, run lint_autofix.py, or `git push --no-verify`); a check that does
     not finish in time only warns and the push goes ahead. HAMS_SKIP_PREPUSH_CHECK=1 skips the check.
 Exit 0 allow, 1 refuse.
@@ -80,6 +81,7 @@ def check_branch(repo, sha, tools_dir, seconds=PUSH_CHECK_SECONDS, say=print):
     sys.path.insert(0, tools_dir)
     import merge_pr
     import new_agent_worktree
+    import ready_pr
 
     deadline = time.monotonic() + seconds
     name = "prepush-%d-%d" % (os.getpid(), time.time())  # a job directory left by a killed hook whose pid came back must not block this push
@@ -101,7 +103,8 @@ def check_branch(repo, sha, tools_dir, seconds=PUSH_CHECK_SECONDS, say=print):
             return True
         files = git(["diff", "--name-only", "origin/main...HEAD"], cwd=tree).stdout.split()
         try:
-            failure = merge_pr.first_failure(merge_pr.check_plan(repo, files, tree), deadline_runner(merge_pr.run, deadline), merge_pr.scope_needles(files, tree))
+            plan = ready_pr.cheap_plan(merge_pr.check_plan(repo, files, tree))  # the slow steps are left to the merge and main's full run
+            failure = merge_pr.first_failure(plan, deadline_runner(merge_pr.run, deadline), merge_pr.scope_needles(files, tree))
         except OutOfTime:
             say("pre-push: the cheap checks did not finish in %d s; push allowed. merge_pr.py will run them." % seconds)
             return True
