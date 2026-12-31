@@ -3,7 +3,6 @@
 
 # -*- coding: utf-8 -*-
 import base64
-from unittest.mock import patch
 
 from cryptography.fernet import Fernet, InvalidToken
 from psycopg2 import IntegrityError
@@ -37,9 +36,9 @@ class TestCloudflareTenantKey(HamsTransactionCase):
         # Tests [@ANCHOR: cloudflare:COMM_tenant_key_get_or_create_fernet]
         key = base64.b64encode(b"\xfb\xff" * 16).decode("ascii")
         utils = type(self.env["zero_sudo.security.utils"])
-        with patch.object(utils, "_get_crypto_secret", lambda _self: key):
-            self.assertIsNotNone(self.env["cloudflare.tenant.key"]._get_or_create_fernet(self.company_a))
-            self.assertEqual(self.env["cloudflare.tenant.key"]._fernet_failure(self.company_a), "unwrap")
+        self.safe_patch_object(utils, "_get_crypto_secret", lambda _self: key)
+        self.assertIsNotNone(self.env["cloudflare.tenant.key"]._get_or_create_fernet(self.company_a))
+        self.assertEqual(self.env["cloudflare.tenant.key"]._fernet_failure(self.company_a), "unwrap")
 
     # Tests [@ANCHOR: cloudflare_tenant_key_cloudflare_tenant_key]
     def test_two_companies_get_independent_keys(self):
