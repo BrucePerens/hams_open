@@ -3,8 +3,8 @@
 """test.py --prefork: serve the database the tests just installed with Odoo's prefork server, as hams1 does.
 
 The ordinary test run is one threaded process (--workers=0) with no cron and no limits. This stage starts the server with
-HTTP workers, the evented websocket process, two cron threads, the provisioned per-worker limits, proxy_mode, no database
-list and a dbfilter, then checks what only several processes can get wrong: a session made in one worker and used in
+HTTP workers, the evented websocket process, two cron threads, the provisioned per-worker limits, proxy_mode and no database
+list, then checks what only several processes can get wrong: a session made in one worker and used in
 others, a cached system parameter changed in one worker and read in all, a bus message from an HTTP worker reaching a
 websocket in the evented process, and a new cron job run by a cron worker. Any ERROR, CRITICAL, traceback or limit
 message in the server's log fails the stage.
@@ -53,7 +53,8 @@ def server_command(odoo_bin, addons_path, db, http_port, gevent_port):
         "--load=" + SERVER_WIDE + ("," + GUARD_MODULE if guard else ""),
         "--addons-path", addons_path,
         "-d", db,
-        "--db-filter", "^%s$" % re.escape(db),
+        # No --db-filter, unlike hams1: with one, Odoo lists only databases the connecting role owns, and a test database is
+        # owned by the test role, so every anonymous page would redirect to the database selector. -d alone names it.
         "--no-database-list",
         "--proxy-mode",
         "--workers", str(WORKERS),
@@ -195,7 +196,7 @@ def run(odoo_bin, addons_path, db, log_path, say=print):
     except Exception as e:  # audit-ignore-catch-all: reported as the stage's failure
         problems.append(str(e))
     finally:
-        os.killpg(server.pid, signal.SIGINT) if server.poll() is None else None
+        server.send_signal(signal.SIGINT)  # the master only: it stops its workers itself
         try:
             server.wait(timeout=90)
         except subprocess.TimeoutExpired:
