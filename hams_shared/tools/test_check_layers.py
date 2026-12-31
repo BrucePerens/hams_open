@@ -177,6 +177,18 @@ class RustTests(TreeCase):
         self.assertEqual(self.run_check()[0], 0)
 
 
+class TargetTests(TreeCase):
+    """check_layers.py on a target it cannot check says so instead of passing."""
+
+    def test_a_missing_or_non_directory_repository_is_not_a_pass(self):
+        for target in (os.path.join(self.repo, "nothing"), os.path.join(self.repo, RELAY, "docs", "layers.json")):
+            with self.subTest(target=target), contextlib.redirect_stderr(io.StringIO()) as err:
+                with self.assertRaises(SystemExit) as raised:
+                    layering.main([target])
+                self.assertEqual(raised.exception.code, 2)
+                self.assertIn("this is not a pass", err.getvalue())
+
+
 class BaseTests(TreeCase):
     """The baseline against origin/main's copy: a change may not add a line."""
 

@@ -35,6 +35,8 @@ import re
 import subprocess
 import sys
 
+import check_target
+
 try:
     import tomllib
 except ImportError:  # Python before 3.11: run_linters' other checks still run; this one says it cannot
@@ -635,7 +637,8 @@ def main(argv):
     if len(argv) < 1 or len(argv) > 2 or (len(argv) == 2 and argv[1] not in ("--shrink", "--edges")):
         print(__doc__)
         return 2
-    repo = os.path.realpath(argv[0])
+    # No require_scanned: a repository with no docs/layers.json (hams_open) is normal and has nothing to check.
+    repo = os.path.realpath(check_target.require_directory(argv[0], "check_layers.py"))
     programs = find_programs(repo)
     history = base_state(repo)
     failures = removed_programs(repo, history) if history else []
