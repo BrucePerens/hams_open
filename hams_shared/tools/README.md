@@ -2321,6 +2321,12 @@ Purpose: removes old trees. Keeps the `keep` newest `gate_*` directories of `par
 
 Purpose: the command line above. Returns 0 on success, 1 for a stale or incomplete snapshot or a failed step (`REFUSING:` and one `  - problem` line each), 2 on the production host.
 
+## Python package drift between hosts (`python_drift.py`)
+
+Nothing pins the Python packages, so this host and production import different versions of some. `python_drift.py compare HOST
+--ssh "ssh -i KEY"` lists every difference as `/usr/bin/python3 -s` sees it (the developer's `~/.local` left out). It only reads the
+other host and exits 1 when anything differs.
+
 ## Weekly whole-system canary (`gate_canary.py`, ADR 0118)
 
 ```
