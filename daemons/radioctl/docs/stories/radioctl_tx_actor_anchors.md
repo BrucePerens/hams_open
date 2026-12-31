@@ -304,3 +304,11 @@ Posts an unkey without waiting or a runtime, for an emergency path that has sent
 `send_cw_queued` with the caller's off epoch.
 
 `TxPolicy::refuses_when_busy` (default false): true refuses a key that finds Morse alone being sent or a PTT-off in flight, instead of queueing it.
+
+### `impl Drop for Actor` [@ANCHOR: radioctl:radioctl_core_tx_actor_drop_off]
+
+An actor task that dies by a panic outside `caught` (`cw_time`, `refuses_when_busy`, or a fault in the actor itself) sends a PTT-off and a stop-Morse through the rig handle. It keeps the antenna lease, since no read has shown the radio unkeyed. A normal end (every handle dropped) does nothing here. A runtime that is shutting down cannot run the off; the rig's watchdog and unkey-on-stop remain. Test: `an_actor_that_dies_while_keyed_leaves_an_off_behind (tests/integration/tx_actor.rs)`.
+
+### `fn drop(&mut self)` [@ANCHOR: radioctl:radioctl_core_tx_actor_drop_off_drop]
+
+The guard above: does nothing unless the thread is panicking and a runtime is reachable.
