@@ -48,6 +48,7 @@ _STANZA_RE = re.compile(r"^[a-zA-Z0-9_]+\Z")
 _GENERIC_VALUE_RE = re.compile(r"^[a-zA-Z0-9_.:/-]+\Z")
 _REPO_OPTION_RE = re.compile(r"^--repo=[0-9]{1,3}\Z")
 _REPO_RETENTION_RE = re.compile(r"^--repo[0-9]{1,3}-retention-full=[0-9]{1,5}\Z")
+_REPO_RETENTION_TYPE_RE = re.compile(r"^--repo[0-9]{1,3}-retention-full-type=time\Z")
 # Operations delegated here. "info" is read-only but must read
 # /etc/pgbackrest/pgbackrest.conf, which holds the repository cipher
 # passphrase and storage keys and is therefore readable only by root and
@@ -97,7 +98,7 @@ def _validate_request_cmd(cmd):
             pass
         elif arg == "--output=json" and cmd[1] == "info":
             pass
-        elif _REPO_OPTION_RE.match(arg) or _REPO_RETENTION_RE.match(arg):
+        elif _REPO_OPTION_RE.match(arg) or _REPO_RETENTION_RE.match(arg) or _REPO_RETENTION_TYPE_RE.match(arg):
             pass
         elif any(arg.startswith(prefix) for prefix in _ALLOWED_FLAG_PREFIXES):
             value = arg.split("=", 1)[1]
