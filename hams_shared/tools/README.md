@@ -2335,6 +2335,9 @@ pinned with a sha256. `python_drift.py pinned [HOST]` lists where a host differs
 together; then run the test suites there. A release that breaks Odoo or our code, and cannot be met by fixing our code, is held
 with a line `name<version  # why` in `python_constraints.holds`, and the file is resolved again. Debian's own packages are not
 in the file beyond being what the newest pip release replaces; `apt` keeps those current.
+After `resolve --install`, run `python3 -m playwright install chromium` as the `odoo` user: a newer Playwright wants a newer
+browser build. Before cryptography 51 or later reaches a host, it must run the code that accepts a standard-base64
+`HAMS_CRYPTO_KEY` (hams_open #4814, hams_com #16229).
 
 
 ## Weekly whole-system canary (`gate_canary.py`, ADR 0118)
