@@ -254,13 +254,18 @@ def check_cron(client):
     wait_for("cron job run by a cron worker", lambda: client.call("ir.config_parameter", "get_param", key) == "ran", 300, 5)
 
 
-def run(odoo_bin, addons_path, db, log_path, say=print):
-    """Return the list of problems; empty when the stage passes."""
+def run(odoo_bin, addons_path, db, log_path, say=print, launch=None):
+    """Return the list of problems; empty when the stage passes. `launch(command, log_path)`, when given, starts the
+    server in place of a child process and returns the function that stops it and returns any problems it found."""
     http_port, gevent_port = free_port(), free_port()
     problems = []
-    with open(log_path, "wb") as log:
-        server = subprocess.Popen(server_command(odoo_bin, addons_path, db, http_port, gevent_port),
-                                  stdout=log, stderr=subprocess.STDOUT, start_new_session=True)
+    command = server_command(odoo_bin, addons_path, db, http_port, gevent_port)
+    server, stop = None, None
+    if launch:
+        stop = launch(command, log_path)
+    else:
+        with open(log_path, "wb") as log:
+            server = subprocess.Popen(command, stdout=log, stderr=subprocess.STDOUT, start_new_session=True)
     nginx, nginx_dir = None, None
     try:
         client = Client("http://127.0.0.1:%d" % http_port)
@@ -304,13 +309,16 @@ def run(odoo_bin, addons_path, db, log_path, say=print):
             nginx.wait(timeout=30)
         if nginx_dir:
             shutil.rmtree(nginx_dir, ignore_errors=True)
-        server.send_signal(signal.SIGINT)  # the master only: it stops its workers itself
-        try:
-            server.wait(timeout=90)
-        except subprocess.TimeoutExpired:
-            problems.append("the server did not stop within 90 s of SIGINT")
-            os.killpg(server.pid, signal.SIGKILL)
-            server.wait()
+        if stop:
+            problems += stop()
+        else:
+            server.send_signal(signal.SIGINT)  # the master only: it stops its workers itself
+            try:
+                server.wait(timeout=90)
+            except subprocess.TimeoutExpired:
+                problems.append("the server did not stop within 90 s of SIGINT")
+                os.killpg(server.pid, signal.SIGKILL)
+                server.wait()
     with open(log_path, encoding="utf-8", errors="replace") as log:
         problems += ["server log: " + line for line in bad_log_lines(log.read())[:40]]
     return problems
