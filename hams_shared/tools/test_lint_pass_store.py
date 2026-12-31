@@ -82,6 +82,18 @@ class PassStoreTests(unittest.TestCase):
         lint_pass_store.prune(os.path.dirname(old))
         self.assertFalse(os.path.exists(old))
 
+    # [@ANCHOR: test_a_stored_pass_is_used_only_when_reading_is_switched_on]
+    # Tests [@ANCHOR: lint_pass_store:passed]
+    def test_a_stored_pass_is_used_only_when_reading_is_switched_on(self):
+        store = os.path.join(self.scratch, "store")
+        keys = {"good": "a" * 64, "never": "b" * 64}
+        lint_pass_store.record({"good": "a" * 64}, [lint_exec.Result("good", 0, "", 1.0)], "r", 0, pass_dir=store,
+                               log=os.path.join(self.scratch, "log"))
+        on = {"HAMS_LINT_PASS_STORE_READ": "on"}
+        self.assertEqual(lint_pass_store.passed(keys, on, store), {"good"})
+        self.assertEqual(lint_pass_store.passed(keys, {}, store), set())
+        self.assertEqual(lint_pass_store.passed(keys, dict(on, HAMS_LINT_NO_CACHE="1"), store), set())
+
     # [@ANCHOR: test_a_broken_pass_store_never_fails_a_lint_run]
     # Tests [@ANCHOR: run_linters:pass_store]
     def test_a_broken_pass_store_never_fails_a_lint_run(self):

@@ -7910,4 +7910,4 @@ skipped because of it, and a failure of it never fails a run [@ANCHOR: run_linte
 - A key covers the step's command and the committed content it reads, the same in every worktree; uncommitted input gives none
   [@ANCHOR: lint_pass_store:content] [@ANCHOR: lint_pass_store:step_key].
 - Each run is logged and each new pass stored; passes older than 14 days are removed [@ANCHOR: lint_pass_store:record].
-
+- With `HAMS_LINT_PASS_STORE_READ=on` (off by default) a step whose key has passed is not run again [@ANCHOR: lint_pass_store:passed].

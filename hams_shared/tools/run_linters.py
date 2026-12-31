@@ -3129,6 +3129,9 @@ def main():
     if options.free_sized:
         options.jobs = host_pressure.free_jobs()
     pass_keys = _pass_store_keys(steps, (repo_root, sibling_dir, real_shared_dir), tools_dir)
+    # Off unless HAMS_LINT_PASS_STORE_READ=on: a step whose exact inputs have passed is answered from the store, not run.
+    stored = lint_pass_store.passed(pass_keys)
+    steps = [step for step in steps if step.name not in stored]
     results = lint_exec.execute(steps, options.jobs, cache=cache, fingerprints=fingerprints, durations=batch_durations or lint_lock.known_durations(),
                                 extra=lint_exec.elastic_jobs(options.jobs), trace_cache=trace_cache)
     fallback_lock = [run_lock]
@@ -3163,6 +3166,7 @@ def main():
         remote_jobs, all_steps, execute_here, lint_exec.Result, on_unfit=lint_remote.record_unfit, siblings_out=remote_siblings
     )
     results += extra_results
+    results += [lint_exec.Result(name, 0, "", 0.0, cached=True) for name in sorted(stored)]
     results, timeout_retried = retry_timed_out_steps(results, all_steps)
     # Known-red baseline (hams.com ADR 0128): failures that were already red on main, with the same message, do not block.
     blocking_failed, advisory_failed = lint_advisory.split_failures(results)

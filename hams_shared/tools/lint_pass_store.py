@@ -107,6 +107,17 @@ def keys_for(steps, places, tools_dir, versions):
     return {name: key for name, key in keys.items() if key}
 
 
+# [@ANCHOR: lint_pass_store:passed]
+# Verified by [@ANCHOR: test_a_stored_pass_is_used_only_when_reading_is_switched_on]
+def passed(keys, environ=None, pass_dir=None):
+    """The names of the steps of `keys` whose key has passed before, only when HAMS_LINT_PASS_STORE_READ is "on"; else none."""
+    environ = os.environ if environ is None else environ
+    if environ.get("HAMS_LINT_PASS_STORE_READ", "") != "on" or environ.get("HAMS_LINT_NO_CACHE"):
+        return set()
+    pass_dir = pass_dir or PASS_DIR
+    return {name for name, key in keys.items() if os.path.exists(os.path.join(pass_dir, key[:2], key))}
+
+
 # [@ANCHOR: lint_pass_store:record]
 # Verified by [@ANCHOR: test_a_pass_is_stored_and_the_next_run_logs_the_hit]
 def record(keys, results, repo, waited, priority="", pass_dir=None, log=None, now=time.time):
