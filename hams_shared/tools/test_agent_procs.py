@@ -765,9 +765,12 @@ class WaitStartTimeTests(ProcTestCase):
 
     def test_waits_for_a_reparented_process(self):
         pid = self.reparented()
-        done, took = self.wait_cli(pid, stat_ticks(pid))
+        ticks = stat_ticks(pid)
+        done, _ = self.wait_cli(pid, ticks)
+        # The sleeper's age, not the time the call took: on a loaded box most of its life can pass before `wait` starts.
+        age = time.clock_gettime(time.CLOCK_BOOTTIME) - ticks / os.sysconf("SC_CLK_TCK")
         self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
-        self.assertGreater(took, self.LIFETIME - 1.5)
+        self.assertGreaterEqual(age, self.LIFETIME - 0.05, "`wait` returned before the process's lifetime was over")
         self.assertIsNone(stat_ticks(pid))
 
     def test_accepts_every_format_find_prints(self):
