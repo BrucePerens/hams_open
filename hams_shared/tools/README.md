@@ -7906,3 +7906,6 @@ Purpose: keep the store's `tmp/` from growing without end. The wrapper remembers
 A test step (pytest, cargo test, relay structural, console tests) that fails is rerun once, alone, after the run; a pass replaces the failure and
 is logged by test name in `~/.cache/hams/flakes.log`. A second failure stands, more than three failed test steps are not rerun, and
 `HAMS_LINT_FLAKE_RETRY=off` turns it off [@ANCHOR: run_linters:rerun_failed_test_steps].
+`rerun_failed_test_steps(results, steps, execute, out, log)` returns the new result list and the names of the steps whose rerun passed, which
+the pass stamp records as timeout-retried. A step stopped by its wall-clock limit is never rerun, and a flake log that cannot be written is
+said and ignored, never a failure of the run.
