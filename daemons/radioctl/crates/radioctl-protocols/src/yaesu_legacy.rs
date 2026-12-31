@@ -378,6 +378,18 @@ impl YaesuLegacyEngine {
     }
 }
 
+impl YaesuLegacyEngine {
+    // [@ANCHOR: radioctl_ylegacy_engine_expect_reply]
+    /// Notes what the reply to the command being written will be. A command with no reply (a PTT-off) leaves a read abandoned for it
+    /// still owed: these replies carry no address, so only this note can tell what the late bytes are.
+    fn expect_reply(&mut self, pending: Pending) {
+        if !matches!(pending, Pending::Nothing) {
+            self.pending = pending;
+            self.buffer.clear();
+        }
+    }
+}
+
 impl ProtocolEngine for YaesuLegacyEngine {
     fn description(&self) -> &RigDescription {
         &self.desc
@@ -422,12 +434,11 @@ impl ProtocolEngine for YaesuLegacyEngine {
         let zero = [0u8; 4];
         if self.spec().is_some() {
             let (request, pending) = self.encode_block(op)?;
-            self.pending = pending;
+            self.expect_reply(pending);
             self.echo_of = self
                 .spec()
                 .is_some_and(|b| b.echo)
                 .then(|| request.bytes.clone());
-            self.buffer.clear();
             return Ok(request);
         }
         let (request, pending) = match op {
@@ -517,8 +528,7 @@ impl ProtocolEngine for YaesuLegacyEngine {
                 ))
             }
         };
-        self.pending = pending;
-        self.buffer.clear();
+        self.expect_reply(pending);
         Ok(request)
     }
 
