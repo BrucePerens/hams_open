@@ -343,11 +343,9 @@ fn a_uart_capture_is_summarised_per_channel() {
 }
 
 fn script(dir: &Path, body: &str) -> PathBuf {
-    use std::os::unix::fs::PermissionsExt;
     std::fs::create_dir_all(dir).unwrap();
     let p = dir.join("fake_glasgow");
-    std::fs::write(&p, format!("#!/bin/sh\n{body}\n")).unwrap();
-    std::fs::set_permissions(&p, std::fs::Permissions::from_mode(0o755)).unwrap();
+    crate::testdir::write_script(&p, &format!("#!/bin/sh\n{body}\n"));
     p
 }
 
