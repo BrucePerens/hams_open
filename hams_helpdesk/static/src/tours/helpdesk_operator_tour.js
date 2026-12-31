@@ -47,8 +47,10 @@ registry.category("web_tour.tours").add("helpdesk_operator_tour", {
             run: function() {}
         },
         {
-            content: "Pick First User",
-            trigger: '.o-autocomplete--dropdown-item',
+            // Only a row of the finished search marks the typed name. The "Loading..." row carries the item class too and a click
+            // on it picks nothing, and the list from before the search can start with somebody else.
+            content: "Pick the searched user",
+            trigger: '.o-autocomplete--dropdown-item:not(.o_m2o_dropdown_option) .text-primary.fw-bold',
             run: 'click',
         },
         {
