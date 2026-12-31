@@ -2,8 +2,12 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 
 # -*- coding: utf-8 -*-
+import base64
+from unittest.mock import patch
+
 from cryptography.fernet import Fernet, InvalidToken
 from psycopg2 import IntegrityError
+
 from odoo.exceptions import ConcurrencyError, UserError
 from odoo.tests.common import tagged
 from odoo.tools import mute_logger
@@ -28,6 +32,14 @@ class TestCloudflareTenantKey(HamsTransactionCase):
         super().setUp()
         self.company_a = self.env["res.company"].create({"name": "Tenant A"})
         self.company_b = self.env["res.company"].create({"name": "Tenant B"})
+
+    def test_a_standard_base64_host_key_is_usable(self):
+        # Tests [@ANCHOR: cloudflare:COMM_tenant_key_get_or_create_fernet]
+        key = base64.b64encode(b"\xfb\xff" * 16).decode("ascii")
+        utils = type(self.env["zero_sudo.security.utils"])
+        with patch.object(utils, "_get_crypto_secret", lambda _self: key):
+            self.assertIsNotNone(self.env["cloudflare.tenant.key"]._get_or_create_fernet(self.company_a))
+            self.assertEqual(self.env["cloudflare.tenant.key"]._fernet_failure(self.company_a), "unwrap")
 
     # Tests [@ANCHOR: cloudflare_tenant_key_cloudflare_tenant_key]
     def test_two_companies_get_independent_keys(self):
