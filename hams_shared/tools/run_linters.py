@@ -26,6 +26,7 @@ import lint_exec
 import lint_trace_cache
 import lint_batch
 import check_layers
+import check_delivery_blocks
 import relay_structural
 import pytest_impact
 import rust_impact
@@ -2905,6 +2906,16 @@ def main():
             [python_exec, os.path.join(dir_path, "tools", "check_layers.py"), repo_root],
             inputs=(tuple(layered), None),
             cacheable=False,
+        )
+
+    # 51b3. delivery declarations -- check_delivery_blocks.py: a program with a docs/delivery.json declares, for every receiver of a
+    # checked command, how it treats late, repeated, reordered, after-restart, lost and stop commands.
+    delivering = check_delivery_blocks.find_programs(os.path.realpath(repo_root))
+    if delivering:
+        _add(
+            "delivery declarations",
+            [python_exec, os.path.join(dir_path, "tools", "check_delivery_blocks.py"), repo_root],
+            inputs=(tuple(delivering), None),
         )
 
     # 51c. console sources -- the build-script validation of daemons/shack_console (check_console_sources.py), without a build of the crate. Round 112's

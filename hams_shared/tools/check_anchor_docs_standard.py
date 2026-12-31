@@ -14,6 +14,9 @@ listed path that exists under `<repo_root>`:
   - a source file or a directory: every data structure in it (Rust struct/enum/type/union, Python or JavaScript class)
     must carry an anchor (`anchor_doc_inventory.find_data_structures`).
 
+A command receiver's entry also carries a fixed-format `Delivery:` block; `check_delivery_blocks.py` (its docstring has the
+format) checks it for every program with a `docs/delivery.json`.
+
 The list is the opt-in: it only grows, until it covers everything (ADR 0090: findings go to zero and stay at zero, no
 baseline). A path that does not exist in this repository is skipped, so one list serves hams_com and hams_open. Add a
 file or directory to the list in the same change that brings it up to the standard.
