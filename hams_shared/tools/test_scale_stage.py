@@ -67,6 +67,16 @@ class TestAgainstPostgres(unittest.TestCase):
         self.assertEqual(scale_stage.load_table(self.connection, plan, 0.5, say=lambda _line: None), 5)
         self.assertEqual(self.one("SELECT count(*), count(*) FILTER (WHERE note = 'kept') FROM thing"), [(6, 6)])
 
+    def test_a_large_load_rebuilds_the_secondary_indexes(self):
+        original, scale_stage.BATCH = scale_stage.BATCH, 4
+        self.addCleanup(setattr, scale_stage, "BATCH", original)
+        with self.connection, self.connection.cursor() as cursor:
+            cursor.execute("CREATE INDEX thing_note_index ON thing (note) WHERE note LIKE 'k%%'")
+        plan = scale_stage.Table("thing", 10, {"name": "'t' || g"}, "test", "name = 'seed'")
+        self.assertEqual(scale_stage.load_table(self.connection, plan, 1, say=lambda _line: None), 10)
+        self.assertEqual(self.one("SELECT indexname FROM pg_indexes WHERE tablename = 'thing' ORDER BY 1"),
+                         [("thing_name_key",), ("thing_note_index",), ("thing_pkey",)])
+
     def test_load_table_refuses_a_stale_plan_and_skips_an_absent_table(self):
         with self.assertRaisesRegex(RuntimeError, "gone"):
             scale_stage.load_table(self.connection, scale_stage.Table("thing", 1, {"gone": "g"}, "test"), 1, say=str)

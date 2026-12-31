@@ -2359,6 +2359,49 @@ copy it, its logs or its rows into a repository, a pull request or a report.
 **Deleting old clones.** Stop the instance (`pg_ctl -D <root>/<date>/pgdata stop`), then `scale_clone.py prune [--days 7]`, which removes
 every `<root>/YYYY-MM-DD` directory older than that and keeps one whose PostgreSQL still has a `postmaster.pid`.
 
+### `scale_stage:Table`
+
+A plan's description of one bulk load; read only after construction. A plan owns its instances; nothing is serialized.
+
+| Field | Type | Meaning |
+|---|---|---|
+| `table` | str | PostgreSQL table in `public`. Absent (module not installed): the load is skipped. |
+| `rows` | int | Rows at factor 1; at least one is loaded at any factor. |
+| `columns` | dict of str to str | Column name to SQL expression over `g` (bigint, 1..rows) and `s` (the template row). A name the table lacks raises `RuntimeError`. Trusted repository code, placed in the statement as written. |
+| `basis` | str | Where `rows` comes from; printed with the timing. |
+| `template` | str | WHERE clause selecting the row to clone (lowest id wins); no match raises `RuntimeError`. |
+
+### `scale_stage:Page`
+
+One page to time, read only.
+
+| Field | Type | Meaning |
+|---|---|---|
+| `name` | str | Label printed in results and problems. |
+| `path` | str | Path and query of a GET; `{callsign}` is replaced with one callsign from the database, which is never printed. |
+| `user` | str | `""` anonymous; anything else uses the administrator's session. |
+| `requests` | int | Timed GETs after one warm-up (default 20); lower it for a rate-limited page. |
+
+### `scale_stage:NoRedirect`
+
+A `urllib` redirect handler with no fields and no state whose `redirect_request` returns None, so a redirect is reported as its own status
+instead of the target page's time.
+
+### `scale_stage:Server`
+
+A context manager around one Odoo prefork server process.
+
+| Field | Type | Meaning |
+|---|---|---|
+| `port` | int | HTTP port, free when chosen, on 127.0.0.1. |
+| `command` | list of str | `prefork_stage.server_command` with `scale_odoo.py` as the program, plus the `extra` arguments. |
+| `log_path` | str | The server's output; overwritten. |
+| `url` | str | `http://127.0.0.1:<port>`. |
+| `process` | `subprocess.Popen` | Set on entry; owns its own session. |
+
+Entering blocks until `/web/health` answers (600 s, else it stops the server and raises). Leaving sends SIGINT and, after 90 s, kills the
+process group it started.
+
 ### `test.run_scale_stage`
 
 `run_scale_stage(addons_path, db, log_directory, slot, factor)` is `--scale`'s step in `test.py`. `addons_path`: the comma-separated addons

@@ -54,6 +54,7 @@ def load_plans(addons_path):
     return plans
 
 
+# [@ANCHOR: scale_stage:Table]
 class Table:
     """`rows` rows of `table`, cloned from its template row (`template` is a WHERE clause).
 
@@ -66,6 +67,7 @@ class Table:
         self.table, self.rows, self.columns, self.basis, self.template = table, rows, columns, basis, template
 
 
+# [@ANCHOR: scale_stage:Page]
 class Page:
     """A path to GET. `user` is "" for anonymous or "admin" for a signed-in request. `requests` is for rate-limited pages."""
 
@@ -102,6 +104,20 @@ def clone_statement(cursor, plan):
     )
 
 
+def drop_secondary_indexes(cursor, table):
+    """Drop `table`'s indexes that enforce nothing and return the statements that make them again. Keeping twenty of
+    them up to date row by row made a ten-million-row load take hours."""
+    cursor.execute(
+        "SELECT indexrelid::regclass::text, pg_get_indexdef(indexrelid) FROM pg_index "
+        "WHERE indrelid = %s::regclass AND NOT indisunique AND NOT indisprimary",
+        ('public."%s"' % table,),
+    )
+    found = cursor.fetchall()
+    for name, _definition in found:
+        cursor.execute("DROP INDEX " + name)
+    return [definition for _name, definition in found]
+
+
 def load_table(connection, plan, factor, say=print):
     """Load one Table; returns the number of rows inserted."""
     rows = max(1, int(plan.rows * factor))
@@ -117,9 +133,15 @@ def load_table(connection, plan, factor, say=print):
     if not template:
         raise RuntimeError("%s: no template row where %s" % (plan.table, plan.template))
     start = time.monotonic()
+    with connection, connection.cursor() as cursor:
+        cursor.execute("SET synchronous_commit = off; SET maintenance_work_mem = '1GB'")
+        indexes = drop_secondary_indexes(cursor, plan.table) if rows >= BATCH else []
     for first in range(1, rows + 1, BATCH):
         with connection, connection.cursor() as cursor:
             cursor.execute(statement, (template[0], first, min(rows, first + BATCH - 1)))
+    for definition in indexes:
+        with connection, connection.cursor() as cursor:
+            cursor.execute(definition.replace("%", "%%"))
     say("[*] scale: %s: %d rows in %.0f s (%s)" % (plan.table, rows, time.monotonic() - start, plan.basis))
     return rows
 
@@ -129,6 +151,7 @@ def p95(times):
     return ordered[max(0, math.ceil(0.95 * len(ordered)) - 1)]
 
 
+# [@ANCHOR: scale_stage:NoRedirect]
 class NoRedirect(urllib.request.HTTPRedirectHandler):
     def redirect_request(self, *args, **kwargs):
         return None
@@ -165,6 +188,7 @@ def slow_statements(text):
     return sorted(((count[s], worst[s], s) for s in worst), key=lambda row: -row[1])
 
 
+# [@ANCHOR: scale_stage:Server]
 class Server:
     """Odoo's prefork server with production's limits (prefork_stage.py) on `db`, logging slow statements."""
 
