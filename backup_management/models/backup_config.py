@@ -170,7 +170,8 @@ class BackupConfig(models.Model):
         key = backup_key_from_store() or os.environ.get("ODOO_BACKUP_CRYPTO_KEY") or os.environ.get("HAMS_CRYPTO_KEY")  # burn-ignore-env: # Tested by [@ANCHOR: backup_management:COMM_test_env_key]  # fmt: skip
         if not key:
             return None
-        return Fernet(key.encode("utf-8"))
+        # The host key is standard base64 (provisioning); cryptography 51 takes the URL-safe alphabet only. Same bytes.
+        return Fernet(key.replace("+", "-").replace("/", "_").encode("utf-8"))
 
     # [@ANCHOR: backup_management:COMM_crypt_field]
     def _crypt_field(self, value, decrypt=False):

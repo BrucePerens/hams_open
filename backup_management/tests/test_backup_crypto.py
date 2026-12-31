@@ -1,6 +1,7 @@
 # -*- coding: utf-8 -*-
 # Copyright © Bruce Perens K6BP. All Rights Reserved.
 # This software is released under the AGPL-3.0-or-later License.
+import base64
 import os
 from cryptography.fernet import Fernet
 from odoo.exceptions import UserError
@@ -35,6 +36,12 @@ class TestBackupCrypto(HamsTransactionCase):
         os.environ.clear()
         os.environ.update(self._original_env)
         super().tearDown()
+
+    def test_a_standard_base64_host_key_is_usable(self):
+        # Tests [@ANCHOR: backup_management:get_fernet]
+        os.environ["ODOO_BACKUP_CRYPTO_KEY"] = base64.b64encode(b"\xfb\xff" * 16).decode("ascii")
+        fernet = self.env["backup.config"]._get_fernet()
+        self.assertEqual(fernet.decrypt(fernet.encrypt(b"v")), b"v")
 
     def test_kopia_password_round_trips_through_real_encryption(self):
         # Tests [@ANCHOR: backup_management:get_fernet]

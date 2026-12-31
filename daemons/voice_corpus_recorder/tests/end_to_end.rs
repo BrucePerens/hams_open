@@ -167,7 +167,8 @@ fn fake(
 
 #[test]
 fn records_a_voice_segment_from_the_spectrum_and_cleans_up() {
-    let port = 41_000 + (std::process::id() % 1000) as u16 * 2;
+    // Below the ephemeral range (32768 up): another test's port-0 socket there made the bind fail with AddrInUse (2026-12-31).
+    let port = 21_000 + (std::process::id() % 1000) as u16 * 2;
     let (sg, dg) = (
         Ipv4Addr::new(239, 255, 91, 7),
         Ipv4Addr::new(239, 255, 92, 7),

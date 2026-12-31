@@ -2326,9 +2326,22 @@ Purpose: the command line above. Returns 0 on success, 1 for a stale or incomple
 
 ## Python package drift between hosts (`python_drift.py`)
 
-Nothing pins the Python packages, so this host and production import different versions of some. `python_drift.py compare HOST
+Debian and pip between them leave this host and production with different versions of some Python packages. `python_drift.py compare HOST
 --ssh "ssh -i KEY"` lists every difference as `/usr/bin/python3 -s` sees it (the developer's `~/.local` left out). It only reads the
 other host and exits 1 when anything differs.
+
+### The tested versions (`python_constraints.py`, `python_constraints.txt`)
+
+`python_constraints.txt` is the one record of the Python versions the tests are run with: every distribution the project needs,
+pinned with a sha256. `python_drift.py pinned [HOST]` lists where a host differs from it. `python_constraints.py resolve
+--install`, on a throwaway test host only (hams_com `devbox_tools/pkgtest_container.py`), moves it to the newest releases that fit
+together; then run the test suites there. A release that breaks Odoo or our code, and cannot be met by fixing our code, is held
+with a line `name<version  # why` in `python_constraints.holds`, and the file is resolved again. Debian's own packages are not
+in the file beyond being what the newest pip release replaces; `apt` keeps those current.
+After `resolve --install`, run `python3 -m playwright install chromium` as the `odoo` user: a newer Playwright wants a newer
+browser build. Before cryptography 51 or later reaches a host, it must run the code that accepts a standard-base64
+`HAMS_CRYPTO_KEY` (hams_open #4814, hams_com #16229).
+
 
 ## Weekly whole-system canary (`gate_canary.py`, ADR 0118)
 
@@ -7975,6 +7988,17 @@ Purpose: remove the entries `deletable` returned. Arguments: the store and the n
 ### `[@ANCHOR: crate_store_clean:drop_stale_work_files]` `drop_stale_work_files(root, now=None)`
 
 Purpose: keep the store's `tmp/` from growing without end. The wrapper remembers there the content hash of each proc-macro file and the version text of each compiler, one small file per path, size and mtime, and a wrapper that is killed can leave a half-made entry. Arguments: the store and the time to judge age from (default now). Removes every file and directory of `tmp/` not modified for `GRACE_SECONDS`; the wrapper makes a remembered value again when it is missing. Returns the number removed. Errors: none raised; what cannot be removed is left for the next run. Special concerns: it runs only with `--delete`, after the entries, and never looks at `objects/`.
+
+## Lint step log and pass store (`lint_pass_store.py`)
+
+`run_linters.py` appends one line per run to `~/.cache/hams/lint_steps.log` (seconds waited for the lint place; each step's seconds, result
+and whether the same content had passed before) and records each pass under `~/.cache/hams/lint_pass_store/`. It only measures: no step is
+skipped because of it, and a failure of it never fails a run [@ANCHOR: run_linters:pass_store].
+
+- A key covers the step's command and the committed content it reads, the same in every worktree; uncommitted input gives none
+  [@ANCHOR: lint_pass_store:content] [@ANCHOR: lint_pass_store:step_key].
+- Each run is logged and each new pass stored; passes older than 14 days are removed [@ANCHOR: lint_pass_store:record].
+
 
 ## The layering check (`check_layers.py`)
 
