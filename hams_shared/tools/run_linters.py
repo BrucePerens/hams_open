@@ -25,6 +25,7 @@ import lint_advisory
 import lint_exec
 import lint_trace_cache
 import lint_batch
+import check_layers
 import relay_structural
 import pytest_impact
 import rust_impact
@@ -2823,6 +2824,17 @@ def main():
             inputs=(tuple(relay_dirs) + tuple(os.path.realpath(os.path.join(tools_dir, name)) for name in RELAY_STEP_TOOLS), None),
             cacheable=False,
             scoped=True,  # a tooling change elsewhere in tools/ does not rerun the cargo tests: the relay's own inputs and these tool files do
+        )
+
+    # 51b2. layering -- check_layers.py: a program with a docs/layers.json may not gain an upward edge or an unlisted source file. Text only,
+    # one run for every program. Never cached: it compares each baseline with origin/main's copy.
+    layered = check_layers.find_programs(os.path.realpath(repo_root))
+    if layered:
+        _add(
+            "layering",
+            [python_exec, os.path.join(dir_path, "tools", "check_layers.py"), repo_root],
+            inputs=(tuple(layered), None),
+            cacheable=False,
         )
 
     # 51c. console sources -- the build-script validation of daemons/shack_console (check_console_sources.py), without a build of the crate. Round 112's
