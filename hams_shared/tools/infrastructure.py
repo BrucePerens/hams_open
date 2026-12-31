@@ -12456,6 +12456,7 @@ WantedBy=timers.target
         {"name": "node-jsdom", "why": "content_security_policy's OWL precompile tests"},
         {"name": "zstd", "why": "ham_net_bcast delta tests"},
         {"name": "bird2", "why": "ham_ipv6net tests run the generated routing files through bird"},
+        {"name": "poppler-utils", "why": "ham_news takes PDF pictures with pdfimages"},
         {"name": "bubblewrap", "why": "pager_duty's synthetic spooler runs its checks under bwrap"},
         {"name": "libnss3-tools", "why": "certutil: devbox_tools demo_kiosk (trusts the demo CA in the browser's NSS db)"},
         {"name": "iproute2", "why": "test.py brings up lo in its network namespace with `ip`"},
