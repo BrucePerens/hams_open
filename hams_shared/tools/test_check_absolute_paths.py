@@ -304,7 +304,7 @@ class NewFileTypeAndAllowlistTests(unittest.TestCase):
         """The merge checks run the engine's copy of the allowlist (hams_lint/rules/checks.toml), not this checker's."""
         with open(os.path.join(os.path.dirname(_SCRIPT), "hams_lint", "rules", "checks.toml"), "rb") as handle:
             data = tomllib.load(handle)
-        allowed = [t["allow"] for t in _tables(data) if "daemons/hams_local_relay/src/crash_scrub.rs" in t.get("allow", {})]
+        allowed = [t["allow"] for t in _tables(data) if "daemons/hams_local_relay/base/src/crash_scrub.rs" in t.get("allow", {})]
         self.assertEqual(allowed, [{key: count for key, (count, _why) in chk.ALLOWED_HOME_PATHS.items()}])
 
 
