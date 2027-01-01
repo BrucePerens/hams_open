@@ -246,3 +246,43 @@ fn lone_signals_at_minus_15_db_decode_beyond_belief_propagation() {
         assert!(ft4_rx::decode(&noise(90000, &mut sd), 300.0, 3000.0).is_empty());
     }
 }
+
+/// A strong signal that is not FT4 (an FT8 transmission filling the slot) decodes as nothing. The ordered-statistics
+/// fallback used to turn it into a message with a passing CRC, with 43 of the 174 bits against it.
+// Tests [@ANCHOR: ftx_rx_hard_errors]
+// Tests [@ANCHOR: ftx_rx_decode_pass]
+#[test]
+fn an_ft8_signal_in_the_slot_decodes_as_no_ft4_message() {
+    const RATE: usize = 48_000;
+    let tones = ham_digital_modes::ft8::encode_message("CQ K1ABC FN42").unwrap();
+    let ft8 = ham_digital_modes::ft8::synthesize_waveform(&tones, RATE as u32, 1500.0).unwrap();
+    let mut audio = vec![0.0f32; RATE / 2];
+    audio.extend(ft8.iter().map(|s| s * 0.3));
+    audio.resize(15 * RATE, 0.0);
+    // White Gaussian noise 30 dB below the signal in 2500 Hz, from a fixed seed.
+    let sigma = (0.3f64 * 0.3 / 2.0 / 1000.0 * (RATE as f64 / 2.0) / 2500.0).sqrt();
+    let mut seed = 12_345u64;
+    let mut uniform = move || {
+        seed ^= seed << 13;
+        seed ^= seed >> 7;
+        seed ^= seed << 17;
+        (seed >> 11) as f64 / (1u64 << 53) as f64
+    };
+    for s in audio.iter_mut() {
+        let radius = (-2.0 * (1.0 - uniform()).ln()).sqrt();
+        *s += (sigma * radius * (std::f64::consts::TAU * uniform()).cos()) as f32;
+    }
+    // As 16-bit sound-card samples.
+    let audio: Vec<f32> = audio
+        .iter()
+        .map(|&s| f32::from((s * 32767.0) as i16) / 32768.0)
+        .collect();
+    // The second 7.5 s FT4 slot, which holds the FT8 transmission's second half.
+    let mut decoder =
+        ham_digital_modes::ft8::Ft8Decoder::new_ft4(RATE as u32, 200.0, 3000.0).unwrap();
+    // The window starts 20 ms late, as a slot cut on chunk boundaries can.
+    decoder.feed(&audio[15 * RATE / 2 + RATE / 50..]);
+    decoder.feed(&vec![0.0; RATE / 50]);
+    let got = decoder.decode_timed();
+    assert!(got.is_empty(), "false decode {got:?}");
+}
