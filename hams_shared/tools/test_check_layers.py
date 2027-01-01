@@ -247,6 +247,12 @@ class BaseTests(TreeCase):
         base = subprocess.run(["git", "-C", self.repo, "rev-parse", "HEAD"], capture_output=True, text=True).stdout.strip()
         self.assertEqual(layering.added_lines(self.repo, program, self.layers, (base, renames)), [])
 
+    def test_a_glob_reexport_of_a_member_crates_module_names_nothing(self):
+        root = layering.strip("pub(crate) use relay_leaf::moved::*;\nuse relay_leaf::{other, deep::{self, *}};\n")
+        self.assertEqual(layering.reexports(root), {"other": "relay_leaf"})
+        self.write("src/main.rs", MAIN + "pub(crate) use relay_leaf::moved::*;\n")
+        self.assertEqual(self.run_check()[0], 0)
+
     def test_removing_the_file_with_lines_left_fails(self):
         os.remove(os.path.join(self.repo, RELAY, "docs", "layers.json"))
         self.assertIn("is gone while its baseline still had lines", self.run_check()[1])
