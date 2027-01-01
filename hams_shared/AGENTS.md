@@ -286,6 +286,9 @@ Half-finished worktrees and branches were found by the hundred (about 300 local 
 * **Cleanup scripts must merge, not salvage.** Anything that finds uncommitted work in a worktree it is about to remove opens and merges a PR for it; it does not park it on a `salvage/` branch.
 * **`hams_shared/tools/worktree_hygiene.py REPO...`** lists stale worktrees and branches and, with `--apply`, removes the ones that are provably merged (clean tree, no commits beyond `origin/main` or tip equal to a merged PR head). It never touches dirty or unmerged work, and (2026-11-08) never a worktree that a running process holds (working directory, open file or executable inside it; other users' processes such as the `odoo` test run are found through `sudo -n`; locked worktrees too): those print `HELD`. `--branch NAME --tip SHA` is the post-merge mode `devbox_tools/prmerge.sh` calls: it cleans only that merged branch's worktree and local branch, with no idle wait. It runs from a user timer every 30 minutes on the development machine (`tools/install_worktree_hygiene_timer.sh`); run it yourself at the start and the end of a session, and act on every STALE line it prints.
 
+## Large programs: no creeping monoliths (Bruce, 2026-12-30)
+Declared layers, new subsystems in their own crate or module (the to-do says where before code is written), and re-review after growth: `hams_shared/docs/ARCHITECTURE_GROWTH_POLICY.md`. Lint enforces it.
+
 ## Linters: the pre-merge command (rule of 2026-10-29)
 
 The full `tools/run_linters.py` used to run its ~60 checks one after another (about 17 minutes on the

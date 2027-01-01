@@ -19,7 +19,9 @@ WRAPPER = os.path.join(HERE, "crate_store.py")
 @unittest.skipUnless(shutil.which("cargo") and shutil.which("rustc"), "cargo and rustc are needed")
 class StoreBuildTests(unittest.TestCase):
     def setUp(self):
-        self.tmp = tempfile.mkdtemp(prefix="crate-store-test-", dir=os.path.expanduser("~/.cache"))
+        # Cargo fills an unset variable from the `[env]` table of any config.toml in CARGO_HOME or above the directory it builds in, so the
+        # projects live outside the home directory (/var/tmp, on the disk) with an empty CARGO_HOME: the user's cargo settings stay out.
+        self.tmp = tempfile.mkdtemp(prefix="crate-store-test-", dir="/var/tmp")
         self.addCleanup(self._cleanup)
         self.dep = os.path.join(self.tmp, "registry", "src", "index-0", "dep-0.1.0")
         self.app = os.path.join(self.tmp, "app")
@@ -30,7 +32,8 @@ class StoreBuildTests(unittest.TestCase):
         self._write(os.path.join(self.app, "Cargo.toml"), '[package]\nname = "app"\nversion = "0.1.0"\nedition = "2021"\n[dependencies]\ndep = { path = "%s" }\n' % self.dep)
         self._write(os.path.join(self.app, "src", "main.rs"), 'fn main() { println!("{} {}", dep::f(), dep::version()); }\n')
         self.store = os.path.join(self.tmp, "store")
-        self.env = dict(os.environ, RUSTC_WRAPPER=WRAPPER, HAMS_CRATE_STORE=self.store, HAMS_CRATE_STORE_FREE_FLOOR_GB="0", CARGO_INCREMENTAL="0")
+        self.env = dict(os.environ, RUSTC_WRAPPER=WRAPPER, HAMS_CRATE_STORE=self.store, HAMS_CRATE_STORE_FREE_FLOOR_GB="0", CARGO_INCREMENTAL="0",
+                        CARGO_HOME=os.path.join(self.tmp, "cargo-home"))
         self.env.pop("CARGO_TARGET_DIR", None)
 
     def _cleanup(self):

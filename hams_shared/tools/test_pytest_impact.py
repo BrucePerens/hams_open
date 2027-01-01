@@ -50,6 +50,13 @@ class LooseInputTests(Tree):
         self.write("b/b.service", "ExecStart=/opt/daemons/run.sh\n")
         self.assertEqual(pytest_impact.loose_inputs(os.path.join(self.root, "a"), loose), tuple(sorted([fetch, cleaning, requirements])))
         self.assertEqual(pytest_impact.loose_inputs(os.path.join(self.root, "b"), loose), tuple(sorted([script, requirements])))
+        # a sibling daemon that is imported brings its loose imports; a deleted loose file still counts
+        self.write("c/main.py", "from b_lib import x\n")
+        self.write("b_lib/x.py", "import quota\n")
+        gone = os.path.join(self.root, "gone.py")
+        self.write("b_lib/y.py", "import gone\n")
+        self.assertEqual(pytest_impact.loose_inputs(os.path.join(self.root, "c"), loose + [gone]),
+                         tuple(sorted([quota, gone, requirements])))
 
 
 class SelectionTests(Tree):

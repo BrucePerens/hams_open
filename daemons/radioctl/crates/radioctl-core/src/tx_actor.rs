@@ -163,6 +163,8 @@ pub fn stop_all_cw() {
 
 /// How long the actor waits between PTT-off attempts that failed.
 const OFF_RETRY: Duration = Duration::from_secs(1);
+/// How many read-backs one PTT-off may make when emergency commands keep abandoning them.
+const OFF_READS: u32 = 4;
 
 // [@ANCHOR: radioctl_core_tx_actor_owed]
 /// A hold whose PTT-off is not yet confirmed, and what it still owes.
@@ -203,10 +205,18 @@ impl OffWaiter {
 }
 
 // [@ANCHOR: radioctl_core_tx_actor_try_off]
-/// One PTT-off, read back.
+/// One PTT-off, read back. A read-back abandoned for another emergency command (a second PTT-off or a stop-CW from an emergency
+/// path) never looked at the radio, so it is made again, at most [`OFF_READS`] times in all; only an answered read confirms the off.
 async fn try_off(rig: RigHandle) -> Result<(), RigError> {
     rig.set_ptt(false).await?;
-    match rig.ptt(Freshness::Fresh).await {
+    let mut read = rig.ptt(Freshness::Fresh).await;
+    for _ in 1..OFF_READS {
+        if !read.as_ref().is_err_and(|e| e.kind == ErrorKind::Cancelled) {
+            break;
+        }
+        read = rig.ptt(Freshness::Fresh).await;
+    }
+    match read {
         Ok(read) if read.value => Err(refused("the radio still reports PTT on".to_string())),
         Ok(_) => Ok(()),
         Err(e) if e.kind == ErrorKind::Unsupported => Ok(()),
@@ -653,6 +663,28 @@ struct Actor<P: TxPolicy, L> {
     stops: watch::Receiver<u64>,
     /// For making permits without keeping the actor alive.
     own: mpsc::WeakUnboundedSender<Msg<P::Owner>>,
+}
+
+// [@ANCHOR: radioctl_core_tx_actor_drop_off]
+/// An actor that dies by a panic (in code [`caught`] does not cover, such as [`TxPolicy::cw_time`]) leaves a PTT-off and a
+/// stop-Morse behind, whatever it was doing: nothing else would end its carrier before the rig's watchdog. The lease is not
+/// given back, because nothing has read the radio unkeyed.
+impl<P: TxPolicy, L> Drop for Actor<P, L> {
+    // [@ANCHOR: radioctl_core_tx_actor_drop_off_drop]
+    fn drop(&mut self) {
+        if !std::thread::panicking() {
+            return;
+        }
+        let Ok(runtime) = tokio::runtime::Handle::try_current() else {
+            return;
+        };
+        let rig = self.rig.clone();
+        runtime.spawn(async move {
+            // Failures are the rig actor's to report (its unkey alarm); there is nobody left here to tell.
+            let _ = rig.set_ptt(false).await;
+            let _ = rig.execute(Op::StopCw).await;
+        });
+    }
 }
 
 // [@ANCHOR: radioctl_core_tx_actor_wait_for]

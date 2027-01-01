@@ -3886,6 +3886,27 @@ MANIFEST = {
             "recursive_owner": True,
             "environments": ["prod"],
         },
+        # The session files the SFU writes (hams_com daemons/hams_simulated_band/src/session_log.rs). Odoo's scan
+        # (ham_simulated_band, account odoo, a member of hamsd_simband) renames each logged file into done/ or a refused one
+        # into failed/, so these three are group writable and setgid; the recordings beside them stay read-only to odoo.
+        {
+            "path": "/var/lib/hams/qso_recordings/sessions",
+            "owner": "hamsd_simband:hamsd_simband",
+            "provision_mode": "2770",
+            "environments": ["prod"],
+        },
+        {
+            "path": "/var/lib/hams/qso_recordings/sessions/done",
+            "owner": "hamsd_simband:hamsd_simband",
+            "provision_mode": "2770",
+            "environments": ["prod"],
+        },
+        {
+            "path": "/var/lib/hams/qso_recordings/sessions/failed",
+            "owner": "hamsd_simband:hamsd_simband",
+            "provision_mode": "2770",
+            "environments": ["prod"],
+        },
         {
             # The band server's hand-placed secrets: band_bot_keys (HAMS_BAND_BOT_KEYS_FILE, one name:secret line per bot
             # host, minted with daemons/hams_simulated_band/tools/new_bot_key.sh) and, where a host sets it, the identity
@@ -12453,6 +12474,11 @@ WantedBy=timers.target
     # devbox_tools/cloud_session_setup.sh until 2026-11-07.
     "test_environment_apt_packages": [
         {"name": "socat", "why": "HamsHttpCase's TLS proxy (zero_sudo/tests/common.py)"},
+        {"name": "node-jsdom", "why": "content_security_policy's OWL precompile tests"},
+        {"name": "zstd", "why": "ham_net_bcast delta tests"},
+        {"name": "bird2", "why": "ham_ipv6net tests run the generated routing files through bird"},
+        {"name": "poppler-utils", "why": "ham_news takes PDF pictures with pdfimages"},
+        {"name": "bubblewrap", "why": "pager_duty's synthetic spooler runs its checks under bwrap"},
         {"name": "libnss3-tools", "why": "certutil: devbox_tools demo_kiosk (trusts the demo CA in the browser's NSS db)"},
         {"name": "iproute2", "why": "test.py brings up lo in its network namespace with `ip`"},
         {"name": "nodejs", "why": "test.py's JS pre-flight and run_linters.py's JS checks", "skip_if_command": "node"},
@@ -12557,6 +12583,8 @@ WantedBy=timers.target
                 "/opt/hams/spool",
                 # Odoo deletes a pruned or refused release file here (ham_relay_bridge/relay_files.py). "-": created by hand once.
                 "-/var/lib/hams/relay_files",
+                # The Simulated Band session log scan moves session files into done/ and failed/ (see "directories").
+                "-/var/lib/hams/qso_recordings/sessions",
             ],
             # The hams_rpc_guard Unix socket (/run/odoo/rpc.sock, odoo.conf below): systemd creates /run/odoo owned by odoo and
             # it must be 0755 (0750 keeps every hamsd daemon user out of it); the socket's group is hamsd (odoo.conf), which Odoo

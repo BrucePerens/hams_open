@@ -193,6 +193,10 @@ def describe(step_name, root, selected, skipped, why):
     return line
 
 
+# Files that name nothing a daemon loads: recordings, archives, images, compiled and C sources (hundreds of megabytes in some daemon directories).
+DATA_SUFFIXES = (".wav", ".zip", ".gz", ".wasm", ".png", ".jpg", ".pdf", ".bin", ".so", ".o", ".c", ".h")
+
+
 # [@ANCHOR: pytest_impact:loose_inputs]
 # Verified by [@ANCHOR: test_a_loose_daemons_file_runs_only_the_daemons_that_import_it]
 def loose_inputs(daemon_dir, loose_files):
@@ -203,12 +207,28 @@ def loose_inputs(daemon_dir, loose_files):
     for path in loose_files:
         name = os.path.basename(path)
         keys[path] = {name, name[:-3]} if name.endswith(".py") else {name}
+    parent = os.path.dirname(daemon_dir)
     words = set()
-    for directory, dirs, names in os.walk(daemon_dir):
-        dirs[:] = [name for name in dirs if name not in PRUNED_DIRS]
-        for name in names:
-            text = _read(os.path.join(directory, name))
-            words |= _tokens(_code_text(text) if name.endswith(".py") else text)
+    queue, seen = [daemon_dir], {daemon_dir}
+    while queue:
+        for directory, dirs, names in os.walk(queue.pop()):
+            dirs[:] = [name for name in dirs if name not in PRUNED_DIRS]
+            for name in names:
+                if name.lower().endswith(DATA_SUFFIXES):
+                    continue
+                text = _read(os.path.join(directory, name))
+                if not name.endswith(".py"):
+                    words |= _tokens(text)
+                    continue
+                code = _code_text(text)
+                found = _tokens(code)
+                words |= found
+                # A sibling daemon this file imports (or names where it edits sys.path) is read too: it brings its own loose imports.
+                for sibling in _imports(text) | (found if "sys.path" in found else set()):
+                    other = os.path.join(parent, sibling)
+                    if other not in seen and os.path.isdir(other):
+                        seen.add(other)
+                        queue.append(other)
     used = {path for path in loose_files
             if os.path.basename(path) in GLOBAL_NAMES or os.path.basename(path).startswith("requirements")}
     used |= {path for path in loose_files if keys[path] & words}
@@ -247,6 +267,12 @@ RUNNER_CORE = frozenset({
     "atomic_io.py", "ram_dirs.py", "warm_build.py", "tree_files.py", "hang_guard.py", "agent_procs.py", "pytest_impact.py", "rust_impact.py",
     "uncollected_tests.py",
 })
+
+
+def may_read(path, names):
+    """True when test file `path` can read a file called, or in a directory called, one of `names`: its code holds the name, or it scans a tree."""
+    text = _read(path)
+    return bool(_tokens(_code_text(text)) & names) or _scans_a_tree(text)
 
 
 def mentions(path, names):

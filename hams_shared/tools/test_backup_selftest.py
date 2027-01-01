@@ -564,7 +564,17 @@ class ConfigAndHelperTests(unittest.TestCase):
             ctx.run([sys.executable, "-c", script], 10, label="locker")
         self.assertTrue(os.path.exists(ready), "the worker never started; the test proves nothing")
         with open(lock_path) as handle:
-            fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)  # BlockingIOError here: the worker outlived the timeout
+            # The kill reaches the worker asynchronously and `run` can only reap its own child, so on a loaded box the worker may
+            # still be exiting here. A worker that was left alive holds the lock for its whole 120 s sleep and still fails.
+            deadline = time.monotonic() + 30
+            while True:
+                try:
+                    fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                    break
+                except BlockingIOError:
+                    if time.monotonic() > deadline:
+                        raise  # the worker outlived the timeout
+                    time.sleep(0.05)
 
     def test_limits_prefix_is_nice_ionice_and_systemd_run_limits(self):
         cfg = self.load(stages=["preflight"], limits={"memory_max": "3G", "cpu_quota": "150%"}, run_as=["runuser", "-u", "postgres", "--"])

@@ -1433,8 +1433,11 @@ impl TxBench {
         let mut sim = Sim::new();
         sim.rfpower = 0.1;
         let (fake, shared) = serve_sim(sim);
+        // The longest reply timeout the configuration allows. The simulated rig always answers, but on a loaded host it can
+        // take longer than the default 3 s, and the release then repeats PTT off over a new connection (as it must), which
+        // the tests that compare the exact PTT commands read as a failure.
         let insts = crate::config::parse(&format!(
-            r#"{{"instruments":{{"{name}":{{"driver":"radioctl","tier":"full","radioctld_port":{},"managed_dir":"{}"{TX_CFG}}}}}}}"#,
+            r#"{{"instruments":{{"{name}":{{"driver":"radioctl","tier":"full","radioctld_port":{},"reply_timeout_s":30,"managed_dir":"{}"{TX_CFG}}}}}}}"#,
             fake.port,
             dir.0.display()
         ))
@@ -1447,6 +1450,7 @@ impl TxBench {
             dir,
             spawner: ThreadSpawner {
                 events: Arc::new(Mutex::new(vec![])),
+                slack: Duration::from_secs(30),
             },
         };
         if with_baseline {
@@ -2279,7 +2283,10 @@ fn stopping_the_server_releases_a_rig_that_is_keyed_before_the_daemons_are_stopp
         let events = b.spawner.events.clone();
         std::thread::spawn(move || {
             let mut c = open(&insts[0]).unwrap();
-            let spawner = ThreadSpawner { events };
+            let spawner = ThreadSpawner {
+                events,
+                slack: Duration::ZERO,
+            };
             txtools::key_test(
                 &mut c,
                 &insts[0],

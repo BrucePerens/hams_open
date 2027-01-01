@@ -494,6 +494,7 @@ mod tests {
         let dir = crate::testdir::TestDir::new("bench_mcp-keyed-drop");
         let spawner = ThreadSpawner {
             events: Arc::new(Mutex::new(vec![])),
+            slack: Duration::ZERO,
         };
         let k = Keying {
             rig: "tx_drop",
@@ -552,6 +553,7 @@ mod tests {
         let dir = crate::testdir::TestDir::new("bench_mcp-keyed-drop-fails");
         let spawner = ThreadSpawner {
             events: Arc::new(Mutex::new(vec![])),
+            slack: Duration::ZERO,
         };
         let k = Keying {
             rig: "tx_drop_fails",
@@ -603,6 +605,7 @@ mod tests {
         let dir = crate::testdir::TestDir::new("bench_mcp-keyed-ok");
         let spawner = ThreadSpawner {
             events: Arc::new(Mutex::new(vec![])),
+            slack: Duration::ZERO,
         };
         let k = Keying {
             rig: "tx_ok_drop",
