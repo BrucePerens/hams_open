@@ -4723,10 +4723,6 @@ Returns `(selected, skipped)` for `pytest devbox_tools/` under `--changed`: a te
 
 What a `--changed` run does for a change under `tools/`. Returns the changed tool files and every non-runner tool that imports or names one; `run_linters` then runs the steps that run one of them (`step_uses`, also pytest steps whose test files name one), rescans the whole repository with a changed checker, and otherwise selects steps and test files by what changed. Returns None, and every step runs, for a `RUNNER_CORE` file (the runner itself), a pytest configuration or requirements file, or a data file that no tool or a runner file names. A moved hams_shared pin counts as the files it brings (below).
 
-### `[@ANCHOR: run_linters:console_node_inputs]` `console_node_inputs(repo_root, open_root=None)`
-
-The inputs of the `console node tests` step: `daemons/shack_console` and each path listed in its `console/tests/node_inputs.txt` (`open:<path>` for hams_open), plus every file outside the console that its JavaScript imports by a relative path. The console's own run fails when a test reads a file the list lacks. No list: every file.
-
 ### `[@ANCHOR: run_linters:documentation_steps]` `documentation_steps(steps, changed, repo_roots)`
 
 A `--changed` run whose changed files are all documentation keeps the documentation checks (`DOC_STEPS`), the pytest files that name a changed file or its directory or scan a tree, and steps whose own declared input holds a changed file. Main's full run runs the rest.
@@ -4749,6 +4745,10 @@ Written 2026-11-22 (the relay's structural tests had every run wait on one RAM C
 `Run(base, key, promote)` is one run's overlay: `run.mount` is the path to put the tool's directories under, and `run.passed` must be set True for a promotion. It waits while a `<key>.draining` flag is fresh (stale after `DRAIN_STALE_SECONDS`).
 
 relay_structural adopts it (`_overlay_group`, `_run_in_overlay`): on by default, on the disk base `lint_cache.cargo_base` (`HAMS_LINT_RELAY_OVERLAY=0` turns it off), key from repository, toolchain and features; the checkout is synced to `<mount>/work` and cargo builds in `<mount>/target`; `_builds_main` (clean checkout at `origin/main`) decides promotion; with no base yet, a run that is not main first builds the base from a detached worktree of `origin/main` (`_bootstrap_base`, in a `hams-relay-base-*` directory beside the base on the disk, under one exclusive lock; a run that finds the lock held goes on cold instead of waiting, 2026-11-30) and never from its own tree. An explicit `CARGO_TARGET_DIR`, `HAMS_LINT_NO_CACHE=1`, no overlay support or a failed mount use the single shared directory as before.
+
+### `[@ANCHOR: run_linters:console_node_inputs]` `console_node_inputs(repo_root, open_root=None)`
+
+The inputs of the `console node tests` step: `daemons/shack_console` and each path listed in its `console/tests/node_inputs.txt` (`open:<path>` for hams_open), plus every file outside the console that its JavaScript imports by a relative path. The console's own run fails when a test reads a file the list lacks. No list: every file.
 
 ### `[@ANCHOR: warm_build:register_with_crate_store]` `register_with_crate_store(layer, environ=None)`
 
