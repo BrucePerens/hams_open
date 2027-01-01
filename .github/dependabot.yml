@@ -114,6 +114,18 @@ updates:
           - "minor"
           - "patch"
   - package-ecosystem: "cargo"
+    directory: "/daemons/superfox_qpc"
+    schedule:
+      interval: "weekly"
+    open-pull-requests-limit: 5
+    labels:
+      - "dependencies"
+    groups:
+      minor-and-patch:
+        update-types:
+          - "minor"
+          - "patch"
+  - package-ecosystem: "cargo"
     directory: "/daemons/ham_psk31"
     schedule:
       interval: "weekly"

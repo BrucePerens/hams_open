@@ -410,6 +410,39 @@ class ConsoleNodeInputTests(unittest.TestCase):
         roots, suffixes = run_linters.console_node_inputs(root, "/srv/open")
         self.assertIsNone(suffixes)
         self.assertEqual(roots, (os.path.join(root, "daemons", "shack_console"), os.path.join(root, "ham_x", "a.py"), "/srv/open/data/b.xml"))
+        _write(os.path.join(root, "daemons", "shack_console", "console", "tests", "m.node.test.js"), "import {a} from '../../../../ham_y/w.js';\n")
+        _write(os.path.join(root, "ham_y", "w.js"), "export * from './v.js';\n")
+        roots = run_linters.console_node_inputs(root, "/srv/open")[0]
+        self.assertLessEqual({os.path.join(root, "ham_y", "w.js"), os.path.join(root, "ham_y", "v.js")}, set(roots))
+
+
+class DocumentationOnlyTests(SelectionFixture):
+    # [@ANCHOR: test_a_documentation_only_change_runs_the_documentation_checks_and_the_tests_that_read_it]
+    def test_a_documentation_only_change_runs_the_documentation_checks_and_the_tests_that_read_it(self):
+        # Tests [@ANCHOR: run_linters:documentation_steps]
+        chosen = {_base(n) for n in self.selected(("hams_open/daemons/bench/README.md", "bench 3\n"))}
+        self.assertLessEqual({n for n in chosen if not n.startswith("pytest")} - run_linters.DOC_STEPS, {"relay structural tests"})
+        self.assertIn("verify_anchors", chosen)
+        for left_out in ("check_dependency_cycles", "check_manifest_dependencies", "check_shebang", "pytest daemons/pm"):
+            self.assertNotIn(left_out, chosen)
+        self.assertFalse(run_linters.documentation_only({"/r/a.md", "/r/a.py"}))
+        self.assertFalse(run_linters.documentation_only(set()))
+        self.assertTrue(run_linters.documentation_only({"/r/docs/x.png", "/r/a.md"}))
+
+
+class ConsoleBundleTestSelectionTests(SelectionFixture):
+    """A JavaScript-only console change runs the console crate's bundle tests; Rust-suffix selection alone left them out."""
+
+    # [@ANCHOR: test_a_console_javascript_change_runs_the_console_bundle_tests]
+    def test_a_console_javascript_change_runs_the_console_bundle_tests(self):
+        crate = ("hams_open/daemons/shack_console/Cargo.toml", '[package]\nname = "shack_console"\nversion = "0.1.0"\n')
+        script = ("hams_open/daemons/shack_console/console/src/roles.js", "export const X = 1;\n")
+        self.assertIn("console bundle tests", self.selected(crate, script))
+
+    def test_a_change_outside_the_console_directory_does_not(self):
+        crate = ("hams_open/daemons/shack_console/Cargo.toml", '[package]\nname = "shack_console"\nversion = "0.1.0"\n')
+        other = ("hams_open/daemons/shack_console/tools/x.py", "X = 1\n")
+        self.assertNotIn("console bundle tests", self.selected(crate, other))
 
 
 class ModuleChangeSelectionTests(SelectionFixture):

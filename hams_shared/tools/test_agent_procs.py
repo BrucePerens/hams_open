@@ -765,9 +765,12 @@ class WaitStartTimeTests(ProcTestCase):
 
     def test_waits_for_a_reparented_process(self):
         pid = self.reparented()
-        done, took = self.wait_cli(pid, stat_ticks(pid))
+        ticks = stat_ticks(pid)
+        done, _ = self.wait_cli(pid, ticks)
+        # The sleeper's age, not the time the call took: on a loaded box most of its life can pass before `wait` starts.
+        age = time.clock_gettime(time.CLOCK_BOOTTIME) - ticks / os.sysconf("SC_CLK_TCK")
         self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
-        self.assertGreater(took, self.LIFETIME - 1.5)
+        self.assertGreaterEqual(age, self.LIFETIME - 0.05, "`wait` returned before the process's lifetime was over")
         self.assertIsNone(stat_ticks(pid))
 
     def test_accepts_every_format_find_prints(self):
@@ -1222,14 +1225,14 @@ class JobTests(ProcTestCase):
 
     def test_cmd_run_cmd_jobs_cmd_stop_in_process(self):
         out = io.StringIO()
-        args = ap.parse_args(["run", "inproc", "--tag", "me", "--mem-max", "none", "--", "sleep", "60"])
+        args = ap.parse_args(["run", "inproc", "--tag", "me", "--mem-max", "none", "--", "sleep", "600"])
         self.assertEqual(ap.cmd_run(args, out), 0)
         self.assertIn("wait: agent_procs.py wait --job inproc", out.getvalue())
         out = io.StringIO()
         self.assertEqual(ap.cmd_jobs(ap.parse_args(["jobs"]), out), 0)
         self.assertIn("inproc running", out.getvalue())
         out = io.StringIO()
-        self.assertEqual(ap.cmd_stop(ap.parse_args(["stop", "inproc", "--grace", "10"]), out), 0)
+        self.assertEqual(ap.cmd_stop(ap.parse_args(["stop", "inproc", "--grace", "60"]), out), 0)
         self.assertIn("stopped", out.getvalue())
         for rec in ap.list_records(self.jobs):  # the job was our child: reap it
             try:
