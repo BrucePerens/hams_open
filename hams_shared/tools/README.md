@@ -8084,11 +8084,11 @@ Purpose: list the programs to check. Argument `repo`: the repository root. Retur
 
 ## Command delivery declarations (`check_delivery_blocks.py`)
 
-Part of the anchor documentation standard: the documentation entry of a command receiver carries a fixed-format `Delivery:` block saying how it treats late, repeated, reordered, after-restart, lost and stop commands, with a test reference on every line. Lint step "delivery declarations", run for every program with a `docs/delivery.json`. The format and vocabulary are in the script's docstring; the program's behaviour tests read the same blocks. Tests: `test_check_delivery_blocks.py`.
+Part of the anchor documentation standard: the documentation entry of a command receiver carries a fixed-format `Delivery:` block saying how it treats late, repeated, reordered, after-restart, lost and stop commands, with a test reference on every line. Lint step "delivery declarations", run for every program with a `<program>/docs/delivery.json`. The format and vocabulary are in the script's docstring; the program's behaviour tests read the same blocks. Tests: `test_check_delivery_blocks.py`.
 
 ### `[@ANCHOR: delivery_blocks:find_programs]` `find_programs(root)`
 
-Purpose: find the programs that opted in. Argument `root`: a repository or program directory. Returns the directories under it that hold `docs/delivery.json`, leaving out build output, vendored code and hidden directories. Errors: none raised. Special concerns: a repository with no such file is a normal pass of the checker.
+Purpose: find the programs that opted in. Argument `root`: a repository or program directory. Returns the directories under it that hold `<program>/docs/delivery.json`, leaving out build output, vendored code and hidden directories. Errors: none raised. Special concerns: a repository with no such file is a normal pass of the checker.
 
 ### `[@ANCHOR: delivery_blocks:functions]` `functions(text, types)`
 
