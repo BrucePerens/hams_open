@@ -2372,6 +2372,15 @@ With hams_com on the addons path the checks go through nginx running the deploye
 checks HSTS, the content security policy header, the plain-http redirect and that the database manager is closed. TLS, the SNI
 router, the static origin and browser tests through nginx are not covered.
 
+## The prefork checks under systemd (`sandbox_stage.py`)
+
+test.py runs Odoo as a plain child process, so no sandbox directive of `odoo.service` is ever exercised. `sandbox_stage.py
+--source DIR`, run as root on a throwaway test host with its own systemd (hams_com `devbox_tools/pkgtest_container.py`),
+installs a database of its own, starts the packaged `odoo.service` with the drop-in provisioning writes on hams1 (one more
+drop-in changes the command line and adds the stage's key file), runs prefork_stage's checks against it, and writes inside and
+outside `ReadWritePaths` from within the service's mount namespace. It takes about 20 minutes with every module. It covers
+Odoo's unit only, not the daemons' units.
+
 ## Python package drift between hosts (`python_drift.py`)
 
 Debian and pip between them leave this host and production with different versions of some Python packages. `python_drift.py compare HOST
