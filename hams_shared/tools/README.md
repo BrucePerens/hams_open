@@ -8080,3 +8080,33 @@ Purpose: keep the baseline from growing. Arguments: the repository, the program 
 ### `[@ANCHOR: check_layers:find_programs]` `find_programs(repo)`
 
 Purpose: list the programs to check. Argument `repo`: the repository root. Returns the sorted directories that hold a `docs/layers.json`, tracked or untracked but not ignored. Errors: none raised. Special concerns: in a tree that is not a git work tree it looks only one and two directory levels down. An empty result is normal, for instance in hams_open.
+
+
+## Command delivery declarations (`check_delivery_blocks.py`)
+
+Part of the anchor documentation standard: the documentation entry of a command receiver carries a fixed-format `Delivery:` block saying how it treats late, repeated, reordered, after-restart, lost and stop commands, with a test reference on every line. Lint step "delivery declarations", run for every program with a `<program>/docs/delivery.json`. The format and vocabulary are in the script's docstring; the program's behaviour tests read the same blocks. Tests: `test_check_delivery_blocks.py`.
+
+### `[@ANCHOR: delivery_blocks:find_programs]` `find_programs(root)`
+
+Purpose: find the programs that opted in. Argument `root`: a repository or program directory. Returns the directories under it that hold `<program>/docs/delivery.json`, leaving out build output, vendored code and hidden directories. Errors: none raised. Special concerns: a repository with no such file is a normal pass of the checker.
+
+### `[@ANCHOR: delivery_blocks:functions]` `functions(text, types)`
+
+Purpose: list the functions of one Rust file that make or take a checked value, or are marked. Arguments: `text`, the source, and `types`, the checked type names. Returns a list of dictionaries with the name, line, kind (constructor, consumer or other), whether marked, and the anchors of the comment above. Errors: none raised. Special concerns: it reads text, not a syntax tree; items under `cfg(test)` are left out.
+
+### `[@ANCHOR: delivery_blocks:entries]` `entries(text)`
+
+Purpose: split a markdown file into the documentation of each anchor. Argument `text`: the file's text. Returns a mapping from anchor name to the text from its line to the next anchor or heading. Errors: none raised. Special concerns: anchors named on one line share the text; a block must stay with the anchor above it.
+
+### `[@ANCHOR: delivery_blocks:parse]` `parse_blocks(entry)`
+
+Purpose: read the Delivery blocks of one entry. Argument `entry`: the text of an entry. Returns a list of (label, form, rows, errors), the form being full, passes-through or undeclared. Errors: none raised; a malformed block is reported in its errors list. Special concerns: the six lines of a full block are read in a fixed order.
+
+### `[@ANCHOR: delivery_blocks:check_program]` `check_program(program)`
+
+Purpose: check one opted-in program. Argument `program`: its directory. Returns findings, which fail the check, and notes, which list the undeclared receivers. Errors: an unreadable configuration is a finding. Special concerns: named limits are looked up among the program's `const` names, and each test reference must name a function or quoted title in the named file.
+
+### `[@ANCHOR: delivery_blocks:main]` `main(argv)`
+
+Purpose: run the check over a repository. Argument `argv`: the script name and the repository root. Returns 0 when clean, 1 with findings, 2 when the target could not be checked. Errors: a missing target exits 2 through `check_target`. Special concerns: notes are printed even on a pass.
+
