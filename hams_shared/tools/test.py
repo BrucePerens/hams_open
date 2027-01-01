@@ -103,6 +103,7 @@ import socket
 import subprocess
 
 import threading
+import tomllib
 import time
 import functools
 import multiprocessing
@@ -2901,6 +2902,46 @@ def top_level_submounts(prefix, mountinfo_text):
     return kept
 
 
+# [@ANCHOR: test:host_crate_store]
+def host_crate_store(environ=None):
+    """The built-crate store this account's cargo builds use (crate_store.py), as an existing directory, or None when cargo's
+    config.toml names no `rustc-wrapper` or no store. HAMS_CRATE_STORE in the environment comes first, as it does for cargo."""
+    environ = os.environ if environ is None else environ
+    cargo_home = environ.get("CARGO_HOME") or os.path.join(environ.get("HOME", ""), ".cargo")
+    try:
+        with open(os.path.join(cargo_home, "config.toml"), "rb") as handle:
+            config = tomllib.load(handle)
+    except (OSError, tomllib.TOMLDecodeError):
+        return None
+    store = environ.get("HAMS_CRATE_STORE") or config.get("env", {}).get("HAMS_CRATE_STORE")
+    if not config.get("build", {}).get("rustc-wrapper") or not isinstance(store, str):
+        return None
+    return store if os.path.isabs(store) and os.path.isdir(store) else None
+
+
+# [@ANCHOR: test:provision_with_crate_store]
+def provision_with_crate_store(store, kept, provision):
+    """Call `provision` (it builds the Rust daemons) with the host's crate store, kept at `kept` from before the overlay, writable at
+    its own path, so what the sandbox compiles is there for the next run. Both mounts are gone before this returns: the tests
+    themselves see the overlay, where a write to the store dies with the run. The wrapper is this tree's crate_store.py, which gives
+    what it makes as root to the store's owner (the installed copy may be older)."""
+    if not store:
+        provision()
+        return
+    subprocess.run(["mount", "--bind", kept, store], check=True)
+    before = os.environ.get("RUSTC_WRAPPER")
+    os.environ["RUSTC_WRAPPER"] = os.path.join(os.path.dirname(os.path.abspath(__file__)), "crate_store.py")
+    try:
+        provision()
+    finally:
+        if before is None:
+            del os.environ["RUSTC_WRAPPER"]
+        else:
+            os.environ["RUSTC_WRAPPER"] = before
+        subprocess.run(["umount", store], check=True)
+        subprocess.run(["umount", kept], check=True)
+
+
 # [@ANCHOR: test:setup_namespace_and_run_tests]
 def setup_namespace_and_run_tests(real_log_dir, sys_args):
     """
@@ -2960,6 +3001,12 @@ def setup_namespace_and_run_tests(real_log_dir, sys_args):
         _logger.debug("Ignored OSError setting permissions on host log dir: %s", e)
     os.makedirs("/mnt/real_log", exist_ok=True)
     subprocess.run(["mount", "--bind", host_log_dir, "/mnt/real_log"], check=True)
+
+    # The host's built-crate store, kept aside for the Rust daemon build (provision_with_crate_store)
+    crate_store_dir = host_crate_store()
+    if crate_store_dir:
+        os.makedirs("/mnt/crate_store", exist_ok=True)
+        subprocess.run(["mount", "--bind", crate_store_dir, "/mnt/crate_store"], check=True)
 
     # An overlay of /home hides mounts below it (a wt.py overlay worktree under ~/agent_work would read as an empty
     # directory): keep each one at /mnt/home_mount_N and bind it back after the overlay.
@@ -3025,7 +3072,9 @@ def setup_namespace_and_run_tests(real_log_dir, sys_args):
     if not rust_daemon_build_needed(run_args, base_dir, run_install_modules):
         env_vars["HAMS_SKIP_RUST_DAEMON_BUILD"] = "1"
 
-    infrastructure.provision_environment(_safe_run, env_vars, orig_user, skip_apt=True, is_test=True)
+    provision_with_crate_store(
+        crate_store_dir, "/mnt/crate_store",
+        lambda: infrastructure.provision_environment(_safe_run, env_vars, orig_user, skip_apt=True, is_test=True))
 
     print("[*] Isolating network namespace for test daemons...")
     CLONE_NEWNET = 0x40000000

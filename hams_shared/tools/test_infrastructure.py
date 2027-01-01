@@ -7801,6 +7801,7 @@ class ProvisionPlanModeTests(_TmpDirTestCase):
     READ_ONLY_PREFIXES = (
         "dpkg-query", "apt-mark showhold", "apt-get -s", "apt-cache", "bash -c apt-cache",
         "systemctl is-enabled", "rabbitmqctl list_users", "sudo -u postgres psql", "dpkg-architecture",
+        "ufw status",
     )
 
     def _forbid(self, name):

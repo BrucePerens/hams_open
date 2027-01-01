@@ -2324,6 +2324,42 @@ Purpose: removes old trees. Keeps the `keep` newest `gate_*` directories of `par
 
 Purpose: the command line above. Returns 0 on success, 1 for a stale or incomplete snapshot or a failed step (`REFUSING:` and one `  - problem` line each), 2 on the production host.
 
+## Firefox smoke run (`firefox_smoke.py`)
+
+Tours and browser tests run in Chromium only. The prefork stage also loads the public pages and the signed-in web client in headless firefox-esr, driven over WebDriver BiDi (no geckodriver), and fails on an uncaught script error or `console.error`. Without Firefox installed the stage says so and runs its other checks. Run by hand against a server that is up: `firefox_smoke.py BASE_URL [PATH...]`.
+
+### `[@ANCHOR: firefox_smoke:find_firefox]` `find_firefox()`
+
+The path of `firefox-esr` or `firefox`, or None.
+
+### `[@ANCHOR: firefox_smoke:Bidi]` `Bidi`
+
+One BiDi session over an open websocket: `command` sends and waits for its own answer, keeping the events that arrive meanwhile; `drain` collects later events; `evaluate` runs a script in a tab.
+
+### `[@ANCHOR: firefox_smoke:script_errors]` `script_errors(events)`
+
+The texts (and first stack frame) of the `log.entryAdded` events of level `error`: uncaught errors and `console.error`, less the `EXPECTED` patterns (report-only policy messages, which block nothing; the Google Fonts style a new database's theme asks for).
+
+### `[@ANCHOR: firefox_smoke:visit]` `visit(bidi, context, url)`
+
+Load a page, wait for load and a few seconds more, and return the errors logged meanwhile.
+
+### `[@ANCHOR: firefox_smoke:smoke]` `smoke(bidi, base_url, paths, login)`
+
+Visit `paths`; with `login`, submit the login form, open `/odoo` and require its menu bar. Returns the problems.
+
+### `[@ANCHOR: firefox_smoke:check]` `check(base_url, paths, login=None, firefox=None)`
+
+Start a headless Firefox with a new profile in a temporary directory (its HOME), run `smoke`, stop it, and raise `RuntimeError` listing the problems.
+
+### `[@ANCHOR: prefork_stage:bad_log_lines]` `bad_log_lines(text)`
+
+One line for each server log record that shows an error or a limit. Not counted: `NO_NETWORK_OR_SECRETS` records, and a `bad query` whose record says `could not serialize access due to concurrent update` (Odoo runs the request again; if the retries run out, that request's own error is logged and counts).
+
+### `[@ANCHOR: prefork_stage:check_firefox]` `check_firefox(base_url)`
+
+The stage's use of the above: the `PUBLIC_PATHS` that answer 200, then the admin sign-in.
+
 ## Prefork stage (`test.py --prefork`, `prefork_stage.py`)
 
 The ordinary test run is one threaded process with no cron and no limits. `--prefork` (standard mode, after the tests pass) serves the
@@ -2332,6 +2368,9 @@ provisioned worker limits, `proxy_mode`, no database list; no `dbfilter`, which 
 parameter changed in one and read in all, a bus message from an HTTP worker to a websocket, and a new cron job run by a cron worker.
 An ERROR, CRITICAL, traceback or limit message in that server's log fails it. About two minutes (the cron worker wakes each minute).
 The weekly canary passes `--prefork` to its first shard.
+With hams_com on the addons path the checks go through nginx running the deployed `nginx/prod/hams-tunnel-origin.conf`, and it also
+checks HSTS, the content security policy header, the plain-http redirect and that the database manager is closed. TLS, the SNI
+router, the static origin and browser tests through nginx are not covered.
 
 ## Python package drift between hosts (`python_drift.py`)
 
@@ -4794,9 +4833,9 @@ carries `impact=tools:57of145,...`. The dependency is generous: a file depends o
 only imports and `x.py` script names pass the dependency on. A test that scans a directory from `__file__`, `HERE` or a tree root always runs. Everything runs when a `conftest.py`, `__init__.py`, `requirements*` or pytest
 configuration file changed, when a changed file is mentioned by no file under the root (a new script, a deleted one, a data file no test names) and when a changed input of the step lies outside the root.
 
-### `[@ANCHOR: pytest_impact:drop_own_inputs]` `drop_own_inputs(directory, files, changed)`
+### `[@ANCHOR: pytest_impact:drop_own_inputs]` `drop_own_inputs(directory, files, changed, repo_root, open_root=None)`
 
-Returns `(selected, skipped)` for `pytest devbox_tools/` under `--changed`: a test file holding the line `# lint-reads: this directory and hams_shared only` is left out when nothing under `directory` changed (and no devbox_tools module names a changed tool). Mark a file only after tracing that it reads no other file of the repository. `HAMS_LINT_TEST_IMPACT=0` selects everything.
+Returns `(selected, skipped)` for `pytest devbox_tools/` under `--changed`. Each test file declares what it reads of the two repositories outside devbox_tools and hams_shared: `# lint-reads: <paths>` (`open:<path>` for hams_open, `*` for a tree walker), or `# lint-reads: this directory and hams_shared only`. A file without the line always runs; any change under `directory` runs everything. Declare only after tracing the reads (`strace -f -y -e trace=openat`). `HAMS_LINT_TEST_IMPACT=0` selects everything.
 
 ### `[@ANCHOR: pytest_impact:affected_tools]` `affected_tools(tools_dir, changed)`
 
@@ -4824,6 +4863,10 @@ Written 2026-11-22 (the relay's structural tests had every run wait on one RAM C
 `Run(base, key, promote)` is one run's overlay: `run.mount` is the path to put the tool's directories under, and `run.passed` must be set True for a promotion. It waits while a `<key>.draining` flag is fresh (stale after `DRAIN_STALE_SECONDS`).
 
 relay_structural adopts it (`_overlay_group`, `_run_in_overlay`): on by default, on the disk base `lint_cache.cargo_base` (`HAMS_LINT_RELAY_OVERLAY=0` turns it off), key from repository, toolchain and features; the checkout is synced to `<mount>/work` and cargo builds in `<mount>/target`; `_builds_main` (clean checkout at `origin/main`) decides promotion; with no base yet, a run that is not main first builds the base from a detached worktree of `origin/main` (`_bootstrap_base`, in a `hams-relay-base-*` directory beside the base on the disk, under one exclusive lock; a run that finds the lock held goes on cold instead of waiting, 2026-11-30) and never from its own tree. An explicit `CARGO_TARGET_DIR`, `HAMS_LINT_NO_CACHE=1`, no overlay support or a failed mount use the single shared directory as before.
+
+### `[@ANCHOR: run_linters:console_node_inputs]` `console_node_inputs(repo_root, open_root=None)`
+
+The inputs of the `console node tests` step: `daemons/shack_console` and each path listed in its `console/tests/node_inputs.txt` (`open:<path>` for hams_open), plus every file outside the console that its JavaScript imports by a relative path. The console's own run fails when a test reads a file the list lacks. No list: every file.
 
 ### `[@ANCHOR: warm_build:register_with_crate_store]` `register_with_crate_store(layer, environ=None)`
 
@@ -8012,6 +8055,10 @@ Written 2026-12-30. Bruce, 2026-12-29: "Can we also work out some scheme to save
 ### `[@ANCHOR: crate_store:StoreError]` `StoreError`
 
 Purpose: the one error that stops the wrapper before it compiles anything: the store's configuration is missing. Raised by `store_root` when `HAMS_CRATE_STORE` is unset, empty or not an absolute path, and by the floor check when `HAMS_CRATE_STORE_FREE_FLOOR_GB` is unset or not a number. It has no fields of its own; its one argument is the message, which names the variable and says where to set it. `main` prints it as `error: ...` and exits 1. Special concerns: it is never caught to carry on without the store.
+
+### `[@ANCHOR: crate_store:give]` `give(path)`
+
+Purpose: test.py's sandbox runs the wrapper as root against the host's store (`test:provision_with_crate_store`). A file root made there would be one the store's owner cannot touch, which fails his next build. `give` sets the owner and group of `path` to those of its directory; it does nothing for any other user. It is called on the temporary name before the rename that publishes a file.
 
 ### `[@ANCHOR: crate_store:store_root]` `store_root(environ=None)`
 
