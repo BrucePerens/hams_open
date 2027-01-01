@@ -2382,6 +2382,10 @@ def role_sql_for_test_user(user):
 # it (`ALTER ROLE ... IN DATABASE ... SET role`). The cluster's existing roles are not changed.
 TEST_DB_ROLE = "hams_test_odoo"
 
+# A database holding ODOO_DATABASE_EXTENSIONS, made once by the postgres superuser, that test databases are copied from where it
+# exists: `vector` and `pg_stat_statements` are not trusted extensions, so a session without superuser cannot create them.
+TEST_DB_TEMPLATE = "hams_test_template"
+
 
 # [@ANCHOR: test:rebuild_db]
 def rebuild_db(db_name, redis_flush_db=None):
@@ -2449,23 +2453,32 @@ def rebuild_db(db_name, redis_flush_db=None):
     sql_input = f"""
 DO $$
 BEGIN
-    CREATE ROLE {TEST_DB_ROLE} NOLOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS;
+    -- The existence check comes first: a session without CREATEROLE is refused even for a role that is already there.
+    IF NOT EXISTS (SELECT FROM pg_catalog.pg_roles WHERE rolname = '{TEST_DB_ROLE}') THEN
+        CREATE ROLE {TEST_DB_ROLE} NOLOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS;
+    END IF;
 EXCEPTION WHEN duplicate_object OR unique_violation THEN NULL;
 END $$;
 DO $$
 BEGIN
     -- Provisioning makes the parking page's role as the postgres superuser; the Odoo role cannot, and hams_com grants to it.
-    CREATE ROLE {infrastructure.PARKING_DB_ROLE} NOLOGIN;
+    IF NOT EXISTS (SELECT FROM pg_catalog.pg_roles WHERE rolname = '{infrastructure.PARKING_DB_ROLE}') THEN
+        CREATE ROLE {infrastructure.PARKING_DB_ROLE} NOLOGIN;
+    END IF;
 EXCEPTION WHEN duplicate_object OR unique_violation THEN NULL;
 END $$;
+SELECT CASE WHEN EXISTS (SELECT FROM pg_database WHERE datname = '{TEST_DB_TEMPLATE}' AND datistemplate)
+    THEN '{TEST_DB_TEMPLATE}' ELSE 'template1' END AS db_template \\gset
 SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname = :'dbname';
 DROP DATABASE IF EXISTS "{db_name}" WITH (FORCE);
-CREATE DATABASE "{db_name}" OWNER {TEST_DB_ROLE};
+CREATE DATABASE "{db_name}" OWNER {TEST_DB_ROLE} TEMPLATE :"db_template";
 ALTER DATABASE "{db_name}" SET timezone TO 'UTC';
 {marker_sql}
 \\c "{db_name}"
 {extension_sql}SELECT format('ALTER ROLE %I IN DATABASE %I SET role = %L', name, current_database(), '{TEST_DB_ROLE}')
-FROM (SELECT current_user::text AS name UNION SELECT rolname::text FROM pg_roles WHERE rolname = 'odoo') AS logins \\gexec
+FROM (SELECT current_user::text AS name UNION SELECT rolname::text FROM pg_roles WHERE rolname = 'odoo'
+    -- only a superuser may change another superuser's settings
+    AND (SELECT rolsuper FROM pg_roles WHERE rolname = current_user)) AS logins \\gexec
 """
     run_psql_script(psql_cmd, ["postgres", "-v", f"dbname={db_name}"], sql_input, f"rebuilding database {db_name}", env=env)
 

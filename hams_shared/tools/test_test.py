@@ -1429,7 +1429,8 @@ class SlotFilesAndKillTests(unittest.TestCase):
         script = scripts[0]
         role = _test_runner.TEST_DB_ROLE
         self.assertIn(f"CREATE ROLE {role} NOLOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE", script)
-        self.assertIn(f'CREATE DATABASE "hams_test" OWNER {role};', script)
+        self.assertIn(f'CREATE DATABASE "hams_test" OWNER {role} TEMPLATE :"db_template";', script)
+        self.assertIn(f"THEN '{_test_runner.TEST_DB_TEMPLATE}' ELSE 'template1' END AS db_template \\gset", script)
         self.assertIn(f"CREATE ROLE {_test_runner.infrastructure.PARKING_DB_ROLE} NOLOGIN;", script)
         for extension in _test_runner.infrastructure.ODOO_DATABASE_EXTENSIONS:
             self.assertIn(f"CREATE EXTENSION IF NOT EXISTS {extension};", script)
