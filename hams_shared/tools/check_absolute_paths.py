@@ -62,12 +62,9 @@ from tree_files import tree_walk
 # The count must match exactly: a new /home/ line in an allowlisted file is a violation (the baseline cannot
 # grow silently), and a count that went down is reported as a stale entry to be tightened.
 ALLOWED_HOME_PATHS = {
-    "daemons/hams_local_relay/src/crash_scrub.rs": (4, "doc comments naming the /home/<user> shapes the crash scrubber strips"),
     "daemons/hams_local_relay/base/src/crash_scrub.rs": (4, "doc comments naming the /home/<user> shapes the crash scrubber strips"),
-    "daemons/hams_local_relay/src/crash_scrub_tests.rs": (10, "test inputs: fake home paths the scrubber must strip"),
     "daemons/hams_local_relay/base/src/crash_scrub_tests.rs": (10, "test inputs: fake home paths the scrubber must strip"),
     "daemons/hams_local_relay/src/crash_report_tests.rs": (4, "test inputs: fake backtrace paths the scrubber must strip"),
-    "daemons/hams_local_relay/src/data_dir.rs": (2, "unit-test fixture: a fake HOME for the data-dir resolver"),
     "daemons/hams_local_relay/base/src/data_dir.rs": (2, "unit-test fixture: a fake HOME for the data-dir resolver"),
     "daemons/hams_local_relay/src/tool_install.rs": (1, "doc comment quoting a hostile tar entry path the installer must reject"),
     "daemons/hams_local_relay/src/updater.rs": (1, "unit-test input: a path the updater must not treat as its own binary"),
