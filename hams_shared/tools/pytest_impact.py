@@ -193,7 +193,8 @@ def describe(step_name, root, selected, skipped, why):
     return line
 
 
-# A test file's "# lint-reads:" line names what it reads of the two repositories outside its own directory and hams_shared/: repository-relative
+# A test file carrying this line says that all it reads of the repository under test is its own directory and hams_shared/.
+# In general a "# lint-reads:" line names what the file reads of the two repositories outside those two directories: repository-relative
 # paths, "open:<path>" for hams_open, "*" for anything. "this directory and hams_shared only" names nothing. A file with no such line reads anything.
 LINT_READS = "# lint-reads:"
 OWN_INPUTS = LINT_READS + " this directory and hams_shared only"
