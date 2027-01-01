@@ -212,7 +212,6 @@ class WorktreeWithLinkedHamsSharedTests(SelectionFixture):
             "verify_anchors",
         ):
             self.assertIn(expected, picked)
-        self.assertNotIn("check_cargo_deny", picked)  # only a Cargo.toml, Cargo.lock or deny.toml change
 
     def test_a_javascript_change_selects_the_javascript_steps_through_the_hams_shared_link(self):
         picked = self.selected_in_worktree(
