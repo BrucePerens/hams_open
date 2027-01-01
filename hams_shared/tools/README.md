@@ -1618,6 +1618,13 @@ of those rights) when missing, makes it the owner of the test database, creates 
 superuser (and the cluster role `parking_ro`, which provisioning also makes), and sets `ALTER ROLE <login> IN DATABASE <db> SET role` for the invoking login and `odoo`. Sessions in other databases are not
 affected. A test that needs a cluster object made by an administrator (a role, a database) must get it from the harness.
 
+`rebuild_db()` does not need superuser. `vector` and `pg_stat_statements` are not trusted extensions, so where the database
+`hams_test_template` (`TEST_DB_TEMPLATE`, marked as a template) exists the test database is copied from it and arrives with the extensions;
+elsewhere it is copied from `template1` and `rebuild_db()` creates them, which needs superuser. The postgres superuser makes the template
+once per machine, and again when `ODOO_DATABASE_EXTENSIONS` gains a name. A session without superuser also needs CREATEDB and membership
+(SET and INHERIT) of `hams_test_odoo`, and `rebuild_db()` then sets the per-database role only for its own login, because only a superuser
+may change the `odoo` superuser's settings.
+
 ### `[@ANCHOR: test:role_sql_for_test_user]` `role_sql_for_test_user(user)`
 
 Purpose: the psql script of the isolated run's role set-up: creates the `odoo` role and a superuser role named `user` (the invoking account, `SUDO_USER`,
