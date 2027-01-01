@@ -12476,6 +12476,7 @@ WantedBy=timers.target
     # devbox_tools/cloud_session_setup.sh until 2026-11-07.
     "test_environment_apt_packages": [
         {"name": "socat", "why": "HamsHttpCase's TLS proxy (zero_sudo/tests/common.py)"},
+        {"name": "libnginx-mod-stream", "why": "the prefork stage's SNI router (front_end.py)"},
         {"name": "node-jsdom", "why": "content_security_policy's OWL precompile tests"},
         {"name": "zstd", "why": "ham_net_bcast delta tests"},
         {"name": "bird2", "why": "ham_ipv6net tests run the generated routing files through bird"},
