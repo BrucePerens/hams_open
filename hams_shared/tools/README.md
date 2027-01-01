@@ -2391,6 +2391,85 @@ browser build. Before cryptography 51 or later reaches a host, it must run the c
 `HAMS_CRYPTO_KEY` (hams_open #4814, hams_com #16229).
 
 
+## Scale stage (`test.py --scale`, `scale_stage.py`, `scale_clone.py`)
+
+An ordinary test database is nearly empty, so a query that reads a whole table passes. The scale stage is optional and weekly; no merge
+check runs it.
+
+**Synthetic rows (the default).** Once per machine run `python3 hams_shared/tools/scale_stage.py setup`: it makes the tablespace
+`hams_scale` in `/storage/pg_scale_tablespace` (sudo). Then `test.py -u <modules> --scale [FACTOR]` (standard mode), after the tests pass,
+moves the test database to that tablespace, loads the rows of each repository's `scale_plan` module (in its `devbox_tools` directory), serves the database with
+the prefork server (`prefork_stage.py`'s limits) and GETs each page of the plan. A page that does not answer 200, or whose 95th percentile
+is over 0.3 s, fails the stage. Statements slower than `HAMS_SLOW_SQL_MS` (default 100) are listed, placeholders only
+(`scale_odoo.py`). `FACTOR` multiplies every row count. The database stays on the tablespace until the next run rebuilds it.
+
+**A plan** has `TABLES`, a list of `scale_stage.Table` (rows cloned from one template row with `INSERT ... SELECT generate_series`; the
+named columns are SQL expressions of the row number `g`, and `basis` says where the count comes from), `PAGES`, a list of
+`scale_stage.Page`, and `seed(client)`, which makes the template rows through the ORM. A column the schema no longer has fails the load.
+Synthetic values only: never copy a real person's data into a plan.
+
+**A clone of real data (second mode).** `scale_clone.py run --addons-path <repositories> [--update all]` works on a PRIVATE PostgreSQL
+instance (by default the socket `/storage/agent_work/hams_clone/s`, database `hams_prod`). It copies the database, neutralizes the copy
+(Odoo's `neutralize`; every cron off; mail servers pointed nowhere; queued mail, API keys and every configuration parameter or column
+that names a secret, token, password or webhook removed; every password but the administrator's cleared), neutralizes again after an
+upgrade, and times the same pages. It re-executes itself under `sudo unshare --net`, starts no daemon, and refuses to go on if the
+namespace has any interface or route but loopback. It prints counts, timings and page names only. The copy, its filestore and its logs
+(mode 700, under `--root`) are dropped at the end unless `--keep`. The restored data holds real people's records, minors included: never
+copy it, its logs or its rows into a repository, a pull request or a report.
+
+**Deleting old clones.** Stop the instance (`pg_ctl -D <root>/<date>/pgdata stop`), then `scale_clone.py prune [--days 7]`, which removes
+every `<root>/YYYY-MM-DD` directory older than that and keeps one whose PostgreSQL still has a `postmaster.pid`.
+
+### `scale_stage:Table`
+
+A plan's description of one bulk load; read only after construction. A plan owns its instances; nothing is serialized.
+
+| Field | Type | Meaning |
+|---|---|---|
+| `table` | str | PostgreSQL table in `public`. Absent (module not installed): the load is skipped. |
+| `rows` | int | Rows at factor 1; at least one is loaded at any factor. |
+| `columns` | dict of str to str | Column name to SQL expression over `g` (bigint, 1..rows) and `s` (the template row). A name the table lacks raises `RuntimeError`. Trusted repository code, placed in the statement as written. |
+| `basis` | str | Where `rows` comes from; printed with the timing. |
+| `template` | str | WHERE clause selecting the row to clone (lowest id wins); no match raises `RuntimeError`. |
+
+### `scale_stage:Page`
+
+One page to time, read only.
+
+| Field | Type | Meaning |
+|---|---|---|
+| `name` | str | Label printed in results and problems. |
+| `path` | str | Path and query of a GET; `{callsign}` is replaced with one callsign from the database, which is never printed. |
+| `user` | str | `""` anonymous; anything else uses the administrator's session. |
+| `requests` | int | Timed GETs after one warm-up (default 20); lower it for a rate-limited page. |
+
+### `scale_stage:NoRedirect`
+
+A `urllib` redirect handler with no fields and no state whose `redirect_request` returns None, so a redirect is reported as its own status
+instead of the target page's time.
+
+### `scale_stage:Server`
+
+A context manager around one Odoo prefork server process.
+
+| Field | Type | Meaning |
+|---|---|---|
+| `port` | int | HTTP port, free when chosen, on 127.0.0.1. |
+| `command` | list of str | `prefork_stage.server_command` with `scale_odoo.py` as the program, plus the `extra` arguments. |
+| `log_path` | str | The server's output; overwritten. |
+| `url` | str | `http://127.0.0.1:<port>`. |
+| `process` | `subprocess.Popen` | Set on entry; owns its own session. |
+
+Entering blocks until `/web/health` answers (600 s, else it stops the server and raises). Leaving sends SIGINT and, after 90 s, kills the
+process group it started.
+
+### `test.run_scale_stage`
+
+`run_scale_stage(addons_path, db, log_directory, slot, factor)` is `--scale`'s step in `test.py`. `addons_path`: the comma-separated addons
+directories; `db`: the installed test database; `log_directory` and `slot`: where the server log goes (the isolated namespace's real
+log directory when there is one); `factor` (float): row-count multiplier. Returns 0 when `scale_stage.run` finds no problem, 1 otherwise
+or when it raises; prints each problem. Blocking, for as long as the load takes; it changes the database (moves and fills it).
+
 ## Weekly whole-system canary (`gate_canary.py`, ADR 0118)
 
 ```
