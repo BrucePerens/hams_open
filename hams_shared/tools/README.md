@@ -2324,6 +2324,42 @@ Purpose: removes old trees. Keeps the `keep` newest `gate_*` directories of `par
 
 Purpose: the command line above. Returns 0 on success, 1 for a stale or incomplete snapshot or a failed step (`REFUSING:` and one `  - problem` line each), 2 on the production host.
 
+## Firefox smoke run (`firefox_smoke.py`)
+
+Tours and browser tests run in Chromium only. The prefork stage also loads the public pages and the signed-in web client in headless firefox-esr, driven over WebDriver BiDi (no geckodriver), and fails on an uncaught script error or `console.error`. Without Firefox installed the stage says so and runs its other checks. Run by hand against a server that is up: `firefox_smoke.py BASE_URL [PATH...]`.
+
+### `[@ANCHOR: firefox_smoke:find_firefox]` `find_firefox()`
+
+The path of `firefox-esr` or `firefox`, or None.
+
+### `[@ANCHOR: firefox_smoke:Bidi]` `Bidi`
+
+One BiDi session over an open websocket: `command` sends and waits for its own answer, keeping the events that arrive meanwhile; `drain` collects later events; `evaluate` runs a script in a tab.
+
+### `[@ANCHOR: firefox_smoke:script_errors]` `script_errors(events)`
+
+The texts (and first stack frame) of the `log.entryAdded` events of level `error`: uncaught errors and `console.error`, less the `EXPECTED` patterns (report-only policy messages, which block nothing; the Google Fonts style a new database's theme asks for).
+
+### `[@ANCHOR: firefox_smoke:visit]` `visit(bidi, context, url)`
+
+Load a page, wait for load and a few seconds more, and return the errors logged meanwhile.
+
+### `[@ANCHOR: firefox_smoke:smoke]` `smoke(bidi, base_url, paths, login)`
+
+Visit `paths`; with `login`, submit the login form, open `/odoo` and require its menu bar. Returns the problems.
+
+### `[@ANCHOR: firefox_smoke:check]` `check(base_url, paths, login=None, firefox=None)`
+
+Start a headless Firefox with a new profile in a temporary directory (its HOME), run `smoke`, stop it, and raise `RuntimeError` listing the problems.
+
+### `[@ANCHOR: prefork_stage:bad_log_lines]` `bad_log_lines(text)`
+
+One line for each server log record that shows an error or a limit. Not counted: `NO_NETWORK_OR_SECRETS` records, and a `bad query` whose record says `could not serialize access due to concurrent update` (Odoo runs the request again; if the retries run out, that request's own error is logged and counts).
+
+### `[@ANCHOR: prefork_stage:check_firefox]` `check_firefox(base_url)`
+
+The stage's use of the above: the `PUBLIC_PATHS` that answer 200, then the admin sign-in.
+
 ## Prefork stage (`test.py --prefork`, `prefork_stage.py`)
 
 The ordinary test run is one threaded process with no cron and no limits. `--prefork` (standard mode, after the tests pass) serves the
@@ -7949,6 +7985,10 @@ Written 2026-12-30. Bruce, 2026-12-29: "Can we also work out some scheme to save
 ### `[@ANCHOR: crate_store:StoreError]` `StoreError`
 
 Purpose: the one error that stops the wrapper before it compiles anything: the store's configuration is missing. Raised by `store_root` when `HAMS_CRATE_STORE` is unset, empty or not an absolute path, and by the floor check when `HAMS_CRATE_STORE_FREE_FLOOR_GB` is unset or not a number. It has no fields of its own; its one argument is the message, which names the variable and says where to set it. `main` prints it as `error: ...` and exits 1. Special concerns: it is never caught to carry on without the store.
+
+### `[@ANCHOR: crate_store:give]` `give(path)`
+
+Purpose: test.py's sandbox runs the wrapper as root against the host's store (`test:provision_with_crate_store`). A file root made there would be one the store's owner cannot touch, which fails his next build. `give` sets the owner and group of `path` to those of its directory; it does nothing for any other user. It is called on the temporary name before the rename that publishes a file.
 
 ### `[@ANCHOR: crate_store:store_root]` `store_root(environ=None)`
 

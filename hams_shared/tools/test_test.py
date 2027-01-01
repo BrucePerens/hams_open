@@ -3248,6 +3248,56 @@ class MissingHostAptPackagesTests(unittest.TestCase):
         self.assertNotIn("awscli", out.getvalue())
 
 
+class HostCrateStoreTests(unittest.TestCase):
+    """The host's built-crate store in the sandbox's Rust daemon build (mount and umount are replaced: they need root)."""
+
+    def setUp(self):
+        self.tmp = tempfile.mkdtemp(prefix="test-crate-store-")
+        self.addCleanup(shutil.rmtree, self.tmp, ignore_errors=True)
+        self.store = os.path.join(self.tmp, "store")
+        os.makedirs(self.store)
+        os.makedirs(os.path.join(self.tmp, "cargo"))
+        self.env = {"CARGO_HOME": os.path.join(self.tmp, "cargo")}
+
+    def config(self, text):
+        with open(os.path.join(self.env["CARGO_HOME"], "config.toml"), "w", encoding="utf-8") as handle:
+            handle.write(text)
+
+    # Tests [@ANCHOR: test:host_crate_store]
+    def test_the_store_is_found_only_when_cargo_is_set_to_use_it(self):
+        host = _test_runner.host_crate_store
+        self.assertIsNone(host(self.env), "no config.toml")
+        self.config('[env]\nHAMS_CRATE_STORE = "%s"\n' % self.store)
+        self.assertIsNone(host(self.env), "the wrapper is turned off")
+        self.config('[build]\nrustc-wrapper = "w"\n[env]\nHAMS_CRATE_STORE = "%s"\n' % self.store)
+        self.assertEqual(host(self.env), self.store)
+        self.assertIsNone(host(dict(self.env, HAMS_CRATE_STORE=os.path.join(self.tmp, "absent"))), "the environment wins, as in cargo")
+
+    # Tests [@ANCHOR: test:provision_with_crate_store]
+    def test_the_store_is_writable_for_the_build_only_and_unmounted_even_when_it_fails(self):
+        calls = []
+
+        def build():
+            calls.append(("build", os.environ.get("RUSTC_WRAPPER", "")))
+            raise RuntimeError("boom")
+
+        before = os.environ.get("RUSTC_WRAPPER")
+        with patch.object(_test_runner.subprocess, "run", side_effect=lambda argv, **_kw: calls.append(tuple(argv))):
+            with self.assertRaises(RuntimeError):
+                _test_runner.provision_with_crate_store(self.store, "/mnt/kept", build)
+        self.assertEqual(calls[0], ("mount", "--bind", "/mnt/kept", self.store))
+        self.assertTrue(calls[1][1].endswith("crate_store.py") and os.access(calls[1][1], os.X_OK))
+        self.assertEqual(calls[2:], [("umount", self.store), ("umount", "/mnt/kept")])
+        self.assertEqual(os.environ.get("RUSTC_WRAPPER"), before)
+
+    # Tests [@ANCHOR: test:provision_with_crate_store]
+    def test_without_a_store_nothing_is_mounted(self):
+        ran = []
+        with patch.object(_test_runner.subprocess, "run", side_effect=AssertionError):
+            _test_runner.provision_with_crate_store(None, "/mnt/kept", lambda: ran.append(1))
+        self.assertEqual(ran, [1])
+
+
 if __name__ == "__main__":
     unittest.main()
 

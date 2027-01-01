@@ -27,7 +27,16 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
+import firefox_smoke
 from infrastructure import ODOO_CONF_GEVENT_MEMORY_LIMITS, ODOO_CONF_WORKER_LIMITS
+
+
+# [@ANCHOR: prefork_stage:check_firefox]
+def check_firefox(base_url):
+    """The second engine: every public page that answers 200 here, then the signed-in web client (firefox_smoke.py)."""
+    paths = [path for path in firefox_smoke.PUBLIC_PATHS if status_and_headers(base_url + path)[0] == 200]
+    firefox_smoke.check(base_url, paths, login=("admin", "admin"))
+
 
 # Two HTTP workers are the smallest number that has a second process to disagree with the first (hams1 has 25).
 WORKERS = 2
@@ -45,6 +54,9 @@ NO_NETWORK_OR_SECRETS = (
     r"news feeds: every one of the \d+ feeds failed",  # no network
     r"Public key list: the inventory cannot be read.*relay_issuer_public\.hex",  # key file made by provisioning
 )
+# Two requests wrote one row at once (a second browser's web client does): Odoo logs the statement at ERROR and runs the
+# request again. When the retries run out, the request's own error is logged too, and that still fails the stage.
+RETRIED = ("odoo.sql_db: bad query:", "could not serialize access due to concurrent update")
 RECORD_START = re.compile(r"^\d{4}-\d\d-\d\d \d\d:\d\d:\d\d,\d+ ", re.MULTILINE)
 
 
@@ -151,6 +163,7 @@ def server_command(odoo_bin, addons_path, db, http_port, gevent_port):
     return cmd
 
 
+# [@ANCHOR: prefork_stage:bad_log_lines]
 def bad_log_lines(text):
     """The offending line of every log record that shows an error or a limit, but for NO_NETWORK_OR_SECRETS."""
     starts = [0] + [m.start() for m in RECORD_START.finditer(text)] + [len(text)]
@@ -158,6 +171,8 @@ def bad_log_lines(text):
     for begin, end in zip(starts, starts[1:]):
         lines = text[begin:end].splitlines()
         if not lines or any(re.search(pattern, lines[0]) for pattern in NO_NETWORK_OR_SECRETS):
+            continue
+        if lines and RETRIED[0] in lines[0] and RETRIED[1] in text[begin:end]:
             continue
         bad += [line for line in lines if BAD_LOG.search(line)][:1]
     return bad
@@ -294,6 +309,10 @@ def run(odoo_bin, addons_path, db, log_path, say=print, launch=None):
             checks.append(("deployed nginx configuration", lambda: check_front_end(client.base_url, csp)))
         if has_discuss:
             checks.append(("bus message to a websocket", lambda: check_websocket(client, websocket_port)))
+        if firefox_smoke.find_firefox():
+            checks.append(("Firefox smoke run", lambda: check_firefox(client.base_url)))
+        else:
+            say("[*] prefork: firefox-esr is not installed; no second-browser check")
         checks.append(("cron worker", lambda: check_cron(client)))
         for name, check in checks:
             try:
