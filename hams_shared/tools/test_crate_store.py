@@ -225,6 +225,30 @@ class GiveTests(unittest.TestCase):
             crate_store.give(os.path.join(self.tmp, "x"))
 
 
+class CleanerOverlayWorkTests(unittest.TestCase):
+    # Tests [@ANCHOR: crate_store_clean:linked_entries]
+    @unittest.skipIf(os.geteuid() == 0, "root can read a mode 000 directory")
+    def test_an_overlay_work_directory_in_a_build_is_passed_over_and_any_other_unreadable_one_is_not(self):
+        import crate_store_clean
+
+        tmp = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, tmp, ignore_errors=True)  # added first, so it runs after the chmods below
+        root = crate_store.store_root({"HAMS_CRATE_STORE": os.path.join(tmp, "store")})
+        build = os.path.join(tmp, "build")
+        closed = os.path.join(build, "scratch", "work", "work")
+        os.makedirs(closed)
+        crate_store.register(root, build)
+        os.chmod(closed, 0)
+        self.addCleanup(os.chmod, closed, 0o755)
+        self.assertEqual(crate_store_clean.linked_entries(root), set())
+        other = os.path.join(build, "private")
+        os.mkdir(other)
+        os.chmod(other, 0)
+        self.addCleanup(os.chmod, other, 0o755)
+        with self.assertRaises(crate_store_clean.Unreadable):
+            crate_store_clean.linked_entries(root)
+
+
 class PureTests(unittest.TestCase):
     # Tests [@ANCHOR: crate_store:parse]
     def test_only_a_registry_library_with_an_output_directory_is_handled(self):
