@@ -2381,6 +2381,20 @@ drop-in changes the command line and adds the stage's key file), runs prefork_st
 outside `ReadWritePaths` from within the service's mount namespace. It takes about 20 minutes with every module. It covers
 Odoo's unit only, not the daemons' units.
 
+### Each daemon under its own unit (`daemon_unit_stage.py`)
+
+sandbox_stage.py also loads every MANIFEST daemon that is a Python script under that daemon's own unit, so that a missing account or group, a sandbox that hides
+the code, a directory the unit's namespace needs, or an import that fails is found before hams1. It does not run a daemon's main loop (that needs its secrets and
+services), and units that run compiled binaries or other programs are listed as not checked. `--daemons-only` skips the Odoo install (about two minutes).
+
+- `[@ANCHOR: sandbox_stage:check_odoo]` `check_odoo(trees, modules)`: prefork_stage's checks against odoo.service.
+- `[@ANCHOR: daemon_unit_stage:server_units]` `server_units(manifest)`: which units are checked and which are only listed.
+- `[@ANCHOR: daemon_unit_stage:load_check]` `LOAD_CHECK`: runs the script's top level, not `__main__`.
+- `[@ANCHOR: daemon_unit_stage:load_check_dropin]` `load_check_dropin(content, script)`: the drop-in that replaces what the unit runs.
+- `[@ANCHOR: daemon_unit_stage:without_dependencies]` `without_dependencies(content)`: the unit without its ordering on other units.
+- `[@ANCHOR: daemon_unit_stage:placeholder_environment]` `placeholder_environment(path)`: stand-in settings for an environment file.
+- `[@ANCHOR: daemon_unit_stage:check_units]` `check_units(units)`: starts each unit and reports the failures.
+
 ## Python package drift between hosts (`python_drift.py`)
 
 Debian and pip between them leave this host and production with different versions of some Python packages. `python_drift.py compare HOST

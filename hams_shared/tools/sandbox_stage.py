@@ -4,7 +4,9 @@
 
 For a throwaway test host that has its own systemd (hams_com devbox_tools/pkgtest_container.py), as root:
 
-    sandbox_stage.py --source DIR [--modules a,b]      DIR holds the hams_open and hams_com checkouts
+    sandbox_stage.py --source DIR [--modules a,b] [--daemons-only]      DIR holds the hams_open and hams_com checkouts
+
+Then each daemon's program is loaded under its own unit (daemon_unit_stage.py); --daemons-only does only that.
 
 test.py serves its database from a private namespace that systemd cannot see, so this installs its own database
 (`hams_sandbox`) into the host's PostgreSQL. The code is copied under /opt/hams as on hams1 (ProtectHome hides /home).
@@ -21,6 +23,7 @@ import subprocess
 import sys
 import time
 
+import daemon_unit_stage
 import infrastructure
 import prefork_stage
 import provision_test_environment
@@ -123,23 +126,33 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--source", required=True)
     parser.add_argument("--modules", help="comma-separated; default: every module in both checkouts")
+    parser.add_argument("--daemons-only", action="store_true", help="only the daemons' units; no Odoo install")
     args = parser.parse_args(argv)
     provision_test_environment.refuse_production()
     started = time.monotonic()
     trees = copy_sources(args.source)
+    problems = daemon_unit_stage.run_stage(trees, run)
+    if not args.daemons_only:
+        problems += check_odoo(trees, args.modules)
+    for problem in problems:
+        print("❌ sandbox stage: " + problem)
+    print("[*] Sandbox stage %s after %ds" % ("FAILED" if problems else "passed", time.monotonic() - started))
+    return 1 if problems else 0
+
+
+# [@ANCHOR: sandbox_stage:check_odoo]
+def check_odoo(trees, modules):
+    """prefork_stage's checks against odoo.service; return the problems."""
     addons = ",".join(["/usr/lib/python3/dist-packages/odoo/addons"] + trees)
     write_units()
-    install_database(addons, args.modules.split(",") if args.modules else modules_in(trees))
+    install_database(addons, modules.split(",") if modules else modules_in(trees))
     try:
         problems = prefork_stage.run(ODOO, addons, DATABASE, LOG, launch=launch_unit)
     finally:
         if os.path.exists(STAGE_DROPIN):
             os.remove(STAGE_DROPIN)
             run(["systemctl", "daemon-reload"])
-    for problem in problems:
-        print("❌ sandbox stage: " + problem)
-    print("[*] Sandbox stage %s after %ds" % ("FAILED" if problems else "passed", time.monotonic() - started))
-    return 1 if problems else 0
+    return problems
 
 
 if __name__ == "__main__":
