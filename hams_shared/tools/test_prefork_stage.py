@@ -65,5 +65,15 @@ class TestPreforkStage(unittest.TestCase):
         self.assertEqual(problems, ["HTTP worker: nothing"])
 
 
+class RetriedWriteTests(unittest.TestCase):
+    # Tests [@ANCHOR: prefork_stage:bad_log_lines]
+    def test_a_statement_odoo_retries_is_not_a_failure_and_any_other_bad_query_is(self):
+        head = "2027-01-01 10:01:22,114 1 ERROR t odoo.sql_db: bad query: b'UPDATE x'\n"
+        retried = head + "ERROR: could not serialize access due to concurrent update\n"
+        other = head + "ERROR: column \"y\" does not exist\n"
+        self.assertEqual(prefork_stage.bad_log_lines(retried), [])
+        self.assertEqual(prefork_stage.bad_log_lines(other), [head.rstrip("\n")])
+
+
 if __name__ == "__main__":
     unittest.main()
