@@ -4729,9 +4729,9 @@ carries `impact=tools:57of145,...`. The dependency is generous: a file depends o
 only imports and `x.py` script names pass the dependency on. A test that scans a directory from `__file__`, `HERE` or a tree root always runs. Everything runs when a `conftest.py`, `__init__.py`, `requirements*` or pytest
 configuration file changed, when a changed file is mentioned by no file under the root (a new script, a deleted one, a data file no test names) and when a changed input of the step lies outside the root.
 
-### `[@ANCHOR: pytest_impact:drop_own_inputs]` `drop_own_inputs(directory, files, changed)`
+### `[@ANCHOR: pytest_impact:drop_own_inputs]` `drop_own_inputs(directory, files, changed, repo_root, open_root=None)`
 
-Returns `(selected, skipped)` for `pytest devbox_tools/` under `--changed`: a test file holding the line `# lint-reads: this directory and hams_shared only` is left out when nothing under `directory` changed (and no devbox_tools module names a changed tool). Mark a file only after tracing that it reads no other file of the repository. `HAMS_LINT_TEST_IMPACT=0` selects everything.
+Returns `(selected, skipped)` for `pytest devbox_tools/` under `--changed`. Each test file declares what it reads of the two repositories outside devbox_tools and hams_shared: `# lint-reads: <paths>` (`open:<path>` for hams_open, `*` for a tree walker), or `# lint-reads: this directory and hams_shared only`. A file without the line always runs; any change under `directory` runs everything. Declare only after tracing the reads (`strace -f -y -e trace=openat`). `HAMS_LINT_TEST_IMPACT=0` selects everything.
 
 ### `[@ANCHOR: pytest_impact:affected_tools]` `affected_tools(tools_dir, changed)`
 
@@ -4759,6 +4759,10 @@ Written 2026-11-22 (the relay's structural tests had every run wait on one RAM C
 `Run(base, key, promote)` is one run's overlay: `run.mount` is the path to put the tool's directories under, and `run.passed` must be set True for a promotion. It waits while a `<key>.draining` flag is fresh (stale after `DRAIN_STALE_SECONDS`).
 
 relay_structural adopts it (`_overlay_group`, `_run_in_overlay`): on by default, on the disk base `lint_cache.cargo_base` (`HAMS_LINT_RELAY_OVERLAY=0` turns it off), key from repository, toolchain and features; the checkout is synced to `<mount>/work` and cargo builds in `<mount>/target`; `_builds_main` (clean checkout at `origin/main`) decides promotion; with no base yet, a run that is not main first builds the base from a detached worktree of `origin/main` (`_bootstrap_base`, in a `hams-relay-base-*` directory beside the base on the disk, under one exclusive lock; a run that finds the lock held goes on cold instead of waiting, 2026-11-30) and never from its own tree. An explicit `CARGO_TARGET_DIR`, `HAMS_LINT_NO_CACHE=1`, no overlay support or a failed mount use the single shared directory as before.
+
+### `[@ANCHOR: run_linters:console_node_inputs]` `console_node_inputs(repo_root, open_root=None)`
+
+The inputs of the `console node tests` step: `daemons/shack_console` and each path listed in its `console/tests/node_inputs.txt` (`open:<path>` for hams_open), plus every file outside the console that its JavaScript imports by a relative path. The console's own run fails when a test reads a file the list lacks. No list: every file.
 
 ### `[@ANCHOR: warm_build:register_with_crate_store]` `register_with_crate_store(layer, environ=None)`
 
