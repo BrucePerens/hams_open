@@ -1,11 +1,15 @@
 #!/usr/bin/env python3
 # Copyright © Bruce Perens K6BP. AGPL-3.0.
+import http.server
 import os
+import socket
 import shutil
 import subprocess
 import tempfile
+import threading
 import unittest
 
+import front_end
 import prefork_stage
 
 
@@ -37,6 +41,58 @@ class TestPreforkStage(unittest.TestCase):
         self.assertEqual(done.returncode, 0, done.stderr)
         for port in (20001, 20002, 20003):
             self.assertIn("127.0.0.1:%d" % port, text)
+
+    def test_the_router_tls_server_and_origins_answer_as_one_chain(self):
+        here = os.path.dirname(os.path.abspath(__file__))
+        roots = [os.environ.get("HAMS_COM_TREE", ""), os.path.join(here, "..", "..", "..", "hams_com")]
+        conf = prefork_stage.find_origin_conf(",".join(roots))
+        if not conf or not os.path.exists(front_end.STREAM_MODULE) or not shutil.which("nginx", path="/usr/sbin:/usr/bin"):
+            self.skipTest("needs a hams_com checkout, nginx and its stream module")
+
+        class Odoo(http.server.BaseHTTPRequestHandler):
+            def do_GET(self):
+                self.send_response(200)
+                self.send_header("Content-Security-Policy", "default-src 'self'")
+                self.send_header("Set-Cookie", "session_id=1")
+                self.send_header("Content-Length", "0")
+                self.end_headers()
+
+            def log_message(self, *args):
+                pass
+
+        backend = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Odoo)
+        self.addCleanup(backend.server_close)
+        threading.Thread(target=backend.serve_forever, daemon=True).start()
+        self.addCleanup(backend.shutdown)
+        port = backend.server_address[1]
+        with tempfile.TemporaryDirectory() as directory:
+            listen, sni = prefork_stage.free_port(), prefork_stage.free_port()
+            main = prefork_stage.nginx_config(conf, directory, listen, port, port, sni)
+            nginx = subprocess.Popen(["/usr/sbin/nginx", "-c", main, "-p", directory, "-e", "stderr"])
+            try:
+                prefork_stage.wait_for("nginx", lambda: socket.create_connection(("127.0.0.1", sni), 1), 30)
+                prefork_stage.check_tls_chain(sni, os.path.join(directory, "front.crt"), True)
+            finally:
+                nginx.terminate()
+                nginx.wait(timeout=30)
+
+    def test_the_test_proxy_template_is_accepted_by_nginx(self):
+        here = os.path.dirname(os.path.abspath(__file__))
+        roots = [os.environ.get("HAMS_COM_TREE", ""), os.path.join(here, "..", "..", "..", "hams_com")]
+        conf = prefork_stage.find_origin_conf(",".join(roots))
+        if not conf or not shutil.which("nginx", path="/usr/sbin:/usr/bin"):
+            self.skipTest("needs a hams_com checkout and nginx")
+        with tempfile.TemporaryDirectory() as directory:
+            cert, key, spki = front_end.make_certificate(directory)
+            text = front_end.test_proxy_template(conf)
+            for mark, value in (("@DIR@", directory), ("@HTTPS@", "127.0.0.1:20443"), ("@INNER@", "127.0.0.1:20444"),
+                                ("@ODOO@", "127.0.0.1:20445"), ("@CERT@", cert), ("@KEY@", key)):
+                text = text.replace(mark, value)
+            main = os.path.join(directory, "nginx.conf")
+            with open(main, "w", encoding="utf-8") as handle:
+                handle.write(text)
+            done = subprocess.run(["/usr/sbin/nginx", "-t", "-c", main, "-p", directory, "-e", "stderr"], capture_output=True, text=True)
+        self.assertEqual(done.returncode, 0, done.stderr)
 
     def test_bad_log_lines(self):
         bad = [

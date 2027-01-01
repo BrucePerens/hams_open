@@ -10,16 +10,19 @@ websocket in the evented process, and a new cron job run by a cron worker. Any E
 message in the server's log fails the stage.
 
 When the addons path holds hams_com, all of that goes through nginx running the deployed hams-tunnel-origin.conf (the
-tunnel's own origin layer), so Odoo sees the headers production's proxy sends. TLS, the SNI router and the static origin
-are not part of it.
+tunnel's own origin layer), so Odoo sees the headers production's proxy sends. The same nginx also runs the static
+origin, the TLS server and the SNI router (front_end.py), and one check goes through that whole chain as a browser on
+port 443 would. Firefox and the websocket check stay on the origin layer.
 """
 import concurrent.futures
+import http.client
 import json
 import os
 import re
 import shutil
 import signal
 import socket
+import ssl
 import subprocess
 import tempfile
 import time
@@ -28,6 +31,7 @@ import urllib.parse
 import urllib.request
 
 import firefox_smoke
+import front_end
 from infrastructure import ODOO_CONF_GEVENT_MEMORY_LIMITS, ODOO_CONF_WORKER_LIMITS
 
 
@@ -73,32 +77,61 @@ def find_origin_conf(addons_path):
     return None
 
 
-def nginx_config(origin_conf, directory, listen, http_port, gevent_port):
-    """Write the deployed server block, re-addressed to this run, and a main file around it; return the main file."""
-    with open(origin_conf, encoding="utf-8") as handle:
-        text = handle.read()
-    for old, new in (
-        ("/etc/nginx/hams/", os.path.join(os.path.dirname(origin_conf), "ban") + "/"),
-        ("/var/log/nginx/access.log", os.path.join(directory, "access.log")),
-        ("127.0.0.1:8085", "127.0.0.1:%d" % listen),
-        ("127.0.0.1:8069", "127.0.0.1:%d" % http_port),
-        ("127.0.0.1:8072", "127.0.0.1:%d" % gevent_port),
-    ):
-        if old not in text:
-            raise RuntimeError("%s no longer says %r; this stage cannot re-address it" % (origin_conf, old))
-        text = text.replace(old, new)
+def nginx_config(origin_conf, directory, listen, http_port, gevent_port, sni=None):
+    """Write the deployed configuration, re-addressed to this run, and a main file around it; return the main file.
+    With `sni` (a port), the SNI router listens there, in front of the TLS server, in front of the origin layer."""
+    origin_text = front_end.origin_servers(origin_conf, "127.0.0.1:%d" % listen, "127.0.0.1:%d" % http_port,
+                                           "127.0.0.1:%d" % gevent_port, os.path.join(directory, "access.log"),
+                                           static=sni is not None)
+    stream = ""
+    if sni is not None:
+        cert, key, _spki = front_end.make_certificate(directory)
+        apex = "127.0.0.1:%d" % free_port()
+        origin_text += front_end.tls_server(origin_conf, apex, "127.0.0.1:%d" % listen, cert, key)
+        stream = front_end.router(origin_conf, "127.0.0.1:%d" % sni, apex)
     origin = os.path.join(directory, "origin.conf")
     with open(origin, "w", encoding="utf-8") as handle:
-        handle.write(text)
-    temp = ""
+        handle.write(origin_text)
     for name in ("client_body", "proxy", "fastcgi", "uwsgi", "scgi"):
         os.mkdir(os.path.join(directory, name))
-        temp += "%s_temp_path %s/%s;\n" % (name, directory, name)
     main = os.path.join(directory, "nginx.conf")
     with open(main, "w", encoding="utf-8") as handle:
-        handle.write("daemon off;\npid %s/nginx.pid;\nerror_log stderr warn;\nevents {}\nhttp {\n"
-                     "include /etc/nginx/mime.types;\n%sinclude %s;\n}\n" % (directory, temp, origin))
+        handle.write(front_end.main_config(directory, "include %s;\n" % origin, stream))
     return main
+
+
+# [@ANCHOR: prefork_stage:tls_request]
+def tls_request(port, name, path, certificate, headers=None):
+    """One GET through the TLS chain, as a browser asking for `name` would send it (SNI and Host), verifying the run's
+    certificate. Returns (status, headers)."""
+    context = ssl.create_default_context(cafile=certificate)
+    with socket.create_connection(("127.0.0.1", port), 60) as plain, context.wrap_socket(plain, server_hostname=name) as link:
+        lines = ["GET %s HTTP/1.1" % path, "Host: %s" % name, "Connection: close"]
+        lines += ["%s: %s" % item for item in (headers or {}).items()]
+        link.sendall(("\r\n".join(lines) + "\r\n\r\n").encode())
+        reply = http.client.HTTPResponse(link)
+        reply.begin()
+        reply.read()
+        return reply.status, reply.headers
+
+
+# [@ANCHOR: prefork_stage:check_tls_chain]
+def check_tls_chain(port, certificate, csp_installed):
+    """SNI router, TLS server, origin layer and static origin, as one chain in front of the running Odoo."""
+    status, headers = tls_request(port, "hams.com", "/web/health", certificate)
+    if status != 200 or not headers.get("Strict-Transport-Security"):
+        raise RuntimeError("hams.com/web/health answered %d through the router" % status)
+    if csp_installed:
+        status, headers = tls_request(port, "hams.com", "/contactus", certificate)
+        if not headers.get("Content-Security-Policy"):
+            raise RuntimeError("no Content-Security-Policy on hams.com through the router (status %d)" % status)
+    status, headers = tls_request(port, "static.hams.com", "/web/static/img/favicon.ico", certificate)
+    if status != 200 or headers.get("Access-Control-Allow-Origin") != "*" or headers.get("Set-Cookie"):
+        raise RuntimeError("the static origin answered %d, Access-Control-Allow-Origin %r" %
+                           (status, headers.get("Access-Control-Allow-Origin")))
+    status, _headers = tls_request(port, "static.hams.com", "/web/login", certificate)
+    if status != 404:
+        raise RuntimeError("the static origin served /web/login (%d)" % status)
 
 
 class _NoRedirect(urllib.request.HTTPRedirectHandler):
@@ -289,9 +322,9 @@ def run(odoo_bin, addons_path, db, log_path, say=print, launch=None):
         websocket_port = gevent_port
         origin_conf = find_origin_conf(addons_path)
         if origin_conf:
-            listen = free_port()
+            listen, sni = free_port(), free_port()
             nginx_dir = tempfile.mkdtemp(prefix="prefork_nginx_")
-            main = nginx_config(origin_conf, nginx_dir, listen, http_port, gevent_port)
+            main = nginx_config(origin_conf, nginx_dir, listen, http_port, gevent_port, sni)
             with open(log_path + ".nginx", "wb") as log:
                 nginx = subprocess.Popen([shutil.which("nginx") or "/usr/sbin/nginx", "-c", main, "-p", nginx_dir],
                                          stdout=log, stderr=subprocess.STDOUT, start_new_session=True)
@@ -307,6 +340,8 @@ def run(odoo_bin, addons_path, db, log_path, say=print, launch=None):
             csp = client.call("ir.module.module", "search_count",
                               [("name", "=", CSP_MODULE), ("state", "=", "installed")])
             checks.append(("deployed nginx configuration", lambda: check_front_end(client.base_url, csp)))
+            certificate = os.path.join(nginx_dir, "front.crt")
+            checks.append(("SNI router, TLS and static origin", lambda: check_tls_chain(sni, certificate, csp)))
         if has_discuss:
             checks.append(("bus message to a websocket", lambda: check_websocket(client, websocket_port)))
         if firefox_smoke.find_firefox():

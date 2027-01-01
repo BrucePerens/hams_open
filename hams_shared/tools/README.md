@@ -2360,6 +2360,10 @@ One line for each server log record that shows an error or a limit. Not counted:
 
 The stage's use of the above: the `PUBLIC_PATHS` that answer 200, then the admin sign-in.
 
+## Production's front end in tests (`front_end.py`)
+
+`front_end.py` re-addresses hams_com's deployed nginx files (the SNI router, the TLS server, the tunnel origin and the static origin) to a test run, with a certificate made for the run. `test.py --prefork` serves through the whole chain and checks it (`check_tls_chain`); Firefox and the websocket check stay on the origin layer, and the router check needs the `libnginx-mod-stream` package. `test.py --nginx-front` (standard mode) puts the TLS server and origin layer where the browser tests' socat proxy is, and runs Odoo with `--proxy-mode`, so the tours see production's headers and refusals.
+
 ## Prefork stage (`test.py --prefork`, `prefork_stage.py`)
 
 The ordinary test run is one threaded process with no cron and no limits. `--prefork` (standard mode, after the tests pass) serves the

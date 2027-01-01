@@ -59,6 +59,7 @@ import known_red
 import lock_queue
 import odoo_test_batch
 import offline_browser_ns
+import front_end
 import prefork_stage
 import runner_cleanup
 import runner_slots
@@ -4372,6 +4373,21 @@ class _RunnerArgumentParser(argparse.ArgumentParser):
         sys.exit(2)
 
 
+# [@ANCHOR: test:write_nginx_front_template]
+def write_nginx_front_template(addons_path, log_directory, slot):
+    """--nginx-front: write front_end's template for zero_sudo's test proxy and return its path."""
+    origin_conf = prefork_stage.find_origin_conf(addons_path)
+    if not origin_conf:
+        sys.exit("❌ ERROR: --nginx-front needs %s on the addons path." % front_end.ORIGIN_CONF)
+    directory = "/mnt/real_tmp" if os.environ.get("HAMS_ISOLATED_NS") == "1" and os.path.isdir("/mnt/real_tmp") else log_directory
+    path = os.path.join(directory, runner_slots.slot_file_name("nginx_front.conf.template", slot))
+    os.makedirs(directory, exist_ok=True)
+    with open(path, "w", encoding="utf-8") as handle:
+        handle.write(front_end.test_proxy_template(origin_conf))
+    os.chmod(path, 0o644)
+    return path
+
+
 # [@ANCHOR: test:run_prefork_stage]
 def run_prefork_stage(odoo_bin, addons_path, db, log_directory, slot):
     """--prefork: see prefork_stage.py. Returns the exit status."""
@@ -4415,6 +4431,12 @@ def build_arg_parser():
         "--mode",
         choices=["standard", "individual", "xml", "downloads"],
         default="standard",
+    )
+    parser.add_argument(
+        "--nginx-front",
+        action="store_true",
+        help="Standard mode: the browser tests' TLS proxy is the deployed nginx configuration (front_end.py) in place of "
+        "socat, and Odoo runs with --proxy-mode, as on hams1. Needs a hams_com checkout on the addons path.",
     )
     parser.add_argument(
         "--prefork",
@@ -5333,6 +5355,10 @@ def main():
             "--limit-memory-hard",
             "0",
         ]
+
+        if args.nginx_front:
+            os.environ["HAMS_TEST_NGINX_CONF"] = write_nginx_front_template(addons_path, args.log_directory, held_slot)
+            cmd.append("--proxy-mode")
 
         rc_odoo = exit_status_for_run(run_cmd(cmd, extractor), extractor, require_tests=bool(args.test_tags))
 
