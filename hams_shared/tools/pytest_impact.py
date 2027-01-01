@@ -218,6 +218,12 @@ RUNNER_CORE = frozenset({
 })
 
 
+def may_read(path, names):
+    """True when test file `path` can read a file called, or in a directory called, one of `names`: its code holds the name, or it scans a tree."""
+    text = _read(path)
+    return bool(_tokens(_code_text(text)) & names) or _scans_a_tree(text)
+
+
 def mentions(path, names):
     """True when the code of file `path` imports, or names as a file, one of the tool files `names`."""
     text = _read(path)

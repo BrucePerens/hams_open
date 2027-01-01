@@ -467,6 +467,18 @@ class EslintNodeEnvTests(unittest.TestCase):
         self.assertIn("eslint_node_env(os.environ)", _read_source())
 
 
+class FailedStepOutputTests(unittest.TestCase):
+    # Tests [@ANCHOR: run_linters:failed_step_outputs]
+    # [@ANCHOR: run_linters:test_failed_step_outputs_are_not_cut_at_findings_size]
+    def test_failed_step_outputs_are_not_cut_at_findings_size(self):
+        tree = "dependency tree line\n" * 50000  # about 1 MB, as cargo deny printed for hams_com #16254
+        failed = mock.Mock(returncode=1, output=tree)
+        failed.name = "check_cargo_deny"
+        passed = mock.Mock(returncode=0, output="x")
+        passed.name = "flake8"
+        self.assertEqual(run_linters.failed_step_outputs([failed, passed]), {"check_cargo_deny": tree})
+
+
 if __name__ == "__main__":
     unittest.main()
 

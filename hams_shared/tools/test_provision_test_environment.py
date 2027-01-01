@@ -1258,5 +1258,12 @@ class PrivateHelperTests(unittest.TestCase):
         self.assertEqual(report.changes, [f"installed {deb}"])
 
 
+class TestScratchDirectories(unittest.TestCase):
+    def test_the_runners_default_tmpdir_is_one_of_them(self):
+        import test as runner
+
+        self.assertIn(runner.DEFAULT_TEST_TMPDIR, pte.TEST_SCRATCH_DIRECTORIES)
+
+
 if __name__ == "__main__":
     unittest.main()

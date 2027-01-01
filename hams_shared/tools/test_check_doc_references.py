@@ -335,5 +335,23 @@ class MainTests(unittest.TestCase):
             self.assertEqual(cdr.main(args), 1)
 
 
+class ScopedRunTests(unittest.TestCase):
+    # [@ANCHOR: test_a_scoped_run_reads_the_changed_documents_and_those_that_name_a_deleted_file]
+    def test_a_scoped_run_reads_the_changed_documents_and_those_that_name_a_deleted_file(self):
+        # Tests [@ANCHOR: check_doc_references:documents_in_scope]
+        with tempfile.TemporaryDirectory() as root:
+            documents = []
+            for name, text in (("changed.md", "x"), ("names.md", "see `gone.sh`"), ("quiet.md", "nothing"), ("old.md", "`new.cfg`")):
+                path = os.path.join(root, name)
+                with open(path, "w", encoding="utf-8") as handle:
+                    handle.write(text)
+                documents.append((path, name))
+            added = os.path.join(root, "new.cfg")
+            open(added, "w").close()
+            scope = cdr.documents_in_scope(
+                documents, [documents[0][0], os.path.join(root, "gone.sh"), added], {"old.md|path|new.cfg"})
+            self.assertEqual(scope, {"changed.md", "names.md", "old.md"})
+
+
 if __name__ == "__main__":
     unittest.main()
