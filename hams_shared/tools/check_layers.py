@@ -275,7 +275,7 @@ def reexports(root_text):
     for match in CRATE_USE.finditer(root_text):
         paths, _end = expand(root_text, match.end())
         for path in paths:
-            if path and path[0] not in ("*", "self"):
+            if path and path[-1] not in ("*", "self"):  # a glob names no module; `x::{self}` is covered by its own path
                 found[path[-1]] = match.group(1)
     return found
 
