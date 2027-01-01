@@ -2358,7 +2358,7 @@ def run_psql_script(psql_cmd, args, sql, what, env=None, preexec_fn=None):
 
 # [@ANCHOR: test:role_sql_for_test_user]
 def role_sql_for_test_user(user):
-    """The psql script that creates the `odoo` role and a superuser role for `user` (the invoking account, `SUDO_USER`) when missing.
+    """The psql script that creates the `odoo` role (no superuser) and a superuser role for `user` (the invoking account, `SUDO_USER`) when missing.
     `user` is checked against `^[A-Za-z_][A-Za-z0-9_-]*$` (ValueError otherwise) and written as a quoted identifier, so an odd
     name can never become SQL. Full entry: tools/README.md."""
     if not re.match(r"^[A-Za-z_][A-Za-z0-9_-]*\Z", user):
@@ -2367,7 +2367,7 @@ def role_sql_for_test_user(user):
     DO $$
     BEGIN
         IF NOT EXISTS (SELECT FROM pg_catalog.pg_roles WHERE rolname = 'odoo') THEN
-            CREATE ROLE odoo WITH SUPERUSER LOGIN PASSWORD 'odoo';
+            CREATE ROLE odoo WITH {infrastructure.TEST_ODOO_ROLE_ATTRIBUTES} PASSWORD 'odoo';
         END IF;
         IF NOT EXISTS (SELECT FROM pg_catalog.pg_roles WHERE rolname = '{user}') THEN
             CREATE ROLE "{user}" WITH SUPERUSER LOGIN;
@@ -2377,10 +2377,14 @@ def role_sql_for_test_user(user):
 
 
 # The role the Odoo under test works as. Production's `odoo` role is not a superuser and cannot create databases or roles
-# (hams_com docs/runbooks/ODOO_DB_ROLE_DEMOTION.md), while a test box's `odoo` role is a superuser because this runner drops and
-# creates databases with it. So each test database is owned by this role and every later `odoo` session in that database starts as
+# (hams_com docs/runbooks/ODOO_DB_ROLE_DEMOTION.md), while a test box's `odoo` role also has CREATEDB because this runner drops
+# and creates databases with it (a box provisioned before 2027-01-01 may still have it as a superuser). So each test database is owned by this role and every later `odoo` session in that database starts as
 # it (`ALTER ROLE ... IN DATABASE ... SET role`). The cluster's existing roles are not changed.
-TEST_DB_ROLE = "hams_test_odoo"
+TEST_DB_ROLE = infrastructure.TEST_DB_ROLE
+
+# A database holding ODOO_DATABASE_EXTENSIONS, made once by the postgres superuser, that test databases are copied from where it
+# exists: `vector` and `pg_stat_statements` are not trusted extensions, so a session without superuser cannot create them.
+TEST_DB_TEMPLATE = infrastructure.TEST_DB_TEMPLATE
 
 # A database holding ODOO_DATABASE_EXTENSIONS, made once by the postgres superuser, that test databases are copied from where it
 # exists: `vector` and `pg_stat_statements` are not trusted extensions, so a session without superuser cannot create them.

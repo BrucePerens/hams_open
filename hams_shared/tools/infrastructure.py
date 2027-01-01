@@ -15103,15 +15103,14 @@ def _create_odoo_role_if_missing(run_cmd_func, db_pass, is_test=False):
     actually makes the substitution happen at all.
     """
     if _role_exists("odoo"):
-        # Superuser is no longer granted here (Bruce, 2026-11-09; hams_com docs/runbooks/ODOO_DB_ROLE_DEMOTION.md): a superuser
-        # `odoo` role turns any SQL injection in the web process into command execution as the postgres OS account (COPY ... PROGRAM).
-        # The 2026-10-02 reason for `ALTER ROLE odoo WITH SUPERUSER` (the Debian package's own role has only CREATEDB, and
-        # `CREATE EXTENSION vector` failed) is met by _precreate_odoo_extensions, which creates the extensions as postgres.
-        # An existing role is never promoted and never demoted by a provisioning run (demoting hams1's is a separate,
-        # approved step in that runbook). Only a TEST host keeps SUPERUSER, because test.py drops and creates databases as `odoo`.
+        # Superuser is never granted here (Bruce, 2026-11-09 for production, 2027-01-01 for test hosts; hams_com
+        # docs/runbooks/ODOO_DB_ROLE_DEMOTION.md): a superuser `odoo` role turns any SQL injection in the web process into command
+        # execution as the postgres OS account (COPY ... PROGRAM). The extensions that need superuser are created by
+        # _precreate_odoo_extensions and ensure_test_db_template, as postgres. An existing role is never promoted and never
+        # demoted by a provisioning run. A TEST host's role also has CREATEDB, because test.py drops and creates databases.
         if is_test:
             run_cmd_func(
-                ["sudo", "-u", "postgres", "psql", "-c", "ALTER ROLE odoo WITH SUPERUSER;"]
+                ["sudo", "-u", "postgres", "psql", "-c", "ALTER ROLE odoo WITH CREATEDB;"]
             )
             # A test host's env files carry DB_PASS, and the daemons log in with it over TCP. The role may
             # predate this run (the Debian odoo package creates one), so set its password to match. Test
@@ -15131,7 +15130,7 @@ def _create_odoo_role_if_missing(run_cmd_func, db_pass, is_test=False):
                 "sudo", "-u", "postgres", "psql",
                 "-v", f"db_pass={db_pass}",
             ],
-            input="CREATE ROLE odoo WITH SUPERUSER LOGIN PASSWORD :'db_pass';\n",
+            input=f"CREATE ROLE odoo WITH {TEST_ODOO_ROLE_ATTRIBUTES} PASSWORD :'db_pass';\n",
             text=True,
         )
         return
@@ -15245,6 +15244,47 @@ def _provision_dx_firehose_role(run_cmd_func, db_name, role_name=None):
 # pg_stat_statements (not trusted either) is last: it records per-statement timings once shared_preload_libraries loads it
 # (POSTGRESQL_LOCKDOWN_SETTINGS), and a missing contrib package must not stop the two extensions before it.
 ODOO_DATABASE_EXTENSIONS = ("pg_trgm", "vector", "pg_stat_statements")
+
+# A test host's `odoo` role: production's attributes plus CREATEDB.
+TEST_ODOO_ROLE_ATTRIBUTES = "LOGIN NOSUPERUSER CREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS"
+# The role test.py's Odoo sessions run as, and the template database (holding ODOO_DATABASE_EXTENSIONS) that
+# test.py copies each test database from.
+TEST_DB_ROLE = "hams_test_odoo"
+TEST_DB_TEMPLATE = "hams_test_template"
+
+
+# [@ANCHOR: infrastructure:ensure_test_db_template]
+def ensure_test_db_template(run_cmd_func, as_postgres=("sudo", "-u", "postgres")):
+    """TEST HOSTS ONLY. Makes, as the postgres superuser, what test.py needs from a superuser when `odoo` is not one: the
+    roles TEST_DB_ROLE and PARKING_DB_ROLE, `odoo`'s membership of the first, and TEST_DB_TEMPLATE with
+    ODOO_DATABASE_EXTENSIONS. Does nothing when all of it is there. The template is built under a temporary name and then
+    renamed, because a template cannot be copied while a session is connected to it."""
+    wanted = ",".join(ODOO_DATABASE_EXTENSIONS)
+    probe = subprocess.run(
+        [*as_postgres, "psql", "-tAc",
+         f"SELECT 1 FROM pg_database WHERE datname = '{TEST_DB_TEMPLATE}' AND datistemplate "
+         f"AND shobj_description(oid, 'pg_database') = '{wanted}' AND pg_has_role('odoo', '{TEST_DB_ROLE}', 'MEMBER')"],
+        capture_output=True, text=True, check=False,
+    )
+    if probe.stdout.strip() == "1":
+        return
+    build = f"{TEST_DB_TEMPLATE}_build_{secrets.token_hex(4)}"
+    roles = "".join(
+        f"SELECT 'CREATE ROLE {role} NOLOGIN' WHERE NOT EXISTS (SELECT FROM pg_roles WHERE rolname = '{role}') \\gexec\n"
+        for role in (TEST_DB_ROLE, PARKING_DB_ROLE)
+    )
+    extensions = "".join(f"CREATE EXTENSION IF NOT EXISTS {name};\n" for name in ODOO_DATABASE_EXTENSIONS)
+    script = (
+        f"{roles}GRANT {TEST_DB_ROLE} TO odoo;\n"
+        f"CREATE DATABASE {build} TEMPLATE template1;\n"
+        f"\\c {build}\n{extensions}\\c postgres\n"
+        f"SELECT 'ALTER DATABASE {TEST_DB_TEMPLATE} IS_TEMPLATE false' FROM pg_database WHERE datname = '{TEST_DB_TEMPLATE}' \\gexec\n"
+        f"DROP DATABASE IF EXISTS {TEST_DB_TEMPLATE};\n"
+        f"ALTER DATABASE {build} RENAME TO {TEST_DB_TEMPLATE};\n"
+        f"ALTER DATABASE {TEST_DB_TEMPLATE} IS_TEMPLATE true ALLOW_CONNECTIONS false;\n"
+        f"COMMENT ON DATABASE {TEST_DB_TEMPLATE} IS '{wanted}';\n"
+    )
+    run_cmd_func([*as_postgres, "psql", "-v", "ON_ERROR_STOP=1", "-d", "postgres"], input=script, text=True)
 
 
 # [@ANCHOR: infrastructure:_precreate_odoo_extensions]
@@ -16673,6 +16713,8 @@ def provision_environment(
                 # Unconditionally ensure the database is owned by odoo to fix pre-existing DBs
                 _alter_database_owner_to_odoo(run_cmd_func, db_name)
                 _precreate_odoo_extensions(run_cmd_func, db_name)
+                if is_test:
+                    ensure_test_db_template(run_cmd_func)
                 _provision_secret_schema(run_cmd_func, db_name)
                 if not is_test_env:
                     _provision_secret_broker(run_cmd_func, env_vars)

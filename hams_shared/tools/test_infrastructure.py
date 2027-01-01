@@ -2085,12 +2085,13 @@ class CreateOdooRoleIfMissingTests(_SafePatchTestCase):
         self.assertEqual(run.call_args.kwargs["input"], f"CREATE ROLE odoo WITH {infra.ODOO_ROLE_ATTRIBUTES};\n")
         self.assertNotIn("normalPass123", " ".join(run.call_args.args[0]))
 
-    def test_a_new_test_host_role_is_a_superuser(self):
-        # test.py drops and creates databases as `odoo`, so only a test host keeps the superuser role.
+    def test_a_new_test_host_role_is_not_a_superuser_but_can_create_databases(self):
         self.safe_patch_object(infra, "_role_exists", return_value=False)
         run = MagicMock()
         infra._create_odoo_role_if_missing(run, "pw", is_test=True)
-        self.assertIn("WITH SUPERUSER LOGIN", run.call_args.kwargs["input"])
+        sql_text = run.call_args.kwargs["input"]
+        self.assertIn("NOSUPERUSER CREATEDB", sql_text)
+        self.assertNotIn("WITH SUPERUSER", sql_text)
 
     def test_an_existing_production_role_is_never_promoted(self):
         # A superuser `odoo` role makes any SQL injection command execution as the postgres OS account.
@@ -2099,11 +2100,29 @@ class CreateOdooRoleIfMissingTests(_SafePatchTestCase):
         infra._create_odoo_role_if_missing(run, "normalPass123")
         run.assert_not_called()
 
-    def test_in_test_mode_an_existing_role_is_made_a_superuser_for_test_py(self):
+    def test_in_test_mode_an_existing_role_gets_createdb_and_not_superuser(self):
         self.safe_patch_object(infra, "_role_exists", return_value=True)
         run = MagicMock()
         infra._create_odoo_role_if_missing(run, "pw", is_test=True)
-        self.assertTrue(any("ALTER ROLE odoo WITH SUPERUSER;" in " ".join(c.args[0]) for c in run.call_args_list))
+        commands = [" ".join(c.args[0]) for c in run.call_args_list]
+        self.assertTrue(any("ALTER ROLE odoo WITH CREATEDB;" in c for c in commands))
+        self.assertFalse(any("SUPERUSER" in c for c in commands))
+
+    # Tests [@ANCHOR: infrastructure:ensure_test_db_template]
+    def test_the_test_template_is_built_as_postgres_only_when_it_is_missing(self):
+        probe = self.safe_patch_object(infra.subprocess, "run", return_value=MagicMock(stdout="1\n"))
+        run = MagicMock()
+        infra.ensure_test_db_template(run)
+        run.assert_not_called()
+        probe.return_value = MagicMock(stdout="")
+        infra.ensure_test_db_template(run)
+        self.assertEqual(run.call_args.args[0][:3], ["sudo", "-u", "postgres"])
+        script = run.call_args.kwargs["input"]
+        self.assertIn("GRANT hams_test_odoo TO odoo;", script)
+        for name in infra.ODOO_DATABASE_EXTENSIONS:
+            self.assertIn(f"CREATE EXTENSION IF NOT EXISTS {name};", script)
+        self.assertIn("RENAME TO hams_test_template;", script)
+        self.assertIn("IS_TEMPLATE true ALLOW_CONNECTIONS false;", script)
 
     # Verified by [@ANCHOR: infrastructure:_precreate_odoo_extensions]
     def test_extensions_are_created_by_postgres_in_the_application_database(self):
