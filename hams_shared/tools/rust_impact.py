@@ -122,6 +122,24 @@ def outside_references(crate_dir):
     return found
 
 
+# [@ANCHOR: rust_impact:workspace_files]
+def workspace_files(crate_dir):
+    """The Cargo.toml and Cargo.lock of the workspace above `crate_dir` (the nearest parent whose manifest has `[workspace]`): a member
+    crate is built with that lock file and that manifest's shared dependencies, so a change to either selects it. Empty without one."""
+    directory = os.path.dirname(crate_dir)
+    while directory != os.path.dirname(directory):
+        manifest = os.path.join(directory, "Cargo.toml")
+        if os.path.isfile(manifest):
+            try:
+                with open(manifest, encoding="utf-8") as handle:
+                    if re.search(r"^\[workspace[\].]", handle.read(), re.M):
+                        return {manifest, os.path.join(directory, "Cargo.lock")}
+            except OSError:
+                return {manifest}  # unreadable: a change to it still selects
+        directory = os.path.dirname(directory)
+    return set()
+
+
 # [@ANCHOR: rust_impact:select_crates]
 def select_crates(crate_dirs, changed, references=False):
     """(selected, skipped): `crate_dirs` is a list of crate directories, `changed` the resolved changed paths or None. Returns two lists of the same
@@ -172,6 +190,7 @@ def select_crates(crate_dirs, changed, references=False):
         if reach is None:
             selected.append(given)
             continue
+        reach = reach | workspace_files(crate)
         hit = next((path for path in changed if any(_under(path, directory) for directory in reach)), None)
         if hit is None:
             skipped.append((given, "no changed file in the crate or in a crate it depends on"))

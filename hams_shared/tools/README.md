@@ -426,6 +426,9 @@ build from it is fresh exactly when a build in the checkout would be. Call it wh
 Users: `relay_structural.py`, `check_cargo_clippy.py`, `check_cargo_test.py`. Output that names the copy must be mapped back to the checkout by the
 caller. See `SyncTreeTest` in `test_lint_cache.py`.
 
+### `[@ANCHOR: check_cargo_test:relay_member_crates]` `check_cargo_test.relay_member_crates(repo_root)`
+Every library crate directly inside `daemons/hams_local_relay`, tested without being listed in `TEST_CRATES`. Test: `test_check_cargo_test.py`.
+
 ### `[@ANCHOR: tools:check_cargo_test_run]` `check_cargo_test.run_tests(crate_dirs, roots, environ=None)`
 
 Purpose: runs `cargo test` for the `check_cargo_test` step so that each lint tests its own sources. A test binary holds the path
@@ -2329,6 +2332,25 @@ provisioned worker limits, `proxy_mode`, no database list; no `dbfilter`, which 
 parameter changed in one and read in all, a bus message from an HTTP worker to a websocket, and a new cron job run by a cron worker.
 An ERROR, CRITICAL, traceback or limit message in that server's log fails it. About two minutes (the cron worker wakes each minute).
 The weekly canary passes `--prefork` to its first shard.
+
+## Python package drift between hosts (`python_drift.py`)
+
+Debian and pip between them leave this host and production with different versions of some Python packages. `python_drift.py compare HOST
+--ssh "ssh -i KEY"` lists every difference as `/usr/bin/python3 -s` sees it (the developer's `~/.local` left out). It only reads the
+other host and exits 1 when anything differs.
+
+### The tested versions (`python_constraints.py`, `python_constraints.txt`)
+
+`python_constraints.txt` is the one record of the Python versions the tests are run with: every distribution the project needs,
+pinned with a sha256. `python_drift.py pinned [HOST]` lists where a host differs from it. `python_constraints.py resolve
+--install`, on a throwaway test host only (hams_com `devbox_tools/pkgtest_container.py`), moves it to the newest releases that fit
+together; then run the test suites there. A release that breaks Odoo or our code, and cannot be met by fixing our code, is held
+with a line `name<version  # why` in `python_constraints.holds`, and the file is resolved again. Debian's own packages are not
+in the file beyond being what the newest pip release replaces; `apt` keeps those current.
+After `resolve --install`, run `python3 -m playwright install chromium` as the `odoo` user: a newer Playwright wants a newer
+browser build. Before cryptography 51 or later reaches a host, it must run the code that accepts a standard-base64
+`HAMS_CRYPTO_KEY` (hams_open #4814, hams_com #16229).
+
 
 ## Scale stage (`test.py --scale`, `scale_stage.py`, `scale_clone.py`)
 
@@ -4751,6 +4773,9 @@ Purpose: which of `TEST_CRATES` (`(repo_root, crate_dir)` pairs) a `--changed` r
 `ham_digital_modes`) is that crate's change and selects only the tested crates that depend on it or read its files. Until 2026-12-28 such a `.rs` file counted as "outside every crate" and ran all
 tested crates (3190 s of a 3554 s merge, hams_open #4690). A `.rs` file in no crate at all still runs everything. `changed` None selects all. Prints each skipped crate. Tests: `NarrowTests`.
 
+### `[@ANCHOR: rust_impact:workspace_files]` `workspace_files(crate_dir)`
+The `Cargo.toml` and `Cargo.lock` of the workspace above a member crate: a change to either selects the member. Tests: `WorkspaceFileTests` in `test_rust_impact.py`.
+
 ### `[@ANCHOR: rust_impact:select_crates]` `select_crates(crate_dirs, changed, references=False)`
 
 Purpose: decide which crates to check. `crate_dirs`: list of crate directories; `changed`: resolved changed paths or None. Returns `(selected, skipped)`: `selected` is a list of the given directories, `skipped` a list of
@@ -4776,6 +4801,14 @@ Returns `(selected, skipped)` for `pytest devbox_tools/` under `--changed`: a te
 ### `[@ANCHOR: pytest_impact:affected_tools]` `affected_tools(tools_dir, changed)`
 
 What a `--changed` run does for a change under `tools/`. Returns the changed tool files and every non-runner tool that imports or names one; `run_linters` then runs the steps that run one of them (`step_uses`, also pytest steps whose test files name one), rescans the whole repository with a changed checker, and otherwise selects steps and test files by what changed. Returns None, and every step runs, for a `RUNNER_CORE` file (the runner itself), a pytest configuration or requirements file, or a data file that no tool or a runner file names. A moved hams_shared pin counts as the files it brings (below).
+
+### `[@ANCHOR: run_linters:documentation_steps]` `documentation_steps(steps, changed, repo_roots)`
+
+A `--changed` run whose changed files are all documentation keeps the documentation checks (`DOC_STEPS`), the pytest files that name a changed file or its directory or scan a tree, and steps whose own declared input holds a changed file. Main's full run runs the rest.
+
+### `[@ANCHOR: check_doc_references:documents_in_scope]` `documents_in_scope(documents, changed, baseline_keys)`
+
+The Markdown a change can break, for `--changed-files`: changed documents; documents naming a deleted file, a changed script or a heading anchor of a changed document; documents with a baseline finding that names a changed file. Not seen: a function, unit or config key removed from a file that stays (main's full run reads everything).
 
 ### `[@ANCHOR: pytest_impact:select_tests]` `select_tests(root, test_files, changed, also=())`
 
@@ -4861,6 +4894,46 @@ the Odoo known-red baseline and are not bisected) and a relay `error` as a shard
 ## Claim hashes (`claim_normalizers.py`, `check_claims_freshness.py`)
 
 A bug-hunt claim's `code_hash` is stale only when the anchored code changed, never for a comment or a formatter. The claim records `hash_algorithm: v2` next to `code_hash`: the sha256 of the item's token stream (Python `tokenize`, a Rust lexer, a JavaScript lexer that tells a regex from a division, canonical XML for XML/QWeb, a shell lexer and an SQL lexer), so formatting, comments, quote style and trailing commas do not reach it and every code token and string value does. `v1` (raw text) and `v1b` (comment-insensitive text, Python only) are the older algorithms. A claim with no `hash_algorithm` is legacy; the date table `ALGORITHM_BY_DATE` maps the date of the commit that last wrote the claim file (or a front matter `date:`, never the mtime) to its algorithm. When a legacy claim's exact hash no longer matches, `check_claims_freshness.py` and `check_claims.py` load the function as of the claim's commit, compute v2 over that text and over the current text, and treat the claim as fresh when they are equal; the verdict is cached in `~/.cache/hams_claims/` (`HAMS_CLAIM_CACHE_DIR`). There is no repo-wide re-hash: old claims are never rewritten to survive a tool change. `bug-hunt/normalized_view.py <file> [--function NAME]` (hams_com) prints the normalized text.
+
+## Cross-file claims (`cross_file_claims.py`)
+
+A fact that spans files (two lists agree, a list is complete, a model stands for a piece of code) is a claim with `kind: cross-file`: `files:` names every file it depends on (`path`, `path#anchor`, `hams_open:path`), each with its hash, and `test: path::name` names the test that fails when the fact stops being true (the test file is one of `files`). `boundary:` names the sides of each language or process boundary crossed (or `none`), and the body lists under `<side> assumes:` what that side takes on trust, apart from what the test checks. `check_claims_freshness.py` reports it stale when any named file changes, and `--touching FILE...` lists the claims a change reaches, for a delta proof. `cross_file_claims.py stamp CLAIM --root REPO` writes the hashes after the claim has been re-verified. A claim that has to see a sibling checkout lives in that checkout's `claims/` directory, not in `docs/bug_hunt_claims/` (which this check skips).
+
+### `parse_entries` [@ANCHOR: cross_file_claims:parse_entries]
+
+The `files:` value as `(repo, path, anchor, hash)` tuples.
+
+### `resolve` [@ANCHOR: cross_file_claims:resolve]
+
+An entry's absolute path; a sibling repository comes from `HAMS_<REPO>_TREE`, else the directory beside this one.
+
+### `current_hash` [@ANCHOR: cross_file_claims:current_hash]
+
+Hash of a file or anchored item, comments and formatting ignored where the language is known; None when it is missing.
+
+### `boundary_problems` [@ANCHOR: cross_file_claims:boundary_problems]
+
+A missing `boundary:` or a side with no `assumes:` list.
+
+### `problems` [@ANCHOR: cross_file_claims:problems]
+
+Why a claim is not fresh: a changed or missing entry, or a test that is not named or not there.
+
+### `touches` [@ANCHOR: cross_file_claims:touches]
+
+The files of a claim that are among the changed ones.
+
+### `stamp` [@ANCHOR: cross_file_claims:stamp]
+
+Writes the current hashes into a claim's `files:` line, or nothing if an entry is missing.
+
+### `v2_anchor_hashes` [@ANCHOR: check_claims_freshness:v2_anchor_hashes]
+
+`{anchor: hex}` of one source text.
+
+### `claims_touching` [@ANCHOR: check_claims_freshness:claims_touching]
+
+The live cross-file claims that name any of the changed files.
 
 ## Lint autofix (`lint_autofix.py`)
 
@@ -7905,9 +7978,32 @@ Written 2026-11-15. Gate round 112 failed in `cargo build --features test-hooks`
 
 Purpose: validate the console sources. Argument `argv`: optional list with the repository root (default: the current directory). Returns 0 when the sources are clean or the repository has no `daemons/shack_console/Cargo.toml`, 1 with one problem per line on stdout otherwise. Needs `cargo`. Tests: `MainTests` in `test_check_console_sources.py`.
 
+## Console bundle tests for a console change (`console bundle tests`)
+
+Written 2026-12-30. `check_cargo_test` is selected by Rust and Cargo suffixes only, so a change of only JavaScript, CSS or templates under `daemons/shack_console/console/` merged without that crate's bundle tests. Under `--changed`, such a change adds the step `console bundle tests`: `check_cargo_test.py <repo_root> --crate daemons/shack_console`. Never cached. `devbox_tools/merge_pr.py` (hams_com) decides which steps block a merge. Tests: `[@ANCHOR: test_a_console_javascript_change_runs_the_console_bundle_tests]`.
+
 ## run_linters.py: a moved hams_shared pin counts as the files it brings
 
 `pin_moved(repo, base)` answers whether the commits of `repo` since `merge-base(base, HEAD)` changed its `hams_shared` submodule pointer: `(old, new)` commits, or False for an unmoved pointer, a repository without the submodule or when git cannot answer (an unreadable base already stops the run). Only committed pointers count, not a checkout fast-forwarded in the work tree. `pin_changed_files(shared_dir, moved)` lists what differs between the two commits, and `--changed` treats those as changed files, so a pointer bump runs what the hams_shared change can affect (`pytest_impact.affected_tools`). When the list cannot be read every step runs. Tests: `test_run_linters_pin_moved.py`.
+
+## Program growth warnings (`check_program_growth.py`)
+
+Lint step `check_program_growth`, advisory (it never blocks), run when source files or JSON change and the repository has `docs/programs.json`. It is rules 3 and 4 of `hams_shared/docs/ARCHITECTURE_GROWTH_POLICY.md`: it warns about a source file over `file_lines` that is longer than at the merge base, and about a program of `programs` that grew more than `review_growth_percent` since its recorded review. `--record <program>` records a review. It reads files and git only. A repository root that is missing or not a directory exits 2 (`check_target.py`). Tests: `test_check_program_growth.py`.
+
+### `[@ANCHOR: check_program_growth:counted]` `counted(path)`
+Purpose: say which paths are source files of ours. Arguments: a path relative to the repository. Returns false for other suffixes and for vendored or build directories (`vendor`, `external`, `target` and the like, and `lib/` below `static/`). Errors: none raised. Special concerns: a Rust library root (`src/lib.rs`) or a module directory named `lib` under `src` is counted.
+
+### `[@ANCHOR: check_program_growth:program_lines]` `program_lines(repo, program)`
+Purpose: measure the size of one program. Arguments: the repository and the program's directory relative to it. Returns the number of lines of its source files in the work tree, tracked ones and untracked ones git does not ignore. Errors: `GitError` when git cannot list them. Special concerns: a directory with no source files gives 0, which the caller reports as a wrong entry.
+
+### `[@ANCHOR: check_program_growth:grown_files]` `grown_files(repo, base, limit)`
+Purpose: find the large files a change makes larger. Arguments: the repository, the ref to compare with and the line limit. Returns a list of (path, lines at the merge base, lines now) for changed or new source files that are over the limit and longer than before. Errors: `GitError` when the base cannot be resolved. Special concerns: a large file moved to a new path counts as new and warns once.
+
+### `[@ANCHOR: check_program_growth:warnings]` `warnings(repo, config, base)`
+Purpose: produce the report. Arguments: the repository, the parsed `docs/programs.json` and the base ref. Returns the warning lines, programs first, because the lint summary shows only the first line. Errors: `GitError`, and `KeyError` for a config that lacks a field. Special concerns: a program that did not grow says nothing.
+
+### `[@ANCHOR: check_program_growth:record]` `record(repo, config, program)`
+Purpose: record that a program's architecture was reviewed today. Arguments: the repository, the parsed config and the program's directory. Returns nothing; rewrites `docs/programs.json` with the line count, date and HEAD commit. Errors: `GitError` and `OSError`. Special concerns: run it only after the review was done, since it silences the warning.
 
 ## The built-crate store (`crate_store.py`)
 
@@ -7988,3 +8084,108 @@ Purpose: remove the entries `deletable` returned. Arguments: the store and the n
 ### `[@ANCHOR: crate_store_clean:drop_stale_work_files]` `drop_stale_work_files(root, now=None)`
 
 Purpose: keep the store's `tmp/` from growing without end. The wrapper remembers there the content hash of each proc-macro file and the version text of each compiler, one small file per path, size and mtime, and a wrapper that is killed can leave a half-made entry. Arguments: the store and the time to judge age from (default now). Removes every file and directory of `tmp/` not modified for `GRACE_SECONDS`; the wrapper makes a remembered value again when it is missing. Returns the number removed. Errors: none raised; what cannot be removed is left for the next run. Special concerns: it runs only with `--delete`, after the entries, and never looks at `objects/`.
+
+## Lint step log and pass store (`lint_pass_store.py`)
+
+`run_linters.py` appends one line per run to `~/.cache/hams/lint_steps.log` (seconds waited for the lint place; each step's seconds, result
+and whether the same content had passed before) and records each pass under `~/.cache/hams/lint_pass_store/`. It only measures: no step is
+skipped because of it, and a failure of it never fails a run [@ANCHOR: run_linters:pass_store].
+
+- A key covers the step's command and the committed content it reads, the same in every worktree; uncommitted input gives none
+  [@ANCHOR: lint_pass_store:content] [@ANCHOR: lint_pass_store:step_key].
+- Each run is logged and each new pass stored; passes older than 14 days are removed [@ANCHOR: lint_pass_store:record].
+
+
+## The layering check (`check_layers.py`)
+
+The policy check for large programs: lint step "layering", run when a file of a program with a `docs/layers.json` changes. It reads source text only. A program may not gain an upward edge (a unit using a unit of the same or a higher tier in another group) or a source file its map does not list. The baseline is a committed list of single edges: a line whose edge is gone must be deleted (`--shrink` does it and never adds), and a change may not add a line to origin/main's copy unless a real git rename explains it. The file's keys are in the script's docstring. The "share rebuilt" line shows how much of a program an edit in each group reaches. The relay's map comes from hams_com `docs/proposals/RELAY_MODULARIZATION.md`, section 8. A repository root that is missing or not a directory exits 2 (`check_target.py`); a repository with no program that has the file is a normal pass. Tests: `test_check_layers.py`.
+
+### `[@ANCHOR: check_layers:strip]` `strip(src)`
+
+Purpose: blank comments and string and character literals, so a path written in prose is not read as a dependency. Argument `src`: Rust source text. Returns text of the same length with newlines kept, so positions still match. Errors: none raised; an unterminated literal is blanked to the end. Special concerns: nested block comments and raw strings are handled.
+
+### `[@ANCHOR: check_layers:match_brace]` `match_brace(s, i)`
+
+Purpose: find the end of a brace block. Arguments: `s`, text already passed through `strip`, and `i`, the index of an opening brace. Returns the index just after the matching closing brace, or the length of the text when it is unbalanced. Errors: none raised. Special concerns: unstripped text would count braces inside literals.
+
+### `[@ANCHOR: check_layers:test_regions]` `test_regions(s)`
+
+Purpose: find the test-only parts of a file. Argument `s`: stripped source text. Returns a list of (start, end) spans of the items under `#[cfg(test)]`; `not(test)` counts as production. Errors: none raised. Special concerns: further attributes between the marker and the item are skipped, so they do not end the span early.
+
+### `[@ANCHOR: check_layers:load_tree]` `load_tree(src)`
+
+Purpose: read the module tree of the binary. Argument `src`: the directory holding `main.rs`. It follows `mod` declarations and `#[path]` attributes. Returns a mapping from relative file name to its module path, test flag, stripped text, test spans and inline modules. Errors: an unreadable `main.rs` raises `OSError`. Special concerns: other binaries are not part of this tree.
+
+### `[@ANCHOR: check_layers:top_modules]` `top_modules(files)`
+
+Purpose: name the top-level modules, the units the map lists. Argument `files`: a `load_tree` result. Returns two sets, the production top-level modules and all top-level modules. Errors: none raised. Special concerns: only production modules need a map entry; a module declared under `#[cfg(test)]` does not, but its name is still recognised in paths.
+
+### `[@ANCHOR: check_layers:production_refs]` `production_refs(files, members)`
+
+Purpose: collect what production code uses. Arguments: `files`, a `load_tree` result, and `members`, the member crates. Returns a set of (top-level module, target) pairs, the target being another module, the root or a member crate. Errors: none raised. Special concerns: a module that moved to a member crate and is re-exported by `main.rs` counts as that crate.
+
+### `[@ANCHOR: check_layers:member_crates]` `member_crates(program, root)`
+
+Purpose: find the library crates of the program. Arguments: `program`, its directory, and `root`, the group of its own crate. Returns a mapping from package name to the crate's directory and the crates of the program it depends on. Errors: a malformed `Cargo.toml` raises a TOML error. Special concerns: every dependency table counts, and only crates directly inside the directory.
+
+### `[@ANCHOR: check_layers:path_reaches]` `path_reaches(program, members)`
+
+Purpose: catch `#[path]` attributes that bypass the layering. Arguments: `program`, its directory, and `members`, the member crates. Returns problem strings for an attribute reaching into a member crate's `src/` from outside it, and for a fuzz target whose path names no file. Errors: an unreadable source file raises `OSError`. Special concerns: build output and hidden directories are skipped.
+
+### `[@ANCHOR: check_layers:rust_graph]` `rust_graph(program, layers)`
+
+Purpose: build the dependency graph of a Rust program. Arguments: `program`, its directory, and `layers`, the parsed `layers.json`. Returns the edges, each unit's group, the problems, the map entries that match nothing, the groups used through manifests and the line counts per group. Errors: a missing `modules` or `root` key raises `KeyError`. Special concerns: a member crate without a tier is a problem.
+
+### `[@ANCHOR: check_layers:file_graph]` `file_graph(program, layers)`
+
+Purpose: the same as `rust_graph` for a Python or JavaScript program, whose unit is the source file. Arguments: `program`, its directory, and `layers`. Returns the same six values. Errors: a missing `modules` key raises `KeyError`, and an unknown `language` raises for its suffixes. Special concerns: test files need no map entry, and commented-out imports are not edges.
+
+### `[@ANCHOR: check_layers:analyse]` `analyse(program, layers)`
+
+Purpose: judge one program against its map. Arguments: `program`, its directory, and `layers`. Returns the problem strings, today's upward edges, the stale map entries and, per group, the percent of lines rebuilt by an edit in it. Errors: those of the graph functions. Special concerns: it compares with the baseline in `layers` only; the comparison with origin/main is `added_lines`.
+
+### `[@ANCHOR: check_layers:base_state]` `base_state(repo)`
+
+Purpose: find what the branch is compared with. Argument `repo`: the repository root. Returns the merge base with origin/main and git's renames since it, or None without that history, as in a copied snapshot; the check then says it could not look for added lines. Errors: none raised. Special concerns: the work tree is compared, so a staged rename counts.
+
+### `[@ANCHOR: check_layers:renamed_units]` `renamed_units(relative, language, renames)`
+
+Purpose: carry baseline lines across real file moves. Arguments: `relative`, the program's path in the repository, `language`, and `renames`, git's old-to-new paths. Returns a mapping from old unit name to new unit name. Errors: none raised. Special concerns: a Rust module moved into a member crate is renamed to that crate's directory, so its edges stay the same lines.
+
+### `[@ANCHOR: check_layers:added_lines]` `added_lines(repo, program, layers, history)`
+
+Purpose: keep the baseline from growing. Arguments: the repository, the program directory, its parsed `layers`, and `history`, a `base_state` result. Returns a problem string for each baseline line the merge base's copy does not have, after renames. Errors: an unparsable old `layers.json` raises. Special concerns: a program with no file there is new, and its whole baseline is accepted.
+
+### `[@ANCHOR: check_layers:find_programs]` `find_programs(repo)`
+
+Purpose: list the programs to check. Argument `repo`: the repository root. Returns the sorted directories that hold a `docs/layers.json`, tracked or untracked but not ignored. Errors: none raised. Special concerns: in a tree that is not a git work tree it looks only one and two directory levels down. An empty result is normal, for instance in hams_open.
+
+
+## Command delivery declarations (`check_delivery_blocks.py`)
+
+Part of the anchor documentation standard: the documentation entry of a command receiver carries a fixed-format `Delivery:` block saying how it treats late, repeated, reordered, after-restart, lost and stop commands, with a test reference on every line. Lint step "delivery declarations", run for every program with a `<program>/docs/delivery.json`. The format and vocabulary are in the script's docstring; the program's behaviour tests read the same blocks. Tests: `test_check_delivery_blocks.py`.
+
+### `[@ANCHOR: delivery_blocks:find_programs]` `find_programs(root)`
+
+Purpose: find the programs that opted in. Argument `root`: a repository or program directory. Returns the directories under it that hold `<program>/docs/delivery.json`, leaving out build output, vendored code and hidden directories. Errors: none raised. Special concerns: a repository with no such file is a normal pass of the checker.
+
+### `[@ANCHOR: delivery_blocks:functions]` `functions(text, types)`
+
+Purpose: list the functions of one Rust file that make or take a checked value, or are marked. Arguments: `text`, the source, and `types`, the checked type names. Returns a list of dictionaries with the name, line, kind (constructor, consumer or other), whether marked, and the anchors of the comment above. Errors: none raised. Special concerns: it reads text, not a syntax tree; items under `cfg(test)` are left out.
+
+### `[@ANCHOR: delivery_blocks:entries]` `entries(text)`
+
+Purpose: split a markdown file into the documentation of each anchor. Argument `text`: the file's text. Returns a mapping from anchor name to the text from its line to the next anchor or heading. Errors: none raised. Special concerns: anchors named on one line share the text; a block must stay with the anchor above it.
+
+### `[@ANCHOR: delivery_blocks:parse]` `parse_blocks(entry)`
+
+Purpose: read the Delivery blocks of one entry. Argument `entry`: the text of an entry. Returns a list of (label, form, rows, errors), the form being full, passes-through or undeclared. Errors: none raised; a malformed block is reported in its errors list. Special concerns: the six lines of a full block are read in a fixed order.
+
+### `[@ANCHOR: delivery_blocks:check_program]` `check_program(program)`
+
+Purpose: check one opted-in program. Argument `program`: its directory. Returns findings, which fail the check, and notes, which list the undeclared receivers. Errors: an unreadable configuration is a finding. Special concerns: named limits are looked up among the program's `const` names, and each test reference must name a function or quoted title in the named file.
+
+### `[@ANCHOR: delivery_blocks:main]` `main(argv)`
+
+Purpose: run the check over a repository. Argument `argv`: the script name and the repository root. Returns 0 when clean, 1 with findings, 2 when the target could not be checked. Errors: a missing target exits 2 through `check_target`. Special concerns: notes are printed even on a pass.
+

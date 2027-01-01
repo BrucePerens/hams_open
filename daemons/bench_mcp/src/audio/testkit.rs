@@ -84,7 +84,6 @@ static FAKES: std::sync::OnceLock<PathBuf> = std::sync::OnceLock::new();
 /// `pw-record --target NODE` prints the raw f32 samples of `rec-NODE.f32` there and then stays open like a live stream;
 /// `pw-play` and `spd-say` read their input and succeed.
 pub fn fake_programs() -> PathBuf {
-    use std::os::unix::fs::PermissionsExt;
     FAKES
         .get_or_init(|| {
             let dir = crate::testdir::scratch("audio-fakes");
@@ -111,8 +110,7 @@ pub fn fake_programs() -> PathBuf {
             ];
             for (name, body) in scripts {
                 let p = dir.join(name);
-                std::fs::write(&p, body).unwrap();
-                std::fs::set_permissions(&p, std::fs::Permissions::from_mode(0o755)).unwrap();
+                crate::testdir::write_script(&p, &body);
             }
             let old = std::env::var_os("PATH").unwrap_or_default();
             let mut paths = vec![dir.clone()];

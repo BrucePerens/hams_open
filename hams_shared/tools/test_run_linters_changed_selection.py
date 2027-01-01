@@ -296,7 +296,6 @@ class DaemonChangeSelectionTests(SelectionFixture):
         for expected in (
             "check_cargo_fmt",
             "check_cargo_clippy",
-            "check_cargo_deny",
             "check_rust_function_test_anchors",
             "check_async_lock_scope",
             "check_fake_network_listener",
@@ -305,6 +304,7 @@ class DaemonChangeSelectionTests(SelectionFixture):
             "check_binary_manifest_consistency",
         ):
             self.assertIn(expected, picked, f"{expected} did not run for a daemons/ Rust change")
+        self.assertNotIn("check_cargo_deny", picked)  # a source file cannot change a dependency verdict
 
     def test_a_python_change_under_daemons_runs_every_checker_that_reads_python(self):
         full = self.all_steps()
@@ -379,9 +379,11 @@ class DaemonChangeSelectionTests(SelectionFixture):
         chosen = {_base(n) for n in self.selected(("hams_open/daemons/bench/tools/helper.py", "VALUE = 2\n"))}
         self.assertTrue({"check_cargo_clippy", "check_cargo_fmt", "check_cargo_deny"}.isdisjoint(chosen))
 
-    def test_a_cargo_lock_change_runs_the_dependency_audit(self):
-        chosen = {_base(n) for n in self.selected(("hams_open/daemons/bench/Cargo.lock", "# lock 2\n"))}
-        self.assertIn("check_cargo_deny", chosen)
+    def test_a_cargo_lock_manifest_or_deny_policy_change_runs_the_dependency_audit(self):
+        for name, text in (("Cargo.lock", "# lock 2\n"), ("Cargo.toml", "[package]\nname = 'b2'\n"), ("deny.toml", "[bans]\n")):
+            self.setUp()
+            chosen = {_base(n) for n in self.selected((f"hams_open/daemons/bench/{name}", text))}
+            self.assertIn("check_cargo_deny", chosen, name)
 
     def test_a_readme_change_under_daemons_runs_the_documentation_checkers(self):
         chosen = {_base(n) for n in self.selected(("hams_open/daemons/bench/README.md", "bench 2\n"))}
@@ -397,6 +399,35 @@ class DaemonChangeSelectionTests(SelectionFixture):
         chosen = {_base(n) for n in self.selected(("hams_open/scripts_top/run.sh", "#!/bin/sh\necho 2\n"))}
         for expected in ("check_shebang", "check_absolute_paths", "check_manifest_dependencies"):
             self.assertIn(expected, chosen)
+
+
+class DocumentationOnlyTests(SelectionFixture):
+    # [@ANCHOR: test_a_documentation_only_change_runs_the_documentation_checks_and_the_tests_that_read_it]
+    def test_a_documentation_only_change_runs_the_documentation_checks_and_the_tests_that_read_it(self):
+        # Tests [@ANCHOR: run_linters:documentation_steps]
+        chosen = {_base(n) for n in self.selected(("hams_open/daemons/bench/README.md", "bench 3\n"))}
+        self.assertLessEqual({n for n in chosen if not n.startswith("pytest")} - run_linters.DOC_STEPS, {"relay structural tests"})
+        self.assertIn("verify_anchors", chosen)
+        for left_out in ("check_dependency_cycles", "check_manifest_dependencies", "check_shebang", "pytest daemons/pm"):
+            self.assertNotIn(left_out, chosen)
+        self.assertFalse(run_linters.documentation_only({"/r/a.md", "/r/a.py"}))
+        self.assertFalse(run_linters.documentation_only(set()))
+        self.assertTrue(run_linters.documentation_only({"/r/docs/x.png", "/r/a.md"}))
+
+
+class ConsoleBundleTestSelectionTests(SelectionFixture):
+    """A JavaScript-only console change runs the console crate's bundle tests; Rust-suffix selection alone left them out."""
+
+    # [@ANCHOR: test_a_console_javascript_change_runs_the_console_bundle_tests]
+    def test_a_console_javascript_change_runs_the_console_bundle_tests(self):
+        crate = ("hams_open/daemons/shack_console/Cargo.toml", '[package]\nname = "shack_console"\nversion = "0.1.0"\n')
+        script = ("hams_open/daemons/shack_console/console/src/roles.js", "export const X = 1;\n")
+        self.assertIn("console bundle tests", self.selected(crate, script))
+
+    def test_a_change_outside_the_console_directory_does_not(self):
+        crate = ("hams_open/daemons/shack_console/Cargo.toml", '[package]\nname = "shack_console"\nversion = "0.1.0"\n')
+        other = ("hams_open/daemons/shack_console/tools/x.py", "X = 1\n")
+        self.assertNotIn("console bundle tests", self.selected(crate, other))
 
 
 class ModuleChangeSelectionTests(SelectionFixture):

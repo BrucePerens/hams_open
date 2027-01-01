@@ -169,8 +169,8 @@ class EndpointTests(unittest.TestCase):
             hp.write_text('#!/bin/sh\necho "$*" >> "%s"\n' % log)
             hp.chmod(0o755)
             env = dict(self.env, ACTION=action, INTERFACE=interface)
-            subprocess.run(["sh", str(HOTPLUG)], env=env, capture_output=True, text=True, timeout=30)
-            time.sleep(0.3)
+            # the hotplug script starts the update in the background and exits: wait for that child, not for a guessed time
+            subprocess.run(["sh", "-c", 'trap wait EXIT; . "$1"', "sh", str(HOTPLUG)], env=env, capture_output=True, text=True, timeout=30)
             self.assertEqual(len(log.read_text().splitlines()) if log.exists() else 0, expect, (action, interface))
 
 
