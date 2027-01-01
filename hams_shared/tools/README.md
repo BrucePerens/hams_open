@@ -2359,7 +2359,7 @@ check runs it.
 
 **Synthetic rows (the default).** Once per machine run `python3 hams_shared/tools/scale_stage.py setup`: it makes the tablespace
 `hams_scale` in `/storage/pg_scale_tablespace` (sudo). Then `test.py -u <modules> --scale [FACTOR]` (standard mode), after the tests pass,
-moves the test database to that tablespace, loads the rows of each repository's `devbox_tools/scale_plan.py`, serves the database with
+moves the test database to that tablespace, loads the rows of each repository's `scale_plan.py` (in its `devbox_tools` directory), serves the database with
 the prefork server (`prefork_stage.py`'s limits) and GETs each page of the plan. A page that does not answer 200, or whose 95th percentile
 is over 0.3 s, fails the stage. Statements slower than `HAMS_SLOW_SQL_MS` (default 100) are listed, placeholders only
 (`scale_odoo.py`). `FACTOR` multiplies every row count. The database stays on the tablespace until the next run rebuilds it.
