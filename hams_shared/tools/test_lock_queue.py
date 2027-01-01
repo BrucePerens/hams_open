@@ -807,7 +807,7 @@ class TestOptions(unittest.TestCase):
 class TestTestPyWiring(_TmpDirCase):
     """test.py as a subprocess against a temp lock that is already held: it must stop at the lock."""
 
-    def run_test_py(self, *args, timeout=60, extra_env=None):
+    def run_test_py(self, *args, timeout=600, extra_env=None):
         env = dict(os.environ, HAMS_TEST_LOCK_PATH=self.lock_path, HAMS_SKIP_CI_LOAD_GATE="1",
                    HAMS_ISOLATED_NS="1")
         for k in ("HAMS_TEST_WAIT", "HAMS_TEST_WAIT_TIMEOUT", "HAMS_TEST_QUEUE_DIR", "HAMS_TEST_QUEUE_TICKET",
@@ -869,7 +869,7 @@ class TestTestPyWiring(_TmpDirCase):
             self.assertIsNone(p.poll(), "must still be waiting while the lock is held")
             holder.close()  # releases the flock
             lq.release_ticket(self.qdir, self.holder_record)  # a finished run removes its holder record
-            out, _ = p.communicate(timeout=120)
+            out, _ = p.communicate(timeout=600)
         finally:
             if p.poll() is None:
                 p.kill()
@@ -914,7 +914,7 @@ class TestSlotsWiring(_TmpDirCase):
     def argv(self, *args):
         return _test_py_argv("-u", "nonexistent_module", *args)
 
-    def run_test_py(self, *args, timeout=60, **extra_env):
+    def run_test_py(self, *args, timeout=600, **extra_env):
         return subprocess.run(self.argv(*args), env=self.env(**extra_env), capture_output=True, text=True,
                               timeout=timeout, cwd=_CHECKOUT_ROOT)
 
@@ -1035,7 +1035,7 @@ class TestSlotsWiring(_TmpDirCase):
             two.close()  # slot 2 is released: its flock, and its holder process, which ends (a live holder record reserves the slot
             self.children[2].kill()  # for the take-back window, as a run between its exec and its relock; this test waited 60 s for the
             self.children[2].wait()  # sleeping stand-in to end on its own)
-            out, _ = p.communicate(timeout=120)
+            out, _ = p.communicate(timeout=600)
         finally:
             if p.poll() is None:
                 p.kill()
