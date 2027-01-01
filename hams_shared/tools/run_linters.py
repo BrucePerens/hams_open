@@ -544,6 +544,18 @@ def write_stamp_file(path, text):
     atomic_io.atomic_write(path, text, mode=0o644)
 
 
+# merge_pr compares a step's output line by line with main's: a cut starts at a different place in two trees, and the differing fragments read
+# as the pull request's own findings (cargo deny's dependency trees passed 200000 characters, hams_com #16254).
+RESULTS_OUTPUT_PER_STEP = 5_000_000
+
+
+# [@ANCHOR: run_linters:failed_step_outputs]
+# Verified by [@ANCHOR: run_linters:test_failed_step_outputs_are_not_cut_at_findings_size]
+def failed_step_outputs(results):
+    """{step name: output} of the failed steps, for --results-json."""
+    return {r.name: (r.output or "")[-RESULTS_OUTPUT_PER_STEP:] for r in results if r.returncode != 0}
+
+
 # [@ANCHOR: run_linters:write_batch_stamp]
 def write_batch_stamp(tip, step_names, batch_id, with_tips=(), known_red=""):
     """Pass stamp for one branch tip that passed in a coalesced batch (lint_batch.py): the same file and line
@@ -3286,7 +3298,7 @@ def main():
             document["advisory"] = [r.name for r in advisory_failed]
             # The combined run of a batch (lint_batch.py) attributes failures from these.
             document["selected"] = [step.name for step in all_steps]
-            document["outputs"] = {r.name: (r.output or "")[-200000:] for r in results if r.returncode != 0}
+            document["outputs"] = failed_step_outputs(results)
             json.dump(document, handle)
     wall = time.monotonic() - wall_start
     _pass_store_record(pass_keys, results, os.path.basename(main_checkout_root.rstrip(os.sep)), lock_waited)
