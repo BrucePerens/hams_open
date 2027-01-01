@@ -289,7 +289,9 @@ STEP_META = {
         "suffixes": frozenset({".rs", ".py", ".toml"}),
         "lock": "cargo",
     },
-    "check_cargo_deny": {"suffixes": _RS, "lock": "cargo", "cacheable": False},
+    # Cargo.toml, Cargo.lock and deny.toml only (a .rs change cannot change a dependency verdict). A new advisory against an unchanged lock
+    # file is caught by the full run on main (devbox_tools/main_check.py).
+    "check_cargo_deny": {"suffixes": frozenset({".toml", ".lock"}), "lock": "cargo", "cacheable": False},
     "check_cargo_clippy": {"suffixes": _RS, "lock": "cargo"},
     "check_cargo_fmt": {"suffixes": _RS, "lock": "cargo"},
     "check_cargo_test": {"suffixes": _RS, "lock": "cargo"},
