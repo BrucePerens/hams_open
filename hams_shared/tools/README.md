@@ -2336,7 +2336,6 @@ With hams_com on the addons path the checks go through nginx running the deploye
 checks HSTS, the content security policy header, the plain-http redirect and that the database manager is closed. TLS, the SNI
 router, the static origin and browser tests through nginx are not covered.
 
-<<<<<<< origin/test-sandbox-stage
 ## The prefork checks under systemd (`sandbox_stage.py`)
 
 test.py runs Odoo as a plain child process, so no sandbox directive of `odoo.service` is ever exercised. `sandbox_stage.py
@@ -2345,7 +2344,7 @@ installs a database of its own, starts the packaged `odoo.service` with the drop
 drop-in changes the command line and adds the stage's key file), runs prefork_stage's checks against it, and writes inside and
 outside `ReadWritePaths` from within the service's mount namespace. It takes about 20 minutes with every module. It covers
 Odoo's unit only, not the daemons' units.
-=======
+
 ## Python package drift between hosts (`python_drift.py`)
 
 Debian and pip between them leave this host and production with different versions of some Python packages. `python_drift.py compare HOST
@@ -2364,7 +2363,6 @@ After `resolve --install`, run `python3 -m playwright install chromium` as the `
 browser build. Before cryptography 51 or later reaches a host, it must run the code that accepts a standard-base64
 `HAMS_CRYPTO_KEY` (hams_open #4814, hams_com #16229).
 
->>>>>>> e62be1c02f4328877b44d55fca3d9c8275782edd
 
 ## Weekly whole-system canary (`gate_canary.py`, ADR 0118)
 
