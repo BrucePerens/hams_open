@@ -464,3 +464,7 @@ Returns the first direct `<t t-set=...>` child of a `website.layout` call whose 
 ### `_slot_text(slot)` [@ANCHOR: zero_sudo:layout_seo_slot_text]
 
 Returns the literal text of a slot with whitespace collapsed, or `None` when the slot has a `t-value` (computed per request), so the caller can tell a literal description from an expression. Argument `slot`: the lxml `t-set` element. Returns `str` or `None`; never raises. Pure, no I/O, no database access. Tests: `test_layout_seo_helper_fails_without_title_or_description`.
+
+### The browser tests' TLS proxy `[@ANCHOR: zero_sudo:nginx_proxy_command]`
+
+`HamsHttpCase` serves the browser over TLS on port 8443 through socat. With `test.py --nginx-front` (which sets `HAMS_TEST_NGINX_CONF`), `_nginx_proxy_command(template, name, cert_path, key_path, target_port)` writes an nginx configuration from `hams_shared/tools/front_end.py`'s template (the deployed TLS server and origin configuration) and starts nginx in socat's place, so the tours see the headers, limits and refusals that production's nginx applies.
