@@ -1621,13 +1621,14 @@ affected. A test that needs a cluster object made by an administrator (a role, a
 `rebuild_db()` does not need superuser. `vector` and `pg_stat_statements` are not trusted extensions, so where the database
 `hams_test_template` (`TEST_DB_TEMPLATE`, marked as a template) exists the test database is copied from it and arrives with the extensions;
 elsewhere it is copied from `template1` and `rebuild_db()` creates them, which needs superuser. The postgres superuser makes the template
-once per machine, and again when `ODOO_DATABASE_EXTENSIONS` gains a name. A session without superuser also needs CREATEDB and membership
+once per machine, and again when `ODOO_DATABASE_EXTENSIONS` gains a name (`infrastructure.ensure_test_db_template`,
+which test-host provisioning calls). A session without superuser also needs CREATEDB and membership
 (SET and INHERIT) of `hams_test_odoo`, and `rebuild_db()` then sets the per-database role only for its own login, because only a superuser
 may change the `odoo` superuser's settings.
 
 ### `[@ANCHOR: test:role_sql_for_test_user]` `role_sql_for_test_user(user)`
 
-Purpose: the psql script of the isolated run's role set-up: creates the `odoo` role and a superuser role named `user` (the invoking account, `SUDO_USER`,
+Purpose: the psql script of the isolated run's role set-up: creates the `odoo` role (CREATEDB, no superuser) and a superuser role named `user` (the invoking account, `SUDO_USER`,
 default `odoo`) when missing. `user` must match `^[A-Za-z_][A-Za-z0-9_-]*$` (anything else raises `ValueError`, and the caller prints it and exits 1), and the
 role is written as a quoted identifier, so a name from the environment can never become SQL. Pure: returns the script text.
 
@@ -3289,9 +3290,17 @@ host Redis and RabbitMQ; test.py starts its own in its namespace. Restart safety
 service starts (and the host aliases) are the only changes a run makes. Raises `CalledProcessError`. Tests:
 `ServiceAndDatabaseTests`.
 
+### `[@ANCHOR: infrastructure:ensure_test_db_template]` `ensure_test_db_template(run_cmd_func, as_postgres=("sudo", "-u", "postgres"))`
+
+Test hosts only: `provision_environment(is_test=True)` outside the test namespace, and `provision_database()`, call it. Production
+provisioning does not. It makes, as the postgres superuser, the cluster roles `hams_test_odoo` and `parking_ro`, `odoo`'s membership of
+`hams_test_odoo`, and the template database `hams_test_template` with `ODOO_DATABASE_EXTENSIONS`, so that `test.py` needs no superuser.
+A read-only probe comes first and nothing runs when all of it is there; the template's comment lists its extensions, so a new name in
+the tuple rebuilds it. Raises what `run_cmd_func` raises. `as_postgres` is the argv prefix that reaches psql as the postgres user.
+
 ### `[@ANCHOR: provision_test_environment:role_sql]` `role_sql(runner_user)`
 
-Returns the SQL (one `DO $$ ... $$` block) that creates, when missing, the role `odoo` (SUPERUSER LOGIN, password
+Returns the SQL (one `DO $$ ... $$` block) that creates, when missing, the role `odoo` (CREATEDB, no superuser, password
 `odoo`, as test.py's namespace provisioning does; a test-only password) and the runner's role (SUPERUSER LOGIN, no
 password; peer authentication). No runner role for `odoo` or `postgres`. Raises `ValueError` when `runner_user` is
 not a plain lower-case identifier (`[a-z_][a-z0-9_-]*`): it is interpolated into SQL. Pure. Tests:
@@ -3307,7 +3316,8 @@ Argument `sql` (str): one SQL command. Returns a list, not a string, so the SQL 
 ### `[@ANCHOR: provision_test_environment:provision_database]` `provision_database(run, runner_user, report)`
 
 Purpose: step 8's database. Lists the roles and databases (read-only psql as postgres); runs `role_sql()` when `odoo`
-or the runner's role is missing, and `createdb -O odoo hams_test` when `hams_test` is missing. test.py drops and
+or the runner's role is missing, gives `odoo` CREATEDB when it lacks it (never superuser), calls
+`infrastructure.ensure_test_db_template()`, and runs `createdb -O odoo hams_test` when `hams_test` is missing. test.py drops and
 recreates `hams_test` on every run; the empty one only proves the server and roles work. Needs PostgreSQL running
 (`provision_services()` first). Raises `CalledProcessError`, `ValueError` (from `role_sql`). Tests:
 `ServiceAndDatabaseTests`.
