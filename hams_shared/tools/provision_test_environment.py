@@ -81,6 +81,9 @@ ODOO_BUILD_APT_PACKAGES = ("debhelper", "dh-python", "rsync", "python3-setuptool
 PROFILE_PATH = "/etc/profile.d/hams_test_environment.sh"
 DEBIAN_PYTHON_DEFAULTS = "/usr/share/python3/debian_defaults"
 TEST_DATABASE = "hams_test"
+CHROME_PATH = "/usr/bin/google-chrome"
+CHROMIUM_PATH = "/usr/bin/chromium"
+TEST_SCRATCH_DIRECTORIES = ("/var/lib/odoo/tmp", "/var/lib/odoo/workspace/tmp")
 APT_UPDATE_STAMP = "/var/lib/hams-test-environment.apt-updated"
 APT_UPDATE_MAX_AGE = 12 * 3600
 _ROLE_RE = re.compile(r"^[a-z_][a-z0-9_-]*\Z")
@@ -851,6 +854,13 @@ def provision_test_host_requirements(run, report, plan=False):
     if plan:
         print("PLAN cache_manager_ro role and login file, its pg_hba.conf rule and git safe.directory = *", flush=True)
         return
+    # test.py's TMPDIR (without it Playwright gets the run's overlaid /tmp, which the odoo account cannot write) and the
+    # directory ham_training's verification scripts write their harness in.
+    for path in TEST_SCRATCH_DIRECTORIES:
+        run(["install", "-d", "-o", "odoo", "-g", "odoo", "-m", "775", path])
+    # The axe browser tests name /usr/bin/google-chrome; a host with Debian's chromium only gets the link.
+    if not os.path.exists(CHROME_PATH) and os.path.exists(CHROMIUM_PATH):
+        run(["ln", "-s", CHROMIUM_PATH, CHROME_PATH])
     infrastructure._provision_cache_manager_role(run, TEST_DATABASE)
     if infrastructure._allow_cache_manager_socket_password_for_test():
         run(_psql("SELECT pg_reload_conf()"))

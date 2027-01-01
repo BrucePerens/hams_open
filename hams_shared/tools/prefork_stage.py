@@ -1,0 +1,208 @@
+#!/usr/bin/env python3
+# Copyright © Bruce Perens K6BP. AGPL-3.0.
+"""test.py --prefork: serve the database the tests just installed with Odoo's prefork server, as hams1 does.
+
+The ordinary test run is one threaded process (--workers=0) with no cron and no limits. This stage starts the server with
+HTTP workers, the evented websocket process, two cron threads, the provisioned per-worker limits, proxy_mode and no database
+list, then checks what only several processes can get wrong: a session made in one worker and used in
+others, a cached system parameter changed in one worker and read in all, a bus message from an HTTP worker reaching a
+websocket in the evented process, and a new cron job run by a cron worker. Any ERROR, CRITICAL, traceback or limit
+message in the server's log fails the stage.
+"""
+import concurrent.futures
+import json
+import os
+import re
+import signal
+import socket
+import subprocess
+import time
+import urllib.request
+
+from infrastructure import ODOO_CONF_GEVENT_MEMORY_LIMITS, ODOO_CONF_WORKER_LIMITS
+
+# Two HTTP workers are the smallest number that has a second process to disagree with the first (hams1 has 25).
+WORKERS = 2
+SERVER_WIDE = "base,rpc,web"
+GUARD_MODULE = "hams_rpc_guard"
+BAD_LOG = re.compile(
+    r" (?:ERROR|CRITICAL) |^Traceback \(most recent call last\)|time limit \(\d+/\d+s?\) reached"
+    r"|virtual real time limit|memory limit \(\d+\) reached|memory limit reached| timeout after \d+s"
+)
+# What a test instance cannot do: it has no network and none of the host's provisioned secrets. Matched against the first
+# line of a log record, so the traceback under it goes with it. Add an entry only with the reason it cannot work here.
+NO_NETWORK_OR_SECRETS = (
+    r"Job 'Edge Routing: Sync domains to PagerDuty' .* failed",  # no PagerDuty API identity is configured
+    r"news search: both searches failed",  # no network
+    r"news feeds: every one of the \d+ feeds failed",  # no network
+    r"Public key list: the inventory cannot be read.*relay_issuer_public\.hex",  # key file made by provisioning
+)
+RECORD_START = re.compile(r"^\d{4}-\d\d-\d\d \d\d:\d\d:\d\d,\d+ ", re.MULTILINE)
+
+
+def free_port():
+    with socket.socket() as sock:
+        sock.bind(("127.0.0.1", 0))
+        return sock.getsockname()[1]
+
+
+def server_command(odoo_bin, addons_path, db, http_port, gevent_port):
+    guard = any(os.path.isdir(os.path.join(d, GUARD_MODULE)) for d in addons_path.split(","))
+    cmd = [
+        odoo_bin,
+        "--load=" + SERVER_WIDE + ("," + GUARD_MODULE if guard else ""),
+        "--addons-path", addons_path,
+        "-d", db,
+        # No --db-filter, unlike hams1: with one, Odoo lists only databases the connecting role owns, and a test database is
+        # owned by the test role, so every anonymous page would redirect to the database selector. -d alone names it.
+        "--no-database-list",
+        "--proxy-mode",
+        "--workers", str(WORKERS),
+        "--http-interface", "127.0.0.1",
+        "--http-port", str(http_port),
+        "--gevent-port", str(gevent_port),
+    ]
+    for key, value in ODOO_CONF_WORKER_LIMITS + ODOO_CONF_GEVENT_MEMORY_LIMITS:
+        cmd += ["--" + key.replace("_", "-"), str(value)]
+    return cmd
+
+
+def bad_log_lines(text):
+    """The offending line of every log record that shows an error or a limit, but for NO_NETWORK_OR_SECRETS."""
+    starts = [0] + [m.start() for m in RECORD_START.finditer(text)] + [len(text)]
+    bad = []
+    for begin, end in zip(starts, starts[1:]):
+        lines = text[begin:end].splitlines()
+        if not lines or any(re.search(pattern, lines[0]) for pattern in NO_NETWORK_OR_SECRETS):
+            continue
+        bad += [line for line in lines if BAD_LOG.search(line)][:1]
+    return bad
+
+
+class Client:
+    """A JSON-RPC session over HTTP, with one cookie that any worker must accept."""
+
+    def __init__(self, base_url):
+        self.base_url = base_url
+        self.cookie = None
+
+    def request(self, path, params=None, timeout=60):
+        headers = {"Cookie": self.cookie} if self.cookie else {}
+        data = None
+        if params is not None:
+            data = json.dumps({"jsonrpc": "2.0", "method": "call", "params": params}).encode()
+            headers["Content-Type"] = "application/json"
+        with urllib.request.urlopen(urllib.request.Request(self.base_url + path, data, headers), timeout=timeout) as reply:
+            session = re.search(r"session_id=[^;]+", ", ".join(reply.headers.get_all("Set-Cookie") or []))
+            if session:
+                self.cookie = session.group(0)
+            body = reply.read()
+        if params is None:
+            return body
+        answer = json.loads(body)
+        if "error" in answer:
+            raise RuntimeError("%s: %s" % (path, answer["error"].get("data", {}).get("message") or answer["error"]))
+        return answer.get("result")
+
+    def call(self, model, method, *args, **kwargs):
+        return self.request(
+            "/web/dataset/call_kw/%s/%s" % (model, method),
+            {"model": model, "method": method, "args": list(args), "kwargs": kwargs},
+        )
+
+
+def wait_for(what, probe, timeout, interval=1.0):
+    deadline = time.monotonic() + timeout
+    last = None
+    while time.monotonic() < deadline:
+        try:
+            value = probe()
+            if value:
+                return value
+        except OSError as e:
+            last = e
+        time.sleep(interval)
+    raise RuntimeError("%s: nothing after %ds%s" % (what, timeout, " (%s)" % last if last else ""))
+
+
+def check_cache_signalling(client):
+    key = "hams_test.prefork_value"
+
+    def read_everywhere():
+        with concurrent.futures.ThreadPoolExecutor(max_workers=4 * WORKERS) as pool:
+            return set(pool.map(lambda _i: client.call("ir.config_parameter", "get_param", key), range(10 * WORKERS)))
+
+    for value in ("first", "second"):
+        client.call("ir.config_parameter", "set_param", key, value)
+        seen = read_everywhere()
+        if seen != {value}:
+            raise RuntimeError("system parameter set to %r, workers answered %r" % (value, seen))
+
+
+def check_websocket(client, port):
+    import websocket  # python3-websocket, an Odoo dependency
+
+    channel = client.call("discuss.channel", "create", [{"name": "prefork stage", "channel_type": "channel"}])[0]
+    link = websocket.create_connection("ws://127.0.0.1:%d/websocket" % port, cookie=client.cookie, timeout=30)
+    try:
+        link.send(json.dumps({"event_name": "subscribe",
+                              "data": {"channels": ["discuss.channel_%d" % channel], "last": 0}}))
+        time.sleep(2)  # the subscription is not acknowledged
+        client.call("discuss.channel", "message_post", channel, body="prefork-marker", message_type="comment")
+        deadline = time.monotonic() + 30
+        while time.monotonic() < deadline:
+            if "prefork-marker" in link.recv():
+                return
+        raise RuntimeError("the message posted through an HTTP worker did not arrive")
+    finally:
+        link.close()
+
+
+def check_cron(client):
+    key = "hams_test.prefork_cron"
+    model_id = client.call("ir.model", "search", [("model", "=", "ir.config_parameter")])[0]
+    client.call("ir.cron", "create", [{
+        "name": "prefork stage", "model_id": model_id, "state": "code",
+        "code": "env['ir.config_parameter'].set_param(%r, 'ran')" % key,
+        "interval_number": 1, "interval_type": "days",
+    }])
+    # A cron worker wakes every 60 s and runs whatever else the install left due first.
+    wait_for("cron job run by a cron worker", lambda: client.call("ir.config_parameter", "get_param", key) == "ran", 300, 5)
+
+
+def run(odoo_bin, addons_path, db, log_path, say=print):
+    """Return the list of problems; empty when the stage passes."""
+    http_port, gevent_port = free_port(), free_port()
+    problems = []
+    with open(log_path, "wb") as log:
+        server = subprocess.Popen(server_command(odoo_bin, addons_path, db, http_port, gevent_port),
+                                  stdout=log, stderr=subprocess.STDOUT, start_new_session=True)
+    try:
+        client = Client("http://127.0.0.1:%d" % http_port)
+        wait_for("HTTP worker", lambda: client.request("/web/health"), 180)
+        wait_for("evented process", lambda: socket.create_connection(("127.0.0.1", gevent_port), 1), 60)
+        client.request("/web/session/authenticate", {"db": db, "login": "admin", "password": "admin"})
+        has_discuss = client.call("ir.model", "search_count", [("model", "=", "discuss.channel")])
+        checks = [("cache signalling between workers", lambda: check_cache_signalling(client))]
+        if has_discuss:
+            checks.append(("bus message to a websocket", lambda: check_websocket(client, gevent_port)))
+        checks.append(("cron worker", lambda: check_cron(client)))
+        for name, check in checks:
+            try:
+                check()
+                say("[*] prefork: %s ok" % name)
+            except Exception as e:  # audit-ignore-catch-all: every check is reported
+                problems.append("%s: %s" % (name, e))
+    except Exception as e:  # audit-ignore-catch-all: reported as the stage's failure
+        problems.append(str(e))
+    finally:
+        server.send_signal(signal.SIGINT)  # the master only: it stops its workers itself
+        try:
+            server.wait(timeout=90)
+        except subprocess.TimeoutExpired:
+            problems.append("the server did not stop within 90 s of SIGINT")
+            os.killpg(server.pid, signal.SIGKILL)
+            server.wait()
+    with open(log_path, encoding="utf-8", errors="replace") as log:
+        problems += ["server log: " + line for line in bad_log_lines(log.read())[:40]]
+    return problems

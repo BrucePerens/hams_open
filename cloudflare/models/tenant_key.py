@@ -67,7 +67,8 @@ class CloudflareTenantKey(models.Model):
         if not kek_material:
             return None
         try:
-            kek = Fernet(kek_material.encode("utf-8"))
+            # The host key is standard base64 (provisioning); cryptography 51 takes the URL-safe alphabet only. Same bytes.
+            kek = Fernet(kek_material.replace("+", "-").replace("/", "_").encode("utf-8"))
         except ValueError as e:
             _logger.warning("Deployment-wide crypto secret is malformed: %s", e)
             return None
@@ -109,7 +110,8 @@ class CloudflareTenantKey(models.Model):
         if not kek_material:
             return "missing"
         try:
-            Fernet(kek_material.encode("utf-8"))
+            # The host key is standard base64 (provisioning); cryptography 51 takes the URL-safe alphabet only. Same bytes.
+            Fernet(kek_material.replace("+", "-").replace("/", "_").encode("utf-8"))
         except ValueError:
             return "malformed"
         return "unwrap"
