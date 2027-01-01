@@ -7941,6 +7941,10 @@ Written 2026-12-30. Bruce, 2026-12-29: "Can we also work out some scheme to save
 
 Purpose: the one error that stops the wrapper before it compiles anything: the store's configuration is missing. Raised by `store_root` when `HAMS_CRATE_STORE` is unset, empty or not an absolute path, and by the floor check when `HAMS_CRATE_STORE_FREE_FLOOR_GB` is unset or not a number. It has no fields of its own; its one argument is the message, which names the variable and says where to set it. `main` prints it as `error: ...` and exits 1. Special concerns: it is never caught to carry on without the store.
 
+### `[@ANCHOR: crate_store:give]` `give(path)`
+
+Purpose: test.py's sandbox runs the wrapper as root against the host's store (`test:provision_with_crate_store`). A file root made there would be one the store's owner cannot touch, which fails his next build. `give` sets the owner and group of `path` to those of its directory; it does nothing for any other user. It is called on the temporary name before the rename that publishes a file.
+
 ### `[@ANCHOR: crate_store:store_root]` `store_root(environ=None)`
 
 Purpose: the one place the store's location is read. Argument `environ`: the environment (default `os.environ`). Returns the directory named by `HAMS_CRATE_STORE`, after making it and its five subdirectories when they are missing. Errors: raises `StoreError` when the variable is unset, empty or not an absolute path; the wrapper then prints the message and exits 1 without compiling. Special concerns: there is deliberately no default and no second location to try, so a build that was meant to use the store cannot quietly run without it.

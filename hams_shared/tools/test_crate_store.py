@@ -8,6 +8,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from unittest import mock
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -186,6 +187,42 @@ class StoreBuildTests(unittest.TestCase):
         with open(os.path.join(self.store, "ALERT"), encoding="utf-8") as handle:
             self.assertIn("could not store dep", handle.read())
         self.assertEqual([name for name in os.listdir(os.path.join(self.store, "tmp")) if name.startswith("entry-")], [])
+
+
+class GiveTests(unittest.TestCase):
+    """test.py's sandbox runs the wrapper as root (it cannot be run as root here: geteuid and chown are replaced)."""
+
+    def setUp(self):
+        self.tmp = tempfile.mkdtemp(prefix="crate-store-give-", dir="/var/tmp")
+        self.addCleanup(shutil.rmtree, self.tmp, ignore_errors=True)
+        self.given = []
+
+    def as_root(self):
+        return mock.patch.multiple(crate_store.os, geteuid=lambda: 0, chown=lambda path, uid, gid, **_kw: self.given.append((path, uid, gid)))
+
+    # Tests [@ANCHOR: crate_store:give]
+    def test_everything_root_makes_in_the_store_is_given_to_the_store_owner_before_it_has_its_name(self):
+        owner = os.stat(self.tmp)
+        with self.as_root():
+            root = crate_store.store_root({"HAMS_CRATE_STORE": os.path.join(self.tmp, "store")})
+            self.assertEqual({os.path.basename(path) for path, _u, _g in self.given}, {"objects", "manifests", "used", "builds", "tmp"})
+            del self.given[:]
+            crate_store.register(root, os.path.join(self.tmp, "build"))
+            crate_store._touch(os.path.join(root, "used", "entry"))
+            crate_store._count(root, "hit")
+        self.assertEqual(len(self.given), 3)
+        for path, uid, gid in self.given:
+            self.assertEqual((uid, gid), (owner.st_uid, owner.st_gid))
+            self.assertRegex(os.path.basename(path), r"\.\d+\.\d+$", "the owner is set on the temporary name, never on a published file")
+        self.assertTrue(os.path.isfile(os.path.join(root, "used", "entry")))
+        self.assertEqual(sorted(os.listdir(os.path.join(root, "used"))), ["entry"])
+        with open(os.path.join(root, "counts.log"), encoding="utf-8") as handle:
+            self.assertEqual(handle.read(), "hit\n")
+
+    # Tests [@ANCHOR: crate_store:give]
+    def test_a_user_that_is_not_root_changes_no_owner(self):
+        with mock.patch.multiple(crate_store.os, geteuid=lambda: 1000, chown=lambda *a, **k: self.fail("chown")):
+            crate_store.give(os.path.join(self.tmp, "x"))
 
 
 class PureTests(unittest.TestCase):
