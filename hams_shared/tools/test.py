@@ -2960,6 +2960,13 @@ def provision_with_crate_store(store, kept, provision):
         subprocess.run(["umount", kept], check=True)
 
 
+# [@ANCHOR: test:redis_dir_mode]
+def redis_dir_mode(path):
+    """The mode for a directory the sandbox's redis owns. Those under /var/log are the run's log directory on the host (bound there),
+    which the invoking user and the disk cleaners must be able to read; the rest hold data or secrets and stay closed."""
+    return 0o755 if path.startswith("/var/log/") else 0o750
+
+
 # [@ANCHOR: test:setup_namespace_and_run_tests]
 def setup_namespace_and_run_tests(real_log_dir, sys_args):
     """
@@ -3226,7 +3233,7 @@ def setup_namespace_and_run_tests(real_log_dir, sys_args):
             os.makedirs(d, exist_ok=True)
             try:
                 os.chown(d, redis_user.pw_uid, redis_user.pw_gid)
-                os.chmod(d, 0o750)
+                os.chmod(d, redis_dir_mode(d))
             except OSError as e:
                 _logger.debug(
                     "Ignored OSError when setting directory permissions: %s", e
@@ -3252,7 +3259,7 @@ def setup_namespace_and_run_tests(real_log_dir, sys_args):
     if log_file and log_file != '""' and os.path.exists(log_file):
         try:
             os.chown(log_file, redis_user.pw_uid, redis_user.pw_gid)
-            os.chmod(log_file, 0o660)
+            os.chmod(log_file, 0o664)
         except OSError as e:
             _logger.debug("Ignored OSError when setting file permissions: %s", e)
 

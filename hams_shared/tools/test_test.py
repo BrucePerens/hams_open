@@ -1076,6 +1076,13 @@ def lock_queue_dir(lock):
     return lock + ".queue.d"
 
 
+class RedisDirModeTests(unittest.TestCase):
+    def test_log_directories_are_readable_and_data_directories_are_not(self):
+        self.assertEqual(_test_runner.redis_dir_mode("/var/log/redis"), 0o755)
+        for path in ("/var/lib/redis", "/run/redis", "/etc/redis"):
+            self.assertEqual(_test_runner.redis_dir_mode(path), 0o750)
+
+
 class NamespaceInitReaperTests(unittest.TestCase):
     """Tests [@ANCHOR: test:reap_orphans_forever] with real processes: a child that is a subreaper, as PID 1 of the run's
     namespace is, receives orphaned grandchildren; without the reaper they stay zombies, with it none remain."""

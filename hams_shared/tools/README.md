@@ -1675,6 +1675,10 @@ Purpose: the isolated run's private Redis and RabbitMQ have the named users prod
 `default` or `guest`. Returns `REDIS_USERNAME`, `REDIS_PASSWORD`, `REDIS_URL`, `RMQ_USER` and `RMQ_PASS` with fresh random passwords; the
 namespace set-up puts them in the environment before provisioning. Shared host services are not touched.
 
+### `[@ANCHOR: test:redis_dir_mode]` `redis_dir_mode(path)`
+
+Purpose: the mode of each directory the isolated run hands to its private redis-server: 0755 under `/var/log/` (the run's host log directory is bound there, and a 0750 directory owned by `redis` made the dev box's disk cleaners fail with "Permission denied"), 0750 otherwise. Argument `path`: an absolute directory. Returns the mode. Test: `test_test.py` `RedisDirModeTests`.
+
 ### `[@ANCHOR: test:redis_acl_arguments]` `redis_acl_arguments(username, password)`
 
 Purpose: the `--user` arguments for the private redis-server: `default` off, `username` with every key, channel and command.
