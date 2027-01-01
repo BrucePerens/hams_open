@@ -42,7 +42,7 @@ def _raise(error):
 
 
 def _raise_unless_overlay_work(error):
-    """For the walk of a tree: an overlay file system's own work directory (`.../work/work`, mode 000, made by the kernel for each
+    """For the walk of a tree or a build directory: an overlay file system's own work directory (`.../work/work`, mode 000, made by the kernel for each
     overlay worktree of devbox_tools/wt.py) can be read by nobody and never holds a checkout, so it is passed over. Any other
     directory that cannot be read stops the run."""
     path = (error.filename or "").rstrip(os.sep)
@@ -68,7 +68,7 @@ def linked_entries(root):
             continue
         except OSError as error:
             _raise(error)
-        for directory, _dirs, files in os.walk(build, onerror=_raise):
+        for directory, _dirs, files in os.walk(build, onerror=_raise_unless_overlay_work):
             for name in files:
                 path = os.path.join(directory, name)
                 if os.path.islink(path):
