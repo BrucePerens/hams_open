@@ -5160,6 +5160,8 @@ class B2BackupManifestTests(unittest.TestCase):
         self.assertIn("b2_backup.py backup", by_name["hams-b2-backup.service"])
         self.assertIn("b2_backup.py restore-test", by_name["hams-b2-restore-test.service"])
         self.assertIn("b2_backup.py check", by_name["hams-b2-backup-check.service"])
+        # It runs as root with no capabilities: /opt/hams is 750 hams_com, passable only through hams_traverse.
+        self.assertIn("SupplementaryGroups=hams_traverse\n", by_name["hams-b2-backup-check.service"])
 
     def test_shipped_config_is_valid_and_excludes_its_own_credentials(self):
         spec = [s for s in self._specs() if s["path"].endswith("b2_backup/config.json")][0]
