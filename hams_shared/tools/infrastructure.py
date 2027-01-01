@@ -5522,6 +5522,8 @@ NoNewPrivileges=true
 PrivateDevices=true
 RestrictAddressFamilies=AF_UNIX
 CapabilityBoundingSet=
+# root with no capabilities cannot pass /opt/hams (750, hams_com) without the traverse group; found by daemon_unit_stage.py.
+SupplementaryGroups=hams_traverse
 ExecStart=/usr/bin/python3 /opt/hams/src/hams_open/hams_shared/tools/b2_backup.py check
 StandardOutput=journal
 StandardError=journal
