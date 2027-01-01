@@ -341,7 +341,10 @@ const OSD_MAX_HARD_ERRORS: usize = 36;
 // [@ANCHOR: ftx_rx_hard_errors]
 fn hard_errors(llr: &[f32; 174], msg: &[u8; 77]) -> usize {
     let word = super::ldpc::encode174(msg);
-    llr.iter().zip(word.iter()).filter(|(v, &b)| (**v > 0.0) != (b == 1)).count()
+    llr.iter()
+        .zip(word.iter())
+        .filter(|(v, &b)| (**v > 0.0) != (b == 1))
+        .count()
 }
 
 /// Decode every signal of mode `m` found in 12 kHz audio (one slot) with tone 0 between `f_lo`
@@ -488,7 +491,9 @@ fn decode_pass(
                     return None;
                 }
                 osd_decode(&multi[1], 2)
-                    .filter(|r| r.1 <= max_frac && hard_errors(&multi[1], &r.0) <= OSD_MAX_HARD_ERRORS)
+                    .filter(|r| {
+                        r.1 <= max_frac && hard_errors(&multi[1], &r.0) <= OSD_MAX_HARD_ERRORS
+                    })
                     .map(|r| r.0)
             });
         if let Some((bits, text)) = found.and_then(|b| finish(&b).map(|t| (b, t))) {
