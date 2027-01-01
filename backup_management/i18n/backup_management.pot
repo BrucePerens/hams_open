@@ -977,3 +977,28 @@ msgid ""
 " be installed via your package manager (e.g., 'sudo apt-get install "
 "pgbackrest')."
 msgstr ""
+
+#. module: backup_management
+#: model:ir.model.fields,field_description:backup_management.field_backup_config__full_backup_interval_days
+msgid "Full Backup Every (Days)"
+msgstr ""
+
+#. module: backup_management
+#: model:ir.model.fields,field_description:backup_management.field_backup_config__retention_by_days
+msgid "Keep Daily Is a Number of Days"
+msgstr ""
+
+#. module: backup_management
+#: model:ir.model.fields,help:backup_management.field_backup_config__full_backup_interval_days
+msgid "pgBackRest only. 1: every run takes a full backup. N above 1: a full backup when the newest full is N days old (or there is none), an incremental backup otherwise."
+msgstr ""
+
+#. module: backup_management
+#: model:ir.model.fields,help:backup_management.field_backup_config__retention_by_days
+msgid "pgBackRest only. Off: Keep Daily is the number of full backups kept. On: Keep Daily is a number of days, and every backup of the last that many days stays restorable (pgBackRest time-based retention)."
+msgstr ""
+
+#. module: backup_management
+#: model:ir.model.constraint,message:backup_management.constraint_backup_config_full_interval_positive
+msgid "The full backup interval must be at least 1 day."
+msgstr ""

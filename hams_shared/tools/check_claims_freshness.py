@@ -49,6 +49,7 @@ import sys
 import tokenize
 
 import claim_normalizers as cn  # noqa: E402
+import cross_file_claims as xf  # noqa: E402
 import verify_anchors as va  # noqa: E402
 from tree_files import git_listed  # noqa: E402
 from check_function_test_anchors import (  # noqa: E402
@@ -353,6 +354,12 @@ def compute_function_hash(filepath):
     return {name: h.v2 for name, h in anchor_hashes_from_text(content, filepath).items()}
 
 
+# [@ANCHOR: check_claims_freshness:v2_anchor_hashes]
+def v2_anchor_hashes(content, path):
+    """`{anchor_name: v2 sha256 hex}` of one source text."""
+    return {name: h.v2 for name, h in anchor_hashes_from_text(content, path).items()}
+
+
 def build_anchor_index(repo_root, wanted=None):
     """Returns {anchor_name: AnchorInfo(root, path, Hashes)} across every git-tracked source file
     (Python, Rust, JavaScript, XML/QWeb, shell, SQL) of `repo_root`. `wanted` (a set of cleaned
@@ -623,6 +630,15 @@ def scan_claims(repo_root, context=None, hashable_baseline=None):
             problems.append((claim_path, f"claim file cannot be read: {error}"))
             continue
         fields = parse_claim_frontmatter(content)
+        if fields is not None and fields.get("kind") == xf.KIND:
+            is_retired, retirement_problem = check_retirement(fields, claim_path, (repo_root,))
+            if is_retired:
+                retired.append(claim_path)
+                found = [retirement_problem] if retirement_problem else []
+            else:
+                found = xf.problems(fields, content, repo_root, v2_anchor_hashes)
+            problems.extend((claim_path, problem) for problem in found)
+            continue
         if fields is None or "anchor" not in fields or "code_hash" not in fields:
             problems.append(
                 (claim_path, "missing required frontmatter fields 'anchor' and/or 'code_hash'")
@@ -874,6 +890,23 @@ def _print_unclaimed(unclaimed):
     )
 
 
+# [@ANCHOR: check_claims_freshness:claims_touching]
+def claims_touching(repo_root, changed):
+    """`[(claim rel path, [touched entries])]` for every live cross-file claim that names a changed file.
+    A delta proof re-proves these besides the functions it changed."""
+    out = []
+    for claim_path in _git_tracked_files(repo_root, ".md"):
+        if f"{os.sep}claims{os.sep}" not in claim_path:
+            continue
+        fields = _read_claim_fields(claim_path)
+        if not fields or fields.get("kind") != xf.KIND or "retired" in fields:
+            continue
+        hit = xf.touches(fields, changed)
+        if hit:
+            out.append((os.path.relpath(claim_path, repo_root), hit))
+    return sorted(out)
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("directory", nargs="?", default=".")
@@ -882,6 +915,13 @@ def main():
         action="store_true",
         help="instead of checking existing claims, list every implementation anchor that has no "
         "claim file under its module's claims/ directory (read-only, always exits 0)",
+    )
+    parser.add_argument(
+        "--touching",
+        nargs="+",
+        metavar="PATH",
+        help="list the cross-file claims that name any of these changed files (repository-relative; "
+        "'hams_open:path' for the sibling's), for a delta proof (read-only, always exits 0)",
     )
     parser.add_argument(
         "--generate-hashable-baseline",
@@ -911,6 +951,16 @@ def main():
             json.dump(names, handle, indent=1)
             handle.write("\n")
         print(f"[*] Baseline written: {len(names)} 'not computable' claims with a hashable anchor")
+        return 0
+    if args.touching:
+        try:
+            touched = claims_touching(repo_root, args.touching)
+        except GitListingError as error:
+            print(f"[!] ERROR: {error}.")
+            return 2
+        for claim, entries in touched:
+            print(f"{claim}: {', '.join(entries)}")
+        print(f"[*] {len(touched)} cross-file claim(s) name a changed file.")
         return 0
     if args.unclaimed:
         for store in args.claims_store:

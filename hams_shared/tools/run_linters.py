@@ -25,12 +25,15 @@ import lint_advisory
 import lint_exec
 import lint_trace_cache
 import lint_batch
+import check_layers
+import check_delivery_blocks
 import relay_structural
 import pytest_impact
 import rust_impact
 import lint_layout
 import host_pressure
 import lint_lock
+import lint_pass_store
 import lint_remote
 import lint_test_durations
 import uncollected_tests
@@ -286,11 +289,14 @@ STEP_META = {
         "suffixes": frozenset({".rs", ".py", ".toml"}),
         "lock": "cargo",
     },
-    "check_cargo_deny": {"suffixes": _RS, "lock": "cargo", "cacheable": False},
+    # Cargo.toml, Cargo.lock and deny.toml only (a .rs change cannot change a dependency verdict). A new advisory against an unchanged lock
+    # file is caught by the full run on main (devbox_tools/main_check.py).
+    "check_cargo_deny": {"suffixes": frozenset({".toml", ".lock"}), "lock": "cargo", "cacheable": False},
     "check_cargo_clippy": {"suffixes": _RS, "lock": "cargo"},
     "check_cargo_fmt": {"suffixes": _RS, "lock": "cargo"},
     "check_cargo_test": {"suffixes": _RS, "lock": "cargo"},
     "console sources": {"lock": "cargo", "cacheable": False},
+    "console bundle tests": {"lock": "cargo", "cacheable": False},
     "check_pip_audit": {
         "suffixes": frozenset({".txt"}),
         "cacheable": False,
@@ -540,6 +546,18 @@ def write_stamp_file(path, text):
     atomic_io.atomic_write(path, text, mode=0o644)
 
 
+# merge_pr compares a step's output line by line with main's: a cut starts at a different place in two trees, and the differing fragments read
+# as the pull request's own findings (cargo deny's dependency trees passed 200000 characters, hams_com #16254).
+RESULTS_OUTPUT_PER_STEP = 5_000_000
+
+
+# [@ANCHOR: run_linters:failed_step_outputs]
+# Verified by [@ANCHOR: run_linters:test_failed_step_outputs_are_not_cut_at_findings_size]
+def failed_step_outputs(results):
+    """{step name: output} of the failed steps, for --results-json."""
+    return {r.name: (r.output or "")[-RESULTS_OUTPUT_PER_STEP:] for r in results if r.returncode != 0}
+
+
 # [@ANCHOR: run_linters:write_batch_stamp]
 def write_batch_stamp(tip, step_names, batch_id, with_tips=(), known_red=""):
     """Pass stamp for one branch tip that passed in a coalesced batch (lint_batch.py): the same file and line
@@ -602,6 +620,44 @@ def _cache_path(dir_path):
     key = os.path.realpath(dir_path).replace(os.sep, "_")
     base = os.environ.get("XDG_CACHE_HOME") or os.path.join(os.path.expanduser("~"), ".cache")
     return os.path.join(base, "hams-lint", f"{key}.json")
+
+
+# The steps that judge documentation. A change of documentation only runs these, plus the tests that can read what changed (below).
+DOC_STEPS = frozenset({
+    "verify_anchors", "check_doc_references", "check_doc_references_shared", "check_doc_images", "check_claims_freshness",
+    "check_explain_freshness", "check_anchor_docs_standard", "check_night_shift_history", "check_skill_integrity",
+    "check_conflict_markers", "check_absolute_paths", "check_external_programs_documented", "check_backup_encryption_changes",
+})
+_IMAGE_SUFFIXES = (".png", ".jpg", ".jpeg", ".gif", ".svg", ".webp", ".pdf")
+
+
+def documentation_only(changed):
+    """True when every changed path is Markdown, or an image or PDF below a docs/ directory. False for an empty change."""
+    return bool(changed) and all(
+        path.endswith(".md") or (path.lower().endswith(_IMAGE_SUFFIXES) and f"{os.sep}docs{os.sep}" in path) for path in changed)
+
+
+# [@ANCHOR: run_linters:documentation_steps]
+# Verified by [@ANCHOR: test_a_documentation_only_change_runs_the_documentation_checks_and_the_tests_that_read_it]
+def documentation_steps(steps, changed, repo_roots):
+    """`steps` narrowed for a documentation-only change: the DOC_STEPS; of each pytest step, the test files that name a changed file or its
+    directory or scan a tree (a step with none is dropped); and any other step that declares an input of its own (not a whole repository)
+    which holds a changed file (relay structural tests, console node tests)."""
+    roots = {os.path.realpath(root) for root in repo_roots if root}
+    names = {os.path.basename(path) for path in changed} | {os.path.basename(os.path.dirname(path)) for path in changed}
+    kept = []
+    for step in steps:
+        if step.name.split("[")[0] in DOC_STEPS or step.always or step.argv is None:
+            kept.append(step)
+        elif "pytest" in step.argv:
+            tests = [a for a in step.argv if os.path.basename(a).startswith("test_") and a.endswith(".py")]
+            reads = {a for a in tests if pytest_impact.may_read(os.path.join(step.cwd or os.curdir, a), names)}
+            if reads:
+                step.argv = [a for a in step.argv if a not in tests or a in reads]
+                kept.append(step)
+        elif any(root not in roots and (path == root or path.startswith(root + os.sep)) for root in step.roots for path in changed):
+            kept.append(step)
+    return kept
 
 
 def _finalise_steps(steps, repo_name=None):
@@ -1325,6 +1381,25 @@ HOST_BOUND_TOOL_TESTS = frozenset(
 
 
 # [@ANCHOR: run_linters:main_orchestrator]
+# [@ANCHOR: run_linters:pass_store]
+# Verified by [@ANCHOR: test_a_broken_pass_store_never_fails_a_lint_run]
+def _pass_store_keys(steps, directories, tools_dir):
+    """Each step's content key (lint_pass_store.py), taken before the steps run. The store only measures: no failure of it may fail a run."""
+    try:
+        places = [(os.path.realpath(path), "repo%d" % index) for index, path in enumerate(directories) if path]
+        return lint_pass_store.keys_for(steps, places, tools_dir, lint_exec.tool_versions())
+    except Exception as error:  # audit-ignore-catch-all: measurement only, said below
+        print(f"[*] lint pass store: no keys: {error}", file=sys.stderr)
+        return {}
+
+
+def _pass_store_record(keys, results, repo, waited):
+    try:
+        lint_pass_store.record(keys, results, repo, waited, os.environ.get("HAMS_RUN_PRIORITY", ""))
+    except Exception as error:  # audit-ignore-catch-all: measurement only, said below
+        print(f"[*] lint pass store: not recorded: {error}", file=sys.stderr)
+
+
 def main():
     sys.stdout.reconfigure(line_buffering=True)  # piped, the lock-queue and load-gate wait notes sat in the buffer and the parent's idle watchdog saw a silent run
     lint_remote.prefer_user_toolchain()
@@ -2443,6 +2518,14 @@ def main():
     # 38d. check_doc_references -- Markdown must not point at files, script flags, ADRs, headings, units, config keys or
     # functions that do not exist. A baseline ratchet like step 38: the existing findings are recorded and only counted;
     # a new one fails. hams_shared's own Markdown is checked with the hams_open run (it is not a repository of its own here).
+    # Under --changed only the documents the change can break are read (check_doc_references.documents_in_scope); everything when the checker, a
+    # baseline or the ADR list changed. A deletion of any kind of file selects the step.
+    doc_scope = []
+    if changed_set is not None and not run_all and not target_modules_str and len(changed_set) <= rust_impact.MAX_PATHS \
+            and "check_doc_references.py" not in tools_changed \
+            and not any(os.path.basename(p).startswith(("doc_references_baseline_", "adr_numbers")) for p in changed_set):
+        doc_scope = ["--changed-files"] + sorted(changed_set)
+    doc_always = bool(doc_scope) and any(not os.path.exists(p) for p in changed_set)
     _add(
         "check_doc_references",
         [
@@ -2455,7 +2538,8 @@ def main():
                 "tools",
                 f"doc_references_baseline_{os.path.basename(main_checkout_root)}.json",
             ),
-        ],
+        ] + doc_scope,
+        always=doc_always,
     )
     if layout is not None:  # only a hams_shared tree: dir_path is then hams_shared, the repo this baseline records
         _add(
@@ -2468,7 +2552,9 @@ def main():
                 os.path.join(dir_path, "tools", "doc_references_baseline_hams_shared.json"),
                 # the layout's repositories, not whatever sits beside the tree (a baseline canary tree has nothing beside it)
                 "--sibling", repo_root, *(["--sibling", sibling_dir] if sibling_dir else []),
+                *doc_scope,
             ],
+            always=doc_always,
         )
 
     # 39. check_js_function_test_anchors -- ADR 0090 decision 2's JS
@@ -2825,6 +2911,27 @@ def main():
             scoped=True,  # a tooling change elsewhere in tools/ does not rerun the cargo tests: the relay's own inputs and these tool files do
         )
 
+    # 51b2. layering -- check_layers.py: a program with a docs/layers.json may not gain an upward edge or an unlisted source file. Text only,
+    # one run for every program. Never cached: it compares each baseline with origin/main's copy.
+    layered = check_layers.find_programs(os.path.realpath(repo_root))
+    if layered:
+        _add(
+            "layering",
+            [python_exec, os.path.join(dir_path, "tools", "check_layers.py"), repo_root],
+            inputs=(tuple(layered), None),
+            cacheable=False,
+        )
+
+    # 51b3. delivery declarations -- check_delivery_blocks.py: a program with a docs/delivery.json declares, for every receiver of a
+    # checked command, how it treats late, repeated, reordered, after-restart, lost and stop commands.
+    delivering = check_delivery_blocks.find_programs(os.path.realpath(repo_root))
+    if delivering:
+        _add(
+            "delivery declarations",
+            [python_exec, os.path.join(dir_path, "tools", "check_delivery_blocks.py"), repo_root],
+            inputs=(tuple(delivering), None),
+        )
+
     # 51c. console sources -- the build-script validation of daemons/shack_console (check_console_sources.py), without a build of the crate. Round 112's
     # gate build failed on a test fixture naming a bare http host, a rule only build.rs enforces. Selected when a file of that crate changes; never cached.
     console_crate = os.path.realpath(os.path.join(repo_root, "daemons", "shack_console"))
@@ -2833,6 +2940,16 @@ def main():
             "console sources",
             [python_exec, os.path.join(dir_path, "tools", "check_console_sources.py"), repo_root],
             inputs=((console_crate,), None),
+        )
+
+    # 51c2. console bundle tests -- `cargo test` of daemons/shack_console for a change under its console/ directory. check_cargo_test is selected by Rust and
+    # Cargo suffixes only, so a JavaScript-only change merged without the crate's bundle tests (2026-12-30). Under --changed only: a full run has them in 52b.
+    if changed_set is not None and os.path.isfile(os.path.join(console_crate, "Cargo.toml")):
+        _add(
+            "console bundle tests",
+            [python_exec, os.path.join(dir_path, "tools", "check_cargo_test.py"), repo_root, "--crate", "daemons/shack_console"],
+            inputs=((os.path.join(console_crate, "console"),), None),
+            scoped=True,
         )
 
     # 51d. console node tests -- the console's pure-module tests (daemons/shack_console/console/tests/run_node.mjs), failing on any failed test. Only the
@@ -2877,6 +2994,17 @@ def main():
         "check_explain_freshness",
         [python_exec, os.path.join(dir_path, "tools", "check_explain_freshness.py"), repo_root],
     )
+
+    # check_program_growth -- advisory (lint_advisory.ADVISORY_STEPS), rules 3 and 4 of docs/ARCHITECTURE_GROWTH_POLICY.md: large files that
+    # keep growing, and programs of docs/programs.json that grew since their last recorded review. Never cached: it compares with git history.
+    growth_config = os.path.join(repo_root, "docs", "programs.json")
+    if os.path.isfile(growth_config):
+        _add(
+            "check_program_growth",
+            [python_exec, os.path.join(dir_path, "tools", "check_program_growth.py"), repo_root, "--base", options.changed or "origin/main"],
+            inputs=((os.path.realpath(repo_root),), frozenset({".rs", ".py", ".js", ".mjs", ".cjs", ".json"})),
+            cacheable=False,
+        )
 
     # 54. check_xml_attribute_position_comment -- a defensive, STYLE-ONLY convention: flags an
     # XML comment placed as a direct sibling of <attribute> elements inside an
@@ -2955,6 +3083,10 @@ def main():
         if tools_changed:  # a step that runs a changed tool reads no changed input, yet its verdict can differ
             steps += [step for step, _reason in skipped if pytest_impact.step_uses(step.argv, step.cwd, tools_changed)]
             skipped = [(step, reason) for step, reason in skipped if step not in steps]
+        if not run_all and documentation_only(changed_set):
+            kept = documentation_steps(steps, changed_set, (dir_path, repo_root, sibling_dir, real_shared_dir))
+            skipped += [(step, "documentation-only change") for step in steps if step not in kept]
+            steps = kept
         if not options.list_steps:
             print(
                 f"--changed {options.changed}: {len(changed_set)} changed files; running "
@@ -3108,6 +3240,7 @@ def main():
     trace_cache = lint_trace_cache.open_cache(repo_root, tools_dir, fingerprints.versions() if fingerprints else lint_exec.tool_versions())
     if options.free_sized:
         options.jobs = host_pressure.free_jobs()
+    pass_keys = _pass_store_keys(steps, (repo_root, sibling_dir, real_shared_dir), tools_dir)
     results = lint_exec.execute(steps, options.jobs, cache=cache, fingerprints=fingerprints, durations=batch_durations or lint_lock.known_durations(),
                                 extra=lint_exec.elastic_jobs(options.jobs), trace_cache=trace_cache)
     fallback_lock = [run_lock]
@@ -3167,9 +3300,10 @@ def main():
             document["advisory"] = [r.name for r in advisory_failed]
             # The combined run of a batch (lint_batch.py) attributes failures from these.
             document["selected"] = [step.name for step in all_steps]
-            document["outputs"] = {r.name: (r.output or "")[-200000:] for r in results if r.returncode != 0}
+            document["outputs"] = failed_step_outputs(results)
             json.dump(document, handle)
     wall = time.monotonic() - wall_start
+    _pass_store_record(pass_keys, results, os.path.basename(main_checkout_root.rstrip(os.sep)), lock_waited)
     linters_failed = bool(blocking_failed)
     for line in lint_advisory.report_lines(advisory_failed):
         print(f"[!] {line} (advisory: does not block)")
