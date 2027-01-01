@@ -120,6 +120,31 @@ pub fn scratch(tag: &str) -> PathBuf {
     path
 }
 
+/// Writes an executable script (a fake program that a test then runs) without this process ever holding it open for writing.
+///
+/// Tests run in threads of one process, and a child that any other test forks while such a handle is open keeps it until it execs;
+/// running the script in that window fails with "text file busy". `install` does the writing in its own process, which has ended
+/// when this returns.
+// [@ANCHOR: bench_mcp_test_write_script]
+#[allow(dead_code)] // The integration tests include this file and write no scripts.
+pub fn write_script(path: &Path, body: &str) {
+    use std::io::Write;
+    let mut child = std::process::Command::new("/usr/bin/install")
+        .args(["-m", "755", "/dev/stdin"])
+        .arg(path)
+        .stdin(std::process::Stdio::piped())
+        .spawn()
+        .expect("/usr/bin/install");
+    child
+        .stdin
+        .take()
+        .unwrap()
+        .write_all(body.as_bytes())
+        .unwrap();
+    let status = child.wait().unwrap();
+    assert!(status.success(), "install {}: {status}", path.display());
+}
+
 static PROCESS_DIR_PATH: std::sync::OnceLock<PathBuf> = std::sync::OnceLock::new();
 
 extern "C" fn remove_process_dir() {
@@ -193,6 +218,33 @@ mod tests {
         let copy = TestDir::new("copy");
         std::fs::write(copy.join("f"), b"x").unwrap();
         assert!(copy.join("f").exists());
+    }
+
+    #[test]
+    fn a_written_script_runs_at_once_while_other_threads_start_programs() {
+        // Tests [@ANCHOR: bench_mcp_test_write_script]
+        let dir = TestDir::new("write_script");
+        let stop = std::sync::atomic::AtomicBool::new(false);
+        std::thread::scope(|s| {
+            for _ in 0..8 {
+                s.spawn(|| {
+                    while !stop.load(Ordering::Relaxed) {
+                        let _ = std::process::Command::new("/bin/true").status();
+                    }
+                });
+            }
+            let ran: Vec<_> = (0..200)
+                .map(|i| {
+                    let p = dir.join(format!("s{i}"));
+                    write_script(&p, "#!/bin/sh\nexit 3\n");
+                    std::process::Command::new(&p).status().map(|c| c.code())
+                })
+                .collect();
+            stop.store(true, Ordering::Relaxed);
+            for r in ran {
+                assert_eq!(r.unwrap(), Some(3));
+            }
+        });
     }
 
     #[test]
