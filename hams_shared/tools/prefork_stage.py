@@ -323,6 +323,9 @@ def run(odoo_bin, addons_path, db, log_path, say=print, launch=None):
         origin_conf = find_origin_conf(addons_path)
         if origin_conf:
             listen, sni = free_port(), free_port()
+            if not os.path.exists(front_end.STREAM_MODULE):
+                say("[*] prefork: libnginx-mod-stream is not installed; no SNI router, TLS or static origin check")
+                sni = None
             nginx_dir = tempfile.mkdtemp(prefix="prefork_nginx_")
             main = nginx_config(origin_conf, nginx_dir, listen, http_port, gevent_port, sni)
             with open(log_path + ".nginx", "wb") as log:
@@ -341,7 +344,8 @@ def run(odoo_bin, addons_path, db, log_path, say=print, launch=None):
                               [("name", "=", CSP_MODULE), ("state", "=", "installed")])
             checks.append(("deployed nginx configuration", lambda: check_front_end(client.base_url, csp)))
             certificate = os.path.join(nginx_dir, "front.crt")
-            checks.append(("SNI router, TLS and static origin", lambda: check_tls_chain(sni, certificate, csp)))
+            if sni is not None:
+                checks.append(("SNI router, TLS and static origin", lambda: check_tls_chain(sni, certificate, csp)))
         if has_discuss:
             checks.append(("bus message to a websocket", lambda: check_websocket(client, websocket_port)))
         if firefox_smoke.find_firefox():
