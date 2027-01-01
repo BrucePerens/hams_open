@@ -558,6 +558,17 @@ The output directory shared by every test in one test process that does not name
 
 It takes no arguments and returns `&'static Path`. The first call creates a `TestDir` tagged `process_out`, deliberately leaks it (`mem::forget`) so it is not dropped at the end of the first test, records its path in a `OnceLock` and registers a C `atexit` hook (`remove_process_dir`, which makes the tree writable and removes it). Later calls return the same path. The directory is therefore removed when the test process exits normally, whether or not a test failed; it is not removed if the process is killed by a signal or aborts (it would then remain in the temporary directory, named `bench_mcp_test_<pid>_<n>_process_out`). Thread safe (the `OnceLock` runs the creation once). The only `unsafe` is the `libc::atexit` call, whose hook touches only a `OnceLock` and the file system. Panics if the directory cannot be created (as `TestDir::new`). Tests: `the_process_directory_is_one_directory_that_exists_while_the_tests_run`; also `out_dir_for` in `main.rs`.
 
+### `write_script` [@ANCHOR: bench_mcp_test_write_script]
+
+Writes an executable script, such as a fake program a test then runs. `/usr/bin/install -m 755 /dev/stdin <path>` does the writing, so the test process never holds the script open for writing. With `std::fs::write`, a child forked by another test thread while that handle was open kept it until it executed its own program, and running the script in that window failed with "text file busy" (a full run on main, 2026-12-31).
+
+| Argument | Type | Meaning |
+|---|---|---|
+| `path` | `&Path` | The script to create; its directory must exist. |
+| `body` | `&str` | The whole text, including the `#!` line. |
+
+Returns nothing; panics when `install` cannot be started or fails. Used by the fake programs of `glasgow`, `audio` and `rx888`. Tests: `a_written_script_runs_at_once_while_other_threads_start_programs`.
+
 ### `scratch` [@ANCHOR: bench_mcp_test_scratch]
 
 Makes a fresh, empty directory inside `process_dir()` for a helper that has to return a path (a function returning `PathBuf`, a struct holding one), where a `TestDir` value cannot be handed around. Prefer `TestDir` wherever a value can own the directory.

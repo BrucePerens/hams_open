@@ -783,7 +783,10 @@ def execute_job(ch, method, properties, body):
         if engine == "kopia":
             cmd = ["kopia", "snapshot", "create", "--json", "--", target_path]
         elif engine == "pgbackrest":
-            cmd = ["pgbackrest", "backup", f"--stanza={target_path}", "--type=full"]
+            # Anything but an explicit "incr" is a full backup. pgBackRest itself takes a full when an incremental has none
+            # to build on.
+            backup_type = "incr" if config.get("backup_type") == "incr" else "full"
+            cmd = ["pgbackrest", "backup", f"--stanza={target_path}", f"--type={backup_type}"]
             repo_n = _pgbackrest_repo_number(config)
             if repo_n:
                 # Repository defined in pgbackrest.conf on the host (its
@@ -794,6 +797,9 @@ def execute_job(ch, method, properties, body):
             keep_daily = config.get("keep_daily", 0)
             if keep_daily > 0:
                 cmd.append(f"--repo{repo_n or 1}-retention-full={keep_daily}")
+                # keep_daily is then days: pgBackRest keeps the newest full older than that, and every backup after it.
+                if config.get("retention_by_days"):
+                    cmd.append(f"--repo{repo_n or 1}-retention-full-type=time")
 
         elif engine == "kopia_policy":
             keep_daily = config.get("keep_daily", 7)

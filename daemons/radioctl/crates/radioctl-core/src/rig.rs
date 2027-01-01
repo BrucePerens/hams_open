@@ -1949,6 +1949,22 @@ impl<E: ProtocolEngine, T: Transport> Actor<E, T> {
             };
             return Err(self.error(ErrorKind::Unsupported, what));
         }
+        // An abandoned command's late reply is read before this command is encoded: an unframed protocol's engine knows what bytes
+        // mean only by the last command it encoded.
+        if !op.is_emergency() {
+            match self.drain_stale(deadline, may_preempt).await {
+                Some(Wait::Preempted) => {
+                    return Err(
+                        self.error(ErrorKind::Cancelled, "abandoned for an emergency command")
+                    )
+                }
+                Some(Wait::LinkDown(why)) => {
+                    self.link_down(&why);
+                    return Err(self.error(ErrorKind::LinkDown, &why));
+                }
+                _ => {}
+            }
+        }
         if let Some(steps) = self.engine.encode_lines(op)? {
             return self.run_line_steps(op, &steps, deadline, source).await;
         }
