@@ -39,7 +39,7 @@ make. A `status: blocked` to-do points into it.
    fixable, including the whole implication chain; push it.
 3. **Unblock** (Part 2): for every `night_shift_questions/answered/*.md` whose `blocks:` list names
    a to-do still waiting, run `devbox_tools/todo.py release <slug> --note "<the decision>"`. Cheap; do it every run.
-4. **Work the queue** (Part 2): `open/critical/`, then `open/high/`, `open/medium/`, `open/low/`. Take it with
+4. **Work the queue** (Part 2): the `open` state, `critical` first, then `high`, `medium`, `low`. Take it with
    `todo.py take` BEFORE investigating. Finish for real (tested, committed, pushed -- all three) or
    record exact progress, or file a real question and block the item. CI or security findings from
    step 2 that could not be fixed this run become queue items at an honest priority; an urgent one
@@ -1088,9 +1088,9 @@ Frontmatter: `repo`, `category`, `created_at`, plus `claimed_by`, `claimed_at` o
 
 ### Workflow
 
-**Checking for open work**: `ls night_shift_todo/open/critical/`, then `open/high/`, `open/medium/`, `open/low/`.
+**Checking for open work**: `devbox_tools/todo.py list`, or list the `open` state's priority directories, `critical` first.
 
-**Filing a new to-do**: create the file in `open/<priority>/` and push it (`devbox_tools/direct_note.py write`), one
+**Filing a new to-do**: create the file in the `open` state under its priority and push it (`devbox_tools/direct_note.py write`), one
 to-do per commit.
 
 **Changing state** is done only with `devbox_tools/todo.py`, which pushes one commit and refuses a bad change:

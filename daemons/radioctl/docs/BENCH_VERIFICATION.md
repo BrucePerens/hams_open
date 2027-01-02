@@ -38,7 +38,7 @@ and anything that unplugs or switches a radio. A hand stays on the radio's power
 4. **Stop at the first surprise** (a stuck PTT, a power reading far above the setting, heat, an unexpected tone, a command the radio rejects in a way
    the description did not predict). Unkey by hand first, then write down the exact lines.
 5. **One transmit procedure, reused.** Every keyed check uses the procedure of `VOLUNTEER_TESTING.md` ("Transmit tests") and step 8 of the IC-7300
-   plan (`night_shift_todo/medium/radioctl-ic7300-bench-day-plan-8d1f3c52.md`): `radioctld --config <rig>-bench-tx.toml`, keep **one connection open**
+   plan (`night_shift_todo/waiting-on-bruce-action/medium/radioctl-ic7300-bench-day-plan-8d1f3c52.md`): `radioctld --config <rig>-bench-tx.toml`, keep **one connection open**
    while keyed (a one-shot `rigctl T 1` unkeys at once on disconnect, by design), `python3 dryrun/hold.py 8` or
    `(echo "T 1"; sleep 3; echo "T 0"; sleep 1) | nc 127.0.0.1 4532`. Called **TX-PROC** below.
 6. **radioctld holds the serial port exclusively** (TIOCEXCL). Stop it before `rigctl -m 3073` or the selftest on the same port.
