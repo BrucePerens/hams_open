@@ -346,7 +346,7 @@ pub fn pack_symbols(message: &str) -> Result<[u8; 12], String> {
 fn pack_compound(first: &str, second: &str, field: &str) -> Result<(u32, u32, u32), String> {
     let refused = || {
         format!(
-            "\"{first} {second} {field}\": this prefix or suffix cannot be sent in this message"
+            "\"{first} {second} {field}\": this prefix or suffix cannot be sent in this message: not supported"
         )
     };
     let call = |c: &str| pack_call(c)?.ok_or_else(refused);
