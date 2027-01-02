@@ -552,7 +552,7 @@ is a host setting and a restart; the code change itself does nothing until the o
 
 | Group | Keys or fields | Status |
 |---|---|---|
-| `stripe` | `stripe.secret_key`, `stripe.webhook_secret` (parameters) | migrated (code and tests) |
+| `stripe` | `stripe.secret_key`, `stripe.webhook_secret`, `stripe.webhook_secret.club_dues`, `.comm_consent`, `.ipv6_gateway` (parameters) | migrated (code and tests) |
 | `ai` | `gemini.api_key`, `greyline.api_key`, `greyline.password` (parameters; read by the AI-verification, code-review, club-discovery, repeater-import and event-sync accounts and daemons through `get_param`) | migrated (code and tests) |
 | `form_shield` | `form_shield.signing_key` (parameter; the install hook does not seed a database copy when the group is listed) | migrated (code and tests) |
 | `parking` | `parking.form_secret` (parameter; same hook rule) | migrated (code and tests) |

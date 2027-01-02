@@ -33,7 +33,10 @@ PARAM_GROUPS = {
     "simulated_band": ("ham_simulated_band.ident_token_secret",),
     "relay_bridge": ("ham_relay_bridge.api_key", "ham_relay_bridge.source_publish_key", "ham_relay_bridge.turn_secret"),
     "parking": ("parking.form_secret",),
-    "stripe": ("stripe.secret_key", "stripe.webhook_secret"),
+    "stripe": (
+        "stripe.secret_key", "stripe.webhook_secret", "stripe.webhook_secret.club_dues",
+        "stripe.webhook_secret.comm_consent", "stripe.webhook_secret.ipv6_gateway",
+    ),
     "redis": ("distributed_redis_cache.redis_password",),
     "form_shield": ("form_shield.signing_key",),
     "ai": ("gemini.api_key", "greyline.api_key", "greyline.password"),
