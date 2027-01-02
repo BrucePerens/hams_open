@@ -557,6 +557,7 @@ is a host setting and a restart; the code change itself does nothing until the o
 | `paypal` | `paypal.client_secret` (parameter; the client id is not a secret and stays) | migrated (code and tests) |
 | `form_shield` | `form_shield.signing_key` (parameter; the install hook does not seed a database copy when the group is listed) | migrated (code and tests) |
 | `parking` | `parking.form_secret` (parameter; same hook rule) | migrated (code and tests) |
+| `ipv6net` | `ham_ipv6net.directory_secret`, `ham_ipv6net.site_whitelist_signing_key` (parameters; put the directory secret in the store before listing, or the module's install cannot make one) | migrated (code and tests) |
 | `redis` | `distributed_redis_cache.redis_password` (parameter; read through `_get_system_param`) | migrated (code and tests) |
 | `web_map` | `ham_map.aprs_credential`, `ham_map.openweathermap_credential`, `ham_map.opensky_passcode`, `ham_map.aishub_credential` (site-wide parameters; the per-user override fields are not covered) | migrated (code and tests) |
 

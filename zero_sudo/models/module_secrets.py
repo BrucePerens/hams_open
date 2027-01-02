@@ -40,6 +40,7 @@ PARAM_GROUPS = {
     ),
     "redis": ("distributed_redis_cache.redis_password",),
     "form_shield": ("form_shield.signing_key",),
+    "ipv6net": ("ham_ipv6net.directory_secret", "ham_ipv6net.site_whitelist_signing_key"),
     "ai": ("gemini.api_key", "greyline.api_key", "greyline.password"),
     "web_map": (
         "ham_map.aprs_credential", "ham_map.openweathermap_credential", "ham_map.opensky_passcode", "ham_map.aishub_credential",
