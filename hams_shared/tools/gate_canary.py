@@ -377,8 +377,9 @@ def run_canary(workspace=gate_snapshot.DEFAULT_WORKSPACE, parent=None, state_dir
         for stale in glob.glob(os.path.join(directory, "test_results*.json")):
             os.unlink(stale)  # a rerun on the same commits must not read the verdict file of an earlier run
         log_path = os.path.join(trees["parent"], "logs", "shard%d.log" % (index + 1))
-        # One shard also serves its installed database under the prefork server (test.py --prefork).
-        status = runner(commands[index] + (" --prefork" if index == 0 else ""), log_path)
+        # Every shard's browser tours go through the deployed nginx configuration (test.py --nginx-front); one shard also
+        # serves its installed database under the prefork server (--prefork).
+        status = runner(commands[index] + " --nginx-front" + (" --prefork" if index == 0 else ""), log_path)
         return {"number": index + 1, "modules": shard_modules[index], "exit_status": status, "results": read_shard_results(directory),
                 "tests_run": shard_tests_run(log_path)}
 
