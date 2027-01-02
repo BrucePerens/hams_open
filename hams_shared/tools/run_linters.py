@@ -2957,7 +2957,11 @@ def main():
     # crate that depends on it changes (`watched_dirs`); the merge queue's combined run selects it the same way. Not cached: the tests read the sources
     # and tables of the whole crate, and a recorded pass would hide a rename.
     relay_dirs = relay_structural.watched_dirs(repo_root)
-    if relay_dirs:
+    # Under --changed: only for a change of Rust, Cargo or an embedded or scanned file (relay_structural.can_change_the_group), or of its tools.
+    relay_touched = changed_set is None or run_all or any(
+        relay_structural.can_change_the_group(path, relay_dirs) or path in {os.path.realpath(os.path.join(tools_dir, n)) for n in RELAY_STEP_TOOLS}
+        for path in changed_set)
+    if relay_dirs and relay_touched:
         _add(
             "relay structural tests",
             [python_exec, os.path.join(dir_path, "tools", "relay_structural.py"), repo_root],
