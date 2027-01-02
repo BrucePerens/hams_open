@@ -446,6 +446,12 @@ class ConsoleBundleTestSelectionTests(SelectionFixture):
         other = ("hams_open/daemons/shack_console/tools/x.py", "X = 1\n")
         self.assertNotIn("console bundle tests", self.selected(crate, other))
 
+    def test_a_console_javascript_change_runs_the_console_browser_tests_where_the_runner_exists(self):
+        script = ("hams_open/daemons/shack_console/console/src/roles.js", "export const X = 1;\n")
+        self.assertNotIn("console browser tests", self.selected(script))
+        runner = ("hams_open/daemons/shack_console/tools/run_browser_tests.py", "X = 1\n")
+        self.assertIn("console browser tests", self.selected(runner, script))
+
 
 class ModuleChangeSelectionTests(SelectionFixture):
     def burn_list_targets(self, *changes):

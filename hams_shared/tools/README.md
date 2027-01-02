@@ -8099,6 +8099,10 @@ Written 2026-11-15. Gate round 112 failed in `cargo build --features test-hooks`
 
 Purpose: validate the console sources. Argument `argv`: optional list with the repository root (default: the current directory). Returns 0 when the sources are clean or the repository has no `daemons/shack_console/Cargo.toml`, 1 with one problem per line on stdout otherwise. Needs `cargo`. Tests: `MainTests` in `test_check_console_sources.py`.
 
+## Console browser tests for a console change (`console browser tests`)
+
+The node and bundle tests do not load the console's page code. For a changed file under `daemons/shack_console/console/`, `run_linters.py --changed` also runs the script hams_com keeps for it among the console's tools: every browser test that needs no relay, in headless Chrome, from the source tree, under the deployed security policy (about ten minutes on a busy machine). The step is declared only where that script is present. It builds nothing.
+
 ## Console bundle tests for a console change (`console bundle tests`)
 
 Written 2026-12-30. `check_cargo_test` is selected by Rust and Cargo suffixes only, so a change of only JavaScript, CSS or templates under `daemons/shack_console/console/` merged without that crate's bundle tests. Under `--changed`, such a change adds the step `console bundle tests`: `check_cargo_test.py <repo_root> --crate daemons/shack_console`. Never cached. `devbox_tools/merge_pr.py` (hams_com) decides which steps block a merge. Tests: `[@ANCHOR: test_a_console_javascript_change_runs_the_console_bundle_tests]`.
