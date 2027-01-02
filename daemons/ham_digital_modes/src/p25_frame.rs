@@ -519,6 +519,8 @@ mod tests {
     // Tests [@ANCHOR: ham_digital_modes:p25_trellis_encode]
     // Tests [@ANCHOR: ham_digital_modes:p25_trellis_decode]
     // Tests [@ANCHOR: ham_digital_modes:p25_trellis_positions]
+    // Tests [@ANCHOR: ham_digital_modes:p25_trellis_points]
+    // Tests [@ANCHOR: ham_digital_modes:p25_trellis_next]
     // Tests [@ANCHOR: ham_digital_modes:P25Tsbk]
     #[test]
     fn a_trunking_block_comes_back_through_bit_errors() {
