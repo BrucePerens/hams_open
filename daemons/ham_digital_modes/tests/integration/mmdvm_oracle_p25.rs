@@ -103,6 +103,35 @@ fn our_data_units_are_mmdvmhosts_bit_for_bit() {
 }
 
 #[test]
+// Tests [@ANCHOR: ham_digital_modes:p25_tsbk_frame]
+// Tests [@ANCHOR: ham_digital_modes:p25_trellis_encode]
+fn our_trunking_units_are_mmdvmhosts_bit_for_bit() {
+    let Some(program) = oracle("mmdvmhost_p25") else {
+        return;
+    };
+    let mut seed = 11u32;
+    let mut script = String::new();
+    let mut ours = Vec::new();
+    for _ in 0..200 {
+        let [first, manufacturer] = bytes::<2>(&mut seed);
+        let block = P25Tsbk {
+            last_block: first & 0x80 != 0,
+            protected: first & 0x40 != 0,
+            opcode: first & 0x3f,
+            manufacturer,
+            arguments: bytes(&mut seed),
+        };
+        script += &format!(
+            "B {NAC} {first:02x}{manufacturer:02x}{}\n",
+            hex(&block.arguments)
+        );
+        ours.push(hex(&p25_tsbk_frame(NAC, &block)));
+    }
+    let out = String::from_utf8(run(&program, &[], script.into_bytes())).unwrap();
+    assert_eq!(out.lines().collect::<Vec<_>>(), ours);
+}
+
+#[test]
 // Tests [@ANCHOR: ham_digital_modes:p25_lsd_encode]
 fn mmdvmhost_leaves_our_low_speed_data_alone() {
     let Some(program) = oracle("mmdvmhost_p25") else {

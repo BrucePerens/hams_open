@@ -14,6 +14,9 @@ A program is the directory that holds docs/layers.json:
     "modules"   {unit: group}. rust: the top-level modules of src/, by name. python and javascript: a source file, or a directory ("x/").
     "files"     rust only, {file or "dir/": group}: source files of src/ outside the module tree (other binaries).
     "root"      rust only: the group of the program's own crate (what main.rs itself defines).
+    "entry"     rust only, optional: the crate root in src/ when it is not main.rs (a library: "lib.rs").
+    "members_dir"  rust only, optional: the directory of the member crates (a workspace: "crates"). With no src/ of its own the program
+                is only its crates ("modules" is {}), and a dev-dependency is not a dependency.
     "baseline"  the upward edges tolerated today, one line each.
 
 It fails on: a source file or module the map does not list; a map entry that matches nothing; an upward edge that is not in the baseline; a
@@ -217,8 +220,8 @@ def _read(path):
 
 
 # [@ANCHOR: check_layers:load_tree]
-def load_tree(src):
-    """The module tree of the binary rooted at `src`/main.rs: {relative file: dict(modpath, is_test, text (stripped), tests, inline)}."""
+def load_tree(src, entry="main.rs"):
+    """The module tree of the crate rooted at `src`/`entry`: {relative file: dict(modpath, is_test, text (stripped), tests, inline)}."""
     files = {}
 
     def load(rel, modpath, is_test, is_dir_owner):
@@ -239,7 +242,7 @@ def load_tree(src):
                 continue
             base = os.path.dirname(rel)
             stem = os.path.basename(rel)[:-3]
-            owner = base if (is_dir_owner or stem in ("mod", "main")) else os.path.join(base, stem)
+            owner = base if (is_dir_owner or stem in ("mod", "main", "lib")) else os.path.join(base, stem)
             attr = PATH_ATTR.search(attrs)
             candidates = ([os.path.normpath(os.path.join(base, attr.group(1)))] if attr
                           else [os.path.join(owner, name + ".rs"), os.path.join(owner, name, "mod.rs")])
@@ -247,8 +250,13 @@ def load_tree(src):
             if hit and hit not in files:
                 load(hit, modpath + [name], child_test, hit.endswith("mod.rs"))
 
-    load("main.rs", [], False, True)
+    load(entry, [], False, True)
     return files
+
+
+def _root_file(files):
+    """The load_tree() entry of the crate root."""
+    return next(info for info in files.values() if not info["modpath"])
 
 
 # [@ANCHOR: check_layers:top_modules]
@@ -260,7 +268,7 @@ def top_modules(files):
             every.add(info["modpath"][0])
             if not info["is_test"]:
                 production.add(info["modpath"][0])
-    root = files["main.rs"]
+    root = _root_file(files)
     for start, _end, name in root["inline"]:
         every.add(name)
         if not (name.endswith("_tests") or name in ("tests", "test") or any(a <= start < b for a, b in root["tests"])):
@@ -284,7 +292,7 @@ def reexports(root_text):
 def production_refs(files, members):
     """The set of (top module, target) pairs in production code. `target` is another top-level module of src/, ROOT, or a member crate."""
     _production, every = top_modules(files)
-    moved = reexports(files["main.rs"]["text"])
+    moved = reexports(_root_file(files)["text"])
     names = sorted(every | set(moved), key=len, reverse=True)
     bare = re.compile(r"(?<![A-Za-z0-9_:])(" + "|".join(names) + r")\s*::") if names else None
     found = set()
@@ -342,7 +350,7 @@ def production_refs(files, members):
 
 
 # [@ANCHOR: check_layers:member_crates]
-def member_crates(program, root):
+def member_crates(program, root, tables_read=DEPENDENCY_TABLES):
     """{package name: (directory, set of relay crate names it depends on)} for every library crate directly inside the relay directory."""
     found = {}
     for name in sorted(os.listdir(program)):
@@ -350,9 +358,9 @@ def member_crates(program, root):
         if os.path.isfile(os.path.join(directory, "Cargo.toml")) and os.path.isfile(os.path.join(directory, "src", "lib.rs")):
             with open(os.path.join(directory, "Cargo.toml"), "rb") as handle:
                 manifest = tomllib.load(handle)
-            tables = [manifest.get(table, {}) for table in DEPENDENCY_TABLES]
+            tables = [manifest.get(table, {}) for table in tables_read]
             for target in manifest.get("target", {}).values():
-                tables += [target.get(table, {}) for table in DEPENDENCY_TABLES]
+                tables += [target.get(table, {}) for table in tables_read]
             wanted = set()
             for table in tables:
                 for key, spec in table.items():
@@ -404,9 +412,11 @@ def rust_graph(program, layers):
     """(edges, home {unit: group}, problems, map entries that match nothing, {group: {groups it uses by manifest}}, {group: lines})."""
     modules, others, root = layers["modules"], layers.get("files", {}), layers["root"]
     source = os.path.join(program, "src")
-    files = load_tree(source)
-    members = member_crates(program, root)
-    production, every = top_modules(files)
+    entry = layers.get("entry", "main.rs")
+    own = os.path.isfile(os.path.join(source, entry)) or "members_dir" not in layers
+    files = load_tree(source, entry) if own else {}
+    members = _members(program, layers)
+    production, every = top_modules(files) if own else (set(), set())
     problems = [f"module `{name}` has no entry in `modules`: say which group it belongs to" for name in sorted(production - set(modules))]
     outside = [path for path in _sources(source, (".rs",)) if path not in files]
     for path in outside:
@@ -433,7 +443,14 @@ def rust_graph(program, layers):
     for crate, (directory, _wanted) in members.items():
         size[crate] = sum(_read(os.path.join(directory, "src", p)).count("\n") for p in _sources(os.path.join(directory, "src"), (".rs",)))
     manifest = {crate: wanted for crate, (_directory, wanted) in members.items()}
-    return production_refs(files, set(members)), home, problems, stale, manifest, size
+    return production_refs(files, set(members)) if own else set(), home, problems, stale, manifest, size
+
+
+def _members(program, layers):
+    """member_crates() of a program: its direct subdirectories, or those of "members_dir" without dev-dependencies."""
+    if "members_dir" not in layers:
+        return member_crates(program, layers["root"])
+    return member_crates(os.path.join(program, layers["members_dir"]), layers["root"], ("dependencies", "build-dependencies"))
 
 
 def _python_imports(path, text, known):
@@ -598,7 +615,7 @@ def added_lines(repo, program, layers, history):
     units = renamed_units(relative, layers.get("language", "rust"), renames)
     crates = {}
     if layers.get("language", "rust") == "rust":
-        for name, (directory, _wanted) in member_crates(program, layers["root"]).items():
+        for name, (directory, _wanted) in _members(program, layers).items():
             crates["member:" + os.path.basename(directory)] = name
     before = set()
     for edge in json.loads(text)["baseline"]:

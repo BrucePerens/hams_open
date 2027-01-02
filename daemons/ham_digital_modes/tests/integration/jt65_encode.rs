@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //! JT65 encoder tests: the tones WSJT-X's own gen65 gives (tests/fixtures/jt65/tones.txt, made by tools/jt65_oracle), the Reed-Solomon
 //! code's defining property, the interleaver and the audio (docs/references/JT65_SPEC.md).
+use ham_digital_modes::jt65::unpack_message;
 use ham_digital_modes::jt65::{
-    channel_tones, encode_message, interleave, mul_alpha_power, pack_message, rs_encode, waveform,
-    BAUD,
+    channel_tones, encode_message, interleave, mul_alpha_power, pack_message, pack_symbols,
+    rs_encode, waveform, BAUD,
 };
 
 fn golden() -> Vec<(String, Vec<u8>)> {
@@ -153,4 +154,51 @@ fn the_audio_is_126_symbols_long_and_the_tones_sit_where_the_spacing_puts_them()
         .count() as f64;
     let want = (1000.0 + 20.0 * BAUD) * sps / fs;
     assert!((c - want).abs() <= 1.0, "{c} vs {want}");
+}
+
+#[test]
+// Tests [@ANCHOR: ham_digital_modes:jt65_pack_compound]
+// Tests [@ANCHOR: ham_digital_modes:jt_compound_split]
+// Tests [@ANCHOR: ham_digital_modes:jt_compound_base37]
+// Tests [@ANCHOR: ham_digital_modes:jt_compound_lead]
+// Tests [@ANCHOR: ham_digital_modes:jt_compound_read_lead]
+// Tests [@ANCHOR: ham_digital_modes:jt_compound_grid_field]
+// Tests [@ANCHOR: ham_digital_modes:jt_compound_read_grid]
+// Tests [@ANCHOR: ham_digital_modes:jt_compound_join]
+// Tests [@ANCHOR: ham_digital_modes:jt_compound_prefixes]
+// Tests [@ANCHOR: ham_digital_modes:JtCompoundExt]
+fn compound_callsigns_unpack_to_what_was_packed() {
+    for msg in [
+        "CQ ZA/K1ABC",
+        "K1ABC ZA/W9XYZ",
+        "ZA/K1ABC W9XYZ",
+        "K1ABC/P W9XYZ",
+        "K1ABC W9XYZ/7",
+        "CQ DX 3D2R/K1ABC",
+        "QRZ K1ABC/A",
+        "DE 1A/K1ABC",
+        "CQ DP0/K1ABC FN42",
+        "QRZ XX77/W9XYZ",
+        "DE W4/G4ABC FN42",
+        "CQ K1ABC/QRP",
+        "QRZ K1ABC/MM EN34",
+        "DE G4ABC/LH",
+        "CQ Z/K1ABC",
+    ] {
+        let symbols = pack_symbols(msg).unwrap();
+        assert_eq!(unpack_message(&symbols).as_deref(), Some(msg));
+    }
+    // No room: a grid with a table entry, a free extension without CQ, QRZ or DE, two compound calls, an unknown form.
+    for msg in [
+        "CQ ZA/K1ABC FN42",
+        "K1ABC/P W9XYZ -15",
+        "K1ABC XX77/W9XYZ",
+        "XX77/K1ABC W9XYZ",
+        "ZA/K1ABC W9XYZ/P",
+        "CQ 005 XX77/K1ABC",
+        "CQ ABCDE/K1ABC",
+        "CQ K1ABC/P/P",
+    ] {
+        assert!(pack_symbols(msg).is_err(), "{msg}");
+    }
 }
