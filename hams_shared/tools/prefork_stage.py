@@ -8,18 +8,39 @@ list, then checks what only several processes can get wrong: a session made in o
 others, a cached system parameter changed in one worker and read in all, a bus message from an HTTP worker reaching a
 websocket in the evented process, and a new cron job run by a cron worker. Any ERROR, CRITICAL, traceback or limit
 message in the server's log fails the stage.
+
+When the addons path holds hams_com, all of that goes through nginx running the deployed hams-tunnel-origin.conf (the
+tunnel's own origin layer), so Odoo sees the headers production's proxy sends. The same nginx also runs the static
+origin, the TLS server and the SNI router (front_end.py), and one check goes through that whole chain as a browser on
+port 443 would. Firefox and the websocket check stay on the origin layer.
 """
 import concurrent.futures
+import http.client
 import json
 import os
 import re
+import shutil
 import signal
 import socket
+import ssl
 import subprocess
+import tempfile
 import time
+import urllib.error
+import urllib.parse
 import urllib.request
 
+import firefox_smoke
+import front_end
 from infrastructure import ODOO_CONF_GEVENT_MEMORY_LIMITS, ODOO_CONF_WORKER_LIMITS
+
+
+# [@ANCHOR: prefork_stage:check_firefox]
+def check_firefox(base_url):
+    """The second engine: every public page that answers 200 here, then the signed-in web client (firefox_smoke.py)."""
+    paths = [path for path in firefox_smoke.PUBLIC_PATHS if status_and_headers(base_url + path)[0] == 200]
+    firefox_smoke.check(base_url, paths, login=("admin", "admin"))
+
 
 # Two HTTP workers are the smallest number that has a second process to disagree with the first (hams1 has 25).
 WORKERS = 2
@@ -37,7 +58,115 @@ NO_NETWORK_OR_SECRETS = (
     r"news feeds: every one of the \d+ feeds failed",  # no network
     r"Public key list: the inventory cannot be read.*relay_issuer_public\.hex",  # key file made by provisioning
 )
+# Two requests wrote one row at once (a second browser's web client does): Odoo logs the statement at ERROR and runs the
+# request again. When the retries run out, the request's own error is logged too, and that still fails the stage.
+RETRIED = ("odoo.sql_db: bad query:", "could not serialize access due to concurrent update")
 RECORD_START = re.compile(r"^\d{4}-\d\d-\d\d \d\d:\d\d:\d\d,\d+ ", re.MULTILINE)
+
+
+ORIGIN_CONF = os.path.join("nginx", "prod", "hams-tunnel-origin.conf")
+CSP_MODULE = "content_security_policy"
+
+
+def find_origin_conf(addons_path):
+    """The deployed nginx configuration, from whichever addons directory is the hams_com tree; None without one."""
+    for directory in addons_path.split(","):
+        path = os.path.join(directory, ORIGIN_CONF)
+        if os.path.isfile(path):
+            return path
+    return None
+
+
+def nginx_config(origin_conf, directory, listen, http_port, gevent_port, sni=None):
+    """Write the deployed configuration, re-addressed to this run, and a main file around it; return the main file.
+    With `sni` (a port), the SNI router listens there, in front of the TLS server, in front of the origin layer."""
+    origin_text = front_end.origin_servers(origin_conf, "127.0.0.1:%d" % listen, "127.0.0.1:%d" % http_port,
+                                           "127.0.0.1:%d" % gevent_port, os.path.join(directory, "access.log"),
+                                           static=sni is not None)
+    stream = ""
+    if sni is not None:
+        cert, key, _spki = front_end.make_certificate(directory)
+        apex = "127.0.0.1:%d" % free_port()
+        origin_text += front_end.tls_server(origin_conf, apex, "127.0.0.1:%d" % listen, cert, key)
+        stream = front_end.router(origin_conf, "127.0.0.1:%d" % sni, apex)
+    origin = os.path.join(directory, "origin.conf")
+    with open(origin, "w", encoding="utf-8") as handle:
+        handle.write(origin_text)
+    for name in ("client_body", "proxy", "fastcgi", "uwsgi", "scgi"):
+        os.mkdir(os.path.join(directory, name))
+    main = os.path.join(directory, "nginx.conf")
+    with open(main, "w", encoding="utf-8") as handle:
+        handle.write(front_end.main_config(directory, "include %s;\n" % origin, stream))
+    return main
+
+
+# [@ANCHOR: prefork_stage:tls_request]
+def tls_request(port, name, path, certificate, headers=None):
+    """One GET through the TLS chain, as a browser asking for `name` would send it (SNI and Host), verifying the run's
+    certificate. Returns (status, headers)."""
+    context = ssl.create_default_context(cafile=certificate)
+    with socket.create_connection(("127.0.0.1", port), 60) as plain, context.wrap_socket(plain, server_hostname=name) as link:
+        lines = ["GET %s HTTP/1.1" % path, "Host: %s" % name, "Connection: close"]
+        lines += ["%s: %s" % item for item in (headers or {}).items()]
+        link.sendall(("\r\n".join(lines) + "\r\n\r\n").encode())
+        reply = http.client.HTTPResponse(link)
+        reply.begin()
+        reply.read()
+        return reply.status, reply.headers
+
+
+# [@ANCHOR: prefork_stage:check_tls_chain]
+def check_tls_chain(port, certificate, csp_installed):
+    """SNI router, TLS server, origin layer and static origin, as one chain in front of the running Odoo."""
+    status, headers = tls_request(port, "hams.com", "/web/health", certificate)
+    if status != 200 or not headers.get("Strict-Transport-Security"):
+        raise RuntimeError("hams.com/web/health answered %d through the router" % status)
+    if csp_installed:
+        status, headers = tls_request(port, "hams.com", "/contactus", certificate)
+        if not headers.get("Content-Security-Policy"):
+            raise RuntimeError("no Content-Security-Policy on hams.com through the router (status %d)" % status)
+    status, headers = tls_request(port, "static.hams.com", "/web/static/img/favicon.ico", certificate)
+    if status != 200 or headers.get("Access-Control-Allow-Origin") != "*" or headers.get("Set-Cookie"):
+        raise RuntimeError("the static origin answered %d, Access-Control-Allow-Origin %r" %
+                           (status, headers.get("Access-Control-Allow-Origin")))
+    status, _headers = tls_request(port, "static.hams.com", "/web/login", certificate)
+    if status != 404:
+        raise RuntimeError("the static origin served /web/login (%d)" % status)
+
+
+class _NoRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, *args):
+        return None
+
+
+def status_and_headers(url, headers=None):
+    opener = urllib.request.build_opener(_NoRedirect)
+    try:
+        with opener.open(urllib.request.Request(url, headers=headers or {}), timeout=60) as reply:
+            return reply.status, reply.headers
+    except urllib.error.HTTPError as e:
+        return e.code, e.headers
+
+
+def check_front_end(base_url, csp_installed):
+    # /web/login may redirect (303); the headers that matter are those of the page a browser ends on.
+    path = "/web/login"
+    for _hop in range(5):
+        status, headers = status_and_headers(base_url + path)
+        if status not in (301, 302, 303, 307, 308):
+            break
+        target = urllib.parse.urlsplit(headers.get("Location", ""))
+        path = target.path + ("?" + target.query if target.query else "")
+    wanted = ["Strict-Transport-Security"] + (["Content-Security-Policy"] if csp_installed else [])
+    missing = [name for name in wanted if not headers.get(name)]
+    if status != 200 or missing:
+        raise RuntimeError("%s answered %d, without %s" % (path, status, ", ".join(missing) or "nothing missing"))
+    status, headers = status_and_headers(base_url + "/web/login", {"X-Forwarded-Proto": "http"})
+    if status != 301 or not headers.get("Location", "").startswith("https://"):
+        raise RuntimeError("a plain-http request answered %d, not a redirect to https" % status)
+    status, _headers = status_and_headers(base_url + "/web/database/manager")
+    if status != 404:
+        raise RuntimeError("/web/database/manager answered %d" % status)
 
 
 def free_port():
@@ -67,6 +196,7 @@ def server_command(odoo_bin, addons_path, db, http_port, gevent_port):
     return cmd
 
 
+# [@ANCHOR: prefork_stage:bad_log_lines]
 def bad_log_lines(text):
     """The offending line of every log record that shows an error or a limit, but for NO_NETWORK_OR_SECRETS."""
     starts = [0] + [m.start() for m in RECORD_START.finditer(text)] + [len(text)]
@@ -74,6 +204,8 @@ def bad_log_lines(text):
     for begin, end in zip(starts, starts[1:]):
         lines = text[begin:end].splitlines()
         if not lines or any(re.search(pattern, lines[0]) for pattern in NO_NETWORK_OR_SECRETS):
+            continue
+        if lines and RETRIED[0] in lines[0] and RETRIED[1] in text[begin:end]:
             continue
         bad += [line for line in lines if BAD_LOG.search(line)][:1]
     return bad
@@ -170,22 +302,56 @@ def check_cron(client):
     wait_for("cron job run by a cron worker", lambda: client.call("ir.config_parameter", "get_param", key) == "ran", 300, 5)
 
 
-def run(odoo_bin, addons_path, db, log_path, say=print):
-    """Return the list of problems; empty when the stage passes."""
+def run(odoo_bin, addons_path, db, log_path, say=print, launch=None):
+    """Return the list of problems; empty when the stage passes. `launch(command, log_path)`, when given, starts the
+    server in place of a child process and returns the function that stops it and returns any problems it found."""
     http_port, gevent_port = free_port(), free_port()
     problems = []
-    with open(log_path, "wb") as log:
-        server = subprocess.Popen(server_command(odoo_bin, addons_path, db, http_port, gevent_port),
-                                  stdout=log, stderr=subprocess.STDOUT, start_new_session=True)
+    command = server_command(odoo_bin, addons_path, db, http_port, gevent_port)
+    server, stop = None, None
+    if launch:
+        stop = launch(command, log_path)
+    else:
+        with open(log_path, "wb") as log:
+            server = subprocess.Popen(command, stdout=log, stderr=subprocess.STDOUT, start_new_session=True)
+    nginx, nginx_dir = None, None
     try:
         client = Client("http://127.0.0.1:%d" % http_port)
         wait_for("HTTP worker", lambda: client.request("/web/health"), 180)
         wait_for("evented process", lambda: socket.create_connection(("127.0.0.1", gevent_port), 1), 60)
+        websocket_port = gevent_port
+        origin_conf = find_origin_conf(addons_path)
+        if origin_conf:
+            listen, sni = free_port(), free_port()
+            if not os.path.exists(front_end.STREAM_MODULE):
+                say("[*] prefork: libnginx-mod-stream is not installed; no SNI router, TLS or static origin check")
+                sni = None
+            nginx_dir = tempfile.mkdtemp(prefix="prefork_nginx_")
+            main = nginx_config(origin_conf, nginx_dir, listen, http_port, gevent_port, sni)
+            with open(log_path + ".nginx", "wb") as log:
+                nginx = subprocess.Popen([shutil.which("nginx") or "/usr/sbin/nginx", "-c", main, "-p", nginx_dir],
+                                         stdout=log, stderr=subprocess.STDOUT, start_new_session=True)
+            wait_for("nginx", lambda: socket.create_connection(("127.0.0.1", listen), 1), 30)
+            client = Client("http://127.0.0.1:%d" % listen)
+            websocket_port = listen
+        else:
+            say("[*] prefork: no %s on the addons path; checking Odoo without a front end" % ORIGIN_CONF)
         client.request("/web/session/authenticate", {"db": db, "login": "admin", "password": "admin"})
         has_discuss = client.call("ir.model", "search_count", [("model", "=", "discuss.channel")])
         checks = [("cache signalling between workers", lambda: check_cache_signalling(client))]
+        if origin_conf:
+            csp = client.call("ir.module.module", "search_count",
+                              [("name", "=", CSP_MODULE), ("state", "=", "installed")])
+            checks.append(("deployed nginx configuration", lambda: check_front_end(client.base_url, csp)))
+            certificate = os.path.join(nginx_dir, "front.crt")
+            if sni is not None:
+                checks.append(("SNI router, TLS and static origin", lambda: check_tls_chain(sni, certificate, csp)))
         if has_discuss:
-            checks.append(("bus message to a websocket", lambda: check_websocket(client, gevent_port)))
+            checks.append(("bus message to a websocket", lambda: check_websocket(client, websocket_port)))
+        if firefox_smoke.find_firefox():
+            checks.append(("Firefox smoke run", lambda: check_firefox(client.base_url)))
+        else:
+            say("[*] prefork: firefox-esr is not installed; no second-browser check")
         checks.append(("cron worker", lambda: check_cron(client)))
         for name, check in checks:
             try:
@@ -196,13 +362,21 @@ def run(odoo_bin, addons_path, db, log_path, say=print):
     except Exception as e:  # audit-ignore-catch-all: reported as the stage's failure
         problems.append(str(e))
     finally:
-        server.send_signal(signal.SIGINT)  # the master only: it stops its workers itself
-        try:
-            server.wait(timeout=90)
-        except subprocess.TimeoutExpired:
-            problems.append("the server did not stop within 90 s of SIGINT")
-            os.killpg(server.pid, signal.SIGKILL)
-            server.wait()
+        if nginx is not None:
+            nginx.terminate()
+            nginx.wait(timeout=30)
+        if nginx_dir:
+            shutil.rmtree(nginx_dir, ignore_errors=True)
+        if stop:
+            problems += stop()
+        else:
+            server.send_signal(signal.SIGINT)  # the master only: it stops its workers itself
+            try:
+                server.wait(timeout=90)
+            except subprocess.TimeoutExpired:
+                problems.append("the server did not stop within 90 s of SIGINT")
+                os.killpg(server.pid, signal.SIGKILL)
+                server.wait()
     with open(log_path, encoding="utf-8", errors="replace") as log:
         problems += ["server log: " + line for line in bad_log_lines(log.read())[:40]]
     return problems

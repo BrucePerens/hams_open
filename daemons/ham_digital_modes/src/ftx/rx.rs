@@ -331,6 +331,22 @@ fn llr_coherent(m: &Mode, a: &[Vec<(f64, f64)>], nsym: usize, scale: f64) -> [f3
     o
 }
 
+/// An ordered-statistics result is refused when more of the 174 bits than this contradict the signs of the values it was
+/// decoded from (WSJT-X's `nharderrors` limit). A small `max_frac` alone is not enough: a strong signal that is not this
+/// mode's, or one cut off by the slot window, leaves values whose wrong bits all have small magnitudes, and 43 to 64 wrong
+/// bits passed it as a message nobody sent. Real signals in this crate's tests need 19 to 26.
+const OSD_MAX_HARD_ERRORS: usize = 36;
+
+/// How many of the codeword bits of `msg` disagree with the signs of `llr`.
+// [@ANCHOR: ftx_rx_hard_errors]
+fn hard_errors(llr: &[f32; 174], msg: &[u8; 77]) -> usize {
+    let word = super::ldpc::encode174(msg);
+    llr.iter()
+        .zip(word.iter())
+        .filter(|(v, &b)| (**v > 0.0) != (b == 1))
+        .count()
+}
+
 /// Decode every signal of mode `m` found in 12 kHz audio (one slot) with tone 0 between `f_lo`
 /// and `f_hi` Hz. `finish` turns the 77 decoded bits into message text (FT4 unscrambles first).
 // [@ANCHOR: ftx_rx_decode]
@@ -475,7 +491,9 @@ fn decode_pass(
                     return None;
                 }
                 osd_decode(&multi[1], 2)
-                    .filter(|r| r.1 <= max_frac)
+                    .filter(|r| {
+                        r.1 <= max_frac && hard_errors(&multi[1], &r.0) <= OSD_MAX_HARD_ERRORS
+                    })
                     .map(|r| r.0)
             });
         if let Some((bits, text)) = found.and_then(|b| finish(&b).map(|t| (b, t))) {

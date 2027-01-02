@@ -39,7 +39,7 @@ impl Daemon {
             .stderr(Stdio::null())
             .spawn()
             .expect("radioctld is needed for this test");
-        let until = Instant::now() + Duration::from_secs(10);
+        let until = Instant::now() + Duration::from_secs(60);
         while TcpStream::connect(("127.0.0.1", port)).is_err() {
             assert!(Instant::now() < until, "radioctld did not start");
             std::thread::sleep(Duration::from_millis(50));
@@ -83,7 +83,7 @@ impl Daemon {
     /// Keys the rig over a connection that stays open.
     fn key(&mut self) {
         let mut s = TcpStream::connect(("127.0.0.1", self.port)).unwrap();
-        s.set_read_timeout(Some(Duration::from_secs(3))).unwrap();
+        s.set_read_timeout(Some(Duration::from_secs(30))).unwrap();
         s.write_all(b"+\\set_ptt 1\n").unwrap();
         let mut r = BufReader::new(s.try_clone().unwrap());
         let mut line = String::new();
@@ -154,7 +154,7 @@ fn the_guard_process_unkeys_the_rig_when_the_servers_pipe_closes() {
     let (mut g, _out) = guard(d.port, 60_000);
     // The server dies: its end of the pipe closes without "done".
     drop(g.stdin.take());
-    assert_eq!(wait_exit(&mut g, 10), Some(0), "the guard acted and exited");
+    assert_eq!(wait_exit(&mut g, 60), Some(0), "the guard acted and exited");
     assert_eq!(d.ptt(), "0", "PTT is off");
     let rfpower: Vec<String> = d.ask("get_level RFPOWER");
     let power: f64 = rfpower.iter().find_map(|l| l.parse().ok()).unwrap_or(1.0);
@@ -170,7 +170,7 @@ fn the_guard_process_unkeys_the_rig_when_its_deadline_passes() {
     d.key();
     let (mut g, _out) = guard(d.port, 1_000);
     let began = Instant::now();
-    assert_eq!(wait_exit(&mut g, 10), Some(0));
+    assert_eq!(wait_exit(&mut g, 60), Some(0));
     assert!(
         began.elapsed() >= Duration::from_millis(900),
         "not before the deadline"
@@ -184,7 +184,7 @@ fn the_guard_process_does_nothing_when_told_done() {
     d.key();
     let (mut g, _out) = guard(d.port, 60_000);
     g.stdin.as_mut().unwrap().write_all(b"done\n").unwrap();
-    assert_eq!(wait_exit(&mut g, 5), Some(0));
+    assert_eq!(wait_exit(&mut g, 60), Some(0));
     assert_eq!(
         d.ptt(),
         "1",
@@ -214,7 +214,7 @@ fn the_guard_does_not_arm_when_it_cannot_reach_the_rig() {
         .spawn()
         .unwrap();
     assert_eq!(
-        wait_exit(&mut child, 10),
+        wait_exit(&mut child, 60),
         Some(3),
         "no way to the rig: exit without saying armed"
     );

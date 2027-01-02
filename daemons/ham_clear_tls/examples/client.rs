@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
+// Copyright (c) 2026 Bruce Perens K6BP
+
 //! Call a station, send one line, print the echo.
 //! `cargo run --example client -- ME.pem HOST:PORT [--station CALL] [--root ROOT.pem] [--crl LIST]...`
 

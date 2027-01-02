@@ -212,6 +212,10 @@ repository's default, and say so explicitly rather than leaving the file unlabel
 `openwrt/hams-node/`, `openwrt/luci-app-hams-node/` and `openwrt/feed/` (the AREDN/OpenWrt gateway package and its feed tooling) are **GPL-2.0-or-later**, matching OpenWrt package
 feeds; their files carry `SPDX-License-Identifier: GPL-2.0-or-later`.
 
+**`daemons/ham_clear_tls/` is "MIT OR Apache-2.0"** (Bruce, 2027-01-01): the authenticated, unencrypted TLS library for amateur
+software, published to crates.io so that any program may use it. It has its own `LICENSE-MIT`, `LICENSE-APACHE` and SPDX headers,
+and must not depend on or copy AGPL or GPL code. This exception covers that directory only.
+
 **`daemons/ham_clear_ssh/` (added 2026-12-25) is AGPL-3.0-or-later** pending Bruce's choice of a licence for the published amateur
 libraries. **`daemons/ham_clear_ssh/vendor/russh/` is russh 0.67.1, Apache-2.0**, with the change in
 `daemons/ham_clear_ssh/patches/001-hams-clear.patch`.

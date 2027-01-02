@@ -14,6 +14,7 @@ Tests [@ANCHOR: hang_guard:run_limited]
 """
 
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -124,6 +125,24 @@ class Stopping(unittest.TestCase):
         time.sleep(0.2)
         left = agent_procs.read_proc(grandchild)
         self.assertTrue(left is None or left.state == "Z")
+
+    # Tests [@ANCHOR: hang_guard:reap_step_leftovers]
+    def test_a_marked_leftover_of_a_listed_name_is_ended_and_no_other(self):
+        # Both children leave the step's session, as pdns_server does; only one has a listed program name.
+        with tempfile.TemporaryDirectory() as tmp:
+            listed = os.path.join(tmp, "pdns_server")
+            os.symlink(shutil.which("sleep"), listed)  # comm is the name run, not the link's target
+            script = f"setsid {listed} 60 >/dev/null 2>&1 & echo $!; setsid sleep 60 >/dev/null 2>&1 & echo $!; sleep 1"
+            done, _report, _timed_out = hang_guard.run_limited(["bash", "-c", script], 60, "leftovers", tmp)
+            left, other = (int(pid) for pid in done.stdout.split())
+            self.addCleanup(subprocess.run, ["kill", "-TERM", str(other)])
+            for _ in range(1000):
+                info = agent_procs.read_proc(left)
+                if info is None or info.state == "Z":
+                    break
+                time.sleep(0.01)
+            self.assertTrue(info is None or info.state == "Z", "the listed leftover still runs")
+            self.assertNotIn(agent_procs.read_proc(other).state, ("Z", "X"))
 
     def test_lock_wait_does_not_count_against_the_limit(self):
         script = ("import os,time; p=os.environ['HAMS_LINT_LOCK_WAIT_FILE']; open(p,'w').write(str(time.time())); time.sleep(3); "

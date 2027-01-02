@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
+// Copyright (c) 2026 Bruce Perens K6BP
+
 //! Answer calls and echo each line back.
 //! `cargo run --example server -- ME.pem 0.0.0.0:7373 [--root ROOT.pem] [--crl LIST]...`
 

@@ -59,9 +59,11 @@ import known_red
 import lock_queue
 import odoo_test_batch
 import offline_browser_ns
+import front_end
 import prefork_stage
 import runner_cleanup
 import runner_slots
+import scale_stage
 import scratch_janitor
 import ram_dirs
 
@@ -102,6 +104,7 @@ import socket
 import subprocess
 
 import threading
+import tomllib
 import time
 import functools
 import multiprocessing
@@ -2355,7 +2358,7 @@ def run_psql_script(psql_cmd, args, sql, what, env=None, preexec_fn=None):
 
 # [@ANCHOR: test:role_sql_for_test_user]
 def role_sql_for_test_user(user):
-    """The psql script that creates the `odoo` role and a superuser role for `user` (the invoking account, `SUDO_USER`) when missing.
+    """The psql script that creates the `odoo` role (no superuser) and a superuser role for `user` (the invoking account, `SUDO_USER`) when missing.
     `user` is checked against `^[A-Za-z_][A-Za-z0-9_-]*$` (ValueError otherwise) and written as a quoted identifier, so an odd
     name can never become SQL. Full entry: tools/README.md."""
     if not re.match(r"^[A-Za-z_][A-Za-z0-9_-]*\Z", user):
@@ -2364,7 +2367,7 @@ def role_sql_for_test_user(user):
     DO $$
     BEGIN
         IF NOT EXISTS (SELECT FROM pg_catalog.pg_roles WHERE rolname = 'odoo') THEN
-            CREATE ROLE odoo WITH SUPERUSER LOGIN PASSWORD 'odoo';
+            CREATE ROLE odoo WITH {infrastructure.TEST_ODOO_ROLE_ATTRIBUTES} PASSWORD 'odoo';
         END IF;
         IF NOT EXISTS (SELECT FROM pg_catalog.pg_roles WHERE rolname = '{user}') THEN
             CREATE ROLE "{user}" WITH SUPERUSER LOGIN;
@@ -2374,10 +2377,18 @@ def role_sql_for_test_user(user):
 
 
 # The role the Odoo under test works as. Production's `odoo` role is not a superuser and cannot create databases or roles
-# (hams_com docs/runbooks/ODOO_DB_ROLE_DEMOTION.md), while a test box's `odoo` role is a superuser because this runner drops and
-# creates databases with it. So each test database is owned by this role and every later `odoo` session in that database starts as
+# (hams_com docs/runbooks/ODOO_DB_ROLE_DEMOTION.md), while a test box's `odoo` role also has CREATEDB because this runner drops
+# and creates databases with it (a box provisioned before 2027-01-01 may still have it as a superuser). So each test database is owned by this role and every later `odoo` session in that database starts as
 # it (`ALTER ROLE ... IN DATABASE ... SET role`). The cluster's existing roles are not changed.
-TEST_DB_ROLE = "hams_test_odoo"
+TEST_DB_ROLE = infrastructure.TEST_DB_ROLE
+
+# A database holding ODOO_DATABASE_EXTENSIONS, made once by the postgres superuser, that test databases are copied from where it
+# exists: `vector` and `pg_stat_statements` are not trusted extensions, so a session without superuser cannot create them.
+TEST_DB_TEMPLATE = infrastructure.TEST_DB_TEMPLATE
+
+# A database holding ODOO_DATABASE_EXTENSIONS, made once by the postgres superuser, that test databases are copied from where it
+# exists: `vector` and `pg_stat_statements` are not trusted extensions, so a session without superuser cannot create them.
+TEST_DB_TEMPLATE = "hams_test_template"
 
 
 # [@ANCHOR: test:rebuild_db]
@@ -2446,23 +2457,32 @@ def rebuild_db(db_name, redis_flush_db=None):
     sql_input = f"""
 DO $$
 BEGIN
-    CREATE ROLE {TEST_DB_ROLE} NOLOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS;
+    -- The existence check comes first: a session without CREATEROLE is refused even for a role that is already there.
+    IF NOT EXISTS (SELECT FROM pg_catalog.pg_roles WHERE rolname = '{TEST_DB_ROLE}') THEN
+        CREATE ROLE {TEST_DB_ROLE} NOLOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS;
+    END IF;
 EXCEPTION WHEN duplicate_object OR unique_violation THEN NULL;
 END $$;
 DO $$
 BEGIN
     -- Provisioning makes the parking page's role as the postgres superuser; the Odoo role cannot, and hams_com grants to it.
-    CREATE ROLE {infrastructure.PARKING_DB_ROLE} NOLOGIN;
+    IF NOT EXISTS (SELECT FROM pg_catalog.pg_roles WHERE rolname = '{infrastructure.PARKING_DB_ROLE}') THEN
+        CREATE ROLE {infrastructure.PARKING_DB_ROLE} NOLOGIN;
+    END IF;
 EXCEPTION WHEN duplicate_object OR unique_violation THEN NULL;
 END $$;
+SELECT CASE WHEN EXISTS (SELECT FROM pg_database WHERE datname = '{TEST_DB_TEMPLATE}' AND datistemplate)
+    THEN '{TEST_DB_TEMPLATE}' ELSE 'template1' END AS db_template \\gset
 SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname = :'dbname';
 DROP DATABASE IF EXISTS "{db_name}" WITH (FORCE);
-CREATE DATABASE "{db_name}" OWNER {TEST_DB_ROLE};
+CREATE DATABASE "{db_name}" OWNER {TEST_DB_ROLE} TEMPLATE :"db_template";
 ALTER DATABASE "{db_name}" SET timezone TO 'UTC';
 {marker_sql}
 \\c "{db_name}"
 {extension_sql}SELECT format('ALTER ROLE %I IN DATABASE %I SET role = %L', name, current_database(), '{TEST_DB_ROLE}')
-FROM (SELECT current_user::text AS name UNION SELECT rolname::text FROM pg_roles WHERE rolname = 'odoo') AS logins \\gexec
+FROM (SELECT current_user::text AS name UNION SELECT rolname::text FROM pg_roles WHERE rolname = 'odoo'
+    -- only a superuser may change another superuser's settings
+    AND (SELECT rolsuper FROM pg_roles WHERE rolname = current_user)) AS logins \\gexec
 """
     run_psql_script(psql_cmd, ["postgres", "-v", f"dbname={db_name}"], sql_input, f"rebuilding database {db_name}", env=env)
 
@@ -2900,6 +2920,53 @@ def top_level_submounts(prefix, mountinfo_text):
     return kept
 
 
+# [@ANCHOR: test:host_crate_store]
+def host_crate_store(environ=None):
+    """The built-crate store this account's cargo builds use (crate_store.py), as an existing directory, or None when cargo's
+    config.toml names no `rustc-wrapper` or no store. HAMS_CRATE_STORE in the environment comes first, as it does for cargo."""
+    environ = os.environ if environ is None else environ
+    cargo_home = environ.get("CARGO_HOME") or os.path.join(environ.get("HOME", ""), ".cargo")
+    try:
+        with open(os.path.join(cargo_home, "config.toml"), "rb") as handle:
+            config = tomllib.load(handle)
+    except (OSError, tomllib.TOMLDecodeError):
+        return None
+    store = environ.get("HAMS_CRATE_STORE") or config.get("env", {}).get("HAMS_CRATE_STORE")
+    if not config.get("build", {}).get("rustc-wrapper") or not isinstance(store, str):
+        return None
+    return store if os.path.isabs(store) and os.path.isdir(store) else None
+
+
+# [@ANCHOR: test:provision_with_crate_store]
+def provision_with_crate_store(store, kept, provision):
+    """Call `provision` (it builds the Rust daemons) with the host's crate store, kept at `kept` from before the overlay, writable at
+    its own path, so what the sandbox compiles is there for the next run. Both mounts are gone before this returns: the tests
+    themselves see the overlay, where a write to the store dies with the run. The wrapper is this tree's crate_store.py, which gives
+    what it makes as root to the store's owner (the installed copy may be older)."""
+    if not store:
+        provision()
+        return
+    subprocess.run(["mount", "--bind", kept, store], check=True)
+    before = os.environ.get("RUSTC_WRAPPER")
+    os.environ["RUSTC_WRAPPER"] = os.path.join(os.path.dirname(os.path.abspath(__file__)), "crate_store.py")
+    try:
+        provision()
+    finally:
+        if before is None:
+            del os.environ["RUSTC_WRAPPER"]
+        else:
+            os.environ["RUSTC_WRAPPER"] = before
+        subprocess.run(["umount", store], check=True)
+        subprocess.run(["umount", kept], check=True)
+
+
+# [@ANCHOR: test:redis_dir_mode]
+def redis_dir_mode(path):
+    """The mode for a directory the sandbox's redis owns. Those under /var/log are the run's log directory on the host (bound there),
+    which the invoking user and the disk cleaners must be able to read; the rest hold data or secrets and stay closed."""
+    return 0o755 if path.startswith("/var/log/") else 0o750
+
+
 # [@ANCHOR: test:setup_namespace_and_run_tests]
 def setup_namespace_and_run_tests(real_log_dir, sys_args):
     """
@@ -2959,6 +3026,12 @@ def setup_namespace_and_run_tests(real_log_dir, sys_args):
         _logger.debug("Ignored OSError setting permissions on host log dir: %s", e)
     os.makedirs("/mnt/real_log", exist_ok=True)
     subprocess.run(["mount", "--bind", host_log_dir, "/mnt/real_log"], check=True)
+
+    # The host's built-crate store, kept aside for the Rust daemon build (provision_with_crate_store)
+    crate_store_dir = host_crate_store()
+    if crate_store_dir:
+        os.makedirs("/mnt/crate_store", exist_ok=True)
+        subprocess.run(["mount", "--bind", crate_store_dir, "/mnt/crate_store"], check=True)
 
     # An overlay of /home hides mounts below it (a wt.py overlay worktree under ~/agent_work would read as an empty
     # directory): keep each one at /mnt/home_mount_N and bind it back after the overlay.
@@ -3024,7 +3097,9 @@ def setup_namespace_and_run_tests(real_log_dir, sys_args):
     if not rust_daemon_build_needed(run_args, base_dir, run_install_modules):
         env_vars["HAMS_SKIP_RUST_DAEMON_BUILD"] = "1"
 
-    infrastructure.provision_environment(_safe_run, env_vars, orig_user, skip_apt=True, is_test=True)
+    provision_with_crate_store(
+        crate_store_dir, "/mnt/crate_store",
+        lambda: infrastructure.provision_environment(_safe_run, env_vars, orig_user, skip_apt=True, is_test=True))
 
     print("[*] Isolating network namespace for test daemons...")
     CLONE_NEWNET = 0x40000000
@@ -3158,7 +3233,7 @@ def setup_namespace_and_run_tests(real_log_dir, sys_args):
             os.makedirs(d, exist_ok=True)
             try:
                 os.chown(d, redis_user.pw_uid, redis_user.pw_gid)
-                os.chmod(d, 0o750)
+                os.chmod(d, redis_dir_mode(d))
             except OSError as e:
                 _logger.debug(
                     "Ignored OSError when setting directory permissions: %s", e
@@ -3184,7 +3259,7 @@ def setup_namespace_and_run_tests(real_log_dir, sys_args):
     if log_file and log_file != '""' and os.path.exists(log_file):
         try:
             os.chown(log_file, redis_user.pw_uid, redis_user.pw_gid)
-            os.chmod(log_file, 0o660)
+            os.chmod(log_file, 0o664)
         except OSError as e:
             _logger.debug("Ignored OSError when setting file permissions: %s", e)
 
@@ -4322,7 +4397,21 @@ class _RunnerArgumentParser(argparse.ArgumentParser):
         sys.exit(2)
 
 
-# [@ANCHOR: test:build_arg_parser]
+# [@ANCHOR: test:write_nginx_front_template]
+def write_nginx_front_template(addons_path, log_directory, slot):
+    """--nginx-front: write front_end's template for zero_sudo's test proxy and return its path."""
+    origin_conf = prefork_stage.find_origin_conf(addons_path)
+    if not origin_conf:
+        sys.exit("❌ ERROR: --nginx-front needs %s on the addons path." % front_end.ORIGIN_CONF)
+    directory = "/mnt/real_tmp" if os.environ.get("HAMS_ISOLATED_NS") == "1" and os.path.isdir("/mnt/real_tmp") else log_directory
+    path = os.path.join(directory, runner_slots.slot_file_name("nginx_front.conf.template", slot))
+    os.makedirs(directory, exist_ok=True)
+    with open(path, "w", encoding="utf-8") as handle:
+        handle.write(front_end.test_proxy_template(origin_conf))
+    os.chmod(path, 0o644)
+    return path
+
+
 # [@ANCHOR: test:run_prefork_stage]
 def run_prefork_stage(odoo_bin, addons_path, db, log_directory, slot):
     """--prefork: see prefork_stage.py. Returns the exit status."""
@@ -4338,6 +4427,24 @@ def run_prefork_stage(odoo_bin, addons_path, db, log_directory, slot):
     return 1 if problems else 0
 
 
+# [@ANCHOR: test:run_scale_stage]
+def run_scale_stage(addons_path, db, log_directory, slot, factor):
+    """--scale: see scale_stage.py. Returns the exit status."""
+    log_path = os.path.join(
+        "/mnt/real_tmp" if os.environ.get("HAMS_ISOLATED_NS") == "1" and os.path.isdir("/mnt/real_tmp") else log_directory,
+        runner_slots.slot_file_name("scale_odoo.log", slot),
+    )
+    print(f"[*] Scale stage: synthetic rows at factor {factor}, then page timings (log {log_path}).")
+    try:
+        problems = scale_stage.run(addons_path, db, log_path, factor)
+    except Exception as e:  # audit-ignore-catch-all: reported as the stage's failure
+        problems = [f"{type(e).__name__}: {e}"]
+    for problem in problems:
+        print(f"❌ scale: {problem}")
+    print("[*] Scale stage " + ("FAILED" if problems else "passed"))
+    return 1 if problems else 0
+
+
 def build_arg_parser():
     """The runner's command line. Built once, outside main(), so main() can reject an unknown or
     malformed option in the first second, before the lock queue, the namespace, the daemon builds
@@ -4350,10 +4457,25 @@ def build_arg_parser():
         default="standard",
     )
     parser.add_argument(
+        "--nginx-front",
+        action="store_true",
+        help="Standard mode: the browser tests' TLS proxy is the deployed nginx configuration (front_end.py) in place of "
+        "socat, and Odoo runs with --proxy-mode, as on hams1. Needs a hams_com checkout on the addons path.",
+    )
+    parser.add_argument(
         "--prefork",
         action="store_true",
         help="Standard mode: after the tests pass, serve the database with Odoo's prefork server and production's "
         "worker limits and check HTTP, the websocket and a cron job (prefork_stage.py).",
+    )
+    parser.add_argument(
+        "--scale",
+        nargs="?",
+        const=1.0,
+        type=float,
+        metavar="FACTOR",
+        help="Standard mode, weekly: after the tests pass, fill the database with production-sized synthetic rows (times "
+        "FACTOR) on the hams_scale tablespace and time pages (scale_stage.py).",
     )
     parser.add_argument("-d", "--db", default="hams_test")
     parser.add_argument("-u", "--module")
@@ -5047,8 +5169,8 @@ def main():
 
     if args.pause_on_fail:
         os.environ["HAMS_PAUSE_ON_FAIL"] = "1"
-    if args.prefork and args.mode != "standard":
-        print("❌ ERROR: --prefork runs only in standard mode.")
+    if (args.prefork or args.scale) and args.mode != "standard":
+        print("❌ ERROR: --prefork and --scale run only in standard mode.")
         sys.exit(1)
 
     python_exec = "/usr/bin/python3"
@@ -5258,6 +5380,10 @@ def main():
             "0",
         ]
 
+        if args.nginx_front:
+            os.environ["HAMS_TEST_NGINX_CONF"] = write_nginx_front_template(addons_path, args.log_directory, held_slot)
+            cmd.append("--proxy-mode")
+
         rc_odoo = exit_status_for_run(run_cmd(cmd, extractor), extractor, require_tests=bool(args.test_tags))
 
         def rerun_alone(test_ids):
@@ -5278,6 +5404,8 @@ def main():
             final_rc = rc_odoo
         elif args.prefork:
             final_rc = run_prefork_stage(odoo_bin, addons_path, args.db, args.log_directory, held_slot)
+        if rc_odoo == 0 and args.scale:  # last: it fills the database
+            final_rc = run_scale_stage(addons_path, args.db, args.log_directory, held_slot, args.scale) or final_rc
 
     elif args.mode == "individual":
         os.environ["ODOO_URL"] = odoo_url
