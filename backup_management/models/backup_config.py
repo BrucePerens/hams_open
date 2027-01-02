@@ -371,75 +371,78 @@ class BackupConfig(models.Model):
         for rec in self:
             if rec.engine == "kopia" and rec.storage_type == "local":
                 validate_backup_path(rec.target_path)
-            # Do NOT .with_company() to rec.company_id here.
-            # user_backup_service_internal's own
-            # real company_ids (security.xml) is [main_company] only, same
-            # as every other service account in this codebase -- .with_company()
-            # to any other company raises AccessError immediately from
-            # Environment.companies's own getter (odoo/orm/environments.py),
-            # before any query runs, since that check is against the acting
-            # user's REAL company membership and is completely unaffected by
-            # ir.rule permissiveness. Doing so would make every backup/restore/
-            # policy action on a non-main-company config crash outright. company_id
-            # on backup.job is a related(store=True) field computed from
-            # config_id.company_id regardless of env.company, so no
-            # .with_company() is needed to get it right; cross-tenant read
-            # access for this service account is instead granted by the
-            # new rule_backup_*_multi_tenant_svc ir.rules (security.xml).
-            job = jobs.with_user(svc_uid).create(
-                {
+            # A refusal between creating the job and handing it over must take the job with it: the cron catches the
+            # refusal and commits, and a "pending" job nobody will ever publish makes the scheduler skip this config.
+            with self.env.cr.savepoint():
+                # Do NOT .with_company() to rec.company_id here.
+                # user_backup_service_internal's own
+                # real company_ids (security.xml) is [main_company] only, same
+                # as every other service account in this codebase -- .with_company()
+                # to any other company raises AccessError immediately from
+                # Environment.companies's own getter (odoo/orm/environments.py),
+                # before any query runs, since that check is against the acting
+                # user's REAL company membership and is completely unaffected by
+                # ir.rule permissiveness. Doing so would make every backup/restore/
+                # policy action on a non-main-company config crash outright. company_id
+                # on backup.job is a related(store=True) field computed from
+                # config_id.company_id regardless of env.company, so no
+                # .with_company() is needed to get it right; cross-tenant read
+                # access for this service account is instead granted by the
+                # new rule_backup_*_multi_tenant_svc ir.rules (security.xml).
+                job = jobs.with_user(svc_uid).create(
+                    {
+                        "config_id": rec.id,
+                        "website_id": rec.website_id.id,
+                        "job_type": (
+                            rec.engine if engine != "restore_cmd" else "kopia"
+                        ),  # map restore_cmd to engine for UI
+                        "action": engine,
+                        "state": "pending",
+                        "output_log": "Queued in RabbitMQ...",
+                    }
+                )
+                created_jobs.append(job)
+
+                payload_dict = {
+                    "job_id": job.id,
                     "config_id": rec.id,
+                    "engine": engine,
+                    # rec.engine (kopia/pgbackrest) is this config's own storage
+                    # engine; "engine" above is the *action* being requested
+                    # (e.g. "sync_snapshots", "kopia_policy") and isn't the same
+                    # thing -- kept under a distinct key so the daemon can tell
+                    # them apart instead of a "sync_snapshots" job accidentally
+                    # reading its own action name where it needs the storage
+                    # engine.
+                    "config_engine": rec.engine,
+                    "target_path": rec.target_path,
+                    "svc_uid": self.env.uid,
                     "website_id": rec.website_id.id,
-                    "job_type": (
-                        rec.engine if engine != "restore_cmd" else "kopia"
-                    ),  # map restore_cmd to engine for UI
-                    "action": engine,
-                    "state": "pending",
-                    "output_log": "Queued in RabbitMQ...",
+                    "storage_type": rec.storage_type,
+                    "bucket_name": rec.bucket_name,
+                    "endpoint_url": rec.endpoint_url,
+                    "region": rec.region,
+                    "pgbackrest_repo": rec.pgbackrest_repo or 0,
+                    "access_key": rec.access_key,
+                    "secret_key": rec.secret_key,
+                    "kopia_password": rec.kopia_password,
+                    "exclude_patterns": rec.exclude_patterns,
+                    "keep_daily": rec.keep_daily,
+                    "keep_weekly": rec.keep_weekly,
+                    "keep_monthly": rec.keep_monthly,
+                    "retention_by_days": rec.retention_by_days,
                 }
-            )
-            created_jobs.append(job)
+                if engine == "pgbackrest":
+                    payload_dict["backup_type"] = rec._pgbackrest_backup_type(fields.Datetime.now())
+                if payload_extra:
+                    payload_dict.update(payload_extra)
 
-            payload_dict = {
-                "job_id": job.id,
-                "config_id": rec.id,
-                "engine": engine,
-                # rec.engine (kopia/pgbackrest) is this config's own storage
-                # engine; "engine" above is the *action* being requested
-                # (e.g. "sync_snapshots", "kopia_policy") and isn't the same
-                # thing -- kept under a distinct key so the daemon can tell
-                # them apart instead of a "sync_snapshots" job accidentally
-                # reading its own action name where it needs the storage
-                # engine.
-                "config_engine": rec.engine,
-                "target_path": rec.target_path,
-                "svc_uid": self.env.uid,
-                "website_id": rec.website_id.id,
-                "storage_type": rec.storage_type,
-                "bucket_name": rec.bucket_name,
-                "endpoint_url": rec.endpoint_url,
-                "region": rec.region,
-                "pgbackrest_repo": rec.pgbackrest_repo or 0,
-                "access_key": rec.access_key,
-                "secret_key": rec.secret_key,
-                "kopia_password": rec.kopia_password,
-                "exclude_patterns": rec.exclude_patterns,
-                "keep_daily": rec.keep_daily,
-                "keep_weekly": rec.keep_weekly,
-                "keep_monthly": rec.keep_monthly,
-                "retention_by_days": rec.retention_by_days,
-            }
-            if engine == "pgbackrest":
-                payload_dict["backup_type"] = rec._pgbackrest_backup_type(fields.Datetime.now())
-            if payload_extra:
-                payload_dict.update(payload_extra)
+                payload = json.dumps(payload_dict)
 
-            payload = json.dumps(payload_dict)
+                def publish_task(msg=payload, job_id=job.id):
+                    publish_to_rabbitmq(self.env, msg, job_id=job_id, svc_uid=svc_uid)
 
-            def publish_task(msg=payload, job_id=job.id):
-                publish_to_rabbitmq(self.env, msg, job_id=job_id, svc_uid=svc_uid)
-
-            self.env.cr.postcommit.add(publish_task)
+                self.env.cr.postcommit.add(publish_task)
 
         if len(created_jobs) == 1:
             return {

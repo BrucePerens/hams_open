@@ -171,7 +171,7 @@ class BackupJob(models.Model):
         self.ensure_one()
         if self.action not in ("kopia", "pgbackrest") or not self.config_id:
             return False
-        # The service account has no access to backup.snapshot (cron_sync_all_backups reads it the same way).
+        # Raw SQL, the same query shape cron_sync_all_backups uses.
         self.env.cr.execute(
             """
             SELECT 1 FROM backup_snapshot
