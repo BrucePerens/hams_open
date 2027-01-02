@@ -1081,7 +1081,7 @@ night_shift_todo/
 **The directory is the state** (Bruce, 2027-01-01); there is no status field. A to-do is
 `night_shift_todo/<state>/<critical|high|medium|low>/<slug>-<8 hex>.md`, with `<state>` one of `open`, `in-progress`,
 `waiting-on-todo`, `waiting-on-resource` (something nobody has yet), `waiting-on-decision` (question, options,
-recommendation) or `waiting-on-bruce-action` (only Bruce can do it by hand; `INDEX.md` groups these by setup). A done
+recommendation) or `waiting-on-bruce-action` (only Bruce can do it by hand; `BY_SETUP.md` groups these by setup). A done
 one is a `night_shift_history/` entry. `night_shift_todo/README.md` has the table. Keep the `.gitkeep` files.
 
 Frontmatter: `repo`, `category`, `created_at`, plus `claimed_by`, `claimed_at` or `waiting_on` as the state needs.
