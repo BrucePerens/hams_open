@@ -297,6 +297,7 @@ STEP_META = {
     "check_cargo_test": {"suffixes": _RS, "lock": "cargo"},
     "console sources": {"lock": "cargo", "cacheable": False},
     "console bundle tests": {"lock": "cargo", "cacheable": False},
+    "console browser tests": {"cacheable": False},
     "check_pip_audit": {
         "suffixes": frozenset({".txt"}),
         "cacheable": False,
@@ -2995,6 +2996,17 @@ def main():
             "console bundle tests",
             [python_exec, os.path.join(dir_path, "tools", "check_cargo_test.py"), repo_root, "--crate", "daemons/shack_console"],
             inputs=((os.path.join(console_crate, "console"),), None),
+            scoped=True,
+        )
+
+    # 51c3. console browser tests -- the console's browser tests that need no relay, in headless Chrome from the source tree (hams_com's
+    # daemons/shack_console/tools/run_browser_tests.py). No other merge check loads the console's page code. Under --changed only, for a change of console/.
+    console_browser_runner = os.path.join(console_crate, "tools", "run_browser_tests.py")
+    if changed_set is not None and os.path.isfile(console_browser_runner):
+        _add(
+            "console browser tests",
+            [python_exec, console_browser_runner],
+            inputs=((os.path.join(console_crate, "console"), console_browser_runner), None),
             scoped=True,
         )
 
