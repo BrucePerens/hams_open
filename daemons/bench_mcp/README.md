@@ -38,7 +38,7 @@ MCP (`bench_manual_index`, `_read`, `_search`, `_for_tool`, `_whats_new`); the *
 scrubbed of serial numbers.
 
 **Planned (not built yet):** an FX2LP bench instrument (GPIO, logic capture, I2C, SPI, a UART bridge, pulse and timing outputs,
-frequency counting; see `night_shift_todo/low/fx2-bench-instrument-image-and-bench-mcp-tools-4d8f2b61.md` in hams_com).
+frequency counting; see `night_shift_todo/waiting-on-todo/low/fx2-bench-instrument-image-and-bench-mcp-tools-4d8f2b61.md` in hams_com).
 USB cable testing is left to other contributors.
 
 Licence: AGPL-3.0-or-later. Not published to crates.io.

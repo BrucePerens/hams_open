@@ -38,11 +38,9 @@ make. A `status: blocked` to-do points into it.
    `python3 hams_shared/tools/check_dependency_releases.py` from hams_open. Fix what is safely
    fixable, including the whole implication chain; push it.
 3. **Unblock** (Part 2): for every `night_shift_questions/answered/*.md` whose `blocks:` list names
-   a to-do still `status: blocked`, flip it to `open`, clear `claimed_by:` unless that session is
-   live, remove `blocked_on:`, and append a note naming the answered question and its decision.
-   Commit and push each. Cheap; do it every run.
-4. **Work the queue** (Part 2): `critical/`, then `high/`, `medium/`, `low/`. Claim, commit, and push
-   the claim BEFORE investigating. Finish for real (tested, committed, pushed -- all three) or
+   a to-do still waiting, run `devbox_tools/todo.py release <slug> --note "<the decision>"`. Cheap; do it every run.
+4. **Work the queue** (Part 2): the `open` state, `critical` first, then `high`, `medium`, `low`. Take it with
+   `todo.py take` BEFORE investigating. Finish for real (tested, committed, pushed -- all three) or
    record exact progress, or file a real question and block the item. CI or security findings from
    step 2 that could not be fixed this run become queue items at an honest priority; an urgent one
    also gets a `SendMessage` to the session it affects.
@@ -1080,105 +1078,32 @@ night_shift_todo/
   low/
 ```
 
-A to-do's priority is which directory its file sits in -- not a field you have to parse. `ls
-night_shift_todo/critical/` alone tells you the most urgent open work, no file contents needed.
-Reprioritizing an item is a `git mv` between directories, which keeps the change visible in git
-history the same way a normal code change would be, rather than buried in a diff.
+**The directory is the state** (Bruce, 2027-01-01); there is no status field. A to-do is
+`night_shift_todo/<state>/<critical|high|medium|low>/<slug>-<8 hex>.md`, with `<state>` one of `open`, `in-progress`,
+`waiting-on-todo`, `waiting-on-resource` (something nobody has yet), `waiting-on-decision` (question, options,
+recommendation) or `waiting-on-bruce-action` (only Bruce can do it by hand; `BY_SETUP.md` groups these by setup). A done
+one is a `night_shift_history/` entry. `night_shift_todo/README.md` has the table. Keep the `.gitkeep` files.
 
-Each priority directory holds an empty `.gitkeep`. Git doesn't track empty directories, so without
-it, removing the last to-do in a priority deleted the directory itself. That happened to `critical/`
-on 2026-09-16, and `ls night_shift_todo/critical/` then errored for every session. Don't remove
-the `.gitkeep` files, and don't count them as to-dos.
-
-A short `README.md` lives in `night_shift_todo/` itself for anyone who lands there directly without
-having loaded this skill first -- keep it in sync with this file if the convention changes, but this
-skill is the authoritative, fuller version.
-
-### File format
-
-One file per to-do, named `<slug>-<8-hex-chars>.md` -- e.g. `redis-6379-port-conflict-a3f19c02.md`.
-The random 8-hex suffix (`printf '%08x' $RANDOM$RANDOM` or similar; doesn't need to be
-cryptographically meaningful, just short and unlikely to collide) exists because this is a shared
-working tree multiple sessions write to concurrently -- two sessions picking a similar slug at the
-same moment must not silently overwrite each other's new file.
-
-Frontmatter, then free-form body:
-
-```markdown
----
-status: open        # open | claimed | blocked | done
-claimed_by:          # session name (e.g. "workspace-87"), blank until claimed
-blocked_on:          # relative path to a night_shift_questions/open/*.md file, only when
-                     # status: blocked -- see "Blocked on a real question" below
-repo: hams_com       # hams_com | hams_open | hams_shared | cross-repo
-category: ci         # ci, dependency, security, feature, patent, infra, etc. -- free text, pick
-                     # something a future `grep -l "category: ci"` would find useful
-created_at: 2026-09-15
----
-
-Free-form body: what the to-do actually is, why it matters, any investigation already done,
-relevant commit hashes, links to proposals. Write it the same way you'd write a
-night_shift_todo/ entry -- this replaces that habit, not the writing quality.
-```
+Frontmatter: `repo`, `category`, `created_at`, plus `claimed_by`, `claimed_at` or `waiting_on` as the state needs.
 
 ### Workflow
 
-**Checking for open work**: read `critical/` first, then `high/`, `medium/`, `low/` -- `ls` each
-directory, then read files with `status: open` (skip ones already `status: claimed` by someone
-else, unless investigating whether a claim is stale -- see below; skip `status: blocked` items too
-unless you're specifically checking whether their blocking question was just answered).
+**Checking for open work**: `devbox_tools/todo.py list`, or list the `open` state's priority directories, `critical` first.
 
-**Filing a new to-do** (something you found but aren't fixing yourself, or a real follow-up too
-large for the current session): create the file directly under the right priority directory with
-`status: open`, commit with a pathspec scoped to just that new file, and push. Don't batch multiple
-new to-dos into one commit unless they're genuinely part of the same finding.
+**Filing a new to-do**: create the file in the `open` state under its priority and push it (`devbox_tools/direct_note.py write`), one
+to-do per commit.
 
-**Claiming one before you start work**: edit `status: open` -> `status: claimed` and fill in
-`claimed_by:` with your own session name (from `ListAgents`'s own "This session is ... [the name
-other sessions use to message it]" line). Commit and push that claim BEFORE doing the actual work,
-not after -- the whole point is that another session checking the queue a minute later sees the
-claim and doesn't duplicate your effort. This is the same principle `dependabot-ci-watch` already
-documents for avoiding duplicate work (real collision, 2026-09-14: two sessions independently
-started an identical rust-toolchain bump because neither checked first) -- applied here as a
-structural guarantee instead of relying on everyone remembering to message first.
+**Changing state** is done only with `devbox_tools/todo.py`, which pushes one commit and refuses a bad change:
 
-**`claimed_by:` is not unique over time -- session names get REUSED.** On 2026-09-16 a
-`night-shift-todo-worker` run came up as `workspace-05` and found that name already written into
-this very skill file and into an open to-do's body, describing a *different*, long-ended session
-from the previous day. So "claimed by workspace-NN, and `ListAgents` shows a live workspace-NN"
-does not establish that the live session is the one that made the claim -- it may be a new session
-that happened to be handed the same name. `ListAgents` prints a short id alongside each name
-(`workspace-05 [ebda75]`); record that id in `claimed_by:` as well when claiming, and when judging
-whether a claim is stale, compare the id rather than the name. Where only a bare name is recorded
-(every claim written before this convention), treat a name match as suggestive, not conclusive, and
-send one `SendMessage` to ask rather than either taking the item or leaving it indefinitely.
+    todo.py take <slug> --by <job>        # before you start; refused when already taken
+    todo.py release <slug> --note "what is left"
+    todo.py done <slug> --summary "..."   # only when tested, committed, pushed and merged
+    todo.py block <slug> --on todo|resource|decision|bruce-action --missing "..."
 
-**A claim looking stale**: if you find an item `status: claimed` by a session that (per `ListAgents`)
-no longer appears to be running, or the `claimed_by` session hasn't touched it in a clearly long
-time, it's fine to pick it up -- but say so in the file's own body (append a line noting the prior
-claim looked abandoned) rather than silently overwriting the claim history.
-
-**Blocked on a real question**: if working an item (claimed or not yet claimed) surfaces a genuine
-judgment call only Bruce can make -- not something you should default on your own, see
-`night-shift-questions`'s own "what belongs here" section for the bar -- don't stall silently and
-don't guess. File the question in `night_shift_questions/open/` (that skill has the full format),
-set this item's own `status: blocked` and `blocked_on:` to the new question file's path, and move
-on to other unblocked work. Do NOT set `status: done` or delete the to-do while it's blocked, even
-if you've made real partial progress -- record the progress in the body and leave it blocked.
-Every night-watch run (step 3 of "A run, in order") checks `night_shift_questions/answered/`
-and automatically flips a blocked item back to `status: open` once its question is answered,
-appending a note on what was decided -- but any session noticing an answered question first should
-do the same unblocking immediately rather than waiting for the next scheduled run.
-
-**What "done" means**: an item is only complete once the fix is tested, committed, and pushed --
-all three, not just one or two. "I fixed it locally" isn't done. "I committed it" isn't done. Even
-"I pushed it" isn't done without a real test run backing the claim (per this project's own "verify,
-don't assume" discipline throughout `dependabot-ci-watch` and elsewhere). If a fix is committed but
-genuinely can't be pushed yet (a real, named blocker -- not just "I'll get to it"), or is pushed but
-CI hasn't confirmed it yet, the item stays `status: claimed`, not `status: done`, and its body says
-exactly what's still missing (e.g. "committed as `<hash>`, not yet pushed: needs `workflow` scope"
-or "pushed as `<hash>`, CI run `<id>` still queued"). Only move it to a `night_shift_history/` entry and
-remove the file once all three are real.
+A pull request names its to-do in its body (`To-do: <slug>`) or branch name. The auto-merger reports a claim that no
+live worktree, branch or open pull request names for 2 hours, and returns a `waiting-on-todo` one to `open` when its
+blockers are done. Before blocking, split out whatever can be done against a simulator or without Bruce into its own
+open to-do. A question for Bruce also goes in `night_shift_questions/open/` (`night-shift-questions` skill).
 
 **A verification run shows the fix depends on another to-do**: this happens (2026-09-15: the GDPR
 export's ADIF-queue grant couldn't pass until every other installed module in the same `super()`

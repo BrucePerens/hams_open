@@ -3047,6 +3047,23 @@ def mount_upper_root(base, mount_point="/mnt/disk", run=subprocess.run):
     return mount_point
 
 
+# [@ANCHOR: test:overlay_host_trees]
+# Verified by [@ANCHOR: test_a_failed_overlay_mount_stops_the_run]
+def overlay_host_trees(upper_root="/mnt", run=subprocess.run):
+    """Put a throwaway overlay over each host tree the run writes to. A failed mount ends the run: the provisioning that follows
+    runs as root, and without the overlay it would write to the host's own /etc, /opt or /var."""
+    for item in OVERLAID_TREES:
+        if not os.path.exists(f"/{item}"):
+            continue
+        os.makedirs(f"{upper_root}/upper/{item}", exist_ok=True)
+        os.makedirs(f"{upper_root}/work/{item}", exist_ok=True)
+        options = f"lowerdir=/{item},upperdir={upper_root}/upper/{item},workdir={upper_root}/work/{item}"
+        try:
+            run(["mount", "-t", "overlay", "overlay", "-o", options, f"/{item}"], check=True)
+        except subprocess.CalledProcessError as e:
+            sys.exit(f"ERROR: could not overlay /{item} ({e}); not provisioning on the host's own files.")
+
+
 # [@ANCHOR: test:setup_namespace_and_run_tests]
 def setup_namespace_and_run_tests(real_log_dir, sys_args):
     """
@@ -3124,26 +3141,7 @@ def setup_namespace_and_run_tests(real_log_dir, sys_args):
             kept_home_mounts.append((keep, point))
 
     print("[*] Creating overlay filesystem for isolated testing...")
-    for item in ["etc", "opt", "var", "usr", "home", "tmp", "run"]:
-        if not os.path.exists(f"/{item}"):
-            continue
-        os.makedirs(f"{upper_root}/upper/{item}", exist_ok=True)
-        os.makedirs(f"{upper_root}/work/{item}", exist_ok=True)
-        try:
-            subprocess.run(
-                [
-                    "mount",
-                    "-t",
-                    "overlay",
-                    "overlay",
-                    "-o",
-                    f"lowerdir=/{item},upperdir={upper_root}/upper/{item},workdir={upper_root}/work/{item}",
-                    f"/{item}",
-                ],
-                check=True,
-            )
-        except subprocess.CalledProcessError as e:
-            _logger.debug("Failed to overlay mount /%s: %s", item, e)
+    overlay_host_trees(upper_root)
 
     for keep, point in kept_home_mounts:
         os.makedirs(point, exist_ok=True)

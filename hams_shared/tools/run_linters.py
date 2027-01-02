@@ -297,6 +297,7 @@ STEP_META = {
     "check_cargo_test": {"suffixes": _RS, "lock": "cargo"},
     "console sources": {"lock": "cargo", "cacheable": False},
     "console bundle tests": {"lock": "cargo", "cacheable": False},
+    "console browser tests": {"cacheable": False},
     "check_pip_audit": {
         "suffixes": frozenset({".txt"}),
         "cacheable": False,
@@ -2281,6 +2282,13 @@ def main():
         for name in sorted(os.listdir(daemons_root))
         if os.path.isfile(os.path.join(daemons_root, name))
     ) if os.path.isdir(daemons_root) else ()
+    # A deleted loose file is still an input of the daemons that name it (their import of it now fails).
+    loose_daemon_files += tuple(
+        path for path in sorted(changed_set or ())
+        if os.path.dirname(path) == os.path.realpath(daemons_root) and not os.path.exists(path)
+    )
+    # Which daemons read a loose file is worked out (pytest_impact.loose_inputs, seconds of reading) only when one of them changed.
+    loose_changed = any(path in loose_daemon_files for path in changed_set or ())
     daemon_groups = {}
     for test_dir in daemon_test_dirs:
         rel_dir = os.path.relpath(test_dir, daemons_root)
@@ -2302,11 +2310,17 @@ def main():
         return [dirs]
 
     for (daemon_dir, interpreter), dirs_of_daemon in daemon_groups.items():
+        # A loose daemons/*.py file is an input of the daemons that import it only (the loose daemons/test_*.py step is the daemons root itself).
+        loose_used = loose_daemon_files
+        if daemon_dir == os.path.join(daemons_root, "."):
+            loose_used = ()  # the loose tests: their daemon directory is daemons/ itself
+        elif loose_changed:
+            loose_used = pytest_impact.loose_inputs(daemon_dir, loose_daemon_files)
         for dirs in _group_dirs(dirs_of_daemon):
             merged = len(dirs) > 1
             files_here = sorted(f for f in daemon_test_files if os.path.dirname(f) in dirs)
             files_here = _impact_select(
-                f"daemons/{os.path.relpath(daemon_dir, daemons_root)}", daemon_dir, files_here, also=loose_daemon_files
+                f"daemons/{os.path.relpath(daemon_dir, daemons_root)}", daemon_dir, files_here, also=loose_used
             )
             if not files_here:
                 continue
@@ -2341,7 +2355,7 @@ def main():
                     cwd=run_dir,
                     env=this_env,
                     fail_header=f"❌ {step_name[len('pytest '):]} unit test failures:",
-                    inputs=((os.path.realpath(daemon_dir),) + loose_daemon_files, None),
+                    inputs=((os.path.realpath(daemon_dir),) + loose_used, None),
                     aliases=aliases if len(sessions) == 1 else (),
                 )
 
@@ -2995,6 +3009,17 @@ def main():
             "console bundle tests",
             [python_exec, os.path.join(dir_path, "tools", "check_cargo_test.py"), repo_root, "--crate", "daemons/shack_console"],
             inputs=((os.path.join(console_crate, "console"),), None),
+            scoped=True,
+        )
+
+    # 51c3. console browser tests -- the console's browser tests that need no relay, in headless Chrome from the source tree (hams_com's
+    # daemons/shack_console/tools/run_browser_tests.py). No other merge check loads the console's page code. Under --changed only, for a change of console/.
+    console_browser_runner = os.path.join(console_crate, "tools", "run_browser_tests.py")
+    if changed_set is not None and os.path.isfile(console_browser_runner):
+        _add(
+            "console browser tests",
+            [python_exec, console_browser_runner],
+            inputs=((os.path.join(console_crate, "console"), console_browser_runner), None),
             scoped=True,
         )
 

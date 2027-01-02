@@ -4915,6 +4915,10 @@ Returns `(selected, skipped)` for `pytest devbox_tools/` under `--changed`. Each
 
 What a `--changed` run does for a change under `tools/`. Returns the changed tool files and every non-runner tool that imports or names one; `run_linters` then runs the steps that run one of them (`step_uses`, also pytest steps whose test files name one), rescans the whole repository with a changed checker, and otherwise selects steps and test files by what changed. Returns None, and every step runs, for a `RUNNER_CORE` file (the runner itself), a pytest configuration or requirements file, or a data file that no tool or a runner file names. A moved hams_shared pin counts as the files it brings (below).
 
+### `[@ANCHOR: pytest_impact:loose_inputs]` `loose_inputs(daemon_dir, loose_files)`
+
+The plain files directly in `daemons/` that one daemon can read: those a file of the daemon (or of a sibling daemon it imports, transitively) names, and those they name; a deleted loose file counts like one that is there. Its `pytest daemons/<name>` step has only these as inputs besides its own directory, so a loose file change runs the daemons that import it and the loose `daemons/test_*.py` step. A dependency made only by a computed name is not seen; the full run on main catches it. Tests: `LooseInputTests` in `test_pytest_impact.py`.
+
 ### `[@ANCHOR: run_linters:documentation_steps]` `documentation_steps(steps, changed, repo_roots)`
 
 A `--changed` run whose changed files are all documentation keeps the documentation checks (`DOC_STEPS`), the pytest files that name a changed file or its directory or scan a tree, and steps whose own declared input holds a changed file. Main's full run runs the rest.
@@ -8098,6 +8102,10 @@ Written 2026-11-15. Gate round 112 failed in `cargo build --features test-hooks`
 ### `[@ANCHOR: check_console_sources:main]` `main(argv=None)`
 
 Purpose: validate the console sources. Argument `argv`: optional list with the repository root (default: the current directory). Returns 0 when the sources are clean or the repository has no `daemons/shack_console/Cargo.toml`, 1 with one problem per line on stdout otherwise. Needs `cargo`. Tests: `MainTests` in `test_check_console_sources.py`.
+
+## Console browser tests for a console change (`console browser tests`)
+
+The node and bundle tests do not load the console's page code. For a changed file under `daemons/shack_console/console/`, `run_linters.py --changed` also runs the script hams_com keeps for it among the console's tools: every browser test that needs no relay, in headless Chrome, from the source tree, under the deployed security policy (about ten minutes on a busy machine). The step is declared only where that script is present. It builds nothing.
 
 ## Console bundle tests for a console change (`console bundle tests`)
 
