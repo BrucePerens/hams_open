@@ -88,17 +88,20 @@ def watched_dirs(repo_root):
 def can_change_the_group(path, watched):
     """True when the change of `path` (absolute, resolved) can alter the group: it lies in a `watched` directory and is Rust, Cargo or a file the
     crate can embed or scan. Python, Markdown and the console's JavaScript tests count only under src/ and packaging/ (scanned whole) or when a Rust
-    file of the relay's tree names them (a test that reads one names it). Full entry: tools/README.md."""
+    file of the relay's tree names them (a test that reads one names it). The console's own .js and .css (console/src/) count only when a Rust file of the
+    relay's tree names the path from `console/`: the group never reads them, and the console's build checks them without the relay. Full entry: tools/README.md."""
     home = next((directory for directory in watched if path.startswith(directory + os.sep)), None)
     if home is None:
         return False
     parts = os.path.relpath(path, home).split(os.sep)
     if parts[0] in ("src", "packaging"):
         return True
-    if not parts[-1].endswith((".py", ".md")) and parts[:2] != ["console", "tests"]:
+    console_code = parts[:2] == ["console", "src"] and parts[-1].endswith((".js", ".css"))
+    if not console_code and not parts[-1].endswith((".py", ".md")) and parts[:2] != ["console", "tests"]:
         return True
     relay = [directory for directory in watched if directory.endswith(os.sep + RELAY_REL)]
-    return _named_by_rust(parts[-1], relay or watched)  # the tests are the relay binary's: only the relay tree's sources can read a file
+    # The tests are the relay binary's: only the relay tree's sources can read a file.
+    return _named_by_rust("/".join(parts) if console_code else parts[-1], relay or watched)
 
 
 def _named_by_rust(name, watched):
