@@ -1,6 +1,7 @@
 """pre_push_check.py: which direct pushes to main are allowed and the time budget of the branch check."""
 import os
 import shutil
+import signal
 import subprocess
 import tempfile
 import unittest
@@ -114,6 +115,20 @@ class PrePushCheckTests(unittest.TestCase):
         with self.assertRaises(ppc.OutOfTime):
             runner(["fast"])
         self.assertEqual(len(calls), 2)
+
+
+class SignalTests(unittest.TestCase):
+    # [@ANCHOR: test_a_signalled_check_still_runs_its_clean_up]
+    # Tests [@ANCHOR: pre_push_check_signals_raise]
+    def test_a_signalled_check_still_runs_its_clean_up(self):
+        before, cleaned = signal.getsignal(signal.SIGTERM), []
+        with self.assertRaises(SystemExit):
+            with ppc.signals_raise():
+                try:
+                    signal.raise_signal(signal.SIGTERM)
+                finally:
+                    cleaned.append(1)
+        self.assertEqual((cleaned, signal.getsignal(signal.SIGTERM)), ([1], before))
 
 
 class CheckBranchSubmoduleTests(unittest.TestCase):
