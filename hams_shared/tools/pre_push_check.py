@@ -12,7 +12,9 @@ Called by git-hooks/pre-push once per pushed ref: `pre_push_check.py <local_ref>
     not finish in time only warns and the push goes ahead. HAMS_SKIP_PREPUSH_CHECK=1 skips the check.
 Exit 0 allow, 1 refuse.
 """
+import contextlib
 import os
+import signal
 import subprocess
 import sys
 import time
@@ -76,7 +78,28 @@ def deadline_runner(run, deadline, clock=time.monotonic):
     return runner
 
 
+# [@ANCHOR: pre_push_check_signals_raise]
+# Verified by [@ANCHOR: test_a_signalled_check_still_runs_its_clean_up]
+@contextlib.contextmanager
+def signals_raise():
+    """A termination signal raises SystemExit inside the block, so `finally` removes the check checkout (a plain SIGTERM runs none)."""
+    def stop(number, _frame):
+        raise SystemExit(128 + number)
+
+    old = {number: signal.signal(number, stop) for number in (signal.SIGTERM, signal.SIGHUP)}
+    try:
+        yield
+    finally:
+        for number, handler in old.items():
+            signal.signal(number, handler)
+
+
 def check_branch(repo, sha, tools_dir, seconds=PUSH_CHECK_SECONDS, say=print):
+    with signals_raise():
+        return _check_branch(repo, sha, tools_dir, seconds, say)
+
+
+def _check_branch(repo, sha, tools_dir, seconds, say):
     """True to allow the push: the branch at `sha` merged into origin/main passes merge_pr's cheap checks, or they could not finish in time."""
     sys.path.insert(0, tools_dir)
     import merge_pr
