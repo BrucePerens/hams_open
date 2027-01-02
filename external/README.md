@@ -269,7 +269,7 @@ and a download whose hash does not match raises `ValueError` without replacing t
 python3 external/fetch_assets.py
 ```
 
-`main()` calls `download_file` (Leaflet, Transformers.js) directly; a separate, lower-level pair
+`main()` calls `download_file` (Leaflet) directly and `download_and_transform_file` for Transformers.js; a separate, lower-level pair
 handles the D3-family files, which need real post-download transformation (banner-prepending,
 and for `d3-geo-projection`, the `require()`-neutering fix documented above), and which are hash-
 verified against a pinned, currently-vendored-file hash rather than assumed correct:
@@ -290,6 +290,10 @@ Like `download_file`, but applies `transform_fn` to the raw download before hash
 | `expected_hash` | str | Lowercase hex SHA-256 of the transformed content. |
 
 Returns `None`. If `hash_file(dest_path)` already equals `expected_hash` it logs "Skipping" and returns without any network access. Otherwise it makes one `GET` with the project's `User-Agent` (10 second timeout), reads the whole body, transforms it and compares the SHA-256; a difference raises `ValueError("Hash mismatch (after transform) ...")` and nothing is written. The file is written to a temporary file in the destination directory, made mode 0644 and moved into place with `shutil.move`; an `OSError` there removes the temporary file and re-raises. Network errors (`URLError`) propagate. A developer-run script: it is not called by the running server. Tests: `test_download_and_transform_file_applies_the_real_transform_before_hash_verifying`, `test_download_and_transform_file_raises_on_a_real_hash_mismatch`.
+
+### `_transformers_no_eval_transform(raw)` [@ANCHOR: external:_transformers_no_eval_transform]
+
+`_transformers_no_eval_transform(raw: bytes) -> bytes`. Replaces the one `eval()` of Transformers.js (protobufjs's `inquire` helper, which hides a `require` from bundlers) with a plain test for `require`. Without it the Content-Security-Policy of frontend pages, which has no `'unsafe-eval'`, refuses and reports the call. In a browser `inquire` returns `null` as before. `main()` applies it through `download_and_transform_file`. If the pattern is absent the file is unchanged and the pinned hash refuses it. Test: `test_vendored_transformers_has_no_eval`.
 
 ### `_odoo_module_banner_transform(raw)` [@ANCHOR: external:_odoo_module_banner_transform]
 

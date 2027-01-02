@@ -152,6 +152,14 @@ def _d3_geo_projection_transform(raw):
     return b"/** @odoo-module **/\n" + raw
 
 
+def _transformers_no_eval_transform(raw):
+    # [@ANCHOR: external:_transformers_no_eval_transform]
+    """Replaces protobufjs's `inquire` helper, the bundle's one eval(), which hides a `require` from bundlers. The
+    Content-Security-Policy of frontend pages has no 'unsafe-eval', so the browser refused and reported it. Without
+    `require` (a browser) the call still throws inside inquire's try and returns null, as before."""
+    return raw.replace(b'eval("quire".replace(/^/,"re"))', b'("function"==typeof require?require:null)')
+
+
 def fetch_d3_family_assets_INTENTIONALLY_NOT_CALLED_FROM_MAIN(lib_dir):
     # [@ANCHOR: external:fetch_d3_family_assets]
     """Reproduces the D3.js / d3-geo-projection / topojson-client vendoring,
@@ -228,8 +236,11 @@ def main():
         "https://cdn.jsdelivr.net/npm/@xenova/transformers@2.16.1/dist/transformers.min.js"
     )
     transformers_dest = os.path.join(transformers_dir, "transformers.js")
-    transformers_hash = "24cd9918f7fc3e3a7dc559625da217b564098e137a15e8e878f2457ab6968f4c"
-    download_file(transformers_url, transformers_dest, transformers_hash)
+    # The hash of the transformed file.
+    transformers_hash = "03016c176dd315819a95ad732b40682f99a94511bfe11992ba46ba307a49f988"
+    download_and_transform_file(
+        transformers_url, transformers_dest, _transformers_no_eval_transform, transformers_hash
+    )
 
     _logger.info("\n✅ All external assets downloaded successfully.")
 
