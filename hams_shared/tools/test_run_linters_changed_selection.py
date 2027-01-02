@@ -296,7 +296,6 @@ class DaemonChangeSelectionTests(SelectionFixture):
         for expected in (
             "check_cargo_fmt",
             "check_cargo_clippy",
-            "check_cargo_deny",
             "check_rust_function_test_anchors",
             "check_async_lock_scope",
             "check_fake_network_listener",
@@ -305,6 +304,7 @@ class DaemonChangeSelectionTests(SelectionFixture):
             "check_binary_manifest_consistency",
         ):
             self.assertIn(expected, picked, f"{expected} did not run for a daemons/ Rust change")
+        self.assertNotIn("check_cargo_deny", picked)  # a source file cannot change a dependency verdict
 
     def test_a_python_change_under_daemons_runs_every_checker_that_reads_python(self):
         full = self.all_steps()
@@ -379,9 +379,11 @@ class DaemonChangeSelectionTests(SelectionFixture):
         chosen = {_base(n) for n in self.selected(("hams_open/daemons/bench/tools/helper.py", "VALUE = 2\n"))}
         self.assertTrue({"check_cargo_clippy", "check_cargo_fmt", "check_cargo_deny"}.isdisjoint(chosen))
 
-    def test_a_cargo_lock_change_runs_the_dependency_audit(self):
-        chosen = {_base(n) for n in self.selected(("hams_open/daemons/bench/Cargo.lock", "# lock 2\n"))}
-        self.assertIn("check_cargo_deny", chosen)
+    def test_a_cargo_lock_manifest_or_deny_policy_change_runs_the_dependency_audit(self):
+        for name, text in (("Cargo.lock", "# lock 2\n"), ("Cargo.toml", "[package]\nname = 'b2'\n"), ("deny.toml", "[bans]\n")):
+            self.setUp()
+            chosen = {_base(n) for n in self.selected((f"hams_open/daemons/bench/{name}", text))}
+            self.assertIn("check_cargo_deny", chosen, name)
 
     def test_a_readme_change_under_daemons_runs_the_documentation_checkers(self):
         chosen = {_base(n) for n in self.selected(("hams_open/daemons/bench/README.md", "bench 2\n"))}
@@ -397,6 +399,23 @@ class DaemonChangeSelectionTests(SelectionFixture):
         chosen = {_base(n) for n in self.selected(("hams_open/scripts_top/run.sh", "#!/bin/sh\necho 2\n"))}
         for expected in ("check_shebang", "check_absolute_paths", "check_manifest_dependencies"):
             self.assertIn(expected, chosen)
+
+
+class ConsoleNodeInputTests(unittest.TestCase):
+    # [@ANCHOR: test_the_console_node_tests_run_only_for_the_console_and_the_listed_files]
+    def test_the_console_node_tests_run_only_for_the_console_and_the_listed_files(self):
+        # Tests [@ANCHOR: run_linters:console_node_inputs]
+        root = os.path.realpath(tempfile.mkdtemp(prefix="console-inputs-"))
+        self.addCleanup(shutil.rmtree, root, True)
+        self.assertIsNone(run_linters.console_node_inputs(root))
+        _write(os.path.join(root, "daemons", "shack_console", "console", "tests", "node_inputs.txt"), "# c\nham_x/a.py\nopen:data/b.xml\n")
+        roots, suffixes = run_linters.console_node_inputs(root, "/srv/open")
+        self.assertIsNone(suffixes)
+        self.assertEqual(roots, (os.path.join(root, "daemons", "shack_console"), os.path.join(root, "ham_x", "a.py"), "/srv/open/data/b.xml"))
+        _write(os.path.join(root, "daemons", "shack_console", "console", "tests", "m.node.test.js"), "import {a} from '../../../../ham_y/w.js';\n")
+        _write(os.path.join(root, "ham_y", "w.js"), "export * from './v.js';\n")
+        roots = run_linters.console_node_inputs(root, "/srv/open")[0]
+        self.assertLessEqual({os.path.join(root, "ham_y", "w.js"), os.path.join(root, "ham_y", "v.js")}, set(roots))
 
 
 class DocumentationOnlyTests(SelectionFixture):

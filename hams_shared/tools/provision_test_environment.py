@@ -794,13 +794,13 @@ def provision_services(run, report, systemd, plan=False):
 
 # [@ANCHOR: provision_test_environment:role_sql]
 def role_sql(runner_user):
-    """The idempotent SQL that creates the odoo role and the runner's own role (both SUPERUSER LOGIN, as test.py's
-    namespace provisioning does) when missing. Raises ValueError for a user name that is not a plain identifier."""
+    """The idempotent SQL that creates the odoo role (no superuser, CREATEDB) and the runner's own role (SUPERUSER
+    LOGIN), as test.py's namespace provisioning does, when missing. Raises ValueError for a user name that is not a plain identifier."""
     if not _ROLE_RE.match(runner_user):
         raise ValueError(f"{runner_user!r} is not a plain PostgreSQL role name")
     sql = ("DO $$ BEGIN\n"
            "IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'odoo') THEN "
-           "CREATE ROLE odoo WITH SUPERUSER LOGIN PASSWORD 'odoo'; END IF;\n")
+           f"CREATE ROLE odoo WITH {infrastructure.TEST_ODOO_ROLE_ATTRIBUTES} PASSWORD 'odoo'; END IF;\n")
     if runner_user not in ("odoo", "postgres"):
         sql += (f"IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname = '{runner_user}') THEN "
                 f"CREATE ROLE \"{runner_user}\" WITH SUPERUSER LOGIN; END IF;\n")
@@ -814,21 +814,21 @@ def _psql(sql):
 
 # [@ANCHOR: provision_test_environment:provision_database]
 def provision_database(run, runner_user, report):
-    """The odoo and runner roles (role_sql) and an empty TEST_DATABASE owned by odoo, each only when missing; odoo is
-    made a superuser when the package created it without."""
+    """The odoo and runner roles (role_sql), test.py's template database (infrastructure.ensure_test_db_template) and an
+    empty TEST_DATABASE owned by odoo, each only when missing; odoo is given CREATEDB when it lacks it, never superuser."""
     roles = subprocess.run(_psql("SELECT rolname FROM pg_roles"), capture_output=True, text=True, check=True)
     have = set(roles.stdout.split())
     wanted = {"odoo"} | ({runner_user} if runner_user not in ("postgres",) else set())
     if not wanted <= have:
         run(_psql(role_sql(runner_user)))
         report.changed(f"created PostgreSQL role(s) {' '.join(sorted(wanted - have))}")
-    # The odoo package's postinst creates the role without SUPERUSER; test.py's schema rebuild runs as odoo and
-    # needs CREATE EXTENSION vector ("permission denied to create extension").
-    supers = subprocess.run(_psql("SELECT rolname FROM pg_roles WHERE rolsuper"), capture_output=True, text=True,
-                            check=True)
-    if "odoo" in have and "odoo" not in supers.stdout.split():
-        run(_psql("ALTER ROLE odoo WITH SUPERUSER LOGIN"))
-        report.changed("made the PostgreSQL role odoo a superuser (test hosts only)")
+    # test.py's schema rebuild drops and creates databases as odoo.
+    creators = subprocess.run(_psql("SELECT rolname FROM pg_roles WHERE rolcreatedb"), capture_output=True, text=True,
+                              check=True)
+    if "odoo" in have and "odoo" not in creators.stdout.split():
+        run(_psql("ALTER ROLE odoo WITH CREATEDB LOGIN"))
+        report.changed("gave the PostgreSQL role odoo CREATEDB (test hosts only)")
+    infrastructure.ensure_test_db_template(run, as_postgres=("runuser", "-u", "postgres", "--"))
     dbs = subprocess.run(_psql("SELECT datname FROM pg_database"), capture_output=True, text=True, check=True)
     if TEST_DATABASE not in dbs.stdout.split():
         run(["runuser", "-u", "postgres", "--", "createdb", "-O", "odoo", TEST_DATABASE])

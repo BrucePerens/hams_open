@@ -903,28 +903,32 @@ class ServiceAndDatabaseTests(unittest.TestCase):
 
     def test_role_sql(self):
         sql = pte.role_sql("ai")
-        self.assertIn("CREATE ROLE odoo WITH SUPERUSER LOGIN PASSWORD 'odoo'", sql)
+        self.assertIn("CREATE ROLE odoo WITH LOGIN NOSUPERUSER CREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS PASSWORD 'odoo'", sql)
         self.assertIn('CREATE ROLE "ai" WITH SUPERUSER LOGIN', sql)
         self.assertNotIn('CREATE ROLE "postgres"', pte.role_sql("postgres"))
         for bad in ("a'b", "Robert); DROP", "", "x y"):
             with self.assertRaises(ValueError):
                 pte.role_sql(bad)
 
-    def test_an_odoo_role_that_is_not_a_superuser_is_altered(self):
+    def test_an_odoo_role_without_createdb_gets_it_and_is_not_made_a_superuser(self):
         def probe(cmd, **kw):
             sql = cmd[-1]
-            text = "postgres\nroot\n" if "rolsuper" in sql else (
+            if "datistemplate" in sql:
+                return subprocess.CompletedProcess(cmd, 0, stdout="1\n")
+            text = "postgres\nroot\n" if "rolcreatedb" in sql else (
                 "postgres\nodoo\nroot\n" if "pg_roles" in sql else "postgres\nhams_test\n")
             return subprocess.CompletedProcess(cmd, 0, stdout=text)
 
         run, report = Recorder(), pte.Report()
         with patch.object(pte.subprocess, "run", side_effect=probe):
             pte.provision_database(run, "root", report)
-        self.assertEqual([c[-1] for c in run.calls], ["ALTER ROLE odoo WITH SUPERUSER LOGIN"])
+        self.assertEqual([c[-1] for c in run.calls], ["ALTER ROLE odoo WITH CREATEDB LOGIN"])
         self.assertEqual(len(report.changes), 1)
 
     def test_database_steps_only_when_missing(self):
         def probe(cmd, **kw):
+            if "datistemplate" in cmd[-1]:
+                return subprocess.CompletedProcess(cmd, 0, stdout="1\n")
             text = "postgres\nodoo\nroot\n" if "pg_roles" in cmd[-1] else "postgres\nhams_test\n"
             return subprocess.CompletedProcess(cmd, 0, stdout=text)
 
@@ -939,7 +943,8 @@ class ServiceAndDatabaseTests(unittest.TestCase):
         with patch.object(pte.subprocess, "run", side_effect=empty):
             _quiet(pte.provision_database, run, "ai", pte.Report())
         self.assertIn("CREATE ROLE", run.calls[0][-1])
-        self.assertEqual(run.calls[1][-4:], ["createdb", "-O", "odoo", "hams_test"])
+        self.assertEqual(run.calls[1][:4], ["runuser", "-u", "postgres", "--"])  # the template database
+        self.assertEqual(run.calls[2][-4:], ["createdb", "-O", "odoo", "hams_test"])
 
 
 class ProfileTests(unittest.TestCase):

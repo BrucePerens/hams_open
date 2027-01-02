@@ -38,6 +38,9 @@ replaced by a fixed word, the working directory, and each `--extern`: the store 
 registry sources do not change), the generated files (content) and the environment variables rustc reported (`# env-dep` in dep-info). An entry is used when all
 of those still match.
 
+test.py's sandbox runs the wrapper as root: whatever it makes under a directory another user owns is given to that user (`give`), so
+the store's owner can still use and clean it.
+
 Entries are read-only and are published by one rename of a finished directory. Nothing here deletes an entry; a disk under its
 free floor stops additions (the build goes on, unsaved) and says so. `HAMS_CRATE_STORE` names the store; there is no default:
 unset, the wrapper stops with a message.
@@ -73,6 +76,29 @@ class StoreError(Exception):
     """The store cannot be used at all (no HAMS_CRATE_STORE): the wrapper stops, it does not build without one."""
 
 
+# [@ANCHOR: crate_store:give]
+def give(path):
+    """Run as root (test.py's sandbox): give `path` to the owner of the directory it is in. The store's owner can then touch, change
+    and delete it; in a build directory of root's own it changes nothing. Any other user: nothing to do."""
+    if os.geteuid() == 0:
+        parent = os.stat(os.path.dirname(path))
+        os.chown(path, parent.st_uid, parent.st_gid, follow_symlinks=False)
+
+
+def _new_file(path):
+    """Make `path`, empty and owned as `give` says, when it is missing. Never truncates one that another build just made."""
+    if not os.path.exists(path):
+        tmp = "%s.%d.%d" % (path, os.getpid(), time.monotonic_ns())
+        with open(tmp, "w", encoding="utf-8"):
+            pass
+        give(tmp)
+        try:
+            os.link(tmp, path)
+        except FileExistsError:
+            pass
+        os.unlink(tmp)
+
+
 # [@ANCHOR: crate_store:store_root]
 def store_root(environ=None):
     """The store directory named by HAMS_CRATE_STORE (made when missing). Raises StoreError when the variable is unset or empty or is
@@ -82,7 +108,10 @@ def store_root(environ=None):
     if not root or not os.path.isabs(root):
         raise StoreError("crate_store: %s is not set to an absolute path. Set it where the wrapper is set (the [env] table of cargo's config.toml)." % STORE_ENV)
     for part in ("objects", "manifests", "used", "builds", "tmp"):
-        os.makedirs(os.path.join(root, part), exist_ok=True)
+        path = os.path.join(root, part)
+        if not os.path.isdir(path):
+            os.makedirs(path, exist_ok=True)
+            give(path)
     return root
 
 
@@ -120,6 +149,7 @@ def _write_atomic(path, text):
     tmp = "%s.%d.%d" % (path, os.getpid(), time.monotonic_ns())
     with open(tmp, "w", encoding="utf-8") as handle:
         handle.write(text)
+    give(tmp)
     os.replace(tmp, path)
 
 
@@ -336,6 +366,7 @@ def own_copy(source, target, mode=0o644):
             except OSError:
                 shutil.copyfileobj(src, dst, 1 << 20)
         os.chmod(tmp, mode)
+        give(tmp)
         os.replace(tmp, target)
     except OSError:
         try:
@@ -386,6 +417,7 @@ def use_entry(root, directory, info, stdout=None, stderr=None, environ=None):
 
 
 def _touch(path):
+    _new_file(path)
     with open(path, "a", encoding="utf-8"):
         pass
     os.utime(path)
@@ -440,6 +472,7 @@ def add_entry(root, key, info, text_out, text_err, environ):
         moved = []
         try:
             os.makedirs(tmp)
+            give(tmp)
             for kind, name in names.items():
                 if kind == "d":
                     with open(os.path.join(out, name), encoding="utf-8") as handle:
@@ -457,6 +490,7 @@ def add_entry(root, key, info, text_out, text_err, environ):
                 "made": time.strftime("%Y-%m-%dT%H:%M:%S")}))
             for name in os.listdir(tmp):
                 os.chmod(os.path.join(tmp, name), 0o444)
+                give(os.path.join(tmp, name))  # a moved or copied output is still the builder's
             os.rename(tmp, final)  # the directory is made read-only after the rename: a read-only directory cannot be moved to another parent
             os.chmod(final, 0o555)
         except OSError:
@@ -487,6 +521,7 @@ def _alert(root, text):
     """One dated line in `<root>/ALERT` and, as a warning, on standard error (cargo shows it only when the compile fails)."""
     line = "%s crate_store: %s\n" % (time.strftime("%Y-%m-%dT%H:%M:%S"), text)
     try:
+        _new_file(os.path.join(root, "ALERT"))
         with open(os.path.join(root, "ALERT"), "a", encoding="utf-8") as handle:
             handle.write(line)
     except OSError:
@@ -502,6 +537,7 @@ def _count(root, word):
             os.replace(path, path + ".1")
     except OSError:
         pass
+    _new_file(path)
     with open(path, "a", encoding="utf-8") as handle:
         handle.write(word + "\n")
 

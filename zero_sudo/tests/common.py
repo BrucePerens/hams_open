@@ -601,6 +601,26 @@ def wait_for_background_futures(timeout=10.0):
 original_save_test_file = odoo.tests.common.save_test_file
 
 
+# [@ANCHOR: zero_sudo:nginx_proxy_command]
+def _nginx_proxy_command(template, name, cert_path, key_path, target_port):
+    """The nginx command for `test.py --nginx-front`: hams_shared/tools/front_end.py wrote `template`, the deployed
+    configuration with @...@ where this test class's ports and files go."""
+    directory = f"/opt/hams/test/socat_certs/nginx_{os.getuid()}_{name}"
+    os.makedirs(directory, exist_ok=True)
+    with socket.socket() as probe:
+        probe.bind((HOST, 0))  # burn-ignore: loopback, to pick a free port for the inner layer
+        inner = probe.getsockname()[1]
+    with open(template, encoding="utf-8") as handle:
+        text = handle.read()
+    for key, value in (("@DIR@", directory), ("@HTTPS@", f"{HOST}:8443"), ("@INNER@", f"{HOST}:{inner}"),
+                       ("@ODOO@", f"{HOST}:{target_port}"), ("@CERT@", cert_path), ("@KEY@", key_path)):
+        text = text.replace(key, str(value))
+    config = os.path.join(directory, "nginx.conf")
+    with open(config, "w", encoding="utf-8") as handle:
+        handle.write(text)
+    return ["/usr/sbin/nginx", "-c", config, "-p", directory, "-e", "stderr"]
+
+
 # [@ANCHOR: zero_sudo:patched_save_test_file]
 def _patched_save_test_file(
     test_name,
@@ -1837,14 +1857,19 @@ class HamsHttpCase(HttpCase, SafePatchMixin, PersonaMixin):
                 # pf=ip4: socat 1.8 opens an IPv6 dual-stack socket for a bare OPENSSL-LISTEN, and a kernel without
                 # IPv6 (Claude Code cloud containers) refuses it, so every HamsHttpCase failed setUpClass there
                 # ("socket(10, 1, 6): Address family not supported"). Clients reach the proxy at HOST, 127.0.0.1.
+                proxy_command = [
+                    "socat",
+                    "-d",
+                    "-d",
+                    f"OPENSSL-LISTEN:8443,cert={cert_path},key={key_path},verify=0,fork,reuseaddr,pf=ip4",
+                    f"TCP:{HOST}:{target_port}",
+                ]
+                template = os.environ.get("HAMS_TEST_NGINX_CONF")
+                if template:
+                    # `test.py --nginx-front`: the deployed nginx configuration stands where socat does.
+                    proxy_command = _nginx_proxy_command(template, cls.__name__, cert_path, key_path, target_port)
                 cls._socat_proc = subprocess.Popen(
-                    [
-                        "socat",
-                        "-d",
-                        "-d",
-                        f"OPENSSL-LISTEN:8443,cert={cert_path},key={key_path},verify=0,fork,reuseaddr,pf=ip4",
-                        f"TCP:{HOST}:{target_port}",
-                    ],
+                    proxy_command,
                     stdout=cls._socat_log_file,
                     stderr=cls._socat_log_file,
                     preexec_fn=preexec_socat,

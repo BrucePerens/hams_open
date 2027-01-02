@@ -208,7 +208,6 @@ class WorktreeWithLinkedHamsSharedTests(SelectionFixture):
         for expected in (
             "check_cargo_clippy",
             "check_cargo_fmt",
-            "check_cargo_deny",
             "check_rust_function_test_anchors",
             "verify_anchors",
         ):

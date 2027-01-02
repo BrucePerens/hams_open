@@ -1618,9 +1618,17 @@ of those rights) when missing, makes it the owner of the test database, creates 
 superuser (and the cluster role `parking_ro`, which provisioning also makes), and sets `ALTER ROLE <login> IN DATABASE <db> SET role` for the invoking login and `odoo`. Sessions in other databases are not
 affected. A test that needs a cluster object made by an administrator (a role, a database) must get it from the harness.
 
+`rebuild_db()` does not need superuser. `vector` and `pg_stat_statements` are not trusted extensions, so where the database
+`hams_test_template` (`TEST_DB_TEMPLATE`, marked as a template) exists the test database is copied from it and arrives with the extensions;
+elsewhere it is copied from `template1` and `rebuild_db()` creates them, which needs superuser. The postgres superuser makes the template
+once per machine, and again when `ODOO_DATABASE_EXTENSIONS` gains a name (`infrastructure.ensure_test_db_template`,
+which test-host provisioning calls). A session without superuser also needs CREATEDB and membership
+(SET and INHERIT) of `hams_test_odoo`, and `rebuild_db()` then sets the per-database role only for its own login, because only a superuser
+may change the `odoo` superuser's settings.
+
 ### `[@ANCHOR: test:role_sql_for_test_user]` `role_sql_for_test_user(user)`
 
-Purpose: the psql script of the isolated run's role set-up: creates the `odoo` role and a superuser role named `user` (the invoking account, `SUDO_USER`,
+Purpose: the psql script of the isolated run's role set-up: creates the `odoo` role (CREATEDB, no superuser) and a superuser role named `user` (the invoking account, `SUDO_USER`,
 default `odoo`) when missing. `user` must match `^[A-Za-z_][A-Za-z0-9_-]*$` (anything else raises `ValueError`, and the caller prints it and exits 1), and the
 role is written as a quoted identifier, so a name from the environment can never become SQL. Pure: returns the script text.
 
@@ -1666,6 +1674,10 @@ one outlived its run and a crashed or killed run left them for good. Now:
 Purpose: the isolated run's private Redis and RabbitMQ have the named users production has (`hams_redis`, `hams_rabbitmq`) and no
 `default` or `guest`. Returns `REDIS_USERNAME`, `REDIS_PASSWORD`, `REDIS_URL`, `RMQ_USER` and `RMQ_PASS` with fresh random passwords; the
 namespace set-up puts them in the environment before provisioning. Shared host services are not touched.
+
+### `[@ANCHOR: test:redis_dir_mode]` `redis_dir_mode(path)`
+
+Purpose: the mode of each directory the isolated run hands to its private redis-server: 0755 under `/var/log/` (the run's host log directory is bound there, and a 0750 directory owned by `redis` made the dev box's disk cleaners fail with "Permission denied"), 0750 otherwise. Argument `path`: an absolute directory. Returns the mode. Test: `test_test.py` `RedisDirModeTests`.
 
 ### `[@ANCHOR: test:redis_acl_arguments]` `redis_acl_arguments(username, password)`
 
@@ -2324,6 +2336,46 @@ Purpose: removes old trees. Keeps the `keep` newest `gate_*` directories of `par
 
 Purpose: the command line above. Returns 0 on success, 1 for a stale or incomplete snapshot or a failed step (`REFUSING:` and one `  - problem` line each), 2 on the production host.
 
+## Firefox smoke run (`firefox_smoke.py`)
+
+Tours and browser tests run in Chromium only. The prefork stage also loads the public pages and the signed-in web client in headless firefox-esr, driven over WebDriver BiDi (no geckodriver), and fails on an uncaught script error or `console.error`. Without Firefox installed the stage says so and runs its other checks. Run by hand against a server that is up: `firefox_smoke.py BASE_URL [PATH...]`.
+
+### `[@ANCHOR: firefox_smoke:find_firefox]` `find_firefox()`
+
+The path of `firefox-esr` or `firefox`, or None.
+
+### `[@ANCHOR: firefox_smoke:Bidi]` `Bidi`
+
+One BiDi session over an open websocket: `command` sends and waits for its own answer, keeping the events that arrive meanwhile; `drain` collects later events; `evaluate` runs a script in a tab.
+
+### `[@ANCHOR: firefox_smoke:script_errors]` `script_errors(events)`
+
+The texts (and first stack frame) of the `log.entryAdded` events of level `error`: uncaught errors and `console.error`, less the `EXPECTED` patterns (report-only policy messages, which block nothing; the Google Fonts style a new database's theme asks for).
+
+### `[@ANCHOR: firefox_smoke:visit]` `visit(bidi, context, url)`
+
+Load a page, wait for load and a few seconds more, and return the errors logged meanwhile.
+
+### `[@ANCHOR: firefox_smoke:smoke]` `smoke(bidi, base_url, paths, login)`
+
+Visit `paths`; with `login`, submit the login form, open `/odoo` and require its menu bar. Returns the problems.
+
+### `[@ANCHOR: firefox_smoke:check]` `check(base_url, paths, login=None, firefox=None)`
+
+Start a headless Firefox with a new profile in a temporary directory (its HOME), run `smoke`, stop it, and raise `RuntimeError` listing the problems.
+
+### `[@ANCHOR: prefork_stage:bad_log_lines]` `bad_log_lines(text)`
+
+One line for each server log record that shows an error or a limit. Not counted: `NO_NETWORK_OR_SECRETS` records, and a `bad query` whose record says `could not serialize access due to concurrent update` (Odoo runs the request again; if the retries run out, that request's own error is logged and counts).
+
+### `[@ANCHOR: prefork_stage:check_firefox]` `check_firefox(base_url)`
+
+The stage's use of the above: the `PUBLIC_PATHS` that answer 200, then the admin sign-in.
+
+## Production's front end in tests (`front_end.py`)
+
+`front_end.py` re-addresses hams_com's deployed nginx files (the SNI router, the TLS server, the tunnel origin and the static origin) to a test run, with a certificate made for the run. `test.py --prefork` serves through the whole chain and checks it (`check_tls_chain`); Firefox and the websocket check stay on the origin layer, and the router check needs the `libnginx-mod-stream` package. `test.py --nginx-front` (standard mode) puts the TLS server and origin layer where the browser tests' socat proxy is, and runs Odoo with `--proxy-mode`, so the tours see production's headers and refusals.
+
 ## Prefork stage (`test.py --prefork`, `prefork_stage.py`)
 
 The ordinary test run is one threaded process with no cron and no limits. `--prefork` (standard mode, after the tests pass) serves the
@@ -2332,6 +2384,32 @@ provisioned worker limits, `proxy_mode`, no database list; no `dbfilter`, which 
 parameter changed in one and read in all, a bus message from an HTTP worker to a websocket, and a new cron job run by a cron worker.
 An ERROR, CRITICAL, traceback or limit message in that server's log fails it. About two minutes (the cron worker wakes each minute).
 The weekly canary passes `--prefork` to its first shard.
+With hams_com on the addons path the checks go through nginx running the deployed `nginx/prod/hams-tunnel-origin.conf`, and it also
+checks HSTS, the content security policy header, the plain-http redirect and that the database manager is closed. TLS, the SNI
+router, the static origin and browser tests through nginx are not covered.
+
+## The prefork checks under systemd (`sandbox_stage.py`)
+
+test.py runs Odoo as a plain child process, so no sandbox directive of `odoo.service` is ever exercised. `sandbox_stage.py
+--source DIR`, run as root on a throwaway test host with its own systemd (hams_com `devbox_tools/pkgtest_container.py`),
+installs a database of its own, starts the packaged `odoo.service` with the drop-in provisioning writes on hams1 (one more
+drop-in changes the command line and adds the stage's key file), runs prefork_stage's checks against it, and writes inside and
+outside `ReadWritePaths` from within the service's mount namespace. It takes about 20 minutes with every module. It covers
+Odoo's unit only, not the daemons' units.
+
+### Each daemon under its own unit (`daemon_unit_stage.py`)
+
+sandbox_stage.py also loads every MANIFEST daemon that is a Python script under that daemon's own unit, so that a missing account or group, a sandbox that hides
+the code, a directory the unit's namespace needs, or an import that fails is found before hams1. It does not run a daemon's main loop (that needs its secrets and
+services), and units that run compiled binaries or other programs are listed as not checked. `--daemons-only` skips the Odoo install (about two minutes).
+
+- `[@ANCHOR: sandbox_stage:check_odoo]` `check_odoo(trees, modules)`: prefork_stage's checks against odoo.service.
+- `[@ANCHOR: daemon_unit_stage:server_units]` `server_units(manifest)`: which units are checked and which are only listed.
+- `[@ANCHOR: daemon_unit_stage:load_check]` `LOAD_CHECK`: runs the script's top level, not `__main__`.
+- `[@ANCHOR: daemon_unit_stage:load_check_dropin]` `load_check_dropin(content, script)`: the drop-in that replaces what the unit runs.
+- `[@ANCHOR: daemon_unit_stage:without_dependencies]` `without_dependencies(content)`: the unit without its ordering on other units.
+- `[@ANCHOR: daemon_unit_stage:placeholder_environment]` `placeholder_environment(path)`: stand-in settings for an environment file.
+- `[@ANCHOR: daemon_unit_stage:check_units]` `check_units(units)`: starts each unit and reports the failures.
 
 ## Python package drift between hosts (`python_drift.py`)
 
@@ -2351,6 +2429,85 @@ After `resolve --install`, run `python3 -m playwright install chromium` as the `
 browser build. Before cryptography 51 or later reaches a host, it must run the code that accepts a standard-base64
 `HAMS_CRYPTO_KEY` (hams_open #4814, hams_com #16229).
 
+
+## Scale stage (`test.py --scale`, `scale_stage.py`, `scale_clone.py`)
+
+An ordinary test database is nearly empty, so a query that reads a whole table passes. The scale stage is optional and weekly; no merge
+check runs it.
+
+**Synthetic rows (the default).** Once per machine run `python3 hams_shared/tools/scale_stage.py setup`: it makes the tablespace
+`hams_scale` in `/storage/pg_scale_tablespace` (sudo). Then `test.py -u <modules> --scale [FACTOR]` (standard mode), after the tests pass,
+moves the test database to that tablespace, loads the rows of each repository's `scale_plan` module (in its `devbox_tools` directory), serves the database with
+the prefork server (`prefork_stage.py`'s limits) and GETs each page of the plan. A page that does not answer 200, or whose 95th percentile
+is over 0.3 s, fails the stage. Statements slower than `HAMS_SLOW_SQL_MS` (default 100) are listed, placeholders only
+(`scale_odoo.py`). `FACTOR` multiplies every row count. The database stays on the tablespace until the next run rebuilds it.
+
+**A plan** has `TABLES`, a list of `scale_stage.Table` (rows cloned from one template row with `INSERT ... SELECT generate_series`; the
+named columns are SQL expressions of the row number `g`, and `basis` says where the count comes from), `PAGES`, a list of
+`scale_stage.Page`, and `seed(client)`, which makes the template rows through the ORM. A column the schema no longer has fails the load.
+Synthetic values only: never copy a real person's data into a plan.
+
+**A clone of real data (second mode).** `scale_clone.py run --addons-path <repositories> [--update all]` works on a PRIVATE PostgreSQL
+instance (by default the socket `/storage/agent_work/hams_clone/s`, database `hams_prod`). It copies the database, neutralizes the copy
+(Odoo's `neutralize`; every cron off; mail servers pointed nowhere; queued mail, API keys and every configuration parameter or column
+that names a secret, token, password or webhook removed; every password but the administrator's cleared), neutralizes again after an
+upgrade, and times the same pages. It re-executes itself under `sudo unshare --net`, starts no daemon, and refuses to go on if the
+namespace has any interface or route but loopback. It prints counts, timings and page names only. The copy, its filestore and its logs
+(mode 700, under `--root`) are dropped at the end unless `--keep`. The restored data holds real people's records, minors included: never
+copy it, its logs or its rows into a repository, a pull request or a report.
+
+**Deleting old clones.** Stop the instance (`pg_ctl -D <root>/<date>/pgdata stop`), then `scale_clone.py prune [--days 7]`, which removes
+every `<root>/YYYY-MM-DD` directory older than that and keeps one whose PostgreSQL still has a `postmaster.pid`.
+
+### `scale_stage:Table`
+
+A plan's description of one bulk load; read only after construction. A plan owns its instances; nothing is serialized.
+
+| Field | Type | Meaning |
+|---|---|---|
+| `table` | str | PostgreSQL table in `public`. Absent (module not installed): the load is skipped. |
+| `rows` | int | Rows at factor 1; at least one is loaded at any factor. |
+| `columns` | dict of str to str | Column name to SQL expression over `g` (bigint, 1..rows) and `s` (the template row). A name the table lacks raises `RuntimeError`. Trusted repository code, placed in the statement as written. |
+| `basis` | str | Where `rows` comes from; printed with the timing. |
+| `template` | str | WHERE clause selecting the row to clone (lowest id wins); no match raises `RuntimeError`. |
+
+### `scale_stage:Page`
+
+One page to time, read only.
+
+| Field | Type | Meaning |
+|---|---|---|
+| `name` | str | Label printed in results and problems. |
+| `path` | str | Path and query of a GET; `{callsign}` is replaced with one callsign from the database, which is never printed. |
+| `user` | str | `""` anonymous; anything else uses the administrator's session. |
+| `requests` | int | Timed GETs after one warm-up (default 20); lower it for a rate-limited page. |
+
+### `scale_stage:NoRedirect`
+
+A `urllib` redirect handler with no fields and no state whose `redirect_request` returns None, so a redirect is reported as its own status
+instead of the target page's time.
+
+### `scale_stage:Server`
+
+A context manager around one Odoo prefork server process.
+
+| Field | Type | Meaning |
+|---|---|---|
+| `port` | int | HTTP port, free when chosen, on 127.0.0.1. |
+| `command` | list of str | `prefork_stage.server_command` with `scale_odoo.py` as the program, plus the `extra` arguments. |
+| `log_path` | str | The server's output; overwritten. |
+| `url` | str | `http://127.0.0.1:<port>`. |
+| `process` | `subprocess.Popen` | Set on entry; owns its own session. |
+
+Entering blocks until `/web/health` answers (600 s, else it stops the server and raises). Leaving sends SIGINT and, after 90 s, kills the
+process group it started.
+
+### `test.run_scale_stage`
+
+`run_scale_stage(addons_path, db, log_directory, slot, factor)` is `--scale`'s step in `test.py`. `addons_path`: the comma-separated addons
+directories; `db`: the installed test database; `log_directory` and `slot`: where the server log goes (the isolated namespace's real
+log directory when there is one); `factor` (float): row-count multiplier. Returns 0 when `scale_stage.run` finds no problem, 1 otherwise
+or when it raises; prints each problem. Blocking, for as long as the load takes; it changes the database (moves and fills it).
 
 ## Weekly whole-system canary (`gate_canary.py`, ADR 0118)
 
@@ -2741,7 +2898,7 @@ the coordinator runs those.
 
 ### `[@ANCHOR: infrastructure:test_environment_apt_packages]` `MANIFEST["test_environment_apt_packages"]`
 
-Purpose: the apt packages a test runner needs beyond MANIFEST `apt_packages`: libnss3-tools (certutil, for demo_kiosk), socat (HamsHttpCase's TLS: Transport Layer Security proxy),
+Purpose: the apt packages a test runner needs beyond MANIFEST `apt_packages`: libnss3-tools (certutil, for demo_kiosk), socat (HamsHttpCase's TLS: Transport Layer Security proxy), libnginx-mod-stream (the prefork stage's SNI router),
 iproute2, nodejs and npm, chromium and fonts, golang-go, the Rust crates' and the relay's build dependencies,
 python3-lxml-html-clean and the daemons' test libraries. Kept out of `apt_packages` on purpose: `test.py`'s pre-flight
 requires every `apt_packages` entry on every host (the dev box included), and production needs none of these.
@@ -3141,9 +3298,17 @@ host Redis and RabbitMQ; test.py starts its own in its namespace. Restart safety
 service starts (and the host aliases) are the only changes a run makes. Raises `CalledProcessError`. Tests:
 `ServiceAndDatabaseTests`.
 
+### `[@ANCHOR: infrastructure:ensure_test_db_template]` `ensure_test_db_template(run_cmd_func, as_postgres=("sudo", "-u", "postgres"))`
+
+Test hosts only: `provision_environment(is_test=True)` outside the test namespace, and `provision_database()`, call it. Production
+provisioning does not. It makes, as the postgres superuser, the cluster roles `hams_test_odoo` and `parking_ro`, `odoo`'s membership of
+`hams_test_odoo`, and the template database `hams_test_template` with `ODOO_DATABASE_EXTENSIONS`, so that `test.py` needs no superuser.
+A read-only probe comes first and nothing runs when all of it is there; the template's comment lists its extensions, so a new name in
+the tuple rebuilds it. Raises what `run_cmd_func` raises. `as_postgres` is the argv prefix that reaches psql as the postgres user.
+
 ### `[@ANCHOR: provision_test_environment:role_sql]` `role_sql(runner_user)`
 
-Returns the SQL (one `DO $$ ... $$` block) that creates, when missing, the role `odoo` (SUPERUSER LOGIN, password
+Returns the SQL (one `DO $$ ... $$` block) that creates, when missing, the role `odoo` (CREATEDB, no superuser, password
 `odoo`, as test.py's namespace provisioning does; a test-only password) and the runner's role (SUPERUSER LOGIN, no
 password; peer authentication). No runner role for `odoo` or `postgres`. Raises `ValueError` when `runner_user` is
 not a plain lower-case identifier (`[a-z_][a-z0-9_-]*`): it is interpolated into SQL. Pure. Tests:
@@ -3159,7 +3324,8 @@ Argument `sql` (str): one SQL command. Returns a list, not a string, so the SQL 
 ### `[@ANCHOR: provision_test_environment:provision_database]` `provision_database(run, runner_user, report)`
 
 Purpose: step 8's database. Lists the roles and databases (read-only psql as postgres); runs `role_sql()` when `odoo`
-or the runner's role is missing, and `createdb -O odoo hams_test` when `hams_test` is missing. test.py drops and
+or the runner's role is missing, gives `odoo` CREATEDB when it lacks it (never superuser), calls
+`infrastructure.ensure_test_db_template()`, and runs `createdb -O odoo hams_test` when `hams_test` is missing. test.py drops and
 recreates `hams_test` on every run; the empty one only proves the server and roles work. Needs PostgreSQL running
 (`provision_services()` first). Raises `CalledProcessError`, `ValueError` (from `role_sql`). Tests:
 `ServiceAndDatabaseTests`.
@@ -4715,9 +4881,9 @@ carries `impact=tools:57of145,...`. The dependency is generous: a file depends o
 only imports and `x.py` script names pass the dependency on. A test that scans a directory from `__file__`, `HERE` or a tree root always runs. Everything runs when a `conftest.py`, `__init__.py`, `requirements*` or pytest
 configuration file changed, when a changed file is mentioned by no file under the root (a new script, a deleted one, a data file no test names) and when a changed input of the step lies outside the root.
 
-### `[@ANCHOR: pytest_impact:drop_own_inputs]` `drop_own_inputs(directory, files, changed)`
+### `[@ANCHOR: pytest_impact:drop_own_inputs]` `drop_own_inputs(directory, files, changed, repo_root, open_root=None)`
 
-Returns `(selected, skipped)` for `pytest devbox_tools/` under `--changed`: a test file holding the line `# lint-reads: this directory and hams_shared only` is left out when nothing under `directory` changed (and no devbox_tools module names a changed tool). Mark a file only after tracing that it reads no other file of the repository. `HAMS_LINT_TEST_IMPACT=0` selects everything.
+Returns `(selected, skipped)` for `pytest devbox_tools/` under `--changed`. Each test file declares what it reads of the two repositories outside devbox_tools and hams_shared: `# lint-reads: <paths>` (`open:<path>` for hams_open, `*` for a tree walker), or `# lint-reads: this directory and hams_shared only`. A file without the line always runs; any change under `directory` runs everything. Declare only after tracing the reads (`strace -f -y -e trace=openat`). `HAMS_LINT_TEST_IMPACT=0` selects everything.
 
 ### `[@ANCHOR: pytest_impact:affected_tools]` `affected_tools(tools_dir, changed)`
 
@@ -4749,6 +4915,10 @@ Written 2026-11-22 (the relay's structural tests had every run wait on one RAM C
 `Run(base, key, promote)` is one run's overlay: `run.mount` is the path to put the tool's directories under, and `run.passed` must be set True for a promotion. It waits while a `<key>.draining` flag is fresh (stale after `DRAIN_STALE_SECONDS`).
 
 relay_structural adopts it (`_overlay_group`, `_run_in_overlay`): on by default, on the disk base `lint_cache.cargo_base` (`HAMS_LINT_RELAY_OVERLAY=0` turns it off), key from repository, toolchain and features; the checkout is synced to `<mount>/work` and cargo builds in `<mount>/target`; `_builds_main` (clean checkout at `origin/main`) decides promotion; with no base yet, a run that is not main first builds the base from a detached worktree of `origin/main` (`_bootstrap_base`, in a `hams-relay-base-*` directory beside the base on the disk, under one exclusive lock; a run that finds the lock held goes on cold instead of waiting, 2026-11-30) and never from its own tree. An explicit `CARGO_TARGET_DIR`, `HAMS_LINT_NO_CACHE=1`, no overlay support or a failed mount use the single shared directory as before.
+
+### `[@ANCHOR: run_linters:console_node_inputs]` `console_node_inputs(repo_root, open_root=None)`
+
+The inputs of the `console node tests` step: `daemons/shack_console` and each path listed in its `console/tests/node_inputs.txt` (`open:<path>` for hams_open), plus every file outside the console that its JavaScript imports by a relative path. The console's own run fails when a test reads a file the list lacks. No list: every file.
 
 ### `[@ANCHOR: warm_build:register_with_crate_store]` `register_with_crate_store(layer, environ=None)`
 
@@ -7938,6 +8108,10 @@ Written 2026-12-30. Bruce, 2026-12-29: "Can we also work out some scheme to save
 
 Purpose: the one error that stops the wrapper before it compiles anything: the store's configuration is missing. Raised by `store_root` when `HAMS_CRATE_STORE` is unset, empty or not an absolute path, and by the floor check when `HAMS_CRATE_STORE_FREE_FLOOR_GB` is unset or not a number. It has no fields of its own; its one argument is the message, which names the variable and says where to set it. `main` prints it as `error: ...` and exits 1. Special concerns: it is never caught to carry on without the store.
 
+### `[@ANCHOR: crate_store:give]` `give(path)`
+
+Purpose: test.py's sandbox runs the wrapper as root against the host's store (`test:provision_with_crate_store`). A file root made there would be one the store's owner cannot touch, which fails his next build. `give` sets the owner and group of `path` to those of its directory; it does nothing for any other user. It is called on the temporary name before the rename that publishes a file.
+
 ### `[@ANCHOR: crate_store:store_root]` `store_root(environ=None)`
 
 Purpose: the one place the store's location is read. Argument `environ`: the environment (default `os.environ`). Returns the directory named by `HAMS_CRATE_STORE`, after making it and its five subdirectories when they are missing. Errors: raises `StoreError` when the variable is unset, empty or not an absolute path; the wrapper then prints the message and exits 1 without compiling. Special concerns: there is deliberately no default and no second location to try, so a build that was meant to use the store cannot quietly run without it.
@@ -7992,7 +8166,7 @@ Purpose: the error for "something the cleaner must read could not be read", whic
 
 ### `[@ANCHOR: crate_store_clean:linked_entries]` `linked_entries(root)`
 
-Purpose: condition 1, the entries that are linked. Argument `root`: the store. It reads each file of `builds/` (one build directory per file), walks that directory and collects the entry name of every symlink that resolves into `objects/`. Returns the set of names. Side effect: a registration whose directory no longer exists is removed. Errors: raises `Unreadable` when a registered directory exists and a part of it cannot be listed. Special concerns: a build inside a private mount registers its mounted path, which is empty when read from outside, so its links are seen only where a tool registered the real place with `crate_store.register` (the warm overlay's layers); until then conditions 2 and 3 are what protect its entries. The warm overlay's work directories cannot be read by anyone, so a registration must name the layer itself, not a directory above it.
+Purpose: condition 1, the entries that are linked. Argument `root`: the store. It reads each file of `builds/` (one build directory per file), walks that directory and collects the entry name of every symlink that resolves into `objects/`. Returns the set of names. Side effect: a registration whose directory no longer exists is removed. Errors: raises `Unreadable` when a registered directory exists and a part of it cannot be listed. The one exception is an overlay's own work directory (`.../work/work`, mode 000), passed over as in `needed_crates`; a registered directory that happens to hold one (a build directory above agents' scratch folders) would otherwise stop every run. Test: `test_crate_store.py` `CleanerOverlayWorkTests`. Special concerns: a build inside a private mount registers its mounted path, which is empty when read from outside, so its links are seen only where a tool registered the real place with `crate_store.register` (the warm overlay's layers); until then conditions 2 and 3 are what protect its entries. The warm overlay's work directories cannot be read by anyone, so a registration must name the layer itself, not a directory above it.
 
 ### `[@ANCHOR: crate_store_clean:needed_crates]` `needed_crates(environ=None)`
 

@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
+// Copyright (c) 2026 Bruce Perens K6BP
+
 //! Whether a peer's certificate chain is a hams.com (HAM-0008) chain that names a callsign. No network is used.
 
 use crate::Error;

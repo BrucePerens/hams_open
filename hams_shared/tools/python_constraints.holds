@@ -1,0 +1,3 @@
+# Packages python_constraints.py may not move past, one pip constraint a line: name<version  # why.
+cryptography<51  # Debian's aiortc 1.11.0 (the Simulated Band bots and observer) never finishes DTLS with 51 or later.
+python-dateutil<3  # awscli (ses_inbound_mail_ingest runs it) declares <3.
