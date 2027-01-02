@@ -1544,6 +1544,24 @@ Purpose: run the test process of the root phase and return its return code, like
 `subprocess.Popen` (the root phase passes `preexec_fn`). Any exception while waiting (a signal turned into `sys.exit`, Ctrl-C) kills the child and waits for it before the
 exception propagates, as `subprocess.run` does.
 
+### `[@ANCHOR: test:configured_upper_dir]` `configured_upper_dir(environ=None, config_file="/opt/hams/etc/test_upper_dir")`
+
+Purpose: where the sandbox's overlays write, on a disk: `HAMS_TEST_UPPER_DIR`, else the one line in `/opt/hams/etc/test_upper_dir`, else None (the tmpfs at `/mnt`,
+which the run reports). It raises ValueError for a path that is not an existing absolute directory, or that lies under `/etc`, `/opt`, `/var`, `/usr`, `/home`,
+`/tmp` or `/run` (the sandbox overlays those, and an overlay cannot write inside its own lower directory). On the development box the file names
+`/cache/hams-test-upper`. Bruce, 2026-12-29: no workspace in RAM. Tests: `test_test_upper_dir.py`.
+
+### `[@ANCHOR: test:claim_upper_run_dir]` `claim_upper_run_dir(base)`
+
+Purpose: a new `run-*` directory of `base` for one run. The run holds a flock on `run-*.lock` until its process ends; every claim first removes the directories
+whose lock it can take. So a finished or killed run's writes stay on the disk until the next run starts. `base/.lock` serialises claims. Returns `(directory,
+descriptor)`.
+
+### `[@ANCHOR: test:mount_upper_root]` `mount_upper_root(base, mount_point="/mnt/disk", run=subprocess.run)`
+
+Purpose: bind a claimed run directory on `/mnt/disk` and return it; `upper/` and `work/` of every overlay are made under it (overlayfs needs both on one mount).
+Returns `/mnt` when `base` is None.
+
 ### `[@ANCHOR: test:top_level_submounts]` `top_level_submounts(prefix, mountinfo_text)`
 
 Purpose: the mount points strictly below `prefix` in `/proc/self/mountinfo` text (octal escapes such as `\040` decoded), without any that lie inside another listed one. The isolated test
