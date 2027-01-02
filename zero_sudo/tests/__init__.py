@@ -137,6 +137,7 @@ from . import test_daemon_stop_and_poll_guards  # noqa: E402
 from . import test_environ_secrets  # noqa: E402
 from . import test_mail_server_secrets  # noqa: E402
 from . import test_module_secrets_simulated_band  # noqa: E402
+from . import test_module_secrets_pdns  # noqa: E402
 from . import test_module_secrets_crypto  # noqa: E402
 from . import test_module_secrets_relay_bridge  # noqa: E402
 from . import test_doc_loader_branches  # noqa: E402

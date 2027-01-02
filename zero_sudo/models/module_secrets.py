@@ -40,6 +40,7 @@ PARAM_GROUPS = {
     "web_map": (
         "ham_map.aprs_credential", "ham_map.openweathermap_credential", "ham_map.opensky_passcode", "ham_map.aishub_credential",
     ),
+    "pdns": ("powerdns.api_key",),
 }
 # Groups whose secrets are not ir.config_parameter keys; the owning module reads the store itself.
 FIELD_GROUPS = ("cloudflare", "hams_s3", "mail", "crypto", "backup")

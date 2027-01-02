@@ -558,6 +558,7 @@ is a host setting and a restart; the code change itself does nothing until the o
 | `parking` | `parking.form_secret` (parameter; same hook rule) | migrated (code and tests) |
 | `redis` | `distributed_redis_cache.redis_password` (parameter; read through `_get_system_param`) | migrated (code and tests) |
 | `web_map` | `ham_map.aprs_credential`, `ham_map.openweathermap_credential`, `ham_map.opensky_passcode`, `ham_map.aishub_credential` (site-wide parameters; the per-user override fields are not covered) | migrated (code and tests) |
+| `pdns` | `powerdns.api_key` (parameter) | migrated (code and tests) |
 
 ### Functions of `module_secrets.py`
 
