@@ -135,6 +135,9 @@ is distributed on an "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND
 implied. See the License for the specific language governing permissions and limitations under the
 License.
 
+**Modified here:** protobufjs's `inquire` helper no longer calls `eval` to reach `require` (`_transformers_no_eval_transform`
+in `fetch_assets.py`), so the file runs under a Content-Security-Policy without `'unsafe-eval'`.
+
 **Nested bundled packages, resolved 2026-08-29 (previously an open gap).** The single Apache-2.0
 line above covers Xenova's own code but not everything the ~1.7MB webpack bundle actually contains.
 Rather than the full `license-checker`/`LicenseWebpackPlugin` rebuild-from-source this gap

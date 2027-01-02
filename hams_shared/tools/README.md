@@ -1544,6 +1544,24 @@ Purpose: run the test process of the root phase and return its return code, like
 `subprocess.Popen` (the root phase passes `preexec_fn`). Any exception while waiting (a signal turned into `sys.exit`, Ctrl-C) kills the child and waits for it before the
 exception propagates, as `subprocess.run` does.
 
+### `[@ANCHOR: test:configured_upper_dir]` `configured_upper_dir(environ=None, config_file="/opt/hams/etc/test_upper_dir")`
+
+Purpose: where the sandbox's overlays write, on a disk: `HAMS_TEST_UPPER_DIR`, else the one line in `/opt/hams/etc/test_upper_dir`, else None (the tmpfs at `/mnt`,
+which the run reports). It raises ValueError for a path that is not an existing absolute directory, or that lies under `/etc`, `/opt`, `/var`, `/usr`, `/home`,
+`/tmp` or `/run` (the sandbox overlays those, and an overlay cannot write inside its own lower directory). On the development box the file names
+`/cache/hams-test-upper`. Bruce, 2026-12-29: no workspace in RAM. Tests: `test_test_upper_dir.py`.
+
+### `[@ANCHOR: test:claim_upper_run_dir]` `claim_upper_run_dir(base)`
+
+Purpose: a new `run-*` directory of `base` for one run. The run holds a flock on `run-*.lock` until its process ends; every claim first removes the directories
+whose lock it can take. So a finished or killed run's writes stay on the disk until the next run starts. `base/.lock` serialises claims. Returns `(directory,
+descriptor)`.
+
+### `[@ANCHOR: test:mount_upper_root]` `mount_upper_root(base, mount_point="/mnt/disk", run=subprocess.run)`
+
+Purpose: bind a claimed run directory on `/mnt/disk` and return it; `upper/` and `work/` of every overlay are made under it (overlayfs needs both on one mount).
+Returns `/mnt` when `base` is None.
+
 ### `[@ANCHOR: test:top_level_submounts]` `top_level_submounts(prefix, mountinfo_text)`
 
 Purpose: the mount points strictly below `prefix` in `/proc/self/mountinfo` text (octal escapes such as `\040` decoded), without any that lie inside another listed one. The isolated test
@@ -2368,13 +2386,21 @@ Start a headless Firefox with a new profile in a temporary directory (its HOME),
 
 One line for each server log record that shows an error or a limit. Not counted: `NO_NETWORK_OR_SECRETS` records, and a `bad query` whose record says `could not serialize access due to concurrent update` (Odoo runs the request again; if the retries run out, that request's own error is logged and counts).
 
+### `[@ANCHOR: prefork_stage:open_websocket]` `open_websocket(port, cookie, certificate=None)`
+
+A websocket on 127.0.0.1:port. With `certificate`, `wss://hams.com/websocket` through the SNI router and TLS server.
+
+### `[@ANCHOR: prefork_stage:check_published_files]` `check_published_files(base_url, files)`
+
+Writes one of each `PUBLISHED_FILES` under `files` (standing for `/var/lib/hams`), fetches it and checks status, type, length, cookie and Cache-Control; the internal `/_relay_files/` path must answer 404.
+
 ### `[@ANCHOR: prefork_stage:check_firefox]` `check_firefox(base_url)`
 
 The stage's use of the above: the `PUBLIC_PATHS` that answer 200, then the admin sign-in.
 
 ## Production's front end in tests (`front_end.py`)
 
-`front_end.py` re-addresses hams_com's deployed nginx files (the SNI router, the TLS server, the tunnel origin and the static origin) to a test run, with a certificate made for the run. `test.py --prefork` serves through the whole chain and checks it (`check_tls_chain`); Firefox and the websocket check stay on the origin layer, and the router check needs the `libnginx-mod-stream` package. `test.py --nginx-front` (standard mode) puts the TLS server and origin layer where the browser tests' socat proxy is, and runs Odoo with `--proxy-mode`, so the tours see production's headers and refusals.
+`front_end.py` re-addresses hams_com's deployed nginx files (the SNI router, the TLS server, the tunnel origin and the static origin) to a test run, with a certificate made for the run. `test.py --prefork` serves through the whole chain and checks it (`check_tls_chain`); the websocket check goes through it too, Firefox stays on the origin layer, and the router check needs the `libnginx-mod-stream` package. The relay and package files nginx serves from `/var/lib/hams` are written to a stand-in directory and fetched (`check_published_files`). `test.py --nginx-front` (standard mode) puts the TLS server and origin layer where the browser tests' socat proxy is, and runs Odoo with `--proxy-mode`, so the tours see production's headers and refusals.
 
 ## Prefork stage (`test.py --prefork`, `prefork_stage.py`)
 
@@ -2385,8 +2411,8 @@ parameter changed in one and read in all, a bus message from an HTTP worker to a
 An ERROR, CRITICAL, traceback or limit message in that server's log fails it. About two minutes (the cron worker wakes each minute).
 The weekly canary passes `--prefork` to its first shard.
 With hams_com on the addons path the checks go through nginx running the deployed `nginx/prod/hams-tunnel-origin.conf`, and it also
-checks HSTS, the content security policy header, the plain-http redirect and that the database manager is closed. TLS, the SNI
-router, the static origin and browser tests through nginx are not covered.
+checks HSTS, the content security policy header, the plain-http redirect and that the database manager is closed. The rest of the
+front end is described above.
 
 ## The prefork checks under systemd (`sandbox_stage.py`)
 
@@ -4889,6 +4915,10 @@ Returns `(selected, skipped)` for `pytest devbox_tools/` under `--changed`. Each
 
 What a `--changed` run does for a change under `tools/`. Returns the changed tool files and every non-runner tool that imports or names one; `run_linters` then runs the steps that run one of them (`step_uses`, also pytest steps whose test files name one), rescans the whole repository with a changed checker, and otherwise selects steps and test files by what changed. Returns None, and every step runs, for a `RUNNER_CORE` file (the runner itself), a pytest configuration or requirements file, or a data file that no tool or a runner file names. A moved hams_shared pin counts as the files it brings (below).
 
+### `[@ANCHOR: pytest_impact:loose_inputs]` `loose_inputs(daemon_dir, loose_files)`
+
+The plain files directly in `daemons/` that one daemon can read: those a file of the daemon (or of a sibling daemon it imports, transitively) names, and those they name; a deleted loose file counts like one that is there. Its `pytest daemons/<name>` step has only these as inputs besides its own directory, so a loose file change runs the daemons that import it and the loose `daemons/test_*.py` step. A dependency made only by a computed name is not seen; the full run on main catches it. Tests: `LooseInputTests` in `test_pytest_impact.py`.
+
 ### `[@ANCHOR: run_linters:documentation_steps]` `documentation_steps(steps, changed, repo_roots)`
 
 A `--changed` run whose changed files are all documentation keeps the documentation checks (`DOC_STEPS`), the pytest files that name a changed file or its directory or scan a tree, and steps whose own declared input holds a changed file. Main's full run runs the rest.
@@ -4937,7 +4967,7 @@ every crate in the repository that depends on it by path (`rust_impact.select_cr
 
 ### `[@ANCHOR: relay_structural:can_change_the_group]` `can_change_the_group(path, watched)`
 
-Whether a changed file selects `relay structural tests` under `--changed`: inside a watched directory. Python, Markdown and console JavaScript tests count only under `src/` or `packaging/`, or when a `.rs` file of the relay's tree names the file.
+Whether a changed file selects `relay structural tests` under `--changed`: inside a watched directory. Python, Markdown and console JavaScript tests count only under `src/` or `packaging/`, or when a `.rs` file of the relay's tree names the file. The console's `.js` and `.css` of the console's source directory count only when a `.rs` file of the relay's tree names the path from `console/` (the console's own sources and bundle tests check them, without building the relay).
 
 ### `[@ANCHOR: relay_structural:cargo_command]` `cargo_command(filters=STRUCTURAL_FILTERS, list_only=False)`
 
@@ -8072,6 +8102,10 @@ Written 2026-11-15. Gate round 112 failed in `cargo build --features test-hooks`
 ### `[@ANCHOR: check_console_sources:main]` `main(argv=None)`
 
 Purpose: validate the console sources. Argument `argv`: optional list with the repository root (default: the current directory). Returns 0 when the sources are clean or the repository has no `daemons/shack_console/Cargo.toml`, 1 with one problem per line on stdout otherwise. Needs `cargo`. Tests: `MainTests` in `test_check_console_sources.py`.
+
+## Console browser tests for a console change (`console browser tests`)
+
+The node and bundle tests do not load the console's page code. For a changed file under `daemons/shack_console/console/`, `run_linters.py --changed` also runs the script hams_com keeps for it among the console's tools: every browser test that needs no relay, in headless Chrome, from the source tree, under the deployed security policy (about ten minutes on a busy machine). The step is declared only where that script is present. It builds nothing.
 
 ## Console bundle tests for a console change (`console bundle tests`)
 

@@ -53,3 +53,12 @@ Each entry restates the function's doc comment and names the test that calls it 
 - `pack_normalised` (mod.rs): The 12 message symbols for a message already upper-cased and single-spaced, with the CQ rewrites applied.
   Verified by `the_tones_match_wsjtxs_own_encoder` in `daemons/ham_digital_modes/tests/integration/jt65_encode.rs`.
   *(Reference: `src/jt65/mod.rs` -> `[@ANCHOR: ham_digital_modes:jt65_pack_normalised]`)*
+
+## Compound callsigns
+
+A callsign with one `/` is sent as the protocol's type 2 to 5 where it fits (`docs/references/JT65_SPEC.md`), and
+refused otherwise: [@ANCHOR: ham_digital_modes:jt65_pack_compound], [@ANCHOR: ham_digital_modes:JtCompoundExt],
+[@ANCHOR: ham_digital_modes:jt_compound_prefixes], [@ANCHOR: ham_digital_modes:jt_compound_split],
+[@ANCHOR: ham_digital_modes:jt_compound_base37], [@ANCHOR: ham_digital_modes:jt_compound_lead],
+[@ANCHOR: ham_digital_modes:jt_compound_read_lead], [@ANCHOR: ham_digital_modes:jt_compound_grid_field],
+[@ANCHOR: ham_digital_modes:jt_compound_read_grid], [@ANCHOR: ham_digital_modes:jt_compound_join].

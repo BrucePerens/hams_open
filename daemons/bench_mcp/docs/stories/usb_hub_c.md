@@ -401,6 +401,9 @@ See also: `bench_mcp_usb_hub_sysfs_device_json`, `bench_mcp_usb_hub_sysfs_tree_c
 `ProcessRunner::run(&self, program: &str, args: &[String]) -> Result<(bool, String), String>` is the production implementation of the `Runner` trait (the seam
 tests replace with a scripted runner). It starts a program, waits for it to end, and returns whether it succeeded and what it printed.
 
+In a test build (`cfg(test)`) it starts neither `sudo` nor `uhubctl`: it returns `Ok((false, "test build: <program> is never run"))`, so a test of a tool
+that takes no `Runner` cannot switch a real USB port.
+
 | Argument | Type | Meaning |
 |---|---|---|
 | `program` | `&str` | The program name, looked up on `PATH`; no shell is involved, so nothing is interpreted. |

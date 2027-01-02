@@ -50,17 +50,28 @@ def _timeout(base_seconds):
 
 _TREE_OVERRIDES = ("HAMS_COM_TREE", "HAMS_OPEN_TREE")
 _saved_tree_overrides = {}
+_empty_sibling = None
 
 
 def setUpModule():
     """The sibling-repository lookup honours `HAMS_COM_TREE` / `HAMS_OPEN_TREE` (run_linters.py sets one for its own run, and a
     person running the linters from a worktree exports it), so every test here runs without them: the tests build their own
     fixture trees and must not see the real sibling repository. Their subprocesses inherit this environment."""
+    global _empty_sibling
+    _empty_sibling = tempfile.mkdtemp()
     for name in _TREE_OVERRIDES:
         _saved_tree_overrides[name] = os.environ.pop(name, None)
 
 
+def _fixture_env():
+    """The environment for a run of the real script on a bare fixture tree. Unset overrides are not enough there: the script
+    then takes the real sibling checkout of its own repository and scans all of it, which made each such test as slow as a
+    whole-tree run and time out on a loaded machine. Naming an empty directory as the sibling keeps the run to the fixture."""
+    return {**os.environ, **{name: _empty_sibling for name in _TREE_OVERRIDES}}
+
+
 def tearDownModule():
+    shutil.rmtree(_empty_sibling, ignore_errors=True)
     for name, value in _saved_tree_overrides.items():
         if value is not None:
             os.environ[name] = value
@@ -793,7 +804,7 @@ class StackedAnchorsAreNoLongerARuleTests(unittest.TestCase):
         shutil.rmtree(self.tmp, ignore_errors=True)
 
     def _run(self):
-        result = subprocess.run([sys.executable, _SCRIPT, self.tmp], capture_output=True, text=True, timeout=_timeout(60))
+        result = subprocess.run([sys.executable, _SCRIPT, self.tmp], capture_output=True, text=True, timeout=_timeout(60), env=_fixture_env())
         return result.returncode, result.stdout + result.stderr
 
     def test_the_rule_and_its_report_no_longer_exist(self):
@@ -1064,7 +1075,7 @@ class MainIntegrationTests(unittest.TestCase):
 
     def _run(self):
         result = subprocess.run(
-            [sys.executable, _SCRIPT, self.tmp], capture_output=True, text=True, timeout=_timeout(30)
+            [sys.executable, _SCRIPT, self.tmp], capture_output=True, text=True, timeout=_timeout(30), env=_fixture_env()
         )
         return result.returncode, result.stdout + result.stderr
 
@@ -1135,7 +1146,7 @@ class MainIntegrationTests(unittest.TestCase):
         _write(os.path.join(dir_b, "mod_a", "__manifest__.py"), "{}\n")
         _write(os.path.join(dir_b, "mod_a", "models", "foo.py"), "# [@ANCHOR: COMM_dup_cross_repo]\n")
         result = subprocess.run(
-            [sys.executable, _SCRIPT, dir_a, dir_b], capture_output=True, text=True, timeout=_timeout(30)
+            [sys.executable, _SCRIPT, dir_a, dir_b], capture_output=True, text=True, timeout=_timeout(30), env=_fixture_env()
         )
         out = result.stdout + result.stderr
         self.assertEqual(result.returncode, 1, out)
@@ -1354,6 +1365,7 @@ class BaselineRatchetTests(unittest.TestCase):
             capture_output=True,
             text=True,
             timeout=_timeout(60),
+            env=_fixture_env(),
         )
         return r.returncode, r.stdout + r.stderr
 

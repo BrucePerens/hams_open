@@ -42,11 +42,14 @@ def _prod(origin_conf, name):
 
 
 # [@ANCHOR: front_end:origin_servers]
-def origin_servers(origin_conf, listen, odoo, gevent, access_log, static=True):
-    """The 8085 layer: the tunnel origin and, unless `static` is False, the static origin."""
+def origin_servers(origin_conf, listen, odoo, gevent, access_log, static=True, files=None):
+    """The 8085 layer: the tunnel origin and, unless `static` is False, the static origin. `files` stands for
+    /var/lib/hams, whose published files nginx serves itself."""
     ban = _prod(origin_conf, "ban") + "/"
     text = readdress(origin_conf, (("/etc/nginx/hams/", ban), ("/var/log/nginx/access.log", access_log),
                                    ("127.0.0.1:8085", listen), ("127.0.0.1:8069", odoo), ("127.0.0.1:8072", gevent)))
+    if files:
+        text = text.replace("/var/lib/hams/", files.rstrip("/") + "/")
     static_conf = _prod(origin_conf, STATIC_CONF)
     if static and os.path.isfile(static_conf):
         text += readdress(static_conf, (("127.0.0.1:8085", listen), ("127.0.0.1:8767", DEAD),

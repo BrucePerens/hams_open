@@ -197,10 +197,11 @@ class TestExternalAssets(HamsHttpCase):
     def test_05_transformers_min_js(self):
         """Verify transformers_url uses minified JS."""
         mock_download = self.safe_patch("odoo.addons.external.fetch_assets.download_file")
+        mock_transformed = self.safe_patch("odoo.addons.external.fetch_assets.download_and_transform_file")
         fetch_assets.main()
 
         transformers_call = None
-        for call in mock_download.call_args_list:
+        for call in mock_download.call_args_list + mock_transformed.call_args_list:
             args, kwargs = call
             if "transformers" in args[0]:
                 transformers_call = args
@@ -224,6 +225,14 @@ class TestExternalAssets(HamsHttpCase):
     def test_hash_file_returns_none_for_a_missing_file(self):
         missing_path = os.path.join(tempfile.gettempdir(), "fetch_assets_definitely_does_not_exist")
         self.assertIsNone(fetch_assets.hash_file(missing_path))
+
+    # Tests [@ANCHOR: external:_transformers_no_eval_transform]
+    def test_vendored_transformers_has_no_eval(self):
+        raw = b'var m=eval("quire".replace(/^/,"re"))(n);'
+        self.assertEqual(fetch_assets._transformers_no_eval_transform(raw), b'var m=("function"==typeof require?require:null)(n);')
+        path = os.path.join(os.path.dirname(fetch_assets.__file__), "static/src/node_modules/transformers/transformers.js")
+        with open(path, "rb") as f:
+            self.assertNotIn(b"eval(", f.read())
 
     # Tests [@ANCHOR: external:_odoo_module_banner_transform]
     def test_odoo_module_banner_transform_prepends_the_real_banner(self):
