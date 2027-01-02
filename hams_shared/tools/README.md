@@ -4937,7 +4937,7 @@ every crate in the repository that depends on it by path (`rust_impact.select_cr
 
 ### `[@ANCHOR: relay_structural:can_change_the_group]` `can_change_the_group(path, watched)`
 
-Whether a changed file selects `relay structural tests` under `--changed`: inside a watched directory. Python, Markdown and console JavaScript tests count only under `src/` or `packaging/`, or when a `.rs` file of the relay's tree names the file.
+Whether a changed file selects `relay structural tests` under `--changed`: inside a watched directory. Python, Markdown and console JavaScript tests count only under `src/` or `packaging/`, or when a `.rs` file of the relay's tree names the file. The console's `.js` and `.css` of the console's source directory count only when a `.rs` file of the relay's tree names the path from `console/` (the console's own sources and bundle tests check them, without building the relay).
 
 ### `[@ANCHOR: relay_structural:cargo_command]` `cargo_command(filters=STRUCTURAL_FILTERS, list_only=False)`
 
