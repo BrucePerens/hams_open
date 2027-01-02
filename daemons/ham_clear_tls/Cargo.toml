@@ -10,7 +10,7 @@ readme = "README.md"
 keywords = ["amateur-radio", "ham-radio", "tls", "rfc9150", "authentication"]
 categories = ["cryptography", "network-programming"]
 exclude = ["rust-toolchain.toml"]
-rust-version = "1.85"
+rust-version = "1.88"
 
 [dependencies]
 ring = "0.17"
