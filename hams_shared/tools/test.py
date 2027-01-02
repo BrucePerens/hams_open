@@ -1878,6 +1878,16 @@ def server_wide_load_option(addons_path):
     return "--load=base,rpc,web,zero_sudo,hams_rpc_guard" if guarded else "--load=base,web,zero_sudo"
 
 
+# [@ANCHOR: test:add_server_wide_modules]
+def add_server_wide_modules(install_modules, addons_path):
+    """`install_modules` plus hams_rpc_guard when the test server loads it (server_wide_load_option). hams1 has it
+    installed; loaded but not installed, its rpc_exposure.json is not read and it refuses stock portal calls
+    (adding a passkey) that production allows."""
+    if "hams_rpc_guard" in install_modules or "hams_rpc_guard" not in server_wide_load_option(addons_path):
+        return list(install_modules)
+    return list(install_modules) + ["hams_rpc_guard"]
+
+
 def get_addons_path(base_dir):
     paths = ["/usr/lib/python3/dist-packages/odoo/addons", base_dir]
 
@@ -5255,6 +5265,7 @@ def main():
         install_modules, companion_note = add_test_companions(install_modules, target_modules, base_dir)
         if companion_note:
             print(f"[*] {companion_note}")
+    install_modules = add_server_wide_modules(install_modules, addons_path)
 
     ffi_problem = check_cloudflared_ffi_library(addons_path, install_modules)
     if ffi_problem:

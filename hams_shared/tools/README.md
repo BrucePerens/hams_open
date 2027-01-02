@@ -8322,3 +8322,6 @@ Purpose: check one opted-in program. Argument `program`: its directory. Returns 
 
 Purpose: run the check over a repository. Argument `argv`: the script name and the repository root. Returns 0 when clean, 1 with findings, 2 when the target could not be checked. Errors: a missing target exits 2 through `check_target`. Special concerns: notes are printed even on a pass.
 
+### `[@ANCHOR: test:add_server_wide_modules]` `add_server_wide_modules(install_modules, addons_path)`
+
+Adds `hams_rpc_guard` to the modules installed whenever the test server loads it server-wide, as hams1 has it both loaded and installed. Loaded only, the guard does not read its own `rpc_exposure.json` and refuses portal calls production allows.
