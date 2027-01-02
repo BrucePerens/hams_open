@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
+// Copyright (c) 2026 Bruce Perens K6BP
+
 //! A throw-away certificate hierarchy shaped like HAM-0008: a root, an identity CA (clientAuth) and a relay CA (serverAuth).
 #![allow(dead_code)]
 
