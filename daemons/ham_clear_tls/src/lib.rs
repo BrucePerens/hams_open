@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
+// Copyright (c) 2026 Bruce Perens K6BP
+
 //! Authenticated, **unencrypted** TLS 1.3 for amateur radio: everyone on the channel can read what is sent, nobody can change it or
 //! pretend to be another station. Cipher suites: RFC 9150 `TLS_SHA256_SHA256` and `TLS_SHA384_SHA384` only. Certificates: hams.com
 //! callsign certificates (HAM-0008). See the README for how to get one and how to use this.
