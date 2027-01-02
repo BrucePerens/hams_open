@@ -223,6 +223,8 @@ class RunTests(unittest.TestCase):
         for key in ("commit", "time", "new_failures", "tolerated", "flakes"):
             self.assertIn(key, written)
         self.assertEqual(len(self.commands), 2)
+        self.assertTrue(all(" --nginx-front" in c for c in self.commands))
+        self.assertEqual([" --prefork" in c for c in sorted(self.commands)], [True, False])
         with open(os.path.join(self.state, "note.txt")) as handle:
             self.assertIn("canary green", handle.read())
 
