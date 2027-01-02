@@ -293,5 +293,41 @@ class OtherLanguageTests(TreeCase):
         self.assertIn("1 upward edges", out)
 
 
+class LibraryAndWorkspaceTests(unittest.TestCase):
+    # Tests [@ANCHOR: check_layers:load_tree]
+    # Tests [@ANCHOR: check_layers:rust_graph]
+    def setUp(self):
+        self.program = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.program, True)
+
+    def write(self, relative, text):
+        path = os.path.join(self.program, relative)
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, "w", encoding="utf-8") as handle:
+            handle.write(text)
+
+    def test_a_library_is_read_from_lib_rs(self):
+        self.write("src/lib.rs", "pub mod low;\npub mod high;\n")
+        self.write("src/low.rs", "use crate::high;\n")
+        self.write("src/high.rs", "")
+        layers = {"root": "api", "entry": "lib.rs", "tiers": {"base": 0, "top": 1, "api": 2},
+                  "modules": {"low": "base", "high": "top"}, "baseline": []}
+        problems, upward, _stale, _rebuilt = layering.analyse(self.program, layers)
+        self.assertEqual(upward, {"low -> high"})
+        self.assertEqual(len(problems), 1, problems)
+
+    def test_a_workspace_is_its_crates_and_a_dev_dependency_is_not_one(self):
+        self.write("crates/a/Cargo.toml", "[package]\nname = 'a'\n[dev-dependencies]\nb = {path = '../b'}\n")
+        self.write("crates/a/src/lib.rs", "")
+        self.write("crates/b/Cargo.toml", "[package]\nname = 'b'\n[dependencies]\na = {path = '../a'}\n")
+        self.write("crates/b/src/lib.rs", "")
+        layers = {"root": "", "members_dir": "crates", "tiers": {"a": 0, "b": 1}, "modules": {}, "baseline": []}
+        self.assertEqual(layering.analyse(self.program, layers)[0], [])
+        layers["tiers"] = {"a": 1, "b": 0}
+        self.assertIn("crate `b` (tier 0) depends on `a`", layering.analyse(self.program, layers)[0][0])
+        del layers["tiers"]["b"]
+        self.assertIn("member crate `b` has no entry", layering.analyse(self.program, layers)[0][0])
+
+
 if __name__ == "__main__":
     unittest.main()
