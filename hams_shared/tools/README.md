@@ -4915,6 +4915,10 @@ Returns `(selected, skipped)` for `pytest devbox_tools/` under `--changed`. Each
 
 What a `--changed` run does for a change under `tools/`. Returns the changed tool files and every non-runner tool that imports or names one; `run_linters` then runs the steps that run one of them (`step_uses`, also pytest steps whose test files name one), rescans the whole repository with a changed checker, and otherwise selects steps and test files by what changed. Returns None, and every step runs, for a `RUNNER_CORE` file (the runner itself), a pytest configuration or requirements file, or a data file that no tool or a runner file names. A moved hams_shared pin counts as the files it brings (below).
 
+### `[@ANCHOR: pytest_impact:loose_inputs]` `loose_inputs(daemon_dir, loose_files)`
+
+The plain files directly in `daemons/` that one daemon can read: those a file of the daemon (or of a sibling daemon it imports, transitively) names, and those they name; a deleted loose file counts like one that is there. Its `pytest daemons/<name>` step has only these as inputs besides its own directory, so a loose file change runs the daemons that import it and the loose `daemons/test_*.py` step. A dependency made only by a computed name is not seen; the full run on main catches it. Tests: `LooseInputTests` in `test_pytest_impact.py`.
+
 ### `[@ANCHOR: run_linters:documentation_steps]` `documentation_steps(steps, changed, repo_roots)`
 
 A `--changed` run whose changed files are all documentation keeps the documentation checks (`DOC_STEPS`), the pytest files that name a changed file or its directory or scan a tree, and steps whose own declared input holds a changed file. Main's full run runs the rest.

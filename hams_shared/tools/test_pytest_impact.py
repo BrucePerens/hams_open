@@ -4,6 +4,7 @@
 Tests for pytest_impact.py: which test files of a pytest lint step a `--changed` run keeps. Throwaway trees of small Python files.
 
 Tests [@ANCHOR: pytest_impact:select_tests]
+Tests [@ANCHOR: pytest_impact:loose_inputs]
 """
 
 import os
@@ -34,6 +35,28 @@ class Tree(unittest.TestCase):
     def select(self, tests, changed, also=()):
         selected, skipped, why = pytest_impact.select_tests(self.root, tests, changed, also)
         return [os.path.basename(p) for p in selected], [os.path.basename(p) for p in skipped], why
+
+
+class LooseInputTests(Tree):
+    # [@ANCHOR: test_a_loose_daemons_file_runs_only_the_daemons_that_import_it]
+    def test_a_loose_daemons_file_runs_only_the_daemons_that_import_it(self):
+        fetch = self.write("fetch.py", "import cleaning\n")
+        cleaning = self.write("cleaning.py")
+        quota = self.write("quota.py")
+        script = self.write("run.sh")
+        requirements = self.write("requirements.txt")
+        loose = [fetch, cleaning, quota, script, requirements]
+        self.write("a/main.py", "import fetch\n# not quota\n")
+        self.write("b/b.service", "ExecStart=/opt/daemons/run.sh\n")
+        self.assertEqual(pytest_impact.loose_inputs(os.path.join(self.root, "a"), loose), tuple(sorted([fetch, cleaning, requirements])))
+        self.assertEqual(pytest_impact.loose_inputs(os.path.join(self.root, "b"), loose), tuple(sorted([script, requirements])))
+        # a sibling daemon that is imported brings its loose imports; a deleted loose file still counts
+        self.write("c/main.py", "from b_lib import x\n")
+        self.write("b_lib/x.py", "import quota\n")
+        gone = os.path.join(self.root, "gone.py")
+        self.write("b_lib/y.py", "import gone\n")
+        self.assertEqual(pytest_impact.loose_inputs(os.path.join(self.root, "c"), loose + [gone]),
+                         tuple(sorted([quota, gone, requirements])))
 
 
 class SelectionTests(Tree):
