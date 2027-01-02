@@ -5,6 +5,7 @@
 //! The receiver is hard decision: the strongest of the 64 tones for each data symbol, the least certain symbols erased. It reaches
 //! about -23 dB (in 2500 Hz; measured 7 of 8 frames at -23, 3 of 8 at -24); WSJT-X's soft-decision decoder goes a few dB lower.
 
+use super::compound;
 use super::{
     gf_mul, interleave_inverse_for_decode, log_of, mul_alpha_power, BAUD, EXP, NBASE, NGBASE,
     SYNC_PATTERN,
@@ -234,7 +235,7 @@ fn unpack_grid(ng: u32) -> Option<String> {
 
 const TEXT_CHARS: &[u8; 42] = b"0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ +-./?";
 
-/// The message text for 12 message symbols; `None` for a callsign form this implementation does not unpack (prefix or suffix types).
+/// The message text for 12 message symbols; `None` for a field value that stands for nothing.
 // [@ANCHOR: jt65_unpack_message]
 pub fn unpack_message(symbols: &[u8; 12]) -> Option<String> {
     let s: Vec<u32> = symbols.iter().map(|&v| u32::from(v & 63)).collect();
@@ -265,9 +266,18 @@ pub fn unpack_message(symbols: &[u8; 12]) -> Option<String> {
         }
         return Some(text.iter().collect::<String>().trim_end().to_string());
     } else {
-        let c1 = unpack_call(nc1)?;
-        let c2 = unpack_call(nc2)?;
-        let grid = unpack_grid(ng)?;
+        let mut c2 = unpack_call(nc2)?;
+        let (c1, grid) = if let Some((lead, ext)) = compound::read_lead(nc1) {
+            c2 = compound::join(&c2, &ext)?;
+            (lead.to_string(), unpack_grid(ng)?)
+        } else if let Some((k, on_second)) = compound::read_grid_field(ng) {
+            let mut c1 = unpack_call(nc1)?;
+            let call = if on_second { &mut c2 } else { &mut c1 };
+            *call = compound::join(call, &compound::Ext::Table(k))?;
+            (c1, String::new())
+        } else {
+            (unpack_call(nc1)?, unpack_grid(ng)?)
+        };
         [c1, c2, grid]
             .iter()
             .filter(|p| !p.is_empty())
