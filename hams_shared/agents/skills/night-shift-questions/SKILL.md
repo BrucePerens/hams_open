@@ -87,8 +87,8 @@ question, it's a stalled to-do wearing a question's clothes.
 
 **Filing a question** (a to-do or an in-progress task hits a real judgment call): create the file
 under `open/` with `status: open`. If a specific to-do is what's actually blocked, add its path to
-`blocks:` AND edit that to-do file itself: `status: blocked`, add a `blocked_on: <this question's
-path>` field. If nothing is blocked yet (a standalone observation worth Bruce's eventual input,
+`blocks:` AND run `devbox_tools/todo.py block <slug> --on decision --missing "<the question>" --options "..."
+--recommendation "..."`. If nothing is blocked yet (a standalone observation worth Bruce's eventual input,
 not currently stopping any specific piece of work), leave `blocks:` empty -- filing it here still
 beats letting it evaporate at the end of a session. Commit and push (scoped pathspec, per the
 shared-working-tree discipline both skills document) as its own commit, not folded into unrelated
@@ -101,35 +101,28 @@ talking to does this on his behalf immediately -- his answer isn't durably recor
 the file, the same "chat alone is not durable" principle `hams-durable-tracking-over-chips` already
 establishes for to-dos.
 
-**Unblocking to-dos once a question is answered**: read the answered question's own `blocks:` list.
-For each path listed, open that `night_shift_todo/` file and: change `status: blocked` back to
-`status: open`, clear `claimed_by:` unless that session is still running (see below), remove (or
-comment out, keeping history) the `blocked_on:` field, and append a note
-to the to-do's own body pointing at the answered question's path and summarizing the decision, so
-whoever next works the to-do doesn't have to open a second file to know what changed. This is
-exactly what the night-watch agent does automatically every pass (see the `night-watch` skill) -- but
-any session noticing an answered question with a live `blocks:` entry should do this immediately
-rather than waiting for the next scheduled run, the same "don't leave your own past entries stale"
+**Unblocking to-dos once a question is answered**: for each to-do in the answered question's `blocks:` list, run
+`devbox_tools/todo.py release <slug> --note "<the question's path and the decision>"` (it clears the claim). Any session
+noticing an answered question with a live `blocks:` entry does this at once, the same "don't leave your own past entries stale"
 principle the CI watch (now `night-watch` Part 1) was corrected to follow for `night_shift_todo/`.
 
 
-**Clear `claimed_by:` when you unblock, or you hand the queue an ambiguous item.** An item usually
-reaches `status: blocked` from `status: claimed` -- a session started it, hit a real decision, and
-filed a question -- so its `claimed_by:` is still populated while it waits. Flipping only the status
-back to `open` leaves `status: open` with `claimed_by: <a session that ended weeks ago>`, and
-the night-watch agent selects "open, unclaimed" items: a worker reading `status` takes
-it, a worker reading `claimed_by` skips it forever, and neither is wrong about what it read. Found
-2026-09-16 while verifying the fix to a related gap (see `night-watch`'s "A status outside
-the four defined values escapes every query"); same shape, one step further along the same path.
+**Why only `todo.py` moves a to-do.** A to-do usually starts waiting after a session took it and hit a real decision, so
+its claim is still filled in. Before 2027-01-01 the state was a `status:` field beside `claimed_by:`, and flipping only
+the status back to `open` left `status: open` with `claimed_by: <a session that ended weeks ago>`: a worker reading
+`status` took it, a worker reading `claimed_by` skipped it forever, and neither was wrong about what it read (found
+2026-09-16, see `night-watch`). The directory is now the one source of truth, and `release` removes `claimed_by`,
+`claimed_at` and `waiting_on` in the same commit as the move. Do not add those fields back by hand, and do not `git mv` a
+to-do yourself: a hand move keeps the stale claim, and an unpushed one is invisible to every other session. If the
+session that asked the question is still running and wants the to-do, it takes it again with `todo.py take` after the
+release; nothing holds it for that session in the meantime.
 
-So clear the field as part of the same edit. The exception is a live one: if the `claimed_by` session
-is still in `ListAgents`, leave it and message that session instead -- its answer just arrived and it
-may well want to resume its own item, which is the whole point of having filed the question.
-
-**A question with no answer for a long time**: that's fine and expected -- this queue exists
-precisely so nothing is lost or re-asked while Bruce is away. Don't re-file a duplicate of an
-already-open question; a quick `grep -rl` across `open/` for the same topic before filing a new one
-costs nothing.
+**Decision, action or resource: pick the right waiting state.** `--on decision` is for something Bruce settles by
+answering, so the to-do states the question, the options and your recommendation; he can do that quickly. `--on
+bruce-action` is for something only his hands can do (bench, lab, cabling, accounts): say what to do and which to-dos it
+unblocks, because that can take him days. `--on resource` is only for what nobody has yet (hardware not bought, an outside
+party). A bench test with equipment he already has is an action, not a resource. A question file here is for the first
+kind, and for an action whose result selects a design.
 
 ## What belongs here vs. what doesn't
 
