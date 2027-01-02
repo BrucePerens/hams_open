@@ -72,6 +72,8 @@ class TestPreforkStage(unittest.TestCase):
             try:
                 prefork_stage.wait_for("nginx", lambda: socket.create_connection(("127.0.0.1", sni), 1), 30)
                 prefork_stage.check_tls_chain(sni, os.path.join(directory, "front.crt"), True)
+                # Tests [@ANCHOR: prefork_stage:check_published_files]
+                prefork_stage.check_published_files("http://127.0.0.1:%d" % listen, os.path.join(directory, "files"))
             finally:
                 nginx.terminate()
                 nginx.wait(timeout=30)
