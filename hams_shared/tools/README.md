@@ -4935,6 +4935,10 @@ checkout path rebuild the relay crate (2 min 13 s, the cost of the per-path fing
 Purpose: the directories whose change selects the step. Argument `repo_root`: str. Returns a sorted list of resolved absolute paths: the relay crate, every directory it depends on by `path = ...` (transitively) and
 every crate in the repository that depends on it by path (`rust_impact.select_crates`); `[]` when the repository has no `daemons/hams_local_relay/Cargo.toml` (no step). Reads manifests only. Tests: `WatchedDirsTests` in `test_relay_structural.py`.
 
+### `[@ANCHOR: relay_structural:can_change_the_group]` `can_change_the_group(path, watched)`
+
+Whether a changed file selects `relay structural tests` under `--changed`: inside a watched directory. Python, Markdown and console JavaScript tests count only under `src/` or `packaging/`, or when a `.rs` file of the relay's tree names the file.
+
 ### `[@ANCHOR: relay_structural:cargo_command]` `cargo_command(filters=STRUCTURAL_FILTERS, list_only=False)`
 
 Purpose: the command line. Returns a list: `cargo test --locked --features radioctl,shared_receiver --bin hams_local_relay -- [--list] <filter>...`. Each filter is a substring of a test path, as `cargo test` filters work. Pure. Tests: `PureTests`.

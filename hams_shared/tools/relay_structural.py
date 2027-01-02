@@ -83,6 +83,37 @@ def watched_dirs(repo_root):
     return sorted(found)
 
 
+# [@ANCHOR: relay_structural:can_change_the_group]
+# Verified by [@ANCHOR: test_python_and_other_markdown_of_the_relay_do_not_select_the_structural_tests]
+def can_change_the_group(path, watched):
+    """True when the change of `path` (absolute, resolved) can alter the group: it lies in a `watched` directory and is Rust, Cargo or a file the
+    crate can embed or scan. Python, Markdown and the console's JavaScript tests count only under src/ and packaging/ (scanned whole) or when a Rust
+    file of the relay's tree names them (a test that reads one names it). Full entry: tools/README.md."""
+    home = next((directory for directory in watched if path.startswith(directory + os.sep)), None)
+    if home is None:
+        return False
+    parts = os.path.relpath(path, home).split(os.sep)
+    if parts[0] in ("src", "packaging"):
+        return True
+    if not parts[-1].endswith((".py", ".md")) and parts[:2] != ["console", "tests"]:
+        return True
+    relay = [directory for directory in watched if directory.endswith(os.sep + RELAY_REL)]
+    return _named_by_rust(parts[-1], relay or watched)  # the tests are the relay binary's: only the relay tree's sources can read a file
+
+
+def _named_by_rust(name, watched):
+    """True when a .rs file under a `watched` directory (target/ left out) contains `name`."""
+    for directory in watched:
+        for root, dirs, names in os.walk(directory):
+            dirs[:] = [d for d in dirs if d not in ("target", "node_modules", ".git")]
+            for file_name in names:
+                if file_name.endswith(".rs"):
+                    with open(os.path.join(root, file_name), encoding="utf-8", errors="replace") as handle:
+                        if name in handle.read():
+                            return True
+    return False
+
+
 # [@ANCHOR: relay_structural:cargo_command]
 def cargo_command(filters=STRUCTURAL_FILTERS, list_only=False):
     """The `cargo test` command line of the group: `cargo test --locked --features <FEATURES> --bin hams_local_relay -- [--list] <filter>...`. Pure. Full entry: tools/README.md."""
