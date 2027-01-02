@@ -61,6 +61,27 @@ class ServerWideLoadTests(unittest.TestCase):
             )
 
 
+class OverlayHostTreesTests(unittest.TestCase):
+    # [@ANCHOR: test_a_failed_overlay_mount_stops_the_run]
+    # Tests [@ANCHOR: test:overlay_host_trees]
+    def test_a_failed_overlay_mount_stops_the_run_before_anything_writes_to_the_host_tree(self):
+        def run(cmd, check):
+            if cmd[-1] == "/opt":
+                raise _test_runner.subprocess.CalledProcessError(32, cmd)
+
+        with patch.object(_test_runner.os, "makedirs"), patch.object(_test_runner.os.path, "exists", return_value=True):
+            with self.assertRaises(SystemExit) as stopped:
+                _test_runner.overlay_host_trees(run)
+        self.assertIn("/opt", str(stopped.exception.code))
+
+    # Tests [@ANCHOR: test:overlay_host_trees]
+    def test_every_existing_tree_is_overlaid_and_an_absent_one_is_skipped(self):
+        mounted = []
+        with patch.object(_test_runner.os, "makedirs"), patch.object(_test_runner.os.path, "exists", lambda p: p != "/opt"):
+            _test_runner.overlay_host_trees(lambda cmd, check: mounted.append(cmd[-1]))
+        self.assertEqual(mounted, ["/etc", "/var", "/usr", "/home", "/tmp", "/run"])
+
+
 class TopLevelSubmountsTests(unittest.TestCase):
     """An overlay of /home hides the mounts below it, so the isolated run re-binds them (wt.py overlay worktrees)."""
 
