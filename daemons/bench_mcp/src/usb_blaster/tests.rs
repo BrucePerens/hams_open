@@ -58,8 +58,32 @@ fn bench(extra: &str) -> Vec<Instrument> {
 fn file(name: &str) -> String {
     // The per-process scratch directory is removed when the test process exits, pass or fail.
     let p = crate::testdir::process_dir().join(name);
-    std::fs::write(&p, b"bits").unwrap();
+    // Tests share names (the flash confirmation names the file) and run in parallel; writing in place leaves the file empty for a
+    // moment, which another test's call refuses. So the bytes are written aside and renamed over it.
+    static ASIDE: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+    let n = ASIDE.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    let aside = p.with_file_name(format!("{name}.{n}.tmp"));
+    std::fs::write(&aside, b"bits").unwrap();
+    std::fs::rename(&aside, &p).unwrap();
     p.to_string_lossy().into_owned()
+}
+
+// Tests [@ANCHOR: usb_blaster_file]
+#[test]
+fn a_shared_scratch_file_is_never_seen_empty_while_another_test_writes_it() {
+    let path = file("shared.jic");
+    let done = std::sync::atomic::AtomicBool::new(false);
+    std::thread::scope(|scope| {
+        scope.spawn(|| {
+            for _ in 0..2000 {
+                file("shared.jic");
+            }
+            done.store(true, std::sync::atomic::Ordering::SeqCst);
+        });
+        while !done.load(std::sync::atomic::Ordering::SeqCst) {
+            assert_eq!(std::fs::metadata(&path).unwrap().len(), 4);
+        }
+    });
 }
 
 fn loads(f: &Fake) -> usize {
