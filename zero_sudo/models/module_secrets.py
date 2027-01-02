@@ -30,16 +30,22 @@ _logger = logging.getLogger(__name__)
 FLAG_OPTION = "hams_module_secrets_from_store"
 # group -> the ir.config_parameter keys (also the store names) it moves.
 PARAM_GROUPS = {
+    "paypal": ("paypal.client_secret",),
     "simulated_band": ("ham_simulated_band.ident_token_secret",),
     "relay_bridge": ("ham_relay_bridge.api_key", "ham_relay_bridge.source_publish_key", "ham_relay_bridge.turn_secret"),
     "parking": ("parking.form_secret",),
-    "stripe": ("stripe.secret_key", "stripe.webhook_secret"),
+    "stripe": (
+        "stripe.secret_key", "stripe.webhook_secret", "stripe.webhook_secret.club_dues",
+        "stripe.webhook_secret.comm_consent", "stripe.webhook_secret.ipv6_gateway",
+    ),
     "redis": ("distributed_redis_cache.redis_password",),
     "form_shield": ("form_shield.signing_key",),
+    "ipv6net": ("ham_ipv6net.directory_secret", "ham_ipv6net.site_whitelist_signing_key"),
     "ai": ("gemini.api_key", "greyline.api_key", "greyline.password"),
     "web_map": (
         "ham_map.aprs_credential", "ham_map.openweathermap_credential", "ham_map.opensky_passcode", "ham_map.aishub_credential",
     ),
+    "pdns": ("powerdns.api_key",),
 }
 # Groups whose secrets are not ir.config_parameter keys; the owning module reads the store itself.
 FIELD_GROUPS = ("cloudflare", "hams_s3", "mail", "crypto", "backup")

@@ -188,6 +188,55 @@ pub fn dmr_demod(samples: &[f32], sample_rate: f32) -> Vec<DmrDemodBurst> {
     out
 }
 
+/// The demodulator for audio that arrives in pieces: push each piece as it comes and get the bursts it completes, once
+/// each and in order, with `start` counted from the first sample ever pushed. It keeps just under one burst of signal.
+// [@ANCHOR: ham_digital_modes:DmrDemodReceiver]
+#[derive(Debug, Clone)]
+pub struct DmrDemodReceiver {
+    sample_rate: f32,
+    buffer: Vec<f32>,
+    /// Samples already dropped from the front of `buffer`.
+    dropped: usize,
+    /// The first sample at which another burst can start.
+    next_start: usize,
+}
+
+impl DmrDemodReceiver {
+    // [@ANCHOR: ham_digital_modes:dmr_demod_receiver_new]
+    pub fn new(sample_rate: f32) -> Self {
+        Self {
+            sample_rate,
+            buffer: Vec::new(),
+            dropped: 0,
+            next_start: 0,
+        }
+    }
+
+    // [@ANCHOR: ham_digital_modes:dmr_demod_receiver_push]
+    pub fn push(&mut self, samples: &[f32]) -> Vec<DmrDemodBurst> {
+        self.buffer.extend_from_slice(samples);
+        let sps = self.sample_rate / 4800.0;
+        let mut out = dmr_demod(&self.buffer, self.sample_rate);
+        for burst in &mut out {
+            burst.start += self.dropped;
+        }
+        // Bursts are at least a burst apart: anything nearer than half of one is the last burst found again.
+        out.retain(|b| {
+            let new = b.start >= self.next_start;
+            if new {
+                self.next_start = b.start + (BURST_SYMBOLS as f32 / 2.0 * sps) as usize;
+            }
+            new
+        });
+        // A burst not yet wholly received started less than a burst (and the timing slack) ago.
+        let keep = ((BURST_SYMBOLS + 2) as f32 * sps.max(0.0)).ceil() as usize;
+        let drop = self.buffer.len().saturating_sub(keep);
+        self.buffer.drain(..drop);
+        self.dropped += drop;
+        out
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -320,6 +369,30 @@ mod tests {
         assert!(dmr_demod(&noise, 48000.0).is_empty());
         let sig = modulate(&[PUBLISHED], 10.0, 30, 1.0, 0.0, 0.0);
         assert!(dmr_demod(&sig[..sig.len() - 700], 48000.0).is_empty());
+    }
+
+    // Tests [@ANCHOR: ham_digital_modes:DmrDemodReceiver]
+    // Tests [@ANCHOR: ham_digital_modes:dmr_demod_receiver_new]
+    // Tests [@ANCHOR: ham_digital_modes:dmr_demod_receiver_push]
+    #[test]
+    fn pieces_of_any_size_give_the_same_bursts_once_each() {
+        for sps in [5.0f32, 10.4] {
+            // Back to back, then a pause, then more.
+            let mut sig = modulate(&[PUBLISHED; 5], sps, 40, 0.5, 0.2, 0.1);
+            sig.extend(modulate(&[PUBLISHED; 3], sps, 333, 0.5, 0.2, 0.1));
+            let whole = dmr_demod(&sig, 4800.0 * sps);
+            assert_eq!(whole.len(), 8);
+            for piece in [1, 7, 160, 960, 1_441, sig.len()] {
+                let mut rx = DmrDemodReceiver::new(4800.0 * sps);
+                let got: Vec<_> = sig.chunks(piece).flat_map(|c| rx.push(c)).collect();
+                assert_eq!(got.len(), whole.len(), "sps {sps}, piece {piece}");
+                for (g, w) in got.iter().zip(&whole) {
+                    assert_eq!((g.bytes, g.sync), (w.bytes, w.sync));
+                    assert!(g.start.abs_diff(w.start) <= 1, "{} {}", g.start, w.start);
+                }
+                assert!(rx.buffer.len() <= (134.0 * sps).ceil() as usize);
+            }
+        }
     }
 
     // Tests [@ANCHOR: ham_digital_modes:dmr_demod_at]

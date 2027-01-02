@@ -71,14 +71,14 @@ class OverlayHostTreesTests(unittest.TestCase):
 
         with patch.object(_test_runner.os, "makedirs"), patch.object(_test_runner.os.path, "exists", return_value=True):
             with self.assertRaises(SystemExit) as stopped:
-                _test_runner.overlay_host_trees(run)
+                _test_runner.overlay_host_trees(run=run)
         self.assertIn("/opt", str(stopped.exception.code))
 
     # Tests [@ANCHOR: test:overlay_host_trees]
     def test_every_existing_tree_is_overlaid_and_an_absent_one_is_skipped(self):
         mounted = []
         with patch.object(_test_runner.os, "makedirs"), patch.object(_test_runner.os.path, "exists", lambda p: p != "/opt"):
-            _test_runner.overlay_host_trees(lambda cmd, check: mounted.append(cmd[-1]))
+            _test_runner.overlay_host_trees(run=lambda cmd, check: mounted.append(cmd[-1]))
         self.assertEqual(mounted, ["/etc", "/var", "/usr", "/home", "/tmp", "/run"])
 
 

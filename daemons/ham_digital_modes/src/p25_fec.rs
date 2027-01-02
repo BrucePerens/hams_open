@@ -274,6 +274,82 @@ pub fn p25_lsd_decode(word: u16) -> Option<u8> {
     (0..=255u8).find(|&d| (p25_lsd_encode(d) ^ word).count_ones() <= 2)
 }
 
+/// The 4 bits (two dibits) sent for each of the 16 points of the rate 1/2 trellis code.
+// [@ANCHOR: ham_digital_modes:p25_trellis_points]
+const TRELLIS_POINTS: [u8; 16] = [2, 10, 7, 15, 14, 6, 11, 3, 13, 5, 8, 0, 1, 9, 4, 12];
+
+/// The point sent when the 4 state machine, in the state left by the previous dibit, takes the next dibit.
+// [@ANCHOR: ham_digital_modes:p25_trellis_next]
+const TRELLIS_NEXT: [[u8; 4]; 4] = [[0, 15, 12, 3], [4, 11, 8, 7], [13, 2, 1, 14], [9, 6, 5, 10]];
+
+/// Where the interleaver puts coded dibit `i`: pairs of dibits, every fourth pair, in four passes.
+// [@ANCHOR: ham_digital_modes:p25_trellis_positions]
+fn trellis_positions() -> impl Iterator<Item = usize> {
+    (0..4).flat_map(|pass| {
+        (2 * pass..98)
+            .step_by(8)
+            .flat_map(|first| [first, first + 1])
+    })
+}
+
+/// Rate 1/2 trellis code of trunking blocks (and packet headers): 12 bytes to 196 air bits, one bit per element.
+// [@ANCHOR: ham_digital_modes:p25_trellis_encode]
+pub fn p25_trellis_encode(data: &[u8; 12]) -> [u8; 196] {
+    // 48 data dibits and a closing zero.
+    let mut sent = [0u8; 98];
+    let mut state = 0;
+    for i in 0..49 {
+        let dibit = data.get(i / 4).map_or(0, |&b| (b >> (6 - 2 * (i % 4))) & 3);
+        let point = TRELLIS_POINTS[usize::from(TRELLIS_NEXT[state][usize::from(dibit)])];
+        sent[2 * i] = point >> 2;
+        sent[2 * i + 1] = point & 3;
+        state = usize::from(dibit);
+    }
+    let mut air = [0u8; 196];
+    for (i, at) in trellis_positions().enumerate() {
+        air[2 * i] = sent[at] >> 1;
+        air[2 * i + 1] = sent[at] & 1;
+    }
+    air
+}
+
+/// The most likely 12 bytes behind 196 received bits, and how many of those bits disagree with them. Any input gives
+/// an answer: the caller's CRC says whether it is right.
+// [@ANCHOR: ham_digital_modes:p25_trellis_decode]
+pub fn p25_trellis_decode(air: &[u8; 196]) -> ([u8; 12], u32) {
+    let mut sent = [0u8; 98];
+    for (i, at) in trellis_positions().enumerate() {
+        sent[at] = (air[2 * i] << 1) | air[2 * i + 1];
+    }
+    // Viterbi over the 4 states (a state is the last dibit taken). The machine starts in state 0.
+    let mut cost = [0, u32::MAX / 2, u32::MAX / 2, u32::MAX / 2];
+    let mut from = [[0u8; 4]; 49];
+    for (step, from) in from.iter_mut().enumerate() {
+        let received = (sent[2 * step] << 2) | sent[2 * step + 1];
+        cost = std::array::from_fn(|next| {
+            let (best, state) = (0..4)
+                .map(|state| {
+                    let point = TRELLIS_POINTS[usize::from(TRELLIS_NEXT[state][next])];
+                    (cost[state] + (point ^ received).count_ones(), state)
+                })
+                .min()
+                .unwrap_or((u32::MAX, 0));
+            from[next] = state as u8;
+            best
+        });
+    }
+    // The last dibit is the closing zero.
+    let mut data = [0u8; 12];
+    let mut state = 0;
+    for step in (0..49).rev() {
+        if step < 48 {
+            data[step / 4] |= (state as u8) << (6 - 2 * (step % 4));
+        }
+        state = usize::from(from[step][state]);
+    }
+    (data, cost[0])
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

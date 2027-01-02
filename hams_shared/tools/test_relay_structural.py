@@ -468,6 +468,20 @@ class ChangedInputTests(unittest.TestCase):
                 self.assertFalse(rs.can_change_the_group(os.path.join(relay, path), [relay]), path)
             self.assertFalse(rs.can_change_the_group("/r/other/a.rs", [relay]))
 
+    def test_the_consoles_own_js_and_css_do_not_select_the_structural_tests(self):
+        # Tests [@ANCHOR: relay_structural:can_change_the_group]
+        with tempfile.TemporaryDirectory() as root:
+            relay = os.path.join(root, "daemons", "hams_local_relay")
+            console = os.path.join(root, "daemons", "shack_console")
+            os.makedirs(relay)
+            for path in ("console/src/main.js", "console/src/ui/a.css"):
+                self.assertFalse(rs.can_change_the_group(os.path.join(console, path), [relay, console]), path)
+            for path in ("console/manifest.webmanifest", "src/a.js", "Cargo.toml"):
+                self.assertTrue(rs.can_change_the_group(os.path.join(console, path), [relay, console]), path)
+            with open(os.path.join(relay, "reads.rs"), "w", encoding="utf-8") as handle:
+                handle.write('"console/src/main.js"')
+            self.assertTrue(rs.can_change_the_group(os.path.join(console, "console/src/main.js"), [relay, console]))
+
 
 if __name__ == "__main__":  # pragma: no cover
     unittest.main()

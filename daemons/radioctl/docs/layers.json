@@ -1,0 +1,15 @@
+{
+ "baseline": [],
+ "language": "rust",
+ "members_dir": "crates",
+ "modules": {},
+ "root": "",
+ "tiers": {
+  "radioctl_capi": 3,
+  "radioctl_core": 0,
+  "radioctl_protocols": 1,
+  "radioctl_splitter": 2,
+  "radioctl_station": 2,
+  "radioctld": 3
+ }
+}

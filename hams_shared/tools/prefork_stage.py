@@ -12,7 +12,8 @@ message in the server's log fails the stage.
 When the addons path holds hams_com, all of that goes through nginx running the deployed hams-tunnel-origin.conf (the
 tunnel's own origin layer), so Odoo sees the headers production's proxy sends. The same nginx also runs the static
 origin, the TLS server and the SNI router (front_end.py), and one check goes through that whole chain as a browser on
-port 443 would. Firefox and the websocket check stay on the origin layer.
+port 443 would, as does the websocket check. The relay and package files nginx serves from disk are written to a stand-in for
+/var/lib/hams and fetched. Firefox stays on the origin layer.
 """
 import concurrent.futures
 import http.client
@@ -82,7 +83,7 @@ def nginx_config(origin_conf, directory, listen, http_port, gevent_port, sni=Non
     With `sni` (a port), the SNI router listens there, in front of the TLS server, in front of the origin layer."""
     origin_text = front_end.origin_servers(origin_conf, "127.0.0.1:%d" % listen, "127.0.0.1:%d" % http_port,
                                            "127.0.0.1:%d" % gevent_port, os.path.join(directory, "access.log"),
-                                           static=sni is not None)
+                                           static=sni is not None, files=os.path.join(directory, "files"))
     stream = ""
     if sni is not None:
         cert, key, _spki = front_end.make_certificate(directory)
@@ -98,6 +99,35 @@ def nginx_config(origin_conf, directory, listen, http_port, gevent_port, sni=Non
     with open(main, "w", encoding="utf-8") as handle:
         handle.write(front_end.main_config(directory, "include %s;\n" % origin, stream))
     return main
+
+
+# (URL, file under /var/lib/hams, Content-Type, part of Cache-Control) for what nginx serves from disk without Odoo.
+PUBLISHED_FILES = (
+    ("/relay/callbook/v1/manifest.json", "callbook_releases/v1/manifest.json", "application/json", "max-age=300"),
+    ("/relay/manuals/v1/files/prefork.0123abcd.html", "relay_manuals/v1/files/prefork.0123abcd.html",
+     "application/octet-stream", "no-transform"),
+    ("/relay/satellites/v1/manifest.json", "relay_satellites/v1/manifest.json", "application/json", "max-age=300"),
+    ("/packages/index.json", "packages/index.json", "application/json", "max-age=60"),
+    ("/wrt.sh", "packages/wrt.sh", "text/plain", "max-age=60"),
+)
+
+
+# [@ANCHOR: prefork_stage:check_published_files]
+def check_published_files(base_url, files):
+    """The relay and package files the deployed configuration serves from disk: write one of each under `files` (which
+    stands for /var/lib/hams) and fetch it. An X-Accel file is not reachable by name."""
+    for url, name, content_type, cache in PUBLISHED_FILES:
+        path = os.path.join(files, name)
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, "w", encoding="utf-8") as handle:
+            handle.write(name)
+        status, headers = status_and_headers(base_url + url)
+        got = (status, headers.get("Content-Type"), headers.get("Content-Length"), headers.get("Set-Cookie"))
+        if got != (200, content_type, str(len(name)), None) or cache not in headers.get("Cache-Control", ""):
+            raise RuntimeError("%s answered %r, Cache-Control %r" % (url, got, headers.get("Cache-Control")))
+    status, _headers = status_and_headers(base_url + "/_relay_files/" + "0" * 64)
+    if status != 404:
+        raise RuntimeError("the internal relay file path answered %d to a client" % status)
 
 
 # [@ANCHOR: prefork_stage:tls_request]
@@ -271,11 +301,21 @@ def check_cache_signalling(client):
             raise RuntimeError("system parameter set to %r, workers answered %r" % (value, seen))
 
 
-def check_websocket(client, port):
+# [@ANCHOR: prefork_stage:open_websocket]
+def open_websocket(port, cookie, certificate=None):
+    """A websocket on 127.0.0.1:port; with `certificate`, as a browser on hams.com opens it through the TLS chain."""
     import websocket  # python3-websocket, an Odoo dependency
 
+    if not certificate:
+        return websocket.create_connection("ws://127.0.0.1:%d/websocket" % port, cookie=cookie, timeout=30)
+    context = ssl.create_default_context(cafile=certificate)
+    link = context.wrap_socket(socket.create_connection(("127.0.0.1", port), 30), server_hostname="hams.com")
+    return websocket.create_connection("wss://hams.com/websocket", cookie=cookie, socket=link, timeout=30)
+
+
+def check_websocket(client, port, certificate=None):
     channel = client.call("discuss.channel", "create", [{"name": "prefork stage", "channel_type": "channel"}])[0]
-    link = websocket.create_connection("ws://127.0.0.1:%d/websocket" % port, cookie=client.cookie, timeout=30)
+    link = open_websocket(port, client.cookie, certificate)
     try:
         link.send(json.dumps({"event_name": "subscribe",
                               "data": {"channels": ["discuss.channel_%d" % channel], "last": 0}}))
@@ -346,8 +386,11 @@ def run(odoo_bin, addons_path, db, log_path, say=print, launch=None):
             certificate = os.path.join(nginx_dir, "front.crt")
             if sni is not None:
                 checks.append(("SNI router, TLS and static origin", lambda: check_tls_chain(sni, certificate, csp)))
+            files = os.path.join(nginx_dir, "files")
+            checks.append(("files nginx serves from disk", lambda: check_published_files(client.base_url, files)))
         if has_discuss:
-            checks.append(("bus message to a websocket", lambda: check_websocket(client, websocket_port)))
+            chain = (sni, os.path.join(nginx_dir, "front.crt")) if origin_conf and sni is not None else (websocket_port, None)
+            checks.append(("bus message to a websocket", lambda: check_websocket(client, *chain)))
         if firefox_smoke.find_firefox():
             checks.append(("Firefox smoke run", lambda: check_firefox(client.base_url)))
         else:

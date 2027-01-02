@@ -2,16 +2,20 @@
 
 //! Project 25 Phase 1 data units as air bytes: frame sync, network identifier, status symbols, the header data unit,
 //! the two logical link data units (nine IMBE voice frames each, carried as their 144 coded bits; this module does
-//! not decode voice) and the simple terminator. Layout and codes follow TIA-102.BAAA; bit positions are checked
-//! against MMDVMHost by a test-only oracle. Trunking (TSDU), packet (PDU) and terminator-with-link-control units are
+//! not decode voice) and the simple terminator and the first block of a
+//! trunking unit (TSBK). Layout and codes follow TIA-102.BAAA; bit positions are checked
+//! against MMDVMHost by a test-only oracle. Packet (PDU) and terminator-with-link-control units are
 //! recognised by their identifier but not decoded.
 
+use crate::dmr_crc::dmr_crc_ccitt;
 use crate::p25_fec::*;
 
 pub const P25_SYNC: [u8; 6] = [0x55, 0x75, 0xf5, 0xff, 0x77, 0xff];
 pub const P25_HDU_LEN: usize = 99;
 pub const P25_LDU_LEN: usize = 216;
 pub const P25_TDU_LEN: usize = 18;
+/// A trunking unit of one block.
+pub const P25_TSDU_LEN: usize = 45;
 
 /// One IMBE voice frame as sent: 144 coded and interleaved bits.
 // [@ANCHOR: ham_digital_modes:P25Voice]
@@ -61,7 +65,8 @@ impl P25Duid {
             P25Duid::Header => P25_HDU_LEN,
             P25Duid::Terminator => P25_TDU_LEN,
             P25Duid::Ldu1 | P25Duid::Ldu2 => P25_LDU_LEN,
-            P25Duid::Trunking | P25Duid::Packet => 45,
+            P25Duid::Trunking => P25_TSDU_LEN,
+            P25Duid::Packet => 45,
             P25Duid::TerminatorLc => 54,
         }
     }
@@ -111,6 +116,8 @@ pub enum P25Body {
         low_speed_data: [Option<u8>; 2],
     },
     Terminator,
+    /// The first trunking block; none if its CRC fails.
+    Trunking(Option<P25Tsbk>),
     /// A unit this module does not decode.
     Other,
 }
@@ -122,6 +129,53 @@ pub struct P25Frame {
     pub nac: u16,
     pub duid: P25Duid,
     pub body: P25Body,
+}
+
+/// A trunking signalling block (TSBK): 12 bytes on the air with their CRC.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+// [@ANCHOR: ham_digital_modes:P25Tsbk]
+pub struct P25Tsbk {
+    /// No further block follows in this unit.
+    pub last_block: bool,
+    pub protected: bool,
+    /// Opcode, 6 bits.
+    pub opcode: u8,
+    pub manufacturer: u8,
+    /// The 64 bits the opcode and manufacturer give meaning to.
+    pub arguments: [u8; 8],
+}
+
+impl P25Tsbk {
+    // [@ANCHOR: ham_digital_modes:p25_tsbk_bytes]
+    fn to_bytes(self) -> [u8; 12] {
+        let mut block = [0u8; 12];
+        block[0] =
+            u8::from(self.last_block) << 7 | u8::from(self.protected) << 6 | (self.opcode & 0x3f);
+        block[1] = self.manufacturer;
+        block[2..10].copy_from_slice(&self.arguments);
+        let crc = dmr_crc_ccitt(&block[..10]);
+        block[10..].copy_from_slice(&crc.to_be_bytes());
+        block
+    }
+
+    // [@ANCHOR: ham_digital_modes:p25_tsbk_from_bytes]
+    fn from_bytes(block: &[u8; 12]) -> Option<Self> {
+        (dmr_crc_ccitt(&block[..10]).to_be_bytes() == block[10..]).then(|| P25Tsbk {
+            last_block: block[0] & 0x80 != 0,
+            protected: block[0] & 0x40 != 0,
+            opcode: block[0] & 0x3f,
+            manufacturer: block[1],
+            arguments: std::array::from_fn(|i| block[2 + i]),
+        })
+    }
+}
+
+/// A trunking unit of one block.
+// [@ANCHOR: ham_digital_modes:p25_tsbk_frame]
+pub fn p25_tsbk_frame(nac: u16, block: &P25Tsbk) -> [u8; P25_TSDU_LEN] {
+    let mut air = start(nac, P25Duid::Trunking);
+    put(&mut air, NID.1, p25_trellis_encode(&block.to_bytes()));
+    air
 }
 
 /// Whether air bit `i` belongs to a status symbol (every 36th dibit).
@@ -356,6 +410,11 @@ pub fn p25_parse(air: &[u8]) -> Option<P25Frame> {
             }
         }
         P25Duid::Terminator => P25Body::Terminator,
+        P25Duid::Trunking => {
+            let coded = get(air, NID.1, 196);
+            let (block, _) = p25_trellis_decode(&std::array::from_fn(|i| coded[i]));
+            P25Body::Trunking(P25Tsbk::from_bytes(&block))
+        }
         _ => P25Body::Other,
     };
     Some(P25Frame { nac, duid, body })
@@ -454,6 +513,46 @@ mod tests {
         );
     }
 
+    // Tests [@ANCHOR: ham_digital_modes:p25_tsbk_frame]
+    // Tests [@ANCHOR: ham_digital_modes:p25_tsbk_bytes]
+    // Tests [@ANCHOR: ham_digital_modes:p25_tsbk_from_bytes]
+    // Tests [@ANCHOR: ham_digital_modes:p25_trellis_encode]
+    // Tests [@ANCHOR: ham_digital_modes:p25_trellis_decode]
+    // Tests [@ANCHOR: ham_digital_modes:p25_trellis_positions]
+    // Tests [@ANCHOR: ham_digital_modes:p25_trellis_points]
+    // Tests [@ANCHOR: ham_digital_modes:p25_trellis_next]
+    // Tests [@ANCHOR: ham_digital_modes:P25Tsbk]
+    #[test]
+    fn a_trunking_block_comes_back_through_bit_errors() {
+        let block = P25Tsbk {
+            last_block: true,
+            protected: false,
+            opcode: 0x1f,
+            manufacturer: 0x90,
+            arguments: [0, 0, 0x2f, 0x65, 0x21, 0x2f, 0x65, 0x22],
+        };
+        let mut air = p25_tsbk_frame(0x293, &block);
+        // Every single data bit may be wrong, and so may a few spread apart.
+        for i in (114..318).filter(|&i| !is_status(i)) {
+            let mut one = air;
+            flip(&mut one, i);
+            let body = p25_parse(&one).unwrap().body;
+            assert_eq!(body, P25Body::Trunking(Some(block)), "bit {i}");
+        }
+        for i in [120, 170, 230, 300] {
+            flip(&mut air, i);
+        }
+        assert_eq!(
+            p25_parse(&air).unwrap().body,
+            P25Body::Trunking(Some(block))
+        );
+        // Beyond repair, the CRC refuses it.
+        for i in 120..180 {
+            flip(&mut air, i);
+        }
+        assert_eq!(p25_parse(&air).unwrap().body, P25Body::Trunking(None));
+    }
+
     // Tests [@ANCHOR: ham_digital_modes:p25_terminator_frame]
     // Tests [@ANCHOR: ham_digital_modes:p25_read_nid]
     // Tests [@ANCHOR: ham_digital_modes:p25_duid_from_code]
@@ -471,6 +570,6 @@ mod tests {
         assert_eq!(P25Duid::from_code(0xf), Some(P25Duid::TerminatorLc));
         assert_eq!(P25Duid::TerminatorLc.frame_len(), 54);
         let trunk: [u8; 45] = start(5, P25Duid::Trunking);
-        assert_eq!(p25_parse(&trunk).unwrap().body, P25Body::Other);
+        assert_eq!(p25_parse(&trunk).unwrap().body, P25Body::Trunking(None));
     }
 }

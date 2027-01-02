@@ -30,8 +30,17 @@ or space. Character codes: `0-9` = 0..9, `A-Z` = 10..35, space = 36. Then
     n = c1; n = 36*n + c2; n = 10*n + c3; n = 27*n + (c4-10); n = 27*n + (c5-10); n = 27*n + (c6-10)
 
 (letters and space as 10..36 give 0..26 after subtracting 10). Special words: `CQ` = NBASE+1, `QRZ` = NBASE+2, `DE` = 267796945;
-`CQ nnn` (three digits) = NBASE+3+nnn. `3DA0xx` is treated as `3D0xx` and `3Xnxxx` (letter after 3X) as `Qnxxx`. Callsigns with prefix or suffix
-extensions (types 2..5 of the original protocol) are not part of this implementation; such messages are sent as free text.
+`CQ nnn` (three digits) = NBASE+3+nnn. `3DA0xx` is treated as `3D0xx` and `3Xnxxx` (letter after 3X) as `Qnxxx`. 
+Compound callsigns (types 2..5 of the original protocol, `src/jt65/compound.rs`):
+
+- Types 2 (prefix) and 3 (suffix): a prefix in a table of 339 (numbers 1..339) or a suffix in `P 0..9 A` (401..412) on one of
+  the two callsigns. The number `k` (plus 450 for the second callsign) replaces the grid as `((k-1)/5)*180 + 175 + (k-1)%5`,
+  a value only a grid at 85 degrees north or above would give. No grid or report can be sent with it.
+- Types 4 (prefix) and 5 (suffix): any other prefix of up to four or suffix of up to three characters on the callsign after
+  `CQ`, `QRZ` or `DE`. The first field is the lead word's base number (prefix: 262178563, 264002072, 265825581; suffix:
+  267649090, 267698375, 267747660) plus the extension in base 37 (`0-9A-Z` and space, space padded).
+
+A compound callsign that fits neither is refused with an error; this implementation does not send it as shortened free text.
 
 ### 2.2 Grid or report (15 bits)
 

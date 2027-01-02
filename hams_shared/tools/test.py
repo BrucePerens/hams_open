@@ -2967,17 +2967,87 @@ def redis_dir_mode(path):
     return 0o755 if path.startswith("/var/log/") else 0o750
 
 
+# Where the sandbox's overlays write (upper and work directories). Bruce, 2026-12-29: no workspace in RAM. A directory on a disk,
+# named by HAMS_TEST_UPPER_DIR or the one-line file below; with neither, they stay on the tmpfs at /mnt and the run says so.
+TEST_UPPER_ENV = "HAMS_TEST_UPPER_DIR"
+TEST_UPPER_FILE = "/opt/hams/etc/test_upper_dir"
+OVERLAID_TREES = ("etc", "opt", "var", "usr", "home", "tmp", "run")
+
+
+# [@ANCHOR: test:configured_upper_dir]
+def configured_upper_dir(environ=None, config_file=TEST_UPPER_FILE):
+    """The directory of `HAMS_TEST_UPPER_DIR`, else of the one line in `config_file`, else None. Raises ValueError when it is not an
+    existing absolute directory, or lies in a tree the sandbox overlays (an upper directory inside its own lower one)."""
+    environ = os.environ if environ is None else environ
+    path = environ.get(TEST_UPPER_ENV, "")
+    if not path:
+        try:
+            with open(config_file, encoding="utf-8") as handle:
+                path = handle.read().strip()
+        except FileNotFoundError:
+            return None
+    if not path:
+        return None
+    real = os.path.realpath(path)
+    if not os.path.isabs(path) or not os.path.isdir(real):
+        raise ValueError(f"test upper directory {path!r} is not an existing absolute directory")
+    if real.split(os.sep)[1] in OVERLAID_TREES or real == os.sep:
+        raise ValueError(f"test upper directory {path!r} is inside a tree the sandbox overlays ({', '.join(OVERLAID_TREES)})")
+    return real
+
+
+# [@ANCHOR: test:claim_upper_run_dir]
+def claim_upper_run_dir(base):
+    """A new `run-*` directory of `base`, with the directories of runs that have ended removed first. Each run holds a flock on its
+    own `run-*.lock` until its process ends (the descriptor is returned and never closed), so a directory whose lock can be taken
+    belongs to nobody. `base/.lock` keeps a new directory from being swept before it is locked. Returns (directory, descriptor)."""
+    with open(os.path.join(base, ".lock"), "a") as guard:
+        fcntl.flock(guard, fcntl.LOCK_EX)
+        for name in os.listdir(base):
+            if not (name.startswith("run-") and name.endswith(".lock")):
+                continue
+            lock_path = os.path.join(base, name)
+            with open(lock_path, "a") as handle:
+                try:
+                    fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                except BlockingIOError:
+                    continue
+                old = lock_path[: -len(".lock")]
+                if os.path.isdir(old):
+                    shutil.rmtree(old)
+                os.unlink(lock_path)
+        run_dir = os.path.join(base, f"run-{os.getpid()}-{time.monotonic_ns()}")
+        held = os.open(run_dir + ".lock", os.O_CREAT | os.O_RDWR, 0o600)
+        fcntl.flock(held, fcntl.LOCK_EX)
+        os.mkdir(run_dir, 0o755)
+    return run_dir, held
+
+
+# [@ANCHOR: test:mount_upper_root]
+def mount_upper_root(base, mount_point="/mnt/disk", run=subprocess.run):
+    """The directory under which the overlays' `upper/` and `work/` go: `mount_point`, a new run directory of `base` bound there
+    (one mount, as overlayfs requires of the pair), or `/mnt` (the tmpfs) when `base` is None."""
+    if not base:
+        print(f"[*] Overlay writes stay in RAM (set {TEST_UPPER_ENV} or {TEST_UPPER_FILE} to put them on a disk).", flush=True)
+        return "/mnt"
+    run_dir, _held = claim_upper_run_dir(base)  # held open: the lock lasts as long as this process
+    os.makedirs(mount_point, exist_ok=True)
+    run(["mount", "--bind", run_dir, mount_point], check=True)
+    print(f"[*] Overlay writes go to {run_dir}.", flush=True)
+    return mount_point
+
+
 # [@ANCHOR: test:overlay_host_trees]
 # Verified by [@ANCHOR: test_a_failed_overlay_mount_stops_the_run]
-def overlay_host_trees(run=subprocess.run):
+def overlay_host_trees(upper_root="/mnt", run=subprocess.run):
     """Put a throwaway overlay over each host tree the run writes to. A failed mount ends the run: the provisioning that follows
     runs as root, and without the overlay it would write to the host's own /etc, /opt or /var."""
-    for item in ["etc", "opt", "var", "usr", "home", "tmp", "run"]:
+    for item in OVERLAID_TREES:
         if not os.path.exists(f"/{item}"):
             continue
-        os.makedirs(f"/mnt/upper/{item}", exist_ok=True)
-        os.makedirs(f"/mnt/work/{item}", exist_ok=True)
-        options = f"lowerdir=/{item},upperdir=/mnt/upper/{item},workdir=/mnt/work/{item}"
+        os.makedirs(f"{upper_root}/upper/{item}", exist_ok=True)
+        os.makedirs(f"{upper_root}/work/{item}", exist_ok=True)
+        options = f"lowerdir=/{item},upperdir={upper_root}/upper/{item},workdir={upper_root}/work/{item}"
         try:
             run(["mount", "-t", "overlay", "overlay", "-o", options, f"/{item}"], check=True)
         except subprocess.CalledProcessError as e:
@@ -2995,10 +3065,10 @@ def setup_namespace_and_run_tests(real_log_dir, sys_args):
     slot = parse_runner_args(sys_args).slot_held or 1
     # 1. Ephemeral OverlayFS File System
     subprocess.run(["mount", "--make-rprivate", "/"], check=True)
+    upper_base = configured_upper_dir()  # before /mnt is covered
     subprocess.run(["mount", "-t", "tmpfs", "tmpfs", "/mnt"], check=True)
+    upper_root = mount_upper_root(upper_base)
     for d in [
-        "/mnt/upper",
-        "/mnt/work",
         "/mnt/host_test_dir",
         os.path.expanduser("~/tmp"),
     ]:
@@ -3061,7 +3131,7 @@ def setup_namespace_and_run_tests(real_log_dir, sys_args):
             kept_home_mounts.append((keep, point))
 
     print("[*] Creating overlay filesystem for isolated testing...")
-    overlay_host_trees()
+    overlay_host_trees(upper_root)
 
     for keep, point in kept_home_mounts:
         os.makedirs(point, exist_ok=True)
