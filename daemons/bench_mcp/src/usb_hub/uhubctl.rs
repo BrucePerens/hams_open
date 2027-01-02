@@ -17,6 +17,12 @@ pub struct ProcessRunner;
 impl Runner for ProcessRunner {
     fn run(&self, program: &str, args: &[String]) -> Result<(bool, String), String> {
         // [@ANCHOR: bench_mcp_usb_hub_uhubctl_processrunner_run]
+        // A unit test that reaches the real runner (through a tool that takes no `Runner`) must not run sudo or uhubctl on
+        // the machine that runs the tests: they switch real USB ports.
+        #[cfg(test)]
+        if matches!(program, "sudo" | "uhubctl") {
+            return Ok((false, format!("test build: {program} is never run")));
+        }
         let out = Command::new(program).args(args).output().map_err(|e| {
             if e.kind() == std::io::ErrorKind::NotFound {
                 format!("{program} is not installed (not found on PATH)")
@@ -545,6 +551,8 @@ pub mod tests {
             .run("definitely-not-a-program-xyz", &[])
             .unwrap_err();
         assert!(missing.contains("not installed"), "{missing}");
+        let refused = sudo(&ProcessRunner, "uhubctl", &[]).unwrap_err();
+        assert!(refused.contains("test build"), "{refused}");
     }
 
     // Tests [@ANCHOR: bench_mcp_usb_hub_uhubctl_hub_descriptor]

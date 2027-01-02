@@ -3,13 +3,15 @@
 //! from that spec; WSJT-X's code is read for the spec and used only as a test oracle (`tools/jt65_oracle`), never copied.
 //!
 //! Supported: standard messages (two callsigns and a grid, report, RO, RRR or 73), `CQ`/`QRZ`/`DE` as the first word, `CQ nnn`, `CQ DX`,
-//! `CQ xx`, free text, and the ` OOO` flag. Not supported (an error, never a different message): callsigns with a prefix or suffix
-//! (`/`) or longer than six characters, and the one-word shorthand messages `RO`, `RRR` and `73`.
+//! `CQ xx`, free text, the ` OOO` flag, and compound callsigns where the protocol has room for them (`compound.rs`). Not supported (an
+//! error, never a different message): other uses of `/`, callsigns longer than six characters, and the one-word shorthand messages
+//! `RO`, `RRR` and `73`.
 //!
 //! The decoder is in `decode.rs`.
 
 use std::f64::consts::TAU;
 
+mod compound;
 mod decode;
 pub use decode::*;
 
@@ -176,7 +178,9 @@ fn pack_call(call: &str) -> Result<Option<u32>, String> {
         }
     }
     if call.len() > 6 || call.contains('/') {
-        return Err(format!("callsign {call:?} has a prefix or suffix or is longer than six characters: not supported"));
+        return Err(format!(
+            "callsign {call:?} is too long, or has a prefix or suffix this message cannot carry: not supported"
+        ));
     }
     let mut c: Vec<char> = call.chars().collect();
     if call.starts_with("3DA0") {
@@ -336,6 +340,44 @@ pub fn pack_symbols(message: &str) -> Result<[u8; 12], String> {
     pack_normalised(&msg)
 }
 
+/// The three fields of a message where one callsign has a prefix or suffix. A table number takes the grid's place, so no
+/// grid or report can go with it.
+// [@ANCHOR: ham_digital_modes:jt65_pack_compound]
+fn pack_compound(first: &str, second: &str, field: &str) -> Result<(u32, u32, u32), String> {
+    let refused = || {
+        format!(
+            "\"{first} {second} {field}\": this prefix or suffix cannot be sent in this message: not supported"
+        )
+    };
+    let call = |c: &str| pack_call(c)?.ok_or_else(refused);
+    let on_second = second.contains('/');
+    let (whole, other) = if on_second {
+        (second, first)
+    } else {
+        (first, second)
+    };
+    if other.contains('/') {
+        return Err(refused());
+    }
+    let (base, ext) = compound::split(whole).ok_or_else(refused)?;
+    match ext {
+        compound::Ext::Table(k) if field.is_empty() => {
+            let (nc1, nc2) = if on_second {
+                (call(first)?, call(base)?)
+            } else {
+                (call(base)?, call(second)?)
+            };
+            Ok((nc1, nc2, compound::grid_field(k, on_second)))
+        }
+        ext if on_second => {
+            let nc1 = compound::lead_field(first, &ext).ok_or_else(refused)?;
+            let ng = pack_grid(field).ok_or_else(refused)?;
+            Ok((nc1, call(base)?, ng))
+        }
+        _ => Err(refused()),
+    }
+}
+
 // [@ANCHOR: ham_digital_modes:jt65_pack_normalised]
 fn pack_normalised(msg: &str) -> Result<[u8; 12], String> {
     // CQ rewrites: "CQ 5 ..." is "CQ 005", "CQ DX" is a callsign CQ9DX, "CQ xx" (two letters) is a callsign E9xx.
@@ -368,13 +410,17 @@ fn pack_normalised(msg: &str) -> Result<[u8; 12], String> {
         if rest.is_empty() || rest.len() > 2 {
             return Ok(None);
         }
+        let field = rest.get(1).map_or("", String::as_str);
+        if first.contains('/') || rest[0].contains('/') {
+            return pack_compound(&first, &rest[0], field).map(Some);
+        }
         let Some(nc1) = pack_call(&first)? else {
             return Ok(None);
         };
         let Some(nc2) = pack_call(&rest[0])? else {
             return Ok(None);
         };
-        let Some(ng) = pack_grid(rest.get(1).map_or("", String::as_str)) else {
+        let Some(ng) = pack_grid(field) else {
             return Ok(None);
         };
         Ok(Some((nc1, nc2, ng)))

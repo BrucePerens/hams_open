@@ -256,7 +256,7 @@ const MODULES: &[Module] = &[
         prefix: "bench_radioctl_",
         call: radioctl::call,
         tool_defs: radioctl::tool_defs,
-        sample: r#""rig":{"driver":"radioctl","tier":"full","rig":"elecraft-kx3","full_power_w":15,"transmit":{"dummy_load":true,"attested_by":"EXAMPLE","attested_on":"2026-01-01","cabling":"example dummy load","max_power_w":5,"max_seconds":10,"frequency_ranges":[[7000000,7100000]],"allowed_modes":["CW"]}}"#,
+        sample: r#""rig":{"driver":"radioctl","tier":"full","rig":"elecraft-kx3","full_power_w":15,"transmit":{"dummy_load":true,"attested_by":"EXAMPLE","attested_on":"TODAY","cabling":"example dummy load","max_power_w":5,"max_seconds":10,"frequency_ranges":[[7000000,7100000]],"allowed_modes":["CW"]}}"#,
     },
     Module {
         prefix: "bench_rotator_",
@@ -713,7 +713,12 @@ pub(crate) fn all_tool_defs() -> Vec<Tool> {
         "vna":{"driver":"vnwa_open","tier":"full"},
         "blade":{"driver":"bladerf","tier":"full"},
         "lime":{"driver":"limesdr","tier":"full"}"#;
-    let samples: Vec<&str> = MODULES.iter().map(|m| m.sample).collect();
+    // A transmit attestation lapses after a year, so a sample carries today's date and not a fixed one.
+    let today = radioctl::stations::now_local().0;
+    let samples: Vec<String> = MODULES
+        .iter()
+        .map(|m| m.sample.replace("TODAY", &today))
+        .collect();
     let bench = config::parse(&format!(
         r#"{{"instruments":{{{own},{}}}}}"#,
         samples.join(",")

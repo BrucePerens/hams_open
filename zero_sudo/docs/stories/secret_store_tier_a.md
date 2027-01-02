@@ -552,12 +552,15 @@ is a host setting and a restart; the code change itself does nothing until the o
 
 | Group | Keys or fields | Status |
 |---|---|---|
-| `stripe` | `stripe.secret_key`, `stripe.webhook_secret` (parameters) | migrated (code and tests) |
+| `stripe` | `stripe.secret_key`, `stripe.webhook_secret`, `stripe.webhook_secret.club_dues`, `.comm_consent`, `.ipv6_gateway` (parameters) | migrated (code and tests) |
 | `ai` | `gemini.api_key`, `greyline.api_key`, `greyline.password` (parameters; read by the AI-verification, code-review, club-discovery, repeater-import and event-sync accounts and daemons through `get_param`) | migrated (code and tests) |
+| `paypal` | `paypal.client_secret` (parameter; the client id is not a secret and stays) | migrated (code and tests) |
 | `form_shield` | `form_shield.signing_key` (parameter; the install hook does not seed a database copy when the group is listed) | migrated (code and tests) |
 | `parking` | `parking.form_secret` (parameter; same hook rule) | migrated (code and tests) |
+| `ipv6net` | `ham_ipv6net.directory_secret`, `ham_ipv6net.site_whitelist_signing_key` (parameters; put the directory secret in the store before listing, or the module's install cannot make one) | migrated (code and tests) |
 | `redis` | `distributed_redis_cache.redis_password` (parameter; read through `_get_system_param`) | migrated (code and tests) |
 | `web_map` | `ham_map.aprs_credential`, `ham_map.openweathermap_credential`, `ham_map.opensky_passcode`, `ham_map.aishub_credential` (site-wide parameters; the per-user override fields are not covered) | migrated (code and tests) |
+| `pdns` | `powerdns.api_key` (parameter) | migrated (code and tests) |
 
 ### Functions of `module_secrets.py`
 
