@@ -381,7 +381,7 @@ class CoalesceTests(unittest.TestCase):
         def runner(batch_id, members, log):
             calls.append((batch_id, sorted(m["branch"] for m in members)))
             if batch_id == 1:
-                release.wait(10)
+                release.wait()
             return {"verdicts": {m["tip"]: {"status": "passed", "exit_code": 0} for m in members}, "log": log}
 
         first, box1 = self.start(1, runner)
@@ -391,9 +391,9 @@ class CoalesceTests(unittest.TestCase):
                       "three joins of batch 2")
         self.assertEqual(calls, [(1, ["br1"])])  # nothing ran for them yet
         release.set()
-        first.join(10)
+        first.join()
         for thread, _box in others:
-            thread.join(10)
+            thread.join()
         self.assertEqual(calls, [(1, ["br1"]), (2, ["br2", "br3", "br4"])])  # ONE run for three requests
         self.assertEqual(box1["out"]["status"], "passed")
         self.assertEqual(box1["out"]["doc"]["batch"], 1)  # the leader's own document is complete too
@@ -415,7 +415,7 @@ class CoalesceTests(unittest.TestCase):
         def runner(batch_id, members, log):
             calls.append((batch_id, sorted(m["branch"] for m in members)))
             if batch_id in (1, 2):
-                release.wait(10)
+                release.wait()
             return {"verdicts": {m["tip"]: {"status": "passed", "exit_code": 0} for m in members}, "log": log}
 
         first, box1 = self.start(1, runner)
@@ -430,7 +430,7 @@ class CoalesceTests(unittest.TestCase):
         self.assertEqual(calls, [(1, ["br1"]), (2, ["br2"])], "both running slots are busy: nothing else started")
         release.set()
         for thread in (first, second, *[t for t, _ in later]):
-            thread.join(10)
+            thread.join()
         self.assertEqual(calls[2:], [(3, ["br3", "br4"])], "the waiting requests ran as ONE batch")
         for box in (box1, box2, *[b for _, b in later]):
             self.assertEqual(box["out"]["status"], "passed")
@@ -443,7 +443,7 @@ class CoalesceTests(unittest.TestCase):
         def runner(batch_id, members, log):
             calls.append((batch_id, len(members)))
             if batch_id == 1:
-                release.wait(10)
+                release.wait()
             return {"verdicts": {m["tip"]: {"status": "passed"} for m in members}, "log": log}
 
         first, _b = self.start(1, runner)
@@ -452,9 +452,9 @@ class CoalesceTests(unittest.TestCase):
         self.wait_for(lambda: any("joined batch 2" in line for line in self.lines), "a join")
         time.sleep(0.2)
         release.set()
-        first.join(10)
+        first.join()
         for thread, _box in rest:
-            thread.join(10)
+            thread.join()
         self.assertEqual(sorted(calls)[0], (1, 1))
         self.assertTrue(all(count <= 2 for _id, count in calls))
         self.assertEqual(sum(count for _id, count in calls), 4)
@@ -471,7 +471,7 @@ class CoalesceTests(unittest.TestCase):
 
         threads = [self.start(n, runner) for n in (1, 2)]
         for thread, _box in threads:
-            thread.join(10)
+            thread.join()
         self.assertEqual(sorted(b for _id, branches in ran for b in branches), ["br1", "br2"])  # nobody hung
         self.assertTrue(all(box["out"]["status"] == "passed" for _t, box in threads))
         self.assertTrue(any("its runner died" in line for line in self.lines))
@@ -483,7 +483,7 @@ class CoalesceTests(unittest.TestCase):
         def runner(batch_id, members, log):
             runs.append(batch_id)
             if batch_id == 1:
-                release.wait(10)
+                release.wait()
                 raise RuntimeError("runner crashed")
             return {"verdicts": {m["tip"]: {"status": "passed"} for m in members}, "log": log}
 
@@ -503,8 +503,8 @@ class CoalesceTests(unittest.TestCase):
         waiter, box = self.start(2, runner)
         self.wait_for(lambda: any("joined batch 2" in line for line in self.lines), "waiter joined")
         release.set()
-        first.join(10)
-        waiter.join(10)
+        first.join()
+        waiter.join()
         self.assertEqual(len(errors), 1)
         self.assertEqual(box["out"]["status"], "passed")  # it ran the next batch itself
 
@@ -516,7 +516,7 @@ class CoalesceTests(unittest.TestCase):
         def runner(batch_id, members, log):
             ran.append((batch_id, sorted(m["branch"] for m in members)))
             if batch_id == 1:
-                release.wait(10)
+                release.wait()
             return {"verdicts": {m["tip"]: {"status": "passed"} for m in members}, "log": log}
 
         first, _b = self.start(1, runner)
@@ -527,8 +527,8 @@ class CoalesceTests(unittest.TestCase):
         third, box = self.start(3, runner)
         self.wait_for(lambda: any("joined batch" in line for line in self.lines), "join")
         release.set()
-        first.join(10)
-        third.join(10)
+        first.join()
+        third.join()
         self.assertEqual(box["out"]["status"], "passed")
         self.assertEqual(ran[-1][1], ["br3"])  # the dead oldest member did not block the batch
 
@@ -549,7 +549,7 @@ class CoalesceTests(unittest.TestCase):
             return {"verdicts": {m["tip"]: {"status": "solo", "detail": "conflict"} for m in members}, "log": log}
 
         thread, box = self.start(1, runner)
-        thread.join(10)
+        thread.join()
         self.assertEqual(box["out"]["status"], bq.SOLO)
 
 

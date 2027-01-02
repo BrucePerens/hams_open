@@ -88,15 +88,12 @@ A certificate that no list you hold names is accepted. With no lists at all, not
 ## Adding it to your program
 
 You need Rust (<https://rustup.rs>) and a C compiler (for the `ring` cryptography crate): `build-essential` on Debian and Raspberry Pi
-OS, the Xcode command line tools on macOS, the Visual Studio C++ build tools on Windows. The library is not on crates.io; take it from
-git. In your `Cargo.toml`:
+OS, the Xcode command line tools on macOS, the Visual Studio C++ build tools on Windows. In your `Cargo.toml`:
 
 ```toml
 [dependencies]
-ham_clear_tls = { git = "https://github.com/BrucePerens/hams_open" }
+ham_clear_tls = "0.1"
 ```
-
-Cargo finds the package inside the repository. For repeatable builds add `rev = "<commit>"`.
 
 Calling a station:
 
@@ -223,8 +220,12 @@ skip themselves if `openssl` is older than 3.4).
 
 ## Licence
 
-AGPL-3.0-or-later, the default of this repository. That asks programs that include the library to be released under a compatible
-licence.
+Licensed under either of the [MIT licence](LICENSE-MIT) or the [Apache License, Version 2.0](LICENSE-APACHE), at your option. This
+is an exception to the AGPL default of the repository the library comes from, so that any program may use it. The dependencies have
+their own permissive licences.
+
+Unless you state otherwise, any contribution you submit for inclusion in this library, as defined in the Apache-2.0 licence, is
+dual licensed as above, without additional terms.
 
 ## Data structures
 

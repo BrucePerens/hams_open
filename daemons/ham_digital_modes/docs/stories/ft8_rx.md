@@ -44,6 +44,9 @@ Each entry restates the function's doc comment and names the test that calls it 
 - `decode_pass` (rx.rs): One search of the audio for signals the earlier passes did not find; the engine runs up to three, each on the audio with the signals found so far subtracted.
   Verified by `ft8_weak_signal_beside_a_strong_one_is_found` in `daemons/ham_digital_modes/tests/integration/ftx_subtract.rs`.
   *(Reference: `src/ftx/rx.rs` -> `[@ANCHOR: ham_digital_modes:ftx_rx_decode_pass]`)*
+- `hard_errors` (rx.rs): How many of a decoded message's 174 codeword bits the received values contradict; an ordered-statistics result with more than 36 is refused, so a signal of another mode or one cut off by the slot is not reported as a message.
+  Verified by `an_ft8_signal_in_the_slot_decodes_as_no_ft4_message` in `daemons/ham_digital_modes/tests/integration/ft4_decode.rs`.
+  *(Reference: `src/ftx/rx.rs` -> `[@ANCHOR: ham_digital_modes:ftx_rx_hard_errors]`)*
 - `subtract` (rx.rs): Remove a decoded signal from the audio: rebuild its waveform, refine its time and frequency, fit its complex gain in windows, and subtract.
   Verified by `ft8_weak_signal_beside_a_strong_one_is_found` in `daemons/ham_digital_modes/tests/integration/ftx_subtract.rs`.
   *(Reference: `src/ftx/rx.rs` -> `[@ANCHOR: ham_digital_modes:ftx_rx_subtract]`)*

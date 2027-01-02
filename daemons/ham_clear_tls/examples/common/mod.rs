@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
+// Copyright (c) 2026 Bruce Perens K6BP
+
 //! Command line shared by the two examples.
 
 use ham_clear_tls::{Endpoint, Identity, Trust};

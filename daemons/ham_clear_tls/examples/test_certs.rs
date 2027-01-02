@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
+// Copyright (c) 2026 Bruce Perens K6BP
+
 //! Make throw-away TEST certificates (their own root, not hams.com) to try the examples without a hams.com certificate.
 //! `cargo run --example test_certs -- DIRECTORY` writes `root.pem`, `server.pem` (station N0SRV) and `client.pem` (member N0CLI).
 

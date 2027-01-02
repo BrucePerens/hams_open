@@ -289,7 +289,9 @@ STEP_META = {
         "suffixes": frozenset({".rs", ".py", ".toml"}),
         "lock": "cargo",
     },
-    "check_cargo_deny": {"suffixes": _RS, "lock": "cargo", "cacheable": False},
+    # Cargo.toml, Cargo.lock and deny.toml only (a .rs change cannot change a dependency verdict). A new advisory against an unchanged lock
+    # file is caught by the full run on main (devbox_tools/main_check.py).
+    "check_cargo_deny": {"suffixes": frozenset({".toml", ".lock"}), "lock": "cargo", "cacheable": False},
     "check_cargo_clippy": {"suffixes": _RS, "lock": "cargo"},
     "check_cargo_fmt": {"suffixes": _RS, "lock": "cargo"},
     "check_cargo_test": {"suffixes": _RS, "lock": "cargo"},
@@ -618,6 +620,47 @@ def _cache_path(dir_path):
     key = os.path.realpath(dir_path).replace(os.sep, "_")
     base = os.environ.get("XDG_CACHE_HOME") or os.path.join(os.path.expanduser("~"), ".cache")
     return os.path.join(base, "hams-lint", f"{key}.json")
+
+
+# `from "../x.js"`, `import "./x.js"`, `import("../x.js")`.
+_RELATIVE_IMPORT = re.compile(r"""\b(?:from|import)\s*\(?\s*["'](\.\.?/[^"']+)["']""")
+
+
+# [@ANCHOR: run_linters:console_node_inputs]
+# Verified by [@ANCHOR: test_the_console_node_tests_run_only_for_the_console_and_the_listed_files]
+def console_node_inputs(repo_root, open_root=None):
+    """(roots, suffixes) of the console node tests: daemons/shack_console and the paths its tests read, listed one per line in
+    console/tests/node_inputs.txt ("open:<path>" is in hams_open); the console's own tests fail on a read the list lacks. None (the default,
+    every file) when there is no list."""
+    console = os.path.join(repo_root, "daemons", "shack_console")
+    listing = os.path.join(console, "console", "tests", "node_inputs.txt")
+    if not os.path.isfile(listing):
+        return None
+    roots = [os.path.realpath(console)]
+    with open(listing, encoding="utf-8") as handle:
+        for line in handle:
+            line = line.strip()
+            if line and not line.startswith("#"):
+                base = (open_root or repo_root) if line.startswith("open:") else repo_root
+                roots.append(os.path.realpath(os.path.join(base, line.removeprefix("open:"))))
+    # The tests' read guard sees node:fs reads only, not imports: a relative import that leaves the console is an input too, as are its imports.
+    crate = roots[0] + os.sep
+    queue = [path for suffix in ("js", "mjs") for path in glob.glob(os.path.join(glob.escape(roots[0]), "console", "**", "*." + suffix), recursive=True)]
+    seen = set(queue)
+    while queue:
+        path = queue.pop()
+        try:
+            with open(path, encoding="utf-8", errors="replace") as handle:
+                text = handle.read()
+        except OSError:
+            continue
+        for specifier in _RELATIVE_IMPORT.findall(text):
+            target = os.path.realpath(os.path.join(os.path.dirname(path), specifier))
+            if target not in seen and not target.startswith(crate):
+                seen.add(target)
+                queue.append(target)
+                roots.append(target)
+    return tuple(roots), None
 
 
 # The steps that judge documentation. A change of documentation only runs these, plus the tests that can read what changed (below).
@@ -2619,12 +2662,13 @@ def main():
     # source) went red on main and no lint run noticed (2026-11-07). The inputs stay the default (both repositories,
     # any file) because those two tests read files all over the tree.
     devbox_test_files = sorted(glob.glob(os.path.join(repo_root, "devbox_tools", "test_*.py")))
-    # The slow tool tests that build their own scratch repositories declare it (pytest_impact.OWN_INPUTS) and are left out of a --changed
-    # run that touches nothing they read.
+    # Each test file declares what it reads outside devbox_tools ("# lint-reads:", pytest_impact); a --changed run leaves out the ones that
+    # read nothing changed. A file without the line always runs.
     devbox_uses_tool = bool(tools_changed) and any(
         pytest_impact.mentions(path, tools_changed) for path in glob.glob(os.path.join(repo_root, "devbox_tools", "*.py")))
     if changed_set is not None and not run_all and not target_modules_str and not devbox_uses_tool:
-        devbox_test_files, own_skipped = pytest_impact.drop_own_inputs(os.path.join(repo_root, "devbox_tools"), devbox_test_files, changed_set)
+        devbox_test_files, own_skipped = pytest_impact.drop_own_inputs(
+            os.path.join(repo_root, "devbox_tools"), devbox_test_files, changed_set, repo_root, community_dir)
         if own_skipped:
             impact_notes.append("pytest devbox_tools/: left out, nothing they read changed: " + ", ".join(os.path.basename(p) for p in own_skipped))
             impact_counts.append(f"devbox_tools:{len(devbox_test_files)}of{len(devbox_test_files) + len(own_skipped)}")
@@ -2958,7 +3002,8 @@ def main():
     # GitHub workflow ran them, so #13787 merged with one failing (the activation note missing from the inline-alert allowlist). Never cached: some read repo files.
     console_node_runner = os.path.join(repo_root, "daemons", "shack_console", "console", "tests", "run_node.mjs")
     if os.path.isfile(console_node_runner):
-        _add("console node tests", ["node", console_node_runner], cacheable=False)
+        _add("console node tests", ["node", console_node_runner], cacheable=False,
+             inputs=console_node_inputs(repo_root, community_dir))
 
     # 52. check_cargo_fmt -- `cargo fmt -- --check` over the same crates step 36 lints. CI runs
     # this check on only one relay leg, which can start hours after a push; on 2026-09-15 three

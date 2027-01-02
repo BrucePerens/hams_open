@@ -26,6 +26,7 @@ import subprocess
 import sys
 import tempfile
 import time
+import uuid
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import agent_procs  # noqa: E402
@@ -206,6 +207,41 @@ def lock_wait_seconds(path, now=None):
         return 0.0
 
 
+STEP_MARK_ENV = "HAMS_LINT_STEP_MARK"  # unique to one step's run, inherited by everything it starts
+# Only what has been seen left behind for days (2026-12-28). Never everything marked: a step may start a server that others then use (sccache).
+LEFTOVER_NAMES = ("pdns_server", "strace", "ld-linux")
+
+
+# [@ANCHOR: hang_guard:reap_step_leftovers]
+def reap_step_leftovers(mark, names=LEFTOVER_NAMES):
+    """After a step: SIGKILL (a stopped tracer ignores anything less) each process whose environment holds this step's own `mark` and whose
+    program name starts with one of `names`; such a server started in a session of its own escapes `stop_own_group`. The pidfd is opened
+    before the checks, so a reused pid is never signalled. Returns the pids signalled."""
+    wanted = f"{STEP_MARK_ENV}={mark}".encode()
+    reaped = []
+    for entry in os.listdir("/proc"):
+        if not entry.isdigit() or int(entry) == os.getpid():
+            continue
+        try:
+            handle = os.pidfd_open(int(entry))
+        except OSError:
+            continue
+        try:
+            with open(f"/proc/{entry}/environ", "rb") as environ:
+                if wanted not in environ.read().split(b"\0"):
+                    continue
+            with open(f"/proc/{entry}/comm", encoding="utf-8", errors="replace") as comm:
+                if not comm.read().startswith(names):
+                    continue
+            signal.pidfd_send_signal(handle, signal.SIGKILL)
+            reaped.append(int(entry))
+        except OSError:  # gone, or another user's
+            continue
+        finally:
+            os.close(handle)
+    return reaped
+
+
 # [@ANCHOR: hang_guard:run_limited]
 PEAK_SECONDS = 3.0  # how often a running step's memory is read; a step shorter than this records none
 
@@ -220,9 +256,12 @@ def run_limited(argv, limit, label, directory=None, extend_for_lock_wait=False, 
         handle, wait_file = tempfile.mkstemp(prefix="hams-lockwait-")
         os.close(handle)
         popen_kwargs["env"] = dict(popen_kwargs.get("env") or os.environ, **{LOCK_WAIT_ENV: wait_file})
+    mark = uuid.uuid4().hex
+    popen_kwargs["env"] = dict(popen_kwargs.get("env") or os.environ, **{STEP_MARK_ENV: mark})
     try:
         return _run_limited(argv, limit, label, directory, wait_file, popen_kwargs)
     finally:
+        reap_step_leftovers(mark)
         if wait_file:
             os.unlink(wait_file)
 

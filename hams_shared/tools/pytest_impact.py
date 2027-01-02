@@ -194,19 +194,43 @@ def describe(step_name, root, selected, skipped, why):
 
 
 # A test file carrying this line says that all it reads of the repository under test is its own directory and hams_shared/.
-OWN_INPUTS = "# lint-reads: this directory and hams_shared only"
+# In general a "# lint-reads:" line names what the file reads of the two repositories outside those two directories: repository-relative
+# paths, "open:<path>" for hams_open, "*" for anything. "this directory and hams_shared only" names nothing. A file with no such line reads anything.
+LINT_READS = "# lint-reads:"
+OWN_INPUTS = LINT_READS + " this directory and hams_shared only"
+
+
+def declared_reads(path):
+    """The paths declared by the `# lint-reads:` line of test file `path`: () for none outside, ("*",) for no line. Pure."""
+    for line in _read(path).splitlines():
+        if line == OWN_INPUTS:
+            return ()
+        if line.startswith(LINT_READS):
+            return tuple(line[len(LINT_READS):].split()) or ("*",)
+    return ("*",)
 
 
 # [@ANCHOR: pytest_impact:drop_own_inputs]
-# Verified by [@ANCHOR: test_a_test_that_declares_its_own_inputs_runs_only_when_its_directory_changed]
-def drop_own_inputs(directory, files, changed):
-    """(selected, skipped): leave out each of `files` that declares OWN_INPUTS when no path of `changed` (absolute resolved paths) lies under
-    `directory`. The caller does not ask when a changed tool is named under `directory`. `HAMS_LINT_TEST_IMPACT=0` selects everything."""
+# Verified by [@ANCHOR: test_a_test_that_declares_its_own_inputs_runs_only_when_one_of_them_changed]
+def drop_own_inputs(directory, files, changed, repo_root, open_root=None):
+    """(selected, skipped): leave out each of `files` whose declared paths (declared_reads, relative to `repo_root`, or to `open_root` after "open:")
+    hold no path of `changed` (absolute resolved paths). A change under `directory` selects everything, as do `*` and `HAMS_LINT_TEST_IMPACT=0`. The
+    caller does not ask when a changed tool is named under `directory`."""
     directory = os.path.realpath(directory)
+    changed = list(changed)
     if os.environ.get("HAMS_LINT_TEST_IMPACT") == "0" or any(_under(os.path.realpath(path), directory) for path in changed):
         return list(files), []
-    skipped = [path for path in files if OWN_INPUTS in _read(path).splitlines()]
-    return [path for path in files if path not in skipped], skipped
+    roots = {"": os.path.realpath(repo_root), "open:": os.path.realpath(open_root or repo_root)}
+
+    def touched(declared):
+        if declared == "*":
+            return bool(changed)
+        prefix = "open:" if declared.startswith("open:") else ""
+        target = os.path.join(roots[prefix], declared[len(prefix):].rstrip("/"))
+        return any(path == target or _under(path, target) for path in changed)
+
+    selected = [path for path in files if any(touched(declared) for declared in declared_reads(path))]
+    return selected, [path for path in files if path not in selected]
 
 
 # Files of tools/ that decide which steps run, how they run and what counts as a pass: a change to one of them can alter any step.

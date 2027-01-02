@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
+// Copyright (c) 2026 Bruce Perens K6BP
+
 //! Loopback and OpenSSL tests of ham_clear_tls.
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 

@@ -14,6 +14,7 @@ from . import hypothesis_profile
 from . import test_hypothesis_profile
 from . import test_i18n_pot_fresh
 from . import test_integration
+from . import test_nginx_proxy_command
 from . import test_json_rpc_client
 from . import test_cron_service_access
 from . import test_cron_runs_clean

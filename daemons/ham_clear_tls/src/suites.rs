@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
+// Copyright (c) 2026 Bruce Perens K6BP
+
 //! The two RFC 9150 cipher suites for rustls. Nothing in this module encrypts: a record is sent as it is, followed by an HMAC.
 //!
 //! RFC 9150 needs a write key and a write IV as long as the hash (32 or 48 bytes). rustls 0.23 only hands a suite a key of at most 32

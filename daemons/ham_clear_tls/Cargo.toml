@@ -3,9 +3,14 @@ name = "ham_clear_tls"
 version = "0.1.0"
 edition = "2021"
 description = "Authenticated, unencrypted TLS 1.3 (RFC 9150) for amateur radio, with hams.com callsign certificates"
-license = "AGPL-3.0-or-later"
-publish = false
-rust-version = "1.85"
+license = "MIT OR Apache-2.0"
+authors = ["Bruce Perens K6BP"]
+repository = "https://github.com/BrucePerens/hams_open"
+readme = "README.md"
+keywords = ["amateur-radio", "ham-radio", "tls", "rfc9150", "authentication"]
+categories = ["cryptography", "network-programming"]
+exclude = ["rust-toolchain.toml"]
+rust-version = "1.88"
 
 [dependencies]
 ring = "0.17"
