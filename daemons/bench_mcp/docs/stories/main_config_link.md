@@ -216,7 +216,7 @@ Every tool the server can offer, as listed for a bench in which each driver is c
 `BENCH_MCP_CONFIG` is read. The manual's argument tables and the checks that every tool is documented read the schemas from here.
 
 No arguments. Returns `Vec<Tool>`. It builds a config text from the instruments this file owns (scope on 127.0.0.1, supply on `/dev/null`, a VNWA, a
-bladeRF, a LimeSDR) plus the `sample` entry of each `MODULES` row, parses it with `config::parse`, and returns `tool_defs` of the result. It panics
+bladeRF, a LimeSDR) plus the `sample` entry of each `MODULES` row (with `TODAY` replaced by the local date, so a transmit attestation never lapses), parses it with `config::parse`, and returns `tool_defs` of the result. It panics
 (`expect`) if that sample config does not parse: a new `MODULES` row with a bad `sample` fails every test that calls it, at once. `pub(crate)`.
 Tests: the all-tool-defs tests in `main.rs`.
 
