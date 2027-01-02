@@ -1,0 +1,51 @@
+{
+ "baseline": [
+  "audio -> (main)",
+  "gla -> (main)",
+  "glasgow -> (main)",
+  "manual -> (main)",
+  "procedure -> (main)",
+  "radioctl -> (main)",
+  "rotator -> (main)",
+  "rx888 -> (main)",
+  "sa -> (main)"
+ ],
+ "language": "rust",
+ "modules": {
+  "audio": "instrument",
+  "ch347": "instrument",
+  "config": "instrument",
+  "dsp": "base",
+  "elad": "instrument",
+  "example": "instrument",
+  "fx2": "instrument",
+  "gla": "instrument",
+  "glasgow": "instrument",
+  "link": "base",
+  "manual": "instrument",
+  "nanovna": "instrument",
+  "procedure": "instrument",
+  "psu": "instrument",
+  "radioctl": "instrument",
+  "rotator": "instrument",
+  "rx888": "instrument",
+  "sa": "instrument",
+  "scope": "instrument",
+  "scope_guide": "instrument",
+  "scope_more": "instrument",
+  "sdr": "instrument",
+  "serial_guard": "base",
+  "spectrum": "base",
+  "usb_blaster": "instrument",
+  "usb_hub": "instrument",
+  "vna": "instrument",
+  "vna_time": "base",
+  "vna_tools": "instrument"
+ },
+ "root": "app",
+ "tiers": {
+  "app": 2,
+  "base": 0,
+  "instrument": 1
+ }
+}

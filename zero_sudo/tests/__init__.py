@@ -39,6 +39,7 @@ from . import test_secret_store
 from . import test_core_secrets_from_store
 from . import test_data_failure
 from . import test_module_secrets
+from . import test_module_secrets_paypal  # noqa: E402
 from . import test_secret_broker
 from . import test_tdd_fixes
 from . import test_views
@@ -137,8 +138,11 @@ from . import test_daemon_stop_and_poll_guards  # noqa: E402
 from . import test_environ_secrets  # noqa: E402
 from . import test_mail_server_secrets  # noqa: E402
 from . import test_module_secrets_simulated_band  # noqa: E402
+from . import test_module_secrets_pdns  # noqa: E402
 from . import test_module_secrets_crypto  # noqa: E402
+from . import test_module_secrets_ipv6net  # noqa: E402
 from . import test_module_secrets_relay_bridge  # noqa: E402
+from . import test_module_secrets_stripe_endpoints  # noqa: E402
 from . import test_doc_loader_branches  # noqa: E402
 from . import test_doc_install_flow  # noqa: E402
 from . import test_odoo_rpc_client  # noqa: E402
