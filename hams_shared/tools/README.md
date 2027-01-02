@@ -8075,7 +8075,7 @@ Purpose: validate the console sources. Argument `argv`: optional list with the r
 
 ## Console browser tests for a console change (`console browser tests`)
 
-The node and bundle tests do not load the console's page code. For a changed file under `daemons/shack_console/console/`, `run_linters.py --changed` also runs hams_com's `run_browser_tests.py` (in `daemons/shack_console/tools/`): every browser test that needs no relay, in headless Chrome, from the source tree, under the deployed security policy (about ten minutes on a busy machine). The step is declared only where that script exists. It builds nothing.
+The node and bundle tests do not load the console's page code. For a changed file under `daemons/shack_console/console/`, `run_linters.py --changed` also runs the script hams_com keeps for it among the console's tools: every browser test that needs no relay, in headless Chrome, from the source tree, under the deployed security policy (about ten minutes on a busy machine). The step is declared only where that script is present. It builds nothing.
 
 ## Console bundle tests for a console change (`console bundle tests`)
 
