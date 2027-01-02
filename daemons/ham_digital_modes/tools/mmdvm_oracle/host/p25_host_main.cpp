@@ -4,8 +4,12 @@
 //   1 <nac> <emergency> <talkgroup> <source>              link data unit 1, group call (voice and low speed data zero)
 //   2 <nac> <mi 18 hex> <alg> <kid>                       link data unit 2
 //   T <nac>                                               terminator
+//   B <nac> <block 10 hex>                                trunking unit of one block (CRC and trellis added)
 //   S <216 byte unit hex>                                 low speed data corrected in place
 #include "P25Data.h"
+#include "P25Trellis.h"
+#include "P25Utils.h"
+#include "CRC.h"
 #include "P25NID.h"
 #include "P25LowSpeedData.h"
 #include "P25Defines.h"
@@ -36,6 +40,16 @@ int main() {
       unhex(word(in), frame);
       CP25LowSpeedData lsd;
       lsd.process(frame);
+    } else if (kind == "B") {
+      CP25NID nid(num(in));
+      std::memcpy(frame, P25_SYNC_BYTES, P25_SYNC_LENGTH_BYTES);
+      unsigned char block[12] = {0}, raw[25] = {0};
+      unhex(word(in), block);
+      CCRC::addCCITT162(block, 12U);
+      CP25Trellis().encode12(block, raw);
+      nid.encode(frame, P25_DUID_TSDU);
+      CP25Utils::encode(raw, frame, 114U, 318U);
+      length = P25_TSDU_FRAME_LENGTH_BYTES;
     } else {
       CP25NID nid(num(in));
       std::memcpy(frame, P25_SYNC_BYTES, P25_SYNC_LENGTH_BYTES);
